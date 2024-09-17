@@ -1,0 +1,21 @@
+[package]
+name = "jonzier-effects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jonzier live effects evaluated to geometry"
+
+[lints]
+workspace = true
+
+[dependencies]
+jonzier-geom = { workspace = true }
+jonzier-doc = { workspace = true }
+jonzier-pathops = { workspace = true }
+jonzier-text = { workspace = true }
+jonzier-plugins = { workspace = true }
+kurbo = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+jonzier-color = { workspace = true }
