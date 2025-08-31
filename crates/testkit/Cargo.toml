@@ -1,0 +1,23 @@
+[package]
+name = "jonzier-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jonzier test helpers: fixtures, generators, render comparison, geometry assertions"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+jonzier-geom = { workspace = true }
+jonzier-color = { workspace = true }
+jonzier-doc = { workspace = true }
+jonzier-engine = { workspace = true }
+jonzier-render = { workspace = true }
+jonzier-format = { workspace = true }
+jonzier-svg = { workspace = true }
+kurbo = { workspace = true }
+serde_json = { workspace = true }
+proptest = { workspace = true }
+image = { workspace = true }
