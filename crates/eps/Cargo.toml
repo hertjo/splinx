@@ -1,0 +1,25 @@
+[package]
+name = "jonzier-eps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jonzier Encapsulated PostScript: a hand-written EPS writer (PostScript Level 2 and 3) with TIFF previews"
+
+[lints]
+workspace = true
+
+[dependencies]
+jonzier-geom = { workspace = true }
+jonzier-color = { workspace = true }
+jonzier-doc = { workspace = true }
+jonzier-effects = { workspace = true }
+jonzier-brush = { workspace = true }
+jonzier-text = { workspace = true }
+# The TIFF writer (previews) and PackBits, shared with raster export.
+jonzier-render = { workspace = true }
+kurbo = { workspace = true }
+image = { workspace = true }
+flate2 = { workspace = true }
+
+[dev-dependencies]
+jonzier-testkit = { workspace = true }
