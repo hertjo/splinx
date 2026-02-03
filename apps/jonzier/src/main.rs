@@ -69,8 +69,8 @@ fn prefs_path() -> Option<std::path::PathBuf> {
     prefs_path_for("Jonzier", "jonzier")
 }
 
-/// The same place under the project's former name (Jonzier): read once if there are no
-/// Jonzier preferences yet, so settings survive the rename.
+/// The same place for the app Jonziér was forked from (Jonzier): read once if there are no
+/// Jonziér preferences yet, so settings carry over.
 fn legacy_prefs_path() -> Option<std::path::PathBuf> {
     prefs_path_for("Jonzier", "jonzier")
 }
@@ -198,7 +198,7 @@ fn services() -> Services {
         write_shared: Some(std::sync::Arc::new(write_file)),
         // Every format Copy offers and Paste reads (menu-bar Paste never sees egui's Paste event).
         system_clipboard: Some(clipboard::system_clipboard()),
-        // Help → GitHub / website / GitHub, the GitHub button, About and Home links.
+        // Links opened from the app.
         open_url: Some(Box::new(|url: &str| {
             let _ = webbrowser::open(url);
         })),
@@ -232,12 +232,12 @@ fn open_file(path: &str) -> Result<(), String> {
 
 /// The window, Dock, taskbar and app-switcher icon (`assets/app-icon/`, see its README). macOS gets
 /// the version with Apple's transparent margin; elsewhere the full-bleed tile. The app ID matches
-/// `packaging/linux/app.jonzier.jonzier.desktop` so Wayland docks find the launcher icon.
+/// `packaging/linux/app.jonzier.Jonzier.desktop` so Wayland docks find the launcher icon.
 fn app_icon() -> egui::IconData {
     #[cfg(target_os = "macos")]
     let png: &[u8] = include_bytes!("../../../assets/app-icon/jonzier-macos-512.png");
     #[cfg(not(target_os = "macos"))]
-    let png: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/app.jonzier.jonzier.png");
+    let png: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/app.jonzier.Jonzier.png");
     eframe::icon_data::from_png_bytes(png).unwrap_or_default()
 }
 
@@ -287,7 +287,7 @@ fn main() -> eframe::Result {
     let power = power_preference(gpu_pref, eframe::wgpu::PowerPreference::from_env());
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Jonzier")
+            .with_title("Jonziér")
             .with_inner_size(window::DEFAULT_SIZE)
             .with_min_inner_size(window::MIN_SIZE)
             .with_drag_and_drop(true)
@@ -296,14 +296,14 @@ fn main() -> eframe::Result {
             .with_titlebar_shown(false)
             .with_title_shown(false)
             .with_icon(app_icon())
-            .with_app_id("app.jonzier.jonzier"),
+            .with_app_id("app.jonzier.Jonzier"),
         ..Default::default()
     };
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup {
         create.power_preference = power;
     }
     eframe::run_native(
-        "Jonzier",
+        "Jonziér",
         options,
         Box::new(move |cc| {
             let mut app = JonzierApp::new(Session::new(), services());
