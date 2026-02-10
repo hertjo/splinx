@@ -380,6 +380,24 @@ const MM: Unit = Unit::Millimeters;
 const IN: Unit = Unit::Inches;
 
 pub const CATEGORIES: &[Category] = &[
+    // Figures for papers: the artboard is exactly the LaTeX \columnwidth or \textwidth of the venue's
+    // template (heights are a starting aspect; resize the artboard to the figure).
+    (
+        "Paper Figures",
+        ColorMode::Rgb,
+        300.0,
+        &[
+            ("ACM Column", 241.14, 180.0, PT),
+            ("ACM Full Width", 506.3, 200.0, PT),
+            ("IEEE Column", 252.0, 180.0, PT),
+            ("IEEE Full Width", 516.0, 200.0, PT),
+            ("NeurIPS / ICLR Text Width", 397.48, 200.0, PT),
+            ("ICML Column", 234.88, 176.0, PT),
+            ("ICML Full Width", 487.82, 200.0, PT),
+            ("Beamer Slide 16:9", 160.0, 90.0, MM),
+            ("Poster A0", 841.0, 1189.0, MM),
+        ],
+    ),
     (
         "Mobile",
         ColorMode::Rgb,
