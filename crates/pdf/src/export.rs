@@ -195,7 +195,7 @@ impl Writer {
         };
 
         let mut pdf = krilla::Document::new_with(settings);
-        let mut meta = Metadata::new().creator("Jonzier".into()).producer("Jonzier".into());
+        let mut meta = Metadata::new().creator("Jonziér".into()).producer("Jonziér".into());
         if !title.is_empty() {
             meta = meta.title(title.to_string());
         }
