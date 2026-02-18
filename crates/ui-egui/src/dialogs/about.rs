@@ -9,7 +9,7 @@ pub(super) fn show(app: &mut JonzierApp, ctx: &egui::Context) {
         return;
     }
     let mut open = true;
-    egui::Window::new(tl!("About Jonzier"))
+    egui::Window::new(tl!("About Jonziér"))
         .collapsible(false)
         .resizable(false)
         .open(&mut open)
@@ -21,7 +21,7 @@ pub(super) fn show(app: &mut JonzierApp, ctx: &egui::Context) {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
                 crate::brand::paint_mark(ui, r);
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("Jonzier").font(theme::semibold(22.0)));
+                    ui.label(egui::RichText::new("Jonziér").font(theme::semibold(22.0)));
                     ui.label(crate::i18n::fmt(
                         tl!("Version {version} — open-source vector illustration in pure Rust."),
                         &[("version", env!("CARGO_PKG_VERSION"))],
@@ -29,11 +29,9 @@ pub(super) fn show(app: &mut JonzierApp, ctx: &egui::Context) {
                 });
             });
             ui.add_space(12.0);
-            crate::community::links(app, ui);
-            ui.add_space(12.0);
             ui.label(
                 egui::RichText::new(tl!(
-                    "Part of Jonzier. MIT OR Apache-2.0. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + Jonzier."
+                    "MIT OR Apache-2.0. Forked from Jonzier. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + Jonziér."
                 ))
                 .size(11.0),
             );
