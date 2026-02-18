@@ -149,12 +149,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("shortcuts.list", "List Keyboard Shortcuts", "", "{query?} → [{id, label, group, shortcut, default, overridden}]"),
     ("shortcuts.conflicts", "Keyboard Shortcut Conflicts", "", "{} → [{shortcut, ids}]"),
     ("shortcuts.reset", "Reset Keyboard Shortcuts", "", "{}"),
-    (
-        "shortcuts.preset",
-        "Keyboard Shortcut Set",
-        "",
-        "{name: \"Jonzier Defaults\" | \"Classic Defaults\"} (names of earlier versions are accepted)",
-    ),
+    ("shortcuts.preset", "Keyboard Shortcut Set", "", "{name: \"Jonziér Defaults\" | \"Classic Defaults\"} (names of earlier versions are accepted)"),
     ("shortcuts.export", "Export Keyboard Shortcuts…", "", "{path?}"),
     ("shortcuts.import", "Import Keyboard Shortcuts…", "", "{path? | data?}"),
     ("view.outline", "Outline", "Cmd+Y", "{} toggle Outline/Preview"),
@@ -239,9 +234,9 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{} opens the Save PDF dialog; with params = document.exportPdf options written to path (asked when missing; viewAfterSaving opens the file) → {path, bytes, warnings}",
     ),
-    ("help.about", "About Jonzier", "", "{}"),
+    ("help.about", "About Jonziér", "", "{}"),
     ("help.commandPalette", "Search Commands…", "Cmd+Shift+/", "{}"),
-    ("app.quit", "Quit Jonzier", "Cmd+Q", "{}"),
+    ("app.quit", "Quit Jonziér", "Cmd+Q", "{}"),
     (
         "ui.swatchOptions",
         "Swatch Options…",
@@ -481,7 +476,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "ui.pdfPresetDialog",
         "PDF Preset",
         "",
-        "{name?: a saved preset to edit | preset?: the preset a new one starts from (default Jonzier Default)} open the preset editor (dialog `pdfPreset`: the Save PDF dialog's option fields plus `name` and `description`); OK runs pdf.preset.save and returns to PDF Presets",
+        "{name?: a saved preset to edit | preset?: the preset a new one starts from (default Jonziér Default)} open the preset editor (dialog `pdfPreset`: the Save PDF dialog's option fields plus `name` and `description`); OK runs pdf.preset.save and returns to PDF Presets",
     ),
     ("file.openRecent11", "Open Recent File 11", "", "{}"),
     ("file.openRecent12", "Open Recent File 12", "", "{}"),
@@ -1702,10 +1697,9 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
     let panel = |label: &'static str, id: &'static str| cp(label, "window.panel", json!({ "panel": id }));
     vec![
         (
-            "Jonzier",
+            "Jonziér",
             vec![
-                c("About Jonzier", "help.about"),
-                c("Join Our GitHub", "help.github"),
+                c("About Jonziér", "help.about"),
                 Sep,
                 c("Settings…", "edit.preferences"),
                 sub(
@@ -1718,7 +1712,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 sub("UI Brightness", Brightness::ALL.iter().map(|b| cp(b.label(), "window.brightness", json!({"brightness": b.id()}))).collect()),
                 Sep,
-                c("Quit Jonzier", "app.quit"),
+                c("Quit Jonziér", "app.quit"),
             ],
         ),
         (
@@ -2327,20 +2321,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 sub("Symbol Libraries", library_placeholders()),
             ],
         ),
-        (
-            "Help",
-            vec![
-                c("Join Our GitHub", "help.github"),
-                c("Jonzier Website", "help.website"),
-                c("Jonzier on github.com/hertjo/jonzier", "help.appPage"),
-                c("Jonzier on GitHub", "help.github"),
-                Sep,
-                c("Search Commands…", "help.commandPalette"),
-                todos("Jonzier Help…", "F1"),
-                Sep,
-                c("About Jonzier", "help.about"),
-            ],
-        ),
+        ("Help", vec![c("Search Commands…", "help.commandPalette"), todos("Jonziér Help…", "F1"), Sep, c("About Jonziér", "help.about")]),
     ]
 }
 
@@ -2772,11 +2753,6 @@ pub fn invoke(app: &mut JonzierApp, id: &str, p: Value) {
         if let Err(e) = crate::dialogs::expand::open(app) {
             app.status(e);
         }
-        return;
-    }
-    // Help links: the command returns the URL; a menu click opens it (agents just get the URL).
-    if matches!(id, "help.github" | "help.website" | "help.appPage" | "help.github") {
-        app.open_link(id);
         return;
     }
     if let Err(e) = app.run(id, p) {
