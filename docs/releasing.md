@@ -6,7 +6,7 @@ installers for macOS, Windows, Linux and FreeBSD, plus the web build, and create
 publishes it.
 
 User-facing names say **Jonzier**. Files, binaries and ids stay lowercase
-(`jonzier-<version>-<platform>-<arch>.<ext>`, `app.jonzier.jonzier`).
+(`jonzier-<version>-<platform>-<arch>.<ext>`, `app.jonzier.Jonzier`).
 
 ## Cutting a release
 
@@ -65,7 +65,7 @@ The rules are in house-rules `standards/fonts.md`, the build option in
 `packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
 `MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `Jonzier.app`:
 
-- `Info.plist` is generated from `Info.plist.in` (bundle id `app.jonzier.jonzier`,
+- `Info.plist` is generated from `Info.plist.in` (bundle id `app.jonzier.Jonzier`,
   `LSMinimumSystemVersion` 11.0, the version and the build commit). The icon is
   `assets/app-icon/jonzier.icns`.
 - **Signing** goes inside-out with the hardened runtime and a secure timestamp: the executable
@@ -124,7 +124,7 @@ glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+ and RHEL 10. Moving t
 image raises that floor, so do it deliberately. After packaging, the job prints the `.deb`'s
 metadata and contents, runs `ldd` on the binary and runs each AppImage with `--version`.
 
-`packaging/linux/flatpak/app.jonzier.jonzier.yml` is a Flatpak manifest ready for a
+`packaging/linux/flatpak/app.jonzier.Jonzier.yml` is a Flatpak manifest ready for a
 Flathub submission (its header says how to build it). The release doesn't build a Flatpak; the
 workflows only check the manifest's id.
 
