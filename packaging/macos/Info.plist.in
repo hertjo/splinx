@@ -7,13 +7,13 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>Jonzier</string>
+  <string>Jonziér</string>
   <key>CFBundleName</key>
-  <string>Jonzier</string>
+  <string>Jonziér</string>
   <key>CFBundleExecutable</key>
   <string>Jonzier</string>
   <key>CFBundleIdentifier</key>
-  <string>app.jonzier.jonzier</string>
+  <string>app.jonzier.Jonzier</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -24,9 +24,9 @@
   <string>@SHORT_VERSION@</string>
   <key>CFBundleVersion</key>
   <string>@SHORT_VERSION@</string>
-  <key>JonzierVersion</key>
+  <key>JonziérVersion</key>
   <string>@VERSION@</string>
-  <key>JonzierBuildCommit</key>
+  <key>JonziérBuildCommit</key>
   <string>@BUILD_SHA@</string>
   <key>CFBundleIconFile</key>
   <string>Jonzier</string>
@@ -43,23 +43,23 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Copyright © the Jonzier authors. MIT OR Apache-2.0.</string>
+  <string>Copyright © the Jonziér authors. MIT OR Apache-2.0.</string>
 
-  <!-- Jonzier's own format (.jonzier is its name from before the rename). -->
+  <!-- Jonziér's own format (.jonzier is its name from before the rename). -->
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>app.jonzier.jonzier.document</string>
+      <string>app.jonzier.Jonzier.document</string>
       <key>UTTypeDescription</key>
-      <string>Jonzier Document</string>
+      <string>Jonziér Document</string>
       <key>UTTypeConformsTo</key>
       <array>
         <string>public.data</string>
         <string>public.image</string>
       </array>
       <key>UTTypeIconFile</key>
-      <string>Jonzier</string>
+      <string>Jonziér</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
