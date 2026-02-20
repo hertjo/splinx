@@ -1,14 +1,14 @@
 [Desktop Entry]
 Type=Application
-Name=Jonzier
+Name=Jonziér
 GenericName=Vector Graphics Editor
 Comment=Draw and edit vector illustrations, SVG and PDF
 Exec=jonzier %F
 TryExec=jonzier
-Icon=app.jonzier.jonzier
+Icon=app.jonzier.Jonzier
 Terminal=false
 StartupNotify=true
-StartupWMClass=app.jonzier.jonzier
+StartupWMClass=app.jonzier.Jonzier
 Categories=Graphics;2DGraphics;VectorGraphics;
 Keywords=vector;illustration;svg;pdf;drawing;bezier;
 MimeType=image/svg+xml;application/pdf;
