@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Jonzier MSI (WiX Toolset v5: `dotnet tool install -g wix`). Built by package.ps1:
+  Jonziér MSI (WiX Toolset v5: `dotnet tool install -g wix`). Built by package.ps1:
 
     wix build jonzier.wxs -arch x64 -d Version=1.2.3 -d BinDir=... -d IconPath=... -o out.msi
 
@@ -9,18 +9,18 @@
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
-      Name="Jonzier"
+      Name="Jonziér"
       Manufacturer="Learning Machines LLC"
       Version="$(var.Version)"
       UpgradeCode="601C6437-08AE-4645-ADCC-27F036C2EA2F"
       Scope="perMachine"
       Compressed="yes"
       Language="1033">
-    <SummaryInformation Description="Jonzier vector illustration app" Manufacturer="Learning Machines LLC" />
+    <SummaryInformation Description="Jonziér vector illustration app" Manufacturer="Learning Machines LLC" />
     <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
          (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
-        DowngradeErrorMessage="A newer version of Jonzier is already installed." />
+        DowngradeErrorMessage="A newer version of Jonziér is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="JonzierIcon.ico" SourceFile="$(var.IconPath)" />
@@ -30,11 +30,11 @@
     <Property Id="ARPHELPLINK" Value="https://github.com/hertjo/jonzier" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
-      <Directory Id="INSTALLFOLDER" Name="Jonzier" />
+      <Directory Id="INSTALLFOLDER" Name="Jonziér" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
 
-    <Feature Id="Main" Title="Jonzier" Level="1">
+    <Feature Id="Main" Title="Jonziér" Level="1">
       <ComponentGroupRef Id="JonzierFiles" />
     </Feature>
   </Package>
@@ -43,8 +43,8 @@
     <ComponentGroup Id="JonzierFiles" Directory="INSTALLFOLDER">
       <Component Id="JonzierApp" Guid="0E8C6C5E-DE4A-4E1D-9DB0-44E8E38C2103">
         <File Id="JonzierExe" Source="$(var.BinDir)\jonzier.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Jonzier"
-              Description="Jonzier vector illustration app" WorkingDirectory="INSTALLFOLDER" Advertise="yes"
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Jonziér"
+              Description="Jonziér vector illustration app" WorkingDirectory="INSTALLFOLDER" Advertise="yes"
               Icon="JonzierIcon.ico" IconIndex="0" />
         </File>
 
