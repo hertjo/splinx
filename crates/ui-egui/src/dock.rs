@@ -57,12 +57,39 @@ fn toggle(app: &mut JonzierApp, collapsed: bool) {
     }
 }
 
-/// One icon of the column: a click pops its panel out (or puts it away).
-fn panel_icon(app: &mut JonzierApp, ui: &mut Ui, id: &str, label: &str, icon: &str) {
-    let open = app.ui.open_panel.as_deref() == Some(id);
-    if widgets::icon_button(ui, icon, label, open, 30.0).clicked() {
-        app.ui.open_panel = if open { None } else { Some(id.to_string()) };
+/// Icon cell size in the column.
+const CELL: f32 = 30.0;
+
+/// A group of the column as a bordered card of icon cells: a click pops a panel out (or puts it
+/// away).
+fn icon_card(app: &mut JonzierApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
+    let t = Tokens::get(ui.ctx());
+    if items.is_empty() {
+        return;
     }
+    let (outer, _) = ui.allocate_exact_size(vec2(ui.available_width(), items.len() as f32 * CELL), Sense::hover());
+    let card = Rect::from_min_size(egui::pos2(outer.center().x - CELL / 2.0, outer.top()), vec2(CELL, outer.height()));
+    ui.painter().rect_filled(card, CornerRadius::same(6), t.panel_darker);
+    for (n, (id, label, icon)) in items.iter().enumerate() {
+        let cell = Rect::from_min_size(card.min + vec2(0.0, n as f32 * CELL), vec2(CELL, CELL));
+        let open = app.ui.open_panel.as_deref() == Some(*id);
+        let resp = ui.interact(cell, ui.id().with(("panel-icon", *id)), Sense::click());
+        let well = cell.shrink(3.0);
+        if open {
+            ui.painter().rect_filled(well, CornerRadius::same(4), t.tool_active);
+            ui.painter().rect_stroke(well, CornerRadius::same(4), Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(well, CornerRadius::same(4), t.hover);
+        }
+        icons::paint(ui, icon, Rect::from_center_size(cell.center(), vec2(16.0, 16.0)), if open { t.text_strong } else { t.icon });
+        if n > 0 {
+            ui.painter().line_segment([cell.left_top() + vec2(4.0, 0.0), cell.right_top() - vec2(4.0, 0.0)], Stroke::new(1.0, t.divider));
+        }
+        if resp.on_hover_text(tl!(label)).clicked() {
+            app.ui.open_panel = if open { None } else { Some(id.to_string()) };
+        }
+    }
+    ui.painter().rect_stroke(card, CornerRadius::same(6), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
 }
 
 pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
@@ -92,6 +119,10 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                     let resp = ui.interact(r, ui.id().with(("docktab", label)), Sense::click());
                     if active {
                         ui.painter().rect_filled(r, 0.0, t.panel);
+                        ui.painter()
+                            .line_segment([r.left_bottom() + vec2(8.0, -1.0), r.right_bottom() + vec2(-8.0, -1.0)], Stroke::new(2.0, t.accent));
+                    } else if resp.hovered() {
+                        ui.painter().rect_filled(r, 0.0, t.hover);
                     }
                     ui.painter().galley(egui::pos2(r.left() + 12.0, r.center().y - galley.size().y / 2.0), galley, t.text);
                     ui.painter().line_segment([r.right_top(), r.right_bottom()], Stroke::new(1.0, t.border));
@@ -127,21 +158,16 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 // The icons scroll in a window too short for them.
                 widgets::strip_scroll(ui, "icon_column", |ui| {
                     if collapsed {
-                        for tab in DockTab::ALL {
-                            let (id, label, icon) = tab.info();
-                            panel_icon(app, ui, id, label, icon);
-                        }
+                        let tabs: Vec<_> = DockTab::ALL.iter().map(|tab| tab.info()).collect();
+                        icon_card(app, ui, &tabs);
+                        ui.add_space(8.0);
                     }
                     for (gi, group) in ICON_PANEL_GROUPS.iter().enumerate() {
-                        if gi > 0 || collapsed {
-                            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 7.0), Sense::hover());
-                            ui.painter()
-                                .line_segment([r.left_center() + vec2(4.0, 0.0), r.right_center() - vec2(4.0, 0.0)], Stroke::new(1.0, t.divider));
+                        if gi > 0 {
+                            ui.add_space(8.0);
                         }
-                        for id in group.iter() {
-                            let Some((_, label, icon)) = ICON_PANELS.iter().find(|p| p.0 == *id) else { continue };
-                            panel_icon(app, ui, id, label, icon);
-                        }
+                        let items: Vec<_> = group.iter().filter_map(|id| ICON_PANELS.iter().find(|p| p.0 == *id).map(|p| (p.0, p.1, p.2))).collect();
+                        icon_card(app, ui, &items);
                     }
                 });
             });
