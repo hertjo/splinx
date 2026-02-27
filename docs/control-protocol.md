@@ -558,3 +558,23 @@ drags its points (a press on a point focuses it, and a press on one of the focus
 handle); a Mesh tool click inside a mesh envelope adds a row and a column. While an envelope or its content is
 selected the Control bar shows its controls (Edit Envelope / Edit Contents, warp style, orientation, bend and
 distortions or mesh rows and columns, Reset, Envelope Options); each runs an `object.envelope.*` command.
+
+## Drawing from scripts: appearance on create
+
+Every create command (`shape.rectangle`, `shape.ellipse`, `shape.polygon`, `shape.star`, `shape.line`,
+`shape.spiral`, `shape.arc`, `shape.rectangularGrid`, `shape.polarGrid`, `path.create`, `text.create`) takes an
+`appearance` object, so a script draws a styled object in one call instead of selecting it and setting the paint,
+stroke and transparency panels one by one:
+
+```json
+{"command": "path.create", "params": {"d": "M0 0 L100 40", "appearance": {"fill": null, "stroke": "#0500b5", "width": 1.5, "cap": "round", "dash": [3, 2], "opacity": 80}}}
+```
+
+- `fill` / `stroke`: a colour (`"#rrggbb"`), `"none"` or `null`, or any `paint.setFill` object (swatch, gradient, …).
+- `width`, `cap`, `join`, `dash`, `dashOffset`, `miterLimit`, `align`, `startArrow`, `endArrow`, `profile`: as `stroke.set` (`width` is its `weight`).
+- `opacity` (0–100), `blend`: as `transparency.set`.
+
+It applies to the new object only, as one undo step with its creation. The paint defaults and the look of the
+next object drawn stay as they were (an object drawn without `appearance` still follows them). An unknown key is
+rejected before anything is created; a value that fails (a colour that doesn't parse) takes the new object back
+out and returns the error. `text.create` keeps `style` for the font style.
