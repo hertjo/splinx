@@ -4262,6 +4262,7 @@ dependencies = [
  "rfd",
  "serde_json",
  "jonzier-engine",
+ "jonzier-mcp",
  "jonzier-ui-egui",
  "webbrowser",
  "winit",
