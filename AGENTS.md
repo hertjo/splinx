@@ -1,6 +1,6 @@
-# Jonzier — instructions for agents
+# Jonziér — instructions for agents
 
-Jonzier is a clean-room, open-source, Rust-native vector illustration app targeting Adobe Illustrator parity (and beyond). It runs natively on macOS, Windows and Linux, and on the web via WASM. Siblings: `../photoapp` (Photoshop-class) and `../pdfapp` (Acrobat-class); same conventions.
+Jonziér is a clean-room, open-source, Rust-native vector illustration app targeting Adobe Illustrator parity (and beyond). It runs natively on macOS, Windows and Linux, and on the web via WASM. Siblings: `../photoapp` (Photoshop-class) and `../pdfapp` (Acrobat-class); same conventions.
 
 Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "jonzier"` headers still open (`jonzier_format::LEGACY_EXTENSION`), and preferences migrate from the old config folder. Keep those paths working; use the new name everywhere else.
 
@@ -16,14 +16,14 @@ Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "
 - **Assets: no Adobe iconography or images — ever (absolute rule, from the project owner).**
   - Never add, copy, trace, redraw-from, embed or ship any icon, image, artwork, cursor, preset, swatch/brush/symbol/pattern/style library, ICC profile or screenshot from Adobe products or from any other source whose licence doesn't allow it.
   - Every image, icon, font or other asset must be one of:
-    - original work created for Jonzier by a contributor (who licenses it MIT OR Apache-2.0);
+    - original work created for Jonziér by a contributor (who licenses it MIT OR Apache-2.0);
     - OSI open source;
     - public domain / CC0;
     - Creative Commons with redistribution allowed.
   - **Every asset file must have a row in [`ASSETS.md`](ASSETS.md)** (path, author, source URL, licence, notes). Put licence texts next to the assets (e.g. `assets/fonts/OFL-*.txt`) and summarize them in `NOTICE`.
   - `cargo xtask assets` (run by `cargo xtask ci`) fails on any unattributed asset.
   - **Fonts live in [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts), never in this repo** (rules: house-rules [`standards/fonts.md`](https://github.com/hertjo/house-rules/blob/main/standards/fonts.md)). Never commit a font file here; add new fonts to extra-fonts. The app uses it only through the optional `EXTRA_FONTS_DIR` build option (`EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo xtask ci`; use an absolute path), read by `crates/text/build.rs` into `jonzier_text::EXTRA_FONTS`; never add it to a `Cargo.toml`. Everything must build, test and run with `EXTRA_FONTS` empty, and tests of its glyphs skip when it is. Details: `docs/development.md` › Fonts.
-  - Code and original assets are MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`). The Jonzier logos in `docs/brand/` are trademarks, not open source, under `docs/brand/LICENSE-brand.txt`: never modify them or use them outside Jonzier.
+  - Code and original assets are MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`). The Jonzier logos in `docs/brand/` are trademarks, not open source, under `docs/brand/LICENSE-brand.txt`: never modify them or use them outside Jonziér.
   - Prefer art generated in code for defaults (swatches, brushes, symbols, patterns, cursors). If the provenance of an asset is unclear, don't add it.
   - Reference screenshots of Illustrator stay local under the gitignored `plan/` and are never committed, published or used as assets.
 - **Never crash: no panics in shipped code.** A crash loses the user's unsaved work. Files, pasted data, MCP and control messages, and command params are all untrusted input.
@@ -51,7 +51,7 @@ Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "
 - Parallel agents: separate `CARGO_TARGET_DIR` per agent; edit only the crates you own; write manifests atomically. Each target dir grows to ~30 GB: delete yours when you finish (a full disk fails links with `errno=28`).
 
 ## Roadmap
-`ROADMAP.md` (committed) is the shared picture of where Jonzier stands. It holds status, the honest assessment (by dimension, the gap list, the direction), milestones, the parity table and time-to-parity estimates.
+`ROADMAP.md` (committed) is the shared picture of where Jonziér stands. It holds status, the honest assessment (by dimension, the gap list, the direction), milestones, the parity table and time-to-parity estimates.
 - When a task lands, update it in the same PR: the milestone row, the parity-table row (score, missing items, hours), "Shipped so far", and the gap list if the gap closed or shrank.
 - Grade by behaviour against `plan/illustrator/`, not by whether a menu item exists. Scores are self-assessed, so err low.
 - Keep the README's Status section in step with the ROADMAP headline.
