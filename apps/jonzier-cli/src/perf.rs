@@ -5,11 +5,11 @@
 
 use std::time::Instant;
 
-use serde_json::json;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, Document, Node, hit};
 use jonzier_geom::{Affine, Point, Rect, shapes};
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::json;
 
 /// Deterministic xorshift in 0..1.
 struct Rng(u64);
