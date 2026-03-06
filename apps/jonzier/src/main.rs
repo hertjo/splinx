@@ -16,7 +16,7 @@ mod window;
 
 use jonzier_engine::Session;
 use jonzier_engine::cmd::fileio;
-use jonzier_ui_egui::{FilePick, Services, JonzierApp};
+use jonzier_ui_egui::{FilePick, JonzierApp, Services};
 
 struct App(JonzierApp, #[cfg(target_os = "macos")] Option<native_menu::NativeMenu>);
 
