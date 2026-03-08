@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use kurbo::ParamCurve;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, Document, Justify, Node, NodeKind, TextObject, Unit};
 use jonzier_geom::{Affine, FillRule, Point, Rect, shapes};
+use kurbo::ParamCurve;
 
 use super::*;
 
