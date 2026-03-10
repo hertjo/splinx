@@ -10,8 +10,8 @@
 
 use std::f64::consts::PI;
 
-use kurbo::{BezPath, ParamCurve, PathEl, PathSeg, Point, Vec2};
 use jonzier_doc::{LineCap, LineJoin, StrokeLayer, WidthProfile};
+use kurbo::{BezPath, ParamCurve, PathEl, PathSeg, Point, Vec2};
 
 use super::{kink, segments, subpaths, unit};
 

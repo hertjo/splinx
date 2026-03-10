@@ -13,11 +13,11 @@
 //! fill them ([`gradient_slices`]); Outline Stroke turns the strip into a gradient mesh
 //! ([`gradient_meshes`]).
 
-use kurbo::{BezPath, Point, Shape, Vec2};
 use jonzier_doc::color::{Gradient, GradientGeom, GradientPaint, Paint};
 use jonzier_doc::live::{H_DOWN, H_LEFT, H_RIGHT, H_UP, lerp_color};
 use jonzier_doc::{GradientMesh, LineJoin, MeshPoint, StrokeAlign, StrokeGradientMode, StrokeLayer};
 use jonzier_geom::FillRule;
+use kurbo::{BezPath, Point, Shape, Vec2};
 
 use super::width::{flatten, left, length, split_at};
 use super::{aligned_width, cap_extent, is_closed, segments, subpaths, unit};
