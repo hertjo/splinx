@@ -1,9 +1,9 @@
 //! Convert to Shape, Round Corners and Scribble.
 
-use serde_json::Value;
 use jonzier_geom::kurbo;
 use jonzier_geom::shapes::{self, KAPPA};
 use jonzier_geom::{Affine, Anchor, PathData, Point, Rect, SubPath};
+use serde_json::Value;
 
 use crate::util::*;
 

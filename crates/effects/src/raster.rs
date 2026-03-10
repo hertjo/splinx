@@ -1,8 +1,8 @@
 //! Raster (painted) effects: descriptions for the renderer.
 
-use serde_json::Value;
 use jonzier_doc::Effect;
 use jonzier_doc::color::{BlendMode, Color};
+use serde_json::Value;
 
 use crate::merged_params;
 use crate::util::*;
