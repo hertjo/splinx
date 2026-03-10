@@ -1,6 +1,6 @@
-use kurbo::{BezPath, PathEl, Point, Rect, Shape, Vec2};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{ArrowAlign, Arrowhead, Dash, LineCap, StrokeLayer, WidthProfile};
+use kurbo::{BezPath, PathEl, Point, Rect, Shape, Vec2};
 
 use super::*;
 

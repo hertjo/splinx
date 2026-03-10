@@ -1,8 +1,8 @@
 //! Dashes fitted to corners and path ends, and variable-width strokes with dashes and joins.
 
-use kurbo::{BezPath, ParamCurveArclen, PathEl, Point, Rect, Shape};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Dash, LineCap, LineJoin, StrokeLayer, WidthProfile};
+use kurbo::{BezPath, ParamCurveArclen, PathEl, Point, Rect, Shape};
 
 use super::*;
 
