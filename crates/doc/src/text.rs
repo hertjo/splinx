@@ -1,8 +1,8 @@
 //! Text objects (model only; layout and glyph outlines live in `jonzier-text`).
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::{Color, Paint};
 use jonzier_geom::{Affine, PathData, Point, Rect, Vec2};
+use serde::{Deserialize, Serialize};
 
 use crate::appearance::{Appearance, AppearanceItem, Dash, FillLayer, LineCap, LineJoin, StrokeLayer};
 
