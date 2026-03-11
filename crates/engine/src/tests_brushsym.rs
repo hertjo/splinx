@@ -1,9 +1,9 @@
 //! Brushes and symbols: commands, tools, rendering and persistence.
 
-use serde_json::{Value, json};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::Rect;
 use jonzier_tools::{Mods, PointerEvent, PointerKind};
+use serde_json::{Value, json};
 
 use super::*;
 

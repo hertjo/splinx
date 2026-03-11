@@ -1,10 +1,10 @@
 //! Live blends, envelopes and gradient meshes, driven through `Session::execute`.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::live::{self, BlendOrientation, BlendSpacing, EnvelopeKind};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::{Point, Rect};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -589,8 +589,7 @@ fn mesh_hit_test_inside() {
     sel(&mut s, &[a]);
     s.execute("object.mesh.create", &json!({"rows": 2, "cols": 2})).unwrap();
     let d = &s.doc().unwrap().doc;
-    let h =
-        jonzier_doc::hit::hit_test(d, Point::new(50.0, 30.0), jonzier_doc::hit::HitOptions { tol: 1.0, outline: false, path_only: false });
+    let h = jonzier_doc::hit::hit_test(d, Point::new(50.0, 30.0), jonzier_doc::hit::HitOptions { tol: 1.0, outline: false, path_only: false });
     assert_eq!(h.map(|h| h.leaf), Some(a));
 }
 

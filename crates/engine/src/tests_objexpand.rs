@@ -2,10 +2,10 @@
 //! concentric ellipses or a gradient mesh inside a clip group, freeform gradients into a mesh, and
 //! Create Gradient Mesh taking a gradient fill's colours.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::Rect;
+use serde_json::{Value, json};
 
 use super::*;
 

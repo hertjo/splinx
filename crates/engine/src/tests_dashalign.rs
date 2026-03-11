@@ -1,9 +1,9 @@
 //! Dashes fitted to corners and path ends from `stroke.set` (`alignDashes`, `dashOffset`), and
 //! Outline Stroke of fitted dashes.
 
+use jonzier_doc::Dash;
 use kurbo::Shape;
 use serde_json::json;
-use jonzier_doc::Dash;
 
 use super::tests_outlinestroke::{outline, path_of};
 use super::*;

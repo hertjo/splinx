@@ -1,8 +1,8 @@
 //! `appearance` on create commands: the new object's paint, stroke and opacity in the same call, one undo step.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{LineCap, Node};
+use serde_json::{Value, json};
 
 use super::*;
 
