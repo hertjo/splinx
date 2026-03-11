@@ -26,9 +26,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
+use jonzier_doc::Document;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use jonzier_doc::Document;
 
 use super::fileio::{self, SAVE_FORMATS, SaveJob, SaveMode, SavePlan};
 use super::*;

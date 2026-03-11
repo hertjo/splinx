@@ -1,10 +1,10 @@
 //! The Swatches panel: new, delete and duplicate swatches, colour groups and sorting.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint, Swatch, SwatchGroup, tint_percent};
 use jonzier_doc::pattern::pattern_paint;
 use jonzier_doc::swatches::{LinkFn, color_name, node_colors};
 use jonzier_doc::{Document, NodeId};
+use serde_json::{Value, json};
 
 use super::paint::paint_from;
 use super::*;

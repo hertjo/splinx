@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Write;
 use std::path::Path;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeKind};
+use serde_json::{Value, json};
 
 use super::fileio::{create_dir, write_file};
 use super::*;

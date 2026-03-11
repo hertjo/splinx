@@ -1,8 +1,8 @@
 //! Commands the panels need beyond the core set: artboard reorder/duplicate and the advanced
 //! Character/Paragraph attributes.
 
-use serde_json::{Value, json};
 use jonzier_doc::NodeKind;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::EngineError;

@@ -3,10 +3,10 @@
 //! (`print.tiling`), and where the tool put them ([`jonzier_pdf::TileOrigin`], saved with
 //! the print settings).
 
-use serde_json::{Value, json};
 use jonzier_doc::Document;
 use jonzier_geom::Point;
 use jonzier_pdf::{TileOrigin, TilingPage};
+use serde_json::{Value, json};
 
 use super::fileio::pdf::pdf_error;
 use super::print::{settings, to_json};
