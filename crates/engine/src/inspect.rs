@@ -1,7 +1,7 @@
 //! Agent-friendly document summaries and view-models for panels.
 
-use serde_json::{Value, json};
 use jonzier_doc::{ArrowAlign, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, WidthProfile};
+use serde_json::{Value, json};
 
 use crate::Session;
 
