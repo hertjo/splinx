@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use kurbo::{ParamCurve, ParamCurveNearest};
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
 use jonzier_geom::hit::fill_contains;
 use jonzier_geom::{Anchor, AnchorKind, BezPath, FillRule, PathData, Point, Rect, SubPath, Vec2};
 use jonzier_pathops as po;
 use jonzier_pathops::{BoolOp, Cap, Join, SimplifyOptions};
+use kurbo::{ParamCurve, ParamCurveNearest};
+use serde_json::{Value, json};
 
 use super::create::{add_look, add_node};
 use super::*;
