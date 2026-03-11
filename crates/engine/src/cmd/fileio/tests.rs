@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
-use serde_json::{Value, json};
 use jonzier_doc::NodeKind;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::cmd::parse_range;
@@ -23,8 +23,7 @@ fn b64(v: &Value) -> Vec<u8> {
 }
 
 fn open(s: &mut Session, name: &str, bytes: &[u8]) -> Value {
-    s.execute("document.open", &json!({"name": name, "dataBase64": jonzier_format::base64_encode(bytes)}))
-        .unwrap_or_else(|e| panic!("{name}: {e}"))
+    s.execute("document.open", &json!({"name": name, "dataBase64": jonzier_format::base64_encode(bytes)})).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
 /// A `w`×`h` image of one colour in `format`.
@@ -157,26 +156,7 @@ fn export_extensions_name_every_writable_format() {
     let exts = export_extensions();
     assert_eq!(
         exts,
-        [
-            "jonzier",
-            "svg",
-            "svgz",
-            "pdf",
-            "png",
-            "jpg",
-            "gif",
-            "webp",
-            "tif",
-            "bmp",
-            "jztemplate",
-            "txt",
-            "dxf",
-            "eps",
-            "emf",
-            "wmf",
-            "tga",
-            "psd"
-        ]
+        ["jonzier", "svg", "svgz", "pdf", "png", "jpg", "gif", "webp", "tif", "bmp", "jztemplate", "txt", "dxf", "eps", "emf", "wmf", "tga", "psd"]
     );
     for e in exts {
         assert!(format_for_name(&format!("x.{e}")).is_some_and(|f| f.write), "{e}");
@@ -191,25 +171,8 @@ fn formats_query_lists_readers_writers_and_options() {
     assert_eq!(
         ids("writable"),
         [
-            "jonzier",
-            "svg",
-            "svgz",
-            "pdf",
-            "png",
-            "jpg",
-            "gif",
-            "webp",
-            "tiff",
-            "bmp",
-            "template",
-            "png8",
-            "txt",
-            "dxf",
-            "eps",
-            "emf",
-            "wmf",
-            "tga",
-            "psd"
+            "jonzier", "svg", "svgz", "pdf", "png", "jpg", "gif", "webp", "tiff", "bmp", "template", "png8", "txt", "dxf", "eps", "emf", "wmf",
+            "tga", "psd"
         ]
     );
     assert!(ids("readable").contains(&"tiff".to_string()) && ids("readable").contains(&"ait".to_string()));
