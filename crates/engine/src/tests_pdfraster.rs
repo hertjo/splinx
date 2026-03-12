@@ -5,11 +5,11 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use serde_json::json;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, CharStyle, Document, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol, TextObject};
 use jonzier_geom::{Affine, Point, Rect, shapes};
 use jonzier_render::{Rendered, Renderer};
+use serde_json::json;
 
 use super::*;
 

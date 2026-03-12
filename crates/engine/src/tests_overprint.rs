@@ -1,10 +1,10 @@
 //! Overprint per fill and stroke (`object.setOverprint`, `attributes.info`), its preview, the
 //! legacy Overprint Black list, and Edit → Edit Colors → Overprint Black.
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeKind};
 use jonzier_geom::Affine;
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 

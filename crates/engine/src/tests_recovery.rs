@@ -67,7 +67,7 @@ fn recovery_save_writes_modified_documents_once() {
     assert_eq!(r["saved"].as_array().unwrap().len(), 1, "{r}");
     let area = s.recovery.own_area().unwrap().to_string();
     assert_eq!(r["saved"][0]["file"], format!("{area}/Untitled-1-1"));
-    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.json"), format!("{area}/Untitled-1-1.jonzier")]);
+    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.jonzier"), format!("{area}/Untitled-1-1.json")]);
     let doc = store.read(&format!("{area}/Untitled-1-1.jonzier")).unwrap();
     assert_eq!(jonzier_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
     // Unchanged since: nothing written again.
@@ -337,7 +337,7 @@ fn discard_deletes_copies_left_behind_only() {
     let r = s.execute("file.recovery.discard", &json!({})).unwrap();
     assert_eq!(r["discarded"], json!([format!("{crashed}/Untitled-1-1")]));
     let mine = s.recovery.own_area().unwrap();
-    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.json"), format!("{mine}/Untitled-1-1.jonzier")]);
+    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.jonzier"), format!("{mine}/Untitled-1-1.json")]);
 }
 
 #[test]

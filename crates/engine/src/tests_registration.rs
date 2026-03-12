@@ -1,13 +1,13 @@
 //! The built-in [Registration] swatch (every plate, PDF `/Separation /All`), Object → Create Trim
 //! Marks (Registration, every artboard, Japanese marks) and Effect → Crop Marks.
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_color::swatch::REGISTRATION;
 use jonzier_doc::{Document, Node};
 use jonzier_geom::Affine;
 use jonzier_render::proof::ProofSetup;
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 use crate::tests_colormgmt::GLOBAL;
@@ -103,11 +103,8 @@ fn pdf_writes_registration_as_separation_all() {
     let mut s = session();
     run(&mut s, "shape.rectangle", json!({"x": 30, "y": 30, "width": 40, "height": 40}));
     run(&mut s, "object.createTrimMarks", json!({}));
-    let bytes = jonzier_pdf::export(
-        &s.doc().unwrap().doc,
-        &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() },
-    )
-    .unwrap();
+    let bytes =
+        jonzier_pdf::export(&s.doc().unwrap().doc, &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() }).unwrap();
     let pdf = String::from_utf8_lossy(&bytes);
     assert!(pdf.contains("/Separation/All/DeviceCMYK"), "Registration prints on every plate");
 }
