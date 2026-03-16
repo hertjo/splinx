@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use serde_json::Value;
 use jonzier_doc::{Document, ImageBlob, ImageObject, LinkInfo, Node, NodeKind};
 use jonzier_format::{base64_decode, load, save};
 use jonzier_geom::Affine;
+use serde_json::Value;
 
 fn image(d: &mut Document, key: &str, link: Option<LinkInfo>) {
     let (id, layer) = (d.alloc_id(), d.layers[0].id);
