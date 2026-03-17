@@ -6,8 +6,8 @@
 //! the same [`Live`] catalogues, so `completion/complete` can suggest real command ids, effect ids,
 //! swatch names and export formats instead of a fixed list that goes stale.
 
-use serde_json::{Value, json};
 use jonzier_engine::cmd::fileio::FORMATS;
+use serde_json::{Value, json};
 
 use crate::backend::Backend;
 
