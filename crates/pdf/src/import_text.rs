@@ -9,9 +9,9 @@
 
 use std::collections::HashMap;
 
-use kurbo::{Affine, BezPath, Point, Vec2};
 use jonzier_color::Paint;
 use jonzier_doc::{CharStyle, TextKind, TextObject, TextRun};
+use kurbo::{Affine, BezPath, Point, Vec2};
 
 /// One glyph's placement: its baseline origin, advance direction, size and horizontal scale.
 #[derive(Clone, Copy, Debug)]
