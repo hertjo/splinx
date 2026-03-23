@@ -31,9 +31,9 @@ use ink::Ink;
 
 pub use brush_fx::instance_art;
 pub use effects::stroke::width_outline;
+pub use jonzier_effects as effects;
 pub use live::expand_live;
 pub use pattern::render_pattern_swatch;
-pub use jonzier_effects as effects;
 pub use vello_cpu;
 
 /// Bounds of everything `n` paints, as the renderer culls it: its members, strokes, brush art and
