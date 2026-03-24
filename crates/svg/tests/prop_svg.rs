@@ -3,7 +3,6 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use proptest::prelude::*;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::Appearance;
 use jonzier_geom::{PathData, Rect, shapes};
@@ -12,6 +11,7 @@ use jonzier_testkit::fixtures::{self, DocBuilder, art_nodes};
 use jonzier_testkit::invariants::check_document;
 use jonzier_testkit::raster::{assert_similar, render_artboard};
 use jonzier_testkit::strategies::{arb_closed_shape, arb_ops, arb_path_data};
+use proptest::prelude::*;
 
 fn all_options() -> Vec<ExportOptions> {
     let mut v = vec![];

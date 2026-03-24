@@ -6,13 +6,13 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
-use skrifa::raw::TableProvider;
 use jonzier_color::{BlendMode, Color, Paint};
 use jonzier_doc::{Appearance, CharStyle, Document, Effect, Node, NodeKind, OpacityMask, Symbol, TextObject, TextRun};
 use jonzier_geom::{Affine, Point, Rect, shapes};
 use jonzier_svg::{Encoding, ExportOptions, Profile, Styling, compress_bytes, editing, export_full, import, text_of};
 use jonzier_testkit::format::base64_decode;
+use serde_json::json;
+use skrifa::raw::TableProvider;
 
 fn add(d: &mut Document, mut n: Node) {
     n.id = d.alloc_id();
