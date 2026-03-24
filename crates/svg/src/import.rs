@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::Arc;
 
-use usvg::roxmltree;
 use jonzier_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
 use jonzier_doc::{
     Appearance, AppearanceItem, Dash, Document, FillLayer, ImageBlob, ImageObject, LayerColor, LineCap, LineJoin, Node, NodeKind, PatternDef,
     StrokeLayer, Unit,
 };
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2, shapes};
+use usvg::roxmltree;
 
 use crate::export::Reuse;
 use crate::{ImportOptions, SvgError, fnv1a};
