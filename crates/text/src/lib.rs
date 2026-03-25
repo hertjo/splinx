@@ -25,9 +25,9 @@ pub mod thread;
 pub use extra_fonts::{EXTRA_FONTS, ExtraFont};
 pub use features::OtFeatures;
 pub use fontdb::{FALLBACK_FAMILY, FontClass, FontDb, FontFace, FontMatch, FontTraits, style_weight, system_font_dirs};
+pub use jonzier_doc::TextObject;
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 pub use layout::{layout, layout_with};
-pub use jonzier_doc::TextObject;
 
 pub use jonzier_doc::FirstBaseline;
 
