@@ -5,8 +5,8 @@
 //! While dragging, ↑/↓ change the spiral's segments, the grid rows or the concentric dividers; ←/→
 //! change grid columns / radial dividers.
 
-use serde_json::{Value, json};
 use jonzier_geom::{Point, Rect, Vec2};
+use serde_json::{Value, json};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
