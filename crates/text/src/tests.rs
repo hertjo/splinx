@@ -1,7 +1,7 @@
 use super::*;
-use kurbo::{Affine, Shape};
 use jonzier_doc::{CharStyle, Justify, TextKind, TextRun};
 use jonzier_geom::PathData;
+use kurbo::{Affine, Shape};
 
 /// The bundled fonts only: what these tests measure doesn't change with the fonts installed.
 fn db() -> &'static FontDb {
