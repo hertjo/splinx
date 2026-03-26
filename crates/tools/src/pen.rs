@@ -11,9 +11,9 @@
 //! (Shift held or General → Disable Auto Add/Delete starts a new path instead). On a selected
 //! blend's spine a click adds a point (on a point no key object sits on: deletes it).
 
-use serde_json::json;
 use jonzier_doc::{NodeId, NodeKind};
 use jonzier_geom::{BezPath, Point};
+use serde_json::json;
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -439,12 +439,8 @@ mod tests {
             std::sync::Arc::new(jonzier_doc::Node::path(id, r, jonzier_doc::Appearance::default_art()))
         };
         let (g, k1, k2) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
-        d.insert(
-            Some(l),
-            1,
-            jonzier_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() }),
-        )
-        .unwrap();
+        d.insert(Some(l), 1, jonzier_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() }))
+            .unwrap();
         let mut s = Selection::default();
         s.set([g]);
         let p = paint();

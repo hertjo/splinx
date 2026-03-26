@@ -10,10 +10,10 @@
 //!   point last clicked → `object.mesh.movePoint` previews ([`MeshEdit`]); Alt-click a mesh point →
 //!   `object.mesh.deletePoint`.
 
-use serde_json::json;
 use jonzier_color::Paint;
 use jonzier_doc::{NodeId, NodeKind};
 use jonzier_geom::Point;
+use serde_json::json;
 
 use crate::meshedit::{MeshEdit, grid_of};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};

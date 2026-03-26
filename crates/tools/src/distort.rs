@@ -175,8 +175,7 @@ mod tests {
     #[test]
     fn warp_pins_and_maps_gradients_once() {
         let grad = Paint::Gradient(Box::new(GradientPaint::new(Gradient::default())));
-        let mut n =
-            Node::path(jonzier_doc::NodeId(1), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::basic(grad, Paint::None, 0.0));
+        let mut n = Node::path(jonzier_doc::NodeId(1), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::basic(grad, Paint::None, 0.0));
         warp_node_with(&mut n, &|p| Point::new(p.x * 2.0, p.y + 1.0));
         let Paint::Gradient(g) = n.appearance.fill_paint() else { panic!() };
         let geom = g.geom.expect("pinned before the warp");

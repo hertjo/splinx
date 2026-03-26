@@ -12,10 +12,10 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use jonzier_geom::{BezPath, FillRule, PathData, Point, Rect, Shape as _};
 use jonzier_pathops as po;
+use serde_json::{Value, json};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, json_ids};
 
