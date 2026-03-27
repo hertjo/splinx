@@ -3,8 +3,8 @@
 use std::borrow::Cow;
 
 use egui::{CornerRadius, Sense, Stroke, StrokeKind, Ui, vec2};
-use serde_json::json;
 use jonzier_doc::NodeKind;
+use serde_json::json;
 
 use crate::panels::stroke as stroke_panel;
 use crate::state::{ZOOM_STOPS, zoom_label};
@@ -652,8 +652,8 @@ pub fn hint_bar(app: &mut JonzierApp, ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     #[test]
     fn hints_name_keys_as_the_menus_do() {

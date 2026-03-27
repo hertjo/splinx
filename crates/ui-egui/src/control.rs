@@ -25,8 +25,8 @@
 
 use std::sync::mpsc::Sender;
 
-use serde_json::{Value, json};
 use jonzier_tools::{Mods, PointerEvent, PointerKind};
+use serde_json::{Value, json};
 
 use crate::JonzierApp;
 use crate::canvas::Xf;
@@ -399,8 +399,8 @@ pub fn save_screenshot(app: &mut JonzierApp, image: &egui::ColorImage, path: Opt
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
     use jonzier_engine::Session;
+    use serde_json::{Value, json};
 
     use super::{ControlRequest, Outcome, handle};
     use crate::JonzierApp;
