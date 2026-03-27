@@ -9,8 +9,8 @@
 //! objects (never to the dragged artboard or the art moving with it); the artboard's own bleed edges
 //! snap too.
 
-use serde_json::{Value, json};
 use jonzier_geom::{Point, Rect, Vec2};
+use serde_json::{Value, json};
 
 use super::{BLUE, polygon, rect_corners};
 use crate::bbox::{Handle, hit_handle, move_delta, scale_for_drag};
