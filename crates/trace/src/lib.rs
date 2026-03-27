@@ -27,8 +27,8 @@ mod fit;
 mod mosaic;
 mod quantize;
 
-use serde::{Deserialize, Serialize};
 use jonzier_geom::PathData;
+use serde::{Deserialize, Serialize};
 
 pub use contour::{Component, Loop, trace_mask};
 pub use mosaic::mosaic;
