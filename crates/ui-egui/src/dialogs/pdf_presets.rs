@@ -6,9 +6,9 @@
 //!
 //! Field: `selected` (a preset's name).
 
-use serde_json::{Value, json};
 use jonzier_engine::cmd::fileio::pdf;
 use jonzier_engine::cmd::pdfcmds::PRESET_FORMAT;
+use serde_json::{Value, json};
 
 use super::DialogSpec;
 use super::save_pdf::{open_preset, option_label, option_rows, section_of};
@@ -270,10 +270,7 @@ mod tests {
         assert_eq!(saved.compatibility.id(), "1.5");
         assert_eq!(
             saved,
-            &jonzier_pdf::PdfSettings {
-                compatibility: saved.compatibility,
-                ..jonzier_pdf::builtin_preset("High Quality Print").unwrap().settings
-            }
+            &jonzier_pdf::PdfSettings { compatibility: saved.compatibility, ..jonzier_pdf::builtin_preset("High Quality Print").unwrap().settings }
         );
         // A built-in name is refused and the row stays.
         app.ui.dialog.as_mut().unwrap().fields.insert("__savePresetAs".into(), json!("Press Quality"));
