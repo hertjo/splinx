@@ -95,8 +95,8 @@ pub fn confirm(app: &mut JonzierApp) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
     use jonzier_engine::Session;
+    use std::sync::{Arc, Mutex};
 
     /// An app whose Save As picks `out.jonzier` and records written paths.
     fn app() -> (JonzierApp, Arc<Mutex<Vec<String>>>) {

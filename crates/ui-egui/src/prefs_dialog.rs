@@ -4,9 +4,9 @@
 //! through `prefs.set`. Also: persistence of engine prefs inside `UiState` and the per-frame
 //! application of the UI-side preferences (brightness, canvas colour, UI scaling, render threads).
 
-use serde_json::{Map, Value, json};
 use jonzier_engine::Prefs;
 use jonzier_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, PREF_SPECS, PrefKind};
+use serde_json::{Map, Value, json};
 
 use crate::state::Dialog;
 use crate::theme::{self, Brightness, Tokens};

@@ -260,8 +260,8 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use super::*;
     use crate::toolbar::tests::{wheel, widget_rects};

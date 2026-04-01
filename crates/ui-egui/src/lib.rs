@@ -123,9 +123,9 @@ mod tests_widthtool;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
 use jonzier_engine::cmd::fileio;
 use jonzier_engine::{Session, ViewInfo};
+use serde_json::{Value, json};
 
 pub use control::{ControlRequest, ControlResponse};
 pub use state::{UiState, View};

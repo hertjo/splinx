@@ -5,9 +5,9 @@
 //! PostScript file (`format: "postscript"`, or a `.ps` path) is always saved. `print.printers`
 //! lists the printers.
 
+use jonzier_engine::cmd::fileio;
 use serde::Serialize;
 use serde_json::{Value, json};
-use jonzier_engine::cmd::fileio;
 
 use crate::{JonzierApp, io};
 
