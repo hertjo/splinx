@@ -1,8 +1,8 @@
 //! Paragraph panel: seven alignment buttons, indents, space before/after and Hyphenate.
 
 use egui::{Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_doc::Justify;
+use serde_json::{Value, json};
 
 use super::character::text_style;
 use super::{pstate, set_pstate};

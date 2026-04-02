@@ -6,9 +6,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use egui::{Color32, Sense, Ui, vec2};
-use serde_json::json;
 use jonzier_geom::{Affine, BezPath, PathEl};
 use jonzier_text::FontDb;
+use serde_json::json;
 
 use super::{pstate, set_pstate};
 use crate::JonzierApp;

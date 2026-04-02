@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 
 use egui::{Color32, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use serde_json::json;
 use jonzier_geom::{Point, Rect as DRect};
+use serde_json::json;
 
 use super::{pstate, set_pstate};
 use crate::JonzierApp;

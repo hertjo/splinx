@@ -3,9 +3,9 @@
 //! Artboard tool is in use it shows and edits the active artboard's X/Y/W/H instead.
 
 use egui::Ui;
-use serde_json::json;
 use jonzier_doc::NodeKind;
 use jonzier_geom::Rect;
+use serde_json::json;
 
 use super::{first_selected, pstate, set_pstate};
 use crate::theme::Tokens;
