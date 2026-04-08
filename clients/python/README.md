@@ -42,6 +42,23 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`; `legend`; `cmap` |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 
+## Checking a layout without looking at it
+
+`jz.check(scale=1.0, min_pt=4.5, lines=True)` (inside a draw function), `single(..., check=True)` and
+`frames(..., check=True)` report layout problems as short text, from what the drawing calls recorded:
+
+```
+check legend_bug: 4 issues
+  overlap: text 'I$^2$SB' and 'conditional diffusion (Pale…' overlap by 4.5 pt (figs.py:42; figs.py:42)
+  ...
+  tiny: 7 labels are below 4.5 pt as shown, smallest 3.4 pt: 'I$^2$SB' (figs.py:42)
+```
+
+`overlap` (labels on labels), `off-canvas` (a label or image past an edge), `crossed` (a line or curve through a
+label), `tiny` (labels below `min_pt` at the shown size `scale`, e.g. `0.6` for a figure shown at 60 %) and `empty`.
+Every message names the script lines that drew the items. For animations each distinct issue is printed once with
+the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale": 0.6}`.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Tests
