@@ -16,25 +16,32 @@ hasn't been sent yet without another call.
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
+import json
 import multiprocessing as mp
 import os
+import subprocess
+import tempfile
 import time
 from contextlib import contextmanager
 
 import numpy as np
 
 from . import check as _check
-from .client import Pending, Session, _origin
+from .client import JonzierError, Pending, Session, _origin, find_cli
 from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check",
+    "check", "sheet", "QUIET", "INCREMENTAL",
 ]
 
 OUT = "figs"
+QUIET = False  # True: no "wrote …" lines (layout reports still print)
+INCREMENTAL = True  # skip frames whose drawing calls haven't changed since their PDF was written
+_STATS = {"drawn": 0, "skipped": 0}
 INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
 SEQ = [(0, "#FFFFFF"), (0.35, "#F6D58A"), (0.7, "#E07B2E"), (1, "#7A2E00")]
 DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#B94700")]
@@ -59,22 +66,79 @@ def use(s: Session):
 
 
 # ---------------------------------------------------------------- documents
+_ENGINE_STAMP = None
+
+
+def _engine_stamp() -> str:
+    """Changes when the package or the engine binary does, so cached frames are redrawn after an upgrade."""
+    global _ENGINE_STAMP
+    if _ENGINE_STAMP is None:
+        from . import __version__
+        try:
+            cli = find_cli()
+            _ENGINE_STAMP = f"{__version__}|{os.path.getmtime(cli)}"
+        except (OSError, FileNotFoundError):
+            _ENGINE_STAMP = __version__
+    return _ENGINE_STAMP
+
+
+def _key(W, H, queue) -> str:
+    calls = [p.params for p in queue]
+    blob = json.dumps([_engine_stamp(), W, H, calls], sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha1(blob.encode()).hexdigest()
+
+
+def _stamp_path(folder: str, name: str) -> str:
+    return os.path.join(folder, ".jonzier", f"{name}.sha1")
+
+
 @contextmanager
-def doc(name: str, W: float, H: float, out: str | None = None):
-    """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`)."""
+def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None):
+    """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`).
+
+    The engine document is created only when something is sent. With ``incremental`` (default
+    :data:`INCREMENTAL`), a frame whose drawing calls hash the same as when its PDF was last written is not sent
+    at all (frames that place images or read results back are always drawn).
+    """
     s = session()
     _check.begin(W, H)
-    r = s.ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")
+    folder = out or OUT
+    path = os.path.join(folder, f"{name}.pdf")
+    state = {"index": None}
+
+    def create():
+        r = s._send("engine.execute", {"command": "file.new", "params": {
+            "name": name, "width": W, "height": H, "units": "Points", "backgroundContents": "transparent"}})
+        if not r.get("ok"):
+            raise JonzierError(f"file.new {name} failed: {r.get('error')}")
+        state["index"] = r["result"]["index"]
+
+    s.prelude = create
     try:
         yield
-        data = s.ex("document.export", format="pdf")
-        folder = out or OUT
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, f"{name}.pdf"), "wb") as fh:
-            fh.write(base64.b64decode(data["dataBase64"]))
+        inc = INCREMENTAL if incremental is None else incremental
+        key = _key(W, H, s._queue) if inc and state["index"] is None else None
+        stamp = _stamp_path(folder, name)
+        if key and os.path.exists(path) and os.path.exists(stamp) and open(stamp).read() == key:
+            s._queue.clear()
+            _STATS["skipped"] += 1
+        else:
+            s._run_prelude()
+            s.flush()
+            data = s.ex("document.export", format="pdf")
+            os.makedirs(folder, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(base64.b64decode(data["dataBase64"]))
+            if key:
+                os.makedirs(os.path.dirname(stamp), exist_ok=True)
+                with open(stamp, "w") as fh:
+                    fh.write(key)
+            _STATS["drawn"] += 1
     finally:
+        s.prelude = None
         s._queue.clear()
-        s.ex("file.close", index=r["index"])
+        if state["index"] is not None:
+            s.ex("file.close", index=state["index"])
 
 
 def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]:
@@ -120,11 +184,14 @@ def single(name: str, W: float, H: float, draw, out: str | None = None, check=Fa
     t = time.time()
     opts = _check_opts(check)
     issues = {}
+    before = dict(_STATS)
     with doc(name, W, H, out):
         draw()
         if opts is not None:
             issues[None] = _check.report(**opts)
-    print(f"wrote {name} ({time.time() - t:.1f}s)", flush=True)
+    if not QUIET:
+        same = _STATS["skipped"] > before["skipped"]
+        print(f"wrote {name} ({'unchanged' if same else f'{time.time() - t:.1f}s'})", flush=True)
     if opts is not None:
         _print_issues(name, issues)
     return issues.get(None)
@@ -146,12 +213,13 @@ def _frames_worker(ks):
 def _frames_inline(ks):
     name, W, H, draw, out, opts = _JOB
     issues = {}
+    before = dict(_STATS)
     for k in ks:
         with doc(f"{name}-{k}", W, H, out):
             draw(k)
             if opts is not None:
                 issues[k] = _check.report(**opts)
-    return issues
+    return issues, _STATS["drawn"] - before["drawn"], _STATS["skipped"] - before["skipped"]
 
 
 def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, workers: int = 1, check=False):
@@ -166,23 +234,79 @@ def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, 
     opts = _check_opts(check)
     _JOB = (name, W, H, draw, out, opts)
     issues: dict = {}
+    drawn = skipped = 0
     try:
         if workers <= 1 or n <= 1:
-            issues = _frames_worker(range(1, n + 1)) if _S is None else _frames_inline(range(1, n + 1))
+            issues, drawn, skipped = _frames_worker(range(1, n + 1)) if _S is None else _frames_inline(range(1, n + 1))
         else:
             workers = min(workers, n)
             chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
             ctx = mp.get_context("fork")
             with ctx.Pool(workers) as pool:
-                for part in pool.map(_frames_worker, chunks):
+                for part, d, sk in pool.map(_frames_worker, chunks):
                     issues.update(part)
+                    drawn += d
+                    skipped += sk
     finally:
         _JOB = None
-    print(f"wrote {name}: {n} frames ({time.time() - t:.1f}s{f', {workers} workers' if workers > 1 else ''})", flush=True)
+    if not QUIET:
+        parts = [f"{drawn} drawn"] + ([f"{skipped} unchanged"] if skipped else [])
+        parts += [f"{time.time() - t:.1f}s"] + ([f"{workers} workers"] if workers > 1 else [])
+        print(f"wrote {name}: {n} frames ({', '.join(parts)})", flush=True)
     if opts is not None:
         _print_issues(name, issues)
         return issues
     return None
+
+
+# ---------------------------------------------------------------- contact sheets
+def sheet(name: str, frames=None, out: str | None = None, dpi: int = 60, cols: int | None = None, path: str | None = None) -> str:
+    """One small PNG of chosen frames of ``<out>/<name>-k.pdf`` (or ``<name>.pdf``), each tile labelled with its
+    frame number: a cheap way to look at an animation. ``frames``: frame numbers (negative counts from the end;
+    default first, middle, last). Returns the PNG's path (default ``<out>/<name>-sheet.png``)."""
+    from PIL import Image, ImageDraw
+
+    folder = out or OUT
+    have = {}
+    for f in os.listdir(folder):
+        if f.startswith(name + "-") and f.endswith(".pdf") and f[len(name) + 1:-4].isdigit():
+            have[int(f[len(name) + 1:-4])] = os.path.join(folder, f)
+    if not have and os.path.exists(os.path.join(folder, f"{name}.pdf")):
+        have = {1: os.path.join(folder, f"{name}.pdf")}
+    if not have:
+        raise FileNotFoundError(f"no {name}-*.pdf or {name}.pdf in {folder}")
+    ks = sorted(have)
+    if frames is None:
+        frames = [ks[0], ks[len(ks) // 2], ks[-1]]
+    pick = []
+    for k in frames:
+        k = ks[k] if k < 0 else k
+        if k in have and k not in pick:
+            pick.append(k)
+    tiles = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in pick:
+            stem = os.path.join(tmp, str(k))
+            try:
+                subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", have[k], stem], check=True, capture_output=True)
+            except FileNotFoundError:
+                raise RuntimeError("sheet() needs pdftoppm (poppler)") from None
+            art = Image.open(stem + ".png").convert("RGB")
+            im = Image.new("RGB", (art.width, art.height + 14), (238, 238, 238))
+            im.paste(art, (0, 14))
+            ImageDraw.Draw(im).text((4, 1), f"frame {k}", fill=(150, 0, 0))
+            tiles.append(im)
+    cols = cols or min(len(tiles), 3)
+    rows = (len(tiles) + cols - 1) // cols
+    tw, th = max(t.width for t in tiles), max(t.height for t in tiles)
+    canvas = Image.new("RGB", (cols * tw + (cols - 1) * 4, rows * th + (rows - 1) * 4), (255, 255, 255))
+    for i, t in enumerate(tiles):
+        canvas.paste(t, ((i % cols) * (tw + 4), (i // cols) * (th + 4)))
+    path = path or os.path.join(folder, f"{name}-sheet.png")
+    canvas.save(path)
+    if not QUIET:
+        print(f"sheet {name}: frames {', '.join(map(str, pick))} -> {path}", flush=True)
+    return path
 
 
 # ---------------------------------------------------------------- appearance
