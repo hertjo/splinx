@@ -1,0 +1,69 @@
+"""The drawing API on one screen, for people and for agents (``jz.help()``)."""
+from __future__ import annotations
+
+import inspect
+
+SHEET = r"""jonzier.draw as jz: figures as vector PDFs (units: pt, origin top-left, y down)
+
+DOCUMENTS
+  jz.OUT = "figs"                         output folder
+  jz.single(name, W, H, draw, check=False)            draw() → OUT/name.pdf
+  jz.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
+  with jz.doc(name, W, H): ...            the same by hand
+  jz.INCREMENTAL = True                   unchanged frames are skipped (images / read-backs always redraw)
+  jz.QUIET = False                        one "wrote …" line per call
+
+LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0..100)
+  jz.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow
+  with jz.style(stroke="#0500b5", width=2): ...
+  jz.opacity(handle, pct)                 free while the shape is queued
+
+SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
+  jz.poly(P, closed=False)   jz.multi([P1, P2, …])   jz.circle(x, y, r)   jz.rect(x, y, w, h, radius=0)
+  jz.dots(P, r=1.6, col)     jz.arrow(a, b, col, w=0.9, head=4.5)       jz.image(rgb_uint8, x, y, w, h)
+
+TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
+  jz.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
+  jz.texw(s, size) → width          jonzier.tex.set_preamble(r"\documentclass…\begin{document}")
+
+PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
+  P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
+  P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
+  P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
+  jz.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11)
+  jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
+  jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
+
+LOOKING WITHOUT RENDERING
+  jz.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
+  jz.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
+
+HELP
+  jz.help() this sheet; jz.help(obj) one signature and docstring, e.g. jz.help(jz.Plot.heat)
+
+ENGINE
+  jz.session() → Session (headless jonzier-cli serve; one per process)   jz.use(Session.connect(7980))
+  s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
+
+GOTCHAS
+  P.heat(arr): arr[0] is the BOTTOM row (y up); don't flip it yourself.
+  legend() stacks items DOWNWARD by gap; gap=0 puts them all on one spot (jz.check reports it).
+  tex() places the baseline at y, not the top; texw() measures before placing.
+  A failing call raises JonzierError naming the command and your script line; LaTeX errors raise LatexError.
+  workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.
+"""
+
+
+def help(obj=None) -> str:  # noqa: A001 - jz.help, not the builtin
+    """Print the API sheet, or one object's signature and docstring; return the text."""
+    if obj is None:
+        text = SHEET
+    else:
+        try:
+            sig = str(inspect.signature(obj))
+        except (TypeError, ValueError):
+            sig = ""
+        name = getattr(obj, "__qualname__", getattr(obj, "__name__", repr(obj)))
+        text = f"{name}{sig}\n{inspect.getdoc(obj) or '(no docstring)'}\n"
+    print(text, end="")
+    return text
