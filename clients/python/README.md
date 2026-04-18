@@ -70,6 +70,14 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 - **Quiet output**: one line per call (`wrote anim: 72 frames (1 drawn, 71 unchanged, 0.8s, 4 workers)`);
   `jz.QUIET = True` silences it.
 
+## Help on one screen, and LaTeX that fails clearly
+
+- `jz.help()` prints the whole drawing API, its conventions and its gotchas in under 50 lines (about 800 tokens,
+  against ~7000 for reading `draw.py`); `jz.help(obj)` prints one signature and docstring. A test keeps the sheet
+  in step with `draw.__all__`.
+- Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
+  typeset raises `LatexError: LaTeX can't typeset '$x^{2$': Missing } inserted` instead of a page of log.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Tests
