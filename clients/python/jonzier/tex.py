@@ -13,7 +13,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-__all__ = ["render", "set_preamble", "xform", "NUM"]
+__all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM"]
 
 CACHE = Path(os.environ.get("JONZIER_TEX_CACHE", Path.home() / ".cache" / "jonzier" / "tex"))
 PREAMBLE = r"""\documentclass[border=0pt]{standalone}
@@ -25,6 +25,35 @@ PREAMBLE = r"""\documentclass[border=0pt]{standalone}
 NS = {"svg": "http://www.w3.org/2000/svg", "xlink": "http://www.w3.org/1999/xlink"}
 NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 _MEMO: dict[tuple, dict] = {}
+
+
+class LatexError(ValueError):
+    """A label LaTeX couldn't typeset: the label and the first error line of the log."""
+
+
+def escape(tex: str) -> str:
+    """Escape the characters that silently break a one-line label: ``%`` (starts a comment, cutting the rest of
+    the label off) and ``#`` (a macro parameter), unless already escaped. ``&`` is left alone: it's valid in
+    ``array``/``aligned``."""
+    out = []
+    for i, ch in enumerate(tex):
+        if ch in "%#" and (i == 0 or tex[i - 1] != "\\"):
+            out.append("\\" + ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _first_error(log: str) -> str:
+    """The `! …` line of a TeX log, with the next line for context, else the last non-empty line."""
+    lines = [l.rstrip() for l in log.splitlines()]
+    for i, l in enumerate(lines):
+        if l.startswith("!") or "error:" in l:
+            msg = re.sub(r"^\S+\.tex:\d+:\s*", "", l.lstrip("! ").replace("error: ", ""))
+            nxt = next((x.strip() for x in lines[i + 1:i + 3] if x.strip().startswith("l.")), "")
+            return f"{msg}{f' ({nxt})' if nxt else ''}"
+    tail = [l for l in lines if l.strip()]
+    return tail[-1] if tail else "unknown error"
 
 
 def set_preamble(preamble: str):
@@ -43,7 +72,8 @@ def _svg(tex: str, size: float) -> Path:
         src.write_text(PREAMBLE + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n{tex}\n\\end{{document}}\n")
         r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
         if r.returncode:
-            raise RuntimeError(f"LaTeX failed for {tex!r}:\n{r.stderr[-1500:]}")
+            src.unlink(missing_ok=True)
+            raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
         subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(svg)], check=True)
     return svg
 
@@ -72,6 +102,7 @@ def _color(s):
 
 
 def render(tex: str, size: float = 10.0) -> dict:
+    tex = escape(tex)
     key = (PREAMBLE, size, tex)
     if key in _MEMO:
         return _MEMO[key]
