@@ -30,19 +30,28 @@ import numpy as np
 
 from . import check as _check
 from .help import help  # noqa: A004 - jz.help()
+from .palette import Palette
 from .client import JonzierError, Pending, Session, _origin, find_cli
 from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette",
 ]
 
 OUT = "figs"
 QUIET = False  # True: no "wrote …" lines (layout reports still print)
 INCREMENTAL = True  # skip frames whose drawing calls haven't changed since their PDF was written
 _STATS = {"drawn": 0, "skipped": 0}
+_PALETTE: Palette | None = None
+
+
+def use_palette(pal: Palette | None):
+    """SVGs written by ``doc(..., svg=True)`` map this palette's colours to ``var(--c-<name>)`` and its ink to
+    ``currentColor``, so they follow a web page's light / dark theme."""
+    global _PALETTE
+    _PALETTE = pal
 INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
 SEQ = [(0, "#FFFFFF"), (0.35, "#F6D58A"), (0.7, "#E07B2E"), (1, "#7A2E00")]
 DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#B94700")]
@@ -94,12 +103,13 @@ def _stamp_path(folder: str, name: str) -> str:
 
 
 @contextmanager
-def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None):
+def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False):
     """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`).
 
     The engine document is created only when something is sent. With ``incremental`` (default
     :data:`INCREMENTAL`), a frame whose drawing calls hash the same as when its PDF was last written is not sent
     at all (frames that place images or read results back are always drawn).
+    ``svg=True`` also writes ``<name>.svg`` (themed through :func:`use_palette` when a palette is set).
     """
     s = session()
     _check.begin(W, H)
@@ -119,8 +129,11 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
         yield
         inc = INCREMENTAL if incremental is None else incremental
         key = _key(W, H, s._queue) if inc and state["index"] is None else None
+        if key and svg:
+            key += f"|svg|{sorted(_PALETTE._colors.items()) if _PALETTE else None}"
         stamp = _stamp_path(folder, name)
-        if key and os.path.exists(path) and os.path.exists(stamp) and open(stamp).read() == key:
+        done = os.path.exists(path) and (not svg or os.path.exists(os.path.join(folder, f"{name}.svg")))
+        if key and done and os.path.exists(stamp) and open(stamp).read() == key:
             s._queue.clear()
             _STATS["skipped"] += 1
         else:
@@ -130,6 +143,12 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
             os.makedirs(folder, exist_ok=True)
             with open(path, "wb") as fh:
                 fh.write(base64.b64decode(data["dataBase64"]))
+            if svg:
+                text = base64.b64decode(s.ex("document.export", format="svg")["dataBase64"]).decode()
+                if _PALETTE is not None:
+                    text = _PALETTE.themed_svg(text)
+                with open(os.path.join(folder, f"{name}.svg"), "w") as fh:
+                    fh.write(text)
             if key:
                 os.makedirs(os.path.dirname(stamp), exist_ok=True)
                 with open(stamp, "w") as fh:
