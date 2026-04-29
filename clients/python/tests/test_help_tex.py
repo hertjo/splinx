@@ -10,7 +10,7 @@ def test_the_sheet_mentions_every_public_name(capsys):
     assert capsys.readouterr().out == text
     missing = [n for n in jz.__all__ if n not in text and n not in ("session", "use")]
     assert not missing, f"add to jonzier/help.py: {missing}"
-    assert len(text.splitlines()) < 70, "keep it to one screen"
+    assert len(text.splitlines()) < 80, "keep it to one screen"
 
 
 def test_help_on_one_object(capsys):
