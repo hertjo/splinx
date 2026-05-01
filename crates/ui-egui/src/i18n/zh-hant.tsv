@@ -15,8 +15,8 @@
 # entries the same way. Product and technology names (Jonziér, SVG, OpenType, CMYK,
 # Lab ...) and paper sizes (Letter, Tabloid) stay in Latin letters; the trailing "…" of dialog
 # commands is kept. Full-width punctuation (，。：) inside sentences; half-width parentheses and
-# the " · " separators as in the English. Terms shared with PhotoApp use the same words as its
-# zh-hant catalog (圖層, 選取, 偏好設定, 混合模式 ...), so the two apps read alike.
+# the " · " separators as in the English. Common terms use the standard zh-hant words
+# (圖層, 選取, 偏好設定, 混合模式 ...).
 
 	  — missing	  — 遺失
 	 to search every command	 以搜尋所有指令
