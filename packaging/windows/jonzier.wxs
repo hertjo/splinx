@@ -27,7 +27,7 @@
     <Property Id="ARPPRODUCTICON" Value="JonzierIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/hertjo/jonzier" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/hertjo/jonzier" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/hertjo/jonzier" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/hertjo/jonzier/issues" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="Jonziér" />
