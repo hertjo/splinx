@@ -22,7 +22,7 @@ Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "
     - Creative Commons with redistribution allowed.
   - **Every asset file must have a row in [`ASSETS.md`](ASSETS.md)** (path, author, source URL, licence, notes). Put licence texts next to the assets (e.g. `assets/fonts/OFL-*.txt`) and summarize them in `NOTICE`.
   - `cargo xtask assets` (run by `cargo xtask ci`) fails on any unattributed asset.
-  - **Fonts live in [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts), never in this repo**. Never commit a font file here; add new fonts to extra-fonts. The app uses it only through the optional `EXTRA_FONTS_DIR` build option (`EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo xtask ci`; use an absolute path), read by `crates/text/build.rs` into `jonzier_text::EXTRA_FONTS`; never add it to a `Cargo.toml`. Everything must build, test and run with `EXTRA_FONTS` empty, and tests of its glyphs skip when it is. Details: `docs/development.md` › Fonts.
+  - **Never commit a font file beyond the bundled fonts listed in [`ASSETS.md`](ASSETS.md).** Chinese, Japanese and Korean text (documents and UI) uses the installed system fonts. Details: `docs/development.md` › Fonts.
   - Code and original assets are MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).
   - Prefer art generated in code for defaults (swatches, brushes, symbols, patterns, cursors). If the provenance of an asset is unclear, don't add it.
   - Reference screenshots of Illustrator stay local under the gitignored `plan/` and are never committed, published or used as assets.
