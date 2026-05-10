@@ -10,7 +10,6 @@
 #![forbid(unsafe_code)]
 
 mod composer;
-pub mod extra_fonts;
 pub mod edit;
 pub mod embed;
 mod features;
@@ -22,7 +21,6 @@ mod shape;
 pub mod test_fonts;
 pub mod thread;
 
-pub use extra_fonts::{EXTRA_FONTS, ExtraFont};
 pub use features::OtFeatures;
 pub use fontdb::{FALLBACK_FAMILY, FontClass, FontDb, FontFace, FontMatch, FontTraits, style_weight, system_font_dirs};
 pub use jonzier_doc::TextObject;
