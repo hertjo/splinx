@@ -52,14 +52,6 @@ environment, which only the `release` branch can use, so pick that branch in the
 
 `jonzier --version` and `jonzier-cli --version` print the version from `Cargo.toml`.
 
-**Fonts.** Every build job checks out [extra-fonts](https://github.com/hertjo/extra-fonts) at a
-pinned commit (the `ref:` of its extra-fonts checkout step) and builds with `EXTRA_FONTS_DIR` and
-`EXTRA_FONTS_REQUIRED=1`, so releases embed its Japanese fonts and fail rather than ship without
-them (the web build embeds only the UI font, BIZ UDPGothic Regular, to stay small). The packages carry each embedded font's licence as `OFL-<family>.txt`
-(`copy_font_licences` in `packaging/env.sh`). Bump the pins deliberately, in every job at once.
-The rules are in house-rules `standards/fonts.md`, the build option in
-[`docs/development.md`](development.md) › Fonts.
-
 ### macOS
 
 `packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
