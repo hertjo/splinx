@@ -81,7 +81,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import Transparency Flattener Presets",
             [],
             None,
-            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else the imported ones get a number)} add the presets of a .vcflattener file (as flattener.presets.export writes) to the saved ones → {imported: [names]}",
+            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else the imported ones get a number)} add the presets of a .jzflattener file (as flattener.presets.export writes) to the saved ones → {imported: [names]}",
             always,
             presets_import
         ),
@@ -90,7 +90,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Transparency Flattener Presets",
             [],
             None,
-            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .vcflattener file (JSON) → {path, count}; without path → {data: the file's text, count}",
+            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .jzflattener file (JSON) → {path, count}; without path → {data: the file's text, count}",
             always,
             presets_export
         ),
@@ -289,7 +289,7 @@ struct PresetFile {
 }
 
 /// The `format` of a presets file, also its extension.
-pub const PRESET_FORMAT: &str = "vcflattener";
+pub const PRESET_FORMAT: &str = "jzflattener";
 
 /// The extensions of presets files (opening one imports it).
 pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT];

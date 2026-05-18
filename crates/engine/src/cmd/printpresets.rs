@@ -14,7 +14,7 @@ use super::*;
 pub const DEFAULT_PRESET: &str = "[Default]";
 
 /// The `format` of a print presets file, also its extension.
-pub const PRESET_FORMAT: &str = "vcprintpresets";
+pub const PRESET_FORMAT: &str = "jzprintpresets";
 
 /// The extensions of print presets files (opening one imports it).
 pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT];
@@ -62,7 +62,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Print Presets",
             [],
             None,
-            "{names?: [preset names, [Default] too] (default: every saved preset), path?} write the presets as a .vcprintpresets file (JSON) → {path, count}; without path → {data: the file's text, count}",
+            "{names?: [preset names, [Default] too] (default: every saved preset), path?} write the presets as a .jzprintpresets file (JSON) → {path, count}; without path → {data: the file's text, count}",
             always,
             export
         ),
@@ -71,7 +71,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import Print Presets",
             [],
             None,
-            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .vcprintpresets file (as print.presets.export writes) to the saved ones → {imported: [names]}",
+            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .jzprintpresets file (as print.presets.export writes) to the saved ones → {imported: [names]}",
             always,
             import
         ),

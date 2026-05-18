@@ -25,7 +25,7 @@ pub const SAVE_FORMATS: &[&str] = &["jonzier", "template", "pdf", "svg", "svgz",
 /// Save-panel filters `(label, [extension])` for `first` (a format id, or a file name whose
 /// extension names one): when Save writes that format, one per [`SAVE_FORMATS`] entry with it
 /// leading (the panel's default type), else none (an export picks its own). Only the extension a
-/// save writes (never the former native name).
+/// save writes.
 pub fn save_filters(first: &str) -> Vec<(&'static str, &'static [&'static str])> {
     let Some(first) = format_for_name(first).or_else(|| format(first)).filter(|f| SAVE_FORMATS.contains(&f.id)) else { return vec![] };
     let mut v: Vec<&'static Format> = SAVE_FORMATS.iter().filter_map(|id| format(id)).collect();
