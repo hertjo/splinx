@@ -13,7 +13,7 @@ fn session(width: f64, height: f64, artboards: usize) -> Session {
 }
 
 fn tmp_dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("vc-fileio-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("jz-fileio-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -57,7 +57,6 @@ fn opens_every_readable_format() {
     let svgz = jonzier_svg::compress(&svg);
 
     for (name, bytes, format) in [
-        ("a.jonzier", native.clone(), "jonzier"),
         ("a.jonzier", native, "jonzier"),
         ("a.svg", svg.into_bytes(), "svg"),
         ("a.svgz", svgz, "svgz"),
