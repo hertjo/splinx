@@ -10,8 +10,8 @@ pub fn string(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b == b' ' { char::from(b).to_string() } else { format!("\\{b:02x}") }).collect()
 }
 
-/// A plug-in module: `manifest` (JSON), a `vc_run` whose body is `run` (parameters `$in $il $pp
-/// $pl`, result i64), extra module fields `extra` and `pages` of initial memory. `vc_alloc` grows
+/// A plug-in module: `manifest` (JSON), a `jz_run` whose body is `run` (parameters `$in $il $pp
+/// $pl`, result i64), extra module fields `extra` and `pages` of initial memory. `jz_alloc` grows
 /// memory by whole pages, so its blocks never overlap data segments.
 pub fn module(manifest: &str, run: &str, extra: &str, pages: u32) -> String {
     format!(
@@ -19,19 +19,19 @@ pub fn module(manifest: &str, run: &str, extra: &str, pages: u32) -> String {
   {extra}
   (memory (export "memory") {pages})
   (data (i32.const 16) "{data}")
-  (func (export "vc_abi_version") (result i32) (i32.const 1))
-  (func (export "vc_manifest") (result i64) (i64.or (i64.shl (i64.const {len}) (i64.const 32)) (i64.const 16)))
-  (func (export "vc_alloc") (param $n i32) (result i32) (local $old i32)
+  (func (export "jz_abi_version") (result i32) (i32.const 1))
+  (func (export "jz_manifest") (result i64) (i64.or (i64.shl (i64.const {len}) (i64.const 32)) (i64.const 16)))
+  (func (export "jz_alloc") (param $n i32) (result i32) (local $old i32)
     (local.set $old (memory.grow (i32.shr_u (i32.add (local.get $n) (i32.const 65535)) (i32.const 16))))
     (if (result i32) (i32.eq (local.get $old) (i32.const -1)) (then (i32.const 0)) (else (i32.mul (local.get $old) (i32.const 65536)))))
-  (func (export "vc_run") (param $in i32) (param $il i32) (param $pp i32) (param $pl i32) (result i64)
+  (func (export "jz_run") (param $in i32) (param $il i32) (param $pp i32) (param $pl i32) (result i64)
     {run}))"#,
         data = string(manifest),
         len = manifest.len(),
     )
 }
 
-/// A `vc_run` body returning the input unchanged.
+/// A `jz_run` body returning the input unchanged.
 pub const ECHO: &str = "(i64.or (i64.shl (i64.extend_i32_u (local.get $il)) (i64.const 32)) (i64.extend_i32_u (local.get $in)))";
 
 /// A plug-in that always returns `output` (whatever it is given).
