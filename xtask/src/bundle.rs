@@ -82,7 +82,7 @@ mod tests {
         }
         let read = |p: &str| std::fs::read_to_string(crate::root().join(p)).unwrap();
         let plist = read("packaging/macos/Info.plist.in");
-        assert!(plist.contains("<array><string>jonzier</string><string>jonzier</string></array>"), "native format extensions");
+        assert!(plist.contains("<array><string>jonzier</string></array>"), "native format extensions");
         assert!(read("packaging/linux/app.jonzier.Jonzier.desktop").contains("Categories=Graphics;2DGraphics;VectorGraphics;"));
         assert!(read("packaging/linux/app.jonzier.Jonzier.metainfo.xml.in").contains("<category>VectorGraphics</category>"));
     }
