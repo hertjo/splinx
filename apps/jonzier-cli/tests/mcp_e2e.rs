@@ -210,11 +210,11 @@ fn export_formats_and_reopen() {
     let original = m.document();
     let n = m.art_count();
 
-    let dc = tmp("e2e.jonzier");
+    let native_path = tmp("e2e.jonzier");
     let svg = tmp("e2e.svg");
     let pdf = tmp("e2e.pdf");
     let png = tmp("e2e.png");
-    m.tool("export", json!({"format": "jonzier", "path": dc}));
+    m.tool("export", json!({"format": "jonzier", "path": native_path}));
     m.tool("export", json!({"path": svg}));
     m.tool("export", json!({"path": png, "scale": 0.25}));
     m.run("document.export", json!({"format": "pdf", "path": pdf}));
@@ -223,7 +223,7 @@ fn export_formats_and_reopen() {
     Image::from_png(&std::fs::read(&png).unwrap()).expect("exported PNG decodes");
 
     // Re-open each: .jonzier reproduces the document; SVG and PDF bring the art back.
-    m.tool("open_file", json!({"path": dc}));
+    m.tool("open_file", json!({"path": native_path}));
     assert!(jonzier_testkit::invariants::json_approx_eq(&m.document(), &original, 1e-12));
     m.tool("open_file", json!({"path": svg}));
     assert!(m.art_count() >= n, "svg re-open lost art");

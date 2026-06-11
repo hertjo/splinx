@@ -26,12 +26,12 @@ fn commands_prints_catalogue() {
 fn run_batch_exports() {
     let svg = tmp("batch.svg");
     let png = tmp("batch.png");
-    let dc = tmp("batch.jonzier");
+    let native_path = tmp("batch.jonzier");
     let out = Command::new(BIN)
         .args(["run", "--cmd", "file.new", "--params", r#"{"width":200,"height":100}"#])
         .args(["--cmd", "shape.ellipse", "--params", r#"{"x":10,"y":10,"width":80,"height":60}"#])
         .args(["--cmd", "paint.setFill", "--params", r##"{"color":"#3366ff"}"##])
-        .args(["--export", svg.to_str().unwrap(), "--export", png.to_str().unwrap(), "--export", dc.to_str().unwrap(), "--scale", "2"])
+        .args(["--export", svg.to_str().unwrap(), "--export", png.to_str().unwrap(), "--export", native_path.to_str().unwrap(), "--scale", "2"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -44,7 +44,7 @@ fn run_batch_exports() {
     assert_eq!(u32::from_be_bytes(png_bytes[16..20].try_into().unwrap()), 400);
 
     // Re-open the native file and inspect.
-    let out = Command::new(BIN).args(["run", "--in", dc.to_str().unwrap(), "--cmd", "document.inspect"]).output().unwrap();
+    let out = Command::new(BIN).args(["run", "--in", native_path.to_str().unwrap(), "--cmd", "document.inspect"]).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let last: Value = serde_json::from_str(String::from_utf8(out.stdout).unwrap().lines().last().unwrap()).unwrap();
     assert_eq!(last["result"]["artboards"][0]["width"], 200.0);
