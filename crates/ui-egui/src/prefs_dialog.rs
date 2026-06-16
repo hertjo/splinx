@@ -88,7 +88,7 @@ pub fn apply_runtime(app: &mut JonzierApp, ctx: &egui::Context) {
         app.ui.brightness = b;
     }
     let want = Applied { brightness: app.ui.brightness, white_canvas: p.canvas_color == "white", threads: p.render_threads };
-    let id = egui::Id::new("dc-applied-prefs");
+    let id = egui::Id::new("jz-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {
         theme::apply(ctx, want.brightness);
