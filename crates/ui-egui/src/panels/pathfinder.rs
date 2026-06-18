@@ -8,19 +8,19 @@ use crate::JonzierApp;
 use crate::widgets::{self, menu_item};
 
 pub const SHAPE_MODES: [(&str, &str, &str); 4] = [
-    ("dc-pf-unite", "Unite", "unite"),
-    ("dc-pf-minus-front", "Minus Front", "minusFront"),
-    ("dc-pf-intersect", "Intersect", "intersect"),
-    ("dc-pf-exclude", "Exclude", "exclude"),
+    ("jz-pf-unite", "Unite", "unite"),
+    ("jz-pf-minus-front", "Minus Front", "minusFront"),
+    ("jz-pf-intersect", "Intersect", "intersect"),
+    ("jz-pf-exclude", "Exclude", "exclude"),
 ];
 
 pub const PATHFINDERS: [(&str, &str, &str); 6] = [
-    ("dc-pf-divide", "Divide", "divide"),
-    ("dc-pf-trim", "Trim", "trim"),
-    ("dc-pf-merge", "Merge", "merge"),
-    ("dc-pf-crop", "Crop", "crop"),
-    ("dc-pf-outline", "Outline", "outline"),
-    ("dc-pf-minus-back", "Minus Back", "minusBack"),
+    ("jz-pf-divide", "Divide", "divide"),
+    ("jz-pf-trim", "Trim", "trim"),
+    ("jz-pf-merge", "Merge", "merge"),
+    ("jz-pf-crop", "Crop", "crop"),
+    ("jz-pf-outline", "Outline", "outline"),
+    ("jz-pf-minus-back", "Minus Back", "minusBack"),
 ];
 
 fn run(app: &mut JonzierApp, ui: &Ui, op: &str, label: &str) {

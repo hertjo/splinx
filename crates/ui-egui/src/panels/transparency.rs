@@ -137,7 +137,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 _ => {
                     let (m, _) = ui.allocate_exact_size(vec2(50.0, 50.0), Sense::hover());
                     ui.painter().rect_stroke(m, 0.0, Stroke::new(1.0, t.input_border), StrokeKind::Inside);
-                    icons::paint(ui, "dc-mask-none", m.shrink(12.0), t.text_disabled);
+                    icons::paint(ui, "jz-mask-none", m.shrink(12.0), t.text_disabled);
                 }
             }
         }

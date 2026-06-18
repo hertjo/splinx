@@ -112,7 +112,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut egui::Ui) {
             let set = selected.map(|s| s.0).unwrap_or(0);
             app.ui.recording = Some((set, format!("Action {n}"), app.session.journal.len()));
         }
-        if widgets::icon_button(ui, "dc-actions", tl!("Play Current Selection"), false, 24.0).clicked()
+        if widgets::icon_button(ui, "jz-actions", tl!("Play Current Selection"), false, 24.0).clicked()
             && let Some(s) = selected
         {
             play_req = Some(s);
