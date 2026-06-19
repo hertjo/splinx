@@ -6,11 +6,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app.png" alt="Jonziér with a chart figure open: grouped bars with value labels, a quiver plot, a heat map with a colour bar and a bar chart with a cut y axis" width="100%">
+  <img src="docs/images/app-quintic.png" alt="Jonziér editing a figure of a slice of the quintic Calabi–Yau surface beside its branch-point diagram" width="100%">
 </p>
 
 <p align="center">
+  <a href="#the-alexander-horned-sphere">Horned sphere</a> ·
   <a href="#from-our-talks">From our talks</a> ·
+  <a href="#in-the-editor">In the editor</a> ·
   <a href="#figures-from-python">Figures from Python</a> ·
   <a href="#the-editor">The editor</a> ·
   <a href="#automation">Automation</a> ·
@@ -30,25 +32,55 @@ text.
 
 It runs on macOS, Windows and Linux. This is a private project and isn't distributed.
 
+## The Alexander horned sphere
+
+A sphere whose outside isn't simply connected: two horns grow from a ball and clasp like chain links, each clasp
+sprouts two smaller ones, forever. This animation starts as a wireframe, grows five levels of linked horns and fills
+the grid with a shaded surface while the camera dives about 11× into the clasps. 62 tubes on parallel-transport
+frames, z-buffered surfaces with vector mesh lines, LaTeX labels, 150 frames rendered in 27 s by
+[`clients/python/examples/alexander.py`](clients/python/examples/alexander.py).
+
+<p align="center"><img src="docs/images/alexander-horned-sphere.gif" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
+
 ## From our talks
 
-Animations from lecture and seminar slides, each drawn frame by frame with Jonziér from a short Python script.
+Animations from lecture and seminar slides, each drawn frame by frame with Jonziér from a short Python script: diffusion models, tori and their degenerations, flow fields, shocks, and neural networks.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-schrodinger-bridge.gif" alt="Schrödinger bridge: free diffusion from two peaks, and the most likely paths that end at an observed distribution" width="100%">
-  <p align="center"><sub><b>Schrödinger bridge</b>: free diffusion from two peaks, and the most likely paths that end at an observed distribution</sub></p>
+  <img src="docs/images/talk-noise-to-data.gif" alt="Noise to data: thousands of particles flow from Gaussian noise into the letters MIT, each with a short trail" width="100%">
+  <p align="center"><sub><b>Noise to data</b>: thousands of particles flow from Gaussian noise into the letters MIT, each with a short trail</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-bridge-density-3d.gif" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
-  <p align="center"><sub><b>Diffusion bridge density</b>: from sharp degraded peaks through a blur to the clean data distribution</sub></p>
+  <img src="docs/images/talk-ode-vs-sde-3d.gif" alt="ODE vs SDE in 3D: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths" width="100%">
+  <p align="center"><sub><b>ODE vs SDE in 3D</b>: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
+  <img src="docs/images/talk-data-density-3d.gif" alt="A data density: the MIT distribution as a 3D landscape while samples pile up in a top-down scatter" width="100%">
+  <p align="center"><sub><b>A data density</b>: the MIT distribution as a 3D landscape while samples pile up in a top-down scatter</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-flow-grid.gif" alt="The flow of an ODE: a square grid bent by a swirling vector field: space warps but never tears or folds" width="100%">
+  <p align="center"><sub><b>The flow of an ODE</b>: a square grid bent by a swirling vector field: space warps but never tears or folds</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-bridge-density-3d.gif" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
+  <p align="center"><sub><b>Diffusion bridge density</b>: from sharp degraded peaks through a blur to the clean data distribution</sub></p>
+</td>
+<td width="50%" valign="top">
   <img src="docs/images/talk-bridge-paths-3d.gif" alt="Bridge paths in space-time: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0" width="100%">
   <p align="center"><sub><b>Bridge paths in space-time</b>: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-schrodinger-bridge.gif" alt="Schrödinger bridge: free diffusion from two peaks, and the most likely paths that end at an observed distribution" width="100%">
+  <p align="center"><sub><b>Schrödinger bridge</b>: free diffusion from two peaks, and the most likely paths that end at an observed distribution</sub></p>
 </td>
 <td width="50%" valign="top">
   <img src="docs/images/talk-langevin.gif" alt="Langevin dynamics: particles spread from one corner over the peaks of a density landscape" width="100%">
@@ -57,22 +89,99 @@ Animations from lecture and seminar slides, each drawn frame by frame with Jonzi
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-burgers-shock.gif" alt="Burgers' equation: a smooth bump steepens into a shock, with its characteristics" width="100%">
-  <p align="center"><sub><b>Burgers' equation</b>: a smooth bump steepens into a shock, with its characteristics</sub></p>
+  <img src="docs/images/talk-torus-fibration.gif" alt="A torus fibration: as b travels around the base circle, its fibre sweeps around the torus" width="100%">
+  <p align="center"><sub><b>A torus fibration</b>: as b travels around the base circle, its fibre sweeps around the torus</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-relu-regions.gif" alt="ReLU networks cut the plane: deeper networks split the input into more linear pieces, up to 881 regions" width="100%">
-  <p align="center"><sub><b>ReLU networks cut the plane</b>: deeper networks split the input into more linear pieces, up to 881 regions</sub></p>
+  <img src="docs/images/talk-torus-degeneration.gif" alt="A degenerating torus: a vanishing cycle shrinks until the torus fibre pinches into a node" width="100%">
+  <p align="center"><sub><b>A degenerating torus</b>: a vanishing cycle shrinks until the torus fibre pinches into a node</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-relu-network.gif" alt="Activation patterns: as x sweeps, neurons switch on and off and each pattern draws one linear piece" width="100%">
-  <p align="center"><sub><b>Activation patterns</b>: as x sweeps, neurons switch on and off and each pattern draws one linear piece</sub></p>
+  <img src="docs/images/talk-torus-vanishing-paths.gif" alt="Vanishing paths: three paths to the critical values lift to three loops on a punctured torus" width="100%">
+  <p align="center"><sub><b>Vanishing paths</b>: three paths to the critical values lift to three loops on a punctured torus</sub></p>
 </td>
 <td width="50%" valign="top">
   <img src="docs/images/talk-calabi-yau-quintic.gif" alt="A Calabi–Yau slice: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted" width="100%">
   <p align="center"><sub><b>A Calabi–Yau slice</b>: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-flow-matching-field.gif" alt="Flow matching: a vector field over its speed pulls a cloud of points into three targets as t → 1" width="100%">
+  <p align="center"><sub><b>Flow matching</b>: a vector field over its speed pulls a cloud of points into three targets as t → 1</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-duoprism-flow.gif" alt="Flow in a duoprism: streamlines inside a 3D projection of the 4D duoprism triangle × triangle" width="100%">
+  <p align="center"><sub><b>Flow in a duoprism</b>: streamlines inside a 3D projection of the 4D duoprism triangle × triangle</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-eddy-field.gif" alt="An eddy field: particles swirl through a divergence-free field beside a map of its curl" width="100%">
+  <p align="center"><sub><b>An eddy field</b>: particles swirl through a divergence-free field beside a map of its curl</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-burgers-shock.gif" alt="Burgers' equation: a smooth bump steepens into a shock, with its characteristics" width="100%">
+  <p align="center"><sub><b>Burgers' equation</b>: a smooth bump steepens into a shock, with its characteristics</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-shock-rarefaction-3d.gif" alt="Shock and rarefaction: the two solutions of the Riemann problem as turning space-time surfaces" width="100%">
+  <p align="center"><sub><b>Shock and rarefaction</b>: the two solutions of the Riemann problem as turning space-time surfaces</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-rk-stability-3d.gif" alt="Stability of time steppers: Euler, trapezoidal and RK4 stability surfaces as the time step grows" width="100%">
+  <p align="center"><sub><b>Stability of time steppers</b>: Euler, trapezoidal and RK4 stability surfaces as the time step grows</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-relu-regions.gif" alt="ReLU networks cut the plane: deeper networks split the input into more linear pieces, up to 881 regions" width="100%">
+  <p align="center"><sub><b>ReLU networks cut the plane</b>: deeper networks split the input into more linear pieces, up to 881 regions</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-network-to-blocks.gif" alt="A network of networks: a computation graph built from ReLU blocks with identity paths collapses into a block diagram" width="100%">
+  <p align="center"><sub><b>A network of networks</b>: a computation graph built from ReLU blocks with identity paths collapses into a block diagram</sub></p>
+</td>
+</tr>
+</table>
+
+## In the editor
+
+The same figures open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/app-stab3d.png" alt="Stability regions as 3D surfaces |S(z)| with a magnifier (Runge–Kutta, upwind)" width="100%">
+  <p align="center"><sub>Stability regions as 3D surfaces |S(z)| with a magnifier (Runge–Kutta, upwind)</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/app-traj3d.png" alt="Probability-flow ODE vs SDE trajectories in 3D" width="100%">
+  <p align="center"><sub>Probability-flow ODE vs SDE trajectories in 3D</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/app-bridge3d.png" alt="The I²SB bridge density between degraded and clean data" width="100%">
+  <p align="center"><sub>The I²SB bridge density between degraded and clean data</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/app-syz.png" alt="A torus fibred over a circle, T² → S¹" width="100%">
+  <p align="center"><sub>A torus fibred over a circle, T² → S¹</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/app-riemann3d.png" alt="Shock and rarefaction as space-time surfaces" width="100%">
+  <p align="center"><sub>Shock and rarefaction as space-time surfaces</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/app-charts.png" alt="A chart figure from Python: grouped bars, a vector field with streamlines, a correlation matrix, a cut axis" width="100%">
+  <p align="center"><sub>A chart figure from Python: bars, a vector field with streamlines, a correlation matrix, a cut axis</sub></p>
 </td>
 </tr>
 </table>
