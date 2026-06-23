@@ -312,7 +312,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/app-bridge3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
 | `docs/images/app-syz.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
 | `docs/images/app-riemann3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-quintic.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-hero.png` | Johannes Herter | Screenshot of Jonziér itself with four figures from the owner's talk slides (drawn with Jonziér) placed on one artboard | MIT OR Apache-2.0 |  |
 | `docs/images/app-charts.png` | Johannes Herter | Screenshot of Jonziér itself showing `fig-charts`, drawn by `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/talk-noise-to-data.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-ode-vs-sde-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
