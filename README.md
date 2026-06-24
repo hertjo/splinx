@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-hero.png" alt="Jonziér with four figures from talk slides on one artboard: a slice of the quintic Calabi–Yau surface with its branch-point diagram, Runge–Kutta stability surfaces with a magnifier, a diffusion bridge density in 3D, and a torus fibred over a circle" width="100%">
+  <img src="docs/images/app-hero.png" alt="Jonziér with a four-panel figure: convergence of one-step methods on log axes, a posterior histogram with its density and credible interval, the Riemann surface of the square root, and a trefoil knot on a translucent torus" width="100%">
 </p>
 
 <p align="center">
@@ -151,37 +151,37 @@ Animations from lecture and seminar slides, each drawn frame by frame with Jonzi
 
 ## In the editor
 
-The same figures open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited.
+Figures from talk slides open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited. (The hero above is [`clients/python/examples/readme_hero.py`](clients/python/examples/readme_hero.py).)
 
 <table>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/app-stab3d.png" alt="Stability regions as 3D surfaces |S(z)| with a magnifier (Runge–Kutta, upwind)" width="100%">
-  <p align="center"><sub>Stability regions as 3D surfaces |S(z)| with a magnifier (Runge–Kutta, upwind)</sub></p>
+  <img src="docs/images/app-nodal.png" alt="The conic xy = ε as a wireframe, its vanishing cycle shrinking as ε → 0" width="100%">
+  <p align="center"><sub>The conic xy = ε as a wireframe, its vanishing cycle shrinking as ε → 0</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/app-traj3d.png" alt="Probability-flow ODE vs SDE trajectories in 3D" width="100%">
-  <p align="center"><sub>Probability-flow ODE vs SDE trajectories in 3D</sub></p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/app-bridge3d.png" alt="The I²SB bridge density between degraded and clean data" width="100%">
-  <p align="center"><sub>The I²SB bridge density between degraded and clean data</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/app-syz.png" alt="A torus fibred over a circle, T² → S¹" width="100%">
-  <p align="center"><sub>A torus fibred over a circle, T² → S¹</sub></p>
+  <img src="docs/images/app-score3d.png" alt="A two-peaked density with its score field ∇log q on the floor" width="100%">
+  <p align="center"><sub>A two-peaked density with its score field ∇log q on the floor</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/app-riemann3d.png" alt="Shock and rarefaction as space-time surfaces" width="100%">
-  <p align="center"><sub>Shock and rarefaction as space-time surfaces</sub></p>
+  <img src="docs/images/app-curl3d.png" alt="The curl magnitude of a 2D velocity field as a shaded surface" width="100%">
+  <p align="center"><sub>The curl magnitude of a 2D velocity field as a shaded surface</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/app-charts.png" alt="A chart figure from Python: grouped bars, a vector field with streamlines, a correlation matrix, a cut axis" width="100%">
-  <p align="center"><sub>A chart figure from Python: bars, a vector field with streamlines, a correlation matrix, a cut axis</sub></p>
+  <img src="docs/images/app-growth.png" alt="Great circles cut the sphere of classifier parameters into one cell per labelling" width="100%">
+  <p align="center"><sub>Great circles cut the sphere of classifier parameters into one cell per labelling</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/app-tube.png" alt="Schrödinger-bridge sample paths filling a Gaussian band between two endpoints" width="100%">
+  <p align="center"><sub>Schrödinger-bridge sample paths filling a Gaussian band between two endpoints</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/app-dynamics.png" alt="A paper figure: particles on a simplex, hitting times with streamlines, posterior mass" width="100%">
+  <p align="center"><sub>A paper figure: particles on a simplex, hitting times with streamlines, posterior mass</sub></p>
 </td>
 </tr>
 </table>
