@@ -40,7 +40,7 @@ the grid with a shaded surface while the camera dives about 11× into the clasps
 frames, z-buffered surfaces with vector mesh lines, LaTeX labels, 150 frames rendered in 27 s by
 [`clients/python/examples/alexander.py`](clients/python/examples/alexander.py).
 
-<p align="center"><img src="docs/images/alexander-horned-sphere.gif" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
+<p align="center"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
 
 ## From our talks
 
@@ -228,7 +228,7 @@ paths, cut where they're hidden. Axis labels move clear of their edges at any an
 One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or follow smooth key-frame paths;
 `fit="sphere"` keeps the scale fixed while the camera moves.
 
-<p align="center"><img src="docs/images/fig-orbit.gif" alt="The camera orbits the surface while the bump in the middle rises and falls" width="60%"></p>
+<p align="center"><img src="docs/images/fig-orbit.webp" alt="The camera orbits the surface while the bump in the middle rises and falls" width="60%"></p>
 
 ### Light and dark
 
