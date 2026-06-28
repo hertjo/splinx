@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/app-icon/jonzier-1024.png" alt="The Jonziér icon: a J that turns from a wireframe into a rendered surface, with a Bézier accent" width="132"></p>
+
 <h1 align="center">Jonziér</h1>
 
 <p align="center">
