@@ -58,7 +58,7 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
                 ui.set_width(ui.available_width());
                 egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                     for (i, f) in list.iter().enumerate() {
-                        let (note, color) = font_note(f);
+                        let (note, color) = font_note(f, &t);
                         let label = format!("{} {}{note}  ({})", f["family"].as_str().unwrap_or(""), f["style"].as_str().unwrap_or(""), f["runs"]);
                         let text = egui::RichText::new(label).color(color.unwrap_or(t.text));
                         if ui.selectable_label(i == sel, text).clicked() {
@@ -125,20 +125,17 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
 
 /// What a Find Font row says after the font's name (`text.fonts` row): a missing family, a style
 /// standing in for another, characters the font lacks; and the colour to flag it with.
-fn font_note(f: &Value) -> (String, Option<egui::Color32>) {
+fn font_note(f: &Value, t: &Tokens) -> (String, Option<egui::Color32>) {
     let lacking = f["missingGlyphs"].as_u64().unwrap_or(0);
     let glyphs =
         if lacking > 0 { crate::i18n::fmt(tl!("  — {n} characters from another font"), &[("n", &lacking.to_string())]) } else { String::new() };
     match f["status"].as_str() {
-        Some("missing") => (format!("{}{glyphs}", tl!("  — missing")), Some(egui::Color32::from_rgb(230, 90, 90))),
+        Some("missing") => (format!("{}{glyphs}", tl!("  — missing")), Some(t.error)),
         Some("substitute") => {
             let used = f["resolved"]["style"].as_str().unwrap_or("");
-            (
-                format!("{}{glyphs}", crate::i18n::fmt(tl!("  — substituted by {style}"), &[("style", used)])),
-                Some(egui::Color32::from_rgb(220, 160, 60)),
-            )
+            (format!("{}{glyphs}", crate::i18n::fmt(tl!("  — substituted by {style}"), &[("style", used)])), Some(t.warning))
         }
-        _ if lacking > 0 => (glyphs, Some(egui::Color32::from_rgb(220, 160, 60))),
+        _ if lacking > 0 => (glyphs, Some(t.warning)),
         _ => (String::new(), None),
     }
 }
@@ -164,13 +161,17 @@ mod tests {
         assert_eq!(fonts(&mut app)[0]["family"], "Source Sans 3");
     }
 
+    fn font_note_dark(f: &Value) -> (String, Option<egui::Color32>) {
+        font_note(f, &Tokens::ink())
+    }
+
     #[test]
     fn rows_flag_missing_fonts_substituted_styles_and_lacking_characters() {
         let row = |status: &str, glyphs: u64| json!({"status": status, "resolved": {"style": "W4"}, "missingGlyphs": glyphs});
-        assert_eq!(font_note(&row("exact", 0)), (String::new(), None));
-        assert!(font_note(&row("missing", 0)).0.contains("missing"));
-        assert!(font_note(&row("substitute", 0)).0.contains("substituted by W4"));
-        let (note, color) = font_note(&row("exact", 2));
+        assert_eq!(font_note_dark(&row("exact", 0)), (String::new(), None));
+        assert!(font_note_dark(&row("missing", 0)).0.contains("missing"));
+        assert!(font_note_dark(&row("substitute", 0)).0.contains("substituted by W4"));
+        let (note, color) = font_note_dark(&row("exact", 2));
         assert!(note.contains("2 characters") && color.is_some());
     }
 }
