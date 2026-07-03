@@ -549,7 +549,7 @@ fn ramp(app: &mut JonzierApp, ui: &mut Ui, g: &Gradient, is_grad: bool) {
         let resp = ui.interact(rect, ui.id().with(("grad-mid", i)), Sense::click_and_drag());
         let lit = drag == Drag::Mid(i) || mid_sel == Some(i) || resp.hovered();
         let pts = vec![c + vec2(0.0, -4.0), c + vec2(4.0, 0.0), c + vec2(0.0, 4.0), c + vec2(-4.0, 0.0)];
-        ui.painter().add(egui::Shape::convex_polygon(pts, if lit { Color32::WHITE } else { t.icon }, Stroke::new(1.0, t.border)));
+        ui.painter().add(egui::Shape::convex_polygon(pts, if lit { t.accent } else { t.icon }, Stroke::new(1.0, t.border)));
         if !is_grad {
             continue;
         }
