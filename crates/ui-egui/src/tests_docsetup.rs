@@ -59,7 +59,7 @@ fn app() -> JonzierApp {
 #[test]
 fn the_bleed_draws_as_a_red_outline_around_each_artboard() {
     let mut app = app();
-    let red = Tokens::for_brightness(Default::default()).bleed;
+    let red = Tokens::ink().bleed;
     assert!(outlines(&frame(&mut app).0, red).is_empty(), "no bleed, no outline");
     app.run("document.setup", json!({"bleed": [10, 10, 20, 20]})).unwrap();
     let (shapes, _, _) = frame(&mut app);
