@@ -135,6 +135,8 @@ pub fn fit(app: &mut JonzierApp, how: &str) {
         _ => st.doc.artboards.get(current).or(st.doc.artboards.first()).map(|a| a.rect),
     };
     let Some(target) = target else { return };
+    // The tool dock floats over the canvas's bottom: fit and centre above it.
+    let reserve = f64::from(crate::toolbar::dock_reserve(app));
     let Some(v) = app.view_mut() else { return };
     v.center = target.center();
     v.fitted = true;
@@ -142,8 +144,11 @@ pub fn fit(app: &mut JonzierApp, how: &str) {
         v.zoom = 1.0;
     } else {
         let zx = (rect.width() as f64 - 60.0) / target.width().max(1.0);
-        let zy = (rect.height() as f64 - 60.0) / target.height().max(1.0);
+        let zy = (rect.height() as f64 - reserve - 60.0) / target.height().max(1.0);
         v.zoom = zx.min(zy).clamp(0.0313, 640.0);
+    }
+    if reserve > 0.0 && v.rotation == 0.0 {
+        v.center.y += reserve / 2.0 / v.zoom;
     }
 }
 
@@ -1501,41 +1506,41 @@ fn task_bar(app: &mut JonzierApp, ui: &mut Ui, xf: &Xf) {
     let anchor = xf.to_screen(Point::new(b.center().x, b.y1));
     let est_w = 118.0 + items.iter().map(|(l, _, _)| l.len() as f32 * 7.2 + 44.0).sum::<f32>();
     let x = (anchor.x - est_w / 2.0).clamp(xf.rect.left() + 8.0, (xf.rect.right() - est_w - 8.0).max(xf.rect.left() + 8.0));
-    let y = (anchor.y + 28.0).min(xf.rect.bottom() - 56.0);
+    // Under the selection, but above the tool dock when it floats at the canvas's bottom.
+    let y = (anchor.y + 28.0).min(xf.rect.bottom() - 56.0 - crate::toolbar::dock_reserve(app));
     let mut run: Option<String> = None;
     egui::Area::new(egui::Id::new("task-bar")).order(egui::Order::Middle).fixed_pos(pos2(x, y)).show(ui.ctx(), |ui| {
         egui::Frame::NONE
             .fill(t.panel)
-            .stroke(Stroke::new(1.0, t.tool_active))
-            .corner_radius(CornerRadius::same(5))
-            .inner_margin(egui::Margin::symmetric(8, 6))
-            .shadow(egui::epaint::Shadow { offset: [0, 3], blur: 10, spread: 0, color: Color32::from_black_alpha(70) })
+            .stroke(Stroke::new(1.0, t.divider))
+            .corner_radius(CornerRadius::same(t.radius + 4))
+            .inner_margin(egui::Margin::same(4))
+            .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark { 80 } else { 30 }) })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    let (g, _) = ui.allocate_exact_size(vec2(4.0, 28.0), Sense::hover());
-                    ui.painter().rect_filled(g.shrink2(vec2(0.5, 4.0)), CornerRadius::same(2), t.button_border);
+                    ui.spacing_mut().item_spacing.x = 2.0;
                     for (label, icon, cmd) in &items {
-                        let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(13.0), t.text_strong);
-                        let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 38.0, 30.0), Sense::click());
+                        let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), t.text_strong);
+                        let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 40.0, 30.0), Sense::click());
                         if resp.hovered() {
-                            ui.painter().rect_filled(r, CornerRadius::same(3), t.hover);
+                            ui.painter().rect_filled(r, t.cr(), t.hover);
                         }
-                        ui.painter().rect_stroke(r, CornerRadius::same(3), Stroke::new(1.0, t.button_border), StrokeKind::Inside);
-                        crate::icons::paint(ui, icon, egui::Rect::from_min_size(r.min + vec2(8.0, 7.0), vec2(16.0, 16.0)), t.icon);
-                        ui.painter().galley(pos2(r.left() + 30.0, r.center().y - galley.size().y / 2.0), galley, t.text_strong);
+                        crate::icons::paint(ui, icon, egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), t.icon);
+                        ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.text_strong);
                         if resp.clicked() {
                             run = Some(cmd.to_string());
                         }
                     }
+                    let (sep, _) = ui.allocate_exact_size(vec2(9.0, 30.0), Sense::hover());
+                    ui.painter()
+                        .line_segment([pos2(sep.center().x, sep.top() + 7.0), pos2(sep.center().x, sep.bottom() - 7.0)], Stroke::new(1.0, t.divider));
                     let (r, resp) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
-                    widgets::paint_chip(ui, egui::Rect::from_center_size(r.center(), vec2(16.0, 16.0)), &fill);
-                    ui.painter().rect_stroke(
-                        egui::Rect::from_center_size(r.center(), vec2(16.0, 16.0)),
-                        0.0,
-                        Stroke::new(1.0, t.button_border),
-                        StrokeKind::Outside,
-                    );
+                    if resp.hovered() {
+                        ui.painter().rect_filled(r, t.cr(), t.hover);
+                    }
+                    let chip = egui::Rect::from_center_size(r.center(), vec2(16.0, 16.0));
+                    widgets::paint_chip(ui, chip, &fill);
+                    ui.painter().rect_stroke(chip, CornerRadius::same(3), Stroke::new(1.0, t.button_border), StrokeKind::Outside);
                     if resp.on_hover_text(tl!("Fill")).clicked() {
                         app.session.fill_active = true;
                         app.ui.open_panel = Some("swatches".into());
@@ -1591,6 +1596,8 @@ mod tests {
     #[test]
     fn a_click_just_outside_the_canvas_does_not_reach_the_tool() {
         let mut app = JonzierApp::new(Session::new(), Default::default());
+        // The tool column: the view fits the whole canvas (the tool dock keeps a strip free).
+        app.ui.tool_dock = false;
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         // A square in the middle of the artboard, where the view is centred.
         let id = app.session.execute("shape.rectangle", &json!({"x": 180, "y": 130, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();

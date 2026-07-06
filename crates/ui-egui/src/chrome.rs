@@ -12,90 +12,146 @@ use crate::theme::{self, Tokens};
 use crate::widgets;
 use crate::{JonzierApp, icons, menus, titlebar};
 
-/// The application bar: brand mark, Home, menus, then search and the workspace switcher
-/// at the right. With [`JonzierApp::custom_titlebar`] it is also the window's title bar
-/// ([`titlebar`]): the caption buttons take the right end and the rest of the bar drags the window.
+/// Height of the top bar.
+pub const APP_BAR: f32 = 40.0;
+
+/// The top bar: the brand mark (Home), the menus (a row of titles, one menu button with
+/// [`crate::state::UiState::compact_menu`], or nothing with a native menu bar) and the document's
+/// name at the left; the command palette's search field in the middle; the workspace switcher and
+/// the theme toggle at the right. With [`JonzierApp::custom_titlebar`] it is also the window's
+/// title bar ([`titlebar`]): the caption buttons take the right end and the rest of the bar drags
+/// the window. With [`JonzierApp::integrated_titlebar`] (macOS) it starts after the traffic lights.
 pub fn app_bar(app: &mut JonzierApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let custom = app.custom_titlebar;
-    let left = if app.integrated_titlebar { 78 } else { 8 };
-    let frame = egui::Frame::NONE.fill(t.app_bar).inner_margin(egui::Margin { left, right: if custom { 0 } else { 14 }, top: 0, bottom: 0 });
-    let bar = egui::Panel::top("app_bar").exact_size(44.0).frame(frame.stroke(Stroke::new(1.0, t.border))).show(ui, |ui| {
+    let left = if app.integrated_titlebar { 80 } else { 10 };
+    let frame = egui::Frame::NONE.fill(t.app_bar).inner_margin(egui::Margin { left, right: if custom { 0 } else { 12 }, top: 0, bottom: 0 });
+    let bar = egui::Panel::top("app_bar").exact_size(APP_BAR).frame(frame).show(ui, |ui| {
+        let full = ui.max_rect();
+        ui.painter()
+            .line_segment([full.left_bottom() - vec2(f32::from(left), 0.5), full.right_bottom() + vec2(20.0, -0.5)], Stroke::new(1.0, t.border));
         if custom {
-            titlebar::drag_area(ui, ui.max_rect());
+            titlebar::drag_area(ui, full);
         }
-        ui.horizontal_centered(|ui| {
-            // Brand mark: the app icon.
-            let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
-            crate::brand::paint_mark(ui, r);
-            ui.add_space(4.0);
-            let on_home = app.ui.home.is_some() || app.session.active().is_none();
-            if widgets::icon_button(ui, "house", tl!("Home"), on_home, 24.0).clicked() {
-                app.run("app.home", json!({})).ok();
-            }
-            ui.add_space(2.0);
-            let menus_end = if app.native_menu {
-                let full = ui.max_rect();
-                ui.painter().text(full.center(), egui::Align2::CENTER_CENTER, "Jonziér", egui::FontId::proportional(13.5), t.text);
-                ui.cursor().min.x
+        let right_edge = if custom { full.right() - titlebar::WIDTH - 8.0 } else { full.right() };
+        let left_end = ui
+            .horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                // The brand mark is the Home button.
+                let on_home = app.ui.home.is_some() || app.session.active().is_none();
+                let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+                if on_home || resp.hovered() {
+                    ui.painter().rect_filled(r, t.cr(), if on_home { t.tool_active } else { t.hover });
+                }
+                crate::brand::paint_mark(ui, r.shrink(3.0));
+                if resp.on_hover_text(tl!("Home")).clicked() {
+                    app.run("app.home", json!({})).ok();
+                }
+                // The menu bar fills the row; the name goes after its titles.
+                let mut end = ui.cursor().min.x;
+                if !app.native_menu {
+                    if app.ui.compact_menu {
+                        menus::compact_menu(app, ui);
+                        end = ui.cursor().min.x;
+                    } else {
+                        ui.add_space(2.0);
+                        end = menus::menu_bar(app, ui);
+                    }
+                }
+                // The document's name (dim when Home covers it), with a dot while it has unsaved changes.
+                if let Some(d) = app.session.active() {
+                    let (name, dirty) = (d.title(), d.is_dirty());
+                    let color = if app.ui.home.is_some() { t.text_dim } else { t.text_strong };
+                    let mut job = egui::text::LayoutJob::simple_singleline(name, theme::semibold(13.0), color);
+                    job.wrap = egui::text::TextWrapping::truncate_at_width(((full.width() - 620.0) / 2.0).clamp(80.0, 280.0));
+                    let galley = ui.fonts_mut(|f| f.layout_job(job));
+                    let x = end + 8.0;
+                    let r = egui::Rect::from_min_size(egui::pos2(x, full.center().y - galley.size().y / 2.0), galley.size());
+                    ui.painter().with_clip_rect(full).galley(r.min, galley, color);
+                    end = r.right();
+                    if dirty {
+                        ui.painter().circle_filled(egui::pos2(end + 9.0, full.center().y), 3.0, t.text_dim);
+                        end += 14.0;
+                    }
+                }
+                end
+            })
+            .inner;
+        // Right: theme toggle and workspace switcher.
+        let right = egui::Rect::from_min_max(egui::pos2(left_end + 8.0, full.top()), egui::pos2(right_edge, full.bottom()));
+        let mut rui = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)));
+        let rui = &mut rui;
+        rui.spacing_mut().item_spacing.x = 4.0;
+        theme_toggle(app, rui);
+        let ws_name = if crate::workspaces::is_builtin(&app.ui.workspace) { tl!(&app.ui.workspace).to_string() } else { app.ui.workspace.clone() };
+        let ws = rui.painter().layout_no_wrap(ws_name, egui::FontId::proportional(12.5), t.text);
+        let ws_w = (ws.size().x + 34.0).clamp(72.0, 180.0).min((right.width() - 40.0).max(40.0));
+        let (wr, wresp) = rui.allocate_exact_size(vec2(ws_w, 28.0), Sense::click());
+        if wresp.hovered() || egui::Popup::is_id_open(rui.ctx(), egui::Popup::default_response_id(&wresp)) {
+            rui.painter().rect_filled(wr, t.cr(), t.hover);
+        }
+        rui.painter().with_clip_rect(wr.shrink2(vec2(4.0, 0.0))).galley(wr.left_center() + vec2(10.0, -ws.size().y / 2.0), ws, t.text);
+        icons::paint(rui, "chevron-down", egui::Rect::from_center_size(wr.right_center() - vec2(13.0, 0.0), vec2(12.0, 12.0)), t.text_dim);
+        let wresp = wresp.on_hover_text(tl!("Switch workspace"));
+        egui::Popup::menu(&wresp).show(|ui| crate::workspaces::popup(app, ui));
+        let right_start = rui.min_rect().left();
+        // Middle: the command palette's search field, centred in the window while it fits between
+        // the two sides, else in the room left between them, else an icon.
+        let room = egui::Rect::from_min_max(egui::pos2(left_end + 16.0, full.top()), egui::pos2(right_start - 16.0, full.bottom()));
+        let want = 360.0_f32.min(room.width());
+        let open_palette = if want >= 150.0 {
+            let cx = full.center().x.clamp(room.left() + want / 2.0, room.right() - want / 2.0);
+            let r = egui::Rect::from_center_size(egui::pos2(cx, full.center().y), vec2(want, 28.0));
+            let resp = ui.interact(r, ui.id().with("search-field"), Sense::click());
+            ui.painter().rect_filled(r, t.cr(), if resp.hovered() { t.input } else { t.panel });
+            ui.painter().rect_stroke(r, t.cr(), Stroke::new(1.0, if resp.hovered() { t.input_border } else { t.divider }), StrokeKind::Inside);
+            icons::paint(ui, "search", egui::Rect::from_center_size(r.left_center() + vec2(16.0, 0.0), vec2(14.0, 14.0)), t.text_dim);
+            let shortcut = menus::item_shortcut("help.commandPalette", &serde_json::Value::Null).map(menus::pretty_shortcut).unwrap_or_default();
+            let sc = ui.painter().layout_no_wrap(shortcut, egui::FontId::proportional(11.5), t.text_disabled);
+            let sc_w = sc.size().x;
+            let text_right = if sc_w > 0.0 && want >= 260.0 {
+                let chip = egui::Rect::from_center_size(r.right_center() - vec2(12.0 + sc_w / 2.0, 0.0), vec2(sc_w + 10.0, 18.0));
+                ui.painter().rect_filled(chip, CornerRadius::same(4), t.panel_darker);
+                ui.painter().galley(chip.center() - sc.size() / 2.0, sc, t.text_disabled);
+                chip.left() - 8.0
             } else {
-                menus::menu_bar(app, ui)
+                r.right() - 10.0
             };
-            // The right-side group fills the space after the menus from the right; when it runs
-            // short, the search box becomes an icon, then the workspace switcher narrows.
-            let full = ui.max_rect();
-            let right_edge = if custom { full.right() - titlebar::WIDTH - 10.0 } else { full.right() };
-            let right = egui::Rect::from_min_max(egui::pos2(menus_end + 8.0, full.top()), egui::pos2(right_edge, full.bottom()));
-            let room = right.width();
-            // Built-in workspace names translate; the user's own stay as typed.
-            let ws_name =
-                if crate::workspaces::is_builtin(&app.ui.workspace) { tl!(&app.ui.workspace).to_string() } else { app.ui.workspace.clone() };
-            let ws = ui.painter().layout_no_wrap(ws_name, egui::FontId::proportional(12.0), t.text);
-            let ws_w = (ws.size().x + 36.0).clamp(112.0, 190.0);
-            let gap = ui.spacing().item_spacing.x;
-            let with_search = ws_w + 8.0 + gap + 200.0;
-            let search_full = room >= with_search;
-            let ws_w = if search_full { ws_w } else { ws_w.min(room - 8.0 - gap - 24.0).max(64.0) };
-            let mut rui = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)));
-            let ui = &mut rui;
-            // Workspace switcher: shows the current workspace, opens Window → Workspace.
-            let (wr, wresp) = ui.allocate_exact_size(vec2(ws_w, 24.0), Sense::click());
-            ui.painter().rect_filled(wr, CornerRadius::same(4), if wresp.hovered() { t.hover } else { t.panel });
-            ui.painter().with_clip_rect(wr.shrink2(vec2(4.0, 0.0))).galley(wr.left_center() + vec2(10.0, -ws.size().y / 2.0), ws, t.text);
-            icons::paint(ui, "chevron-down", egui::Rect::from_center_size(wr.right_center() - vec2(12.0, 0.0), vec2(12.0, 12.0)), t.text_dim);
-            let wresp = wresp.on_hover_text(tl!("Switch workspace"));
-            egui::Popup::menu(&wresp).show(|ui| crate::workspaces::popup(app, ui));
-            ui.add_space(8.0);
-            // Search box → command palette.
-            let open_palette = if search_full {
-                let (r, resp) = ui.allocate_exact_size(vec2(200.0, 24.0), Sense::click());
-                ui.painter().rect_filled(r, CornerRadius::same(12), t.input);
-                ui.painter().rect_stroke(
-                    r,
-                    CornerRadius::same(12),
-                    Stroke::new(1.0, if resp.hovered() { t.input_border } else { t.divider }),
-                    StrokeKind::Inside,
-                );
-                icons::paint(ui, "search", egui::Rect::from_center_size(r.left_center() + vec2(14.0, 0.0), vec2(13.0, 13.0)), t.text_dim);
-                ui.painter().text(
-                    r.left_center() + vec2(26.0, 0.0),
-                    egui::Align2::LEFT_CENTER,
-                    tl!("Search commands and tools"),
-                    egui::FontId::proportional(11.5),
-                    t.text_dim,
-                );
-                resp.clicked()
-            } else {
-                widgets::icon_button(ui, "search", tl!("Search commands and tools"), false, 24.0).clicked()
-            };
-            if open_palette {
-                app.ui.palette_open = true;
-                app.ui.palette_query.clear();
-            }
-        });
+            let hint =
+                ui.painter().layout_no_wrap(tl!("Search commands, tools and panels…").to_string(), egui::FontId::proportional(12.5), t.text_dim);
+            let clip = egui::Rect::from_min_max(r.min, egui::pos2(text_right, r.bottom()));
+            ui.painter().with_clip_rect(clip).galley(egui::pos2(r.left() + 30.0, r.center().y - hint.size().y / 2.0), hint, t.text_dim);
+            resp.on_hover_text(tl!("Search commands and tools")).clicked()
+        } else {
+            let r = egui::Rect::from_center_size(egui::pos2(room.right() - 14.0, full.center().y), vec2(28.0, 28.0));
+            let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(r));
+            widgets::icon_button(&mut cui, "search", tl!("Search commands and tools"), false, 28.0).clicked()
+        };
+        if open_palette {
+            app.ui.palette_open = true;
+            app.ui.palette_query.clear();
+        }
     });
     if custom {
         titlebar::caption_buttons(app, ui, bar.response.rect);
+    }
+}
+
+/// The theme toggle: shows the theme preference (System, Light or Dark) and moves to the next.
+fn theme_toggle(app: &mut JonzierApp, ui: &mut Ui) {
+    use crate::theme::Brightness;
+    let cur = app.ui.brightness;
+    let (icon, next) = match cur {
+        Brightness::System => ("monitor", Brightness::Light),
+        Brightness::Light => ("sun", Brightness::Dark),
+        Brightness::Dark => ("jz-moon", Brightness::System),
+    };
+    let tip = crate::i18n::fmt(tl!("Theme: {theme}"), &[("theme", tl!(cur.label()))]);
+    let resp = widgets::icon_button(ui, icon, "", false, 28.0).on_hover_text(tip);
+    if resp.clicked()
+        && let Err(e) = app.run("window.brightness", json!({ "brightness": next.id() }))
+    {
+        app.status(e);
     }
 }
 
@@ -233,8 +289,79 @@ fn tab_title(d: &jonzier_engine::DocState, zoom: f64, outline: bool) -> String {
     format!("{}{} @ {} ({mode})", d.title(), if d.is_dirty() { "*" } else { "" }, zoom_label(zoom).replace('%', " %"))
 }
 
-/// Document tab strip: "Name* @ 66.67% (RGB/Preview)".
+/// Document tab strip: "Name* @ 66.67% (RGB/Preview)". Quiet
+/// ([`crate::state::UiState::quiet_chrome`]): slim tabs with the name only, and no strip while a
+/// single document is open (the top bar names it).
 pub fn doc_tabs(app: &mut JonzierApp, ui: &mut Ui) {
+    if app.ui.quiet_chrome {
+        if app.session.documents().len() > 1 {
+            quiet_tabs(app, ui);
+        }
+    } else {
+        tabs(app, ui);
+    }
+    breadcrumbs(app, ui);
+}
+
+/// The slim tabs: each document's name (with a dot while it has unsaved changes), the current one
+/// underlined, its × at the right while it is current or hovered.
+fn quiet_tabs(app: &mut JonzierApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    ui.painter().rect_filled(strip, 0.0, t.app_bar);
+    ui.painter().line_segment([strip.left_bottom() - vec2(0.0, 0.5), strip.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.border));
+    let mut x = strip.left() + 8.0;
+    let mut activate = None;
+    let mut close = None;
+    let active = app.session.active_index();
+    for (i, d) in app.session.documents().iter().enumerate() {
+        let is_active = Some(i) == active && app.ui.home.is_none();
+        let galley = ui.painter().layout_no_wrap(d.title(), theme::semibold(12.5), if is_active { t.text_strong } else { t.text_dim });
+        let w = galley.size().x + 52.0;
+        let r = egui::Rect::from_min_size(egui::pos2(x, strip.top() + 3.0), vec2(w, strip.height() - 6.0));
+        let resp = ui.interact(r, ui.id().with(("tab", i)), Sense::click());
+        if resp.hovered() && !is_active {
+            ui.painter().rect_filled(r, t.cr(), t.hover);
+        }
+        if is_active {
+            let line =
+                egui::Rect::from_min_max(egui::pos2(r.left() + 10.0, strip.bottom() - 2.5), egui::pos2(r.right() - 10.0, strip.bottom() - 0.5));
+            ui.painter().rect_filled(line, CornerRadius::same(1), t.accent);
+        }
+        ui.painter().galley(egui::pos2(r.left() + 12.0, r.center().y - galley.size().y / 2.0), galley, t.text);
+        let xr = egui::Rect::from_center_size(egui::pos2(r.right() - 16.0, r.center().y), vec2(11.0, 11.0));
+        let xresp = ui.interact(xr.expand(4.0), ui.id().with(("tabx", i)), Sense::click());
+        if d.is_dirty() && !(xresp.hovered() || resp.hovered()) {
+            ui.painter().circle_filled(xr.center(), 3.0, t.text_dim);
+        } else if is_active || resp.hovered() || xresp.hovered() {
+            if xresp.hovered() {
+                ui.painter().rect_filled(xr.expand(4.0), CornerRadius::same(4), t.hover);
+            }
+            icons::paint(ui, "x", xr, if xresp.hovered() { t.text_strong } else { t.text_dim });
+        }
+        if xresp.clicked() {
+            close = Some(i);
+        } else if resp.clicked() {
+            activate = Some(i);
+        }
+        x += w + 2.0;
+    }
+    switch_tabs(app, activate, close);
+}
+
+/// Close tab `close`, else make `activate` the current document.
+fn switch_tabs(app: &mut JonzierApp, activate: Option<usize>, close: Option<usize>) {
+    if let Some(i) = close {
+        if let Err(e) = crate::unsaved::close(app, i) {
+            app.status(e);
+        }
+    } else if let Some(i) = activate {
+        app.ui.home = None;
+        app.session.set_active(i);
+    }
+}
+
+fn tabs(app: &mut JonzierApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 35.0), Sense::hover());
     ui.painter().rect_filled(strip, 0.0, t.tab_strip);
@@ -270,14 +397,12 @@ pub fn doc_tabs(app: &mut JonzierApp, ui: &mut Ui) {
         }
         x += w;
     }
-    if let Some(i) = close {
-        if let Err(e) = crate::unsaved::close(app, i) {
-            app.status(e);
-        }
-    } else if let Some(i) = activate {
-        app.ui.home = None;
-        app.session.set_active(i);
-    }
+    switch_tabs(app, activate, close);
+}
+
+/// The isolation mode's breadcrumb bar (with pattern editing's Save a Copy, Done and Cancel).
+fn breadcrumbs(app: &mut JonzierApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
     // Isolation mode breadcrumb bar.
     if let Some(st) = app.session.active()
         && let Some(iso) = st.isolation
@@ -330,35 +455,42 @@ pub fn doc_tabs(app: &mut JonzierApp, ui: &mut Ui) {
     }
 }
 
+/// The status bar: zoom, view rotation, the artboard navigator, the tool, then the pointer's
+/// position and messages at the right. Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
+/// and dim, without separators or the frame timings, the rotation only while the view is rotated,
+/// and the tool's hint in place of the hint bar.
 pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    let quiet = app.ui.quiet_chrome;
+    let (height, fill, text) = if quiet { (24.0, t.app_bar, 11.0) } else { (24.0, t.panel, 11.5) };
     egui::Panel::bottom("status_bar")
-        .exact_size(24.0)
-        .frame(egui::Frame::NONE.fill(t.panel).inner_margin(egui::Margin::symmetric(8, 0)).stroke(Stroke::new(1.0, t.border)))
+        .exact_size(height)
+        .frame(egui::Frame::NONE.fill(fill).inner_margin(egui::Margin::symmetric(if quiet { 12 } else { 8 }, 0)).stroke(Stroke::new(1.0, t.border)))
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
+                if quiet {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                }
                 let zoom = app.view().map(|v| v.zoom).unwrap_or(1.0);
-                egui::ComboBox::from_id_salt("zoom-combo").selected_text(egui::RichText::new(zoom_label(zoom)).size(11.5)).width(76.0).show_ui(
-                    ui,
-                    |ui| {
-                        for z in ZOOM_STOPS.iter().rev() {
-                            if ui.selectable_label((z / 100.0 - zoom).abs() < 1e-4, zoom_label(z / 100.0)).clicked() {
-                                app.run("view.setZoom", json!({"zoom": z})).ok();
-                            }
+                let zoom_text = egui::RichText::new(zoom_label(zoom)).size(text).color(if quiet { t.text_dim } else { t.text });
+                egui::ComboBox::from_id_salt("zoom-combo").selected_text(zoom_text).width(if quiet { 64.0 } else { 76.0 }).show_ui(ui, |ui| {
+                    for z in ZOOM_STOPS.iter().rev() {
+                        if ui.selectable_label((z / 100.0 - zoom).abs() < 1e-4, zoom_label(z / 100.0)).clicked() {
+                            app.run("view.setZoom", json!({"zoom": z})).ok();
                         }
-                        ui.separator();
-                        if ui.selectable_label(false, tl!("Fit on Screen")).clicked() {
-                            app.run("view.fitArtboard", json!({})).ok();
-                        }
-                        if ui.selectable_label(false, tl!("Fit All")).clicked() {
-                            app.run("view.fitAll", json!({})).ok();
-                        }
-                    },
-                );
+                    }
+                    ui.separator();
+                    if ui.selectable_label(false, tl!("Fit on Screen")).clicked() {
+                        app.run("view.fitArtboard", json!({})).ok();
+                    }
+                    if ui.selectable_label(false, tl!("Fit All")).clicked() {
+                        app.run("view.fitAll", json!({})).ok();
+                    }
+                });
                 let rot = app.view().map(|v| v.rotation).unwrap_or(0.0);
-                egui::ComboBox::from_id_salt("rot-combo").selected_text(egui::RichText::new(format!("{rot:.0}°")).size(11.5)).width(52.0).show_ui(
-                    ui,
-                    |ui| {
+                if !quiet || rot != 0.0 {
+                    let rot_text = egui::RichText::new(format!("{rot:.0}°")).size(text).color(if quiet { t.text_dim } else { t.text });
+                    egui::ComboBox::from_id_salt("rot-combo").selected_text(rot_text).width(52.0).show_ui(ui, |ui| {
                         for a in [0.0, 15.0, 30.0, 45.0, 60.0, 90.0, 180.0, -15.0, -30.0, -45.0, -60.0, -90.0] {
                             if ui.selectable_label(rot == a, format!("{a:.0}°")).clicked()
                                 && let Some(v) = app.view_mut()
@@ -366,9 +498,11 @@ pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
                                 v.rotation = a;
                             }
                         }
-                    },
-                );
-                ui.separator();
+                    });
+                }
+                if !quiet {
+                    ui.separator();
+                }
                 // The artboard navigator: first, previous, the current artboard's number, next, last.
                 let nab = app.session.active().map(|d| d.doc.artboards.len()).unwrap_or(0);
                 let cur = app.view().map_or(0, |v| v.artboard).min(nab.saturating_sub(1));
@@ -378,7 +512,8 @@ pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
                         go = Some(to);
                     }
                 }
-                ui.label(egui::RichText::new(if nab > 0 { (cur + 1).to_string() } else { "–".into() }).size(11.5));
+                let number = if nab > 0 { (cur + 1).to_string() } else { "–".into() };
+                ui.label(egui::RichText::new(number).size(text).color(if quiet { t.text_dim } else { t.text }));
                 for (icon, to) in [("chevron-right", "next"), ("chevrons-right", "last")] {
                     if widgets::icon_button_enabled(ui, icon, "", false, cur + 1 < nab, 18.0).clicked() {
                         go = Some(to);
@@ -389,7 +524,6 @@ pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
                 {
                     app.status(e);
                 }
-                ui.separator();
                 let tool = jonzier_tools::tool_info(app.session.tool_id())
                     .map(|t| {
                         // The catalog keys carry the full label ("Selection Tool"); only English drops the suffix.
@@ -397,16 +531,36 @@ pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
                         if crate::i18n::current() == crate::i18n::Lang::EN { shown.trim_end_matches(" Tool") } else { shown }
                     })
                     .unwrap_or("");
-                ui.label(egui::RichText::new(tool).size(11.5).color(t.text_dim));
+                if quiet {
+                    // The tool and its hint, dim, one line.
+                    ui.add_space(14.0);
+                    let mut job = egui::text::LayoutJob::default();
+                    let font = egui::FontId::proportional(text);
+                    job.append(tool, 0.0, egui::TextFormat { font_id: font.clone(), color: t.text, ..Default::default() });
+                    if !tool.is_empty() {
+                        job.append("   ", 0.0, egui::TextFormat { font_id: font.clone(), color: t.text_dim, ..Default::default() });
+                    }
+                    for (txt, bold) in hint_segments(app.session.tool_id()) {
+                        let color = if bold { t.text } else { t.text_dim };
+                        job.append(&txt, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
+                    }
+                    job.wrap = egui::text::TextWrapping::truncate_at_width((ui.available_width() - 260.0).max(0.0));
+                    ui.label(job);
+                } else {
+                    ui.separator();
+                    ui.label(egui::RichText::new(tool).size(11.5).color(t.text_dim));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "render {:.1} ms · ui {:.1} ms · {:.0} fps",
-                            app.perf.render_ms, app.perf.frame_ms, app.perf.fps
-                        ))
-                        .size(10.5)
-                        .color(t.text_disabled),
-                    );
+                    if !quiet {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "render {:.1} ms · ui {:.1} ms · {:.0} fps",
+                                app.perf.render_ms, app.perf.frame_ms, app.perf.fps
+                            ))
+                            .size(10.5)
+                            .color(t.text_disabled),
+                        );
+                    }
                     if let Some(p) = app.hover_doc {
                         let u = app.session.general_unit();
                         ui.label(
@@ -693,6 +847,8 @@ mod tests {
     fn the_artboard_navigator_goes_to_artboards_and_fitting_shows_the_current_one() {
         use jonzier_geom::Point;
         let mut app = crate::JonzierApp::new(Session::new(), Default::default());
+        // The tool column: fitting centres in the whole canvas (the tool dock keeps a strip free).
+        app.ui.tool_dock = false;
         // Three 200 × 100 artboards in a row, centred at x = 100, 320 and 540.
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         app.run("artboard.new", json!({})).unwrap();

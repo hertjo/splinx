@@ -1,7 +1,9 @@
-//! The right dock: Properties | Layers | Libraries tabs, plus the collapsed icon-panel column
-//! whose panels pop out to the left. The double arrow at the top of the dock collapses the tabbed
-//! group to icons at the top of the icon column (`window.collapseDock`); the arrow above the column
-//! then expands it again.
+//! The right dock: the Inspector, one panel with Inspector | Layers | Libraries tabs (the
+//! Inspector is the contextual Properties panel, id `properties`), plus the column of panel icons
+//! whose panels pop out to the left (`window.iconColumn`; without it the panels open from the
+//! Window menu and the command palette, next to the Inspector). The double arrow at the top of the
+//! dock collapses the tabbed group to icons at the top of the icon column (`window.collapseDock`);
+//! the arrow above the column then expands it again.
 
 use egui::{CornerRadius, Rect, Sense, Stroke, Ui, vec2};
 use serde_json::json;
@@ -92,48 +94,56 @@ fn icon_card(app: &mut JonzierApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
     ui.painter().rect_stroke(card, CornerRadius::same(6), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
 }
 
+/// Height of the Inspector's tab strip.
+const TABS: f32 = 40.0;
+
 pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    // Collapsed, the tabbed group needs the column for its icons.
+    let column_shown = app.ui.icon_column || app.ui.dock_collapsed;
     // Main tabbed group, unless it is collapsed to icons.
     if !app.ui.dock_collapsed {
-        egui::Panel::right("dock")
+        let dock = egui::Panel::right("dock")
             .resizable(true)
             .default_size(DOCK_WIDTH)
             .size_range(230.0..=520.0)
-            .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.5, t.border)))
+            .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border)))
             .show(ui, |ui| {
-                if collapse_header(ui, false) {
+                // The double arrow that collapses the group to the column's icons.
+                if column_shown && collapse_header(ui, false) {
                     toggle(app, true);
                 }
-                // Tab strip.
-                let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 33.0), Sense::hover());
-                ui.painter().rect_filled(strip, 0.0, t.tab_strip);
-                ui.painter().line_segment([strip.left_bottom(), strip.right_bottom()], Stroke::new(1.0, t.border));
-                let mut x = strip.left();
+                // Tab strip: the names, the current one underlined; no boxes.
+                let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), TABS), Sense::hover());
+                ui.painter().line_segment([strip.left_bottom() - vec2(0.0, 0.5), strip.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
+                let mut x = strip.left() + 8.0;
                 for tab in DockTab::ALL {
                     let (_, label, _) = tab.info();
                     let active = app.ui.dock_tab == tab;
-                    let galley =
-                        ui.painter().layout_no_wrap(tl!(label).to_string(), theme::semibold(12.5), if active { t.text_strong } else { t.text_dim });
-                    let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), vec2(galley.size().x + 24.0, strip.height() - 1.0));
+                    let galley = ui.painter().layout_no_wrap(tl!(label).to_string(), theme::semibold(12.5), egui::Color32::PLACEHOLDER);
+                    let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), vec2(galley.size().x + 20.0, strip.height()));
                     let resp = ui.interact(r, ui.id().with(("docktab", label)), Sense::click());
-                    if active {
-                        ui.painter().rect_filled(r, 0.0, t.panel);
-                        ui.painter()
-                            .line_segment([r.left_bottom() + vec2(8.0, -1.0), r.right_bottom() + vec2(-8.0, -1.0)], Stroke::new(2.0, t.accent));
+                    let color = if active {
+                        t.text_strong
                     } else if resp.hovered() {
-                        ui.painter().rect_filled(r, 0.0, t.hover);
+                        t.text
+                    } else {
+                        t.text_dim
+                    };
+                    ui.painter().galley(egui::pos2(r.left() + 10.0, r.center().y - galley.size().y / 2.0), galley, color);
+                    if active {
+                        let line =
+                            egui::Rect::from_min_max(egui::pos2(r.left() + 10.0, strip.bottom() - 2.0), egui::pos2(r.right() - 10.0, strip.bottom()));
+                        ui.painter().rect_filled(line, CornerRadius::same(1), t.accent);
                     }
-                    ui.painter().galley(egui::pos2(r.left() + 12.0, r.center().y - galley.size().y / 2.0), galley, t.text);
-                    ui.painter().line_segment([r.right_top(), r.right_bottom()], Stroke::new(1.0, t.border));
                     if resp.clicked() {
                         app.ui.dock_tab = tab;
                     }
                     x = r.right();
                 }
                 let menu_id = app.ui.dock_tab.info().0;
-                panels::panel_menu(app, ui, menu_id, egui::Rect::from_center_size(strip.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)));
-                egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 10, top: 10, bottom: 8 }).show(ui, |ui| match app.ui.dock_tab {
+                panels::panel_menu(app, ui, menu_id, egui::Rect::from_center_size(strip.right_center() - vec2(18.0, 0.0), vec2(16.0, 16.0)));
+                egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 14, top: 14, bottom: 10 }).show(ui, |ui| match app.ui.dock_tab {
                     DockTab::Properties => {
                         egui::ScrollArea::vertical().id_salt("props").auto_shrink([false, false]).show(ui, |ui| panels::properties::show(app, ui));
                     }
@@ -141,6 +151,12 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                     DockTab::Libraries => panels::libraries(app, ui),
                 });
             });
+        if !column_shown {
+            // The panels that pop out keep left of the Inspector.
+            let left = dock.response.rect.left();
+            ui.ctx().data_mut(|d| d.insert_temp(column_left_id(), left));
+            return;
+        }
     }
     // Collapsed icon-panel strip, left of the expanded panel group (like Illustrator's dock). A
     // collapsed group's panels head it, under the « that expands them again.
@@ -148,7 +164,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     let column = egui::Panel::right("icon_column")
         .resizable(false)
         .exact_size(ICON_COL)
-        .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.5, t.border)))
+        .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border)))
         .show(ui, |ui| {
             if collapsed && collapse_header(ui, true) {
                 toggle(app, false);
@@ -196,9 +212,12 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
     // collapsed state) put it: content wider than the flyout grows it towards the canvas rather
     // than over the panel icons. Without a dock on screen it keeps to the window's right edge.
     let column = if app.ui.dock && app.ui.screen_mode < 3 {
-        ctx.data(|d| d.get_temp::<f32>(column_left_id()))
-            .filter(|x| x.is_finite() && *x > screen.left() && *x <= screen.right())
-            .unwrap_or_else(|| screen.right() - ICON_COL - if app.ui.dock_collapsed { 0.0 } else { DOCK_WIDTH })
+        ctx.data(|d| d.get_temp::<f32>(column_left_id())).filter(|x| x.is_finite() && *x > screen.left() && *x <= screen.right()).unwrap_or_else(
+            || {
+                let column = if app.ui.icon_column || app.ui.dock_collapsed { ICON_COL } else { 0.0 };
+                screen.right() - column - if app.ui.dock_collapsed { 0.0 } else { DOCK_WIDTH }
+            },
+        )
     } else {
         screen.right()
     };
@@ -211,47 +230,58 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
     let mut open = true;
     let area = egui::Area::new(egui::Id::new("icon-panel")).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_TOP);
     area.fixed_pos(egui::pos2(right, FLYOUT_TOP)).show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).fill(t.panel).corner_radius(CornerRadius::same(4)).inner_margin(egui::Margin::ZERO).show(ui, |ui| {
-            ui.set_width(width);
-            let (strip, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
-            ui.painter().rect_filled(strip, CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, t.panel_darker);
-            let title = egui::Rect::from_min_size(
-                strip.min,
-                vec2(ui.painter().layout_no_wrap(tl!(label).to_string(), theme::semibold(12.0), t.text).size().x + 24.0, 26.0),
-            );
-            ui.painter().rect_filled(title, CornerRadius { nw: 4, ne: 0, sw: 0, se: 0 }, t.panel);
-            ui.painter().text(title.left_center() + vec2(12.0, 0.0), egui::Align2::LEFT_CENTER, tl!(label), theme::semibold(12.0), t.text);
-            let close = egui::Rect::from_center_size(strip.right_center() - vec2(13.0, 0.0), vec2(14.0, 14.0));
-            let cr = ui.interact(close, ui.id().with("close-panel"), Sense::click());
-            icons::paint(ui, "chevrons-right", close, if cr.hovered() { t.text } else { t.text_dim });
-            if cr.clicked() {
-                open = false;
-            }
-            let menu_r = egui::Rect::from_center_size(strip.right_center() - vec2(34.0, 0.0), vec2(16.0, 16.0));
-            panels::panel_menu(app, ui, &id, menu_r);
-            egui::Frame::NONE.inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-                ui.set_width(width - 20.0);
-                match tab {
-                    Some(DockTab::Properties) => {
-                        // At least `tall` when the sections are taller: the flyout's area keeps the
-                        // size its content needs, and egui sizes a new area at most 400 points high,
-                        // so a scroll area that only took the room it was given never grew past it.
-                        egui::ScrollArea::vertical()
-                            .id_salt("props-flyout")
-                            .max_height(tall)
-                            .min_scrolled_height(tall)
-                            .auto_shrink([false, true])
-                            .show(ui, |ui| panels::properties::show(app, ui));
-                    }
-                    Some(DockTab::Layers) => {
-                        ui.set_max_height(tall);
-                        panels::layers::show(app, ui);
-                    }
-                    Some(DockTab::Libraries) => panels::libraries(app, ui),
-                    None => panels::show_icon_panel(app, ui, &id),
+        egui::Frame::popup(ui.style())
+            .fill(t.panel)
+            .stroke(Stroke::new(1.0, t.divider))
+            .corner_radius(t.cr())
+            .inner_margin(egui::Margin::ZERO)
+            .shadow(egui::epaint::Shadow {
+                offset: [0, 6],
+                blur: 22,
+                spread: 0,
+                color: egui::Color32::from_black_alpha(if t.dark { 100 } else { 36 }),
+            })
+            .show(ui, |ui| {
+                ui.set_width(width);
+                // Title row: the panel's name, its menu and the » that puts it away.
+                let (strip, _) = ui.allocate_exact_size(vec2(width, 34.0), Sense::hover());
+                ui.painter()
+                    .line_segment([strip.left_bottom() + vec2(12.0, -0.5), strip.right_bottom() - vec2(12.0, 0.5)], Stroke::new(1.0, t.divider));
+                ui.painter().text(strip.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, tl!(label), theme::semibold(12.5), t.text_strong);
+                let close = egui::Rect::from_center_size(strip.right_center() - vec2(16.0, 0.0), vec2(14.0, 14.0));
+                let cr = ui.interact(close.expand(4.0), ui.id().with("close-panel"), Sense::click());
+                if cr.hovered() {
+                    ui.painter().rect_filled(close.expand(4.0), CornerRadius::same(5), t.hover);
                 }
+                icons::paint(ui, "chevrons-right", close, if cr.hovered() { t.text } else { t.text_dim });
+                if cr.on_hover_text(tl!("Close")).clicked() {
+                    open = false;
+                }
+                let menu_r = egui::Rect::from_center_size(strip.right_center() - vec2(40.0, 0.0), vec2(16.0, 16.0));
+                panels::panel_menu(app, ui, &id, menu_r);
+                egui::Frame::NONE.inner_margin(egui::Margin { left: 14, right: 12, top: 12, bottom: 12 }).show(ui, |ui| {
+                    ui.set_width(width - 26.0);
+                    match tab {
+                        Some(DockTab::Properties) => {
+                            // At least `tall` when the sections are taller: the flyout's area keeps the
+                            // size its content needs, and egui sizes a new area at most 400 points high,
+                            // so a scroll area that only took the room it was given never grew past it.
+                            egui::ScrollArea::vertical()
+                                .id_salt("props-flyout")
+                                .max_height(tall)
+                                .min_scrolled_height(tall)
+                                .auto_shrink([false, true])
+                                .show(ui, |ui| panels::properties::show(app, ui));
+                        }
+                        Some(DockTab::Layers) => {
+                            ui.set_max_height(tall);
+                            panels::layers::show(app, ui);
+                        }
+                        Some(DockTab::Libraries) => panels::libraries(app, ui),
+                        None => panels::show_icon_panel(app, ui, &id),
+                    }
+                });
             });
-        });
     });
     if !open {
         app.ui.open_panel = None;
@@ -266,9 +296,16 @@ mod tests {
     use super::*;
     use crate::toolbar::tests::{wheel, widget_rects};
 
+    /// An app in the Classic workspace (the panel icons beside the dock).
+    fn classic() -> JonzierApp {
+        let mut app = JonzierApp::new(Session::new(), Default::default());
+        app.run("window.workspace", json!({"name": "Classic"})).unwrap();
+        app
+    }
+
     #[test]
     fn every_flyout_stays_left_of_the_icon_column() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = classic();
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap()["id"].clone();
         app.run("select.set", json!({ "ids": [id] })).unwrap();
@@ -295,7 +332,7 @@ mod tests {
 
     #[test]
     fn the_icon_column_scrolls_in_a_short_window() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = classic();
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         theme::install_fonts(&ctx);
@@ -326,7 +363,11 @@ mod tests {
 
     impl Harness {
         fn new() -> Self {
-            let mut app = JonzierApp::new(Session::new(), Default::default());
+            Self::with(classic())
+        }
+
+        /// The harness around `app` (in any workspace).
+        fn with(mut app: JonzierApp) -> Self {
             app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
             app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
             let ctx = egui::Context::default();
