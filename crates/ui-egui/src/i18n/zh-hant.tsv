@@ -2961,3 +2961,15 @@
 	Vector figures for papers, posters and slides.	為論文、海報與投影片製作的向量圖。
 	Start a paper figure	開始製作論文插圖
 	Artboards at the exact column and text widths of the LaTeX templates	與 LaTeX 範本的欄寬與正文寬度完全相同的工作區域
+# The Studio layout (top bar, tool dock, Inspector).
+	Inspector	檢閱器
+	Tool Dock	浮動工具列
+	Panel Icons	面板圖示
+	Compact Menu	精簡選單
+	Quiet Status Bar	簡潔狀態列
+	Menu	選單
+	Panel: {name}	面板：{name}
+	Theme: {theme}	主題：{theme}
+	Search commands, tools and panels…	搜尋指令、工具與面板…
+	Studio	工作室
+	Classic	經典
