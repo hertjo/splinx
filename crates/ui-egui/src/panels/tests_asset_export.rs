@@ -87,7 +87,7 @@ fn an_empty_panel_says_how_to_add_assets_and_shows_the_export_settings() {
     crate::theme::install_fonts(&ctx);
     frame(&ctx, &mut app, vec![], false);
     let texts = frame(&ctx, &mut app, vec![], false);
-    for label in ["No assets", "Export Settings", "Scale", "Suffix", "Format", "+ Add Scale", "Export"] {
+    for label in ["No assets", "EXPORT SETTINGS", "Scale", "Suffix", "Format", "+ Add Scale", "Export"] {
         assert!(has(&texts, label), "{label}");
     }
     // The menu draws.

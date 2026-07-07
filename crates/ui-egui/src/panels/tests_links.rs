@@ -136,10 +136,10 @@ fn properties_shows_the_selected_image_and_its_link_actions() {
     let dir = Folder::new("props");
     let (mut app, linked, _) = app(&dir);
     let text = painted_text(&mut app, super::properties::show);
-    assert!(text.contains("Embedded Image") && text.contains("embedded.png") && text.contains("Unembed…"), "{text}");
+    assert!(text.contains("EMBEDDED IMAGE") && text.contains("embedded.png") && text.contains("Unembed…"), "{text}");
     app.run("select.set", json!({"ids": [linked]})).unwrap();
     let text = painted_text(&mut app, super::properties::show);
-    assert!(text.contains("Linked File") && text.contains("Edit Original") && text.contains("Embed"), "{text}");
+    assert!(text.contains("LINKED FILE") && text.contains("Edit Original") && text.contains("Embed"), "{text}");
 }
 
 #[test]
