@@ -106,6 +106,8 @@ mod tests_saveext;
 #[cfg(test)]
 mod tests_slices;
 #[cfg(test)]
+mod tests_studio;
+#[cfg(test)]
 mod tests_svg;
 #[cfg(test)]
 mod tests_svgsave;
@@ -850,9 +852,12 @@ impl JonzierApp {
         }
         if self.ui.status_bar && self.ui.screen_mode < 3 {
             chrome::status_bar(self, ui);
-            chrome::hint_bar(self, ui);
+            if !self.ui.quiet_chrome {
+                chrome::hint_bar(self, ui);
+            }
         }
-        if self.ui.toolbar && self.ui.screen_mode < 3 {
+        // The tool column; the tool dock floats over the canvas instead (below).
+        if self.ui.toolbar && !self.ui.tool_dock && self.ui.screen_mode < 3 {
             toolbar::show(self, ui);
         }
         if self.ui.dock && self.ui.screen_mode < 3 {
@@ -864,6 +869,7 @@ impl JonzierApp {
             }
             canvas::show(self, ui);
         });
+        toolbar::show_dock(self, &ctx);
         dock::floating_panel(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
         dialogs::show(self, &ctx);
