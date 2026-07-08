@@ -72,6 +72,8 @@ HELP
 
 ENGINE
   jz.session() → Session (headless jonzier-cli serve; one per process)   jz.use(Session.connect(7980))
+  $JONZIER_PORT: session() is that app; with $JONZIER_LIVE=1 (the app's Script panel) jz.live() is True and
+    single()/doc() redraw the app's document of that name in place
   s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
 
 GOTCHAS
