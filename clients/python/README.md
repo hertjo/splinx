@@ -29,6 +29,23 @@ jz.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-2
 On a test figure (a curve, 300 dots, 12 circles, two LaTeX labels, 3 frames) the old helpers took 3.3 s through
 the desktop app; this package takes 0.05 s headless, with pixel-identical PDFs.
 
+## Running from the app (the Script panel)
+
+The desktop app's Script tab (Window › Script) edits and runs a script with this package against the app itself:
+press Run (⌘↩) and the figure appears in a document of the app. The app runs `python3` with:
+
+- `JONZIER_PORT`: its control port. `jz.session()` connects to it (`Session.connect(port)`) instead of starting a
+  headless engine; this works from any shell too (`JONZIER_PORT=7980 python fig.py` draws in a running
+  `jonzier --control 7980`).
+- `JONZIER_LIVE=1`: live mode (`jz.live()`). `jz.single` and `jz.doc` draw into the app's open document named after
+  the figure, deleting what it held (its view and zoom stay), and leave it open without unsaved changes (the script and
+  the PDF keep it, so quitting doesn't ask about it and Data Recovery keeps no copy), so each run updates the figure in
+  place instead of opening another document; a new size replaces the document. The PDF is written as usual, and
+  never skipped as unchanged. `jz.frames` still closes its frame documents.
+
+Errors and `jz.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
+them into links to those lines.
+
 ## The drawing API
 
 The names match the figure helpers it replaces, so a script ports by changing its import:
