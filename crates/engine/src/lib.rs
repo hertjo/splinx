@@ -424,6 +424,12 @@ pub struct Prefs {
     pub plugins_folder: String,
     pub scratch_primary: String,
     pub scratch_secondary: String,
+    /// The Python the Script panel runs scripts with (a command name on the PATH or a path);
+    /// `$JONZIER_PYTHON` wins when set.
+    pub script_python: String,
+    /// The folder holding the `jonzier` Python package, put on the scripts' `PYTHONPATH` (empty:
+    /// the package next to the app, as the desktop app finds it).
+    pub script_python_path: String,
     // User Interface
     pub ui_brightness: String,
     pub canvas_color: String,
@@ -635,6 +641,8 @@ impl Default for Prefs {
             plugins_folder: String::new(),
             scratch_primary: s("Startup"),
             scratch_secondary: s("None"),
+            script_python: s("python3"),
+            script_python_path: String::new(),
             ui_brightness: s("system"),
             canvas_color: s("matchUi"),
             auto_collapse_icon_panels: false,
