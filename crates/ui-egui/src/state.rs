@@ -74,6 +74,8 @@ pub enum DockTab {
     Properties,
     Layers,
     Libraries,
+    /// The Python code editor ([`crate::script`]).
+    Script,
 }
 
 impl DockTab {
@@ -83,10 +85,11 @@ impl DockTab {
             DockTab::Properties => ("properties", "Inspector", "jz-options"),
             DockTab::Layers => ("layers", "Layers", "layers"),
             DockTab::Libraries => ("libraries", "Libraries", "library"),
+            DockTab::Script => ("script", "Script", "jz-fx"),
         }
     }
 
-    pub const ALL: [DockTab; 3] = [DockTab::Properties, DockTab::Layers, DockTab::Libraries];
+    pub const ALL: [DockTab; 4] = [DockTab::Properties, DockTab::Layers, DockTab::Libraries, DockTab::Script];
 
     /// The tab whose panel id is `id`.
     pub fn from_id(id: &str) -> Option<DockTab> {
@@ -368,6 +371,9 @@ pub struct UiState {
     /// restored at the next launch (the desktop host reads and writes it; none on the web).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<WindowGeometry>,
+    /// The Script panel's script, file, Live flag and console height.
+    #[serde(default)]
+    pub script: crate::script::ScriptState,
 }
 
 /// The desktop window's geometry, kept across launches.
@@ -478,6 +484,7 @@ impl Default for UiState {
             layers_panel: Default::default(),
             layers_expanded: Default::default(),
             window: None,
+            script: Default::default(),
         }
     }
 }
