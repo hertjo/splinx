@@ -17,6 +17,7 @@ pub mod background;
 mod brand;
 pub mod canvas;
 pub mod chrome;
+pub mod code_editor;
 pub mod control;
 pub mod cursors;
 pub mod dialogs;
@@ -35,6 +36,8 @@ pub mod prefs_dialog;
 pub mod print;
 pub mod recovery;
 pub mod render_worker;
+pub mod script;
+pub mod script_output;
 pub mod shortcut_editor;
 pub mod shortcuts;
 pub mod state;
@@ -130,6 +133,7 @@ use jonzier_engine::{Session, ViewInfo};
 use serde_json::{Value, json};
 
 pub use control::{ControlRequest, ControlResponse};
+pub use script::{RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn};
 pub use state::{UiState, View};
 pub use sysclip::SystemClipboard;
 
@@ -210,6 +214,12 @@ pub struct Services {
     /// File → Print: the system's printers and print queue (desktop), the browser's print dialog
     /// (web). Without it Print saves the job as a PDF.
     pub print: Option<Box<dyn print::PrintService>>,
+    /// Run a Python script against this app (desktop: the Script panel). Without it (the web) the
+    /// panel says scripts run in the desktop app.
+    pub run_script: Option<RunScriptFn>,
+    /// Start the control server on a free localhost port when a script needs one and the app
+    /// wasn't started with `--control` (desktop).
+    pub start_control: Option<StartControlFn>,
 }
 
 /// Cached canvas raster.
@@ -273,6 +283,10 @@ pub struct JonzierApp {
     /// Commands whose shortcuts the native menu handles (skip them in egui to avoid double firing).
     pub native_shortcuts: std::collections::HashSet<String>,
     control_rx: Option<Receiver<ControlRequest>>,
+    /// The localhost port the control server listens on (`--control`, or started for a script).
+    pub control_port: Option<u16>,
+    /// The Script panel's running script and output ([`script`]).
+    pub script: script::Runtime,
     /// (token, path, reply, deadline ms): a window that isn't presented never delivers its frame.
     pending_screenshots: Vec<(u64, Option<String>, Sender<ControlResponse>, f64)>,
     queued_screenshots: Vec<(u64, f64, u32)>,
@@ -364,6 +378,8 @@ impl JonzierApp {
             clipboard_in: None,
             pending_url: None,
             control_rx: None,
+            control_port: None,
+            script: Default::default(),
             pending_screenshots: vec![],
             queued_screenshots: vec![],
             screenshot_token: 0,
@@ -393,6 +409,11 @@ impl JonzierApp {
     pub fn with_control(mut self, rx: Receiver<ControlRequest>) -> Self {
         self.control_rx = Some(rx);
         self
+    }
+
+    /// Take control requests from `rx` from now on (a control server started later).
+    pub fn set_control(&mut self, rx: Receiver<ControlRequest>) {
+        self.control_rx = Some(rx);
     }
 
     /// Keep `views` aligned with the session's documents (a new one starts at its saved view).
@@ -738,6 +759,7 @@ impl JonzierApp {
         shortcut_editor::sync(&self.ui);
         prefs_dialog::apply_runtime(self, ctx);
         self.drain_control(ctx);
+        script::poll(self, ctx);
         if !self.synthetic.is_empty() {
             ctx.request_repaint();
         }

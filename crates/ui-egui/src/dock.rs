@@ -17,6 +17,8 @@ const ICON_COL: f32 = 38.0;
 const HEADER: f32 = 14.0;
 /// The tabbed group's width until the dock has been laid out (its default size).
 const DOCK_WIDTH: f32 = 300.0;
+/// The dock's default width while it shows the Script tab.
+const SCRIPT_WIDTH: f32 = 520.0;
 /// Top of a popped-out panel.
 const FLYOUT_TOP: f32 = 110.0;
 
@@ -103,10 +105,12 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     let column_shown = app.ui.icon_column || app.ui.dock_collapsed;
     // Main tabbed group, unless it is collapsed to icons.
     if !app.ui.dock_collapsed {
-        let dock = egui::Panel::right("dock")
+        // The Script tab keeps a width of its own: code wants more room than the other panels.
+        let script = app.ui.dock_tab == DockTab::Script;
+        let dock = egui::Panel::right(if script { "dock-script" } else { "dock" })
             .resizable(true)
-            .default_size(DOCK_WIDTH)
-            .size_range(230.0..=520.0)
+            .default_size(if script { SCRIPT_WIDTH } else { DOCK_WIDTH })
+            .size_range(if script { 300.0..=1100.0 } else { 230.0..=520.0 })
             .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border)))
             .show(ui, |ui| {
                 // The double arrow that collapses the group to the column's icons.
@@ -143,12 +147,18 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 }
                 let menu_id = app.ui.dock_tab.info().0;
                 panels::panel_menu(app, ui, menu_id, egui::Rect::from_center_size(strip.right_center() - vec2(18.0, 0.0), vec2(16.0, 16.0)));
+                if script {
+                    // The editor runs edge to edge.
+                    crate::script::show(app, ui);
+                    return;
+                }
                 egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 14, top: 14, bottom: 10 }).show(ui, |ui| match app.ui.dock_tab {
                     DockTab::Properties => {
                         egui::ScrollArea::vertical().id_salt("props").auto_shrink([false, false]).show(ui, |ui| panels::properties::show(app, ui));
                     }
                     DockTab::Layers => panels::layers::show(app, ui),
                     DockTab::Libraries => panels::libraries(app, ui),
+                    DockTab::Script => crate::script::show(app, ui),
                 });
             });
         if !column_shown {
@@ -225,7 +235,11 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
     // The tabbed group's panels fill their height (Layers) or scroll (Properties): give them one
     // that keeps the flyout on screen.
     // The tabbed group's panels keep the width the dock gives them; icon panels are 256 points.
-    let width = if tab.is_some() { DOCK_WIDTH } else { 256.0 };
+    let width = match tab {
+        Some(DockTab::Script) => SCRIPT_WIDTH,
+        Some(_) => DOCK_WIDTH,
+        None => 256.0,
+    };
     let tall = (screen.height() - FLYOUT_TOP - 26.0 - 20.0 - 40.0).clamp(160.0, 560.0);
     let mut open = true;
     let area = egui::Area::new(egui::Id::new("icon-panel")).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_TOP);
@@ -278,6 +292,10 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
                             panels::layers::show(app, ui);
                         }
                         Some(DockTab::Libraries) => panels::libraries(app, ui),
+                        Some(DockTab::Script) => {
+                            let (rect, _) = ui.allocate_exact_size(vec2(width - 26.0, tall), Sense::hover());
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| crate::script::show(app, ui));
+                        }
                         None => panels::show_icon_panel(app, ui, &id),
                     }
                 });
@@ -437,7 +455,7 @@ mod tests {
         assert!(h.app.ui.dock_collapsed, "the » collapses the dock");
         assert!(h.column_left() > SCREEN.x - ICON_COL - 2.0, "collapsed: only the icon column is left: {}", h.column_left());
         let icons = h.icons();
-        assert_eq!(icons.len(), icon_panel_count() + 3, "Properties, Layers and Libraries became icons");
+        assert_eq!(icons.len(), icon_panel_count() + 4, "Inspector, Layers, Libraries and Script became icons");
         assert!(icons[0].top() > HEADER, "the icons sit under the « strip");
         h.click(h.arrow());
         assert!(!h.app.ui.dock_collapsed, "the « expands the dock again");
