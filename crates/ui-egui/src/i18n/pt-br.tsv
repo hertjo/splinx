@@ -2563,3 +2563,40 @@
 	Panel: {name}	Painel: {name}
 	Theme: {theme}	Tema: {theme}
 	Search commands, tools and panels…	Pesquisar comandos, ferramentas e painéis…
+# Script panel
+	New Script	Novo script
+	Open Script…	Abrir script…
+	Save Script	Salvar script
+	Run Script	Executar script
+	Stop Script	Parar script
+	Live Run	Execução ao vivo
+	Go to Line	Ir para a linha
+	Set Script Text	Definir texto do script
+	Clear Output	Limpar saída
+	Script Status	Status do script
+	Script	Script
+	Script Panel	Painel Script
+	List Documents	Listar documentos
+	Python Interpreter	Interpretador Python
+	Python Package Folder	Pasta do pacote Python
+	Scripts run in the desktop app.	Os scripts são executados no aplicativo para desktop.
+	Stop	Parar
+	Stop the script	Parar o script
+	Run the script	Executar o script
+	Run	Executar
+	Live	Ao vivo
+	Run on save and when typing pauses	Executar ao salvar e quando a digitação pausar
+	unsaved changes	alterações não salvas
+	Not saved yet	Ainda não salvo
+	{name} has unsaved changes.	{name} tem alterações não salvas.
+	Running…	Executando…
+	Finished in {secs} s	Concluído em {secs} s
+	Failed (exit code {code})	Falhou (código de saída {code})
+	Ended by a signal	Encerrado por um sinal
+	Stopped	Parado
+	Output	Saída
+	Show or hide the output	Mostrar ou ocultar a saída
+	Run the script ({shortcut}): what it prints shows here.	Execute o script ({shortcut}): o que ele imprimir aparece aqui.
+	Go to line {line}	Ir para a linha {line}
+	Script Preferences…	Preferências de script…
+	Mark as Unmodified	Marcar como não modificado
