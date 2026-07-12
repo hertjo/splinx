@@ -76,45 +76,42 @@ characters show as missing-glyph boxes there.
 
 ## Localisation
 
-Strings in code stay English and are the default lookup keys. `crates/ui-egui/src/i18n` maps them to display
-text at render time from one catalog per language (`i18n/<code>.tsv`; the format is documented in the header of
-`zh-hant.tsv`). Command ids, menu paths used for logic, `ui.menu.list`, the control channel, the CLI and MCP
-always use the English ids and labels, so agents and scripts never see translated text.
-
-Languages shipped: English (`en`, the source), Traditional Chinese (`zh-hant`, complete, in the vocabulary used
-in Taiwan; `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant-*` locales all resolve to it), Czech (`cs`), Japanese (`ja`)
-and Brazilian Portuguese (`pt-br`): every menu
-label for all three, and every `tl!` literal for Brazilian Portuguese. Untranslated text falls back to English until its rows are
-added. Simplified Chinese locales
-(`zh-CN`, `zh-SG`, `zh-Hans`) fall back to English until a `zh-hans` catalog is registered: the resolver already
-tells the two scripts apart, so the Traditional catalog is never shown to a Simplified locale.
+The interface is English only for now. The translation machinery stays in place so a language can
+come back without code changes: strings in code stay English and are the default lookup keys, and
+`crates/ui-egui/src/i18n` would map them to display text at render time from one catalog per language
+(`i18n/<code>.tsv`; the format is documented in `i18n/mod.rs`). Command ids, menu paths used for logic,
+`ui.menu.list`, the control channel, the CLI and MCP always use the English ids and labels, so agents
+and scripts never see translated text.
 
 - `tl!("…")` translates a literal into the language the UI is drawn in; `i18n::t(s)` is the same for a
   `&str`. `tr(lang, s)` takes the language; `tr_ctx` when one English word needs different translations;
   `tr_id(lang, command_id, label)` for menu items (keyed by command id, English label as the fallback);
   `tn` / `trn(lang, n, one, other)` for plurals; `fmt` fills `{name}` placeholders, which a translation may
-  reorder.
+  reorder. Keep using them in new UI code; while English is the only language, new strings need no
+  catalog rows.
 - The shared widgets (`widgets::check`, `dropdown`, `menu_item`, the buttons, `label_row`, tooltips of
   `icon_button`…), the menus, the dock, the toolbar, the dialog frame and `panels::empty_state` translate
-  the text they are given, so a panel mostly needs its literals wrapped in `tl!` to be covered by the tests.
-- The language is Jonziér › Language (the `app.language` UI command, `{lang: auto|<code>}`) or Edit ›
-  Preferences › User Interface › Language; both set the `interfaceLanguage` preference (`auto` or a language
-  code; `auto` follows the system locale: `JONZIER_LOCALE`, then `LC_ALL`/`LC_MESSAGES`/`LANG`/`LANGUAGE`,
-  the macOS preferred languages, the Windows user locale). The web build has no locale detection yet and
-  starts in English. The Preferences dialog previews the chosen language before OK.
-- To add a language: add `<code>.tsv` and one row in `i18n::LANGUAGES` (code, native name, catalog, plural
-  rule). The Language menu, the dropdown, locale matching and the catalog tests (well-formed, no duplicates,
-  placeholders and ellipses agree, command ids exist, every row of a partial catalog is a string the UI
-  shows, the UI fonts have every glyph, no Simplified characters in `zh-hant`) pick it up. Set `complete_menus`
-  once every menu string and `tl!` literal is translated; `i18n::tests` then enforce it
-  (`JONZIER_I18N_DUMP=strings.txt cargo test -p jonzier-ui-egui dump_source_strings` lists them).
+  the text they are given.
+- The language is the `interfaceLanguage` preference (`auto` or a language code), also set by the
+  `app.language` UI command (`{lang: auto|<code>}`). `auto` follows the system locale (`JONZIER_LOCALE`,
+  then `LC_ALL`/`LC_MESSAGES`/`LANG`/`LANGUAGE`, the macOS preferred languages, the Windows user
+  locale) and falls back to English. Edit › Preferences › User Interface shows a Language row once
+  more than one language is registered.
+- To add a language: drop `<code>.tsv` next to `i18n/mod.rs` and register it with one row in
+  `i18n::LANGUAGES` (code, native name, catalog, plural rule). The Preferences row, locale matching and
+  the catalog tests (well-formed, no duplicates, placeholders and ellipses agree, command ids exist,
+  every row of a partial catalog is a string the UI shows, the UI fonts have every glyph) pick it up.
+  Set `complete_menus` once every menu string and `tl!` literal is translated; `i18n::tests` then
+  enforce it (`JONZIER_I18N_DUMP=strings.txt cargo test -p jonzier-ui-egui dump_source_strings` lists
+  them). A Jonziér › Language submenu can come back with it.
+- Tests: a test-only pseudo-language (`qps`, `i18n/pseudo.tsv`, a handful of bracketed strings such as
+  `Layers` → `[Layers]`) is registered under `cfg(test)` only, so the lookups, plurals, contexts and the
+  translate-or-not decisions (generated names vs. user names) stay tested. Tests that need a translated
+  string use `Lang::from_code("qps")` and a string that exists in `pseudo.tsv`.
 - Translations are clean-room: written from the meaning of the English text in ordinary vocabulary, never
   from another product's localisation resources. Product and technology names stay in Latin letters.
 - Not translated on purpose: status-bar messages and errors (agents and tests read them), names that are
-  user data (layers, swatches, fonts, documents), the tab title's colour mode. Not done yet: locale-aware
-  number and date formats, right-to-left layout, locale detection on the web. Chinese and Japanese UI text
-  is drawn with an installed system font (see Fonts above); the glyph test checks the Latin-script
-  characters of every catalog.
+  user data (layers, swatches, fonts, documents), the tab title's colour mode.
 
 ## Vendor names gate
 
