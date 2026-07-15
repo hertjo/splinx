@@ -33,6 +33,7 @@ jonzier-cad = { path = "crates/cad" }
 jonzier-eps = { path = "crates/eps" }
 jonzier-metafile = { path = "crates/metafile" }
 jonzier-plugins = { path = "crates/plugins" }
+jonzier-splat = { path = "crates/splat" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
