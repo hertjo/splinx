@@ -25,6 +25,7 @@ jonzier-cad = { workspace = true }
 jonzier-eps = { workspace = true }
 jonzier-metafile = { workspace = true }
 jonzier-plugins = { workspace = true }
+jonzier-splat = { workspace = true }
 image = { workspace = true }
 flate2 = { workspace = true }
 kurbo = { workspace = true }
