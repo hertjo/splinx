@@ -185,6 +185,35 @@ fn gradients_give_css_gradients() {
 }
 
 #[test]
+fn elliptical_radials_keep_their_axes_in_css() {
+    let mut d = doc();
+    let radial = |start: (f64, f64), end: (f64, f64)| {
+        let mut g = GradientPaint::new(Gradient { kind: GradientKind::Radial, ..Gradient::default() });
+        g.geom = Some(GradientGeom { start: start.into(), end: end.into(), aspect: 0.5, focal: None });
+        Paint::Gradient(Box::new(g))
+    };
+    let mut bg = |paint: Paint| {
+        let mut n = rect(&mut d, (0.0, 0.0, 100.0, 100.0), 0.0);
+        n.appearance = Appearance::basic(paint, Paint::None, 0.0);
+        let id = add(&mut d, n);
+        let sheet = css_rules(&d, &[id], &CssOptions::default());
+        let r = sheet.rules.first().unwrap();
+        (prop(r, "background-image").unwrap().to_string(), sheet.warnings.clone())
+    };
+    // Along x: 40 wide, 20 tall.
+    let (css, warnings) = bg(radial((50.0, 50.0), (90.0, 50.0)));
+    assert!(css.starts_with("radial-gradient(ellipse 40px 20px at 50px 50px"), "{css}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    // Along y: the radii swap.
+    let (css, warnings) = bg(radial((50.0, 50.0), (50.0, 10.0)));
+    assert!(css.starts_with("radial-gradient(ellipse 20px 40px at 50px 50px"), "{css}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    // Tilted: CSS can't rotate it, and says so.
+    let (_, warnings) = bg(radial((50.0, 50.0), (80.0, 80.0)));
+    assert!(warnings.iter().any(|w| w.contains("rotated elliptical")), "{warnings:?}");
+}
+
+#[test]
 fn shadows_and_unsupported_art() {
     let mut d = doc();
     let mut n = rect(&mut d, (0.0, 0.0, 50.0, 50.0), 0.0);
