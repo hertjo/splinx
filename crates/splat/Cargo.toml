@@ -1,0 +1,15 @@
+[package]
+name = "jonzier-splat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jonzier Gaussian splat scenes: PLY/.splat readers, EWA projection, a CPU renderer and vector conversion"
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
