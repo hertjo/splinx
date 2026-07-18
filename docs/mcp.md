@@ -1156,6 +1156,21 @@ with `pointer_gesture` (a click places at 100% with the top-left corner there, a
 {"name":"pointer_gesture","arguments":{"events":[{"kind":"down","x":40,"y":40},{"kind":"up","x":40,"y":40}]}}
 ```
 
+## Gaussian splat scenes
+
+`splats.import` places a 3D Gaussian Splatting scene (a `.ply` in the 3DGS layout or a `.splat` file) as one group:
+the splats that contribute most to the view as vector ellipses with Gaussian radial-gradient fills (`style:
+"vector"`), a soft render of every splat as an image (`"soft"`), or both (`"hybrid"`, the default). An orbit
+`camera` (`azimuth`, `elevation`, `distance`, `fov`, `orthographic`, `up`; default: fitted to the scene's robust
+bounds) frames it; `colour` recolours it by a per-splat attribute (`{attribute, map?, range?}`) or by the PCA of a
+feature family such as the language features `f_lang_*` (`"pca"`). `splats.info` lists a file's counts, bounds
+and attributes. Details: [`splats.md`](splats.md).
+
+```json
+{"name":"run_command","arguments":{"command":"splats.info","params":{"path":"/tmp/scene.ply"}}}
+{"name":"run_command","arguments":{"command":"splats.import","params":{"path":"/tmp/scene.ply","camera":{"azimuth":20,"elevation":15},"colour":"pca","maxVector":5000}}}
+```
+
 ## Copy and paste between documents
 
 `edit.copy` keeps the copied objects with the document resources they use: image blobs, symbols, patterns, global
