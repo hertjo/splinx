@@ -12,6 +12,7 @@ mod control_server;
 #[cfg(target_os = "macos")]
 mod native_menu;
 mod printing;
+mod python_finder;
 mod scripts;
 mod window;
 
@@ -205,6 +206,8 @@ fn services() -> Services {
         print: Some(Box::new(printing::SystemPrint)),
         // The Script panel's Python scripts.
         run_script: Some(Box::new(scripts::run)),
+        // The Python they run with: one that has numpy and Pillow, looked for off the UI thread.
+        find_python: Some(Box::new(python_finder::spawn_find)),
         ..Default::default()
     }
 }
