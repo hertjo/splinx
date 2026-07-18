@@ -1,7 +1,9 @@
-//! Running the Script panel's Python scripts (`jonzier_ui_egui::script`): `python3` (the
-//! `scriptPython` preference, or `$JONZIER_PYTHON`) runs the script with `JONZIER_PORT` set to the
-//! app's control port and `JONZIER_LIVE=1`, the `jonzier` package on its `PYTHONPATH`. Its output
-//! streams back line by line; Stop kills it.
+//! Running the Script panel's Python scripts (`jonzier_ui_egui::script`): the Python the panel
+//! found (`crate::python_finder`; else `$JONZIER_PYTHON`, the `scriptPython` preference or
+//! `python3`) runs the script with `JONZIER_PORT` set to the app's control port and
+//! `JONZIER_LIVE=1`, the `jonzier` package on its `PYTHONPATH`. In uv mode
+//! `uv run --no-project --with numpy --with pillow python <script>` runs it (uv provides the
+//! packages). Its output streams back line by line; Stop kills it.
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
@@ -11,7 +13,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use jonzier_ui_egui::{ScriptEvent, ScriptJob, ScriptRun};
+use jonzier_ui_egui::{Interpreter, ScriptEvent, ScriptJob, ScriptRun};
 
 /// Bytes of one output line kept (the rest of a longer line is dropped).
 const MAX_LINE: u64 = 64 * 1024;
@@ -20,12 +22,13 @@ const MAX_LINE: u64 = 64 * 1024;
 pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     let path = script_file(job)?;
     let cwd = working_dir(job.path.as_deref());
-    let python = python(&job.python, std::env::var("JONZIER_PYTHON").ok());
+    let interpreter = job.interpreter.clone().unwrap_or_else(|| python(&job.python, std::env::var("JONZIER_PYTHON").ok()));
     let package = package_dir(&job.python_path, std::env::current_exe().ok().as_deref());
     let script_dir = path.parent().map(Path::to_path_buf);
     let pythonpath = python_path(package.as_deref(), script_dir.as_deref(), std::env::var_os("PYTHONPATH"));
-    let mut cmd = Command::new(&python);
-    cmd.arg(&path)
+    let (program, args) = command_line(&interpreter, &path);
+    let mut cmd = Command::new(&program);
+    cmd.args(&args)
         .current_dir(&cwd)
         .env("JONZIER_PORT", job.port.to_string())
         .env("JONZIER_LIVE", "1")
@@ -43,7 +46,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         // No console window flashing up for the script.
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("can't run {python}: {e} (set Preferences › Performance & Storage › Python Interpreter)"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("can't run {program}: {e} (set Preferences › Performance & Storage › Python Interpreter)"))?;
     let (tx, rx) = channel();
     let readers = [
         child.stdout.take().map(|o| reader(o, tx.clone(), ScriptEvent::Stdout)),
@@ -141,12 +144,29 @@ fn working_dir(path: Option<&str>) -> PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
-/// The Python to run: `$JONZIER_PYTHON`, else the preference, else `python3`.
-fn python(pref: &str, env: Option<String>) -> String {
-    env.map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| Some(pref.trim().to_string()).filter(|s| !s.is_empty()))
-        .unwrap_or_else(|| "python3".to_string())
+/// The Python to run when none was found for the job: `$JONZIER_PYTHON`, else the preference
+/// (`uv`: uv mode), else `python3`.
+fn python(pref: &str, env: Option<String>) -> Interpreter {
+    if let Some(e) = env.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        return Interpreter::Python(e);
+    }
+    match pref.trim() {
+        "" => Interpreter::Python("python3".into()),
+        p if p.eq_ignore_ascii_case("uv") => Interpreter::Uv("uv".into()),
+        p => Interpreter::Python(p.into()),
+    }
+}
+
+/// The program and arguments that run `script` with `interpreter`.
+fn command_line(interpreter: &Interpreter, script: &Path) -> (String, Vec<OsString>) {
+    match interpreter {
+        Interpreter::Python(p) => (p.clone(), vec![script.as_os_str().to_os_string()]),
+        Interpreter::Uv(uv) => {
+            let mut args: Vec<OsString> = ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"].map(OsString::from).to_vec();
+            args.push(script.as_os_str().to_os_string());
+            (uv.clone(), args)
+        }
+    }
 }
 
 /// The folder holding the `jonzier` package: the `scriptPythonPath` preference, else
@@ -179,15 +199,62 @@ mod tests {
     use super::*;
 
     fn job(text: &str, path: Option<&str>, saved: bool) -> ScriptJob {
-        ScriptJob { text: text.into(), path: path.map(str::to_string), saved, port: 1, python: "python3".into(), python_path: String::new() }
+        ScriptJob {
+            text: text.into(),
+            path: path.map(str::to_string),
+            saved,
+            port: 1,
+            python: "python3".into(),
+            python_path: String::new(),
+            interpreter: None,
+        }
     }
 
     #[test]
     fn the_environment_wins_over_the_preference() {
-        assert_eq!(python("python3", None), "python3");
-        assert_eq!(python("/opt/py/bin/python", None), "/opt/py/bin/python");
-        assert_eq!(python("python3", Some("/venv/bin/python".into())), "/venv/bin/python");
-        assert_eq!(python("", Some("  ".into())), "python3");
+        let py = |s: &str| Interpreter::Python(s.into());
+        assert_eq!(python("python3", None), py("python3"));
+        assert_eq!(python("/opt/py/bin/python", None), py("/opt/py/bin/python"));
+        assert_eq!(python("python3", Some("/venv/bin/python".into())), py("/venv/bin/python"));
+        assert_eq!(python("", Some("  ".into())), py("python3"));
+        assert_eq!(python(" uv ", None), Interpreter::Uv("uv".into()));
+    }
+
+    #[test]
+    fn uv_mode_provides_numpy_and_pillow() {
+        let script = Path::new("/tmp/jz/fig.py");
+        let (program, args) = command_line(&Interpreter::Uv("/opt/homebrew/bin/uv".into()), script);
+        assert_eq!(program, "/opt/homebrew/bin/uv");
+        assert_eq!(args, ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python", "/tmp/jz/fig.py"].map(OsString::from));
+        let (program, args) = command_line(&Interpreter::Python("/venv/bin/python3".into()), script);
+        assert_eq!((program.as_str(), args), ("/venv/bin/python3", vec![OsString::from("/tmp/jz/fig.py")]));
+    }
+
+    /// A found interpreter wins over the preference (a fake one that prints its arguments).
+    #[cfg(unix)]
+    #[test]
+    fn the_found_interpreter_runs_the_script() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("jz-found-py-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("uv");
+        std::fs::write(&fake, "#!/bin/sh\necho \"$@\"\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut j = job("print(1)\n", None, false);
+        j.python = "/no/such/python".into();
+        j.interpreter = Some(Interpreter::Uv(fake.to_string_lossy().to_string()));
+        let run = run(&j).unwrap();
+        let mut out = vec![];
+        while let Ok(e) = run.events.recv_timeout(Duration::from_secs(20)) {
+            let end = matches!(e, ScriptEvent::Exit(_));
+            out.push(e);
+            if end {
+                break;
+            }
+        }
+        let line = format!("run --no-project --with numpy --with pillow python {}", run.path);
+        assert!(out.contains(&ScriptEvent::Stdout(line)), "{out:?}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
