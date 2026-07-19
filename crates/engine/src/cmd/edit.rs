@@ -442,7 +442,7 @@ mod tests {
     #[test]
     fn script_preferences_have_defaults_and_take_text() {
         let mut s = Session::new();
-        assert_eq!(s.prefs.script_python, "python3");
+        assert_eq!(s.prefs.script_python, "", "Auto");
         assert!(s.prefs.script_python_path.is_empty());
         s.execute("prefs.set", &json!({"key": "scriptPython", "value": "/usr/bin/python3.12"})).unwrap();
         s.execute("prefs.set", &json!({"key": "scriptPythonPath", "value": "/opt/jonzier/python"})).unwrap();
