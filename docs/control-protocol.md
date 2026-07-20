@@ -206,7 +206,10 @@ it (with `JONZIER_PORT` set to this app's control port, started on demand on a f
 without `--control`, and `JONZIER_LIVE=1`, so the Python package redraws its figure in one document of the app),
 `script.status` reports `state` (`running`, `finished`, `failed`…), `exitCode`, the `output` lines and the gutter
 `markers` (script lines named by tracebacks and errors), `script.stop` kills it, `script.goto {line}` puts the editor
-on a line, `script.live {on?}` re-runs on save and when typing pauses. New and Open ask before replacing unsaved
+on a line, `script.live {on?}` re-runs on save and when typing pauses. `script.status` also has the Python scripts
+run with (`python {kind: python|uv, program, label, ready, source, uv}`, found once per `scriptPython` value;
+`findingPython` while it is looked for) and, after a failed import, `missingModule {module, package, command}`.
+`edit.preferences {focus: "scriptPython"}` opens Preferences at that field. New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection
