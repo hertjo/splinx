@@ -109,6 +109,8 @@ fn key_from(name: &str) -> Option<egui::Key> {
 pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     let p = &req.params;
     let s = |k: &str| p.get(k).and_then(Value::as_str);
+    // A running script's requests: the document it is about to change, as it was.
+    crate::script_changes::before_request(app);
     match req.method.as_str() {
         "engine.execute" | "ui.menu.invoke" | "command" => {
             let Some(id) = s("command").or(s("id")) else { return err("missing `command`") };

@@ -271,10 +271,22 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
     (
+        "script.showChanges",
+        "Show Changes",
+        "",
+        "{on?: bool} keep the canvas's highlights of what the last run changed (added, changed and removed objects) until the next run instead of fading them out after ~2.5 s; toggles when omitted",
+    ),
+    (
+        "script.compare",
+        "Compare with Previous Run",
+        "",
+        "{on?: bool} draw the document as it was before the last run instead of now (the document itself is untouched; the Script toolbar's Previous button does it while held); toggles when omitted",
+    ),
+    (
         "script.status",
         "Script Status",
         "",
-        "{} → {state: idle|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}]}",
+        "{} → {state: idle|findingPython|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}], python: {kind, program, label, ready, source, uv}, findingPython, missingModule: {module, package, command}, changes: {document, unchanged, changed, added, removed, summary, outlined, more} (what the last run changed in the document it drew), showChanges, comparing}",
     ),
     ("tool.select", "Select Tool", "", "{tool: id} (see tools)"),
     (
@@ -1403,6 +1415,8 @@ pub fn checked(app: &JonzierApp, id: &str, p: &Value) -> Option<bool> {
         }
         "window.collapseDock" => app.ui.dock_collapsed,
         "script.live" => app.ui.script.live,
+        "script.showChanges" => app.ui.script.show_changes,
+        "script.compare" => app.script.changes.compare,
         "window.workspace" => p.get("name").and_then(Value::as_str) == Some(app.ui.workspace.as_str()),
         "window.brightness" => p.get("brightness").and_then(Value::as_str).and_then(Brightness::parse) == Some(app.ui.brightness),
         "view.slices.lock" => app.session.slices_locked(),
@@ -2415,6 +2429,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Run Script", "script.run"),
                         c("Stop Script", "script.stop"),
                         c("Live Run", "script.live"),
+                        c("Show Changes", "script.showChanges"),
+                        c("Compare with Previous Run", "script.compare"),
                     ],
                 ),
                 panel("Separations Preview", "separations"),
