@@ -73,6 +73,27 @@ document of its own and updates in place on every run.
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers). New and Open
   ask before replacing unsaved changes (`discard: true` skips the question).
+- **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
+  the first control request it sends with a document active snapshots that document before the request runs (its
+  layer list: shared `Arc`s, no copy of the art). Live mode activates the figure's document before it deletes and
+  redraws it, so the snapshot is the previous run's figure, whichever document the script draws into; nothing is
+  needed on the Python side. When the run ends, the snapshots of documents whose revision moved are compared with
+  their art (the active one wins; an empty snapshot, a figure's first run, shows nothing). Objects get new ids on
+  every redraw, so they are matched by content: each object under the layers (a group, compound path or text is one)
+  has fingerprints of its geometry (anchors quantized to 0.01 pt), appearance, structure and size (to 0.5 pt, so a
+  label moved by a script that rounds its coordinates still matches) and text. Identical fingerprints are unchanged
+  (a multiset match, duplicates counted); the rest pair as changed by geometry (recoloured), text, structure and look
+  (moved), look among close objects (reshaped), then kind among mostly overlapping ones (few left only); what is left
+  was added or removed. Everything is hashed into buckets, so tens of thousands of objects cost one pass; every pair
+  in a bucket is weighed only while the bucket is small. The canvas outlines added objects in `diff_added`, changed
+  ones in `diff_changed` (a ring around a stroke, their old outline dashed beside them) and removed ones as dashed
+  ghosts in `diff_removed` (theme tokens, both palettes), with a summary pill over the canvas. It holds a second and
+  fades out by 2.5 s, repainting only meanwhile; the Changes pill (`script.showChanges {on?}`) keeps it until the next
+  run. At most 5,000 objects are outlined (the summary counts the rest). Holding the toolbar's Previous button (or
+  `script.compare {on?}`) draws the art as the run found it instead (a cached copy of the document with the
+  snapshot's layers; the document, its undo history and its saved state are untouched). The output's status line
+  reads `0.4 s · 12 unchanged · 3 changed · 1 added · 2 removed` (or `No visual changes`), and `script.status` has
+  `changes {document, unchanged, changed, added, removed, summary, outlined, more}`, `showChanges` and `comparing`.
 - The script, its file, Live and the console's height are kept with the UI preferences; the first Script panel shows
   a starter figure.
 
