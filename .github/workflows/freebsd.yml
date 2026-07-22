@@ -72,11 +72,11 @@ jobs:
             . "$HOME/.cargo/env"
             git config --global --add safe.directory "$PWD"
             # Build outside the checkout so only dist/ is copied back out of the VM.
-            export CARGO_TARGET_DIR=/var/tmp/jonzier-target CARGO_BUILD_JOBS=4
+            export CARGO_TARGET_DIR=/var/tmp/splinx-target CARGO_BUILD_JOBS=4
             bash packaging/freebsd/package.sh
             # Every part the package must have.
-            tar -tzf dist/release/jonzier-*-freebsd-x86_64.tar.gz >/var/tmp/contents.txt
-            for want in '/bin/jonzier$' '/bin/jonzier-cli$' '/share/applications/.*\.desktop$' '/share/icons/hicolor/' '/share/doc/jonzier/NOTICE$'; do
+            tar -tzf dist/release/splinx-*-freebsd-x86_64.tar.gz >/var/tmp/contents.txt
+            for want in '/bin/splinx$' '/bin/splinx-cli$' '/share/applications/.*\.desktop$' '/share/icons/hicolor/' '/share/doc/splinx/NOTICE$'; do
               grep -Eq "$want" /var/tmp/contents.txt || { echo "missing from the package: $want"; exit 1; }
             done
       - uses: actions/upload-artifact@v4
