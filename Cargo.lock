@@ -2016,438 +2016,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jonzier"
-version = "0.4.0"
-dependencies = [
- "arboard",
- "clipboard-win",
- "eframe",
- "egui",
- "image",
- "jonzier-engine",
- "jonzier-mcp",
- "jonzier-ui-egui",
- "log",
- "muda",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "rfd",
- "serde_json",
- "webbrowser",
- "winit",
- "winresource",
-]
-
-[[package]]
-name = "jonzier-brush"
-version = "0.4.0"
-dependencies = [
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-cad"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-text",
- "kurbo 0.13.1",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-cli"
-version = "0.4.0"
-dependencies = [
- "jonzier-color",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-mcp",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-color"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "moxcms",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-doc"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-color",
- "jonzier-geom",
- "kurbo 0.13.1",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-effects"
-version = "0.4.0"
-dependencies = [
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-plugins",
- "jonzier-text",
- "kurbo 0.13.1",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-engine"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "jonzier-brush",
- "jonzier-cad",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-eps",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-metafile",
- "jonzier-pathops",
- "jonzier-pdf",
- "jonzier-plugins",
- "jonzier-render",
- "jonzier-splat",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-text",
- "jonzier-tools",
- "jonzier-trace",
- "kurbo 0.13.1",
- "log",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "wat",
-]
-
-[[package]]
-name = "jonzier-eps"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-testkit",
- "jonzier-text",
- "kurbo 0.13.1",
-]
-
-[[package]]
-name = "jonzier-format"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-testkit",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-geom"
-version = "0.4.0"
-dependencies = [
- "jonzier-testkit",
- "kurbo 0.13.1",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-mcp"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-tools",
- "log",
- "proptest",
- "serde_json",
- "socket2",
-]
-
-[[package]]
-name = "jonzier-metafile"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-text",
- "kurbo 0.13.1",
-]
-
-[[package]]
-name = "jonzier-pathops"
-version = "0.4.0"
-dependencies = [
- "jonzier-geom",
- "jonzier-testkit",
- "kurbo 0.13.1",
- "linesweeper",
- "proptest",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-pdf"
-version = "0.4.0"
-dependencies = [
- "aes",
- "flate2",
- "hayro-interpret",
- "hayro-syntax",
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
- "krilla",
- "kurbo 0.13.1",
- "log",
- "md-5",
- "serde",
- "serde_json",
- "sha2",
- "skrifa 0.47.0",
- "smallvec",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-plugins"
-version = "0.4.0"
-dependencies = [
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "wasmi",
- "wat",
-]
-
-[[package]]
-name = "jonzier-render"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "gif",
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
- "jpeg-encoder",
- "log",
- "proptest",
- "psd",
- "serde_json",
- "tiff",
- "vello_common 0.2.0",
- "vello_cpu 0.2.0",
- "weezl",
-]
-
-[[package]]
-name = "jonzier-splat"
-version = "0.4.0"
-dependencies = [
- "proptest",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-svg"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
- "kurbo 0.13.1",
- "proptest",
- "resvg",
- "serde",
- "serde_json",
- "skrifa 0.47.0",
- "svgtypes 0.16.1",
- "thiserror 2.0.21",
- "usvg 0.48.1",
-]
-
-[[package]]
-name = "jonzier-testkit"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-svg",
- "kurbo 0.13.1",
- "proptest",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-text"
-version = "0.4.0"
-dependencies = [
- "harfrust 0.13.3",
- "jonzier-doc",
- "jonzier-geom",
- "kurbo 0.13.1",
- "log",
- "skrifa 0.47.0",
- "subsetter",
- "write-fonts",
-]
-
-[[package]]
-name = "jonzier-tools"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-text",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "jonzier-trace"
-version = "0.4.0"
-dependencies = [
- "image",
- "jonzier-geom",
- "jonzier-pathops",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-ui-egui"
-version = "0.4.0"
-dependencies = [
- "egui",
- "egui_extras",
- "image",
- "jonzier-cad",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-engine",
- "jonzier-eps",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-pdf",
- "jonzier-plugins",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-text",
- "jonzier-tools",
- "log",
- "proptest",
- "serde",
- "serde_json",
- "wat",
-]
-
-[[package]]
-name = "jonzier-web"
-version = "0.4.0"
-dependencies = [
- "eframe",
- "egui",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-ui-egui",
- "js-sys",
- "log",
- "rfd",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "jpeg-encoder"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4170,6 +3738,438 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9571ea910ebd84c86af4b3ed27f9dbdc6ad06f17c5f96146b2b671e2976744f"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "splinx"
+version = "0.4.0"
+dependencies = [
+ "arboard",
+ "clipboard-win",
+ "eframe",
+ "egui",
+ "image",
+ "log",
+ "muda",
+ "objc2 0.6.4",
+ "objc2-app-kit 0.3.2",
+ "rfd",
+ "serde_json",
+ "splinx-engine",
+ "splinx-mcp",
+ "splinx-ui-egui",
+ "webbrowser",
+ "winit",
+ "winresource",
+]
+
+[[package]]
+name = "splinx-brush"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-geom",
+]
+
+[[package]]
+name = "splinx-cad"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "serde_json",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-pathops",
+ "splinx-text",
+]
+
+[[package]]
+name = "splinx-cli"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-engine",
+ "splinx-format",
+ "splinx-geom",
+ "splinx-mcp",
+ "splinx-render",
+ "splinx-svg",
+ "splinx-testkit",
+]
+
+[[package]]
+name = "splinx-color"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "moxcms",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-doc"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "proptest",
+ "serde",
+ "serde_json",
+ "splinx-color",
+ "splinx-geom",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-effects"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-geom",
+ "splinx-pathops",
+ "splinx-plugins",
+ "splinx-text",
+]
+
+[[package]]
+name = "splinx-engine"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "kurbo 0.13.1",
+ "log",
+ "proptest",
+ "serde",
+ "serde_json",
+ "splinx-brush",
+ "splinx-cad",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-eps",
+ "splinx-format",
+ "splinx-geom",
+ "splinx-metafile",
+ "splinx-pathops",
+ "splinx-pdf",
+ "splinx-plugins",
+ "splinx-render",
+ "splinx-splat",
+ "splinx-svg",
+ "splinx-testkit",
+ "splinx-text",
+ "splinx-tools",
+ "splinx-trace",
+ "thiserror 2.0.21",
+ "wat",
+]
+
+[[package]]
+name = "splinx-eps"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "kurbo 0.13.1",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-render",
+ "splinx-testkit",
+ "splinx-text",
+]
+
+[[package]]
+name = "splinx-format"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "proptest",
+ "serde",
+ "serde_json",
+ "splinx-doc",
+ "splinx-geom",
+ "splinx-testkit",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-geom"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "proptest",
+ "serde",
+ "serde_json",
+ "splinx-testkit",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-mcp"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "log",
+ "proptest",
+ "serde_json",
+ "socket2",
+ "splinx-doc",
+ "splinx-engine",
+ "splinx-format",
+ "splinx-geom",
+ "splinx-render",
+ "splinx-svg",
+ "splinx-testkit",
+ "splinx-tools",
+]
+
+[[package]]
+name = "splinx-metafile"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-text",
+]
+
+[[package]]
+name = "splinx-pathops"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "linesweeper",
+ "proptest",
+ "splinx-geom",
+ "splinx-testkit",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-pdf"
+version = "0.4.0"
+dependencies = [
+ "aes",
+ "flate2",
+ "hayro-interpret",
+ "hayro-syntax",
+ "image",
+ "krilla",
+ "kurbo 0.13.1",
+ "log",
+ "md-5",
+ "serde",
+ "serde_json",
+ "sha2",
+ "skrifa 0.47.0",
+ "smallvec",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-testkit",
+ "splinx-text",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-plugins"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-geom",
+ "thiserror 2.0.21",
+ "wasmi",
+ "wat",
+]
+
+[[package]]
+name = "splinx-render"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "gif",
+ "image",
+ "jpeg-encoder",
+ "log",
+ "proptest",
+ "psd",
+ "serde_json",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-testkit",
+ "splinx-text",
+ "tiff",
+ "vello_common 0.2.0",
+ "vello_cpu 0.2.0",
+ "weezl",
+]
+
+[[package]]
+name = "splinx-splat"
+version = "0.4.0"
+dependencies = [
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-svg"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "kurbo 0.13.1",
+ "proptest",
+ "resvg",
+ "serde",
+ "serde_json",
+ "skrifa 0.47.0",
+ "splinx-brush",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-geom",
+ "splinx-testkit",
+ "splinx-text",
+ "svgtypes 0.16.1",
+ "thiserror 2.0.21",
+ "usvg 0.48.1",
+]
+
+[[package]]
+name = "splinx-testkit"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "proptest",
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-engine",
+ "splinx-format",
+ "splinx-geom",
+ "splinx-render",
+ "splinx-svg",
+]
+
+[[package]]
+name = "splinx-text"
+version = "0.4.0"
+dependencies = [
+ "harfrust 0.13.3",
+ "kurbo 0.13.1",
+ "log",
+ "skrifa 0.47.0",
+ "splinx-doc",
+ "splinx-geom",
+ "subsetter",
+ "write-fonts",
+]
+
+[[package]]
+name = "splinx-tools"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-geom",
+ "splinx-pathops",
+ "splinx-text",
+]
+
+[[package]]
+name = "splinx-trace"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+ "splinx-geom",
+ "splinx-pathops",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "splinx-ui-egui"
+version = "0.4.0"
+dependencies = [
+ "egui",
+ "egui_extras",
+ "image",
+ "log",
+ "proptest",
+ "serde",
+ "serde_json",
+ "splinx-cad",
+ "splinx-color",
+ "splinx-doc",
+ "splinx-effects",
+ "splinx-engine",
+ "splinx-eps",
+ "splinx-format",
+ "splinx-geom",
+ "splinx-pdf",
+ "splinx-plugins",
+ "splinx-render",
+ "splinx-svg",
+ "splinx-testkit",
+ "splinx-text",
+ "splinx-tools",
+ "wat",
+]
+
+[[package]]
+name = "splinx-web"
+version = "0.4.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "js-sys",
+ "log",
+ "rfd",
+ "splinx-engine",
+ "splinx-format",
+ "splinx-ui-egui",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
