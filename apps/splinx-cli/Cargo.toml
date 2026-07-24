@@ -1,0 +1,29 @@
+[package]
+name = "splinx-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Splinx command line: MCP server (stdio) and headless batch runs"
+
+[[bin]]
+name = "splinx-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+splinx-color = { workspace = true }
+splinx-doc = { workspace = true }
+splinx-engine = { workspace = true }
+splinx-format = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-svg = { workspace = true }
+splinx-mcp = { workspace = true }
+splinx-render = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+splinx-testkit = { workspace = true }
+serde_json = { workspace = true }
