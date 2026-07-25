@@ -1,4 +1,4 @@
-"""Jonziér app icon: a J that is drawn as a wireframe at the top and rendered as a shaded surface by the hook.
+"""Splinx app icon: a J that is drawn as a wireframe at the top and rendered as a shaded surface by the hook.
 
 The J is a tube of constant radius around a centreline (a straight stem and a half-circle hook). Its surface is
 tessellated into small patches shaded as a cylinder lit from the upper left; the patches fade in along the letter
@@ -6,8 +6,8 @@ while the wireframe (longitudinal lines and rings) fades out, so the letter read
 into a finished figure. A faint drafting grid on the tile fades the same way. The accent is a cubic Bézier curve
 drawn the way an editor shows it: anchors as squares, handles as thin lines, control points as dots.
 
-    python3 jonzier_icon.py jonzier.svg              the full icon (512 viewBox)
-    python3 jonzier_icon.py jonzier-small.svg small  the simplified icon for 16-48 px
+    python3 splinx_icon.py splinx.svg              the full icon (512 viewBox)
+    python3 splinx_icon.py splinx-small.svg small  the simplified icon for 16-48 px
 """
 import sys
 
@@ -180,6 +180,6 @@ def svg(small=False):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "jonzier.svg"
+    out = sys.argv[1] if len(sys.argv) > 1 else "splinx.svg"
     with open(out, "w") as fh:
         fh.write(svg(small=len(sys.argv) > 2 and sys.argv[2] == "small"))
