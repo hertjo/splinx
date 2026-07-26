@@ -1,4 +1,4 @@
-"""Drawing figures with Jonziér: documents, frames, primitives, LaTeX labels, plots.
+"""Drawing figures with Splinx: documents, frames, primitives, LaTeX labels, plots.
 
 The names follow the figure helpers this replaces (``doc``, ``frames``, ``single``, ``paint``, ``poly``,
 ``multi``, ``circle``, ``dots``, ``rect``, ``opacity``, ``tex``, ``texw``, ``arrow``, ``image``, ``cmap``,
@@ -10,7 +10,7 @@ The names follow the figure helpers this replaces (``doc``, ``frames``, ``single
 * a whole frame goes to the engine as one batch, on a headless engine by default (no window, no frame waits);
 * ``frames(..., workers=N)`` renders frames in N processes, each with its own engine.
 
-Primitives return a :class:`~jonzier.client.Pending`; ``opacity(handle, pct)`` sets the opacity of a shape that
+Primitives return a :class:`~splinx.client.Pending`; ``opacity(handle, pct)`` sets the opacity of a shape that
 hasn't been sent yet without another call.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ import numpy as np
 from . import check as _check
 from .help import help  # noqa: A004 - jz.help()
 from .palette import Palette
-from .client import JonzierError, Pending, Session, _origin, find_cli
+from .client import SplinxError, Pending, Session, _origin, find_cli
 from .tex import render, xform
 
 __all__ = [
@@ -63,16 +63,16 @@ _STYLE: dict = {"fill": None, "stroke": INK, "width": 1.0, "dash": None, "cap": 
 
 # ---------------------------------------------------------------- the engine
 def session() -> Session:
-    """This process's engine, made on first use: the desktop app when ``$JONZIER_PORT`` names its control port
-    (the app's Script panel sets it), else a headless ``jonzier-cli serve`` of its own."""
+    """This process's engine, made on first use: the desktop app when ``$SPLINX_PORT`` names its control port
+    (the app's Script panel sets it), else a headless ``splinx-cli serve`` of its own."""
     global _S
     if _S is None:
-        port = os.environ.get("JONZIER_PORT", "").strip()
+        port = os.environ.get("SPLINX_PORT", "").strip()
         if port:
             try:
                 number = int(port)
             except ValueError:
-                raise JonzierError(f"JONZIER_PORT must be a port number, not {port!r}") from None
+                raise SplinxError(f"SPLINX_PORT must be a port number, not {port!r}") from None
             _S = Session.connect(number)
         else:
             _S = Session()
@@ -80,10 +80,10 @@ def session() -> Session:
 
 
 def live() -> bool:
-    """Live mode (``$JONZIER_LIVE=1`` with ``$JONZIER_PORT``, as the app's Script panel runs scripts): :func:`doc`
+    """Live mode (``$SPLINX_LIVE=1`` with ``$SPLINX_PORT``, as the app's Script panel runs scripts): :func:`doc`
     and :func:`single` draw into an open document of the app named after the figure, replacing what it holds,
     and leave it open, so running the script again updates the figure in place."""
-    return os.environ.get("JONZIER_LIVE") == "1" and bool(os.environ.get("JONZIER_PORT", "").strip())
+    return os.environ.get("SPLINX_LIVE") == "1" and bool(os.environ.get("SPLINX_PORT", "").strip())
 
 
 def _live_document(s: Session, name: str, W: float, H: float):
@@ -92,7 +92,7 @@ def _live_document(s: Session, name: str, W: float, H: float):
     def ex(command, **params):
         r = s._send("engine.execute", {"command": command, "params": params})
         if not r.get("ok"):
-            raise JonzierError(f"{command} {params} failed: {r.get('error')}")
+            raise SplinxError(f"{command} {params} failed: {r.get('error')}")
         return r.get("result")
 
     for d in ex("document.list") or []:
@@ -107,7 +107,7 @@ def _live_document(s: Session, name: str, W: float, H: float):
         # Nothing selected (an empty document): nothing to delete.
         r = s._send("engine.execute", {"command": "edit.clear", "params": {}})
         if not r.get("ok") and "select" not in str(r.get("error", "")).lower():
-            raise JonzierError(f"edit.clear failed: {r.get('error')}")
+            raise SplinxError(f"edit.clear failed: {r.get('error')}")
         return d["index"]
     return ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")["index"]
 
@@ -142,7 +142,7 @@ def _key(W, H, queue) -> str:
 
 
 def _stamp_path(folder: str, name: str) -> str:
-    return os.path.join(folder, ".jonzier", f"{name}.sha1")
+    return os.path.join(folder, ".splinx", f"{name}.sha1")
 
 
 @contextmanager
@@ -171,7 +171,7 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
         r = s._send("engine.execute", {"command": "file.new", "params": {
             "name": name, "width": W, "height": H, "units": "Points", "backgroundContents": "transparent"}})
         if not r.get("ok"):
-            raise JonzierError(f"file.new {name} failed: {r.get('error')}")
+            raise SplinxError(f"file.new {name} failed: {r.get('error')}")
         state["index"] = r["result"]["index"]
 
     s.prelude = create
@@ -218,7 +218,7 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
 
 
 def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]:
-    """Layout messages for the document being drawn (see :mod:`jonzier.check`); call it inside ``draw``."""
+    """Layout messages for the document being drawn (see :mod:`splinx.check`); call it inside ``draw``."""
     return _check.report(scale=scale, min_pt=min_pt, lines=lines)
 
 

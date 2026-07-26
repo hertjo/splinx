@@ -13,7 +13,7 @@ Two renderings:
   layer opacities ``o_k = 1 - (1 - A_k) / (1 - A_{k-1})`` (``A_0 = 0``; the innermost disc uses ``r̄_L = r_L / 2``).
   :func:`levels` returns that table so other writers can reproduce the look.
 * ``style="soft"`` (raster). All splats composited back to front (the over operator) into one RGBA image over
-  their bounding box, ``res`` px per pt, placed with :func:`jonzier.draw.image`.
+  their bounding box, ``res`` px per pt, placed with :func:`splinx.draw.image`.
 
 The engine's radial gradients are circular (no aspect or rotation survives rendering or SVG export), so the
 vector style uses stacked ellipses instead. For web pages and hand-written SVG, :func:`svg_splat` writes an exact

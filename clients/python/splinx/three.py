@@ -403,7 +403,7 @@ class Scene3D:
 
     def splats(self, means3d, covs3d, colors, opacity=0.8, style="contours", hidden=True, eps=0.012, **kw):
         """3D Gaussian splats: projected (:meth:`project_splats`), sorted far to near and drawn by
-        :func:`jonzier.splats.splats` (``levels``, ``extent``, ``outline``, ``res`` … pass through).
+        :func:`splinx.splats.splats` (``levels``, ``extent``, ``outline``, ``res`` … pass through).
 
         ``style="soft"`` composites them into a raster on the z-buffer's pixel grid and skips the pixels behind a
         surface drawn so far (a splat's depth is its mean's); call it after :meth:`place`. ``style="contours"``

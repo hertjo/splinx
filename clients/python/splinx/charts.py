@@ -1,4 +1,4 @@
-"""Chart helpers around :class:`~jonzier.draw.Plot`: tick values, colour bars and broken (cut) y axes.
+"""Chart helpers around :class:`~splinx.draw.Plot`: tick values, colour bars and broken (cut) y axes.
 
 The per-plot chart methods (``Plot.bars``, ``Plot.quiver``, ``Plot.cells``) live on ``Plot`` itself.
 """
@@ -80,7 +80,7 @@ def colorbar(x, y, w, h, lo, hi, stops=None, ticks="auto", label=None, size=6.0,
 
 
 class Broken:
-    """A plot with a cut y axis: one :class:`~jonzier.draw.Plot` per y range in ``ylims`` (bottom range first),
+    """A plot with a cut y axis: one :class:`~splinx.draw.Plot` per y range in ``ylims`` (bottom range first),
     stacked in the box (x0, y0, w, h) with ``gap`` pt between them and break marks on the axis. Heights follow
     ``ratios`` (default: the length of each range).
 

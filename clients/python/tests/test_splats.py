@@ -5,10 +5,10 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pytest
 
-from jonzier import Session
-from jonzier import check as _check
-from jonzier import draw as jz
-from jonzier import splats as sp
+from splinx import Session
+from splinx import check as _check
+from splinx import draw as jz
+from splinx import splats as sp
 
 
 @pytest.fixture

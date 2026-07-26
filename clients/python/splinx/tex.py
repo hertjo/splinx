@@ -1,7 +1,7 @@
 """LaTeX to glyph outlines: tectonic → PDF → pdftocairo SVG → path data in points (origin top-left).
 
 ``render(tex, size)`` returns ``{"paths": [(d, fill)], "width", "height", "baseline"}``. Results are cached on
-disk (``$JONZIER_TEX_CACHE``, default ``~/.cache/jonzier/tex``) by preamble, size and source. Change the
+disk (``$SPLINX_TEX_CACHE``, default ``~/.cache/splinx/tex``) by preamble, size and source. Change the
 preamble with :func:`set_preamble` (fonts, colours, macros).
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 
 __all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM"]
 
-CACHE = Path(os.environ.get("JONZIER_TEX_CACHE", Path.home() / ".cache" / "jonzier" / "tex"))
+CACHE = Path(os.environ.get("SPLINX_TEX_CACHE", Path.home() / ".cache" / "splinx" / "tex"))
 PREAMBLE = r"""\documentclass[border=0pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}\usepackage{amsmath,amssymb,graphicx}

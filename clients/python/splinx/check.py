@@ -1,6 +1,6 @@
 """Layout checks without looking at the picture: what the drawing calls recorded, tested as geometry.
 
-While a document is open, :mod:`jonzier.draw` records every label's box (from the LaTeX metrics), every stroked
+While a document is open, :mod:`splinx.draw` records every label's box (from the LaTeX metrics), every stroked
 line and every shape's bounds, each with the line of the script that drew it. :func:`report` turns that into short
 messages, which cost far less to read than a rendered image:
 

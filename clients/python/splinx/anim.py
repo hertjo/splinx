@@ -5,7 +5,7 @@
     a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
 
-``scene(t)`` draws one moment with the ordinary :mod:`jonzier.draw` primitives; ``t`` runs over [0, 1) for a loop
+``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
 (``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
 
 The web export records the drawing calls instead of rendering pixels. Each *slot* (the n-th shape of a frame) is
@@ -121,7 +121,7 @@ class Anim:
 
     # ---------------------------------------------------------------- PDFs
     def frames(self, n: int | None = None, workers: int = 1, check=False):
-        """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`jonzier.draw.frames`."""
+        """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
         n = n or self.n_frames()
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 

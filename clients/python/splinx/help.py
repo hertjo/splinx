@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import inspect
 
-SHEET = r"""jonzier.draw as jz: figures as vector PDFs (units: pt, origin top-left, y down)
+SHEET = r"""splinx.draw as jz: figures as vector PDFs (units: pt, origin top-left, y down)
 
 DOCUMENTS
   jz.OUT = "figs"                         output folder
@@ -27,7 +27,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   jz.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
   jz.texw(s, size) → width   jz.texbox(s, size) → {w, h, ascent, descent}   measure, then place
   jz.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
-  jonzier.tex.set_preamble(r"\documentclass…\begin{document}")
+  splinx.tex.set_preamble(r"\documentclass…\begin{document}")
 
 PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
@@ -57,7 +57,7 @@ ANIMATION  (one scene(t), t in [0, 1), exported three ways)
 
 SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)
   jz.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
-  S.splats(means3d, covs3d, colors, style=…) after S.place(); jonzier.splats.svg_splat / levels for web SVG
+  S.splats(means3d, covs3d, colors, style=…) after S.place(); splinx.splats.svg_splat / levels for web SVG
 
 PALETTES
   pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
@@ -71,8 +71,8 @@ HELP
   jz.help() this sheet; jz.help(obj) one signature and docstring, e.g. jz.help(jz.Plot.heat)
 
 ENGINE
-  jz.session() → Session (headless jonzier-cli serve; one per process)   jz.use(Session.connect(7980))
-  $JONZIER_PORT: session() is that app; with $JONZIER_LIVE=1 (the app's Script panel) jz.live() is True and
+  jz.session() → Session (headless splinx-cli serve; one per process)   jz.use(Session.connect(7980))
+  $SPLINX_PORT: session() is that app; with $SPLINX_LIVE=1 (the app's Script panel) jz.live() is True and
     single()/doc() redraw the app's document of that name in place
   s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
 
@@ -80,7 +80,7 @@ GOTCHAS
   P.heat(arr): arr[0] is the BOTTOM row (y up); don't flip it yourself.
   legend() stacks items DOWNWARD by gap (row=True: left to right, measured); gap=0 stacks them on one spot.
   tex() places the baseline at y, not the top; texw() measures before placing.
-  A failing call raises JonzierError naming the command and your script line; LaTeX errors raise LatexError.
+  A failing call raises SplinxError naming the command and your script line; LaTeX errors raise LatexError.
   workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.
 """
 

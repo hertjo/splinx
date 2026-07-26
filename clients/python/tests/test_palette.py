@@ -4,9 +4,9 @@ import re
 
 import pytest
 
-from jonzier import Session
-from jonzier import draw as jz
-from jonzier.palette import Palette
+from splinx import Session
+from splinx import draw as jz
+from splinx.palette import Palette
 
 SITE = {
     "ink": "#1E1B3A", "paper": "#F4F3FB",

@@ -1,14 +1,14 @@
-"""A client for Jonziér's control protocol (docs/control-protocol.md).
+"""A client for Splinx's control protocol (docs/control-protocol.md).
 
 A :class:`Session` talks to one engine:
 
-* ``Session()`` (the default) starts ``jonzier-cli serve --stdio``: a headless engine of its own, with no window
+* ``Session()`` (the default) starts ``splinx-cli serve --stdio``: a headless engine of its own, with no window
   and no frame waits, so separate sessions (separate processes) can draw in parallel.
 * ``Session.connect(7980)`` talks to a running desktop app instead (to watch a figure being drawn).
 
 Drawing calls are queued with :meth:`Session.queue` and sent together as one ``batch`` request when a result is
 needed (:meth:`Session.flush`, any :meth:`Session.call`, or a queue that grows past ``max_batch_bytes``). A failed
-call raises :class:`JonzierError` naming the command, its params and the line of *your* code that queued it.
+call raises :class:`SplinxError` naming the command, its params and the line of *your* code that queued it.
 """
 from __future__ import annotations
 
@@ -20,29 +20,29 @@ import subprocess
 import traceback
 from pathlib import Path
 
-__all__ = ["JonzierError", "Pending", "Session", "find_cli"]
+__all__ = ["SplinxError", "Pending", "Session", "find_cli"]
 
 
-class JonzierError(RuntimeError):
+class SplinxError(RuntimeError):
     """A request the engine refused or failed, with the command, its params and where it was issued."""
 
 
 def find_cli() -> str:
-    """The ``jonzier-cli`` binary: ``$JONZIER_CLI``, then ``jonzier-cli`` on the PATH, then this repository's
+    """The ``splinx-cli`` binary: ``$SPLINX_CLI``, then ``splinx-cli`` on the PATH, then this repository's
     ``target/release`` or ``target/debug`` build (the package lives in ``clients/python`` of the repo)."""
-    env = os.environ.get("JONZIER_CLI")
+    env = os.environ.get("SPLINX_CLI")
     if env:
         return env
-    on_path = shutil.which("jonzier-cli")
+    on_path = shutil.which("splinx-cli")
     if on_path:
         return on_path
     repo = Path(__file__).resolve().parents[3]
     for profile in ("release", "debug"):
-        exe = repo / "target" / profile / "jonzier-cli"
+        exe = repo / "target" / profile / "splinx-cli"
         if exe.is_file():
             return str(exe)
     raise FileNotFoundError(
-        "jonzier-cli not found: build it (cargo build --release -p jonzier-cli) or set JONZIER_CLI to its path"
+        "splinx-cli not found: build it (cargo build --release -p splinx-cli) or set SPLINX_CLI to its path"
     )
 
 
@@ -85,7 +85,7 @@ class Pending:
 
 
 class Session:
-    """One engine: a headless ``jonzier-cli serve`` process (default) or a running desktop app (:meth:`connect`)."""
+    """One engine: a headless ``splinx-cli serve`` process (default) or a running desktop app (:meth:`connect`)."""
 
     def __init__(self, cli: str | None = None, max_batch_bytes: int = 3_000_000):
         self._proc = subprocess.Popen(
@@ -98,7 +98,7 @@ class Session:
 
     @classmethod
     def connect(cls, port: int = 7980, host: str = "127.0.0.1", max_batch_bytes: int = 3_000_000) -> "Session":
-        """A session on a running desktop app (``jonzier --control PORT``)."""
+        """A session on a running desktop app (``splinx --control PORT``)."""
         self = cls.__new__(cls)
         self._proc = None
         self._sock = socket.create_connection((host, port))
@@ -125,7 +125,7 @@ class Session:
         self._w.flush()
         raw = self._r.readline()
         if not raw:
-            raise JonzierError(f"the engine closed the connection ({self.kind})")
+            raise SplinxError(f"the engine closed the connection ({self.kind})")
         self.requests += 1
         return json.loads(raw)
 
@@ -140,7 +140,7 @@ class Session:
         self.flush()
         r = self._send(method, params or {})
         if not r.get("ok"):
-            raise JonzierError(f"{method} {_short(params)} failed at {_origin()}: {r.get('error')}")
+            raise SplinxError(f"{method} {_short(params)} failed at {_origin()}: {r.get('error')}")
         return r.get("result")
 
     def ex(self, command: str, **params):
@@ -158,7 +158,7 @@ class Session:
         return p
 
     def flush(self):
-        """Send everything queued as one ``batch``; raise :class:`JonzierError` on the first failed call."""
+        """Send everything queued as one ``batch``; raise :class:`SplinxError` on the first failed call."""
         if not self._queue:
             return
         self._run_prelude()
@@ -166,14 +166,14 @@ class Session:
         calls = [{"method": p.method, "params": p.params} for p in q]
         r = self._send("batch", {"calls": calls})
         if not r.get("ok"):
-            raise JonzierError(f"batch of {len(q)} failed: {r.get('error')}")
+            raise SplinxError(f"batch of {len(q)} failed: {r.get('error')}")
         results = r["result"]["results"]
         for p, reply in zip(q, results):
             p.done = True
             p._result = reply.get("result")
             if not reply.get("ok"):
                 cmd = p.params.get("command")
-                raise JonzierError(f"{cmd} {_short(p.params.get('params'))} failed at {p.origin}: {reply.get('error')}")
+                raise SplinxError(f"{cmd} {_short(p.params.get('params'))} failed at {p.origin}: {reply.get('error')}")
 
     # ---------------------------------------------------------------- lifetime
     def close(self):

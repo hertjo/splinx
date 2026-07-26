@@ -1,18 +1,18 @@
-"""Running from the app's Script panel: $JONZIER_PORT picks the app's engine, $JONZIER_LIVE=1 redraws a figure in
-place. A headless engine (jonzier-cli serve) stands in for the app: live mode only needs engine commands."""
+"""Running from the app's Script panel: $SPLINX_PORT picks the app's engine, $SPLINX_LIVE=1 redraws a figure in
+place. A headless engine (splinx-cli serve) stands in for the app: live mode only needs engine commands."""
 import os
 
 import pytest
 
-from jonzier import JonzierError, Session
-from jonzier import draw as jz
+from splinx import SplinxError, Session
+from splinx import draw as jz
 
 
 @pytest.fixture
 def fresh(monkeypatch, tmp_path):
     """No session yet, output in a temporary folder, no environment from the caller."""
-    monkeypatch.delenv("JONZIER_PORT", raising=False)
-    monkeypatch.delenv("JONZIER_LIVE", raising=False)
+    monkeypatch.delenv("SPLINX_PORT", raising=False)
+    monkeypatch.delenv("SPLINX_LIVE", raising=False)
     monkeypatch.setattr(jz, "_S", None)
     monkeypatch.setattr(jz, "OUT", str(tmp_path))
     monkeypatch.setattr(jz, "QUIET", True)
@@ -25,15 +25,15 @@ def fresh(monkeypatch, tmp_path):
 def test_the_port_in_the_environment_connects_to_the_app(fresh):
     calls = []
     fresh.setattr(Session, "connect", classmethod(lambda cls, port, **kw: calls.append(port) or "app session"))
-    fresh.setenv("JONZIER_PORT", "54321")
+    fresh.setenv("SPLINX_PORT", "54321")
     assert jz.session() == "app session"
     assert calls == [54321]
     jz._S = None
 
 
 def test_a_bad_port_says_so(fresh):
-    fresh.setenv("JONZIER_PORT", "not-a-port")
-    with pytest.raises(JonzierError, match="JONZIER_PORT"):
+    fresh.setenv("SPLINX_PORT", "not-a-port")
+    with pytest.raises(SplinxError, match="SPLINX_PORT"):
         jz.session()
 
 
@@ -44,11 +44,11 @@ def test_without_the_port_a_headless_engine_starts(fresh):
 
 
 def test_live_needs_both_variables(fresh):
-    fresh.setenv("JONZIER_LIVE", "1")
+    fresh.setenv("SPLINX_LIVE", "1")
     assert not jz.live(), "no app to draw into"
-    fresh.setenv("JONZIER_PORT", "1")
+    fresh.setenv("SPLINX_PORT", "1")
     assert jz.live()
-    fresh.setenv("JONZIER_LIVE", "0")
+    fresh.setenv("SPLINX_LIVE", "0")
     assert not jz.live()
 
 
@@ -64,8 +64,8 @@ def live_engine(fresh):
     """A headless engine standing in for the app, in live mode."""
     s = Session()
     jz.use(s)
-    fresh.setenv("JONZIER_PORT", "1")  # live() only looks at it; the session is the one installed above
-    fresh.setenv("JONZIER_LIVE", "1")
+    fresh.setenv("SPLINX_PORT", "1")  # live() only looks at it; the session is the one installed above
+    fresh.setenv("SPLINX_LIVE", "1")
     return s
 
 
