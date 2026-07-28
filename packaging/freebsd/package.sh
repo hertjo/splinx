@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and package Jonzier for FreeBSD:
+# Build and package Jonziér for FreeBSD:
 #
 #   $DIST/jonzier-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
 #       jonzier-<version>-freebsd-x86_64/{bin, share/applications, share/icons, share/mime,
@@ -16,7 +16,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 LINUX="$ROOT/packaging/linux"
-APP_ID=app.jonzier.jonzier
+APP_ID=app.jonzier.Jonzier
 
 SKIP_BUILD=0
 while [ $# -gt 0 ]; do
@@ -35,7 +35,7 @@ case "$(uname -m)" in
 esac
 BASENAME="jonzier-$VERSION-freebsd-$ARCH"
 
-echo "==> Jonzier $VERSION for FreeBSD $ARCH"
+echo "==> Jonziér $VERSION for FreeBSD $ARCH"
 
 if [ "$SKIP_BUILD" = 0 ]; then
   (cd "$ROOT" && cargo build --release --locked -p jonzier -p jonzier-cli)

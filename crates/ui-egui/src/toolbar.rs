@@ -11,7 +11,7 @@ use crate::theme::{self, Tokens};
 use crate::{JonzierApp, icons, widgets};
 
 const PITCH: f32 = 30.0;
-const WIDTH: f32 = 48.0;
+const WIDTH: f32 = 46.0;
 
 /// The Basic toolbar: (category, slots); each slot is a flyout group (first = default).
 pub const BASIC: &[(&str, &[&[&str]])] = &[
@@ -80,7 +80,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     let labels = all.iter().filter(|s| s.0.is_some()).count() as f32 * 20.0;
     let need = all.len() as f32 * PITCH + labels + 190.0;
     let cols = if app.ui.toolbar_double || avail < need { 2 } else { 1 };
-    let w = if cols == 2 { 76.0 } else { WIDTH };
+    let w = if cols == 2 { 2.0 * CELL.x + 12.0 } else { WIDTH };
     egui::Panel::left("toolbar")
         .resizable(false)
         .exact_size(w)
@@ -116,89 +116,42 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 }
                 let held: Option<egui::Id> = ui.data(|d| d.get_temp(held_id));
                 let mut open_flyout: Option<(Vec<&'static str>, egui::Rect)> = None;
-                let mut i = 0;
-                while i < all.len() {
-                    if let Some(cat) = all[i].0 {
-                        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
+                // Categories as cards: a rounded, bordered grid of tool cells per category.
+                let mut groups: Vec<(Option<&'static str>, Vec<usize>)> = vec![];
+                for (k, s) in all.iter().enumerate() {
+                    match groups.last_mut() {
+                        Some(g) if s.0.is_none() => g.1.push(k),
+                        _ => groups.push((s.0, vec![k])),
+                    }
+                }
+                for (cat, idxs) in &groups {
+                    ui.add_space(6.0);
+                    if let Some(cat) = cat {
+                        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 15.0), Sense::hover());
                         // A long name is cut to its first four characters in the single column.
-                        let cat = tl!(cat);
-                        let label = if cols == 1 && cat.chars().count() > 6 {
-                            format!("{}...", cat.chars().take(4).collect::<String>())
-                        } else {
-                            cat.to_string()
-                        };
-                        ui.painter().text(r.center() + vec2(0.0, 2.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.0), t.text);
+                        let cat = tl!(cat).to_uppercase();
+                        let label = if cols == 1 && cat.chars().count() > 5 { cat.chars().take(4).collect::<String>() } else { cat };
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(9.5), t.text_dim);
                     }
-                    // One row = `cols` slots (a category label always starts a new row).
-                    let mut row = vec![i];
-                    while row.len() < cols && i + row.len() < all.len() && all[i + row.len()].0.is_none() {
-                        row.push(i + row.len());
+                    let rows = idxs.len().div_ceil(cols);
+                    let card_size = vec2(cols as f32 * CELL.x, rows as f32 * CELL.y);
+                    let (outer, _) = ui.allocate_exact_size(vec2(ui.available_width(), card_size.y), Sense::hover());
+                    let card = egui::Rect::from_min_size(pos2(outer.center().x - card_size.x / 2.0, outer.top()), card_size);
+                    ui.painter().rect_filled(card, CornerRadius::same(6), t.panel_darker);
+                    for (n, &k) in idxs.iter().enumerate() {
+                        let cell = egui::Rect::from_min_size(card.min + vec2((n % cols) as f32 * CELL.x, (n / cols) as f32 * CELL.y), CELL);
+                        tool_cell(app, ui, cell, &all[k].1, active, held, held_id, &mut open_flyout);
                     }
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        if cols == 1 {
-                            ui.add_space((WIDTH - 36.0) / 2.0);
-                        } else {
-                            ui.add_space(2.0);
-                        }
-                        for &k in &row {
-                            let slot = &all[k].1;
-                            let shown_id = if slot.contains(&active) {
-                                active.to_string()
-                            } else {
-                                app.ui.slot_tool.get(slot[0]).cloned().unwrap_or_else(|| slot[0].to_string())
-                            };
-                            let Some(shown) = tool_info(&shown_id).or_else(|| tool_info(slot[0])) else { continue };
-                            let is_active = slot.contains(&active);
-                            let (rect, resp) = ui.allocate_exact_size(vec2(36.0, PITCH - 1.0), Sense::click_and_drag());
-                            let well = egui::Rect::from_center_size(rect.center(), vec2(35.5, 27.5));
-                            if is_active {
-                                ui.painter().rect_filled(well, CornerRadius::same(1), t.tool_active);
-                            } else if resp.hovered() {
-                                ui.painter().rect_filled(well, CornerRadius::same(1), t.hover);
-                            }
-                            let ir = egui::Rect::from_center_size(rect.center(), vec2(18.0, 18.0));
-                            icons::paint(ui, icons::tool_icon(shown.icon), ir, if is_active { t.text_strong } else { t.icon });
-                            if slot.len() > 1 {
-                                let c = rect.center() + vec2(12.5, 10.0);
-                                ui.painter().add(egui::Shape::convex_polygon(
-                                    vec![c, c + vec2(-3.5, 0.0), c + vec2(0.0, -3.5)],
-                                    t.icon,
-                                    Stroke::NONE,
-                                ));
-                            }
-                            let held_for = resp
-                                .is_pointer_button_down_on()
-                                .then(|| ui.input(|inp| inp.pointer.press_start_time().map(|s| inp.time - s)))
-                                .flatten();
-                            if slot.len() > 1
-                                && let Some(seconds) = held_for
-                                && seconds < 0.35
-                            {
-                                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(0.35 - seconds));
-                            }
-                            let long_press = held_for.is_some_and(|seconds| seconds >= 0.35);
-                            let alt = ui.input(|inp| inp.modifiers.alt);
-                            if (resp.secondary_clicked() || long_press) && slot.len() > 1 {
-                                open_flyout = Some((slot.clone(), rect));
-                                if long_press {
-                                    ui.data_mut(|d| d.insert_temp(held_id, resp.id));
-                                }
-                            } else if resp.clicked() && held == Some(resp.id) {
-                                // Releasing the long press that opened the flyout leaves it open.
-                            } else if resp.clicked() && alt && slot.len() > 1 {
-                                let idx = slot.iter().position(|x| *x == shown.id).unwrap_or(0);
-                                app.select_tool(slot[(idx + 1) % slot.len()]);
-                            } else if resp.double_clicked() {
-                                app.select_tool(shown.id);
-                                app.run("tool.options", json!({ "tool": shown.id })).ok();
-                            } else if resp.clicked() {
-                                app.select_tool(shown.id);
-                            }
-                            resp.on_hover_text(tip(shown));
-                        }
-                    });
-                    i += row.len();
+                    let grid = Stroke::new(1.0, t.divider);
+                    for c in 1..cols {
+                        let x = card.left() + c as f32 * CELL.x;
+                        ui.painter().line_segment([pos2(x, card.top() + 4.0), pos2(x, card.bottom() - 4.0)], grid);
+                    }
+                    for r in 1..rows {
+                        let y = card.top() + r as f32 * CELL.y;
+                        ui.painter().line_segment([pos2(card.left() + 4.0, y), pos2(card.right() - 4.0, y)], grid);
+                    }
+                    ui.painter().rect_stroke(card, CornerRadius::same(6), grid, egui::StrokeKind::Inside);
                 }
                 if let Some((slot, rect)) = open_flyout {
                     app.ui.flyout = Some(0);
@@ -212,6 +165,73 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
             });
         });
     flyout(app, ui.ctx());
+}
+
+/// Tool cell size in the toolbar grid.
+const CELL: egui::Vec2 = vec2(34.0, 32.0);
+
+/// One cell of the toolbar grid: the slot's shown tool, its flyout mark, and its clicks (click
+/// selects, Alt-click cycles the slot, double-click opens options, long press or right-click opens
+/// the flyout).
+#[allow(clippy::too_many_arguments)]
+fn tool_cell(
+    app: &mut JonzierApp,
+    ui: &mut Ui,
+    rect: egui::Rect,
+    slot: &[&'static str],
+    active: &str,
+    held: Option<egui::Id>,
+    held_id: egui::Id,
+    open_flyout: &mut Option<(Vec<&'static str>, egui::Rect)>,
+) {
+    let t = Tokens::get(ui.ctx());
+    let Some(first) = slot.first() else { return };
+    let shown_id =
+        if slot.contains(&active) { active.to_string() } else { app.ui.slot_tool.get(*first).cloned().unwrap_or_else(|| first.to_string()) };
+    let Some(shown) = tool_info(&shown_id).or_else(|| tool_info(first)) else { return };
+    let is_active = slot.contains(&active);
+    let resp = ui.interact(rect, ui.id().with(("tool-cell", *first)), Sense::click_and_drag());
+    let well = rect.shrink(3.0);
+    if is_active {
+        ui.painter().rect_filled(well, CornerRadius::same(4), t.tool_active);
+        ui.painter().rect_stroke(well, CornerRadius::same(4), Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(well, CornerRadius::same(4), t.hover);
+    }
+    let ir = egui::Rect::from_center_size(rect.center(), vec2(17.0, 17.0));
+    icons::paint(ui, icons::tool_icon(shown.icon), ir, if is_active { t.text_strong } else { t.icon });
+    if slot.len() > 1 {
+        let c = rect.right_bottom() + vec2(-5.0, -5.0);
+        ui.painter().add(egui::Shape::convex_polygon(vec![c, c + vec2(-3.5, 0.0), c + vec2(0.0, -3.5)], t.text_dim, Stroke::NONE));
+    }
+    let held_for = resp.is_pointer_button_down_on().then(|| ui.input(|inp| inp.pointer.press_start_time().map(|s| inp.time - s))).flatten();
+    if slot.len() > 1
+        && let Some(seconds) = held_for
+        && seconds < 0.35
+    {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(0.35 - seconds));
+    }
+    let long_press = held_for.is_some_and(|seconds| seconds >= 0.35);
+    let alt = ui.input(|inp| inp.modifiers.alt);
+    if (resp.secondary_clicked() || long_press) && slot.len() > 1 {
+        *open_flyout = Some((slot.to_vec(), rect));
+        if long_press {
+            ui.data_mut(|d| d.insert_temp(held_id, resp.id));
+        }
+    } else if resp.clicked() && held == Some(resp.id) {
+        // Releasing the long press that opened the flyout leaves it open.
+    } else if resp.clicked() && alt && slot.len() > 1 {
+        let idx = slot.iter().position(|x| *x == shown.id).unwrap_or(0);
+        if let Some(next) = slot.get((idx + 1) % slot.len()) {
+            app.select_tool(next);
+        }
+    } else if resp.double_clicked() {
+        app.select_tool(shown.id);
+        app.run("tool.options", json!({ "tool": shown.id })).ok();
+    } else if resp.clicked() {
+        app.select_tool(shown.id);
+    }
+    resp.on_hover_text(tip(shown));
 }
 
 /// Open a tool's options (`tool.options`, a double-click on its button): the Gradient tool's are
@@ -440,7 +460,7 @@ pub(crate) mod tests {
         };
         let mut out = ctx.run_ui(input, |ui| show(app, ui));
         out.textures_delta.clear();
-        widget_rects(ctx, vec2(36.0, PITCH - 1.0))
+        widget_rects(ctx, CELL)
     }
 
     /// The rects of the last frame's widgets of `size`, top to bottom.

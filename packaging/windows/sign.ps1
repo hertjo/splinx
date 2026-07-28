@@ -55,7 +55,7 @@ if (-not $haveCert -and -not $haveAzure) {
 }
 
 $script:SignTool = Find-SignTool
-$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'Jonzier', '/du', 'https://github.com/hertjo/jonzier')
+$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'Jonziér', '/du', 'https://github.com/hertjo/jonzier')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "jonzier-sign-$PID"
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 

@@ -1,4 +1,4 @@
-//! `cargo xtask bundle`: build the release app and wrap it as `dist/Jonzier.app` (macOS), with the
+//! `cargo xtask bundle`: build the release app and wrap it as `dist/Jonziér.app` (macOS), with the
 //! committed app icon `assets/app-icon/jonzier.icns` (regenerate it with `packaging/icons.sh`).
 
 use std::path::Path;
@@ -14,15 +14,15 @@ pub fn run(root: &Path) -> Result<(), String> {
         return Err("release build failed".into());
     }
     let target = std::env::var("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| root.join("target"));
-    let app = root.join("dist/Jonzier.app/Contents");
-    let _ = std::fs::remove_dir_all(root.join("dist/Jonzier.app"));
+    let app = root.join("dist/Jonziér.app/Contents");
+    let _ = std::fs::remove_dir_all(root.join("dist/Jonziér.app"));
     std::fs::create_dir_all(app.join("MacOS")).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(app.join("Resources")).map_err(|e| e.to_string())?;
     std::fs::copy(target.join("release/jonzier"), app.join("MacOS/Jonzier")).map_err(|e| format!("copy app: {e}"))?;
     std::fs::copy(target.join("release/jonzier-cli"), app.join("MacOS/jonzier-cli")).map_err(|e| format!("copy cli: {e}"))?;
     std::fs::copy(root.join("assets/app-icon/jonzier.icns"), app.join("Resources/Jonzier.icns")).map_err(|e| format!("copy icon: {e}"))?;
     std::fs::write(app.join("Info.plist"), info_plist(env!("CARGO_PKG_VERSION"))).map_err(|e| e.to_string())?;
-    println!("built {}", root.join("dist/Jonzier.app").display());
+    println!("built {}", root.join("dist/Jonziér.app").display());
     Ok(())
 }
 
@@ -32,9 +32,9 @@ fn info_plist(version: &str) -> String {
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Jonzier</string>
-<key>CFBundleDisplayName</key><string>Jonzier</string>
-<key>CFBundleIdentifier</key><string>app.jonzier.jonzier</string>
+<key>CFBundleName</key><string>Jonziér</string>
+<key>CFBundleDisplayName</key><string>Jonziér</string>
+<key>CFBundleIdentifier</key><string>app.jonzier.Jonzier</string>
 <key>CFBundleExecutable</key><string>Jonzier</string>
 <key>CFBundleIconFile</key><string>Jonzier</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -43,7 +43,7 @@ fn info_plist(version: &str) -> String {
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>CFBundleDocumentTypes</key><array>
- <dict><key>CFBundleTypeName</key><string>Jonzier Document</string><key>CFBundleTypeExtensions</key><array><string>jonzier</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
+ <dict><key>CFBundleTypeName</key><string>Jonziér Document</string><key>CFBundleTypeExtensions</key><array><string>jonzier</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
  <dict><key>CFBundleTypeName</key><string>SVG</string><key>CFBundleTypeExtensions</key><array><string>svg</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
  <dict><key>CFBundleTypeName</key><string>PDF Document</string><key>CFBundleTypeExtensions</key><array><string>pdf</string><string>ai</string></array><key>CFBundleTypeRole</key><string>Viewer</string></dict>
 </array>
@@ -83,14 +83,14 @@ mod tests {
         let read = |p: &str| std::fs::read_to_string(crate::root().join(p)).unwrap();
         let plist = read("packaging/macos/Info.plist.in");
         assert!(plist.contains("<array><string>jonzier</string><string>jonzier</string></array>"), "native format extensions");
-        assert!(read("packaging/linux/app.jonzier.jonzier.desktop").contains("Categories=Graphics;2DGraphics;VectorGraphics;"));
-        assert!(read("packaging/linux/app.jonzier.jonzier.metainfo.xml.in").contains("<category>VectorGraphics</category>"));
+        assert!(read("packaging/linux/app.jonzier.Jonzier.desktop").contains("Categories=Graphics;2DGraphics;VectorGraphics;"));
+        assert!(read("packaging/linux/app.jonzier.Jonzier.metainfo.xml.in").contains("<category>VectorGraphics</category>"));
     }
 
     #[test]
     fn dev_bundle_plist_names_types_neutrally() {
         let p = info_plist("1.2.3");
         assert!(p.contains("<key>CFBundleShortVersionString</key><string>1.2.3</string>"));
-        assert!(p.contains("<string>Jonzier Document</string>") && p.contains("<string>PDF Document</string>"));
+        assert!(p.contains("<string>Jonziér Document</string>") && p.contains("<string>PDF Document</string>"));
     }
 }
