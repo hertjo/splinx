@@ -13,10 +13,10 @@ fn main() -> Result<(), String> {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/jonzier.ico")
-        .set("ProductName", "Jonzier")
-        .set("FileDescription", "Jonzier vector illustration editor")
+        .set("ProductName", "Jonziér")
+        .set("FileDescription", "Jonziér vector illustration editor")
         .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) the Jonzier authors. MIT OR Apache-2.0.")
+        .set("LegalCopyright", "Copyright (c) the Jonziér authors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "jonzier.exe")
         .set("InternalName", "jonzier");
     if let Err(e) = res.compile() {

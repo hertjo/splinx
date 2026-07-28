@@ -6,6 +6,10 @@ license.workspace = true
 publish = false
 default-run = "jonzier"
 
+[[bin]]
+name = "jonzier"
+path = "src/main.rs"
+
 [lints]
 workspace = true
 

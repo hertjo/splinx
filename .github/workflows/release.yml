@@ -221,7 +221,7 @@ jobs:
           dpkg-deb --info dist/release/*.deb
           dpkg-deb --contents dist/release/*.deb | grep -E 'usr/bin/jonzier$|metainfo|applications'
           ldd target/release/jonzier
-          python3 -c "import yaml; m = yaml.safe_load(open('packaging/linux/flatpak/app.jonzier.jonzier.yml')); assert m['id'] == 'app.jonzier.jonzier'"
+          python3 -c "import yaml; m = yaml.safe_load(open('packaging/linux/flatpak/app.jonzier.Jonzier.yml')); assert m['id'] == 'app.jonzier.Jonzier'"
           for appimage in dist/release/*.AppImage; do
             chmod +x "$appimage"
             APPIMAGE_EXTRACT_AND_RUN=1 "$appimage" --version
