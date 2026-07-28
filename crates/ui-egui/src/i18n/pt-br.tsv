@@ -14,8 +14,8 @@
 # Brazilian Portuguese computing vocabulary (arquivo, camada, caminho, preenchimento, traçado,
 # pincel, amostra, mesa de trabalho ...), following common desktop-software conventions (commands
 # in the infinitive, menus as nouns); no proprietary localisation resource, string table or product
-# UI was consulted or copied; add entries the same way. Product and technology names (Jonzier,
-# Jonzier, SVG, OpenType, CMYK, Lab ...) stay in Latin letters; the trailing "…" of dialog
+# UI was consulted or copied; add entries the same way. Product and technology names (Jonziér,
+# SVG, OpenType, CMYK, Lab ...) stay in Latin letters; the trailing "…" of dialog
 # commands is kept.
 #
 # Coverage: every `tl!` literal and menu string of the shell (tested:
@@ -101,7 +101,7 @@
 	A File…	Um arquivo…
 	A new preset starting from the selected one	Um novo predefinido a partir do selecionado
 	A saved copy of the selected preset	Uma cópia salva do predefinido selecionado
-	About Jonzier	Sobre o Jonzier
+	About Jonziér	Sobre o Jonziér
 	Absolute Position	Posição Absoluta
 	Abutting	Contíguo
 	Actions	Ações
@@ -189,7 +189,7 @@
 	Appearance Panel	Painel Aparência
 	Appearance of Black	Aparência do Preto
 	Appearance panel	Painel de Aparência
-	Applies the next time Jonzier starts.	Aplica na próxima inicialização do Jonzier.
+	Applies the next time Jonziér starts.	Aplica na próxima inicialização do Jonziér.
 	Applies when the linked file is relinked or updated.	Aplica quando o arquivo vinculado é revinculado ou atualizado.
 	Apply Brush	Aplicar Pincel
 	Apply Character Style	Aplicar Estilo de Caractere
@@ -218,8 +218,6 @@
 	Arrange: Bring to Front	Organizar: Trazer para Frente
 	Arrowheads:	Pontas de Seta:
 	Art using a deleted global swatch keeps its colour.	A arte que usa uma amostra global excluída mantém sua cor.
-	Jonzier Website	Site do Jonzier
-	Jonzier website	Site do Jonzier
 	Artboard Options	Opções de Mesa de Trabalho
 	Artboard Options: edit with the Artboard tool	Opções de Mesa de Trabalho: edite com a ferramenta Mesa de Trabalho
 	Artboard Options…	Opções de Mesa de Trabalho…
@@ -424,7 +422,6 @@
 	Coming soon — tracked in the parity plan	Em breve — rastreado no plano de paridade
 	Command Click to Select Objects Behind	Clique com Comando para Selecionar Objetos Atrás
 	Command Dialog	Diálogo de Comandos
-	Community	Comunidade
 	Compatibility:	Compatibilidade:
 	Compatible Gradient and Gradient Mesh Printing	Impressão Compatível de Gradiente e Malha de Gradiente
 	Complement	Complemento
@@ -1091,10 +1088,7 @@
 	Isolate Selected Group	Isolar Grupo Selecionado
 	Italian	Italiano
 	Join	Unir
-	Join Our GitHub	Junte-se ao nosso GitHub
 	Join Tool	Ferramenta Unir
-	Join our GitHub	Junte-se ao nosso GitHub
-	Join the Jonzier community on GitHub (github.com/hertjo/jonzier)	Junte-se à comunidade do Jonzier no GitHub (github.com/hertjo/jonzier)
 	Join the lines of each paragraph	Junte as linhas de cada parágrafo
 	Justification…	Justificação…
 	Keep Formatting	Manter Formatação
@@ -1695,8 +1689,7 @@
 	Quality:	Qualidade:
 	Quarter Space	Espaço de Quarto
 	Quick Actions	Ações Rápidas
-	Quickly start a new file	Começar rapidamente um novo arquivo
-	Quit Jonzier	Sair do Jonzier
+	Quit Jonziér	Sair do Jonziér
 	RECENT	RECENTES
 	RGB Color	Cor RGB
 	Radar Graph Tool	Ferramenta Gráfico de Radar
@@ -2172,7 +2165,6 @@
 	Solid	Sólido
 	Sort by Kind	Ordenar por Tipo
 	Sort by Name	Ordenar por Nome
-	Source code on GitHub	Código-fonte no GitHub
 	Space After Paragraph	Espaço Após o Parágrafo
 	Space Before Paragraph	Espaço Antes do Parágrafo
 	Spaces	Espaços
@@ -2450,11 +2442,8 @@
 	Vector Effects	Efeitos Vetoriais
 	Vector Halftone	Meio-tom Vetorial
 	Vector Halftone…	Meio-tom Vetorial…
-	Vector illustration — fast, open, scriptable.	Ilustração vetorial — rápida, aberta, scriptável.
-	Jonzier Help…	Ajuda do Jonzier…
-	Jonzier didn't quit normally last time. These documents had unsaved changes:	O Jonzier não fechou normalmente da última vez. Estes documentos tinham alterações não salvas:
-	Jonzier on GitHub	Jonzier no GitHub
-	Jonzier on github.com/hertjo/jonzier	Jonzier em github.com/hertjo/jonzier
+	Jonziér Help…	Ajuda do Jonziér…
+	Jonziér didn't quit normally last time. These documents had unsaved changes:	O Jonziér não fechou normalmente da última vez. Estes documentos tinham alterações não salvas:
 	Vectors	Vetores
 	Version {version} — open-source vector illustration in pure Rust.	Versão {version} — ilustração vetorial de código aberto em Rust puro.
 	Version:	Versão:
@@ -2484,7 +2473,6 @@
 	Web Shift	Web Shift
 	Web Snap:	Web Snap:
 	Weight:	Peso:
-	Welcome to Jonzier	Bem-vindo ao Jonzier
 	When pasting text	Ao colar texto
 	White	Branco
 	Widget Position:	Posição do Widget:
@@ -2565,3 +2553,6 @@
 @plural	{n} star|{n} stars	{n} estrela|{n} estrelas
 @plural	{n} step|{n} steps	{n} passo|{n} passos
 @plural	{n} stroke|{n} strokes	{n} traçado|{n} traçados
+	Vector figures for papers, posters and slides.	Figuras vetoriais para artigos, pôsteres e slides.
+	Start a paper figure	Começar uma figura para artigo
+	Artboards at the exact column and text widths of the LaTeX templates	Pranchetas com a largura exata de coluna e de texto dos modelos LaTeX
