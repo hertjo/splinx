@@ -29,7 +29,6 @@ pub(crate) mod freeform;
 pub(crate) mod gradient;
 pub(crate) mod graph;
 mod halftone;
-pub mod help;
 mod layer;
 mod layerpanel;
 pub mod links;
@@ -211,7 +210,6 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(textedit::specs());
         v.extend(textstyles::specs());
         v.extend(fonts::specs());
-        v.extend(help::specs());
         v.extend(threads::specs());
         v.extend(textwrap::specs());
         v.extend(graph::specs());
