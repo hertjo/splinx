@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! jonzier-cli mcp [--connect 127.0.0.1:7979 | --headless]
+//! jonzier-cli serve [--stdio | --port N] [--max-connections N]
 //! jonzier-cli run [--in FILE] [--cmd id [--params '{json}']]... [--export out.svg]... [--scale 2]
 //! jonzier-cli commands
 //! jonzier-cli convert IN OUT [--scale 2] [--artboard 0 | --range 1-3,5] [--outline-text]
@@ -35,6 +36,7 @@ macro_rules! out {
 }
 
 mod perf;
+mod serve;
 
 use serde_json::{Value, json};
 use jonzier_mcp::{Backend, DEFAULT_ADDR, Headless, Remote, Server};
@@ -56,6 +58,13 @@ USAGE:
   jonzier-cli mcp [--connect ADDR | --headless]
       Run the MCP server on stdio. Default: connect to a running app at 127.0.0.1:7979
       (jonzier --control 7979), falling back to a headless in-process session.
+
+  jonzier-cli serve [--stdio | --port N] [--max-connections N]
+      Serve the control protocol (docs/control-protocol.md) on a headless engine: engine commands,
+      inspection, open/save/export, ui.render and batch, without a window or frame waits. --stdio
+      (the default) serves one session on stdin/stdout; --port serves 127.0.0.1:N (0 picks a free
+      port, printed on stderr) with a separate session per connection, so scripts can draw in
+      parallel.
 
   jonzier-cli run [--in FILE] [--cmd ID [--params JSON]]... [--export FILE]... [--scale N]
       Headless batch: open FILE (any readable format) or start a new document, run commands in
@@ -94,6 +103,7 @@ fn main() -> ExitCode {
     let r = match args.first().map(String::as_str) {
         Some("mcp") => mcp(&args[1..]),
         Some("run") => run(&args[1..]),
+        Some("serve") => serve::run(&args[1..]),
         Some("commands") => commands(),
         Some("convert") => convert(&args[1..]),
         Some("info") => info(&args[1..]),
