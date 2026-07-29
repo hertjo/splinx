@@ -1,11 +1,11 @@
 //! Envelope Distort: Reset with Warp / Mesh, Envelope Options, Release, Expand and Object → Expand,
 //! driven through `Session::execute`.
 
-use serde_json::{Value, json};
 use jonzier_color::BlendMode;
 use jonzier_doc::live::{self, EnvelopeKind, EnvelopeOptions, PreserveShape};
 use jonzier_doc::{Knockout, Node, NodeKind, OpacityMask};
 use jonzier_geom::Rect;
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -246,9 +246,7 @@ fn enveloped_type_keeps_each_runs_colour_on_the_canvas() {
     let t = id_of(&s.execute("text.create", &json!({"x": 100, "y": 200, "text": "MMMMMMMM", "size": 60, "fill": "#000000"})).unwrap());
     s.edit("red half", |d, _| {
         if let NodeKind::Text(tx) = &mut d.node_mut(t).unwrap().kind {
-            jonzier_text::edit::style_range(&mut tx.runs, 0, 4, |st| {
-                st.fill = jonzier_color::Paint::solid(jonzier_color::Color::rgb(1.0, 0.0, 0.0))
-            });
+            jonzier_text::edit::style_range(&mut tx.runs, 0, 4, |st| st.fill = jonzier_color::Paint::solid(jonzier_color::Color::rgb(1.0, 0.0, 0.0)));
         }
         Ok(())
     })

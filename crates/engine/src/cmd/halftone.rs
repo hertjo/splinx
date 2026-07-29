@@ -9,13 +9,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::{BlendMode, Color, Paint};
 use jonzier_doc::{Appearance, Node, NodeId};
 use jonzier_geom::hit::fill_contains;
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
 use jonzier_pathops as po;
 use jonzier_pathops::BoolOp;
+use serde_json::{Value, json};
 
 use super::edit::selected_roots;
 use super::menucmds::isolated_doc;

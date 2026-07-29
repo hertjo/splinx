@@ -4,9 +4,9 @@
 
 use std::collections::HashSet;
 
+use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use serde::Deserialize;
 use serde_json::Value;
-use jonzier_doc::{Document, Node, NodeId, NodeKind};
 
 use super::super::*;
 use super::FormatOption;

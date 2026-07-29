@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, NodeId, NodeKind};
+use serde_json::{Value, json};
 
 use super::typecmd::refresh_bounds;
 use super::*;
@@ -146,9 +146,8 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad(C, format!("font family `{tf}` is not available"))),
     };
     let ids = scope(s, bool_or(p, "selectionOnly", false))?;
-    let matches = |st: &jonzier_doc::CharStyle| {
-        st.font_family.eq_ignore_ascii_case(&ff) && fs.as_ref().is_none_or(|x| st.font_style.eq_ignore_ascii_case(x))
-    };
+    let matches =
+        |st: &jonzier_doc::CharStyle| st.font_family.eq_ignore_ascii_case(&ff) && fs.as_ref().is_none_or(|x| st.font_style.eq_ignore_ascii_case(x));
     let n = s.edit("Replace Font", |d, _| {
         let mut n = 0;
         for id in &ids {

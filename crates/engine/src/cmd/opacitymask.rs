@@ -8,9 +8,9 @@
 
 use std::collections::HashSet;
 
-use serde_json::{Value, json};
 use jonzier_color::BlendMode;
 use jonzier_doc::{Document, Knockout, Node, NodeId, OpacityMask, Selection};
+use serde_json::{Value, json};
 
 use super::maskedit::{begin, finish, mask_group, mask_parts, show_editing};
 use super::*;

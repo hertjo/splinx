@@ -10,7 +10,6 @@
 
 use std::sync::Arc;
 
-use serde_json::{Map, Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::rastersettings::MAX_ADD_AROUND;
 use jonzier_doc::{
@@ -19,6 +18,7 @@ use jonzier_doc::{
 use jonzier_geom::{Affine, FillRule, PathData, Rect};
 use jonzier_render::effects::{self, RasterFx};
 use jonzier_render::{AntiAlias, RenderOptions};
+use serde_json::{Map, Value, json};
 
 use super::*;
 
@@ -453,8 +453,8 @@ pub fn export_pdf_with_report(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_doc::NodeKind;
+    use serde_json::json;
 
     use crate::Session;
 

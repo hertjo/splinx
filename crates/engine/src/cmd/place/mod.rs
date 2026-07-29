@@ -27,11 +27,11 @@ mod text;
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::{Appearance, Document, ImageObject, LinkInfo, Node, NodeId, NodeKind, Scaling};
 use jonzier_geom::{Affine, Point, Rect, shapes};
 use jonzier_pdf::CropTo;
+use serde_json::{Value, json};
 
 use super::fileio::{self, Format, RasterImage};
 use super::*;

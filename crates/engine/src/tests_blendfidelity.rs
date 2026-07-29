@@ -2,10 +2,10 @@
 //! and symbols interpolating, knockout on the canvas, and Expand / Release keeping what the
 //! blend carries.
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::{Knockout, Node, NodeKind};
 use jonzier_geom::{Point, Rect};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -142,9 +142,8 @@ fn knockout_blends_draw_as_they_export() {
     }
     let g = make(&mut s, &[a, b], 3);
     assert_eq!(node(&s, g).knockout, Knockout::On, "blends knock out by default");
-    let px = |s: &Session| {
-        jonzier_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 60.0, 40.0), 1.0, true).pixel(30, 20)
-    };
+    let px =
+        |s: &Session| jonzier_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 60.0, 40.0), 1.0, true).pixel(30, 20);
     let on = px(&s);
     assert!((i32::from(on[1]) - 128).abs() <= 3, "one layer of 50 % red over white: {on:?}");
     s.execute("object.setProps", &json!({"ids": [g.0], "knockout": "off"})).unwrap();

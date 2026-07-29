@@ -2,11 +2,11 @@
 //! straight spine becomes a path on the first edit), keys picked and edited live, Release keeping
 //! the spine as a path.
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::live::BlendSpec;
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::{Point, Rect};
+use serde_json::{Value, json};
 
 use super::*;
 
