@@ -22,8 +22,8 @@ pub mod import;
 mod scene;
 mod writer;
 
-use jonzier_doc::{Document, Unit};
-use jonzier_geom::Rect;
+use splinx_doc::{Document, Unit};
+use splinx_geom::Rect;
 
 pub use aci::{aci_rgb, nearest_aci};
 pub use import::{DxfInfo, ImportOptions, Imported, import, info, is_dxf};
@@ -335,7 +335,7 @@ pub fn export(doc: &Document, opts: &DxfOptions) -> Result<DxfOutput, String> {
     if ![r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite()) {
         return Err("the export region is not finite".into());
     }
-    let baked = jonzier_effects::bake_document(doc);
+    let baked = splinx_effects::bake_document(doc);
     let doc = baked.as_ref().unwrap_or(doc);
     Ok(scene::Scene::new(doc, opts).run())
 }
