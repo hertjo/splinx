@@ -59,6 +59,8 @@ pub use appearance::{
 pub use assets::ExportAsset;
 pub use graph::{GraphKind, GraphSpec};
 pub use hit::{Hit, HitKind};
+pub use jonzier_color as color;
+pub use jonzier_geom as geom;
 pub use links::{LinkInfo, PlacementOptions};
 pub use live::{BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, GradientMesh, MeshPoint};
 pub use metadata::{CopyrightStatus, DocMetadata};
@@ -80,12 +82,10 @@ pub use text::{
     AreaOptions, CharPosition, CharStyle, FirstBaseline, Justify, Mojikumi, ParaStyle, PathEffect, ScriptMetrics, TabAlign, TabStop, TextKind,
     TextObject, TextRun, TextStyleDef, TextWrap, WrapShape,
 };
-pub use jonzier_color as color;
-pub use jonzier_geom as geom;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::{Swatch, SwatchGroup};
 use jonzier_geom::{Point, Rect};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum DocError {

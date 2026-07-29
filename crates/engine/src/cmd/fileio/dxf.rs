@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use serde::Deserialize;
-use serde_json::{Value, json};
 use jonzier_cad::{ColorDepth, DxfOptions, DxfVersion, Preserve, RasterFormat};
 use jonzier_doc::{Document, Unit};
 use jonzier_geom::Rect;
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use super::super::*;
 use super::{ArtboardPick, Encoded, FormatOption};

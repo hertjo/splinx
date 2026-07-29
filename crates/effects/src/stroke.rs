@@ -19,9 +19,9 @@ mod width;
 
 use std::borrow::Cow;
 
-use kurbo::{BezPath, PathEl, PathSeg};
 use jonzier_doc::{LineCap, LineJoin, StrokeAlign, StrokeLayer};
 pub(crate) use jonzier_geom::bez::{kink, segments, subpaths, tangent, unit};
+use kurbo::{BezPath, PathEl, PathSeg};
 
 pub use arrow::Arrow;
 pub use dash::{Dashed, Dot, dash, dot_outline};

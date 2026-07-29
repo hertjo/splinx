@@ -8,7 +8,7 @@
 </p>
 
 
-<h1 align="center">Jonzier</h1>
+<h1 align="center">Jonziér</h1>
 
 <p align="center">
   <b>Vector illustration; an open-source, clean-room reimplementation of Adobe Illustrator, rebuilt in pure Rust.</b>
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hertjo/jonzier"><b>Jonzier on github.com/hertjo/jonzier</b></a> ·
+  <a href="https://github.com/hertjo/jonzier"><b>Jonziér on github.com/hertjo/jonzier</b></a> ·
   <a href="https://github.com/hertjo/jonzier">Jonzier</a> ·
   <a href="https://github.com/hertjo/jonzier">All sibling apps</a>
 </p>
@@ -40,7 +40,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/shot-1-neon.png" alt="Jonzier editing the Neon Drive poster: the title is selected, the Appearance panel shows the settings of its live Outer Glow, and the Properties panel shows its character settings" width="100%">
+  <img src="docs/images/shot-1-neon.png" alt="Jonziér editing the Neon Drive poster: the title is selected, the Appearance panel shows the settings of its live Outer Glow, and the Properties panel shows its character settings" width="100%">
   <br><sub><b>Neon Drive</b>: a Pathfinder-cut sun, live Outer Glow on the type and grid, and clipping masks · <code>examples/neon-drive.jonzier</code></sub>
 </p>
 
@@ -50,8 +50,8 @@
 
 <p align="center">
   <a href="#a-look-around">A look around</a> ·
-  <a href="#made-in-jonzier">Made in Jonzier</a> ·
-  <a href="#why-jonzier">Why Jonzier</a> ·
+  <a href="#made-in-jonzier">Made in Jonziér</a> ·
+  <a href="#why-jonzier">Why Jonziér</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#status">Status</a> ·
   <a href="#the-sibling-apps">The sibling apps</a> ·
@@ -83,10 +83,10 @@
 </tr>
 </table>
 
-## Made in Jonzier
+## Made in Jonziér
 
-Every piece below was built entirely through Jonzier's command API, the same one the MCP server
-exposes to agents, and exported by Jonzier's own renderer. The source files are in
+Every piece below was built entirely through Jonziér's command API, the same one the MCP server
+exposes to agents, and exported by Jonziér's own renderer. The source files are in
 [`examples/`](examples).
 
 <table>
@@ -128,7 +128,7 @@ exposes to agents, and exported by Jonzier's own renderer. The source files are 
 </tr>
 </table>
 
-## Why Jonzier
+## Why Jonziér
 
 - **Familiar.** Illustrator's layout, tools, menus, panels and shortcuts: the Pen, Direct Selection,
   Pathfinder, Smart Guides, Appearance, Swatches, Layers and more. You already know how to use it.
@@ -153,7 +153,7 @@ cargo run --release -p jonzier -- --control 7979        # + JSON control channel
 cargo run --release -p jonzier-cli -- mcp               # MCP server (stdio)
 cargo run --release -p jonzier-cli -- run --in examples/ribbons.jonzier --export out.pdf   # headless batch
 cargo run --release -p jonzier-cli -- bench examples/neon-drive.jonzier                   # render timing
-cargo xtask bundle                                        # dist/Jonzier.app (macOS)
+cargo xtask bundle                                        # dist/Jonziér.app (macOS)
 cd apps/jonzier-web && trunk build --release            # web build → dist/web
 cargo xtask ci                                            # fmt, clippy, tests, layering, wasm, vendor names
 ```
@@ -162,7 +162,7 @@ Japanese fonts come from [hertjo/extra-fonts](https://github.com/hertjo/extra-fo
 build input (releases always use it): `EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo run --release -p jonzier` (an absolute path).
 Without it, Japanese text uses the installed system fonts. See [`docs/development.md`](docs/development.md#fonts-extra-fonts-optional-build-input).
 
-On laptops with two graphics processors, Jonzier uses the power-saving (integrated) one by default.
+On laptops with two graphics processors, Jonziér uses the power-saving (integrated) one by default.
 To use the discrete one, choose **Preferences › Performance › Graphics Processor › High Performance**
 and restart, or start the app with `WGPU_POWER_PREF=high` (see [`docs/development.md`](docs/development.md#desktop-graphics-processor)).
 
@@ -178,7 +178,7 @@ The details are in [`docs/mcp.md`](docs/mcp.md) and [`docs/control-protocol.md`]
 
 ## Status
 
-Jonzier is under active development. [**ROADMAP.md**](ROADMAP.md) covers what ships today, the
+Jonziér is under active development. [**ROADMAP.md**](ROADMAP.md) covers what ships today, the
 milestones, and honest time-to-parity estimates.
 
 **Where we are (2026-10-06):** roughly 69–75% of Illustrator's features exist and work, and about 40–55% of
@@ -205,19 +205,19 @@ the UI can be swapped without touching the engine.
 
 Agent and contributor rules (clean-room, the asset policy, no panics in shipped code, quality gates) are in
 [`AGENTS.md`](AGENTS.md); [`docs/development.md`](docs/development.md#robustness-jonzier-never-crashes)
-explains how Jonzier avoids crashing, and [`docs/releasing.md`](docs/releasing.md) how releases are built,
+explains how Jonziér avoids crashing, and [`docs/releasing.md`](docs/releasing.md) how releases are built,
 signed and published. Every bundled asset is listed with its licence in [`ASSETS.md`](ASSETS.md).
 
 ## The sibling apps
 
-Jonzier is one of the **sibling apps**: free, open-source creative tools from the
+Jonziér is one of the **sibling apps**: free, open-source creative tools from the
 [Jonzier](https://github.com/hertjo/jonzier) team, each written from scratch in Rust and each able to
 stand on its own.
 
 | | App | What it's for | Code | Learn more |
 |:-:|---|---|---|---|
 | <img src="https://raw.githubusercontent.com/hertjo/photoapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.photoapp.png" alt="" width="32" height="32"> | **PhotoApp** | Image editing: layers, masks, type and real PSD files | [GitHub](https://github.com/hertjo/photoapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/jonzier/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.Jonzier.png" alt="" width="32" height="32"> | **Jonzier** | **Vector illustration · you are here** | [GitHub](https://github.com/hertjo/jonzier) | [Website](https://github.com/hertjo/jonzier) |
+| <img src="https://raw.githubusercontent.com/hertjo/jonzier/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.Jonzier.png" alt="" width="32" height="32"> | **Jonziér** | **Vector illustration · you are here** | [GitHub](https://github.com/hertjo/jonzier) | [Website](https://github.com/hertjo/jonzier) |
 | <img src="https://raw.githubusercontent.com/hertjo/filmapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.filmapp.png" alt="" width="32" height="32"> | **FilmApp** | Video editing, color and sound | [GitHub](https://github.com/hertjo/filmapp) | [Website](https://github.com/hertjo/jonzier) |
 | <img src="https://raw.githubusercontent.com/hertjo/lightapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.lightapp.png" alt="" width="32" height="32"> | **LightApp** | Photo library and raw development | [GitHub](https://github.com/hertjo/lightapp) | [Website](https://github.com/hertjo/jonzier) |
 | <img src="https://raw.githubusercontent.com/hertjo/pdfapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.pdfapp.png" alt="" width="32" height="32"> | **PdfApp** | Reading, organizing and protecting PDFs | [GitHub](https://github.com/hertjo/pdfapp) | [Website](https://github.com/hertjo/jonzier) |
@@ -245,28 +245,28 @@ And [**Jonzier**](https://github.com/hertjo/jonzier) itself, our AI image and vi
   <a href="https://github.com/hertjo/jonzier"><b>github.com/hertjo/jonzier</b></a> ·
   <a href="https://github.com/hertjo/jonzier">github.com/hertjo/jonzier</a> ·
   <a href="https://github.com/hertjo/jonzier">The sibling apps</a> ·
-  <a href="https://github.com/hertjo/jonzier">Jonzier</a>
+  <a href="https://github.com/hertjo/jonzier">Jonziér</a>
 </p>
 
 ## License and credits
 
-Jonzier is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
-Copyright (c) 2026 Johannes Herter and the Jonzier contributors. Required notices are in [NOTICE](NOTICE).
+Jonziér is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Copyright (c) 2026 Johannes Herter and the Jonziér contributors. Required notices are in [NOTICE](NOTICE).
 
 Bundled fonts, icons, images and other assets keep their own open licenses; each one is listed
 with its author, source and license in [ASSETS.md](ASSETS.md). Release builds also embed the
 Japanese fonts of [extra-fonts](https://github.com/hertjo/extra-fonts/blob/main/ATTRIBUTION.md)
 (SIL Open Font License 1.1).
 
-The app icon (an engraved dragon on Jonzier red, `#e8573f`) is the owner's original artwork; its
+The app icon (an engraved dragon on Jonziér red, `#e8573f`) is the owner's original artwork; its
 palette and files are in [`assets/app-icon/`](assets/app-icon/README.md).
 
 The Jonzier name, wordmark and logos in [`docs/brand/`](docs/brand/) are trademarks of the
 Johannes Herter and are not covered by this license. They may be used only unmodified, and only as
-part of this repository and Jonzier, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt).
+part of this repository and Jonziér, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt).
 Forks and modified versions must remove them.
 
-<sub>Adobe, Photoshop, Illustrator, Premiere Pro, Lightroom, Acrobat, After Effects and InDesign are trademarks or registered trademarks of Adobe Inc. in the United States and/or other countries. Jonzier is an independent, open-source project and is not affiliated with, sponsored by or endorsed by Adobe Inc.; these names are used only to describe the workflows it is compatible with.</sub>
+<sub>Adobe, Photoshop, Illustrator, Premiere Pro, Lightroom, Acrobat, After Effects and InDesign are trademarks or registered trademarks of Adobe Inc. in the United States and/or other countries. Jonziér is an independent, open-source project and is not affiliated with, sponsored by or endorsed by Adobe Inc.; these names are used only to describe the workflows it is compatible with.</sub>
 
 <p align="center">
   <a href="https://github.com/hertjo/jonzier"><img alt="Jonzier" src="docs/brand/jonzier-mark.svg" width="28"></a><br>

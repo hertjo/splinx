@@ -7,10 +7,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kurbo::BezPath;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, AppearanceItem, CharStyle, Dash, Document, LAYER_COLORS, LayerColor, LineCap, Node, NodeKind, Symbol, TextObject};
 use jonzier_geom::{Affine, FillRule, PathData, Point, Rect};
+use kurbo::BezPath;
 
 use super::ImportOptions;
 use super::entity::{Alpha, Col, Converter, Geom, InsertItem, Item, Lw, Props, Span, TextItem};

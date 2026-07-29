@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::{Color, Paint};
 use jonzier_geom::{Point, Rect, shapes};
+use serde::{Deserialize, Serialize};
 
 use crate::{Appearance, CharStyle, Node, NodeId, NodeKind, TextObject};
 

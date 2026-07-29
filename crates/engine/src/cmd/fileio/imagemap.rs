@@ -4,9 +4,9 @@
 
 use std::fmt::Write as _;
 
-use kurbo::{PathEl, Shape};
 use jonzier_doc::{Document, ImageMap, Node, NodeKind};
 use jonzier_geom::Rect;
+use kurbo::{PathEl, Shape};
 
 /// Where the image map goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

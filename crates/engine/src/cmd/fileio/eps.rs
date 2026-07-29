@@ -5,11 +5,11 @@
 
 use std::borrow::Cow;
 
-use serde::Deserialize;
-use serde_json::{Value, json};
 use jonzier_doc::Document;
 use jonzier_eps::{EpsOptions, Level, Overprint, Preview, Raster};
 use jonzier_geom::{Point, Rect};
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use super::super::flatten::{FlattenOptions, flatten_document};
 use super::super::*;

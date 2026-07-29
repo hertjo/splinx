@@ -7,10 +7,10 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
 use jonzier_doc::Document;
 use jonzier_geom::Rect;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
 
 use super::super::*;
 use super::encode::single_artboard;

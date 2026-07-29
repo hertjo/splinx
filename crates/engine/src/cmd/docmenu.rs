@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_doc::{CharStyle, Guide, Node, NodeId, NodeKind, SavedSelection, TextKind};
+use serde_json::{Value, json};
 
 use super::edit::selected_roots;
 use super::*;
