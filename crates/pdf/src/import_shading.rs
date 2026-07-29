@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use hayro_interpret::pattern::ShadingPattern;
 use hayro_interpret::shading::{ShadingFunction, ShadingType};
-use kurbo::{BezPath, Circle, Point, Rect, Shape, Vec2};
 use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
 use jonzier_doc::live::{GradientMesh, H_DOWN, H_LEFT, H_RIGHT, H_UP, MeshPoint, lerp_color};
 use jonzier_doc::{Node, NodeKind, OpacityMask};
+use kurbo::{BezPath, Circle, Point, Rect, Shape, Vec2};
 
 use crate::import::round3;
 use crate::import_color::{Colors, Native};

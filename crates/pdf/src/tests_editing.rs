@@ -1,10 +1,10 @@
 //! Preserve Editing: the native document as an embedded file, found again (also under its legacy
 //! name) and checked against the pages it was written with.
 
-use serde_json::json;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, Document, Node};
 use jonzier_geom::{Rect, shapes};
+use serde_json::json;
 
 use crate::*;
 

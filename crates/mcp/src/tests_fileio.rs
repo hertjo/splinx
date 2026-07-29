@@ -58,25 +58,8 @@ fn export_tool_lists_engine_formats_and_options() {
     assert_eq!(
         props["format"]["enum"],
         json!([
-            "jonzier",
-            "svg",
-            "svgz",
-            "pdf",
-            "png",
-            "jpg",
-            "gif",
-            "webp",
-            "tiff",
-            "bmp",
-            "template",
-            "png8",
-            "txt",
-            "dxf",
-            "eps",
-            "emf",
-            "wmf",
-            "tga",
-            "psd"
+            "jonzier", "svg", "svgz", "pdf", "png", "jpg", "gif", "webp", "tiff", "bmp", "template", "png8", "txt", "dxf", "eps", "emf", "wmf",
+            "tga", "psd"
         ])
     );
     for k in ["artboard", "range", "options"] {

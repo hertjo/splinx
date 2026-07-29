@@ -13,7 +13,7 @@ use crate::PdfError;
 use crate::lab_spot::find;
 
 /// The embedded file holding the native document (its name among the PDF's attachments).
-pub const EDITING_FILE: &str = "jonzier-editing.jonzier";
+pub const EDITING_FILE: &str = "jonzier-editing-data.jonzier";
 /// The editing file's name from before the project was renamed: still read.
 pub const LEGACY_EDITING_FILE: &str = "jonzier-editing.jonzier";
 

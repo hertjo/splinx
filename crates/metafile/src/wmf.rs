@@ -8,9 +8,9 @@
 //! and brush come after and are deleted when replaced. Images are StretchDIB records of 24-bit
 //! bitmaps composited over white.
 
-use kurbo::PathEl;
 use jonzier_doc::{LineCap, LineJoin};
 use jonzier_geom::{Affine, BezPath, FillRule, Point, Rect};
+use kurbo::PathEl;
 
 use crate::bytes::Out;
 use crate::dib::{self, Rgba};

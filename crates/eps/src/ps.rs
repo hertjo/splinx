@@ -4,8 +4,8 @@
 use std::fmt::Write;
 use std::io::{Read, Write as _};
 
-use kurbo::PathEl;
 use jonzier_geom::{Affine, BezPath, FillRule};
+use kurbo::PathEl;
 
 /// The procedures the page uses, in `VCdict`.
 pub(crate) const PROLOG: &str = "/VCdict 64 dict def

@@ -1,7 +1,7 @@
 //! Object → Slice, View → Hide/Lock Slices, Select → Object → Slices and `slice.list`.
 
-use serde_json::{Value, json};
 use jonzier_doc::SliceKind;
+use serde_json::{Value, json};
 
 use super::*;
 

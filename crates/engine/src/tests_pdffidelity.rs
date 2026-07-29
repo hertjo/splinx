@@ -2,11 +2,11 @@
 //! outline, freeform gradients as images of their colour field clipped to what they paint, and
 //! both read back looking like the canvas (within 2% at 150 ppi), with nothing to report.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{AppearanceItem, Document, Node};
 use jonzier_geom::Rect;
 use jonzier_render::{Rendered, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 

@@ -9,12 +9,12 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use proptest::prelude::*;
-use serde_json::{Map, Value, json};
 use jonzier_engine::Session;
 use jonzier_plugins::wat as tpl;
 use jonzier_testkit::catch_quiet;
 use jonzier_testkit::fixtures::rich_session;
+use proptest::prelude::*;
+use serde_json::{Map, Value, json};
 
 const DESATURATE: &[u8] = include_bytes!("../../plugins/tests/fixtures/desaturate.wasm");
 

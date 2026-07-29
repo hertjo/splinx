@@ -7,10 +7,10 @@
 
 use std::sync::Arc;
 
-use kurbo::{Rect, Shape};
 use jonzier_color::blend::MASK_LUM;
 use jonzier_color::{BlendMode, Color, Paint};
 use jonzier_doc::{AppearanceItem, Node, NodeKind, OpacityMask};
+use kurbo::{Rect, Shape};
 
 /// What a soft mask does to what it masks.
 #[derive(Clone, Debug, PartialEq)]
