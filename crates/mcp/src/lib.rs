@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 mod backend;
+pub mod control_lines;
 mod headless;
 pub mod logging;
 mod prompts;
