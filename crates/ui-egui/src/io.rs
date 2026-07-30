@@ -1,15 +1,15 @@
 //! File I/O through the injected services (pick, read, write, download, reveal); the engine's
 //! `fileio` decodes, encodes and saves every format.
 
-use serde_json::{Value, json};
 use jonzier_doc::SavedView;
 use jonzier_engine::EngineError;
 use jonzier_engine::cmd::fileio::{self, Format, SAVE_FORMATS, SaveMode, SavePlan};
+use serde_json::{Value, json};
 
 use crate::background::{self, Writer};
 use crate::dialogs::svg_options;
 use crate::state::Dialog;
-use crate::{FilePick, Services, JonzierApp, dialogs};
+use crate::{FilePick, JonzierApp, Services, dialogs};
 
 /// Template extensions New from Template's open dialog lists first.
 const TEMPLATE_EXTS: &[&str] = &["jztemplate", "ait", "jonzier", "jonzier"];
@@ -21,8 +21,7 @@ pub fn open_bytes(app: &mut JonzierApp, name: &str, bytes: &[u8], path: Option<S
     let ext = fileio::extension(name);
     // A WebAssembly plug-in is installed.
     if jonzier_engine::cmd::plugin::EXTS.contains(&ext.as_str()) {
-        let r =
-            app.run("plugin.install", json!({"dataBase64": jonzier_format::base64_encode(bytes), "name": path.as_deref().unwrap_or(name)}))?;
+        let r = app.run("plugin.install", json!({"dataBase64": jonzier_format::base64_encode(bytes), "name": path.as_deref().unwrap_or(name)}))?;
         app.status(format!("Installed plug-in {}", r["name"].as_str().unwrap_or(name)));
         return Ok(());
     }
@@ -605,8 +604,8 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use super::*;
     use crate::Services;

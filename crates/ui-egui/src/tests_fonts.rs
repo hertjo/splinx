@@ -1,9 +1,9 @@
 //! The font menus list the installed fonts without asking for them (#36), and the font dropdown
 //! searches them.
 
-use serde_json::json;
 use jonzier_engine::Session;
 use jonzier_text::{FontDb, system_font_dirs};
+use serde_json::json;
 
 use crate::tests_labels::shapes_text;
 use crate::{JonzierApp, menus, widgets};
@@ -12,9 +12,8 @@ use crate::{JonzierApp, menus, widgets};
 fn type_font_menu_lists_every_available_family() {
     let mut app = JonzierApp::new(Session::new(), Default::default());
     app.run("file.new", json!({})).unwrap();
-    let fonts = |app: &JonzierApp| -> Vec<String> {
-        menus::menu_entries(app).into_iter().filter(|e| e.path == ["Type", "Font"]).map(|e| e.label).collect()
-    };
+    let fonts =
+        |app: &JonzierApp| -> Vec<String> { menus::menu_entries(app).into_iter().filter(|e| e.path == ["Type", "Font"]).map(|e| e.label).collect() };
     let labels = fonts(&app);
     assert_eq!(labels, *FontDb::global().menu_family_list());
     let installed = FontDb::with_font_dirs(system_font_dirs());

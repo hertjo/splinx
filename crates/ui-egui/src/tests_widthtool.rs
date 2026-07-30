@@ -1,8 +1,8 @@
 //! The Width tool in the UI: its cursors and hint.
 
-use serde_json::json;
 use jonzier_engine::Session;
 use jonzier_tools::Cursor;
+use serde_json::json;
 
 use crate::{JonzierApp, chrome, tests_labels::painted_text};
 

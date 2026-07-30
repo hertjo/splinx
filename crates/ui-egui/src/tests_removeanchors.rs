@@ -2,10 +2,10 @@
 //! Properties panel and the context menu run it on direct-selected anchors.
 
 use egui::{Event, PointerButton, Pos2, Rect, Shape, vec2};
-use serde_json::json;
 use jonzier_doc::NodeId;
 use jonzier_engine::Session;
 use jonzier_geom::Point;
+use serde_json::json;
 
 use crate::canvas::Xf;
 use crate::menus::{self, Item};

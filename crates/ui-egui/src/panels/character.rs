@@ -4,9 +4,9 @@
 use std::sync::{Mutex, OnceLock};
 
 use egui::{Key, Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_doc::{CharStyle, NodeId, NodeKind};
 use jonzier_tools::{Mods, ToolKey};
+use serde_json::{Value, json};
 
 use super::{first_selected, pstate, set_pstate};
 use crate::JonzierApp;

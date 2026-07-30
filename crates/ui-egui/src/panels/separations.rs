@@ -4,9 +4,9 @@
 //! Setup (working spaces, intent, black-point compensation, proof target, gamut check).
 
 use egui::{Sense, Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_color::cms::{self, Intent, ProfileKind};
 use jonzier_render::proof;
+use serde_json::{Value, json};
 
 use crate::JonzierApp;
 use crate::theme::Tokens;

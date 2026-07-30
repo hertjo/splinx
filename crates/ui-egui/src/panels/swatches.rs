@@ -8,12 +8,12 @@
 use std::sync::Arc;
 
 use egui::{Color32, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use serde_json::{Value, json};
 use jonzier_color::libraries::{BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES};
 use jonzier_color::swatch::REGISTRATION;
 use jonzier_color::{Color, GradientKind, Paint, Swatch, SwatchLibrary};
 use jonzier_doc::Document;
 use jonzier_engine::cmd::swatchlib;
+use serde_json::{Value, json};
 
 use super::library_panel::{self, LibraryKind, LibraryRef, Row};
 use super::{active_paint, pstate, set_pstate};
@@ -1522,8 +1522,7 @@ mod tests {
         let ctx = context();
         frame(&mut app, &ctx, vec![], 0.0, show);
         let grad = |c: &str| {
-            let stops =
-                vec![jonzier_color::GradientStop::new(0.0, Color::from_hex(c).unwrap()), jonzier_color::GradientStop::new(1.0, Color::WHITE)];
+            let stops = vec![jonzier_color::GradientStop::new(0.0, Color::from_hex(c).unwrap()), jonzier_color::GradientStop::new(1.0, Color::WHITE)];
             Paint::Gradient(Box::new(jonzier_color::GradientPaint::new(jonzier_color::Gradient { kind: GradientKind::Radial, stops })))
         };
         let drop_on = |app: &mut JonzierApp, name: &str, paint: Paint, m: Modifiers, time: f64| {

@@ -1,8 +1,8 @@
 //! The Properties panel: context-sensitive sections like Illustrator's.
 
 use egui::Ui;
-use serde_json::json;
 use jonzier_doc::{NodeKind, Unit};
+use serde_json::json;
 
 use super::{first_selected, pstate, set_pstate};
 use crate::theme::Tokens;

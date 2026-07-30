@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
 use jonzier_engine::Session;
 use jonzier_engine::cmd::recovery::{MemoryStore, RecoveryStore};
+use serde_json::json;
 
-use crate::{Services, JonzierApp, background, dialogs, recovery, theme};
+use crate::{JonzierApp, Services, background, dialogs, recovery, theme};
 
 /// An app keeping its copies in `store`, with a modified document.
 fn app_with(store: &Arc<MemoryStore>, services: Services) -> JonzierApp {
