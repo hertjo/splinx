@@ -690,10 +690,10 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_doc::color::{Color, Paint};
     use jonzier_doc::{Appearance, Document, Effect, Node};
     use jonzier_geom::{Affine, Rect, shapes};
+    use serde_json::json;
 
     use crate::{RenderOptions, Rendered, Renderer};
 

@@ -24,12 +24,12 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::str::FromStr;
 
-use usvg::roxmltree;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{CharStyle, Dash, Justify, LineCap, LineJoin, StrokeLayer, TextKind, TextObject, TextRun};
 use jonzier_geom::kurbo::ParamCurveArclen;
 use jonzier_geom::{Affine, BezPath, PathData, Point, Rect};
 use jonzier_text::{FontDb, TextLayout};
+use usvg::roxmltree;
 
 use super::css::{Styles, XNode};
 use super::{DEFAULT_FONT_SIZE, PT_PER_IN, href, vector_effect};

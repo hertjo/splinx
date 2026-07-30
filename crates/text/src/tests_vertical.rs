@@ -1,9 +1,9 @@
 //! Vertical type (bundled fonts: `§` and `×` stand upright like CJK, letters lie on their side;
 //! Japanese text only with extra-fonts' faces, skipped without them).
 use super::*;
-use kurbo::Shape;
 use jonzier_doc::{CharStyle, Justify, TextKind};
 use jonzier_geom::PathData;
+use kurbo::Shape;
 
 fn vertical(text: &str) -> TextObject {
     vertical_styled(text, CharStyle { size: 20.0, ..CharStyle::default() })

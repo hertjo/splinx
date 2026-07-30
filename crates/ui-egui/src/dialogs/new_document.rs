@@ -10,9 +10,9 @@
 //! Options open), `bleedLinked` and `presetName` (Save Preset's name). Setting `preset` fills the
 //! fields from that preset; changing any of them afterwards makes the settings custom.
 
-use serde_json::{Map, Value, json};
 use jonzier_doc::Unit;
 use jonzier_engine::cmd::newdoc::{self, ArtboardLayout, DocSettings, MAX_ARTBOARDS, PreviewMode, RASTER_PPI};
+use serde_json::{Map, Value, json};
 
 use super::{DialogSpec, form};
 use crate::state::Dialog;
@@ -597,8 +597,8 @@ fn show_more(app: &mut JonzierApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use crate::JonzierApp;
 

@@ -19,11 +19,11 @@
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
 use jonzier_doc::hit::hit_test;
 use jonzier_doc::{NodeId, NodeKind, TextKind, TextObject, TextRun};
 use jonzier_geom::{BezPath, Point, Rect, Shape};
 use jonzier_text::{FontDb, TextLayout, edit};
+use serde_json::{Value, json};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 

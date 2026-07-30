@@ -4,9 +4,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use harfrust::{Direction, Feature, ShapeOptions, UnicodeBuffer};
+use jonzier_doc::CharStyle;
 use skrifa::MetadataProvider;
 use skrifa::instance::Size;
-use jonzier_doc::CharStyle;
 
 use crate::features::OtFeatures;
 use crate::fontdb::{FontDb, FontFace};

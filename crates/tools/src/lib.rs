@@ -31,11 +31,11 @@ pub mod symbolism;
 pub mod text;
 pub mod xform;
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use jonzier_color::Paint;
 use jonzier_doc::{Document, NodeId, Selection, Unit};
 use jonzier_geom::{BezPath, Point, Rect, Vec2};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 pub use catalog::{TOOL_GROUPS, ToolInfo, tool_info};
 
