@@ -151,6 +151,15 @@ fn wide_gamut_working_space() {
 }
 
 #[test]
+fn every_legacy_profile_name_resolves() {
+    for (old, new) in LEGACY_NAMES {
+        assert_eq!(canonical_name(old), *new);
+        assert!(old.is_ascii() || canonical_name(old) == GENERIC_CMYK);
+    }
+    assert_eq!(LEGACY_NAMES.iter().filter(|(_, new)| *new == GENERIC_CMYK).count(), 2, "both spellings of the previous name");
+}
+
+#[test]
 fn legacy_profile_name_resolves() {
     let (old, _) = LEGACY_NAMES[0];
     assert_eq!(canonical_name(old), WIDE_GAMUT_RGB);
