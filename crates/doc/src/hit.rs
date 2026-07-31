@@ -1,7 +1,7 @@
 //! Hit testing over the document tree.
 
-use jonzier_geom::hit::{fill_contains, stroke_contains};
-use jonzier_geom::{Point, Rect};
+use splinx_geom::hit::{fill_contains, stroke_contains};
+use splinx_geom::{Point, Rect};
 
 use crate::{Document, Node, NodeId, NodeKind};
 
@@ -94,7 +94,7 @@ fn edits_contents(n: &Node) -> bool {
 fn clip_contains(clip: &Node, p: Point) -> bool {
     let frame = |n: &Node| {
         let b = n.geometric_bounds()?;
-        Some(Node::path(n.id, jonzier_geom::shapes::rectangle(b), Default::default()))
+        Some(Node::path(n.id, splinx_geom::shapes::rectangle(b), Default::default()))
     };
     clip.clip_shapes(Some(&frame)).iter().any(|(bp, rule)| fill_contains(bp, *rule, p))
 }
@@ -144,7 +144,7 @@ fn hit_children(parent: &Node, p: Point, opt: HitOptions, chain: &mut Vec<NodeId
 /// A click on the strokes of a path or compound path `n` along `bp`: what any visible stroke
 /// paints there (arrowheads, alignment, width profile, projecting caps, miter spikes), else its
 /// outline within the tolerance. Outline mode hits the outline only.
-fn hit_stroke(n: &Node, bp: &jonzier_geom::BezPath, rule: jonzier_geom::FillRule, p: Point, opt: HitOptions) -> Option<HitKind> {
+fn hit_stroke(n: &Node, bp: &splinx_geom::BezPath, rule: splinx_geom::FillRule, p: Point, opt: HitOptions) -> Option<HitKind> {
     if !opt.outline && n.appearance.stroke_hit(bp, rule, p, opt.tol) {
         return Some(HitKind::Stroke);
     }
@@ -180,7 +180,7 @@ fn hit_leaf(n: &Node, p: Point, opt: HitOptions) -> Option<HitKind> {
             if stroke_contains(&bp, 0.0, opt.tol, p) {
                 return Some(HitKind::Outline);
             }
-            (!opt.path_only && fill_contains(&bp, jonzier_geom::FillRule::NonZero, p)).then_some(HitKind::Fill)
+            (!opt.path_only && fill_contains(&bp, splinx_geom::FillRule::NonZero, p)).then_some(HitKind::Fill)
         }
         _ => None,
     }
@@ -223,7 +223,7 @@ pub fn marquee(doc: &Document, r: Rect, scope: Option<NodeId>, leaves: bool) -> 
     }
     fn touches(n: &Node, r: Rect) -> bool {
         match &n.kind {
-            NodeKind::Path { path, .. } => jonzier_geom::hit::intersects_rect(path, r),
+            NodeKind::Path { path, .. } => splinx_geom::hit::intersects_rect(path, r),
             NodeKind::Layer { children, .. } | NodeKind::Group { children, .. } | NodeKind::Compound { children, .. } => {
                 children.iter().any(|c| c.visible && touches(c, r))
             }
@@ -263,8 +263,8 @@ pub fn marquee(doc: &Document, r: Rect, scope: Option<NodeId>, leaves: bool) -> 
 mod tests {
     use super::*;
     use crate::{Appearance, Node};
-    use jonzier_color::{Color, Paint};
-    use jonzier_geom::shapes;
+    use splinx_color::{Color, Paint};
+    use splinx_geom::shapes;
     use std::sync::Arc;
 
     #[test]

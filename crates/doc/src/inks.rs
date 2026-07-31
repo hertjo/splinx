@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::cms::{Cms, Intent, PROCESS_PLATES};
-use jonzier_color::swatch::REGISTRATION;
-use jonzier_color::{Color, Paint};
+use splinx_color::cms::{Cms, Intent, PROCESS_PLATES};
+use splinx_color::swatch::REGISTRATION;
+use splinx_color::{Color, Paint};
 
 use crate::{AppearanceItem, Document, Node, NodeKind};
 
@@ -51,7 +51,7 @@ pub struct Plate {
 
 /// The plates of `doc`: the four process plates plus one per spot swatch.
 pub fn plates(doc: &Document) -> Vec<Plate> {
-    let c = jonzier_color::cms::active();
+    let c = splinx_color::cms::active();
     let mut v: Vec<Plate> = PROCESS_PLATES
         .iter()
         .enumerate()
