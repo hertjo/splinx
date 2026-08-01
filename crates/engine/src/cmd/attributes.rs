@@ -4,9 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use jonzier_doc::{Document, ImageMap, Node, NodeKind, ObjectAttributes};
-use jonzier_geom::FillRule;
 use serde_json::{Value, json};
+use splinx_doc::{Document, ImageMap, Node, NodeKind, ObjectAttributes};
+use splinx_geom::FillRule;
 
 use super::overprint::{AttributesInfo, apply_overprint, edit_counted, overprint_jobs};
 use super::path::paths_in;

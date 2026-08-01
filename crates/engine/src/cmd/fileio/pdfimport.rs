@@ -2,9 +2,9 @@
 //! and `file.place` read ([`LoadOptions`]), the pages they import and `document.pdfInfo` (pages,
 //! boxes, a thumbnail) for the Import PDF dialog.
 
-use jonzier_doc::{ColorMode, Document};
-use jonzier_pdf::{Choice, CropTo, ImportOptions, PdfError, TextAs};
 use serde_json::{Value, json};
+use splinx_doc::{ColorMode, Document};
+use splinx_pdf::{Choice, CropTo, ImportOptions, PdfError, TextAs};
 
 use super::super::*;
 use super::{err, source};
@@ -28,7 +28,7 @@ pub struct LoadOptions {
     /// that is off).
     pub layers: bool,
     /// How a DXF drawing comes in (the `dxf` param, see [`super::dxfimport`]).
-    pub dxf: jonzier_cad::ImportOptions,
+    pub dxf: splinx_cad::ImportOptions,
 }
 
 impl Default for LoadOptions {
@@ -86,7 +86,7 @@ impl LoadOptions {
         let pages = match &self.pages {
             None => None,
             Some(range) => {
-                let count = jonzier_pdf::info(bytes, self.password.as_deref()).map_err(err)?.pages.len();
+                let count = splinx_pdf::info(bytes, self.password.as_deref()).map_err(err)?.pages.len();
                 Some(parse_range(range, count).map_err(|e| err(format!("pages: {e}")))?)
             }
         };
@@ -114,7 +114,7 @@ fn choice<T: Choice + Default>(cmd: &str, key: &str, id: Option<&str>) -> Result
 
 /// Import the pages `o` pick → the document and import notes.
 pub(super) fn import(bytes: &[u8], o: &LoadOptions) -> Result<(Document, Vec<String>)> {
-    let r = jonzier_pdf::import_with_report(bytes, &o.import_options(bytes)?).map_err(err)?;
+    let r = splinx_pdf::import_with_report(bytes, &o.import_options(bytes)?).map_err(err)?;
     Ok((r.document, r.warnings))
 }
 
@@ -129,7 +129,7 @@ pub fn page_document(bytes: &[u8], page: usize, o: &LoadOptions) -> Result<(Docu
         layers: false,
         ..Default::default()
     };
-    jonzier_pdf::import_with_report(bytes, &opts).map(|r| (r.document, r.warnings)).map_err(err)
+    splinx_pdf::import_with_report(bytes, &opts).map(|r| (r.document, r.warnings)).map_err(err)
 }
 
 const INFO: &str = "document.pdfInfo";
@@ -138,14 +138,14 @@ const INFO: &str = "document.pdfInfo";
 pub(super) fn pdf_info(_: &mut Session, p: &Value) -> Result<Value> {
     let bytes = source(p, INFO)?.bytes;
     let o = LoadOptions::from_params(INFO, p)?;
-    let info = match jonzier_pdf::info(&bytes, o.password.as_deref()) {
+    let info = match splinx_pdf::info(&bytes, o.password.as_deref()) {
         Ok(i) => i,
         Err(e @ (PdfError::NeedsPassword | PdfError::WrongPassword)) => {
             return Ok(json!({"pages": 0, "needsPassword": true, "wrongPassword": e == PdfError::WrongPassword, "pageInfo": []}));
         }
         Err(e) => return Err(err(e)),
     };
-    let r4 = |r: jonzier_geom::Rect| json!([r.x0, r.y0, r.x1, r.y1]);
+    let r4 = |r: splinx_geom::Rect| json!([r.x0, r.y0, r.x1, r.y1]);
     let pages: Vec<Value> = info
         .pages
         .iter()
@@ -162,7 +162,7 @@ pub(super) fn pdf_info(_: &mut Session, p: &Value) -> Result<Value> {
         let size = f64_or(p, "thumbnailSize", 160.0).clamp(16.0, 1024.0);
         let r = doc.artboards.first().map(|a| a.rect).ok_or_else(|| err("the page has no area"))?;
         let png = super::encode(&doc, "png", &json!({"scale": size / r.width().max(r.height()).max(1.0)}))?;
-        out["thumbnail"] = json!(jonzier_format::base64_encode(&png));
+        out["thumbnail"] = json!(splinx_format::base64_encode(&png));
     }
     Ok(out)
 }

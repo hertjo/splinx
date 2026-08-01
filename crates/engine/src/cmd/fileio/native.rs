@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use jonzier_color::cms;
-use jonzier_doc::Document;
-use jonzier_format::{PREVIEW_MAX, SaveOptions};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use splinx_color::cms;
+use splinx_doc::Document;
+use splinx_format::{PREVIEW_MAX, SaveOptions};
 
 use super::super::*;
 use super::{Format, FormatOption};
@@ -26,7 +26,7 @@ pub const OPTIONS: &[FormatOption] = &[
         name: "version",
         ty: "integer",
         default: "3",
-        description: "the format version to write: 3 (current), or 2 or 1 for older Jonziér versions (not compressed; newer features they don't know are lost there)",
+        description: "the format version to write: 3 (current), or 2 or 1 for older Splinx versions (not compressed; newer features they don't know are lost there)",
     },
     FormatOption {
         name: "preview",
@@ -115,7 +115,7 @@ pub(super) fn save_options(cmd: &str, f: &Format, doc: &Document, p: &Value) -> 
     let o: NativeOptions = super::encode::options(f, p)?;
     let mut so = SaveOptions::for_doc(doc);
     so.compress = o.compress.unwrap_or(false);
-    so.version = o.version.unwrap_or(jonzier_format::VERSION);
+    so.version = o.version.unwrap_or(splinx_format::VERSION);
     so.include_linked = o.include_linked;
     if o.embed_profiles.unwrap_or(true) {
         so.profiles = embedded_profiles(doc);
@@ -124,7 +124,7 @@ pub(super) fn save_options(cmd: &str, f: &Format, doc: &Document, p: &Value) -> 
     Ok((so, Extras { preview: o.preview, pdf: o.pdf_compatible }))
 }
 
-/// The `.jonzier` file of `doc` with the options in `p`.
+/// The `.splinx` file of `doc` with the options in `p`.
 pub(super) fn encode(cmd: &str, f: &Format, doc: &Document, p: &Value) -> Result<Vec<u8>> {
     let (mut so, extras) = save_options(cmd, f, doc, p)?;
     if extras.preview {
@@ -134,11 +134,11 @@ pub(super) fn encode(cmd: &str, f: &Format, doc: &Document, p: &Value) -> Result
         // Every artboard as PDF pages (no editing data: the file is the native document).
         so.pdf = Some(super::pdf::encode(cmd, doc, &json!({ "range": "all", "preserveEditing": false }))?.0);
     }
-    jonzier_format::save_with(doc, &so).map_err(|e| bad(cmd, e.to_string()))
+    splinx_format::save_with(doc, &so).map_err(|e| bad(cmd, e.to_string()))
 }
 
 /// The ICC files of the profiles `doc` is tagged with that were loaded from files (the built-in
-/// ones are there wherever Jonzier runs).
+/// ones are there wherever Splinx runs).
 fn embedded_profiles(doc: &Document) -> BTreeMap<String, Vec<u8>> {
     [&doc.color_profiles.rgb, &doc.color_profiles.cmyk]
         .into_iter()
@@ -174,18 +174,18 @@ pub(super) fn ai_native(cmd: &str, f: &Format, doc: &Document, p: &Value) -> Res
     }
     let (mut so, _) = save_options(cmd, f, doc, &q)?;
     so.pretty = false;
-    jonzier_format::save_with(doc, &so).map_err(|e| bad(cmd, e.to_string()))
+    splinx_format::save_with(doc, &so).map_err(|e| bad(cmd, e.to_string()))
 }
 
 /// The first artboard (else the art) as a PNG fitted into [`PREVIEW_MAX`] pixels (`None`: nothing
 /// to show).
 fn preview_png(doc: &Document) -> Result<Option<Vec<u8>>> {
-    let Some(r) = doc.artboards.first().map(|a| a.rect).or_else(|| jonzier_render::encode::art_bounds(doc)) else { return Ok(None) };
+    let Some(r) = doc.artboards.first().map(|a| a.rect).or_else(|| splinx_render::encode::art_bounds(doc)) else { return Ok(None) };
     let scale = f64::from(PREVIEW_MAX) / r.width().max(r.height());
-    if jonzier_render::raster_size(r, scale).is_err() {
+    if splinx_render::raster_size(r, scale).is_err() {
         return Ok(None);
     }
-    jonzier_render::Renderer::new().render_region(doc, r, scale, false).to_png().map(Some).map_err(EngineError::Other)
+    splinx_render::Renderer::new().render_region(doc, r, scale, false).to_png().map(Some).map_err(EngineError::Other)
 }
 
 /// `p` with `compress` from the Use Compression preference when it doesn't say (saves only;
@@ -195,7 +195,7 @@ pub fn with_compression_pref(prefs: &crate::Prefs, p: &Value) -> Value {
     if let Some(o) = q.as_object_mut()
         && o.get("compress").is_none_or(Value::is_null)
         // Older versions can't read compressed files: those saves stay plain.
-        && o.get("version").and_then(Value::as_u64).is_none_or(|v| v >= u64::from(jonzier_format::COMPRESSED_SINCE))
+        && o.get("version").and_then(Value::as_u64).is_none_or(|v| v >= u64::from(splinx_format::COMPRESSED_SINCE))
     {
         o.insert("compress".into(), Value::Bool(prefs.use_compression));
     }
