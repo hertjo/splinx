@@ -1,7 +1,7 @@
 //! Scale Strokes & Effects on effects: the catalogue's distance parameters and `scale_effect`.
 
-use jonzier_doc::Effect;
 use serde_json::json;
+use splinx_doc::Effect;
 
 use super::*;
 
