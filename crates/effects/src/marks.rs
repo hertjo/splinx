@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::Node;
-use jonzier_doc::marks::{MarkStyle, TrimMarks};
+use splinx_doc::Node;
+use splinx_doc::marks::{MarkStyle, TrimMarks};
 
 /// The effect id.
 pub const CROP_MARKS: &str = "cropMarks";
@@ -43,9 +43,9 @@ pub fn crop_marks_art(n: &Node) -> Option<Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_doc::{Appearance, Effect, NodeId};
-    use jonzier_geom::{Rect, shapes};
     use serde_json::json;
+    use splinx_doc::{Appearance, Effect, NodeId};
+    use splinx_geom::{Rect, shapes};
 
     #[test]
     fn the_marks_surround_the_object_and_follow_it() {
@@ -63,7 +63,7 @@ mod tests {
         let b = art.visual_bounds().unwrap();
         assert!((b.x0 + reach).abs() < 2.0 && (b.x1 - 100.0 - reach).abs() < 2.0, "{b:?}");
         // Moved, the marks move along.
-        n.transform(jonzier_geom::Affine::translate((40.0, 0.0)), false);
+        n.transform(splinx_geom::Affine::translate((40.0, 0.0)), false);
         let b2 = crop_marks_art(&n).unwrap().visual_bounds().unwrap();
         assert!((b2.x0 - b.x0 - 40.0).abs() < 1e-6);
     }
