@@ -1,13 +1,13 @@
 //! Untrusted text files placed with File → Place never crash: any bytes, with any Text Import
 //! Options, place as area type or fail with an error.
 //!
-//! `PROPTEST_CASES=20000 cargo test -p jonzier-engine --test text_import_fuzz` runs a deeper search.
+//! `PROPTEST_CASES=20000 cargo test -p splinx-engine --test text_import_fuzz` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_testkit::catch_quiet;
 use proptest::prelude::*;
 use serde_json::json;
+use splinx_testkit::catch_quiet;
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 64, failure_persistence: None, ..ProptestConfig::default() })]
@@ -24,7 +24,7 @@ proptest! {
     ) {
         let data = [bom, &bytes[..]].concat();
         let r = catch_quiet(|| {
-            let mut s = jonzier_engine::Session::new();
+            let mut s = splinx_engine::Session::new();
             s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
             let text = json!({
                 "characterSet": if ansi { "ansi" } else { "unicode" },
@@ -33,7 +33,7 @@ proptest! {
                 "removeParagraphReturns": paras,
                 "replaceSpaces": spaces,
             });
-            let p = json!({"name": "fuzz.txt", "dataBase64": jonzier_format::base64_encode(&data), "text": text, "thumbnail": 8});
+            let p = json!({"name": "fuzz.txt", "dataBase64": splinx_format::base64_encode(&data), "text": text, "thumbnail": 8});
             let _ = s.execute("file.place.info", &p);
             let _ = s.execute("file.place", &p);
         });
