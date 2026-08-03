@@ -3,10 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use jonzier_color::{GradientKind, Paint};
-use jonzier_doc::{Node, NodeKind};
-use jonzier_splat::ply::write_gaussians;
 use serde_json::{Value, json};
+use splinx_color::{GradientKind, Paint};
+use splinx_doc::{Node, NodeKind};
+use splinx_splat::ply::write_gaussians;
 
 use super::*;
 
@@ -35,7 +35,7 @@ fn cam() -> Value {
 }
 
 fn data(bytes: &[u8]) -> Value {
-    json!({"name": "grid.ply", "dataBase64": jonzier_format::base64_encode(bytes)})
+    json!({"name": "grid.ply", "dataBase64": splinx_format::base64_encode(bytes)})
 }
 
 fn with(mut p: Value, extra: Value) -> Value {
@@ -65,7 +65,7 @@ fn children(g: &Node) -> Vec<Node> {
     }
 }
 
-fn gradient(n: &Node) -> jonzier_color::GradientPaint {
+fn gradient(n: &Node) -> splinx_color::GradientPaint {
     match n.appearance.fill_paint() {
         Paint::Gradient(g) => (*g).clone(),
         p => panic!("{:?}: not a gradient fill: {p:?}", n.name),
@@ -130,7 +130,7 @@ fn styles_place_a_soft_render_and_fit_the_artboard() {
     // 200 pt wide at 144 ppi, the artboard's aspect.
     assert_eq!((im.width, im.height), (400, 300));
     let b = kids[0].geometric_bounds().unwrap();
-    assert!((b.width() - 200.0).abs() < 1e-6 && b.center().distance(jonzier_geom::Point::new(100.0, 100.0)) < 1e-6, "{b:?}");
+    assert!((b.width() - 200.0).abs() < 1e-6 && b.center().distance(splinx_geom::Point::new(100.0, 100.0)) < 1e-6, "{b:?}");
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn colour_by_attribute_and_by_pca() {
     assert!((mid - 15.0 / 29.0).abs() < 0.01, "{mid}");
     // The default colour: SH degree 0, 0.5 + C0 · f_dc; with only some splats kept, colour
     // matching gives each what the full render shows under it (here: itself, to 8 bits).
-    let want = [0.5 + 0.5 * jonzier_splat::SH_C0, 0.5, 0.5 - 0.5 * jonzier_splat::SH_C0];
+    let want = [0.5 + 0.5 * splinx_splat::SH_C0, 0.5, 0.5 - 0.5 * splinx_splat::SH_C0];
     for (matching, tol) in [(false, 1e-5), (true, 1.5 / 255.0)] {
         let r =
             s.execute("splats.import", &with(data(&grid()), json!({"style": "vector", "crop": "none", "maxVector": 1, "match": matching}))).unwrap();
@@ -189,7 +189,7 @@ fn a_rotated_anisotropic_splat_exports_an_elliptical_gradient() {
     let v = geom.end - geom.start;
     assert!((v.y.atan2(v.x).to_degrees().rem_euclid(180.0) - 30.0).abs() < 0.01, "{geom:?}");
     assert!((geom.aspect - 0.25).abs() < 0.01, "{geom:?}");
-    let svg = jonzier_svg::export(&s.doc().unwrap().doc, &Default::default());
+    let svg = splinx_svg::export(&s.doc().unwrap().doc, &Default::default());
     assert!(svg.contains("gradientTransform=\"matrix(0.866025 0.5 ") || svg.contains("gradientTransform=\"matrix(-0.866025 -0.5 "), "{svg}");
     assert!(svg.contains("gradientUnits=\"userSpaceOnUse\""));
 }

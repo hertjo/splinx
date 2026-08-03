@@ -1,9 +1,9 @@
 //! Gradient swatches and gradient stops linked to global and spot swatches: the recorded links,
 //! stops following swatch edits, spot stops on their plate and as Separation shadings in PDF.
 
-use jonzier_color::{Color, GradientPaint, GradientStop, Paint};
-use jonzier_render::proof;
 use serde_json::{Value, json};
+use splinx_color::{Color, GradientPaint, GradientStop, Paint};
+use splinx_render::proof;
 
 use super::*;
 
@@ -17,7 +17,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"))
 }
 
-fn doc(s: &Session) -> &jonzier_doc::Document {
+fn doc(s: &Session) -> &splinx_doc::Document {
     &s.doc().unwrap().doc
 }
 
@@ -113,15 +113,15 @@ fn spot_stops_separate_on_their_plate() {
         *c
     });
     assert!(links.contains(&Some(("Ink".to_string(), 0.6))), "{links:?}");
-    let c = jonzier_color::cms::active();
+    let c = splinx_color::cms::active();
     let st = gradient(&s, id).gradient.stops[0].clone();
     let ink = proof::inks(doc(&s), &c, &st.color, Some(("Ink", st.tint)), proof::Intent::RelativeColorimetric);
     assert_eq!((ink.cmyk, ink.spot), ([0.0; 4], Some(("Ink".to_string(), 0.6))));
 }
 
 fn pdf_of(s: &Session) -> (String, Vec<String>) {
-    let opts = jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() };
-    let r = jonzier_pdf::export_with_report(doc(s), &opts).unwrap();
+    let opts = splinx_pdf::PdfOptions { created: Some(0), ..splinx_pdf::PdfOptions::uncompressed() };
+    let r = splinx_pdf::export_with_report(doc(s), &opts).unwrap();
     (String::from_utf8_lossy(&r.bytes).into_owned(), r.warnings)
 }
 
@@ -145,7 +145,7 @@ fn linked_stops_round_trip() {
     let (mut s, id) = setup();
     run(&mut s, "paint.editGradient", ink_to_white(30.0));
     let d = doc(&s).clone();
-    let back = jonzier_format::load(&jonzier_format::save(&d, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&d, false)).unwrap();
     assert_eq!(back.node(id).unwrap().appearance.fill_paint(), d.node(id).unwrap().appearance.fill_paint());
     // Stops from before links read as unlinked.
     let old: GradientStop = serde_json::from_value(json!({"offset": 0.5, "color": {"model": "rgb", "r": 1, "g": 0, "b": 0}})).unwrap();

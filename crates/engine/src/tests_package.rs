@@ -13,7 +13,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"))
 }
 
-/// A saved document `dir/poster.jonzier` with two linked files (in `dir/art`) and a line of
+/// A saved document `dir/poster.splinx` with two linked files (in `dir/art`) and a line of
 /// type.
 fn poster(dir: &Folder) -> Session {
     let (a, b) = (dir.file("art/red.png"), dir.file("art/blue.png"));
@@ -23,7 +23,7 @@ fn poster(dir: &Folder) -> Session {
     place(&mut s, &a);
     place(&mut s, &b);
     run(&mut s, "text.create", json!({"x": 10, "y": 40, "text": "Poster"}));
-    save(&mut s, &dir.file("poster.jonzier"));
+    save(&mut s, &dir.file("poster.splinx"));
     s
 }
 
@@ -62,7 +62,7 @@ fn two_links_and_a_font_are_collected_and_relinked() {
     let out = dir.file("out");
     let r = run(&mut s, "file.package", json!({"folder": out}));
     let files: Vec<&str> = r["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap()).collect();
-    assert_eq!(files, ["poster.jonzier", "Links/red.png", "Links/blue.png", "Fonts/SourceSans3-Regular.ttf", "poster Report.txt"]);
+    assert_eq!(files, ["poster.splinx", "Links/red.png", "Links/blue.png", "Fonts/SourceSans3-Regular.ttf", "poster Report.txt"]);
     assert_eq!((r["links"].as_u64(), r["fonts"].as_u64(), r["missingLinks"].clone()), (Some(2), Some(1), json!([])));
     let root = std::path::Path::new(&out).join("poster Folder");
     assert_eq!(std::path::Path::new(r["folder"].as_str().unwrap()), root);
@@ -81,7 +81,7 @@ fn two_links_and_a_font_are_collected_and_relinked() {
     assert!(link(&s).iter().all(|l| l.path.contains("art")));
     // The packaged one opens with the copies, even with the originals gone.
     std::fs::remove_dir_all(dir.0.join("art")).unwrap();
-    let r = open(&mut s, &root.join("poster.jonzier").to_string_lossy());
+    let r = open(&mut s, &root.join("poster.splinx").to_string_lossy());
     assert_eq!(r["missingLinks"], json!([]), "{r}");
     for l in link(&s) {
         assert!(std::path::Path::new(&l.path).starts_with(root.join("Links")), "{l:?}");
@@ -104,14 +104,14 @@ fn without_a_folder_the_zip_has_the_same_files() {
     let mut s = poster(&dir);
     let r = run(&mut s, "file.package", json!({"name": "Poster Kit"}));
     assert_eq!(r["name"], "Poster Kit.zip");
-    let zip = unzip(&jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let want: Vec<String> = r["files"].as_array().unwrap().iter().map(|f| format!("Poster Kit/{}", f.as_str().unwrap())).collect();
     let mut want_sorted = want.clone();
     want_sorted.sort();
     assert_eq!(zip.keys().cloned().collect::<Vec<_>>(), want_sorted);
     assert_eq!(zip["Poster Kit/Links/blue.png"], png(300, 300, BLUE));
     // The packaged document links to the files beside it.
-    let doc = jonzier_format::load(&zip["Poster Kit/poster.jonzier"]).unwrap();
+    let doc = splinx_format::load(&zip["Poster Kit/poster.splinx"]).unwrap();
     let mut rel = vec![];
     doc.visit_images(|_, im| rel.push(im.link.clone().unwrap().relative.unwrap()));
     rel.sort();
@@ -129,16 +129,16 @@ fn options_leave_out_links_fonts_and_the_report() {
     let dir = Folder::new("package-options");
     let mut s = poster(&dir);
     let r = run(&mut s, "file.package", json!({"linksFolder": false, "copyFonts": false, "report": false}));
-    assert_eq!(r["files"], json!(["poster.jonzier", "red.png", "blue.png"]));
+    assert_eq!(r["files"], json!(["poster.splinx", "red.png", "blue.png"]));
     let r = run(&mut s, "file.package", json!({"copyLinks": false}));
-    assert_eq!(r["files"], json!(["poster.jonzier", "Fonts/SourceSans3-Regular.ttf", "poster Report.txt"]));
-    let zip = unzip(&jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
-    let doc = jonzier_format::load(&zip["poster Folder/poster.jonzier"]).unwrap();
+    assert_eq!(r["files"], json!(["poster.splinx", "Fonts/SourceSans3-Regular.ttf", "poster Report.txt"]));
+    let zip = unzip(&splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let doc = splinx_format::load(&zip["poster Folder/poster.splinx"]).unwrap();
     doc.visit_images(|_, im| assert!(im.link.as_ref().unwrap().path.contains("art"), "not relinked: the originals"));
     let r = run(&mut s, "file.package", json!({"relink": false}));
-    let zip = unzip(&jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     assert!(zip.contains_key("poster Folder/Links/red.png"), "copied");
-    let doc = jonzier_format::load(&zip["poster Folder/poster.jonzier"]).unwrap();
+    let doc = splinx_format::load(&zip["poster Folder/poster.splinx"]).unwrap();
     doc.visit_images(|_, im| assert!(im.link.as_ref().unwrap().path.contains("art"), "not relinked"));
     assert!(s.execute("file.package", &json!({"name": "../up"})).is_err());
 }
@@ -149,10 +149,10 @@ fn a_missing_link_is_reported_not_copied() {
     let mut s = poster(&dir);
     std::fs::remove_file(dir.file("art/blue.png")).unwrap();
     // Reopened, the missing file's image shows its preview: nothing to copy.
-    open(&mut s, &dir.file("poster.jonzier"));
+    open(&mut s, &dir.file("poster.splinx"));
     let r = run(&mut s, "file.package", json!({}));
     assert_eq!((r["links"].as_u64(), r["missingLinks"].clone()), (Some(1), json!(["blue.png"])));
-    let zip = unzip(&jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let report = String::from_utf8(zip["poster Folder/poster Report.txt"].clone()).unwrap();
     assert!(report.contains("blue.png: not found"), "{report}");
 }
@@ -190,6 +190,6 @@ fn the_document_info_report_has_every_category() {
     assert!(s.execute("document.info", &json!({"category": "brushes"})).is_err());
     assert!(s.execute("document.info", &json!({"format": "xml"})).is_err());
     // The bundled fonts allow embedding.
-    let face = jonzier_text::FontDb::global().face("Source Sans 3", "Regular").unwrap();
+    let face = splinx_text::FontDb::global().face("Source Sans 3", "Regular").unwrap();
     assert!(face.embeddable() && face.path().is_none());
 }

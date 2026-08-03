@@ -1,8 +1,8 @@
 //! Edit → Edit Colors: Adjust Color Balance modes and the live preview.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::Node;
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::Node;
 
 use super::*;
 
@@ -135,10 +135,10 @@ fn pixels(s: &Session, id: NodeId) -> Vec<[u8; 4]> {
 fn image_node(s: &mut Session) -> NodeId {
     let bytes = png([[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 128]]);
     s.edit("Place", |d, sel| {
-        d.images.insert("pic".into(), jonzier_doc::ImageBlob::png(bytes));
+        d.images.insert("pic".into(), splinx_doc::ImageBlob::png(bytes));
         let id = d.alloc_id();
         let im =
-            jonzier_doc::ImageObject { key: "pic".into(), width: 2, height: 2, xf: Default::default(), link: None, placement: Default::default() };
+            splinx_doc::ImageObject { key: "pic".into(), width: 2, height: 2, xf: Default::default(), link: None, placement: Default::default() };
         d.insert(d.default_layer(), 0, Node::new(id, NodeKind::Image(im)))?;
         sel.set([id]);
         Ok(id)

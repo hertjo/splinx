@@ -2,9 +2,9 @@
 //! Setup set it, new documents start in the preference), Stroke and Type are preferences, and the
 //! canvas measurement labels follow them.
 
-use jonzier_doc::Unit;
-use jonzier_tools::{Mods, Overlay, PointerEvent, PointerKind};
 use serde_json::json;
+use splinx_doc::Unit;
+use splinx_tools::{Mods, Overlay, PointerEvent, PointerKind};
 
 use super::*;
 use crate::cmd::prefscmds::{PREF_SPECS, PrefKind, UNITS};
@@ -117,7 +117,7 @@ fn canvas_measurement_labels_follow_the_units() {
 fn units_survive_a_native_round_trip() {
     let mut s = session();
     s.execute("document.setUnits", &json!({"units": "Feet & Inches"})).unwrap();
-    let back = jonzier_format::load(&jonzier_format::save(&s.doc().unwrap().doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&s.doc().unwrap().doc, false)).unwrap();
     assert_eq!(back.units, Unit::FeetInches);
 }
 

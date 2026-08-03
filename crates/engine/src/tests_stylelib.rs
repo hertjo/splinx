@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Paint, Swatch};
-use jonzier_doc::{GraphicStyle, Node, NodeId, PatternDef};
-use jonzier_geom::{Point, Rect, shapes};
 use serde_json::{Value, json};
+use splinx_color::{Paint, Swatch};
+use splinx_doc::{GraphicStyle, Node, NodeId, PatternDef};
+use splinx_geom::{Point, Rect, shapes};
 
 use super::*;
 
@@ -20,7 +20,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"))
 }
 
-fn doc(s: &Session) -> &jonzier_doc::Document {
+fn doc(s: &Session) -> &splinx_doc::Document {
     &s.doc().unwrap().doc
 }
 
@@ -52,7 +52,7 @@ fn builtin_libraries_are_listed_with_original_styles_using_catalogued_effects() 
             let ap = &st.appearance;
             let item_fx = ap.items.iter().flat_map(|i| i.effects());
             for e in ap.effects.iter().chain(item_fx) {
-                assert!(jonzier_render::effects::effect_info(&e.id).is_some(), "{id} / {}: unknown effect {}", st.name, e.id);
+                assert!(splinx_render::effects::effect_info(&e.id).is_some(), "{id} / {}: unknown effect {}", st.name, e.id);
             }
         }
     }
@@ -120,7 +120,7 @@ fn add_with_apply_styles_the_selection_in_the_same_undo_step() {
 /// A document with pattern `name` (a dot) and its swatch.
 fn add_pattern(s: &mut Session, name: &str, radius: f64) {
     s.edit("Pattern", |d, _| {
-        let dot = Node::path(d.alloc_id(), shapes::ellipse(Rect::new(0.0, 0.0, radius, radius)), jonzier_doc::Appearance::default_art());
+        let dot = Node::path(d.alloc_id(), shapes::ellipse(Rect::new(0.0, 0.0, radius, radius)), splinx_doc::Appearance::default_art());
         d.patterns.push(PatternDef { tile: Rect::new(0.0, 0.0, 10.0, 10.0), ..PatternDef::new(name, vec![Arc::new(dot)]) });
         d.swatches.push(Swatch { name: name.into(), paint: pattern(name), global: false, spot: false });
         Ok(())
@@ -200,7 +200,7 @@ fn user_libraries_and_other_documents_styles() {
     let id = rect(&mut s, 0.0, 0.0, 10.0, 10.0);
     run(&mut s, "graphicStyle.new", json!({"name": "Poster Look", "id": id.0}));
     let b64 = run(&mut s, "document.serialize", json!({}))["dataBase64"].as_str().unwrap().to_string();
-    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"dataBase64": b64, "name": "Poster.jonzier"}));
+    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"dataBase64": b64, "name": "Poster.splinx"}));
     assert_eq!(r["name"], "Poster");
     let (_, lib) = cmd::stylelib::library(&s, r["library"].as_str().unwrap()).unwrap();
     assert!(lib.style("Poster Look").is_some_and(|g: &GraphicStyle| g.id == 0));
@@ -210,8 +210,8 @@ fn user_libraries_and_other_documents_styles() {
 #[test]
 fn every_builtin_style_paints_visibly_on_a_rectangle() {
     let mut s = session();
-    let mut renderer = jonzier_render::Renderer::new();
-    for b in jonzier_doc::style_libs::STYLE_LIBRARIES {
+    let mut renderer = splinx_render::Renderer::new();
+    for b in splinx_doc::style_libs::STYLE_LIBRARIES {
         let (_, lib) = cmd::stylelib::library(&s, b.id).unwrap();
         for g in &lib.styles {
             run(&mut s, "file.new", json!({"width": 100, "height": 100}));

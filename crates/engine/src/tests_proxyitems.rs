@@ -2,10 +2,10 @@
 //! state follow the active fill or stroke, objects without bounds still show their paints, and the
 //! proxy focus can be set directly (M3.51).
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Node};
-use jonzier_geom::PathData;
 use serde_json::json;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Node};
+use splinx_geom::PathData;
 
 use super::*;
 
