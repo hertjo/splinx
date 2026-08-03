@@ -1,9 +1,9 @@
 //! The Stroke panel: weight, cap, join, alignment, dashes, arrowheads, width profiles and brushes.
 //! With type selected it edits the characters' stroke (weight, cap, join, miter limit, dashes).
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ArrowAlign, Arrowhead, CharStyle, Dash, LineCap, LineJoin, Node, NodeKind, SavedProfile, StrokeLayer, Unit, WidthProfile};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{ArrowAlign, Arrowhead, CharStyle, Dash, LineCap, LineJoin, Node, NodeKind, SavedProfile, StrokeLayer, Unit, WidthProfile};
 
 use super::appearance::{ItemTarget, edit_items, item_target};
 use super::paint::painted;
@@ -160,7 +160,7 @@ impl StrokeChange {
 }
 
 /// Does a Stroke panel edit find nothing selected (and no `ids`)? It then sets up new art.
-fn no_targets(ids: &[jonzier_doc::NodeId], p: &Value) -> bool {
+fn no_targets(ids: &[splinx_doc::NodeId], p: &Value) -> bool {
     ids.is_empty() && p.get("ids").is_none() && p.get("id").is_none()
 }
 

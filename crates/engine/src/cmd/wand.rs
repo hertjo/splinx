@@ -2,10 +2,10 @@
 //! Magic Wand panel's (session state, kept across tool switches); the tool runs
 //! `select.magicWand` on click.
 
-use jonzier_color::Paint;
-use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::{Document, Node, NodeId, NodeKind};
 
 use super::*;
 

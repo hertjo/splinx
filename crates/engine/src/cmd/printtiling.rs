@@ -1,12 +1,12 @@
 //! View → Show Print Tiling (`view.printTiling`) and the Print Tiling tool (`print.tiling.set`):
 //! the pages of the document's print settings drawn on the canvas, from `print.preview`'s layout
-//! (`print.tiling`), and where the tool put them ([`jonzier_pdf::TileOrigin`], saved with
+//! (`print.tiling`), and where the tool put them ([`splinx_pdf::TileOrigin`], saved with
 //! the print settings).
 
-use jonzier_doc::Document;
-use jonzier_geom::Point;
-use jonzier_pdf::{TileOrigin, TilingPage};
 use serde_json::{Value, json};
+use splinx_doc::Document;
+use splinx_geom::Point;
+use splinx_pdf::{TileOrigin, TilingPage};
 
 use super::fileio::pdf::pdf_error;
 use super::print::{settings, to_json};
@@ -61,8 +61,8 @@ pub fn pages(doc: &Document) -> Result<Vec<TilingPage>> {
 fn pages_with(doc: &Document, p: &Value) -> Result<Vec<TilingPage>> {
     const C: &str = "print.tiling";
     let set = settings(C, doc, p)?;
-    let pv = jonzier_pdf::preview(doc, &set).map_err(|e| pdf_error(C, e))?;
-    Ok(jonzier_pdf::tiling(&pv, &set))
+    let pv = splinx_pdf::preview(doc, &set).map_err(|e| pdf_error(C, e))?;
+    Ok(splinx_pdf::tiling(&pv, &set))
 }
 
 fn tiling(s: &mut Session, p: &Value) -> Result<Value> {
@@ -86,7 +86,7 @@ fn set_origin(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         let at = point(p, "origin").filter(|q| q.x.is_finite() && q.y.is_finite());
         let at = at.ok_or_else(|| bad(SET, "give origin: [x, y], or reset: true"))?;
-        let regions = jonzier_pdf::print_regions(doc, &set).map_err(|e| pdf_error(SET, e))?;
+        let regions = splinx_pdf::print_regions(doc, &set).map_err(|e| pdf_error(SET, e))?;
         let picked = match p.get("artboard").filter(|v| !v.is_null()) {
             Some(v) => {
                 let i = v.as_u64().ok_or_else(|| bad(SET, "artboard must be a 0-based index"))? as usize;

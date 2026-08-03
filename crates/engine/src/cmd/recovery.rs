@@ -17,7 +17,7 @@
 //! nobody holds any more (their app is gone) are offered, and while their copies are restored or
 //! discarded the area is held, so two apps launched together never both take it.
 //!
-//! Each copy is two entries: `<area>/<file>.jonzier` (the native document, written as a save
+//! Each copy is two entries: `<area>/<file>.splinx` (the native document, written as a save
 //! writes it) and `<area>/<file>.json` (its title, original path and format, and when it was
 //! written). The store is a folder on the desktop ([`FolderStore`]: the `recoveryFolder`
 //! preference, else the folder the app sets), browser storage on the web, or any
@@ -26,9 +26,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use jonzier_doc::Document;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use splinx_doc::Document;
 
 use super::fileio::{self, SAVE_FORMATS, SaveJob, SaveMode, SavePlan};
 use super::*;
@@ -39,7 +39,7 @@ use crate::DocState;
 pub const COMPLEX_OBJECTS: usize = 20_000;
 
 /// The extension of a copy's document entry.
-const DOC_EXT: &str = ".jonzier";
+const DOC_EXT: &str = ".splinx";
 /// The extension of a copy's details entry.
 const META_EXT: &str = ".json";
 /// The heartbeat entry of an area in a store without locks: when its app last said it runs (Unix
@@ -90,7 +90,7 @@ pub trait RecoveryStore: Send + Sync {
     fn remove_area(&self, _area: &str) {}
     /// The clock heartbeats are judged by (Unix seconds; `None`: none, so no area counts as gone).
     fn now(&self) -> Option<i64> {
-        jonzier_doc::metadata::now_unix()
+        splinx_doc::metadata::now_unix()
     }
 }
 
@@ -241,7 +241,7 @@ impl RecoveryStore for FolderStore {
         if let Some(dir) = f.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        jonzier_format::write_atomic(&f, bytes).map_err(|e| format!("{}: {e}", f.display()))
+        splinx_format::write_atomic(&f, bytes).map_err(|e| format!("{}: {e}", f.display()))
     }
     fn remove(&self, name: &str) -> std::result::Result<(), String> {
         let f = self.file(name)?;
@@ -544,7 +544,7 @@ pub fn jobs(s: &mut Session, store: &Arc<dyn RecoveryStore>) -> Result<(Vec<Reco
     let mut taken: Vec<String> =
         copies_in(&store.list().map_err(EngineError::Other)?).into_iter().filter(|(a, _)| *a == area).map(|(_, f)| f).collect();
     taken.extend(s.documents().iter().filter_map(|d| d.recovery.as_ref()).map(|c| c.file.clone()));
-    let native = fileio::format("jonzier").ok_or_else(|| EngineError::Other("no native format".into()))?;
+    let native = fileio::format("splinx").ok_or_else(|| EngineError::Other("no native format".into()))?;
     let saved = store.now();
     let mut out = vec![];
     for st in s.documents().iter().filter(|st| skip_reason(s, st).is_none()) {
@@ -722,7 +722,7 @@ fn targets(s: &mut Session, store: &dyn RecoveryStore, cmd: &str, p: &Value) -> 
                 out.push((area.to_string(), files, hold));
             }
             (Owner::Mine, Some(f)) => return Err(bad(cmd, format!("`{f}` is the copy of a document open now"))),
-            (Owner::Running, Some(f)) => return Err(bad(cmd, format!("`{f}` belongs to a Jonziér that is running"))),
+            (Owner::Running, Some(f)) => return Err(bad(cmd, format!("`{f}` belongs to a Splinx that is running"))),
             _ => {}
         }
     }
@@ -756,7 +756,7 @@ fn restore_one(s: &mut Session, store: &Arc<dyn RecoveryStore>, file: &str) -> R
     let index = s.add_document(doc, meta.path.clone());
     let st = s.doc_mut()?;
     st.recovered = true;
-    st.format = SAVE_FORMATS.iter().copied().find(|f| *f == meta.format).unwrap_or("jonzier");
+    st.format = SAVE_FORMATS.iter().copied().find(|f| *f == meta.format).unwrap_or("splinx");
     st.mark_unsaved();
     // The copy stays until the document is saved or closed.
     st.recovery = Some(RecoveryCopy { file: mine.clone(), doc: st.doc.clone() });
@@ -814,7 +814,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Recovery Data",
             [],
             None,
-            "{} the recovery copies in the store → {copies: [{file (\"<area>/<name>\"), title, path (the document's file, if it had one), format, saved (Unix seconds or null), open (the copy of a document open here), running (kept by another Jonziér that is running)}], location}; copies neither open nor running were left behind by a crash",
+            "{} the recovery copies in the store → {copies: [{file (\"<area>/<name>\"), title, path (the document's file, if it had one), format, saved (Unix seconds or null), open (the copy of a document open here), running (kept by another Splinx that is running)}], location}; copies neither open nor running were left behind by a crash",
             has_store,
             list
         ),
@@ -823,7 +823,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Restore Recovered Documents",
             [],
             None,
-            "{file?} open a copy left behind by a crash (default: every one; a running Jonziér's copies are never taken) as a new document titled \"<name> [Recovered]\": modified, and Save asks where to save it (suggesting its original file) → {restored: [{index, title, file, path, warnings, missingLinks, modifiedLinks, updatedLinks}], failed: [{file, error}] (damaged copies, when restoring every one; a named one fails the command)}. The copy moves to this app's area and stays until the document is saved or closed",
+            "{file?} open a copy left behind by a crash (default: every one; a running Splinx's copies are never taken) as a new document titled \"<name> [Recovered]\": modified, and Save asks where to save it (suggesting its original file) → {restored: [{index, title, file, path, warnings, missingLinks, modifiedLinks, updatedLinks}], failed: [{file, error}] (damaged copies, when restoring every one; a named one fails the command)}. The copy moves to this app's area and stays until the document is saved or closed",
             has_store,
             restore
         ),
@@ -832,7 +832,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Discard Recovered Documents",
             [],
             None,
-            "{file?} delete a copy left behind by a crash (default: every one; copies of open documents and of running Jonziér apps stay) → {discarded: [file…]}",
+            "{file?} delete a copy left behind by a crash (default: every one; copies of open documents and of running Splinx apps stay) → {discarded: [file…]}",
             has_store,
             discard
         ),

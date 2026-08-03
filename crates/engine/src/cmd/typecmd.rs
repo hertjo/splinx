@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::{Document, Justify, Node, NodeId, NodeKind, TextObject};
-use jonzier_geom::{Affine, PathData, Vec2};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Justify, Node, NodeId, NodeKind, TextObject};
+use splinx_geom::{Affine, PathData, Vec2};
 
 use super::edit::selected_roots;
 use super::pathops::{len_param, num_param, shape_node};
@@ -99,7 +99,7 @@ fn orientation(s: &mut Session, p: &Value, vertical: bool) -> Result<Value> {
 
 /// Recompute the layout bounds cache after a text edit.
 pub(crate) fn refresh_bounds(t: &mut TextObject) {
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), t);
     t.cached_bounds = Some(lay.bounds);
 }
 
@@ -130,7 +130,7 @@ fn create_outlines(s: &mut Session, _: &Value) -> Result<Value> {
         for tid in texts {
             let Some(n) = d.node(tid).cloned() else { continue };
             let NodeKind::Text(t) = &n.kind else { continue };
-            let lay = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+            let lay = splinx_text::layout(splinx_text::FontDb::global(), t);
             let mut children = vec![];
             for g in &lay.glyphs {
                 let path = PathData::from_bezpath(&g.outline).transformed(t.xf);
@@ -180,7 +180,7 @@ fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
         for id in &ids {
             let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
             let style = t.first_style();
-            t.runs = vec![jonzier_doc::TextRun { text: text.clone(), style }];
+            t.runs = vec![splinx_doc::TextRun { text: text.clone(), style }];
             refresh_bounds(t);
         }
         Ok(())
@@ -221,8 +221,8 @@ fn set_style(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let fill = match p.get("fill") {
         None | Some(Value::Null) => None,
-        Some(Value::String(n)) if n.eq_ignore_ascii_case("none") => Some(jonzier_color::Paint::None),
-        Some(v) => Some(jonzier_color::Paint::solid(color_value(v).ok_or_else(|| bad(C, "bad fill colour"))?)),
+        Some(Value::String(n)) if n.eq_ignore_ascii_case("none") => Some(splinx_color::Paint::None),
+        Some(v) => Some(splinx_color::Paint::solid(color_value(v).ok_or_else(|| bad(C, "bad fill colour"))?)),
     };
     let features = super::textedit::features_param(p, C)?;
     if font.is_none()
@@ -280,7 +280,7 @@ fn set_style(s: &mut Session, p: &Value) -> Result<Value> {
 pub(crate) fn reshape_area_with(t: &mut TextObject, f: impl FnOnce(&mut TextObject) -> bool) -> bool {
     let before = t.kind.clone();
     let within = |t: &TextObject| match &t.kind {
-        jonzier_doc::TextKind::Area { frame } => frame.bounds().is_some_and(|b| [b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.abs() <= crate::MAX_COORD)),
+        splinx_doc::TextKind::Area { frame } => frame.bounds().is_some_and(|b| [b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.abs() <= crate::MAX_COORD)),
         _ => false,
     };
     if !(f(t) && within(t)) {
@@ -294,15 +294,15 @@ pub(crate) fn reshape_area_with(t: &mut TextObject, f: impl FnOnce(&mut TextObje
 /// Area type's text, if `n` is area type.
 fn area_text(n: Option<&Node>) -> Option<&TextObject> {
     match n.map(|n| &n.kind) {
-        Some(NodeKind::Text(t)) if matches!(t.kind, jonzier_doc::TextKind::Area { .. }) => Some(t),
+        Some(NodeKind::Text(t)) if matches!(t.kind, splinx_doc::TextKind::Area { .. }) => Some(t),
         _ => None,
     }
 }
 
 /// The width and height of area type's frame in points, along the type's own axes, and the frame's
 /// bounds in text space.
-fn area_size(t: &TextObject) -> Option<(f64, f64, jonzier_geom::Rect)> {
-    let jonzier_doc::TextKind::Area { frame } = &t.kind else { return None };
+fn area_size(t: &TextObject) -> Option<(f64, f64, splinx_geom::Rect)> {
+    let splinx_doc::TextKind::Area { frame } = &t.kind else { return None };
     let b = frame.bounds()?;
     let [a, bb, c, d, _, _] = t.xf.as_coeffs();
     Some((b.width() * a.hypot(bb), b.height() * c.hypot(d), b))
@@ -356,7 +356,7 @@ fn area_options(s: &mut Session, p: &Value) -> Result<Value> {
     if !changed {
         return Ok(v);
     }
-    let mut opts: jonzier_doc::AreaOptions = serde_json::from_value(v).map_err(|e| bad(C, e.to_string()))?;
+    let mut opts: splinx_doc::AreaOptions = serde_json::from_value(v).map_err(|e| bad(C, e.to_string()))?;
     opts.rows = opts.rows.clamp(1, 100);
     opts.columns = opts.columns.clamp(1, 100);
     opts.gutter = opts.gutter.clamp(0.0, 10_000.0);
@@ -407,7 +407,7 @@ mod area_tests {
 
     #[test]
     fn new_type_is_composed_with_line_end_half_width_punctuation() {
-        use jonzier_doc::Mojikumi;
+        use splinx_doc::Mojikumi;
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 400, "height": 400})).unwrap();
         let id = s.execute("text.create", &json!({"x": 10, "y": 50, "text": "雅楽。"})).unwrap()["id"].as_u64().unwrap();
@@ -425,7 +425,7 @@ mod area_tests {
         // Saved only when set; documents from before it read as None.
         let json = serde_json::to_value(para(&s)).unwrap();
         assert_eq!(json["mojikumi"], "lineEndHalf");
-        let old: jonzier_doc::ParaStyle = serde_json::from_value(json!({"justify": "Left"})).unwrap();
+        let old: splinx_doc::ParaStyle = serde_json::from_value(json!({"justify": "Left"})).unwrap();
         assert_eq!(old.mojikumi, Mojikumi::None);
         assert!(serde_json::to_value(&old).unwrap().get("mojikumi").is_none());
     }
@@ -459,7 +459,7 @@ mod area_tests {
         let q = s.execute("text.areaOptions", &json!({})).unwrap();
         assert_eq!((q["rows"].as_u64(), q["columns"].as_u64()), (Some(1), Some(1)));
         let lay = |s: &Session| match &s.doc().unwrap().doc.node(NodeId(id)).unwrap().kind {
-            NodeKind::Text(t) => jonzier_text::layout(jonzier_text::FontDb::global(), t),
+            NodeKind::Text(t) => splinx_text::layout(splinx_text::FontDb::global(), t),
             _ => panic!(),
         };
         assert_eq!(lay(&s).frames.len(), 1);
@@ -480,8 +480,8 @@ mod area_tests {
 fn headline_fit(t: &TextObject, tracking: f64) -> Option<(f64, f64, usize)> {
     let mut probe = t.clone();
     let para_end = probe.plain_text().find('\n').unwrap_or(usize::MAX);
-    jonzier_text::edit::style_range(&mut probe.runs, 0, para_end.min(jonzier_text::edit::runs_len(&t.runs)), |st| st.tracking = tracking);
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &probe);
+    splinx_text::edit::style_range(&mut probe.runs, 0, para_end.min(splinx_text::edit::runs_len(&t.runs)), |st| st.tracking = tracking);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &probe);
     let cell = lay.frames.first()?;
     let line = lay.lines.first()?;
     let avail = cell.width() - 2.0 * t.area.inset - t.para.left_indent - t.para.right_indent;
@@ -495,7 +495,7 @@ fn fit_headline(s: &mut Session, p: &Value) -> Result<Value> {
     let mut plans = vec![];
     for id in &ids {
         let Some(NodeKind::Text(t)) = d.node(*id).map(|n| &n.kind) else { continue };
-        if !matches!(t.kind, jonzier_doc::TextKind::Area { .. }) {
+        if !matches!(t.kind, splinx_doc::TextKind::Area { .. }) {
             continue;
         }
         // Largest tracking that keeps the first paragraph on one line (bisection).
@@ -514,8 +514,8 @@ fn fit_headline(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit("Fit Headline", |d, _| {
         for (id, tr) in &plans {
             if let Some(NodeKind::Text(t)) = d.node_mut(*id).map(|n| &mut n.kind) {
-                let end = t.plain_text().find('\n').unwrap_or(usize::MAX).min(jonzier_text::edit::runs_len(&t.runs));
-                jonzier_text::edit::style_range(&mut t.runs, 0, end, |st| st.tracking = *tr);
+                let end = t.plain_text().find('\n').unwrap_or(usize::MAX).min(splinx_text::edit::runs_len(&t.runs));
+                splinx_text::edit::style_range(&mut t.runs, 0, end, |st| st.tracking = *tr);
                 refresh_bounds(t);
             }
         }

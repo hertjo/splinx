@@ -10,10 +10,10 @@
 
 use std::borrow::Cow;
 
-use jonzier_color::{BlendMode, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, FillLayer, GraphicStyle, Node, NodeKind, StrokeLayer};
-use jonzier_tools::PaintDefaults;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Paint};
+use splinx_doc::{Appearance, AppearanceItem, FillLayer, GraphicStyle, Node, NodeKind, StrokeLayer};
+use splinx_tools::PaintDefaults;
 
 use super::gradient::unplaced;
 use super::*;
@@ -93,7 +93,7 @@ impl NewArt {
 
     /// Give new object `n` (in `d`) this look: its placed gradients land relative to its bounds, and
     /// it links to the style (type keeps its own transparency).
-    pub(crate) fn apply(&self, d: &mut jonzier_doc::Document, n: &mut Node) {
+    pub(crate) fn apply(&self, d: &mut splinx_doc::Document, n: &mut Node) {
         n.appearance = self.appearance.clone();
         if self.unit_box
             && n.appearance.has_placed_gradient()
