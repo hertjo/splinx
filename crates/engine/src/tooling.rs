@@ -1,9 +1,9 @@
 //! Hosting the active tool: pointer/key events → actions → commands.
 
-use jonzier_geom::Point;
-use jonzier_tools::distort::perspective::widget::WidgetPlace;
-use jonzier_tools::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, settings};
 use serde_json::{Map, Value};
+use splinx_geom::Point;
+use splinx_tools::distort::perspective::widget::WidgetPlace;
+use splinx_tools::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, settings};
 
 use crate::{EngineError, Prefs, Result, Session};
 
@@ -22,7 +22,7 @@ pub struct ViewInfo {
     /// View → Show Corner Widget.
     pub corner_widgets: bool,
     /// The document window (none headless): screen-fixed widgets sit in it.
-    pub screen: Option<jonzier_tools::ScreenFrame>,
+    pub screen: Option<splinx_tools::ScreenFrame>,
 }
 
 impl Default for ViewInfo {
@@ -61,7 +61,7 @@ impl Session {
         // Choosing a perspective tool shows the document's perspective grid; Hide Grid hides it
         // again, the tool staying chosen.
         if matches!(id, "perspectiveGrid" | "perspectiveSelection")
-            && self.active().is_some_and(|d| !jonzier_tools::distort::perspective::PerspectiveGrid::current(&d.doc).visible)
+            && self.active().is_some_and(|d| !splinx_tools::distort::perspective::PerspectiveGrid::current(&d.doc).visible)
         {
             crate::cmd::distortcmds::silent(self, |g| g.visible = true)?;
         }
@@ -84,7 +84,7 @@ impl Session {
     /// A fresh `id` tool with the options it keeps ([`settings`]): its last values, from this
     /// session or a saved one.
     pub(crate) fn make_tool(&self, id: &str) -> Box<dyn Tool> {
-        let mut t = jonzier_tools::create(id);
+        let mut t = splinx_tools::create(id);
         Self::restore_tool_settings(&self.prefs, t.as_mut());
         t
     }
@@ -120,7 +120,7 @@ impl Session {
         Self::store_tool_settings(&mut self.prefs, self.tool.as_ref());
     }
 
-    pub(crate) fn with_tool_cx<R>(&mut self, view: ViewInfo, f: impl FnOnce(&mut dyn jonzier_tools::Tool, &ToolContext) -> R) -> R
+    pub(crate) fn with_tool_cx<R>(&mut self, view: ViewInfo, f: impl FnOnce(&mut dyn splinx_tools::Tool, &ToolContext) -> R) -> R
     where
         R: Default,
     {
@@ -260,7 +260,7 @@ impl Session {
         if let Some(d) = self.active() {
             let w = self.prefs.perspective_widget;
             let place = w.show.then_some(WidgetPlace { screen: view.screen.as_ref(), corner: w.position });
-            v.splice(0..0, jonzier_tools::distort::perspective::grid_overlays_in(&d.doc, 1.0 / view.zoom.max(1e-9), place));
+            v.splice(0..0, splinx_tools::distort::perspective::grid_overlays_in(&d.doc, 1.0 / view.zoom.max(1e-9), place));
         }
         v
     }
@@ -306,7 +306,7 @@ impl Session {
     pub fn set_tool_option_cmd(&mut self, p: &Value) -> std::result::Result<Value, String> {
         let tool = p.get("tool").and_then(Value::as_str);
         if let Some(t) = tool
-            && jonzier_tools::tool_info(t).is_none()
+            && splinx_tools::tool_info(t).is_none()
         {
             return Err(format!("unknown tool `{t}`"));
         }
@@ -317,7 +317,7 @@ impl Session {
         Ok(self.set_tool_options(tool, &values))
     }
 
-    /// Let the active tool finish work a command from outside it ended ([`jonzier_tools::Tool::after_command`]):
+    /// Let the active tool finish work a command from outside it ended ([`splinx_tools::Tool::after_command`]):
     /// the Type tool stops editing text that is no longer selected. Only while it edits text.
     pub(crate) fn after_command(&mut self) {
         if self.in_tool_actions || !self.tool.wants_text() {
