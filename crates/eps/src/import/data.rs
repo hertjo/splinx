@@ -5,9 +5,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ImageBlob, ImageObject, Node, NodeId, NodeKind};
-use jonzier_geom::Affine;
+use splinx_color::{Color, Paint};
+use splinx_doc::{ImageBlob, ImageObject, Node, NodeId, NodeKind};
+use splinx_geom::Affine;
 
 use super::graphics::{Space, process};
 use super::interp::{Interp, matrix_of};

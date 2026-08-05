@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use jonzier_geom::Affine;
+use splinx_geom::Affine;
 
 use super::graphics::{GState, Out};
 use super::lex::Lexer;
@@ -947,7 +947,7 @@ impl<'a> Interp<'a> {
                 }
             }
             Version => self.push(Obj::string(b"3010".to_vec()))?,
-            Product => self.push(Obj::string(b"Jonzier".to_vec()))?,
+            Product => self.push(Obj::string(b"Splinx".to_vec()))?,
             RealTime | UserTime => self.push(Obj::Int(0))?,
             Print | EqPrint | EqEqPrint => {
                 self.pop()?;
