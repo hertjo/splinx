@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, GradientKind, Paint};
-use jonzier_doc::{AppearanceItem, ColorMode, Document, LineCap, LineJoin, Node, NodeKind};
-use jonzier_geom::{Point, Rect};
+use splinx_color::{Color, GradientKind, Paint};
+use splinx_doc::{AppearanceItem, ColorMode, Document, LineCap, LineJoin, Node, NodeKind};
+use splinx_geom::{Point, Rect};
 
 use crate::import::{Dsc, import};
 use crate::{EpsOptions, Level, Preview, Raster};
@@ -46,7 +46,7 @@ fn fill(n: &Node) -> Option<&Paint> {
     })
 }
 
-fn stroke(n: &Node) -> Option<&jonzier_doc::StrokeLayer> {
+fn stroke(n: &Node) -> Option<&splinx_doc::StrokeLayer> {
     n.appearance.items.iter().find_map(|i| match i {
         AppearanceItem::Stroke(s) => Some(s),
         _ => None,
@@ -270,8 +270,8 @@ fn type_becomes_point_type_in_the_font_named() {
 
 #[test]
 fn the_writers_own_output_reads_back() {
-    use jonzier_doc::{Appearance, Dash};
-    use jonzier_geom::shapes;
+    use splinx_doc::{Appearance, Dash};
+    use splinx_geom::shapes;
     let mut d = Document::new(200.0, 100.0);
     let layer = d.layers[0].id;
     let look = Appearance::basic(Paint::solid(Color::rgb(1.0, 0.0, 0.0)), Paint::solid(Color::rgb(0.0, 0.0, 1.0)), 4.0);
@@ -281,8 +281,8 @@ fn the_writers_own_output_reads_back() {
         s.cap = LineCap::Round;
     }
     d.insert(Some(layer), 0, red).unwrap();
-    let mut g = jonzier_color::GradientPaint::new(jonzier_color::Gradient::default());
-    g.geom = Some(jonzier_color::GradientGeom { start: Point::new(110.0, 50.0), end: Point::new(190.0, 50.0), aspect: 1.0, focal: None });
+    let mut g = splinx_color::GradientPaint::new(splinx_color::Gradient::default());
+    g.geom = Some(splinx_color::GradientGeom { start: Point::new(110.0, 50.0), end: Point::new(190.0, 50.0), aspect: 1.0, focal: None });
     let grad = Node::path(
         d.alloc_id(),
         shapes::ellipse(Rect::new(110.0, 10.0, 190.0, 90.0)),
@@ -366,9 +366,9 @@ fn embedded_font_programs_are_skipped() {
 /// A document with what the writer writes in its own ways: gradients, type, an image with
 /// transparent pixels, a clipping group, a spot colour, dashes.
 fn rich_doc() -> Document {
-    use jonzier_color::{Gradient, GradientGeom, GradientPaint, Swatch};
-    use jonzier_doc::{Appearance, CharStyle, ImageBlob, ImageObject, TextObject};
-    use jonzier_geom::{Affine, shapes};
+    use splinx_color::{Gradient, GradientGeom, GradientPaint, Swatch};
+    use splinx_doc::{Appearance, CharStyle, ImageBlob, ImageObject, TextObject};
+    use splinx_geom::{Affine, shapes};
     let mut d = Document::new(300.0, 200.0);
     let layer = d.layers[0].id;
     let add = |d: &mut Document, n: Node| d.insert(Some(layer), usize::MAX, n).unwrap();
@@ -413,8 +413,8 @@ fn rich_doc() -> Document {
     }
     let mut inner = Node::path(d.alloc_id(), shapes::rectangle(Rect::new(190.0, 100.0, 300.0, 150.0)), Appearance::basic(spot, Paint::None, 0.0));
     inner.appearance.items.push(AppearanceItem::Stroke({
-        let mut st = jonzier_doc::StrokeLayer::new(solid(0.0, 0.0, 0.0), 2.0);
-        st.dash = Some(jonzier_doc::Dash { pattern: vec![4.0, 2.0], offset: 0.0, align_corners: false });
+        let mut st = splinx_doc::StrokeLayer::new(solid(0.0, 0.0, 0.0), 2.0);
+        st.dash = Some(splinx_doc::Dash { pattern: vec![4.0, 2.0], offset: 0.0, align_corners: false });
         st
     }));
     let g = Node::new(d.alloc_id(), NodeKind::Group { children: vec![Arc::new(clip), Arc::new(inner)], clip: true });
@@ -426,7 +426,7 @@ fn rich_doc() -> Document {
 fn the_writers_output_reads_back_looking_the_same() {
     let d = rich_doc();
     let r = d.artboards[0].rect;
-    let mut renderer = jonzier_render::Renderer::new();
+    let mut renderer = splinx_render::Renderer::new();
     let want = renderer.render_region(&d, r, 1.0, true);
     for level in [Level::Three, Level::Two] {
         let o = EpsOptions { region: r, origin: Point::new(r.x0, r.y1), preview: Preview::None, level, ..EpsOptions::default() };
