@@ -4,8 +4,8 @@
 use std::fmt::Write;
 use std::io::{Read, Write as _};
 
-use jonzier_geom::{Affine, BezPath, FillRule};
 use kurbo::PathEl;
+use splinx_geom::{Affine, BezPath, FillRule};
 
 /// The procedures the page uses, in `JZdict`.
 pub(crate) const PROLOG: &str = "/JZdict 64 dict def
@@ -224,7 +224,7 @@ fn value85(digits: &[u8]) -> Option<u32> {
 }
 
 /// Run-length encoding (PackBits: what PostScript's `RunLengthDecode` reads), shared with TIFF.
-pub(crate) use jonzier_render::encode::tiff::packbits;
+pub(crate) use splinx_render::encode::tiff::packbits;
 
 /// `data` compressed for `FlateDecode` (zlib).
 pub(crate) fn deflate(data: &[u8]) -> Vec<u8> {

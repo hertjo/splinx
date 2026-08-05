@@ -4,8 +4,8 @@
 
 use std::borrow::Cow;
 
-use jonzier_render::encode::on_white;
-use jonzier_render::encode::tiff::{self, ByteOrder, Compression, Image, Layout, Photometric};
+use splinx_render::encode::on_white;
+use splinx_render::encode::tiff::{self, ByteOrder, Compression, Image, Layout, Photometric};
 
 use crate::Raster;
 
