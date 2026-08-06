@@ -4,9 +4,9 @@
 
 use std::fmt::Write;
 
-use jonzier_doc::{Document, Node};
-use jonzier_geom::{Affine, Rect};
 use kurbo::Shape;
+use splinx_doc::{Document, Node};
+use splinx_geom::{Affine, Rect};
 
 use crate::scene::{Page, Scene};
 use crate::{EpsOptions, EpsOutput, Level, comments, ps};
