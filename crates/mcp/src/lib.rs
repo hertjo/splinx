@@ -1,14 +1,14 @@
-//! Jonzier's MCP server.
+//! Splinx's MCP server.
 //!
 //! [Model Context Protocol](https://modelcontextprotocol.io) over stdio: newline-delimited
-//! JSON-RPC 2.0, hand-written (no async runtime). The server exposes Jonzier as a set of MCP
+//! JSON-RPC 2.0, hand-written (no async runtime). The server exposes Splinx as a set of MCP
 //! tools and resources and forwards everything to a [`Backend`]:
 //!
 //! - [`Remote`] talks to a running desktop app through its loopback JSON-lines control channel
-//!   (`jonzier --control 7979`): one `{"id","method","params"}` line in, one
+//!   (`splinx --control 7979`): one `{"id","method","params"}` line in, one
 //!   `{"id","ok","result"|"error"}` line out.
-//! - [`Headless`] hosts an in-process [`jonzier_engine::Session`] and implements the same
-//!   control-channel method names itself (rendering screenshots with `jonzier-render`), so agents
+//! - [`Headless`] hosts an in-process [`splinx_engine::Session`] and implements the same
+//!   control-channel method names itself (rendering screenshots with `splinx-render`), so agents
 //!   can draw and look at the result without a window.
 //!
 //! Entry points: [`Server::serve`] (stdio loop) and [`Server::handle_line`] (one message).

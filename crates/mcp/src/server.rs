@@ -20,14 +20,14 @@ const INVALID_PARAMS: i64 = -32602;
 const INTERNAL_ERROR: i64 = -32603;
 const RESOURCE_NOT_FOUND: i64 = -32002;
 
-const INSTRUCTIONS: &str = "Jonziér is a professional vector illustration app. Coordinates are \
+const INSTRUCTIONS: &str = "Splinx is a professional vector illustration app. Coordinates are \
 points in document space (y down, origin at the first artboard's top-left; a new document is 612×792). \
 Draw with draw_shape / draw_path, change colours with set_paint, look with screenshot and inspect_document. \
 Every menu action is a command: find it with list_commands and run it with run_command. New objects become \
 the selection, and most commands act on the selection (or on explicit `ids`). prompts/list has ready-made \
 workflows, completion/complete finishes a command id, a format, an effect or a swatch name, and \
-jonzier://object/{id}, jonzier://command/{id}, jonzier://effect/{id} and \
-jonzier://swatch/{name} read one thing at a time instead of the whole document.";
+splinx://object/{id}, splinx://command/{id}, splinx://effect/{id} and \
+splinx://swatch/{name} read one thing at a time instead of the whole document.";
 
 /// An MCP server bound to one backend.
 pub struct Server {
@@ -133,7 +133,7 @@ impl Server {
             return Some(error(Value::Null, INVALID_REQUEST, "`id` must be a string or number"));
         }
         // A bug that panics fails this request only; the server keeps serving.
-        let r = jonzier_engine::guard::catch_panic(|| self.request(method, &params))
+        let r = splinx_engine::guard::catch_panic(|| self.request(method, &params))
             .unwrap_or_else(|msg| Err((INTERNAL_ERROR, format!("internal error in `{method}`: {msg} (please report this bug)"))));
         Some(match r {
             Ok(r) => response(id, r),
@@ -163,7 +163,7 @@ impl Server {
                         "completions": {},
                         "logging": {},
                     },
-                    "serverInfo": {"name": "jonzier", "title": "Jonziér", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "splinx", "title": "Splinx", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": format!("{INSTRUCTIONS} Backend: {}.", self.backend.describe()),
                 }))
             }
