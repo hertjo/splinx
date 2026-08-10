@@ -16,7 +16,7 @@ fn run(h: &mut Headless, command: &str, params: Value) -> Value {
 }
 
 fn exists(h: &Headless, id: u64) -> bool {
-    h.session.doc().unwrap().doc.node(jonzier_doc::NodeId(id)).is_some()
+    h.session.doc().unwrap().doc.node(splinx_doc::NodeId(id)).is_some()
 }
 
 fn click(h: &mut Headless, tool: &str, x: f64, y: f64) {
@@ -39,7 +39,7 @@ fn delete_and_backspace_reach_the_width_tool() {
         click(&mut h, "width", 200.0, 200.0);
         let r = ok(&mut h, "press_key", json!({"key": key}));
         assert_eq!(r["handledBy"], "tool", "{key}: {r}");
-        let n = h.session.doc().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().appearance.stroke().unwrap().profile.clone().unwrap();
+        let n = h.session.doc().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().appearance.stroke().unwrap().profile.clone().unwrap();
         assert_eq!(n.points.len(), 2, "{key} removed the width point");
         // With no width point selected the key clears the selected line.
         ok(&mut h, "press_key", json!({"key": key}));
