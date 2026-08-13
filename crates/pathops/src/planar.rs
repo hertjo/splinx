@@ -19,9 +19,9 @@
 
 use std::collections::HashMap;
 
-use jonzier_geom::{FillRule, PathData};
 use kurbo::{Affine, BezPath, CubicBez, ParamCurve, PathSeg, Point, Shape as _};
 use linesweeper::topology::{Topology, WindingNumber};
+use splinx_geom::{FillRule, PathData};
 
 use crate::boolean::{DEFAULT_PRECISION, Seg, Tidy, eps_for, is_sliver, segs_to_subpath, snap_horizontals, tidy_segments, to_seg};
 use crate::pathfinder::{Region, Shape};
@@ -591,8 +591,8 @@ pub fn interior_point(path: &PathData) -> Option<Point> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_geom::{Rect, SubPath, shapes};
     use proptest::prelude::*;
+    use splinx_geom::{Rect, SubPath, shapes};
 
     fn line(a: (f64, f64), b: (f64, f64), key: u64) -> Shape {
         Shape::new(PathData::single(SubPath::polyline(&[Point::new(a.0, a.1), Point::new(b.0, b.1)], false)), FillRule::NonZero, key)
@@ -763,7 +763,7 @@ mod tests {
                 let covering: Vec<usize> = shapes
                     .iter()
                     .enumerate()
-                    .filter(|(_, s)| s.path.is_closed() && jonzier_geom::hit::fill_contains(&s.path.to_bezpath(), s.rule, p))
+                    .filter(|(_, s)| s.path.is_closed() && splinx_geom::hit::fill_contains(&s.path.to_bezpath(), s.rule, p))
                     .map(|(i, _)| i)
                     .collect();
                 prop_assert_eq!(&f.sources, &covering, "at {:?}", p);
