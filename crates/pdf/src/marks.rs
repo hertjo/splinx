@@ -2,11 +2,11 @@
 //! is the shared [`PrinterMarks`] (print draws the same marks); here it gets the page's bleed,
 //! spot inks and page information.
 
-use jonzier_color::Paint;
-use jonzier_doc::marks::{MarkStyle, PrinterMarks, outset};
-use jonzier_doc::setup::MAX_BLEED;
-use jonzier_doc::{Document, Node, NodeId};
-use jonzier_geom::Rect;
+use splinx_color::Paint;
+use splinx_doc::marks::{MarkStyle, PrinterMarks, outset};
+use splinx_doc::setup::MAX_BLEED;
+use splinx_doc::{Document, Node, NodeId};
+use splinx_geom::Rect;
 
 use crate::{BleedSettings, MarkKind, MarkSettings, PdfSettings};
 
@@ -79,7 +79,7 @@ pub(crate) fn page_info_of(doc: &Document, title: &str, artboard: Option<usize>,
         info.push_str(&format!("  ·  {name} ({} of {})", i + 1, doc.artboards.len()));
     }
     if let Some(t) = created {
-        let [y, mo, d, h, mi, _] = jonzier_doc::metadata::civil(t);
+        let [y, mo, d, h, mi, _] = splinx_doc::metadata::civil(t);
         info.push_str(&format!("  ·  {y:04}-{mo:02}-{d:02} {h:02}:{mi:02} UTC"));
     }
     info
