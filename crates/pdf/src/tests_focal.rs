@@ -1,9 +1,9 @@
 //! Radial gradients' focal points as two-point radial shadings, out and back in.
 
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Point, Rect, shapes};
-use jonzier_testkit::raster::{assert_similar, render_artboard};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Point, Rect, shapes};
+use splinx_testkit::raster::{assert_similar, render_artboard};
 
 use crate::*;
 

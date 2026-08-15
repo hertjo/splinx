@@ -1,11 +1,11 @@
 //! Imported colours keep their model: CMYK, Gray, spot inks (Separation, DeviceN) at a tint, in
 //! solid paints and shading stops; a CMYK file opens as a CMYK document.
 
-use jonzier_color::swatch::REGISTRATION;
-use jonzier_color::{Color, Gradient, GradientKind, GradientPaint, GradientStop, Paint, Swatch};
-use jonzier_doc::{Appearance, AppearanceItem, ColorMode, Document, Node, NodeId, NodeKind};
-use jonzier_geom::{Rect, shapes};
-use jonzier_testkit::pdf::{PdfPage, first_extra, pdf, pdf_with};
+use splinx_color::swatch::REGISTRATION;
+use splinx_color::{Color, Gradient, GradientKind, GradientPaint, GradientStop, Paint, Swatch};
+use splinx_doc::{Appearance, AppearanceItem, ColorMode, Document, Node, NodeId, NodeKind};
+use splinx_geom::{Rect, shapes};
+use splinx_testkit::pdf::{PdfPage, first_extra, pdf, pdf_with};
 
 use crate::import_color::{Colors, Space};
 use crate::*;

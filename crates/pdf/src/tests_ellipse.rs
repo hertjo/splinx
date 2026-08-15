@@ -1,10 +1,10 @@
 //! Elliptical, rotated radial gradients: a radial shading of the extent circle under a pattern
 //! matrix that squashes and rotates it, and back in as the same ellipse.
 
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Point, Rect, Vec2, shapes};
-use jonzier_testkit::raster::{assert_similar, render_artboard};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Point, Rect, Vec2, shapes};
+use splinx_testkit::raster::{assert_similar, render_artboard};
 
 use crate::*;
 

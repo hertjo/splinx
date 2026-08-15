@@ -1,10 +1,10 @@
 //! Dashes fitted to corners are written as the canvas's filled outlines; exact dashes stay a
 //! PDF dash array.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Dash, Document, Node, NodeId, StrokeLayer};
-use jonzier_geom::{Rect, shapes};
-use jonzier_testkit::raster::{assert_similar, render_artboard};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Dash, Document, Node, NodeId, StrokeLayer};
+use splinx_geom::{Rect, shapes};
+use splinx_testkit::raster::{assert_similar, render_artboard};
 
 use crate::tests_stroke::{line_doc, painted_boxes};
 use crate::*;
