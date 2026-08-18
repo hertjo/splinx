@@ -1,6 +1,6 @@
-//! Sandboxed WebAssembly plug-ins for Jonzier.
+//! Sandboxed WebAssembly plug-ins for Splinx.
 //!
-//! A plug-in is a WebAssembly module that implements the Jonzier plug-in ABI (v1, documented
+//! A plug-in is a WebAssembly module that implements the Splinx plug-in ABI (v1, documented
 //! in `docs/plugins.md`). It runs in [`wasmi`], a pure-Rust interpreter, with:
 //!
 //! - **no host imports**: no WASI, file system, network, clock or randomness. A module that
