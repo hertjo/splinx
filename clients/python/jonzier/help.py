@@ -43,6 +43,12 @@ ANIMATION  (one scene(t), t in [0, 1), exported three ways)
   web: canvas player (name.html + name.json); interpolates between key frames, static shapes stored once;
        name.html?t=0.25 shows one moment. web() can't record images.
 
+3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
+  S = jz.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
+  S.surface(X, Y, Z, colors=None, stops=jz.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
+  S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
+  jz.orbit(t, az0, turns=1, el, bob=0) / jz.camera_path([(t, jz.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
+
 PALETTES
   pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
   jz.use_palette(pal); with jz.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
