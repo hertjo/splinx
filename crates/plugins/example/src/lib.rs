@@ -1,4 +1,4 @@
-//! Desaturate: an example Jonzier object filter plug-in (plug-in ABI v1, see
+//! Desaturate: an example Splinx object filter plug-in (plug-in ABI v1, see
 //! `docs/plugins.md`).
 //!
 //! It reads the selected paths as JSON, moves every colour (solid fills and strokes, gradient
@@ -8,11 +8,11 @@
 use serde_json::{Value, json};
 
 const MANIFEST: &str = r#"{
-  "id": "org.jonzier.example.desaturate",
+  "id": "org.splinx.example.desaturate",
   "name": "Desaturate",
   "version": "1.0.0",
   "kind": "filter",
-  "author": "Jonziér contributors",
+  "author": "Splinx contributors",
   "description": "Moves the colours of the selected paths towards grey; an example of the plug-in ABI.",
   "params": {
     "amount": {"type": "number", "min": 0, "max": 100, "default": 100}
