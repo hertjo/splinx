@@ -37,6 +37,12 @@ PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
   jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
 
+CHARTS  (ticks="auto" in P.frame uses jz.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
+  P.bars(xs, ys, width=0.8, col, base=0, labels=True, fmt="{:g}", group=(i, n))   value labels placed for you
+  P.quiver(X, Y, U, V, col, scale=None) → scale   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
+  jz.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
+  B = jz.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
+
 ANIMATION  (one scene(t), t in [0, 1), exported three ways)
   a = jz.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
