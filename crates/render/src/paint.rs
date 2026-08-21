@@ -1,7 +1,7 @@
 //! Paint conversion (solid, gradients, patterns) and image decoding.
 
-use jonzier_color::{GradientKind, Paint};
-use jonzier_geom::{Rect, Vec2};
+use splinx_color::{GradientKind, Paint};
+use splinx_geom::{Rect, Vec2};
 use vello_cpu::RenderContext;
 use vello_cpu::peniko::{self, ColorStop};
 

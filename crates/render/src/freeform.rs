@@ -1,6 +1,6 @@
 //! Freeform gradients in the renderer.
 //!
-//! vello has no freeform shading, so the colour field ([`jonzier_color::freeform`]) is
+//! vello has no freeform shading, so the colour field ([`splinx_color::freeform`]) is
 //! sampled on a grid of cells over the painted box and drawn as an image paint (bilinear, edges
 //! padded): the fill or stroke being painted clips it. The grid is sized from the box's size on
 //! screen (a cell per few device pixels, in power-of-two steps so zooming reuses it) and cached by
@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use jonzier_color::freeform::{grid_size, painted_box, spread_scale};
-use jonzier_color::{Color, Freeform, GradientPaint};
-use jonzier_geom::{Affine, Rect};
+use splinx_color::freeform::{grid_size, painted_box, spread_scale};
+use splinx_color::{Color, Freeform, GradientPaint};
+use splinx_geom::{Affine, Rect};
 use vello_cpu::peniko::{Extend, ImageQuality, ImageSampler};
 use vello_cpu::{Pixmap, RenderContext};
 
@@ -45,7 +45,7 @@ fn key(f: &Freeform, b: Rect, cols: u16, rows: u16, ink: Ink) -> u64 {
     }
     f.lines.hash(&mut h);
     (b.x0.to_bits(), b.y0.to_bits(), b.x1.to_bits(), b.y1.to_bits(), cols, rows).hash(&mut h);
-    (Arc::as_ptr(&jonzier_color::cms::active()) as usize, ink).hash(&mut h);
+    (Arc::as_ptr(&splinx_color::cms::active()) as usize, ink).hash(&mut h);
     h.finish()
 }
 
