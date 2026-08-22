@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, cms};
-use jonzier_doc::{Document, Knockout, LayerColor, Node, NodeKind};
-use jonzier_geom::Rect;
+use splinx_color::{BlendMode, cms};
+use splinx_doc::{Document, Knockout, LayerColor, Node, NodeKind};
+use splinx_geom::Rect;
 
 use super::jpeg::{self, ColorModel};
 use super::tiff::packbits;
