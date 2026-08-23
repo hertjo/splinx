@@ -1,6 +1,6 @@
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Node};
-use jonzier_geom::shapes;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Node};
+use splinx_geom::shapes;
 
 use super::png::{PngOptions, encode_indexed};
 use super::quantize::{Dither, Indexed, PaletteOptions, Reduction, quantize};

@@ -1,6 +1,6 @@
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, CharStyle, Node, NodeKind, TextObject};
-use jonzier_geom::{Point, shapes};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, CharStyle, Node, NodeKind, TextObject};
+use splinx_geom::{Point, shapes};
 
 use super::png::{PngOptions, encode, pixels_per_metre};
 use super::*;
@@ -155,7 +155,7 @@ fn anti_alias_none_is_the_same_on_every_thread_count() {
     let id = d.alloc_id();
     let mut n = Node::path(id, shapes::rectangle(Rect::new(20.5, 20.3, 60.4, 59.6)), Appearance::basic(Paint::solid(Color::BLACK), Paint::None, 0.0));
     let glow = serde_json::json!({"color": "#ffffff", "mode": "normal", "opacity": 100, "blur": 4});
-    n.appearance.effects = vec![jonzier_doc::Effect { id: "stylize.innerGlow".into(), params: glow, visible: true }];
+    n.appearance.effects = vec![splinx_doc::Effect { id: "stylize.innerGlow".into(), params: glow, visible: true }];
     let l = d.layers[0].id;
     d.insert(Some(l), 0, n).unwrap();
     let opts = RenderOptions { anti_alias: AntiAlias::None, ..Default::default() };
