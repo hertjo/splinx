@@ -1,9 +1,9 @@
 //! Type redraws in a font that becomes available while it is on screen (fonts added, Refresh Font
 //! List).
 
-use jonzier_doc::text::{CharStyle, TextObject};
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::Point;
+use splinx_doc::text::{CharStyle, TextObject};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::Point;
 
 use super::*;
 
@@ -34,7 +34,7 @@ fn type_redraws_when_its_font_becomes_available() {
     let opts = RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
     let mut r = Renderer::new();
     let before = r.render(&d, 300, 150, Affine::IDENTITY, &opts).pixels;
-    assert!(jonzier_text::FontDb::global().add_font(serif_as(FAMILY)) > 0);
+    assert!(splinx_text::FontDb::global().add_font(serif_as(FAMILY)) > 0);
     let after = r.render(&d, 300, 150, Affine::IDENTITY, &opts).pixels;
     assert_ne!(before, after, "drawn in the font that arrived");
     assert_eq!(after, Renderer::new().render(&d, 300, 150, Affine::IDENTITY, &opts).pixels, "as a new renderer draws it");

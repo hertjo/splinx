@@ -1,9 +1,9 @@
 //! Gradients along and across strokes: positions along the path and across the stroke, no seams
 //! between the slices, translucent stops painted once.
 
-use jonzier_color::{Gradient, GradientPaint, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Node, StrokeGradientMode, StrokeLayer};
-use jonzier_geom::PathData;
+use splinx_color::{Gradient, GradientPaint, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Node, StrokeGradientMode, StrokeLayer};
+use splinx_geom::PathData;
 
 use super::*;
 

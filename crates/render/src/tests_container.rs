@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::text::{CharStyle, TextObject};
-use jonzier_doc::{Appearance, AppearanceItem, Effect, FillLayer, Knockout, Node, NodeKind, StrokeLayer};
-use jonzier_geom::{Point, shapes};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::text::{CharStyle, TextObject};
+use splinx_doc::{Appearance, AppearanceItem, Effect, FillLayer, Knockout, Node, NodeKind, StrokeLayer};
+use splinx_geom::{Point, shapes};
 
 use super::*;
 

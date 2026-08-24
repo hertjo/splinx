@@ -1,9 +1,9 @@
 //! Layer Options on screen: Preview off draws a layer in outline, Dim Images fades its images;
 //! exports (which leave templates out) draw both as they are.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, ImageBlob, ImageObject, Node, NodeId, NodeKind};
-use jonzier_geom::shapes;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, ImageBlob, ImageObject, Node, NodeId, NodeKind};
+use splinx_geom::shapes;
 
 use super::*;
 

@@ -1,10 +1,10 @@
 //! Pattern editing mode: the tile edge in the Tile Edge Color, and Show Swatch Bounds.
 
 use super::*;
-use jonzier_color::{Color, Paint};
-use jonzier_doc::pattern::{PatternDef, PatternEdit, TileType};
-use jonzier_doc::{Appearance, Node};
-use jonzier_geom::shapes;
+use splinx_color::{Color, Paint};
+use splinx_doc::pattern::{PatternDef, PatternEdit, TileType};
+use splinx_doc::{Appearance, Node};
+use splinx_geom::shapes;
 
 /// A document editing a 20×20 pattern tile of type `tt` (a red 10×10 square in its corner, no
 /// preview copies), its tile edge and swatch bounds shown as asked.
