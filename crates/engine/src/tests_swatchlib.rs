@@ -132,7 +132,7 @@ fn reset_defaults_restores_missing_swatches_or_replaces_them() {
 
 /// A fresh scratch folder for one test.
 fn temp_dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("vc-swatchlib-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("jz-swatchlib-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d
 }
@@ -143,9 +143,9 @@ fn save_and_load_round_trip_keeps_cmyk_spot_and_groups() {
     run(&mut s, "swatch.new", json!({"name": "Ink", "color": {"c": 1.0, "m": 0.5, "y": 0.0, "k": 0.2}, "spot": true}));
     run(&mut s, "swatch.newGroup", json!({"name": "Brand", "colors": ["#123456", "#abcdef"]}));
     let r = run(&mut s, "swatch.library.save", json!({"names": ["Ink", "Brand", "Sunset"], "name": "Brand Kit"}));
-    assert_eq!((r["format"].as_str(), r["count"].as_u64()), (Some("vcswatches"), Some(4)));
+    assert_eq!((r["format"].as_str(), r["count"].as_u64()), (Some("jzswatches"), Some(4)));
     let data = r["data"].as_str().unwrap().to_string();
-    let r = run(&mut s, "swatch.library.load", json!({"data": data, "name": "kit.vcswatches"}));
+    let r = run(&mut s, "swatch.library.load", json!({"data": data, "name": "kit.jzswatches"}));
     assert_eq!((r["name"].as_str(), r["count"].as_u64()), (Some("Brand Kit"), Some(4)));
     let id = r["library"].as_str().unwrap().to_string();
     let (_, lib) = cmd::swatchlib::library(&s, &id).unwrap();

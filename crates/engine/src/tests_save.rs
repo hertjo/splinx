@@ -22,7 +22,7 @@ fn rect(s: &mut Session) {
 
 /// A fresh folder for one test.
 fn dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("vc-save-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("jz-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -197,31 +197,26 @@ fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
     let _ = std::fs::remove_dir_all(d);
 }
 
-/// A native file as an older version wrote it: under the former name, or format version 1.
-fn old_file(legacy: bool) -> Vec<u8> {
+/// A native file as an older version wrote it (format version `version`).
+fn old_file(version: u32) -> Vec<u8> {
     let text = String::from_utf8(jonzier_format::save(&jonzier_doc::Document::new(50.0, 50.0), false)).unwrap();
-    let text = if legacy {
-        text.replacen("\"format\":\"jonzier\"", "\"format\":\"jonzier\"", 1)
-    } else {
-        text.replacen(&format!("\"version\":{}", jonzier_format::VERSION), "\"version\":1", 1)
-    };
-    text.into_bytes()
+    text.replacen(&format!("\"version\":{}", jonzier_format::VERSION), &format!("\"version\":{version}"), 1).into_bytes()
 }
 
 #[test]
 fn older_native_files_open_converted_and_save_under_a_new_name() {
     let d = dir("converted");
-    let legacy = path(&d, "logo.jonzier");
-    std::fs::write(&legacy, old_file(true)).unwrap();
+    let v2 = path(&d, "logo.jonzier");
+    std::fs::write(&v2, old_file(2)).unwrap();
     let v1 = path(&d, "badge.jonzier");
-    std::fs::write(&v1, old_file(false)).unwrap();
+    std::fs::write(&v1, old_file(1)).unwrap();
     let mut s = Session::new();
-    s.execute("document.open", &json!({"path": legacy})).unwrap();
+    s.execute("document.open", &json!({"path": v2})).unwrap();
     assert_eq!(s.doc().unwrap().title(), "logo [Converted]");
     // Save doesn't overwrite the old file: it asks for a .jonzier name.
     let r = s.execute("document.save", &json!({})).unwrap();
     assert_eq!((r["name"].as_str(), r.get("path")), (Some("logo.jonzier"), None));
-    assert_eq!(std::fs::read(&legacy).unwrap(), old_file(true));
+    assert_eq!(std::fs::read(&v2).unwrap(), old_file(2));
     let r = s.execute("document.open", &json!({"path": v1})).unwrap();
     assert_eq!(r["title"], "badge [Converted]");
     let saved = path(&d, "badge2.jonzier");
@@ -232,9 +227,9 @@ fn older_native_files_open_converted_and_save_under_a_new_name() {
     s.execute("document.open", &json!({"path": saved})).unwrap();
     assert_eq!(s.doc().unwrap().title(), "badge2.jonzier");
     s.prefs.append_converted = false;
-    s.execute("document.open", &json!({"path": legacy})).unwrap();
+    s.execute("document.open", &json!({"path": v2})).unwrap();
     assert_eq!(s.doc().unwrap().title(), "logo.jonzier");
-    assert_eq!(s.execute("document.save", &json!({})).unwrap()["path"].as_str(), Some(legacy.as_str()));
+    assert_eq!(s.execute("document.save", &json!({})).unwrap()["path"].as_str(), Some(v2.as_str()));
     let _ = std::fs::remove_dir_all(d);
 }
 

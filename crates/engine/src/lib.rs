@@ -156,7 +156,7 @@ pub struct DocState {
     /// That format's options as last saved (SVG options for SVG, the Save PDF settings for PDF;
     /// empty for native files): Save reuses them and `file.formatOptions` reads them back.
     pub save_options: serde_json::Map<String, Value>,
-    /// Opened from an older native file (former name or format version): the title says
+    /// Opened from an older native file (an older format version): the title says
     /// "[Converted]" and Save asks for a new name instead of overwriting it.
     pub converted: bool,
     /// The view saved into native files (`Document::last_view`); the UI keeps it current before a

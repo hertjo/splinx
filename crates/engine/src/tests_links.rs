@@ -238,7 +238,7 @@ fn links_from_older_files_load_and_keep_their_pixels() {
     // As older versions saved a link: the path alone, the pixels embedded.
     let mut v: Value = serde_json::from_slice(&jonzier_format::save(&s.doc().unwrap().doc, false)).unwrap();
     saved_image(&mut v)["link"] = json!(pic);
-    v["format"] = json!("jonzier");
+    v["version"] = json!(2);
     let legacy = serde_json::to_vec(&v).unwrap();
     let doc_path = dir.file("old.jonzier");
     write(&doc_path, &legacy);
