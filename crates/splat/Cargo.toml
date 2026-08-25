@@ -1,9 +1,9 @@
 [package]
-name = "jonzier-splat"
+name = "splinx-splat"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier Gaussian splat scenes: PLY/.splat readers, EWA projection, a CPU renderer and vector conversion"
+description = "Splinx Gaussian splat scenes: PLY/.splat readers, EWA projection, a CPU renderer and vector conversion"
 
 [lints]
 workspace = true
