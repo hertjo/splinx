@@ -1,6 +1,6 @@
 //! Graphic style libraries: named, read-only sets of graphic styles (Window → Graphic Style
 //! Libraries). The built-in ones are generated here in code ([`STYLE_LIBRARIES`]); user libraries
-//! are `.vcstyles` files ([`write`], [`read`]): JSON holding the styles and the pattern
+//! are `.jzstyles` files ([`write`], [`read`]): JSON holding the styles and the pattern
 //! definitions they paint with.
 //!
 //! Library styles stand alone: no id, and no links to the swatches of the document they came from
@@ -93,10 +93,10 @@ impl GraphicStyle {
     }
 }
 
-// ---------- .vcstyles files ----------
+// ---------- .jzstyles files ----------
 
 /// The extension (and `format` header) of graphic style library files.
-pub const STYLES_EXT: &str = "vcstyles";
+pub const STYLES_EXT: &str = "jzstyles";
 
 /// The file: a header around the library.
 #[derive(Serialize, Deserialize)]
@@ -107,13 +107,13 @@ struct NativeFile {
     library: StyleLibrary,
 }
 
-/// `lib` as a `.vcstyles` file.
+/// `lib` as a `.jzstyles` file.
 pub fn write(lib: &StyleLibrary) -> String {
     let file = NativeFile { format: STYLES_EXT.into(), version: 1, library: lib.clone() };
     serde_json::to_string_pretty(&file).unwrap_or_default()
 }
 
-/// Read a `.vcstyles` file; an unnamed library is called `name`.
+/// Read a `.jzstyles` file; an unnamed library is called `name`.
 pub fn read(text: &str, name: &str) -> Result<StyleLibrary, String> {
     let f: NativeFile = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("not a graphic style library: {e}"))?;
     if f.format != STYLES_EXT {
@@ -126,7 +126,7 @@ pub fn read(text: &str, name: &str) -> Result<StyleLibrary, String> {
     Ok(lib)
 }
 
-/// Does `text` look like a `.vcstyles` file (its header names the format)?
+/// Does `text` look like a `.jzstyles` file (its header names the format)?
 pub fn sniff(text: &str) -> bool {
     let t = text.trim_start_matches('\u{feff}').trim_start();
     let head = t.char_indices().nth(256).map_or(t, |(i, _)| &t[..i]);
@@ -470,7 +470,7 @@ mod tests {
     }
 
     #[test]
-    fn vcstyles_round_trip() {
+    fn jzstyles_round_trip() {
         let mut lib = (*builtin_style_library("gradient-finishes").unwrap()).clone();
         lib.styles.extend(builtin_style_library("blends-transparency").unwrap().styles.iter().cloned());
         let text = write(&lib);
@@ -479,7 +479,7 @@ mod tests {
         // An unnamed library takes the file's name; other JSON isn't a library.
         let unnamed = write(&StyleLibrary { name: " ".into(), ..lib.clone() });
         assert_eq!(read(&unnamed, "Mine").unwrap().name, "Mine");
-        assert!(read("{\"format\": \"vcswatches\", \"version\": 1, \"name\": \"x\"}", "x").is_err());
+        assert!(read("{\"format\": \"jzswatches\", \"version\": 1, \"name\": \"x\"}", "x").is_err());
     }
 
     #[test]

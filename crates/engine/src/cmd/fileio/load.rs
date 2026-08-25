@@ -18,7 +18,7 @@ pub struct Loaded {
     pub warnings: Vec<String>,
     /// The document is the native one the file carries (SVG or PDF saved with Preserve Editing).
     pub restored: bool,
-    /// An older native file (the former `.jonzier` name or format version): saving it again
+    /// An older native file (an older format version): saving it again
     /// rewrites it in today's format.
     pub converted: bool,
 }
@@ -146,7 +146,7 @@ pub fn load_with(name: &str, bytes: &[u8], opts: &LoadOptions) -> Result<Loaded>
         }
         "jonzier" | "template" => {
             let (d, info, warnings) = native_file(bytes)?;
-            converted = info.is_old() || super::extension(name) == jonzier_format::LEGACY_EXTENSION;
+            converted = info.is_old();
             (d, warnings, false)
         }
         "svg" | "svgz" => {
