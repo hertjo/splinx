@@ -1,4 +1,4 @@
-//! The plug-in manifest (`vc_manifest`) and parameter schema.
+//! The plug-in manifest (`jz_manifest`) and parameter schema.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -78,7 +78,7 @@ impl ParamSpec {
     }
 }
 
-/// The manifest a plug-in returns from `vc_manifest` (UTF-8 JSON).
+/// The manifest a plug-in returns from `jz_manifest` (UTF-8 JSON).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {

@@ -14,8 +14,6 @@ use crate::lab_spot::find;
 
 /// The embedded file holding the native document (its name among the PDF's attachments).
 pub const EDITING_FILE: &str = "jonzier-editing-data.jonzier";
-/// The editing file's name from before the project was renamed: still read.
-pub const LEGACY_EDITING_FILE: &str = "jonzier-editing.jonzier";
 
 /// The editing file's description: this text, then the hash of the pages.
 const DESCRIPTION: &str = "Jonzier editing data; page hash ";
@@ -108,12 +106,9 @@ fn editing_spec<'a>(node: &Dict<'a>, depth: usize) -> Option<Dict<'a>> {
     node.get::<Array<'a>>(b"Kids")?.iter::<Dict<'a>>().find_map(|kid| editing_spec(&kid, depth + 1))
 }
 
-/// A file specification naming the editing file (current or legacy name).
+/// A file specification naming the editing file.
 fn is_editing_file(spec: &Dict<'_>) -> bool {
-    [&b"UF"[..], b"F"].into_iter().filter_map(|k| spec.get::<PdfString<'_>>(k)).any(|name| {
-        let name = name.as_bytes();
-        name == EDITING_FILE.as_bytes() || name == LEGACY_EDITING_FILE.as_bytes()
-    })
+    [&b"UF"[..], b"F"].into_iter().filter_map(|k| spec.get::<PdfString<'_>>(k)).any(|name| name.as_bytes() == EDITING_FILE.as_bytes())
 }
 
 /// FNV-1a of the pages' media boxes and decoded content, as 16 hex digits.
