@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jonzier_doc::LinkInfo;
+use splinx_doc::LinkInfo;
 use usvg::{ImageHrefResolver, ImageKind, roxmltree};
 
 use super::{Edits, href};
@@ -127,7 +127,7 @@ impl Files {
                 let (path, local) = target(h, opts.folder);
                 let read = if local { opts.read.and_then(|read| read(&path)) } else { None };
                 let source = match read {
-                    Some((bytes, link)) => files.source(bytes, link).ok_or("is not an image Jonziér reads"),
+                    Some((bytes, link)) => files.source(bytes, link).ok_or("is not an image Splinx reads"),
                     None => Err("not found"),
                 };
                 let source = source.or_else(|why| {
