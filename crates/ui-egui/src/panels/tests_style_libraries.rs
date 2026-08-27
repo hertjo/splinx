@@ -1,6 +1,6 @@
 //! Headless frames of graphic style libraries in the library panel: clicking a style adds and
 //! applies it, the Window menu and the Graphic Styles panel open libraries, and Save Graphic Style
-//! Library writes `.vcstyles` files that open as libraries.
+//! Library writes `.jzstyles` files that open as libraries.
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, vec2};
 use jonzier_doc::style_libs::STYLE_LIBRARIES;
@@ -129,7 +129,7 @@ fn the_window_menu_and_the_panel_open_every_library() {
 
 #[test]
 fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
-    let dir = std::env::temp_dir().join(format!("vc-style-libraries-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-style-libraries-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut app = app();
     app.session.style_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
@@ -153,14 +153,14 @@ fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
     assert!(app.ui.dialog.is_none());
     assert_eq!(user_items(&app), [("Warm".to_string(), "window.userGraphicStyleLibrary1".to_string())]);
     app.run("window.userGraphicStyleLibrary1", json!({})).unwrap();
-    assert_eq!(app.ui.library_panel.as_ref().map(|o| o.id.as_str()), Some("user/Warm.vcstyles"));
-    let (name, lib) = GraphicStyleLibraries::get(&app, "user/Warm.vcstyles").unwrap();
+    assert_eq!(app.ui.library_panel.as_ref().map(|o| o.id.as_str()), Some("user/Warm.jzstyles"));
+    let (name, lib) = GraphicStyleLibraries::get(&app, "user/Warm.jzstyles").unwrap();
     assert_eq!((name.as_str(), lib.len()), ("Warm", 1), "only the selected style");
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
-fn saving_to_a_file_and_opening_a_vcstyles_file() {
+fn saving_to_a_file_and_opening_a_jzstyles_file() {
     let written = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
     let w = written.clone();
     let services = crate::Services {
@@ -176,9 +176,9 @@ fn saving_to_a_file_and_opening_a_vcstyles_file() {
     assert!(!app.ui.dialog.as_ref().unwrap().bool("__user"), "no user folder: a file");
     crate::dialogs::confirm(&mut app).unwrap();
     let (path, bytes) = written.borrow()[0].clone();
-    assert!(path.ends_with(".vcstyles"), "{path}");
+    assert!(path.ends_with(".jzstyles"), "{path}");
     // Opening it opens it in the library panel, not as a document.
-    crate::io::open_bytes(&mut app, "Saved.vcstyles", &bytes, None).unwrap();
+    crate::io::open_bytes(&mut app, "Saved.jzstyles", &bytes, None).unwrap();
     let open = app.ui.library_panel.clone().unwrap();
     assert_eq!(open.kind, GraphicStyleLibraries::KIND);
     assert_eq!(app.session.documents().len(), 1);

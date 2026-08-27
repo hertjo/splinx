@@ -358,7 +358,7 @@ line Pantone"; }
 
     #[test]
     fn injected_strings_fail_the_gate() {
-        let dir = std::env::temp_dir().join(format!("vc-brands-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("jz-brands-{}", std::process::id()));
         let file = |p: &str, text: &str| {
             let path = dir.join(p);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

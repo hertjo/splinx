@@ -540,7 +540,7 @@ mod tests {
 
     #[test]
     fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
-        let dir = std::env::temp_dir().join(format!("vc-library-panel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("jz-library-panel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut app = app();
         app.session.swatch_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
@@ -565,8 +565,8 @@ mod tests {
         assert!(app.ui.dialog.is_none());
         assert_eq!(user_items(&app), [("Loud".to_string(), "window.userSwatchLibrary1".to_string())]);
         app.run("window.userSwatchLibrary1", json!({})).unwrap();
-        assert_eq!(app.ui.library_panel.as_ref().map(|o| o.id.as_str()), Some("user/Loud.vcswatches"));
-        let (_, lib) = SwatchLibraries::get(&app, "user/Loud.vcswatches").unwrap();
+        assert_eq!(app.ui.library_panel.as_ref().map(|o| o.id.as_str()), Some("user/Loud.jzswatches"));
+        let (_, lib) = SwatchLibraries::get(&app, "user/Loud.jzswatches").unwrap();
         assert_eq!((lib.groups.len(), lib.len()), (1, 5), "only the selected group");
         let _ = std::fs::remove_dir_all(dir);
     }

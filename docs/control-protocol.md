@@ -151,15 +151,15 @@ Clicking a swatch there runs `swatch.library.add {library, names: [name], apply}
 one with Alt), so one undo step adds and applies it; Shift/Cmd-clicks select swatches and colour groups for
 Add to Swatches.
 `window.swatchLibrary.other {path?}` loads a library file (or another document's swatches) and opens it there;
-opening a `.vcswatches` or `.gpl` file with `app.open` does the same. `ui.saveSwatchLibrary {names?}` opens the
-`saveSwatchLibrary` dialog (fields `name`, `format`: `vcswatches`/`gpl`/`css`, `user`: save to the user library
+opening a `.jzswatches` or `.gpl` file with `app.open` does the same. `ui.saveSwatchLibrary {names?}` opens the
+`saveSwatchLibrary` dialog (fields `name`, `format`: `jzswatches`/`gpl`/`css`, `user`: save to the user library
 folder, `selectedOnly` with `names`); `ui.dialog.confirm` runs `swatch.library.save` (to a file it asks for a path).
 
 Graphic style libraries open in the same panel: `window.graphicStyleLibrary {library}` (`library_panel: {kind:
 "graphicStyles", id}`; `library: null` closes it). Clicking a style there runs `graphicStyle.addFromLibrary {library,
 name, apply: true, add}` (`add` with Alt), adding and applying it in one undo step; Shift/Cmd-clicks select styles
-for Add to Graphic Styles. `window.graphicStyleLibrary.other {path?}` loads a `.vcstyles` file (or another
-document's graphic styles) and opens it there; opening a `.vcstyles` file with `app.open` does the same. The User
+for Add to Graphic Styles. `window.graphicStyleLibrary.other {path?}` loads a `.jzstyles` file (or another
+document's graphic styles) and opens it there; opening a `.jzstyles` file with `app.open` does the same. The User
 Defined libraries are `window.userGraphicStyleLibrary1`…`10` in Window → Graphic Style Libraries.
 `ui.saveGraphicStyleLibrary {names?}` opens the `saveGraphicStyleLibrary` dialog (fields `name`, `user`: save to the
 user library folder, `selectedOnly` with `names`); `ui.dialog.confirm` runs `graphicStyle.saveLibrary` (to a file it
@@ -200,7 +200,7 @@ Flattener presets: `ui.flattenerPresetsDialog {selected?}` opens Edit → Transp
 preset, `ui.dialog.set` of an option saves it and a new `name` renames it (both through `flattener.presets.save`);
 built-in presets don't change. New, Delete, Import… and Export… are `flattener.presets.save {preset}`,
 `flattener.presets.delete`, `flattener.presets.import` and `flattener.presets.export`; `ui.dialog.confirm` closes.
-Opening a `.vcflattener` file with `app.open` imports its presets. In the Flatten Transparency dialog, Save Preset…
+Opening a `.jzflattener` file with `app.open` imports its presets. In the Flatten Transparency dialog, Save Preset…
 keeps the dialog's options as a saved preset.
 
 PDF presets: `ui.pdfPresetsDialog {selected?}` opens Edit → PDF Presets (dialog `pdfPresets`, field `selected`: a
@@ -208,7 +208,7 @@ preset name). Built-in presets are read-only. New… and Edit… open the preset
 (a saved preset to edit) | preset? (the preset a new one starts from)}` opens too: dialog `pdfPreset`, the Save PDF
 dialog's option fields plus `name` and `description`; `ui.dialog.confirm` runs `pdf.preset.save` and returns to PDF
 Presets (a new preset can't take a name in use). Delete, Import… and Export… are `pdf.preset.delete`,
-`pdf.preset.import` and `pdf.preset.export`; `ui.dialog.confirm` closes. Opening a `.vcpdfpresets` file with `app.open`
+`pdf.preset.import` and `pdf.preset.export`; `ui.dialog.confirm` closes. Opening a `.jzpdfpresets` file with `app.open`
 imports its presets. In the Save PDF dialog, Save Preset… shows a name field (`__savePresetAs`): while it shows,
 `ui.dialog.confirm` saves the dialog's settings as that preset and selects it instead of writing the PDF.
 
@@ -452,7 +452,7 @@ preset editor, which `ui.printPresetDialog {name? (a saved preset to edit) | pre
 from)}` opens too: dialog `printPreset`, the Print dialog's settings fields plus `name`; `ui.dialog.confirm` runs
 `print.presets.save` and returns to Print Presets (a new preset can't take a name in use). Delete, Import… and
 Export… are `print.presets.delete`, `print.presets.import` and `print.presets.export`; `ui.dialog.confirm` closes.
-Opening a `.vcprintpresets` file with `app.open` imports its presets.
+Opening a `.jzprintpresets` file with `app.open` imports its presets.
 
 Modifiers on synthetic input: `ui.key`, `ui.click` and `ui.drag` take `shift`, `alt`, `ctrl` and `cmd` (Command on
 macOS, Ctrl elsewhere), and the app holds them for the frames the input spans, as if the keys were down: a key's
@@ -530,7 +530,7 @@ Perspective Grid Presets… (`ui.perspectivePresetsDialog {selected?}`) opens di
 edited), whose OK runs `perspective.presets.save` and comes back; Delete, Import… and Export… are
 `perspective.presets.delete`, `import` and `export`. View → Perspective Grid → One/Two/Three Point Perspective list
 that type's built-in views and the saved presets (`ui.perspectiveUserPreset<type>.<n>`, hidden while empty). Opening a
-`.vcperspective` file with `app.open` imports its presets.
+`.jzperspective` file with `app.open` imports its presets.
 
 Blend Options (Object › Blend › Blend Options…, `ui.blendOptions`, the Blend tool's double-click, Alt-click and
 toolbar button) opens the `blendOptions` dialog on the selected blend's options: `spacing` (`smooth` | `steps` |
