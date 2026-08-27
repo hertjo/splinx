@@ -156,7 +156,7 @@ fn build(app: &JonzierApp, parent: &Submenu, entries: &[Item], items: &mut HashM
             Item::Cmd(_, cmd, _) if menus::hidden_slot(app, cmd) => {}
             Item::Cmd(label, cmd, params) => {
                 *counter += 1;
-                let id = format!("dc{counter}");
+                let id = format!("jz{counter}");
                 let sc = if params.is_null() { menus::shortcut_of(cmd).and_then(accel) } else { None };
                 let handle = if menus::checked(app, cmd, params).is_some() {
                     let c = CheckMenuItem::with_id(id.clone(), menus::display_label(app, cmd, label), true, false, sc);
