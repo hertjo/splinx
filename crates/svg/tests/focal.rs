@@ -2,10 +2,10 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, export, import};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Point, Rect, shapes};
+use splinx_svg::{ExportOptions, export, import};
 
 /// One square filled with a radial on `start`→`end` at `aspect`, its focal point at `focal`.
 fn doc(start: Point, end: Point, aspect: f64, focal: Point) -> Document {

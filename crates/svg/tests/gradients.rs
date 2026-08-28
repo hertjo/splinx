@@ -3,10 +3,10 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Color, Gradient, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_doc::{Appearance, CharStyle, Document, Node, NodeKind, TextObject};
-use jonzier_geom::{Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, export, import};
+use splinx_color::{Color, Gradient, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_doc::{Appearance, CharStyle, Document, Node, NodeKind, TextObject};
+use splinx_geom::{Point, Rect, shapes};
+use splinx_svg::{ExportOptions, export, import};
 
 fn black_to_white() -> GradientPaint {
     GradientPaint::new(Gradient {
@@ -37,7 +37,7 @@ fn attr(svg: &str, tag: &str, name: &str) -> f64 {
 fn gradient_text_spans_its_layout() {
     let st = CharStyle { size: 24.0, fill: Paint::Gradient(Box::new(black_to_white())), ..CharStyle::default() };
     let t = TextObject::point(Point::new(30.0, 100.0), "Gradient", st);
-    let bounds = jonzier_text::layout(jonzier_text::FontDb::global(), &t).bounds;
+    let bounds = splinx_text::layout(splinx_text::FontDb::global(), &t).bounds;
     let d = doc_with(|d| vec![Node::new(d.alloc_id(), NodeKind::Text(Box::new(t)))]);
     let svg = export(&d, &ExportOptions::default());
     assert!(svg.contains("fill=\"url(#linear-gradient-1)\""), "{svg}");
