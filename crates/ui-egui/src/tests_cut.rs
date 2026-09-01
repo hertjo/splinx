@@ -13,7 +13,7 @@ fn app() -> JonzierApp {
 
 #[test]
 fn the_cut_tools_have_their_own_icons_and_toolbar_slot() {
-    for (tool, icon) in [("mirrorCut", "dc-mirror-cut"), ("lineCut", "dc-line-cut"), ("rectCut", "dc-rect-cut")] {
+    for (tool, icon) in [("mirrorCut", "jz-mirror-cut"), ("lineCut", "jz-line-cut"), ("rectCut", "jz-rect-cut")] {
         let info = jonzier_tools::tool_info(tool).unwrap();
         assert_eq!(icons::tool_icon(info.icon), icon);
         assert!(icons::exists(icon), "{icon}");

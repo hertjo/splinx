@@ -76,19 +76,19 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     if !pstate::<bool>(ui.ctx(), HIDE_OPTIONS) {
         widgets::divider(ui);
         ui.horizontal(|ui| {
-            let center = [("dc-center-hide", tl!("Don't Show Center"), false), ("dc-center-show", tl!("Show Center"), true)];
+            let center = [("jz-center-hide", tl!("Don't Show Center"), false), ("jz-center-show", tl!("Show Center"), true)];
             if let Some(v) = pair(ui, has, info.show_center, center) {
                 set(app, json!({ "showCenter": v }));
             }
             ui.add_space(10.0);
-            let dir = [("dc-dir-off", tl!("Reverse Path Direction Off"), false), ("dc-dir-on", tl!("Reverse Path Direction On"), true)];
+            let dir = [("jz-dir-off", tl!("Reverse Path Direction Off"), false), ("jz-dir-on", tl!("Reverse Path Direction On"), true)];
             if let Some(v) = pair(ui, paths, info.reversed, dir) {
                 app.run("path.reverse", json!({ "reversed": v })).ok();
             }
             ui.add_space(10.0);
             let rules = [
-                ("dc-rule-nonzero", tl!("Use Non-Zero Winding Fill Rule"), FillRule::NonZero),
-                ("dc-rule-evenodd", tl!("Use Even-Odd Fill Rule"), FillRule::EvenOdd),
+                ("jz-rule-nonzero", tl!("Use Non-Zero Winding Fill Rule"), FillRule::NonZero),
+                ("jz-rule-evenodd", tl!("Use Even-Odd Fill Rule"), FillRule::EvenOdd),
             ];
             if let Some(r) = pair(ui, paths, info.fill_rule, rules) {
                 app.run("path.setFillRule", json!({ "rule": if r == FillRule::EvenOdd { "evenOdd" } else { "nonZero" } })).ok();

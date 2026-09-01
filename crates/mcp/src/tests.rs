@@ -193,9 +193,9 @@ fn headless_end_to_end() {
     assert!(svg.contains("<svg") && (svg.contains("<rect") || svg.contains("<path")), "{svg}");
 
     // Save native, open it back.
-    let dc = tmp("out.jonzier");
-    assert_eq!(call(&mut s, 7, "save_file", json!({"path": dc.to_str().unwrap()}))["isError"], false);
-    let r = call(&mut s, 8, "open_file", json!({"path": dc.to_str().unwrap()}));
+    let native_path = tmp("out.jonzier");
+    assert_eq!(call(&mut s, 7, "save_file", json!({"path": native_path.to_str().unwrap()}))["isError"], false);
+    let r = call(&mut s, 8, "open_file", json!({"path": native_path.to_str().unwrap()}));
     assert_eq!(r["isError"], false, "{r}");
     let r = call(&mut s, 9, "open_file", json!({"path": svg_path.to_str().unwrap()}));
     assert_eq!(r["isError"], false, "{r}");
