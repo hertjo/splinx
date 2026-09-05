@@ -2,8 +2,8 @@
 //! 45°). The result stays on screen (and in the tool options, for agents) until the next drag; the
 //! document is never changed.
 
-use jonzier_geom::{Point, Vec2};
 use serde_json::{Value, json};
+use splinx_geom::{Point, Vec2};
 
 use super::CYAN;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};
@@ -39,7 +39,7 @@ impl Tool for MeasureTool {
             PointerKind::Drag | PointerKind::Up if self.dragging => {
                 if let Some((a, _)) = self.line {
                     let b =
-                        if ev.mods.shift { a + jonzier_geom::constrain_angle(ev.pos - a, 45.0) } else { crate::guides::snap_draw(cx, ev.pos, &[]).0 };
+                        if ev.mods.shift { a + splinx_geom::constrain_angle(ev.pos - a, 45.0) } else { crate::guides::snap_draw(cx, ev.pos, &[]).0 };
                     self.line = Some((a, b));
                 }
                 self.dragging = ev.kind == PointerKind::Drag;
@@ -83,7 +83,7 @@ impl Tool for MeasureTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn drag_reports_distance_and_angle() {

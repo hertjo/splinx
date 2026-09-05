@@ -7,10 +7,10 @@
 
 use std::collections::BTreeSet;
 
-use jonzier_doc::hit::hit_test;
-use jonzier_doc::{AnchorRef, NodeId, NodeKind};
-use jonzier_geom::Point;
 use serde_json::{Value, json};
+use splinx_doc::hit::hit_test;
+use splinx_doc::{AnchorRef, NodeId, NodeKind};
+use splinx_geom::Point;
 
 use super::paint_owner;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
@@ -163,7 +163,7 @@ impl Tool for LassoTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn magic_wand_emits_the_engine_command() {
