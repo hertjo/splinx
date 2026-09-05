@@ -15,7 +15,7 @@ fn disc(size: u32, cx: f64, cy: f64, r: f64) -> Raster {
 }
 
 /// Net filled area (outer contours positive, holes negative).
-fn net_area(p: &jonzier_geom::PathData) -> f64 {
+fn net_area(p: &splinx_geom::PathData) -> f64 {
     p.subpaths.iter().map(|s| s.area()).sum()
 }
 
