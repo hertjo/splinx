@@ -8,9 +8,9 @@ mod curvature;
 mod family;
 mod gesture;
 
-use jonzier_doc::{NodeId, NodeKind};
-use jonzier_geom::{Anchor, AnchorKind, BezPath, Point, SubPath};
 use serde_json::{Value, json};
+use splinx_doc::{NodeId, NodeKind};
+use splinx_geom::{Anchor, AnchorKind, BezPath, Point, SubPath};
 
 use crate::{Action, Tool, ToolContext};
 
