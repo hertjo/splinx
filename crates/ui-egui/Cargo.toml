@@ -1,28 +1,28 @@
 [package]
-name = "jonzier-ui-egui"
+name = "splinx-ui-egui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier egui frontend (menus, panels, tools and canvas); swappable — nothing below depends on it"
+description = "Splinx egui frontend (menus, panels, tools and canvas); swappable — nothing below depends on it"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-color = { workspace = true }
-jonzier-doc = { workspace = true }
-jonzier-render = { workspace = true }
-jonzier-text = { workspace = true }
-jonzier-tools = { workspace = true }
-jonzier-engine = { workspace = true }
-jonzier-svg = { workspace = true }
-jonzier-effects = { workspace = true }
-jonzier-plugins = { workspace = true }
-jonzier-pdf = { workspace = true }
-jonzier-cad = { workspace = true }
-jonzier-eps = { workspace = true }
-jonzier-format = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-color = { workspace = true }
+splinx-doc = { workspace = true }
+splinx-render = { workspace = true }
+splinx-text = { workspace = true }
+splinx-tools = { workspace = true }
+splinx-engine = { workspace = true }
+splinx-svg = { workspace = true }
+splinx-effects = { workspace = true }
+splinx-plugins = { workspace = true }
+splinx-pdf = { workspace = true }
+splinx-cad = { workspace = true }
+splinx-eps = { workspace = true }
+splinx-format = { workspace = true }
 egui = { workspace = true }
 egui_extras = { workspace = true }
 image = { workspace = true }
@@ -31,6 +31,6 @@ serde_json = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-jonzier-testkit = { workspace = true }
+splinx-testkit = { workspace = true }
 wat = { workspace = true }
 proptest = { workspace = true }
