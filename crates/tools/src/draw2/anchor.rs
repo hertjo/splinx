@@ -7,9 +7,9 @@
 //! the curve.
 //! Scissors: click a path to split it there.
 
-use jonzier_doc::NodeId;
-use jonzier_geom::Point;
 use serde_json::json;
+use splinx_doc::NodeId;
+use splinx_geom::Point;
 
 use super::{hit_anchor, hit_segment, insert_anchor, remove_anchor};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};
@@ -205,7 +205,7 @@ impl Tool for AnchorTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn add_and_delete_anchor_clicks() {
