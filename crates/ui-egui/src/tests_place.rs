@@ -4,23 +4,23 @@
 use std::sync::Arc;
 
 use egui::{Pos2, Shape, vec2};
-use jonzier_doc::NodeKind;
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_doc::NodeKind;
+use splinx_engine::Session;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::canvas::Xf;
 
 /// A `w`×`h` red PNG declaring `ppi`.
 fn png(w: u32, h: u32, ppi: f64) -> Vec<u8> {
     let mut out = vec![];
     image::RgbaImage::from_pixel(w, h, image::Rgba([255, 0, 0, 255])).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
-    jonzier_engine::cmd::fileio::ppi::with_png_resolution(&out, (ppi, ppi))
+    splinx_engine::cmd::fileio::ppi::with_png_resolution(&out, (ppi, ppi))
 }
 
 /// `bytes` written to a fresh temporary file named `name` → its path.
 fn temp_file(name: &str, bytes: &[u8]) -> String {
-    let dir = std::env::temp_dir().join(format!("jonzier-ui-place-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("splinx-ui-place-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
@@ -28,15 +28,15 @@ fn temp_file(name: &str, bytes: &[u8]) -> String {
 }
 
 /// An app reading files from disk, with a 400×300 document.
-fn app() -> JonzierApp {
+fn app() -> SplinxApp {
     let services = crate::Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
-    let mut app = JonzierApp::new(Session::new(), services);
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
 /// File → Place… with `path` chosen in the file picker.
-fn place_picked(app: &mut JonzierApp, path: &str) {
+fn place_picked(app: &mut SplinxApp, path: &str) {
     let path = path.to_string();
     app.services.pick_open = Some(Box::new(move |_: &crate::FilePick| Some(path.clone())));
     app.run("file.place", json!({})).unwrap();
@@ -55,7 +55,7 @@ impl egui::DroppedFile for Dropped {
 }
 
 /// One headless frame of the whole window (800×600) with `events` and `dropped` files.
-fn frame(app: &mut JonzierApp, ctx: &egui::Context, mut events: Vec<egui::Event>, dropped: &[&str], shift: bool) {
+fn frame(app: &mut SplinxApp, ctx: &egui::Context, mut events: Vec<egui::Event>, dropped: &[&str], shift: bool) {
     events.push(egui::Event::ModifiersChanged(egui::Modifiers { shift, ..Default::default() }));
     let raw = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
@@ -70,7 +70,7 @@ fn frame(app: &mut JonzierApp, ctx: &egui::Context, mut events: Vec<egui::Event>
     out.textures_delta.clear();
 }
 
-fn selected_image(app: &JonzierApp) -> jonzier_doc::Node {
+fn selected_image(app: &SplinxApp) -> splinx_doc::Node {
     let st = app.session.active().unwrap();
     let n = st.doc.node(st.selection.objects[0]).unwrap().clone();
     assert!(matches!(n.kind, NodeKind::Image(_)), "{:?}", n.kind);
@@ -101,7 +101,7 @@ fn a_dropped_png_is_centred_at_the_pointer() {
 
 #[test]
 fn files_dropped_off_the_canvas_or_with_no_document_open_and_are_recent() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     let ctx = egui::Context::default();
     let path = temp_file("open-me.png", &png(8, 8, 72.0));
     frame(&mut app, &ctx, vec![], &[], false);
@@ -158,7 +158,7 @@ fn the_place_dialog_lists_the_files_and_loads_the_cursor_with_several() {
 #[test]
 fn one_file_places_centred_in_the_view_and_replace_swaps_the_selection() {
     let mut app = app();
-    app.view_mut().unwrap().center = jonzier_geom::Point::new(120.0, 80.0);
+    app.view_mut().unwrap().center = splinx_geom::Point::new(120.0, 80.0);
     place_picked(&mut app, &temp_file("one.png", &png(300, 150, 300.0)));
     let d = app.ui.dialog.as_ref().expect("the Place dialog");
     assert_eq!(d.kind, crate::dialogs::place::KIND);
@@ -171,7 +171,7 @@ fn one_file_places_centred_in_the_view_and_replace_swaps_the_selection() {
     crate::dialogs::confirm(&mut app).unwrap();
     assert!(app.ui.dialog.is_none());
     let first = selected_image(&app);
-    assert_eq!(first.geometric_bounds().unwrap().center(), jonzier_geom::Point::new(120.0, 80.0), "centred in the view");
+    assert_eq!(first.geometric_bounds().unwrap().center(), splinx_geom::Point::new(120.0, 80.0), "centred in the view");
     // With one object selected, Replace applies.
     place_picked(&mut app, &temp_file("two.png", &png(40, 40, 144.0)));
     assert!(app.ui.dialog.as_ref().unwrap().bool("__replace"));

@@ -3,15 +3,15 @@
 //! selected art as usual.
 
 use egui::{Key, Modifiers};
-use jonzier_engine::Session;
-use jonzier_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_engine::Session;
+use splinx_tools::{PointerEvent, PointerKind};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
 /// A 300×300 document with a selected 10 pt line from (100, 200) to (300, 200) → its id.
-fn app_with_line() -> (JonzierApp, u64) {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app_with_line() -> (SplinxApp, u64) {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     let id = app.run("shape.line", json!({"x1": 100, "y1": 200, "x2": 300, "y2": 200})).unwrap()["id"].as_u64().unwrap();
     app.run("stroke.set", json!({"weight": 10})).unwrap();
@@ -20,26 +20,26 @@ fn app_with_line() -> (JonzierApp, u64) {
 }
 
 /// One frame pressing `key` through the shortcut handler.
-fn press(app: &mut JonzierApp, key: Key) {
+fn press(app: &mut SplinxApp, key: Key) {
     let ctx = egui::Context::default();
     let ev = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
     let mut out = ctx.run_ui(egui::RawInput { events: vec![ev], ..Default::default() }, |ui| crate::shortcuts::handle(app, ui.ctx()));
     out.textures_delta.clear();
 }
 
-fn click(app: &mut JonzierApp, x: f64, y: f64) {
+fn click(app: &mut SplinxApp, x: f64, y: f64) {
     let v = app.view_info();
     for kind in [PointerKind::Down, PointerKind::Up] {
         app.session.pointer(&PointerEvent::new(kind, x, y), v).unwrap();
     }
 }
 
-fn exists(app: &JonzierApp, id: u64) -> bool {
-    app.session.doc().unwrap().doc.node(jonzier_doc::NodeId(id)).is_some()
+fn exists(app: &SplinxApp, id: u64) -> bool {
+    app.session.doc().unwrap().doc.node(splinx_doc::NodeId(id)).is_some()
 }
 
-fn width_points(app: &JonzierApp, id: u64) -> Value {
-    let n = app.session.doc().unwrap().doc.node(jonzier_doc::NodeId(id)).cloned().unwrap();
+fn width_points(app: &SplinxApp, id: u64) -> Value {
+    let n = app.session.doc().unwrap().doc.node(splinx_doc::NodeId(id)).cloned().unwrap();
     json!(n.appearance.stroke().unwrap().profile.as_ref().map(|p| p.points.len()))
 }
 
@@ -64,12 +64,12 @@ fn delete_and_backspace_remove_the_selected_width_point_then_clear() {
 #[test]
 fn delete_and_backspace_remove_the_selected_pin_then_clear() {
     for key in [Key::Delete, Key::Backspace] {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 200, "height": 100})).unwrap()["id"].as_u64().unwrap();
         app.run("select.set", json!({"ids": [id]})).unwrap();
         app.select_tool("puppetWarp");
-        let pins = |app: &JonzierApp| app.session.tool_options()["pins"].as_array().map_or(0, Vec::len);
+        let pins = |app: &SplinxApp| app.session.tool_options()["pins"].as_array().map_or(0, Vec::len);
         // A click on the art away from the automatic pins adds a pin and selects it.
         click(&mut app, 112.0, 188.0);
         let n = pins(&app);

@@ -1,19 +1,19 @@
 //! View → Show Print Tiling and the Print Tiling tool on the canvas and in the menus.
 
 use egui::{Pos2, vec2};
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
 /// One headless canvas frame on an 800 × 600 window; the texts it painted.
-fn frame_texts(app: &mut JonzierApp, ctx: &egui::Context) -> Vec<String> {
+fn frame_texts(app: &mut SplinxApp, ctx: &egui::Context) -> Vec<String> {
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
     out.textures_delta.clear();

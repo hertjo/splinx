@@ -4,14 +4,14 @@
 use std::collections::BTreeMap;
 
 use egui::{Event, Key, Modifiers};
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::{JonzierApp, shortcut_editor, shortcuts};
+use crate::{SplinxApp, shortcut_editor, shortcuts};
 
 /// One headless frame of the shortcut handler (and the app's logic, which publishes copies) with
 /// `modifiers` held and `events`.
-fn frame(app: &mut JonzierApp, modifiers: Modifiers, events: Vec<Event>) -> egui::FullOutput {
+fn frame(app: &mut SplinxApp, modifiers: Modifiers, events: Vec<Event>) -> egui::FullOutput {
     let events = std::iter::once(Event::ModifiersChanged(modifiers)).chain(events).collect();
     let mut out = egui::Context::default().run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
         shortcuts::handle(app, ui.ctx());
@@ -21,7 +21,7 @@ fn frame(app: &mut JonzierApp, modifiers: Modifiers, events: Vec<Event>) -> egui
     out
 }
 
-fn last_object_bounds(app: &JonzierApp) -> (f64, f64) {
+fn last_object_bounds(app: &SplinxApp) -> (f64, f64) {
     let st = app.session.active().unwrap();
     let id = st.doc.layers[0].children().unwrap().last().unwrap().id;
     let b = st.doc.node(id).unwrap().geometric_bounds().unwrap();
@@ -30,7 +30,7 @@ fn last_object_bounds(app: &JonzierApp) -> (f64, f64) {
 
 #[test]
 fn cmd_shift_v_pastes_in_place() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     let id = app.run("shape.rectangle", json!({"x": 10, "y": 20, "width": 30, "height": 30})).unwrap()["id"].clone();
     app.run("select.set", json!({"ids": [id]})).unwrap();
