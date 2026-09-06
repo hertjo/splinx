@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::{DialogSpec, form, run_and_close};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::state::Dialog;
 
 pub(super) const SPEC: DialogSpec = DialogSpec { heading: |d| title(&d.kind).into(), body, confirm, ..DialogSpec::FORM };
@@ -19,7 +19,7 @@ fn title(kind: &str) -> &'static str {
     }
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     form::grid(ui, d, app.session.general_unit());
     ui.add_space(6.0);
     if d.kind == "scale" {
@@ -34,14 +34,14 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 const SCALE_OPTIONS: [(&str, &str, &str); 2] = [("corners", "scaleCorners", "Scale Corners"), ("strokes", "scaleStrokes", "Scale Strokes & Effects")];
 
 /// A scale option's value: the dialog's field, else the preference.
-fn scale_option(app: &JonzierApp, d: &Dialog, field: &str) -> bool {
+fn scale_option(app: &SplinxApp, d: &Dialog, field: &str) -> bool {
     let prefs = &app.session.prefs;
     d.fields.get(field).and_then(Value::as_bool).unwrap_or(if field == "corners" { prefs.scale_corners } else { prefs.scale_strokes })
 }
 
 /// The Scale Corners and Scale Strokes & Effects checkboxes (fields `corners` and `strokes`),
 /// starting from the preferences.
-pub(super) fn scale_options(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+pub(super) fn scale_options(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     for (field, _, label) in SCALE_OPTIONS {
         let on = scale_option(app, d, field);
         d.fields.insert(field.into(), Value::Bool(on));
@@ -50,7 +50,7 @@ pub(super) fn scale_options(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog)
 }
 
 /// Add the dialog's scale options to command `params`.
-pub(super) fn add_scale_options(app: &JonzierApp, d: &Dialog, params: &mut Value) {
+pub(super) fn add_scale_options(app: &SplinxApp, d: &Dialog, params: &mut Value) {
     for (field, _, _) in SCALE_OPTIONS {
         params[field] = json!(scale_option(app, d, field));
     }
@@ -58,7 +58,7 @@ pub(super) fn add_scale_options(app: &JonzierApp, d: &Dialog, params: &mut Value
 
 /// `params` with the dialog's scale options, which also become the preferences (they are shared
 /// with the Transform panel and Preferences, as in the reference app).
-pub(super) fn with_scale_options(app: &mut JonzierApp, d: &Dialog, mut params: Value) -> Result<Value, String> {
+pub(super) fn with_scale_options(app: &mut SplinxApp, d: &Dialog, mut params: Value) -> Result<Value, String> {
     add_scale_options(app, d, &mut params);
     let prefs: serde_json::Map<String, Value> = SCALE_OPTIONS.iter().map(|(field, pref, _)| (pref.to_string(), params[*field].clone())).collect();
     app.run("prefs.set", json!({ "values": prefs }))?;
@@ -73,7 +73,7 @@ fn origin_params(d: &Dialog, mut p: Value) -> Value {
     p
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let copy = d.bool("copy");
     let (id, params) = match d.kind.as_str() {
         "move" => return run_and_close(app, "object.move", json!({"dx": d.f64("dx", 0.0), "dy": d.f64("dy", 0.0), "copy": copy})),
@@ -91,14 +91,14 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
-    use crate::JonzierApp;
+    use crate::SplinxApp;
 
     #[test]
     fn scale_options_start_from_and_update_the_preferences() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50, "radius": 5})).unwrap();
         app.run("select.all", json!({})).unwrap();

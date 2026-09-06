@@ -9,13 +9,13 @@
 //! "size"`, `rowHeight` (pt); `divideColumns` with `columns` or `columnWidth`. OK runs
 //! `object.slice.divide`.
 
-use jonzier_color::Color;
-use jonzier_doc::{CellAlign, CellVAlign, SliceKind};
 use serde_json::{Map, Value, json};
+use splinx_color::Color;
+use splinx_doc::{CellAlign, CellVAlign, SliceKind};
 
 use super::{DialogSpec, form, run_and_close};
 use crate::state::Dialog;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Slice Options.
 pub const OPTIONS: &str = "sliceOptions";
@@ -33,7 +33,7 @@ const LABEL_W: f32 = 110.0;
 const FIELD_W: f32 = 220.0;
 
 /// Open Slice Options on the selected slices' options (those of the first one).
-pub fn open_options(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn open_options(app: &mut SplinxApp) -> Result<Value, String> {
     let v = app.session.execute("object.slice.options", &json!({})).map_err(|e| e.to_string())?;
     let mut fields: Map<String, Value> = v.as_object().cloned().unwrap_or_default();
     let html = fields.remove("htmlText").unwrap_or(json!(false));
@@ -43,7 +43,7 @@ pub fn open_options(app: &mut JonzierApp) -> Result<Value, String> {
 }
 
 /// Open Divide Slices: two rows and two columns, the sizes halving the first selected slice.
-pub fn open_divide(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn open_divide(app: &mut SplinxApp) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let first = st.selection.slices.iter().chain(&st.selection.objects).find_map(|id| st.doc.slice_bounds(*id));
     let (w, h) = first.map_or((50.0, 50.0), |r| (r.width() / 2.0, r.height() / 2.0));
@@ -59,7 +59,7 @@ fn pairs<T: Copy>(all: &[T], key: fn(T) -> &'static str, label: fn(T) -> &'stati
     all.iter().map(|v| (key(*v), label(*v))).collect()
 }
 
-fn options_body(_: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn options_body(_: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let kinds: Vec<_> = SliceKind::ALL.iter().filter(|k| **k != SliceKind::HtmlText || d.bool("__html")).copied().collect();
     form::choice(ui, d, "kind", tl!("Slice Type:"), (LABEL_W, FIELD_W), &pairs(&kinds, SliceKind::key, SliceKind::label));
     ui.add_space(6.0);
@@ -124,14 +124,14 @@ fn background_row(ui: &mut egui::Ui, d: &mut Dialog) {
     });
 }
 
-fn options_confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn options_confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let p: Map<String, Value> = d.fields.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
     run_and_close(app, "object.slice.options", Value::Object(p))
 }
 
 /// One direction of Divide Slices: the checkbox, then "N slices …, evenly spaced" or "N pt per
 /// slice".
-fn divide_section(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog, keys: [&str; 4], labels: [&str; 2]) {
+fn divide_section(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog, keys: [&str; 4], labels: [&str; 2]) {
     let [on, count, mode, size] = keys;
     if widgets::check(ui, labels[0], d.bool(on), true) {
         d.fields.insert(on.into(), json!(!d.bool(on)));
@@ -160,7 +160,7 @@ fn divide_section(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog, keys: [&s
     });
 }
 
-fn divide_body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn divide_body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     divide_section(app, ui, d, ["divideRows", "rows", "rowMode", "rowHeight"], [tl!("Divide Horizontally Into"), tl!("slices down, evenly spaced")]);
     ui.add_space(8.0);
     divide_section(
@@ -173,7 +173,7 @@ fn divide_body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool 
     false
 }
 
-fn divide_confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn divide_confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut p = json!({});
     for [on, count, mode, size] in [["divideRows", "rows", "rowMode", "rowHeight"], ["divideColumns", "columns", "columnMode", "columnWidth"]] {
         if !d.bool(on) {
@@ -194,26 +194,26 @@ fn divide_confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
-        app.session.paint.stroke = jonzier_color::Paint::None;
+        app.session.paint.stroke = splinx_color::Paint::None;
         let id = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
         app.run("object.slice.make", json!({"ids": [id]})).unwrap();
         app
     }
 
     /// Draw the open dialog once, headlessly.
-    fn draw(app: &mut JonzierApp) {
+    fn draw(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(Default::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn set(app: &mut JonzierApp, k: &str, v: Value) {
+    fn set(app: &mut SplinxApp, k: &str, v: Value) {
         app.ui.dialog.as_mut().unwrap().fields.insert(k.into(), v);
     }
 
