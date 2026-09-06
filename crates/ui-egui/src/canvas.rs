@@ -2,14 +2,14 @@
 //! selection visuals (bounding box, anchors, handles, smart-guide style labels).
 
 use egui::{Color32, CornerRadius, Pos2, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use jonzier_doc::{Node, NodeKind, Unit};
-use jonzier_geom::{Affine, BezPath, PathEl, Point, Rect};
-use jonzier_tools::{Cursor, Mods, Overlay, PointerEvent, PointerKind};
 use serde_json::json;
+use splinx_doc::{Node, NodeKind, Unit};
+use splinx_geom::{Affine, BezPath, PathEl, Point, Rect};
+use splinx_tools::{Cursor, Mods, Overlay, PointerEvent, PointerKind};
 
 use crate::state::View;
 use crate::theme::{self, Tokens};
-use crate::{CacheKey, JonzierApp, now_ms, widgets};
+use crate::{CacheKey, SplinxApp, now_ms, widgets};
 
 const RULER: f32 = 16.0;
 
@@ -45,10 +45,10 @@ impl Xf {
         [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)].iter().map(|p| self.to_screen(*p)).collect()
     }
     /// Convert a screen-space delta to a document delta.
-    pub fn delta_to_doc(&self, d: egui::Vec2) -> jonzier_geom::Vec2 {
+    pub fn delta_to_doc(&self, d: egui::Vec2) -> splinx_geom::Vec2 {
         let (sn, cs) = self.rot.sin_cos();
         let (dx, dy) = (d.x as f64, d.y as f64);
-        jonzier_geom::Vec2::new((dx * cs + dy * sn) / self.zoom, (-dx * sn + dy * cs) / self.zoom)
+        splinx_geom::Vec2::new((dx * cs + dy * sn) / self.zoom, (-dx * sn + dy * cs) / self.zoom)
     }
     pub fn rect_to_screen(&self, r: Rect) -> egui::Rect {
         egui::Rect::from_two_pos(self.to_screen(Point::new(r.x0, r.y0)), self.to_screen(Point::new(r.x1, r.y1)))
@@ -118,7 +118,7 @@ pub fn mods(m: egui::Modifiers, space: bool) -> Mods {
 }
 
 /// Fit the view (View → Fit Artboard / Fit All / Actual Size).
-pub fn fit(app: &mut JonzierApp, how: &str) {
+pub fn fit(app: &mut SplinxApp, how: &str) {
     let Some(rect) = app.canvas_rect else {
         if let Some(v) = app.view_mut() {
             v.fitted = false;
@@ -152,7 +152,7 @@ pub fn fit(app: &mut JonzierApp, how: &str) {
     }
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let full = ui.available_rect_before_wrap();
     // A document that opened, closed or became active since Home was chosen replaces it.
@@ -194,7 +194,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     painter.rect_filled(rect, 0.0, t.pasteboard);
     if app.ui.view.artboards && !app.ui.view.outline {
         let setup = &doc.setup;
-        let grid = (st.transparency_grid && setup.background == jonzier_doc::Background::Transparent).then(|| checker_texture(ui.ctx(), setup));
+        let grid = (st.transparency_grid && setup.background == splinx_doc::Background::Transparent).then(|| checker_texture(ui.ctx(), setup));
         let paper = if setup.simulate_paper { crate::panels::c32(&setup.paper()) } else { Color32::WHITE };
         for ab in &doc.artboards {
             let q = xf.quad(ab.rect);
@@ -238,7 +238,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     };
     if !app.canvas.worker_started {
         app.canvas.worker_started = true;
-        if std::env::var_os("JONZIER_SYNC_RENDER").is_none() {
+        if std::env::var_os("SPLINX_SYNC_RENDER").is_none() {
             app.canvas.worker = crate::render_worker::Worker::spawn(ui.ctx().clone());
         }
     }
@@ -256,12 +256,12 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
             * Affine::rotate(v.rotation.to_radians())
             * Affine::scale(v.zoom * ppp as f64)
             * Affine::translate(-v.center.to_vec2());
-        let opts = jonzier_render::RenderOptions { outline: app.ui.view.outline, background: None, artboards: false, ..Default::default() };
-        let opts = jonzier_render::RenderOptions {
-            proof: jonzier_render::proof::active_proof(),
-            overprint_preview: jonzier_render::proof::overprint_preview_on(),
+        let opts = splinx_render::RenderOptions { outline: app.ui.view.outline, background: None, artboards: false, ..Default::default() };
+        let opts = splinx_render::RenderOptions {
+            proof: splinx_render::proof::active_proof(),
+            overprint_preview: splinx_render::proof::overprint_preview_on(),
             trim: app.ui.view.trim_view,
-            tile_edge: jonzier_color::Color::from_hex(&app.session.prefs.pattern_tile_edge_color).map_or(opts.tile_edge, |c| {
+            tile_edge: splinx_color::Color::from_hex(&app.session.prefs.pattern_tile_edge_color).map_or(opts.tile_edge, |c| {
                 let [r, g, b, _] = c.to_rgba8(1.0);
                 [r, g, b]
             }),
@@ -387,7 +387,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 crate::place::paint_cursor(app, ui.ctx(), &painter, hp);
             }
             // Caps Lock gives precise (crosshair) cursors, like Illustrator; env opt-out for system cursors.
-            let custom = std::env::var_os("JONZIER_SYSTEM_CURSORS").is_none();
+            let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none();
             match ui.input(|i| i.pointer.hover_pos()) {
                 Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => egui::CursorIcon::None,
                 _ => cursor_icon(c),
@@ -428,7 +428,7 @@ fn cursor_icon(c: Cursor) -> egui::CursorIcon {
     }
 }
 
-fn handle_input(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect) {
+fn handle_input(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, rect: egui::Rect) {
     let (pointer, m, space, scroll, zoom_delta) =
         ui.input(|i| (i.pointer.clone(), i.modifiers, i.key_down(egui::Key::Space), i.smooth_scroll_delta, i.zoom_delta()));
     let v = *app.view().unwrap_or(&View::default());
@@ -523,7 +523,7 @@ fn handle_input(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, rect: egui
                         deg = (deg / 15.0).round() * 15.0;
                     }
                     if let Some(vm) = app.view_mut() {
-                        vm.rotation = jonzier_geom::normalize_deg(deg);
+                        vm.rotation = splinx_geom::normalize_deg(deg);
                     }
                 }
                 Drag::ZoomBox { .. } | Drag::Art { .. } => {}
@@ -605,7 +605,7 @@ fn handle_input(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, rect: egui
 /// A Selection tool move dragged off the canvas (to `p`, over a panel) turns into a panel drag of
 /// the selected art ([`widgets::PanelDrag::Art`]): the move is dropped, so the art stays where it
 /// was, and the panel it is released on takes it (the Graphic Styles panel makes a style of it).
-fn drag_art_out(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, p: Pos2, view: jonzier_engine::ViewInfo) -> bool {
+fn drag_art_out(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, p: Pos2, view: splinx_engine::ViewInfo) -> bool {
     let off = !ui.clip_rect().contains(p) || ui.ctx().layer_id_at(p).is_some_and(|l| l != resp.layer_id);
     let Some(st) = app.session.active().filter(|_| off && app.session.tool_id() == "selection") else { return false };
     // The Selection tool's interaction while it moves (or Alt-copies) the selection.
@@ -623,7 +623,7 @@ fn drag_art_out(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, p: Pos2, v
 }
 
 /// Send a pointer event to the active tool and act on UI requests (dialogs, tool switches).
-pub fn dispatch(app: &mut JonzierApp, ev: &PointerEvent, view: jonzier_engine::ViewInfo) {
+pub fn dispatch(app: &mut SplinxApp, ev: &PointerEvent, view: splinx_engine::ViewInfo) {
     let r = app.session.pointer(ev, view);
     // The artboard the Artboard tool makes active is the active one (the navigator's, the
     // Artboards panel's).
@@ -637,14 +637,14 @@ pub fn dispatch(app: &mut JonzierApp, ev: &PointerEvent, view: jonzier_engine::V
 }
 
 /// Act on what a tool event asked the UI for (dialogs, tool switches), or show its error.
-pub fn apply_requests(app: &mut JonzierApp, r: jonzier_engine::Result<Vec<jonzier_engine::UiRequest>>) {
+pub fn apply_requests(app: &mut SplinxApp, r: splinx_engine::Result<Vec<splinx_engine::UiRequest>>) {
     match r {
         Ok(reqs) => {
             for r in reqs {
                 match r {
-                    jonzier_engine::UiRequest::Dialog(kind, p) => crate::dialogs::open_tool_dialog(app, &kind, p),
-                    jonzier_engine::UiRequest::SwitchTool(t) => app.select_tool(&t),
-                    jonzier_engine::UiRequest::Status(msg) => app.status(msg),
+                    splinx_engine::UiRequest::Dialog(kind, p) => crate::dialogs::open_tool_dialog(app, &kind, p),
+                    splinx_engine::UiRequest::SwitchTool(t) => app.select_tool(&t),
+                    splinx_engine::UiRequest::Status(msg) => app.status(msg),
                 }
             }
         }
@@ -654,7 +654,7 @@ pub fn apply_requests(app: &mut JonzierApp, r: jonzier_engine::Result<Vec<jonzie
 
 /// The transparency grid's 2 × 2-cell tile in the document's colours (Document Setup), cached per
 /// look, and its cell size in screen points.
-pub(crate) fn checker_texture(ctx: &egui::Context, setup: &jonzier_doc::DocSetup) -> (egui::TextureHandle, f32) {
+pub(crate) fn checker_texture(ctx: &egui::Context, setup: &splinx_doc::DocSetup) -> (egui::TextureHandle, f32) {
     let colors = setup.grid_colors.map(|c| crate::panels::c32(&c));
     let id = egui::Id::new("transparency-grid-tile");
     let cached = ctx.data(|d| d.get_temp::<([Color32; 2], egui::TextureHandle)>(id)).filter(|(c, _)| *c == colors);
@@ -730,7 +730,7 @@ fn ruler_rects(full: egui::Rect) -> [egui::Rect; 3] {
 /// A drag from a ruler onto the canvas makes a guide where the button is released: a horizontal
 /// one from the top ruler, a vertical one from the left ruler. Released anywhere else, it makes
 /// none.
-fn ruler_guides(app: &mut JonzierApp, ui: &Ui, full: egui::Rect, canvas: egui::Rect, xf: &Xf, t: &Tokens) {
+fn ruler_guides(app: &mut SplinxApp, ui: &Ui, full: egui::Rect, canvas: egui::Rect, xf: &Xf, t: &Tokens) {
     let [top, left, _] = ruler_rects(full);
     for (r, vertical, id) in [(top, false, "ruler-top"), (left, true, "ruler-left")] {
         let resp = ui.interact(r, egui::Id::new(id), Sense::drag());
@@ -873,19 +873,19 @@ pub(crate) fn node_outline(n: &Node) -> BezPath {
     walk_drawn(n, &mut |c| match &c.kind {
         NodeKind::Path { path, .. } => bp.extend(path.to_bezpath()),
         // Area type shows its frame: the type area Direct Selection reshapes.
-        NodeKind::Text(t) if c.perspective.is_none() && matches!(t.kind, jonzier_doc::TextKind::Area { .. }) => {
+        NodeKind::Text(t) if c.perspective.is_none() && matches!(t.kind, splinx_doc::TextKind::Area { .. }) => {
             if let Some(frame) = t.area_frame() {
                 bp.extend(frame.to_bezpath());
             }
         }
         NodeKind::Text(_) | NodeKind::Image(_) | NodeKind::SymbolInstance { .. } => {
             if let Some(b) = c.geometric_bounds() {
-                bp.extend(jonzier_geom::shapes::rectangle(b).to_bezpath());
+                bp.extend(splinx_geom::shapes::rectangle(b).to_bezpath());
             }
         }
         // An envelope shows its mesh (or top object), not its content.
         NodeKind::Envelope { .. } => {
-            if let Some((lines, _)) = jonzier_doc::live::envelope_overlay(c) {
+            if let Some((lines, _)) = splinx_doc::live::envelope_overlay(c) {
                 bp.extend(lines.to_bezpath());
             }
         }
@@ -907,14 +907,14 @@ fn walk_drawn<'a>(n: &'a Node, f: &mut impl FnMut(&'a Node)) {
 }
 
 /// The topmost editable object under document point `p` at `zoom` (3 px tolerance).
-fn hit_at(app: &JonzierApp, p: Point, zoom: f64) -> Option<jonzier_doc::hit::Hit> {
-    let opt = jonzier_doc::hit::HitOptions { tol: 3.0 / zoom, outline: app.ui.view.outline, path_only: false };
-    jonzier_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
+fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc::hit::Hit> {
+    let opt = splinx_doc::hit::HitOptions { tol: 3.0 / zoom, outline: app.ui.view.outline, path_only: false };
+    splinx_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
 }
 
 /// Right-click: the object under the pointer is selected first unless it already is, then the
 /// context menu lists what applies to the selection ([`crate::menus::context_items`]).
-fn context_menu(app: &mut JonzierApp, resp: &egui::Response, xf: &Xf) {
+fn context_menu(app: &mut SplinxApp, resp: &egui::Response, xf: &Xf) {
     if resp.secondary_clicked()
         && let Some(p) = resp.interact_pointer_pos()
         && let Some(st) = app.session.active()
@@ -937,7 +937,7 @@ fn context_menu(app: &mut JonzierApp, resp: &egui::Response, xf: &Xf) {
 /// Appearance panel's thumbnail gives the object (the topmost one hit) the appearance it carries
 /// (`appearance.copyFrom`), a graphic style is applied to it (`graphicStyle.apply`; with Alt, on
 /// top of its appearance). A chip follows the pointer meanwhile.
-fn panel_drop(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
+fn panel_drop(app: &mut SplinxApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
     crate::panels::swatches::drag_preview(app, ui.ctx());
     let Some(pos) = ui.input(|i| i.pointer.interact_pos()) else { return };
     // Not through a floating panel over the canvas.
@@ -962,7 +962,7 @@ fn panel_drop(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
                 return;
             }
             let mut params = params.clone();
-            params["ids"] = json!([jonzier_tools::xform::paint_owner(&st.doc, hit.leaf).0]);
+            params["ids"] = json!([splinx_tools::xform::paint_owner(&st.doc, hit.leaf).0]);
             params["focus"] = json!(false);
             (crate::panels::proxy_cmd(app, false), params)
         }
@@ -979,7 +979,7 @@ fn panel_drop(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
         }
         // A brush from the Brushes panel: the path it lands on takes it (a compound path as a whole).
         widgets::PanelDrag::Brush { name, .. } => {
-            ("brush.apply", json!({"name": name, "ids": [jonzier_tools::xform::paint_owner(&st.doc, hit.leaf).0]}))
+            ("brush.apply", json!({"name": name, "ids": [splinx_tools::xform::paint_owner(&st.doc, hit.leaf).0]}))
         }
         // Art dragged back onto the canvas: its move was already dropped. (A symbol was placed
         // above.)
@@ -990,7 +990,7 @@ fn panel_drop(app: &mut JonzierApp, ui: &Ui, resp: &egui::Response, xf: &Xf) {
     }
 }
 
-fn hover_highlight(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn hover_highlight(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(h) = app.hover_doc else { return };
     if app.session.tool_busy() || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
         return;
@@ -1023,7 +1023,7 @@ fn anchor_square(p: &egui::Painter, c: Pos2, color: Color32, filled: bool, size:
 }
 
 /// Type → Show Hidden Characters: spaces as dots, ¶ at paragraph ends, # at the end of a story.
-fn hidden_chars_overlay(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn hidden_chars_overlay(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let clip = p.clip_rect();
     let color = Color32::from_rgb(0x4f, 0x9d, 0xff);
@@ -1033,7 +1033,7 @@ fn hidden_chars_overlay(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
         if !n.visible || n.geometric_bounds().is_none_or(|b| !xf.rect_to_screen(b).intersects(clip)) {
             return;
         }
-        let lay = jonzier_text::layout(jonzier_text::FontDb::global(), tx);
+        let lay = splinx_text::layout(splinx_text::FontDb::global(), tx);
         if lay.on_path {
             return;
         }
@@ -1063,14 +1063,14 @@ fn hidden_chars_overlay(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
 
 /// Text threads of the selected frames: a line from each frame's out port (bottom right) to the
 /// next frame's in port (top left), like Illustrator's thread indicators.
-fn thread_overlay(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn thread_overlay(app: &SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     for thread in &st.doc.text_threads {
         if !thread.iter().any(|id| st.selection.objects.contains(id)) {
             continue;
         }
         let color = c32(st.doc.layer_color(thread[0]));
-        let frames: Vec<jonzier_geom::Rect> = thread.iter().filter_map(|id| st.doc.node(*id).and_then(|n| n.geometric_bounds())).collect();
+        let frames: Vec<splinx_geom::Rect> = thread.iter().filter_map(|id| st.doc.node(*id).and_then(|n| n.geometric_bounds())).collect();
         for w in frames.windows(2) {
             let (out, inp) = (xf.to_screen(Point::new(w[0].x1, w[0].y1)), xf.to_screen(Point::new(w[1].x0, w[1].y0)));
             p.line_segment([out, inp], Stroke::new(1.0, color));
@@ -1086,7 +1086,7 @@ fn thread_overlay(app: &JonzierApp, p: &egui::Painter, xf: &Xf) {
 /// The slices (unless View → Hide Slices): user and object slices outlined in the Slices
 /// preferences' line colour, auto slices dashed and dimmer, each numbered at its top left (Show
 /// Slice Numbers); selected slices have a bolder outline. The layout is cached per revision.
-fn slice_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn slice_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let key = (st.uid, st.revision);
     let slices = match &app.canvas.slices {
@@ -1101,7 +1101,7 @@ fn slice_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
         return;
     }
     let prefs = &app.session.prefs;
-    let line = jonzier_color::Color::from_hex(&prefs.slice_line_color).map_or(Color32::from_rgb(0xff, 0x3f, 0x3f), |c| {
+    let line = splinx_color::Color::from_hex(&prefs.slice_line_color).map_or(Color32::from_rgb(0xff, 0x3f, 0x3f), |c| {
         let [r, g, b, _] = c.to_rgba8(1.0);
         Color32::from_rgb(r, g, b)
     });
@@ -1109,7 +1109,7 @@ fn slice_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
     let selected = &st.selection.slices;
     let objects = &st.selection.objects;
     for a in slices.iter() {
-        let auto = a.source == jonzier_doc::SliceSource::Auto;
+        let auto = a.source == splinx_doc::SliceSource::Auto;
         let on = a.id.is_some_and(|id| selected.contains(&id) || objects.contains(&id));
         let q = xf.quad(a.rect);
         let ring: Vec<Pos2> = q.iter().chain(q.first()).copied().collect();
@@ -1133,14 +1133,14 @@ fn slice_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
 /// The print tiling (View → Show Print Tiling, or the Print Tiling tool): each page of the
 /// document's print settings as `print.preview` lays it out, its paper edge and its imageable
 /// area dashed, numbered at its top left; tiles outside the tile range dimmer. Cached per revision.
-fn print_tiling_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn print_tiling_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     let Some(st) = app.session.active() else { return };
     let key = (st.uid, st.revision);
     let pages = match &app.canvas.print_tiling {
         Some((k, pages)) if *k == key => pages.clone(),
         _ => {
             // Settings that can't print have no pages to show.
-            let pages = std::sync::Arc::new(jonzier_engine::cmd::printtiling::pages(&st.doc).unwrap_or_default());
+            let pages = std::sync::Arc::new(splinx_engine::cmd::printtiling::pages(&st.doc).unwrap_or_default());
             app.canvas.print_tiling = Some((key, pages.clone()));
             pages
         }
@@ -1164,7 +1164,7 @@ fn print_tiling_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
 /// The print tiling's lines: a neutral grey that reads on the paper and on the pasteboard.
 const PRINT_TILING: Color32 = Color32::from_gray(96);
 
-fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
+fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
     // The Selection tool's bounding box (rotated with the objects after a rotation).
     let show_box = app.session.tool_id() == "selection"
         && app.ui.view.bounding_box
@@ -1182,7 +1182,7 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
         stroke_path(p, &node_outline(n), xf, Stroke::new(1.0, color));
         // Anchors (and handles for selected anchors in direct mode); a mesh envelope's points.
         walk_drawn(n, &mut |c| {
-            if let Some((_, Some(grid))) = jonzier_doc::live::envelope_overlay(c) {
+            if let Some((_, Some(grid))) = splinx_doc::live::envelope_overlay(c) {
                 for q in &grid.points {
                     anchor_square(p, xf.to_screen(q.p), color, false, if direct { 5.0 } else { 4.0 });
                 }
@@ -1221,7 +1221,7 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
         }
         // Text: baseline marker (area type shows its frame instead, which may not be a rectangle).
         if let NodeKind::Text(tx) = &n.kind
-            && !matches!(tx.kind, jonzier_doc::TextKind::Area { .. })
+            && !matches!(tx.kind, splinx_doc::TextKind::Area { .. })
         {
             let o = xf.to_screen(tx.xf * Point::ZERO);
             let b = n.geometric_bounds().unwrap_or_default();
@@ -1233,11 +1233,11 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
     // The spine of each selected blend (or of the blend a selected key object belongs to).
     let mut spines = vec![];
     for id in &st.selection.objects {
-        let is_blend = |b: &jonzier_doc::NodeId| st.doc.node(*b).is_some_and(|n| matches!(n.kind, NodeKind::Blend { .. }));
+        let is_blend = |b: &splinx_doc::NodeId| st.doc.node(*b).is_some_and(|n| matches!(n.kind, NodeKind::Blend { .. }));
         let Some(b) = [Some(*id), st.doc.parent_of(*id)].into_iter().flatten().find(is_blend).filter(|b| !spines.contains(b)) else { continue };
         spines.push(b);
         let Some(NodeKind::Blend { children, spec }) = st.doc.node(b).map(|n| &n.kind) else { continue };
-        let Some((path, _)) = jonzier_doc::live::blend_spine(children, spec) else { continue };
+        let Some((path, _)) = splinx_doc::live::blend_spine(children, spec) else { continue };
         let color = c32(st.doc.layer_color(b));
         stroke_path(p, &path.to_bezpath(), xf, Stroke::new(1.0, color));
         for (_, _, a) in path.anchors() {
@@ -1247,7 +1247,7 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
     // Live Corners widgets (Selection / Direct Selection on a single live rectangle).
     if matches!(tool, "selection" | "directSelection")
         && app.ui.view.corner_widgets
-        && let Some(w) = jonzier_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom)
+        && let Some(w) = splinx_tools::corners::CornerWidgets::of(&st.doc, &st.selection, xf.zoom)
     {
         let color = c32(st.doc.layer_color(w.id));
         for sp in w.points.map(|q| xf.to_screen(q)) {
@@ -1260,7 +1260,7 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
     if let Some(b) = bbox {
         let color = c32(st.doc.layer_color(st.selection.objects[0]));
         p.add(Shape::closed_line(b.corners().iter().map(|q| xf.to_screen(*q)).collect(), Stroke::new(1.0, color)));
-        for h in jonzier_tools::bbox::Handle::ALL {
+        for h in splinx_tools::bbox::Handle::ALL {
             let c = xf.to_screen(b.to_doc() * h.pos(b.rect));
             let hr = egui::Rect::from_center_size(c, vec2(6.0, 6.0));
             p.rect_filled(hr, 0.0, Color32::WHITE);
@@ -1271,7 +1271,7 @@ fn selection_overlay(app: &mut JonzierApp, p: &egui::Painter, xf: &Xf) {
 
 /// While the Type tool edits, let the system IME compose (egui-winit allows it only in frames that
 /// set `ime`) and keep its candidate window under the caret.
-fn ime_output(app: &mut JonzierApp, ctx: &egui::Context, xf: &Xf) {
+fn ime_output(app: &mut SplinxApp, ctx: &egui::Context, xf: &Xf) {
     let ours = app.session.tool_wants_text() && !ctx.egui_wants_keyboard_input() && app.ui.dialog.is_none() && !app.ui.palette_open;
     let caret = if ours { app.session.tool_ime_caret(app.view_info()) } else { None };
     let Some((a, b)) = caret else {
@@ -1371,7 +1371,7 @@ fn draw_overlays(p: &egui::Painter, xf: &Xf, overlays: &[Overlay], t: &Tokens) {
 }
 
 /// The Home screen shown when no document is open.
-fn home(app: &mut JonzierApp, ui: &mut Ui, rect: egui::Rect) {
+fn home(app: &mut SplinxApp, ui: &mut Ui, rect: egui::Rect) {
     let t = Tokens::get(ui.ctx());
     ui.painter().rect_filled(rect, 0.0, t.panel_darker);
     let inner = rect.shrink2(vec2((rect.width() - 860.0).max(40.0) / 2.0, 0.0));
@@ -1386,7 +1386,7 @@ fn home(app: &mut JonzierApp, ui: &mut Ui, rect: egui::Rect) {
             ui.add_space(10.0);
             ui.vertical(|ui| {
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new("Jonziér").font(theme::semibold(30.0)).color(t.text_strong));
+                ui.label(egui::RichText::new("Splinx").font(theme::semibold(30.0)).color(t.text_strong));
                 ui.label(egui::RichText::new(tl!("Vector figures for papers, posters and slides.")).size(14.0).color(t.text_dim));
             });
         });
@@ -1406,7 +1406,7 @@ fn home(app: &mut JonzierApp, ui: &mut Ui, rect: egui::Rect) {
         let presets = ["ACM Column", "ACM Full Width", "IEEE Column", "NeurIPS / ICLR Text Width", "ICML Full Width", "Beamer Slide 16:9"];
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
-            let cards: Vec<_> = presets.iter().filter_map(|name| jonzier_engine::cmd::newdoc::find(&app.session, name)).collect();
+            let cards: Vec<_> = presets.iter().filter_map(|name| splinx_engine::cmd::newdoc::find(&app.session, name)).collect();
             for s in cards {
                 if crate::dialogs::preset_card(ui, &s, false).clicked() {
                     app.run("file.new", json!({ "preset": s.name })).ok();
@@ -1468,10 +1468,10 @@ fn recent_row(ui: &mut Ui, t: &Tokens, path: &str) -> egui::Response {
 }
 
 fn kurbo_flatten(p: &BezPath, tol: f64, f: &mut impl FnMut(PathEl)) {
-    jonzier_geom::kurbo::flatten(p.elements().iter().copied(), tol, f);
+    splinx_geom::kurbo::flatten(p.elements().iter().copied(), tol, f);
 }
 
-fn upload(app: &mut JonzierApp, ctx: &egui::Context, img: &jonzier_render::Rendered) {
+fn upload(app: &mut SplinxApp, ctx: &egui::Context, img: &splinx_render::Rendered) {
     let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
     match &mut app.canvas.texture {
         Some(tex) => tex.set(color, egui::TextureOptions::LINEAR),
@@ -1480,7 +1480,7 @@ fn upload(app: &mut JonzierApp, ctx: &egui::Context, img: &jonzier_render::Rende
 }
 
 /// The Contextual Task Bar: a floating pill under the selection with the most likely next actions.
-fn task_bar(app: &mut JonzierApp, ui: &mut Ui, xf: &Xf) {
+fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else { return };
     if st.selection.is_empty() || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
@@ -1568,10 +1568,10 @@ fn task_bar(app: &mut JonzierApp, ui: &mut Ui, xf: &Xf) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     /// One headless canvas frame on an 800 × 600 window.
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| show(app, ui));
         out.textures_delta.clear();
@@ -1590,7 +1590,7 @@ mod tests {
     }
 
     /// One headless frame with the canvas under a 40-point bar, as it is under the document tabs.
-    fn frame_under_bar(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+    fn frame_under_bar(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| {
             ui.add_space(40.0);
@@ -1601,7 +1601,7 @@ mod tests {
 
     #[test]
     fn a_click_just_outside_the_canvas_does_not_reach_the_tool() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         // The tool column: the view fits the whole canvas (the tool dock keeps a strip free).
         app.ui.tool_dock = false;
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
@@ -1611,25 +1611,25 @@ mod tests {
         let ctx = egui::Context::default();
         frame_under_bar(&mut app, &ctx, vec![]);
         let rect = app.canvas_rect.unwrap();
-        let click = |app: &mut JonzierApp, p: Pos2| {
+        let click = |app: &mut SplinxApp, p: Pos2| {
             let button =
                 |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
             frame_under_bar(app, &ctx, vec![egui::Event::PointerMoved(p)]);
             frame_under_bar(app, &ctx, vec![button(true)]);
             frame_under_bar(app, &ctx, vec![button(false)]);
         };
-        let selected = |app: &JonzierApp| app.session.active().unwrap().selection.objects.clone();
+        let selected = |app: &SplinxApp| app.session.active().unwrap().selection.objects.clone();
         // Two pixels above the canvas, within egui's interaction radius: nothing happens.
         click(&mut app, pos2(rect.center().x, rect.top() - 2.0));
         assert!(selected(&app).is_empty(), "a click above the canvas selected {:?}", selected(&app));
         // At the canvas's centre: the square.
         click(&mut app, rect.center());
-        assert_eq!(selected(&app), vec![jonzier_doc::NodeId(id)]);
+        assert_eq!(selected(&app), vec![splinx_doc::NodeId(id)]);
     }
 
     #[test]
     fn a_drag_from_a_ruler_onto_the_canvas_makes_a_guide() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         app.ui.view.rulers = true;
         app.ui.view.guides = false;
@@ -1640,13 +1640,13 @@ mod tests {
         let rect = app.canvas_rect.unwrap();
         let xf = Xf::new(rect, app.view().unwrap());
         let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
-        let drag = |app: &mut JonzierApp, from: Pos2, to: Pos2| {
+        let drag = |app: &mut SplinxApp, from: Pos2, to: Pos2| {
             frame(app, &ctx, vec![egui::Event::PointerMoved(from)]);
             frame(app, &ctx, vec![button(from, true)]);
             frame(app, &ctx, vec![egui::Event::PointerMoved(to)]);
             frame(app, &ctx, vec![button(to, false)]);
         };
-        let guides = |app: &JonzierApp| app.session.active().unwrap().doc.guides.iter().map(|g| (g.vertical, g.pos)).collect::<Vec<_>>();
+        let guides = |app: &SplinxApp| app.session.active().unwrap().doc.guides.iter().map(|g| (g.vertical, g.pos)).collect::<Vec<_>>();
         // From the top ruler: a horizontal guide where the button was released.
         let to = pos2(rect.center().x, rect.top() + 120.0);
         drag(&mut app, pos2(rect.center().x, rect.top() - RULER / 2.0), to);
@@ -1664,13 +1664,13 @@ mod tests {
 
     #[test]
     fn cmd_with_another_tool_drags_with_the_selection_tool_used_last() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let id = app.session.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 50})).unwrap()["id"].as_u64().unwrap();
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
         let xf = Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
-        let cmd_frame = |app: &mut JonzierApp, events: Vec<egui::Event>| {
+        let cmd_frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
             let screen = egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
             let events = std::iter::once(egui::Event::ModifiersChanged(egui::Modifiers::COMMAND)).chain(events).collect();
             let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
@@ -1680,7 +1680,7 @@ mod tests {
         let button =
             |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::COMMAND };
         // A Cmd drag from `a` to `b` with the Pen tool; → the tool that did it.
-        let cmd_drag = |app: &mut JonzierApp, a: Pos2, b: Pos2| {
+        let cmd_drag = |app: &mut SplinxApp, a: Pos2, b: Pos2| {
             app.select_tool("pen");
             cmd_frame(app, vec![egui::Event::PointerMoved(a), button(a, true)]);
             let used = app.session.tool_id().to_string();
@@ -1689,7 +1689,7 @@ mod tests {
             assert_eq!(app.session.tool_id(), "pen", "back to the Pen tool");
             used
         };
-        let bounds = |app: &JonzierApp| app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
+        let bounds = |app: &SplinxApp| app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
         // Direct Selection used last: the drag moves the rectangle's bottom-right corner only.
         app.select_tool("directSelection");
         let corner = xf.to_screen(Point::new(200.0, 150.0));
@@ -1708,7 +1708,7 @@ mod tests {
     #[test]
     fn cmd_space_zooms_and_space_pans_whatever_the_tool() {
         use egui::{Event, Modifiers};
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         app.select_tool("rectangle");
         let ctx = egui::Context::default();
@@ -1717,7 +1717,7 @@ mod tests {
         let space = |pressed, modifiers| Event::Key { key: egui::Key::Space, physical_key: None, pressed, repeat: false, modifiers };
         let button = |pos, pressed, modifiers| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers };
         // A drag from `at` to `to` with Space and `held` down.
-        let drag = |app: &mut JonzierApp, held: Modifiers, to: Pos2| {
+        let drag = |app: &mut SplinxApp, held: Modifiers, to: Pos2| {
             frame(app, &ctx, vec![Event::ModifiersChanged(held), space(true, held), Event::PointerMoved(at)]);
             frame(app, &ctx, vec![button(at, true, held)]);
             frame(app, &ctx, vec![Event::PointerMoved(to)]);
@@ -1743,7 +1743,7 @@ mod tests {
     #[test]
     fn space_pressed_mid_drag_moves_what_the_tool_draws() {
         use egui::{Event, Modifiers};
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         app.ui.view.smart_guides = false;
         let ctx = egui::Context::default();
@@ -1752,7 +1752,7 @@ mod tests {
         let space = |pressed| Event::Key { key: egui::Key::Space, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
         let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
         // Press at `a`, drag to `b`, then hold Space while moving on by `by` and let go of both.
-        let draw = |app: &mut JonzierApp, a: Pos2, b: Pos2, by: egui::Vec2| {
+        let draw = |app: &mut SplinxApp, a: Pos2, b: Pos2, by: egui::Vec2| {
             frame(app, &ctx, vec![Event::PointerMoved(a)]);
             frame(app, &ctx, vec![button(a, true)]);
             frame(app, &ctx, vec![Event::PointerMoved(b)]);
@@ -1786,13 +1786,13 @@ mod tests {
 
     #[test]
     fn double_clicking_type_with_the_selection_tool_puts_the_caret_there() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let id = app.session.execute("text.create", &json!({"x": 100, "y": 150, "text": "Hello world", "size": 24})).unwrap()["id"].as_u64().unwrap();
         app.session.execute("select.none", &json!({})).unwrap();
         app.select_tool("selection");
         let ctx = egui::Context::default();
-        let timed = |app: &mut JonzierApp, time: f64, events: Vec<egui::Event>| {
+        let timed = |app: &mut SplinxApp, time: f64, events: Vec<egui::Event>| {
             let screen = egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
             let mut out =
                 ctx.run_ui(egui::RawInput { screen_rect: Some(screen), time: Some(time), events, ..Default::default() }, |ui| show(app, ui));
@@ -1800,12 +1800,12 @@ mod tests {
         };
         timed(&mut app, 0.0, vec![]);
         let xf = Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
-        let text = |app: &JonzierApp| match &app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().kind {
+        let text = |app: &SplinxApp| match &app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().kind {
             NodeKind::Text(t) => t.plain_text(),
             _ => panic!("not text"),
         };
         // Double-click the middle of the text.
-        let b = app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
+        let b = app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
         let at = xf.to_screen(b.center());
         let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         timed(&mut app, 1.0, vec![egui::Event::PointerMoved(at), button(true), button(false), button(true), button(false)]);
@@ -1825,7 +1825,7 @@ mod tests {
 
     #[test]
     fn a_symbol_dropped_on_the_canvas_is_placed_there() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         app.session.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 40, "height": 20})).unwrap();
         let name = app.session.execute("symbol.new", &json!({})).unwrap()["name"].as_str().unwrap().to_string();
@@ -1848,7 +1848,7 @@ mod tests {
 
     #[test]
     fn a_brush_dropped_on_a_path_is_applied_to_it() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let id =
             app.session.execute("path.create", &json!({"anchors": [{"x": 100, "y": 150}, {"x": 300, "y": 150}]})).unwrap()["id"].as_u64().unwrap();
@@ -1856,11 +1856,11 @@ mod tests {
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
         let xf = Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
-        let brush = |app: &JonzierApp| {
+        let brush = |app: &SplinxApp| {
             let st = app.session.active().unwrap();
-            st.doc.node(jonzier_doc::NodeId(id)).unwrap().appearance.stroke().and_then(|s| s.brush.clone())
+            st.doc.node(splinx_doc::NodeId(id)).unwrap().appearance.stroke().and_then(|s| s.brush.clone())
         };
-        let drop = |app: &mut JonzierApp, at: Point| {
+        let drop = |app: &mut SplinxApp, at: Point| {
             let at = xf.to_screen(at);
             egui::DragAndDrop::set_payload(&ctx, widgets::PanelDrag::Brush { name: "Arrow".into(), def: json!({}) });
             let up = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() };
@@ -1876,7 +1876,7 @@ mod tests {
 
     #[test]
     fn middle_drag_pans_the_view_with_any_tool() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         // A drawing tool: the middle button must pan, never draw.
         app.select_tool("rectangle");
@@ -1898,22 +1898,22 @@ mod tests {
 
     #[test]
     fn swatches_and_proxy_paints_dropped_on_art_fill_the_object_hit() {
-        use jonzier_color::{Color, GradientGeom, GradientPaint, Paint};
+        use splinx_color::{Color, GradientGeom, GradientPaint, Paint};
         use widgets::{PanelDrag, SwatchRows};
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let id = app.session.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
         app.session.execute("select.none", &json!({})).unwrap();
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
         let xf = Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
-        let drop = |app: &mut JonzierApp, d: PanelDrag, at: Point| {
+        let drop = |app: &mut SplinxApp, d: PanelDrag, at: Point| {
             let at = xf.to_screen(at);
             egui::DragAndDrop::set_payload(&ctx, d);
             let up = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() };
             frame(app, &ctx, vec![egui::Event::PointerMoved(at), up]);
         };
-        let fill = |app: &JonzierApp| app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().appearance.fill_paint();
+        let fill = |app: &SplinxApp| app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().appearance.fill_paint();
         let red = Paint::solid(Color::from_hex("#ed1c24").unwrap());
         let rows = SwatchRows { grabbed: "Red".into(), names: vec!["Red".into()], groups: false };
         let swatch = PanelDrag::Paint { paint: red.clone(), params: json!({"swatch": "Red"}), rows: Some(rows) };
@@ -1935,9 +1935,9 @@ mod tests {
 
     #[test]
     fn dropping_the_appearance_thumbnail_on_art_copies_the_appearance() {
-        use jonzier_doc::NodeId;
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        use splinx_doc::NodeId;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 400, "height": 300}));
         let a = run(&mut app, "shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 100}))["id"].as_u64().unwrap();
         run(&mut app, "effect.apply", json!({"effect": "distort.twist"}));
@@ -1948,7 +1948,7 @@ mod tests {
         frame(&mut app, &ctx, vec![]);
         // The Appearance panel's thumbnail (its drag payload) released over the second rectangle.
         let xf = Xf::new(app.canvas_rect.unwrap(), app.view().unwrap());
-        let drop = |app: &mut JonzierApp, at: Point| {
+        let drop = |app: &mut SplinxApp, at: Point| {
             let at = xf.to_screen(at);
             egui::DragAndDrop::set_payload(&ctx, widgets::PanelDrag::Appearance(NodeId(a)));
             frame(app, &ctx, vec![egui::Event::PointerMoved(at)]);
@@ -1969,9 +1969,9 @@ mod tests {
 
     #[test]
     fn a_graphic_style_dropped_on_art_applies_to_the_object_hit() {
-        use jonzier_doc::NodeId;
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        use splinx_doc::NodeId;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 400, "height": 300}));
         let a = NodeId(run(&mut app, "shape.rectangle", json!({"x": 20, "y": 20, "width": 100, "height": 100}))["id"].as_u64().unwrap());
         let b = NodeId(run(&mut app, "shape.rectangle", json!({"x": 200, "y": 20, "width": 100, "height": 100}))["id"].as_u64().unwrap());
@@ -1996,10 +1996,10 @@ mod tests {
 
     #[test]
     fn art_moved_off_the_canvas_becomes_a_panel_drag_and_stays_put() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let id = app.session.execute("shape.rectangle", &json!({"x": 50, "y": 50, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
-        let id = jonzier_doc::NodeId(id);
+        let id = splinx_doc::NodeId(id);
         app.select_tool("selection");
         let ctx = egui::Context::default();
         frame(&mut app, &ctx, vec![]);
@@ -2031,7 +2031,7 @@ mod tests {
     }
 
     /// One frame of keyboard handling and canvas, as the app runs them; returns the IME output.
-    fn typing_frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<egui::Event>) -> Option<egui::output::IMEOutput> {
+    fn typing_frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) -> Option<egui::output::IMEOutput> {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| {
             crate::shortcuts::handle(app, ui.ctx());
@@ -2045,8 +2045,8 @@ mod tests {
         egui::Event::Ime(egui::ImeEvent::Preedit { text: t.into(), active_range_chars: Some(chars..chars) })
     }
 
-    fn plain(app: &JonzierApp, id: u64) -> String {
-        match &app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().kind {
+    fn plain(app: &SplinxApp, id: u64) -> String {
+        match &app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().kind {
             NodeKind::Text(t) => t.plain_text(),
             _ => panic!("not text"),
         }
@@ -2054,7 +2054,7 @@ mod tests {
 
     #[test]
     fn japanese_ime_composes_on_the_canvas_with_its_window_at_the_caret() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         // Not editing: the IME stays off (single-key tool shortcuts keep working).
@@ -2099,7 +2099,7 @@ mod tests {
 
     #[test]
     fn clicking_away_mid_composition_keeps_the_text_and_interrupts_the_ime() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         typing_frame(&mut app, &ctx, vec![]);
@@ -2128,7 +2128,7 @@ mod tests {
 
     #[test]
     fn ime_edge_orders_never_eat_committed_text_or_lose_the_composition() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         typing_frame(&mut app, &ctx, vec![]);

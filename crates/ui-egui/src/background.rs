@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use serde_json::{Value, json};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
 /// Writes a file; callable from any thread.
 pub type SharedWriteFn = std::sync::Arc<dyn Fn(&str, &[u8]) -> Result<(), String> + Send + Sync>;
@@ -23,7 +23,7 @@ pub type Writer<'a> = &'a mut dyn FnMut(&str, &[u8]) -> Result<(), String>;
 type Work = Box<dyn FnOnce(Writer) -> Result<Value, String> + Send>;
 
 /// Applies a result on the UI thread (document state, status, recent files) → the command result.
-type Then = Box<dyn FnOnce(&mut JonzierApp, Result<Value, String>) -> Result<Value, String>>;
+type Then = Box<dyn FnOnce(&mut SplinxApp, Result<Value, String>) -> Result<Value, String>>;
 
 /// A job's id and the work's result, back from the worker.
 type Done = (u64, Result<Value, String>);
@@ -37,7 +37,7 @@ struct Task {
 /// A job in progress.
 pub struct Job {
     id: u64,
-    /// What the status bar shows ("Saving Poster.jonzier").
+    /// What the status bar shows ("Saving Poster.splinx").
     pub label: String,
     /// The document the job reads (`DocState::uid`), if any.
     pub doc: Option<u64>,
@@ -63,10 +63,10 @@ impl Background {
             let (tx, tasks) = channel::<Task>();
             let (done_tx, done) = channel();
             std::thread::Builder::new()
-                .name("jonzier-save".into())
+                .name("splinx-save".into())
                 .spawn(move || {
                     while let Ok(Task { id, work, write }) = tasks.recv() {
-                        let r = jonzier_engine::guard::catch_panic(|| work(&mut |p: &str, b: &[u8]| write(p, b)))
+                        let r = splinx_engine::guard::catch_panic(|| work(&mut |p: &str, b: &[u8]| write(p, b)))
                             .unwrap_or_else(|msg| Err(format!("internal error: {msg} (please report this bug)")));
                         if done_tx.send((id, r)).is_err() {
                             break;
@@ -89,12 +89,12 @@ impl Background {
 /// gets its result on the UI thread. → `then`'s result, or `{background: true, status}` while the
 /// work runs (the status bar shows `label`).
 pub fn run(
-    app: &mut JonzierApp,
+    app: &mut SplinxApp,
     enabled: bool,
     label: String,
     doc: Option<u64>,
     work: impl FnOnce(Writer) -> Result<Value, String> + Send + 'static,
-    then: impl FnOnce(&mut JonzierApp, Result<Value, String>) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut SplinxApp, Result<Value, String>) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     let mut work: Work = Box::new(work);
     let shared = app.services.write_shared.clone().filter(|_| enabled && app.services.download.is_none());
@@ -124,7 +124,7 @@ pub fn run(
 }
 
 /// Apply the results that arrived (each frame).
-pub fn poll(app: &mut JonzierApp) {
+pub fn poll(app: &mut SplinxApp) {
     while let Some(done) = app.background.worker.as_ref().and_then(|(_, rx)| rx.try_recv().ok()) {
         finish(app, done);
     }
@@ -132,7 +132,7 @@ pub fn poll(app: &mut JonzierApp) {
 
 /// Wait for every job and apply its result (before quitting, closing a document, or another save
 /// of a document a job is reading).
-pub fn wait_all(app: &mut JonzierApp) {
+pub fn wait_all(app: &mut SplinxApp) {
     while !app.background.jobs.is_empty() {
         let Some(done) = app.background.worker.as_ref().and_then(|(_, rx)| rx.recv().ok()) else {
             // The worker is gone: its jobs can't finish.
@@ -146,14 +146,14 @@ pub fn wait_all(app: &mut JonzierApp) {
     }
 }
 
-fn finish(app: &mut JonzierApp, (id, r): Done) {
+fn finish(app: &mut SplinxApp, (id, r): Done) {
     let Some(i) = app.background.jobs.iter().position(|j| j.id == id) else { return };
     let job = app.background.jobs.remove(i);
     apply(app, job, r);
 }
 
 /// Hand a job its result; a failure goes to the status bar (the call that started it returned).
-fn apply(app: &mut JonzierApp, job: Job, r: Result<Value, String>) {
+fn apply(app: &mut SplinxApp, job: Job, r: Result<Value, String>) {
     if let Err(e) = (job.then)(app, r) {
         app.status(format!("{} failed: {e}", job.label));
     }
