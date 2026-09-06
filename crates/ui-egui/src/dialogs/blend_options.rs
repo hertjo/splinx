@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::{DialogSpec, form, run_and_close};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Blend Options.
 pub const KIND: &str = "blendOptions";
@@ -31,7 +31,7 @@ pub(super) const SPEC: DialogSpec =
     DialogSpec { heading: |_| tl!("Blend Options").into(), body, confirm, preview: true, min_width: 300.0, ..DialogSpec::FORM };
 
 /// Open Blend Options on the selected blend's options (else those new blends start with).
-pub fn open(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp) -> Result<Value, String> {
     let mut fields = app.session.execute("object.blend.info", &json!({})).map_err(|e| e.to_string())?;
     let target = fields["target"].clone();
     let Some(o) = fields.as_object_mut() else { return Err("no blend options".into()) };
@@ -58,7 +58,7 @@ fn params(d: &Dialog) -> Value {
     p
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let unit = app.session.general_unit();
     let mode = d.str("spacing");
     let shown = SPACING.iter().find(|(v, _)| *v == mode).map_or(SPACING[0].1, |(_, l)| l);
@@ -127,26 +127,26 @@ fn orientation_button(ui: &mut egui::Ui, along: bool, selected: bool, tip: &str)
     resp.on_hover_text(tip).clicked()
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     if on_blend(d) { form::commit_preview(app, CMD, params(d)) } else { run_and_close(app, CMD, params(d)) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_doc::NodeKind;
-    use jonzier_doc::live::{BlendOrientation, BlendSpacing};
-    use jonzier_engine::Session;
+    use splinx_doc::NodeKind;
+    use splinx_doc::live::{BlendOrientation, BlendSpacing};
+    use splinx_engine::Session;
 
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn spec(app: &JonzierApp, id: u64) -> jonzier_doc::BlendSpec {
-        match &app.session.doc().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().kind {
+    fn spec(app: &SplinxApp, id: u64) -> splinx_doc::BlendSpec {
+        match &app.session.doc().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().kind {
             NodeKind::Blend { spec, .. } => spec.clone(),
             _ => panic!("not a blend"),
         }
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn opens_on_the_blend_previews_and_keeps_smooth_color() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
         app.run("shape.rectangle", json!({"x": 200, "y": 0, "width": 20, "height": 20})).unwrap();
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn with_nothing_selected_it_sets_what_new_blends_start_with() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("ui.blendOptions", json!({})).unwrap();
         assert_eq!(app.ui.dialog.as_ref().unwrap().str("__target"), "defaults");

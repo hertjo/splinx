@@ -12,14 +12,14 @@
 //! ({png|png8|jpg|webp|gif|svg|pdf: {…}}); `__settings` names the format whose Format Settings
 //! show ("" when closed).
 
-use jonzier_engine::cmd::fileio::{self, ArtboardPick, SCREEN_PRESETS, ScreenSize, pdf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use splinx_engine::cmd::fileio::{self, ArtboardPick, SCREEN_PRESETS, ScreenSize, pdf};
 
 use super::{DialogSpec, form, png_options, svg_options};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, io, widgets};
+use crate::{SplinxApp, io, widgets};
 
 pub(super) const SPEC: DialogSpec = DialogSpec {
     heading: |_| tl!("Export for Screens").into(),
@@ -74,7 +74,7 @@ pub(crate) fn saved_rows(saved: &Map<String, Value>) -> (Vec<Value>, Option<&str
 }
 
 /// Open the dialog on its Assets tab with `checked` assets checked (every asset when `None`).
-pub(crate) fn open_assets(app: &mut JonzierApp, checked: Option<&[u64]>) {
+pub(crate) fn open_assets(app: &mut SplinxApp, checked: Option<&[u64]>) {
     open(app);
     if let Some(d) = app.ui.dialog.as_mut() {
         d.fields.insert("tab".into(), json!("assets"));
@@ -86,7 +86,7 @@ pub(crate) fn open_assets(app: &mut JonzierApp, checked: Option<&[u64]>) {
 
 /// Open the dialog on the settings the active document last exported with (else one PNG row at
 /// 1x, into the Desktop), every asset checked.
-pub fn open(app: &mut JonzierApp) {
+pub fn open(app: &mut SplinxApp) {
     let (n, saved, assets) = app
         .session
         .active()
@@ -137,7 +137,7 @@ pub fn open(app: &mut JonzierApp) {
 /// (without quality and image maps: the rows choose quality, a map is another file), the SVG
 /// Options' first-use ones (without artboards and images: a linked image is another file), or the
 /// default PDF preset.
-fn defaults(app: &JonzierApp, id: &str) -> Map<String, Value> {
+fn defaults(app: &SplinxApp, id: &str) -> Map<String, Value> {
     let mut o = match (id, fileio::format(id)) {
         ("svg", _) => svg_options::first_use(),
         ("pdf", _) => Map::from_iter([("preset".to_string(), json!(pdf::DEFAULT_PRESET))]),
@@ -191,7 +191,7 @@ pub(super) fn range_text(boards: &[bool]) -> String {
 
 /// The `document.exportForScreens` params the dialog describes (the web: no folder, one ZIP for
 /// several files).
-fn params(app: &JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn params(app: &SplinxApp, d: &Dialog) -> Result<Value, String> {
     let n = app.session.active().map_or(0, |st| st.doc.artboards.len());
     let rows = d.fields.get("formats").and_then(Value::as_array).cloned().unwrap_or_default();
     if rows.is_empty() {
@@ -244,7 +244,7 @@ fn params(app: &JonzierApp, d: &Dialog) -> Result<Value, String> {
 }
 
 /// Export; the dialog stays open when the export fails.
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let p = params(app, d)?;
     let r = io::export_for_screens(app, p);
     if r.is_ok() {
@@ -253,7 +253,7 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
     r
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let tab = usize::from(d.str("tab") == "assets");
     if let Some(i) = widgets::tab_bar(ui, &[tl!("Artboards"), tl!("Assets")], tab) {
@@ -296,7 +296,7 @@ fn set_select(d: &mut Dialog, select: &str) {
 }
 
 /// Select (All, Range, Full Document), Include Bleed, and the artboards' thumbnails and checkboxes.
-fn artboards(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn artboards(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let n = app.session.active().map_or(0, |st| st.doc.artboards.len());
     let mut boards: Vec<bool> =
         d.fields.get("boards").and_then(Value::as_array).map(|a| a.iter().map(|b| b.as_bool().unwrap_or(false)).collect()).unwrap_or_default();
@@ -371,13 +371,13 @@ fn artboards(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
 }
 
 /// The checked assets that are still in the document, in panel order.
-fn checked_assets(app: &JonzierApp, d: &Dialog) -> Vec<u64> {
+fn checked_assets(app: &SplinxApp, d: &Dialog) -> Vec<u64> {
     let on: Vec<u64> = d.fields.get("assets").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
     app.session.active().map(|st| st.doc.assets.iter().map(|a| a.id).filter(|id| on.contains(id)).collect()).unwrap_or_default()
 }
 
 /// The Assets tab: each asset's thumbnail and checkbox, Select All and Clear.
-fn assets(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn assets(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let Some(st) = app.session.active() else { return };
     if st.doc.assets.is_empty() {
         ui.add_space(24.0);
@@ -416,7 +416,7 @@ fn assets(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
 
 /// Export to: the folder (typed or picked), Open Location after Export and Create Sub-folders; the
 /// web downloads instead.
-fn destination(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn destination(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     widgets::dim_label(ui, tl!("Export to:"));
     if io::is_web(app) {
         widgets::dim_label(ui, tl!("Your browser downloads the files (several as one .zip)."));
@@ -579,7 +579,7 @@ fn format_settings(ui: &mut egui::Ui, d: &mut Dialog, id: &str) {
 }
 
 /// A small cached rendering of artboard `i` (keyed by document revision).
-fn artboard_thumb(app: &mut JonzierApp, ctx: &egui::Context, i: usize) -> Option<egui::TextureHandle> {
+fn artboard_thumb(app: &mut SplinxApp, ctx: &egui::Context, i: usize) -> Option<egui::TextureHandle> {
     let st = app.session.active()?;
     let key = egui::Id::new(("ab-thumb", i, st.revision));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {

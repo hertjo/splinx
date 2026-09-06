@@ -5,15 +5,15 @@
 //! (Enter or Add turns it into chips; OK keeps it too). OK runs `file.info` with them: one undo
 //! step. On an error the dialog stays open.
 
-use jonzier_doc::CopyrightStatus;
-use jonzier_doc::metadata::MAX_RATING;
 use serde_json::{Value, json};
+use splinx_doc::CopyrightStatus;
+use splinx_doc::metadata::MAX_RATING;
 
 use super::document_setup::{LABEL, choice};
 use super::{DialogSpec, form};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, icons, widgets};
+use crate::{SplinxApp, icons, widgets};
 
 pub(super) const KIND: &str = "fileInfo";
 /// The keyword being typed.
@@ -25,14 +25,14 @@ pub(super) const SPEC: DialogSpec =
     DialogSpec { heading: |_| tl!("File Info").into(), body, confirm, min_width: 500.0, max_width: Some(500.0), ..DialogSpec::FORM };
 
 /// Open File Info on the active document's.
-pub fn open(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp) -> Result<Value, String> {
     let mut fields = app.session.execute("file.info", &json!({})).map_err(|e| e.to_string())?;
     fields[PENDING] = json!("");
     app.ui.dialog = Some(Dialog::new(KIND, fields));
     Ok(Value::Null)
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut d = d.clone();
     // A keyword typed but not added yet is kept.
     add_keywords(&mut d);
@@ -60,7 +60,7 @@ fn add_keywords(d: &mut Dialog) {
     d.fields.insert(PENDING.into(), json!(""));
 }
 
-fn body(_app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(_app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     for (key, label) in [("title", tl!("Document Title:")), ("author", tl!("Author:")), ("authorTitle", tl!("Author Title:"))] {
         widgets::label_row(ui, label, LABEL, |ui| {
@@ -192,12 +192,12 @@ fn chips(ui: &mut egui::Ui, d: &mut Dialog) {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
-    use crate::JonzierApp;
+    use crate::SplinxApp;
 
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         crate::theme::apply(&ctx, Default::default());
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn file_info_draws_and_ok_is_one_undo_step() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         // The menu item and its shortcut open the dialog; agents use ui.fileInfoDialog.
         crate::menus::invoke(&mut app, "file.info", json!({}));
@@ -224,7 +224,7 @@ mod tests {
         assert!(app.ui.dialog.is_none());
         let st = app.session.active().unwrap();
         let m = &st.doc.metadata;
-        assert_eq!((m.author.as_str(), m.rating, m.copyright_status), ("Ada", 4, jonzier_doc::CopyrightStatus::Copyrighted));
+        assert_eq!((m.author.as_str(), m.rating, m.copyright_status), ("Ada", 4, splinx_doc::CopyrightStatus::Copyrighted));
         assert_eq!(m.keywords, ["poster", "print", "blue"], "typed keywords join the chips, each once");
         assert_eq!(st.history.undo.len(), 1);
         // A bad value keeps the dialog open.

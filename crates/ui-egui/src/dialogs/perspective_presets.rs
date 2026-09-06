@@ -9,17 +9,17 @@
 //!
 //! Field: `selected` (a preset's name).
 
-use jonzier_doc::Unit;
-use jonzier_engine::cmd::perspgrid::{PRESET_EXTS, PRESET_FORMAT};
-use jonzier_tools::distort::perspective::GridDefinition;
-use jonzier_tools::distort::perspective::define::{BUILTINS, is_builtin};
 use serde_json::{Value, json};
+use splinx_doc::Unit;
+use splinx_engine::cmd::perspgrid::{PRESET_EXTS, PRESET_FORMAT};
+use splinx_tools::distort::perspective::GridDefinition;
+use splinx_tools::distort::perspective::define::{BUILTINS, is_builtin};
 
 use super::DialogSpec;
 use crate::menus::Item;
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Perspective Grid Presets.
 pub const KIND: &str = "perspectiveGridPresets";
@@ -45,7 +45,7 @@ pub(super) const SPEC: DialogSpec = DialogSpec {
 };
 
 /// Open the presets manager on `selected` (default: the first preset).
-pub fn open(app: &mut JonzierApp, selected: Option<&str>) {
+pub fn open(app: &mut SplinxApp, selected: Option<&str>) {
     app.ui.dialog = Some(Dialog::new(KIND, json!({ "selected": selected.unwrap_or(BUILTINS[0].0) })));
 }
 
@@ -87,7 +87,7 @@ fn details(p: &GridDefinition) -> Vec<(&'static str, String)> {
     rows
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let presets = app.session.perspective_presets();
     let selected = d.str("selected");
@@ -162,7 +162,7 @@ fn select(d: &mut Dialog, name: &str) {
     d.fields.insert("selected".into(), json!(name));
 }
 
-pub(super) fn run(app: &mut JonzierApp, d: &mut Dialog, act: Action, current: &str) -> Result<(), String> {
+pub(super) fn run(app: &mut SplinxApp, d: &mut Dialog, act: Action, current: &str) -> Result<(), String> {
     match act {
         Action::Select(name) => select(d, &name),
         // The editor replaces this dialog; its OK comes back here.
@@ -203,14 +203,14 @@ pub(super) fn run(app: &mut JonzierApp, d: &mut Dialog, act: Action, current: &s
 // ---------- the One/Two/Three Point Perspective menus ----------
 
 /// The saved preset a slot id (`ui.perspectiveUserPreset2.1`) stands for.
-pub fn slot_preset(app: &JonzierApp, id: &str) -> Option<String> {
+pub fn slot_preset(app: &SplinxApp, id: &str) -> Option<String> {
     let (kind, n) = id.strip_prefix(SLOT)?.split_once('.')?;
     let (kind, n): (u8, usize) = (kind.parse().ok()?, n.parse().ok()?);
     app.session.prefs.perspective_presets.iter().filter(|p| p.kind == kind).nth(n.checked_sub(1)?).map(|p| p.name.clone())
 }
 
 /// How many saved presets the slots list (the native menu is rebuilt when this changes).
-pub fn listed_slots(app: &JonzierApp) -> usize {
+pub fn listed_slots(app: &SplinxApp) -> usize {
     (1..=3u8).map(|k| app.session.prefs.perspective_presets.iter().filter(|p| p.kind == k).count().min(SLOTS)).sum()
 }
 

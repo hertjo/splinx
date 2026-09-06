@@ -5,19 +5,19 @@
 //!
 //! Fields: `__action` (the save command it finishes), `__pick` (file name and format
 //! editable), `path`, `format`, and one field per option (agents set them with `ui.dialog.set`).
-//! Native and `.ai` files show their save options (Jonzier Options after Save As): each
+//! Native and `.ai` files show their save options (Splinx Options after Save As): each
 //! artboard to a separate file, with `all` (true: every artboard) or `range`, Include Linked Files,
 //! Embed ICC Profiles, Create PDF-Compatible File and Use Compression.
 
 use std::sync::OnceLock;
 
-use jonzier_engine::cmd::fileio::{self, ArtboardPick, Format, FormatOption, SAVE_FORMATS, SaveMode};
 use serde_json::{Map, Value, json};
+use splinx_engine::cmd::fileio::{self, ArtboardPick, Format, FormatOption, SAVE_FORMATS, SaveMode};
 
 use super::{DialogResult, DialogSpec, form};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, io, widgets};
+use crate::{SplinxApp, io, widgets};
 
 /// Dialog kind.
 pub const KIND: &str = "saveOptions";
@@ -38,7 +38,7 @@ fn heading(d: &Dialog) -> String {
 
 /// `f`'s options with the values a save would use (`file.formatOptions`: as last saved in that
 /// format, else the defaults). Text options start empty rather than null.
-pub(crate) fn option_values(app: &mut JonzierApp, f: &Format) -> Map<String, Value> {
+pub(crate) fn option_values(app: &mut SplinxApp, f: &Format) -> Map<String, Value> {
     let v = app.session.execute("file.formatOptions", &json!({ "format": f.id })).unwrap_or_default();
     f.options
         .iter()
@@ -115,7 +115,7 @@ fn save_labels() -> &'static [&'static str] {
     LABELS.get_or_init(|| SAVE_FORMATS.iter().filter_map(|id| fileio::format(id)).map(|f| f.label).collect())
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let Some(f) = fileio::format(&d.str("format")) else { return false };
     let mut switch = None;
@@ -139,7 +139,7 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 }
 
 /// One option: a checkbox, an artboard menu, a number or a text field.
-fn option_row(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog, o: &FormatOption) {
+fn option_row(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog, o: &FormatOption) {
     let t = Tokens::get(ui.ctx());
     let label = label(o);
     let value = d.fields.get(o.name).cloned().unwrap_or(Value::Null);
@@ -180,7 +180,7 @@ fn option_row(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog, o: &FormatOpt
 }
 
 /// Web Save As: another format brings its own options and file extension.
-fn switch_format(app: &mut JonzierApp, d: &mut Dialog, id: &str) {
+fn switch_format(app: &mut SplinxApp, d: &mut Dialog, id: &str) {
     let (Some(old), Some(new)) = (fileio::format(&d.str("format")), fileio::format(id)) else { return };
     for o in old.options {
         d.fields.remove(o.name);
@@ -199,7 +199,7 @@ fn with_extension(path: &str, f: &Format) -> String {
 }
 
 /// Write the file with the chosen options (blank ones fall back to the format's defaults).
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> DialogResult {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> DialogResult {
     let f = fileio::format(&d.str("format")).ok_or("unknown format")?;
     let path = d.str("path");
     if path.trim().is_empty() {
@@ -233,7 +233,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::{FilePick, Services, theme};
@@ -241,7 +241,7 @@ mod tests {
     type Written = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
 
     /// A desktop app whose save panel answers `picked` and records what it was shown.
-    fn desktop(picked: &'static str) -> (JonzierApp, Written, Rc<RefCell<Vec<FilePick>>>) {
+    fn desktop(picked: &'static str) -> (SplinxApp, Written, Rc<RefCell<Vec<FilePick>>>) {
         let (written, picks) = (Written::default(), Rc::new(RefCell::new(vec![])));
         let (w, p) = (written.clone(), picks.clone());
         let services = Services {
@@ -259,7 +259,7 @@ mod tests {
     }
 
     /// A browser app: saves are downloads.
-    fn web() -> (JonzierApp, Written) {
+    fn web() -> (SplinxApp, Written) {
         let written = Written::default();
         let w = written.clone();
         let services = Services {
@@ -269,15 +269,15 @@ mod tests {
         (with_art(services), written)
     }
 
-    fn with_art(services: Services) -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), services);
+    fn with_art(services: Services) -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), services);
         app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
         app
     }
 
     /// One headless frame of the dialog layer; `enter` presses OK.
-    fn frame(app: &mut JonzierApp, enter: bool) {
+    fn frame(app: &mut SplinxApp, enter: bool) {
         let ctx = egui::Context::default();
         theme::install_fonts(&ctx);
         let events = if enter {
@@ -289,7 +289,7 @@ mod tests {
         out.textures_delta.clear();
     }
 
-    fn dialog(app: &JonzierApp) -> &Dialog {
+    fn dialog(app: &SplinxApp) -> &Dialog {
         app.ui.dialog.as_ref().expect("a dialog is open")
     }
 
@@ -301,8 +301,8 @@ mod tests {
         // The save panel offers every save format, the document's own first.
         let pick = &picks.borrow()[0];
         let labels: Vec<&str> = pick.filters.iter().map(|f| f.0).collect();
-        assert_eq!(labels, ["Jonziér", "Jonziér Template", "PDF", "SVG", "SVG Compressed", "PDF-compatible .ai"]);
-        assert_eq!(pick.name, "Untitled-1.jonzier");
+        assert_eq!(labels, ["Splinx", "Splinx Template", "PDF", "SVG", "SVG Compressed", "PDF-compatible .ai"]);
+        assert_eq!(pick.name, "Untitled-1.splinx");
         let d = dialog(&app);
         assert_eq!((d.kind.as_str(), d.str("path").as_str(), d.str("mode").as_str()), ("svgOptions", "art.svg", "save"));
         assert!(written.borrow().is_empty(), "nothing is written before OK");
@@ -329,18 +329,18 @@ mod tests {
 
     #[test]
     fn save_a_copy_and_template_suggest_their_names() {
-        let (mut app, written, picks) = desktop("copy.jonzier");
+        let (mut app, written, picks) = desktop("copy.splinx");
         app.session.prefs.templates_folder = "/templates".into();
         app.run("file.saveCopy", json!({})).unwrap();
-        assert_eq!(picks.borrow()[0].name, "Untitled-1 copy.jonzier");
+        assert_eq!(picks.borrow()[0].name, "Untitled-1 copy.splinx");
         assert!(app.ui.dialog.is_none(), "the native format has no options");
-        assert!(jonzier_format::sniff(&written.borrow()[0].1));
+        assert!(splinx_format::sniff(&written.borrow()[0].1));
         assert!(app.session.active().unwrap().path.is_none() && app.session.active().unwrap().is_dirty());
         app.run("file.saveAsTemplate", json!({})).unwrap();
         let pick = &picks.borrow()[1];
         assert_eq!((pick.name.as_str(), pick.folder.as_deref()), ("Untitled-1 template.jztemplate", Some("/templates")));
-        assert_eq!(pick.filters, [("Jonziér Template", &["jztemplate"][..])]);
-        assert_eq!(written.borrow()[1].0, "copy.jonzier", "the picked name is kept");
+        assert_eq!(pick.filters, [("Splinx Template", &["jztemplate"][..])]);
+        assert_eq!(written.borrow()[1].0, "copy.splinx", "the picked name is kept");
     }
 
     #[test]
@@ -348,7 +348,7 @@ mod tests {
         let (mut app, written) = web();
         app.run("file.saveAs", json!({})).unwrap();
         let d = dialog(&app);
-        assert_eq!((heading(d).as_str(), d.str("path").as_str(), d.str("format").as_str()), ("Save As", "Untitled-1.jonzier", "jonzier"));
+        assert_eq!((heading(d).as_str(), d.str("path").as_str(), d.str("format").as_str()), ("Save As", "Untitled-1.splinx", "splinx"));
         frame(&mut app, false);
         let mut d = app.ui.dialog.take().unwrap();
         switch_format(&mut app, &mut d, "pdf");

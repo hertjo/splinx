@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::{DialogSpec, run_and_close};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::state::Dialog;
 
 pub(super) const SPEC: DialogSpec = DialogSpec { heading: |d| title(&d.kind).into(), confirm, ..DialogSpec::FORM };
@@ -17,7 +17,7 @@ fn title(kind: &str) -> &'static str {
     }
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let (id, params) = match d.kind.as_str() {
         "average" => ("path.average", json!({"axis": d.str("axis")})),
         "offsetPath" => {

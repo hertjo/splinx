@@ -7,13 +7,13 @@
 //! widths, points), `linked`, `adjustAdjoining`; Delete sets `discard: true` and confirms.
 
 use egui::vec2;
-use jonzier_engine::doc::NodeId;
 use serde_json::{Value, json};
+use splinx_engine::doc::NodeId;
 
 use super::swatch_options::{grid, label};
 use super::{DialogSpec, run_and_close};
 use crate::state::Dialog;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Width Point Edit.
 pub const KIND: &str = "widthPoint";
@@ -22,7 +22,7 @@ pub(super) const SPEC: DialogSpec =
     DialogSpec { heading: |_| tl!("Width Point Edit").into(), body, confirm, discard: Some("Delete"), min_width: 300.0, ..DialogSpec::FORM };
 
 /// Width point `index` of `id`: its place and side widths (points).
-fn point(app: &JonzierApp, id: u64, index: usize) -> Option<(f64, f64, f64)> {
+fn point(app: &SplinxApp, id: u64, index: usize) -> Option<(f64, f64, f64)> {
     let st = app.session.active()?.doc.node(NodeId(id))?.appearance.stroke()?;
     let half = st.width / 2.0;
     st.profile.as_ref()?.points.get(index).map(|&(t, l, r)| (t, l * half, r * half))
@@ -30,7 +30,7 @@ fn point(app: &JonzierApp, id: u64, index: usize) -> Option<(f64, f64, f64)> {
 
 /// Open Width Point Edit on width point `index` of path `id` (`{id, index}`), filled in with its
 /// widths.
-pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let (id, index) = (p.get("id").and_then(Value::as_u64), p.get("index").and_then(Value::as_u64));
     let (Some(id), Some(index)) = (id, index) else { return Err("give the path `id` and the width point `index`".into()) };
     let (t, l, r) = point(app, id, index as usize).ok_or("no such width point")?;
@@ -39,7 +39,7 @@ pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let unit = app.session.stroke_unit();
     let (s1, s2, linked) = (d.f64("side1", 0.0), d.f64("side2", 0.0), d.bool("linked"));
     let mut sides = None;
@@ -83,7 +83,7 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     false
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let (id, index) = (d.fields.get("id").cloned().unwrap_or_default(), d.fields.get("index").cloned().unwrap_or_default());
     if d.bool("discard") {
         return run_and_close(app, "stroke.widthPoint.remove", json!({"id": id, "index": index}));
@@ -96,12 +96,12 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
-    use jonzier_tools::{PointerEvent, PointerKind};
+    use splinx_engine::Session;
+    use splinx_tools::{PointerEvent, PointerKind};
 
     /// A 10 pt line from (100, 150) to (300, 150) with a 4 + 4 pt width point in the middle.
-    fn app() -> (JonzierApp, u64) {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> (SplinxApp, u64) {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         let id = app.run("shape.line", json!({"x1": 100, "y1": 150, "x2": 300, "y2": 150})).unwrap()["id"].as_u64().unwrap();
         app.run("stroke.set", json!({"ids": [id], "weight": 10})).unwrap();
@@ -109,13 +109,13 @@ mod tests {
         (app, id)
     }
 
-    fn points(app: &JonzierApp, id: u64) -> Vec<(f64, f64, f64)> {
+    fn points(app: &SplinxApp, id: u64) -> Vec<(f64, f64, f64)> {
         let st = app.session.active().unwrap().doc.node(NodeId(id)).unwrap().appearance.stroke().unwrap().clone();
         let round = |v: f64| (v * 1e9).round() / 1e9;
         st.profile.map(|p| p.points.into_iter().map(|(t, l, r)| (round(t), round(l), round(r))).collect()).unwrap_or_default()
     }
 
-    fn frame(app: &mut JonzierApp) -> Vec<String> {
+    fn frame(app: &mut SplinxApp) -> Vec<String> {
         fn texts(s: &egui::Shape, out: &mut Vec<String>) {
             match s {
                 egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
