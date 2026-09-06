@@ -1,10 +1,10 @@
-//! Pathfinder panel: Shape Modes (+ Expand) and Pathfinders, with icons drawn for Jonzier.
+//! Pathfinder panel: Shape Modes (+ Expand) and Pathfinders, with icons drawn for Splinx.
 
 use egui::Ui;
 use serde_json::json;
 
 use super::{pstate, selection_len, set_pstate};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::widgets::{self, menu_item};
 
 pub const SHAPE_MODES: [(&str, &str, &str); 4] = [
@@ -23,13 +23,13 @@ pub const PATHFINDERS: [(&str, &str, &str); 6] = [
     ("jz-pf-minus-back", "Minus Back", "minusBack"),
 ];
 
-fn run(app: &mut JonzierApp, ui: &Ui, op: &str, label: &str) {
+fn run(app: &mut SplinxApp, ui: &Ui, op: &str, label: &str) {
     if app.run(&format!("object.pathfinder.{op}"), json!({})).is_ok() {
         set_pstate(ui.ctx(), "pf-last", Some((op.to_string(), label.to_string())));
     }
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let n = selection_len(app);
     let t = crate::theme::Tokens::get(ui.ctx());
     widgets::subheader(ui, tl!("Shape Modes:"));
@@ -60,7 +60,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     });
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     menu_item(ui, tl!("Trap…"), false, false);
     let last: Option<(String, String)> = pstate(ui.ctx(), "pf-last");
     let label =

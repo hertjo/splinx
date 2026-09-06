@@ -5,13 +5,13 @@
 //! being made is panel state.
 
 use egui::{Rect, Sense, Ui, vec2};
-use jonzier_color::Color;
-use jonzier_color::harmony::{Harmony, THEME_SIZE, move_on_wheel};
-use jonzier_engine::cmd::colortheme::ColorTheme;
 use serde_json::{Value, json};
+use splinx_color::Color;
+use splinx_color::harmony::{Harmony, THEME_SIZE, move_on_wheel};
+use splinx_engine::cmd::colortheme::ColorTheme;
 
 use super::{active_paint, c32, color_json, empty_state, pstate, set_pstate};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::theme::{self, Tokens};
 use crate::widgets::{self, menu_item};
 
@@ -77,7 +77,7 @@ fn colors_json(colors: &[Color]) -> Vec<Value> {
 }
 
 /// The theme being made: from the current colour when the panel first shows.
-fn draft(app: &JonzierApp, ctx: &egui::Context) -> Draft {
+fn draft(app: &SplinxApp, ctx: &egui::Context) -> Draft {
     if let Some(d) = pstate::<Option<Draft>>(ctx, "ct-draft") {
         return d;
     }
@@ -91,7 +91,7 @@ fn set_draft(ctx: &egui::Context, d: Draft) {
 }
 
 /// The saved theme picked on the My Themes tab.
-fn picked(app: &JonzierApp, ctx: &egui::Context) -> Option<String> {
+fn picked(app: &SplinxApp, ctx: &egui::Context) -> Option<String> {
     pstate::<Option<String>>(ctx, "ct-picked").filter(|n| app.session.prefs.color_themes.iter().any(|t| t.name == *n))
 }
 
@@ -101,7 +101,7 @@ fn tab(ctx: &egui::Context) -> usize {
 }
 
 /// Save the theme being made (overwriting the theme it edits); it then edits the saved theme.
-fn save(app: &mut JonzierApp, ctx: &egui::Context) {
+fn save(app: &mut SplinxApp, ctx: &egui::Context) {
     let mut d = draft(app, ctx);
     if let Ok(r) = app.run("colorTheme.save", d.save_params()) {
         let name = r["name"].as_str().unwrap_or_default().to_string();
@@ -120,13 +120,13 @@ fn edit(ctx: &egui::Context, t: &ColorTheme) {
 }
 
 /// Add the theme being made to Swatches as a colour group (one undo step).
-fn add_draft_to_swatches(app: &mut JonzierApp, ctx: &egui::Context) {
+fn add_draft_to_swatches(app: &mut SplinxApp, ctx: &egui::Context) {
     let d = draft(app, ctx);
     let name = if d.name.trim().is_empty() { "Color Theme" } else { d.name.trim() };
     app.run("swatch.newGroup", json!({ "name": name, "colors": colors_json(&d.colors) })).ok();
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
         let cur = tab(&ctx);
@@ -141,7 +141,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     if tab(&ctx) == 1 { my_themes(app, ui) } else { create(app, ui) }
 }
 
-fn create(app: &mut JonzierApp, ui: &mut Ui) {
+fn create(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let ctx = ui.ctx().clone();
     let mut d = draft(app, &ctx);
@@ -233,7 +233,7 @@ enum Action {
     Edit(String),
 }
 
-fn my_themes(app: &mut JonzierApp, ui: &mut Ui) {
+fn my_themes(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let ctx = ui.ctx().clone();
     let pick = picked(app, &ctx);
@@ -298,14 +298,14 @@ fn my_themes(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// Edit saved theme `name` on the Create tab.
-fn edit_saved(app: &JonzierApp, ctx: &egui::Context, name: &str) {
+fn edit_saved(app: &SplinxApp, ctx: &egui::Context, name: &str) {
     if let Some(th) = app.session.prefs.color_themes.iter().find(|t| t.name == name) {
         edit(ctx, th);
     }
 }
 
 /// Delete saved theme `name`; the theme being made no longer edits it.
-fn delete(app: &mut JonzierApp, ctx: &egui::Context, name: &str) {
+fn delete(app: &mut SplinxApp, ctx: &egui::Context, name: &str) {
     if app.run("colorTheme.delete", json!({ "name": name })).is_ok() {
         let mut d = draft(app, ctx);
         if d.editing.as_deref() == Some(name) {
@@ -315,7 +315,7 @@ fn delete(app: &mut JonzierApp, ctx: &egui::Context, name: &str) {
     }
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let doc = app.session.active().is_some();
     if tab(&ctx) == 1 {
@@ -348,15 +348,15 @@ pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         app
     }
 
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context) {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context) {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             show(app, ui);
             menu(app, ui);
@@ -364,7 +364,7 @@ mod tests {
         out.textures_delta.clear();
     }
 
-    fn themes(app: &JonzierApp) -> &[ColorTheme] {
+    fn themes(app: &SplinxApp) -> &[ColorTheme] {
         &app.session.prefs.color_themes
     }
 

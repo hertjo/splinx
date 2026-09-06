@@ -43,26 +43,26 @@ pub mod transform;
 pub mod transparency;
 
 use egui::{Rect, Sense, Ui, vec2};
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Node, StrokeLayer};
-use jonzier_engine::inspect::StrokeMixed;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Node, StrokeLayer};
+use splinx_engine::inspect::StrokeMixed;
 
 use crate::theme::Tokens;
 use crate::widgets::{Live, dim_label};
-use crate::{JonzierApp, icons};
+use crate::{SplinxApp, icons};
 
 /// The first selected node (cloned), if any.
-pub fn first_selected(app: &JonzierApp) -> Option<Node> {
+pub fn first_selected(app: &SplinxApp) -> Option<Node> {
     first_node(app).cloned()
 }
 
 /// Number of selected objects.
-pub(crate) fn selection_len(app: &JonzierApp) -> usize {
+pub(crate) fn selection_len(app: &SplinxApp) -> usize {
     app.session.active().map(|d| d.selection.len()).unwrap_or(0)
 }
 
-pub fn show_icon_panel(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
+pub fn show_icon_panel(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
     match id {
         "swatches" => swatches::show(app, ui),
         "color" => color::show(app, ui),
@@ -107,7 +107,7 @@ pub fn show_icon_panel(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
 }
 
 /// Items of a panel's (≡) menu. Unimplemented Illustrator items are listed disabled.
-pub fn panel_menu_items(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
+pub fn panel_menu_items(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
     match id {
         "swatches" => swatches::menu(app, ui),
         "color" => color::menu(app, ui),
@@ -153,7 +153,7 @@ pub fn panel_menu_items(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
 }
 
 /// The ≡ panel-menu button drawn into `rect` (the right end of a panel's title/tab strip).
-pub fn panel_menu(app: &mut JonzierApp, ui: &mut Ui, id: &str, rect: Rect) {
+pub fn panel_menu(app: &mut SplinxApp, ui: &mut Ui, id: &str, rect: Rect) {
     let t = Tokens::get(ui.ctx());
     let resp = ui.interact(rect, ui.id().with(("panel-menu", id)), Sense::click());
     icons::paint(ui, "menu", rect.shrink(1.0), if resp.hovered() { t.text_strong } else { t.text_dim });
@@ -166,7 +166,7 @@ pub fn panel_menu(app: &mut JonzierApp, ui: &mut Ui, id: &str, rect: Rect) {
     });
 }
 
-pub fn libraries(_app: &mut JonzierApp, ui: &mut Ui) {
+pub fn libraries(_app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     ui.add_space(20.0);
     ui.vertical_centered(|ui| {
@@ -183,12 +183,12 @@ pub fn libraries(_app: &mut JonzierApp, ui: &mut Ui) {
 // ---------- shared helpers ----------
 
 /// The paint command of the active proxy (Fill or Stroke), or of the inactive one.
-pub(crate) fn proxy_cmd(app: &JonzierApp, inactive: bool) -> &'static str {
+pub(crate) fn proxy_cmd(app: &SplinxApp, inactive: bool) -> &'static str {
     if app.session.fill_active != inactive { "paint.setFill" } else { "paint.setStroke" }
 }
 
 /// The first selected node, borrowed (for per-frame reads that need no copy of it).
-fn first_node(app: &JonzierApp) -> Option<&Node> {
+fn first_node(app: &SplinxApp) -> Option<&Node> {
     let st = app.session.active()?;
     st.selection.objects.first().and_then(|id| st.doc.node(*id))
 }
@@ -200,22 +200,22 @@ pub(crate) fn alt_held(ui: &Ui) -> bool {
 
 /// Apply a clicked colour, swatch or None (`params`: `{color}`, `{swatch}` or `{none}`) to the
 /// active proxy, or with Alt held to the inactive one, which stays behind.
-pub(crate) fn apply_click(app: &mut JonzierApp, ui: &Ui, mut params: Value) {
+pub(crate) fn apply_click(app: &mut SplinxApp, ui: &Ui, mut params: Value) {
     let alt = alt_held(ui);
     params["focus"] = json!(!alt);
     app.run(proxy_cmd(app, alt), params).ok();
 }
 
-/// Fill and stroke as the proxies show them ([`jonzier_engine::Session::proxy_paints`]: the
+/// Fill and stroke as the proxies show them ([`splinx_engine::Session::proxy_paints`]: the
 /// Appearance panel's active item for the proxy of its kind, else the first selected object's, a
 /// group's first painted object's, else the defaults for new art).
-pub(crate) fn current_paints(app: &JonzierApp) -> (Paint, Paint) {
+pub(crate) fn current_paints(app: &SplinxApp) -> (Paint, Paint) {
     app.session.proxy_paints()
 }
 
 /// Whether the selected objects' fills and strokes differ (the proxies show "?"), cached per
 /// document revision and Appearance panel item.
-pub(crate) fn mixed_paints(app: &JonzierApp, ctx: &egui::Context) -> (bool, bool) {
+pub(crate) fn mixed_paints(app: &SplinxApp, ctx: &egui::Context) -> (bool, bool) {
     let Some(st) = app.session.active() else { return (false, false) };
     let key = (st.uid, st.revision, app.session.appearance_item());
     match pstate::<Option<((u64, u64, Option<usize>), (bool, bool))>>(ctx, "proxy-mixed") {
@@ -229,8 +229,8 @@ pub(crate) fn mixed_paints(app: &JonzierApp, ctx: &egui::Context) -> (bool, bool
 }
 
 /// The stroke the Stroke panel, Control bar and Properties show: while the Type tool edits text,
-/// the selected characters' stroke, else [`jonzier_engine::Session::shown_stroke`].
-pub(crate) fn current_stroke(app: &JonzierApp) -> Option<StrokeLayer> {
+/// the selected characters' stroke, else [`splinx_engine::Session::shown_stroke`].
+pub(crate) fn current_stroke(app: &SplinxApp) -> Option<StrokeLayer> {
     if character::text_editing(app).is_some() {
         return character::text_style(app).map(|(c, _)| c.stroke_layer());
     }
@@ -238,9 +238,9 @@ pub(crate) fn current_stroke(app: &JonzierApp) -> Option<StrokeLayer> {
 }
 
 /// Which Stroke panel values the selection doesn't share and whether Align Stroke applies
-/// ([`jonzier_engine::DocState::stroke_mixed`]), cached per document revision. While the Type
+/// ([`splinx_engine::DocState::stroke_mixed`]), cached per document revision. While the Type
 /// tool edits text, the selected characters' stroke shows as it is.
-pub(crate) fn stroke_mixed(app: &JonzierApp, ctx: &egui::Context) -> StrokeMixed {
+pub(crate) fn stroke_mixed(app: &SplinxApp, ctx: &egui::Context) -> StrokeMixed {
     let Some(st) = app.session.active().filter(|_| character::text_editing(app).is_none()) else { return StrokeMixed::default() };
     let key = (st.uid, st.revision);
     match pstate::<Option<((u64, u64), StrokeMixed)>>(ctx, "stroke-mixed") {
@@ -255,7 +255,7 @@ pub(crate) fn stroke_mixed(app: &JonzierApp, ctx: &egui::Context) -> StrokeMixed
 
 /// Opacity and blend mode as the Transparency panel and Control bar show them: the Appearance
 /// panel's active item's, else the first selected object's.
-pub(crate) fn current_transparency(app: &JonzierApp) -> Option<(f32, BlendMode)> {
+pub(crate) fn current_transparency(app: &SplinxApp) -> Option<(f32, BlendMode)> {
     let n = first_node(app)?;
     Some(match app.session.appearance_item().and_then(|i| n.appearance.items.get(i)) {
         Some(it) => (it.opacity(), it.blend()),
@@ -264,19 +264,19 @@ pub(crate) fn current_transparency(app: &JonzierApp) -> Option<(f32, BlendMode)>
 }
 
 /// Is the active proxy "?" (the selected objects' paints differ)?
-pub(crate) fn active_mixed(app: &JonzierApp, ctx: &egui::Context) -> bool {
+pub(crate) fn active_mixed(app: &SplinxApp, ctx: &egui::Context) -> bool {
     let (f, s) = mixed_paints(app, ctx);
     if app.session.fill_active { f } else { s }
 }
 
 /// The paint behind the active proxy.
-pub(crate) fn active_paint(app: &JonzierApp) -> Paint {
+pub(crate) fn active_paint(app: &SplinxApp) -> Paint {
     let (f, s) = current_paints(app);
     if app.session.fill_active { f } else { s }
 }
 
 /// Draw the Fill/Stroke proxy and handle its clicks through commands.
-pub(crate) fn proxy(app: &mut JonzierApp, ui: &mut Ui, size: f32) {
+pub(crate) fn proxy(app: &mut SplinxApp, ui: &mut Ui, size: f32) {
     let (f, s) = current_paints(app);
     let mixed = mixed_paints(app, ui.ctx());
     let c = crate::widgets::fill_stroke_proxy(ui, &f, &s, mixed, app.session.fill_active, size);
@@ -298,7 +298,7 @@ pub(crate) fn proxy(app: &mut JonzierApp, ui: &mut Ui, size: f32) {
 /// `chevron` after it): the proxy's paint, "?" when the selected objects' paints differ. A click
 /// brings that proxy forward and opens a popover with the Swatches panel; Shift-click (or the
 /// popover's toggle) shows the Color panel's mixer instead.
-pub(crate) fn paint_chip(app: &mut JonzierApp, ui: &mut Ui, stroke: bool, size: f32, chevron: bool) {
+pub(crate) fn paint_chip(app: &mut SplinxApp, ui: &mut Ui, stroke: bool, size: f32, chevron: bool) {
     let (fill, stroke_paint) = current_paints(app);
     let mixed = mixed_paints(app, ui.ctx());
     let (paint, mixed) = if stroke { (stroke_paint, mixed.1) } else { (fill, mixed.0) };
@@ -326,7 +326,7 @@ const POPOVER_WIDTH: f32 = 248.0;
 const MIXER: &str = "paint-popover-mixer";
 
 /// The body of a Fill/Stroke chip popover: a Swatches / Color mixer toggle above that panel's body.
-fn paint_popover(app: &mut JonzierApp, ui: &mut Ui) {
+fn paint_popover(app: &mut SplinxApp, ui: &mut Ui) {
     ui.set_width(POPOVER_WIDTH);
     let mixer: bool = pstate(ui.ctx(), MIXER);
     ui.horizontal(|ui| {
@@ -346,7 +346,7 @@ fn paint_popover(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// Run `cmd` live: while dragging, preview on top of an interaction snapshot; on release, commit
 /// it as one undo step. Falls back to a plain run when no document is open.
-pub(crate) fn live_run(app: &mut JonzierApp, label: &str, cmd: &str, params: Value, phase: Live) {
+pub(crate) fn live_run(app: &mut SplinxApp, label: &str, cmd: &str, params: Value, phase: Live) {
     match phase {
         Live::Idle => {}
         Live::Dragging | Live::Released => {
@@ -380,7 +380,7 @@ pub(crate) fn label_or_name(s: &str, built_in: bool) -> &str {
 
 /// "Recent Colors" header + a row of chips (the Session's recent colours, which every paint
 /// command feeds); clicking one applies it to the active proxy (Alt: the inactive one).
-pub(crate) fn recent_colors_row(app: &mut JonzierApp, ui: &mut Ui) {
+pub(crate) fn recent_colors_row(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     crate::widgets::subheader(ui, "Recent Colors");
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
@@ -403,7 +403,7 @@ pub(crate) fn recent_colors_row(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// A colour as command JSON, keeping its model.
-pub(crate) use jonzier_tools::params::color_json;
+pub(crate) use splinx_tools::params::color_json;
 
 /// Paint as command params (`{color}`, `{swatch, tint?}`, `{none}`, `{gradient}` (lossless) or
 /// `{pattern}`).
@@ -413,7 +413,7 @@ pub(crate) fn paint_params(p: &Paint) -> Value {
         Paint::Solid { swatch: Some(n), tint, .. } if *tint < 1.0 => json!({"swatch": n, "tint": tint * 100.0}),
         Paint::Solid { swatch: Some(n), .. } => json!({"swatch": n}),
         Paint::Solid { color, .. } => json!({"color": color_json(color)}),
-        Paint::Gradient(g) => json!({"gradient": jonzier_tools::params::gradient_params(g)}),
+        Paint::Gradient(g) => json!({"gradient": splinx_tools::params::gradient_params(g)}),
         Paint::Pattern { pattern, .. } => json!({"pattern": pattern}),
     }
 }
@@ -446,11 +446,11 @@ mod tests {
         assert_eq!(paint_params(&Paint::None), json!({"none": true}));
         let p = paint_params(&Paint::solid(Color::cmyk(0.1, 0.2, 0.3, 0.4)));
         assert!((p["color"]["k"].as_f64().unwrap() - 0.4).abs() < 1e-6);
-        let g = Paint::Gradient(Box::new(jonzier_color::GradientPaint::new(Default::default())));
+        let g = Paint::Gradient(Box::new(splinx_color::GradientPaint::new(Default::default())));
         let p = paint_params(&g);
         assert_eq!(p["gradient"]["kind"], "linear");
         assert_eq!(p["gradient"]["stops"].as_array().unwrap().len(), 2);
-        assert_eq!(paint_params(&jonzier_doc::pattern::pattern_paint("Dots")), json!({"pattern": "Dots"}));
+        assert_eq!(paint_params(&splinx_doc::pattern::pattern_paint("Dots")), json!({"pattern": "Dots"}));
         assert_eq!(p["gradient"]["stops"][0]["midpoint"], json!(0.5));
         let tint = Paint::Solid { color: Color::gray(0.5), swatch: Some("Ink".into()), tint: 0.5 };
         assert_eq!(paint_params(&tint), json!({"swatch": "Ink", "tint": 50.0}), "a tint keeps its percentage");
