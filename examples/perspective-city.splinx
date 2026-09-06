@@ -1,7 +1,7 @@
 {
-  "format": "jonzier",
+  "format": "splinx",
   "version": 3,
-  "generator": "Jonzier 0.4.0",
+  "generator": "Splinx 0.4.0",
   "document": {
     "version": 1,
     "title": "perspective-city",
