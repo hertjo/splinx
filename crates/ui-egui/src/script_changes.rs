@@ -24,11 +24,11 @@
 use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, Shape, Stroke, vec2};
-use jonzier_doc::{Document, Node};
-use jonzier_geom::{BezPath, Rect, Shape as _};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node};
+use splinx_geom::{BezPath, Rect, Shape as _};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::canvas::Xf;
 use crate::script_diff;
 use crate::theme::{self, Tokens};
@@ -70,7 +70,7 @@ pub struct Mark {
 
 /// What the last run changed in one document.
 pub struct RunChanges {
-    /// The document ([`jonzier_engine::DocState::uid`]) and its name.
+    /// The document ([`splinx_engine::DocState::uid`]) and its name.
     pub uid: u64,
     pub name: String,
     pub unchanged: usize,
@@ -144,7 +144,7 @@ impl Changes {
 }
 
 /// Before a control request runs: while a script runs, the active document's first snapshot.
-pub fn before_request(app: &mut JonzierApp) {
+pub fn before_request(app: &mut SplinxApp) {
     if !app.script.running() {
         return;
     }
@@ -157,7 +157,7 @@ pub fn before_request(app: &mut JonzierApp) {
 }
 
 /// The run ended: compare the documents it changed with their snapshots.
-pub fn run_ended(app: &mut JonzierApp) {
+pub fn run_ended(app: &mut SplinxApp) {
     let snapshots = std::mem::take(&mut app.script.changes.snapshots);
     let active = app.session.active().map(|s| s.uid);
     let mut pick: Option<(Snapshot, Vec<Arc<Node>>, String)> = None;
@@ -283,7 +283,7 @@ pub fn color(t: &Tokens, kind: MarkKind) -> Color32 {
 }
 
 /// Draw the last run's changes over the art of the active document (and, comparing, a badge).
-pub fn paint(app: &JonzierApp, ui: &egui::Ui, p: &egui::Painter, xf: &Xf) {
+pub fn paint(app: &SplinxApp, ui: &egui::Ui, p: &egui::Painter, xf: &Xf) {
     let c = &app.script.changes;
     let Some(r) = c.result.as_ref() else { return };
     let Some(st) = app.session.active() else { return };
@@ -403,7 +403,7 @@ fn badge(p: &egui::Painter, t: &Tokens, text: &str) {
 }
 
 /// `script.showChanges` and `script.compare`; `None` for other ids.
-pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let on = match p.get("on") {
         None | Some(Value::Null) => None,
         Some(Value::Bool(b)) => Some(*b),
@@ -429,7 +429,7 @@ pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value
 }
 
 /// `script.status`'s `changes`.
-pub fn status(app: &JonzierApp) -> Value {
+pub fn status(app: &SplinxApp) -> Value {
     let c = &app.script.changes;
     c.result.as_ref().map_or(Value::Null, |r| {
         json!({
@@ -451,8 +451,8 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use egui::{Pos2, vec2};
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::control::ControlRequest;
@@ -461,7 +461,7 @@ mod tests {
     type EventSender = Arc<Mutex<Option<Sender<ScriptEvent>>>>;
 
     /// An app with a figure document and a script runner the test drives.
-    fn app() -> (JonzierApp, EventSender) {
+    fn app() -> (SplinxApp, EventSender) {
         let sender: EventSender = Arc::new(Mutex::new(None));
         let s = sender.clone();
         let services = Services {
@@ -476,13 +476,13 @@ mod tests {
             })),
             ..Default::default()
         };
-        let mut app = JonzierApp::new(Session::new(), services);
+        let mut app = SplinxApp::new(Session::new(), services);
         app.run("file.new", json!({"name": "fig", "width": 300, "height": 200})).unwrap();
         (app, sender)
     }
 
     /// A control request from the script.
-    fn ex(app: &mut JonzierApp, command: &str, params: Value) {
+    fn ex(app: &mut SplinxApp, command: &str, params: Value) {
         let (req, _rx) = ControlRequest::new("engine.execute", json!({"command": command, "params": params}));
         let ctx = egui::Context::default();
         let _ = crate::control::handle(app, &ctx, &req);
@@ -493,7 +493,7 @@ mod tests {
     }
 
     /// One run the way live mode draws: everything deleted, then `shapes` drawn.
-    fn live_run(app: &mut JonzierApp, sender: &EventSender, shapes: &[Value]) {
+    fn live_run(app: &mut SplinxApp, sender: &EventSender, shapes: &[Value]) {
         app.run("script.run", json!({})).unwrap();
         ex(app, "document.list", json!({}));
         ex(app, "select.all", json!({}));
@@ -576,7 +576,7 @@ mod tests {
     }
 
     /// Lines the canvas drew in the highlight colours, and the texts.
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context) -> (usize, Vec<String>) {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context) -> (usize, Vec<String>) {
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
         let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
         out.textures_delta.clear();
@@ -658,10 +658,10 @@ mod tests {
                         f64::from(k % 100) * 3.0 + dx + 1.0,
                         f64::from(k / 100) * 3.0 + 1.0,
                     );
-                    Arc::new(Node::path(jonzier_doc::NodeId(k as u64 + 10), jonzier_geom::shapes::rectangle(r), Default::default()))
+                    Arc::new(Node::path(splinx_doc::NodeId(k as u64 + 10), splinx_geom::shapes::rectangle(r), Default::default()))
                 })
                 .collect();
-            let mut l = Node::layer(jonzier_doc::NodeId(1), "Layer 1", jonzier_doc::LayerColor::Preset(0));
+            let mut l = Node::layer(splinx_doc::NodeId(1), "Layer 1", splinx_doc::LayerColor::Preset(0));
             if let Some(c) = l.children_mut() {
                 *c = kids;
             }

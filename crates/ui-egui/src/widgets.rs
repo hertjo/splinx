@@ -1,8 +1,8 @@
 //! Shared widgets in Illustrator's panel style. Colours come from theme tokens.
 
 use egui::{Color32, CornerRadius, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::Unit;
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::Unit;
 
 use crate::icons;
 use crate::theme::{self, Tokens};
@@ -258,7 +258,7 @@ pub fn mixed_field(
         // The suffix (and %, °) may follow any operand: `45*2°`, `50% / 2`.
         let suffix = suffix.trim();
         let bare = if suffix.is_empty() { buf.clone() } else { buf.replace(suffix, "") };
-        jonzier_doc::parse_number(&bare.replace(['%', '°'], ""))
+        splinx_doc::parse_number(&bare.replace(['%', '°'], ""))
     } else {
         None
     }
@@ -288,9 +288,9 @@ pub fn paint_chip(ui: &Ui, rect: Rect, paint: &Paint) {
 }
 
 /// Draw a gradient preview into `rect` (linear left to right; radial from the centre).
-pub fn gradient_chip(ui: &Ui, rect: Rect, gradient: &jonzier_color::Gradient) {
+pub fn gradient_chip(ui: &Ui, rect: Rect, gradient: &splinx_color::Gradient) {
     let p = ui.painter();
-    let radial = gradient.kind == jonzier_color::GradientKind::Radial;
+    let radial = gradient.kind == splinx_color::GradientKind::Radial;
     if radial {
         // Outer colour fills the corners beyond the largest circle.
         let (c, _) = gradient.sample(1.0);
@@ -522,7 +522,7 @@ pub fn font_dropdown(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, cu
         }
         let query = search_field(ui, field, "Search").to_lowercase();
         let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let families = jonzier_text::FontDb::global().menu_family_list();
+        let families = splinx_text::FontDb::global().menu_family_list();
         let (mut chosen, mut first) = (None, None);
         // The search field stays put over the list as it scrolls.
         menu_scroll(ui, |ui| {
@@ -1161,7 +1161,7 @@ pub enum PanelDrag {
     Paint { paint: Paint, params: serde_json::Value, rows: Option<SwatchRows> },
     /// The Appearance panel's thumbnail: art it is dropped on takes object `0`'s appearance
     /// (`appearance.copyFrom`); the Graphic Styles panel makes a style of it.
-    Appearance(jonzier_doc::NodeId),
+    Appearance(splinx_doc::NodeId),
     /// A Graphic Styles panel style: art it is dropped on takes it (`graphicStyle.apply` with its
     /// `ids`); the panel moves it to where it is dropped.
     GraphicStyle(String),
@@ -1169,7 +1169,7 @@ pub enum PanelDrag {
     /// makes a style of the first object (`graphicStyle.new`), the Symbols panel a symbol of it all
     /// (`symbol.new`), the Swatches panel a pattern swatch of a copy (`object.pattern.make`) and the
     /// Brushes panel an Art brush (`brush.new`).
-    Art(Vec<jonzier_doc::NodeId>),
+    Art(Vec<splinx_doc::NodeId>),
     /// A Symbols panel symbol: the canvas places an instance of it centred where it is dropped
     /// (`symbol.place`).
     Symbol(String),
@@ -1211,7 +1211,7 @@ impl PanelDrag {
         Self::Paint { params: crate::panels::paint_params(&paint), paint, rows: None }
     }
     /// The dragged colour (a solid paint's), which the Gradient panel's ramp takes.
-    pub fn color(&self) -> Option<jonzier_color::Color> {
+    pub fn color(&self) -> Option<splinx_color::Color> {
         match self {
             Self::Paint { paint, .. } => paint.color(),
             _ => None,
@@ -1230,11 +1230,11 @@ pub fn drag_source(ui: &Ui, resp: &Response, drag: impl FnOnce() -> PanelDrag) {
 /// A small document rendered to a texture at the screen's pixel density (stroke previews: brushes,
 /// arrowheads), transparent where nothing paints. `build` makes the `w`×`h` pt document only when
 /// the texture for `key` at this size isn't cached yet.
-pub fn doc_preview(ui: &Ui, key: &str, size: Vec2, build: impl FnOnce(f64, f64) -> Option<jonzier_doc::Document>) -> Option<egui::TextureHandle> {
+pub fn doc_preview(ui: &Ui, key: &str, size: Vec2, build: impl FnOnce(f64, f64) -> Option<splinx_doc::Document>) -> Option<egui::TextureHandle> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {
-        static RENDERER: RefCell<jonzier_render::Renderer> = RefCell::new(jonzier_render::Renderer::new());
+        static RENDERER: RefCell<splinx_render::Renderer> = RefCell::new(splinx_render::Renderer::new());
         static CACHE: RefCell<HashMap<String, egui::TextureHandle>> = RefCell::new(HashMap::new());
     }
     let ppp = ui.ctx().pixels_per_point() as f64;
@@ -1244,7 +1244,7 @@ pub fn doc_preview(ui: &Ui, key: &str, size: Vec2, build: impl FnOnce(f64, f64) 
         return Some(t);
     }
     let doc = build(w, h)?;
-    let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, jonzier_geom::Rect::new(0.0, 0.0, w, h), ppp, false));
+    let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, splinx_geom::Rect::new(0.0, 0.0, w, h), ppp, false));
     let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
     let tex = ui.ctx().load_texture(format!("preview-{key}"), color, egui::TextureOptions::LINEAR);
     CACHE.with(|c| {
@@ -1411,10 +1411,10 @@ pub fn orientation_button(ui: &mut Ui, landscape: bool, selected: bool, tip: &st
 /// (artboard and page thumbnails).
 pub fn region_texture(
     ctx: &egui::Context,
-    renderer: &mut jonzier_render::Renderer,
+    renderer: &mut splinx_render::Renderer,
     name: &str,
-    doc: &jonzier_doc::Document,
-    region: jonzier_geom::Rect,
+    doc: &splinx_doc::Document,
+    region: splinx_geom::Rect,
     px: f64,
 ) -> egui::TextureHandle {
     let scale = px / region.width().max(region.height()).max(1.0);

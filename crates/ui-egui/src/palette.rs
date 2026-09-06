@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::theme::Tokens;
-use crate::{JonzierApp, menus};
+use crate::{SplinxApp, menus};
 
 /// The prefix of a panel's palette id (`panel:<id>` runs `window.panel {panel: id}`).
 const PANEL: &str = "panel:";
@@ -19,7 +19,7 @@ fn panels() -> impl Iterator<Item = (&'static str, &'static str)> {
 pub fn items() -> Vec<(String, String, String)> {
     let mut items = vec![];
     // Aliases kept for older scripts run a command that is listed already.
-    for c in jonzier_engine::command_specs().iter().filter(|c| !jonzier_engine::cmd::is_alias(c.id)) {
+    for c in splinx_engine::command_specs().iter().filter(|c| !splinx_engine::cmd::is_alias(c.id)) {
         let path = c.menu.join(" › ");
         let label = if path.is_empty() { c.label.to_string() } else { format!("{path} › {}", c.label) };
         items.push((label, c.id.to_string(), menus::shortcut_of(c.id).unwrap_or("").to_string()));
@@ -27,7 +27,7 @@ pub fn items() -> Vec<(String, String, String)> {
     for c in menus::UI_COMMANDS {
         items.push((c.1.to_string(), c.0.to_string(), menus::shortcut_of(c.0).unwrap_or("").to_string()));
     }
-    for tool in jonzier_tools::catalog::all_tools() {
+    for tool in splinx_tools::catalog::all_tools() {
         items.push((tool.label.to_string(), format!("tool:{}", tool.id), crate::shortcut_editor::tool_shortcut(tool.id).unwrap_or("").to_string()));
     }
     for (id, label) in panels() {
@@ -86,7 +86,7 @@ fn entries(ctx: &egui::Context, lang: crate::i18n::Lang) -> Arc<Vec<Entry>> {
     built
 }
 
-pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     if !app.ui.palette_open {
         return;
     }

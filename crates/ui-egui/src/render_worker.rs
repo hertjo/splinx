@@ -5,9 +5,9 @@
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use jonzier_doc::Document;
-use jonzier_geom::Affine;
-use jonzier_render::{RenderOptions, Rendered, Renderer};
+use splinx_doc::Document;
+use splinx_geom::Affine;
+use splinx_render::{RenderOptions, Rendered, Renderer};
 
 use crate::CacheKey;
 
@@ -41,7 +41,7 @@ impl Worker {
         let (tx, jobs) = channel::<Job>();
         let (done_tx, rx) = channel::<Done>();
         std::thread::Builder::new()
-            .name("jonzier-render".into())
+            .name("splinx-render".into())
             .spawn(move || {
                 let mut r = Renderer::new();
                 while let Ok(mut job) = jobs.recv() {

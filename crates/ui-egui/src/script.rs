@@ -2,8 +2,8 @@
 //! runs the script against this app, so the figure appears in place.
 //!
 //! The desktop host runs scripts ([`crate::Services::run_script`]): it starts `python3` with
-//! `JONZIER_PORT` set to the app's control port (started on demand, localhost only) and
-//! `JONZIER_LIVE=1`, which makes the package draw into a document of the app named after the
+//! `SPLINX_PORT` set to the app's control port (started on demand, localhost only) and
+//! `SPLINX_LIVE=1`, which makes the package draw into a document of the app named after the
 //! figure, replacing its contents on every run. Output streams back line by line; references to
 //! the script in it (tracebacks, drawing errors, layout reports, see [`crate::script_output`])
 //! are links that put the editor on that line, and the gutter marks them.
@@ -24,7 +24,7 @@ use crate::code_editor::{self, Marker};
 use crate::script_output;
 use crate::state::DockTab;
 use crate::theme::{self, Tokens};
-use crate::{ControlRequest, JonzierApp, icons, widgets};
+use crate::{ControlRequest, SplinxApp, icons, widgets};
 
 /// The script a first Script panel shows: a short figure to run and change.
 pub const STARTER: &str = r##""""A damped oscillation, drawn into this window.
@@ -32,7 +32,7 @@ pub const STARTER: &str = r##""""A damped oscillation, drawn into this window.
 Change something and press Run (Cmd+Enter): the figure updates in place.
 """
 import numpy as np
-from jonzier import draw as jz
+from splinx import draw as jz
 
 
 def draw():
@@ -51,7 +51,7 @@ jz.single("oscillation", 320, 190, draw)
 "##;
 
 /// What New starts from.
-pub const BLANK: &str = "import numpy as np\nfrom jonzier import draw as jz\n\n\ndef draw():\n    pass\n\n\njz.single(\"figure\", 320, 200, draw)\n";
+pub const BLANK: &str = "import numpy as np\nfrom splinx import draw as jz\n\n\ndef draw():\n    pass\n\n\njz.single(\"figure\", 320, 200, draw)\n";
 
 /// Seconds Live waits after the last keystroke before it runs the script.
 pub const LIVE_DELAY_MS: f64 = 800.0;
@@ -91,7 +91,7 @@ impl Default for ScriptState {
 impl ScriptState {
     /// The file name the panel shows.
     pub fn name(&self) -> String {
-        self.path.as_deref().map_or_else(|| "untitled.py".to_string(), jonzier_engine::cmd::fileio::file_name)
+        self.path.as_deref().map_or_else(|| "untitled.py".to_string(), splinx_engine::cmd::fileio::file_name)
     }
 }
 
@@ -104,7 +104,7 @@ pub struct ScriptJob {
     pub path: Option<String>,
     /// The file holds `text` (run it as it is; otherwise the host runs a copy of `text`).
     pub saved: bool,
-    /// The app's control port (`JONZIER_PORT`).
+    /// The app's control port (`SPLINX_PORT`).
     pub port: u16,
     /// Preferences: the Python to run (`scriptPython`) and the package folder (`scriptPythonPath`).
     pub python: String,
@@ -128,18 +128,18 @@ pub enum Interpreter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PythonInfo {
     pub interpreter: Interpreter,
-    /// What the panel calls it: `~/.cache/jonzier-venv`, `/opt/homebrew/bin/python3`, `uv`.
+    /// What the panel calls it: `~/.cache/splinx-venv`, `/opt/homebrew/bin/python3`, `uv`.
     pub label: String,
     /// numpy and Pillow import with it (uv provides them).
     pub ready: bool,
-    /// Why this one: `$JONZIER_PYTHON`, `preference`, `virtualenv`, `auto`, `fallback`.
+    /// Why this one: `$SPLINX_PYTHON`, `preference`, `virtualenv`, `auto`, `fallback`.
     pub source: String,
     /// uv, when it is installed (the panel offers to run scripts with it).
     pub uv: Option<String>,
 }
 
 impl PythonInfo {
-    /// `~/.cache/jonzier-venv (numpy ✓)`.
+    /// `~/.cache/splinx-venv (numpy ✓)`.
     pub fn describe(&self) -> String {
         match &self.interpreter {
             Interpreter::Uv(_) => format!("{} ({})", self.label, tl!("numpy and Pillow on demand")),
@@ -330,19 +330,19 @@ impl Drop for Runtime {
 }
 
 /// Whether the Script panel is on screen (its tab in the dock, or popped out of the collapsed one).
-pub fn panel_shown(app: &JonzierApp) -> bool {
+pub fn panel_shown(app: &SplinxApp) -> bool {
     app.ui.dock
         && app.ui.screen_mode < 3
         && ((!app.ui.dock_collapsed && app.ui.dock_tab == DockTab::Script) || app.ui.open_panel.as_deref() == Some("script"))
 }
 
 /// ⌘↩ runs the script only where the script is: its panel is showing or the editor has focus.
-pub fn shortcut_active(app: &JonzierApp) -> bool {
+pub fn shortcut_active(app: &SplinxApp) -> bool {
     app.script.focused || panel_shown(app)
 }
 
 /// Whether Script commands are enabled (menus, the native menu bar's shortcuts).
-pub fn enabled(app: &JonzierApp, id: &str) -> Option<bool> {
+pub fn enabled(app: &SplinxApp, id: &str) -> Option<bool> {
     Some(match id {
         "script.run" => app.services.run_script.is_some() && shortcut_active(app),
         "script.stop" => app.script.running() || app.script.waiting(),
@@ -354,7 +354,7 @@ pub fn enabled(app: &JonzierApp, id: &str) -> Option<bool> {
 }
 
 /// Show the Script panel.
-fn show_panel(app: &mut JonzierApp) {
+fn show_panel(app: &mut SplinxApp) {
     if !panel_shown(app) {
         // An error here is only a bad panel name, which this isn't.
         let _ = app.run("window.panel", json!({"panel": "script"}));
@@ -362,7 +362,7 @@ fn show_panel(app: &mut JonzierApp) {
 }
 
 /// Run a `script.*` command; `None` for other ids.
-pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let discard = p.get("discard").and_then(Value::as_bool).unwrap_or(false);
     let path = p.get("path").and_then(Value::as_str).map(str::to_string).filter(|s| !s.is_empty());
     Some(match id {
@@ -433,14 +433,14 @@ pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value
 }
 
 /// Unsaved changes: the panel asks before New or Open replaces them.
-fn ask(app: &mut JonzierApp, what: Confirm) -> Result<Value, String> {
+fn ask(app: &mut SplinxApp, what: Confirm) -> Result<Value, String> {
     app.script.confirm = Some(what);
     show_panel(app);
     Ok(json!({"confirm": format!("{} has unsaved changes: run again with discard: true, or save first", app.ui.script.name())}))
 }
 
 /// Replace the editor's text (an edit: Live runs it after the pause).
-pub fn set_text(app: &mut JonzierApp, text: String) {
+pub fn set_text(app: &mut SplinxApp, text: String) {
     if text != app.ui.script.text {
         app.ui.script.text = text;
         app.ui.script.dirty = true;
@@ -448,7 +448,7 @@ pub fn set_text(app: &mut JonzierApp, text: String) {
     }
 }
 
-fn open(app: &mut JonzierApp, path: Option<String>) -> Result<Value, String> {
+fn open(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
     let path = match path {
         Some(p) => p,
         None => {
@@ -476,7 +476,7 @@ fn open(app: &mut JonzierApp, path: Option<String>) -> Result<Value, String> {
     Ok(json!({"path": path, "lines": app.ui.script.text.split('\n').count()}))
 }
 
-fn save(app: &mut JonzierApp, path: Option<String>) -> Result<Value, String> {
+fn save(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
     let path = match path.or_else(|| app.ui.script.path.clone()) {
         Some(p) => p,
         None => {
@@ -502,7 +502,7 @@ fn save(app: &mut JonzierApp, path: Option<String>) -> Result<Value, String> {
 }
 
 /// Run the editor's script against this app.
-pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn run(app: &mut SplinxApp) -> Result<Value, String> {
     app.script.edited_at = None;
     if app.services.run_script.is_none() {
         let msg = tl!("Scripts run in the desktop app.").to_string();
@@ -560,14 +560,14 @@ pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
 }
 
 /// Whether the Python for the current `scriptPython` preference still has to be looked for.
-fn python_search_due(app: &JonzierApp) -> bool {
+fn python_search_due(app: &SplinxApp) -> bool {
     app.services.find_python.is_some()
         && app.script.finding.is_none()
         && app.script.python_for.as_deref() != Some(app.session.prefs.script_python.as_str())
 }
 
 /// Look for the Python for the current preference (the host answers off the UI thread).
-fn start_python_search(app: &mut JonzierApp) {
+fn start_python_search(app: &mut SplinxApp) {
     let pref = app.session.prefs.script_python.clone();
     if let Some(find) = app.services.find_python.as_mut() {
         app.script.finding = Some(find(&pref));
@@ -577,7 +577,7 @@ fn start_python_search(app: &mut JonzierApp) {
 
 /// The control port scripts connect to: the one the app listens on, else a server started now on
 /// a free localhost port.
-fn ensure_control(app: &mut JonzierApp) -> Result<u16, String> {
+fn ensure_control(app: &mut SplinxApp) -> Result<u16, String> {
     if let Some(port) = app.control_port {
         return Ok(port);
     }
@@ -588,7 +588,7 @@ fn ensure_control(app: &mut JonzierApp) -> Result<u16, String> {
     Ok(port)
 }
 
-fn status_json(app: &JonzierApp) -> Value {
+fn status_json(app: &SplinxApp) -> Value {
     let rt = &app.script;
     let (state, secs, code, error) = match &rt.status {
         Status::Idle => ("idle", None, None, None),
@@ -631,7 +631,7 @@ fn status_json(app: &JonzierApp) -> Value {
 
 /// Per frame: look for the Python to run scripts with (once, again when the preference changes),
 /// take the running script's output, and run a Live script once typing pauses.
-pub fn poll(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     let prefs_open = app.ui.dialog.as_ref().is_some_and(|d| d.kind == "preferences");
     if python_search_due(app) && (panel_shown(app) || prefs_open || app.script.run_when_found) {
         start_python_search(app);
@@ -698,7 +698,7 @@ pub fn poll(app: &mut JonzierApp, ctx: &egui::Context) {
 // ---------------------------------------------------------------- the panel
 
 /// The Script panel: toolbar, editor and output.
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let full = ui.available_rect_before_wrap();
     if full.height() < 40.0 || full.width() < 40.0 {
@@ -786,7 +786,7 @@ fn bar_button(ui: &mut Ui, rect: Rect, label: &str, icon: Option<&str>, primary:
     resp
 }
 
-fn toolbar(app: &mut JonzierApp, ui: &mut Ui, bar: Rect) {
+fn toolbar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect) {
     let t = Tokens::get(ui.ctx());
     ui.painter().rect_filled(bar, 0.0, t.panel);
     let mid = bar.center().y;
@@ -951,7 +951,7 @@ fn toolbar(app: &mut JonzierApp, ui: &mut Ui, bar: Rect) {
     hover.on_hover_text(tip);
 }
 
-fn confirm_strip(app: &mut JonzierApp, ui: &mut Ui, strip: Rect) {
+fn confirm_strip(app: &mut SplinxApp, ui: &mut Ui, strip: Rect) {
     let t = Tokens::get(ui.ctx());
     ui.painter().rect_filled(strip, 0.0, t.warning.gamma_multiply(if t.dark { 0.18 } else { 0.12 }));
     let msg = crate::i18n::fmt(tl!("{name} has unsaved changes."), &[("name", &app.ui.script.name())]);
@@ -981,7 +981,7 @@ fn confirm_strip(app: &mut JonzierApp, ui: &mut Ui, strip: Rect) {
 }
 
 /// The status line's text and colour.
-fn status_text(app: &JonzierApp, t: &Tokens) -> (String, Color32) {
+fn status_text(app: &SplinxApp, t: &Tokens) -> (String, Color32) {
     match &app.script.status {
         Status::Idle => (app.script.python.as_ref().map(|p| format!("{} {}", tl!("Python:"), p.describe())).unwrap_or_default(), t.text_dim),
         Status::FindingPython => (tl!("Looking for Python…").to_string(), t.accent),
@@ -994,7 +994,7 @@ fn status_text(app: &JonzierApp, t: &Tokens) -> (String, Color32) {
     }
 }
 
-fn output_console(app: &mut JonzierApp, ui: &mut Ui, rect: Rect) {
+fn output_console(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let t = Tokens::get(ui.ctx());
     if rect.height() < 4.0 {
         return;
@@ -1163,11 +1163,11 @@ pub struct MissingNote {
 /// The note for module `m` missing in `python` (`pref`: the `scriptPython` preference, for when
 /// the Python wasn't looked for).
 pub fn missing_note(m: &script_output::MissingModule, python: Option<&PythonInfo>, pref: &str) -> MissingNote {
-    if m.module.split('.').next() == Some("jonzier") {
+    if m.module.split('.').next() == Some("splinx") {
         return MissingNote {
             text: crate::i18n::fmt(
                 tl!("Python can't find the {module} package. Set the folder holding it in Preferences › Script Panel › Python Package Folder."),
-                &[("module", "jonzier")],
+                &[("module", "splinx")],
             ),
             command: None,
             uv: false,
@@ -1351,7 +1351,7 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 }
 
 /// The Script panel's ≡ menu.
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let running = app.script.running() || app.script.waiting();
     let items: [(&str, &str, bool, bool); 9] = [
         ("New Script", "script.new", true, false),
@@ -1382,8 +1382,8 @@ mod tests {
     use std::sync::mpsc::channel;
     use std::sync::{Arc, Mutex};
 
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::Services;
@@ -1392,7 +1392,7 @@ mod tests {
     type Jobs = Arc<Mutex<Vec<ScriptJob>>>;
     type EventSender = Arc<Mutex<Option<std::sync::mpsc::Sender<ScriptEvent>>>>;
 
-    fn app_with_runner() -> (JonzierApp, Jobs, EventSender) {
+    fn app_with_runner() -> (SplinxApp, Jobs, EventSender) {
         let jobs = Arc::new(Mutex::new(vec![]));
         let sender = Arc::new(Mutex::new(None));
         let (j, s) = (jobs.clone(), sender.clone());
@@ -1409,7 +1409,7 @@ mod tests {
             })),
             ..Default::default()
         };
-        (JonzierApp::new(Session::new(), services), jobs, sender)
+        (SplinxApp::new(Session::new(), services), jobs, sender)
     }
 
     #[test]
@@ -1453,7 +1453,7 @@ mod tests {
 
     #[test]
     fn without_a_runner_scripts_run_in_the_desktop_app() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         let e = app.run("script.run", json!({})).unwrap_err();
         assert!(e.contains("desktop app"), "{e}");
         assert!(!crate::menus::enabled(&app, "script.run"));
@@ -1465,7 +1465,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("fig.py");
         std::fs::write(&file, "print('hi')\r\n").unwrap();
-        let mut app = JonzierApp::new(
+        let mut app = SplinxApp::new(
             Session::new(),
             Services {
                 read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
@@ -1495,7 +1495,7 @@ mod tests {
 
     #[test]
     fn live_goto_and_bad_params() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         assert_eq!(app.run("script.live", json!({})).unwrap(), json!(true));
         assert_eq!(crate::menus::checked(&app, "script.live", &json!({})), Some(true));
         assert_eq!(app.run("script.live", json!({"on": false})).unwrap(), json!(false));
@@ -1527,7 +1527,7 @@ mod tests {
 
     #[test]
     fn the_script_state_survives_a_restart() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         app.run("script.setText", json!({"text": "x = 1\n"})).unwrap();
         app.run("script.live", json!({"on": true})).unwrap();
         app.ui.script.output_height = 222.0;
@@ -1555,7 +1555,7 @@ mod tests {
         texts
     }
 
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context, time: f64, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context, time: f64, events: Vec<egui::Event>) -> egui::FullOutput {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1400.0, 900.0));
         let input = egui::RawInput { time: Some(time), events, screen_rect: Some(screen), ..Default::default() };
         let mut out = ctx.run_ui(input, |ui| crate::dock::show(app, ui));
@@ -1565,7 +1565,7 @@ mod tests {
 
     #[test]
     fn the_script_tab_shows_the_editor_with_line_numbers() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         app.run("window.panel", json!({"panel": "script"})).unwrap();
         assert_eq!(app.ui.dock_tab, DockTab::Script);
         let ctx = egui::Context::default();
@@ -1590,7 +1590,7 @@ mod tests {
 
     #[test]
     fn editing_keys_reach_the_text() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         app.run("window.panel", json!({"panel": "script"})).unwrap();
         app.run("script.setText", json!({"text": "def f():"})).unwrap();
         app.ui.script.dirty = false;
@@ -1626,7 +1626,7 @@ mod tests {
     /// A Python search the test answers: the preferences it was asked for, and the sender.
     type Searches = Arc<Mutex<Vec<(String, std::sync::mpsc::Sender<PythonInfo>)>>>;
 
-    fn with_finder(app: &mut JonzierApp) -> Searches {
+    fn with_finder(app: &mut SplinxApp) -> Searches {
         let searches: Searches = Arc::new(Mutex::new(vec![]));
         let s = searches.clone();
         app.services.find_python = Some(Box::new(move |pref: &str| {
@@ -1639,8 +1639,8 @@ mod tests {
 
     fn venv(uv: bool) -> PythonInfo {
         PythonInfo {
-            interpreter: Interpreter::Python("/Users/me/.cache/jonzier-venv/bin/python3".into()),
-            label: "~/.cache/jonzier-venv".into(),
+            interpreter: Interpreter::Python("/Users/me/.cache/splinx-venv/bin/python3".into()),
+            label: "~/.cache/splinx-venv".into(),
             ready: true,
             source: "auto".into(),
             uv: uv.then(|| "/opt/homebrew/bin/uv".to_string()),
@@ -1668,10 +1668,10 @@ mod tests {
         {
             let jobs = jobs.lock().unwrap();
             assert_eq!(jobs.len(), 1, "the run starts when the Python is known");
-            assert_eq!(jobs[0].interpreter, Some(Interpreter::Python("/Users/me/.cache/jonzier-venv/bin/python3".into())));
+            assert_eq!(jobs[0].interpreter, Some(Interpreter::Python("/Users/me/.cache/splinx-venv/bin/python3".into())));
         }
         let st = app.run("script.status", json!({})).unwrap();
-        assert_eq!((st["python"]["label"].as_str(), st["python"]["ready"].as_bool()), (Some("~/.cache/jonzier-venv"), Some(true)));
+        assert_eq!((st["python"]["label"].as_str(), st["python"]["ready"].as_bool()), (Some("~/.cache/splinx-venv"), Some(true)));
         // Cached: the next run doesn't look again.
         app.run("script.run", json!({})).unwrap();
         assert_eq!(searches.lock().unwrap().len(), 1);
@@ -1720,9 +1720,9 @@ mod tests {
         let m = app.script.missing.clone().unwrap();
         assert_eq!((m.module.as_str(), m.package.as_str()), ("PIL", "pillow"));
         let st = app.run("script.status", json!({})).unwrap();
-        assert_eq!(st["missingModule"]["command"], "/Users/me/.cache/jonzier-venv/bin/python3 -m pip install pillow");
+        assert_eq!(st["missingModule"]["command"], "/Users/me/.cache/splinx-venv/bin/python3 -m pip install pillow");
         let note = missing_note(&m, app.script.ran_with.as_ref(), "");
-        assert!(note.text.contains("isn't installed for ~/.cache/jonzier-venv"), "{}", note.text);
+        assert!(note.text.contains("isn't installed for ~/.cache/splinx-venv"), "{}", note.text);
         assert!(note.uv && note.choose.0 == "scriptPython");
         // The note shows under the output, with its buttons.
         let mut out = frame(&mut app, &ctx, 0.0, vec![]);
@@ -1754,7 +1754,7 @@ mod tests {
         let n = missing_note(&m("scipy"), Some(&uv), "uv");
         assert!(n.command.is_none() && !n.uv && n.text.contains("scipy"), "{n:?}");
         // The package itself: its folder preference.
-        let n = missing_note(&m("jonzier"), Some(&venv(true)), "");
+        let n = missing_note(&m("splinx"), Some(&venv(true)), "");
         assert_eq!(n.choose, ("scriptPythonPath", "Choose Folder…"));
         // Not looked for (no finder): the preference's Python, by name.
         let n = missing_note(&m("cv2"), None, "");
@@ -1766,7 +1766,7 @@ mod tests {
 
     #[test]
     fn choose_python_opens_preferences_at_the_interpreter() {
-        let mut app = JonzierApp::new(Session::new(), Services::default());
+        let mut app = SplinxApp::new(Session::new(), Services::default());
         app.run("edit.preferences", json!({"focus": "scriptPython"})).unwrap();
         let d = app.ui.dialog.clone().unwrap();
         assert_eq!(d.fields["__category"], "Performance & Storage");
@@ -1790,7 +1790,7 @@ mod tests {
             texts = painted_texts(&out);
         }
         assert!(texts.iter().any(|t| t == "Auto"), "the placeholder: {texts:?}");
-        assert!(texts.iter().any(|t| t.contains("~/.cache/jonzier-venv (numpy ✓)")), "what Auto found: {texts:?}");
+        assert!(texts.iter().any(|t| t.contains("~/.cache/splinx-venv (numpy ✓)")), "what Auto found: {texts:?}");
         assert!(ctx.memory(|m| m.focused()).is_some(), "the field has the keyboard");
         assert!(!app.ui.dialog.as_ref().unwrap().fields.contains_key("__focus"), "once");
     }
@@ -1798,7 +1798,7 @@ mod tests {
     #[test]
     fn exception_lines_are_recognised() {
         assert!(is_exception("NameError: name 'x' is not defined"));
-        assert!(is_exception("jonzier.client.JonzierError: shape.x failed at a.py:3: bad"));
+        assert!(is_exception("splinx.client.SplinxError: shape.x failed at a.py:3: bad"));
         assert!(!is_exception("  File \"a.py\", line 3"));
         assert!(!is_exception("wrote fig (0.1s)"));
     }
