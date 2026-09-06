@@ -3,21 +3,21 @@
 //! Library writes `.jzstyles` files that open as libraries.
 
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, vec2};
-use jonzier_doc::style_libs::STYLE_LIBRARIES;
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_doc::style_libs::STYLE_LIBRARIES;
+use splinx_engine::Session;
 
 use super::graphic_styles::GraphicStyleLibraries;
 use super::library_panel::{self, LibraryKind, OpenLibrary};
-use crate::JonzierApp;
+use crate::SplinxApp;
 
-fn app_with(services: crate::Services) -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), services);
+fn app_with(services: crate::Services) -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app
 }
 
-fn app() -> JonzierApp {
+fn app() -> SplinxApp {
     app_with(Default::default())
 }
 
@@ -48,7 +48,7 @@ fn frame(ctx: &egui::Context, events: Vec<Event>, modifiers: Modifiers, time: f6
 
 /// Click the library panel's tile of style `name` with `modifiers` (a new window takes a sizing
 /// frame first).
-fn click(app: &mut JonzierApp, ctx: &egui::Context, name: &str, modifiers: Modifiers, time: f64) {
+fn click(app: &mut SplinxApp, ctx: &egui::Context, name: &str, modifiers: Modifiers, time: f64) {
     for t in [time, time + 0.25] {
         frame(ctx, vec![], Modifiers::NONE, t, |ui| library_panel::show_window(app, ui.ctx()));
     }
@@ -58,7 +58,7 @@ fn click(app: &mut JonzierApp, ctx: &egui::Context, name: &str, modifiers: Modif
     frame(ctx, vec![Event::PointerMoved(at), button(true), button(false)], modifiers, time + 0.5, |ui| library_panel::show_window(app, ui.ctx()));
 }
 
-fn undo_len(app: &JonzierApp) -> usize {
+fn undo_len(app: &SplinxApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
@@ -78,7 +78,7 @@ fn clicking_a_library_style_adds_and_applies_it_in_one_step() {
     let tile = ctx.read_response(library_panel::tile_id::<GraphicStyleLibraries>("Halo")).unwrap().rect;
     assert_eq!(tile.width(), 30.0, "styles open in large thumbnails");
     // Alt-click adds the style's appearance on top, unlinked.
-    let fills = |app: &JonzierApp| app.session.doc().unwrap().doc.node(jonzier_doc::NodeId(rect)).unwrap().appearance.items.len();
+    let fills = |app: &SplinxApp| app.session.doc().unwrap().doc.node(splinx_doc::NodeId(rect)).unwrap().appearance.items.len();
     let before = fills(&app);
     click(&mut app, &ctx, "Ember", Modifiers::ALT, 2.0);
     assert!(app.session.doc().unwrap().doc.graphic_style("Ember").is_some());
@@ -133,7 +133,7 @@ fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut app = app();
     app.session.style_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
-    let user_items = |app: &JonzierApp| -> Vec<(String, String)> {
+    let user_items = |app: &SplinxApp| -> Vec<(String, String)> {
         crate::menus::menu_entries(app)
             .into_iter()
             .filter(|e| e.path == ["Window", "Graphic Style Libraries", "User Defined"])

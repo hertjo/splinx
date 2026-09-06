@@ -9,7 +9,7 @@ use super::*;
 
 type Texts = Vec<(String, egui::Rect)>;
 
-fn texts(ctx: &egui::Context, app: &mut JonzierApp, f: impl FnMut(&mut JonzierApp, &mut Ui)) -> Texts {
+fn texts(ctx: &egui::Context, app: &mut SplinxApp, f: impl FnMut(&mut SplinxApp, &mut Ui)) -> Texts {
     frame_events(ctx, app, vec![], f)
 }
 
@@ -31,7 +31,7 @@ fn weights_and_dashes_show_in_the_stroke_unit_everywhere() {
     let mut app = app_with_rect();
     app.session.prefs.units_stroke = "millimeters".into();
     run(&mut app, "stroke.set", json!({"dash": [12, 6]}));
-    let mm = jonzier_doc::Unit::Millimeters.format(1.0);
+    let mm = splinx_doc::Unit::Millimeters.format(1.0);
     assert_eq!(mm, "0.353 mm");
     let t = texts(&ctx, &mut app, stroke::show);
     assert!(shows(&t, &mm), "Stroke panel: {t:?}");
@@ -58,13 +58,13 @@ fn mixed_weights_show_blank() {
 fn inside_and_outside_are_off_for_open_paths_and_type() {
     let ctx = egui::Context::default();
     let mut app = app_with_rect();
-    let align = |app: &JonzierApp| current_stroke(app).unwrap().align;
+    let align = |app: &SplinxApp| current_stroke(app).unwrap().align;
     let at = row_button(&ctx, &texts(&ctx, &mut app, stroke::show), "Align Stroke:", 1);
     click(&ctx, &mut app, at, stroke::show);
-    assert_eq!(align(&app), jonzier_doc::StrokeAlign::Inside, "a closed path takes an inside stroke");
+    assert_eq!(align(&app), splinx_doc::StrokeAlign::Inside, "a closed path takes an inside stroke");
     run(&mut app, "shape.line", json!({"x1": 10, "y1": 150, "x2": 150, "y2": 150}));
     click(&ctx, &mut app, at, stroke::show);
-    assert_eq!(align(&app), jonzier_doc::StrokeAlign::Center, "an open path doesn't");
+    assert_eq!(align(&app), splinx_doc::StrokeAlign::Center, "an open path doesn't");
     let id = run(&mut app, "text.create", json!({"x": 10, "y": 190, "text": "Hi"}))["id"].as_u64().unwrap();
     run(&mut app, "select.set", json!({ "ids": [id] }));
     run(&mut app, "paint.setStroke", json!({"color": "#000000"}));
