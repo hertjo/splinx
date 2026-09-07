@@ -307,13 +307,13 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/fig-vector.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/alexander-horned-sphere.gif` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/alexander.py` (PDF frames encoded with ffmpeg and gifsicle) | MIT OR Apache-2.0 |  |
-| `docs/images/app-stab3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-traj3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-bridge3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-syz.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-riemann3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
-| `docs/images/app-hero.png` | Johannes Herter | Screenshot of Jonziér itself with four figures from the owner's talk slides (drawn with Jonziér) placed on one artboard | MIT OR Apache-2.0 |  |
-| `docs/images/app-charts.png` | Johannes Herter | Screenshot of Jonziér itself showing `fig-charts`, drawn by `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
+| `docs/images/app-hero.png` | Johannes Herter | Screenshot of Jonziér itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT OR Apache-2.0 |  |
+| `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-score3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-curl3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-growth.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-tube.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-dynamics.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-noise-to-data.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-ode-vs-sde-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-data-density-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
