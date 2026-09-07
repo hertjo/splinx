@@ -4,13 +4,13 @@
 //! through `prefs.set`. Also: persistence of engine prefs inside `UiState` and the per-frame
 //! application of the UI-side preferences (brightness, canvas colour, UI scaling, render threads).
 
-use jonzier_engine::Prefs;
-use jonzier_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, PREF_SPECS, PrefKind};
 use serde_json::{Map, Value, json};
+use splinx_engine::Prefs;
+use splinx_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, PREF_SPECS, PrefKind};
 
 use crate::state::Dialog;
 use crate::theme::{self, Brightness, Tokens};
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// UI-only fields shown in the dialog (backed by `UiState`, not engine prefs).
 pub const UI_FIELDS: &[(&str, &str, &str)] = &[
@@ -19,10 +19,10 @@ pub const UI_FIELDS: &[(&str, &str, &str)] = &[
     ("__taskBar", "General", "Enable Contextual Task Bar"),
 ];
 
-pub fn open(app: &mut JonzierApp, category: Option<&str>) {
+pub fn open(app: &mut SplinxApp, category: Option<&str>) {
     // One field per preference key or group (the flattener presets have commands of their own).
     let mut fields: Map<String, Value> = app.session.prefs.to_json().as_object().cloned().unwrap_or_default();
-    fields.retain(|k, _| jonzier_engine::cmd::prefscmds::spec(k).is_some() || PREF_GROUPS.contains(&k.as_str()));
+    fields.retain(|k, _| splinx_engine::cmd::prefscmds::spec(k).is_some() || PREF_GROUPS.contains(&k.as_str()));
     // Units ▸ General shows (and OK sets) the open document's units.
     if let Some(st) = app.session.active() {
         fields.insert("unitsGeneral".into(), json!(st.doc.units.key()));
@@ -36,7 +36,7 @@ pub fn open(app: &mut JonzierApp, category: Option<&str>) {
 }
 
 /// OK: validate and apply every preference in the dialog (nothing changes on error).
-pub fn confirm(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn confirm(app: &mut SplinxApp) -> Result<Value, String> {
     let Some(d) = app.ui.dialog.clone() else { return Err("no dialog open".into()) };
     let values: Map<String, Value> = d.fields.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
     app.run("prefs.set", json!({ "values": values }))?;
@@ -49,12 +49,12 @@ pub fn confirm(app: &mut JonzierApp) -> Result<Value, String> {
 }
 
 /// Copy the engine prefs into `UiState` so the host persists them with the UI state.
-pub fn snapshot(app: &mut JonzierApp) {
+pub fn snapshot(app: &mut SplinxApp) {
     app.ui.engine_prefs = app.session.prefs.to_json();
 }
 
 /// Restore engine prefs from `UiState` after the host loaded saved UI state.
-pub fn restore(app: &mut JonzierApp) {
+pub fn restore(app: &mut SplinxApp) {
     let mut p: Prefs = serde_json::from_value(app.ui.engine_prefs.clone()).unwrap_or_default();
     if app.ui.engine_prefs.is_null() {
         // Older preference files: keep the saved brightness.
@@ -83,7 +83,7 @@ struct Applied {
 }
 
 /// Per frame: push UI-side preferences into egui / the renderer when they change.
-pub fn apply_runtime(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
     let p = &app.session.prefs;
     if let Some(b) = Brightness::parse(&p.ui_brightness)
         && b != app.ui.brightness
@@ -103,8 +103,8 @@ pub fn apply_runtime(app: &mut JonzierApp, ctx: &egui::Context) {
             ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, t));
         }
         if prev.is_some_and(|pr| pr.threads != want.threads) {
-            jonzier_render::set_default_threads(u16::try_from(want.threads).ok());
-            app.canvas.renderer.threads = jonzier_render::default_threads();
+            splinx_render::set_default_threads(u16::try_from(want.threads).ok());
+            app.canvas.renderer.threads = splinx_render::default_threads();
             app.canvas.worker = None;
             app.canvas.worker_started = false;
         }
@@ -117,7 +117,7 @@ pub fn apply_runtime(app: &mut JonzierApp, ctx: &egui::Context) {
     }
 }
 
-pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(mut d) = app.ui.dialog.clone() else { return };
     let t = Tokens::get(ctx);
     let (mut ok, mut cancel, mut reset) = (false, false, false);
@@ -218,7 +218,7 @@ struct Notes {
 }
 
 /// The note under Python Interpreter: what Auto (an empty field) found and what the field takes.
-fn script_python_note(app: &JonzierApp) -> String {
+fn script_python_note(app: &SplinxApp) -> String {
     let found = match (&app.script.python, app.script.python_for.as_deref()) {
         (_, None) if app.services.find_python.is_none() => String::new(),
         (Some(p), Some(pref)) => {
@@ -230,7 +230,7 @@ fn script_python_note(app: &JonzierApp) -> String {
     format!(
         "{found}{}",
         tl!(
-            "Empty (Auto): the first Python that has numpy and Pillow (an active virtualenv, ~/.cache/jonzier-venv, uv, then python3). A path or command picks one; “uv” runs scripts through uv."
+            "Empty (Auto): the first Python that has numpy and Pillow (an active virtualenv, ~/.cache/splinx-venv, uv, then python3). A path or command picks one; “uv” runs scripts through uv."
         )
     )
 }
@@ -280,7 +280,7 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) 
             }
             PrefKind::Length { min, max, measure } => {
                 // In the dialog's own Units choice, so a change there shows right away.
-                let unit = jonzier_doc::Unit::named(&d.str(measure.pref_key())).unwrap_or_default();
+                let unit = splinx_doc::Unit::named(&d.str(measure.pref_key())).unwrap_or_default();
                 let x = d.f64(sp.key, min);
                 labeled(ui, sp.label, |ui| {
                     if let Some(x) = widgets::num_field(ui, sp.key, Some(x), unit, 110.0) {
@@ -312,13 +312,13 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) 
                 });
                 if sp.key == "gpuPreference" {
                     // The window's graphics device is chosen once, when the app starts.
-                    ui.label(egui::RichText::new(tl!("Applies the next time Jonziér starts.")).color(t.text_dim).size(11.0));
+                    ui.label(egui::RichText::new(tl!("Applies the next time Splinx starts.")).color(t.text_dim).size(11.0));
                 }
             }
             PrefKind::Color => {
                 labeled(ui, sp.label, |ui| {
                     let hex = v.as_str().unwrap_or("#000000");
-                    let c = jonzier_color::Color::from_hex(hex).map(|c| c.to_rgba8(1.0)).unwrap_or([0, 0, 0, 255]);
+                    let c = splinx_color::Color::from_hex(hex).map(|c| c.to_rgba8(1.0)).unwrap_or([0, 0, 0, 255]);
                     let mut rgb = [c[0], c[1], c[2]];
                     if ui.color_edit_button_srgb(&mut rgb).changed() {
                         d.fields.insert(sp.key.into(), json!(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])));
@@ -400,10 +400,10 @@ fn labeled(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
 mod tests {
     use super::*;
     use crate::Services;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn app() -> JonzierApp {
-        JonzierApp::new(Session::new(), Services::default())
+    fn app() -> SplinxApp {
+        SplinxApp::new(Session::new(), Services::default())
     }
 
     #[test]
@@ -471,7 +471,7 @@ mod tests {
         let mut a = app();
         let ctx = egui::Context::default();
         assert_eq!(a.ui.brightness, Brightness::System);
-        let frame = |ctx: &egui::Context, theme: Option<egui::Theme>, a: &mut JonzierApp| {
+        let frame = |ctx: &egui::Context, theme: Option<egui::Theme>, a: &mut SplinxApp| {
             let input = egui::RawInput { system_theme: theme, ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| apply_runtime(a, ui.ctx()));
             out.textures_delta.clear();
@@ -512,7 +512,7 @@ mod tests {
         out.shapes.iter().for_each(|c| texts(&c.shape, &mut shown));
         assert!(shown.iter().any(|t| t.starts_with("Graphics Processor")), "{shown:?}");
         assert!(shown.iter().any(|t| t == "Power Saving (integrated)"), "{shown:?}");
-        assert!(shown.iter().any(|t| t == "Applies the next time Jonziér starts."), "{shown:?}");
+        assert!(shown.iter().any(|t| t == "Applies the next time Splinx starts."), "{shown:?}");
         a.ui.dialog.as_mut().unwrap().fields.insert("gpuPreference".into(), json!("highPerformance"));
         confirm(&mut a).unwrap();
         assert_eq!(a.session.prefs.gpu_preference, "highPerformance");

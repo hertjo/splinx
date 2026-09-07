@@ -95,7 +95,7 @@ fn path_and_line(line: &str, start: usize, stop: usize) -> Option<FileRef> {
     Some(FileRef { file: file.to_string(), line: n, span: start + lead..end })
 }
 
-/// `… failed at path:N: message` (the drawing package's `JonzierError`).
+/// `… failed at path:N: message` (the drawing package's `SplinxError`).
 fn failed_at(line: &str, out: &mut Vec<FileRef>) {
     const KEY: &str = "failed at ";
     let mut from = 0;
@@ -162,7 +162,7 @@ pub fn missing_module(line: &str) -> Option<MissingModule> {
     let end = (0..=line.len().min(MAX_SCAN)).rev().find(|i| line.is_char_boundary(*i)).unwrap_or(0);
     let line = line.get(..end)?;
     let at = line.find(KEY)?;
-    // The exception's name before it (`ModuleNotFoundError: `, `jonzier.x.ImportError: `).
+    // The exception's name before it (`ModuleNotFoundError: `, `splinx.x.ImportError: `).
     let head = line.get(..at)?.trim_end();
     let head = head.strip_suffix(':')?;
     if !(head.ends_with("ModuleNotFoundError") || head.ends_with("ImportError")) || head.contains(char::is_whitespace) {
@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn drawing_errors() {
-        let l = "jonzier.client.JonzierError: shape.circle {\"r\": -1} failed at /Users/me/figs/fig.py:42: radius must be positive";
+        let l = "splinx.client.SplinxError: shape.circle {\"r\": -1} failed at /Users/me/figs/fig.py:42: radius must be positive";
         assert_eq!(pairs(l), [("/Users/me/figs/fig.py".into(), 42, "/Users/me/figs/fig.py:42")]);
         // A Windows path keeps its drive letter.
         let l = r"X failed at C:\figs\fig.py:3: bad";

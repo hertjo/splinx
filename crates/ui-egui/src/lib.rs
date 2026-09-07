@@ -1,6 +1,6 @@
-//! Jonzier's egui frontend: an Illustrator-style UI over `jonzier-engine`.
+//! Splinx's egui frontend: an Illustrator-style UI over `splinx-engine`.
 //!
-//! The UI is thin: every action goes through [`JonzierApp::run`], which dispatches UI commands
+//! The UI is thin: every action goes through [`SplinxApp::run`], which dispatches UI commands
 //! (view/window) here and everything else to the engine. The same entry point serves menus,
 //! shortcuts, the ⌘K palette and the control channel ([`control`]).
 #![forbid(unsafe_code)]
@@ -130,9 +130,9 @@ mod tests_widthtool;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use jonzier_engine::cmd::fileio;
-use jonzier_engine::{Session, ViewInfo};
 use serde_json::{Value, json};
+use splinx_engine::cmd::fileio;
+use splinx_engine::{Session, ViewInfo};
 
 pub use control::{ControlRequest, ControlResponse};
 pub use script::{FindPythonFn, Interpreter, PythonInfo, RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn};
@@ -211,8 +211,8 @@ pub struct Services {
     /// Show a folder picker; returns its path (desktop: Relink to Folder, Package).
     pub pick_folder: Option<Box<dyn FnMut() -> Option<String>>>,
     /// Where Data Recovery keeps its copies when not in a folder (the web's browser storage;
-    /// tests): installed into the session ([`jonzier_engine::cmd::recovery`]).
-    pub recovery_store: Option<std::sync::Arc<dyn jonzier_engine::cmd::recovery::RecoveryStore>>,
+    /// tests): installed into the session ([`splinx_engine::cmd::recovery`]).
+    pub recovery_store: Option<std::sync::Arc<dyn splinx_engine::cmd::recovery::RecoveryStore>>,
     /// File → Print: the system's printers and print queue (desktop), the browser's print dialog
     /// (web). Without it Print saves the job as a PDF.
     pub print: Option<Box<dyn print::PrintService>>,
@@ -229,7 +229,7 @@ pub struct Services {
 
 /// Cached canvas raster.
 pub struct CanvasCache {
-    pub renderer: jonzier_render::Renderer,
+    pub renderer: splinx_render::Renderer,
     pub texture: Option<egui::TextureHandle>,
     pub key: Option<CacheKey>,
     pub last_ms: f64,
@@ -239,15 +239,15 @@ pub struct CanvasCache {
     pub slices: Option<SliceCache>,
     /// The print tiling's pages for (document uid, revision) (View → Show Print Tiling).
     pub print_tiling: Option<PrintTilingCache>,
-    /// [`JonzierApp::selection_box`] for (document uid, revision, Use Preview Bounds).
-    pub selection_box: Option<((u64, u64, bool), Option<jonzier_doc::OrientedBox>)>,
+    /// [`SplinxApp::selection_box`] for (document uid, revision, Use Preview Bounds).
+    pub selection_box: Option<((u64, u64, bool), Option<splinx_doc::OrientedBox>)>,
 }
 
 /// [`CanvasCache::slices`]: the layout of the slices of (document uid, revision).
-pub type SliceCache = ((u64, u64), std::sync::Arc<Vec<jonzier_doc::SliceArea>>);
+pub type SliceCache = ((u64, u64), std::sync::Arc<Vec<splinx_doc::SliceArea>>);
 
 /// [`CanvasCache::print_tiling`]: the print tiling of (document uid, revision).
-pub type PrintTilingCache = ((u64, u64), std::sync::Arc<Vec<jonzier_pdf::TilingPage>>);
+pub type PrintTilingCache = ((u64, u64), std::sync::Arc<Vec<splinx_pdf::TilingPage>>);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CacheKey {
@@ -274,7 +274,7 @@ pub struct Perf {
     pub fps: f64,
 }
 
-pub struct JonzierApp {
+pub struct SplinxApp {
     pub session: Session,
     pub ui: UiState,
     pub views: Vec<View>,
@@ -309,7 +309,7 @@ pub struct JonzierApp {
     /// Canvas rect of the last frame (screen points), for control-channel coordinate mapping.
     pub canvas_rect: Option<egui::Rect>,
     /// Hover position in document coordinates.
-    pub hover_doc: Option<jonzier_geom::Point>,
+    pub hover_doc: Option<splinx_geom::Point>,
     /// System clipboard: SVG to publish next frame, the last SVG we published (so pasting it back
     /// uses the lossless internal clipboard) and text that arrived with a Paste event.
     clipboard_out: Option<String>,
@@ -348,13 +348,13 @@ pub struct JonzierApp {
     pub(crate) ime_discard: bool,
 }
 
-/// Seconds between two looks at the system clipboard for [`JonzierApp::system_paste`].
+/// Seconds between two looks at the system clipboard for [`SplinxApp::system_paste`].
 const SYSTEM_CLIPBOARD_POLL: f64 = 0.25;
 
-impl JonzierApp {
+impl SplinxApp {
     pub fn new(mut session: Session, services: Services) -> Self {
         // The font menus and the first file opened need the installed fonts: catalog them now.
-        jonzier_text::FontDb::global().scan_in_background();
+        splinx_text::FontDb::global().scan_in_background();
         if let Some(store) = &services.recovery_store {
             session.recovery.set_store(store.clone());
         }
@@ -365,7 +365,7 @@ impl JonzierApp {
             views,
             services,
             canvas: CanvasCache {
-                renderer: jonzier_render::Renderer::new(),
+                renderer: splinx_render::Renderer::new(),
                 texture: None,
                 key: None,
                 last_ms: 0.0,
@@ -454,11 +454,11 @@ impl JonzierApp {
     }
 
     /// The canvas on screen in document coordinates (none before it is laid out).
-    pub fn screen_frame(&self) -> Option<jonzier_tools::ScreenFrame> {
+    pub fn screen_frame(&self) -> Option<splinx_tools::ScreenFrame> {
         let (rect, view) = (self.canvas_rect?, self.view()?);
         let xf = canvas::Xf::new(rect, view);
         let px = |x: f32, y: f32| xf.delta_to_doc(egui::vec2(x, y));
-        Some(jonzier_tools::ScreenFrame {
+        Some(splinx_tools::ScreenFrame {
             origin: xf.to_doc(rect.left_top()),
             right: px(1.0, 0.0),
             down: px(0.0, 1.0),
@@ -546,7 +546,7 @@ impl JonzierApp {
     }
 
     /// Go back to tool `id` after a temporary one, without choosing it afresh
-    /// ([`jonzier_engine::Session::switch_tool`]).
+    /// ([`splinx_engine::Session::switch_tool`]).
     pub fn restore_tool(&mut self, id: &str) {
         self.change_tool(id, false);
     }
@@ -557,7 +557,7 @@ impl JonzierApp {
         if let Err(e) = r {
             self.ui.status = e.to_string();
         }
-        if let Some(g) = jonzier_tools::catalog::group_of(id)
+        if let Some(g) = splinx_tools::catalog::group_of(id)
             && let Some(slot) = self.ui.group_tool.get_mut(g)
         {
             *slot = id.to_string();
@@ -574,7 +574,7 @@ impl JonzierApp {
         while let Ok(req) = rx.try_recv() {
             let reply = req.reply.clone();
             // Guarded per request: a panic must not drop the channel (taken out of `self` above).
-            let outcome = jonzier_engine::guard::catch_panic(|| control::handle(self, ctx, &req))
+            let outcome = splinx_engine::guard::catch_panic(|| control::handle(self, ctx, &req))
                 .unwrap_or_else(|msg| control::err(format!("internal error: {msg} (please report this bug)")));
             match outcome {
                 control::Outcome::Done(v) => {
@@ -680,10 +680,10 @@ pub fn now_ms() -> f64 {
     }
 }
 
-impl JonzierApp {
+impl SplinxApp {
     /// The selection's bounding box, rotated with rotated objects ([`Session::transform_box`]). The
     /// canvas and the transform fields read it every frame: it is measured once per revision.
-    pub fn selection_box(&mut self) -> Option<jonzier_doc::OrientedBox> {
+    pub fn selection_box(&mut self) -> Option<splinx_doc::OrientedBox> {
         let st = self.session.active()?;
         let key = (st.uid, st.revision, self.session.prefs.use_preview_bounds);
         if let Some((k, b)) = self.canvas.selection_box
@@ -699,7 +699,7 @@ impl JonzierApp {
 
 /// eframe isn't a dependency of this crate (the host owns the event loop); these entry points are
 /// called from the host's `eframe::App` impl.
-impl JonzierApp {
+impl SplinxApp {
     /// The language the UI is drawn in: the Preferences dialog's choice while it is open (so a
     /// change shows before OK), else the `interfaceLanguage` preference (`auto` = the system's).
     pub fn ui_language(&self) -> i18n::Lang {
@@ -711,7 +711,7 @@ impl JonzierApp {
     /// Per-frame logic before layout (control channel, shortcuts, inbox). A bug that panics costs
     /// one frame and shows an error, instead of closing the app with unsaved work.
     pub fn logic(&mut self, ctx: &egui::Context) {
-        if let Err(msg) = jonzier_engine::guard::catch_panic(|| self.logic_frame(ctx)) {
+        if let Err(msg) = splinx_engine::guard::catch_panic(|| self.logic_frame(ctx)) {
             self.status(format!("Internal error: {msg} (please report this bug)"));
         }
     }
@@ -756,7 +756,7 @@ impl JonzierApp {
                 }
             } else {
                 // Quitting with nothing unsaved: no copies to leave behind.
-                jonzier_engine::cmd::recovery::forget_all(&mut self.session);
+                splinx_engine::cmd::recovery::forget_all(&mut self.session);
             }
         }
         if let Some(wait) = recovery::frame(self, now) {
@@ -798,7 +798,7 @@ impl JonzierApp {
         let mut files = vec![];
         for f in dropped {
             let path = Some(f.path().to_string_lossy().to_string()).filter(|s| !s.is_empty());
-            let name = path.as_deref().map_or_else(|| "dropped".into(), jonzier_engine::cmd::fileio::file_name);
+            let name = path.as_deref().map_or_else(|| "dropped".into(), splinx_engine::cmd::fileio::file_name);
             // A file placed by its path is read by the engine.
             let bytes = if path.is_some() && target != place::DropTarget::Open { Ok(vec![]) } else { f.bytes() };
             match bytes {
@@ -860,7 +860,7 @@ impl JonzierApp {
 
     /// Lay out the whole window.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
-        if let Err(msg) = jonzier_engine::guard::catch_panic(|| self.ui_frame(ui)) {
+        if let Err(msg) = splinx_engine::guard::catch_panic(|| self.ui_frame(ui)) {
             self.status(format!("Internal error: {msg} (please report this bug)"));
         }
     }
