@@ -195,9 +195,9 @@ pub fn system_lang() -> Lang {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn detect_system_lang() -> Lang {
-    // `JONZIER_LOCALE` overrides everything (also handy for screenshots); then the POSIX
+    // `SPLINX_LOCALE` overrides everything (also handy for screenshots); then the POSIX
     // variables. `LANGUAGE` is a colon-separated priority list.
-    for var in ["JONZIER_LOCALE", "LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
+    for var in ["SPLINX_LOCALE", "LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         let Some(v) = std::env::var(var).ok().filter(|v| !v.is_empty()) else { continue };
         if let Some(l) = v.split(':').find_map(lang_from_tag) {
             return l;
