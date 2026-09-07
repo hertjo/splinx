@@ -1,12 +1,12 @@
 //! Paragraph panel: seven alignment buttons, indents, space before/after and Hyphenate.
 
 use egui::{Ui, vec2};
-use jonzier_doc::Justify;
 use serde_json::{Value, json};
+use splinx_doc::Justify;
 
 use super::character::text_style;
 use super::{pstate, set_pstate};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
 
@@ -21,11 +21,11 @@ pub const ALIGNMENTS: [(Justify, &str, &str, &str); 7] = [
 ];
 
 /// Paragraph attributes apply to the whole text object (ending a Type tool typing session first).
-fn format(app: &mut JonzierApp, p: Value) {
+fn format(app: &mut SplinxApp, p: Value) {
     para_cmd(app, "text.setFormat", p);
 }
 
-fn para_cmd(app: &mut JonzierApp, cmd: &str, mut p: Value) {
+fn para_cmd(app: &mut SplinxApp, cmd: &str, mut p: Value) {
     if let Some((id, _, _)) = super::character::text_editing(app) {
         super::character::end_typing(app);
         p["ids"] = json!([id.0]);
@@ -33,7 +33,7 @@ fn para_cmd(app: &mut JonzierApp, cmd: &str, mut p: Value) {
     app.run(cmd, p).ok();
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let Some((_, para)) = text_style(app) else {
         super::empty_state(ui, "pilcrow", tl!("No text selected"), tl!("Select a text object to edit its paragraph attributes."));
@@ -89,7 +89,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         widgets::dim_label(ui, tl!("Mojikumi"));
         let sets = [tl!("None"), tl!("Line-end Punctuation Half Width")];
-        let current = if para.mojikumi == jonzier_doc::Mojikumi::LineEndHalf { sets[1] } else { sets[0] };
+        let current = if para.mojikumi == splinx_doc::Mojikumi::LineEndHalf { sets[1] } else { sets[0] };
         // Already translated: shown as they are.
         if let Some(i) = widgets::dropdown_names(ui, "pa-mojikumi", current, &sets, ui.available_width() - 4.0) {
             format(app, json!({"mojikumi": if i == 1 { "lineEndHalf" } else { "none" }}));
@@ -97,7 +97,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     });
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let has = text_style(app).is_some();
     let hidden: bool = pstate(ui.ctx(), "pa-hide-options");
     if menu_item(ui, if hidden { tl!("Show Options") } else { tl!("Hide Options") }, true, false) {
