@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate every app icon from assets/app-icon/jonzier.svg (the canonical artwork).
+# Regenerate every app icon from assets/app-icon/splinx.svg (the canonical artwork).
 #
 # Needs: resvg (brew install resvg / cargo install resvg). On macOS, iconutil also writes the
 # .icns. The outputs are committed, so building and packaging never need these tools.
@@ -8,9 +8,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="$ROOT/assets/app-icon"
-SVG="$DIR/jonzier.svg"
-SMALL="$DIR/jonzier-small.svg"  # the simplified artwork, used at 48 px and below
-ID="app.jonzier.Jonzier"
+SVG="$DIR/splinx.svg"
+SMALL="$DIR/splinx-small.svg"  # the simplified artwork, used at 48 px and below
+ID="app.splinx.Splinx"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -29,9 +29,9 @@ render() { resvg -w "$2" -h "$2" "$1" "$3" </dev/null; }
 art() { if [ "$1" -le 48 ]; then echo "$SMALL"; else echo "$SVG"; fi; }
 mac_art() { if [ "$1" -le 48 ]; then echo "$MAC_SMALL"; else echo "$MAC"; fi; }
 
-render "$SVG" 1024 "$DIR/jonzier-1024.png"
-# Runtime window/Dock icon on macOS (embedded by apps/jonzier/src/main.rs).
-render "$MAC" 512 "$DIR/jonzier-macos-512.png"
+render "$SVG" 1024 "$DIR/splinx-1024.png"
+# Runtime window/Dock icon on macOS (embedded by apps/splinx/src/main.rs).
+render "$MAC" 512 "$DIR/splinx-macos-512.png"
 
 # Linux hicolor theme (the 256 one is also the runtime icon on Windows and Linux).
 for s in 16 24 32 48 64 128 256 512; do
@@ -39,7 +39,7 @@ for s in 16 24 32 48 64 128 256 512; do
   render "$(art "$s")" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"
 done
 mkdir -p "$DIR/hicolor/scalable/apps"
-cp "$DIR/jonzier-small.svg" "$DIR/hicolor/scalable/apps/$ID.svg"
+cp "$DIR/splinx-small.svg" "$DIR/hicolor/scalable/apps/$ID.svg"
 
 # Windows .ico.
 ICO_PNGS=()
@@ -47,18 +47,18 @@ for s in 16 20 24 32 40 48 64 128 256; do
   render "$(art "$s")" "$s" "$TMP/ico-$s.png"
   ICO_PNGS+=("$TMP/ico-$s.png")
 done
-(cd "$ROOT" && cargo run -q -p xtask -- ico "$DIR/jonzier.ico" "${ICO_PNGS[@]}")
+(cd "$ROOT" && cargo run -q -p xtask -- ico "$DIR/splinx.ico" "${ICO_PNGS[@]}")
 
 # macOS .icns.
 if command -v iconutil >/dev/null; then
-  SET="$TMP/jonzier.iconset"
+  SET="$TMP/splinx.iconset"
   mkdir -p "$SET"
   for s in 16 32 128 256 512; do
     render "$(mac_art "$s")" "$s" "$SET/icon_${s}x${s}.png"
     render "$(mac_art $((s * 2)))" $((s * 2)) "$SET/icon_${s}x${s}@2x.png"
   done
-  iconutil -c icns -o "$DIR/jonzier.icns" "$SET"
+  iconutil -c icns -o "$DIR/splinx.icns" "$SET"
 else
-  echo "warning: iconutil not found (macOS only); jonzier.icns not regenerated" >&2
+  echo "warning: iconutil not found (macOS only); splinx.icns not regenerated" >&2
 fi
 echo "icons written to $DIR"
