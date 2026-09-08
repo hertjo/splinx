@@ -2,16 +2,16 @@
 
 use serde_json::json;
 
-use crate::{JonzierApp, canvas};
+use crate::{SplinxApp, canvas};
 
-fn app_with_doc() -> JonzierApp {
-    let mut app = JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
+fn app_with_doc() -> SplinxApp {
+    let mut app = SplinxApp::new(splinx_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     app
 }
 
 /// Draw one canvas frame; whether it drew the document (else the Home screen).
-fn shows_document(app: &mut JonzierApp) -> bool {
+fn shows_document(app: &mut SplinxApp) -> bool {
     app.canvas_rect = None;
     let ctx = egui::Context::default();
     crate::theme::install_fonts(&ctx);

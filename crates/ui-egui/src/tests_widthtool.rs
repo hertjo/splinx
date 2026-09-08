@@ -1,10 +1,10 @@
 //! The Width tool in the UI: its cursors and hint.
 
-use jonzier_engine::Session;
-use jonzier_tools::Cursor;
 use serde_json::json;
+use splinx_engine::Session;
+use splinx_tools::Cursor;
 
-use crate::{JonzierApp, chrome, tests_labels::painted_text};
+use crate::{SplinxApp, chrome, tests_labels::painted_text};
 
 #[test]
 fn the_width_tool_has_its_own_cursors() {
@@ -21,7 +21,7 @@ fn the_width_tool_has_its_own_cursors() {
 
 #[test]
 fn the_hint_bar_explains_the_width_tool() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("tool.select", json!({"tool": "width"})).unwrap();
     let text = painted_text(&mut app, chrome::hint_bar).replace('\n', "");

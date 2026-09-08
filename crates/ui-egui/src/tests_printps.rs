@@ -3,11 +3,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
 use crate::print::{PrintJob, PrintService, Printer};
-use crate::{JonzierApp, Services};
+use crate::{Services, SplinxApp};
 
 /// What the app wrote: (path, bytes).
 type Written = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
@@ -40,7 +40,7 @@ fn postscript_is_saved_not_printed() {
         })),
         ..Default::default()
     };
-    let mut app = JonzierApp::new(Session::new(), services);
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 100, "height": 80, "artboards": 2})).unwrap();
     // A .ps path: PostScript, at the level asked for.
     let r = app.run("file.print", json!({"path": "/tmp/job.ps", "level": 2})).unwrap();

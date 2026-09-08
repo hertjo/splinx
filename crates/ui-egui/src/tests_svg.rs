@@ -3,15 +3,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_engine::Session;
 
-use crate::{JonzierApp, Services, io};
+use crate::{Services, SplinxApp, io};
 
 pub(super) type Written = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
 
 /// An app with a rectangle whose save dialog answers `picked`; the writer records its files.
-pub(super) fn app(picked: &str) -> (JonzierApp, Written) {
+pub(super) fn app(picked: &str) -> (SplinxApp, Written) {
     let written = Written::default();
     let w = written.clone();
     let picked = picked.to_string();
@@ -23,7 +23,7 @@ pub(super) fn app(picked: &str) -> (JonzierApp, Written) {
         pick_save: Some(Box::new(move |_: &crate::FilePick| Some(picked.clone()))),
         ..Default::default()
     };
-    let mut app = JonzierApp::new(Session::new(), services);
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 30})).unwrap();
     (app, written)
@@ -34,7 +34,7 @@ fn svgz_places_like_svg() {
     let (mut app, _) = app("/tmp/unused.svg");
     let svg = app.session.execute("document.serialize", &json!({"format": "svg"})).unwrap()["text"].as_str().unwrap().to_string();
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
-    io::place_bytes(&mut app, "art.svgz", &jonzier_svg::compress(&svg)).unwrap();
+    io::place_bytes(&mut app, "art.svgz", &splinx_svg::compress(&svg)).unwrap();
     assert_eq!(app.session.doc().unwrap().selection.objects.len(), 1, "the rectangle was placed");
 }
 
@@ -46,12 +46,12 @@ fn a_svgz_name_writes_compressed_svg() {
     crate::dialogs::confirm(&mut app).unwrap();
     let (path, bytes) = written.borrow()[0].clone();
     assert_eq!(path, "/tmp/art.svgz");
-    assert!(jonzier_svg::text_of(&bytes).unwrap().contains("<style>"), "the SVG Options apply");
-    assert!(jonzier_svg::is_svgz(&bytes));
+    assert!(splinx_svg::text_of(&bytes).unwrap().contains("<style>"), "the SVG Options apply");
+    assert!(splinx_svg::is_svgz(&bytes));
     // Save As .svgz asks for SVG Options, then saves compressed and keeps the path.
     let r = app.run("file.saveAs", Value::Null).unwrap();
     assert_eq!(r["path"], "/tmp/art.svgz");
     crate::dialogs::confirm(&mut app).unwrap();
-    assert!(jonzier_svg::is_svgz(&written.borrow()[1].1));
+    assert!(splinx_svg::is_svgz(&written.borrow()[1].1));
     assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/art.svgz"));
 }

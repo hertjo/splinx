@@ -1,13 +1,13 @@
 //! The canvas draws the transparency grid behind the artboards of the documents that show it
 //! (M3.88), and the View menu item follows the active document.
 
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::{JonzierApp, canvas, menus};
+use crate::{SplinxApp, canvas, menus};
 
 /// Whether one headless canvas frame paints the grid (one mesh textured with its tile).
-fn draws_grid(app: &mut JonzierApp) -> bool {
+fn draws_grid(app: &mut SplinxApp) -> bool {
     let ctx = egui::Context::default();
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| canvas::show(app, ui));
@@ -25,7 +25,7 @@ fn draws_grid(app: &mut JonzierApp) -> bool {
 
 #[test]
 fn the_canvas_shows_the_grid_only_for_documents_that_turn_it_on() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     assert!(!draws_grid(&mut app));

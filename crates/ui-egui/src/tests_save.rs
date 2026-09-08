@@ -4,20 +4,20 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use jonzier_engine::Session;
-use jonzier_geom::Point;
 use serde_json::json;
+use splinx_engine::Session;
+use splinx_geom::Point;
 
-use crate::{JonzierApp, Services, dialogs, io, menus, palette, theme};
+use crate::{Services, SplinxApp, dialogs, io, menus, palette, theme};
 
 /// An app that reads and writes real files.
-fn app() -> JonzierApp {
+fn app() -> SplinxApp {
     let services = Services {
         read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
         write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
         ..Default::default()
     };
-    JonzierApp::new(Session::new(), services)
+    SplinxApp::new(Session::new(), services)
 }
 
 /// A fresh folder for one test.
@@ -28,16 +28,16 @@ fn dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
-fn rect(app: &mut JonzierApp) {
+fn rect(app: &mut SplinxApp) {
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
 }
 
-fn objects(app: &JonzierApp) -> usize {
+fn objects(app: &SplinxApp) -> usize {
     app.session.doc().unwrap().doc.node_count()
 }
 
 /// One headless frame of the dialog layer with Enter pressed (OK).
-fn press_ok(app: &mut JonzierApp) {
+fn press_ok(app: &mut SplinxApp) {
     let ctx = egui::Context::default();
     theme::install_fonts(&ctx);
     let key = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
@@ -48,7 +48,7 @@ fn press_ok(app: &mut JonzierApp) {
 #[test]
 fn revert_asks_then_reloads_in_the_same_tab_keeping_every_zoom() {
     let d = dir("revert");
-    let path = d.join("a.jonzier").to_string_lossy().to_string();
+    let path = d.join("a.splinx").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     rect(&mut app);
@@ -98,7 +98,7 @@ fn recent_files_show_as_many_as_the_preference_keeps() {
         io::note_recent(&mut app, &format!("/art/{i}.svg"));
     }
     let listed =
-        |app: &JonzierApp| menus::menu_entries(app).iter().filter(|e| e.command.as_deref().is_some_and(|c| c.starts_with("file.openRecent"))).count();
+        |app: &SplinxApp| menus::menu_entries(app).iter().filter(|e| e.command.as_deref().is_some_and(|c| c.starts_with("file.openRecent"))).count();
     assert_eq!((io::recent_files(&app).len(), listed(&app)), (20, 20), "the default");
     assert_eq!(menus::dynamic_label(&app, "file.openRecent1", ""), "34.svg");
     app.session.prefs.recent_files_count = 30;
@@ -119,15 +119,15 @@ fn show_in_folder_needs_a_saved_document_and_a_file_manager() {
     let mut app = app();
     app.run("file.new", json!({})).unwrap();
     assert!(!menus::enabled(&app, "file.reveal"));
-    app.session.doc_mut().unwrap().path = Some("/art/a.jonzier".into());
+    app.session.doc_mut().unwrap().path = Some("/art/a.splinx".into());
     assert!(!menus::enabled(&app, "file.reveal"), "no file manager (web)");
     app.services.reveal = Some(Box::new(move |p: &str| {
         s.borrow_mut().push(p.to_string());
         Ok(())
     }));
     assert!(menus::enabled(&app, "file.reveal"));
-    assert_eq!(app.run("file.reveal", json!({})).unwrap()["path"], "/art/a.jonzier");
-    assert_eq!(*shown.borrow(), ["/art/a.jonzier"]);
+    assert_eq!(app.run("file.reveal", json!({})).unwrap()["path"], "/art/a.splinx");
+    assert_eq!(*shown.borrow(), ["/art/a.splinx"]);
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn the_palette_lists_document_color_mode_once() {
 #[test]
 fn a_document_reopens_at_its_saved_view() {
     let d = dir("view");
-    let path = d.join("v.jonzier").to_string_lossy().to_string();
+    let path = d.join("v.splinx").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     {
