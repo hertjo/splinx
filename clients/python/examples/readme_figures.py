@@ -1,7 +1,7 @@
 """The README's figures, drawn with Jonziér: python examples/readme_figures.py [out_dir] (default docs/images).
 
 Every image in the README comes from this script: vector PDFs written by the engine, rasterized with pdftoppm
-(and the animation encoded with ffmpeg).
+(and the animation encoded as an animated WebP with img2webp).
 """
 import base64
 import math
@@ -169,7 +169,7 @@ def surface():
 
 def orbit_scene(t):
     S = jz.Scene3D(300, 220, camera=jz.orbit(t, az0=-55, el=28, bob=6), box=((-2, 2), (-2, 2), (0, 1.2)),
-                   fit="sphere", res=2.0)
+                   fit="sphere", res=3.6)
     surface_panel(S, bump(t))
 
 
@@ -238,14 +238,19 @@ def main():
                            ("fig-themes", 500, 150, themes)]:
         issues = jz.single(name, W, H, fn, check=True)
         png(name)
-    # an orbit: 48 frames → GIF
-    a = jz.Anim("orbit", 300, 220, orbit_scene, duration=4, fps=12)
-    mp4 = a.mp4(os.path.join(tmp, "orbit.mp4"), scale=1.6, workers=4)
-    gif = os.path.join(OUT, "fig-orbit.gif")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp4, "-vf",
-                    "fps=12,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
-                    "-loop", "0", gif], check=True)
-    print("  ", gif)
+    # an orbit: 96 vector frames → a 1080 px animated WebP (full colour)
+    a = jz.Anim("orbit", 300, 220, orbit_scene, duration=4, fps=24)
+    jz.OUT = a.out = tmp
+    a.frames(workers=8)
+    pngs = []
+    for k in range(1, a.n_frames() + 1):
+        stem = os.path.join(tmp, f"orbit-{k}")
+        subprocess.run(["pdftoppm", "-r", "259.2", "-png", "-singlefile", stem + ".pdf", stem], check=True)
+        pngs += ["-d", "42", stem + ".png"]
+    webp = os.path.join(OUT, "fig-orbit.webp")
+    subprocess.run(["img2webp", "-loop", "0", "-lossy", "-q", "85", "-m", "6", *pngs, "-o", webp], check=True,
+                   capture_output=True)
+    print("  ", webp)
     shutil.rmtree(tmp, ignore_errors=True)
 
 
