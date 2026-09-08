@@ -1,12 +1,12 @@
-# Releasing Jonziér
+# Releasing Splinx
 
 Every push to the `release` branch runs `.github/workflows/release.yml`. The workflow builds
 installers for macOS, Windows, Linux and FreeBSD, plus the web build, and creates or updates a
-**draft** GitHub Release named `Jonziér v<version>`. Nobody sees a draft until a maintainer
+**draft** GitHub Release named `Splinx v<version>`. Nobody sees a draft until a maintainer
 publishes it.
 
-User-facing names say **Jonziér**. Files, binaries and ids stay lowercase
-(`jonzier-<version>-<platform>-<arch>.<ext>`, `app.jonzier.Jonzier`).
+User-facing names say **Splinx**. Files, binaries and ids stay lowercase
+(`splinx-<version>-<platform>-<arch>.<ext>`, `app.splinx.Splinx`).
 
 ## Cutting a release
 
@@ -19,10 +19,10 @@ User-facing names say **Jonziér**. Files, binaries and ids stay lowercase
    ```
 
    Commit the change (`Cargo.toml` + `Cargo.lock`) through the normal review flow, as a
-   `Release: Jonziér v0.4.0` commit whose message says what changed for users.
+   `Release: Splinx v0.4.0` commit whose message says what changed for users.
 2. **Merge `main` into `release`** (or fast-forward it) and push. The workflow starts by itself.
 3. **Wait for the draft.** When every job is done (macOS notarization is the slow part), the
-   Releases page has a draft `Jonziér v0.4.0`, targeting the pushed commit, with every
+   Releases page has a draft `Splinx v0.4.0`, targeting the pushed commit, with every
    artifact and `SHA256SUMS.txt`. The notes are generated from the merged pull requests.
 4. **Check it.** Download an installer or two and read the job summaries. A `::warning::` there
    means a signing secret was missing and that artifact is unsigned.
@@ -41,25 +41,25 @@ environment, which only the `release` branch can use, so pick that branch in the
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| macOS 11+ (universal: Apple silicon and Intel) | `jonzier-<v>-macos-universal.dmg`, `jonzier-cli-<v>-macos-universal.zip` | `macos-15` |
-| Windows x64 | `jonzier-<v>-windows-x64.msi`, `jonzier-<v>-windows-x64-portable.zip` | `windows-latest` |
-| Windows x86 (32-bit) | `jonzier-<v>-windows-x86.msi`, `jonzier-<v>-windows-x86-portable.zip` | `windows-latest` |
-| Windows on ARM64 | `jonzier-<v>-windows-arm64.msi`, `jonzier-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
-| Linux x86_64 | `jonzier-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
-| Linux aarch64 | `jonzier-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
-| FreeBSD 14 x86_64 | `jonzier-<v>-freebsd-x86_64.tar.gz` | a FreeBSD 14.3 VM on `ubuntu-latest` |
-| Web | `jonzier-web-<v>.zip`, a static site (see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
+| macOS 11+ (universal: Apple silicon and Intel) | `splinx-<v>-macos-universal.dmg`, `splinx-cli-<v>-macos-universal.zip` | `macos-15` |
+| Windows x64 | `splinx-<v>-windows-x64.msi`, `splinx-<v>-windows-x64-portable.zip` | `windows-latest` |
+| Windows x86 (32-bit) | `splinx-<v>-windows-x86.msi`, `splinx-<v>-windows-x86-portable.zip` | `windows-latest` |
+| Windows on ARM64 | `splinx-<v>-windows-arm64.msi`, `splinx-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
+| Linux x86_64 | `splinx-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
+| Linux aarch64 | `splinx-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
+| FreeBSD 14 x86_64 | `splinx-<v>-freebsd-x86_64.tar.gz` | a FreeBSD 14.3 VM on `ubuntu-latest` |
+| Web | `splinx-web-<v>.zip`, a static site (see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
 
-`jonzier --version` and `jonzier-cli --version` print the version from `Cargo.toml`.
+`splinx --version` and `splinx-cli --version` print the version from `Cargo.toml`.
 
 ### macOS
 
 `packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
-`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `Jonziér.app`:
+`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `Splinx.app`:
 
-- `Info.plist` is generated from `Info.plist.in` (bundle id `app.jonzier.Jonzier`,
+- `Info.plist` is generated from `Info.plist.in` (bundle id `app.splinx.Splinx`,
   `LSMinimumSystemVersion` 11.0, the version and the build commit). The icon is
-  `assets/app-icon/jonzier.icns`.
+  `assets/app-icon/splinx.icns`.
 - **Signing** goes inside-out with the hardened runtime and a secure timestamp: the executable
   first, then the bundle, with no `--deep` on the final signature. The entitlements
   (`entitlements.plist`) are deliberately empty.
@@ -67,7 +67,7 @@ environment, which only the `release` branch can use, so pick that branch in the
   ticket is stapled and checked with `stapler validate` and `spctl`. The app goes on a DMG
   (`hdiutil makehybrid` and `convert`, with an `Applications` link to drag onto), which is signed,
   notarized and stapled too.
-- **CLI:** the universal `jonzier-cli` is signed the same way, zipped, and the zip is
+- **CLI:** the universal `splinx-cli` is signed the same way, zipped, and the zip is
   notarized. A bare executable can't hold a stapled ticket, so Gatekeeper looks the CLI's ticket up
   online the first time a downloaded copy runs.
 
@@ -86,14 +86,14 @@ so neither the MSI nor the portable zip needs the Visual C++ redistributable. Th
 to the target triple, so host build scripts aren't affected.
 
 - Before packaging, the script checks each binary's PE machine type against `-Arch` (an x64 build
-  can never ship labelled arm64), that `jonzier.exe` is a GUI program (no console window) and
-  that `jonzier-cli.exe` is a console program.
-- `jonzier.wxs` (WiX) is a per-machine install into Program Files with a Start Menu shortcut
-  and an App Paths entry (Win+R `jonzier`). Same-version upgrades are allowed, so release
+  can never ship labelled arm64), that `splinx.exe` is a GUI program (no console window) and
+  that `splinx-cli.exe` is a console program.
+- `splinx.wxs` (WiX) is a per-machine install into Program Files with a Start Menu shortcut
+  and an App Paths entry (Win+R `splinx`). Same-version upgrades are allowed, so release
   candidates replace each other.
 - The ARM64 build is cross-compiled on the x64 runner. `.github/workflows/windows-arm64.yml`
   installs that MSI on a Windows 11 ARM64 runner, checks that both installed programs are ARM64,
-  runs `jonzier-cli --version` natively and uninstalls.
+  runs `splinx-cli --version` natively and uninstalls.
 - **Signing:** `packaging/windows/sign.ps1` signs both `.exe` files and then the `.msi` with
   `signtool` (SHA-256, RFC 3161 timestamp), using whichever material is present:
   1. a `.pfx` certificate (`WINDOWS_CERTIFICATE`, base64, and `WINDOWS_CERTIFICATE_PASSWORD`), or
@@ -109,14 +109,14 @@ to the target triple, so host build scripts aren't affected.
 `packaging/linux/package.sh` builds the release binaries and packages them as an AppImage, a
 `.deb` and an `.rpm` (with [nfpm](https://nfpm.goreleaser.com), from `nfpm.yaml`) and a plain
 `.tar.gz` tree (`bin/`, `share/`). The packages install both programs, the desktop entry, the
-AppStream metainfo, the MIME type for Jonziér documents, the icons and the licence files.
+AppStream metainfo, the MIME type for Splinx documents, the icons and the licence files.
 
 The jobs run on `ubuntu-22.04`, the oldest GitHub-hosted image, so the binaries only need
 glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+ and RHEL 10. Moving the job to a newer
 image raises that floor, so do it deliberately. After packaging, the job prints the `.deb`'s
 metadata and contents, runs `ldd` on the binary and runs each AppImage with `--version`.
 
-`packaging/linux/flatpak/app.jonzier.Jonzier.yml` is a Flatpak manifest ready for a
+`packaging/linux/flatpak/app.splinx.Splinx.yml` is a Flatpak manifest ready for a
 Flathub submission (its header says how to build it). The release doesn't build a Flatpak; the
 workflows only check the manifest's id.
 
@@ -125,11 +125,11 @@ workflows only check the manifest's id.
 GitHub has no FreeBSD runners, so the job builds in a FreeBSD 14.3 VM on `ubuntu-latest` (the same
 image as `.github/workflows/freebsd.yml`). `packaging/freebsd/package.sh` writes a
 `/usr/local`-style tree; users install it with
-`tar -xzf jonzier-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`.
+`tar -xzf splinx-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`.
 
 ### Web
 
-The web job builds `apps/jonzier-web` with trunk and zips the static site
+The web job builds `apps/splinx-web` with trunk and zips the static site
 (`packaging/web/package.sh`). [`packaging/web/README.md`](../packaging/web/README.md) covers
 hosting: any path works, `.wasm` must be served as `application/wasm`, and the sample header
 files for common hosts.
@@ -137,7 +137,7 @@ files for common hosts.
 ## The draft release
 
 The last job waits for every build, downloads their artifacts, writes `SHA256SUMS.txt` and creates
-the draft `Jonziér v<version>` with notes generated from the merged pull requests. If the draft
+the draft `Splinx v<version>` with notes generated from the merged pull requests. If the draft
 already exists, it replaces its assets and keeps it a draft. If that version is already published,
 the job fails and asks for a version bump (`cargo xtask version set`).
 
