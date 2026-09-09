@@ -1,20 +1,20 @@
-# Flatpak manifest for Jonziér, ready for a Flathub submission.
+# Flatpak manifest for Splinx, ready for a Flathub submission.
 #
 # Flatpak builds run offline, so the crate sources must be vendored first. From the repo root:
 #
 #   curl -fsSLO https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
 #   python3 flatpak-cargo-generator.py Cargo.lock -o packaging/linux/flatpak/cargo-sources.json
-#   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/flatpak/app.jonzier.Jonzier.yml
-#   flatpak run app.jonzier.Jonzier
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/flatpak/app.splinx.Splinx.yml
+#   flatpak run app.splinx.Splinx
 #
 # For Flathub, replace the `dir` source with a `git` source pinned to a release tag and commit.
-id: app.jonzier.Jonzier
+id: app.splinx.Splinx
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-command: jonzier
+command: splinx
 finish-args:
   - --share=ipc
   - --socket=wayland
@@ -27,23 +27,23 @@ finish-args:
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
 modules:
-  - name: jonzier
+  - name: splinx
     buildsystem: simple
     build-options:
       env:
-        CARGO_HOME: /run/build/jonzier/cargo
+        CARGO_HOME: /run/build/splinx/cargo
         CARGO_NET_OFFLINE: 'true'
     build-commands:
-      - cargo --offline build --release --locked -p jonzier
-      - install -Dm755 target/release/jonzier /app/bin/jonzier
-      - install -Dm644 packaging/linux/app.jonzier.Jonzier.desktop /app/share/applications/app.jonzier.Jonzier.desktop
-      - install -Dm644 packaging/linux/app.jonzier.Jonzier.mime.xml /app/share/mime/packages/app.jonzier.Jonzier.xml
+      - cargo --offline build --release --locked -p splinx
+      - install -Dm755 target/release/splinx /app/bin/splinx
+      - install -Dm644 packaging/linux/app.splinx.Splinx.desktop /app/share/applications/app.splinx.Splinx.desktop
+      - install -Dm644 packaging/linux/app.splinx.Splinx.mime.xml /app/share/mime/packages/app.splinx.Splinx.xml
       - mkdir -p /app/share/icons && cp -R assets/app-icon/hicolor /app/share/icons/
       - >-
         version=$(awk '/^\[/{p=($0=="[workspace.package]");next} p&&$1=="version"{gsub(/[" ]/,"",$3);print $3;exit}' Cargo.toml);
         install -d /app/share/metainfo;
         sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/"
-        packaging/linux/app.jonzier.Jonzier.metainfo.xml.in > /app/share/metainfo/app.jonzier.Jonzier.metainfo.xml
+        packaging/linux/app.splinx.Splinx.metainfo.xml.in > /app/share/metainfo/app.splinx.Splinx.metainfo.xml
     sources:
       - type: dir
         path: ../../..
