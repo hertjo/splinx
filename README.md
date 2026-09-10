@@ -51,101 +51,101 @@ Animations from lecture and seminar slides, each drawn frame by frame with Jonzi
 <table>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-noise-to-data.gif" alt="Noise to data: thousands of particles flow from Gaussian noise into the letters MIT, each with a short trail" width="100%">
+  <img src="docs/images/talk-noise-to-data.webp" alt="Noise to data: thousands of particles flow from Gaussian noise into the letters MIT, each with a short trail" width="100%">
   <p align="center"><sub><b>Noise to data</b>: thousands of particles flow from Gaussian noise into the letters MIT, each with a short trail</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-ode-vs-sde-3d.gif" alt="ODE vs SDE in 3D: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths" width="100%">
+  <img src="docs/images/talk-ode-vs-sde-3d.webp" alt="ODE vs SDE in 3D: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths" width="100%">
   <p align="center"><sub><b>ODE vs SDE in 3D</b>: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-data-density-3d.gif" alt="A data density: the MIT distribution as a 3D landscape while samples pile up in a top-down scatter" width="100%">
+  <img src="docs/images/talk-data-density-3d.webp" alt="A data density: the MIT distribution as a 3D landscape while samples pile up in a top-down scatter" width="100%">
   <p align="center"><sub><b>A data density</b>: the MIT distribution as a 3D landscape while samples pile up in a top-down scatter</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-flow-grid.gif" alt="The flow of an ODE: a square grid bent by a swirling vector field: space warps but never tears or folds" width="100%">
+  <img src="docs/images/talk-flow-grid.webp" alt="The flow of an ODE: a square grid bent by a swirling vector field: space warps but never tears or folds" width="100%">
   <p align="center"><sub><b>The flow of an ODE</b>: a square grid bent by a swirling vector field: space warps but never tears or folds</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-bridge-density-3d.gif" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
+  <img src="docs/images/talk-bridge-density-3d.webp" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
   <p align="center"><sub><b>Diffusion bridge density</b>: from sharp degraded peaks through a blur to the clean data distribution</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-bridge-paths-3d.gif" alt="Bridge paths in space-time: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0" width="100%">
+  <img src="docs/images/talk-bridge-paths-3d.webp" alt="Bridge paths in space-time: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0" width="100%">
   <p align="center"><sub><b>Bridge paths in space-time</b>: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-schrodinger-bridge.gif" alt="Schrödinger bridge: free diffusion from two peaks, and the most likely paths that end at an observed distribution" width="100%">
+  <img src="docs/images/talk-schrodinger-bridge.webp" alt="Schrödinger bridge: free diffusion from two peaks, and the most likely paths that end at an observed distribution" width="100%">
   <p align="center"><sub><b>Schrödinger bridge</b>: free diffusion from two peaks, and the most likely paths that end at an observed distribution</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-langevin.gif" alt="Langevin dynamics: particles spread from one corner over the peaks of a density landscape" width="100%">
+  <img src="docs/images/talk-langevin.webp" alt="Langevin dynamics: particles spread from one corner over the peaks of a density landscape" width="100%">
   <p align="center"><sub><b>Langevin dynamics</b>: particles spread from one corner over the peaks of a density landscape</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-torus-fibration.gif" alt="A torus fibration: as b travels around the base circle, its fibre sweeps around the torus" width="100%">
+  <img src="docs/images/talk-torus-fibration.webp" alt="A torus fibration: as b travels around the base circle, its fibre sweeps around the torus" width="100%">
   <p align="center"><sub><b>A torus fibration</b>: as b travels around the base circle, its fibre sweeps around the torus</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-torus-degeneration.gif" alt="A degenerating torus: a vanishing cycle shrinks until the torus fibre pinches into a node" width="100%">
+  <img src="docs/images/talk-torus-degeneration.webp" alt="A degenerating torus: a vanishing cycle shrinks until the torus fibre pinches into a node" width="100%">
   <p align="center"><sub><b>A degenerating torus</b>: a vanishing cycle shrinks until the torus fibre pinches into a node</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-torus-vanishing-paths.gif" alt="Vanishing paths: three paths to the critical values lift to three loops on a punctured torus" width="100%">
+  <img src="docs/images/talk-torus-vanishing-paths.webp" alt="Vanishing paths: three paths to the critical values lift to three loops on a punctured torus" width="100%">
   <p align="center"><sub><b>Vanishing paths</b>: three paths to the critical values lift to three loops on a punctured torus</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-calabi-yau-quintic.gif" alt="A Calabi–Yau slice: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted" width="100%">
+  <img src="docs/images/talk-calabi-yau-quintic.webp" alt="A Calabi–Yau slice: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted" width="100%">
   <p align="center"><sub><b>A Calabi–Yau slice</b>: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-flow-matching-field.gif" alt="Flow matching: a vector field over its speed pulls a cloud of points into three targets as t → 1" width="100%">
+  <img src="docs/images/talk-flow-matching-field.webp" alt="Flow matching: a vector field over its speed pulls a cloud of points into three targets as t → 1" width="100%">
   <p align="center"><sub><b>Flow matching</b>: a vector field over its speed pulls a cloud of points into three targets as t → 1</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-duoprism-flow.gif" alt="Flow in a duoprism: streamlines inside a 3D projection of the 4D duoprism triangle × triangle" width="100%">
+  <img src="docs/images/talk-duoprism-flow.webp" alt="Flow in a duoprism: streamlines inside a 3D projection of the 4D duoprism triangle × triangle" width="100%">
   <p align="center"><sub><b>Flow in a duoprism</b>: streamlines inside a 3D projection of the 4D duoprism triangle × triangle</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-eddy-field.gif" alt="An eddy field: particles swirl through a divergence-free field beside a map of its curl" width="100%">
+  <img src="docs/images/talk-eddy-field.webp" alt="An eddy field: particles swirl through a divergence-free field beside a map of its curl" width="100%">
   <p align="center"><sub><b>An eddy field</b>: particles swirl through a divergence-free field beside a map of its curl</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-burgers-shock.gif" alt="Burgers' equation: a smooth bump steepens into a shock, with its characteristics" width="100%">
+  <img src="docs/images/talk-burgers-shock.webp" alt="Burgers' equation: a smooth bump steepens into a shock, with its characteristics" width="100%">
   <p align="center"><sub><b>Burgers' equation</b>: a smooth bump steepens into a shock, with its characteristics</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-shock-rarefaction-3d.gif" alt="Shock and rarefaction: the two solutions of the Riemann problem as turning space-time surfaces" width="100%">
+  <img src="docs/images/talk-shock-rarefaction-3d.webp" alt="Shock and rarefaction: the two solutions of the Riemann problem as turning space-time surfaces" width="100%">
   <p align="center"><sub><b>Shock and rarefaction</b>: the two solutions of the Riemann problem as turning space-time surfaces</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-rk-stability-3d.gif" alt="Stability of time steppers: Euler, trapezoidal and RK4 stability surfaces as the time step grows" width="100%">
+  <img src="docs/images/talk-rk-stability-3d.webp" alt="Stability of time steppers: Euler, trapezoidal and RK4 stability surfaces as the time step grows" width="100%">
   <p align="center"><sub><b>Stability of time steppers</b>: Euler, trapezoidal and RK4 stability surfaces as the time step grows</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-relu-regions.gif" alt="ReLU networks cut the plane: deeper networks split the input into more linear pieces, up to 881 regions" width="100%">
+  <img src="docs/images/talk-relu-regions.webp" alt="ReLU networks cut the plane: deeper networks split the input into more linear pieces, up to 881 regions" width="100%">
   <p align="center"><sub><b>ReLU networks cut the plane</b>: deeper networks split the input into more linear pieces, up to 881 regions</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/talk-network-to-blocks.gif" alt="A network of networks: a computation graph built from ReLU blocks with identity paths collapses into a block diagram" width="100%">
+  <img src="docs/images/talk-network-to-blocks.webp" alt="A network of networks: a computation graph built from ReLU blocks with identity paths collapses into a block diagram" width="100%">
   <p align="center"><sub><b>A network of networks</b>: a computation graph built from ReLU blocks with identity paths collapses into a block diagram</sub></p>
 </td>
 </tr>
