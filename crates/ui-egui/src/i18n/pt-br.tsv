@@ -286,7 +286,6 @@
 	Break Link to Graphic Style	Desvincular do Estilo Gráfico
 	Break Link to Symbol	Desvincular do Símbolo
 	Brick Offset:	Deslocamento do Tijolo:
-	Brightness	Brilho
 	Brightness/Contrast…	Brilho/Contraste…
 	Brights	Realces
 	Bring Forward	Trazer para Frente
@@ -1237,8 +1236,6 @@
 	Measurement Labels	Rótulos de Medição
 	Media	Mídia
 	Medium	Médio
-	Medium Dark	Médio Escuro
-	Medium Light	Médio Claro
 	Menu Dialog	Diálogo de Menu
 	Merge	Mesclar
 	Merge Graphic Styles	Mesclar Estilos Gráficos
@@ -2248,6 +2245,7 @@
 	Symbol Styler Tool	Ferramenta Estilizador de Símbolos
 	Symbolism Tool	Ferramenta Simbolismo
 	Symbols	Símbolos
+	System	Sistema
 	Tab	Parada de Tabulação
 	Tab Stops	Paradas de Tabulação
 	Tabs	Guias
@@ -2272,6 +2270,7 @@
 	The page as it prints	A página como ela imprime
 	The selected objects have no CSS of their own (see below).	Os objetos selecionados não têm CSS próprio (veja abaixo).
 	The system's settings of this printer	As configurações do sistema desta impressora
+	Theme	Tema
 	Thin Space	Espaço Fino
 	Third Space	Espaço de Terço
 	Third Vanishing Point:	Terceiro Ponto de Fuga:
@@ -2365,7 +2364,6 @@
 	Type stays text, and every stroke is a line with its lineweight and dashes.	O texto permanece texto, e todo traço é uma linha com sua espessura e tracejados.
 	Type:	Tipo:
 	Type…	Tipo…
-	UI Brightness	Brilho da Interface
 	UI Scaling	Escala da Interface
 	UPPERCASE	MAIÚSCULAS
 	URL:	URL:
