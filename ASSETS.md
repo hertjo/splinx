@@ -299,6 +299,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/waves.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/x.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/zoom-in.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
+| `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT OR Apache-2.0 |  |
+| `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT OR Apache-2.0 |  |
 | `examples/dusk-poster.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
 | `examples/dusk-poster.svg` | Splinx contributors | SVG export of the above | MIT OR Apache-2.0 |  |
