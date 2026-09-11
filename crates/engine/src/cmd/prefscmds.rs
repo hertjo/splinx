@@ -249,13 +249,7 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("scratchPrimary", "Performance & Storage", "Scratch Disks", "Primary", text),
     p!("scratchSecondary", "Performance & Storage", "Scratch Disks", "Secondary", text),
     // User Interface
-    p!(
-        "uiBrightness",
-        "User Interface",
-        "",
-        "Brightness",
-        choice(&[("dark", "Dark"), ("mediumDark", "Medium Dark"), ("mediumLight", "Medium Light"), ("light", "Light")])
-    ),
+    p!("uiBrightness", "User Interface", "", "Theme", choice(&[("system", "System"), ("light", "Light"), ("dark", "Dark")])),
     p!("canvasColor", "User Interface", "", "Canvas Color", choice(&[("matchUi", "Match User Interface Brightness"), ("white", "White")])),
     p!("autoCollapseIconPanels", "User Interface", "", "Auto-Collapse Iconic Panels", bool),
     p!("openDocumentsAsTabs", "User Interface", "", "Open Documents As Tabs", bool),
