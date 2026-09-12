@@ -905,7 +905,7 @@ pub fn color_slider(
     let x = bar.left() + v * bar.width();
     let tip = pos2(x, bar.bottom() - 1.0);
     let thumb = vec![tip, pos2(x + 5.5, tip.y + 6.0), pos2(x + 5.5, tip.y + 10.0), pos2(x - 5.5, tip.y + 10.0), pos2(x - 5.5, tip.y + 6.0)];
-    let fill = if resp.dragged() || resp.hovered() { Color32::WHITE } else { t.icon };
+    let fill = if resp.dragged() || resp.hovered() { t.accent } else { t.icon };
     ui.painter().add(egui::Shape::convex_polygon(thumb, fill, Stroke::new(1.0, t.border)));
     match pointer_phase(&resp) {
         Some((p, phase)) => (Some(((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0)), phase),
