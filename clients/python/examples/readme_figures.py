@@ -173,6 +173,79 @@ def orbit_scene(t):
     surface_panel(S, bump(t))
 
 
+# ---------------------------------------------------------------- Gaussian splats
+SPLAT_COLS = ["#3B5BDB", "#7048E8", "#2FBF8F"]
+
+
+def _gmm(X, k, iters=80, seed=3):
+    """A Gaussian mixture by EM (k-means++ start): weights (k,), means (k, 2), covariances (k, 2, 2), labels and
+    the log-likelihood."""
+    rng = np.random.default_rng(seed)
+    mu = X[[rng.integers(len(X))]]
+    while len(mu) < k:
+        d = ((X[:, None] - mu[None]) ** 2).sum(-1).min(1)
+        mu = np.r_[mu, X[[rng.choice(len(X), p=d / d.sum())]]]
+    cov = np.stack([np.cov(X.T) / k] * k)
+    w = np.full(k, 1 / k)
+    for _ in range(iters):
+        diff = X[:, None] - mu[None]
+        inv = np.linalg.inv(cov)
+        q = np.einsum("nki,kij,nkj->nk", diff, inv, diff)
+        logp = np.log(w) - 0.5 * q - 0.5 * np.log(np.linalg.det(cov))
+        R = np.exp(logp - logp.max(1, keepdims=True))
+        R /= R.sum(1, keepdims=True)
+        nk = R.sum(0)
+        w, mu = nk / len(X), (R.T @ X) / nk[:, None]
+        diff = X[:, None] - mu[None]
+        cov = np.einsum("nk,nki,nkj->kij", R, diff, diff) / nk[:, None, None] + 1e-4 * np.eye(2)
+    ll = float((logp.max(1) + np.log(np.exp(logp - logp.max(1, keepdims=True)).sum(1))).sum())
+    return w, mu, cov, R.argmax(1), ll
+
+
+def splat_figure():
+    rng = np.random.default_rng(7)
+    # a: two interleaved moons and a blob, fitted by 14 Gaussians drawn as vector contour stacks
+    panel("a", "A Gaussian mixture as vector splats", 18, 20)
+    n = 260
+    t1, t2 = rng.uniform(0, np.pi, n), rng.uniform(0, np.pi, n)
+    moon1 = np.c_[np.cos(t1), np.sin(t1)] + rng.normal(0, 0.09, (n, 2))
+    moon2 = np.c_[1 - np.cos(t2), 0.45 - np.sin(t2)] + rng.normal(0, 0.09, (n, 2))
+    blob = rng.normal([2.5, 0.8], [0.16, 0.2], (120, 2))
+    X, label = np.r_[moon1, moon2, blob], np.r_[np.zeros(n, int), np.ones(n, int), np.full(120, 2)]
+    w, mu, cov, comp, _ = max((_gmm(X, 14, seed=k) for k in range(8)), key=lambda f: f[-1])  # best of 8 starts
+    group = np.array([np.bincount(label[comp == j], minlength=3).argmax() if (comp == j).any() else 0
+                      for j in range(len(w))])
+    P = jz.Plot(30, 34, 222, 170, (-1.35, 3.15), (-0.95, 1.3))
+    sx, sy = P.w / (P.xb - P.xa), P.h / (P.yb - P.ya)
+    A = np.diag([sx, -sy])  # data → pt (y up)
+    jz.splats(P.P(mu[:, 0], mu[:, 1]), A @ cov @ A, [SPLAT_COLS[g] for g in group], 0.35 + 0.5 * w / w.max(),
+              outline=True, outline_width=0.45, levels=8)
+    jz.dots(P.P(X[:, 0], X[:, 1]), 0.55, DEEP, opacity=55)
+    jz.dots(P.P(mu[:, 0], mu[:, 1]), 1.3, "#FFFFFF")
+    jz.legend([("moon 1", SPLAT_COLS[0], "box"), ("moon 2", SPLAT_COLS[1], "box"), ("blob", SPLAT_COLS[2], "box")],
+              40, 178, 6.2, gap=10)
+    # b: anisotropic splats along a torus knot, stretched along its tangent, as a soft raster
+    panel("b", "Splats on a torus knot, depth-sorted", 268, 20)
+    S = jz.Scene3D(232, 196, -58, 30, ((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)), aspect=(1, 1, 0.5), ox=262, oy=26,
+                   res=4.0, margin=4)
+    S.floor(col="#E3E6EF", w=0.4)
+    s = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    p, q = 2, 3
+    rr = 1.0 + 0.42 * np.cos(q * s)
+    C = np.c_[rr * np.cos(p * s), rr * np.sin(p * s), 0.42 * np.sin(q * s)]
+    T = np.gradient(C, axis=0)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    st, sn = 0.075, 0.042
+    cov3 = sn**2 * np.eye(3) + (st**2 - sn**2) * T[:, :, None] * T[:, None, :]
+    shadow = C * [1, 1, 0] + [0, 0, -0.7]
+    S.splats(shadow, cov3 * [1, 1, 0.2] + 1e-6 * np.eye(3), "#1B2A4A", 0.10, style="soft", name="shadow")
+    u = (np.cos(s) + 1) / 2
+    cols = jz.cmap(u, 0, 1, [(0, "#3B5BDB"), (0.5, "#7048E8"), (1, "#2FBF8F")]).astype(float)
+    _, _, depth = S.project_splats(C, cov3)
+    fade = 0.35 * (depth.max() - depth) / np.ptp(depth)  # far splats lighter: a depth cue
+    S.splats(C, cov3, cols + (255 - cols) * fade[:, None], 0.92, style="soft")
+
+
 # ---------------------------------------------------------------- the engine's vector features
 def vector():
     s = jz.session()
@@ -235,7 +308,7 @@ def main():
     print("figures →", OUT)
     for name, W, H, fn in [("fig-plot", 440, 200, plot), ("fig-charts", 500, 370, charts),
                            ("fig-surface", 460, 200, surface), ("fig-vector", 560, 200, vector),
-                           ("fig-themes", 500, 150, themes)]:
+                           ("fig-themes", 500, 150, themes), ("fig-splats", 500, 222, splat_figure)]:
         issues = jz.single(name, W, H, fn, check=True)
         png(name)
     # an orbit: 96 vector frames → a 1080 px animated WebP (full colour)

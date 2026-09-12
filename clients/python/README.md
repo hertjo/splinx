@@ -72,8 +72,8 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 
 ## Help on one screen, and LaTeX that fails clearly
 
-- `jz.help()` prints the whole drawing API, its conventions and its gotchas in under 50 lines (about 800 tokens,
-  against ~7000 for reading `draw.py`); `jz.help(obj)` prints one signature and docstring. A test keeps the sheet
+- `jz.help()` prints the whole drawing API, its conventions and its gotchas in under 80 lines (about 1500 tokens,
+  against ~8000 for reading `draw.py`); `jz.help(obj)` prints one signature and docstring. A test keeps the sheet
   in step with `draw.__all__`.
 - Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
   typeset raises `LatexError: LaTeX can't typeset '$x^{2$': Missing } inserted` instead of a page of log.
@@ -146,6 +146,34 @@ seamlessly; `jz.camera_path([(0, jz.Camera(-60, 20)), (0.5, jz.Camera(0, 45, 1.4
 cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while the camera moves. Use it with
 `frames`, `Anim.frames` or `Anim.mp4`; `Anim.web()` can't record images, so there only line drawings work (no
 `place()`). It needs only numpy.
+
+## Gaussian splats
+
+```python
+jz.splats(means, covs, colors, opacity=0.8, style="contours", levels=7, extent=3.0, outline=True)
+jz.splats(means, covs, colors, style="soft", res=3)          # one RGBA raster, placed as an image
+S.splats(means3d, covs3d, colors, style="soft")              # in a Scene3D, after S.place()
+```
+
+Means are in pt (document coordinates); `covs` is a sigma, `(n, 3)` rows `(sx, sy, rho)` or `(n, 2, 2)`;
+`colors` hex strings or `(n, 3)` RGB; `opacity` the peak alpha (0..1, scalar or per splat). Splats draw back to
+front, largest first unless `order=` gives the indices.
+
+- **`style="contours"`** (vector, for PDF, SVG and screen): each splat is `levels` filled iso-density ellipses
+  from `extent` σ in to 0.35 σ, drawn outside-in, whose opacities are solved so that the composited alpha in each
+  ring equals `opacity · exp(-r̄²/2)` at its mid radius: `o_k = 1 - (1 - A_k) / (1 - A_{k-1})`. `outline=True`
+  strokes the 1σ contour in the splat colour (a number: that contour). The engine's radial gradients are circular,
+  so this style doesn't use them.
+- **`style="soft"`** (raster): every splat composited back to front, `alpha = opacity · exp(-½ dᵀΣ⁻¹d)` cut at
+  `extent` σ, into one RGBA image over their bounding box at `res` px per pt.
+- **`Scene3D.splats`** projects the means with the camera and the covariances exactly (the projection is linear:
+  `Σ₂ = J Σ₃ Jᵀ`, `J` the 2×3 map from data to panel pt), sorts far to near and hands over. `style="soft"` skips
+  pixels behind surfaces already in the z-buffer (by the splat mean's depth); contour splats whose mean is hidden
+  are left out, the others aren't cut.
+- **For web pages**: `jonzier.splats.svg_splat(cx, cy, cov, color, opacity, id)` returns a `<radialGradient>`
+  whose `gradientTransform` encodes Σ plus a `<rect>` filled with it (browsers render elliptical gradients
+  exactly); `jonzier.splats.levels(opacity, levels, extent)` returns the contour style's `(radius, opacity)` table
+  for other writers. `S.project_splats(means3d, covs3d)` gives the projected means, covariances and depths.
 
 ## Tests
 
