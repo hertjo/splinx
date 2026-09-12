@@ -61,4 +61,5 @@ if command -v iconutil >/dev/null; then
 else
   echo "warning: iconutil not found (macOS only); splinx.icns not regenerated" >&2
 fi
+render "$SMALL" 128 "$DIR/splinx-mark-128.png"  # the in-app brand mark (crates/ui-egui/src/brand.rs)
 echo "icons written to $DIR"
