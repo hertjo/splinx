@@ -307,6 +307,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/fig-orbit.webp` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` (encoded with img2webp) | MIT OR Apache-2.0 |  |
 | `docs/images/fig-vector.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
+| `docs/images/fig-splats.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/alexander-horned-sphere.webp` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/alexander.py` (RES=3.2; 1440 px frames encoded with img2webp) | MIT OR Apache-2.0 |  |
 | `docs/images/app-hero.png` | Johannes Herter | Screenshot of Jonziér itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT OR Apache-2.0 |  |
 | `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
