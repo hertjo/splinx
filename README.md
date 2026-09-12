@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/app-icon/splinx-1024.png" alt="The Splinx icon: a J that turns from a wireframe into a rendered surface, with a Bézier accent" width="132"></p>
+<p align="center"><img src="assets/app-icon/splinx-1024.png" alt="The Splinx icon: the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles" width="132"></p>
 
 <h1 align="center">Splinx</h1>
 
