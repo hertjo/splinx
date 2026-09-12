@@ -1971,7 +1971,6 @@
 	Search All	Pesquisar em Tudo
 	Search Commands…	Pesquisar Comandos…
 	Search commands and tools	Pesquisar comandos e ferramentas
-	Search commands and tools…	Pesquisar comandos e ferramentas…
 	Secondary	Secundária
 	Section Symbol	Símbolo de Seção
 	Select	Selecionar
@@ -2554,3 +2553,13 @@
 	Vector figures for papers, posters and slides.	Figuras vetoriais para artigos, pôsteres e slides.
 	Start a paper figure	Começar uma figura para artigo
 	Artboards at the exact column and text widths of the LaTeX templates	Pranchetas com a largura exata de coluna e de texto dos modelos LaTeX
+# The Studio layout (top bar, tool dock, Inspector).
+	Inspector	Inspetor
+	Tool Dock	Dock de ferramentas
+	Panel Icons	Ícones de painéis
+	Compact Menu	Menu compacto
+	Quiet Status Bar	Barra de status discreta
+	Menu	Menu
+	Panel: {name}	Painel: {name}
+	Theme: {theme}	Tema: {theme}
+	Search commands, tools and panels…	Pesquisar comandos, ferramentas e painéis…

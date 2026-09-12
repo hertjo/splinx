@@ -107,6 +107,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("jz-measure", include_bytes!("../../../assets/icons/jz-measure.svg")),
     ("jz-mesh", include_bytes!("../../../assets/icons/jz-mesh.svg")),
     ("jz-mirror-cut", include_bytes!("../../../assets/icons/jz-mirror-cut.svg")),
+    ("jz-moon", include_bytes!("../../../assets/icons/jz-moon.svg")),
     ("jz-new-fill", include_bytes!("../../../assets/icons/jz-new-fill.svg")),
     ("jz-new-item", include_bytes!("../../../assets/icons/jz-new-item.svg")),
     ("jz-new-stroke", include_bytes!("../../../assets/icons/jz-new-stroke.svg")),

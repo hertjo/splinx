@@ -2930,3 +2930,13 @@
 	Vector figures for papers, posters and slides.	論文・ポスター・スライドのためのベクター図版。
 	Start a paper figure	論文用の図を始める
 	Artboards at the exact column and text widths of the LaTeX templates	LaTeX テンプレートの段幅・本文幅ぴったりのアートボード
+# The Studio layout (top bar, tool dock, Inspector).
+	Inspector	インスペクター
+	Tool Dock	ツールドック
+	Panel Icons	パネルアイコン
+	Compact Menu	コンパクトメニュー
+	Quiet Status Bar	控えめなステータスバー
+	Menu	メニュー
+	Panel: {name}	パネル: {name}
+	Theme: {theme}	テーマ: {theme}
+	Search commands, tools and panels…	コマンド、ツール、パネルを検索…

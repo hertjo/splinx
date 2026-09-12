@@ -570,3 +570,13 @@
 	Vector figures for papers, posters and slides.	Vektorové obrázky pro články, plakáty a prezentace.
 	Start a paper figure	Začít obrázek do článku
 	Artboards at the exact column and text widths of the LaTeX templates	Kreslicí plátna přesně v šířce sloupce a textu šablon LaTeX
+# The Studio layout (top bar, tool dock, Inspector).
+	Inspector	Inspektor
+	Tool Dock	Dok nástrojů
+	Panel Icons	Ikony panelů
+	Compact Menu	Kompaktní nabídka
+	Quiet Status Bar	Zjednodušený stavový řádek
+	Menu	Nabídka
+	Panel: {name}	Panel: {name}
+	Theme: {theme}	Motiv: {theme}
+	Search commands, tools and panels…	Hledat příkazy, nástroje a panely…
