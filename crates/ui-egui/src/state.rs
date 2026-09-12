@@ -80,7 +80,7 @@ impl DockTab {
     /// The tab's panel id (`window.panel`), English label and icon (when the dock is collapsed).
     pub fn info(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            DockTab::Properties => ("properties", "Properties", "jz-options"),
+            DockTab::Properties => ("properties", "Inspector", "jz-options"),
             DockTab::Layers => ("layers", "Layers", "layers"),
             DockTab::Libraries => ("libraries", "Libraries", "library"),
         }
@@ -257,6 +257,22 @@ pub struct UiState {
     pub slot_tool: std::collections::BTreeMap<String, String>,
     pub status_bar: bool,
     pub dock: bool,
+    /// The tools float in a dock at the bottom of the canvas instead of the column at the left
+    /// (`window.toolDock`).
+    pub tool_dock: bool,
+    /// The column of panel icons right of the Inspector (`window.iconColumn`); without it the
+    /// panels open from the Window menu and the command palette.
+    pub icon_column: bool,
+    /// Without a native menu bar, the menus sit behind one menu button in the top bar instead of a
+    /// row of menu titles (`window.compactMenu`).
+    pub compact_menu: bool,
+    /// Quieter chrome: a slim, dim status bar with the tool hint in it, and document tabs only
+    /// while more than one document is open (`window.quietChrome`).
+    pub quiet_chrome: bool,
+    /// Preferences saved before the Studio layout existed are moved to it once (see
+    /// [`UiState::sanitized`]); false only in such older preferences.
+    #[serde(default)]
+    pub studio_migrated: bool,
     pub view: ViewFlags,
     pub dialog: Option<Dialog>,
     /// Toolbar group whose flyout is open.
@@ -380,7 +396,29 @@ impl UiState {
         if self.group_tool.len() != jonzier_tools::TOOL_GROUPS.len() {
             self.group_tool = UiState::default().group_tool;
         }
+        self.migrate_to_studio();
         self
+    }
+
+    /// Once, for preferences saved before the Studio layout: the old default workspace
+    /// (Essentials) becomes Studio, so the new design shows (Classic is one click away). Any other
+    /// layout keeps the tool column, the panel icons and the full chrome it was saved with.
+    fn migrate_to_studio(&mut self) {
+        if self.studio_migrated {
+            return;
+        }
+        self.studio_migrated = true;
+        if self.workspace == crate::workspaces::LEGACY_DEFAULT || self.workspace == crate::workspaces::STUDIO {
+            if let Some(w) = crate::workspaces::find(self, crate::workspaces::STUDIO) {
+                crate::workspaces::apply(self, &w);
+            }
+        } else {
+            let classic = crate::workspaces::classic();
+            self.tool_dock = classic.tool_dock;
+            self.icon_column = classic.icon_column;
+            self.compact_menu = classic.compact_menu;
+            self.quiet_chrome = classic.quiet_chrome;
+        }
     }
 }
 
@@ -400,6 +438,11 @@ impl Default for UiState {
             slot_tool: Default::default(),
             status_bar: true,
             dock: true,
+            tool_dock: true,
+            icon_column: false,
+            compact_menu: true,
+            quiet_chrome: true,
+            studio_migrated: true,
             view: ViewFlags::default(),
             dialog: None,
             flyout: None,
@@ -448,7 +491,7 @@ fn default_shortcut_set() -> String {
 }
 
 fn default_workspace() -> String {
-    crate::workspaces::ESSENTIALS.to_string()
+    crate::workspaces::STUDIO.to_string()
 }
 
 #[cfg(test)]
