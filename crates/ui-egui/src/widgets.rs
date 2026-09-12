@@ -18,28 +18,26 @@ pub fn icon_button(ui: &mut Ui, icon: &str, tip: &str, selected: bool, size: f32
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(3), bg);
+    ui.painter().rect_filled(rect, CornerRadius::same(((size * 0.25) as u8).min(t.radius)), bg);
     let pad = (size * 0.2).round();
     icons::paint(ui, icon, rect.shrink(pad), if selected { t.text } else { t.icon });
     if !tip.is_empty() { resp.on_hover_text(tl!(tip)) } else { resp }
 }
 
-/// Small flat text button (Quick Actions style).
+/// Small flat text button (Quick Actions style): a soft filled chip, no outline.
 pub fn flat_button(ui: &mut Ui, text: &str, width: f32) -> Response {
     let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 26.0), Sense::click());
     let rect = rect.shrink2(vec2(0.0, 0.5));
-    if resp.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, CornerRadius::same(2), t.tool_active);
+    let fill = if resp.is_pointer_button_down_on() {
+        t.tool_active
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, CornerRadius::same(2), t.hover);
-    }
-    ui.painter().rect_stroke(
-        rect,
-        CornerRadius::same(2),
-        Stroke::new(1.0, if resp.hovered() { t.text } else { t.button_border }),
-        StrokeKind::Inside,
-    );
+        t.hover
+    } else {
+        t.panel_darker
+    };
+    ui.painter().rect_filled(rect, t.cr(), fill);
+    ui.painter().rect_stroke(rect, t.cr(), Stroke::new(1.0, t.divider), StrokeKind::Inside);
     ui.painter().with_clip_rect(rect).text(rect.center(), egui::Align2::CENTER_CENTER, tl!(text), egui::FontId::proportional(12.5), t.text_strong);
     resp
 }
@@ -71,20 +69,27 @@ pub fn secondary_button(ui: &mut Ui, text: &str) -> Response {
 }
 
 /// Bold section header (Properties panel).
+/// A section's title: a small, spaced-out, dim capitals label with room around it.
 pub fn section_header(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
-    ui.add_space(2.0);
-    ui.label(egui::RichText::new(tl!(text)).size(13.0).color(t.text));
-    ui.add_space(2.0);
+    ui.add_space(4.0);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        &tl!(text).to_uppercase(),
+        0.0,
+        egui::TextFormat { font_id: egui::FontId::proportional(10.5), color: t.text_dim, extra_letter_spacing: 0.8, ..Default::default() },
+    );
+    ui.label(job);
+    ui.add_space(6.0);
 }
 
 /// Full-width 1 px divider with vertical margins.
 pub fn divider(ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
-    ui.add_space(6.0);
+    ui.add_space(10.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().rect_filled(rect, 0.0, t.divider);
-    ui.add_space(6.0);
+    ui.add_space(10.0);
 }
 
 pub fn dim_label(ui: &mut Ui, text: &str) -> Response {

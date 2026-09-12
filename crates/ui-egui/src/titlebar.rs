@@ -183,6 +183,13 @@ mod tests {
             Self { ctx, app, width, time: 0.0, maximized: false }
         }
 
+        /// [`Win::new`] in the Classic workspace (the full menu bar).
+        fn classic(width: f32) -> Self {
+            let mut w = Self::new(width);
+            w.app.run("window.workspace", serde_json::json!({"name": "Classic"})).unwrap();
+            w
+        }
+
         fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
             self.time += 0.05;
             let mut input = RawInput {
@@ -257,26 +264,28 @@ mod tests {
 
     #[test]
     fn caption_buttons_take_the_right_end_and_nothing_overlaps_down_to_800_pt() {
-        for width in [800.0, 1100.0, 1440.0] {
-            let mut w = Win::new(width);
+        for (classic, width) in [(true, 800.0), (true, 1100.0), (true, 1440.0), (false, 800.0), (false, 1440.0)] {
+            let mut w = if classic { Win::classic(width) } else { Win::new(width) };
             w.frame(vec![]);
             let out = w.frame(vec![]);
             let [min, max, close] = CAPTIONS.map(|c| w.caption(c));
             assert_eq!((close.right(), close.top()), (width, 0.0), "Close sits in the window's corner at {width}");
-            assert!(close.height() >= 42.0 && [min, max, close].iter().all(|r| r.width() == BUTTON_WIDTH));
+            assert!(close.height() >= 38.0 && [min, max, close].iter().all(|r| r.width() == BUTTON_WIDTH));
             assert_eq!((min.right(), max.right()), (max.left(), close.left()));
             let widgets = w.bar_widgets();
-            assert!(widgets.len() >= 12, "home, nine menus, workspace switcher, search: {widgets:?}");
+            // Classic: home, nine menus, search, workspace switcher, theme; Studio: home, the menu
+            // button, search, workspace switcher, theme.
+            assert!(widgets.len() >= if classic { 13 } else { 5 }, "{widgets:?}");
             for (i, a) in widgets.iter().enumerate() {
                 assert!(a.right() <= min.left() - 8.0, "{a:?} runs into the caption buttons at {width}");
                 for b in &widgets[i + 1..] {
                     assert!(!a.shrink(0.5).intersects(b.shrink(0.5)), "{a:?} overlaps {b:?} at {width}");
                 }
             }
-            // Wide windows show the whole search box.
+            // Wide windows show the whole search field.
             let texts: Vec<String> = texts(&out).into_iter().map(|(t, _)| t).collect();
             let has = |s: &str| texts.iter().any(|t| t == s);
-            assert!(width < 1000.0 || has("Search commands and tools"), "{width}: {texts:?}");
+            assert!(width < 1000.0 || has("Search commands, tools and panels…"), "{width}: {texts:?}");
         }
     }
 
@@ -312,9 +321,9 @@ mod tests {
 
     #[test]
     fn empty_bar_space_drags_and_double_click_maximizes() {
-        let mut w = Win::new(1440.0);
+        let mut w = Win::classic(1440.0);
         w.frame(vec![]);
-        let empty = pos2(700.0, 22.0);
+        let empty = pos2(1000.0, 20.0);
         assert!(w.bar_widgets().iter().all(|r| !r.contains(empty)), "the probe point must be empty bar space");
         let cmds = w.gesture(&[empty, empty + vec2(12.0, 4.0), empty + vec2(30.0, 8.0)]);
         assert_eq!(cmds.iter().filter(|c| matches!(c, ViewportCommand::StartDrag)).count(), 1, "{cmds:?}");

@@ -1,6 +1,11 @@
-//! Window → Workspace: saved panel/bar layouts (Essentials, Essentials Classic, Painting, …),
+//! Window → Workspace: saved panel/bar layouts (Studio, Classic, Essentials Classic, Painting, …),
 //! Reset, New Workspace…, Manage Workspaces…. A workspace is a snapshot of `UiState` layout
 //! flags; UI brightness and everything else is untouched when switching.
+//!
+//! Studio (the default) is canvas first: the tools float in a dock at the bottom of the canvas,
+//! one Inspector sits at the right with no panel icons beside it, the menus hide behind one button
+//! (without a native menu bar) and the status bar is quiet. Classic is the layout with the tool
+//! column, the panel icons and the full menu bar.
 
 use std::sync::atomic::Ordering;
 
@@ -27,27 +32,53 @@ pub struct Workspace {
     pub dock_collapsed: bool,
     pub open_panel: Option<String>,
     pub status_bar: bool,
+    /// The layout flags below came with the Studio layout: a workspace saved before them reads as
+    /// the classic layout (the tool column, the panel icons, the full chrome).
+    #[serde(default)]
+    pub tool_dock: bool,
+    #[serde(default = "yes")]
+    pub icon_column: bool,
+    #[serde(default)]
+    pub compact_menu: bool,
+    #[serde(default)]
+    pub quiet_chrome: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for Workspace {
     fn default() -> Self {
         let ui = UiState::default();
-        capture(&ui, "Essentials")
+        capture(&ui, STUDIO)
     }
 }
 
-pub const ESSENTIALS: &str = "Essentials";
+/// The default workspace: canvas first.
+pub const STUDIO: &str = "Studio";
+/// The layout with the tool column, the panel icons and the full menu bar.
+pub const CLASSIC: &str = "Classic";
+/// What [`CLASSIC`] was called before Studio became the default; saved preferences and scripts
+/// may still name it.
+pub const LEGACY_DEFAULT: &str = "Essentials";
 
-/// Built-in workspaces, in Illustrator's menu order (Essentials first).
+/// The Classic layout (the base of every built-in workspace but Studio).
+pub fn classic() -> Workspace {
+    Workspace { name: CLASSIC.into(), tool_dock: false, icon_column: true, compact_menu: false, quiet_chrome: false, ..Workspace::default() }
+}
+
+/// Built-in workspaces, in menu order (Studio first).
 pub fn builtins() -> Vec<Workspace> {
-    let base = Workspace::default();
+    let base = classic();
     let w = |name: &str, f: &dyn Fn(&mut Workspace)| {
         let mut x = Workspace { name: name.into(), ..base.clone() };
         f(&mut x);
         x
     };
     vec![
-        w(ESSENTIALS, &|_| {}),
+        Workspace::default(),
+        w(CLASSIC, &|_| {}),
         w("Essentials Classic", &|x| {
             x.control_bar = true;
             x.rulers = true;
@@ -120,6 +151,10 @@ pub fn capture(ui: &UiState, name: &str) -> Workspace {
         dock_collapsed: ui.dock_collapsed,
         open_panel: ui.open_panel.clone(),
         status_bar: ui.status_bar,
+        tool_dock: ui.tool_dock,
+        icon_column: ui.icon_column,
+        compact_menu: ui.compact_menu,
+        quiet_chrome: ui.quiet_chrome,
     }
 }
 
@@ -136,12 +171,19 @@ pub fn apply(ui: &mut UiState, w: &Workspace) {
     ui.dock_collapsed = w.dock_collapsed;
     ui.open_panel = w.open_panel.clone();
     ui.status_bar = w.status_bar;
+    ui.tool_dock = w.tool_dock;
+    ui.icon_column = w.icon_column;
+    ui.compact_menu = w.compact_menu;
+    ui.quiet_chrome = w.quiet_chrome;
     ui.flyout = None;
     ui.workspace = w.name.clone();
 }
 
 /// A workspace by name (user workspaces shadow nothing: names are unique across both lists).
+/// The old name of Classic (Essentials) finds Classic unless the user saved one of that name.
 pub fn find(ui: &UiState, name: &str) -> Option<Workspace> {
+    let custom = ui.custom_workspaces.iter().any(|w| w.name.eq_ignore_ascii_case(name));
+    let name = if !custom && name.trim().eq_ignore_ascii_case(LEGACY_DEFAULT) { CLASSIC } else { name.trim() };
     ui.custom_workspaces
         .iter()
         .find(|w| w.name.eq_ignore_ascii_case(name))
@@ -160,7 +202,7 @@ pub fn save_as(ui: &mut UiState, name: &str) -> Result<(), String> {
     if name.is_empty() {
         return Err("workspace name can't be empty".into());
     }
-    if is_builtin(name) {
+    if is_builtin(name) || name.eq_ignore_ascii_case(LEGACY_DEFAULT) {
         return Err(format!("`{name}` is a built-in workspace; choose another name"));
     }
     let w = capture(ui, name);
@@ -179,14 +221,14 @@ pub fn delete(ui: &mut UiState, name: &str) -> Result<(), String> {
         return Err(if is_builtin(name) { format!("`{name}` is built in and can't be deleted") } else { format!("no workspace `{name}`") });
     }
     if ui.workspace == name {
-        ui.workspace = ESSENTIALS.into();
+        ui.workspace = STUDIO.into();
     }
     Ok(())
 }
 
 pub fn rename(ui: &mut UiState, from: &str, to: &str) -> Result<(), String> {
     let to = to.trim();
-    if to.is_empty() || is_builtin(to) || ui.custom_workspaces.iter().any(|w| w.name == to) {
+    if to.is_empty() || is_builtin(to) || to.eq_ignore_ascii_case(LEGACY_DEFAULT) || ui.custom_workspaces.iter().any(|w| w.name == to) {
         return Err(format!("`{to}` is not an available name"));
     }
     let w = ui.custom_workspaces.iter_mut().find(|w| w.name == from).ok_or_else(|| format!("no user workspace `{from}`"))?;
@@ -417,10 +459,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn essentials_is_the_default_layout() {
+    fn studio_is_the_default_layout() {
         let ui = UiState::default();
-        assert_eq!(capture(&ui, ESSENTIALS), builtins()[0]);
-        assert_eq!(ui.workspace, ESSENTIALS);
+        assert_eq!(capture(&ui, STUDIO), builtins()[0]);
+        assert_eq!(ui.workspace, STUDIO);
+        assert!(ui.tool_dock && !ui.icon_column && ui.compact_menu && ui.quiet_chrome);
+        // Classic has the tool column, the panel icons and the full chrome; so has every other
+        // built-in workspace.
+        for w in builtins().into_iter().skip(1) {
+            assert!(!w.tool_dock && w.icon_column && !w.compact_menu && !w.quiet_chrome, "{}", w.name);
+        }
+        // Essentials, the old name of Classic, still finds it.
+        assert_eq!(find(&ui, "Essentials").map(|w| w.name), Some(CLASSIC.to_string()));
+    }
+
+    #[test]
+    fn a_workspace_saved_before_studio_reads_as_classic() {
+        let w: Workspace = serde_json::from_value(serde_json::json!({"name": "Old", "controlBar": true})).unwrap();
+        assert!(!w.tool_dock && w.icon_column && !w.compact_menu && !w.quiet_chrome);
+    }
+
+    #[test]
+    fn saved_essentials_moves_to_studio_once() {
+        // Preferences an older version saved in the default workspace.
+        let old = serde_json::json!({"workspace": "Essentials", "brightness": "dark"});
+        let mut ui = serde_json::from_value::<UiState>(old).unwrap().sanitized();
+        assert_eq!(ui.workspace, STUDIO);
+        assert!(ui.studio_migrated && ui.tool_dock && !ui.icon_column);
+        // Classic is one click away, and once chosen it stays.
+        let w = find(&ui, CLASSIC).unwrap();
+        apply(&mut ui, &w);
+        let ui = serde_json::from_value::<UiState>(serde_json::to_value(&ui).unwrap()).unwrap().sanitized();
+        assert_eq!(ui.workspace, CLASSIC);
+        assert!(!ui.tool_dock && ui.icon_column);
+        // Another saved workspace keeps its layout: the tool column and the panel icons.
+        let old = serde_json::json!({"workspace": "Painting"});
+        let ui = serde_json::from_value::<UiState>(old).unwrap().sanitized();
+        assert_eq!(ui.workspace, "Painting");
+        assert!(ui.studio_migrated && !ui.tool_dock && ui.icon_column && !ui.compact_menu && !ui.quiet_chrome);
     }
 
     #[test]
@@ -441,7 +517,7 @@ mod tests {
     fn save_apply_round_trip() {
         let mut ui = UiState { control_bar: true, dock_tab: DockTab::Layers, open_panel: Some("stroke".into()), ..Default::default() };
         save_as(&mut ui, "Mine").unwrap();
-        let w = find(&ui, ESSENTIALS).unwrap();
+        let w = find(&ui, STUDIO).unwrap();
         apply(&mut ui, &w);
         assert!(!ui.control_bar);
         let w = find(&ui, "Mine").unwrap();
@@ -464,13 +540,14 @@ mod tests {
         rename(&mut ui, "A", "B").unwrap();
         assert_eq!(ui.workspace, "B");
         delete(&mut ui, "B").unwrap();
-        assert_eq!(ui.workspace, ESSENTIALS);
+        assert_eq!(ui.workspace, STUDIO);
+        assert!(save_as(&mut ui, "essentials").is_err(), "the old name of Classic");
     }
 
     #[test]
     fn all_requested_workspaces_exist() {
         let ui = UiState::default();
-        for n in ["Essentials", "Essentials Classic", "Painting", "Typography", "Layout", "Tracing", "Web", "Automation"] {
+        for n in ["Studio", "Classic", "Essentials", "Essentials Classic", "Painting", "Typography", "Layout", "Tracing", "Web", "Automation"] {
             assert!(find(&ui, n).is_some(), "{n}");
         }
     }

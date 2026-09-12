@@ -186,7 +186,19 @@ Properties | Layers | Libraries group and puts its three panels as icons at the 
 that expands them again. While collapsed, those icons and `window.panel {panel: "properties"|"layers"|"libraries"}`
 pop the panel out next to the column like the other icon panels (`ui.dock_collapsed`, `ui.open_panel` in
 `ui.inspect`); expanding with one popped out shows its tab. The state is saved with the preferences and in user
-workspaces; the built-in workspaces expand the dock.
+workspaces; the built-in workspaces expand the dock. Without the panel icons (Studio), collapsing shows the column
+with the three panels' icons all the same.
+
+Workspaces and layout: Studio (the default) is canvas first: the tools float in a dock at the bottom centre of the
+canvas (`window.toolDock`; a long press or right-click on a slot opens its flyout upwards), the right side is one
+Inspector (Inspector | Layers | Libraries; the Inspector is the `properties` panel, `window.panel {panel: "inspector"}`
+works too) with no panel icons beside it (`window.iconColumn`), the menus sit behind one menu button in the top bar
+when there is no native menu bar (`window.compactMenu`), and the status bar is slim with the tool hint in it, document
+tabs showing only while several documents are open (`window.quietChrome`). Each flag takes `{on?: bool}` (omitted
+toggles), is saved with the preferences and captured by workspaces. Classic (formerly Essentials, a name
+`window.workspace` still accepts) has the tool column, the panel icons, the full menu bar and the hint bar.
+Preferences saved in Essentials by an older version move to Studio once (`studioMigrated` in the UI state).
+The command palette lists every panel as "Panel: Name" (it runs `window.panel {panel}`).
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection
 (fields `preset`: a preset name, setting it loads that preset's options; the option keys of
