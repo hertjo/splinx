@@ -1,12 +1,12 @@
-//! The Splinx brand mark: the app icon (a J turning from a wireframe into a rendered surface,
-//! `assets/app-icon/`, see its README). The PNG carries the icon's rounded corners; it is decoded
+//! The Splinx brand mark: the app icon (the Sphinx of Giza, its haunch a mesh grid dissolving into
+//! flying tiles, `assets/app-icon/`, see its README). The PNG carries the icon's rounded corners; it is decoded
 //! once per context into a mipmapped texture, so it stays crisp from the 22 pt app-bar mark to the
 //! About box.
 
 use egui::{Color32, Context, Id, Rect, TextureHandle, TextureOptions, Ui, pos2};
 
 /// 128 px: sharp at 44 pt on a 2× display, and the mipmaps keep 22 pt clean.
-const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/app.splinx.Splinx.png");
+const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/splinx-mark-128.png"); // the head crop: legible at 22 pt
 
 /// The icon's pixels (one transparent pixel if it couldn't be decoded, which a test rules out).
 fn decode() -> egui::ColorImage {
