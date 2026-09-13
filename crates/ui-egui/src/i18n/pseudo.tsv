@@ -1,0 +1,13 @@
+# Test-only pseudo-language (`qps`): a few bracketed strings that run the catalog machinery in
+# the tests while the interface ships in English only. Never registered outside tests.
+	Layers	[Layers]
+	Group	[Group]
+	File	[File]
+	None	[None]
+	Black	[Black]
+	Default	[Default]
+	Rectangle	[Rectangle]
+	Path	[Path]
+@id	file.save	[Save!]
+menu	Window	[Window (menu)]
+@plural	{n} item|{n} items	{n} [item]|{n} [items]
