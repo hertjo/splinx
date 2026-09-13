@@ -12,6 +12,7 @@ mod control_server;
 #[cfg(target_os = "macos")]
 mod native_menu;
 mod printing;
+mod scripts;
 mod window;
 
 use jonzier_engine::Session;
@@ -202,6 +203,8 @@ fn services() -> Services {
         pick_folder: Some(Box::new(|| rfd::FileDialog::new().pick_folder().map(|p| p.to_string_lossy().to_string()))),
         // File → Print: the system's printers and print queue.
         print: Some(Box::new(printing::SystemPrint)),
+        // The Script panel's Python scripts.
+        run_script: Some(Box::new(scripts::run)),
         ..Default::default()
     }
 }
@@ -325,9 +328,17 @@ fn main() -> eframe::Result {
             app.integrated_titlebar = cfg!(target_os = "macos");
             app.custom_titlebar = CUSTOM_TITLEBAR;
             if let Some(port) = control_port {
-                let rx = control_server::start(port, cc.egui_ctx.clone());
-                app = app.with_control(rx);
+                match control_server::start(port, cc.egui_ctx.clone()) {
+                    Ok((port, rx)) => {
+                        app = app.with_control(rx);
+                        app.control_port = Some(port);
+                    }
+                    Err(e) => eprintln!("jonzier: {e}"),
+                }
             }
+            // The Script panel starts a control server of its own when it first runs a script.
+            let ctx = cc.egui_ctx.clone();
+            app.services.start_control = Some(Box::new(move || control_server::start(0, ctx.clone())));
             for f in files {
                 if let Err(e) = jonzier_ui_egui::io::open_path(&mut app, &f) {
                     eprintln!("jonzier: {f}: {e}");

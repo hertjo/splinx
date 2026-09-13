@@ -38,7 +38,7 @@ __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
-    "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats",
+    "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live",
 ]
 
 OUT = "figs"
@@ -63,11 +63,53 @@ _STYLE: dict = {"fill": None, "stroke": INK, "width": 1.0, "dash": None, "cap": 
 
 # ---------------------------------------------------------------- the engine
 def session() -> Session:
-    """This process's engine (a headless ``jonzier-cli serve``, started on first use)."""
+    """This process's engine, made on first use: the desktop app when ``$JONZIER_PORT`` names its control port
+    (the app's Script panel sets it), else a headless ``jonzier-cli serve`` of its own."""
     global _S
     if _S is None:
-        _S = Session()
+        port = os.environ.get("JONZIER_PORT", "").strip()
+        if port:
+            try:
+                number = int(port)
+            except ValueError:
+                raise JonzierError(f"JONZIER_PORT must be a port number, not {port!r}") from None
+            _S = Session.connect(number)
+        else:
+            _S = Session()
     return _S
+
+
+def live() -> bool:
+    """Live mode (``$JONZIER_LIVE=1`` with ``$JONZIER_PORT``, as the app's Script panel runs scripts): :func:`doc`
+    and :func:`single` draw into an open document of the app named after the figure, replacing what it holds,
+    and leave it open, so running the script again updates the figure in place."""
+    return os.environ.get("JONZIER_LIVE") == "1" and bool(os.environ.get("JONZIER_PORT", "").strip())
+
+
+def _live_document(s: Session, name: str, W: float, H: float):
+    """The index of the app's document ``name`` made ready to draw into again (everything on it deleted, its
+    view kept), or a new one. A document of another size is replaced."""
+    def ex(command, **params):
+        r = s._send("engine.execute", {"command": command, "params": params})
+        if not r.get("ok"):
+            raise JonzierError(f"{command} {params} failed: {r.get('error')}")
+        return r.get("result")
+
+    for d in ex("document.list") or []:
+        if d.get("name") != name or d.get("path"):
+            continue
+        same = abs((d.get("width") or 0) - W) < 1e-6 and abs((d.get("height") or 0) - H) < 1e-6
+        if not same:
+            ex("file.close", index=d["index"])
+            break
+        ex("document.activate", index=d["index"])
+        ex("select.all")
+        # Nothing selected (an empty document): nothing to delete.
+        r = s._send("engine.execute", {"command": "edit.clear", "params": {}})
+        if not r.get("ok") and "select" not in str(r.get("error", "")).lower():
+            raise JonzierError(f"edit.clear failed: {r.get('error')}")
+        return d["index"]
+    return ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")["index"]
 
 
 def use(s: Session):
@@ -104,21 +146,28 @@ def _stamp_path(folder: str, name: str) -> str:
 
 
 @contextmanager
-def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False):
+def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False,
+        _reuse: bool = True):
     """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`).
 
     The engine document is created only when something is sent. With ``incremental`` (default
     :data:`INCREMENTAL`), a frame whose drawing calls hash the same as when its PDF was last written is not sent
     at all (frames that place images or read results back are always drawn).
     ``svg=True`` also writes ``<name>.svg`` (themed through :func:`use_palette` when a palette is set).
+    In :func:`live` mode it draws into the app's document ``name`` (reused, its contents replaced) and leaves it
+    open; the PDF is written all the same.
     """
     s = session()
     _check.begin(W, H)
     folder = out or OUT
     path = os.path.join(folder, f"{name}.pdf")
+    keep = _reuse and live()
     state = {"index": None}
 
     def create():
+        if keep:
+            state["index"] = _live_document(s, name, W, H)
+            return
         r = s._send("engine.execute", {"command": "file.new", "params": {
             "name": name, "width": W, "height": H, "units": "Points", "backgroundContents": "transparent"}})
         if not r.get("ok"):
@@ -128,7 +177,8 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
     s.prelude = create
     try:
         yield
-        inc = INCREMENTAL if incremental is None else incremental
+        # Live: always drawn (the app's document was emptied for it).
+        inc = (INCREMENTAL if incremental is None else incremental) and not keep
         key = _key(W, H, s._queue) if inc and state["index"] is None else None
         if key and svg:
             key += f"|svg|{sorted(_PALETTE._colors.items()) if _PALETTE else None}"
@@ -158,7 +208,12 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
     finally:
         s.prelude = None
         s._queue.clear()
-        if state["index"] is not None:
+        if state["index"] is not None and keep:
+            # The figure stays open in the app, without a selection showing on it, and without unsaved changes:
+            # the script and the PDF keep it (quitting doesn't ask about it, Data Recovery keeps no copy).
+            s._send("engine.execute", {"command": "select.none", "params": {}})
+            s._send("engine.execute", {"command": "document.markSaved", "params": {}})
+        elif state["index"] is not None:
             s.ex("file.close", index=state["index"])
 
 
@@ -236,7 +291,8 @@ def _frames_inline(ks):
     issues = {}
     before = dict(_STATS)
     for k in ks:
-        with doc(f"{name}-{k}", W, H, out):
+        # Frames never stay open in the app (live mode keeps single figures only).
+        with doc(f"{name}-{k}", W, H, out, _reuse=False):
             draw(k)
             if opts is not None:
                 issues[k] = _check.report(**opts)
