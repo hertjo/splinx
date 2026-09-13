@@ -236,6 +236,41 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("window.workspace.rename", "Rename Workspace", "", "{name, to}"),
     ("window.workspace.list", "List Workspaces", "", "{}"),
     ("window.newWindow", "New Window", "", "{}"),
+    (
+        "script.new",
+        "New Script",
+        "",
+        "{discard?: bool} the Script panel starts a new, unsaved script; with unsaved changes it asks first (returns {confirm}) unless discard is true",
+    ),
+    (
+        "script.open",
+        "Open Script…",
+        "",
+        "{path?, discard?: bool} open a Python file in the Script panel (no path: the open dialog); with unsaved changes it asks first unless discard is true",
+    ),
+    (
+        "script.save",
+        "Save Script",
+        "",
+        "{path?} save the Script panel's script (to path, else its file, else the save dialog); with Live on it runs too",
+    ),
+    (
+        "script.run",
+        "Run Script",
+        "Cmd+Enter",
+        "{} run the Script panel's script with Python against this app (desktop): it draws into a document named after the figure, replaced on every run; starts the control server on a free localhost port when none runs; returns {running, path, port} (the shortcut works while the panel shows or its editor has the keyboard)",
+    ),
+    ("script.stop", "Stop Script", "", "{} stop the running script (kills its process)"),
+    ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
+    ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
+    ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
+    ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
+    (
+        "script.status",
+        "Script Status",
+        "",
+        "{} → {state: idle|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}]}",
+    ),
     ("tool.select", "Select Tool", "", "{tool: id} (see tools)"),
     (
         "tool.setOption",
@@ -774,6 +809,9 @@ fn normalize_panel(input: &str) -> Option<&'static str> {
     if name.eq_ignore_ascii_case("libraries") {
         return Some("libraries");
     }
+    if name.eq_ignore_ascii_case("script") {
+        return Some("script");
+    }
     for &(id, label, _) in ICON_PANELS.iter() {
         if name.eq_ignore_ascii_case(id) || name.eq_ignore_ascii_case(label) {
             return Some(id);
@@ -795,6 +833,9 @@ pub fn run_ui_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Resul
             return Some(Err(format!("lang must be one of {}", codes.join(", "))));
         };
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
+    }
+    if let Some(r) = crate::script::command(app, id, p) {
+        return Some(r);
     }
     if let Some(r) = crate::panels::character::intercept_text_command(app, id) {
         return Some(r);
@@ -1346,6 +1387,7 @@ pub fn checked(app: &JonzierApp, id: &str, p: &Value) -> Option<bool> {
             }
         }
         "window.collapseDock" => app.ui.dock_collapsed,
+        "script.live" => app.ui.script.live,
         "window.workspace" => p.get("name").and_then(Value::as_str) == Some(app.ui.workspace.as_str()),
         "window.brightness" => p.get("brightness").and_then(Value::as_str).and_then(Brightness::parse) == Some(app.ui.brightness),
         "view.slices.lock" => app.session.slices_locked(),
@@ -1676,6 +1718,9 @@ pub(crate) fn waits_for_ime(app: &JonzierApp, id: &str) -> bool {
 pub fn enabled(app: &JonzierApp, id: &str) -> bool {
     if waits_for_ime(app, id) {
         return false;
+    }
+    if let Some(e) = crate::script::enabled(app, id) {
+        return e;
     }
     if let Some(c) = jonzier_engine::find_command(id) {
         // The system clipboard's contents can be pasted with an empty internal clipboard.
@@ -2350,6 +2395,20 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("Pathfinder", "pathfinder"),
                 panel("Pattern Options", "patternOptions"),
                 panel("Inspector", "properties"),
+                sub(
+                    "Script",
+                    vec![
+                        panel("Script Panel", "script"),
+                        Sep,
+                        c("New Script", "script.new"),
+                        c("Open Script…", "script.open"),
+                        c("Save Script", "script.save"),
+                        Sep,
+                        c("Run Script", "script.run"),
+                        c("Stop Script", "script.stop"),
+                        c("Live Run", "script.live"),
+                    ],
+                ),
                 panel("Separations Preview", "separations"),
                 panel("Stroke", "stroke"),
                 todo("SVG Interactivity"),
@@ -2709,6 +2768,8 @@ fn menu_dialog(id: &str) -> Option<(&'static str, Value)> {
 
 /// Invoke a menu/command id with UI side effects (dialogs for "…" commands that need input).
 pub fn invoke(app: &mut JonzierApp, id: &str, p: Value) {
+    // ⌘S from the system menu bar while the Script panel's editor has the keyboard saves the script.
+    let id = if id == "file.save" && app.script.focused { "script.save" } else { id };
     if waits_for_ime(app, id) {
         return;
     }
@@ -2859,6 +2920,7 @@ pub fn pretty_shortcut(s: &str) -> String {
                 });
             }
         }
+        let key = if key == "Enter" { "↩" } else { key };
         format!("{mods}{key}")
     } else {
         s.replace("Cmd", "Ctrl")
@@ -3182,7 +3244,7 @@ pub fn menu_strings() -> std::collections::BTreeSet<String> {
         out.extend(c.menu.iter().map(|m| m.to_string()));
     }
     out.extend(ICON_PANELS.iter().map(|p| p.1.to_string()));
-    out.extend(["Properties", "Layers", "Libraries"].map(str::to_string));
+    out.extend(["Properties", "Layers", "Libraries", "Script"].map(str::to_string));
     out.extend(jonzier_tools::catalog::all_tools().map(|t| t.label.to_string()));
     out.extend(crate::toolbar::BASIC.iter().map(|c| c.0.to_string()));
     out.extend(jonzier_color::BlendMode::ALL.iter().map(|m| m.label().to_string()));
