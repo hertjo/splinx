@@ -24,6 +24,39 @@ How the web shell (`apps/jonzier-web/src/web.rs`) differs from desktop:
 - **No control server:** browsers can't listen on TCP. To automate the web build, drive headless Chrome with `--remote-debugging-port`.
 - Quick smoke test: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --enable-unsafe-webgpu --screenshot=web.png --window-size=1440,900 --virtual-time-budget=15000 http://127.0.0.1:8766/` (headless Chrome on macOS gets a real WebGPU adapter).
 
+## Script panel
+
+The Script tab of the Inspector (Window › Script, `window.panel {panel: "script"}`) is a Python code editor for the
+figure-drawing package in `clients/python` that runs the script against the app itself, so the figure appears in a
+document of its own and updates in place on every run.
+
+- **Editor** (`crates/ui-egui/src/code_editor.rs`): an `egui::TextEdit` with a layouter that colours a small
+  hand-written Python tokenizer (keywords, built-ins, strings in every quote style with f-string fields as code,
+  numbers, comments, decorators, names after `def`/`class` and called names). Colours are `theme::Tokens`
+  (`code_bg`, `code_gutter`, `code_line`, `syn_*`, readable at 4.5:1 or better in both palettes, tested). Line
+  numbers in a gutter that stays put while long lines scroll sideways, the current line banded. Tab inserts four
+  spaces (indents every selected line), Shift+Tab dedents, Enter keeps the indentation (one level more after a `:`,
+  one less after `return`/`pass`/…), ⌘/ toggles comments, ⌘↩ runs, ⌘S saves the script; undo is the text edit's.
+- **Running** (desktop only, `apps/jonzier/src/scripts.rs`, through `Services::run_script`): the app runs `python3`
+  (Preferences › Performance & Storage › Script Panel › Python Interpreter, `scriptPython`; `$JONZIER_PYTHON` wins)
+  on the script's file, or on a copy in the temporary folder while it has unsaved changes, in the script's folder
+  (else the home folder). The environment has `JONZIER_PORT` (the app's control port), `JONZIER_LIVE=1` and a
+  `PYTHONPATH` with the package folder (`scriptPythonPath`; empty: `clients/python` two folders above the binary,
+  else the repository the app was built from) and the script's folder. Without `--control` the app starts its
+  control server when the first script runs, on a free port of 127.0.0.1 (`Services::start_control`), and remembers
+  it (`JonzierApp::control_port`). Output streams into the console line by line; ■ Stop kills the process.
+  **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
+- **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
+  (`… failed at <file>:<line>: …`) and `jz.check()` report lines (`(<file>:<line>; …)`) that name the script are links
+  to that line; the gutter marks the line that failed (red) and the lines layout reports name (amber). The parser
+  reads untrusted text: unit tests and a proptest.
+- **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
+  while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
+  `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers). New and Open
+  ask before replacing unsaved changes (`discard: true` skips the question).
+- The script, its file, Live and the console's height are kept with the UI preferences; the first Script panel shows
+  a starter figure.
+
 ## Desktop graphics processor
 
 The canvas is rasterized on the CPU (`jonzier-render`, vello_cpu); the GPU (wgpu, through eframe) only composites the canvas texture and draws the UI. The desktop app (`apps/jonzier/src/main.rs`) therefore asks wgpu for the **power-saving** adapter by default, which is the integrated GPU on hybrid-graphics laptops. Presenting frames rendered on a discrete GPU through the integrated one made the window flicker on some laptops (#306). A machine with one GPU gets that GPU either way.
