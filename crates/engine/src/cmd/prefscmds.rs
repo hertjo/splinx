@@ -392,7 +392,7 @@ pub fn validate(key: &str, v: &Value) -> std::result::Result<Value, String> {
         PrefKind::Text if key == "interfaceLanguage" => {
             let s = v.as_str().map(str::trim).unwrap_or("");
             let ok = !s.is_empty() && s.len() <= 16 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-            if ok { Ok(json!(s.to_ascii_lowercase())) } else { Err(format!("`{key}` must be `auto` or a language code such as `en` or `zh-hant`")) }
+            if ok { Ok(json!(s.to_ascii_lowercase())) } else { Err(format!("`{key}` must be `auto` or a language code such as `en`")) }
         }
         PrefKind::Text => match v {
             Value::String(s) => Ok(json!(s)),

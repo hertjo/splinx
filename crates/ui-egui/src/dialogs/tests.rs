@@ -290,17 +290,17 @@ fn menu_parameter_dialogs_are_compact() {
 }
 
 /// A list mixing built-in labels with names translates only the built-in entries: names that
-/// happen to be catalog keys ("Black", "Regular") are shown as they are.
+/// happen to be catalog keys ("Black", "Layers") are shown as they are.
 #[test]
 fn mixed_lists_translate_only_their_built_in_entries() {
     use crate::i18n::{Lang, tr};
-    let zh = Lang::from_code("zh-hant").unwrap();
-    for key in ["None", "Black", "Regular", "Default"] {
-        assert_ne!(tr(zh, key), key, "{key} must be a catalog key for this test");
+    let qps = Lang::from_code("qps").unwrap();
+    for key in ["None", "Black", "Layers", "Default"] {
+        assert_ne!(tr(qps, key), key, "{key} must be a catalog key for this test");
     }
-    let names = ["None", "Black", "Regular", "Default"];
-    assert_eq!(shown_names(zh, &names, |k| k == 0 || k == 3), [tr(zh, "None"), "Black", "Regular", tr(zh, "Default")]);
-    assert_eq!(shown_names(zh, &names, |_| false), names);
+    let names = ["None", "Black", "Layers", "Default"];
+    assert_eq!(shown_names(qps, &names, |k| k == 0 || k == 3), [tr(qps, "None"), "Black", "Layers", tr(qps, "Default")]);
+    assert_eq!(shown_names(qps, &names, |_| false), names);
     assert_eq!(shown_names(Lang::EN, &names, |_| true), names);
 }
 
@@ -308,7 +308,7 @@ fn mixed_lists_translate_only_their_built_in_entries() {
 /// their own templates; a plug-in's name is its own).
 #[test]
 fn given_headings_are_shown_as_they_are() {
-    let d = Dialog::new(confirm::KIND, json!({"message": "Delete “Black”?", "detail": "Regular"}));
+    let d = Dialog::new(confirm::KIND, json!({"message": "Delete “Black”?", "detail": "Layers"}));
     assert_eq!((spec(&d.kind).heading)(&d), "Delete “Black”?");
     let d = Dialog::new(plugin::KIND, json!({"__label": "Black", "__plugin": "x"}));
     assert_eq!((spec(&d.kind).heading)(&d), "Black");
