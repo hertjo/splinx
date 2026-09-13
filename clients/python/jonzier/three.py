@@ -384,6 +384,50 @@ class Scene3D:
         if zl:
             self.label(zl, bx, by, z1, size, col, dy=-5)
 
+    # -- Gaussian splats
+    def project_splats(self, means3d, covs3d):
+        """Means (n, 3) and covariances (n, 3, 3) (data units; or a sigma, or (n,) sigmas) → document means (n, 2),
+        panel covariances (n, 2, 2) in pt² and depths (n,), larger = nearer. The projection is linear, so
+        ``Σ₂ = J Σ₃ Jᵀ`` with ``J = s [R; -U] diag(aspect / box size)`` (the 2×3 map from data to pt) is exact."""
+        m = np.atleast_2d(np.asarray(means3d, float))
+        n = len(m)
+        c = np.asarray(covs3d, float)
+        if c.ndim == 0 or (c.ndim == 1 and len(c) == n):
+            c = np.broadcast_to(c, (n,))[:, None, None] ** 2 * np.eye(3)
+        elif c.shape == (3, 3):
+            c = np.broadcast_to(c, (n, 3, 3))
+        sx, sy, d = self.proj(m[:, 0], m[:, 1], m[:, 2])
+        size = np.array([b[1] - b[0] for b in self.box], float)
+        J = self.s * np.stack([self.R, -self.U]) * (self.aspect / size)[None, :]
+        return np.c_[sx, sy], J @ c @ J.T, d
+
+    def splats(self, means3d, covs3d, colors, opacity=0.8, style="contours", hidden=True, eps=0.012, **kw):
+        """3D Gaussian splats: projected (:meth:`project_splats`), sorted far to near and drawn by
+        :func:`jonzier.splats.splats` (``levels``, ``extent``, ``outline``, ``res`` … pass through).
+
+        ``style="soft"`` composites them into a raster on the z-buffer's pixel grid and skips the pixels behind a
+        surface drawn so far (a splat's depth is its mean's); call it after :meth:`place`. ``style="contours"``
+        stays vector: with ``hidden``, splats whose mean is behind a surface are left out, the rest are not cut."""
+        from . import splats as _sp
+
+        xy, cov, d = self.project_splats(means3d, covs3d)
+        n = len(xy)
+        col = _sp._rgb(colors, n)
+        op = np.broadcast_to(np.asarray(opacity, float), (n,))
+        keep = np.ones(n, bool)
+        if hidden and style != "soft":
+            m = np.atleast_2d(np.asarray(means3d, float))
+            keep = self.visible(m[:, 0], m[:, 1], m[:, 2], eps)
+        idx = np.where(keep)[0]
+        idx = idx[np.argsort(d[idx], kind="stable")]  # far first
+        if style != "soft":
+            return _sp.splats(xy, cov, col, op, style=style, order=idx, **kw)
+        extent, res = kw.get("extent", 3.0), self.res
+        box = (self.ox, self.oy, self.ox + self.zb.shape[1] / res, self.oy + self.zb.shape[0] / res)
+        rgba, box = _sp.rasterize(xy, cov, col, op, extent, res, idx, box=box, depth=d,
+                                  zbuf=self.zb if hidden else None, eps=eps)
+        return _sp._place(rgba, box, kw.get("name", "splats"))
+
     def place(self, name="surf"):
         """Place the rasterized surfaces as an image covering the panel."""
         _d.image(self.img, self.ox, self.oy, self.W, self.H, name)
