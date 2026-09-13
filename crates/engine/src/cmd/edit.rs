@@ -24,6 +24,27 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!("file.close", "Close", ["File"], Some("Cmd+W"), "{index?}", has_doc, file_close),
         cmd!("document.activate", "Activate Document", [], None, "{index}", always, doc_activate),
+        cmd!(
+            query "document.list",
+            "List Documents",
+            [],
+            None,
+            "{} → [{index, name, title, active, dirty, path, width, height}] the open documents: name is the document's own name (file.new's name), title what its tab shows, width × height its first artboard in pt",
+            always,
+            doc_list
+        ),
+        cmd!(
+            "document.markSaved",
+            "Mark as Unmodified",
+            [],
+            None,
+            "{} record the active document as having no unsaved changes (closing or quitting doesn't ask about it, Data Recovery keeps no copy of it) until it is edited again; the Python package's live mode marks the figures it redraws, which its script and PDF already keep",
+            has_doc,
+            |s, _| {
+                s.doc_mut()?.mark_saved();
+                ok()
+            }
+        ),
         cmd!(query "document.inspect", "Inspect Document", [], None, "{} → layer tree, artboards, selection, history", has_doc, |s, _| Ok(inspect::document(s))),
         cmd!(query "document.node", "Inspect Object", [], None, "{id, summary?: the compact document.inspect-style summary instead of the full object JSON} → one object", has_doc, doc_node),
         cmd!(query "document.json", "Document JSON", [], None, "{} → complete document model", has_doc, |s, _| Ok(serde_json::to_value(&*s.doc()?.doc).unwrap_or(Value::Null))),
@@ -101,6 +122,24 @@ fn file_close(s: &mut Session, p: &Value) -> Result<Value> {
 fn doc_activate(s: &mut Session, p: &Value) -> Result<Value> {
     let i = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad("document.activate", "missing index"))? as usize;
     if s.set_active(i) { ok() } else { Err(bad("document.activate", "no such document")) }
+}
+
+fn doc_list(s: &mut Session, _: &Value) -> Result<Value> {
+    let active = s.active_index();
+    let docs = s.documents().iter().enumerate().map(|(i, d)| {
+        let size = d.doc.artboards.first().map(|a| (a.rect.width(), a.rect.height()));
+        json!({
+            "index": i,
+            "name": d.doc.title,
+            "title": d.title(),
+            "active": active == Some(i),
+            "dirty": d.is_dirty(),
+            "path": d.path,
+            "width": size.map(|s| s.0),
+            "height": size.map(|s| s.1),
+        })
+    });
+    Ok(Value::Array(docs.collect()))
 }
 
 fn doc_node(s: &mut Session, p: &Value) -> Result<Value> {
@@ -362,4 +401,52 @@ pub(crate) fn duplicate_in(d: &mut Document, sel: &mut jonzier_doc::Selection, r
 #[allow(dead_code)]
 pub(crate) fn arc_nodes(v: Vec<Node>) -> Vec<Arc<Node>> {
     v.into_iter().map(Arc::new).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    #[test]
+    fn document_list_names_every_open_document() {
+        let mut s = Session::new();
+        assert_eq!(s.execute("document.list", &json!({})).unwrap(), json!([]));
+        s.execute("file.new", &json!({"name": "wave", "width": 300, "height": 160})).unwrap();
+        s.execute("file.new", &json!({"name": "surface", "width": 200, "height": 100})).unwrap();
+        let list = s.execute("document.list", &json!({})).unwrap();
+        let list = list.as_array().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!((list[0]["name"].as_str(), list[0]["index"].as_u64(), list[0]["active"].as_bool()), (Some("wave"), Some(0), Some(false)));
+        assert_eq!((list[1]["name"].as_str(), list[1]["active"].as_bool()), (Some("surface"), Some(true)));
+        assert_eq!((list[0]["width"].as_f64(), list[0]["height"].as_f64()), (Some(300.0), Some(160.0)));
+        // A query: it leaves the documents as they were.
+        assert!(!list[0]["dirty"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn mark_saved_clears_the_unsaved_changes() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"name": "fig", "width": 100, "height": 100})).unwrap();
+        s.execute("shape.rectangle", &json!({"x": 1, "y": 1, "width": 5, "height": 5})).unwrap();
+        assert!(s.doc().unwrap().is_dirty());
+        s.execute("document.markSaved", &json!({})).unwrap();
+        assert!(!s.doc().unwrap().is_dirty());
+        s.execute("shape.rectangle", &json!({"x": 1, "y": 1, "width": 5, "height": 5})).unwrap();
+        assert!(s.doc().unwrap().is_dirty(), "an edit after it is unsaved again");
+        // Undo history is kept.
+        s.execute("edit.undo", &json!({})).unwrap();
+    }
+
+    #[test]
+    fn script_preferences_have_defaults_and_take_text() {
+        let mut s = Session::new();
+        assert_eq!(s.prefs.script_python, "python3");
+        assert!(s.prefs.script_python_path.is_empty());
+        s.execute("prefs.set", &json!({"key": "scriptPython", "value": "/usr/bin/python3.12"})).unwrap();
+        s.execute("prefs.set", &json!({"key": "scriptPythonPath", "value": "/opt/jonzier/python"})).unwrap();
+        assert_eq!((s.prefs.script_python.as_str(), s.prefs.script_python_path.as_str()), ("/usr/bin/python3.12", "/opt/jonzier/python"));
+        assert!(s.execute("prefs.set", &json!({"key": "scriptPython", "value": 3})).is_err());
+    }
 }

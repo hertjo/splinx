@@ -33,3 +33,4 @@ log = { workspace = true }
 [dev-dependencies]
 jonzier-testkit = { workspace = true }
 wat = { workspace = true }
+proptest = { workspace = true }

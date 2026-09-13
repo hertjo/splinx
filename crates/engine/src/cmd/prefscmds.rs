@@ -248,6 +248,8 @@ pub const PREF_SPECS: &[PrefSpec] = &[
     p!("pluginsFolder", "Performance & Storage", "Plug-ins", "Additional Plug-ins Folder", text),
     p!("scratchPrimary", "Performance & Storage", "Scratch Disks", "Primary", text),
     p!("scratchSecondary", "Performance & Storage", "Scratch Disks", "Secondary", text),
+    p!("scriptPython", "Performance & Storage", "Script Panel", "Python Interpreter", text),
+    p!("scriptPythonPath", "Performance & Storage", "Script Panel", "Python Package Folder", text),
     // User Interface
     p!("uiBrightness", "User Interface", "", "Theme", choice(&[("system", "System"), ("light", "Light"), ("dark", "Dark")])),
     p!("canvasColor", "User Interface", "", "Canvas Color", choice(&[("matchUi", "Match User Interface Brightness"), ("white", "White")])),
