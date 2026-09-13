@@ -1,4 +1,4 @@
-//! Parser and lookup tables for translation catalogs (`*.tsv`, format documented in `zh-hant.tsv`).
+//! Parser and lookup tables for translation catalogs (`*.tsv`, format documented in `i18n/mod.rs`).
 
 use std::collections::HashMap;
 
