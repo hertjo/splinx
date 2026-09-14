@@ -506,7 +506,17 @@ impl Rules<'_> {
                 let shape = if (geom.aspect - 1.0).abs() < 1e-9 {
                     format!("circle {}", self.len(r))
                 } else {
-                    format!("ellipse {} {}", self.len(r), self.len(r * geom.aspect))
+                    // CSS ellipses are axis-aligned: a vector along y swaps the radii; any other
+                    // rotation can't be expressed and is written unrotated.
+                    let v = geom.end - geom.start;
+                    let (along, across) = (r, r * geom.aspect);
+                    let tilt = v.y.atan2(v.x).rem_euclid(std::f64::consts::FRAC_PI_2);
+                    let aligned = tilt < 1e-6 || std::f64::consts::FRAC_PI_2 - tilt < 1e-6;
+                    if !aligned {
+                        self.warn("rotated elliptical radial gradients are written unrotated (CSS ellipses are axis-aligned)");
+                    }
+                    let (rx, ry) = if aligned && v.y.abs() > v.x.abs() { (across, along) } else { (along, across) };
+                    format!("ellipse {} {}", self.len(rx), self.len(ry))
                 };
                 let at = format!("at {} {}", self.len(geom.start.x - b.x0), self.len(geom.start.y - b.y0));
                 Some(format!("radial-gradient({shape} {at}, {})", stops(&|t| t as f64)))
