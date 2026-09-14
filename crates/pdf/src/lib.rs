@@ -216,6 +216,8 @@ mod tests_dashalign;
 #[cfg(test)]
 mod tests_editing;
 #[cfg(test)]
+mod tests_ellipse;
+#[cfg(test)]
 mod tests_encrypt;
 #[cfg(test)]
 mod tests_focal;
