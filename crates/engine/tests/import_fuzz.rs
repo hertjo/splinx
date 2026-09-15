@@ -1240,3 +1240,56 @@ proptest! {
         perspective_presets("mutated perspective presets", &mutate_text(&text, cut, &edits))?;
     }
 }
+
+// ---------- Gaussian splat scenes (splats.import / splats.info) ----------
+
+/// A small 3DGS PLY (binary) and the same splats as a `.splat` file.
+fn splat_samples() -> [(&'static str, Vec<u8>); 2] {
+    let n = 12;
+    let means: Vec<[f32; 3]> = (0..n).map(|i| [i as f32 * 0.3, (i % 4) as f32 * 0.2, (i % 3) as f32]).collect();
+    let mut attrs = std::collections::BTreeMap::new();
+    attrs.insert("f_lang_0".to_string(), (0..n).map(|i| i as f32).collect());
+    attrs.insert("f_lang_1".to_string(), (0..n).map(|i| (i * 7 % 5) as f32).collect());
+    let ply = jonzier_splat::ply::write_gaussians(
+        &means,
+        &vec![[-2.0, -2.5, -1.5]; n],
+        &vec![[0.9, 0.1, 0.3, 0.2]; n],
+        &vec![[0.4, -0.1, 0.2]; n],
+        &vec![1.5; n],
+        &attrs,
+    );
+    let splat: Vec<u8> =
+        means.iter().flat_map(|m| jonzier_splat::splatfmt::record(*m, [0.1, 0.05, 0.2], [200, 100, 50, 220], [200, 120, 140, 128])).collect();
+    [("a.ply", ply), ("a.splat", splat)]
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// Mutated and truncated splat files, imported with every style and colouring, never crash and
+    /// leave a valid document.
+    #[test]
+    fn mutated_splat_files_import_without_panics(which in 0usize..2, cut in 0usize..2_000, edits in prop::collection::vec((0usize..1_500, any::<u8>()), 0..12),
+                                                 style in prop::sample::select(vec!["vector", "soft", "hybrid"]), colour in prop::sample::select(vec![json!("rgb"), json!("pca"), json!({"attribute": "f_lang_1"})])) {
+        let (name, mut bytes) = Vec::from(splat_samples()).swap_remove(which);
+        for (at, b) in edits {
+            if let Some(x) = bytes.get_mut(at) {
+                *x = b;
+            }
+        }
+        bytes.truncate(cut.max(4));
+        let r = catch_quiet(|| {
+            let mut s = jonzier_engine::Session::new();
+            s.execute("file.new", &json!({"width": 120, "height": 90})).unwrap();
+            let data = jonzier_format::base64_encode(&bytes);
+            let _ = s.execute("splats.info", &json!({"name": name, "dataBase64": data}));
+            let p = json!({"name": name, "dataBase64": data, "style": style, "colour": colour, "maxVector": 20, "resolution": 36,
+                           "camera": {"azimuth": 30, "elevation": 15}});
+            if s.execute("splats.import", &p).is_ok() {
+                jonzier_testkit::invariants::check_session(&s).unwrap();
+                let _ = jonzier_svg::export(&s.doc().unwrap().doc, &jonzier_svg::ExportOptions::default());
+            }
+        });
+        prop_assert!(r.is_ok(), "{name}: panicked: {:?}", r.err());
+    }
+}
