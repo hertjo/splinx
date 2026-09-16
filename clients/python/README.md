@@ -32,7 +32,9 @@ the desktop app; this package takes 0.05 s headless, with pixel-identical PDFs.
 ## Running from the app (the Script panel)
 
 The desktop app's Script tab (Window › Script) edits and runs a script with this package against the app itself:
-press Run (⌘↩) and the figure appears in a document of the app. The app runs `python3` with:
+press Run (⌘↩) and the figure appears in a document of the app. The app runs the first Python it finds that imports
+numpy and Pillow (an active virtualenv, `~/.cache/jonzier-venv`, uv, then `python3`; Preferences › Script Panel ›
+Python Interpreter picks another, `uv` runs scripts through uv) with:
 
 - `JONZIER_PORT`: its control port. `jz.session()` connects to it (`Session.connect(port)`) instead of starting a
   headless engine; this works from any shell too (`JONZIER_PORT=7980 python fig.py` draws in a running

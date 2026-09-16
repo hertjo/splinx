@@ -424,7 +424,9 @@ pub struct Prefs {
     pub plugins_folder: String,
     pub scratch_primary: String,
     pub scratch_secondary: String,
-    /// The Python the Script panel runs scripts with (a command name on the PATH or a path);
+    /// The Python the Script panel runs scripts with: a command name on the PATH or a path; `uv`
+    /// runs them through uv (`uv run --with numpy --with pillow`); empty (or `python3`, the
+    /// default of earlier versions): Auto, the first Python found that imports numpy and Pillow.
     /// `$JONZIER_PYTHON` wins when set.
     pub script_python: String,
     /// The folder holding the `jonzier` Python package, put on the scripts' `PYTHONPATH` (empty:
@@ -641,7 +643,7 @@ impl Default for Prefs {
             plugins_folder: String::new(),
             scratch_primary: s("Startup"),
             scratch_secondary: s("None"),
-            script_python: s("python3"),
+            script_python: String::new(),
             script_python_path: String::new(),
             ui_brightness: s("system"),
             canvas_color: s("matchUi"),
