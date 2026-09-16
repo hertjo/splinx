@@ -143,7 +143,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("file.documentSetup", "Document Setup…", "Cmd+Alt+P", "{}"),
     ("file.newDialog", "New…", "Cmd+N", "{} opens the New Document dialog"),
     ("app.home", "Home", "", "{} shows the Home screen (new file presets, Open) over the open documents; choosing a document tab returns to it"),
-    ("edit.preferences", "Preferences…", "Cmd+K", "{category?} open Preferences (engine: prefs.get / prefs.set / prefs.list)"),
+    (
+        "edit.preferences",
+        "Preferences…",
+        "Cmd+K",
+        "{category?, focus?: a preference key} open Preferences (at that preference's field, given the keyboard; engine: prefs.get / prefs.set / prefs.list)",
+    ),
     ("edit.keyboardShortcuts", "Keyboard Shortcuts…", "Cmd+Alt+Shift+K", "{}"),
     ("shortcuts.set", "Set Keyboard Shortcut", "", "{id: command id or tool:<id>, shortcut: \"Cmd+Shift+K\" | \"\" (none) | null (default), force?}"),
     ("shortcuts.list", "List Keyboard Shortcuts", "", "{query?} → [{id, label, group, shortcut, default, overridden}]"),
@@ -909,10 +914,20 @@ pub fn run_ui_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Resul
         }),
         "file.export.png" => io::export(app, Some("png"), s("path"), p),
         "file.documentSetup" => crate::dialogs::open_document_setup(app),
-        "edit.preferences" => {
-            crate::prefs_dialog::open(app, s("category").as_deref());
-            Ok(Value::Null)
-        }
+        "edit.preferences" => match s("focus") {
+            Some(key) => {
+                let Some(spec) = jonzier_engine::cmd::prefscmds::spec(&key) else { return Some(Err(format!("no preference {key}"))) };
+                crate::prefs_dialog::open(app, Some(spec.category));
+                if let Some(d) = app.ui.dialog.as_mut() {
+                    d.fields.insert("__focus".into(), json!(key));
+                }
+                Ok(Value::Null)
+            }
+            None => {
+                crate::prefs_dialog::open(app, s("category").as_deref());
+                Ok(Value::Null)
+            }
+        },
         // Edit → Color Settings… / Assign Profile… (no params): show the colour-management panel.
         "edit.colorSettings" | "edit.assignProfile" if p.as_object().is_none_or(|o| o.is_empty()) => {
             app.ui.open_panel = Some("separations".into());

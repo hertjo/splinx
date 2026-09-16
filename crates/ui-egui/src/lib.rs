@@ -133,7 +133,7 @@ use jonzier_engine::{Session, ViewInfo};
 use serde_json::{Value, json};
 
 pub use control::{ControlRequest, ControlResponse};
-pub use script::{RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn};
+pub use script::{FindPythonFn, Interpreter, PythonInfo, RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn};
 pub use state::{UiState, View};
 pub use sysclip::SystemClipboard;
 
@@ -220,6 +220,9 @@ pub struct Services {
     /// Start the control server on a free localhost port when a script needs one and the app
     /// wasn't started with `--control` (desktop).
     pub start_control: Option<StartControlFn>,
+    /// Find the Python scripts run with (desktop): one that imports numpy and Pillow, for the
+    /// `scriptPython` preference; the Script panel shows it and runs scripts with it.
+    pub find_python: Option<FindPythonFn>,
 }
 
 /// Cached canvas raster.

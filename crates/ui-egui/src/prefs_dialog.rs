@@ -126,6 +126,7 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
     });
     let cat = d.str("__category");
     let cat = PREF_CATEGORIES.iter().find(|c| **c == cat).copied().unwrap_or(PREF_CATEGORIES[0]);
+    let notes = Notes { script_python: script_python_note(app) };
     egui::Window::new(tl!("Preferences"))
         .id(egui::Id::new("dialog-preferences"))
         .order(egui::Order::Foreground)
@@ -165,7 +166,7 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
                     ui.label(egui::RichText::new(tl!(cat)).font(theme::semibold(14.0)).color(t.text_strong));
                     ui.add_space(8.0);
                     egui::ScrollArea::vertical().id_salt(("prefs", cat)).max_height(400.0).auto_shrink([false, false]).show(ui, |ui| {
-                        category_fields(ui, &mut d, cat);
+                        category_fields(ui, &mut d, cat, &notes);
                     });
                 });
             });
@@ -209,7 +210,32 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
     }
 }
 
-fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str) {
+/// What some fields show beside their value (from the app's state, not the preference).
+#[derive(Default)]
+struct Notes {
+    /// Under `scriptPython`: which Python Auto picked.
+    script_python: String,
+}
+
+/// The note under Python Interpreter: what Auto (an empty field) found and what the field takes.
+fn script_python_note(app: &JonzierApp) -> String {
+    let found = match (&app.script.python, app.script.python_for.as_deref()) {
+        (_, None) if app.services.find_python.is_none() => String::new(),
+        (Some(p), Some(pref)) => {
+            let now = if crate::script::python_is_auto(pref) { tl!("Auto finds:") } else { tl!("Scripts run with:") };
+            format!("{now} {}.\n", p.describe())
+        }
+        _ => format!("{}\n", tl!("Looking for Python…")),
+    };
+    format!(
+        "{found}{}",
+        tl!(
+            "Empty (Auto): the first Python that has numpy and Pillow (an active virtualenv, ~/.cache/jonzier-venv, uv, then python3). A path or command picks one; “uv” runs scripts through uv."
+        )
+    )
+}
+
+fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) {
     let t = Tokens::get(ui.ctx());
     let mut section = "";
     let mut first = true;
@@ -317,12 +343,36 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str) {
                 });
             }
             PrefKind::Text => {
+                // Opened at this field (`edit.preferences {focus}`): it takes the keyboard, once.
+                let focus = d.fields.get("__focus").and_then(Value::as_str) == Some(sp.key);
+                if focus {
+                    d.fields.remove("__focus");
+                }
                 labeled(ui, sp.label, |ui| {
                     let mut s = v.as_str().unwrap_or("").to_string();
-                    if ui.add(egui::TextEdit::singleline(&mut s).desired_width(260.0)).changed() {
+                    // Python Interpreter: "python3", the default of earlier versions, is Auto too.
+                    if sp.key == "scriptPython" && crate::script::python_is_auto(&s) {
+                        s.clear();
+                    }
+                    let mut edit = egui::TextEdit::singleline(&mut s).desired_width(260.0).id_salt(("pref", sp.key));
+                    if sp.key == "scriptPython" {
+                        edit = edit.hint_text(tl!("Auto"));
+                    }
+                    let r = ui.add(edit);
+                    if focus {
+                        r.request_focus();
+                        r.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    if r.changed() {
                         d.fields.insert(sp.key.into(), json!(s));
                     }
                 });
+                if sp.key == "scriptPython" && !notes.script_python.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(214.0);
+                        ui.add(egui::Label::new(egui::RichText::new(&notes.script_python).color(t.text_dim).size(11.0)).wrap());
+                    });
+                }
             }
         }
     }
