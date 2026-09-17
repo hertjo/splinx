@@ -200,17 +200,17 @@ Figures from talk slides open in the editor as ordinary vector art: every curve,
 
 ```python
 import numpy as np
-from splinx import draw as jz
+from splinx import draw as sx
 
 def figure():
     x = np.linspace(0, 4 * np.pi, 400)
-    P = jz.Plot(46, 26, 250, 140, (0, 4 * np.pi), (-1.25, 1.25))
+    P = sx.Plot(46, 26, 250, 140, (0, 4 * np.pi), (-1.25, 1.25))
     P.frame(xt=[(k * np.pi, s) for k, s in enumerate(["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$", r"$4\pi$"])],
             yt="auto", xl="$t$", yl="$u(t)$")
     P.area(x, -np.exp(-x / 8), np.exp(-x / 8), "#A9C6DD", 45)
     P.line(x, np.exp(-x / 8) * np.cos(2 * x), "#0500b5", 1.4)
 
-jz.single("damped", 440, 200, figure, check=True)    # figs/damped.pdf, plus a layout report
+sx.single("damped", 440, 200, figure, check=True)    # figs/damped.pdf, plus a layout report
 ```
 
 <p align="center"><img src="docs/images/fig-plot.png" alt="A damped oscillation with its envelope, a shaded band, sample points, a legend and a small heat map, all labels typeset in LaTeX" width="100%"></p>
@@ -228,20 +228,20 @@ vector heat maps with values in contrasting ink, colour bars, round tick values 
 
 ### 3D surfaces with hidden lines
 
-`jz.Scene3D` rasterizes shaded surfaces into a z-buffer but keeps mesh lines, curves and the axis box as vector
+`sx.Scene3D` rasterizes shaded surfaces into a z-buffer but keeps mesh lines, curves and the axis box as vector
 paths, cut where they're hidden. Axis labels move clear of their edges at any angle.
 
 <p align="center"><img src="docs/images/fig-surface.png" alt="Two views of a shaded surface with a white mesh and a curve on it; the parts of the curve and mesh behind the bump are hidden" width="100%"></p>
 
 ### Gaussian splats
 
-`jz.splats` draws anisotropic 2D Gaussians as vector contour stacks (layer opacities solved so every ring shows the
+`sx.splats` draws anisotropic 2D Gaussians as vector contour stacks (layer opacities solved so every ring shows the
 Gaussian's alpha, so they stay vector in PDF and SVG) or as a soft raster; `Scene3D.splats` projects 3D Gaussians
 with the camera and draws them far to near.
 
 ```python
-jz.splats(means, covs, colors, opacity=0.8, outline=True)          # (n, 2) pt, (n, 2, 2) pt², hex colours
-S = jz.Scene3D(232, 196, -58, 30, box=((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)))
+sx.splats(means, covs, colors, opacity=0.8, outline=True)          # (n, 2) pt, (n, 2, 2) pt², hex colours
+S = sx.Scene3D(232, 196, -58, 30, box=((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)))
 S.splats(means3d, covs3d, colors, style="soft")                    # projected Σ₂ = J Σ₃ Jᵀ, z-buffered
 ```
 
@@ -256,7 +256,7 @@ One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or 
 
 ### Light and dark
 
-`jz.Palette` maps named colours to light and dark variants, and `doc(..., svg=True)` writes SVGs whose colours
+`sx.Palette` maps named colours to light and dark variants, and `doc(..., svg=True)` writes SVGs whose colours
 are `var(--c-name)` and whose ink is `currentColor`, so one file follows a web page's theme.
 
 <p align="center"><img src="docs/images/fig-themes.png" alt="The same three curves on a white background and on a dark background with lighter colours" width="100%"></p>
@@ -272,8 +272,8 @@ check legend_bug: 3 issues
   tiny: 7 labels are below 4.5 pt as shown, smallest 3.4 pt: 'I$^2$SB' (figs.py:42)
 ```
 
-Unchanged animation frames are skipped (`INCREMENTAL`), `jz.sheet()` puts the first, middle and last frame on one
-small PNG, and `jz.help()` prints the whole API on one screen. The package is documented in
+Unchanged animation frames are skipped (`INCREMENTAL`), `sx.sheet()` puts the first, middle and last frame on one
+small PNG, and `sx.help()` prints the whole API on one screen. The package is documented in
 [`clients/python/README.md`](clients/python/README.md); every image in this README comes from
 [`clients/python/examples/readme_figures.py`](clients/python/examples/readme_figures.py).
 
@@ -336,8 +336,8 @@ metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{splinx, splinx-
 
 ## License
 
-MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Copyright (c) 2026 Johannes
-Herter. Bundled assets keep their own open licences, listed in [ASSETS.md](ASSETS.md) and [NOTICE](NOTICE).
+MIT ([LICENSE-MIT](LICENSE-MIT)). Copyright (c) 2026 Johannes Herter. Bundled assets keep their own open licences,
+listed in [ASSETS.md](ASSETS.md) and [NOTICE](NOTICE).
 
 <sub>Adobe and Illustrator are trademarks or registered trademarks of Adobe Inc. Splinx is an independent
 project, not affiliated with or endorsed by Adobe Inc.; the names describe the workflow it follows.</sub>
