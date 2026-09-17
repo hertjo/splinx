@@ -3,12 +3,8 @@ directory: splinx-1024.png, splinx-macos-512.png, splinx.icns, splinx.ico, hicol
 and its vectorizer splinx_logo.py.
 
 Original design by the project owner, Johannes Herter, made for Splinx and vectorized in this
-repository (no third-party material). Licensed like the rest of the project, under either of
-
-  * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
-  * MIT license (https://opensource.org/licenses/MIT)
-
-at your option.
+repository (no third-party material). Licensed like the rest of the project, under the
+MIT License (https://opensource.org/licenses/MIT).
 
 Regenerate: packaging/icons.sh renders the PNG/ICNS/ICO sizes from the SVG masters
 (splinx_logo.py rewrites the masters from the owner's reference image, which is not committed).
