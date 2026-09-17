@@ -16,7 +16,7 @@ fn main() -> Result<(), String> {
         .set("ProductName", "Splinx")
         .set("FileDescription", "Splinx vector illustration editor")
         .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) the Splinx authors. MIT OR Apache-2.0.")
+        .set("LegalCopyright", "Copyright (c) 2026 Johannes Herter and contributors. MIT License.")
         .set("OriginalFilename", "splinx.exe")
         .set("InternalName", "splinx");
     if let Err(e) = res.compile() {
