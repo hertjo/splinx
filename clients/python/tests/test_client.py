@@ -1,12 +1,12 @@
-"""The client against a real headless engine (jonzier-cli serve --stdio, found by find_cli)."""
+"""The client against a real headless engine (splinx-cli serve --stdio, found by find_cli)."""
 import base64
 import os
 
 import numpy as np
 import pytest
 
-from jonzier import JonzierError, Session
-from jonzier import draw as jz
+from splinx import SplinxError, Session
+from splinx import draw as jz
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_a_pending_result_sends_the_queue(s):
 def test_errors_name_the_command_and_the_callers_line(s):
     s.queue("shape.rectangle", x=0, y=0, width=5, height=5)
     s.queue("shape.rectangle", x=0, y=0, width=5, height=5, appearance={"colour": "red"})
-    with pytest.raises(JonzierError) as e:
+    with pytest.raises(SplinxError) as e:
         s.flush()
     msg = str(e.value)
     assert "shape.rectangle" in msg and "colour" in msg
@@ -47,7 +47,7 @@ def test_errors_name_the_command_and_the_callers_line(s):
 
 
 def test_immediate_calls_raise_too(s):
-    with pytest.raises(JonzierError, match="no.such.command"):
+    with pytest.raises(SplinxError, match="no.such.command"):
         s.ex("no.such.command")
 
 

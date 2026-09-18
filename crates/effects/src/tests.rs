@@ -1,6 +1,6 @@
-use jonzier_doc::Effect;
-use jonzier_geom::{PathData, Point, Rect, Shape, SubPath, shapes};
 use serde_json::{Value, json};
+use splinx_doc::Effect;
+use splinx_geom::{PathData, Point, Rect, Shape, SubPath, shapes};
 
 use super::*;
 
@@ -213,7 +213,7 @@ fn offset_path_grows_and_shrinks() {
 
 #[test]
 fn outline_stroke_uses_context_stroke() {
-    let st = jonzier_doc::StrokeLayer::new(jonzier_color::Paint::solid(jonzier_color::Color::BLACK), 10.0);
+    let st = splinx_doc::StrokeLayer::new(splinx_color::Paint::solid(splinx_color::Color::BLACK), 10.0);
     let ctx = GeomContext { stroke: Some(&st), ..Default::default() };
     let out = apply_geometry_with(&[fx("path.outlineStroke", json!({}))], &square(), Rect::new(0.0, 0.0, 100.0, 100.0), &ctx);
     let b = out.bounds().unwrap();
@@ -293,7 +293,7 @@ fn raster_effects_parse_and_outset() {
     assert_eq!(r.len(), 5);
     match &r[0] {
         RasterFx::DropShadow { mode, opacity, dx, dy, blur, color } => {
-            assert_eq!(*mode, jonzier_doc::color::BlendMode::Multiply);
+            assert_eq!(*mode, splinx_doc::color::BlendMode::Multiply);
             assert!(close(*opacity as f64, 0.5, 1e-6));
             assert_eq!((*dx, *dy, *blur), (10.0, -4.0, 6.0));
             assert_eq!(color.to_rgb(), [1.0, 0.0, 0.0]);
@@ -307,7 +307,7 @@ fn raster_effects_parse_and_outset() {
 
 #[test]
 fn blend_mode_names() {
-    use jonzier_doc::color::BlendMode;
+    use splinx_doc::color::BlendMode;
     assert_eq!(raster::blend_mode("Color-Burn"), BlendMode::ColorBurn);
     assert_eq!(raster::blend_mode("screen"), BlendMode::Screen);
     assert_eq!(raster::blend_mode("???"), BlendMode::Normal);

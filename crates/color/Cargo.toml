@@ -1,9 +1,9 @@
 [package]
-name = "jonzier-color"
+name = "splinx-color"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier color"
+description = "Splinx color"
 
 [lints]
 workspace = true

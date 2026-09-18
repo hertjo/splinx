@@ -1,15 +1,15 @@
 """jz.help() stays complete; labels with % and # work; LaTeX errors are short and say what's wrong."""
 import pytest
 
-from jonzier import draw as jz
-from jonzier.tex import LatexError, escape, render
+from splinx import draw as jz
+from splinx.tex import LatexError, escape, render
 
 
 def test_the_sheet_mentions_every_public_name(capsys):
     text = jz.help()
     assert capsys.readouterr().out == text
     missing = [n for n in jz.__all__ if n not in text and n not in ("session", "use")]
-    assert not missing, f"add to jonzier/help.py: {missing}"
+    assert not missing, f"add to splinx/help.py: {missing}"
     assert len(text.splitlines()) < 80, "keep it to one screen"
 
 

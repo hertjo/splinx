@@ -17,10 +17,10 @@
 //! paint below the members and which above ([`Appearance::contents_at`], moved by
 //! `appearance.moveItem {from: "contents"}`).
 
-use jonzier_color::{BlendMode, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, CharStyle, FillLayer, Node, NodeKind, ParaStyle, StrokeLayer};
-use jonzier_geom::Rect;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Paint};
+use splinx_doc::{Appearance, AppearanceItem, CharStyle, FillLayer, Node, NodeKind, ParaStyle, StrokeLayer};
+use splinx_geom::Rect;
 
 use super::edit::selected_roots;
 use super::opacitymask::percent;

@@ -12,6 +12,6 @@
 - [ ] No panics in shipped code: no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!` or
       `unimplemented!` outside tests, and no unchecked indexing on data from files, parameters or
       messages. Errors are returned as `Result` and shown to the user
-      ([why and how](https://github.com/hertjo/jonzier/blob/main/docs/development.md#robustness-jonzier-never-crashes)).
-- [ ] Clean-room: nothing copied from Adobe products or GPL/AGPL code ([AGENTS.md](https://github.com/hertjo/jonzier/blob/main/AGENTS.md)).
+      ([why and how](https://github.com/hertjo/splinx/blob/main/docs/development.md#robustness-splinx-never-crashes)).
+- [ ] Clean-room: nothing copied from Adobe products or GPL/AGPL code ([AGENTS.md](https://github.com/hertjo/splinx/blob/main/AGENTS.md)).
 - [ ] Every new asset has a row in `ASSETS.md`.

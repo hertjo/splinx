@@ -6,9 +6,9 @@
 //! the system clipboard into the internal clipboard with the `clipboard.import*` commands. These
 //! commands only convert, so agents can drive them headless.
 
-use jonzier_doc::{Document, ImageObject, Node, NodeId, NodeKind, TextObject};
-use jonzier_geom::{Affine, Point};
 use serde_json::{Value, json};
+use splinx_doc::{Document, ImageObject, Node, NodeId, NodeKind, TextObject};
+use splinx_geom::{Affine, Point};
 
 use super::super::fileio;
 use super::super::place::pt_per_px;
@@ -113,7 +113,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Load Metafile into Clipboard",
             [],
             None,
-            "{dataBase64 (EMF or WMF bytes), center?: [x, y]} replace the clipboard with the picture's objects (paths, clipping groups, images, point type; the images they use), centred on `center` (default: the first artboard) → {count, warnings}; records Jonziér doesn't read are skipped with one warning; then run edit.paste",
+            "{dataBase64 (EMF or WMF bytes), center?: [x, y]} replace the clipboard with the picture's objects (paths, clipping groups, images, point type; the images they use), centred on `center` (default: the first artboard) → {count, warnings}; records Splinx doesn't read are skipped with one warning; then run edit.paste",
             has_doc,
             import_emf
         ),
@@ -150,7 +150,7 @@ impl Session {
 
     /// The clipboard as a document whose one artboard is the objects' visual bounds (`None` when
     /// it is empty or has no extent).
-    fn clipboard_cropped(&self) -> Option<(Document, jonzier_geom::Rect)> {
+    fn clipboard_cropped(&self) -> Option<(Document, splinx_geom::Rect)> {
         let b = self.clipboard.bounds().filter(|b| b.width() > 0.0 && b.height() > 0.0)?;
         Some((fileio::with_single_artboard(self.clipboard.to_document(), b, "Clipboard"), b))
     }
@@ -160,7 +160,7 @@ impl Session {
     pub fn clipboard_png(&self, scale: f64) -> Result<Option<(Vec<u8>, u32, u32)>> {
         const C: &str = "clipboard.exportPng";
         let Some((doc, b)) = self.clipboard_cropped() else { return Ok(None) };
-        let (w, h) = jonzier_render::raster_size(b, scale).map_err(|e| bad(C, e))?;
+        let (w, h) = splinx_render::raster_size(b, scale).map_err(|e| bad(C, e))?;
         let png = fileio::encode(&doc, "png", &json!({ "scale": scale, "background": "transparent" }))?;
         Ok(Some((png, w, h)))
     }
@@ -229,7 +229,7 @@ impl Session {
 /// The bytes of `p`'s `dataBase64`.
 fn data_param(p: &Value, cmd: &str) -> Result<Vec<u8>> {
     let b64 = str_param(p, "dataBase64").ok_or_else(|| bad(cmd, "give dataBase64"))?;
-    jonzier_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad base64"))
+    splinx_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad base64"))
 }
 
 fn export_png(s: &mut Session, p: &Value) -> Result<Value> {
@@ -238,13 +238,13 @@ fn export_png(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("clipboard.exportPng", "scale must be a number above 0, at most 64"));
     }
     Ok(match s.clipboard_png(scale)? {
-        Some((png, w, h)) => json!({ "dataBase64": jonzier_format::base64_encode(&png), "width": w, "height": h }),
+        Some((png, w, h)) => json!({ "dataBase64": splinx_format::base64_encode(&png), "width": w, "height": h }),
         None => json!({ "dataBase64": null }),
     })
 }
 
 fn export_pdf(s: &mut Session, _: &Value) -> Result<Value> {
-    Ok(json!({ "dataBase64": s.clipboard_pdf()?.map(|b| jonzier_format::base64_encode(&b)) }))
+    Ok(json!({ "dataBase64": s.clipboard_pdf()?.map(|b| splinx_format::base64_encode(&b)) }))
 }
 
 fn export_text(s: &mut Session, _: &Value) -> Result<Value> {
@@ -283,7 +283,7 @@ fn import_text(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "the text is empty"));
     }
     let mut t = TextObject::point(Point::ZERO, text, super::super::create::new_type_style(s, &Value::Null));
-    t.cached_bounds = Some(jonzier_text::layout(jonzier_text::FontDb::global(), &t).bounds);
+    t.cached_bounds = Some(splinx_text::layout(splinx_text::FontDb::global(), &t).bounds);
     let n = Node::new(NodeId(1), NodeKind::Text(Box::new(t)));
     let count = s.load_clipboard(Clipboard { nodes: vec![n], ..Default::default() }, p)?;
     Ok(json!({ "count": count }))
@@ -292,7 +292,7 @@ fn import_text(s: &mut Session, p: &Value) -> Result<Value> {
 fn import_emf(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "clipboard.importEmf";
     let bytes = data_param(p, C)?;
-    if jonzier_metafile::sniff(&bytes).is_none() {
+    if splinx_metafile::sniff(&bytes).is_none() {
         return Err(bad(C, "the data isn't an EMF or WMF picture"));
     }
     let loaded = fileio::load("Clipboard.emf", &bytes).map_err(|e| bad(C, e.to_string()))?;

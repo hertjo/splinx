@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::{Affine, BezPath, PathData, PathEl, Point, Rect, SubPath};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::{Affine, BezPath, PathData, PathEl, Point, Rect, SubPath};
 
 use crate::track::{Rng, Track, seed_of, tracks};
 use crate::{ArtBrush, ArtScale, Direction, PatternBrush, PatternFit, Scatter, tolerance};

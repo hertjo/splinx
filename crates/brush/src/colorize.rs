@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{AppearanceItem, Node};
+use splinx_color::{Color, Paint};
+use splinx_doc::{AppearanceItem, Node};
 
 use crate::Colorization;
 
@@ -86,7 +86,7 @@ pub fn tint_node(n: &mut Node, color: &Color, amount: f32) {
             *p = Paint::solid(c.lerp(color, amount));
         }
     }
-    if let jonzier_doc::NodeKind::Text(t) = &mut n.kind {
+    if let splinx_doc::NodeKind::Text(t) = &mut n.kind {
         for r in &mut t.runs {
             if let Paint::Solid { color: c, .. } = &mut r.style.fill {
                 *c = c.lerp(color, amount);

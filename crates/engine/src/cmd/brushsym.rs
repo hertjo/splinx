@@ -1,6 +1,6 @@
 //! Brushes (Brushes panel, Paintbrush, Expand) and Symbols (Symbols panel, symbolism tools).
 //!
-//! Brush definitions live in `jonzier-brush` and are stored in `Document::unknown["brushes"]`.
+//! Brush definitions live in `splinx-brush` and are stored in `Document::unknown["brushes"]`.
 //! Symbol definitions are `Document::symbols`; symbols made here are *normalised*: the art is
 //! centred on the origin and scaled (non-uniformly, strokes untouched) into the ±10 pt box that
 //! `Node::geometric_bounds` assumes for instances, and each instance's `xf` scales it back. The
@@ -8,11 +8,11 @@
 
 use std::sync::Arc;
 
-use jonzier_brush::{self as brush, Brush};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{AppearanceItem, Document, FillLayer, Node, NodeId, NodeKind, Symbol};
-use jonzier_geom::{Affine, Point, Vec2};
 use serde_json::{Value, json};
+use splinx_brush::{self as brush, Brush};
+use splinx_color::{Color, Paint};
+use splinx_doc::{AppearanceItem, Document, FillLayer, Node, NodeId, NodeKind, Symbol};
+use splinx_geom::{Affine, Point, Vec2};
 
 use super::edit::selected_roots;
 use super::*;
@@ -619,7 +619,7 @@ fn expanded_instance(d: &mut Document, inst: &Node) -> Option<Node> {
     }
     art.transform(*xf, false);
     let mut art = d.reid(&art);
-    if inst.opacity < 1.0 || inst.blend != jonzier_color::BlendMode::Normal {
+    if inst.opacity < 1.0 || inst.blend != splinx_color::BlendMode::Normal {
         if !matches!(art.kind, NodeKind::Group { .. }) {
             let id = d.alloc_id();
             art = Node::group(id, vec![Arc::new(art)]);

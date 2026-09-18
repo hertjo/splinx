@@ -2,10 +2,10 @@
 //! params' top level or from an `svg` object (which wins), and the files an SVG export writes
 //! (one per artboard, plus the images it links to).
 
-use jonzier_doc::Document;
-use jonzier_svg::ExportOptions;
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use splinx_doc::Document;
+use splinx_svg::ExportOptions;
 
 use super::encode::{ARTBOARD_PARAMS, ArtboardPick, Encoded};
 use super::{ARTBOARD, ARTBOARDS, FormatOption, RANGE};
@@ -52,7 +52,7 @@ pub const OPTIONS: &[FormatOption] = &[
         name: "preserveEditing",
         ty: "boolean",
         default: "false",
-        description: "embed the native document in <metadata> so Jonziér reopens the SVG with nothing lost",
+        description: "embed the native document in <metadata> so Splinx reopens the SVG with nothing lost",
     },
     FormatOption {
         name: "metadata",
@@ -129,7 +129,7 @@ pub fn options_map(p: &Value) -> Result<Map<String, Value>, String> {
 fn plan(doc: &Document, p: &Value) -> Result<(ExportOptions, Vec<Option<usize>>), String> {
     let mut m = options_map(p)?;
     // Fonts: unless chosen, Document Setup → Type → Export decides (appearance = outlines).
-    if !m.contains_key("outlineText") && doc.setup.export_text == jonzier_doc::ExportText::Appearance {
+    if !m.contains_key("outlineText") && doc.setup.export_text == splinx_doc::ExportText::Appearance {
         m.insert("outlineText".into(), Value::Bool(true));
     }
     let picks: Map<String, Value> = ARTBOARD_PARAMS.iter().chain(["useArtboards"].iter()).filter_map(|k| m.remove_entry(*k)).collect();
@@ -149,10 +149,10 @@ fn plan(doc: &Document, p: &Value) -> Result<(ExportOptions, Vec<Option<usize>>)
 pub(super) fn encode(doc: &Document, p: &Value, compressed: bool) -> Result<Encoded, String> {
     let (opts, boards) = plan(doc, p)?;
     // Preserve editing embeds the native document (once, shared by every file).
-    let native = opts.preserve_editing.then(|| jonzier_format::save(doc, false));
+    let native = opts.preserve_editing.then(|| splinx_format::save(doc, false));
     let mut enc = Encoded::default();
     for artboard in boards {
-        let mut out = jonzier_svg::export_full(doc, &ExportOptions { artboard, ..opts.clone() }, native.as_deref());
+        let mut out = splinx_svg::export_full(doc, &ExportOptions { artboard, ..opts.clone() }, native.as_deref());
         let bytes = out.take_bytes();
         for l in out.linked {
             if !enc.linked.iter().any(|e| e.name == l.name) {
@@ -164,7 +164,7 @@ pub(super) fn encode(doc: &Document, p: &Value, compressed: bool) -> Result<Enco
                 enc.warnings.push(w);
             }
         }
-        enc.files.push((artboard, if compressed { jonzier_svg::compress_bytes(&bytes) } else { bytes }));
+        enc.files.push((artboard, if compressed { splinx_svg::compress_bytes(&bytes) } else { bytes }));
     }
     Ok(enc)
 }

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::BlendMode;
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
 use serde::{Deserialize, Serialize};
+use splinx_color::BlendMode;
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
 
 use crate::appearance::Appearance;
 use crate::live::{BlendSpec, EnvelopeKind, GradientMesh, Outliner};
@@ -571,11 +571,11 @@ impl Node {
         }
     }
     /// The path a path's or compound path's own strokes follow (a compound's members' together).
-    pub fn stroke_path(&self) -> Option<jonzier_geom::BezPath> {
+    pub fn stroke_path(&self) -> Option<splinx_geom::BezPath> {
         match &self.kind {
             NodeKind::Path { path, .. } => Some(path.to_bezpath()),
             NodeKind::Compound { children, .. } => {
-                let mut bp = jonzier_geom::BezPath::new();
+                let mut bp = splinx_geom::BezPath::new();
                 children.iter().filter_map(|c| c.path_data()).for_each(|pd| bp.extend(pd.to_bezpath()));
                 Some(bp)
             }
@@ -604,13 +604,13 @@ impl Node {
             NodeKind::Layer { children, .. } | NodeKind::Group { children, .. } | NodeKind::Compound { children, .. } => children
                 .iter()
                 .filter(|c| c.visible || !matches!(self.kind, NodeKind::Layer { .. }))
-                .fold(None, |acc, c| jonzier_geom::union_opt(acc, c.geometric_bounds())),
+                .fold(None, |acc, c| splinx_geom::union_opt(acc, c.geometric_bounds())),
             NodeKind::Text(t) => self.projected(t.bounds()),
             NodeKind::Image(im) => Some(im.xf.transform_rect_bbox(Rect::new(0.0, 0.0, im.width as f64, im.height as f64))),
             NodeKind::SymbolInstance { xf, .. } => self.projected(Some(xf.transform_rect_bbox(Rect::new(-10.0, -10.0, 10.0, 10.0)))),
             NodeKind::Blend { children, spec } => {
                 let b = crate::live::nodes_bounds(children);
-                jonzier_geom::union_opt(b, spec.spine.as_ref().and_then(|s| s.bounds()))
+                splinx_geom::union_opt(b, spec.spine.as_ref().and_then(|s| s.bounds()))
             }
             NodeKind::Envelope { content, kind, frame, .. } => crate::live::envelope_bounds(content, kind, *frame),
             NodeKind::Mesh(m) => m.bounds(),
@@ -633,12 +633,12 @@ impl Node {
             NodeKind::Layer { children, .. } | NodeKind::Group { children, .. } => {
                 // The container's own strokes paint around its members.
                 let o = self.appearance.outset();
-                children.iter().fold(None, |acc, c| jonzier_geom::union_opt(acc, c.visual_bounds())).map(|b| b.inflate(o, o))
+                children.iter().fold(None, |acc, c| splinx_geom::union_opt(acc, c.visual_bounds())).map(|b| b.inflate(o, o))
             }
             NodeKind::Blend { children, spec } => {
-                let b = children.iter().fold(None, |acc, c| jonzier_geom::union_opt(acc, c.visual_bounds()));
+                let b = children.iter().fold(None, |acc, c| splinx_geom::union_opt(acc, c.visual_bounds()));
                 let o = crate::live::max_outset(children);
-                jonzier_geom::union_opt(b, spec.spine.as_ref().and_then(|s| s.bounds()).map(|r| r.inflate(o, o)))
+                splinx_geom::union_opt(b, spec.spine.as_ref().and_then(|s| s.bounds()).map(|r| r.inflate(o, o)))
             }
             NodeKind::Envelope { content, .. } | NodeKind::Repeat(RepeatSpec { source: content, .. }) => {
                 let o = crate::live::max_outset(content);
@@ -776,7 +776,7 @@ impl Node {
     /// type objects paint their runs (the first run speaks for all) in text space, fitted to the
     /// layout bounds; everything else paints its fill or stroke in the document, fitted to the
     /// geometric bounds. Strokes fit the box grown by half their weight.
-    pub fn proxy_paint(&self, stroke: bool, item: Option<usize>) -> Option<(&jonzier_color::Paint, Affine, Rect)> {
+    pub fn proxy_paint(&self, stroke: bool, item: Option<usize>) -> Option<(&splinx_color::Paint, Affine, Rect)> {
         let item = self.appearance.item_of_kind(item, !stroke);
         if item.is_none()
             && let NodeKind::Text(t) = &self.kind
@@ -795,9 +795,9 @@ impl Node {
     }
     /// The gradient behind the Fill (or Stroke) proxy and its placement in document coordinates
     /// (see [`Node::proxy_paint`]): what the gradient annotator shows and edits.
-    pub fn proxy_gradient(&self, stroke: bool, item: Option<usize>) -> Option<(&jonzier_color::GradientPaint, jonzier_color::GradientGeom)> {
+    pub fn proxy_gradient(&self, stroke: bool, item: Option<usize>) -> Option<(&splinx_color::GradientPaint, splinx_color::GradientGeom)> {
         let (paint, to_doc, b) = self.proxy_paint(stroke, item)?;
-        let jonzier_color::Paint::Gradient(g) = paint else { return None };
+        let splinx_color::Paint::Gradient(g) = paint else { return None };
         let mut geom = g.resolve(b);
         if to_doc != Affine::IDENTITY {
             geom.transform(to_doc, g.gradient.kind);
@@ -807,14 +807,14 @@ impl Node {
     /// The freeform gradient behind the Fill (or Stroke) proxy, its points in document coordinates
     /// (the automatic ones while unplaced), and the length its spreads are fractions of there
     /// (see [`Node::proxy_paint`]): what the Gradient tool's freeform annotator shows and edits.
-    pub fn proxy_freeform(&self, stroke: bool, item: Option<usize>) -> Option<(jonzier_color::Freeform, f64)> {
+    pub fn proxy_freeform(&self, stroke: bool, item: Option<usize>) -> Option<(splinx_color::Freeform, f64)> {
         let (paint, to_doc, b) = self.proxy_paint(stroke, item)?;
-        let jonzier_color::Paint::Gradient(g) = paint else { return None };
-        if g.gradient.kind != jonzier_color::GradientKind::Freeform {
+        let splinx_color::Paint::Gradient(g) = paint else { return None };
+        if g.gradient.kind != splinx_color::GradientKind::Freeform {
             return None;
         }
         let mut f = g.freeform_on(b).into_owned();
-        let mut scale = jonzier_color::freeform::spread_scale(b);
+        let mut scale = splinx_color::freeform::spread_scale(b);
         if to_doc != Affine::IDENTITY {
             f.transform(to_doc);
             scale *= to_doc.determinant().abs().sqrt();
@@ -824,7 +824,7 @@ impl Node {
 }
 
 /// Unites filled regions (each under its own fill rule) into one path filled non-zero. Booleans
-/// live above this crate (`jonzier-pathops`), so callers supply it.
+/// live above this crate (`splinx-pathops`), so callers supply it.
 pub type Uniter<'a> = &'a dyn Fn(&[(BezPath, FillRule)]) -> BezPath;
 
 impl Node {
@@ -918,7 +918,7 @@ impl Node {
                 }
                 if let NodeKind::Text(t) = &mut n.kind {
                     for r in &mut t.runs {
-                        *(if fill { &mut r.style.stroke } else { &mut r.style.fill }) = jonzier_color::Paint::None;
+                        *(if fill { &mut r.style.stroke } else { &mut r.style.fill }) = splinx_color::Paint::None;
                     }
                 }
                 n
@@ -1161,7 +1161,7 @@ impl Node {
     /// stroke opacity below 100%, a blend mode, an opacity mask, effects or transparent gradient
     /// stops. Hidden objects show none.
     pub fn shows_transparency(&self) -> bool {
-        use jonzier_color::Paint;
+        use splinx_color::Paint;
         let see_through = |p: &Paint| matches!(p, Paint::Gradient(g) if g.gradient.stops.iter().any(|s| s.opacity < 1.0));
         let effects = |fx: &[crate::Effect]| fx.iter().any(|e| e.visible);
         self.visible
@@ -1190,7 +1190,7 @@ impl Node {
     /// everywhere for objects without them, such as type, whose boxes stand in).
     pub fn contains_fn(&self) -> impl Fn(Point) -> bool + use<> {
         let shapes = self.clip_shapes(None);
-        move |p| shapes.is_empty() || shapes.iter().any(|(bp, rule)| jonzier_geom::hit::fill_contains(bp, *rule, p))
+        move |p| shapes.is_empty() || shapes.iter().any(|(bp, rule)| splinx_geom::hit::fill_contains(bp, *rule, p))
     }
 }
 
@@ -1344,7 +1344,7 @@ mod tests {
 
     #[test]
     fn unplaced_gradients_pin_only_when_a_refit_would_differ() {
-        use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+        use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
         let grad = || Paint::Gradient(Box::new(GradientPaint::new(Gradient::default())));
         let fresh = || Node::path(NodeId(2), shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 50.0)), Appearance::basic(grad(), grad(), 2.0));
         let geoms = |n: &Node| match (n.appearance.fill_paint(), n.appearance.stroke_paint()) {

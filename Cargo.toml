@@ -1,39 +1,39 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-default-members = ["crates/*", "apps/jonzier", "apps/jonzier-cli", "xtask"]
+default-members = ["crates/*", "apps/splinx", "apps/splinx-cli", "xtask"]
 
 [workspace.package]
 version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-repository = "https://github.com/hertjo/jonzier"
+repository = "https://github.com/hertjo/splinx"
 
 [workspace.dependencies]
 # internal
-jonzier-geom = { path = "crates/geom" }
-jonzier-color = { path = "crates/color" }
-jonzier-doc = { path = "crates/doc" }
-jonzier-pathops = { path = "crates/pathops" }
-jonzier-brush = { path = "crates/brush" }
-jonzier-trace = { path = "crates/trace" }
-jonzier-text = { path = "crates/text" }
-jonzier-effects = { path = "crates/effects" }
-jonzier-render = { path = "crates/render" }
-jonzier-svg = { path = "crates/svg" }
-jonzier-pdf = { path = "crates/pdf" }
-jonzier-format = { path = "crates/format" }
-jonzier-tools = { path = "crates/tools" }
-jonzier-engine = { path = "crates/engine" }
-jonzier-ui-egui = { path = "crates/ui-egui" }
-jonzier-mcp = { path = "crates/mcp" }
-jonzier-testkit = { path = "crates/testkit" }
-jonzier-cad = { path = "crates/cad" }
-jonzier-eps = { path = "crates/eps" }
-jonzier-metafile = { path = "crates/metafile" }
-jonzier-plugins = { path = "crates/plugins" }
-jonzier-splat = { path = "crates/splat" }
+splinx-geom = { path = "crates/geom" }
+splinx-color = { path = "crates/color" }
+splinx-doc = { path = "crates/doc" }
+splinx-pathops = { path = "crates/pathops" }
+splinx-brush = { path = "crates/brush" }
+splinx-trace = { path = "crates/trace" }
+splinx-text = { path = "crates/text" }
+splinx-effects = { path = "crates/effects" }
+splinx-render = { path = "crates/render" }
+splinx-svg = { path = "crates/svg" }
+splinx-pdf = { path = "crates/pdf" }
+splinx-format = { path = "crates/format" }
+splinx-tools = { path = "crates/tools" }
+splinx-engine = { path = "crates/engine" }
+splinx-ui-egui = { path = "crates/ui-egui" }
+splinx-mcp = { path = "crates/mcp" }
+splinx-testkit = { path = "crates/testkit" }
+splinx-cad = { path = "crates/cad" }
+splinx-eps = { path = "crates/eps" }
+splinx-metafile = { path = "crates/metafile" }
+splinx-plugins = { path = "crates/plugins" }
+splinx-splat = { path = "crates/splat" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
@@ -79,7 +79,7 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
-# Jonzier never crashes: shipped code returns `Result`/`Option` instead of panicking (see
+# Splinx never crashes: shipped code returns `Result`/`Option` instead of panicking (see
 # AGENTS.md › Robustness). Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"

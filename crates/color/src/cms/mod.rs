@@ -31,7 +31,7 @@ pub const DISPLAY_P3: &str = "Display P3";
 pub const PROPHOTO_RGB: &str = "ProPhoto RGB";
 /// Our parametric press model (see [`generic`]). Not an Adobe/ECI profile.
 /// Plain ASCII: an ICC profile's description tag holds ASCII only, and the name must survive encoding.
-pub const GENERIC_CMYK: &str = "Jonzier Generic CMYK (SWOP-like)";
+pub const GENERIC_CMYK: &str = "Splinx Generic CMYK (SWOP-like)";
 /// Profile-free CMYK (`rgb = (1−c)(1−k)` …): uncalibrated, kept for legacy numbers.
 pub const DEVICE_CMYK: &str = "Device CMYK (uncalibrated)";
 /// The grey space greyscale exports are written in: sRGB's tone curve (a grey shows as on screen).
@@ -45,7 +45,8 @@ const BUILTIN_CMYK: [&str; 2] = [GENERIC_CMYK, DEVICE_CMYK];
 /// and commands that still use an old name get the current profile.
 pub const LEGACY_NAMES: &[(&str, &str)] = &[
     ("Adobe RGB (1998) compatible", WIDE_GAMUT_RGB), // brand-ok: legacy alias
-    // Saved before the name became ASCII (it didn't survive the ICC description tag).
+    // Compatibility: the name under the app's previous name (also its non-ASCII spelling).
+    ("Jonzier Generic CMYK (SWOP-like)", GENERIC_CMYK),
     ("Jonziér Generic CMYK (SWOP-like)", GENERIC_CMYK),
 ];
 

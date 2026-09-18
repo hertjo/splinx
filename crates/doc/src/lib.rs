@@ -1,4 +1,4 @@
-//! Jonzier document model: artboards, layers and objects, appearance, swatches (pure data + serde).
+//! Splinx document model: artboards, layers and objects, appearance, swatches (pure data + serde).
 //!
 //! Documents are persistent trees: children are `Arc<Node>`, and edits go through
 //! [`Document::node_mut`], which clones only the nodes on the path from the root to the edited node.
@@ -59,8 +59,6 @@ pub use appearance::{
 pub use assets::ExportAsset;
 pub use graph::{GraphKind, GraphSpec};
 pub use hit::{Hit, HitKind};
-pub use jonzier_color as color;
-pub use jonzier_geom as geom;
 pub use links::{LinkInfo, PlacementOptions};
 pub use live::{BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, GradientMesh, MeshPoint};
 pub use metadata::{CopyrightStatus, DocMetadata};
@@ -77,15 +75,17 @@ pub use rastersettings::{RasterColorModel, RasterEffectsSettings};
 pub use selection::{AnchorRef, Selection};
 pub use setup::{Background, DocSetup, ExportText, GridSize, Quotes};
 pub use slices::{CellAlign, CellVAlign, Slice, SliceArea, SliceKind, SliceOptions, SliceSource};
+pub use splinx_color as color;
+pub use splinx_geom as geom;
 pub use style_libs::StyleLibrary;
 pub use text::{
     AreaOptions, CharPosition, CharStyle, FirstBaseline, Justify, Mojikumi, ParaStyle, PathEffect, ScriptMetrics, TabAlign, TabStop, TextKind,
     TextObject, TextRun, TextStyleDef, TextWrap, WrapShape,
 };
 
-use jonzier_color::{Swatch, SwatchGroup};
-use jonzier_geom::{Point, Rect};
 use serde::{Deserialize, Serialize};
+use splinx_color::{Swatch, SwatchGroup};
+use splinx_geom::{Point, Rect};
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum DocError {
@@ -302,10 +302,10 @@ pub enum ColorMode {
 
 impl ColorMode {
     /// The colour model new colours take in a document of this mode.
-    pub fn model(self) -> jonzier_color::cms::Model {
+    pub fn model(self) -> splinx_color::cms::Model {
         match self {
-            ColorMode::Rgb => jonzier_color::cms::Model::Rgb,
-            ColorMode::Cmyk => jonzier_color::cms::Model::Cmyk,
+            ColorMode::Rgb => splinx_color::cms::Model::Rgb,
+            ColorMode::Cmyk => splinx_color::cms::Model::Cmyk,
         }
     }
 }
@@ -378,7 +378,7 @@ pub struct GraphicStyle {
     #[serde(default = "one", skip_serializing_if = "skip::is_one")]
     pub opacity: f32,
     #[serde(default, skip_serializing_if = "skip::is_default")]
-    pub blend: jonzier_color::BlendMode,
+    pub blend: splinx_color::BlendMode,
     #[serde(default, skip_serializing_if = "skip::is_default")]
     pub isolate: bool,
     #[serde(default, skip_serializing_if = "skip::is_default")]
@@ -571,7 +571,7 @@ pub struct Document {
     /// them (on, the default); off, auto slices cover the art and the slices.
     #[serde(default = "yes", skip_serializing_if = "skip::is_true")]
     pub slices_clip_to_artboard: bool,
-    /// File → Print: the print settings saved with the document (`jonzier_pdf::PrintSettings`
+    /// File → Print: the print settings saved with the document (`splinx_pdf::PrintSettings`
     /// as JSON: the print engine sits above this crate); `None` until they are set up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub print_setup: Option<serde_json::Value>,
@@ -603,7 +603,7 @@ impl Document {
 
     /// [`Document::new`] in colour `mode`, with that mode's default swatches.
     pub fn new_with_mode(width: f64, height: f64, mode: ColorMode) -> Self {
-        let (swatches, swatch_groups) = jonzier_color::default_swatches(mode.model());
+        let (swatches, swatch_groups) = splinx_color::default_swatches(mode.model());
         let mut d = Self {
             version: FORMAT_VERSION,
             title: "Untitled-1".into(),
@@ -873,11 +873,11 @@ impl Document {
     pub fn bounds_of(&self, ids: &[NodeId], visual: bool) -> Option<Rect> {
         ids.iter()
             .filter_map(|id| self.node(*id))
-            .fold(None, |acc, n| jonzier_geom::union_opt(acc, if visual { n.visual_bounds() } else { n.geometric_bounds() }))
+            .fold(None, |acc, n| splinx_geom::union_opt(acc, if visual { n.visual_bounds() } else { n.geometric_bounds() }))
     }
     /// Bounds of all art.
     pub fn art_bounds(&self) -> Option<Rect> {
-        self.layers.iter().fold(None, |acc, l| jonzier_geom::union_opt(acc, l.visual_bounds()))
+        self.layers.iter().fold(None, |acc, l| splinx_geom::union_opt(acc, l.visual_bounds()))
     }
     /// Artboard index containing point `p` (topmost = last).
     pub fn artboard_at(&self, p: Point) -> Option<usize> {
@@ -982,7 +982,7 @@ impl Document {
 }
 
 fn default_graphic_styles() -> Vec<GraphicStyle> {
-    use jonzier_color::{Color, Paint};
+    use splinx_color::{Color, Paint};
     let solid = |hex| Paint::solid(Color::from_hex(hex).unwrap_or(Color::BLACK));
     [
         GraphicStyle::new(DEFAULT_GRAPHIC_STYLE, Appearance::default_art()),
@@ -1007,7 +1007,7 @@ impl Document {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_geom::shapes;
+    use splinx_geom::shapes;
 
     fn doc_with_rects() -> (Document, NodeId, NodeId) {
         let mut d = Document::new(612.0, 792.0);

@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
-use jonzier_geom::hit::fill_contains;
-use jonzier_geom::{Anchor, AnchorKind, BezPath, FillRule, PathData, Point, Rect, SubPath, Vec2};
-use jonzier_pathops as po;
-use jonzier_pathops::{BoolOp, Cap, Join, SimplifyOptions};
 use kurbo::{ParamCurve, ParamCurveNearest};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
+use splinx_geom::hit::fill_contains;
+use splinx_geom::{Anchor, AnchorKind, BezPath, FillRule, PathData, Point, Rect, SubPath, Vec2};
+use splinx_pathops as po;
+use splinx_pathops::{BoolOp, Cap, Join, SimplifyOptions};
 
 use super::create::{add_look, add_node};
 use super::*;
@@ -482,7 +482,7 @@ fn fit_freehand(pts: &[Point], tol: f64, closed: bool) -> SubPath {
             (kept[i], corner)
         })
         .collect();
-    let sp = jonzier_tools::draw2::catmull_rom(&marked, closed);
+    let sp = splinx_tools::draw2::catmull_rom(&marked, closed);
     if sp.anchors.len() < 3 {
         return sp;
     }
@@ -576,7 +576,7 @@ fn curvature(s: &mut Session, p: &Value) -> Result<Value> {
     if pts.is_empty() {
         return Err(bad(C, "need at least one point"));
     }
-    let sp = jonzier_tools::draw2::catmull_rom(&pts, bool_or(p, "closed", false));
+    let sp = splinx_tools::draw2::catmull_rom(&pts, bool_or(p, "closed", false));
     if let Some(id) = id_param(p, "id") {
         s.edit("Curvature", |d, sel| {
             *path_mut(d, id)? = PathData::single(sp);

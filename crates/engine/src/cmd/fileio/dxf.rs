@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use jonzier_cad::{ColorDepth, DxfOptions, DxfVersion, Preserve, RasterFormat};
-use jonzier_doc::{Document, Unit};
-use jonzier_geom::Rect;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use splinx_cad::{ColorDepth, DxfOptions, DxfVersion, Preserve, RasterFormat};
+use splinx_doc::{Document, Unit};
+use splinx_geom::Rect;
 
 use super::super::*;
 use super::{ArtboardPick, Encoded, FormatOption};
@@ -80,7 +80,7 @@ pub struct Unsupported {
     pub hint: &'static str,
 }
 
-/// Formats people ask for that Jonzier doesn't read or write. Append-only.
+/// Formats people ask for that Splinx doesn't read or write. Append-only.
 pub const UNSUPPORTED: &[Unsupported] = &[
     Unsupported {
         id: "dwg",
@@ -146,8 +146,8 @@ fn parse(p: &Value) -> Result<(DxfOptions, ArtboardPick)> {
     let q: Params = if p.is_object() { Params::deserialize(p).map_err(|e| bad(C, format!("DXF options: {e}")))? } else { Params::default() };
     let d = DxfOptions::default();
     let scale = q.scale.unwrap_or(d.scale);
-    if !(scale.is_finite() && jonzier_cad::SCALE_RANGE.contains(&scale)) {
-        return Err(bad(C, format!("DXF scale must be a positive number up to {}, not {scale}", jonzier_cad::SCALE_RANGE.end())));
+    if !(scale.is_finite() && splinx_cad::SCALE_RANGE.contains(&scale)) {
+        return Err(bad(C, format!("DXF scale must be a positive number up to {}, not {scale}", splinx_cad::SCALE_RANGE.end())));
     }
     let opts = DxfOptions {
         version: choice(
@@ -199,7 +199,7 @@ pub(super) fn encode(doc: &Document, p: &Value, use_artboards: Option<bool>) -> 
     };
     let mut enc = Encoded::default();
     for (board, region, crop) in drawings {
-        let out = jonzier_cad::export(doc, &DxfOptions { region, crop, ..opts.clone() }).map_err(|e| bad(C, e))?;
+        let out = splinx_cad::export(doc, &DxfOptions { region, crop, ..opts.clone() }).map_err(|e| bad(C, e))?;
         enc.files.push((board, out.bytes));
         for w in out.warnings {
             if !enc.warnings.contains(&w) {
@@ -208,7 +208,7 @@ pub(super) fn encode(doc: &Document, p: &Value, use_artboards: Option<bool>) -> 
         }
         for img in out.images {
             if !enc.linked.iter().any(|l| l.name == img.name) {
-                enc.linked.push(jonzier_svg::LinkedImage { name: img.name, bytes: Arc::new(img.bytes) });
+                enc.linked.push(splinx_svg::LinkedImage { name: img.name, bytes: Arc::new(img.bytes) });
             }
         }
     }

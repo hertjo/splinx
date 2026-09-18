@@ -4,9 +4,9 @@ import os
 import numpy as np
 import pytest
 
-from jonzier import Session
-from jonzier import draw as jz
-from jonzier.three import _box_blur
+from splinx import Session
+from splinx import draw as jz
+from splinx.three import _box_blur
 
 BOX = ((0, 1), (0, 1), (0, 1))
 

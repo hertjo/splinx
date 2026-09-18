@@ -1,16 +1,16 @@
 [package]
-name = "jonzier-doc"
+name = "splinx-doc"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier document model: artboards, layers, objects, appearance (pure data + serde)"
+description = "Splinx document model: artboards, layers, objects, appearance (pure data + serde)"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-color = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-color = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 serde = { workspace = true }

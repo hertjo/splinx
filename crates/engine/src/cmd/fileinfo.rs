@@ -2,9 +2,9 @@
 //! description, keywords, rating, copyright), with the read-only created and modified dates. The
 //! SVG (with `metadata`), PDF and PNG writers carry it.
 
-use jonzier_doc::metadata::{MAX_RATING, iso8601};
-use jonzier_doc::{ColorMode, CopyrightStatus, DocMetadata, Document};
 use serde_json::{Map, Value, json};
+use splinx_doc::metadata::{MAX_RATING, iso8601};
+use splinx_doc::{ColorMode, CopyrightStatus, DocMetadata, Document};
 
 use super::*;
 

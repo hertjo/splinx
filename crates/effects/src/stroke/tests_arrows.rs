@@ -2,9 +2,9 @@
 //! arms reach a little further back), without self-intersections, and covering the end of the
 //! stroke under it.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 use kurbo::{BezPath, PathEl, Point, Shape};
+use splinx_color::{Color, Paint};
+use splinx_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 
 use super::stroke_pieces;
 

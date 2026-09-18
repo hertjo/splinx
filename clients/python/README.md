@@ -1,10 +1,10 @@
-# jonzier (Python)
+# splinx (Python)
 
-Draw figures with Jonziér from Python: a client for the control protocol and a drawing API.
+Draw figures with Splinx from Python: a client for the control protocol and a drawing API.
 
 ```python
 import numpy as np
-from jonzier import draw as jz
+from splinx import draw as jz
 
 jz.OUT = "figs"
 
@@ -16,15 +16,15 @@ def frame(k):
 jz.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-24.pdf
 ```
 
-## How it talks to Jonziér
+## How it talks to Splinx
 
-- `Session()` starts `jonzier-cli serve --stdio`: a headless engine of its own (no window, no frame waits). It
-  finds the binary through `$JONZIER_CLI`, the PATH, or this repository's `target/release` / `target/debug`.
-- `Session.connect(7980)` talks to a running desktop app (`jonzier --control 7980`) to watch a figure appear.
+- `Session()` starts `splinx-cli serve --stdio`: a headless engine of its own (no window, no frame waits). It
+  finds the binary through `$SPLINX_CLI`, the PATH, or this repository's `target/release` / `target/debug`.
+- `Session.connect(7980)` talks to a running desktop app (`splinx --control 7980`) to watch a figure appear.
 - Drawing calls are queued and sent as one `batch` per frame. Every shape carries its own `appearance`
   (fill, stroke, width, dash, opacity), so the engine keeps no selection or paint state.
 - `frames(..., workers=N)` renders frames in N forked processes, each with its own engine.
-- A failing call raises `JonzierError` with the command, its params and the line of your script that drew it.
+- A failing call raises `SplinxError` with the command, its params and the line of your script that drew it.
 
 On a test figure (a curve, 300 dots, 12 circles, two LaTeX labels, 3 frames) the old helpers took 3.3 s through
 the desktop app; this package takes 0.05 s headless, with pixel-identical PDFs.
@@ -33,13 +33,13 @@ the desktop app; this package takes 0.05 s headless, with pixel-identical PDFs.
 
 The desktop app's Script tab (Window › Script) edits and runs a script with this package against the app itself:
 press Run (⌘↩) and the figure appears in a document of the app. The app runs the first Python it finds that imports
-numpy and Pillow (an active virtualenv, `~/.cache/jonzier-venv`, uv, then `python3`; Preferences › Script Panel ›
+numpy and Pillow (an active virtualenv, `~/.cache/splinx-venv`, uv, then `python3`; Preferences › Script Panel ›
 Python Interpreter picks another, `uv` runs scripts through uv) with:
 
-- `JONZIER_PORT`: its control port. `jz.session()` connects to it (`Session.connect(port)`) instead of starting a
-  headless engine; this works from any shell too (`JONZIER_PORT=7980 python fig.py` draws in a running
-  `jonzier --control 7980`).
-- `JONZIER_LIVE=1`: live mode (`jz.live()`). `jz.single` and `jz.doc` draw into the app's open document named after
+- `SPLINX_PORT`: its control port. `jz.session()` connects to it (`Session.connect(port)`) instead of starting a
+  headless engine; this works from any shell too (`SPLINX_PORT=7980 python fig.py` draws in a running
+  `splinx --control 7980`).
+- `SPLINX_LIVE=1`: live mode (`jz.live()`). `jz.single` and `jz.doc` draw into the app's open document named after
   the figure, deleting what it held (its view and zoom stay), and leave it open without unsaved changes (the script and
   the PDF keep it, so quitting doesn't ask about it and Data Recovery keeps no copy), so each run updates the figure in
   place instead of opening another document; a new size replaces the document. The PDF is written as usual, and
@@ -189,9 +189,9 @@ front, largest first unless `order=` gives the indices.
   `Σ₂ = J Σ₃ Jᵀ`, `J` the 2×3 map from data to panel pt), sorts far to near and hands over. `style="soft"` skips
   pixels behind surfaces already in the z-buffer (by the splat mean's depth); contour splats whose mean is hidden
   are left out, the others aren't cut.
-- **For web pages**: `jonzier.splats.svg_splat(cx, cy, cov, color, opacity, id)` returns a `<radialGradient>`
+- **For web pages**: `splinx.splats.svg_splat(cx, cy, cov, color, opacity, id)` returns a `<radialGradient>`
   whose `gradientTransform` encodes Σ plus a `<rect>` filled with it (browsers render elliptical gradients
-  exactly); `jonzier.splats.levels(opacity, levels, extent)` returns the contour style's `(radius, opacity)` table
+  exactly); `splinx.splats.levels(opacity, levels, extent)` returns the contour style's `(radius, opacity)` table
   for other writers. `S.project_splats(means3d, covs3d)` gives the projected means, covariances and depths.
 
 ## Tests
@@ -201,4 +201,4 @@ cd clients/python
 uv run --no-project --with pytest --with numpy --with pillow python -m pytest -q tests
 ```
 
-They run against a real headless engine (build `jonzier-cli` first).
+They run against a real headless engine (build `splinx-cli` first).
