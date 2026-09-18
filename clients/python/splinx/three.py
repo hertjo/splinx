@@ -4,7 +4,7 @@ Shaded surfaces are rasterized into a z-buffer (numpy) and placed as one image; 
 axis box are drawn as vector paths, cut into the runs the z-buffer says are visible. The camera is orthographic,
 given by azimuth / elevation in degrees::
 
-    S = jz.Scene3D(W, H, az=-60, el=25, box=((x0, x1), (y0, y1), (z0, z1)), ox=x, oy=y)
+    S = sx.Scene3D(W, H, az=-60, el=25, box=((x0, x1), (y0, y1), (z0, z1)), ox=x, oy=y)
     S.surface(X, Y, Z)              # grid arrays; colours from a colour map of Z unless colors=(n, m, 3) is given
     S.floor()                       # back faces of the box (hairlines), before the image
     S.place()                       # the shaded image
@@ -155,7 +155,7 @@ class Scene3D:
     def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
                 smooth=(5, 3)):
         """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, else
-        ``stops`` (default ``jz.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
+        ``stops`` (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
         (rows, cols), which hides banding along discontinuities; (1, 1) turns it off."""
         X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
         zl = zlim or self.box[2]

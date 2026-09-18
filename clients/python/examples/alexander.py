@@ -36,7 +36,7 @@ horns straighten onto the gap's axis. The child clasps, of size r' = 0.45 r, liv
 degrees about their axis. Horns are tubes around these centrelines with rotation-minimising (parallel transport)
 frames; their radius tapers from 0.22 r to the child's 0.22 r'.
 
-Drawing: every tube goes through jz.Scene3D's z-buffer, so the mesh lines are cut where hidden. The shaded image
+Drawing: every tube goes through sx.Scene3D's z-buffer, so the mesh lines are cut where hidden. The shaded image
 fades in (its alpha channel is scaled) while the mesh lines thin out and turn from navy to fine white lines.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ import sys
 
 import numpy as np
 
-from splinx import draw as jz
+from splinx import draw as sx
 
 # ---------------------------------------------------------------- parameters
 W, H = 480, 320                 # pt; rasterised at 108 dpi this is 720 x 480 px
@@ -253,16 +253,16 @@ def camera(t):
     """The camera at time t, shifted so that its look point lands on ANCHOR. The look point moves from the ball to
     the middle of the first loop, then dives: look = T + (base - T) z_dive / z keeps the target T fixed on screen
     while the zoom z grows (a zoom about T)."""
-    keys = [(tk, jz.Camera(az, el, np.log(zm))) for tk, az, el, zm in CAM_KEYS]
-    c = jz.camera_path(keys, t)
+    keys = [(tk, sx.Camera(az, el, np.log(zm))) for tk, az, el, zm in CAM_KEYS]
+    c = sx.camera_path(keys, t)
     zoom = float(np.exp(c.zoom))
     base = BALL_C + (CENTRE - BALL_C) * float(ramp(t, 0.04, T_DIVE))
     z_dive = CAM_KEYS[1][3]
     look = base if t <= T_DIVE else TARGET + (base - TARGET) * min(1.0, z_dive / zoom)
-    cam = jz.Camera(c.az, c.el, zoom)
-    probe = jz.Scene3D(W, H, camera=cam, box=BOX, aspect=(1, 1, 1), fit="sphere", res=0.05)
-    sx, sy, _ = probe.proj_local(*look)
-    return jz.Camera(c.az, c.el, zoom, (ANCHOR[0] - sx, ANCHOR[1] - sy))
+    cam = sx.Camera(c.az, c.el, zoom)
+    probe = sx.Scene3D(W, H, camera=cam, box=BOX, aspect=(1, 1, 1), fit="sphere", res=0.05)
+    qx, qy, _ = probe.proj_local(*look)
+    return sx.Camera(c.az, c.el, zoom, (ANCHOR[0] - qx, ANCHOR[1] - qy))
 
 
 # the right column belongs to the formulas: the art fades out towards it
@@ -283,7 +283,7 @@ def sphere_grid(n=36, m=48):
 
 def colours(level, sig_rows, ncols):
     val = (level + np.asarray(sig_rows)) / DEPTH
-    return np.repeat(jz.cmap(val, 0, 1, STOPS)[:, None, :], ncols, 1)
+    return np.repeat(sx.cmap(val, 0, 1, STOPS)[:, None, :], ncols, 1)
 
 
 def grid_lines(X, Y, Z, rows, cols, dense=3):
@@ -306,8 +306,8 @@ def draw_lines(S, curves, col, w, eps, hidden=True, keep=0.6):
         if hidden:
             runs = S.visible_runs(xs, ys, zs, eps)
         else:
-            sx, sy, _ = S.proj(xs, ys, zs)
-            runs = [np.c_[sx, sy]]
+            qx, qy, _ = S.proj(xs, ys, zs)
+            runs = [np.c_[qx, qy]]
         for P in runs:
             ok = np.r_[corner_fade(P[:, 0], P[:, 1]) >= keep, False]
             start = None
@@ -318,7 +318,7 @@ def draw_lines(S, curves, col, w, eps, hidden=True, keep=0.6):
                     if i - start > 1:
                         segs.append(P[start:i])
                     start = None
-    return jz.multi(segs, stroke=col, width=w, fill=None) if segs else None
+    return sx.multi(segs, stroke=col, width=w, fill=None) if segs else None
 
 
 def split_mesh(X, Y, Z, rows, cols, radius):
@@ -327,7 +327,7 @@ def split_mesh(X, Y, Z, rows, cols, radius):
 
 
 def scene(t, check=False):
-    S = jz.Scene3D(W, H, camera=camera(t), box=BOX, aspect=(1, 1, 1), fit="sphere", res=float(os.environ.get("RES", 2.0)), margin=10)
+    S = sx.Scene3D(W, H, camera=camera(t), box=BOX, aspect=(1, 1, 1), fit="sphere", res=float(os.environ.get("RES", 2.0)), margin=10)
     fill = float(ramp(t, *FILL))
     span = BOX[0][1] - BOX[0][0]               # world units per box unit (the box has aspect 1)
     pixel = 1.0 / (S.s * S.res)                # one z-buffer pixel in box units
@@ -353,7 +353,7 @@ def scene(t, check=False):
     if back > 0.02:
         h = draw_lines(S, [c for a, b, _ in meshes for c in a + b], mix(NAVY, "#FFFFFF", 0.8), 0.3, 0, hidden=False)
         if h is not None:
-            jz.opacity(h, 100 * back)
+            sx.opacity(h, 100 * back)
 
     # 3. the shaded surface, fading in (and fading out around the formulas)
     if fill > 0.003:
@@ -375,11 +375,11 @@ def scene(t, check=False):
             if op > 1:
                 h = draw_lines(S, curves, col, w, eps)
                 if h is not None and op < 100:
-                    jz.opacity(h, op)
+                    sx.opacity(h, op)
 
     formulas(t)
     if check:
-        for msg in jz.check():
+        for msg in sx.check():
             print(f"  t={t:.2f}: {msg}")
 
 
@@ -396,29 +396,29 @@ def stage(n):
 def formulas(t):
     """The formula block, right-aligned at the top right."""
     x, y = W - 16, 22
-    jz.tex(TITLE, x, y, 8.5, TEXT, "right")
+    sx.tex(TITLE, x, y, 8.5, TEXT, "right")
     y += 15
     for s in FACTS:
-        jz.tex(s, x, y, 7.5, SOFT, "right")
+        sx.tex(s, x, y, 7.5, SOFT, "right")
         y += 13
-    jz.tex(stage(level_shown(t)), x, y + 3, 7.5, BLUE, "right")
+    sx.tex(stage(level_shown(t)), x, y + 3, 7.5, BLUE, "right")
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "alexander"
     os.makedirs(out, exist_ok=True)
-    jz.OUT = out
+    sx.OUT = out
     only = os.environ.get("FRAMES")  # e.g. FRAMES=1,60,150 for a quick look
     n = N_FRAMES
     # typeset every label once up front, so parallel workers find them in the cache
     for s in (TITLE, *FACTS, *(stage(k) for k in range(DEPTH + 1))):
-        jz.texw(s, 8.5 if s == TITLE else 7.5)
+        sx.texw(s, 8.5 if s == TITLE else 7.5)
     if only:
         ks = [int(k) for k in only.split(",")]
         for k in ks:
-            jz.single(f"alexander-{k}", W, H, lambda k=k: scene((k - 1) / (n - 1), check=True))
+            sx.single(f"alexander-{k}", W, H, lambda k=k: scene((k - 1) / (n - 1), check=True))
         return
-    jz.frames("alexander", n, W, H, lambda k: scene((k - 1) / (n - 1)), workers=int(os.environ.get("WORKERS", 8)))
+    sx.frames("alexander", n, W, H, lambda k: scene((k - 1) / (n - 1)), workers=int(os.environ.get("WORKERS", 8)))
 
 
 if __name__ == "__main__":

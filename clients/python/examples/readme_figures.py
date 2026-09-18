@@ -14,18 +14,18 @@ import tempfile
 import numpy as np
 
 from splinx import Session
-from splinx import draw as jz
+from splinx import draw as sx
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images")
-NAVY, VIOLET, MINT, SKY, MUTED = "#0500b5", "#6b67ee", "#2fbf8f", "#A9C6DD", jz.MUTED
+NAVY, VIOLET, MINT, SKY, MUTED = "#0500b5", "#6b67ee", "#2fbf8f", "#A9C6DD", sx.MUTED
 BLUES = [(0, "#F4F3FF"), (0.45, "#A9A6F5"), (0.75, "#6b67ee"), (1, "#0500b5")]
 DPI = 220
 
 
 def png(name, dpi=DPI):
     """Rasterize OUT_TMP/name.pdf to OUT/name.png."""
-    subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", os.path.join(jz.OUT, f"{name}.pdf"),
+    subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", os.path.join(sx.OUT, f"{name}.pdf"),
                     os.path.join(OUT, name)], check=True)
     print("  ", os.path.join(OUT, f"{name}.png"))
 
@@ -33,10 +33,10 @@ def png(name, dpi=DPI):
 # ---------------------------------------------------------------- plots and LaTeX labels
 def plot():
     x = np.linspace(0, 4 * np.pi, 400)
-    P = jz.Plot(46, 36, 250, 132, (0, 4 * np.pi), (-1.25, 1.25))
+    P = sx.Plot(46, 36, 250, 132, (0, 4 * np.pi), (-1.25, 1.25))
     panel("a", r"Damped oscillator $u'' + \tfrac14 u' + 4u = 0$", 18, 14)
     axes(P, [(k * np.pi, s) for k, s in enumerate(["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$", r"$4\pi$"])],
-         jz.nice_ticks(-1, 1, 4), xl="$t$", yl="$u$")
+         sx.nice_ticks(-1, 1, 4), xl="$t$", yl="$u$")
     env = np.exp(-x / 8)
     P.area(x, -env, env, LAV, 35)
     P.line(x, env * np.cos(2 * x), BLUE, 1.4)
@@ -44,12 +44,12 @@ def plot():
     k = np.arange(0, 13)
     P.dots(k, np.exp(-k / 8) * np.cos(2 * k), 1.8, MINT)
     P.text(r"$u \approx e^{-t/8}\cos 2t$", 2.2 * np.pi, 0.86, 7.2, BLUE)
-    jz.legend([("solution", BLUE, "line"), (r"envelope $e^{-t/8}$", DEEP, "dash"), ("samples", MINT, "dot"),
+    sx.legend([("solution", BLUE, "line"), (r"envelope $e^{-t/8}$", DEEP, "dash"), ("samples", MINT, "dot"),
                ("amplitude band", LAV, "box")], 330, 50, 6.5, gap=14)
-    Q = jz.Plot(330, 116, 90, 50, (-2, 2), (-2, 2))
+    Q = sx.Plot(330, 116, 90, 50, (-2, 2), (-2, 2))
     X, Y = np.meshgrid(np.linspace(-2, 2, 120), np.linspace(-2, 2, 120))
     Q.heat(np.sin(X * Y) * np.exp(-(X**2 + Y**2) / 3), -0.6, 0.6, CORR)
-    jz.tex(r"$\sin(xy)\,e^{-|x|^2/3}$", 375, 180, 6.2, GREY, "center")
+    sx.tex(r"$\sin(xy)\,e^{-|x|^2/3}$", 375, 180, 6.2, GREY, "center")
 
 
 # ---------------------------------------------------------------- charts
@@ -59,37 +59,37 @@ CORR = [(0, "#3B5BDB"), (0.5, "#F7F8FC"), (1, "#2FBF8F")]
 
 
 def panel(letter, title, x, y):
-    jz.tex(rf"\textbf{{{letter}}}", x, y, 8.5, jz.INK)
-    jz.tex(title, x + 11, y, 8, jz.INK)
+    sx.tex(rf"\textbf{{{letter}}}", x, y, 8.5, sx.INK)
+    sx.tex(title, x + 11, y, 8, sx.INK)
 
 
 def axes(P, xt=(), yt=(), xl=None, yl=None, size=6.2):
     """A quiet frame: hairline y grid, a baseline, muted tick labels, no left spine."""
-    jz.multi([[[P.x0, P.Y(v)], [P.x0 + P.w, P.Y(v)]] for v, _ in yt], stroke="#E6E8EF", width=0.45, fill=None)
-    jz.poly([[P.x0, P.y0 + P.h], [P.x0 + P.w, P.y0 + P.h]], stroke=DEEP, width=0.6, fill=None)
+    sx.multi([[[P.x0, P.Y(v)], [P.x0 + P.w, P.Y(v)]] for v, _ in yt], stroke="#E6E8EF", width=0.45, fill=None)
+    sx.poly([[P.x0, P.y0 + P.h], [P.x0 + P.w, P.y0 + P.h]], stroke=DEEP, width=0.6, fill=None)
     for v, lab in yt:
-        jz.tex(lab, P.x0 - 4, float(P.Y(v)), size, GREY, "right", valign="middle")
+        sx.tex(lab, P.x0 - 4, float(P.Y(v)), size, GREY, "right", valign="middle")
     for v, lab in xt:
-        jz.tex(lab, float(P.X(v)), P.y0 + P.h + 4, size, GREY, "center", valign="top")
+        sx.tex(lab, float(P.X(v)), P.y0 + P.h + 4, size, GREY, "center", valign="top")
     if yl:
-        jz.tex(yl, P.x0 - 4, P.y0 - 8, size, GREY, "right")
+        sx.tex(yl, P.x0 - 4, P.y0 - 8, size, GREY, "right")
     if xl:
-        jz.tex(xl, P.x0 + P.w, P.y0 + P.h + 15, size, GREY, "right", valign="top")
+        sx.tex(xl, P.x0 + P.w, P.y0 + P.h + 15, size, GREY, "right", valign="top")
 
 
 def charts():
     # a: grouped bars with value labels
     panel("a", "Wall-clock time per solver", 18, 22)
-    P = jz.Plot(48, 46, 196, 112, (-0.55, 3.55), (0, 12))
-    axes(P, [(k, s) for k, s in enumerate(["Euler", "RK2", "RK4", "DOPRI5"])], jz.nice_ticks(0, 12, 4), yl="ms")
+    P = sx.Plot(48, 46, 196, 112, (-0.55, 3.55), (0, 12))
+    axes(P, [(k, s) for k, s in enumerate(["Euler", "RK2", "RK4", "DOPRI5"])], sx.nice_ticks(0, 12, 4), yl="ms")
     P.bars(range(4), [3.1, 6.4, 10.8, 8.2], group=(0, 2), width=0.72, col=BLUE, size=5.6)
     P.bars(range(4), [1.4, 2.9, 5.1, 3.6], group=(1, 2), width=0.72, col=LAV, size=5.6)
     for k, (lab, col) in enumerate([("CPU", BLUE), ("GPU", LAV)]):
-        jz.rect(196 + 30 * k, 33, 6, 6, fill=col, stroke=None)
-        jz.tex(lab, 205 + 30 * k, 36, 6.2, jz.INK, valign="middle")
+        sx.rect(196 + 30 * k, 33, 6, 6, fill=col, stroke=None)
+        sx.tex(lab, 205 + 30 * k, 36, 6.2, sx.INK, valign="middle")
     # b: a vector field over its speed, with streamlines
     panel("b", r"Spiral sink $\dot x = Ax$", 286, 22)
-    Q = jz.Plot(300, 40, 150, 120, (-2, 2), (-1.6, 1.6))
+    Q = sx.Plot(300, 40, 150, 120, (-2, 2), (-1.6, 1.6))
     fx = lambda x, y: (-y - 0.35 * x, x - 0.35 * y)
     X, Y = np.meshgrid(np.linspace(-2, 2, 160), np.linspace(-1.6, 1.6, 128))
     U, V = fx(X, Y)
@@ -105,13 +105,13 @@ def charts():
             p = p + 0.01 * k2
         pts = np.array(pts)
         Q.line(pts[:, 0], pts[:, 1], MINT, 1.3)
-    jz.poly([[Q.x0, Q.y0], [Q.x0 + Q.w, Q.y0], [Q.x0 + Q.w, Q.y0 + Q.h], [Q.x0, Q.y0 + Q.h]], True,
+    sx.poly([[Q.x0, Q.y0], [Q.x0 + Q.w, Q.y0], [Q.x0 + Q.w, Q.y0 + Q.h], [Q.x0, Q.y0 + Q.h]], True,
             stroke=DEEP, width=0.5, fill=None)
     for v in (-2, 0, 2):
-        jz.tex(f"${v}$", float(Q.X(v)), Q.y0 + Q.h + 4, 6.2, GREY, "center", valign="top")
+        sx.tex(f"${v}$", float(Q.X(v)), Q.y0 + Q.h + 4, 6.2, GREY, "center", valign="top")
     for v in (-1.5, 0, 1.5):
-        jz.tex(f"${v:g}$", Q.x0 - 4, float(Q.Y(v)), 6.2, GREY, "right", valign="middle")
-    jz.colorbar(Q.x0 + Q.w + 10, Q.y0, 5, Q.h, 0, 2.6, SPEED, ticks=[(0, "$0$"), (2.5, "$2.5$")], label=r"$|v|$",
+        sx.tex(f"${v:g}$", Q.x0 - 4, float(Q.Y(v)), 6.2, GREY, "right", valign="middle")
+    sx.colorbar(Q.x0 + Q.w + 10, Q.y0, 5, Q.h, 0, 2.6, SPEED, ticks=[(0, "$0$"), (2.5, "$2.5$")], label=r"$|v|$",
                 size=5.8)
     # c: a labelled correlation matrix
     panel("c", "Correlation of model errors", 18, 206)
@@ -119,29 +119,29 @@ def charts():
     rng = np.random.default_rng(4)
     A = rng.normal(size=(5, 40)); A[1] += 0.9 * A[0]; A[2] += 0.7 * A[1]; A[4] -= 0.8 * A[3]
     C = np.corrcoef(A)
-    R = jz.Plot(70, 226, 130, 112, (0, 5), (0, 5))
+    R = sx.Plot(70, 226, 130, 112, (0, 5), (0, 5))
     R.cells(C[::-1], -1, 1, CORR, fmt=lambda v: f"${v:+.2f}$".replace("+", r"{+}"), size=5.2, gap=1.2)
     for k, nm in enumerate(names):
-        jz.tex(nm, R.x0 - 5, R.y0 + (k + 0.5) * R.h / 5, 6.4, jz.INK, "right", valign="middle")
-        jz.tex(nm, R.x0 + (k + 0.5) * R.w / 5, R.y0 + R.h + 4, 6.4, jz.INK, "center", valign="top")
-    jz.colorbar(R.x0 + R.w + 10, R.y0, 5, R.h, -1, 1, CORR, ticks=[(-1, "$-1$"), (0, "$0$"), (1, "$1$")],
+        sx.tex(nm, R.x0 - 5, R.y0 + (k + 0.5) * R.h / 5, 6.4, sx.INK, "right", valign="middle")
+        sx.tex(nm, R.x0 + (k + 0.5) * R.w / 5, R.y0 + R.h + 4, 6.4, sx.INK, "center", valign="top")
+    sx.colorbar(R.x0 + R.w + 10, R.y0, 5, R.h, -1, 1, CORR, ticks=[(-1, "$-1$"), (0, "$0$"), (1, "$1$")],
                 size=5.8)
     # d: a cut axis for one outlier
     panel("d", "Iterations to converge", 286, 206)
-    B = jz.Broken(316, 226, 150, 112, (-0.55, 3.55), [(0, 40), (380, 420)], gap=7, ratios=[3, 1])
+    B = sx.Broken(316, 226, 150, 112, (-0.55, 3.55), [(0, 40), (380, 420)], gap=7, ratios=[3, 1])
     for p in B.parts:
         yt = [(v, f"${v}$") for v in ((0, 20) if p.ya == 0 else (400,))]
-        jz.multi([[[p.x0, p.Y(v)], [p.x0 + p.w, p.Y(v)]] for v, _ in yt], stroke="#E6E8EF", width=0.45, fill=None)
+        sx.multi([[[p.x0, p.Y(v)], [p.x0 + p.w, p.Y(v)]] for v, _ in yt], stroke="#E6E8EF", width=0.45, fill=None)
         for v, lab in yt:
-            jz.tex(lab, p.x0 - 4, float(p.Y(v)), 6.2, GREY, "right", valign="middle")
+            sx.tex(lab, p.x0 - 4, float(p.Y(v)), 6.2, GREY, "right", valign="middle")
     lo = B.parts[0]
-    jz.poly([[lo.x0, lo.y0 + lo.h], [lo.x0 + lo.w, lo.y0 + lo.h]], stroke=DEEP, width=0.6, fill=None)
+    sx.poly([[lo.x0, lo.y0 + lo.h], [lo.x0 + lo.w, lo.y0 + lo.h]], stroke=DEEP, width=0.6, fill=None)
     for k, s in enumerate(["CG", "PCG", "Jacobi", "GMRES"]):
-        jz.tex(s, float(lo.X(k)), lo.y0 + lo.h + 4, 6.2, GREY, "center", valign="top")
+        sx.tex(s, float(lo.X(k)), lo.y0 + lo.h + 4, 6.2, GREY, "center", valign="top")
     B.bars(range(4), [13, 7, 402, 26], width=0.62, col=BLUE, size=5.6)
     hi = B.parts[1]
     for yy in (hi.y0 + hi.h, lo.y0):  # break marks on the cut
-        jz.poly([[lo.x0 - 3, yy + 1.5], [lo.x0 + 3, yy - 1.5]], stroke=DEEP, width=0.6, fill=None)
+        sx.poly([[lo.x0 - 3, yy + 1.5], [lo.x0 + 3, yy - 1.5]], stroke=DEEP, width=0.6, fill=None)
 
 
 # ---------------------------------------------------------------- 3D
@@ -163,12 +163,12 @@ def surface_panel(S, Z):
 
 
 def surface():
-    surface_panel(jz.Scene3D(260, 200, -55, 28, ((-2, 2), (-2, 2), (0, 1.2))), bump())
-    surface_panel(jz.Scene3D(200, 200, 35, 50, ((-2, 2), (-2, 2), (0, 1.2)), ox=250), bump(0.5))
+    surface_panel(sx.Scene3D(260, 200, -55, 28, ((-2, 2), (-2, 2), (0, 1.2))), bump())
+    surface_panel(sx.Scene3D(200, 200, 35, 50, ((-2, 2), (-2, 2), (0, 1.2)), ox=250), bump(0.5))
 
 
 def orbit_scene(t):
-    S = jz.Scene3D(300, 220, camera=jz.orbit(t, az0=-55, el=28, bob=6), box=((-2, 2), (-2, 2), (0, 1.2)),
+    S = sx.Scene3D(300, 220, camera=sx.orbit(t, az0=-55, el=28, bob=6), box=((-2, 2), (-2, 2), (0, 1.2)),
                    fit="sphere", res=3.6)
     surface_panel(S, bump(t))
 
@@ -215,18 +215,18 @@ def splat_figure():
     w, mu, cov, comp, _ = max((_gmm(X, 14, seed=k) for k in range(8)), key=lambda f: f[-1])  # best of 8 starts
     group = np.array([np.bincount(label[comp == j], minlength=3).argmax() if (comp == j).any() else 0
                       for j in range(len(w))])
-    P = jz.Plot(30, 34, 222, 170, (-1.35, 3.15), (-0.95, 1.3))
-    sx, sy = P.w / (P.xb - P.xa), P.h / (P.yb - P.ya)
-    A = np.diag([sx, -sy])  # data → pt (y up)
-    jz.splats(P.P(mu[:, 0], mu[:, 1]), A @ cov @ A, [SPLAT_COLS[g] for g in group], 0.35 + 0.5 * w / w.max(),
+    P = sx.Plot(30, 34, 222, 170, (-1.35, 3.15), (-0.95, 1.3))
+    qx, qy = P.w / (P.xb - P.xa), P.h / (P.yb - P.ya)
+    A = np.diag([qx, -qy])  # data → pt (y up)
+    sx.splats(P.P(mu[:, 0], mu[:, 1]), A @ cov @ A, [SPLAT_COLS[g] for g in group], 0.35 + 0.5 * w / w.max(),
               outline=True, outline_width=0.45, levels=8)
-    jz.dots(P.P(X[:, 0], X[:, 1]), 0.55, DEEP, opacity=55)
-    jz.dots(P.P(mu[:, 0], mu[:, 1]), 1.3, "#FFFFFF")
-    jz.legend([("moon 1", SPLAT_COLS[0], "box"), ("moon 2", SPLAT_COLS[1], "box"), ("blob", SPLAT_COLS[2], "box")],
+    sx.dots(P.P(X[:, 0], X[:, 1]), 0.55, DEEP, opacity=55)
+    sx.dots(P.P(mu[:, 0], mu[:, 1]), 1.3, "#FFFFFF")
+    sx.legend([("moon 1", SPLAT_COLS[0], "box"), ("moon 2", SPLAT_COLS[1], "box"), ("blob", SPLAT_COLS[2], "box")],
               40, 178, 6.2, gap=10)
     # b: anisotropic splats along a torus knot, stretched along its tangent, as a soft raster
     panel("b", "Splats on a torus knot, depth-sorted", 268, 20)
-    S = jz.Scene3D(232, 196, -58, 30, ((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)), aspect=(1, 1, 0.5), ox=262, oy=26,
+    S = sx.Scene3D(232, 196, -58, 30, ((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)), aspect=(1, 1, 0.5), ox=262, oy=26,
                    res=4.0, margin=4)
     S.floor(col="#E3E6EF", w=0.4)
     s = np.linspace(0, 2 * np.pi, 72, endpoint=False)
@@ -240,7 +240,7 @@ def splat_figure():
     shadow = C * [1, 1, 0] + [0, 0, -0.7]
     S.splats(shadow, cov3 * [1, 1, 0.2] + 1e-6 * np.eye(3), "#1B2A4A", 0.10, style="soft", name="shadow")
     u = (np.cos(s) + 1) / 2
-    cols = jz.cmap(u, 0, 1, [(0, "#3B5BDB"), (0.5, "#7048E8"), (1, "#2FBF8F")]).astype(float)
+    cols = sx.cmap(u, 0, 1, [(0, "#3B5BDB"), (0.5, "#7048E8"), (1, "#2FBF8F")]).astype(float)
     _, _, depth = S.project_splats(C, cov3)
     fade = 0.35 * (depth.max() - depth) / np.ptp(depth)  # far splats lighter: a depth cue
     S.splats(C, cov3, cols + (255 - cols) * fade[:, None], 0.92, style="soft")
@@ -248,13 +248,13 @@ def splat_figure():
 
 # ---------------------------------------------------------------- the engine's vector features
 def vector():
-    s = jz.session()
+    s = sx.session()
     W, H = 560, 200
     # Pathfinder: a Venn diagram, the lens cut out exactly
-    a = jz.circle(70, 100, 46, fill=SKY, stroke=None).id
-    b = jz.circle(122, 100, 46, fill="#C9C7FA", stroke=None).id
-    c1 = jz.circle(70, 100, 46, fill=NAVY, stroke=None).id
-    c2 = jz.circle(122, 100, 46, fill=NAVY, stroke=None).id
+    a = sx.circle(70, 100, 46, fill=SKY, stroke=None).id
+    b = sx.circle(122, 100, 46, fill="#C9C7FA", stroke=None).id
+    c1 = sx.circle(70, 100, 46, fill=NAVY, stroke=None).id
+    c2 = sx.circle(122, 100, 46, fill=NAVY, stroke=None).id
     s.ex("select.set", ids=[c1, c2])
     s.ex("object.pathfinder.intersect")
     s.ex("paint.setFill", gradient={"kind": "linear", "angle": 90, "stops": [{"offset": 0, "color": VIOLET},
@@ -262,58 +262,58 @@ def vector():
     for ids in ([a], [b]):
         s.ex("select.set", ids=ids)
         s.ex("paint.setStroke", color="#FFFFFF")
-    jz.tex(r"$A\cap B$", 96, 186, 8, MUTED, "center")
+    sx.tex(r"$A\cap B$", 96, 186, 8, MUTED, "center")
     # live radial Repeat of one petal
-    petal = jz.poly([[230, 100], [238, 86], [230, 68], [222, 86]], True, fill=VIOLET, stroke=None, opacity=75).id
+    petal = sx.poly([[230, 100], [238, 86], [230, 68], [222, 86]], True, fill=VIOLET, stroke=None, opacity=75).id
     s.ex("select.set", ids=[petal])
     s.ex("object.repeat.radial", instances=12, radius=34)
-    jz.circle(230, 100, 7, fill=MINT, stroke=None)
-    jz.tex(r"radial Repeat", 230, 186, 8, MUTED, "center")
+    sx.circle(230, 100, 7, fill=MINT, stroke=None)
+    sx.tex(r"radial Repeat", 230, 186, 8, MUTED, "center")
     # live Blend between two curves
     t = np.linspace(0, 1, 60)
-    c_a = jz.poly(np.c_[300 + 110 * t, 140 - 30 * np.sin(np.pi * t)], stroke=NAVY, width=1.6, fill=None).id
-    c_b = jz.poly(np.c_[300 + 110 * t, 70 + 30 * np.sin(2 * np.pi * t)], stroke=MINT, width=1.6, fill=None).id
+    c_a = sx.poly(np.c_[300 + 110 * t, 140 - 30 * np.sin(np.pi * t)], stroke=NAVY, width=1.6, fill=None).id
+    c_b = sx.poly(np.c_[300 + 110 * t, 70 + 30 * np.sin(2 * np.pi * t)], stroke=MINT, width=1.6, fill=None).id
     s.ex("object.blend.make", ids=[c_a, c_b], steps=12)
-    jz.tex(r"Blend, 12 steps", 355, 186, 8, MUTED, "center")
+    sx.tex(r"Blend, 12 steps", 355, 186, 8, MUTED, "center")
     # Envelope warp of a striped flag, with a live drop shadow
     stripes = [[[445, 62 + 14 * k], [555, 62 + 14 * k], [555, 69 + 14 * k], [445, 69 + 14 * k]] for k in range(6)]
-    flag = jz.multi(stripes, closed=True, fill=NAVY, stroke=None).id
+    flag = sx.multi(stripes, closed=True, fill=NAVY, stroke=None).id
     s.ex("select.set", ids=[flag])
     s.ex("object.envelope.makeWithWarp", style="flag", bend=40)
     s.ex("effect.apply", effect="stylize.dropShadow", params={"opacity": 35, "blur": 3, "x": 2, "y": 3})
-    jz.tex(r"Envelope + Drop Shadow", 500, 186, 8, MUTED, "center")
+    sx.tex(r"Envelope + Drop Shadow", 500, 186, 8, MUTED, "center")
     s.ex("select.none")
 
 
 # ---------------------------------------------------------------- light and dark from one palette
 def themes():
-    for k, (bg, ink, cols) in enumerate([("#FFFFFF", jz.INK, (NAVY, VIOLET, MINT)),
+    for k, (bg, ink, cols) in enumerate([("#FFFFFF", sx.INK, (NAVY, VIOLET, MINT)),
                                          ("#14131C", "#EDEBF5", ("#8C89FF", "#B8B5FF", "#5FE0B4"))]):
         ox = 250 * k
-        jz.rect(ox, 0, 250, 150, fill=bg, stroke=None)
+        sx.rect(ox, 0, 250, 150, fill=bg, stroke=None)
         x = np.linspace(0, 1, 200)
-        P = jz.Plot(ox + 34, 20, 190, 100, (0, 1), (0, 1))
-        jz.multi([[[P.X(v), 20], [P.X(v), 120]] for v in (0.25, 0.5, 0.75)], stroke="#3A3848" if k else jz.HAIR,
+        P = sx.Plot(ox + 34, 20, 190, 100, (0, 1), (0, 1))
+        sx.multi([[[P.X(v), 20], [P.X(v), 120]] for v in (0.25, 0.5, 0.75)], stroke="#3A3848" if k else sx.HAIR,
                  width=0.4, fill=None)
-        jz.poly([[P.x0, P.y0], [P.x0, P.y0 + P.h], [P.x0 + P.w, P.y0 + P.h]], stroke=ink, width=0.6, fill=None)
+        sx.poly([[P.x0, P.y0], [P.x0, P.y0 + P.h], [P.x0 + P.w, P.y0 + P.h]], stroke=ink, width=0.6, fill=None)
         for c, f in zip(cols, (x**2, np.sqrt(x), 0.5 + 0.4 * np.sin(6 * x))):
             P.line(x, f, c, 1.4)
-        jz.tex("light" if k == 0 else "dark", ox + 40, 138, 7, ink)
+        sx.tex("light" if k == 0 else "dark", ox + 40, 138, 7, ink)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp()
-    jz.OUT, jz.QUIET, jz.INCREMENTAL = tmp, True, False
+    sx.OUT, sx.QUIET, sx.INCREMENTAL = tmp, True, False
     print("figures →", OUT)
     for name, W, H, fn in [("fig-plot", 440, 200, plot), ("fig-charts", 500, 370, charts),
                            ("fig-surface", 460, 200, surface), ("fig-vector", 560, 200, vector),
                            ("fig-themes", 500, 150, themes), ("fig-splats", 500, 222, splat_figure)]:
-        issues = jz.single(name, W, H, fn, check=True)
+        issues = sx.single(name, W, H, fn, check=True)
         png(name)
     # an orbit: 96 vector frames → a 1080 px animated WebP (full colour)
-    a = jz.Anim("orbit", 300, 220, orbit_scene, duration=4, fps=24)
-    jz.OUT = a.out = tmp
+    a = sx.Anim("orbit", 300, 220, orbit_scene, duration=4, fps=24)
+    sx.OUT = a.out = tmp
     a.frames(workers=8)
     pngs = []
     for k in range(1, a.n_frames() + 1):

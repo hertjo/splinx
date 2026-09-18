@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from splinx import SplinxError, Session
-from splinx import draw as jz
+from splinx import draw as sx
 
 
 @pytest.fixture
@@ -72,40 +72,40 @@ def test_sessions_are_separate_engines():
 
 @pytest.fixture
 def fresh(tmp_path):
-    jz.use(Session())
-    jz.OUT = str(tmp_path)
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
     yield tmp_path
-    jz.session().close()
-    jz._S = None
+    sx.session().close()
+    sx._S = None
 
 
 def test_doc_writes_a_pdf_with_the_drawn_look(fresh):
     def draw():
-        jz.paint(stroke="#0500b5", weight=2)
-        h = jz.poly([[0, 0], [100, 50]])
-        jz.opacity(h, 40)
-        jz.rect(10, 10, 20, 20, fill="#2fbf8f", stroke=None)
-        jz.dots([[50, 50], [60, 60]], 2, "#6b67ee")
-        layer = jz.session().call("document.inspect")["layers"][0]["children"]
+        sx.paint(stroke="#0500b5", weight=2)
+        h = sx.poly([[0, 0], [100, 50]])
+        sx.opacity(h, 40)
+        sx.rect(10, 10, 20, 20, fill="#2fbf8f", stroke=None)
+        sx.dots([[50, 50], [60, 60]], 2, "#6b67ee")
+        layer = sx.session().call("document.inspect")["layers"][0]["children"]
         assert len(layer) == 3
         line = next(o for o in layer if o.get("stroke") == "#0500b5")
         assert line.get("opacity") == pytest.approx(0.4, abs=1e-6), line
 
-    jz.single("look", 120, 80, draw)
+    sx.single("look", 120, 80, draw)
     pdf = (fresh / "look.pdf").read_bytes()
     assert pdf.startswith(b"%PDF")
 
 
 def test_frames_in_parallel_write_every_frame(fresh):
     def frame(k):
-        jz.poly(np.c_[np.linspace(0, 100, 50), 20 + 10 * np.sin(np.linspace(0, 6, 50) + k)], stroke="#000000", fill=None)
+        sx.poly(np.c_[np.linspace(0, 100, 50), 20 + 10 * np.sin(np.linspace(0, 6, 50) + k)], stroke="#000000", fill=None)
 
-    jz.frames("anim", 7, 120, 60, frame, workers=3)
+    sx.frames("anim", 7, 120, 60, frame, workers=3)
     assert sorted(p.name for p in fresh.glob("*.pdf")) == sorted(f"anim-{k}.pdf" for k in range(1, 8))
 
 
 def test_cmap_and_plot_coordinates():
-    rgb = jz.cmap([0, 0.5, 1], 0, 1, [(0, "#000000"), (1, "#ffffff")])
+    rgb = sx.cmap([0, 0.5, 1], 0, 1, [(0, "#000000"), (1, "#ffffff")])
     assert rgb.tolist() == [[0, 0, 0], [127, 127, 127], [255, 255, 255]]
-    P = jz.Plot(10, 20, 100, 50, (0, 1), (0, 1))
+    P = sx.Plot(10, 20, 100, 50, (0, 1), (0, 1))
     assert P.P([0, 1], [0, 1]).tolist() == [[10, 70], [110, 20]]

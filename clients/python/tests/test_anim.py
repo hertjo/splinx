@@ -1,4 +1,4 @@
-"""jz.Anim: one scene, exported as PDF frames, an MP4 and a web player."""
+"""sx.Anim: one scene, exported as PDF frames, an MP4 and a web player."""
 import json
 import math
 import shutil
@@ -8,35 +8,35 @@ import numpy as np
 import pytest
 
 from splinx import Session
-from splinx import draw as jz
+from splinx import draw as sx
 
 
 @pytest.fixture(autouse=True)
 def engine(tmp_path):
-    jz.use(Session())
-    jz.OUT = str(tmp_path)
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
     yield tmp_path
-    jz.session().close()
-    jz._S = None
+    sx.session().close()
+    sx._S = None
 
 
 def scene(t):
     x = np.linspace(0, 1, 40)
-    jz.poly(np.c_[10 + 180 * x, 50 + 20 * np.sin(2 * math.pi * (x + t))], stroke="#0500b5", width=1.5, fill=None)
-    jz.circle(100, 20, 5, fill="#6b67ee", stroke=None, opacity=50 + 40 * math.sin(2 * math.pi * t))
-    jz.rect(10, 80, 20, 10, fill="#2fbf8f", stroke=None)
+    sx.poly(np.c_[10 + 180 * x, 50 + 20 * np.sin(2 * math.pi * (x + t))], stroke="#0500b5", width=1.5, fill=None)
+    sx.circle(100, 20, 5, fill="#6b67ee", stroke=None, opacity=50 + 40 * math.sin(2 * math.pi * t))
+    sx.rect(10, 80, 20, 10, fill="#2fbf8f", stroke=None)
 
 
 def test_frames_follow_duration_and_fps(engine):
-    a = jz.Anim("a", 200, 100, scene, duration=1, fps=12)
+    a = sx.Anim("a", 200, 100, scene, duration=1, fps=12)
     a.frames(workers=2)
     assert len(list(engine.glob("a-*.pdf"))) == 12
     assert a.t(1, 12) == 0 and a.t(12, 12) == pytest.approx(11 / 12), "a loop never repeats its first frame"
-    assert jz.Anim("b", 1, 1, scene, loop=False).t(12, 12) == 1
+    assert sx.Anim("b", 1, 1, scene, loop=False).t(12, 12) == 1
 
 
 def test_web_stores_static_shapes_once_and_interpolates_the_rest(engine):
-    path = jz.Anim("w", 200, 100, scene, duration=2, fps=30).web(keyframes=10)
+    path = sx.Anim("w", 200, 100, scene, duration=2, fps=30).web(keyframes=10)
     data = json.loads((engine / "w.json").read_text())
     slots = data["slots"]
     assert len(slots) == 3
@@ -50,23 +50,23 @@ def test_web_stores_static_shapes_once_and_interpolates_the_rest(engine):
 
 def test_web_rejects_what_it_cannot_record(engine):
     def with_image(t):
-        jz.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 10, 10)
+        sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 10, 10)
     with pytest.raises(NotImplementedError, match="frames\\(\\)/mp4\\(\\)"):
-        jz.Anim("i", 50, 50, with_image).web(keyframes=2)
+        sx.Anim("i", 50, 50, with_image).web(keyframes=2)
 
 
 def test_changing_shape_counts_fall_back_to_whole_frames(engine):
     def growing(t):
         for i in range(1 + int(t * 4)):
-            jz.circle(10 + 10 * i, 10, 3, fill="#000000", stroke=None)
-    jz.Anim("g", 100, 30, growing, duration=1, fps=8).web()
+            sx.circle(10 + 10 * i, 10, 3, fill="#000000", stroke=None)
+    sx.Anim("g", 100, 30, growing, duration=1, fps=8).web()
     data = json.loads((engine / "g.json").read_text())
     assert "frames" in data and len(data["frames"]) == 8
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 def test_mp4_has_every_frame_at_the_requested_size(engine):
-    path = jz.Anim("m", 200, 100, scene, duration=1, fps=10).mp4(scale=2, workers=2)
+    path = sx.Anim("m", 200, 100, scene, duration=1, fps=10).mp4(scale=2, workers=2)
     probe = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,height,nb_read_frames",
                             "-of", "json", path], capture_output=True, text=True, check=True)
     st = json.loads(probe.stdout)["streams"][0]
