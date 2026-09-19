@@ -45,9 +45,6 @@ const BUILTIN_CMYK: [&str; 2] = [GENERIC_CMYK, DEVICE_CMYK];
 /// and commands that still use an old name get the current profile.
 pub const LEGACY_NAMES: &[(&str, &str)] = &[
     ("Adobe RGB (1998) compatible", WIDE_GAMUT_RGB), // brand-ok: legacy alias
-    // Compatibility: the name under the app's previous name (also its non-ASCII spelling).
-    ("Jonzier Generic CMYK (SWOP-like)", GENERIC_CMYK),
-    ("Jonziér Generic CMYK (SWOP-like)", GENERIC_CMYK),
 ];
 
 /// ΔE2000 above which a colour counts as out of the CMYK gamut (the gamut warning).
