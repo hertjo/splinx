@@ -10,25 +10,25 @@ Generated-in-code art is original and has no file to list. This covers the defau
 
 | Asset | Author | Source | Licence | Notes |
 |---|---|---|---|---|
-| `assets/app-icon/LICENSE.txt` | (licence/readme text) | Splinx | MIT OR Apache-2.0 |  |
-| `assets/app-icon/README.md` | (licence/readme text) | Splinx | MIT OR Apache-2.0 |  |
-| `assets/app-icon/splinx_logo.py` | Johannes Herter | Vectorizer for the owner-provided logo design | MIT OR Apache-2.0 |  |
-| `assets/app-icon/hicolor/128x128/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/16x16/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/24x24/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/256x256/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/32x32/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/48x48/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/512x512/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/64x64/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/hicolor/scalable/apps/app.splinx.Splinx.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx-1024.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx-macos-512.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx-small.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx-mark-128.png` | Johannes Herter | Render of `assets/app-icon/splinx-small.svg` (resvg), the in-app brand mark | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Brand mark in the app bar and About box |
-| `assets/app-icon/splinx.icns` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx.ico` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
-| `assets/app-icon/splinx.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/LICENSE.txt` | (licence/readme text) | Splinx | MIT |  |
+| `assets/app-icon/README.md` | (licence/readme text) | Splinx | MIT |  |
+| `assets/app-icon/splinx_logo.py` | Johannes Herter | Vectorizer for the owner-provided logo design | MIT |  |
+| `assets/app-icon/hicolor/128x128/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/16x16/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/24x24/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/256x256/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/32x32/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/48x48/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/512x512/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/64x64/apps/app.splinx.Splinx.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/hicolor/scalable/apps/app.splinx.Splinx.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx-1024.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx-macos-512.png` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx-small.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx-mark-128.png` | Johannes Herter | Render of `assets/app-icon/splinx-small.svg` (resvg), the in-app brand mark | MIT (`assets/app-icon/LICENSE.txt`) | Brand mark in the app bar and About box |
+| `assets/app-icon/splinx.icns` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx.ico` | Johannes Herter | Rendered from `assets/app-icon/splinx.svg` / `splinx-small.svg` (owner-provided design, vectorized in this repo) by `packaging/icons.sh` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
+| `assets/app-icon/splinx.svg` | Johannes Herter | Owner-provided design, vectorized in this repo by `assets/app-icon/splinx_logo.py` | MIT (`assets/app-icon/LICENSE.txt`) | App icon (the Sphinx of Giza, its haunch a mesh grid dissolving into flying tiles) |
 | `assets/fonts/Inter-Medium.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface, not product iconography or artwork |
 | `assets/fonts/Inter-Regular.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface, not product iconography or artwork |
 | `assets/fonts/Inter-SemiBold.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface, not product iconography or artwork |
@@ -70,152 +70,152 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/cloud.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/combine.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/copy.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
-| `assets/icons/jz-actions.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-bottom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-hcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-top.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-al-vcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-align.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-alignto-artboard.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-alignto-key.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-alignto-selection.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-anchor.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-appearance.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-arc.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-arrow-down.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-arrow-extend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-arrow-tip.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-arrow-up.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-artboard-options.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-artboards.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-blend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-bloat.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-cap-butt.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-cap-round.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-cap-square.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-center-hide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-center-show.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-clear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-color-guide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-crystallize.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-cube.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dash-align.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dash-exact.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dir-off.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dir-on.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-direct.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-bottom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-hcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-hspace.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-top.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-vcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-dist-vspace.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-draw-behind.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-draw-inside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-draw-normal.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-ellipse.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-fill-none.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-flare.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-folder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-free-transform.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-fx.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-gamut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-freeform.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-linear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-radial.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-stroke-across.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-stroke-along.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grad-stroke-within.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-gradient.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-graphic-styles.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-grid-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-group-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-join-bevel.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-join-miter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-join-round.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-join.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-knife.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-line-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-line.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-list-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-live-bucket.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-live-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-mask-none.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-measure.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-mesh.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-mirror-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-moon.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 | Dark theme (the top bar's theme toggle) |
-| `assets/icons/jz-new-fill.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-new-item.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-new-stroke.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-options.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-justify-all.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-justify-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-justify-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-justify-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-para-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-path-eraser.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pathfinder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pen-add.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pen-delete.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-perspective.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-crop.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-divide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-exclude.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-intersect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-merge.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-minus-back.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-minus-front.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-outline.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-trim.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pf-unite.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-place-symbol.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-polar-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-polygon.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-pucker.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-puppet.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rearrange.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rect-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rect-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-reference-point.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-remove-brush.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-reshape.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-reverse.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rotate-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rounded-rect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rule-evenodd.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-rule-nonzero.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-scallop.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-screen-mode.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-selection.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-shape-builder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-shear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-smooth.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-stroke-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-stroke-inside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-stroke-outside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-stroke.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-swap.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-swatch-kinds.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-symbol-sprayer.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-touch-type.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-transform-panel.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-transparency.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-twirl.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-type-area.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-type-path.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-type-vertical.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-width-profile.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-wrinkle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-zoom-large.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
-| `assets/icons/jz-zoom-small.svg` | Splinx contributors | Original work, drawn for Splinx | MIT OR Apache-2.0 |  |
+| `assets/icons/sx-actions.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-bottom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-hcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-top.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-al-vcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-align.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-alignto-artboard.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-alignto-key.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-alignto-selection.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-anchor.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-appearance.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-arc.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-arrow-down.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-arrow-extend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-arrow-tip.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-arrow-up.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-artboard-options.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-artboards.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-blend.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-bloat.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-cap-butt.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-cap-round.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-cap-square.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-center-hide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-center-show.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-clear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-color-guide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-crystallize.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-cube.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dash-align.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dash-exact.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dir-off.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dir-on.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-direct.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-bottom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-hcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-hspace.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-top.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-vcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-dist-vspace.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-draw-behind.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-draw-inside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-draw-normal.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-ellipse.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-fill-none.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-flare.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-folder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-free-transform.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-fx.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-gamut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-freeform.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-linear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-radial.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-stroke-across.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-stroke-along.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grad-stroke-within.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-gradient.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-graphic-styles.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-grid-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-group-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-join-bevel.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-join-miter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-join-round.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-join.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-knife.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-line-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-line.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-list-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-live-bucket.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-live-select.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-mask-none.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-measure.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-mesh.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-mirror-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-moon.svg` | Splinx contributors | Original work, drawn for Splinx | MIT | Dark theme (the top bar's theme toggle) |
+| `assets/icons/sx-new-fill.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-new-item.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-new-stroke.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-options.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-justify-all.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-justify-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-justify-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-justify-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-left.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-para-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-path-eraser.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pathfinder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pen-add.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pen-delete.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-perspective.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-crop.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-divide.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-exclude.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-intersect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-merge.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-minus-back.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-minus-front.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-outline.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-trim.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pf-unite.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-place-symbol.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-polar-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-polygon.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-pucker.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-puppet.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rearrange.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rect-cut.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rect-grid.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-reference-point.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-remove-brush.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-reshape.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-reverse.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rotate-view.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rounded-rect.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rule-evenodd.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-rule-nonzero.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-scallop.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-screen-mode.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-selection.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-shape-builder.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-shear.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-smooth.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-stroke-center.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-stroke-inside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-stroke-outside.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-stroke.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-swap.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-swatch-kinds.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-symbol-sprayer.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-touch-type.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-transform-panel.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-transparency.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-twirl.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-type-area.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-type-path.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-type-vertical.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-width-profile.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-width.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-wrinkle.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-zoom-large.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/sx-zoom-small.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/ellipsis.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/eraser.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/eye-off.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
@@ -299,47 +299,47 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/waves.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/x.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/zoom-in.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
-| `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT OR Apache-2.0 |  |
-| `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT OR Apache-2.0 |  |
-| `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT OR Apache-2.0 |  |
-| `examples/dusk-poster.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
-| `examples/dusk-poster.svg` | Splinx contributors | SVG export of the above | MIT OR Apache-2.0 |  |
-| `docs/images/fig-plot.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/fig-charts.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/fig-surface.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/fig-orbit.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` (encoded with img2webp) | MIT OR Apache-2.0 |  |
-| `docs/images/fig-vector.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/fig-themes.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/fig-splats.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/alexander-horned-sphere.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/alexander.py` (RES=3.2; 1440 px frames encoded with img2webp) | MIT OR Apache-2.0 |  |
-| `docs/images/app-hero.png` | Johannes Herter | Screenshot of Splinx itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT OR Apache-2.0 |  |
-| `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/app-score3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/app-curl3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/app-growth.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/app-tube.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/app-dynamics.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-noise-to-data.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-ode-vs-sde-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-data-density-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-flow-grid.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-bridge-density-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-bridge-paths-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-schrodinger-bridge.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-langevin.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-torus-fibration.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-torus-degeneration.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-torus-vanishing-paths.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-calabi-yau-quintic.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-flow-matching-field.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-duoprism-flow.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-eddy-field.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-burgers-shock.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-shock-rarefaction-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-rk-stability-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-relu-regions.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-network-to-blocks.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT OR Apache-2.0 |  |
-| `examples/neon-drive.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
-| `examples/ribbons.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
-| `examples/feature-sheet.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
-| `examples/perspective-city.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT OR Apache-2.0 |  |
+| `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
+| `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
+| `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT |  |
+| `examples/dusk-poster.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
+| `examples/dusk-poster.svg` | Splinx contributors | SVG export of the above | MIT |  |
+| `docs/images/fig-plot.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/fig-charts.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/fig-surface.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/fig-orbit.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` (encoded with img2webp) | MIT |  |
+| `docs/images/fig-vector.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/fig-themes.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/fig-splats.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
+| `docs/images/alexander-horned-sphere.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/alexander.py` (RES=3.2; 1440 px frames encoded with img2webp) | MIT |  |
+| `docs/images/app-hero.png` | Johannes Herter | Screenshot of Splinx itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT |  |
+| `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/app-score3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/app-curl3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/app-growth.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/app-tube.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/app-dynamics.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
+| `docs/images/talk-noise-to-data.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-ode-vs-sde-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-data-density-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-flow-grid.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-bridge-density-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-bridge-paths-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-schrodinger-bridge.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-langevin.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-torus-fibration.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-torus-degeneration.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-torus-vanishing-paths.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-calabi-yau-quintic.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-flow-matching-field.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-duoprism-flow.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-eddy-field.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-burgers-shock.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-shock-rarefaction-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-rk-stability-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-relu-regions.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/talk-network-to-blocks.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `examples/neon-drive.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
+| `examples/ribbons.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
+| `examples/feature-sheet.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
+| `examples/perspective-city.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
