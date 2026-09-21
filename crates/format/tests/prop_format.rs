@@ -1,15 +1,15 @@
-//! `.jonzier` format: round trips, robustness against garbage, versioning, unknown fields.
+//! `.splinx` format: round trips, robustness against garbage, versioning, unknown fields.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeId, NodeKind};
-use jonzier_format::{SaveOptions, base64_decode, base64_encode, load, load_file, pdf_content, preview, save, save_with, sniff};
-use jonzier_geom::Affine;
-use jonzier_testkit::fixtures;
-use jonzier_testkit::invariants::{check_document, check_native_roundtrip, check_native_roundtrip_exact, doc_json, json_approx_eq};
-use jonzier_testkit::strategies::arb_ops;
 use proptest::prelude::*;
 use serde_json::{Value, json};
+use splinx_doc::{Document, ImageBlob, ImageObject, Node, NodeId, NodeKind};
+use splinx_format::{SaveOptions, base64_decode, base64_encode, load, load_file, pdf_content, preview, save, save_with, sniff};
+use splinx_geom::Affine;
+use splinx_testkit::fixtures;
+use splinx_testkit::invariants::{check_document, check_native_roundtrip, check_native_roundtrip_exact, doc_json, json_approx_eq};
+use splinx_testkit::strategies::arb_ops;
 
 fn rich_doc() -> Document {
     (*fixtures::rich_session().doc().unwrap().doc).clone()
@@ -142,8 +142,8 @@ fn rich_document_roundtrips() {
     let bytes = save(&d, true);
     assert!(sniff(&bytes));
     let v: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(v["format"], "jonzier");
-    assert_eq!(v["version"], jonzier_format::VERSION);
+    assert_eq!(v["format"], "splinx");
+    assert_eq!(v["version"], splinx_format::VERSION);
 }
 
 #[test]
@@ -158,14 +158,14 @@ fn sniff_distinguishes_formats() {
 #[test]
 fn rejects_newer_versions_and_other_formats() {
     let mut v: Value = serde_json::from_slice(&save(&Document::new(1.0, 1.0), false)).unwrap();
-    v["version"] = json!(jonzier_format::VERSION + 1);
-    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(jonzier_format::FormatError::TooNew(_))));
-    v["version"] = json!(jonzier_format::VERSION);
+    v["version"] = json!(splinx_format::VERSION + 1);
+    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(splinx_format::FormatError::TooNew(_))));
+    v["version"] = json!(splinx_format::VERSION);
     v["format"] = json!("other");
-    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(jonzier_format::FormatError::NotJonzier(_))));
-    v["format"] = json!("jonzier");
+    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(splinx_format::FormatError::NotSplinx(_))));
+    v["format"] = json!("splinx");
     v["images"] = json!({"x": {"mime": "image/png", "data": "not base64!"}});
-    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(jonzier_format::FormatError::BadImage(_))));
+    assert!(matches!(load(&serde_json::to_vec(&v).unwrap()), Err(splinx_format::FormatError::BadImage(_))));
 }
 
 #[test]

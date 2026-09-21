@@ -1,9 +1,9 @@
 //! Targeting through the Layers panel's target circles (`layer.target`) and moving or copying
 //! appearances between objects (`appearance.transfer`).
 
-use jonzier_color::{BlendMode, Paint};
-use jonzier_doc::Node;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Paint};
+use splinx_doc::Node;
 
 use super::*;
 

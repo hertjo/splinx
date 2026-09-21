@@ -28,7 +28,7 @@ fn session() -> (Session, Arc<MemoryStore>) {
 /// The copies in the store, without their areas.
 fn copies(store: &dyn RecoveryStore) -> Vec<String> {
     let mut v: Vec<String> =
-        store.list().unwrap().iter().filter_map(|n| n.strip_suffix(".jonzier")).map(|n| n.split_once('/').unwrap().1.to_string()).collect();
+        store.list().unwrap().iter().filter_map(|n| n.strip_suffix(".splinx")).map(|n| n.split_once('/').unwrap().1.to_string()).collect();
     v.sort();
     v
 }
@@ -67,9 +67,9 @@ fn recovery_save_writes_modified_documents_once() {
     assert_eq!(r["saved"].as_array().unwrap().len(), 1, "{r}");
     let area = s.recovery.own_area().unwrap().to_string();
     assert_eq!(r["saved"][0]["file"], format!("{area}/Untitled-1-1"));
-    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.jonzier"), format!("{area}/Untitled-1-1.json")]);
-    let doc = store.read(&format!("{area}/Untitled-1-1.jonzier")).unwrap();
-    assert_eq!(jonzier_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
+    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.json"), format!("{area}/Untitled-1-1.splinx")]);
+    let doc = store.read(&format!("{area}/Untitled-1-1.splinx")).unwrap();
+    assert_eq!(splinx_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
     // Unchanged since: nothing written again.
     let again = s.execute("file.recovery.save", &json!({})).unwrap();
     assert!(again["saved"].as_array().unwrap().is_empty());
@@ -220,21 +220,21 @@ fn folder_areas_are_locked_by_running_apps() {
     let mut a = app(true);
     a.execute("file.recovery.save", &json!({})).unwrap();
     let area = a.recovery.own_area().unwrap().to_string();
-    assert!(dir.join(&area).join(".lock").is_file() && dir.join(&area).join("Untitled-1-1.jonzier").is_file());
+    assert!(dir.join(&area).join(".lock").is_file() && dir.join(&area).join("Untitled-1-1.splinx").is_file());
     // The lock file is held: another app (another handle) can't take it.
     let store = FolderStore::new(&dir);
     assert!(matches!(store.lock(&area), Ok(cmd::recovery::Lock::Busy)));
     let mut b = app(false);
     assert!(offered(&mut b).is_empty());
     assert!(b.execute("file.recovery.discard", &json!({})).unwrap()["discarded"].as_array().unwrap().is_empty());
-    assert!(dir.join(&area).join("Untitled-1-1.jonzier").is_file());
+    assert!(dir.join(&area).join("Untitled-1-1.splinx").is_file());
     // A crashes (its handle closes): B offers its copy, and restoring it tidies A's folder away.
     drop(a);
     assert_eq!(offered(&mut b), ["Untitled-1"]);
     b.execute("file.recovery.restore", &json!({})).unwrap();
     assert!(!dir.join(&area).exists(), "the crashed app's folder is removed");
     let mine = b.recovery.own_area().unwrap().to_string();
-    assert!(dir.join(&mine).join("Untitled-1-1.jonzier").is_file());
+    assert!(dir.join(&mine).join("Untitled-1-1.splinx").is_file());
     // An empty folder a crash left (no copies) is tidied by the next list.
     std::fs::create_dir_all(dir.join("123-1")).unwrap();
     std::fs::write(dir.join("123-1").join(".lock"), b"").unwrap();
@@ -252,7 +252,7 @@ fn folder_areas_are_locked_by_running_apps() {
 fn saving_reverting_or_closing_removes_the_copy() {
     let dir = std::env::temp_dir().join(format!("jz-recovery-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("doc.jonzier").to_string_lossy().to_string();
+    let path = dir.join("doc.splinx").to_string_lossy().to_string();
     // Save to a file.
     let (mut s, store) = session();
     s.execute("file.recovery.save", &json!({})).unwrap();
@@ -281,7 +281,7 @@ fn saving_reverting_or_closing_removes_the_copy() {
     assert!(copies(store.as_ref()).is_empty());
     let st = s2.doc().unwrap();
     assert!(!st.recovered && !st.is_dirty());
-    assert_eq!(st.title(), "doc.jonzier");
+    assert_eq!(st.title(), "doc.splinx");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -301,12 +301,12 @@ fn complex_documents_are_skipped_when_the_preference_says() {
     let store = Arc::new(MemoryStore::default());
     let mut s = Session::new();
     s.recovery.set_store(store.clone());
-    let mut d = jonzier_doc::Document::new(1000.0, 1000.0);
+    let mut d = splinx_doc::Document::new(1000.0, 1000.0);
     let layer = d.layers[0].id;
     for i in 0..cmd::recovery::COMPLEX_OBJECTS {
         let id = d.alloc_id();
-        let r = jonzier_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
-        let n = jonzier_doc::Node::path(id, jonzier_geom::shapes::rectangle(r), jonzier_doc::Appearance::default_art());
+        let r = splinx_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
+        let n = splinx_doc::Node::path(id, splinx_geom::shapes::rectangle(r), splinx_doc::Appearance::default_art());
         d.insert(Some(layer), i, n).unwrap();
     }
     s.add_document(d, None);
@@ -337,7 +337,7 @@ fn discard_deletes_copies_left_behind_only() {
     let r = s.execute("file.recovery.discard", &json!({})).unwrap();
     assert_eq!(r["discarded"], json!([format!("{crashed}/Untitled-1-1")]));
     let mine = s.recovery.own_area().unwrap();
-    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.jonzier"), format!("{mine}/Untitled-1-1.json")]);
+    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.json"), format!("{mine}/Untitled-1-1.splinx")]);
 }
 
 #[test]
@@ -354,8 +354,8 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
     s.execute("file.recovery.save", &json!({})).unwrap();
     let area = dir.join(s.recovery.own_area().unwrap());
-    assert!(area.join("Untitled-1-1.jonzier").is_file() && area.join("Untitled-1-1.json").is_file());
+    assert!(area.join("Untitled-1-1.splinx").is_file() && area.join("Untitled-1-1.json").is_file());
     s.execute("file.close", &json!({})).unwrap();
-    assert!(!area.join("Untitled-1-1.jonzier").exists());
+    assert!(!area.join("Untitled-1-1.splinx").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

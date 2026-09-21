@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use jonzier_color::Paint;
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::{Affine, Point, Rect, Vec2};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::{Affine, Point, Rect, Vec2};
 
 use super::edit::selected_roots;
 use super::*;
@@ -356,7 +356,7 @@ fn sample_color(s: &mut Session, p: &Value) -> Result<Value> {
             let mut stops = g.gradient.stops;
             let n = stops.len();
             stops.get_mut(i).ok_or_else(|| bad(C, format!("no stop {i} (the gradient has {n})")))?.set_color(color, None);
-            ("paint.editGradient", json!({ "stops": jonzier_tools::params::stops_json(&stops), "stroke": stroke }))
+            ("paint.editGradient", json!({ "stops": splinx_tools::params::stops_json(&stops), "stroke": stroke }))
         }
     };
     if let Some(ids) = p.get("ids") {

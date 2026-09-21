@@ -1,10 +1,10 @@
 //! Rich text editing: range edit/style commands, the Type tools through the session, area and
 //! on-path type from paths, Fit Headline, Convert To Area/Point Type.
 
-use jonzier_doc::{NodeId, NodeKind, TextKind, TextObject};
-use jonzier_geom::Point;
-use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::{Value, json};
+use splinx_doc::{NodeId, NodeKind, TextKind, TextObject};
+use splinx_geom::Point;
+use splinx_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use super::*;
 
@@ -198,8 +198,8 @@ fn ime_cancel_leaves_no_undo_step_and_keeps_the_text() {
     let id = text(&mut s, "雅楽");
     s.select_tool("type", v).unwrap();
     let t = obj(&s, id);
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
-    let (a, b) = jonzier_text::caret_position(&lay, "雅楽".len());
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
+    let (a, b) = splinx_text::caret_position(&lay, "雅楽".len());
     let p = t.xf * a.midpoint(b);
     click(&mut s, p.x - 0.1, p.y);
     assert!(s.tool_wants_text());
@@ -257,8 +257,8 @@ fn type_tool_selection_replace_and_delete() {
     s.select_tool("type", v).unwrap();
     // Click at the start of the text to edit it.
     let t = obj(&s, id);
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
-    let (a, b) = jonzier_text::caret_position(&lay, 6);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
+    let (a, b) = splinx_text::caret_position(&lay, 6);
     let p = t.xf * a.midpoint(b);
     click(&mut s, p.x + 0.1, p.y);
     assert!(s.tool_wants_text());
@@ -350,12 +350,12 @@ fn area_type_from_a_circle_keeps_glyphs_inside() {
     let mut s = session();
     let e = s.execute("shape.ellipse", &json!({"x": 100, "y": 100, "width": 240, "height": 240})).unwrap();
     let pid = e["id"].as_u64().unwrap();
-    let r = s.execute("text.createInPath", &json!({"path": pid, "mode": "area", "text": jonzier_engine_placeholder()})).unwrap();
+    let r = s.execute("text.createInPath", &json!({"path": pid, "mode": "area", "text": splinx_engine_placeholder()})).unwrap();
     let id = NodeId(r["id"].as_u64().unwrap());
     assert!(s.doc().unwrap().doc.node(NodeId(pid)).is_none(), "the path became the frame");
     let t = obj(&s, id);
     assert!(matches!(t.kind, TextKind::Area { .. }));
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
     assert!(lay.lines.len() > 5);
     let c = Point::new(220.0, 220.0);
     for g in lay.glyphs.iter().filter(|g| !g.outline.elements().is_empty()) {
@@ -368,7 +368,7 @@ fn area_type_from_a_circle_keeps_glyphs_inside() {
     assert!(s.execute("text.createInPath", &json!({"path": 9999})).is_err());
 }
 
-fn jonzier_engine_placeholder() -> String {
+fn splinx_engine_placeholder() -> String {
     "Type flows inside any closed shape, line by line, trimmed to the shape's edges at each band. ".repeat(4)
 }
 
@@ -383,7 +383,7 @@ fn type_on_path_starts_where_clicked() {
     let t = obj(&s, NodeId(r["id"].as_u64().unwrap()));
     let TextKind::OnPath { start, .. } = t.kind else { panic!() };
     assert!((start - 0.25).abs() < 0.01, "{start}");
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
     let g0 = &lay.glyphs[0];
     assert!((g0.origin.y - 300.0).abs() < 1e-6 && (g0.origin.x - 200.0).abs() < 1.0, "{:?}", g0.origin);
 }
@@ -418,7 +418,7 @@ fn fit_headline_fills_the_frame_width() {
     let r = s.execute("type.fitHeadline", &json!({"ids": [id.0]})).unwrap();
     assert!(r["tracking"][0].as_f64().unwrap() > 100.0, "{r}");
     let t = obj(&s, id);
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
     let l0 = &lay.lines[0];
     assert_eq!(&t.plain_text()[l0.start..l0.end], "Headline", "still one line");
     assert!((l0.x1 - l0.x0 - 400.0).abs() < 1.0, "{}", l0.x1 - l0.x0);
@@ -429,7 +429,7 @@ fn fit_headline_fills_the_frame_width() {
 }
 
 fn first_glyph_doc_pos(t: &TextObject) -> Point {
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), t);
     t.xf * lay.glyphs[0].origin
 }
 
@@ -455,7 +455,7 @@ fn convert_area_point_keeps_text_in_place_for_every_alignment() {
         let t = obj(&s, id);
         let back = first_glyph_doc_pos(&t);
         assert!((back - before).hypot() < 0.01, "{j} (area again): {before:?} → {back:?}");
-        let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+        let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
         assert!(!lay.overflow);
     }
 }

@@ -1,8 +1,8 @@
 //! Tests for the cutting commands: Mirror & Cut, Line Cut and Rectangle Cut.
 
-use jonzier_doc::NodeKind;
-use jonzier_geom::{FillRule, PathData, Rect};
 use serde_json::{Value, json};
+use splinx_doc::NodeKind;
+use splinx_geom::{FillRule, PathData, Rect};
 
 use super::*;
 
@@ -46,7 +46,7 @@ fn geometry(s: &Session, id: NodeId) -> (PathData, FillRule) {
 
 fn area(s: &Session, id: NodeId) -> f64 {
     let (p, r) = geometry(s, id);
-    jonzier_pathops::area(&p, r)
+    splinx_pathops::area(&p, r)
 }
 
 fn bounds(s: &Session, id: NodeId) -> Rect {
@@ -210,7 +210,7 @@ fn cut_commands_need_paths() {
 }
 
 mod tools {
-    use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
+    use splinx_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
     use super::*;
     use crate::tooling::ViewInfo;

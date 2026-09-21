@@ -1,8 +1,8 @@
 //! Panel-support commands (`cmd/{panelcmds,gradient,appearance,stroke,swatch,style}.rs`).
 
-use jonzier_color::{GradientKind, Paint};
-use jonzier_doc::{AppearanceItem, NodeKind};
 use serde_json::json;
+use splinx_color::{GradientKind, Paint};
+use splinx_doc::{AppearanceItem, NodeKind};
 
 use super::*;
 
@@ -17,7 +17,7 @@ fn rect(s: &mut Session) -> NodeId {
     NodeId(r["id"].as_u64().unwrap())
 }
 
-fn node(s: &Session, id: NodeId) -> jonzier_doc::Node {
+fn node(s: &Session, id: NodeId) -> splinx_doc::Node {
     s.doc().unwrap().doc.node(id).unwrap().clone()
 }
 
@@ -158,9 +158,9 @@ fn stroke_advanced_scale_swap_flip() {
     let n = node(&s, id);
     let st = n.appearance.stroke().unwrap();
     assert_eq!(st.start_arrow, None);
-    assert_eq!(st.end_arrow, Some(jonzier_doc::Arrowhead::Triangle));
+    assert_eq!(st.end_arrow, Some(splinx_doc::Arrowhead::Triangle));
     assert_eq!(st.arrow_scale, (200.0, 50.0));
-    assert_eq!(st.profile.as_ref().unwrap().points, jonzier_doc::WidthProfile::taper_start().points);
+    assert_eq!(st.profile.as_ref().unwrap().points, splinx_doc::WidthProfile::taper_start().points);
     assert!(s.execute("stroke.setAdvanced", &json!({})).is_err());
     assert!(s.execute("stroke.setAdvanced", &json!({"flipProfile": "sideways"})).is_err());
 }

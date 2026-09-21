@@ -2,9 +2,9 @@
 //! unpainted, paint given to it later shows (its fill behind the clipped art, its stroke over it
 //! and unclipped) on the canvas, in SVG and in PDF, and Release and Ungroup keep it.
 
-use jonzier_geom::Affine;
-use jonzier_render::{RenderOptions, Renderer};
 use serde_json::json;
+use splinx_geom::Affine;
+use splinx_render::{RenderOptions, Renderer};
 
 use super::*;
 
@@ -56,11 +56,11 @@ fn a_clipping_paths_fill_and_stroke_show_in_render_svg_and_pdf() {
     let b = doc.node(group).unwrap().visual_bounds().unwrap();
     assert!((b.x0 - 45.0).abs() < 1e-6 && (b.x1 - 155.0).abs() < 1e-6, "{b:?}");
     // SVG: the fill inside the clip, the stroke after it, one element keeping the clipping path's id.
-    let svg = jonzier_svg::export(&doc, &Default::default());
-    assert_painted(&jonzier_svg::import(&svg).unwrap(), "SVG");
+    let svg = splinx_svg::export(&doc, &Default::default());
+    assert_painted(&splinx_svg::import(&svg).unwrap(), "SVG");
     // PDF.
-    let pdf = jonzier_pdf::export(&doc, &Default::default()).unwrap();
-    assert_painted(&jonzier_pdf::import(&pdf).unwrap(), "PDF");
+    let pdf = splinx_pdf::export(&doc, &Default::default()).unwrap();
+    assert_painted(&splinx_pdf::import(&pdf).unwrap(), "PDF");
     // Unpainted clipping paths write nothing extra.
     let mut bare = s;
     bare.execute("paint.setFill", &json!({"none": true, "ids": [clip.0]})).unwrap();
@@ -68,7 +68,7 @@ fn a_clipping_paths_fill_and_stroke_show_in_render_svg_and_pdf() {
     let doc = bare.doc().unwrap().doc.clone();
     assert_eq!(rgb(&doc, 120), [255, 255, 255]);
     assert_eq!(rgb(&doc, 45), [255, 255, 255]);
-    let svg = jonzier_svg::export(&doc, &Default::default());
+    let svg = splinx_svg::export(&doc, &Default::default());
     assert_eq!(svg.matches("<path").count(), 2, "the clip region and the red art: {svg}");
 }
 
@@ -79,7 +79,7 @@ fn release_and_ungroup_keep_the_clipping_paths_paint() {
         s.execute("select.set", &json!({"ids": [group.0]})).unwrap();
         s.execute(cmd, &json!({})).unwrap();
         let n = s.doc().unwrap().doc.node(clip).unwrap().clone();
-        assert_eq!(n.appearance.fill_paint(), jonzier_color::Paint::solid(jonzier_color::Color::from_hex("#0000ff").unwrap()), "{cmd}");
+        assert_eq!(n.appearance.fill_paint(), splinx_color::Paint::solid(splinx_color::Color::from_hex("#0000ff").unwrap()), "{cmd}");
         assert_eq!(n.appearance.stroke().map(|st| st.width), Some(10.0), "{cmd}");
     }
 }

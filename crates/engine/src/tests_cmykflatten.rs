@@ -1,10 +1,10 @@
 //! Flatten Transparency in CMYK documents composites inks, as the canvas shows them (M3.90).
 
-use jonzier_color::{BlendMode, Color};
-use jonzier_doc::{AppearanceItem, Node, NodeKind};
-use jonzier_geom::{Point, Rect, Shape};
-use jonzier_render::Renderer;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Color};
+use splinx_doc::{AppearanceItem, Node, NodeKind};
+use splinx_geom::{Point, Rect, Shape};
+use splinx_render::Renderer;
 
 use super::*;
 
@@ -37,7 +37,7 @@ fn region_color(s: &Session, group: u64, p: Point) -> Color {
     f.paint.color().unwrap()
 }
 
-fn picture(s: &Session) -> jonzier_render::Rendered {
+fn picture(s: &Session) -> splinx_render::Rendered {
     Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 200.0, 200.0), 1.0, true)
 }
 

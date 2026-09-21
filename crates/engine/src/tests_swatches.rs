@@ -2,8 +2,8 @@
 //! Info), naming and kinds, Swatch Options edits reaching linked art, deleting, new swatches in
 //! groups and colour groups made from artwork.
 
-use jonzier_color::{Color, Paint};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
 
 use super::*;
 
@@ -21,7 +21,7 @@ fn rect(s: &mut Session) -> NodeId {
     NodeId(run(s, "shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10}))["id"].as_u64().unwrap())
 }
 
-fn doc(s: &Session) -> &jonzier_doc::Document {
+fn doc(s: &Session) -> &splinx_doc::Document {
     &s.doc().unwrap().doc
 }
 
@@ -57,7 +57,7 @@ fn grouped_spot_swatches_print_on_their_own_plate() {
     assert!(plates["plates"].as_array().unwrap().iter().any(|p| p["name"] == "Signal Orange" && p["spot"] == true), "{plates}");
     let a = rect(&mut s);
     run(&mut s, "paint.setFill", json!({"ids": [a.0], "swatch": "Signal Orange"}));
-    let bytes = jonzier_pdf::export(doc(&s), &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() }).unwrap();
+    let bytes = splinx_pdf::export(doc(&s), &splinx_pdf::PdfOptions { created: Some(0), ..splinx_pdf::PdfOptions::uncompressed() }).unwrap();
     let pdf = String::from_utf8_lossy(&bytes);
     assert!(pdf.contains("/Separation") && pdf.contains("Signal#20Orange"), "a grouped spot swatch is a Separation");
     let info = run(&mut s, "document.info", json!({}));
@@ -148,7 +148,7 @@ fn editing_a_global_swatch_recolours_linked_art_in_one_step() {
     assert_eq!(fill_of(&s, a), linked("#ff0000", "Brand"));
     assert_eq!(fill_of(&s, b), Paint::solid(Color::from_hex("#2a6fb0").unwrap()), "unlinked art keeps its colour");
     let text_fill = |s: &Session| match &doc(s).node(t).unwrap().kind {
-        jonzier_doc::NodeKind::Text(tx) => tx.runs[0].style.fill.clone(),
+        splinx_doc::NodeKind::Text(tx) => tx.runs[0].style.fill.clone(),
         _ => panic!("type"),
     };
     assert_eq!(text_fill(&s), linked("#ff0000", "Brand"), "text runs follow the swatch");

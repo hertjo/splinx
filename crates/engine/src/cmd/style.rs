@@ -15,10 +15,10 @@
 
 use std::collections::HashMap;
 
-use jonzier_color::Paint;
-use jonzier_doc::{Appearance, DEFAULT_GRAPHIC_STYLE, Document, GraphicStyle, Node, NodeId, NodeKind};
-use jonzier_geom::Rect;
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::{Appearance, DEFAULT_GRAPHIC_STYLE, Document, GraphicStyle, Node, NodeId, NodeKind};
+use splinx_geom::Rect;
 
 use super::*;
 use crate::EngineError;

@@ -2,11 +2,11 @@
 //! outline, freeform gradients as images of their colour field clipped to what they paint, and
 //! both read back looking like the canvas (within 2% at 150 ppi), with nothing to report.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{AppearanceItem, Document, Node};
-use jonzier_geom::Rect;
-use jonzier_render::{Rendered, Renderer};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{AppearanceItem, Document, Node};
+use splinx_geom::Rect;
+use splinx_render::{Rendered, Renderer};
 
 use super::*;
 
@@ -49,7 +49,7 @@ fn assert_faithful(what: &str, s: &Session, image: bool, rough: &Document) {
     assert!(r.warnings.is_empty(), "{what}: {:?}", r.warnings);
     assert_eq!(String::from_utf8_lossy(&r.bytes).contains("/Subtype/Image"), image, "{what}: image XObject");
     let canvas = render(d);
-    let diff = mean_diff(&canvas, &render(&jonzier_pdf::import(&r.bytes).unwrap()));
+    let diff = mean_diff(&canvas, &render(&splinx_pdf::import(&r.bytes).unwrap()));
     let before = mean_diff(&canvas, &render(rough));
     assert!(diff < 0.02 && diff < before / 4.0, "{what}: read back {:.2}% off (the old way {:.2}%)", diff * 100.0, before * 100.0);
 }

@@ -3,13 +3,13 @@
 
 use std::sync::Mutex;
 
-use jonzier_color::cms::{self, Intent, Lab, delta_e2000};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ColorMode, Document};
-use jonzier_geom::Affine;
-use jonzier_render::proof::{ProofSetup, ProofTarget};
-use jonzier_render::{RenderOptions, Renderer};
 use serde_json::{Value, json};
+use splinx_color::cms::{self, Intent, Lab, delta_e2000};
+use splinx_color::{Color, Paint};
+use splinx_doc::{ColorMode, Document};
+use splinx_geom::Affine;
+use splinx_render::proof::{ProofSetup, ProofTarget};
+use splinx_render::{RenderOptions, Renderer};
 
 use super::*;
 
@@ -40,7 +40,7 @@ fn lab_of_rgb(rgb: [f32; 3]) -> Lab {
     cms::lab::srgb_to_lab(rgb)
 }
 
-fn render(doc: &Document, opts: RenderOptions) -> jonzier_render::Rendered {
+fn render(doc: &Document, opts: RenderOptions) -> splinx_render::Rendered {
     let mut r = Renderer::new();
     r.threads = 0;
     r.render(doc, 100, 100, Affine::IDENTITY, &RenderOptions { background: Some([255, 255, 255, 255]), ..opts })
@@ -261,11 +261,11 @@ fn spot_colours_get_their_own_plate() {
     assert_eq!(vis, [false, false, false, false, true]);
     let r = s.execute("view.separationsPreview", &json!({"toggle": "Cyan"})).unwrap();
     assert_eq!(r["plates"][0]["visible"], true);
-    assert_eq!(jonzier_render::proof::active_proof().unwrap().separations.unwrap().len(), 2);
-    assert!(jonzier_render::proof::overprint_preview_on(), "separations imply overprint preview");
+    assert_eq!(splinx_render::proof::active_proof().unwrap().separations.unwrap().len(), 2);
+    assert!(splinx_render::proof::overprint_preview_on(), "separations imply overprint preview");
     assert!(s.execute("view.separationsPreview", &json!({"only": "Mauve"})).is_err());
     s.execute("view.separationsPreview", &json!({"on": false})).unwrap();
-    assert!(jonzier_render::proof::active_proof().is_none_or(|p| p.separations.is_none()));
+    assert!(splinx_render::proof::active_proof().is_none_or(|p| p.separations.is_none()));
 }
 
 #[test]
@@ -299,7 +299,7 @@ fn view_toggles_redraw_without_dirtying() {
     assert!(!s.doc().unwrap().is_dirty(), "not marked modified");
     let r = s.execute("view.proofSetup", &json!({"target": "deuteranopia", "intent": "perceptual"})).unwrap();
     assert_eq!(r["target"], "deuteranopia");
-    assert_eq!(jonzier_render::proof::active_proof().unwrap().target, ProofTarget::Deuteranopia);
+    assert_eq!(splinx_render::proof::active_proof().unwrap().target, ProofTarget::Deuteranopia);
     assert!(s.execute("view.proofSetup", &json!({"target": "cmyk:Nope"})).is_err());
     assert!(s.execute("view.proofSetup", &json!({"target": format!("cmyk:{}", cms::WIDE_GAMUT_RGB)})).is_err(), "an RGB profile");
     s.execute("view.proofSetup", &json!({"target": format!("cmyk:{}", cms::DEVICE_CMYK)})).unwrap();
@@ -318,7 +318,7 @@ fn has_cmyk_op(pdf: &str) -> bool {
 }
 
 fn pdf_text(doc: &Document) -> String {
-    let bytes = jonzier_pdf::export(doc, &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() }).unwrap();
+    let bytes = splinx_pdf::export(doc, &splinx_pdf::PdfOptions { created: Some(0), ..splinx_pdf::PdfOptions::uncompressed() }).unwrap();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 

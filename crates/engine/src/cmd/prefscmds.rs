@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::*;
 use crate::Prefs;
 use crate::units::Measure;
-use jonzier_doc::Unit;
+use splinx_doc::Unit;
 
 /// What kind of value a preference holds.
 #[derive(Clone, Copy, Debug)]
@@ -348,7 +348,7 @@ fn validate_group(key: &str, current: &Value, v: &Value) -> std::result::Result<
             if let (Some(o), Some(p)) = (merged.as_object_mut(), v.as_object()) {
                 o.extend(p.clone());
             }
-            serde_json::from_value::<jonzier_tools::distort::perspective::widget::WidgetOptions>(merged).map(|o| json!(o)).map_err(|e| e.to_string())
+            serde_json::from_value::<splinx_tools::distort::perspective::widget::WidgetOptions>(merged).map(|o| json!(o)).map_err(|e| e.to_string())
         }
         _ => Err(format!("unknown preference `{key}`")),
     }
@@ -451,7 +451,7 @@ impl Session {
         let history_changed = p.history_states != self.prefs.history_states;
         let tile_edge_changed = p.pattern_tile_edge_color != self.prefs.pattern_tile_edge_color;
         self.prefs = p;
-        jonzier_render::set_default_threads(u16::try_from(self.prefs.render_threads).ok());
+        splinx_render::set_default_threads(u16::try_from(self.prefs.render_threads).ok());
         for st in &mut self.docs {
             if history_changed {
                 st.history.limit = self.prefs.history_states as usize;

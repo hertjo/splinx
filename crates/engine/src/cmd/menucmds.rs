@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::marks::{MarkStyle, TrimMarks};
-use jonzier_doc::{Appearance, ImageObject, LiveShape, Node, NodeId, NodeKind, RasterColorModel, RasterEffectsSettings};
-use jonzier_geom::{Affine, Anchor, PathData, Point, Rect, Vec2};
-use jonzier_render::AntiAlias;
-use jonzier_render::encode::{RasterExportOptions, RasterFormat};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::marks::{MarkStyle, TrimMarks};
+use splinx_doc::{Appearance, ImageObject, LiveShape, Node, NodeId, NodeKind, RasterColorModel, RasterEffectsSettings};
+use splinx_geom::{Affine, Anchor, PathData, Point, Rect, Vec2};
+use splinx_render::AntiAlias;
+use splinx_render::encode::{RasterExportOptions, RasterFormat};
 
 use super::edit::{duplicate_in, selected_roots};
 use super::*;
@@ -301,7 +301,7 @@ fn transform_each(s: &mut Session, p: &Value) -> Result<Value> {
                 k_mv = mv * (rng.next() * 2.0 - 1.0);
                 k_rot = rot * (rng.next() * 2.0 - 1.0);
             }
-            let o = jonzier_geom::reference_point(b, refi);
+            let o = splinx_geom::reference_point(b, refi);
             let refl = Affine::scale_non_uniform(if ry { -1.0 } else { 1.0 }, if rx { -1.0 } else { 1.0 });
             let m = Affine::translate((k_mh, k_mv))
                 * about(o, Affine::rotate(-k_rot.to_radians()) * refl * Affine::scale_non_uniform(k_sh / 100.0, k_sv / 100.0));
@@ -319,9 +319,9 @@ fn transform_each(s: &mut Session, p: &Value) -> Result<Value> {
 pub(crate) const MAX_PIXELS: f64 = 64.0e6;
 
 /// A copy of `doc` whose only content is `nodes` (paint order), for offscreen rendering.
-pub(crate) fn isolated_doc(doc: &jonzier_doc::Document, nodes: Vec<Node>) -> jonzier_doc::Document {
+pub(crate) fn isolated_doc(doc: &splinx_doc::Document, nodes: Vec<Node>) -> splinx_doc::Document {
     let mut tmp = doc.clone();
-    let mut layer = Node::layer(NodeId(u64::MAX), "raster", jonzier_doc::LayerColor::Preset(0));
+    let mut layer = Node::layer(NodeId(u64::MAX), "raster", splinx_doc::LayerColor::Preset(0));
     if let Some(ch) = layer.children_mut() {
         *ch = nodes.into_iter().map(Arc::new).collect();
     }
@@ -329,7 +329,7 @@ pub(crate) fn isolated_doc(doc: &jonzier_doc::Document, nodes: Vec<Node>) -> jon
     tmp
 }
 
-pub(crate) fn unique_key(d: &jonzier_doc::Document, stem: &str) -> String {
+pub(crate) fn unique_key(d: &splinx_doc::Document, stem: &str) -> String {
     let mut i = d.images.len() + 1;
     loop {
         let k = format!("{stem}-{i}");
@@ -342,16 +342,16 @@ pub(crate) fn unique_key(d: &jonzier_doc::Document, stem: &str) -> String {
 
 /// `doc` rendered over `region` with `opts` as a PNG in colour model `color`.
 fn render_png(
-    doc: &jonzier_doc::Document,
+    doc: &splinx_doc::Document,
     region: Rect,
     scale: f64,
-    opts: &jonzier_render::RenderOptions,
+    opts: &splinx_render::RenderOptions,
     color: RasterColorModel,
 ) -> Result<(Vec<u8>, u32, u32)> {
     if region.width() * region.height() * scale * scale > MAX_PIXELS || region.width() * scale > 65535.0 || region.height() * scale > 65535.0 {
         return Err(EngineError::Other("image would be too large; lower the resolution".into()));
     }
-    let mut r = jonzier_render::Renderer::new();
+    let mut r = splinx_render::Renderer::new();
     let mut img = r.render_region_with(doc, region, scale, opts);
     RasterEffectsSettings { color_model: color, ..Default::default() }.finish_pixels(&mut img.pixels);
     Ok((img.to_png().map_err(EngineError::Other)?, img.width, img.height))
@@ -367,7 +367,7 @@ fn rasterize(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // The document's raster effects settings, changed by the params.
     let mut look = st.doc.raster_effects.clone();
-    let mut background = (look.background == jonzier_doc::Background::White).then_some([255; 3]);
+    let mut background = (look.background == splinx_doc::Background::White).then_some([255; 3]);
     let mut anti_alias = if look.anti_alias { AntiAlias::Art } else { AntiAlias::None };
     for (k, v) in p.as_object().into_iter().flatten().filter(|(_, v)| !v.is_null()) {
         match k.as_str() {
@@ -407,7 +407,7 @@ fn rasterize(s: &mut Session, p: &Value) -> Result<Value> {
     // Create Clipping Mask: the image is clipped to the art's outline.
     let clip = look
         .clipping_mask
-        .then(|| jonzier_render::effects::clip_outline(&Node::group(NodeId(u64::MAX), nodes.iter().cloned().map(Arc::new).collect())))
+        .then(|| splinx_render::effects::clip_outline(&Node::group(NodeId(u64::MAX), nodes.iter().cloned().map(Arc::new).collect())))
         .flatten()
         .map(|(bp, rule)| (PathData::from_bezpath(&bp), rule));
     let tmp = isolated_doc(&st.doc, nodes);
@@ -416,7 +416,7 @@ fn rasterize(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.edit("Rasterize", |d, sel| {
         let (par, idx, _) = d.position(top).ok_or(EngineError::NoNode(top))?;
         let key = unique_key(d, "raster");
-        d.images.insert(key.clone(), jonzier_doc::ImageBlob::new("image/png", png));
+        d.images.insert(key.clone(), splinx_doc::ImageBlob::new("image/png", png));
         let id = d.alloc_id();
         let xf = Affine::translate(region.origin().to_vec2()) * Affine::scale(1.0 / scale);
         let mut node = Node::new(id, NodeKind::Image(ImageObject { key, width: w, height: h, xf, link: None, placement: Default::default() }));
@@ -457,11 +457,11 @@ fn object_mosaic(s: &mut Session, p: &Value) -> Result<Value> {
     let node = st.doc.node(id).cloned().ok_or(EngineError::NoNode(id))?;
     let NodeKind::Image(im) = &node.kind else { return Err(bad(C, "select an image")) };
     let blob = st.doc.images.get(&im.key).filter(|b| !b.bytes.is_empty()).ok_or_else(|| bad(C, "the image has no embedded pixels"))?;
-    let raster = jonzier_trace::Raster::decode(&blob.bytes).map_err(|e| bad(C, e.to_string()))?;
+    let raster = splinx_trace::Raster::decode(&blob.bytes).map_err(|e| bad(C, e.to_string()))?;
     let cols = p.get("columns").and_then(Value::as_u64).unwrap_or(10).clamp(1, 1000) as u32;
     let rows = p.get("rows").and_then(Value::as_u64).unwrap_or(10).clamp(1, 1000) as u32;
     let gray = bool_or(p, "gray", false);
-    let colors = jonzier_trace::mosaic(&raster, cols, rows);
+    let colors = splinx_trace::mosaic(&raster, cols, rows);
     // Tiles in image space, placed by the image transform (scaled to a new size if asked).
     let b = node.geometric_bounds().ok_or_else(|| bad(C, "image has no bounds"))?;
     let (nw, nh) = (f64_or(p, "width", b.width()).max(0.1), f64_or(p, "height", b.height()).max(0.1));
@@ -516,7 +516,7 @@ fn object_mosaic(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn polygon_path(pts: &[Point]) -> PathData {
-    PathData::single(jonzier_geom::SubPath::new(pts.iter().map(|p| Anchor::corner(*p)).collect(), true))
+    PathData::single(splinx_geom::SubPath::new(pts.iter().map(|p| Anchor::corner(*p)).collect(), true))
 }
 
 fn crop_image(s: &mut Session, p: &Value) -> Result<Value> {
@@ -568,7 +568,7 @@ fn crop_image(s: &mut Session, p: &Value) -> Result<Value> {
     let (png, w, h) = render_png(&tmp, region, scale, &RasterExportOptions::default().render_options(RasterFormat::Png), RasterColorModel::Document)?;
     s.edit("Crop Image", |d, _| {
         let key = unique_key(d, "crop");
-        d.images.insert(key.clone(), jonzier_doc::ImageBlob::new("image/png", png));
+        d.images.insert(key.clone(), splinx_doc::ImageBlob::new("image/png", png));
         if let Some(n) = d.node_mut(id) {
             n.kind = NodeKind::Image(ImageObject {
                 key,
@@ -717,7 +717,7 @@ fn convert_to_artboards(s: &mut Session, _: &Value) -> Result<Value> {
                 continue;
             }
             let aid = d.next_artboard_id();
-            d.artboards.push(jonzier_doc::Artboard {
+            d.artboards.push(splinx_doc::Artboard {
                 id: aid,
                 name: format!("Artboard {aid}"),
                 rect: b,

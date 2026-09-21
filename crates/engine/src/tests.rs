@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use jonzier_tools::{PointerEvent, PointerKind, ToolKey};
+use splinx_tools::{PointerEvent, PointerKind, ToolKey};
 
 fn session() -> Session {
     let mut s = Session::new();
@@ -125,7 +125,7 @@ fn fill_and_stroke_commands() {
     assert_eq!(n.appearance.fill_paint().color().unwrap().to_hex(), "#ff0000");
     let st = n.appearance.stroke().unwrap();
     assert_eq!(st.width, 4.0);
-    assert_eq!(st.cap, jonzier_doc::LineCap::Round);
+    assert_eq!(st.cap, splinx_doc::LineCap::Round);
     assert_eq!(st.dash.as_ref().unwrap().pattern, vec![3.0, 2.0]);
     s.execute("paint.swap", &json!({})).unwrap();
     assert_eq!(s.doc().unwrap().doc.node(a).unwrap().appearance.stroke_paint().color().unwrap().to_hex(), "#ff0000");
@@ -290,14 +290,14 @@ fn direct_selection_moves_one_anchor() {
     s.pointer(&PointerEvent::new(PointerKind::Drag, 90.0, 90.0), v).unwrap();
     s.pointer(&PointerEvent::new(PointerKind::Up, 90.0, 90.0), v).unwrap();
     let p = s.doc().unwrap().doc.node(a).unwrap().path_data().unwrap().clone();
-    assert_eq!(p.subpaths[0].anchors[0].p, jonzier_geom::Point::new(90.0, 90.0));
-    assert_eq!(p.subpaths[0].anchors[1].p, jonzier_geom::Point::new(200.0, 100.0));
+    assert_eq!(p.subpaths[0].anchors[0].p, splinx_geom::Point::new(90.0, 90.0));
+    assert_eq!(p.subpaths[0].anchors[1].p, splinx_geom::Point::new(200.0, 100.0));
 }
 
 #[test]
 fn text_create_has_bounds() {
     let mut s = session();
-    let r = s.execute("text.create", &json!({"x": 10, "y": 50, "text": "Hello Jonziér", "size": 24})).unwrap();
+    let r = s.execute("text.create", &json!({"x": 10, "y": 50, "text": "Hello Splinx", "size": 24})).unwrap();
     let n = s.doc().unwrap().doc.node(NodeId(r["id"].as_u64().unwrap())).unwrap().clone();
     let b = n.geometric_bounds().unwrap();
     assert!(b.width() > 100.0, "{b:?}");
@@ -451,8 +451,8 @@ fn graph_tool_drag_creates_a_graph_and_asks_for_data() {
     let st = s.doc().unwrap();
     assert_eq!(st.history.undo.len(), undo_before + 1);
     let g = st.doc.node(st.selection.objects[0]).unwrap();
-    assert_eq!(g.graph.as_ref().unwrap().kind, jonzier_doc::GraphKind::Pie);
-    assert_eq!(g.graph.as_ref().unwrap().rect, jonzier_geom::Rect::new(100.0, 100.0, 300.0, 250.0));
+    assert_eq!(g.graph.as_ref().unwrap().kind, splinx_doc::GraphKind::Pie);
+    assert_eq!(g.graph.as_ref().unwrap().rect, splinx_geom::Rect::new(100.0, 100.0, 300.0, 250.0));
 }
 
 #[test]
@@ -493,12 +493,12 @@ fn object_mosaic_tiles_follow_the_image_colours() {
     let st = s.doc().unwrap();
     let g = st.doc.node(NodeId(r["id"].as_u64().unwrap())).unwrap();
     let tiles = g.children().unwrap();
-    let fill = |n: &jonzier_doc::Node| n.appearance.fill_paint();
-    assert_eq!(fill(&tiles[0]), jonzier_color::Paint::solid(jonzier_color::Color::rgb(1.0, 0.0, 0.0)));
-    assert_eq!(fill(&tiles[1]), jonzier_color::Paint::solid(jonzier_color::Color::rgb(0.0, 0.0, 1.0)));
+    let fill = |n: &splinx_doc::Node| n.appearance.fill_paint();
+    assert_eq!(fill(&tiles[0]), splinx_color::Paint::solid(splinx_color::Color::rgb(1.0, 0.0, 0.0)));
+    assert_eq!(fill(&tiles[1]), splinx_color::Paint::solid(splinx_color::Color::rgb(0.0, 0.0, 1.0)));
     // 4 pt spacing: each 50 pt tile shrinks to 46 pt; the image is gone.
     assert!((tiles[0].geometric_bounds().unwrap().width() - 46.0).abs() < 1e-6);
-    assert!(!st.doc.layers[0].children().unwrap().iter().any(|n| matches!(n.kind, jonzier_doc::NodeKind::Image(_))));
+    assert!(!st.doc.layers[0].children().unwrap().iter().any(|n| matches!(n.kind, splinx_doc::NodeKind::Image(_))));
 }
 
 #[test]
@@ -546,7 +546,7 @@ fn shaper_turns_rough_strokes_into_live_shapes_and_scribbles_delete() {
     stroke(&mut s, &rect);
     let id = s.doc().unwrap().selection.objects[0];
     let n = s.doc().unwrap().doc.node(id).unwrap().clone();
-    assert!(matches!(n.kind, jonzier_doc::NodeKind::Path { live: Some(jonzier_doc::LiveShape::Rectangle { .. }), .. }), "{:?}", n.kind_label());
+    assert!(matches!(n.kind, splinx_doc::NodeKind::Path { live: Some(splinx_doc::LiveShape::Rectangle { .. }), .. }), "{:?}", n.kind_label());
     // A zig-zag over it deletes it.
     let zig: Vec<(f64, f64)> = (0..30).map(|i| (150.0 + (i % 2) as f64 * 80.0, 120.0 + i as f64 * 2.0)).collect();
     stroke(&mut s, &zig);

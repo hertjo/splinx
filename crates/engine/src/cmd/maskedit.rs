@@ -9,8 +9,8 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::{Document, MaskEdit, Node, NodeId, NodeKind, Selection};
 use serde_json::{Value, json};
+use splinx_doc::{Document, MaskEdit, Node, NodeId, NodeKind, Selection};
 
 use super::*;
 
@@ -249,7 +249,7 @@ mod tests {
         // Rendered: the object shows through the moved mask; the mask art itself isn't painted
         // (the ellipse pokes out of the object at x = 210).
         let doc = s.doc().unwrap().doc.clone();
-        let img = jonzier_render::Renderer::new().render(&doc, 300, 300, jonzier_geom::Affine::IDENTITY, &Default::default());
+        let img = splinx_render::Renderer::new().render(&doc, 300, 300, splinx_geom::Affine::IDENTITY, &Default::default());
         assert!(img.pixel(100, 100)[3] > 200);
         assert_eq!(img.pixel(25, 100)[3], 0);
         assert_eq!(img.pixel(212, 170)[3], 0);

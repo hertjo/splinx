@@ -6,15 +6,15 @@
 //! of every kind with random contents) opened, placed or pasted, nor EPS and PostScript files
 //! (damaged ones, hostile programs) read by the PostScript interpreter.
 //!
-//! `PROPTEST_CASES=20000 cargo test -p jonzier-engine --test import_fuzz` runs a deeper search.
+//! `PROPTEST_CASES=20000 cargo test -p splinx-engine --test import_fuzz` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_doc::Document;
-use jonzier_testkit::catch_quiet;
-use jonzier_testkit::fixtures::rich_session;
 use proptest::prelude::*;
 use serde_json::{Value, json};
+use splinx_doc::Document;
+use splinx_testkit::catch_quiet;
+use splinx_testkit::fixtures::rich_session;
 
 /// 64 cases each, unless `PROPTEST_CASES` asks for more.
 fn config() -> ProptestConfig {
@@ -29,16 +29,16 @@ fn config() -> ProptestConfig {
 fn survive(what: &str, import: impl FnOnce() -> Option<Document>) -> Result<(), TestCaseError> {
     let r = catch_quiet(|| {
         if let Some(d) = import() {
-            let mut r = jonzier_render::Renderer::new();
+            let mut r = splinx_render::Renderer::new();
             if let Some(ab) = d.artboards.first() {
                 let scale = (256.0 / ab.rect.width().max(ab.rect.height()).max(1.0)).min(1.0);
-                if jonzier_render::raster_size(ab.rect, scale).is_ok() {
+                if splinx_render::raster_size(ab.rect, scale).is_ok() {
                     let _ = r.render_region(&d, ab.rect, scale, true).to_png();
                 }
             }
-            let _ = jonzier_svg::export(&d, &jonzier_svg::ExportOptions::default());
-            let _ = jonzier_engine::export_pdf(&d, &jonzier_pdf::PdfOptions::default());
-            let _ = jonzier_format::save_file(&d);
+            let _ = splinx_svg::export(&d, &splinx_svg::ExportOptions::default());
+            let _ = splinx_engine::export_pdf(&d, &splinx_pdf::PdfOptions::default());
+            let _ = splinx_format::save_file(&d);
         }
     });
     r.map_err(|msg| TestCaseError::fail(format!("{what}: panicked: {msg}")))
@@ -49,11 +49,11 @@ fn rich_doc() -> Document {
 }
 
 fn rich_svg() -> String {
-    jonzier_svg::export(&rich_doc(), &jonzier_svg::ExportOptions::default())
+    splinx_svg::export(&rich_doc(), &splinx_svg::ExportOptions::default())
 }
 
 fn rich_pdf() -> Vec<u8> {
-    jonzier_engine::export_pdf(&rich_doc(), &jonzier_pdf::PdfOptions::uncompressed()).unwrap()
+    splinx_engine::export_pdf(&rich_doc(), &splinx_pdf::PdfOptions::uncompressed()).unwrap()
 }
 
 /// Numbers that tend to break arithmetic: zero, negatives, huge, tiny, exponents, junk.
@@ -118,7 +118,7 @@ fn arb_svg_attr() -> impl Strategy<Value = String> {
         "stroke",
         "stop-color",
         "mask-type",
-        "data-jonzier-mask",
+        "data-splinx-mask",
         "href",
         "baseline-shift",
         "word-spacing",
@@ -248,7 +248,7 @@ proptest! {
 
     #[test]
     fn svg_garbage_never_panics(s in ".{0,300}") {
-        survive("svg garbage", || jonzier_svg::import(&s).ok())?;
+        survive("svg garbage", || splinx_svg::import(&s).ok())?;
     }
 
     #[test]
@@ -257,7 +257,7 @@ proptest! {
         body in prop::collection::vec(arb_svg_element(2), 0..6),
     ) {
         let svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"{}>{}</svg>", root.concat(), body.concat());
-        survive(&svg, || jonzier_svg::import(&svg).ok())?;
+        survive(&svg, || splinx_svg::import(&svg).ok())?;
     }
 
     #[test]
@@ -270,7 +270,7 @@ proptest! {
             "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>{sheet}</style><g class=\"a b\"><text id=\"t\" class=\"a\" x=\"1 2 3\" y=\"9\" rotate=\"5\" style=\"{decls}\">ab<tspan dy=\"3\">c</tspan></text></g>{}</svg>",
             body.concat()
         );
-        survive(&svg, || jonzier_svg::import(&svg).ok())?;
+        survive(&svg, || splinx_svg::import(&svg).ok())?;
     }
 
     #[test]
@@ -279,7 +279,7 @@ proptest! {
         edits in prop::collection::vec((0usize..20_000, prop::sample::select(vec!['<', '>', '"', '/', '-', '9', 'e', '.', ' ', '#', '%', '&', ';', 'x'])), 0..10),
     ) {
         let svg = mutate_text(&rich_svg(), cut, &edits);
-        survive("mutated svg", || jonzier_svg::import(&svg).ok())?;
+        survive("mutated svg", || splinx_svg::import(&svg).ok())?;
     }
 }
 
@@ -357,7 +357,7 @@ proptest! {
     fn pdf_garbage_never_panics(bytes in prop::collection::vec(any::<u8>(), 0..600)) {
         let mut b = b"%PDF-1.7\n".to_vec();
         b.extend(bytes);
-        survive("pdf garbage", || jonzier_pdf::import(&b).ok())?;
+        survive("pdf garbage", || splinx_pdf::import(&b).ok())?;
     }
 
     #[test]
@@ -367,7 +367,7 @@ proptest! {
         media in prop::sample::select(vec!["[0 0 100 100]", "[0 0 0 0]", "[0 0 1e308 1e308]", "[100 100 0 0]", "[-5 -5 -1 -1]", "[0 0 14400 14400]", "[]", "[0 0 NaN 5]"]),
     ) {
         let pdf = handmade_pdf(&ops.join("\n"), &resources, media);
-        survive(&ops.join(" "), || jonzier_pdf::import(&pdf).ok())?;
+        survive(&ops.join(" "), || splinx_pdf::import(&pdf).ok())?;
     }
 
     #[test]
@@ -381,7 +381,7 @@ proptest! {
             b[i % n] = c;
         }
         b.truncate(cut.min(b.len()).max(9));
-        survive("mutated pdf", || jonzier_pdf::import(&b).ok())?;
+        survive("mutated pdf", || splinx_pdf::import(&b).ok())?;
     }
 }
 
@@ -412,7 +412,7 @@ proptest! {
         pages in prop::sample::select(vec!["1", "2", "1-2", "2-1", "0", "-", "1-", "all", "1,1,2", "99999999999999999999"]),
         crop in prop::sample::select(vec!["bounding", "art", "crop", "trim", "bleed", "media", "nope"]),
     ) {
-        use jonzier_testkit::pdf::{PdfPage, pdf};
+        use splinx_testkit::pdf::{PdfPage, pdf};
         let page = PdfPage {
             media: boxes[0].unwrap_or([0.0, 0.0, 100.0, 100.0]),
             crop: boxes[1],
@@ -423,9 +423,9 @@ proptest! {
             ..PdfPage::new(0.0, 0.0, "0 0 1 rg 20 20 50 50 re f")
         };
         let bytes = pdf(&[page.clone(), page], encrypt.then_some("pw"));
-        let b64 = jonzier_format::base64_encode(&bytes);
+        let b64 = splinx_format::base64_encode(&bytes);
         let r = catch_quiet(|| {
-            let mut s = jonzier_engine::Session::new();
+            let mut s = splinx_engine::Session::new();
             let p = json!({"name": "x.pdf", "dataBase64": b64, "pages": pages, "cropTo": crop, "password": password, "thumbnail": 1, "thumbnailSize": 64});
             let _ = s.execute("document.pdfInfo", &p);
             if s.execute("document.open", &p).is_ok() {
@@ -440,7 +440,7 @@ proptest! {
 /// Hostile content over layers (optional content, one group off), soft masks, tiling patterns,
 /// a patch mesh, an unextended shading and fonts: the import's own readings of the file.
 fn rich_resources_pdf(content: &str, config: &str) -> Vec<u8> {
-    use jonzier_testkit::pdf::{PdfPage, first_extra, pdf_with_catalog};
+    use splinx_testkit::pdf::{PdfPage, first_extra, pdf_with_catalog};
     let x = first_extra(1);
     let stream = |dict: &str, data: &str| format!("<< {dict} /Length {} >>\nstream\n{data}\nendstream", data.len());
     let extra = [
@@ -509,12 +509,12 @@ proptest! {
         outlines in any::<bool>(),
     ) {
         let bytes = rich_resources_pdf(&ops.join("\n"), config);
-        let opts = jonzier_pdf::ImportOptions {
+        let opts = splinx_pdf::ImportOptions {
             layers,
-            text_as: if outlines { jonzier_pdf::TextAs::Outlines } else { jonzier_pdf::TextAs::Text },
+            text_as: if outlines { splinx_pdf::TextAs::Outlines } else { splinx_pdf::TextAs::Text },
             ..Default::default()
         };
-        survive(&ops.join(" "), || jonzier_pdf::import_with_report(&bytes, &opts).ok().map(|r| r.document))?;
+        survive(&ops.join(" "), || splinx_pdf::import_with_report(&bytes, &opts).ok().map(|r| r.document))?;
     }
 }
 
@@ -527,7 +527,7 @@ fn saved(cmd: &str, params: Value) -> String {
 
 /// Library file `data` loaded with `load`; what it holds is then used on the rich document
 /// (`then`, given the load's result), which renders and exports.
-fn survive_library(what: &str, load: &str, data: &str, then: impl FnOnce(&mut jonzier_engine::Session, &Value)) -> Result<(), TestCaseError> {
+fn survive_library(what: &str, load: &str, data: &str, then: impl FnOnce(&mut splinx_engine::Session, &Value)) -> Result<(), TestCaseError> {
     survive(what, || {
         let mut s = rich_session();
         let r = s.execute(load, &json!({"data": data, "name": "fuzz"})).ok()?;
@@ -608,7 +608,7 @@ fn raster_samples() -> Vec<(&'static str, Vec<u8>)> {
         img.write_to(&mut std::io::Cursor::new(&mut b), f).unwrap();
         out.push((name, b));
     }
-    out[0].1 = jonzier_engine::cmd::fileio::ppi::with_png_resolution(&out[0].1, (300.0, 150.0));
+    out[0].1 = splinx_engine::cmd::fileio::ppi::with_png_resolution(&out[0].1, (300.0, 150.0));
     out
 }
 
@@ -627,11 +627,11 @@ proptest! {
         }
         bytes.truncate(cut.max(8));
         let r = catch_quiet(|| {
-            let _ = jonzier_engine::cmd::fileio::ppi::resolution(&bytes);
-            let _ = jonzier_engine::cmd::fileio::ppi::with_png_resolution(&bytes, (72.0, 72.0));
-            let mut s = jonzier_engine::Session::new();
+            let _ = splinx_engine::cmd::fileio::ppi::resolution(&bytes);
+            let _ = splinx_engine::cmd::fileio::ppi::with_png_resolution(&bytes, (72.0, 72.0));
+            let mut s = splinx_engine::Session::new();
             s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
-            let p = json!({"name": name, "dataBase64": jonzier_format::base64_encode(&bytes), "thumbnail": 8});
+            let p = json!({"name": name, "dataBase64": splinx_format::base64_encode(&bytes), "thumbnail": 8});
             let _ = s.execute("file.place.info", &p);
             let _ = s.execute("file.place", &p);
         });
@@ -647,8 +647,8 @@ fn saved_svg() -> String {
     if let Some(l) = d.layers.first_mut() {
         std::sync::Arc::make_mut(l).visible = false;
     }
-    let opts = jonzier_svg::ExportOptions { hidden_layers: true, preserve_editing: true, ..Default::default() };
-    jonzier_svg::export_full(&d, &opts, Some(&jonzier_format::save(&d, false))).svg
+    let opts = splinx_svg::ExportOptions { hidden_layers: true, preserve_editing: true, ..Default::default() };
+    splinx_svg::export_full(&d, &opts, Some(&splinx_format::save(&d, false))).svg
 }
 
 proptest! {
@@ -660,7 +660,7 @@ proptest! {
         edits in prop::collection::vec((0usize..40_000, prop::sample::select(vec!['<', '>', '"', '/', '-', '9', 'e', '.', ' ', '#', '%', '&', ';', 'x', ']', 'A'])), 0..10),
     ) {
         let svg = mutate_text(&saved_svg(), cut, &edits);
-        survive("mutated saved svg", || jonzier_engine::cmd::fileio::load("saved.svg", svg.as_bytes()).ok().map(|l| l.doc))?;
+        survive("mutated saved svg", || splinx_engine::cmd::fileio::load("saved.svg", svg.as_bytes()).ok().map(|l| l.doc))?;
     }
 }
 
@@ -671,7 +671,7 @@ fn saved_ai() -> Vec<u8> {
     static AI: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     AI.get_or_init(|| {
         let r = rich_session().execute("document.save", &json!({"format": "ai", "compression": {"compressText": false}})).unwrap();
-        jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+        splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
     })
     .clone()
 }
@@ -690,7 +690,7 @@ proptest! {
             b[i % n] = c;
         }
         b.truncate(cut.min(b.len()).max(9));
-        survive("mutated ai", || jonzier_engine::cmd::fileio::load("saved.ai", &b).ok().map(|l| l.doc))?;
+        survive("mutated ai", || splinx_engine::cmd::fileio::load("saved.ai", &b).ok().map(|l| l.doc))?;
     }
 }
 
@@ -716,7 +716,7 @@ proptest! {
 
     #[test]
     fn mutated_pdf_presets_never_panic(cut in 0usize..20_000, edits in prop::collection::vec(arb_edit(), 0..10)) {
-        let text = saved("pdf.preset.export", json!({"names": ["Jonziér Default", "Smallest File Size", "PDF/X-4:2010"]}));
+        let text = saved("pdf.preset.export", json!({"names": ["Splinx Default", "Smallest File Size", "PDF/X-4:2010"]}));
         pdf_presets("mutated pdf presets", &mutate_text(&text, cut, &edits))?;
     }
 }
@@ -726,7 +726,7 @@ proptest! {
 /// Load `p` into the clipboard with `cmd`, then paste it into a new document: neither may panic.
 fn paste_from_elsewhere(cmd: &str, p: Value) -> Result<(), TestCaseError> {
     let r = catch_quiet(|| {
-        let mut s = jonzier_engine::Session::new();
+        let mut s = splinx_engine::Session::new();
         s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         if s.execute(cmd, &p).is_ok() {
             // Paste may refuse what it was given, e.g. a damaged PDF whose art spans more than the
@@ -753,7 +753,7 @@ fn mutated_b64(mut bytes: Vec<u8>, cut: usize, edits: &[(usize, u8)]) -> String 
         }
     }
     bytes.truncate(cut.max(8));
-    jonzier_format::base64_encode(&bytes)
+    splinx_format::base64_encode(&bytes)
 }
 
 proptest! {
@@ -782,7 +782,7 @@ proptest! {
 
 /// The rich document saved compressed, as v1 and as v2 (pretty).
 fn native_samples() -> &'static [Vec<u8>] {
-    use jonzier_format::{SaveOptions, save_with};
+    use splinx_format::{SaveOptions, save_with};
     static SAMPLES: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
     SAMPLES.get_or_init(|| {
         let d = rich_doc();
@@ -813,7 +813,7 @@ proptest! {
     fn native_mutated_files_never_panic(which in 0usize..4, cut in 0usize..80_000, edits in prop::collection::vec((0usize..80_000, any::<u8>()), 0..10)) {
         let samples = native_samples();
         let mut bytes = samples.get(which).cloned().unwrap_or_else(|| {
-            let mut f = jonzier_format::save(&rich_doc(), false);
+            let mut f = splinx_format::save(&rich_doc(), false);
             f.truncate(cut.max(16));
             f
         });
@@ -826,9 +826,9 @@ proptest! {
         } else {
             bytes = gzip(&bytes);
         }
-        let _ = jonzier_format::sniff(&bytes);
-        let _ = jonzier_format::preview(&bytes);
-        survive("mutated native file", || jonzier_engine::cmd::fileio::load("x.jonzier", &bytes).ok().map(|l| l.doc))?;
+        let _ = splinx_format::sniff(&bytes);
+        let _ = splinx_format::preview(&bytes);
+        survive("mutated native file", || splinx_engine::cmd::fileio::load("x.splinx", &bytes).ok().map(|l| l.doc))?;
     }
 }
 
@@ -837,7 +837,7 @@ proptest! {
 fn eps_sample() -> Vec<u8> {
     let mut s = rich_session();
     let r = s.execute("document.export", &json!({"format": "eps", "useArtboards": false})).unwrap();
-    jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+    splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 proptest! {
@@ -854,9 +854,9 @@ proptest! {
             bytes[at % n] = b;
         }
         bytes.truncate(cut.max(4));
-        let _ = jonzier_eps::sections(&bytes);
-        let _ = jonzier_eps::thumbnail(&bytes);
-        survive("mutated EPS file", || jonzier_eps::native(&bytes).and_then(|n| jonzier_format::load(&n).ok()))?;
+        let _ = splinx_eps::sections(&bytes);
+        let _ = splinx_eps::thumbnail(&bytes);
+        survive("mutated EPS file", || splinx_eps::native(&bytes).and_then(|n| splinx_format::load(&n).ok()))?;
     }
 
     /// Damaged EPS files without the document: the PostScript interpreter (or the preview
@@ -870,17 +870,17 @@ proptest! {
             bytes[at % n] = b;
         }
         bytes.truncate(cut.max(4));
-        survive("mutated EPS PostScript", || jonzier_eps::import(&bytes).ok().map(|r| r.document))?;
+        survive("mutated EPS PostScript", || splinx_eps::import(&bytes).ok().map(|r| r.document))?;
     }
 
     /// Hostile PostScript programs: operators in any order with any operands, opened and placed.
     #[test]
     fn eps_hostile_programs_never_panic(tokens in prop::collection::vec(arb_ps_token(), 0..60)) {
         let ps = format!("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 200 200\n%%EndComments\n{}\nshowpage\n", tokens.join(" "));
-        survive("hostile PostScript", || jonzier_engine::cmd::fileio::load("x.eps", ps.as_bytes()).ok().map(|l| l.doc))?;
+        survive("hostile PostScript", || splinx_engine::cmd::fileio::load("x.eps", ps.as_bytes()).ok().map(|l| l.doc))?;
         let r = catch_quiet(|| {
             let mut s = rich_session();
-            let _ = s.execute("file.place", &json!({"name": "x.eps", "dataBase64": jonzier_format::base64_encode(ps.as_bytes())}));
+            let _ = s.execute("file.place", &json!({"name": "x.eps", "dataBase64": splinx_format::base64_encode(ps.as_bytes())}));
         });
         r.map_err(|msg| TestCaseError::fail(format!("placing hostile PostScript panicked: {msg}")))?;
     }
@@ -890,7 +890,7 @@ proptest! {
 /// PostScript is read.
 fn foreign_eps_sample() -> Vec<u8> {
     let mut bytes = eps_sample();
-    let marker = b"%Jonzier_BeginData: native";
+    let marker = b"%Splinx_BeginData: native";
     let at = bytes.windows(marker.len()).position(|w| w == marker).unwrap();
     bytes[at + marker.len() - 1] = b'x';
     bytes
@@ -937,11 +937,11 @@ proptest! {
         edits in prop::collection::vec((0usize..2_000, any::<u8>()), 0..12),
         password in prop::sample::select(vec!["pw", "pw-owner", "wrong", ""]),
     ) {
-        use jonzier_testkit::pdf::{PdfPage, pdf};
+        use splinx_testkit::pdf::{PdfPage, pdf};
         let bytes = pdf(&[PdfPage::new(100.0, 100.0, "0 0 1 rg 20 20 50 50 re f")], Some("pw"));
         let b64 = mutated_b64(bytes, cut, &edits);
         let r = catch_quiet(|| {
-            let mut s = jonzier_engine::Session::new();
+            let mut s = splinx_engine::Session::new();
             let p = json!({"name": "x.pdf", "dataBase64": b64, "password": password});
             let _ = s.execute("document.pdfInfo", &p);
             if s.execute("document.open", &p).is_ok() {
@@ -957,7 +957,7 @@ proptest! {
 
 /// The rich document exported as DXF (2018: hatches, splines, text, images; R12: polylines).
 fn rich_dxf(version: &str) -> Vec<u8> {
-    jonzier_engine::cmd::fileio::encode(&rich_doc(), "dxf", &json!({"version": version, "preserve": "editability"})).unwrap()
+    splinx_engine::cmd::fileio::encode(&rich_doc(), "dxf", &json!({"version": version, "preserve": "editability"})).unwrap()
 }
 
 /// Group-code pairs as DXF text.
@@ -1007,14 +1007,14 @@ fn hostile_dxf(block: &[Vec<(i32, String)>], body: &[Vec<(i32, String)>]) -> Vec
 
 /// Import with every option at once, and place it; whatever comes back must render and export.
 fn survive_dxf(what: &str, bytes: &[u8], fit: bool) -> Result<(), TestCaseError> {
-    let o = jonzier_cad::ImportOptions { fit, center: !fit, merge_layers: fit, ..Default::default() };
-    survive(what, || jonzier_cad::import(bytes, &o).ok().map(|r| r.document))?;
-    let _ = jonzier_cad::info(bytes);
-    let _ = jonzier_cad::is_dxf(bytes);
+    let o = splinx_cad::ImportOptions { fit, center: !fit, merge_layers: fit, ..Default::default() };
+    survive(what, || splinx_cad::import(bytes, &o).ok().map(|r| r.document))?;
+    let _ = splinx_cad::info(bytes);
+    let _ = splinx_cad::is_dxf(bytes);
     survive(what, || {
-        let mut s = jonzier_engine::Session::new();
+        let mut s = splinx_engine::Session::new();
         s.execute("file.new", &json!({"width": 300, "height": 200})).ok()?;
-        let p = json!({"name": "x.dxf", "dataBase64": jonzier_format::base64_encode(bytes), "dxf": {"fit": fit}, "thumbnail": 8});
+        let p = json!({"name": "x.dxf", "dataBase64": splinx_format::base64_encode(bytes), "dxf": {"fit": fit}, "thumbnail": 8});
         let _ = s.execute("file.place.info", &p);
         let _ = s.execute("file.place", &p);
         let _ = s.execute("document.dxfInfo", &p);
@@ -1071,7 +1071,7 @@ fn metafile_samples() -> &'static [Vec<u8>] {
             .iter()
             .map(|f| {
                 let r = s.execute("document.export", &json!({ "format": f })).unwrap();
-                jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+                splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
             })
             .collect()
     })
@@ -1118,11 +1118,11 @@ fn wmf_of(records: &[(u16, Vec<u8>)]) -> Vec<u8> {
 
 /// Open the bytes as `name`, and place them: neither may panic.
 fn survive_metafile(what: &str, name: &str, bytes: &[u8]) -> Result<(), TestCaseError> {
-    survive(what, || jonzier_engine::cmd::fileio::load(name, bytes).ok().map(|l| l.doc))?;
+    survive(what, || splinx_engine::cmd::fileio::load(name, bytes).ok().map(|l| l.doc))?;
     let r = catch_quiet(|| {
-        let mut s = jonzier_engine::Session::new();
+        let mut s = splinx_engine::Session::new();
         s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
-        let _ = s.execute("file.place", &json!({"name": name, "dataBase64": jonzier_format::base64_encode(bytes)}));
+        let _ = s.execute("file.place", &json!({"name": name, "dataBase64": splinx_format::base64_encode(bytes)}));
     });
     prop_assert!(r.is_ok(), "{what}: placing panicked: {:?}", r.err());
     Ok(())
@@ -1137,7 +1137,7 @@ fn arb_body() -> impl Strategy<Value = Vec<u8>> {
     ]
 }
 
-/// WMF record functions Jonzier reads, and one it doesn't.
+/// WMF record functions Splinx reads, and one it doesn't.
 const WMF_FUNCTIONS: [u16; 33] = [
     0x0324, 0x0325, 0x0538, 0x041B, 0x0418, 0x061C, 0x0817, 0x081A, 0x0830, 0x0416, 0x0415, 0x02FA, 0x02FC, 0x02FB, 0x012D, 0x01F0, 0x0521, 0x0A32,
     0x0F43, 0x0B41, 0x0940, 0x061D, 0x0213, 0x0214, 0x001E, 0x0127, 0x0106, 0x0209, 0x012E, 0x00F7, 0x01F9, 0x0142, 0x0999,
@@ -1250,7 +1250,7 @@ fn splat_samples() -> [(&'static str, Vec<u8>); 2] {
     let mut attrs = std::collections::BTreeMap::new();
     attrs.insert("f_lang_0".to_string(), (0..n).map(|i| i as f32).collect());
     attrs.insert("f_lang_1".to_string(), (0..n).map(|i| (i * 7 % 5) as f32).collect());
-    let ply = jonzier_splat::ply::write_gaussians(
+    let ply = splinx_splat::ply::write_gaussians(
         &means,
         &vec![[-2.0, -2.5, -1.5]; n],
         &vec![[0.9, 0.1, 0.3, 0.2]; n],
@@ -1259,7 +1259,7 @@ fn splat_samples() -> [(&'static str, Vec<u8>); 2] {
         &attrs,
     );
     let splat: Vec<u8> =
-        means.iter().flat_map(|m| jonzier_splat::splatfmt::record(*m, [0.1, 0.05, 0.2], [200, 100, 50, 220], [200, 120, 140, 128])).collect();
+        means.iter().flat_map(|m| splinx_splat::splatfmt::record(*m, [0.1, 0.05, 0.2], [200, 100, 50, 220], [200, 120, 140, 128])).collect();
     [("a.ply", ply), ("a.splat", splat)]
 }
 
@@ -1279,15 +1279,15 @@ proptest! {
         }
         bytes.truncate(cut.max(4));
         let r = catch_quiet(|| {
-            let mut s = jonzier_engine::Session::new();
+            let mut s = splinx_engine::Session::new();
             s.execute("file.new", &json!({"width": 120, "height": 90})).unwrap();
-            let data = jonzier_format::base64_encode(&bytes);
+            let data = splinx_format::base64_encode(&bytes);
             let _ = s.execute("splats.info", &json!({"name": name, "dataBase64": data}));
             let p = json!({"name": name, "dataBase64": data, "style": style, "colour": colour, "maxVector": 20, "resolution": 36,
                            "camera": {"azimuth": 30, "elevation": 15}});
             if s.execute("splats.import", &p).is_ok() {
-                jonzier_testkit::invariants::check_session(&s).unwrap();
-                let _ = jonzier_svg::export(&s.doc().unwrap().doc, &jonzier_svg::ExportOptions::default());
+                splinx_testkit::invariants::check_session(&s).unwrap();
+                let _ = splinx_svg::export(&s.doc().unwrap().doc, &splinx_svg::ExportOptions::default());
             }
         });
         prop_assert!(r.is_ok(), "{name}: panicked: {:?}", r.err());

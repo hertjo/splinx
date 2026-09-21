@@ -1,5 +1,5 @@
 //! The control channel's wire format, shared by the desktop app's loopback server and the headless
-//! `jonzier-cli serve`: one JSON request object per line in, one reply object per line out.
+//! `splinx-cli serve`: one JSON request object per line in, one reply object per line out.
 //!
 //! Only requests are read: a line that is not a JSON object with a string `method` (an HTTP request
 //! line from a browser's cross-origin `fetch`, a stray `nc`, binary junk, invalid UTF-8) gets one

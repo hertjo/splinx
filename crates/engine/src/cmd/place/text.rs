@@ -191,13 +191,13 @@ fn tabs_for_spaces(s: &str, n: usize) -> String {
 }
 
 /// The area type of `text` filling `frame` (at the origin; placing moves it).
-pub(super) fn area_text(text: String, frame: Rect) -> jonzier_doc::TextObject {
-    let mut t = jonzier_doc::TextObject::point(Point::ORIGIN, "", jonzier_doc::CharStyle::default());
+pub(super) fn area_text(text: String, frame: Rect) -> splinx_doc::TextObject {
+    let mut t = splinx_doc::TextObject::point(Point::ORIGIN, "", splinx_doc::CharStyle::default());
     if let Some(run) = t.runs.first_mut() {
         run.text = text;
     }
-    t.kind = jonzier_doc::TextKind::Area { frame: shapes::rectangle(Rect::from_origin_size(Point::ORIGIN, frame.size())) };
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+    t.kind = splinx_doc::TextKind::Area { frame: shapes::rectangle(Rect::from_origin_size(Point::ORIGIN, frame.size())) };
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
     t.cached_bounds = Some(lay.bounds);
     t
 }

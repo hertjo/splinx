@@ -4,9 +4,9 @@
 //! resolves, for each area text object, the outlines of the wrap objects above it into
 //! `TextObject::wrap` (text space); the layout engine subtracts them from each line's span.
 
-use jonzier_doc::{Document, Node, NodeId, NodeKind, TextKind, TextWrap, WrapShape};
-use jonzier_geom::{PathData, shapes};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeId, NodeKind, TextKind, TextWrap, WrapShape};
+use splinx_geom::{PathData, shapes};
 
 use super::edit::selected_roots;
 use super::typecmd::refresh_bounds;
@@ -202,14 +202,14 @@ pub(crate) fn refresh(doc: &mut Document) {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_doc::NodeKind;
     use serde_json::json;
+    use splinx_doc::NodeKind;
 
     use crate::{NodeId, Session};
 
     fn lines(s: &Session, id: u64) -> Vec<(f64, f64)> {
         let Some(NodeKind::Text(t)) = s.doc().unwrap().doc.node(NodeId(id)).map(|n| n.kind.clone()) else { panic!() };
-        jonzier_text::layout(jonzier_text::FontDb::global(), &t).lines.iter().map(|l| l.avail).collect()
+        splinx_text::layout(splinx_text::FontDb::global(), &t).lines.iter().map(|l| l.avail).collect()
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
         s.execute("select.set", &json!({"ids": [r]})).unwrap();
         s.execute("object.textWrap.make", &json!({})).unwrap();
         let Some(NodeKind::Text(tx)) = s.doc().unwrap().doc.node(NodeId(t)).map(|n| n.kind.clone()) else { panic!() };
-        let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &tx);
+        let lay = splinx_text::layout(splinx_text::FontDb::global(), &tx);
         // Beside the circle each line band holds two lines: left of it and right of it.
         let beside: Vec<_> = lay.lines.iter().filter(|l| l.baseline > 120.0 && l.baseline < 180.0).collect();
         assert!(

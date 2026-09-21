@@ -1,4 +1,4 @@
-//! `.jonzier` v3: compression, pruning unused images, keys from newer versions, colour
+//! `.splinx` v3: compression, pruning unused images, keys from newer versions, colour
 //! profiles as a document field, saving for older versions and the embedded preview.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -6,12 +6,12 @@
 use std::io::Write as _;
 use std::sync::Arc;
 
-use jonzier_doc::{ColorProfiles, Document, ImageBlob, ImageObject, Node, NodeKind, OpacityMask, Symbol};
-use jonzier_format::{FormatError, SaveOptions, VERSION, is_compressed, load, preview, save, save_with, sniff};
-use jonzier_geom::Affine;
-use jonzier_testkit::fixtures;
-use jonzier_testkit::invariants::{check_native_roundtrip, doc_json, json_approx_eq};
 use serde_json::{Value, json};
+use splinx_doc::{ColorProfiles, Document, ImageBlob, ImageObject, Node, NodeKind, OpacityMask, Symbol};
+use splinx_format::{FormatError, SaveOptions, VERSION, is_compressed, load, preview, save, save_with, sniff};
+use splinx_geom::Affine;
+use splinx_testkit::fixtures;
+use splinx_testkit::invariants::{check_native_roundtrip, doc_json, json_approx_eq};
 
 fn rich_doc() -> Document {
     (*fixtures::rich_session().doc().unwrap().doc).clone()
@@ -55,7 +55,7 @@ fn compressed_files_load() {
     assert!(!flate2_unpack(&packed).contains(&b'\n'));
     // An older (v2) file compressed by hand opens too.
     let text = String::from_utf8(plain.clone()).unwrap();
-    let older = text.replacen("\"format\":\"jonzier\",\"version\":3", "\"format\":\"jonzier\",\"version\":2", 1);
+    let older = text.replacen("\"format\":\"splinx\",\"version\":3", "\"format\":\"splinx\",\"version\":2", 1);
     assert_ne!(older, text);
     let older = gzip(older.as_bytes());
     assert!(sniff(&older));
@@ -112,7 +112,7 @@ fn keys_from_newer_versions_round_trip() {
 }
 
 /// A document as the first version wrote it (anchors as maps).
-const V1_FILE: &str = r#"{"format":"jonzier","version":1,"generator":"Jonzier 0.1.0","document":{"version":1,"title":"Old","artboards":[{"id":1,"name":"Artboard 1","rect":{"x0":0.0,"y0":0.0,"x1":100.0,"y1":80.0}}],
+const V1_FILE: &str = r#"{"format":"splinx","version":1,"generator":"Splinx 0.1.0","document":{"version":1,"title":"Old","artboards":[{"id":1,"name":"Artboard 1","rect":{"x0":0.0,"y0":0.0,"x1":100.0,"y1":80.0}}],
 "layers":[{"id":1,"name":"Layer 1","visible":true,"locked":false,"opacity":1.0,"kind":{"type":"layer","children":[
 {"id":2,"visible":true,"locked":false,"opacity":1.0,"kind":{"type":"path","path":{"subpaths":[{"anchors":[
 {"p":{"x":10.0,"y":10.0},"in":{"x":10.0,"y":10.0},"out":{"x":30.0,"y":0.0},"kind":"Smooth"},
@@ -139,7 +139,7 @@ fn saves_down_to_older_versions() {
     for version in [1, 2] {
         let bytes = save_with(&d, &opts(version, false)).unwrap();
         let v = json_of(&bytes);
-        assert_eq!((v["format"].as_str(), v["version"].as_u64()), (Some("jonzier"), Some(version as u64)));
+        assert_eq!((v["format"].as_str(), v["version"].as_u64()), (Some("splinx"), Some(version as u64)));
         // Profiles where those versions keep them.
         assert_eq!(v["document"]["unknown"]["colorProfiles"], json!({"rgb": null, "cmyk": "Coated"}));
         assert!(v["document"].get("color_profiles").is_none());
@@ -151,7 +151,7 @@ fn saves_down_to_older_versions() {
         assert_eq!(text.contains("\"p\":["), version == 2);
     }
     let v3 = json_of(&save(&d, false));
-    assert_eq!((v3["format"].as_str(), v3["version"].as_u64()), (Some("jonzier"), Some(VERSION as u64)));
+    assert_eq!((v3["format"].as_str(), v3["version"].as_u64()), (Some("splinx"), Some(VERSION as u64)));
     assert_eq!(v3["document"]["color_profiles"], json!({"cmyk": "Coated"}));
     assert!(v3["document"]["unknown"].get("colorProfiles").is_none());
     // Out of range, and compression older apps can't read.
@@ -178,7 +178,7 @@ fn pretty_files_are_indented_like_serde_json() {
     let d = rich_doc();
     let bytes = save(&d, true);
     let text = String::from_utf8(bytes.clone()).unwrap();
-    assert!(text.starts_with("{\n  \"format\": \"jonzier\",\n  \"version\": "));
+    assert!(text.starts_with("{\n  \"format\": \"splinx\",\n  \"version\": "));
     assert!(text.contains("\n  \"document\": {\n    \""));
     assert!(text.ends_with("\n}"));
     // The same JSON as the compact file.

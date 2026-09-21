@@ -1,10 +1,10 @@
 //! Gradients through commands: lossless, validated params (M3.14), transforms (M3.15), the active
 //! proxy and type (M3.16) and the interactive annotator (M3.17).
 
-use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_geom::Point;
-use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::{Value, json};
+use splinx_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_geom::Point;
+use splinx_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use super::*;
 
@@ -19,7 +19,7 @@ fn rect(s: &mut Session, x: f64, y: f64, w: f64, h: f64) -> NodeId {
     NodeId(r["id"].as_u64().unwrap())
 }
 
-fn node(s: &Session, id: NodeId) -> &jonzier_doc::Node {
+fn node(s: &Session, id: NodeId) -> &splinx_doc::Node {
     s.doc().unwrap().doc.node(id).unwrap()
 }
 
@@ -47,7 +47,7 @@ fn three_stops() -> GradientPaint {
 }
 
 fn gradient_param(g: &GradientPaint) -> Value {
-    json!({ "gradient": jonzier_tools::params::gradient_params(g) })
+    json!({ "gradient": splinx_tools::params::gradient_params(g) })
 }
 
 #[test]
@@ -173,8 +173,8 @@ fn free_distort_maps_gradients_once() {
     // An affine distort (a sheared parallelogram) maps the gradient exactly like object.transform.
     s.execute("object.distort", &json!({"corners": [[20, 0], [120, 0], [100, 100], [0, 100]]})).unwrap();
     let g = fill_geom(&s, id);
-    let mut want = GradientGeom::fit(GradientKind::Linear, jonzier_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 0.0);
-    want.transform(jonzier_geom::Affine::new([1.0, 0.0, -0.2, 1.0, 20.0, 0.0]), GradientKind::Linear);
+    let mut want = GradientGeom::fit(GradientKind::Linear, splinx_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 0.0);
+    want.transform(splinx_geom::Affine::new([1.0, 0.0, -0.2, 1.0, 20.0, 0.0]), GradientKind::Linear);
     assert!(g.start.distance(want.start) < 1e-6 && g.end.distance(want.end) < 1e-6, "{g:?} vs {want:?}");
 }
 
@@ -185,9 +185,9 @@ fn text(s: &mut Session, x: f64, y: f64) -> NodeId {
     NodeId(r["id"].as_u64().unwrap())
 }
 
-fn text_obj(s: &Session, id: NodeId) -> &jonzier_doc::TextObject {
+fn text_obj(s: &Session, id: NodeId) -> &splinx_doc::TextObject {
     match &node(s, id).kind {
-        jonzier_doc::NodeKind::Text(t) => t,
+        splinx_doc::NodeKind::Text(t) => t,
         k => panic!("not text: {k:?}"),
     }
 }
@@ -269,9 +269,9 @@ fn a_rotated_elliptical_radial_from_the_command_exports_its_extent() {
     let g = fill_geom(&s, id);
     assert!((g.aspect - 0.4).abs() < 1e-9 && g.end == Point::new(160.0, 130.0), "{g:?}");
     let doc = &s.doc().unwrap().doc;
-    let svg = jonzier_svg::export(doc, &Default::default());
+    let svg = splinx_svg::export(doc, &Default::default());
     assert!(svg.contains("gradientTransform=\"matrix(0.894427 0.447214 -0.178885 0.357771 100 100)\""), "{svg}");
-    let pdf = jonzier_pdf::export(doc, &jonzier_pdf::PdfOptions::uncompressed()).unwrap();
+    let pdf = splinx_pdf::export(doc, &splinx_pdf::PdfOptions::uncompressed()).unwrap();
     assert!(String::from_utf8_lossy(&pdf).contains("/ShadingType 3"));
 }
 

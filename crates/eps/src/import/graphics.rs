@@ -4,12 +4,12 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use jonzier_color::swatch::REGISTRATION;
-use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_doc::clipnest::{Clip, Drawn};
-use jonzier_doc::{Appearance, AppearanceItem, Dash, Document, FillLayer, LineCap, LineJoin, Node, NodeId, NodeKind, StrokeLayer};
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2};
 use kurbo::{PathEl, Shape};
+use splinx_color::swatch::REGISTRATION;
+use splinx_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_doc::clipnest::{Clip, Drawn};
+use splinx_doc::{Appearance, AppearanceItem, Dash, Document, FillLayer, LineCap, LineJoin, Node, NodeId, NodeKind, StrokeLayer};
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2};
 
 use super::interp::{Interp, MAX_GSAVE, matrix_obj};
 use super::obj::{DictRef, Key, Obj, Op, PsError, Res, ps_err};
@@ -31,7 +31,7 @@ const MAX_DRAWN: usize = 1 << 24;
 const SHADING_SAMPLES: usize = 32;
 
 const FAR_AWAY: &str = "objects far outside the page were left out";
-const TOO_MUCH: &str = "the file draws more than Jonziér reads: the rest was left out";
+const TOO_MUCH: &str = "the file draws more than Splinx reads: the rest was left out";
 const TILING_PATTERNS: &str = "pattern fills are filled with mid-grey";
 const SAMPLED_FUNCTIONS: &str = "shadings whose colours come from sampled functions are filled with their middle colour";
 
