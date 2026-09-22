@@ -22,12 +22,12 @@
 //!
 //! On a freeform gradient the tool edits its points instead (see `freeform`).
 
-use jonzier_color::gradient::{duplicate_stop, insert_stop, midpoint_from_pos, midpoint_pos, move_stop, remove_stop, set_midpoint};
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientStop};
-use jonzier_doc::NodeId;
-use jonzier_doc::hit::hit_test;
-use jonzier_geom::{Affine, Point, Shape, Vec2, constrain_angle_from};
 use serde_json::{Value, json};
+use splinx_color::gradient::{duplicate_stop, insert_stop, midpoint_from_pos, midpoint_pos, move_stop, remove_stop, set_midpoint};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientStop};
+use splinx_doc::NodeId;
+use splinx_doc::hit::hit_test;
+use splinx_geom::{Affine, Point, Shape, Vec2, constrain_angle_from};
 
 use super::freeform::{self, Annotator as FreeformAnnotator};
 use super::paint_owner;
@@ -246,11 +246,11 @@ fn annotator_overlays(cx: &ToolContext, a: &Annotator) -> Vec<Overlay> {
     let mut o = vec![];
     if let Some(m) = a.geom.unit_frame().filter(|_| a.radial()) {
         // Dark dashes over a light line: readable on any art.
-        let path = jonzier_geom::kurbo::Ellipse::from_affine(m).to_path(cx.tol(0.25));
+        let path = splinx_geom::kurbo::Ellipse::from_affine(m).to_path(cx.tol(0.25));
         o.push(Overlay::Path { path: path.clone(), color: LIGHT, width: 1.0, dashed: false });
         o.push(Overlay::Path { path, color: BAR, width: 1.0, dashed: true });
         o.push(Overlay::Handle { p: a.aspect_point(), color: BAR });
-        let ring = jonzier_geom::kurbo::Circle::new(s, cx.tol(CENTRE)).to_path(cx.tol(0.25));
+        let ring = splinx_geom::kurbo::Circle::new(s, cx.tol(CENTRE)).to_path(cx.tol(0.25));
         o.push(Overlay::Path { path: ring, color: BAR, width: 1.5, dashed: false });
     }
     o.extend([
@@ -585,8 +585,8 @@ impl Tool for GradientTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_color::{GradientPaint, Paint};
-    use jonzier_doc::{Document, Selection};
+    use splinx_color::{GradientPaint, Paint};
+    use splinx_doc::{Document, Selection};
 
     fn ev(kind: PointerKind, p: Point) -> PointerEvent {
         PointerEvent::new(kind, p.x, p.y)

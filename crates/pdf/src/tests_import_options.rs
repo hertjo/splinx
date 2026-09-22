@@ -1,8 +1,8 @@
 //! Import options: the pages picked, the box each artboard gets (Crop To), passwords and `info`.
 
-use jonzier_doc::{Document, NodeKind};
-use jonzier_geom::Rect;
-use jonzier_testkit::pdf::{PdfPage, pdf};
+use splinx_doc::{Document, NodeKind};
+use splinx_geom::Rect;
+use splinx_testkit::pdf::{PdfPage, pdf};
 
 use crate::*;
 

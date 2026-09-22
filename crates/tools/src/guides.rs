@@ -1,9 +1,9 @@
 //! Smart Guides: snapping to anchors, object bounds (edges/centres), artboards, with the magenta
 //! construction lines and labels Illustrator users expect.
 
-use jonzier_doc::hit::{HitOptions, hit_test};
-use jonzier_doc::{Document, NodeId, NodeKind, OrientedBox};
-use jonzier_geom::{Affine, Point, Rect, Vec2};
+use splinx_doc::hit::{HitOptions, hit_test};
+use splinx_doc::{Document, NodeId, NodeKind, OrientedBox};
+use splinx_geom::{Affine, Point, Rect, Vec2};
 
 use crate::bbox::Handle;
 use crate::{Overlay, ToolContext};
@@ -299,7 +299,7 @@ fn snap_with(cx: &ToolContext, p: Point, targets: impl FnOnce() -> Targets) -> (
     }
     if cx.snap_to_grid {
         let s = cx.doc.grid.spacing / cx.doc.grid.subdivisions.max(1) as f64;
-        return (jonzier_geom::snap::snap_point_to_grid(p, s), vec![]);
+        return (splinx_geom::snap::snap_point_to_grid(p, s), vec![]);
     }
     if !cx.smart_guides {
         return (p, vec![]);
@@ -313,7 +313,7 @@ fn snap_with(cx: &ToolContext, p: Point, targets: impl FnOnce() -> Targets) -> (
 pub fn snap_handle(cx: &ToolContext, (id, si, ai): (NodeId, usize, usize), p: Point, shift: bool) -> (Point, Vec<Overlay>) {
     let path = cx.doc.node(id).and_then(|n| n.path_data());
     if shift && let Some(a) = path.and_then(|pd| pd.subpaths.get(si)?.anchors.get(ai)) {
-        return (a.p + jonzier_geom::constrain_angle_from(p - a.p, 45.0, cx.constrain_angle), vec![]);
+        return (a.p + splinx_geom::constrain_angle_from(p - a.p, 45.0, cx.constrain_angle), vec![]);
     }
     snap_with(cx, p, || {
         // The path's bounds move with the handle, so they would chase it: its anchors (which stay

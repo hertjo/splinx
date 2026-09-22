@@ -2,12 +2,12 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::Paint;
-use jonzier_doc::{Document, NodeId, NodeKind, TextObject, appearance::stroke_paint_bounds};
-use jonzier_geom::Rect;
-use jonzier_testkit::fixtures::{exec, session_with};
-use jonzier_testkit::raster::{Image, render_view};
 use serde_json::json;
+use splinx_color::Paint;
+use splinx_doc::{Document, NodeId, NodeKind, TextObject, appearance::stroke_paint_bounds};
+use splinx_geom::Rect;
+use splinx_testkit::fixtures::{exec, session_with};
+use splinx_testkit::raster::{Image, render_view};
 
 /// Mean red and blue of the solid ink (no green: the ramp has none, the paper and anti-aliased
 /// edges do) in columns `x0..x1`.

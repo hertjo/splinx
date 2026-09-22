@@ -1,7 +1,7 @@
-use jonzier_color::cms::{self, IccProfile, ProfileKind};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Node};
-use jonzier_geom::shapes;
+use splinx_color::cms::{self, IccProfile, ProfileKind};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Node};
+use splinx_geom::shapes;
 
 use super::jpeg::{self, ColorModel, JpegOptions, Method};
 use super::*;

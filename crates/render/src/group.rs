@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::BlendMode as Blend;
-use jonzier_doc::Node;
-use jonzier_geom::{Affine, BezPath, FillRule, Rect};
+use splinx_color::BlendMode as Blend;
+use splinx_doc::Node;
+use splinx_geom::{Affine, BezPath, FillRule, Rect};
 use vello_cpu::peniko::{self, BlendMode, Compose, Mix};
 use vello_cpu::{Pixmap, RenderContext};
 

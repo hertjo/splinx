@@ -1,9 +1,9 @@
 //! PDF text in installed fonts imports as live type (one point type object per line).
 
-use jonzier_doc::{Document, NodeKind, TextObject};
 use krilla::geom::{Point as KPoint, Transform};
 use krilla::page::PageSettings;
 use krilla::text::{Font, TextDirection};
+use splinx_doc::{Document, NodeKind, TextObject};
 
 use crate::*;
 
@@ -41,7 +41,7 @@ fn texts(d: &Document) -> Vec<TextObject> {
 }
 
 fn ink_width(t: &TextObject) -> f64 {
-    jonzier_text::layout(jonzier_text::FontDb::global(), t).glyphs.iter().map(|g| g.advance).sum()
+    splinx_text::layout(splinx_text::FontDb::global(), t).glyphs.iter().map(|g| g.advance).sum()
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn lines_of_text_in_installed_fonts_come_in_as_point_type() {
     assert!((st.size - 24.0).abs() < 0.01);
     let origin = first.xf * kurbo::Point::ZERO;
     assert!((origin.x - 20.0).abs() < 0.01 && (origin.y - 50.0).abs() < 0.01, "on the PDF's baseline: {origin:?}");
-    assert!(st.tracking.abs() <= 1.0, "set as Jonziér sets it: {}", st.tracking);
+    assert!(st.tracking.abs() <= 1.0, "set as Splinx sets it: {}", st.tracking);
     assert!(t.iter().any(|t| t.plain_text() == "Hall A" && (t.first_style().size - 12.0).abs() < 0.01));
     assert!(!r.warnings.iter().any(|w| w.contains("outlines")), "{:?}", r.warnings);
 }
@@ -80,7 +80,7 @@ fn letter_spacing_in_the_pdf_becomes_tracking() {
     let mut x = 20.0;
     let mut lines = vec![];
     let word = "Wide";
-    let font = jonzier_text::FontDb::global().find_postscript("SourceSans3-Regular").unwrap();
+    let font = splinx_text::FontDb::global().find_postscript("SourceSans3-Regular").unwrap();
     let mut pieces = vec![];
     for c in word.chars() {
         pieces.push((x, c.to_string()));
@@ -134,7 +134,7 @@ fn kangxi_radicals_from_cid_tables_become_ideographs() {
 fn a_glyph_whose_unicode_names_another_letter_stays_outlined() {
     // The glyph of `l` labelled `W` in the PDF's ToUnicode map: opening it as live `W` would change
     // what the page shows.
-    let font = jonzier_text::FontDb::global().find_postscript("SourceSans3-Regular").unwrap();
+    let font = splinx_text::FontDb::global().find_postscript("SourceSans3-Regular").unwrap();
     let l = font.glyph_for('l');
     let mut pdf = krilla::Document::new();
     let mut page = pdf.start_page_with(PageSettings::from_wh(300.0, 200.0).unwrap());
@@ -201,14 +201,14 @@ fn text_in_a_missing_font_stays_live_type() {
 #[test]
 fn a_single_upright_glyph_comes_in_as_vertical_type_and_takes_no_horizontal_glyphs() {
     use crate::import_text::{Look, Placement, TextLine, Upright};
-    use jonzier_geom::{Point, Vec2};
+    use splinx_geom::{Point, Vec2};
     let look = Look {
         font: 1,
         family: "Source Sans 3".into(),
         style: "Regular".into(),
         size: 20.0,
         h_scale: 100.0,
-        fill: Some(jonzier_color::Paint::solid(jonzier_color::Color::rgb(0.0, 0.0, 0.0))),
+        fill: Some(splinx_color::Paint::solid(splinx_color::Color::rgb(0.0, 0.0, 0.0))),
         stroke: None,
     };
     let at = |x: f64, y: f64| Placement { origin: Point::new(x, y), dir: Vec2::new(1.0, 0.0), size: 20.0, h_scale: 100.0 };
@@ -223,14 +223,14 @@ fn a_single_upright_glyph_comes_in_as_vertical_type_and_takes_no_horizontal_glyp
 #[test]
 fn letter_spaced_vertical_type_keeps_its_characters_together() {
     use crate::import_text::{Look, Placement, TextLine, Upright};
-    use jonzier_geom::{Point, Vec2};
+    use splinx_geom::{Point, Vec2};
     let look = Look {
         font: 1,
         family: "Source Sans 3".into(),
         style: "Regular".into(),
         size: 20.0,
         h_scale: 100.0,
-        fill: Some(jonzier_color::Paint::solid(jonzier_color::Color::rgb(0.0, 0.0, 0.0))),
+        fill: Some(splinx_color::Paint::solid(splinx_color::Color::rgb(0.0, 0.0, 0.0))),
         stroke: None,
     };
     // Glyphs set down a column 1.5 em apart (tracking 500): no spaces come in between them.
@@ -270,6 +270,6 @@ fn a_tagged_span_inside_a_line_leaves_the_line_whole() {
 
 /// Advance of `text` in `font` at `size` (from the bundled Source Sans 3, as laid out).
 fn ink_width_of(_font: &Font, size: f32, text: &str) -> f32 {
-    let style = jonzier_doc::CharStyle { font_family: "Source Sans 3".into(), size: f64::from(size), ..Default::default() };
-    ink_width(&TextObject::point(jonzier_geom::Point::ZERO, text, style)) as f32
+    let style = splinx_doc::CharStyle { font_family: "Source Sans 3".into(), size: f64::from(size), ..Default::default() };
+    ink_width(&TextObject::point(splinx_geom::Point::ZERO, text, style)) as f32
 }

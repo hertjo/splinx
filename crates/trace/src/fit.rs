@@ -1,7 +1,7 @@
 //! Loop → polygon → Bézier curves.
 
-use jonzier_geom::{AnchorKind, CubicBez, ParamCurve, PathData, Point, SubPath};
-use jonzier_pathops::{SimplifyOptions, simplify_with};
+use splinx_geom::{AnchorKind, CubicBez, ParamCurve, PathData, Point, SubPath};
+use splinx_pathops::{SimplifyOptions, simplify_with};
 
 use crate::contour::Loop;
 

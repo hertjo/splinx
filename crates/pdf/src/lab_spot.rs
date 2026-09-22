@@ -6,8 +6,8 @@
 //! (L 100, a = b = 0) to the colour's Lab values, and moves the cross-reference offsets after the
 //! rewritten bytes.
 
-use jonzier_color::cms::Lab;
-use jonzier_color::cms::lab::D50;
+use splinx_color::cms::Lab;
+use splinx_color::cms::lab::D50;
 
 use crate::patch::{Patch, Xref};
 

@@ -13,10 +13,10 @@
 
 use std::borrow::Cow;
 
-use jonzier_doc::hit::hit_test;
-use jonzier_doc::{AnchorRef, Node, NodeId, NodeKind};
-use jonzier_geom::{PathData, Point, Rect};
 use serde_json::{Value, json};
+use splinx_doc::hit::hit_test;
+use splinx_doc::{AnchorRef, Node, NodeId, NodeKind};
+use splinx_geom::{PathData, Point, Rect};
 
 use crate::bbox::move_delta;
 use crate::corners::{CornerDrag, over_widget};
@@ -93,7 +93,7 @@ pub(crate) fn spines(cx: &ToolContext) -> Vec<(NodeId, PathData)> {
     let mut v = vec![];
     cx.doc.walk(|n| {
         if let NodeKind::Blend { children, spec } = &n.kind
-            && let Some((path, _)) = jonzier_doc::live::blend_spine(children, spec)
+            && let Some((path, _)) = splinx_doc::live::blend_spine(children, spec)
         {
             v.push((n.id, path));
         }
@@ -122,9 +122,9 @@ fn hit_spine_handle(cx: &ToolContext, sel: (NodeId, usize), p: Point, tol: f64) 
 }
 
 /// Anchor `sel.1` of blend `sel.0`'s spine.
-fn spine_anchor(cx: &ToolContext, (id, ai): (NodeId, usize)) -> Option<jonzier_geom::Anchor> {
+fn spine_anchor(cx: &ToolContext, (id, ai): (NodeId, usize)) -> Option<splinx_geom::Anchor> {
     match &cx.doc.node(id)?.kind {
-        NodeKind::Blend { children, spec } => jonzier_doc::live::blend_spine(children, spec)?.0.subpaths.first()?.anchors.get(ai).copied(),
+        NodeKind::Blend { children, spec } => splinx_doc::live::blend_spine(children, spec)?.0.subpaths.first()?.anchors.get(ai).copied(),
         _ => None,
     }
 }
@@ -305,7 +305,7 @@ impl Tool for DirectSelectionTool {
                 let d = move_delta(start, p, ev.mods.shift);
                 out.push(Action::Preview(
                     "object.transform".into(),
-                    json!({"matrix": matrix_json(jonzier_geom::Affine::translate(d)), "copy": ev.mods.alt}),
+                    json!({"matrix": matrix_json(splinx_geom::Affine::translate(d)), "copy": ev.mods.alt}),
                 ));
                 out
             }
@@ -469,18 +469,18 @@ impl DirectSelectionTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     /// A blend of two 20 pt squares centred on (110, 310) and (210, 310), selected.
-    fn blend_doc() -> (jonzier_doc::Document, NodeId, NodeId) {
+    fn blend_doc() -> (splinx_doc::Document, NodeId, NodeId) {
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let key = |id: NodeId, x: f64| {
-            let r = jonzier_geom::shapes::rectangle(Rect::new(x, 300.0, x + 20.0, 320.0));
-            std::sync::Arc::new(jonzier_doc::Node::path(id, r, jonzier_doc::Appearance::default_art()))
+            let r = splinx_geom::shapes::rectangle(Rect::new(x, 300.0, x + 20.0, 320.0));
+            std::sync::Arc::new(splinx_doc::Node::path(id, r, splinx_doc::Appearance::default_art()))
         };
         let (g, k1, k2) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
-        let b = jonzier_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() });
+        let b = splinx_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() });
         d.insert(Some(l), 1, b).unwrap();
         (d, g, k1)
     }

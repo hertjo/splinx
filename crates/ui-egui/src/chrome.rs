@@ -3,14 +3,14 @@
 use std::borrow::Cow;
 
 use egui::{CornerRadius, Sense, Stroke, StrokeKind, Ui, vec2};
-use jonzier_doc::NodeKind;
 use serde_json::json;
+use splinx_doc::NodeKind;
 
 use crate::panels::stroke as stroke_panel;
 use crate::state::{ZOOM_STOPS, zoom_label};
 use crate::theme::{self, Tokens};
 use crate::widgets;
-use crate::{JonzierApp, icons, menus, titlebar};
+use crate::{SplinxApp, icons, menus, titlebar};
 
 /// Height of the top bar.
 pub const APP_BAR: f32 = 40.0;
@@ -18,10 +18,10 @@ pub const APP_BAR: f32 = 40.0;
 /// The top bar: the brand mark (Home), the menus (a row of titles, one menu button with
 /// [`crate::state::UiState::compact_menu`], or nothing with a native menu bar) and the document's
 /// name at the left; the command palette's search field in the middle; the workspace switcher and
-/// the theme toggle at the right. With [`JonzierApp::custom_titlebar`] it is also the window's
+/// the theme toggle at the right. With [`SplinxApp::custom_titlebar`] it is also the window's
 /// title bar ([`titlebar`]): the caption buttons take the right end and the rest of the bar drags
-/// the window. With [`JonzierApp::integrated_titlebar`] (macOS) it starts after the traffic lights.
-pub fn app_bar(app: &mut JonzierApp, ui: &mut Ui) {
+/// the window. With [`SplinxApp::integrated_titlebar`] (macOS) it starts after the traffic lights.
+pub fn app_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let custom = app.custom_titlebar;
     let left = if app.integrated_titlebar { 80 } else { 10 };
@@ -138,7 +138,7 @@ pub fn app_bar(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// The theme toggle: shows the theme preference (System, Light or Dark) and moves to the next.
-fn theme_toggle(app: &mut JonzierApp, ui: &mut Ui) {
+fn theme_toggle(app: &mut SplinxApp, ui: &mut Ui) {
     use crate::theme::Brightness;
     let cur = app.ui.brightness;
     let (icon, next) = match cur {
@@ -156,7 +156,7 @@ fn theme_toggle(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// The Control bar (Window → Control), context-sensitive like Illustrator's.
-pub fn control_bar(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn control_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     egui::Panel::top("control_bar")
         .exact_size(34.0)
@@ -178,7 +178,7 @@ pub fn control_bar(app: &mut JonzierApp, ui: &mut Ui) {
                 let anchor_mode = !st.selection.anchors.is_empty();
                 let label = match &first {
                     Some(_) if sel.len() == 1 && anchor_mode => tl!("Anchor Point"),
-                    Some(jonzier_doc::Node { kind: NodeKind::Image(im), .. }) if sel.len() == 1 => {
+                    Some(splinx_doc::Node { kind: NodeKind::Image(im), .. }) if sel.len() == 1 => {
                         if im.link.is_some() {
                             tl!("Linked File")
                         } else {
@@ -279,11 +279,11 @@ pub fn control_bar(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// A document tab's title: "Name* @ 66.67 % (RGB/Preview)", or while an opacity mask is edited
 /// "Name* @ 66.67 % (<Opacity Mask>/Opacity Mask)".
-fn tab_title(d: &jonzier_engine::DocState, zoom: f64, outline: bool) -> String {
+fn tab_title(d: &splinx_engine::DocState, zoom: f64, outline: bool) -> String {
     let mode = if d.doc.mask_edit.is_some() {
         format!("<{0}>/{0}", tl!("Opacity Mask"))
     } else {
-        let color = if d.doc.color_mode == jonzier_doc::ColorMode::Cmyk { "CMYK" } else { "RGB" };
+        let color = if d.doc.color_mode == splinx_doc::ColorMode::Cmyk { "CMYK" } else { "RGB" };
         format!("{color}/{}", if outline { tl!("Outline") } else { tl!("Preview") })
     };
     format!("{}{} @ {} ({mode})", d.title(), if d.is_dirty() { "*" } else { "" }, zoom_label(zoom).replace('%', " %"))
@@ -292,7 +292,7 @@ fn tab_title(d: &jonzier_engine::DocState, zoom: f64, outline: bool) -> String {
 /// Document tab strip: "Name* @ 66.67% (RGB/Preview)". Quiet
 /// ([`crate::state::UiState::quiet_chrome`]): slim tabs with the name only, and no strip while a
 /// single document is open (the top bar names it).
-pub fn doc_tabs(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn doc_tabs(app: &mut SplinxApp, ui: &mut Ui) {
     if app.ui.quiet_chrome {
         if app.session.documents().len() > 1 {
             quiet_tabs(app, ui);
@@ -305,7 +305,7 @@ pub fn doc_tabs(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// The slim tabs: each document's name (with a dot while it has unsaved changes), the current one
 /// underlined, its × at the right while it is current or hovered.
-fn quiet_tabs(app: &mut JonzierApp, ui: &mut Ui) {
+fn quiet_tabs(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     ui.painter().rect_filled(strip, 0.0, t.app_bar);
@@ -350,7 +350,7 @@ fn quiet_tabs(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// Close tab `close`, else make `activate` the current document.
-fn switch_tabs(app: &mut JonzierApp, activate: Option<usize>, close: Option<usize>) {
+fn switch_tabs(app: &mut SplinxApp, activate: Option<usize>, close: Option<usize>) {
     if let Some(i) = close {
         if let Err(e) = crate::unsaved::close(app, i) {
             app.status(e);
@@ -361,7 +361,7 @@ fn switch_tabs(app: &mut JonzierApp, activate: Option<usize>, close: Option<usiz
     }
 }
 
-fn tabs(app: &mut JonzierApp, ui: &mut Ui) {
+fn tabs(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 35.0), Sense::hover());
     ui.painter().rect_filled(strip, 0.0, t.tab_strip);
@@ -401,7 +401,7 @@ fn tabs(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// The isolation mode's breadcrumb bar (with pattern editing's Save a Copy, Done and Cancel).
-fn breadcrumbs(app: &mut JonzierApp, ui: &mut Ui) {
+fn breadcrumbs(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     // Isolation mode breadcrumb bar.
     if let Some(st) = app.session.active()
@@ -459,7 +459,7 @@ fn breadcrumbs(app: &mut JonzierApp, ui: &mut Ui) {
 /// position and messages at the right. Quiet ([`crate::state::UiState::quiet_chrome`]): slimmer
 /// and dim, without separators or the frame timings, the rotation only while the view is rotated,
 /// and the tool's hint in place of the hint bar.
-pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let quiet = app.ui.quiet_chrome;
     let (height, fill, text) = if quiet { (24.0, t.app_bar, 11.0) } else { (24.0, t.panel, 11.5) };
@@ -524,7 +524,7 @@ pub fn status_bar(app: &mut JonzierApp, ui: &mut Ui) {
                 {
                     app.status(e);
                 }
-                let tool = jonzier_tools::tool_info(app.session.tool_id())
+                let tool = splinx_tools::tool_info(app.session.tool_id())
                     .map(|t| {
                         // The catalog keys carry the full label ("Selection Tool"); only English drops the suffix.
                         let shown = tl!(t.label);
@@ -740,7 +740,7 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
 /// can insist a complete language covers them.
 pub fn hint_strings() -> Vec<&'static str> {
     let mut v = Vec::new();
-    for tool in jonzier_tools::catalog::all_tools() {
+    for tool in splinx_tools::catalog::all_tools() {
         for &(text, bold) in hint_for(tool.id).unwrap_or(&[]) {
             let text = if bold { text.rsplit_once('+').map_or(text, |(_, k)| k) } else { text };
             if !text.is_empty() && !text.chars().all(|c| c.is_ascii_digit()) && !v.contains(&text) {
@@ -783,7 +783,7 @@ fn hint_segments(tool: &str) -> Vec<(Cow<'static, str>, bool)> {
         .collect()
 }
 
-pub fn hint_bar(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn hint_bar(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     egui::Panel::bottom("hint_bar")
         .exact_size(28.0)
@@ -806,13 +806,13 @@ pub fn hint_bar(app: &mut JonzierApp, ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
     #[test]
     fn hints_name_keys_as_the_menus_do() {
         let text = |tool: &str| super::hint_segments(tool).into_iter().map(|(s, _)| s).collect::<String>();
-        for tool in jonzier_tools::catalog::all_tools().map(|t| t.id) {
+        for tool in splinx_tools::catalog::all_tools().map(|t| t.id) {
             let hint = text(tool);
             assert!(!hint.contains("Option"), "{tool}: {hint}");
             assert!(cfg!(target_os = "macos") || !hint.contains("Cmd"), "{tool}: {hint}");
@@ -832,7 +832,7 @@ mod tests {
 
     /// One headless frame of the status bar; returns the artboard navigator's buttons, left to
     /// right: first, previous, next, last.
-    fn navigator(app: &mut crate::JonzierApp, ctx: &egui::Context, events: Vec<egui::Event>) -> Vec<egui::Rect> {
+    fn navigator(app: &mut crate::SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>) -> Vec<egui::Rect> {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 300.0));
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| super::status_bar(app, ui));
         out.textures_delta.clear();
@@ -845,8 +845,8 @@ mod tests {
 
     #[test]
     fn the_artboard_navigator_goes_to_artboards_and_fitting_shows_the_current_one() {
-        use jonzier_geom::Point;
-        let mut app = crate::JonzierApp::new(Session::new(), Default::default());
+        use splinx_geom::Point;
+        let mut app = crate::SplinxApp::new(Session::new(), Default::default());
         // The tool column: fitting centres in the whole canvas (the tool dock keeps a strip free).
         app.ui.tool_dock = false;
         // Three 200 × 100 artboards in a row, centred at x = 100, 320 and 540.
@@ -857,7 +857,7 @@ mod tests {
         let ctx = egui::Context::default();
         let buttons = navigator(&mut app, &ctx, vec![]);
         assert_eq!(buttons.len(), 4);
-        let click = |app: &mut crate::JonzierApp, r: egui::Rect| {
+        let click = |app: &mut crate::SplinxApp, r: egui::Rect| {
             let b = |pressed| egui::Event::PointerButton {
                 pos: r.center(),
                 button: egui::PointerButton::Primary,
@@ -868,7 +868,7 @@ mod tests {
             navigator(app, &ctx, vec![b(true)]);
             navigator(app, &ctx, vec![b(false)]);
         };
-        let at = |app: &crate::JonzierApp| (app.view().unwrap().artboard, app.view().unwrap().center);
+        let at = |app: &crate::SplinxApp| (app.view().unwrap().artboard, app.view().unwrap().center);
         click(&mut app, buttons[2]);
         assert_eq!(at(&app), (1, Point::new(320.0, 50.0)), "next");
         click(&mut app, buttons[3]);

@@ -7,11 +7,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use jonzier_color::freeform::{painted_box, spread_scale};
-use jonzier_color::{BlendMode, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{AppearanceItem, Dash, Document, ImageObject, LineCap, LineJoin, Node, NodeKind, StrokeLayer};
-use jonzier_effects::stroke;
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Shape};
+use splinx_color::freeform::{painted_box, spread_scale};
+use splinx_color::{BlendMode, GradientKind, GradientPaint, Paint};
+use splinx_doc::{AppearanceItem, Dash, Document, ImageObject, LineCap, LineJoin, Node, NodeKind, StrokeLayer};
+use splinx_effects::stroke;
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Shape};
 
 use crate::dib::Rgba;
 
@@ -75,13 +75,13 @@ fn overlaps(a: Rect, b: Rect) -> bool {
     a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
 }
 
-fn rgb_of(c: &jonzier_color::Color) -> [u8; 3] {
+fn rgb_of(c: &splinx_color::Color) -> [u8; 3] {
     let [r, g, b, _] = c.to_rgba8(1.0);
     [r, g, b]
 }
 
 /// The first visible solid fill colour in `n` (a pattern tile's art).
-fn first_solid(n: &Node) -> Option<jonzier_color::Color> {
+fn first_solid(n: &Node) -> Option<splinx_color::Color> {
     let own = n.appearance.items.iter().find_map(|i| match i {
         AppearanceItem::Fill(f) if f.visible => f.paint.color(),
         _ => None,
@@ -107,7 +107,7 @@ pub(crate) struct Scene<'a> {
     warnings: Vec<String>,
     /// Decoded images by key (`None`: can't be decoded, left out).
     images: HashMap<String, Option<Arc<Rgba>>>,
-    brushes: Option<Vec<jonzier_brush::Brush>>,
+    brushes: Option<Vec<splinx_brush::Brush>>,
     /// The opacity of the containers around the current object.
     opacity: f32,
     /// Symbols, brush art and pattern tiles being written inside one another.
@@ -172,7 +172,7 @@ impl<'a> Scene<'a> {
                 self.shape(n, &bp, *rule);
             }
             NodeKind::Text(_) => {
-                if let Some(o) = jonzier_effects::outline_text(n) {
+                if let Some(o) = splinx_effects::outline_text(n) {
                     self.node(&o, true);
                 }
             }
@@ -190,7 +190,7 @@ impl<'a> Scene<'a> {
             }
             // Live blends, envelopes, meshes and repeats are written as their evaluated art.
             NodeKind::Blend { .. } | NodeKind::Envelope { .. } | NodeKind::Mesh(_) | NodeKind::Repeat(_) => {
-                let g = jonzier_effects::expand_live_deep(Some(self.doc), n);
+                let g = splinx_effects::expand_live_deep(Some(self.doc), n);
                 for c in g.children().into_iter().flatten() {
                     self.node(c, false);
                 }
@@ -209,7 +209,7 @@ impl<'a> Scene<'a> {
         let paint = first.clip_paint();
         let outline = if self.clips {
             // Nothing to clip by hides the clipped art (as on the canvas).
-            let Some((path, rule)) = jonzier_effects::clip_outline(first) else { return };
+            let Some((path, rule)) = splinx_effects::clip_outline(first) else { return };
             Some((path, rule))
         } else {
             self.warn(CLIPPING);
@@ -239,7 +239,7 @@ impl<'a> Scene<'a> {
         if n.mask.as_ref().is_some_and(|m| !m.disabled) {
             self.warn(MASKS);
         }
-        let raster = |fx: &[jonzier_doc::Effect]| fx.iter().any(|e| e.visible && jonzier_effects::is_raster(&e.id));
+        let raster = |fx: &[splinx_doc::Effect]| fx.iter().any(|e| e.visible && splinx_effects::is_raster(&e.id));
         if raster(&n.appearance.effects) || n.appearance.items.iter().any(|i| raster(i.effects())) {
             self.warn(RASTER_FX);
         }
@@ -387,9 +387,9 @@ impl<'a> Scene<'a> {
 
     fn brush_art(&mut self, bp: &BezPath, st: &StrokeLayer) -> Option<Vec<Node>> {
         let doc = self.doc;
-        let brushes = self.brushes.get_or_insert_with(|| jonzier_brush::library(doc));
+        let brushes = self.brushes.get_or_insert_with(|| splinx_brush::library(doc));
         let b = st.brush.as_deref().and_then(|name| brushes.iter().find(|b| b.name == name))?;
-        Some(jonzier_brush::stroke_pieces(b, bp, st))
+        Some(splinx_brush::stroke_pieces(b, bp, st))
     }
 
     /// A placed image, decoded once per image.

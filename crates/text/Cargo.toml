@@ -1,16 +1,16 @@
 [package]
-name = "jonzier-text"
+name = "splinx-text"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier text: font database, shaping, layout, glyph outlines"
+description = "Splinx text: font database, shaping, layout, glyph outlines"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-doc = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-doc = { workspace = true }
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }
@@ -23,7 +23,7 @@ subsetter = { version = "0.2", default-features = false, features = ["variable-f
 write-fonts = { version = "0.48", optional = true }
 
 [features]
-# `jonzier_text::test_fonts` for other crates' tests (dev-dependencies only).
+# `splinx_text::test_fonts` for other crates' tests (dev-dependencies only).
 test-fonts = ["dep:write-fonts"]
 
 [dev-dependencies]

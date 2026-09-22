@@ -2,8 +2,8 @@
 
 use std::ops::Range;
 
-use jonzier_doc::{CharStyle, Justify, Mojikumi, ParaStyle, PathEffect, TextKind, TextObject};
 use kurbo::{Affine, BezPath, ParamCurve, ParamCurveArclen, PathEl, PathSeg, Point, Rect, Shape, Vec2};
+use splinx_doc::{CharStyle, Justify, Mojikumi, ParaStyle, PathEffect, TextKind, TextObject};
 
 use crate::composer::{Breakpoint, compose};
 use crate::fontdb::FontDb;
@@ -169,8 +169,8 @@ pub fn layout_with(db: &FontDb, t: &TextObject, opts: &LayoutOptions) -> TextLay
         TextKind::Point => flow(&mut cx, &paras, &t.para, None),
         TextKind::Area { frame } => {
             let to_lines = line_xf.inverse();
-            let wrap: Vec<jonzier_doc::WrapShape> = if vertical {
-                t.wrap.iter().map(|w| jonzier_doc::WrapShape { path: w.path.transformed(to_lines), ..w.clone() }).collect()
+            let wrap: Vec<splinx_doc::WrapShape> = if vertical {
+                t.wrap.iter().map(|w| splinx_doc::WrapShape { path: w.path.transformed(to_lines), ..w.clone() }).collect()
             } else {
                 t.wrap.clone()
             };
@@ -477,7 +477,7 @@ fn intersect_intervals(a: &[(f64, f64)], b: &[(f64, f64)]) -> Vec<(f64, f64)> {
 }
 
 impl Region {
-    fn cells(path: &BezPath, opts: &LayoutOptions, wrap: &[jonzier_doc::WrapShape]) -> Vec<Region> {
+    fn cells(path: &BezPath, opts: &LayoutOptions, wrap: &[splinx_doc::WrapShape]) -> Vec<Region> {
         let polys = polygons(path);
         let wraps: Vec<(Vec<Vec<Point>>, f64, bool)> =
             wrap.iter().map(|w| (polygons(&w.path.to_bezpath()), w.wrap.offset.max(0.0), w.wrap.invert)).filter(|w| !w.0.is_empty()).collect();
@@ -675,8 +675,8 @@ impl Pen<'_> {
 /// Advance of a tab at pen position `x`: up to the next stop after it (explicit stops first, then
 /// every ½ inch). Right, centre and decimal stops align the text that follows (`rest`, up to the
 /// next tab) on the stop.
-fn tab_advance(tabs: &[jonzier_doc::TabStop], origin: f64, x: f64, rest: &[SGlyph]) -> f64 {
-    use jonzier_doc::TabAlign;
+fn tab_advance(tabs: &[splinx_doc::TabStop], origin: f64, x: f64, rest: &[SGlyph]) -> f64 {
+    use splinx_doc::TabAlign;
     let rel = x - origin;
     let seg: Vec<&SGlyph> = rest.iter().take_while(|g| g.ch != '\t').collect();
     let width: f64 = seg.iter().map(|g| g.adv).sum();
@@ -693,7 +693,7 @@ fn tab_advance(tabs: &[jonzier_doc::TabStop], origin: f64, x: f64, rest: &[SGlyp
     let at = explicit.unwrap_or_else(|| {
         let last = tabs.iter().map(|t| t.position).fold(0.0, f64::max).max(0.0);
         let base = rel.max(last);
-        ((base / jonzier_doc::text::DEFAULT_TAB_INTERVAL).floor() + 1.0) * jonzier_doc::text::DEFAULT_TAB_INTERVAL
+        ((base / splinx_doc::text::DEFAULT_TAB_INTERVAL).floor() + 1.0) * splinx_doc::text::DEFAULT_TAB_INTERVAL
     });
     (at - rel).max(0.0)
 }

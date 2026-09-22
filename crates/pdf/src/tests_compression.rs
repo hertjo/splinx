@@ -5,9 +5,9 @@
 use std::io::Cursor;
 
 use image::{DynamicImage, ImageFormat};
-use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
-use jonzier_geom::Affine;
 use serde_json::{Value, json};
+use splinx_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
+use splinx_geom::Affine;
 
 use crate::*;
 

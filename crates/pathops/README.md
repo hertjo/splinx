@@ -1,6 +1,6 @@
-# jonzier-pathops
+# splinx-pathops
 
-Path operations for Jonziér: booleans, the Pathfinder panel, Shape Builder regions, Live Paint planar maps, offset path, outline stroke, simplify and the other Object → Path commands. Everything takes and returns `jonzier_geom::PathData`.
+Path operations for Splinx: booleans, the Pathfinder panel, Shape Builder regions, Live Paint planar maps, offset path, outline stroke, simplify and the other Object → Path commands. Everything takes and returns `splinx_geom::PathData`.
 
 ## Booleans (curve-preserving)
 

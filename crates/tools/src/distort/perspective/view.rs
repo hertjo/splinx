@@ -2,8 +2,8 @@
 //! gridlines), the gridline colours and opacity, and Show Rulers (a ruler up the vertical line
 //! where the planes meet, in Define Grid's real-world units).
 
-use jonzier_doc::Unit;
-use jonzier_geom::{Point, Rect, Vec2};
+use splinx_doc::Unit;
+use splinx_geom::{Point, Rect, Vec2};
 
 use super::{PerspectiveGrid, Plane};
 use crate::Overlay;

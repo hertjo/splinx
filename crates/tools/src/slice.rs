@@ -8,9 +8,9 @@
 //! (`object.slice.setRect`), opens Slice Options on a double click and deletes the selected slices
 //! with Delete. Hidden or locked slices (View menu) can't be picked.
 
-use jonzier_doc::{NodeId, SliceSource};
-use jonzier_geom::{Point, Rect, Vec2};
 use serde_json::{Value, json};
+use splinx_doc::{NodeId, SliceSource};
+use splinx_geom::{Point, Rect, Vec2};
 
 use crate::bbox::{Handle, hit_handle, move_delta, scale_for_drag};
 use crate::shape::drag_rect;
@@ -321,7 +321,7 @@ impl Tool for SliceSelectionTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::{Document, Guide, Selection, Slice};
+    use splinx_doc::{Document, Guide, Selection, Slice};
 
     fn ev(kind: PointerKind, x: f64, y: f64) -> PointerEvent {
         PointerEvent::new(kind, x, y)

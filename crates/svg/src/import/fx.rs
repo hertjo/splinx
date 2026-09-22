@@ -8,10 +8,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use jonzier_color::Color;
-use jonzier_doc::Effect;
-use jonzier_geom::{Affine, Vec2};
 use serde_json::json;
+use splinx_color::Color;
+use splinx_doc::Effect;
+use splinx_geom::{Affine, Vec2};
 use usvg::filter::{ColorMatrixKind, CompositeOperator, Filter, Input, Kind, TransferFunction};
 use usvg::roxmltree;
 

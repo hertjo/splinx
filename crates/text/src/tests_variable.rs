@@ -1,11 +1,11 @@
 //! Variable fonts: each named instance is a style of its own, listed, resolved, shaped, drawn and
 //! embedded at its axis settings (#296: Figtree listed only Light, its default instance).
 
-use jonzier_doc::CharStyle;
 use kurbo::{Point, Shape};
 use skrifa::MetadataProvider;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::raw::TableProvider;
+use splinx_doc::CharStyle;
 
 use super::test_fonts::{VARIABLE_CHARS, VARIABLE_FAMILY as FAMILY, VARIABLE_WIDEN, name_table, variable_font};
 use super::*;

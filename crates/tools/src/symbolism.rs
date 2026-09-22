@@ -7,8 +7,8 @@
 //! `path.freehand` previews into `brush.freehand` when a brush is current (tool option `brush`,
 //! else the document's current brush).
 
-use jonzier_geom::{Point, Shape};
 use serde_json::{Value, json};
+use splinx_geom::{Point, Shape};
 
 use crate::draw2::{FEEDBACK, GestureTool, points_json};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
@@ -258,7 +258,7 @@ impl Tool for BrushPaintTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn sprayer_previews_all_points_and_commits() {

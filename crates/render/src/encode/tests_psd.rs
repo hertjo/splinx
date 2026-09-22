@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color};
-use jonzier_doc::{Document, LayerColor, Node};
-use jonzier_geom::Rect;
-use jonzier_testkit::fixtures::DocBuilder;
+use splinx_color::{BlendMode, Color};
+use splinx_doc::{Document, LayerColor, Node};
+use splinx_geom::Rect;
+use splinx_testkit::fixtures::DocBuilder;
 
 use super::jpeg::ColorModel;
 use super::psd::{MAX_SIDE, PsdOptions};
@@ -263,7 +263,7 @@ fn guides_are_not_layers() {
     let mut b = DocBuilder::new(20.0, 20.0);
     b.rect(Rect::new(0.0, 0.0, 5.0, 5.0), Color::rgb8(0, 0, 0), |_| {});
     b.rect(Rect::new(0.0, 10.0, 20.0, 10.0), Color::rgb8(0, 0, 0), |n: &mut Node| {
-        if let jonzier_doc::NodeKind::Path { guide, .. } = &mut n.kind {
+        if let splinx_doc::NodeKind::Path { guide, .. } = &mut n.kind {
             *guide = true;
         }
     });

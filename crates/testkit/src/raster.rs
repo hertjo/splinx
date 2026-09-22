@@ -1,8 +1,8 @@
 //! Rendering helpers and image comparison with a perceptual tolerance.
 
-use jonzier_doc::Document;
-use jonzier_geom::{Affine, Rect};
-use jonzier_render::{RenderOptions, Rendered, Renderer};
+use splinx_doc::Document;
+use splinx_geom::{Affine, Rect};
+use splinx_render::{RenderOptions, Rendered, Renderer};
 
 /// A straight-alpha RGBA8 image.
 #[derive(Clone, Debug, PartialEq)]

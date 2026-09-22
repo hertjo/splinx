@@ -23,9 +23,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use jonzier_color::Color;
-use jonzier_color::cms::{self, Cms, Intent, Model, ProfileKind, ProofLut};
-use jonzier_doc::{ColorMode, Document};
+use splinx_color::Color;
+use splinx_color::cms::{self, Cms, Intent, Model, ProfileKind, ProofLut};
+use splinx_doc::{ColorMode, Document};
 
 use crate::patch::{Patch, Xref};
 use crate::{ColorConversion, PdfError, PdfSettings, ProfileInclusion, Standard};

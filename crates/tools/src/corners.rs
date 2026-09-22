@@ -2,9 +2,9 @@
 //! (or sharpens) all four corners together. The Selection and Direct Selection tools share this,
 //! and the canvas draws the widgets from the same geometry.
 
-use jonzier_doc::{Document, LiveShape, NodeId, NodeKind, Selection};
-use jonzier_geom::{Affine, Point, Vec2};
 use serde_json::json;
+use splinx_doc::{Document, LiveShape, NodeId, NodeKind, Selection};
+use splinx_geom::{Affine, Point, Vec2};
 
 use crate::{Action, Overlay, ToolContext};
 
@@ -137,7 +137,7 @@ mod tests {
     use super::*;
     use crate::testutil::*;
     use crate::{PointerEvent, PointerKind};
-    use jonzier_doc::{Appearance, Node};
+    use splinx_doc::{Appearance, Node};
 
     /// A live 100 × 100 rectangle at (100, 100) with corner radius `r`.
     fn live_rect(r: f64, xf: Affine) -> (Document, NodeId) {

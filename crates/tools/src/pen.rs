@@ -11,9 +11,9 @@
 //! (Shift held or General → Disable Auto Add/Delete starts a new path instead). On a selected
 //! blend's spine a click adds a point (on a point no key object sits on: deletes it).
 
-use jonzier_doc::{NodeId, NodeKind};
-use jonzier_geom::{BezPath, Point};
 use serde_json::json;
+use splinx_doc::{NodeId, NodeKind};
+use splinx_geom::{BezPath, Point};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -73,7 +73,7 @@ impl Tool for PenTool {
         self.drag.is_some() || self.handle.is_some()
     }
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
-        let exclude: Vec<jonzier_doc::NodeId> = if self.drawing { cx.selection.objects.clone() } else { vec![] };
+        let exclude: Vec<splinx_doc::NodeId> = if self.drawing { cx.selection.objects.clone() } else { vec![] };
         let (mut p, _) = if matches!(ev.kind, PointerKind::Down) { crate::guides::snap_draw(cx, ev.pos, &exclude) } else { (ev.pos, vec![]) };
         let tol = cx.tol(5.0);
         let active = if self.drawing { active_path(cx) } else { None };
@@ -89,7 +89,7 @@ impl Tool for PenTool {
                 self.last = ev.pos;
                 if let Some((id, first, last, _)) = active {
                     if ev.mods.shift {
-                        p = last + jonzier_geom::constrain_angle(p - last, 45.0);
+                        p = last + splinx_geom::constrain_angle(p - last, 45.0);
                     }
                     let end = last_anchor(cx, id);
                     // A one-anchor path doesn't close on itself: its anchor is the last one too.
@@ -131,7 +131,7 @@ impl Tool for PenTool {
                 if let Some((id, si, ai, a)) = self.handle {
                     let mut h = ev.pos;
                     if ev.mods.shift {
-                        h = a + jonzier_geom::constrain_angle(ev.pos - a, 45.0);
+                        h = a + splinx_geom::constrain_angle(ev.pos - a, 45.0);
                     }
                     return vec![set_out_handle(id, si, ai, h)];
                 }
@@ -146,7 +146,7 @@ impl Tool for PenTool {
                 self.last = ev.pos;
                 let mut out_h = ev.pos;
                 if ev.mods.shift {
-                    out_h = a + jonzier_geom::constrain_angle(ev.pos - a, 45.0);
+                    out_h = a + splinx_geom::constrain_angle(ev.pos - a, 45.0);
                 }
                 let alt = ev.mods.alt;
                 let Some((id, ..)) = active_path(cx).or(active) else {
@@ -269,7 +269,7 @@ fn auto_add_delete(cx: &ToolContext, p: Point, m: Mods, tol: f64) -> Option<Acti
 fn spine_click(cx: &ToolContext, p: Point, tol: f64) -> Option<Vec<Action>> {
     for (id, path) in crate::direct::spines(cx).into_iter().filter(|(id, _)| cx.selection.contains(*id)) {
         let Some(NodeKind::Blend { children, spec }) = cx.doc.node(id).map(|n| &n.kind) else { continue };
-        let keys = jonzier_doc::live::blend_spine(children, spec).and_then(|(_, a)| a).unwrap_or_default();
+        let keys = splinx_doc::live::blend_spine(children, spec).and_then(|(_, a)| a).unwrap_or_default();
         if let Some((_, ai, _)) = path.anchors().find(|(_, _, a)| a.p.distance(p) <= tol) {
             if keys.contains(&ai) {
                 return Some(vec![]);
@@ -287,7 +287,7 @@ fn spine_click(cx: &ToolContext, p: Point, tol: f64) -> Option<Vec<Action>> {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn first_click_creates_path() {
@@ -307,8 +307,8 @@ mod tests {
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let line = jonzier_geom::shapes::line(Point::new(10.0, 300.0), Point::new(60.0, 300.0));
-        d.insert(Some(l), 1, jonzier_doc::Node::path(id, line, jonzier_doc::Appearance::default_art())).unwrap();
+        let line = splinx_geom::shapes::line(Point::new(10.0, 300.0), Point::new(60.0, 300.0));
+        d.insert(Some(l), 1, splinx_doc::Node::path(id, line, splinx_doc::Appearance::default_art())).unwrap();
         let mut s = Selection::default();
         s.set([id]);
         let p = paint();
@@ -357,8 +357,8 @@ mod tests {
         // moves with it.
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let line = jonzier_geom::shapes::line(Point::new(10.0, 300.0), Point::new(60.0, 300.0));
-        d.insert(Some(l), 1, jonzier_doc::Node::path(id, line, jonzier_doc::Appearance::default_art())).unwrap();
+        let line = splinx_geom::shapes::line(Point::new(10.0, 300.0), Point::new(60.0, 300.0));
+        d.insert(Some(l), 1, splinx_doc::Node::path(id, line, splinx_doc::Appearance::default_art())).unwrap();
         let mut s = Selection::default();
         s.set([id]);
         let cx = cx(&d, &s, &p);
@@ -378,12 +378,12 @@ mod tests {
     }
 
     /// A document with an open path of `anchors`, selected, being drawn by a Pen.
-    fn drawing(anchors: jonzier_geom::SubPath) -> (jonzier_doc::Document, NodeId, Selection) {
+    fn drawing(anchors: splinx_geom::SubPath) -> (splinx_doc::Document, NodeId, Selection) {
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let path = jonzier_geom::PathData::single(anchors);
-        d.insert(Some(l), 1, jonzier_doc::Node::path(id, path, jonzier_doc::Appearance::default_art())).unwrap();
+        let path = splinx_geom::PathData::single(anchors);
+        d.insert(Some(l), 1, splinx_doc::Node::path(id, path, splinx_doc::Appearance::default_art())).unwrap();
         let mut s = Selection::default();
         s.set([id]);
         (d, id, s)
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn clicking_the_last_anchor_retracts_its_handle_and_dragging_pulls_a_new_one() {
         // The last anchor is smooth: handles at 40 and 80 either side of (60, 300).
-        let mut sp = jonzier_geom::SubPath::polyline(&[Point::new(10.0, 300.0), Point::new(60.0, 300.0)], false);
+        let mut sp = splinx_geom::SubPath::polyline(&[Point::new(10.0, 300.0), Point::new(60.0, 300.0)], false);
         sp.anchors[1].h_in = Point::new(40.0, 300.0);
         sp.anchors[1].h_out = Point::new(80.0, 300.0);
         let (d, id, s) = drawing(sp);
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn a_one_anchor_path_does_not_close_on_itself() {
-        let (d, id, s) = drawing(jonzier_geom::SubPath::polyline(&[Point::new(10.0, 300.0)], false));
+        let (d, id, s) = drawing(splinx_geom::SubPath::polyline(&[Point::new(10.0, 300.0)], false));
         let p = paint();
         let cx = cx(&d, &s, &p);
         let mut t = PenTool { drawing: true, ..PenTool::default() };
@@ -435,11 +435,11 @@ mod tests {
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let key = |id: NodeId, x: f64| {
-            let r = jonzier_geom::shapes::rectangle(jonzier_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
-            std::sync::Arc::new(jonzier_doc::Node::path(id, r, jonzier_doc::Appearance::default_art()))
+            let r = splinx_geom::shapes::rectangle(splinx_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
+            std::sync::Arc::new(splinx_doc::Node::path(id, r, splinx_doc::Appearance::default_art()))
         };
         let (g, k1, k2) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
-        d.insert(Some(l), 1, jonzier_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() }))
+        d.insert(Some(l), 1, splinx_doc::Node::new(g, NodeKind::Blend { children: vec![key(k1, 100.0), key(k2, 200.0)], spec: Default::default() }))
             .unwrap();
         let mut s = Selection::default();
         s.set([g]);
@@ -465,8 +465,8 @@ mod tests {
         let l = d.layers[0].id;
         let id = d.alloc_id();
         let pts = [Point::new(300.0, 400.0), Point::new(350.0, 300.0), Point::new(400.0, 400.0)];
-        let path = jonzier_geom::PathData::single(jonzier_geom::SubPath::polyline(&pts, false));
-        d.insert(Some(l), 1, jonzier_doc::Node::path(id, path, jonzier_doc::Appearance::default_art())).unwrap();
+        let path = splinx_geom::PathData::single(splinx_geom::SubPath::polyline(&pts, false));
+        d.insert(Some(l), 1, splinx_doc::Node::path(id, path, splinx_doc::Appearance::default_art())).unwrap();
         let mut s = Selection::default();
         s.set([id]);
         let p = paint();

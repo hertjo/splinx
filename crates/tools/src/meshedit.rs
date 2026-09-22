@@ -4,10 +4,10 @@
 
 use std::borrow::Cow;
 
-use jonzier_doc::live::{GradientMesh, envelope_grid};
-use jonzier_doc::{EnvelopeKind, Node, NodeId, NodeKind};
-use jonzier_geom::Point;
 use serde_json::json;
+use splinx_doc::live::{GradientMesh, envelope_grid};
+use splinx_doc::{EnvelopeKind, Node, NodeId, NodeKind};
+use splinx_geom::Point;
 
 use crate::{Action, Overlay, ToolContext};
 
@@ -112,9 +112,9 @@ mod tests {
     use super::*;
     use crate::testutil::*;
     use crate::{PointerEvent, PointerKind, Tool};
-    use jonzier_doc::live::{EnvelopeOptions, grid_points};
-    use jonzier_doc::{Document, Selection};
-    use jonzier_geom::{Affine, Rect};
+    use splinx_doc::live::{EnvelopeOptions, grid_points};
+    use splinx_doc::{Document, Selection};
+    use splinx_geom::{Affine, Rect};
 
     /// The rectangle of [`doc_with_rect`] (100..200 square) in a 1×1 mesh envelope.
     fn doc_with_envelope() -> (Document, NodeId) {

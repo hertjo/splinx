@@ -1,8 +1,8 @@
 //! Vertical type (bundled fonts: `§` and `×` stand upright like CJK, letters lie on their side).
 use super::*;
-use jonzier_doc::{CharStyle, Justify, TextKind};
-use jonzier_geom::PathData;
 use kurbo::Shape;
+use splinx_doc::{CharStyle, Justify, TextKind};
+use splinx_geom::PathData;
 
 fn vertical(text: &str) -> TextObject {
     vertical_styled(text, CharStyle { size: 20.0, ..CharStyle::default() })
@@ -274,7 +274,7 @@ fn upright_glyphs_follow_the_fonts_vertical_metrics() {
 /// Needs a font with full-width Japanese punctuation (skipped without one).
 #[test]
 fn mojikumi_halves_line_end_and_consecutive_punctuation() {
-    use jonzier_doc::Mojikumi;
+    use splinx_doc::Mojikumi;
     let lay = |text: &str, m: Mojikumi, vertical_type: bool| {
         let mut t = TextObject::point(Point::ZERO, text, CharStyle { size: 20.0, ..CharStyle::default() });
         t.xf = Affine::IDENTITY;
@@ -311,7 +311,7 @@ fn mojikumi_halves_line_end_and_consecutive_punctuation() {
 /// none with Mojikumi None. Needs a font with full-width Japanese (skipped without one).
 #[test]
 fn mojikumi_spaces_japanese_from_latin_by_a_quarter_em() {
-    use jonzier_doc::Mojikumi;
+    use splinx_doc::Mojikumi;
     let lay = |text: &str, m: Mojikumi, vertical_type: bool| {
         let mut t = TextObject::point(Point::ZERO, text, CharStyle { size: 20.0, ..CharStyle::default() });
         t.xf = Affine::IDENTITY;

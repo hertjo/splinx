@@ -1,4 +1,4 @@
-//! Jonzier test helpers.
+//! Splinx test helpers.
 //!
 //! - [`fixtures`]: sessions and documents in known states (empty, single/multi selection, a "rich"
 //!   document touching most node kinds), plus a [`fixtures::DocBuilder`] for building documents
@@ -6,7 +6,7 @@
 //! - [`strategies`]: proptest strategies for geometry and for engine command sequences ([`strategies::Op`]), and
 //!   junk-parameter generators for fuzzing the command registry.
 //! - [`invariants`]: structural checks for documents and sessions, and round-trip checks
-//!   (`.jonzier`, SVG, `document.inspect`).
+//!   (`.splinx`, SVG, `document.inspect`).
 //! - [`raster`]: rendering helpers and image comparison with a perceptual tolerance.
 //! - [`geom`]: geometry assertions (approximate equality, curve sampling, Hausdorff distance).
 //! - [`pdf`]: hand-written PDF files (page boxes, colour spaces, encryption) for import tests.
@@ -25,14 +25,14 @@ pub mod pdf;
 pub mod raster;
 pub mod strategies;
 
-pub use jonzier_engine::{Session, doc::NodeId};
 pub use serde_json::{Value, json};
+pub use splinx_engine::{Session, doc::NodeId};
 /// Re-exports so dependents without direct dependencies (e.g. app test crates) can use them.
-pub use {jonzier_doc as doc, jonzier_format as format, jonzier_render as render, jonzier_svg as svg};
+pub use {splinx_doc as doc, splinx_format as format, splinx_render as render, splinx_svg as svg};
 
 /// A per-process temporary directory for test output (created on first use).
 pub fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("jonzier-testkit-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("splinx-testkit-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }

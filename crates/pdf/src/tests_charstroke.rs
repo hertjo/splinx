@@ -1,8 +1,8 @@
 //! Strokes on type in PDF: the characters' and the object's strokes keep their join and dashes.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{AppearanceItem, CharStyle, Dash, Document, LineJoin, Node, NodeKind, StrokeLayer, TextObject};
-use jonzier_geom::Point;
+use splinx_color::{Color, Paint};
+use splinx_doc::{AppearanceItem, CharStyle, Dash, Document, LineJoin, Node, NodeKind, StrokeLayer, TextObject};
+use splinx_geom::Point;
 
 use crate::*;
 

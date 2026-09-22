@@ -3,9 +3,9 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_doc::{Document, Node, NodeKind, Unit};
-use jonzier_geom::Rect;
-use jonzier_svg::import;
+use splinx_doc::{Document, Node, NodeKind, Unit};
+use splinx_geom::Rect;
+use splinx_svg::import;
 
 fn art(d: &Document) -> Vec<&Node> {
     let mut v = Vec::new();

@@ -12,13 +12,13 @@ mod wmf;
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::clipnest::{Clip, Drawn, nest};
-use jonzier_doc::{
+use splinx_color::{Color, Paint};
+use splinx_doc::clipnest::{Clip, Drawn, nest};
+use splinx_doc::{
     Appearance, AppearanceItem, CharStyle, Dash, Document, FillLayer, ImageBlob, ImageObject, Justify, LayerColor, LineCap, LineJoin, Node, NodeKind,
     StrokeLayer, TextObject,
 };
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, PathEl, Point, Rect, Shape, Vec2, shapes};
+use splinx_geom::{Affine, BezPath, FillRule, PathData, PathEl, Point, Rect, Shape, Vec2, shapes};
 
 use crate::dib::Rgba;
 use crate::{Imported, Kind};
@@ -549,7 +549,7 @@ impl Player {
         if items.is_empty() {
             return;
         }
-        let mut n = Node::path(jonzier_doc::NodeId(0), PathData::from_bezpath(&bp), Appearance { items, ..Appearance::default() });
+        let mut n = Node::path(splinx_doc::NodeId(0), PathData::from_bezpath(&bp), Appearance { items, ..Appearance::default() });
         if let NodeKind::Path { rule, .. } = &mut n.kind {
             *rule = self.dc.fill_rule;
         }
@@ -786,7 +786,7 @@ impl Player {
             return;
         }
         let im = ImageObject { key, width: img.width, height: img.height, xf, link: None, placement: Default::default() };
-        let mut n = Node::new(jonzier_doc::NodeId(0), NodeKind::Image(im));
+        let mut n = Node::new(splinx_doc::NodeId(0), NodeKind::Image(im));
         n.opacity = opacity.clamp(0.0, 1.0) as f32;
         self.push(n);
     }
@@ -831,8 +831,8 @@ impl Player {
             0x02 => Justify::Right,
             _ => Justify::Left,
         };
-        t.cached_bounds = Some(jonzier_text::layout(jonzier_text::FontDb::global(), &t).bounds);
-        self.push(Node::new(jonzier_doc::NodeId(0), NodeKind::Text(Box::new(t))));
+        t.cached_bounds = Some(splinx_text::layout(splinx_text::FontDb::global(), &t).bounds);
+        self.push(Node::new(splinx_doc::NodeId(0), NodeKind::Text(Box::new(t))));
     }
 
     // ---------- the document ----------
@@ -843,7 +843,7 @@ impl Player {
         if self.skipped > 0 {
             let n = self.skipped;
             self.warnings.push(format!(
-                "{n} record{} of kinds Jonziér doesn't read {} skipped",
+                "{n} record{} of kinds Splinx doesn't read {} skipped",
                 if n == 1 { "" } else { "s" },
                 if n == 1 { "was" } else { "were" }
             ));

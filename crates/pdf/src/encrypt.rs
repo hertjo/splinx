@@ -291,7 +291,7 @@ impl Entropy {
         for i in 0u8..4 {
             h.update(state.hash_one(i).to_le_bytes());
         }
-        h.update(jonzier_doc::metadata::now_unix().unwrap_or_default().to_le_bytes());
+        h.update(splinx_doc::metadata::now_unix().unwrap_or_default().to_le_bytes());
         for m in material {
             h.update((m.len() as u64).to_le_bytes());
             h.update(m);
