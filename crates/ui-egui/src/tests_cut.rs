@@ -1,12 +1,12 @@
 //! The cutting tools in the UI: toolbar entries, icons and Mirror & Cut's Control bar options.
 
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::{JonzierApp, chrome, icons, tests_labels::painted_text};
+use crate::{SplinxApp, chrome, icons, tests_labels::painted_text};
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app
 }
@@ -14,7 +14,7 @@ fn app() -> JonzierApp {
 #[test]
 fn the_cut_tools_have_their_own_icons_and_toolbar_slot() {
     for (tool, icon) in [("mirrorCut", "jz-mirror-cut"), ("lineCut", "jz-line-cut"), ("rectCut", "jz-rect-cut")] {
-        let info = jonzier_tools::tool_info(tool).unwrap();
+        let info = splinx_tools::tool_info(tool).unwrap();
         assert_eq!(icons::tool_icon(info.icon), icon);
         assert!(icons::exists(icon), "{icon}");
         assert!(crate::toolbar::BASIC.iter().flat_map(|(_, slots)| slots.iter()).any(|s| s.contains(&tool) && s.contains(&"knife")));

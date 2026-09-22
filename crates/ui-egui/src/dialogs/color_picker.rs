@@ -8,18 +8,18 @@
 //! and `swatches`. `stroke` and `original` come from the opener.
 
 use egui::{Rect, Sense, Ui, vec2};
-use jonzier_color::cms::{self, Lab};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::ColorMode;
-use jonzier_engine::cmd::color_value;
 use serde_json::{Value, json};
+use splinx_color::cms::{self, Lab};
+use splinx_color::{Color, Paint};
+use splinx_doc::ColorMode;
+use splinx_engine::cmd::color_value;
 
 use super::DialogSpec;
 use crate::panels::color::{GAMUT_WARNING, WEB_WARNING, gamut_fix, hex_digits, is_web_safe, parse_hex, warning_chip, web_safe};
 use crate::panels::{c32, color_json};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 pub(super) const KIND: &str = "colorPicker";
 
@@ -152,7 +152,7 @@ fn store(d: &mut Dialog, p: &Picked) {
 }
 
 /// The colour the proxy shows (a gradient's first stop; the last colour for None and patterns).
-fn proxy_color(app: &JonzierApp, stroke: bool) -> Color {
+fn proxy_color(app: &SplinxApp, stroke: bool) -> Color {
     let (f, s) = crate::panels::current_paints(app);
     match if stroke { s } else { f } {
         Paint::Solid { color, .. } => color,
@@ -163,7 +163,7 @@ fn proxy_color(app: &JonzierApp, stroke: bool) -> Color {
 
 /// `ui.colorPicker {stroke?, color?}`: open the picker for the fill (or stroke) proxy, starting
 /// from `color` or the proxy's colour.
-pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let stroke = p.get("stroke").and_then(Value::as_bool).unwrap_or(!app.session.fill_active);
     let color = match p.get("color") {
         Some(v) => color_value(v).ok_or_else(|| format!("bad color {v}"))?,
@@ -178,7 +178,7 @@ pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-fn body(app: &mut JonzierApp, ui: &mut Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let channel = Channel::parse(&d.str("channel")).unwrap_or_default();
     let web = d.bool("webOnly");
     let swatches = d.bool("swatches");
@@ -326,7 +326,7 @@ fn value_fields(ui: &mut Ui, p: &Picked, channel: Channel) -> (Option<Picked>, O
 }
 
 /// The document's colour swatches as a list; returns the clicked swatch's colour.
-fn swatch_list(app: &JonzierApp, ui: &mut Ui, current: &Color) -> Option<Color> {
+fn swatch_list(app: &SplinxApp, ui: &mut Ui, current: &Color) -> Option<Color> {
     let t = Tokens::get(ui.ctx());
     let mut chosen = None;
     ui.allocate_ui(vec2(FIELD + 28.0, FIELD), |ui| {
@@ -364,7 +364,7 @@ fn swatch_list(app: &JonzierApp, ui: &mut Ui, current: &Color) -> Option<Color> 
 }
 
 /// OK: apply the colour to the proxy (as CMYK in a CMYK document).
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut c = picked(d).color;
     if matches!(c, Color::Rgb { .. }) && app.session.active().is_some_and(|s| s.doc.color_mode == ColorMode::Cmyk) {
         let [cy, m, y, k] = c.to_cmyk_managed(cms::active().settings().intent);
@@ -376,26 +376,26 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::panels::color::in_gamut;
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
         app
     }
 
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(Default::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn fill_hex(app: &JonzierApp) -> String {
+    fn fill_hex(app: &SplinxApp) -> String {
         crate::panels::current_paints(app).0.color().unwrap().to_hex()
     }
 

@@ -25,8 +25,8 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::{Point, Rect};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::{Point, Rect};
 
 /// Objects read from one snapshot at most (the rest are left out of the comparison).
 pub const MAX_OBJECTS: usize = 500_000;
@@ -144,7 +144,7 @@ fn point(f: &mut Fp, p: Point) {
 }
 
 /// A transform: all of it is geometry, its linear part (not where it puts things) shape.
-fn affine(f: &mut Fp, a: &jonzier_geom::Affine) {
+fn affine(f: &mut Fp, a: &splinx_geom::Affine) {
     let c = a.as_coeffs();
     for k in c.iter().take(4) {
         q(*k * 100.0).hash(&mut f.geometry);
@@ -192,7 +192,7 @@ fn feed(n: &Node, f: &mut Fp, depth: usize) {
             affine(f, &t.xf);
             // Its style, wherever it is.
             let mut styled = (**t).clone();
-            styled.xf = jonzier_geom::Affine::IDENTITY;
+            styled.xf = splinx_geom::Affine::IDENTITY;
             styled.cached_bounds = None;
             styled.wrap.clear();
             debug_hash(&mut f.style, &styled);
@@ -429,9 +429,9 @@ fn pair_by(
 
 #[cfg(test)]
 mod tests {
-    use jonzier_doc::color::{Color, Paint};
-    use jonzier_doc::{Appearance, NodeId};
-    use jonzier_geom::shapes;
+    use splinx_doc::color::{Color, Paint};
+    use splinx_doc::{Appearance, NodeId};
+    use splinx_geom::shapes;
 
     use super::*;
 
@@ -447,19 +447,19 @@ mod tests {
     }
 
     fn curve(dy: f64, color: Color) -> Arc<Node> {
-        let mut bp = jonzier_geom::BezPath::new();
+        let mut bp = splinx_geom::BezPath::new();
         bp.move_to((0.0, 50.0 + dy));
         bp.curve_to((30.0, 0.0 + dy), (60.0, 100.0 + dy), (100.0, 50.0 + dy));
-        Arc::new(Node::path(next_id(), jonzier_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::None, Paint::solid(color), 1.5)))
+        Arc::new(Node::path(next_id(), splinx_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::None, Paint::solid(color), 1.5)))
     }
 
     fn label(text: &str, x: f64, y: f64) -> Arc<Node> {
-        let t = jonzier_doc::text::TextObject::point(Point::new(x, y), text, Default::default());
+        let t = splinx_doc::text::TextObject::point(Point::new(x, y), text, Default::default());
         Arc::new(Node::new(next_id(), NodeKind::Text(Box::new(t))))
     }
 
     fn layer(children: Vec<Arc<Node>>) -> Vec<Arc<Node>> {
-        let mut l = Node::layer(next_id(), "Layer 1", jonzier_doc::LayerColor::Preset(0));
+        let mut l = Node::layer(next_id(), "Layer 1", splinx_doc::LayerColor::Preset(0));
         if let Some(c) = l.children_mut() {
             *c = children;
         }
@@ -517,11 +517,11 @@ mod tests {
         // The package writes coordinates to 0.001: a moved glyph's points don't move alike.
         let glyph = |dx: f64| {
             let r = |v: f64| (v * 1000.0).round() / 1000.0;
-            let mut bp = jonzier_geom::BezPath::new();
+            let mut bp = splinx_geom::BezPath::new();
             bp.move_to((r(10.123_4 + dx), r(20.456_7)));
             bp.curve_to((r(12.345_6 + dx), r(18.0)), (r(15.678_9 + dx), r(25.0)), (r(17.004_9 + dx), r(20.5)));
             bp.close_path();
-            Arc::new(Node::path(next_id(), jonzier_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::solid(red()), Paint::None, 0.0)))
+            Arc::new(Node::path(next_id(), splinx_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::solid(red()), Paint::None, 0.0)))
         };
         let d = compare(vec![glyph(0.0)], vec![glyph(37.004_6)]);
         assert_eq!(counts(&d), (0, 1, 0, 0));
@@ -530,13 +530,13 @@ mod tests {
     #[test]
     fn another_curve_in_another_style_is_added_not_changed() {
         let wave = |amp: f64, color: Color| {
-            let mut bp = jonzier_geom::BezPath::new();
+            let mut bp = splinx_geom::BezPath::new();
             bp.move_to((0.0, 50.0));
             for k in 1..=20 {
                 let x = f64::from(k) * 10.0;
                 bp.line_to((x, 50.0 + amp * (x / 30.0).sin()));
             }
-            Arc::new(Node::path(next_id(), jonzier_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::None, Paint::solid(color), 1.0)))
+            Arc::new(Node::path(next_id(), splinx_geom::PathData::from_bezpath(&bp), Appearance::basic(Paint::None, Paint::solid(color), 1.0)))
         };
         let d = compare(vec![wave(20.0, red())], vec![wave(-5.0, blue())]);
         assert_eq!(counts(&d), (0, 0, 1, 1));

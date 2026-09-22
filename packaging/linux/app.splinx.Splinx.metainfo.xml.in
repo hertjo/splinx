@@ -2,27 +2,27 @@
 <!-- AppStream metadata (software centres, Flathub). Template: package.sh and the Flatpak
      manifest substitute @VERSION@ and @DATE@ from Cargo.toml and the build date. -->
 <component type="desktop-application">
-  <id>app.jonzier.Jonzier</id>
+  <id>app.splinx.Splinx</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>Jonziér</name>
+  <name>Splinx</name>
   <summary>Draw and edit vector illustrations, SVG and PDF</summary>
-  <developer id="app.jonzier">
+  <developer id="app.splinx">
     <name>Learning Machines LLC</name>
   </developer>
   <description>
     <p>
-      Jonziér is an open-source vector illustration app. Draw with pen, shape and brush tools,
+      Splinx is an open-source vector illustration app. Draw with pen, shape and brush tools,
       style art with fills, strokes, gradients and live effects, lay out artboards and type, and
       open and save SVG and PDF.
     </p>
   </description>
-  <launchable type="desktop-id">app.jonzier.Jonzier.desktop</launchable>
-  <icon type="stock">app.jonzier.Jonzier</icon>
+  <launchable type="desktop-id">app.splinx.Splinx.desktop</launchable>
+  <icon type="stock">app.splinx.Splinx</icon>
   <!-- Only url types known to appstream 0.15 (Ubuntu 22.04, where CI validates): no vcs-browser. -->
-  <url type="homepage">https://github.com/hertjo/jonzier</url>
-  <url type="bugtracker">https://github.com/hertjo/jonzier/issues</url>
-  <url type="help">https://github.com/hertjo/jonzier</url>
+  <url type="homepage">https://github.com/hertjo/splinx</url>
+  <url type="bugtracker">https://github.com/hertjo/splinx/issues</url>
+  <url type="help">https://github.com/hertjo/splinx</url>
   <categories>
     <category>Graphics</category>
     <category>2DGraphics</category>
@@ -39,7 +39,7 @@
   <screenshots>
     <screenshot type="default">
       <caption>Editing the Neon Drive poster with a live glow effect in the Appearance panel</caption>
-      <image>https://raw.githubusercontent.com/hertjo/jonzier/main/docs/images/shot-1-neon.png</image>
+      <image>https://raw.githubusercontent.com/hertjo/splinx/main/docs/images/shot-1-neon.png</image>
     </screenshot>
   </screenshots>
   <branding>
@@ -55,7 +55,7 @@
     <control>tablet</control>
   </supports>
   <provides>
-    <binary>jonzier</binary>
+    <binary>splinx</binary>
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>

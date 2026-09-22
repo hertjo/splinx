@@ -4,15 +4,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::{FilePick, JonzierApp, Services, io};
+use crate::{FilePick, Services, SplinxApp, io};
 
 type Written = Rc<RefCell<Vec<String>>>;
 
 /// An app with a document whose save panel answers `typed` and whose writer records the paths.
-fn saving_app(typed: &'static str) -> (JonzierApp, Written) {
+fn saving_app(typed: &'static str) -> (SplinxApp, Written) {
     let written = Written::default();
     let w = written.clone();
     let services = Services {
@@ -23,7 +23,7 @@ fn saving_app(typed: &'static str) -> (JonzierApp, Written) {
         pick_save: Some(Box::new(move |_: &FilePick| Some(typed.to_string()))),
         ..Default::default()
     };
-    let mut app = JonzierApp::new(Session::new(), services);
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
     (app, written)
@@ -37,8 +37,8 @@ fn last(w: &Written) -> String {
 fn saves_add_the_format_extension_to_a_bare_name() {
     let (mut app, w) = saving_app("/tmp/Untitled-1");
     app.run("file.save", json!({})).unwrap();
-    assert_eq!(last(&w), "/tmp/Untitled-1.jonzier");
-    assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/Untitled-1.jonzier"));
+    assert_eq!(last(&w), "/tmp/Untitled-1.splinx");
+    assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/Untitled-1.splinx"));
     let (mut app, w) = saving_app("/tmp/copy");
     app.run("file.saveCopy", json!({"format": "svg", "svg": {}})).unwrap();
     assert_eq!(last(&w), "/tmp/copy.svg");

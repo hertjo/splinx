@@ -6,19 +6,19 @@
 
 use std::sync::LazyLock;
 
-use jonzier_engine::cmd::fileio::{self, ArtboardPick, Format};
 use serde_json::{Value, json};
+use splinx_engine::cmd::fileio::{self, ArtboardPick, Format};
 
 use super::{DialogSpec, dxf_options, eps_options, form, png_options, save_pdf, svg_options, text_export};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, io, widgets};
+use crate::{SplinxApp, io, widgets};
 
 pub(super) const SPEC: DialogSpec =
     DialogSpec { heading: |_| tl!("Export As").into(), body, confirm, ok: Some("Export…"), min_width: 380.0, ..DialogSpec::FORM };
 
 /// The formats Export As writes (the native format is Save's).
-static FORMATS: LazyLock<Vec<&'static Format>> = LazyLock::new(|| fileio::FORMATS.iter().filter(|f| f.write && f.id != "jonzier").collect());
+static FORMATS: LazyLock<Vec<&'static Format>> = LazyLock::new(|| fileio::FORMATS.iter().filter(|f| f.write && f.id != "splinx").collect());
 /// Formats listed after them that can't be written (`fileio::unsupported` ids), greyed out.
 const UNAVAILABLE: [(&str, &str); 1] = [("dwg", "DWG (use DXF)")];
 static LABELS: LazyLock<Vec<&'static str>> = LazyLock::new(|| FORMATS.iter().map(|f| f.label).chain(UNAVAILABLE.iter().map(|u| u.1)).collect());
@@ -32,7 +32,7 @@ fn unavailable(d: &Dialog) -> Option<(&'static str, &'static str)> {
 
 /// Open the dialog on `format` (an id or extension, default PNG); `p` may preset `useArtboards`
 /// and `range`.
-pub fn open(app: &mut JonzierApp, format: Option<&str>, p: &Value) {
+pub fn open(app: &mut SplinxApp, format: Option<&str>, p: &Value) {
     let n = app.session.active().map_or(0, |s| s.doc.artboards.len());
     let missing = format.and_then(|f| UNAVAILABLE.iter().find(|u| u.0.eq_ignore_ascii_case(f.trim_start_matches('.'))));
     let format = match missing {
@@ -58,7 +58,7 @@ fn chosen(d: &Dialog) -> Option<&'static Format> {
     find(&id).or_else(|| find("png"))
 }
 
-fn body(_: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(_: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let Some(f) = chosen(d) else { return false };
     let missing = unavailable(d);
@@ -102,7 +102,7 @@ fn body(_: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 }
 
 /// Check the artboard range, pick the file, then show the format's options or write the file.
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     if let Some((_, hint)) = unavailable(d) {
         return Err(hint.into());
     }
@@ -116,7 +116,7 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
         ArtboardPick { range: Some(range.clone()), ..Default::default() }.resolve(n)?;
     }
     // Nothing to export keeps the dialog open too (before the save dialog, not after it).
-    if !use_artboards && app.session.active().is_some_and(|s| jonzier_render::encode::art_bounds(&s.doc).is_none()) {
+    if !use_artboards && app.session.active().is_some_and(|s| splinx_render::encode::art_bounds(&s.doc).is_none()) {
         return Err("nothing to export: the document has no visible art (or turn on Use Artboards)".into());
     }
     app.ui.dialog = None;

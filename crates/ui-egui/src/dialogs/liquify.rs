@@ -8,14 +8,14 @@
 //! (Twirl, −180–180°); `complexity` (0–15), `affectAnchors`, `affectIn`, `affectOut` (Scallop,
 //! Crystallize, Wrinkle); `horizontal`, `vertical` (Wrinkle, %); `showBrush`.
 
-use jonzier_tools::distort::liquify::LiquifyKind;
 use serde_json::{Map, Value, json};
+use splinx_tools::distort::liquify::LiquifyKind;
 
 use super::document_setup::check;
 use super::{DialogSpec, form, run_and_close};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of the Liquify Tool Options.
 pub const KIND: &str = "liquifyOptions";
@@ -57,7 +57,7 @@ fn heading(d: &Dialog) -> String {
 }
 
 /// Open the options of Liquify tool `tool` with its current values.
-pub fn open(app: &mut JonzierApp, tool: &str) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, tool: &str) -> Result<Value, String> {
     let k = LiquifyKind::parse(tool).ok_or_else(|| format!("`{tool}` isn't a Liquify tool"))?;
     let o = app.session.tool_options_of(k.id());
     let mut fields: Map<String, Value> = KEYS.iter().filter_map(|key| Some((key.to_string(), o.get(*key)?.clone()))).collect();
@@ -76,7 +76,7 @@ fn slider(ui: &mut egui::Ui, d: &mut Dialog, (key, label): (&str, &str), range: 
     form::slider_w(ui, d, (key, label, LABEL_W), range, suffix, &|_| rail);
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let k = kind(d);
     let unit = app.session.general_unit();
     widgets::subheader(ui, tl!("Global Brush Dimensions"));
@@ -138,7 +138,7 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 }
 
 /// OK: set the tool's options (percentages back to 0..1).
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut values: Map<String, Value> = KEYS.iter().filter_map(|k| Some((k.to_string(), d.fields.get(*k)?.clone()))).collect();
     for key in PERCENT {
         if values.contains_key(key) {
@@ -151,10 +151,10 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app
     }
@@ -223,7 +223,7 @@ mod tests {
         app.run("select.set", json!({"ids": []})).unwrap();
         app.select_tool("bloat");
         let view = app.view_info();
-        crate::canvas::dispatch(&mut app, &jonzier_tools::PointerEvent::new(jonzier_tools::PointerKind::Down, 105.0, 95.0), view);
+        crate::canvas::dispatch(&mut app, &splinx_tools::PointerEvent::new(splinx_tools::PointerKind::Down, 105.0, 95.0), view);
         assert!(app.ui.status.contains("Bloat left 1 object under the brush"), "{}", app.ui.status);
     }
 }

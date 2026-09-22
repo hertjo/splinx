@@ -7,13 +7,13 @@
 //! `#rrggbb`), `template`, `locked`, `visible`, `printable`, `preview`, `dimImages` and
 //! `dimPercent`. OK runs `layer.setProps`, `layer.new` or `layer.newSublayer`.
 
-use jonzier_doc::{LAYER_COLORS, LayerColor, Node, NodeId, NodeKind};
 use serde_json::{Value, json};
+use splinx_doc::{LAYER_COLORS, LayerColor, Node, NodeId, NodeKind};
 
 use super::swatch_options::{grid, label};
 use super::{DialogSpec, form, run_and_close};
 use crate::state::Dialog;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Layer Options.
 pub const KIND: &str = "layerOptions";
@@ -52,7 +52,7 @@ fn fields_of(n: &Node) -> serde_json::Map<String, Value> {
 
 /// `ui.layerOptions {ids?|id?}`: open Layer Options for rows (default: the highlighted rows, else
 /// the current layer), filled in from the first.
-pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let ids: Vec<NodeId> = match (p.get("ids").and_then(Value::as_array), p.get("id").and_then(Value::as_u64)) {
         (Some(a), _) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
@@ -72,7 +72,7 @@ pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
 
 /// `ui.newLayer {sublayer?}`: Layer Options for a new layer (or sublayer), with the name and
 /// colour it would get.
-pub fn open_new(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open_new(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let mut layers = vec![];
     st.doc.walk(|n| {
@@ -103,7 +103,7 @@ fn toggle(ui: &mut egui::Ui, d: &mut Dialog, key: &str, text: &str, enabled: boo
     changed
 }
 
-fn body(_: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(_: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let layer = d.bool("layer");
     let many = d.fields.get("ids").and_then(Value::as_array).is_some_and(|a| a.len() > 1);
     grid(ui, |ui| {
@@ -126,7 +126,7 @@ fn body(_: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
                     .find(|(n, _)| n.eq_ignore_ascii_case(&cur))
                     .map(|(_, c)| *c)
                     .or_else(|| {
-                        jonzier_color::Color::from_hex(&cur).map(|c| {
+                        splinx_color::Color::from_hex(&cur).map(|c| {
                             let [r, g, b, _] = c.to_rgba8(1.0);
                             [r, g, b]
                         })
@@ -200,7 +200,7 @@ pub(crate) fn params(d: &Dialog) -> (&'static str, Value) {
     }
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let (cmd, p) = params(d);
     run_and_close(app, cmd, p)
 }
@@ -208,22 +208,22 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app
     }
 
-    fn draw(app: &mut JonzierApp) {
+    fn draw(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(Default::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn set(app: &mut JonzierApp, k: &str, v: Value) {
+    fn set(app: &mut SplinxApp, k: &str, v: Value) {
         app.ui.dialog.as_mut().unwrap().fields.insert(k.into(), v);
     }
 

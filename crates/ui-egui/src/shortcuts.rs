@@ -2,10 +2,10 @@
 //! and tool keys (Enter/Esc/↑/↓ while drawing).
 
 use egui::{Key, KeyboardShortcut, Modifiers};
-use jonzier_tools::{Mods, ToolKey};
 use serde_json::json;
+use splinx_tools::{Mods, ToolKey};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
 /// Parse "Cmd+Shift+]" into an egui shortcut. `Cmd` is Command on macOS and Ctrl elsewhere.
 /// `+` and `=` name one chord key ([`Key::Equals`]): `+` is Shift+`=` on many layouts, so a
@@ -48,7 +48,7 @@ pub fn parse(s: &str) -> Option<KeyboardShortcut> {
 /// command's params: `{}`, or `{panel}` for the panel shortcuts (`window.panel`).
 pub(crate) fn all_shortcuts() -> Vec<(KeyboardShortcut, &'static str, serde_json::Value)> {
     let mut v = vec![];
-    for c in jonzier_engine::command_specs() {
+    for c in splinx_engine::command_specs() {
         if let Some(sc) = crate::menus::shortcut_of(c.id).and_then(parse) {
             v.push((sc, c.id, json!({})));
         }
@@ -146,7 +146,7 @@ impl PasteChord {
 
 /// End an IME composition outside the IME (a click away, the IME going away): the
 /// marked text stays as typed, and the system IME is told to drop it.
-pub(crate) fn keep_marked_text(app: &mut JonzierApp) {
+pub(crate) fn keep_marked_text(app: &mut SplinxApp) {
     let Some(m) = app.ime_marked.take() else { return };
     app.ime_discard = true;
     if app.session.tool_composing() {
@@ -156,7 +156,7 @@ pub(crate) fn keep_marked_text(app: &mut JonzierApp) {
 }
 
 /// Typed text and IME events, in the order they came, to the Type tool.
-fn type_text(app: &mut JonzierApp, ctx: &egui::Context) {
+fn type_text(app: &mut SplinxApp, ctx: &egui::Context) {
     let view = app.view_info();
     // Switching apps mid-composition needs nothing: the macOS IME keeps its marked text and goes
     // on with it when the window comes back (measured with Kotoeri), as the tool does.
@@ -187,7 +187,7 @@ fn type_text(app: &mut JonzierApp, ctx: &egui::Context) {
     }
 }
 
-pub fn handle(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
     // Followed before anything returns, so a key typed in a field isn't taken for a paste.
     let textless_paste = ctx.input(|i| app.paste_chord.textless_paste(&i.events));
     if app.ui.dialog.is_some() || app.ui.palette_open {
@@ -422,7 +422,7 @@ mod tests {
     use super::*;
 
     /// One headless frame delivering `events` to the shortcut handler.
-    fn frame(app: &mut JonzierApp, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn frame(app: &mut SplinxApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
             handle(app, ui.ctx());
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn copy_and_paste_events_use_the_system_clipboard() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         let id = app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap()["id"].clone();
         app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
@@ -460,13 +460,13 @@ mod tests {
     /// While a grid is dragged out, ↑/↓ change its rows and ←/→ its columns.
     #[test]
     fn arrows_while_dragging_a_grid_change_its_rows_and_columns() {
-        use jonzier_tools::{PointerEvent, PointerKind};
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        use splinx_tools::{PointerEvent, PointerKind};
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         app.select_tool("rectangularGrid");
         let view = app.view_info();
         // Drag a grid out, pressing `keys` on the way: its (horizontal, vertical) dividers.
-        let grid = |app: &mut JonzierApp, keys: &[Key]| {
+        let grid = |app: &mut SplinxApp, keys: &[Key]| {
             app.session.pointer(&PointerEvent::new(PointerKind::Down, 100.0, 80.0), view).unwrap();
             app.session.pointer(&PointerEvent::new(PointerKind::Drag, 300.0, 220.0), view).unwrap();
             for &key in keys {
@@ -476,7 +476,7 @@ mod tests {
             app.session.pointer(&PointerEvent::new(PointerKind::Up, 300.0, 220.0), view).unwrap();
             let d = &app.session.doc().unwrap().doc;
             let g = d.layers[0].children().unwrap().last().unwrap().clone();
-            let jonzier_doc::NodeKind::Group { children, .. } = &g.kind else { panic!("not a grid: {:?}", g.kind) };
+            let splinx_doc::NodeKind::Group { children, .. } = &g.kind else { panic!("not a grid: {:?}", g.kind) };
             let bounds: Vec<_> = children.iter().filter_map(|c| c.geometric_bounds()).collect();
             (bounds.iter().filter(|b| b.height() < 0.5).count(), bounds.iter().filter(|b| b.width() < 0.5).count())
         };
@@ -487,26 +487,26 @@ mod tests {
 
     #[test]
     fn comma_and_period_reapply_the_last_colour_and_gradient() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
         app.session.execute("paint.setFill", &json!({"gradient": {"kind": "linear"}})).unwrap();
         app.session.execute("paint.setFill", &json!({"color": "#336699"})).unwrap();
-        let fill = |app: &JonzierApp| crate::panels::current_paints(app).0;
+        let fill = |app: &SplinxApp| crate::panels::current_paints(app).0;
         frame(&mut app, vec![egui::Event::Text(".".into())]);
-        assert!(matches!(fill(&app), jonzier_color::Paint::Gradient(_)), "`.` applies the last gradient");
+        assert!(matches!(fill(&app), splinx_color::Paint::Gradient(_)), "`.` applies the last gradient");
         frame(&mut app, vec![egui::Event::Text(",".into())]);
         assert_eq!(fill(&app).color().unwrap().to_hex(), "#336699", "`,` applies the last colour");
     }
 
     #[test]
     fn shifted_punctuation_shortcuts_work_as_typed() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         let a = app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap()["id"].clone();
         let b = app.session.execute("shape.ellipse", &json!({"x": 20, "y": 20, "width": 50, "height": 50})).unwrap()["id"].clone();
         app.session.execute("select.set", &json!({"ids": [a]})).unwrap();
-        let order = |app: &JonzierApp| -> Vec<u64> { app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id.0).collect() };
+        let order = |app: &SplinxApp| -> Vec<u64> { app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id.0).collect() };
         let (a, b) = (a.as_u64().unwrap(), b.as_u64().unwrap());
         assert_eq!(order(&app), [a, b]);
         let press = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
@@ -532,9 +532,9 @@ mod tests {
     fn plus_typed_any_way_zooms_in() {
         assert_eq!(parse("Cmd++"), parse("Cmd+="), "`+` and `=` are one chord key");
         assert_eq!(crate::shortcut_editor::chord_from_event(Key::Plus, Modifiers::COMMAND).as_deref(), Some("Cmd+="), "a recorded `+` too");
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
-        let zoom = |app: &mut JonzierApp| app.view_mut().unwrap().zoom;
+        let zoom = |app: &mut SplinxApp| app.view_mut().unwrap().zoom;
         let press = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
         let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         // `=`, Shift+`=` (reported as `=` or as `+`), and the numpad `+` / a layout's own `+` key.
@@ -557,15 +557,15 @@ mod tests {
 
     #[test]
     fn digit_keys_reach_a_dragging_tool_once_per_press() {
-        use jonzier_tools::{PointerEvent, PointerKind};
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        use splinx_tools::{PointerEvent, PointerKind};
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 800, "height": 600})).unwrap();
         app.session.execute("perspective.grid.preset", &json!({"kind": 2})).unwrap();
         let id = app.session.execute("shape.rectangle", &json!({"x": 450, "y": 380, "width": 60, "height": 60})).unwrap()["id"].clone();
         app.session.execute("perspective.attach", &json!({"ids": [id], "plane": "right"})).unwrap();
         app.select_tool("perspectiveSelection");
         let v = app.view_info();
-        let c = app.session.doc().unwrap().doc.node(jonzier_engine::doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().center();
+        let c = app.session.doc().unwrap().doc.node(splinx_engine::doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().center();
         app.session.pointer(&PointerEvent::new(PointerKind::Down, c.x, c.y), v).unwrap();
         app.session.pointer(&PointerEvent::new(PointerKind::Drag, c.x + 30.0, c.y), v).unwrap();
         let key = |repeat| egui::Event::Key { key: Key::Num5, physical_key: None, pressed: true, repeat, modifiers: Modifiers::NONE };
@@ -590,7 +590,7 @@ mod tests {
 
     #[test]
     fn all_registered_shortcuts_parse() {
-        for c in jonzier_engine::command_specs() {
+        for c in splinx_engine::command_specs() {
             if let Some(s) = c.shortcut
                 && s != "D"
                 && s != "X"

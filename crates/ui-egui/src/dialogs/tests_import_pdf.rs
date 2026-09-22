@@ -1,21 +1,21 @@
 //! The Import PDF dialog: opening and placing multi-page and password-protected PDFs.
 
-use jonzier_doc::NodeKind;
-use jonzier_engine::Session;
-use jonzier_testkit::pdf::{PdfPage, pdf};
 use serde_json::json;
+use splinx_doc::NodeKind;
+use splinx_engine::Session;
+use splinx_testkit::pdf::{PdfPage, pdf};
 
 use super::*;
 use crate::io;
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     app
 }
 
 /// One headless frame of the dialog layer.
-fn frame(app: &mut JonzierApp) {
+fn frame(app: &mut SplinxApp) {
     let ctx = egui::Context::default();
     theme::install_fonts(&ctx);
     theme::apply(&ctx, Default::default());
@@ -23,11 +23,11 @@ fn frame(app: &mut JonzierApp) {
     out.textures_delta.clear();
 }
 
-fn set(app: &mut JonzierApp, key: &str, v: serde_json::Value) {
+fn set(app: &mut SplinxApp, key: &str, v: serde_json::Value) {
     app.ui.dialog.as_mut().unwrap().fields.insert(key.into(), v);
 }
 
-fn field(app: &JonzierApp, key: &str) -> serde_json::Value {
+fn field(app: &SplinxApp, key: &str) -> serde_json::Value {
     app.ui.dialog.as_ref().unwrap().fields[key].clone()
 }
 
@@ -38,7 +38,7 @@ fn three_pages() -> Vec<u8> {
     pdf(&[PdfPage::new(100.0, 100.0, "0 g 0 0 10 10 re f"), second, PdfPage::new(300.0, 100.0, "1 0 0 rg 0 0 30 30 re f")], None)
 }
 
-fn artboard_widths(app: &JonzierApp) -> Vec<f64> {
+fn artboard_widths(app: &SplinxApp) -> Vec<f64> {
     app.session.active().unwrap().doc.artboards.iter().map(|a| a.rect.width()).collect()
 }
 
@@ -116,15 +116,15 @@ fn a_password_protected_pdf_asks_for_its_password() {
 }
 
 /// The placed object: its kind (clip group or not) and bounds.
-fn placed(app: &JonzierApp) -> (bool, jonzier_geom::Rect) {
+fn placed(app: &SplinxApp) -> (bool, splinx_geom::Rect) {
     let st = app.session.active().unwrap();
     let n = st.doc.node(st.selection.objects[0]).unwrap();
     let NodeKind::Group { clip, .. } = n.kind else { panic!("{:?}", n.kind) };
     (clip, n.geometric_bounds().unwrap())
 }
 
-fn place(app: &mut JonzierApp, bytes: &[u8], extra: serde_json::Value) -> Result<serde_json::Value, String> {
-    let mut p = json!({"name": "three.pdf", "dataBase64": jonzier_format::base64_encode(bytes)});
+fn place(app: &mut SplinxApp, bytes: &[u8], extra: serde_json::Value) -> Result<serde_json::Value, String> {
+    let mut p = json!({"name": "three.pdf", "dataBase64": splinx_format::base64_encode(bytes)});
     if let (Some(o), serde_json::Value::Object(e)) = (p.as_object_mut(), extra) {
         o.extend(e);
     }
@@ -149,7 +149,7 @@ fn placing_a_pdf_page_asks_for_the_page_and_crop_box() {
     let (clip, b) = placed(&app);
     assert!(clip, "clipped to the art box");
     assert_eq!((b.width(), b.height()), (50.0, 60.0));
-    assert_eq!(b.center(), jonzier_geom::Point::new(100.0, 120.0), "where `at` asked");
+    assert_eq!(b.center(), splinx_geom::Point::new(100.0, 120.0), "where `at` asked");
     assert_eq!(app.session.clipboard, clipboard, "the clipboard is untouched");
     assert_eq!(app.session.doc().unwrap().history.undo.len(), undo + 1, "one undo step");
     // With a page, no dialog; Bounding Box places the art itself.

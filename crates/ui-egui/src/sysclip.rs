@@ -1,14 +1,14 @@
 //! The system clipboard's formats: Copy and Cut publish every flavour the engine makes
-//! ([`Session::clipboard_flavours`](jonzier_engine::Session::clipboard_flavours): text, SVG,
+//! ([`Session::clipboard_flavours`](splinx_engine::Session::clipboard_flavours): text, SVG,
 //! PDF, PNG), and a Paste first turns what another app copied (SVG, PDF, an EMF, text, a bitmap)
 //! into the internal clipboard with the `clipboard.import*` commands. The host installs the
 //! platform side as [`Services::system_clipboard`](crate::Services::system_clipboard); without it
 //! (the web) Copy publishes SVG text through egui and Paste takes SVG text only.
 
-use jonzier_engine::cmd::clipboard::{EMF, Flavour, PASTE_ORDER, PDF, SVG, TEXT, looks_like_svg};
 use serde_json::{Value, json};
+use splinx_engine::cmd::clipboard::{EMF, Flavour, PASTE_ORDER, PDF, SVG, TEXT, looks_like_svg};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
 /// The platform clipboard, with every format it carries.
 pub trait SystemClipboard {
@@ -24,7 +24,7 @@ pub trait SystemClipboard {
 
 /// The command (and its params) that loads `f` into the internal clipboard, centred on `center`.
 pub(crate) fn import_command(f: &Flavour, center: Option<[f64; 2]>) -> (&'static str, Value) {
-    let b64 = || jonzier_format::base64_encode(&f.data);
+    let b64 = || splinx_format::base64_encode(&f.data);
     match f.mime {
         TEXT => {
             let text = String::from_utf8_lossy(&f.data);
@@ -41,7 +41,7 @@ pub(crate) fn import_command(f: &Flavour, center: Option<[f64; 2]>) -> (&'static
     }
 }
 
-impl JonzierApp {
+impl SplinxApp {
     /// After Copy or Cut: offer the copied objects to other apps.
     pub(crate) fn publish_clipboard(&mut self) {
         match self.services.system_clipboard.as_mut() {

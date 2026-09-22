@@ -3,26 +3,26 @@
 
 use std::sync::Arc;
 
-use jonzier_engine::Session;
-use jonzier_engine::cmd::recovery::{MemoryStore, RecoveryStore};
 use serde_json::json;
+use splinx_engine::Session;
+use splinx_engine::cmd::recovery::{MemoryStore, RecoveryStore};
 
-use crate::{JonzierApp, Services, background, dialogs, recovery, theme};
+use crate::{Services, SplinxApp, background, dialogs, recovery, theme};
 
 /// An app keeping its copies in `store`, with a modified document.
-fn app_with(store: &Arc<MemoryStore>, services: Services) -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..services });
+fn app_with(store: &Arc<MemoryStore>, services: Services) -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..services });
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
     app
 }
 
 fn copies(store: &MemoryStore) -> usize {
-    store.list().unwrap().iter().filter(|n| n.ends_with(".jonzier")).count()
+    store.list().unwrap().iter().filter(|n| n.ends_with(".splinx")).count()
 }
 
 /// One headless frame of the dialog layer.
-fn frame(app: &mut JonzierApp) {
+fn frame(app: &mut SplinxApp) {
     let ctx = egui::Context::default();
     theme::install_fonts(&ctx);
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| dialogs::show(app, ui.ctx()));
@@ -77,7 +77,7 @@ fn copies_are_written_in_the_background_and_go_on_save() {
     assert_eq!(copies(&store), 1);
     assert!(app.session.doc().unwrap().recovery.is_some());
     // Saving (in the background too) removes it.
-    app.run("file.save", json!({"path": "/docs/a.jonzier"})).unwrap();
+    app.run("file.save", json!({"path": "/docs/a.splinx"})).unwrap();
     background::wait_all(&mut app);
     assert_eq!(copies(&store), 0);
 }
@@ -90,7 +90,7 @@ fn launching_after_a_crash_offers_the_copies() {
     drop(crashed);
 
     // Restore.
-    let mut app = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     recovery::frame(&mut app, 0.0);
     let d = app.ui.dialog.clone().expect("the Recover Documents dialog");
     assert_eq!((d.kind.as_str(), d.fields["copies"][0]["title"].as_str()), (recovery::KIND, Some("Untitled-1")));
@@ -110,7 +110,7 @@ fn launching_after_a_crash_offers_the_copies() {
     app.ui.dialog.as_mut().unwrap().fields.insert("discard".into(), json!(true));
     dialogs::confirm(&mut app).unwrap();
     assert_eq!(copies(&store), 0);
-    let mut next = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut next = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     recovery::frame(&mut next, 0.0);
     assert!(next.ui.dialog.is_none());
 }
@@ -122,12 +122,12 @@ fn discard_at_launch_deletes_the_copies_and_cancel_keeps_them() {
     crashed.run("file.recovery.save", json!({})).unwrap();
     drop(crashed);
     // Cancel: asked again next launch.
-    let mut app = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     assert!(recovery::offer(&mut app));
     dialogs::cancel(&mut app);
     assert_eq!(copies(&store), 1);
     // Discard (as agents do: set discard, confirm).
-    let mut app = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     assert!(recovery::offer(&mut app));
     app.ui.dialog.as_mut().unwrap().fields.insert("discard".into(), json!(true));
     dialogs::confirm(&mut app).unwrap();
@@ -154,13 +154,13 @@ fn a_second_app_never_asks_about_a_running_apps_copies() {
     let mut a = app_with(&store, Services::default());
     a.run("file.recovery.save", json!({})).unwrap();
     // B launches while A runs: no Recover Documents dialog, A's copy untouched.
-    let mut b = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut b = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     recovery::frame(&mut b, 0.0);
     assert!(b.ui.dialog.is_none());
     assert_eq!(copies(&store), 1);
     // A crashes: the next launch asks.
     drop(a);
-    let mut c = JonzierApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut c = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     recovery::frame(&mut c, 0.0);
     assert_eq!(c.ui.dialog.as_ref().map(|d| d.kind.as_str()), Some(recovery::KIND));
 }

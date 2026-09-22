@@ -27,13 +27,13 @@
 use std::collections::HashSet;
 
 use egui::{Color32, Sense, Stroke, StrokeKind, Ui, vec2};
-use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeId, NodeKind};
 
 use crate::theme::Tokens;
 use crate::widgets::{Live, PanelDrag};
-use crate::{JonzierApp, icons, widgets};
+use crate::{SplinxApp, icons, widgets};
 
 /// Width of the eye and the lock columns.
 const COLUMN: f32 = 25.0;
@@ -182,7 +182,7 @@ struct Out {
     toggle: Vec<(NodeId, bool)>,
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else { return };
     // A rename belongs to the document it started in (node ids are per document): drop it when
@@ -289,7 +289,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// The bottom bar: the layer count and the panel's buttons.
-fn bottom_bar(app: &mut JonzierApp, ui: &mut Ui, view: &View, doc: &Document, actions: &mut Vec<(String, Value)>) {
+fn bottom_bar(app: &mut SplinxApp, ui: &mut Ui, view: &View, doc: &Document, actions: &mut Vec<(String, Value)>) {
     let t = &view.t;
     let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
     ui.painter().line_segment([bar.left_top(), bar.right_top()], Stroke::new(1.0, t.divider));
@@ -709,11 +709,11 @@ fn has_styled_target(n: &Node) -> bool {
 
 /// A real rendered thumbnail, cached by node identity (unchanged nodes keep their `Arc`
 /// allocation, so the address is a free change detector). Only rendered for visible rows.
-pub(crate) fn real_thumb(ui: &Ui, doc: &jonzier_doc::Document, n: &Node, r: egui::Rect) -> bool {
+pub(crate) fn real_thumb(ui: &Ui, doc: &splinx_doc::Document, n: &Node, r: egui::Rect) -> bool {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {
-        static RENDERER: RefCell<jonzier_render::Renderer> = RefCell::new(jonzier_render::Renderer::new());
+        static RENDERER: RefCell<splinx_render::Renderer> = RefCell::new(splinx_render::Renderer::new());
         static CACHE: RefCell<HashMap<(usize, u64), egui::TextureHandle>> = RefCell::new(HashMap::new());
     }
     if !ui.is_rect_visible(r) {
@@ -773,7 +773,7 @@ fn thumb(ui: &Ui, n: &Node, r: egui::Rect) {
 type MenuItem<'a> = (&'a str, &'a str, Value, bool, bool);
 
 /// The Layers panel's (≡) menu.
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let Some(st) = app.session.active() else { return };
     let doc = st.doc.clone();
     let rows = st.highlighted_rows();
@@ -869,7 +869,7 @@ pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// `ui.layersExpand {ids?, open?}`: open (or close) rows of the active document's Layers panel;
 /// without `ids`, every row that holds others.
-pub fn expand(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn expand(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let open = p.get("open").and_then(Value::as_bool).unwrap_or(true);
     let ids: Vec<u64> = match p.get("ids").and_then(Value::as_array) {
@@ -899,13 +899,13 @@ pub fn expand(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
     use super::*;
 
     /// Filled target circles drawn by one headless frame of the panel.
-    fn filled_targets(app: &mut JonzierApp, ctx: &egui::Context) -> usize {
+    fn filled_targets(app: &mut SplinxApp, ctx: &egui::Context) -> usize {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
         out.shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::Circle(cs) if cs.radius == 3.2 && cs.fill != Color32::TRANSPARENT)).count()
@@ -916,8 +916,8 @@ mod tests {
     #[test]
     fn only_generated_names_are_translated() {
         let qps = crate::i18n::Lang::from_code("qps").unwrap();
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         let rect = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
         let text = run(&mut app, "text.create", json!({"x": 10, "y": 40, "text": "<Path>"}))["id"].as_u64().unwrap();
@@ -935,8 +935,8 @@ mod tests {
 
     #[test]
     fn target_circle_fills_for_non_default_transparency() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         let id = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].clone();
         run(&mut app, "select.set", json!({ "ids": [id] }));
@@ -953,8 +953,8 @@ mod tests {
 
     #[test]
     fn a_layer_clipping_mask_underlines_its_clipping_path() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 25, "y": 25, "width": 50, "height": 50}));
@@ -962,7 +962,7 @@ mod tests {
         let ctx = egui::Context::default();
         let text = Tokens::get(&ctx).text;
         // Line segments in the text colour: the underlines.
-        let underlines = |app: &mut JonzierApp| {
+        let underlines = |app: &mut SplinxApp| {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
             out.textures_delta.clear();
             out.shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == text)).count()
@@ -976,7 +976,7 @@ mod tests {
 
     /// One headless frame of the panel with `events` (Alt held when `alt`): the centres of the
     /// target circles, top row first, and the text-coloured line segments (underlines) drawn.
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<egui::Event>, alt: bool) -> (Vec<egui::Pos2>, usize) {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<egui::Event>, alt: bool) -> (Vec<egui::Pos2>, usize) {
         let mut events = events;
         events.insert(0, egui::Event::ModifiersChanged(egui::Modifiers { alt, ..Default::default() }));
         let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| show(app, ui));
@@ -1000,7 +1000,7 @@ mod tests {
     }
 
     /// Drag from `a` to `b` over a few frames (Alt held when `alt`).
-    fn drag(app: &mut JonzierApp, ctx: &egui::Context, a: egui::Pos2, b: egui::Pos2, alt: bool) {
+    fn drag(app: &mut SplinxApp, ctx: &egui::Context, a: egui::Pos2, b: egui::Pos2, alt: bool) {
         let steps = [
             vec![egui::Event::PointerMoved(a)],
             vec![button(a, true)],
@@ -1016,8 +1016,8 @@ mod tests {
 
     #[test]
     fn alt_clicking_an_eye_or_lock_toggles_the_other_layers() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 200, "height": 200}));
         run(&mut app, "layer.new", json!({}));
         run(&mut app, "layer.new", json!({}));
@@ -1026,14 +1026,14 @@ mod tests {
         let (circles, _) = frame(&mut app, &ctx, vec![], false);
         assert_eq!(circles.len(), 3);
         let state =
-            |app: &JonzierApp| -> Vec<(bool, bool)> { app.session.active().unwrap().doc.layers.iter().map(|l| (l.visible, l.locked)).collect() };
-        let click = |app: &mut JonzierApp, at: egui::Pos2, alt: bool| {
+            |app: &SplinxApp| -> Vec<(bool, bool)> { app.session.active().unwrap().doc.layers.iter().map(|l| (l.visible, l.locked)).collect() };
+        let click = |app: &mut SplinxApp, at: egui::Pos2, alt: bool| {
             frame(app, &ctx, vec![egui::Event::PointerMoved(at)], alt);
             frame(app, &ctx, vec![button(at, true)], alt);
             frame(app, &ctx, vec![button(at, false)], alt);
         };
         let (eye, lock) = (egui::pos2(12.0, circles[1].y), egui::pos2(37.0, circles[1].y));
-        let undo = |app: &JonzierApp| app.session.active().unwrap().history.undo.len();
+        let undo = |app: &SplinxApp| app.session.active().unwrap().history.undo.len();
         let before = undo(&app);
         // Alt-click Layer 2's eye: Layers 1 and 3 hide in one step; again, they show.
         click(&mut app, eye, true);
@@ -1064,9 +1064,9 @@ mod tests {
     }
 
     /// A document with two rectangles on one layer → (app, layer, [bottom, top]).
-    fn two_rects() -> (JonzierApp, NodeId, [NodeId; 2]) {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    fn two_rects() -> (SplinxApp, NodeId, [NodeId; 2]) {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 200, "height": 200}));
         let a = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
         let b = run(&mut app, "shape.rectangle", json!({"x": 60, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
@@ -1106,7 +1106,7 @@ mod tests {
         app.session.execute("transparency.set", &json!({"ids": [a.0], "opacity": 30})).unwrap();
         let ctx = egui::Context::default();
         let (c, _) = frame(&mut app, &ctx, vec![], false);
-        let opacity = |app: &JonzierApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().opacity;
+        let opacity = |app: &SplinxApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().opacity;
         // Alt-drag the bottom rectangle's circle onto the top one's: both have it.
         drag(&mut app, &ctx, c[2], c[1], true);
         assert!((opacity(&app, b) - 0.3).abs() < 1e-6 && (opacity(&app, a) - 0.3).abs() < 1e-6);
@@ -1135,16 +1135,16 @@ mod tests {
 
     #[test]
     fn renaming_a_layer_commits_on_enter_and_escape_cancels() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         let layer = app.session.doc().unwrap().doc.layers[0].id;
-        let name = |app: &JonzierApp| app.session.doc().unwrap().doc.layers[0].display_name();
+        let name = |app: &SplinxApp| app.session.doc().unwrap().doc.layers[0].display_name();
         let ctx = egui::Context::default();
         let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
         let select_all =
             egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND };
         // What a double-click on the row does: the name field opens with the name.
-        let open = |app: &mut JonzierApp| {
+        let open = |app: &mut SplinxApp| {
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("layers-rename"), (layer.0, name(app))));
             frame(app, &ctx, vec![], false);
             frame(app, &ctx, vec![], false);
@@ -1164,7 +1164,7 @@ mod tests {
 
     #[test]
     fn an_open_rename_does_not_follow_into_another_document() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         let layer = app.session.doc().unwrap().doc.layers[0].id;
         let ctx = egui::Context::default();
@@ -1205,9 +1205,9 @@ mod tests {
     /// Layer 1 holding rectangle `c` and a sublayer holding rectangle `a` and a group of
     /// rectangle `b`, every row open, nothing selected → (app, [layer, sub, g, b, a, c]): the rows
     /// top down.
-    fn nested() -> (JonzierApp, [NodeId; 6]) {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    fn nested() -> (SplinxApp, [NodeId; 6]) {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let run = |app: &mut SplinxApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         let id = |v: serde_json::Value| NodeId(v["id"].as_u64().unwrap());
         run(&mut app, "file.new", json!({"width": 400, "height": 400}));
         let layer = app.session.active().unwrap().doc.layers[0].id;
@@ -1223,7 +1223,7 @@ mod tests {
     }
 
     /// Press and release at `at` with `mods` held, over three frames.
-    fn click_with(app: &mut JonzierApp, ctx: &egui::Context, at: egui::Pos2, mods: egui::Modifiers) {
+    fn click_with(app: &mut SplinxApp, ctx: &egui::Context, at: egui::Pos2, mods: egui::Modifiers) {
         for e in [egui::Event::PointerMoved(at), button(at, true), button(at, false)] {
             let mut out =
                 ctx.run_ui(egui::RawInput { events: vec![egui::Event::ModifiersChanged(mods), e], ..Default::default() }, |ui| show(app, ui));
@@ -1231,7 +1231,7 @@ mod tests {
         }
     }
 
-    fn rows_of(app: &JonzierApp) -> Vec<NodeId> {
+    fn rows_of(app: &SplinxApp) -> Vec<NodeId> {
         app.session.active().unwrap().highlighted_rows()
     }
 
@@ -1269,7 +1269,7 @@ mod tests {
 
     /// The selection squares drawn: (big ones on rows whose object is selected, small ones on rows
     /// holding selected art).
-    fn squares(app: &mut JonzierApp, ctx: &egui::Context) -> (usize, usize) {
+    fn squares(app: &mut SplinxApp, ctx: &egui::Context) -> (usize, usize) {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
         let size = |w: f32| {
@@ -1287,7 +1287,7 @@ mod tests {
         assert_eq!(squares(&mut app, &ctx), (1, 2), "the group's square, and small ones on the sublayer and the layer");
         let (circles, _) = frame(&mut app, &ctx, vec![], false);
         let square = |i: usize| circles[i] + vec2(TARGET_X - SQUARE_X, 0.0);
-        let sel = |app: &JonzierApp| app.session.active().unwrap().selection.objects.clone();
+        let sel = |app: &SplinxApp| app.session.active().unwrap().selection.objects.clone();
         click_with(&mut app, &ctx, square(4), egui::Modifiers::NONE);
         assert_eq!(sel(&app), vec![a]);
         click_with(&mut app, &ctx, square(5), egui::Modifiers::SHIFT);
@@ -1305,7 +1305,7 @@ mod tests {
         let ctx = egui::Context::default();
         let (circles, _) = frame(&mut app, &ctx, vec![], false);
         let (eye, lock) = (|i: usize| egui::pos2(12.0, circles[i].y), |i: usize| egui::pos2(37.0, circles[i].y));
-        let node = |app: &JonzierApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().clone();
+        let node = |app: &SplinxApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().clone();
         click_with(&mut app, &ctx, eye(3), egui::Modifiers::NONE);
         assert!(!node(&app, b).visible, "an object in a group in a sublayer hides");
         click_with(&mut app, &ctx, eye(3), egui::Modifiers::NONE);
@@ -1318,7 +1318,7 @@ mod tests {
         click_with(&mut app, &ctx, eye(1), egui::Modifiers::COMMAND);
         assert!(matches!(node(&app, sub).kind, NodeKind::Layer { preview: true, .. }));
         // Drag down the eye column from the group to the rectangle below: all three hide, one step.
-        let undo = |app: &JonzierApp| app.session.active().unwrap().history.undo.len();
+        let undo = |app: &SplinxApp| app.session.active().unwrap().history.undo.len();
         let before = undo(&app);
         let steps = [
             vec![egui::Event::PointerMoved(eye(2))],
@@ -1344,7 +1344,7 @@ mod tests {
     fn triangles_open_and_close_rows_and_alt_does_everything_inside() {
         let (mut app, [layer, sub, ..]) = nested();
         let ctx = egui::Context::default();
-        let count = |app: &mut JonzierApp| frame(app, &ctx, vec![], false).0.len();
+        let count = |app: &mut SplinxApp| frame(app, &ctx, vec![], false).0.len();
         assert_eq!(count(&mut app), 6);
         let (circles, _) = frame(&mut app, &ctx, vec![], false);
         let triangle = |depth: f32, y: f32| egui::pos2(2.0 * COLUMN + 8.0 + depth * INDENT + 7.0, y);
@@ -1374,7 +1374,7 @@ mod tests {
         let (circles, _) = frame(&mut app, &ctx, vec![], false);
         assert_eq!(circles.len(), 7);
         let name = |i: usize| egui::pos2(150.0, circles[i].y);
-        let parent = |app: &JonzierApp, id: NodeId| app.session.active().unwrap().doc.parent_of(id);
+        let parent = |app: &SplinxApp, id: NodeId| app.session.active().unwrap().doc.parent_of(id);
         // Rectangle a onto the middle of the Top layer's row: into it.
         drag(&mut app, &ctx, name(5), name(0), false);
         assert_eq!(parent(&app, a), Some(l2));
@@ -1452,7 +1452,7 @@ mod tests {
         crate::theme::install_fonts(&ctx);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1600.0, 1000.0));
         let mut time = 0.0;
-        let mut frame = |app: &mut JonzierApp, events: Vec<egui::Event>| {
+        let mut frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
             time += 0.05;
             let input = egui::RawInput { time: Some(time), events, screen_rect: Some(screen), ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| crate::dock::floating_panel(app, ui.ctx()));

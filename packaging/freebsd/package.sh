@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build and package Jonziér for FreeBSD:
+# Build and package Splinx for FreeBSD:
 #
-#   $DIST/jonzier-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
-#       jonzier-<version>-freebsd-x86_64/{bin, share/applications, share/icons, share/mime,
-#       share/metainfo, share/doc/jonzier}
+#   $DIST/splinx-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
+#       splinx-<version>-freebsd-x86_64/{bin, share/applications, share/icons, share/mime,
+#       share/metainfo, share/doc/splinx}
 #
 # Install by copying the tree's contents into /usr/local, e.g.
-#   tar -xzf jonzier-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
+#   tar -xzf splinx-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
 #
 # Usage: packaging/freebsd/package.sh [--skip-build]
 #
@@ -16,7 +16,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 LINUX="$ROOT/packaging/linux"
-APP_ID=app.jonzier.Jonzier
+APP_ID=app.splinx.Splinx
 
 SKIP_BUILD=0
 while [ $# -gt 0 ]; do
@@ -33,12 +33,12 @@ case "$(uname -m)" in
   arm64 | aarch64) ARCH=aarch64 ;;
   *) echo "unsupported architecture $(uname -m)" >&2; exit 2 ;;
 esac
-BASENAME="jonzier-$VERSION-freebsd-$ARCH"
+BASENAME="splinx-$VERSION-freebsd-$ARCH"
 
-echo "==> Jonziér $VERSION for FreeBSD $ARCH"
+echo "==> Splinx $VERSION for FreeBSD $ARCH"
 
 if [ "$SKIP_BUILD" = 0 ]; then
-  (cd "$ROOT" && cargo build --release --locked -p jonzier -p jonzier-cli)
+  (cd "$ROOT" && cargo build --release --locked -p splinx -p splinx-cli)
 fi
 BIN="$CARGO_TARGET_DIR/release"
 WORK="$CARGO_TARGET_DIR/freebsd-package"
@@ -47,24 +47,24 @@ rm -rf "$WORK"
 
 # ---- stage a /usr/local-style tree ---------------------------------------------------------------
 mkdir -p "$STAGE/bin" "$STAGE/share/applications" "$STAGE/share/mime/packages" "$STAGE/share/metainfo" \
-  "$STAGE/share/icons" "$STAGE/share/doc/jonzier"
-install -m 755 "$BIN/jonzier" "$BIN/jonzier-cli" "$STAGE/bin/"
-strip "$STAGE/bin/jonzier" "$STAGE/bin/jonzier-cli" 2>/dev/null || true
+  "$STAGE/share/icons" "$STAGE/share/doc/splinx"
+install -m 755 "$BIN/splinx" "$BIN/splinx-cli" "$STAGE/bin/"
+strip "$STAGE/bin/splinx" "$STAGE/bin/splinx-cli" 2>/dev/null || true
 # The desktop entry, MIME type and metainfo are the freedesktop files the Linux packages use.
 install -m 644 "$LINUX/$APP_ID.desktop" "$STAGE/share/applications/$APP_ID.desktop"
 install -m 644 "$LINUX/$APP_ID.mime.xml" "$STAGE/share/mime/packages/$APP_ID.xml"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$JONZIER_BUILD_DATE/g" \
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$SPLINX_BUILD_DATE/g" \
   "$LINUX/$APP_ID.metainfo.xml.in" >"$STAGE/share/metainfo/$APP_ID.metainfo.xml"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/share/icons/"
-copy_docs "$STAGE/share/doc/jonzier"
+copy_docs "$STAGE/share/doc/splinx"
 for f in NOTICE ASSETS.md; do
-  if [ -f "$ROOT/$f" ]; then cp "$ROOT/$f" "$STAGE/share/doc/jonzier/"; fi
+  if [ -f "$ROOT/$f" ]; then cp "$ROOT/$f" "$STAGE/share/doc/splinx/"; fi
 done
 
 # ---- .tar.gz -------------------------------------------------------------------------------------
 tar -C "$WORK" -czf "$DIST/$BASENAME.tar.gz" "$BASENAME"
 echo "wrote $DIST/$BASENAME.tar.gz"
 
-"$STAGE/bin/jonzier-cli" --version
+"$STAGE/bin/splinx-cli" --version
 echo "==> done"
 ls -lh "$DIST"

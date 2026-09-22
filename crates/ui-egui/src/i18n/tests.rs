@@ -135,7 +135,7 @@ fn bundled_catalogs_are_consistent() {
                 assert_eq!(src.ends_with('…'), tr.ends_with('…'), "{}: ellipsis mismatch: {src:?}", l.code);
             }
             if ctx == "@id" {
-                let known = crate::menus::UI_COMMANDS.iter().any(|c| c.0 == src) || jonzier_engine::cmd::command_specs().iter().any(|c| c.id == src);
+                let known = crate::menus::UI_COMMANDS.iter().any(|c| c.0 == src) || splinx_engine::cmd::command_specs().iter().any(|c| c.id == src);
                 assert!(known, "{}: unknown command id {src:?}", l.code);
             }
         }
@@ -159,7 +159,7 @@ fn partial_catalogs_only_translate_strings_the_ui_shows() {
 #[test]
 fn language_command_sets_the_preference() {
     use crate::menus::{checked, run_ui_command};
-    let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
+    let mut app = crate::SplinxApp::new(splinx_engine::Session::new(), crate::Services::default());
     assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "auto"})), Some(true));
     run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "qps"})).unwrap().unwrap();
     assert_eq!(app.session.prefs.interface_language, "qps");
@@ -276,11 +276,11 @@ pub fn tl_literals() -> std::collections::BTreeSet<String> {
     literals
 }
 
-/// `JONZIER_I18N_DUMP=<file> cargo test -p jonzier-ui-egui dump_source_strings` writes every
+/// `SPLINX_I18N_DUMP=<file> cargo test -p splinx-ui-egui dump_source_strings` writes every
 /// English source string a complete catalog has to cover, one per line, for translators.
 #[test]
 fn dump_source_strings() {
-    let Ok(path) = std::env::var("JONZIER_I18N_DUMP") else { return };
+    let Ok(path) = std::env::var("SPLINX_I18N_DUMP") else { return };
     let mut all = crate::menus::menu_strings();
     all.extend(tl_literals());
     let text: String = all.iter().map(|s| format!("{}\n", s.replace('\\', "\\\\").replace('\n', "\\n").replace('\t', "\\t"))).collect();
@@ -293,7 +293,7 @@ fn dump_source_strings() {
 fn a_language_saved_by_an_older_version_carries_over() {
     for (saved, want) in [("qps", "qps"), ("ja", "auto"), ("cs", "auto"), ("en", "auto"), ("xx", "auto")] {
         let ui: crate::state::UiState = serde_json::from_value(serde_json::json!({"language": saved})).unwrap();
-        let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
+        let mut app = crate::SplinxApp::new(splinx_engine::Session::new(), crate::Services::default());
         app.ui = ui;
         crate::prefs_dialog::restore(&mut app);
         assert_eq!(app.session.prefs.interface_language, want, "saved {saved}");
@@ -302,7 +302,7 @@ fn a_language_saved_by_an_older_version_carries_over() {
     // A preference already set wins over the old field.
     let ui: crate::state::UiState =
         serde_json::from_value(serde_json::json!({"language": "qps", "engine_prefs": {"interfaceLanguage": "en"}})).unwrap();
-    let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
+    let mut app = crate::SplinxApp::new(splinx_engine::Session::new(), crate::Services::default());
     app.ui = ui;
     crate::prefs_dialog::restore(&mut app);
     assert_eq!(app.session.prefs.interface_language, "en");

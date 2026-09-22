@@ -4,13 +4,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use jonzier_doc::NodeKind;
-use jonzier_engine::cmd::fileio;
-use jonzier_geom::Point;
 use serde_json::{Value, json};
+use splinx_doc::NodeKind;
+use splinx_engine::cmd::fileio;
+use splinx_geom::Point;
 
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, io};
+use crate::{SplinxApp, io};
 
 /// The loaded place cursor's thumbnail size (px on the longer side).
 const THUMB: u32 = 64;
@@ -55,7 +55,7 @@ enum Thumb {
 
 /// Run engine command `id` itself (past the UI's handling of the same id); an error shows in the
 /// status bar.
-fn engine(app: &mut JonzierApp, id: &str, p: &Value) -> Result<Value, String> {
+fn engine(app: &mut SplinxApp, id: &str, p: &Value) -> Result<Value, String> {
     let r = app.session.execute(id, p).map_err(|e| e.to_string());
     app.sync_views();
     if let Err(e) = &r {
@@ -70,7 +70,7 @@ fn engine(app: &mut JonzierApp, id: &str, p: &Value) -> Result<Value, String> {
 /// in the view unless `at`, `rect` or `replace` say otherwise (a text file without `text` options
 /// asks for them first); with `paths`, the Place dialog for them; with neither, pick the files
 /// first.
-pub fn run(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn run(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     if p.get("text").is_none() && crate::dialogs::text_import::is_text(p) {
         return Ok(crate::dialogs::text_import::open(app, p));
     }
@@ -103,7 +103,7 @@ pub fn run(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
 }
 
 /// Pick files to place: the Place dialog opens with them (on the web once they arrive).
-fn pick(app: &mut JonzierApp) -> Result<(), String> {
+fn pick(app: &mut SplinxApp) -> Result<(), String> {
     if let Some(f) = app.services.place_async.as_mut() {
         f();
         return Ok(());
@@ -121,7 +121,7 @@ fn pick(app: &mut JonzierApp) -> Result<(), String> {
 }
 
 /// The Place dialog for `files` (`{path}`, or `{name}` with the bytes in [`PlaceState`]).
-fn open_dialog(app: &mut JonzierApp, files: Vec<Value>) {
+fn open_dialog(app: &mut SplinxApp, files: Vec<Value>) {
     let units = app.session.active().map(|d| d.doc.units).unwrap_or_default();
     let info: Vec<String> = files.iter().map(|f| summary(app, f, units)).collect();
     let one_object = app.session.active().is_some_and(|d| d.selection.objects.len() == 1);
@@ -139,18 +139,18 @@ fn open_dialog(app: &mut JonzierApp, files: Vec<Value>) {
 }
 
 /// The engine params naming `file` (a dialog file entry).
-fn source(app: &JonzierApp, file: &Value) -> Option<Value> {
+fn source(app: &SplinxApp, file: &Value) -> Option<Value> {
     if let Some(path) = file.get("path").and_then(Value::as_str) {
         return Some(json!({ "path": path }));
     }
     let name = file.get("name").and_then(Value::as_str)?;
     let bytes = app.place.picked.iter().find(|(n, _)| n == name).map(|(_, b)| b)?;
-    Some(json!({ "name": name, "dataBase64": jonzier_format::base64_encode(bytes) }))
+    Some(json!({ "name": name, "dataBase64": splinx_format::base64_encode(bytes) }))
 }
 
 /// One line about `file` for the Place dialog ("300 × 150 px, 300 ppi, RGB (1 in × 0.5 in)"), or
 /// why it can't be placed.
-fn summary(app: &mut JonzierApp, file: &Value, units: jonzier_doc::Unit) -> String {
+fn summary(app: &mut SplinxApp, file: &Value, units: splinx_doc::Unit) -> String {
     let Some(p) = source(app, file) else { return "not found".into() };
     let i = match app.session.execute("file.place.info", &p) {
         Ok(i) => i,
@@ -174,7 +174,7 @@ fn fmt_ppi(v: f64) -> String {
 
 /// Place (the dialog's OK): one file is placed centred in the view (or replaces the selection);
 /// several load the place cursor.
-pub fn confirm(app: &mut JonzierApp, d: &crate::state::Dialog) -> Result<Value, String> {
+pub fn confirm(app: &mut SplinxApp, d: &crate::state::Dialog) -> Result<Value, String> {
     let files: Vec<Value> = d.fields.get("files").and_then(Value::as_array).cloned().unwrap_or_default();
     let sources: Vec<Value> = files.iter().filter_map(|f| source(app, f)).collect();
     if sources.is_empty() {
@@ -206,7 +206,7 @@ pub fn confirm(app: &mut JonzierApp, d: &crate::state::Dialog) -> Result<Value, 
 // ---------- the place cursor ----------
 
 /// `file.place.queue` with thumbnails for the cursor (unless `thumbnail` is given).
-pub fn queue(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn queue(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let mut p = p.clone();
     if p.get("thumbnail").is_none() {
         p["thumbnail"] = json!(THUMB);
@@ -217,7 +217,7 @@ pub fn queue(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
         .into_iter()
         .flatten()
         .filter_map(|f| {
-            let png = jonzier_format::base64_decode(f["thumbnailBase64"].as_str()?)?;
+            let png = splinx_format::base64_decode(f["thumbnailBase64"].as_str()?)?;
             let img = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?.to_rgba8();
             let color = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
             Some((f["name"].as_str()?.to_string(), Thumb::Decoded(color)))
@@ -227,7 +227,7 @@ pub fn queue(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
 }
 
 /// The loaded place cursor at `pos`: the current file's thumbnail with the number of files loaded.
-pub fn paint_cursor(app: &mut JonzierApp, ctx: &egui::Context, painter: &egui::Painter, pos: egui::Pos2) {
+pub fn paint_cursor(app: &mut SplinxApp, ctx: &egui::Context, painter: &egui::Painter, pos: egui::Pos2) {
     let opts = app.session.tool_options();
     let count = opts["count"].as_u64().unwrap_or(0);
     let name = opts["name"].as_str().unwrap_or_default();
@@ -265,7 +265,7 @@ pub fn paint_cursor(app: &mut JonzierApp, ctx: &egui::Context, painter: &egui::P
 
 // ---------- drops ----------
 
-impl JonzierApp {
+impl SplinxApp {
     /// Where files dropped with the pointer at `pos` (screen points; `None` when the platform
     /// doesn't tell) go: onto the canvas of the open document (Shift embeds them), else opened. An
     /// unknown position counts as the middle of the view.
@@ -281,13 +281,13 @@ impl JonzierApp {
 
 /// Files dropped on the window (`(name, path, bytes)`): placed on the canvas or opened (and added
 /// to Open Recent Files), as `target` says.
-pub fn drop_files(app: &mut JonzierApp, files: Vec<(String, Option<String>, Vec<u8>)>, target: DropTarget) {
+pub fn drop_files(app: &mut SplinxApp, files: Vec<(String, Option<String>, Vec<u8>)>, target: DropTarget) {
     for (name, path, bytes) in files {
         let r = match target {
             DropTarget::Place { at, embed } => {
                 let mut p = match &path {
                     Some(path) => json!({ "path": path }),
-                    None => json!({ "name": name, "dataBase64": jonzier_format::base64_encode(&bytes) }),
+                    None => json!({ "name": name, "dataBase64": splinx_format::base64_encode(&bytes) }),
                 };
                 p["at"] = json!([at.x, at.y]);
                 p["link"] = json!(!embed);
@@ -307,7 +307,7 @@ pub fn drop_files(app: &mut JonzierApp, files: Vec<(String, Option<String>, Vec<
 
 /// Files that arrived to be placed (web): drops go where they were dropped, picked files to the
 /// Place dialog.
-pub fn drain(app: &mut JonzierApp) {
+pub fn drain(app: &mut SplinxApp) {
     let arrived: Vec<PlaceArrival> =
         app.services.place_inbox.as_ref().map(|q| std::mem::take(&mut *q.lock().unwrap_or_else(|e| e.into_inner()))).unwrap_or_default();
     let mut picked = vec![];
@@ -327,7 +327,7 @@ pub fn drain(app: &mut JonzierApp) {
 }
 
 /// Files dragged over the window: the canvas is outlined where they would be placed.
-pub fn paint_drop_highlight(app: &JonzierApp, ctx: &egui::Context, painter: &egui::Painter, rect: egui::Rect) {
+pub fn paint_drop_highlight(app: &SplinxApp, ctx: &egui::Context, painter: &egui::Painter, rect: egui::Rect) {
     let hovering = ctx.input(|i| !i.raw.hovered_files.is_empty());
     if !hovering || matches!(app.drop_target(ctx.input(|i| i.pointer.latest_pos()), false), DropTarget::Open) {
         return;
@@ -341,7 +341,7 @@ pub fn paint_drop_highlight(app: &JonzierApp, ctx: &egui::Context, painter: &egu
 
 /// `image.info` of the one selected image, fetched again only when it changes (the Control bar's
 /// and the Properties panel's image details).
-pub fn selected_image_info(app: &mut JonzierApp) -> Option<&Value> {
+pub fn selected_image_info(app: &mut SplinxApp) -> Option<&Value> {
     let st = app.session.active()?;
     let key = match &st.selection.objects[..] {
         [id] if st.doc.node(*id).is_some_and(|n| matches!(n.kind, NodeKind::Image(_))) => (st.uid, st.revision, id.0),
@@ -363,7 +363,7 @@ pub fn image_summary(i: &Value) -> (String, String) {
 
 /// The Control bar's details for the one selected image: Linked File or Embedded, its file name,
 /// colour mode and effective resolution.
-pub fn control_bar_details(app: &mut JonzierApp, ui: &mut egui::Ui) {
+pub fn control_bar_details(app: &mut SplinxApp, ui: &mut egui::Ui) {
     let Some(i) = selected_image_info(app) else { return };
     let (name, details) = image_summary(i);
     let t = Tokens::get(ui.ctx());

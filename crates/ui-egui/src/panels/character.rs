@@ -4,12 +4,12 @@
 use std::sync::{Mutex, OnceLock};
 
 use egui::{Key, Ui, vec2};
-use jonzier_doc::{CharStyle, NodeId, NodeKind};
-use jonzier_tools::{Mods, ToolKey};
 use serde_json::{Value, json};
+use splinx_doc::{CharStyle, NodeId, NodeKind};
+use splinx_tools::{Mods, ToolKey};
 
 use super::{first_selected, pstate, set_pstate};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
 
@@ -19,11 +19,11 @@ pub const SCALE_PRESETS: [f64; 8] = [25.0, 50.0, 75.0, 90.0, 100.0, 110.0, 125.0
 
 /// The character style shown by the panel: the selected range's (or the caret's) while the Type
 /// tool edits text, else the first selected text object's first run.
-pub(crate) fn text_style(app: &JonzierApp) -> Option<(CharStyle, jonzier_doc::ParaStyle)> {
+pub(crate) fn text_style(app: &SplinxApp) -> Option<(CharStyle, splinx_doc::ParaStyle)> {
     if let Some((id, a, b)) = text_editing(app)
         && let Some(NodeKind::Text(t)) = app.session.active().and_then(|d| d.doc.node(id)).map(|n| &n.kind)
     {
-        return Some((jonzier_text::edit::insertion_style(&t.runs, a, b), t.para.clone()));
+        return Some((splinx_text::edit::insertion_style(&t.runs, a, b), t.para.clone()));
     }
     let n = first_selected(app)?;
     match &n.kind {
@@ -32,16 +32,16 @@ pub(crate) fn text_style(app: &JonzierApp) -> Option<(CharStyle, jonzier_doc::Pa
     }
 }
 
-fn style(app: &mut JonzierApp, p: Value) {
+fn style(app: &mut SplinxApp, p: Value) {
     char_cmd(app, "text.setStyle", p);
 }
-fn format(app: &mut JonzierApp, p: Value) {
+fn format(app: &mut SplinxApp, p: Value) {
     char_cmd(app, "text.setFormat", p);
 }
 
 /// Apply character attributes: to the selected range while the Type tool edits text (the whole
 /// object when nothing is selected), else to the selected text objects.
-fn char_cmd(app: &mut JonzierApp, cmd: &str, p: Value) {
+fn char_cmd(app: &mut SplinxApp, cmd: &str, p: Value) {
     if text_editing(app).is_none() {
         app.run(cmd, p).ok();
         return;
@@ -51,7 +51,7 @@ fn char_cmd(app: &mut JonzierApp, cmd: &str, p: Value) {
 
 /// `text.setRangeStyle` with `p` on the range the Type tool has selected (the whole text when
 /// nothing is selected). Does nothing unless the Type tool edits text.
-pub(crate) fn range_style(app: &mut JonzierApp, p: Value) {
+pub(crate) fn range_style(app: &mut SplinxApp, p: Value) {
     let Some((id, a, b)) = text_editing(app) else { return };
     end_typing(app);
     let mut q = p;
@@ -66,7 +66,7 @@ pub(crate) fn range_style(app: &mut JonzierApp, p: Value) {
 // ---------- Type tool editing glue (selection, clipboard, keys) ----------
 
 /// The text object the Type tool is editing and its selection (clamped to the text).
-pub(crate) fn text_editing(app: &JonzierApp) -> Option<(NodeId, usize, usize)> {
+pub(crate) fn text_editing(app: &SplinxApp) -> Option<(NodeId, usize, usize)> {
     let o = app.session.tool_options();
     let id = NodeId(o.get("editing")?.as_u64()?);
     let len = match &app.session.active()?.doc.node(id)?.kind {
@@ -78,7 +78,7 @@ pub(crate) fn text_editing(app: &JonzierApp) -> Option<(NodeId, usize, usize)> {
 }
 
 /// Close the Type tool's typing session (one undo step) before another command edits the text.
-pub(crate) fn end_typing(app: &mut JonzierApp) {
+pub(crate) fn end_typing(app: &mut SplinxApp) {
     if app.session.tool_options().get("typing").and_then(Value::as_bool) == Some(true) {
         app.session.set_tool_option("commitTyping", &json!(true));
         app.session.commit_interaction().ok();
@@ -91,7 +91,7 @@ static CTX: OnceLock<egui::Context> = OnceLock::new();
 /// can't read the system clipboard).
 static CLIP: Mutex<String> = Mutex::new(String::new());
 
-fn text_copy(app: &mut JonzierApp) -> bool {
+fn text_copy(app: &mut SplinxApp) -> bool {
     let Some((id, a, b)) = text_editing(app) else { return false };
     if a == b {
         return false;
@@ -106,14 +106,14 @@ fn text_copy(app: &mut JonzierApp) -> bool {
     true
 }
 
-fn text_key(app: &mut JonzierApp, k: ToolKey, m: Mods) {
+fn text_key(app: &mut SplinxApp, k: ToolKey, m: Mods) {
     let v = app.view_info();
     if let Err(e) = app.session.tool_key(k, m, v) {
         app.status(e.to_string());
     }
 }
 
-fn text_paste(app: &mut JonzierApp, s: Option<String>) {
+fn text_paste(app: &mut SplinxApp, s: Option<String>) {
     let s = s.unwrap_or_else(|| CLIP.lock().unwrap_or_else(|e| e.into_inner()).clone());
     if !s.is_empty() {
         let v = app.view_info();
@@ -125,7 +125,7 @@ fn text_paste(app: &mut JonzierApp, s: Option<String>) {
 
 /// Edit-menu commands while the Type tool edits text act on the text (Cut/Copy/Paste/Select
 /// All/Clear). `None` = not intercepted.
-pub(crate) fn intercept_text_command(app: &mut JonzierApp, id: &str) -> Option<Result<Value, String>> {
+pub(crate) fn intercept_text_command(app: &mut SplinxApp, id: &str) -> Option<Result<Value, String>> {
     if !app.session.tool_wants_text() {
         return None;
     }
@@ -156,7 +156,7 @@ enum TextInput {
 }
 
 /// Route editing keys (with modifiers), clipboard events and Cmd+A/C/X/V to the Type tool.
-pub(crate) fn route_type_input(app: &mut JonzierApp, ctx: &egui::Context) {
+pub(crate) fn route_type_input(app: &mut SplinxApp, ctx: &egui::Context) {
     CTX.get_or_init(|| ctx.clone());
     let mut todo = vec![];
     ctx.input_mut(|i| {
@@ -235,7 +235,7 @@ fn cell(ui: &mut Ui, label: &str, tip: &str, add: impl FnOnce(&mut Ui)) {
     });
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let Some((s, _)) = text_style(app) else {
         super::empty_state(ui, "type", tl!("No text selected"), tl!("Select a text object to edit its character attributes."));
         return;
@@ -245,7 +245,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     if let Some(pick) = crate::font_menu::font_menu(ui, "ch-font", &s.font_family, w - 4.0, sample.as_deref(), crate::font_menu::MenuLook::of(app)) {
         crate::font_menu::apply(app, ui.ctx(), pick);
     }
-    let styles = jonzier_text::FontDb::global().styles(&s.font_family);
+    let styles = splinx_text::FontDb::global().styles(&s.font_family);
     let snames: Vec<&str> = styles.iter().map(String::as_str).collect();
     if let Some(i) = widgets::dropdown_names(ui, "ch-style", &s.font_style, &snames, w - 4.0) {
         style(app, json!({"style": snames[i]}));
@@ -376,7 +376,7 @@ fn style_toggle(ui: &mut Ui, g: Glyph, tip: &str, on: bool, enabled: bool) -> bo
     enabled && resp.clicked()
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let st = text_style(app);
     let has = st.is_some();
     let hidden: bool = pstate(ui.ctx(), "ch-hide-options");

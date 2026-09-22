@@ -1,4 +1,4 @@
-//! Design tokens (Jonziér's light "paper" and dark "ink" palettes), fonts and egui style.
+//! Design tokens (Splinx's light "paper" and dark "ink" palettes), fonts and egui style.
 //!
 //! The theme preference is System (follow the operating system's light or dark appearance),
 //! Light or Dark. [`Brightness::is_dark`] resolves it; [`apply`] styles both of egui's themes so
@@ -470,7 +470,7 @@ mod tests {
         }
     }
 
-    /// Prints the contrast ratios (`cargo test -p jonzier-ui-egui contrast_report -- --nocapture --ignored`).
+    /// Prints the contrast ratios (`cargo test -p splinx-ui-egui contrast_report -- --nocapture --ignored`).
     #[test]
     #[ignore]
     fn contrast_report() {

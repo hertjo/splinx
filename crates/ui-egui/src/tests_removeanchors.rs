@@ -2,26 +2,26 @@
 //! Properties panel and the context menu run it on direct-selected anchors.
 
 use egui::{Event, PointerButton, Pos2, Rect, Shape, vec2};
-use jonzier_doc::NodeId;
-use jonzier_engine::Session;
-use jonzier_geom::Point;
 use serde_json::json;
+use splinx_doc::NodeId;
+use splinx_engine::Session;
+use splinx_geom::Point;
 
 use crate::canvas::Xf;
 use crate::menus::{self, Item};
-use crate::{JonzierApp, canvas, chrome};
+use crate::{SplinxApp, canvas, chrome};
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
-fn rect(app: &mut JonzierApp) -> NodeId {
+fn rect(app: &mut SplinxApp) -> NodeId {
     NodeId(app.run("shape.rectangle", json!({"x": 50, "y": 50, "width": 100, "height": 80})).unwrap()["id"].as_u64().unwrap())
 }
 
-fn anchor_count(app: &JonzierApp, id: NodeId) -> usize {
+fn anchor_count(app: &SplinxApp, id: NodeId) -> usize {
     app.session.active().and_then(|st| st.doc.node(id)).and_then(|n| n.path_data()).map(|p| p.anchor_count()).unwrap_or(0)
 }
 
@@ -49,28 +49,28 @@ fn shapes_text(shapes: &[Shape]) -> Vec<(String, Rect)> {
     v
 }
 
-fn control_frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
+fn control_frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0));
     let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| chrome::control_bar(app, ui));
     out.textures_delta.clear();
     shapes_text(&out.shapes.iter().map(|c| c.shape.clone()).collect::<Vec<_>>())
 }
 
-fn click_control(app: &mut JonzierApp, ctx: &egui::Context, at: Pos2) {
+fn click_control(app: &mut SplinxApp, ctx: &egui::Context, at: Pos2) {
     let press = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
     control_frame(app, ctx, vec![Event::PointerMoved(at), press(true)]);
     control_frame(app, ctx, vec![press(false)]);
     control_frame(app, ctx, vec![]);
 }
 
-fn canvas_frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
+fn canvas_frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
     let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| canvas::show(app, ui));
     out.textures_delta.clear();
     shapes_text(&out.shapes.iter().map(|c| c.shape.clone()).collect::<Vec<_>>())
 }
 
-fn click_canvas(app: &mut JonzierApp, ctx: &egui::Context, at: Pos2, button: PointerButton) -> Vec<(String, Rect)> {
+fn click_canvas(app: &mut SplinxApp, ctx: &egui::Context, at: Pos2, button: PointerButton) -> Vec<(String, Rect)> {
     let press = |pressed| Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() };
     canvas_frame(app, ctx, vec![Event::PointerMoved(at)]);
     canvas_frame(app, ctx, vec![press(true)]);
@@ -78,7 +78,7 @@ fn click_canvas(app: &mut JonzierApp, ctx: &egui::Context, at: Pos2, button: Poi
     canvas_frame(app, ctx, vec![])
 }
 
-fn properties_frame(app: &mut JonzierApp, width: f32) -> Vec<(String, Rect)> {
+fn properties_frame(app: &mut SplinxApp, width: f32) -> Vec<(String, Rect)> {
     let ctx = egui::Context::default();
     crate::theme::install_fonts(&ctx);
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(width, 900.0));

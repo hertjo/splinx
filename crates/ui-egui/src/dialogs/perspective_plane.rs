@@ -5,13 +5,13 @@
 //! Fields: `plane` (`left`, `right` or `ground`), `location` (points along the plane's normal; 0
 //! is its place in the grid's definition), `objects` (`none`, `move` or `copy`).
 
-use jonzier_tools::distort::perspective::{PerspectiveGrid, Plane};
 use serde_json::{Value, json};
+use splinx_tools::distort::perspective::{PerspectiveGrid, Plane};
 
 use super::swatch_options::{grid, label};
 use super::{DialogSpec, run_and_close};
 use crate::state::Dialog;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of the plane options.
 pub const KIND: &str = "perspectivePlane";
@@ -31,7 +31,7 @@ fn heading(d: &Dialog) -> String {
 }
 
 /// Open the options of `plane` (`{plane}`; default the active plane), filled in with its location.
-pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let doc = &app.session.active().ok_or("no document")?.doc;
     let g = PerspectiveGrid::current(doc);
     let plane = match p.get("plane").and_then(Value::as_str) {
@@ -46,7 +46,7 @@ pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
     Ok(Value::Null)
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let unit = app.session.general_unit();
     grid(ui, |ui| {
         label(ui, tl!("Location:"));
@@ -65,7 +65,7 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     false
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let objects = Some(d.str("objects")).filter(|o| OBJECTS.iter().any(|(v, _)| v == o)).unwrap_or_else(|| "none".into());
     let p = json!({"plane": d.str("plane"), "offset": d.f64("location", 0.0), "objects": objects});
     run_and_close(app, "perspective.plane.move", p)
@@ -74,10 +74,10 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
-    use jonzier_tools::{PointerEvent, PointerKind};
+    use splinx_engine::Session;
+    use splinx_tools::{PointerEvent, PointerKind};
 
-    fn shown(app: &mut JonzierApp) -> Vec<String> {
+    fn shown(app: &mut SplinxApp) -> Vec<String> {
         fn texts(s: &egui::Shape, out: &mut Vec<String>) {
             match s {
                 egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn double_clicking_a_plane_widget_opens_its_options_and_ok_moves_it() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
         app.run("perspective.grid.preset", json!({"kind": 2})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 450, "y": 380, "width": 60, "height": 60})).unwrap()["id"].clone();
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn a_click_to_size_rectangle_goes_on_the_active_plane() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
         app.run("perspective.grid.preset", json!({"kind": 2})).unwrap();
         app.run("perspective.plane.set", json!({"plane": "right"})).unwrap();
@@ -144,6 +144,6 @@ mod tests {
         assert_eq!(app.session.journal.last().unwrap().0, "perspective.draw");
         let st = app.session.active().unwrap();
         let id = *st.selection.objects.first().unwrap();
-        assert_eq!(jonzier_tools::distort::perspective::attachment(st.doc.node(id).unwrap()).map(|a| a.0), Some(Plane::Right));
+        assert_eq!(splinx_tools::distort::perspective::attachment(st.doc.node(id).unwrap()).map(|a| a.0), Some(Plane::Right));
     }
 }

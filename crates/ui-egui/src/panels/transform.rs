@@ -3,14 +3,14 @@
 //! Artboard tool is in use it shows and edits the active artboard's X/Y/W/H instead.
 
 use egui::Ui;
-use jonzier_doc::NodeKind;
-use jonzier_geom::Rect;
 use serde_json::json;
+use splinx_doc::NodeKind;
+use splinx_geom::Rect;
 
 use super::{first_selected, pstate, set_pstate};
 use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
-use crate::{JonzierApp, icons};
+use crate::{SplinxApp, icons};
 
 pub const ANGLE_PRESETS: [f64; 9] = [-180.0, -135.0, -90.0, -45.0, 0.0, 45.0, 90.0, 135.0, 180.0];
 
@@ -24,7 +24,7 @@ pub fn constrained(w: f64, h: f64, new_w: Option<f64>, new_h: Option<f64>) -> (f
 }
 
 /// The artboard the Artboard tool has active, while that tool is in use.
-fn tool_artboard(app: &JonzierApp) -> Option<(usize, Rect)> {
+fn tool_artboard(app: &SplinxApp) -> Option<(usize, Rect)> {
     if app.session.tool_id() != "artboard" {
         return None;
     }
@@ -35,7 +35,7 @@ fn tool_artboard(app: &JonzierApp) -> Option<(usize, Rect)> {
 /// Where an artboard goes when the panel sets its X, Y, W or H: the reference point `refi` moves to
 /// the new X/Y or stays put while the size changes (both sides together when `link` is on).
 pub fn artboard_rect(r: Rect, refi: usize, x: Option<f64>, y: Option<f64>, w: Option<f64>, h: Option<f64>, link: bool) -> Rect {
-    let rp = jonzier_geom::reference_point(r, refi);
+    let rp = splinx_geom::reference_point(r, refi);
     let (w0, h0) = (r.width(), r.height());
     let (nw, nh) = if link { constrained(w0, h0, w, h) } else { (w.unwrap_or(w0), h.unwrap_or(h0)) };
     // Where the reference point sits across the box (0, ½ or 1 of each side).
@@ -46,12 +46,12 @@ pub fn artboard_rect(r: Rect, refi: usize, x: Option<f64>, y: Option<f64>, w: Op
 }
 
 /// The Artboard tool's view of the panel: the active artboard's position and size.
-fn artboard_fields(app: &mut JonzierApp, ui: &mut Ui, index: usize, r: Rect) {
+fn artboard_fields(app: &mut SplinxApp, ui: &mut Ui, index: usize, r: Rect) {
     let units = app.session.general_unit();
     let refi: usize = ui.data(|d| d.get_temp(egui::Id::new("refpt"))).unwrap_or(4);
     let link = app.session.prefs.constrain_proportions;
-    let rp = jonzier_geom::reference_point(r, refi);
-    let set = |app: &mut JonzierApp, x, y, w, h| {
+    let rp = splinx_geom::reference_point(r, refi);
+    let set = |app: &mut SplinxApp, x, y, w, h| {
         let n = artboard_rect(r, refi, x, y, w, h, link);
         let p = json!({"index": index, "x": n.x0, "y": n.y0, "width": n.width(), "height": n.height()});
         if let Err(e) = app.run("artboard.setProps", p) {
@@ -87,7 +87,7 @@ fn artboard_fields(app: &mut JonzierApp, ui: &mut Ui, index: usize, r: Rect) {
     });
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     if app.session.active().is_none() {
         widgets::dim_label(ui, tl!("No document"));
@@ -170,7 +170,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     {
         widgets::divider(ui);
         match live {
-            jonzier_doc::LiveShape::Rectangle { radii, .. } => {
+            splinx_doc::LiveShape::Rectangle { radii, .. } => {
                 widgets::subheader(ui, tl!("Rectangle Properties:"));
                 ui.horizontal(|ui| {
                     widgets::dim_label(ui, tl!("Corner Radius:"));
@@ -179,7 +179,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                     }
                 });
             }
-            jonzier_doc::LiveShape::Polygon { sides, .. } => {
+            splinx_doc::LiveShape::Polygon { sides, .. } => {
                 widgets::subheader(ui, tl!("Polygon Properties:"));
                 ui.horizontal(|ui| {
                     widgets::dim_label(ui, tl!("Sides:"));
@@ -209,7 +209,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// The link between W and H (Transform panel, Properties panel, Control bar): one toggle, the
 /// `constrainProportions` preference, which the size fields pass on as `proportional`.
-pub fn constrain_link(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn constrain_link(app: &mut SplinxApp, ui: &mut Ui) {
     let on = app.session.prefs.constrain_proportions;
     if widgets::icon_button(ui, if on { "link" } else { "link-2-off" }, tl!("Constrain Width and Height Proportions"), on, 22.0).clicked() {
         set_pref(app, "constrainProportions", !on);
@@ -217,13 +217,13 @@ pub fn constrain_link(app: &mut JonzierApp, ui: &mut Ui) {
 }
 
 /// Toggle a boolean preference (through `prefs.set`, as agents do).
-pub fn set_pref(app: &mut JonzierApp, key: &str, on: bool) {
+pub fn set_pref(app: &mut SplinxApp, key: &str, on: bool) {
     if let Err(e) = app.run("prefs.set", json!({ "key": key, "value": on })) {
         app.status(e);
     }
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let hidden: bool = pstate(ui.ctx(), "xf-hide-options");
     let has = super::selection_len(app) > 0;
     if menu_item(ui, if hidden { tl!("Show Options") } else { tl!("Hide Options") }, true, false) {
@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     /// One headless frame of the panel (or the Align panel's menu): the texts drawn.
-    fn texts(app: &mut JonzierApp, draw: fn(&mut JonzierApp, &mut Ui)) -> Vec<String> {
+    fn texts(app: &mut SplinxApp, draw: fn(&mut SplinxApp, &mut Ui)) -> Vec<String> {
         fn walk(s: &egui::Shape, out: &mut Vec<String>) {
             match s {
                 egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn use_preview_bounds_shows_the_visual_size_and_checks_the_align_flyout() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 50})).unwrap();
         app.run("stroke.set", json!({"weight": 10})).unwrap();
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn rotation_field_shows_the_angle_the_box_keeps() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 50})).unwrap();
         app.run("object.rotate", json!({"angle": 45, "absolute": true})).unwrap();
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn the_artboard_tool_shows_the_active_artboard() {
-        let mut app = JonzierApp::new(jonzier_engine::Session::new(), Default::default());
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 40, "height": 30})).unwrap();
         assert!(texts(&mut app, show).iter().any(|t| t == "40 pt"), "the selection first");

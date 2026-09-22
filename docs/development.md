@@ -2,12 +2,12 @@
 
 ## Web build
 
-`apps/jonzier-web` runs the same `JonzierApp` in the browser through eframe's web runner. The renderer is wgpu: WebGPU where the browser has it, WebGL2 otherwise. It is Rust only; the only JavaScript is the glue wasm-bindgen generates.
+`apps/splinx-web` runs the same `SplinxApp` in the browser through eframe's web runner. The renderer is wgpu: WebGPU where the browser has it, WebGL2 otherwise. It is Rust only; the only JavaScript is the glue wasm-bindgen generates.
 
 ```sh
 brew install trunk                 # or: cargo install trunk --locked
 rustup target add wasm32-unknown-unknown
-cd apps/jonzier-web
+cd apps/splinx-web
 trunk build --release              # writes ../../dist/web (index.html, .js glue, .wasm)
 trunk serve --release              # dev server on http://127.0.0.1:8766
 ```
@@ -16,7 +16,7 @@ Any static file server works for `dist/web`, for example `python3 -m http.server
 
 URL flag: `?webgl` forces the WebGL2 backend.
 
-How the web shell (`apps/jonzier-web/src/web.rs`) differs from desktop:
+How the web shell (`apps/splinx-web/src/web.rs`) differs from desktop:
 
 - **Open** sets `Services::open_async`, which shows `rfd::AsyncFileDialog`. The bytes arrive in `Services::inbox`, which the app drains every frame.
 - **Save / Save As / Export** go through `Services::download`: a Blob, an object URL and a temporary `<a download>`, all created from Rust. There is no save dialog, so the suggested name becomes the download name.
@@ -37,27 +37,27 @@ document of its own and updates in place on every run.
   numbers in a gutter that stays put while long lines scroll sideways, the current line banded. Tab inserts four
   spaces (indents every selected line), Shift+Tab dedents, Enter keeps the indentation (one level more after a `:`,
   one less after `return`/`pass`/…), ⌘/ toggles comments, ⌘↩ runs, ⌘S saves the script; undo is the text edit's.
-- **Which Python** (desktop only, `apps/jonzier/src/python_finder.rs`, through `Services::find_python`):
-  `$JONZIER_PYTHON` wins; Preferences › Performance & Storage › Script Panel › Python Interpreter (`scriptPython`)
+- **Which Python** (desktop only, `apps/splinx/src/python_finder.rs`, through `Services::find_python`):
+  `$SPLINX_PYTHON` wins; Preferences › Performance & Storage › Script Panel › Python Interpreter (`scriptPython`)
   names one (a path or a command on the PATH), or `uv`, which runs scripts as
   `uv run --no-project --with numpy --with pillow python <script>` (uv provides the packages itself). Empty (Auto,
   the default; `python3`, the default of earlier versions, counts as Auto) picks the first suitable candidate: an
-  active virtualenv (`$VIRTUAL_ENV/bin/python3`), `~/.cache/jonzier-venv/bin/python3`, uv (on the PATH, or in
+  active virtualenv (`$VIRTUAL_ENV/bin/python3`), `~/.cache/splinx-venv/bin/python3`, uv (on the PATH, or in
   `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), `python3` on the PATH, then
   `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`, `/usr/bin/python3` (an app opened from the Finder has a short
   PATH). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within 8 s; when none is, the first one
   that exists runs scripts anyway. The search runs on a thread of its own, once (again when the preference changes),
   when the panel or Preferences first shows or a run needs it; a run asked for meanwhile starts when it ends
   (`script.status` state `findingPython`). The Run button's tooltip and the output's status line say which Python
-  runs (`Python: ~/.cache/jonzier-venv (numpy ✓)`), and so does the note under Python Interpreter (an "Auto"
+  runs (`Python: ~/.cache/splinx-venv (numpy ✓)`), and so does the note under Python Interpreter (an "Auto"
   placeholder when it is empty); `script.status` has it as `python {kind, program, label, ready, source, uv}`.
-- **Running** (desktop only, `apps/jonzier/src/scripts.rs`, through `Services::run_script`): that Python runs
+- **Running** (desktop only, `apps/splinx/src/scripts.rs`, through `Services::run_script`): that Python runs
   on the script's file, or on a copy in the temporary folder while it has unsaved changes, in the script's folder
-  (else the home folder). The environment has `JONZIER_PORT` (the app's control port), `JONZIER_LIVE=1` and a
+  (else the home folder). The environment has `SPLINX_PORT` (the app's control port), `SPLINX_LIVE=1` and a
   `PYTHONPATH` with the package folder (`scriptPythonPath`; empty: `clients/python` two folders above the binary,
   else the repository the app was built from) and the script's folder. Without `--control` the app starts its
   control server when the first script runs, on a free port of 127.0.0.1 (`Services::start_control`), and remembers
-  it (`JonzierApp::control_port`). Output streams into the console line by line; ■ Stop kills the process.
+  it (`SplinxApp::control_port`). Output streams into the console line by line; ■ Stop kills the process.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
   (`… failed at <file>:<line>: …`) and `jz.check()` report lines (`(<file>:<line>; …)`) that name the script are links
@@ -99,11 +99,15 @@ document of its own and updates in place on every run.
 
 ## Desktop graphics processor
 
-The canvas is rasterized on the CPU (`jonzier-render`, vello_cpu); the GPU (wgpu, through eframe) only composites the canvas texture and draws the UI. The desktop app (`apps/jonzier/src/main.rs`) therefore asks wgpu for the **power-saving** adapter by default, which is the integrated GPU on hybrid-graphics laptops. Presenting frames rendered on a discrete GPU through the integrated one made the window flicker on some laptops (#306). A machine with one GPU gets that GPU either way.
+The canvas is rasterized on the CPU (`splinx-render`, vello_cpu); the GPU (wgpu, through eframe) only composites the canvas texture and draws the UI. The desktop app (`apps/splinx/src/main.rs`) therefore asks wgpu for the **power-saving** adapter by default, which is the integrated GPU on hybrid-graphics laptops. Presenting frames rendered on a discrete GPU through the integrated one made the window flicker on some laptops (#306). A machine with one GPU gets that GPU either way.
 
 - **Preferences › Performance › Graphics Processor** (`gpuPreference`: `powerSaving` or `highPerformance`) picks the other one. The adapter is chosen when the window opens, so a change applies after a restart.
 - The `WGPU_POWER_PREF` environment variable (`low`, `high` or `none`) overrides the preference.
 - Help › About and the control channel's `ui.inspect` (`graphicsAdapter`) show the adapter in use, and the app logs it at startup.
+
+## Compatibility
+
+Splinx was called Jonziér before; it still reads what that name wrote (and writes only the new names): `.jonzier` files and `"format": "jonzier"` headers (`splinx_format::LEGACY_EXTENSION`), the PDF payload `jonzier-editing-data.jonzier`, the SVG namespace `urn:jonzier:editing`, the EPS `%Jonzier_BeginData` sections, the old CMYK profile and shortcut-set names, and it copies the preferences folder (`Jonzier` / `jonzier`) to `Splinx` / `splinx` once, when the new one doesn't exist yet.
 
 ## Fonts
 
@@ -133,7 +137,7 @@ and scripts never see translated text.
   `icon_button`…), the menus, the dock, the toolbar, the dialog frame and `panels::empty_state` translate
   the text they are given.
 - The language is the `interfaceLanguage` preference (`auto` or a language code), also set by the
-  `app.language` UI command (`{lang: auto|<code>}`). `auto` follows the system locale (`JONZIER_LOCALE`,
+  `app.language` UI command (`{lang: auto|<code>}`). `auto` follows the system locale (`SPLINX_LOCALE`,
   then `LC_ALL`/`LC_MESSAGES`/`LANG`/`LANGUAGE`, the macOS preferred languages, the Windows user
   locale) and falls back to English. Edit › Preferences › User Interface shows a Language row once
   more than one language is registered.
@@ -142,8 +146,8 @@ and scripts never see translated text.
   the catalog tests (well-formed, no duplicates, placeholders and ellipses agree, command ids exist,
   every row of a partial catalog is a string the UI shows, the UI fonts have every glyph) pick it up.
   Set `complete_menus` once every menu string and `tl!` literal is translated; `i18n::tests` then
-  enforce it (`JONZIER_I18N_DUMP=strings.txt cargo test -p jonzier-ui-egui dump_source_strings` lists
-  them). A Jonziér › Language submenu can come back with it.
+  enforce it (`SPLINX_I18N_DUMP=strings.txt cargo test -p splinx-ui-egui dump_source_strings` lists
+  them). A Splinx › Language submenu can come back with it.
 - Tests: a test-only pseudo-language (`qps`, `i18n/pseudo.tsv`, a handful of bracketed strings such as
   `Layers` → `[Layers]`) is registered under `cfg(test)` only, so the lookups, plurals, contexts and the
   translate-or-not decisions (generated names vs. user names) stay tested. Tests that need a translated
@@ -157,10 +161,10 @@ and scripts never see translated text.
 
 `cargo xtask brands` (part of `cargo xtask ci`) fails when user-visible text names another vendor's products or company: string literals in Rust sources (command labels and params docs, menus, panels, MCP tool definitions), `Cargo.toml` descriptions and packaging files. Comments and test code are not checked. Say "the reference app" or name the feature itself. A line that must keep an old name, such as an alias that files or preferences from earlier versions still use, carries a `brand-ok` comment.
 
-## Robustness: Jonziér never crashes
+## Robustness: Splinx never crashes
 
 A crash takes the user's unsaved work with it, and much of what the app reads is untrusted: SVG,
-PDF, `.ai` and `.jonzier` files, pasted data, MCP and control-channel messages, command
+PDF, `.ai` and `.splinx` files, pasted data, MCP and control-channel messages, command
 parameters. Shipped code therefore never panics. Anything that can fail returns `Result` (or
 `Option`), the caller handles or propagates it, and the user sees an error message.
 
@@ -197,13 +201,13 @@ don't matter, with a comment saying why.
 
 ### The safety net
 
-`jonzier_engine::guard::catch_panic` wraps every entry point:
+`splinx_engine::guard::catch_panic` wraps every entry point:
 
 - `Session::execute` restores the active document, selection and interaction as they were before
   the top-level command and returns `EngineError::Internal`.
 - Tool events (`Session::pointer`, `tool_key`, `tool_text`) reset the tool and cancel its drag.
 - The MCP server answers the request with a JSON-RPC internal error and keeps serving.
-- `JonzierApp::logic` and `ui` lose one frame and show the error in the status bar; each
+- `SplinxApp::logic` and `ui` lose one frame and show the error in the status bar; each
   control-channel request is guarded on its own.
 
 The net exists for bugs, not as a substitute for `Result`. On wasm a panic aborts the app, so the
@@ -217,9 +221,9 @@ Untrusted input has property tests that must never panic:
   (`.jzswatches`, `.gpl`), graphic style (`.jzstyles`) and flattener preset (`.jzflattener`)
   libraries, loaded and used, then rendered and exported.
 - `crates/engine/tests/command_sweep.rs`: every command with junk parameters.
-- `crates/format/tests/prop_format.rs`: garbage and mutated `.jonzier` files.
+- `crates/format/tests/prop_format.rs`: garbage and mutated `.splinx` files.
 - `crates/mcp/tests/protocol_props.rs`: malformed MCP messages.
 
 CI runs a few dozen cases each. Before touching an importer, run a deeper search, e.g.
-`PROPTEST_CASES=20000 cargo test --release -p jonzier-engine --test import_fuzz`. When it finds a
+`PROPTEST_CASES=20000 cargo test --release -p splinx-engine --test import_fuzz`. When it finds a
 panic, fix the code and add the input as a regular test.
