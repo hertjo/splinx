@@ -1,0 +1,29 @@
+[package]
+name = "jonzier-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Jonzier command line: MCP server (stdio) and headless batch runs"
+
+[[bin]]
+name = "jonzier-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+jonzier-color = { workspace = true }
+jonzier-doc = { workspace = true }
+jonzier-engine = { workspace = true }
+jonzier-format = { workspace = true }
+jonzier-geom = { workspace = true }
+jonzier-svg = { workspace = true }
+jonzier-mcp = { workspace = true }
+jonzier-render = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+jonzier-testkit = { workspace = true }
+serde_json = { workspace = true }
