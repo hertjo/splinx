@@ -7,9 +7,9 @@ use std::io::{Read, Write as _};
 use kurbo::PathEl;
 use splinx_geom::{Affine, BezPath, FillRule};
 
-/// The procedures the page uses, in `JZdict`.
-pub(crate) const PROLOG: &str = "/JZdict 64 dict def
-JZdict begin
+/// The procedures the page uses, in `SXdict`.
+pub(crate) const PROLOG: &str = "/SXdict 64 dict def
+SXdict begin
 /bd {bind def} bind def
 /m {moveto} bd /l {lineto} bd /c {curveto} bd /h {closepath} bd
 /f {fill} bd /f* {eofill} bd /S {stroke} bd
