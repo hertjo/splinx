@@ -16,7 +16,7 @@ fn session() -> Session {
 }
 
 fn tmp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("jz-native-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("sx-native-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

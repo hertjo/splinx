@@ -205,7 +205,7 @@ fn heartbeats_hold_areas_where_the_store_has_no_locks() {
 
 #[test]
 fn folder_areas_are_locked_by_running_apps() {
-    let dir = std::env::temp_dir().join(format!("jz-recovery-locks-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-recovery-locks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let folder = dir.to_string_lossy().to_string();
     let app = |dirty: bool| {
@@ -250,7 +250,7 @@ fn folder_areas_are_locked_by_running_apps() {
 
 #[test]
 fn saving_reverting_or_closing_removes_the_copy() {
-    let dir = std::env::temp_dir().join(format!("jz-recovery-save-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-recovery-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("doc.splinx").to_string_lossy().to_string();
     // Save to a file.
@@ -346,7 +346,7 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     let e = s.execute("file.recovery.list", &json!({})).unwrap_err().to_string();
     assert!(e.contains("recoveryFolder"), "{e}");
     // The preference names a folder: copies go there.
-    let dir = std::env::temp_dir().join(format!("jz-recovery-folder-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-recovery-folder-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     s.prefs.recovery_folder = dir.to_string_lossy().to_string();
     assert!(s.execute("file.recovery.list", &json!({})).unwrap()["copies"].as_array().unwrap().is_empty(), "no folder yet: no copies");

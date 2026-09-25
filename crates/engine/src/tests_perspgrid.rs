@@ -181,7 +181,7 @@ fn presets_export_import_and_live_in_the_preferences() {
     let mut s = session();
     run(&mut s, "perspective.presets.save", json!({"name": "Street", "units": "inches", "gridline": 1, "distance": 8, "horizonHeight": 4}));
     let text = run(&mut s, "perspective.presets.export", json!({"names": ["Street", "[2P-High View]"]}))["data"].as_str().unwrap().to_string();
-    assert!(text.contains("jzperspective"));
+    assert!(text.contains("sxperspective"));
     let mut t = session();
     let r = run(&mut t, "perspective.presets.import", json!({"data": text}));
     assert_eq!(r["imported"], json!(["Street", "2P-High View"]), "a built-in view comes in as a saved copy");
@@ -193,9 +193,9 @@ fn presets_export_import_and_live_in_the_preferences() {
     // Bad files are refused whole.
     for bad in [
         json!({"data": "{}"}),
-        json!({"data": "{\"format\": \"jzprintpresets\", \"presets\": []}"}),
-        json!({"data": "{\"format\": \"jzperspective\", \"presets\": [{\"name\": \"ok\"}, {\"name\": \"x\", \"angle\": 120}]}"}),
-        json!({"data": "{\"format\": \"jzperspective\", \"presets\": [{\"kind\": \"two\"}]}"}),
+        json!({"data": "{\"format\": \"sxprintpresets\", \"presets\": []}"}),
+        json!({"data": "{\"format\": \"sxperspective\", \"presets\": [{\"name\": \"ok\"}, {\"name\": \"x\", \"angle\": 120}]}"}),
+        json!({"data": "{\"format\": \"sxperspective\", \"presets\": [{\"kind\": \"two\"}]}"}),
         json!({"dataBase64": "%%%"}),
         json!({}),
     ] {
