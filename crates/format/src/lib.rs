@@ -51,16 +51,12 @@ pub const COMPRESSED_SINCE: u32 = 3;
 /// Most pixels on the longer side of an embedded preview.
 pub const PREVIEW_MAX: u32 = 256;
 pub const EXTENSION: &str = "splinx";
-/// Compatibility: the extension and `"format"` header the app wrote under its previous name. Files
-/// with it still open as native documents; nothing writes it. (The old names still read are
-/// listed in `docs/development.md` › Compatibility.)
-pub const LEGACY_EXTENSION: &str = "jonzier";
 /// Most bytes a compressed file may unpack to (a guard against decompression bombs).
 const MAX_UNPACKED: u64 = 512 << 20;
 
 /// Is `ext` (without the dot, any case) a native document extension?
 pub fn is_native_ext(ext: &str) -> bool {
-    ext.eq_ignore_ascii_case(EXTENSION) || ext.eq_ignore_ascii_case(LEGACY_EXTENSION)
+    ext.eq_ignore_ascii_case(EXTENSION)
 }
 
 /// Does the file name or path end in a native document extension?
@@ -356,7 +352,7 @@ pub fn load_info(bytes: &[u8]) -> Result<(Document, FileInfo), FormatError> {
 pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
     let text = unpack(bytes)?;
     let f: File = serde_json::from_slice(&text).map_err(|e| FormatError::NotSplinx(e.to_string()))?;
-    if f.format != EXTENSION && f.format != LEGACY_EXTENSION {
+    if f.format != EXTENSION {
         return Err(FormatError::NotSplinx(format!("format is `{}`", f.format)));
     }
     if f.version > VERSION {
@@ -418,7 +414,7 @@ pub fn sniff(bytes: &[u8]) -> bool {
     };
     // The cut may split a character.
     let s = String::from_utf8_lossy(&head);
-    s.trim_start().starts_with('{') && [EXTENSION, LEGACY_EXTENSION].iter().any(|f| s.contains(&format!("\"{f}\"")))
+    s.trim_start().starts_with('{') && s.contains(&format!("\"{EXTENSION}\""))
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -476,18 +472,6 @@ mod tests {
         assert_eq!(load(text.as_bytes()).unwrap().artboards[0].rect, d.artboards[0].rect);
         assert!(is_native_name("old/Poster.Splinx") && is_native_name("new.splinx") && !is_native_name("x.svg"));
         assert!(load(br#"{"format":"other","version":1,"document":{}}"#).is_err());
-    }
-
-    #[test]
-    fn files_saved_under_the_previous_name_open() {
-        let d = Document::new(100.0, 50.0);
-        let text = String::from_utf8(save(&d, false)).unwrap();
-        let (new, old) = (format!("\"{EXTENSION}\""), format!("\"{LEGACY_EXTENSION}\""));
-        let old = text.replacen(&new, &old, 1);
-        assert!(!old.contains(&new), "{old}");
-        assert!(sniff(old.as_bytes()));
-        assert_eq!(load(old.as_bytes()).unwrap().artboards[0].rect, d.artboards[0].rect);
-        assert!(is_native_name(&format!("old/Poster.{LEGACY_EXTENSION}")) && is_native_name(&format!("P.{}", LEGACY_EXTENSION.to_uppercase())));
     }
 
     #[test]
