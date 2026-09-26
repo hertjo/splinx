@@ -253,7 +253,7 @@ fn export_for_screens_writes_chosen_assets_and_keeps_its_rules() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn assets_export_into_a_folder() {
-    let dir = std::env::temp_dir().join(format!("jz-assets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-assets-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let folder = dir.to_string_lossy().replace('\\', "/");
     let mut s = session();
