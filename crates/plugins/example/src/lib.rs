@@ -20,20 +20,20 @@ const MANIFEST: &str = r#"{
 }"#;
 
 #[unsafe(no_mangle)]
-pub extern "C" fn jz_abi_version() -> u32 {
+pub extern "C" fn sx_abi_version() -> u32 {
     1
 }
 
 /// `len << 32 | ptr` of the UTF-8 manifest JSON.
 #[unsafe(no_mangle)]
-pub extern "C" fn jz_manifest() -> u64 {
+pub extern "C" fn sx_manifest() -> u64 {
     pack(MANIFEST.as_bytes())
 }
 
 /// A block of `size` bytes the host writes the input and the parameters into. Never freed: every
 /// run gets a fresh instance.
 #[unsafe(no_mangle)]
-pub extern "C" fn jz_alloc(size: u32) -> u32 {
+pub extern "C" fn sx_alloc(size: u32) -> u32 {
     let mut block = Vec::<u8>::with_capacity(size as usize);
     let ptr = block.as_mut_ptr();
     std::mem::forget(block);
@@ -44,9 +44,9 @@ pub extern "C" fn jz_alloc(size: u32) -> u32 {
 /// output JSON as `len << 32 | ptr`, or a negative error code.
 ///
 /// # Safety
-/// The host guarantees both blocks came from `jz_alloc` and hold `*_len` bytes.
+/// The host guarantees both blocks came from `sx_alloc` and hold `*_len` bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn jz_run(input: *const u8, input_len: u32, params: *const u8, params_len: u32) -> i64 {
+pub unsafe extern "C" fn sx_run(input: *const u8, input_len: u32, params: *const u8, params_len: u32) -> i64 {
     // SAFETY: see the function's contract.
     let (input, params) = unsafe { (std::slice::from_raw_parts(input, input_len as usize), std::slice::from_raw_parts(params, params_len as usize)) };
     let (Ok(mut doc), Ok(params)) = (serde_json::from_slice::<Value>(input), serde_json::from_slice::<Value>(params)) else { return -1 };
