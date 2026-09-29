@@ -722,7 +722,7 @@ impl Writer<'_> {
 
     /// The id of a `<linearGradient>`/`<radialGradient>` def for `g` resolved against `bounds`.
     /// Identical gradients share one def; a gradient from a swatch takes the swatch's name as its
-    /// id. A midpoint other than halfway is written as an extra stop marked `data-jz-midpoint`
+    /// id. A midpoint other than halfway is written as an extra stop marked `data-sx-midpoint`
     /// (what import turns back into a midpoint).
     fn gradient_def(&mut self, g: &GradientPaint, bounds: Rect) -> String {
         if g.gradient.kind == GradientKind::Freeform {
@@ -760,7 +760,7 @@ impl Writer<'_> {
             .expanded()
             .map(|(offset, c, o, mid)| {
                 let op = if o < 1.0 { format!(" stop-opacity=\"{}\"", fmt_num(o as f64, 3)) } else { String::new() };
-                let mid = mid.map(|m| format!(" data-jz-midpoint=\"{}\"", fmt_num(m as f64, 4))).unwrap_or_default();
+                let mid = mid.map(|m| format!(" data-sx-midpoint=\"{}\"", fmt_num(m as f64, 4))).unwrap_or_default();
                 format!("<stop offset=\"{}\" stop-color=\"{}\"{op}{mid}/>", fmt_num(offset as f64, 4), c.to_hex())
             })
             .collect();
