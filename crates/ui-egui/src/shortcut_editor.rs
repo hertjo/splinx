@@ -22,8 +22,6 @@ pub const CUSTOM: &str = "Custom";
 /// Set names earlier versions saved: (old name, current name).
 pub const LEGACY_PRESETS: &[(&str, &str)] = &[
     ("Illustrator Defaults", "Classic Defaults"), // brand-ok: legacy preference value
-    // Compatibility: the default set under the app's previous name.
-    ("Jonziér Defaults", "Splinx Defaults"),
 ];
 
 /// The current name of a shortcut set: names earlier versions saved map to today's.
