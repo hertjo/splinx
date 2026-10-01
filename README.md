@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="#the-logo-built-in-splinx">The logo</a> ·
   <a href="#the-alexander-horned-sphere">Horned sphere</a> ·
   <a href="#from-our-talks">From our talks</a> ·
   <a href="#in-the-editor">In the editor</a> ·
@@ -33,6 +34,13 @@ animations: LaTeX labels as glyph outlines, plots, charts, 3D surfaces and layou
 text.
 
 It runs on macOS, Windows and Linux. This is a private project and isn't distributed.
+
+## The logo, built in Splinx
+
+The Splinx logo drawn from scratch in Splinx: the tile, every spline segment by segment with the Pen, the fills patch
+by patch, the gradients, then the tiles flying off the mesh. ([Full-quality video](docs/images/splinx-build.mp4).)
+
+<p align="center"><img src="docs/images/splinx-build.webp" alt="A Splinx window: the Sphinx logo's outlines are drawn spline by spline, the shapes and mesh patches fill in, gradients add shading, and tiles fly off the mesh" width="100%"></p>
 
 ## The Alexander horned sphere
 
