@@ -31,7 +31,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let abs: Vec<String> = app.session.active().map(|d| d.doc.artboards.iter().map(|a| a.name.clone()).collect()).unwrap_or_default();
     if abs.is_empty() {
-        super::empty_state(ui, "jz-artboards", tl!("No document"), tl!("Open a document to see its artboards."));
+        super::empty_state(ui, "sx-artboards", tl!("No document"), tl!("Open a document to see its artboards."));
         return;
     }
     let sel = selected(app, abs.len());
@@ -75,7 +75,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 }
                 let opt = egui::Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(14.0, 14.0));
                 let oresp = ui.interact(opt, ui.id().with(("ab-opt", i)), Sense::click());
-                icons::paint(ui, "jz-artboard-options", opt, if oresp.hovered() { t.text_strong } else { t.icon });
+                icons::paint(ui, "sx-artboard-options", opt, if oresp.hovered() { t.text_strong } else { t.icon });
                 if oresp.on_hover_text(tl!("Artboard Options: edit with the Artboard tool")).clicked() {
                     app.select_tool("artboard");
                     select(app, i);
@@ -96,19 +96,19 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     });
     let n = abs.len();
     widgets::bottom_bar(ui, |ui| {
-        widgets::icon_button_enabled(ui, "jz-rearrange", tl!("Rearrange All Artboards (on the roadmap)"), false, false, 24.0);
+        widgets::icon_button_enabled(ui, "sx-rearrange", tl!("Rearrange All Artboards (on the roadmap)"), false, false, 24.0);
         ui.add_space((ui.available_width() - 4.0 * 28.0).max(0.0));
-        if widgets::icon_button_enabled(ui, "jz-arrow-up", tl!("Move Up"), false, sel > 0, 24.0).clicked()
+        if widgets::icon_button_enabled(ui, "sx-arrow-up", tl!("Move Up"), false, sel > 0, 24.0).clicked()
             && app.run("artboard.reorder", json!({"index": sel, "to": sel - 1})).is_ok()
         {
             select(app, sel - 1);
         }
-        if widgets::icon_button_enabled(ui, "jz-arrow-down", tl!("Move Down"), false, sel + 1 < n, 24.0).clicked()
+        if widgets::icon_button_enabled(ui, "sx-arrow-down", tl!("Move Down"), false, sel + 1 < n, 24.0).clicked()
             && app.run("artboard.reorder", json!({"index": sel, "to": sel + 1})).is_ok()
         {
             select(app, sel + 1);
         }
-        if widgets::icon_button(ui, "jz-new-item", tl!("New Artboard"), false, 24.0).clicked() && app.run("artboard.new", json!({})).is_ok() {
+        if widgets::icon_button(ui, "sx-new-item", tl!("New Artboard"), false, 24.0).clicked() && app.run("artboard.new", json!({})).is_ok() {
             select(app, n);
         }
         if widgets::icon_button_enabled(ui, "trash-2", tl!("Delete Artboard"), false, n > 1, 24.0).clicked() {
