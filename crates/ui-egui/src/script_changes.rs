@@ -468,7 +468,7 @@ mod tests {
             run_script: Some(Box::new(move |_: &ScriptJob| {
                 let (tx, rx) = channel();
                 *s.lock().unwrap() = Some(tx);
-                Ok(ScriptRun { path: "/tmp/jz-run/fig.py".into(), events: rx, stop: Box::new(|| {}) })
+                Ok(ScriptRun { path: "/tmp/sx-run/fig.py".into(), events: rx, stop: Box::new(|| {}) })
             })),
             start_control: Some(Box::new(|| {
                 let (_tx, rx) = channel();

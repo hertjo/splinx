@@ -433,7 +433,7 @@ fn bottom_controls(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
     });
     ui.add_space(6.0);
     ui.vertical_centered(|ui| {
-        let modes = ["jz-draw-normal", "jz-draw-behind", "jz-draw-inside"];
+        let modes = ["sx-draw-normal", "sx-draw-behind", "sx-draw-inside"];
         let names = ["Draw Normal", "Draw Behind", "Draw Inside"];
         let m = match app.session.draw_mode {
             splinx_engine::DrawMode::Normal => 0,
@@ -443,7 +443,7 @@ fn bottom_controls(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
         if widgets::icon_button(ui, modes[m], &format!("{} (Shift+D)", tl!(names[m])), m != 0, 26.0).clicked() {
             app.run("view.drawMode", json!({})).ok();
         }
-        if widgets::icon_button(ui, "jz-screen-mode", "Change Screen Mode (F)", false, 26.0).clicked() {
+        if widgets::icon_button(ui, "sx-screen-mode", "Change Screen Mode (F)", false, 26.0).clicked() {
             app.run("view.screenMode", json!({})).ok();
         }
         if widgets::icon_button(ui, "ellipsis", "Edit Toolbar", false, 26.0).clicked() {
