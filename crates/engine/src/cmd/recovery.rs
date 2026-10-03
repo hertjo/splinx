@@ -5,11 +5,15 @@
 //!   (the app runs it every Preferences → File Handling → Data Recovery interval, in the
 //!   background like Background Save: [`jobs`] snapshots, [`RecoveryJob::write`] encodes and
 //!   stores, [`RecoveryJob::finish`] records the copy).
-//! - A copy is removed when its document is saved, reverted or closed ([`forget`]), so copies
-//!   left in the store after the app has quit are what a crash left behind:
-//!   `file.recovery.list` lists them, `file.recovery.restore` opens them as
+//! - A copy is removed when its document is saved, reverted or closed, saved or not
+//!   ([`forget`]), so copies left in the store after the app has quit are what a crash left
+//!   behind: `file.recovery.list` lists them, `file.recovery.restore` opens them as
 //!   "<name> [Recovered]" (modified, never saved, the original path remembered for Save As) and
 //!   `file.recovery.discard` deletes them.
+//! - `file.recovery.clean` removes stale copies left behind: older than the `recoveryKeepDays`
+//!   preference, then the oldest while they take more than `recoveryMaxSize` MB (the app runs it
+//!   at launch, once the Recover Documents question is answered), or every one with `all`.
+//! - Headless sessions (`splinx-cli`, MCP, scripts) keep no copies at all ([`Recovery::turn_off`]).
 //!
 //! Every running app (each browser tab) keeps its copies in an area of its own, `<area>/…`, and
 //! holds it while it runs: a lock on the area for its lifetime where the store has locks (folders:
@@ -91,6 +95,19 @@ pub trait RecoveryStore: Send + Sync {
     /// The clock heartbeats are judged by (Unix seconds; `None`: none, so no area counts as gone).
     fn now(&self) -> Option<i64> {
         splinx_doc::metadata::now_unix()
+    }
+    /// The size of entry `name` in bytes, if it is there (default: read it).
+    fn size(&self, name: &str) -> Option<u64> {
+        self.read(name).ok().map(|b| b.len() as u64)
+    }
+    /// When entry `name` was last written (Unix seconds), if the store knows (default: it doesn't).
+    fn modified(&self, _name: &str) -> Option<i64> {
+        None
+    }
+    /// Remove what interrupted writes left in area `area`, which nobody holds any more → the
+    /// bytes freed (default: nothing to remove).
+    fn sweep(&self, _area: &str) -> u64 {
+        0
     }
 }
 
@@ -276,10 +293,36 @@ impl RecoveryStore for FolderStore {
     fn remove_area(&self, area: &str) {
         // Best effort: whatever is left is tidied at a later launch. A folder that isn't empty
         // (copies came back meanwhile) stays.
+        self.sweep(area);
         if let Ok(dir) = self.area(area) {
             let _ = std::fs::remove_file(dir.join(LOCK_FILE));
             let _ = std::fs::remove_dir(&dir);
         }
+    }
+    fn size(&self, name: &str) -> Option<u64> {
+        std::fs::metadata(self.file(name).ok()?).ok().filter(|m| m.is_file()).map(|m| m.len())
+    }
+    fn modified(&self, name: &str) -> Option<i64> {
+        let at = std::fs::metadata(self.file(name).ok()?).ok()?.modified().ok()?;
+        i64::try_from(at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()
+    }
+    fn sweep(&self, area: &str) -> u64 {
+        let Ok(dir) = self.area(area) else { return 0 };
+        let Ok(entries) = std::fs::read_dir(&dir) else { return 0 };
+        let mut freed = 0;
+        for e in entries.filter_map(|e| e.ok()) {
+            let name = e.file_name().to_string_lossy().into_owned();
+            // The hidden temporary files of atomic writes a crash interrupted.
+            if !(name.starts_with('.') && name.ends_with(".tmp")) || !e.file_type().is_ok_and(|t| t.is_file()) {
+                continue;
+            }
+            let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+            // Best effort: one that can't be removed is tried again at a later clean-up.
+            if std::fs::remove_file(e.path()).is_ok() {
+                freed += len;
+            }
+        }
+        freed
     }
 }
 
@@ -303,6 +346,8 @@ pub struct Recovery {
     /// Gone apps' areas this session took over by heartbeat (stores without locks), so its own
     /// fresh heartbeat there doesn't make them look running.
     adopted: BTreeSet<String>,
+    /// Data Recovery is off for this session (headless sessions: `splinx-cli`, MCP, scripts).
+    off: bool,
 }
 
 impl Recovery {
@@ -317,6 +362,18 @@ impl Recovery {
         self.default_folder = folder;
     }
 
+    /// Turn Data Recovery off for this session: no store, so no copies are ever written (headless
+    /// sessions, whose documents live only as long as their connection or script).
+    pub fn turn_off(&mut self) {
+        self.off = true;
+        self.own = None;
+    }
+
+    /// Is Data Recovery off for this session ([`Recovery::turn_off`])?
+    pub fn is_off(&self) -> bool {
+        self.off
+    }
+
     /// This session's area, once it has written a copy.
     pub fn own_area(&self) -> Option<&str> {
         self.own.as_ref().map(|o| o.area.as_str())
@@ -325,6 +382,9 @@ impl Recovery {
 
 /// The store copies go to now (see [`Recovery`]), if any.
 pub fn store(s: &Session) -> Option<Arc<dyn RecoveryStore>> {
+    if s.recovery.off {
+        return None;
+    }
     if let Some(st) = &s.recovery.store {
         return Some(st.clone());
     }
@@ -338,6 +398,9 @@ pub fn store(s: &Session) -> Option<Arc<dyn RecoveryStore>> {
 }
 
 fn has_store(s: &Session) -> std::result::Result<(), String> {
+    if s.recovery.off {
+        return Err("Data Recovery is off in headless sessions (splinx-cli, MCP, scripts): they keep no recovery copies".into());
+    }
     match store(s) {
         Some(_) => Ok(()),
         None => Err("Data Recovery has nowhere to keep copies: set Preferences → File Handling → Data Recovery → Folder (recoveryFolder)".into()),
@@ -798,6 +861,113 @@ fn discard(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "discarded": discarded }))
 }
 
+/// Seconds in a day.
+const DAY: i64 = 86_400;
+
+/// Which of the copies left behind go (`left`: each one's `(saved, bytes)`, `saved` in Unix seconds
+/// when known): every one with `all`; else those saved more than `max_age` seconds before `now`,
+/// then the oldest (undated first) while the rest take more than `max_bytes` → `(index, reason)`
+/// with reason `all`, `age` or `size`, oldest first.
+pub(crate) fn pick_stale(left: &[(Option<i64>, u64)], now: Option<i64>, max_age: i64, max_bytes: u64, all: bool) -> Vec<(usize, &'static str)> {
+    let mut order: Vec<usize> = (0..left.len()).collect();
+    // Oldest first; a copy without a date counts as the oldest.
+    order.sort_by_key(|&i| left.get(i).and_then(|c| c.0).unwrap_or(i64::MIN));
+    if all {
+        return order.into_iter().map(|i| (i, "all")).collect();
+    }
+    let expired = |i: usize| match (now, left.get(i).and_then(|c| c.0)) {
+        (Some(now), Some(at)) => now.saturating_sub(at) > max_age,
+        _ => false,
+    };
+    let mut out = vec![];
+    let mut total: u64 = left.iter().map(|c| c.1).fold(0, u64::saturating_add);
+    for i in order {
+        let bytes = left.get(i).map(|c| c.1).unwrap_or(0);
+        let reason = if expired(i) {
+            "age"
+        } else if total > max_bytes {
+            "size"
+        } else {
+            continue;
+        };
+        total = total.saturating_sub(bytes);
+        out.push((i, reason));
+    }
+    out
+}
+
+/// A size for people: "512 KB", "1.5 MB", "41.0 GB".
+fn human_size(bytes: u64) -> String {
+    let b = bytes as f64;
+    match bytes {
+        0..1_048_576 => format!("{:.0} KB", (b / 1024.0).ceil()),
+        1_048_576..1_073_741_824 => format!("{:.1} MB", b / 1_048_576.0),
+        _ => format!("{:.1} GB", b / 1_073_741_824.0),
+    }
+}
+
+/// A copy left behind by an app that is gone, as the clean-up weighs it.
+struct Left {
+    file: String,
+    title: String,
+    saved: Option<i64>,
+    bytes: u64,
+}
+
+fn clean(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "file.recovery.clean";
+    let store = need_store(s, C)?;
+    let all = match p.get("all") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(bad(C, "`all` must be true or false")),
+    };
+    let copies = copies_in(&store.list().map_err(EngineError::Other)?);
+    let (mut left, mut areas, mut freed) = (vec![], vec![], 0u64);
+    for area in store.areas().map_err(EngineError::Other)? {
+        let mut hold = vec![];
+        // Only gone apps' copies: never this app's own (its open documents') or a running app's.
+        if owner(s, store.as_ref(), &area, &mut hold, false) != Owner::Gone {
+            continue;
+        }
+        freed = freed.saturating_add(store.sweep(&area));
+        for (_, f) in copies.iter().filter(|(a, _)| *a == area) {
+            let meta = read_meta(store.as_ref(), f);
+            let doc = format!("{f}{DOC_EXT}");
+            let bytes = store.size(&doc).unwrap_or(0).saturating_add(store.size(&format!("{f}{META_EXT}")).unwrap_or(0));
+            let saved = meta.saved.or_else(|| store.modified(&doc));
+            let title = if meta.title.is_empty() { f.rsplit('/').next().unwrap_or(f).to_string() } else { meta.title };
+            left.push(Left { file: f.clone(), title, saved, bytes });
+        }
+        areas.push((area, hold));
+    }
+    let max_age = i64::from(s.prefs.recovery_keep_days.max(1)).saturating_mul(DAY);
+    let max_bytes = u64::from(s.prefs.recovery_max_size.max(1)).saturating_mul(1_048_576);
+    let weighed: Vec<(Option<i64>, u64)> = left.iter().map(|c| (c.saved, c.bytes)).collect();
+    let mut removed = vec![];
+    for (i, reason) in pick_stale(&weighed, store.now(), max_age, max_bytes, all) {
+        let Some(c) = left.get(i) else { continue };
+        // Best effort: a copy that can't be removed is tried again at the next clean-up.
+        if store.remove(&format!("{}{DOC_EXT}", c.file)).is_err() {
+            continue;
+        }
+        let _ = store.remove(&format!("{}{META_EXT}", c.file));
+        freed = freed.saturating_add(c.bytes);
+        removed.push(json!({ "file": c.file, "title": c.title, "saved": c.saved, "bytes": c.bytes, "reason": reason }));
+    }
+    for (area, hold) in areas {
+        tidy(store.as_ref(), &area, hold);
+    }
+    let message = match removed.len() {
+        0 if freed == 0 => "No recovery data to clean up".to_string(),
+        0 => format!("Removed leftover recovery data ({})", human_size(freed)),
+        1 => format!("Removed 1 recovery copy ({})", human_size(freed)),
+        n => format!("Removed {n} recovery copies ({})", human_size(freed)),
+    };
+    let kept = left.len().saturating_sub(removed.len());
+    Ok(json!({ "removed": removed, "bytes": freed, "kept": kept, "location": store.location(), "message": message }))
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(
@@ -835,6 +1005,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{file?} delete a copy left behind by a crash (default: every one; copies of open documents and of running Splinx apps stay) → {discarded: [file…]}",
             has_store,
             discard
+        ),
+        cmd!(
+            query "file.recovery.clean",
+            "Clean Up Recovery Data",
+            ["File", "Data Recovery"],
+            None,
+            "{all?: false} remove stale recovery copies left behind by a crash: those saved more than recoveryKeepDays days ago (default 7), then the oldest while the rest take more than recoveryMaxSize MB (default 2048); all: every copy left behind. Copies of documents open here and of a running Splinx are never touched; leftovers of interrupted writes and empty areas go too. The app runs it at launch, once the Recover Documents question is answered → {removed: [{file, title, saved, bytes, reason: age|size|all}], bytes (freed), kept (copies left behind that stay), location, message}",
+            has_store,
+            clean
         ),
     ]
 }
