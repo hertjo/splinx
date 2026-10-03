@@ -43,7 +43,7 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Copyright © the Splinx authors. MIT OR Apache-2.0.</string>
+  <string>Copyright © 2026 Johannes Herter and contributors. MIT License.</string>
 
   <!-- Splinx's own format. -->
   <key>UTExportedTypeDeclarations</key>
