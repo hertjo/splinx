@@ -22,7 +22,7 @@ fn app() -> SplinxApp {
 
 /// A fresh folder for one test.
 fn dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("jz-ui-save-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("sx-ui-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -85,7 +85,7 @@ fn new_from_template_takes_bytes_from_agents() {
     let mut app = app();
     app.run("file.new", json!({})).unwrap();
     let bytes = app.session.execute("document.serialize", &json!({"format": "template"})).unwrap();
-    let r = app.run("file.newFromTemplate", json!({"name": "flyer.jztemplate", "dataBase64": bytes["dataBase64"]})).unwrap();
+    let r = app.run("file.newFromTemplate", json!({"name": "flyer.sxtemplate", "dataBase64": bytes["dataBase64"]})).unwrap();
     assert!(r["title"].as_str().is_some_and(|t| t.starts_with("Untitled-")), "{r}");
     assert_eq!((app.session.documents().len(), app.views.len()), (2, 2));
     assert_eq!(app.session.active().unwrap().path, None);
