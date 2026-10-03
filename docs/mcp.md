@@ -158,8 +158,8 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `invoke_menu` | `{command, params?}` | Invokes a menu item by command id. Includes UI commands such as `view.*` and `window.*` in remote mode. |
 | `open_panel` | `{panel}` | Remote only. |
 | `screenshot` | `{path?, scale?, artboard?, window?}` | Returns MCP image content (`image/png`, base64) plus a text block. Renders the artboard; `window:true` captures the app window (remote only). |
-| `open_file` | `{path}` | Opens any readable file as a new active document: `.splinx`, `.jztemplate`, `.svg`/`.svgz`, `.pdf`/`.ai`, `.ait`, `.eps`, `.dxf`, `.emf`, `.wmf`, PNG, JPEG, GIF, WebP, TIFF, BMP (an image opens as a document of its pixel size). Templates (`.jztemplate`, `.ait`) open as a new untitled document. PDF, `.ai` and SVG files saved with Preserve Editing reopen as the document they carry. `run_command document.formats` lists the formats. |
-| `save_file` | `{path?}` | Runs `document.save`: the document's own file in its own format (native `.splinx` unless it was opened from or saved as SVG, PDF or a restorable `.ai`; then `warnings` say what that format loses). A path's extension picks the format (`.splinx`, `.jztemplate`, `.pdf`, `.svg`, `.svgz`, `.ai`: a PDF carrying the native document, which reopens editable). |
+| `open_file` | `{path}` | Opens any readable file as a new active document: `.splinx`, `.sxtemplate`, `.svg`/`.svgz`, `.pdf`/`.ai`, `.ait`, `.eps`, `.dxf`, `.emf`, `.wmf`, PNG, JPEG, GIF, WebP, TIFF, BMP (an image opens as a document of its pixel size). Templates (`.sxtemplate`, `.ait`) open as a new untitled document. PDF, `.ai` and SVG files saved with Preserve Editing reopen as the document they carry. `run_command document.formats` lists the formats. |
+| `save_file` | `{path?}` | Runs `document.save`: the document's own file in its own format (native `.splinx` unless it was opened from or saved as SVG, PDF or a restorable `.ai`; then `warnings` say what that format loses). A path's extension picks the format (`.splinx`, `.sxtemplate`, `.pdf`, `.svg`, `.svgz`, `.ai`: a PDF carrying the native document, which reopens editable). |
 | `export` | `{path?, format?, scale?, artboard?, range?, selection?, outlineText?, options?}` | `svg`, `svgz`, `pdf`, `eps`, `dxf`, `emf`, `wmf`, `png`, `jpg`, `webp`, `gif`, `png8` (an indexed `.png`), `tiff`, `bmp`, `tga`, `psd` (layered), `txt` (the document's text), `splinx` or `template` (a native template). The tool's `format` enum and `document.formats` list them, generated from the engine's format table. When `format` is omitted, it comes from the path's extension. PDF writes one page per artboard: all of them, or `artboard` (0-based) / `range` (`"1-3, 5"`, 1-based); the other formats write one artboard. `options` carries more format options (e.g. `{"quality": 80}` for JPEG). `selection: true` exports the selected objects cropped to their bounds (the reply adds their `bounds`, and reports `format` and the encoder's `warnings` as a whole-document export does); `outlineText: true` writes SVG text as paths. Template layers are left out, live effects are kept, and exporting `splinx` never changes the document's path. Without `path` the bytes come back as `dataBase64`. Both backends run the same `document.export` call. |
 | `add_text` | `{text, x?, y?, width?, height?, path?, mode?, pathEffect?, size?, font?, color?}` | Point type at (x, y); area type with `width`/`height`; or `path` + `mode` (`area`/`onPath`) to flow text in or along a path, with `pathEffect` (`rainbow`, `skew`, `3dRibbon`, `stairStep`, `gravity`). |
 | `apply_effect` | `{effect?, params?, ids?}` | Appends a live effect. Without `effect`, returns the effect catalogue with parameters and defaults. |
@@ -244,7 +244,7 @@ markup around it: if another app changed the SVG since, `document.open` reads it
 
 Saving beyond `save_file` goes through `run_command`: `file.saveAs {path?, format?, options?, svg?}` (the document takes
 on the new file and format), `file.saveCopy` (the document keeps its path, title and modified state),
-`file.saveAsTemplate` (a `.jztemplate` that opens untitled; the suggested name and the Templates folder come back
+`file.saveAsTemplate` (a `.sxtemplate` that opens untitled; the suggested name and the Templates folder come back
 without a path), `file.newFromTemplate {path}`, `file.revert` and `file.formatOptions {format?}` (a format's options
 with the values a save would use). Without a path the save commands return `{dataBase64, name, folder?, warnings}`. A document saved as SVG or PDF
 remembers its options, so the next save reuses them. A PDF opened with `pages`, `cropTo` or `password` is only part
@@ -638,11 +638,11 @@ swatch in the library panel does). `swatch.resetDefaults {replace?}` brings back
 {"name":"run_command","arguments":{"command":"swatch.library.get","params":{"library":"earth-tones"}}}
 {"name":"run_command","arguments":{"command":"swatch.library.add","params":{"library":"earth-tones","names":["Clay"]}}}
 ```
-`swatch.library.save {path?, format?: "jzswatches"|"gpl"|"css", names?, name?, user?}` writes the document's swatches
-as a library (`.jzswatches` keeps colour models, global, spot, gradients and colour groups; `.gpl` is 8-bit RGB;
+`swatch.library.save {path?, format?: "sxswatches"|"gpl"|"css", names?, name?, user?}` writes the document's swatches
+as a library (`.sxswatches` keeps colour models, global, spot, gradients and colour groups; `.gpl` is 8-bit RGB;
 CSS writes custom properties); without `path` it returns `{data}`, and `user: true` saves into the user library
 folder of the desktop app (listed as category `user`, User Defined). `swatch.library.load {path? | data? |
-dataBase64?, name?}` loads a `.jzswatches` or `.gpl` file, or another document's swatches, as a library to add from.
+dataBase64?, name?}` loads a `.sxswatches` or `.gpl` file, or another document's swatches, as a library to add from.
 
 ## Graphic style libraries
 
@@ -661,10 +661,10 @@ its bounds.
 {"name":"run_command","arguments":{"command":"graphicStyle.library","params":{"library":"hand-drawn"}}}
 {"name":"run_command","arguments":{"command":"graphicStyle.addFromLibrary","params":{"library":"hand-drawn","name":"Crosshatch","apply":true}}}
 ```
-`graphicStyle.saveLibrary {path?, names?, name?, user?}` writes the document's styles as a `.jzstyles` library (JSON:
+`graphicStyle.saveLibrary {path?, names?, name?, user?}` writes the document's styles as a `.sxstyles` library (JSON:
 the styles unlinked from swatches, with their opacity, blend mode, isolate and knockout, and the patterns they paint
 with); without `path` it returns `{data}`, and `user: true` saves into the user library folder of the desktop app
-(category `user`, User Defined). `graphicStyle.loadLibrary {path? | data? | dataBase64?, name?}` loads a `.jzstyles`
+(category `user`, User Defined). `graphicStyle.loadLibrary {path? | data? | dataBase64?, name?}` loads a `.sxstyles`
 file, or another document's graphic styles, as a library to add from.
 
 ## Strokes on type
@@ -837,7 +837,7 @@ ink with other colours is written in process colours, with a warning).
 ones, each with its `options`. `flattener.presets.save {name?, newName?, preset?, …options}` creates or changes a saved
 preset (a change starts from the preset's own options; `newName` renames it; built-in presets can't change);
 `flattener.presets.delete {name}` deletes one. `flattener.presets.export {names?, path?}` writes them as a
-`.jzflattener` JSON file (without `path` it returns `data`), and `flattener.presets.import {path? | data? |
+`.sxflattener` JSON file (without `path` it returns `data`), and `flattener.presets.import {path? | data? |
 dataBase64?, replace?}` adds a file's presets (names in use get a number unless `replace`). Saved presets live with
 the preferences and work as `preset` in `object.flattenTransparency` (and anywhere else flattener options are taken).
 
@@ -1276,7 +1276,7 @@ Press Quality, Smallest File Size and the PDF/X presets, `builtIn: true`; `suppo
 preset's standard) and the saved ones, each with its `description` and `settings`. `pdf.preset.save {name?,
 newName?, description?, preset?, …document.exportPdf options}` creates or changes a saved preset (a change starts from
 the preset's own settings; `newName` renames it; built-in presets are read-only; passwords are never stored);
-`pdf.preset.delete {name}` deletes one. `pdf.preset.export {names?, path?}` writes them as a `.jzpdfpresets` JSON file
+`pdf.preset.delete {name}` deletes one. `pdf.preset.export {names?, path?}` writes them as a `.sxpdfpresets` JSON file
 (without `path` it returns `data`), and `pdf.preset.import {path? | data? | dataBase64?, replace?}` adds a file's
 presets (names in use get a number unless `replace`). Saved presets live with the preferences and work as `preset`
 in `document.exportPdf`, `document.pdfSettings`, `document.export`/`serialize` with format `pdf` and `.ai` saves.
@@ -1554,14 +1554,14 @@ their original file); the copy moves into this app's area. `file.recovery.discar
 folder or browser storage the commands are disabled and say how to set one.
 
 ```json
-{"name":"run_command","arguments":{"command":"prefs.set","params":{"key":"recoveryFolder","value":"/tmp/jz-recovery"}}}
+{"name":"run_command","arguments":{"command":"prefs.set","params":{"key":"recoveryFolder","value":"/tmp/sx-recovery"}}}
 {"name":"run_command","arguments":{"command":"file.recovery.save","params":{}}}
 {"name":"run_command","arguments":{"command":"file.recovery.restore","params":{"file":"1759650000-1/Poster-1"}}}
 ```
 
 ## Native save options
 
-`document.save` / `file.saveAs` / `file.saveCopy` to a native (`.splinx`, `.jztemplate`) or `.ai` file take, flat
+`document.save` / `file.saveAs` / `file.saveCopy` to a native (`.splinx`, `.sxtemplate`) or `.ai` file take, flat
 or in `options` (`file.formatOptions {format}` lists them with their values):
 
 - `separateArtboards: true` also writes each artboard of `range` (`"1-3, 5"`, default `"all"`) to
@@ -1740,7 +1740,7 @@ default printer) or, with `toFile`, a `path` or no printing available, saves the
 each with its `settings` and how they differ from `[Default]` (`changed`). `print.presets.save {name?, newName?,
 preset?, settings?}` creates or changes a saved preset (starting from its own settings, or from `preset`, with
 `settings` over them) and `print.presets.delete {name}` deletes one; `[Default]` can be neither changed nor deleted.
-`print.presets.export {names?, path?}` writes them as a `.jzprintpresets` JSON file (without `path` it returns `data`),
+`print.presets.export {names?, path?}` writes them as a `.sxprintpresets` JSON file (without `path` it returns `data`),
 and `print.presets.import {path? | data? | dataBase64?, replace?}` adds a file's presets (a name in use gets a number
 unless `replace`). Saved presets live with the preferences. To print with a preset, pass its `settings` to
 `print.setup`, `print.preview` or `file.print`.
@@ -1985,7 +1985,7 @@ Perspective grid presets: `perspective.presets.list` lists the built-in views (`
 `perspective.grid.preset {name}` (or `{kind}`, that type's normal view) resets the grid to one, fitted to the first
 artboard. `perspective.presets.save {name?, newName?, preset?, …fields}` saves a preset: just `{name}` saves the
 document's grid (View → Perspective Grid → Save Grid as Preset). `perspective.presets.delete {name}`,
-`perspective.presets.export {names?, path?}` (a `.jzperspective` JSON file; without `path` it returns `data`) and
+`perspective.presets.export {names?, path?}` (a `.sxperspective` JSON file; without `path` it returns `data`) and
 `perspective.presets.import {path? | data? | dataBase64?, replace?}` manage them. Saved presets are kept with the
 preferences, and a grid whose fields are a preset's is named after it (`name`).
 
