@@ -147,14 +147,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let inst = has_instances_selected(app);
     widgets::bottom_bar(ui, |ui| {
         widgets::icon_button_enabled(ui, "library", tl!("Symbol Libraries (on the roadmap)"), false, false, 24.0);
-        if widgets::icon_button_enabled(ui, "jz-place-symbol", tl!("Place Symbol Instance"), false, sel.is_some(), 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-place-symbol", tl!("Place Symbol Instance"), false, sel.is_some(), 24.0).clicked() {
             app.run("symbol.place", json!({})).ok();
         }
         if widgets::icon_button_enabled(ui, "link-2-off", tl!("Break Link to Symbol"), false, inst, 24.0).clicked() {
             app.run("symbol.breakLink", json!({})).ok();
         }
         ui.add_space((ui.available_width() - 2.0 * 28.0).max(0.0));
-        if widgets::icon_button_enabled(ui, "jz-new-item", tl!("New Symbol"), false, has_sel, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-new-item", tl!("New Symbol"), false, has_sel, 24.0).clicked() {
             app.run("symbol.new", json!({})).ok();
         }
         if widgets::icon_button_enabled(ui, "trash-2", tl!("Delete Symbol"), false, sel.is_some(), 24.0).clicked()
