@@ -463,6 +463,11 @@ pub struct Prefs {
     pub autosave_interval: u32,
     pub recovery_folder: String,
     pub recovery_off_for_complex: bool,
+    /// Data Recovery copies a crash left behind are removed after this many days
+    /// (`file.recovery.clean`, run at launch).
+    pub recovery_keep_days: u32,
+    /// …and the oldest of them while together they take more than this many MB.
+    pub recovery_max_size: u32,
     pub recent_files_count: u32,
     pub low_res_proxy_eps: bool,
     pub anti_aliased_bitmaps: bool,
@@ -665,6 +670,8 @@ impl Default for Prefs {
             autosave_interval: 2,
             recovery_folder: String::new(),
             recovery_off_for_complex: false,
+            recovery_keep_days: 7,
+            recovery_max_size: 2048,
             recent_files_count: 20,
             low_res_proxy_eps: false,
             anti_aliased_bitmaps: false,
