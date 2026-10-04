@@ -9,7 +9,7 @@ use crate::theme::Tokens;
 
 pub(super) const SPEC: DialogSpec = DialogSpec {
     heading: |_| tl!("Recover Documents").into(),
-    body: |_, ui, d| {
+    body: |app, ui, d| {
         let t = Tokens::get(ui.ctx());
         ui.label(egui::RichText::new(tl!("Splinx didn't quit normally last time. These documents had unsaved changes:")).color(t.text_dim));
         ui.add_space(8.0);
@@ -26,6 +26,8 @@ pub(super) const SPEC: DialogSpec = DialogSpec {
         });
         ui.add_space(8.0);
         ui.label(egui::RichText::new(tl!("Restored documents open unsaved: save them to keep them.")).color(t.text_dim));
+        let days = app.session.prefs.recovery_keep_days.max(1);
+        ui.label(egui::RichText::new(format!("Cancel keeps the copies to ask again next launch, for up to {days} days.")).color(t.text_dim));
         false
     },
     confirm: crate::recovery::confirm,
