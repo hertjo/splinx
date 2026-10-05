@@ -508,6 +508,12 @@ impl SplinxApp {
                         self.ui.view.pixel_preview = true;
                     }
                 }
+                // Clean Up Recovery Data says what it removed.
+                if id == "file.recovery.clean"
+                    && let Some(m) = v["message"].as_str()
+                {
+                    self.ui.status = m.to_string();
+                }
                 if id == "text.setStyle"
                     && let Some(font) = params.get("font").and_then(Value::as_str)
                 {
