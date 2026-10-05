@@ -1,5 +1,6 @@
 //! Data Recovery in the app: the timer (driven by a fake clock), copies written in the background,
-//! the Recover Documents dialog at launch, and quitting leaving no copies behind.
+//! the Recover Documents dialog at launch, closing and quitting leaving no copies behind, and the
+//! clean-up of stale copies once the startup question is answered.
 
 use std::sync::Arc;
 
@@ -175,4 +176,86 @@ fn the_timer_asks_for_frames_while_idle() {
     assert!((1.0..=60.0).contains(&wait), "{wait}");
     app.session.prefs.autosave_recovery = false;
     assert!(recovery::frame(&mut app, 1.0).is_none());
+}
+
+#[test]
+fn closing_a_saved_or_discarded_document_leaves_no_copy() {
+    let store = Arc::new(MemoryStore::default());
+    let services = Services {
+        pick_save: Some(Box::new(|_: &crate::FilePick| Some("out.splinx".to_string()))),
+        write: Some(Box::new(|_: &str, _: &[u8]| Ok(()))),
+        ..Default::default()
+    };
+    let mut app = app_with(&store, services);
+    // Discarded: File → Close, Don't Save.
+    app.run("file.recovery.save", json!({})).unwrap();
+    assert_eq!(copies(&store), 1);
+    app.run("file.close", json!({})).unwrap();
+    app.ui.dialog.as_mut().unwrap().fields.insert("discard".into(), json!(true));
+    dialogs::confirm(&mut app).unwrap();
+    assert_eq!((app.session.documents().len(), copies(&store)), (0, 0));
+    // Saved: File → Close, Save.
+    app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
+    app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
+    app.run("file.recovery.save", json!({})).unwrap();
+    assert_eq!(copies(&store), 1);
+    app.run("file.close", json!({})).unwrap();
+    dialogs::confirm(&mut app).unwrap();
+    assert_eq!((app.session.documents().len(), copies(&store)), (0, 0));
+    // Nothing is offered at the next launch.
+    drop(app);
+    let mut next = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    recovery::frame(&mut next, 0.0);
+    assert!(next.ui.dialog.is_none());
+}
+
+#[test]
+fn stale_copies_are_cleaned_up_only_after_the_startup_question_is_answered() {
+    const DAY: i64 = 86_400;
+    let store = Arc::new(MemoryStore::default());
+    // A crash eight days ago, and one an hour ago.
+    let mut old = app_with(&store, Services::default());
+    old.run("file.recovery.save", json!({})).unwrap();
+    drop(old);
+    store.set_now(1_000_000 + 8 * DAY);
+    let mut recent = app_with(&store, Services::default());
+    recent.run("file.recovery.save", json!({})).unwrap();
+    drop(recent);
+    store.set_now(1_000_000 + 8 * DAY + 3600);
+    // Launch: both are offered, and nothing is removed while the question is open.
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    recovery::frame(&mut app, 0.0);
+    let d = app.ui.dialog.clone().expect("the Recover Documents dialog");
+    assert_eq!(d.fields["copies"].as_array().unwrap().len(), 2);
+    frame(&mut app);
+    recovery::frame(&mut app, 1.0);
+    assert_eq!(copies(&store), 2, "offered copies stay until the user decides");
+    // Cancel (ask again next launch): the stale one goes, the recent one is kept.
+    dialogs::cancel(&mut app);
+    recovery::frame(&mut app, 2.0);
+    assert_eq!(copies(&store), 1);
+    assert!(app.ui.status.starts_with("Removed 1 recovery copy"), "{}", app.ui.status);
+    // The next launch offers the recent one; Restore moves it into the app's own area, where the
+    // clean-up never looks.
+    let mut next = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    recovery::frame(&mut next, 0.0);
+    store.set_now(1_000_000 + 30 * DAY);
+    dialogs::confirm(&mut next).unwrap();
+    recovery::frame(&mut next, 1.0);
+    assert_eq!((next.session.documents().len(), copies(&store)), (1, 1));
+}
+
+#[test]
+fn clean_up_recovery_data_reports_what_it_removed() {
+    let store = Arc::new(MemoryStore::default());
+    let mut crashed = app_with(&store, Services::default());
+    crashed.run("file.recovery.save", json!({})).unwrap();
+    drop(crashed);
+    let mut app = SplinxApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let r = app.run("file.recovery.clean", json!({})).unwrap();
+    assert_eq!((r["removed"].as_array().unwrap().len(), app.ui.status.as_str()), (0, "No recovery data to clean up"));
+    let r = app.run("file.recovery.clean", json!({"all": true})).unwrap();
+    assert_eq!(r["removed"].as_array().unwrap().len(), 1);
+    assert!(app.ui.status.starts_with("Removed 1 recovery copy"), "{}", app.ui.status);
+    assert_eq!(copies(&store), 0);
 }
