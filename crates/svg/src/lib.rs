@@ -331,8 +331,6 @@ pub fn export_full(doc: &Document, opts: &ExportOptions, native: Option<&[u8]>) 
 
 /// The XML namespace of the editing data [`ExportOptions::preserve_editing`] embeds.
 pub const EDITING_NS: &str = "urn:splinx:editing";
-/// Compatibility: the namespace of the editing data under the app's previous name, still read.
-pub const LEGACY_EDITING_NS: &str = "urn:jonzier:editing";
 
 /// The native document an SVG carries ([`ExportOptions::preserve_editing`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -347,13 +345,12 @@ pub struct Editing {
 
 /// The native document an SVG carries, if any, and whether the SVG was edited since.
 pub fn editing(svg: &str) -> Option<Editing> {
-    let namespaces = [EDITING_NS, LEGACY_EDITING_NS];
-    if !namespaces.iter().any(|ns| svg.contains(ns)) {
+    if !svg.contains(EDITING_NS) {
         return None;
     }
     let opts = usvg::roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
     let xml = usvg::roxmltree::Document::parse_with_options(svg, opts).ok()?;
-    let el = xml.descendants().find(|n| n.tag_name().namespace().is_some_and(|ns| namespaces.contains(&ns)) && n.tag_name().name() == "document")?;
+    let el = xml.descendants().find(|n| n.tag_name().namespace() == Some(EDITING_NS) && n.tag_name().name() == "document")?;
     let data: String = el.children().filter_map(|c| c.text()).flat_map(|t| t.chars().filter(|c| !c.is_whitespace())).collect();
     if data.is_empty() {
         return None;

@@ -79,7 +79,7 @@ fn sheet(p: &PrintPage, job: &PrintJob) -> Result<(String, Vec<Page>), String> {
     }
     s.push_str("%%BeginPageSetup\n");
     let _ = writeln!(s, "/setpagedevice where {{pop << /PageSize [{} {}] >> setpagedevice}} if", ps::num(w), ps::num(h));
-    s.push_str("%%EndPageSetup\nJZdict begin\nq\n");
+    s.push_str("%%EndPageSetup\nSXdict begin\nq\n");
     if p.negative {
         // Ink becomes clear and paper black: the inverted transfer paints the paper's white black.
         let _ = writeln!(s, "{{1 exch sub}} settransfer 1 g 0 0 {} {} rectfill", ps::num(w), ps::num(h));

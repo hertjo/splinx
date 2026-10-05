@@ -1,6 +1,6 @@
 //! Graphic style libraries (Window → Graphic Style Libraries, the Graphic Styles panel's library
 //! button): read-only sets of graphic styles the library panel shows. The built-in libraries are
-//! generated in [`splinx_doc::style_libs`]; User Defined ones are the `.jzstyles` files in the
+//! generated in [`splinx_doc::style_libs`]; User Defined ones are the `.sxstyles` files in the
 //! user library folder ([`Libraries`]), and Other Library… loads more from files.
 //! `graphicStyle.addFromLibrary` copies styles into the document; `graphicStyle.saveLibrary`
 //! writes the document's.
@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Graphic Style Libraries",
             [],
             None,
-            "{} → {libraries: [{id, name, category: \"builtIn\"|\"user\" (User Defined: the .jzstyles files in the user library folder, rescanned now)|\"loaded\" (graphicStyle.loadLibrary), count, path?}], userFolder} every graphic style library the library panel opens, in menu order",
+            "{} → {libraries: [{id, name, category: \"builtIn\"|\"user\" (User Defined: the .sxstyles files in the user library folder, rescanned now)|\"loaded\" (graphicStyle.loadLibrary), count, path?}], userFolder} every graphic style library the library panel opens, in menu order",
             always,
             list
         ),
@@ -52,7 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save Graphic Style Library…",
             ["Window", "Graphic Styles"],
             None,
-            "{path?, names?: [style names] (default: all), name?: library name (default: the document's), user?: false (save into the user library folder, listed under User Defined)} save the document's graphic styles as a .jzstyles library (JSON: the styles, unlinked from swatches, and the patterns they paint with) → {path, count, library?: id when saved to the user folder}; without path or user → {data: the file's text, count}",
+            "{path?, names?: [style names] (default: all), name?: library name (default: the document's), user?: false (save into the user library folder, listed under User Defined)} save the document's graphic styles as a .sxstyles library (JSON: the styles, unlinked from swatches, and the patterns they paint with) → {path, count, library?: id when saved to the user folder}; without path or user → {data: the file's text, count}",
             has_doc,
             save
         ),
@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Graphic Style Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .jzstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .sxstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
             always,
             load
         ),

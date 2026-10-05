@@ -144,7 +144,7 @@ fn theme_toggle(app: &mut SplinxApp, ui: &mut Ui) {
     let (icon, next) = match cur {
         Brightness::System => ("monitor", Brightness::Light),
         Brightness::Light => ("sun", Brightness::Dark),
-        Brightness::Dark => ("jz-moon", Brightness::System),
+        Brightness::Dark => ("sx-moon", Brightness::System),
     };
     let tip = crate::i18n::fmt(tl!("Theme: {theme}"), &[("theme", tl!(cur.label()))]);
     let resp = widgets::icon_button(ui, icon, "", false, 28.0).on_hover_text(tip);
@@ -188,7 +188,7 @@ pub fn control_bar(app: &mut SplinxApp, ui: &mut Ui) {
                     _ => tl!(crate::panels::appearance::object_label(app)),
                 };
                 ui.label(egui::RichText::new(label).font(theme::semibold(12.0)).color(t.text));
-                if anchor_mode && widgets::icon_button(ui, "jz-pen-delete", "Remove Anchor Points", false, 24.0).clicked() {
+                if anchor_mode && widgets::icon_button(ui, "sx-pen-delete", "Remove Anchor Points", false, 24.0).clicked() {
                     crate::menus::invoke(app, "path.removeAnchors", json!({}));
                 }
                 ui.add_space(6.0);

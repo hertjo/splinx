@@ -95,15 +95,6 @@ fn clipboard_preferences_name_the_legacy_format_neutrally() {
 }
 
 #[test]
-fn shortcut_sets_of_the_previous_app_name_are_accepted() {
-    for (old, new) in crate::shortcut_editor::LEGACY_PRESETS {
-        let ui: crate::state::UiState = serde_json::from_value(json!({ "shortcut_set": old })).unwrap();
-        assert_eq!(ui.shortcut_set, *new);
-    }
-    assert!(crate::shortcut_editor::LEGACY_PRESETS.iter().any(|(_, new)| *new == crate::shortcut_editor::PRESETS[0]));
-}
-
-#[test]
 fn shortcut_set_old_name_is_accepted() {
     use crate::shortcut_editor::{PRESETS, import_json};
     let (old, _) = crate::shortcut_editor::LEGACY_PRESETS[0];

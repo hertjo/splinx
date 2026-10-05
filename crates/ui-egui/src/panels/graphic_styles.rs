@@ -447,7 +447,7 @@ fn selected(ctx: &egui::Context, d: &Document) -> Vec<String> {
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     // The document is shared (an `Arc`): holding it while drawing copies nothing.
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else {
-        super::empty_state(ui, "jz-graphic-styles", tl!("No document"), tl!("Open a document to see its graphic styles."));
+        super::empty_state(ui, "sx-graphic-styles", tl!("No document"), tl!("Open a document to see its graphic styles."));
         return;
     };
     let looks = look_hashes(ui.ctx(), app);
@@ -460,7 +460,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             ui.set_min_height(120.0);
             ui.set_width(ui.available_width());
             if doc.graphic_styles.is_empty() {
-                super::empty_state(ui, "jz-graphic-styles", tl!("No graphic styles"), tl!("Select styled art and click New Graphic Style."));
+                super::empty_state(ui, "sx-graphic-styles", tl!("No graphic styles"), tl!("Select styled art and click New Graphic Style."));
                 return;
             }
             match view.row() {
@@ -486,7 +486,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             app.run("graphicStyle.breakLink", json!({})).ok();
         }
         ui.add_space((ui.available_width() - 2.0 * 28.0).max(0.0));
-        if widgets::icon_button_enabled(ui, "jz-new-item", tl!("New Graphic Style (Alt-click to name it)"), false, has_sel, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-new-item", tl!("New Graphic Style (Alt-click to name it)"), false, has_sel, 24.0).clicked() {
             new_style(app, alt_held(ui));
         }
         if widgets::icon_button_enabled(ui, "trash-2", tl!("Delete Graphic Style (Alt-click: without asking)"), false, !sel.is_empty(), 24.0)

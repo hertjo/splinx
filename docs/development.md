@@ -60,7 +60,7 @@ document of its own and updates in place on every run.
   it (`SplinxApp::control_port`). Output streams into the console line by line; ■ Stop kills the process.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
-  (`… failed at <file>:<line>: …`) and `jz.check()` report lines (`(<file>:<line>; …)`) that name the script are links
+  (`… failed at <file>:<line>: …`) and `sx.check()` report lines (`(<file>:<line>; …)`) that name the script are links
   to that line; the gutter marks the line that failed (red) and the lines layout reports name (amber). A failed
   import (`ModuleNotFoundError: No module named 'X'`) adds a note under the output: the module isn't installed for
   that Python, with the command that installs it (`<python> -m pip install <package>`, import names mapped to their
@@ -104,10 +104,6 @@ The canvas is rasterized on the CPU (`splinx-render`, vello_cpu); the GPU (wgpu,
 - **Preferences › Performance › Graphics Processor** (`gpuPreference`: `powerSaving` or `highPerformance`) picks the other one. The adapter is chosen when the window opens, so a change applies after a restart.
 - The `WGPU_POWER_PREF` environment variable (`low`, `high` or `none`) overrides the preference.
 - Help › About and the control channel's `ui.inspect` (`graphicsAdapter`) show the adapter in use, and the app logs it at startup.
-
-## Compatibility
-
-Splinx was called Jonziér before; it still reads what that name wrote (and writes only the new names): `.jonzier` files and `"format": "jonzier"` headers (`splinx_format::LEGACY_EXTENSION`), the PDF payload `jonzier-editing-data.jonzier`, the SVG namespace `urn:jonzier:editing`, the EPS `%Jonzier_BeginData` sections, the old CMYK profile and shortcut-set names, and it copies the preferences folder (`Jonzier` / `jonzier`) to `Splinx` / `splinx` once, when the new one doesn't exist yet.
 
 ## Fonts
 
@@ -218,7 +214,7 @@ web build has no net at all.
 Untrusted input has property tests that must never panic:
 
 - `crates/engine/tests/import_fuzz.rs`: garbage, hostile and mutated SVG and PDF, and swatch
-  (`.jzswatches`, `.gpl`), graphic style (`.jzstyles`) and flattener preset (`.jzflattener`)
+  (`.sxswatches`, `.gpl`), graphic style (`.sxstyles`) and flattener preset (`.sxflattener`)
   libraries, loaded and used, then rendered and exported.
 - `crates/engine/tests/command_sweep.rs`: every command with junk parameters.
 - `crates/format/tests/prop_format.rs`: garbage and mutated `.splinx` files.

@@ -11,7 +11,7 @@ use super::fileio::pdf::{find_preset, resolve};
 use super::*;
 
 /// The `format` of a PDF presets file, also its extension.
-pub const PRESET_FORMAT: &str = "jzpdfpresets";
+pub const PRESET_FORMAT: &str = "sxpdfpresets";
 
 /// The extensions of PDF presets files (opening one imports it).
 pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT];
@@ -50,7 +50,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export PDF Presets",
             [],
             None,
-            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .jzpdfpresets file (JSON) → {path, count}; without path → {data: the file's text, count}",
+            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .sxpdfpresets file (JSON) → {path, count}; without path → {data: the file's text, count}",
             always,
             export
         ),
@@ -59,7 +59,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import PDF Presets",
             [],
             None,
-            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .jzpdfpresets file (as pdf.preset.export writes) to the saved ones → {imported: [names]}",
+            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .sxpdfpresets file (as pdf.preset.export writes) to the saved ones → {imported: [names]}",
             always,
             import
         ),

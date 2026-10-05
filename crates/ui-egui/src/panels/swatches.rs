@@ -219,7 +219,7 @@ fn draw_registration(ui: &Ui, r: Rect) {
 
 pub(crate) fn draw_folder(ui: &Ui, r: Rect) {
     let t = Tokens::get(ui.ctx());
-    icons::paint(ui, "jz-folder", r.expand(1.0), t.icon);
+    icons::paint(ui, "sx-folder", r.expand(1.0), t.icon);
 }
 
 /// The ink colours of the CMYK glyph (cyan, magenta, yellow, black) and the RGB glyph's bars.
@@ -293,9 +293,9 @@ pub(crate) fn list_icons(ui: &Ui, r: Rect, paint: &Paint, global: bool, spot: bo
         }
         Paint::Gradient(g) => {
             let icon = match g.gradient.kind {
-                GradientKind::Linear => "jz-grad-linear",
-                GradientKind::Radial => "jz-grad-radial",
-                GradientKind::Freeform => "jz-grad-freeform",
+                GradientKind::Linear => "sx-grad-linear",
+                GradientKind::Radial => "sx-grad-radial",
+                GradientKind::Freeform => "sx-grad-freeform",
             };
             icons::paint(ui, icon, kind.expand(1.0), t.icon);
         }
@@ -634,10 +634,10 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, salt: &'static str) {
     ui.horizontal(|ui| {
         super::proxy(app, ui, 34.0);
         ui.add_space(ui.available_width() - 58.0);
-        if widgets::icon_button(ui, "jz-list-view", tl!("Show List View"), view.is_list(), 26.0).clicked() {
+        if widgets::icon_button(ui, "sx-list-view", tl!("Show List View"), view.is_list(), 26.0).clicked() {
             set_pstate(ui.ctx(), "swatch-view", View::SmallList);
         }
-        if widgets::icon_button(ui, "jz-grid-view", tl!("Show Thumbnail View"), !view.is_list(), 26.0).clicked() {
+        if widgets::icon_button(ui, "sx-grid-view", tl!("Show Thumbnail View"), !view.is_list(), 26.0).clicked() {
             set_pstate(ui.ctx(), "swatch-view", View::MediumThumb);
         }
     });
@@ -858,7 +858,7 @@ fn bottom(app: &mut SplinxApp, ui: &mut Ui, sel: &[String]) {
             ui.set_min_width(200.0);
             library_panel::library_menu::<SwatchLibraries>(app, ui);
         });
-        let kr = widgets::icon_button(ui, "jz-swatch-kinds", tl!("Show Swatch Kinds"), kind != Kind::All, 24.0);
+        let kr = widgets::icon_button(ui, "sx-swatch-kinds", tl!("Show Swatch Kinds"), kind != Kind::All, 24.0);
         egui::Popup::menu(&kr).show(|ui| {
             for (k, label) in Kind::ALL {
                 if menu_item(ui, label, true, k == kind) {
@@ -872,17 +872,17 @@ fn bottom(app: &mut SplinxApp, ui: &mut Ui, sel: &[String]) {
             if widgets::icon_button(ui, "palette", tl!("Edit or Apply Color Group"), false, 24.0).clicked() {
                 edit_group(app, &g);
             }
-        } else if widgets::icon_button_enabled(ui, "jz-options", tl!("Swatch Options"), false, opts.is_some(), 24.0).clicked()
+        } else if widgets::icon_button_enabled(ui, "sx-options", tl!("Swatch Options"), false, opts.is_some(), 24.0).clicked()
             && let Some(n) = opts
         {
             app.run("ui.swatchOptions", json!({"name": n})).ok();
         }
         ui.add_space((ui.available_width() - 3.0 * 28.0).max(0.0));
-        if widgets::icon_button(ui, "jz-folder", tl!("New Color Group"), false, 24.0).clicked() {
+        if widgets::icon_button(ui, "sx-folder", tl!("New Color Group"), false, 24.0).clicked() {
             app.run("ui.newColorGroup", json!({"swatches": deletable(sel)})).ok();
         }
         // Alt-click skips the dialog; Ctrl/Cmd-click makes a spot colour.
-        if widgets::icon_button(ui, "jz-new-item", tl!("New Swatch"), false, 24.0).clicked() {
+        if widgets::icon_button(ui, "sx-new-item", tl!("New Swatch"), false, 24.0).clicked() {
             let m = ui.input(|i| i.modifiers);
             new_swatch(app, sel, m.command, m.alt);
         }

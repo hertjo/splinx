@@ -338,8 +338,8 @@ mod tests {
         assert!(app.session.active().unwrap().path.is_none() && app.session.active().unwrap().is_dirty());
         app.run("file.saveAsTemplate", json!({})).unwrap();
         let pick = &picks.borrow()[1];
-        assert_eq!((pick.name.as_str(), pick.folder.as_deref()), ("Untitled-1 template.jztemplate", Some("/templates")));
-        assert_eq!(pick.filters, [("Splinx Template", &["jztemplate"][..])]);
+        assert_eq!((pick.name.as_str(), pick.folder.as_deref()), ("Untitled-1 template.sxtemplate", Some("/templates")));
+        assert_eq!(pick.filters, [("Splinx Template", &["sxtemplate"][..])]);
         assert_eq!(written.borrow()[1].0, "copy.splinx", "the picked name is kept");
     }
 

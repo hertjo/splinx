@@ -200,9 +200,9 @@ pub fn parse_hex(s: &str) -> Option<Color> {
 }
 
 /// The out-of-web-colour warning: its icon and tooltip.
-pub(crate) const WEB_WARNING: (&str, &str) = ("jz-cube", "Out of Web Color Warning");
+pub(crate) const WEB_WARNING: (&str, &str) = ("sx-cube", "Out of Web Color Warning");
 /// The out-of-gamut warning: its icon and tooltip.
-pub(crate) const GAMUT_WARNING: (&str, &str) = ("jz-gamut", "Out of Gamut Warning");
+pub(crate) const GAMUT_WARNING: (&str, &str) = ("sx-gamut", "Out of Gamut Warning");
 
 /// A warning icon with the corrected colour beside it. Returns true when the colour is clicked.
 pub(crate) fn warning_chip(ui: &mut Ui, (icon, warning): (&str, &str), fix: &Color) -> bool {

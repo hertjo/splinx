@@ -3,7 +3,7 @@ name = "splinx-plugin-desaturate"
 description = "Example Splinx WebAssembly object filter plug-in: Desaturate"
 version = "1.0.0"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 publish = false
 
 # Not a member of the Splinx workspace: it builds for wasm32-unknown-unknown only.

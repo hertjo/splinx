@@ -151,14 +151,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let has_sel = app.session.active().is_some_and(|d| !d.selection.is_empty());
     widgets::bottom_bar(ui, |ui| {
         widgets::icon_button_enabled(ui, "library", tl!("Brush Libraries (on the roadmap)"), false, false, 24.0);
-        if widgets::icon_button_enabled(ui, "jz-remove-brush", tl!("Remove Brush Stroke"), false, has_brush, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-remove-brush", tl!("Remove Brush Stroke"), false, has_brush, 24.0).clicked() {
             app.run("brush.remove", json!({})).ok();
         }
-        if widgets::icon_button_enabled(ui, "jz-options", tl!("Expand Brush Strokes"), false, has_brush, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-options", tl!("Expand Brush Strokes"), false, has_brush, 24.0).clicked() {
             app.run("object.expandBrush", json!({})).ok();
         }
         ui.add_space((ui.available_width() - 2.0 * 28.0).max(0.0));
-        if widgets::icon_button_enabled(ui, "jz-new-item", tl!("New Art Brush from Selection"), false, has_sel, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-new-item", tl!("New Art Brush from Selection"), false, has_sel, 24.0).clicked() {
             app.run("brush.new", json!({"type": "art"})).ok();
         }
         if widgets::icon_button_enabled(ui, "trash-2", tl!("Delete Brush"), false, target.is_some(), 24.0).clicked()

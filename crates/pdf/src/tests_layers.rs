@@ -105,7 +105,7 @@ fn create_layers_writes_a_group_per_layer_with_its_states() {
     // Each layer's art is its group's optional content.
     let text = String::from_utf8_lossy(&r.bytes);
     assert_eq!(text.matches(" BDC ").count(), 3, "{text}");
-    assert!(text.contains("/OC /JZoc0 BDC /x") && text.contains("/Properties<<"));
+    assert!(text.contains("/OC /SXoc0 BDC /x") && text.contains("/Properties<<"));
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn overprints(d: &Document, v: Value) -> (usize, usize) {
     let r = export(d, v);
     assert!(r.warnings.iter().all(|w| !w.contains("overprint")), "{:?}", r.warnings);
     let text = String::from_utf8_lossy(&r.bytes).into_owned();
-    (text.matches("/Type/ExtGState/OP true/op true/OPM 1").count(), text.matches("stream\n/JZop gs\n").count())
+    (text.matches("/Type/ExtGState/OP true/op true/OPM 1").count(), text.matches("stream\n/SXop gs\n").count())
 }
 
 #[test]
