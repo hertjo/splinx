@@ -4,19 +4,12 @@
 # out for now: egui UI tests have shown intermittent access violations there.)
 name: Windows ARM64
 
+# Runs when Windows packaging changes and on demand (Actions → Windows ARM64 → Run workflow), not on every push.
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
-      - Cargo.toml
-      - Cargo.lock
-      - "**/Cargo.toml"
-      - "**/build.rs"
       - .github/workflows/windows-arm64.yml
       - packaging/windows/**
-  schedule:
-    - cron: "41 4 * * 1" # weekly, so drift in the runner images shows up
   workflow_dispatch:
 
 concurrency:
@@ -61,6 +54,8 @@ jobs:
   install:
     name: install and run on ARM64
     needs: package
+    # GitHub's ARM64 Windows runners are free for public repositories only.
+    if: ${{ !github.event.repository.private }}
     runs-on: windows-11-arm
     timeout-minutes: 30
     steps:
