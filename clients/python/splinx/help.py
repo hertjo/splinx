@@ -1,78 +1,78 @@
-"""The drawing API on one screen, for people and for agents (``jz.help()``)."""
+"""The drawing API on one screen, for people and for agents (``sx.help()``)."""
 from __future__ import annotations
 
 import inspect
 
-SHEET = r"""splinx.draw as jz: figures as vector PDFs (units: pt, origin top-left, y down)
+SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down)
 
 DOCUMENTS
-  jz.OUT = "figs"                         output folder
-  jz.single(name, W, H, draw, check=False)            draw() → OUT/name.pdf
-  jz.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
-  with jz.doc(name, W, H): ...            the same by hand
-  jz.INCREMENTAL = True                   unchanged frames are skipped (images / read-backs always redraw)
-  jz.QUIET = False                        one "wrote …" line per call
+  sx.OUT = "figs"                         output folder
+  sx.single(name, W, H, draw, check=False)            draw() → OUT/name.pdf
+  sx.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
+  with sx.doc(name, W, H): ...            the same by hand
+  sx.INCREMENTAL = True                   unchanged frames are skipped (images / read-backs always redraw)
+  sx.QUIET = False                        one "wrote …" line per call
 
 LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0..100)
-  jz.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow
-  with jz.style(stroke="#0500b5", width=2): ...
-  jz.opacity(handle, pct)                 free while the shape is queued
+  sx.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow
+  with sx.style(stroke="#0500b5", width=2): ...
+  sx.opacity(handle, pct)                 free while the shape is queued
 
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
-  jz.poly(P, closed=False)   jz.multi([P1, P2, …])   jz.circle(x, y, r)   jz.rect(x, y, w, h, radius=0)
-  jz.dots(P, r=1.6, col)     jz.arrow(a, b, col, w=0.9, head=4.5)       jz.image(rgb_uint8, x, y, w, h)
+  sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
+  sx.dots(P, r=1.6, col)     sx.arrow(a, b, col, w=0.9, head=4.5)       sx.image(rgb_uint8, x, y, w, h)
 
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
-  jz.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
-  jz.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
-  jz.texw(s, size) → width   jz.texbox(s, size) → {w, h, ascent, descent}   measure, then place
-  jz.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
+  sx.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
+  sx.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
+  sx.texw(s, size) → width   sx.texbox(s, size) → {w, h, ascent, descent}   measure, then place
+  sx.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
   splinx.tex.set_preamble(r"\documentclass…\begin{document}")
 
-PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
+PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
-  jz.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
-  jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
-  jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
+  sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
+  sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
+  sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
 
-CHARTS  (ticks="auto" in P.frame uses jz.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
+CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
   P.bars(xs, ys, width=0.8, col, base=0, labels=True, fmt="{:g}", group=(i, n))   value labels placed for you
   P.quiver(X, Y, U, V, col, scale=None) → scale   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
-  jz.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
-  B = jz.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
+  sx.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
+  B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
 
 ANIMATION  (one scene(t), t in [0, 1), exported three ways)
-  a = jz.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
+  a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
   web: canvas player (name.html + name.json); interpolates between key frames, static shapes stored once;
        name.html?t=0.25 shows one moment. web() can't record images.
 
 3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
-  S = jz.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
-  S.surface(X, Y, Z, colors=None, stops=jz.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
+  S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
+  S.surface(X, Y, Z, colors=None, stops=sx.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
-  jz.orbit(t, az0, turns=1, el, bob=0) / jz.camera_path([(t, jz.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
+  sx.orbit(t, az0, turns=1, el, bob=0) / sx.camera_path([(t, sx.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
 
 SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)
-  jz.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
+  sx.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
   S.splats(means3d, covs3d, colors, style=…) after S.place(); splinx.splats.svg_splat / levels for web SVG
 
 PALETTES
-  pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
-  jz.use_palette(pal); with jz.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
+  pal = sx.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
+  sx.use_palette(pal); with sx.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
 
 LOOKING WITHOUT RENDERING
-  jz.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
-  jz.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
+  sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
+  sx.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
 
 HELP
-  jz.help() this sheet; jz.help(obj) one signature and docstring, e.g. jz.help(jz.Plot.heat)
+  sx.help() this sheet; sx.help(obj) one signature and docstring, e.g. sx.help(sx.Plot.heat)
 
 ENGINE
-  jz.session() → Session (headless splinx-cli serve; one per process)   jz.use(Session.connect(7980))
-  $SPLINX_PORT: session() is that app; with $SPLINX_LIVE=1 (the app's Script panel) jz.live() is True and
+  sx.session() → Session (headless splinx-cli serve; one per process)   sx.use(Session.connect(7980))
+  $SPLINX_PORT: session() is that app; with $SPLINX_LIVE=1 (the app's Script panel) sx.live() is True and
     single()/doc() redraw the app's document of that name in place
   s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
 
@@ -85,7 +85,7 @@ GOTCHAS
 """
 
 
-def help(obj=None) -> str:  # noqa: A001 - jz.help, not the builtin
+def help(obj=None) -> str:  # noqa: A001 - sx.help, not the builtin
     """Print the API sheet, or one object's signature and docstring; return the text."""
     if obj is None:
         text = SHEET

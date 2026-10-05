@@ -29,7 +29,7 @@ from contextlib import contextmanager
 import numpy as np
 
 from . import check as _check
-from .help import help  # noqa: A004 - jz.help()
+from .help import help  # noqa: A004 - sx.help()
 from .palette import Palette
 from .client import SplinxError, Pending, Session, _origin, find_cli
 from .tex import render, xform

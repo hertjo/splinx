@@ -1,4 +1,4 @@
-//! Swatch library files: the native `.jzswatches` JSON (colour models, global, spot, gradients
+//! Swatch library files: the native `.sxswatches` JSON (colour models, global, spot, gradients
 //! and colour groups exactly), `.gpl` palettes (8-bit RGB; colour groups as `# Group:` comment
 //! headers) and CSS custom properties (written only).
 
@@ -9,7 +9,7 @@ use crate::{Color, GradientKind, Paint, Swatch, SwatchGroup, SwatchLibrary};
 /// A swatch library file format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PaletteFormat {
-    /// `.jzswatches`: JSON, lossless.
+    /// `.sxswatches`: JSON, lossless.
     Native,
     /// `.gpl`: a plain-text RGB palette many paint and design tools read.
     Gpl,
@@ -23,14 +23,14 @@ impl PaletteFormat {
     /// The format's id, which is also its extension.
     pub fn id(self) -> &'static str {
         match self {
-            PaletteFormat::Native => "jzswatches",
+            PaletteFormat::Native => "sxswatches",
             PaletteFormat::Gpl => "gpl",
             PaletteFormat::Css => "css",
         }
     }
     pub fn label(self) -> &'static str {
         match self {
-            PaletteFormat::Native => "Splinx Swatches (.jzswatches)",
+            PaletteFormat::Native => "Splinx Swatches (.sxswatches)",
             PaletteFormat::Gpl => "GPL Palette (.gpl)",
             PaletteFormat::Css => "CSS Custom Properties (.css)",
         }
@@ -55,7 +55,7 @@ struct NativeFile {
     library: SwatchLibrary,
 }
 
-const NATIVE_FORMAT: &str = "jzswatches";
+const NATIVE_FORMAT: &str = "sxswatches";
 const GPL_HEADER: &str = "GIMP Palette";
 const GPL_GROUP: &str = "# Group:";
 
@@ -172,7 +172,7 @@ fn write_css(lib: &SwatchLibrary, keep: impl Fn(&&Swatch) -> bool) -> String {
     out
 }
 
-/// Read a `.jzswatches` or `.gpl` library (detected from its content). `name` names it when the
+/// Read a `.sxswatches` or `.gpl` library (detected from its content). `name` names it when the
 /// file doesn't.
 pub fn read(text: &str, name: &str) -> Result<SwatchLibrary, String> {
     let text = text.trim_start_matches('\u{feff}').trim_start();
@@ -190,7 +190,7 @@ pub fn read(text: &str, name: &str) -> Result<SwatchLibrary, String> {
         }
         return Ok(lib);
     }
-    Err("not a swatch library (.jzswatches or .gpl)".into())
+    Err("not a swatch library (.sxswatches or .gpl)".into())
 }
 
 /// Is `text` a library [`read`] understands?

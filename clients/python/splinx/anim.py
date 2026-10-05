@@ -1,6 +1,6 @@
 """Animations as a function of time, exported three ways from one scene.
 
-    a = jz.Anim("wave", 300, 160, scene=lambda t: jz.poly(curve(t), stroke="#0500b5", fill=None), duration=4, fps=30)
+    a = sx.Anim("wave", 300, 160, scene=lambda t: sx.poly(curve(t), stroke="#0500b5", fill=None), duration=4, fps=30)
     a.frames()        # wave-1.pdf … wave-120.pdf (slides)
     a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
