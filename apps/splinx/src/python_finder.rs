@@ -268,7 +268,7 @@ mod tests {
     }
 
     fn dir(name: &str) -> Dir {
-        let d = std::env::temp_dir().join(format!("jz-pyfind-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("sx-pyfind-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         Dir(d)

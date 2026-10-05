@@ -68,61 +68,17 @@ fn discard_marked_text() {
 /// Where UI preferences live: ~/Library/Application Support/Splinx (macOS),
 /// %APPDATA%\Splinx (Windows), $XDG_CONFIG_HOME or ~/.config/splinx (Linux).
 fn prefs_path() -> Option<std::path::PathBuf> {
-    prefs_path_for("Splinx", "splinx")
-}
-
-fn prefs_path_for(name: &str, lower: &str) -> Option<std::path::PathBuf> {
     let base = if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support").join(name))
+        std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support/Splinx"))
     } else if cfg!(windows) {
-        std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join(name))
+        std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("Splinx"))
     } else {
         std::env::var_os("XDG_CONFIG_HOME")
             .map(std::path::PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
-            .map(|c| c.join(lower))
+            .map(|c| c.join("splinx"))
     };
     base.map(|b| b.join("ui.json"))
-}
-
-/// Compatibility: the preferences file under the app's previous name.
-fn legacy_prefs_path() -> Option<std::path::PathBuf> {
-    prefs_path_for("Jonzier", "jonzier")
-}
-
-/// Most entries [`copy_dir`] copies, and how deep it goes (a guard against odd folders).
-const MIGRATE_MAX_ENTRIES: usize = 100_000;
-const MIGRATE_MAX_DEPTH: usize = 16;
-
-/// Copy the preferences folder of the app's previous name (`old`) to the current one (`new`),
-/// once: only while `new` doesn't exist yet. The old folder stays as it was. Returns whether a
-/// copy was made.
-fn migrate_prefs(old: &std::path::Path, new: &std::path::Path) -> bool {
-    if new.exists() || !old.is_dir() {
-        return false;
-    }
-    let mut budget = MIGRATE_MAX_ENTRIES;
-    copy_dir(old, new, 0, &mut budget).is_ok()
-}
-
-fn copy_dir(from: &std::path::Path, to: &std::path::Path, depth: usize, budget: &mut usize) -> std::io::Result<()> {
-    if depth > MIGRATE_MAX_DEPTH {
-        return Ok(());
-    }
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let Some(left) = budget.checked_sub(1) else { return Ok(()) };
-        *budget = left;
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        let target = to.join(entry.file_name());
-        if kind.is_dir() {
-            copy_dir(&entry.path(), &target, depth + 1, budget)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
 }
 
 /// Runs without preferences (`SPLINX_NO_PREFS`, agents' test runs) neither read nor write them.
@@ -134,12 +90,6 @@ fn prefs_enabled() -> bool {
 fn read_prefs() -> Option<splinx_ui_egui::UiState> {
     if !prefs_enabled() {
         return None;
-    }
-    if let (Some(old), Some(new)) = (legacy_prefs_path(), prefs_path())
-        && let (Some(old), Some(new)) = (old.parent(), new.parent())
-        && migrate_prefs(old, new)
-    {
-        log::info!("splinx: preferences copied from {} to {}", old.display(), new.display());
     }
     let bytes = prefs_path().and_then(|p| std::fs::read(p).ok())?;
     serde_json::from_slice(&bytes).ok()
@@ -431,27 +381,5 @@ mod tests {
         let saved = prefs.to_json();
         let pref = saved.get("gpuPreference").and_then(serde_json::Value::as_str);
         assert_eq!(power_preference(pref, None), PowerPreference::HighPerformance);
-    }
-
-    #[test]
-    fn preferences_of_the_previous_name_are_copied_once() {
-        let root = std::env::temp_dir().join(format!("splinx-migrate-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (old, new) = (root.join("old"), root.join("new"));
-        std::fs::create_dir_all(old.join("Swatches")).unwrap();
-        std::fs::write(old.join("ui.json"), "{}").unwrap();
-        std::fs::write(old.join("Swatches/mine.jzswatches"), "x").unwrap();
-        assert!(migrate_prefs(&old, &new));
-        assert_eq!(std::fs::read_to_string(new.join("ui.json")).unwrap(), "{}");
-        assert_eq!(std::fs::read_to_string(new.join("Swatches/mine.jzswatches")).unwrap(), "x");
-        assert!(old.join("ui.json").is_file(), "the old folder stays");
-        // Once the new folder exists, it wins.
-        std::fs::write(old.join("ui.json"), "{\"changed\": true}").unwrap();
-        assert!(!migrate_prefs(&old, &new));
-        assert_eq!(std::fs::read_to_string(new.join("ui.json")).unwrap(), "{}");
-        // Nothing to migrate.
-        assert!(!migrate_prefs(&root.join("missing"), &root.join("other")));
-        assert_ne!(legacy_prefs_path(), prefs_path());
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
