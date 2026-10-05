@@ -504,3 +504,16 @@ fn oversized_screenshot_and_png_export_are_errors() {
     let r = call(&mut s, 4, "screenshot", json!({"scale": 0.01}));
     assert_eq!(r["isError"], false, "{r}");
 }
+
+#[test]
+fn headless_sessions_keep_no_recovery_copies() {
+    let dir = tmp("recovery-off");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = Headless::with_document();
+    h.session.prefs.recovery_folder = dir.to_string_lossy().to_string();
+    h.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
+    let e = h.session.execute("file.recovery.save", &json!({})).unwrap_err().to_string();
+    assert!(e.contains("headless"), "{e}");
+    assert!(splinx_engine::cmd::recovery::store(&h.session).is_none());
+    assert!(!dir.exists());
+}
