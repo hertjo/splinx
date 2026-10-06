@@ -359,3 +359,156 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     assert!(!area.join("Untitled-1-1.splinx").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn stale_copies_are_picked_by_age_then_size_oldest_first() {
+    use cmd::recovery::pick_stale;
+    const DAY: i64 = 86_400;
+    let now = Some(100 * DAY);
+    // (saved, bytes): 10 days old, 1 day old, undated, 3 days old.
+    let left = [(Some(90 * DAY), 50), (Some(99 * DAY), 50), (None, 50), (Some(97 * DAY), 50)];
+    // Keep 7 days and 1000 bytes: only the old one goes.
+    assert_eq!(pick_stale(&left, now, 7 * DAY, 1000, false), vec![(0, "age")]);
+    // At most 100 bytes: the undated one counts as oldest, then by date.
+    assert_eq!(pick_stale(&left, now, 7 * DAY, 100, false), vec![(2, "size"), (0, "age")]);
+    assert_eq!(pick_stale(&left, now, 30 * DAY, 60, false), vec![(2, "size"), (0, "size"), (3, "size")]);
+    // Without a clock nothing is too old; all takes every one.
+    assert!(pick_stale(&left, None, DAY, 1000, false).is_empty());
+    assert_eq!(pick_stale(&left, now, 7 * DAY, 1000, true).len(), 4);
+    assert!(pick_stale(&[], now, DAY, 0, false).is_empty());
+}
+
+#[test]
+fn clean_removes_stale_copies_left_behind_only() {
+    const DAY: i64 = 86_400;
+    let store = Arc::new(MemoryStore::default());
+    // A crash a week and a half ago, and one an hour ago.
+    let mut old = session_in(&store);
+    old.execute("file.recovery.save", &json!({})).unwrap();
+    let old_area = old.recovery.own_area().unwrap().to_string();
+    drop(old);
+    store.set_now(1_000_000 + 10 * DAY);
+    let mut recent = session_in(&store);
+    recent.execute("file.recovery.save", &json!({})).unwrap();
+    drop(recent);
+    store.set_now(1_000_000 + 10 * DAY + 3600);
+    // This app has a modified document of its own, and another app runs with one.
+    let mut s = session_in(&store);
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    let mut running = session_in(&store);
+    running.execute("file.recovery.save", &json!({})).unwrap();
+    assert_eq!(copies(store.as_ref()).len(), 4);
+    // Defaults (7 days, 2 GB): only the old crash's copy goes, with its area.
+    let r = s.execute("file.recovery.clean", &json!({})).unwrap();
+    assert_eq!(r["removed"].as_array().unwrap().len(), 1, "{r}");
+    assert_eq!(r["removed"][0]["file"], json!(format!("{old_area}/Untitled-1-1")));
+    assert_eq!((r["removed"][0]["reason"].as_str(), r["kept"].as_u64()), (Some("age"), Some(1)));
+    assert!(r["message"].as_str().unwrap().starts_with("Removed 1 recovery copy"), "{r}");
+    assert!(!store.list().unwrap().iter().any(|n| n.starts_with(&old_area)), "the old area is tidied away");
+    assert_eq!(copies(store.as_ref()).len(), 3);
+    // Nothing more to do.
+    let r = s.execute("file.recovery.clean", &json!({})).unwrap();
+    assert_eq!((r["removed"].as_array().unwrap().len(), r["message"].as_str()), (0, Some("No recovery data to clean up")));
+    // all: every copy left behind goes; this app's and the running app's stay.
+    let r = s.execute("file.recovery.clean", &json!({"all": true})).unwrap();
+    assert_eq!(r["removed"].as_array().unwrap().len(), 1, "{r}");
+    assert!(r["removed"].as_array().unwrap().iter().all(|c| c["reason"] == "all"));
+    assert_eq!(copies(store.as_ref()).len(), 2);
+    assert!(s.doc().unwrap().recovery.is_some() && running.doc().unwrap().recovery.is_some());
+    // Bad params fail cleanly.
+    assert!(s.execute("file.recovery.clean", &json!({"all": "yes"})).is_err());
+}
+
+#[test]
+fn clean_enforces_the_size_cap_oldest_first() {
+    const DAY: i64 = 86_400;
+    let store = Arc::new(MemoryStore::default());
+    let mut files = vec![];
+    for i in 0..3 {
+        store.set_now(1_000_000 + i * 60);
+        let mut s = session_in(&store);
+        s.execute("file.recovery.save", &json!({})).unwrap();
+        files.push(format!("{}/Untitled-1-1", s.recovery.own_area().unwrap()));
+    }
+    store.set_now(1_000_000 + DAY);
+    let mut s = relaunch(&store);
+    let each = store.read(&format!("{}.splinx", files[0])).unwrap().len() as u64;
+    // A 1 MB cap: three small copies fit.
+    s.prefs.recovery_max_size = 1;
+    assert!(each < 1_048_576);
+    let r = s.execute("file.recovery.clean", &json!({})).unwrap();
+    assert!(r["removed"].as_array().unwrap().is_empty(), "three small copies fit in 1 MB: {r}");
+    // Fake big copies: pad the documents' entries past the cap.
+    for f in &files {
+        store.write(&format!("{f}.splinx"), &vec![b' '; 600_000]).unwrap();
+    }
+    let r = s.execute("file.recovery.clean", &json!({})).unwrap();
+    let gone: Vec<&str> = r["removed"].as_array().unwrap().iter().map(|c| c["file"].as_str().unwrap()).collect();
+    assert_eq!(gone, [files[0].as_str(), files[1].as_str()], "the oldest go until the rest fit: {r}");
+    assert!(r["removed"].as_array().unwrap().iter().all(|c| c["reason"] == "size"));
+    assert_eq!(copies(store.as_ref()).len(), 1);
+}
+
+#[test]
+fn closing_a_saved_or_discarded_document_leaves_no_copy() {
+    let dir = std::env::temp_dir().join(format!("sx-recovery-close-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("doc.splinx").to_string_lossy().to_string();
+    let (mut s, store) = session();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    // Saved, edited again (a new copy while modified), saved, closed.
+    s.execute("document.save", &json!({"path": path})).unwrap();
+    s.execute("shape.ellipse", &json!({"x": 100, "y": 10, "width": 20, "height": 20})).unwrap();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    assert_eq!(copies(store.as_ref()).len(), 1, "modified again: a new copy");
+    s.execute("document.save", &json!({})).unwrap();
+    assert!(copies(store.as_ref()).is_empty());
+    s.execute("file.close", &json!({})).unwrap();
+    assert!(store.list().unwrap().iter().all(|n| !n.ends_with(".splinx")));
+    // Discarded: closed with unsaved changes.
+    s.execute("file.new", &json!({"width": 50, "height": 50})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
+    s.execute("file.recovery.save", &json!({})).unwrap();
+    assert_eq!(copies(store.as_ref()).len(), 1);
+    s.execute("file.close", &json!({})).unwrap();
+    assert!(copies(store.as_ref()).is_empty());
+    // Nothing is offered after a relaunch.
+    drop(s);
+    assert!(offered(&mut relaunch(&store)).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_folder_area_left_by_interrupted_writes_is_cleaned_up() {
+    let dir = std::env::temp_dir().join(format!("sx-recovery-sweep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let area = dir.join("123-1");
+    std::fs::create_dir_all(&area).unwrap();
+    std::fs::write(area.join(".lock"), b"").unwrap();
+    std::fs::write(area.join(".Poster-1.splinx.999-0.tmp"), vec![0u8; 4096]).unwrap();
+    std::fs::write(area.join("Poster-1.splinx"), b"not a document").unwrap();
+    let mut s = Session::new();
+    s.prefs.recovery_folder = dir.to_string_lossy().to_string();
+    let r = s.execute("file.recovery.clean", &json!({"all": true})).unwrap();
+    assert_eq!(r["removed"][0]["file"], json!("123-1/Poster-1"), "{r}");
+    assert!(r["bytes"].as_u64().unwrap() >= 4096, "{r}");
+    assert!(!area.exists(), "the area folder goes with its leftovers");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_session_with_data_recovery_off_writes_no_copies() {
+    let dir = std::env::temp_dir().join(format!("sx-recovery-off-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::new();
+    s.recovery.turn_off();
+    s.prefs.recovery_folder = dir.to_string_lossy().to_string();
+    s.execute("file.new", &json!({"width": 50, "height": 50})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
+    for id in ["file.recovery.save", "file.recovery.list", "file.recovery.clean"] {
+        let e = s.execute(id, &json!({})).unwrap_err().to_string();
+        assert!(e.contains("headless"), "{id}: {e}");
+    }
+    assert!(cmd::recovery::store(&s).is_none());
+    assert!(!dir.exists());
+}
