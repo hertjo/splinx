@@ -1537,9 +1537,11 @@ is flattened first with `flattenerPreset` (`medium` by default; `high`, `low` or
 
 Modified documents get recovery copies (`file.recovery.save`; the app runs it every `autosaveInterval` minutes while
 `autosaveRecovery` is on, skipping documents of more than 20,000 objects while `recoveryOffForComplex` is on). A copy
-goes when its document is saved, reverted or closed, so copies still there after the app quits were left by a crash.
-The copies live in the `recoveryFolder` preference's folder (default: `Data Recovery` beside the app's preferences;
-none when the app runs with `SPLINX_NO_PREFS`) or, on the web, in browser storage.
+goes when its document is saved, reverted or closed (saved or with its changes discarded), so copies still there
+after the app quits were left by a crash. The copies live in the `recoveryFolder` preference's folder (default:
+`Data Recovery` beside the app's preferences; none when the app runs with `SPLINX_NO_PREFS`) or, on the web, in
+browser storage. Headless sessions (`splinx-cli serve`/`run`, `splinx-cli mcp`, scripts run through them) never keep
+copies: Data Recovery is off there and the `file.recovery.*` commands say so.
 
 Each running app (each browser tab) keeps its copies in an area of its own (`<area>/<name>`): a sub-folder whose
 `.lock` file it keeps locked while it runs, or on the web an area with a heartbeat it refreshes every minute. Only
@@ -1553,10 +1555,19 @@ copies left behind (default: all) as `"<name> [Recovered]"`: modified, and Save 
 their original file); the copy moves into this app's area. `file.recovery.discard {file?}` deletes them. Without a
 folder or browser storage the commands are disabled and say how to set one.
 
+Copies left behind don't pile up: `file.recovery.clean {all?}` (File → Data Recovery → Clean Up Recovery Data)
+removes those saved more than `recoveryKeepDays` days ago (default 7), then the oldest while the rest take more than
+`recoveryMaxSize` MB (default 2048), together with what interrupted writes left and empty areas; `all: true` removes
+every copy left behind. Copies of documents open here and of a running Splinx are never touched. The app runs it at
+launch, once the Recover Documents question is answered (never while it is open, so the copies it offers stay until
+the user decides; Cancel keeps them within those limits) →
+`{removed: [{file, title, saved, bytes, reason: age|size|all}], bytes, kept, location, message}`.
+
 ```json
 {"name":"run_command","arguments":{"command":"prefs.set","params":{"key":"recoveryFolder","value":"/tmp/sx-recovery"}}}
 {"name":"run_command","arguments":{"command":"file.recovery.save","params":{}}}
 {"name":"run_command","arguments":{"command":"file.recovery.restore","params":{"file":"1759650000-1/Poster-1"}}}
+{"name":"run_command","arguments":{"command":"file.recovery.clean","params":{"all":true}}}
 ```
 
 ## Native save options
