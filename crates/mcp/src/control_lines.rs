@@ -130,27 +130,30 @@ pub fn reply(backend: &mut dyn Backend, method: &str, params: Value) -> Value {
     }
 }
 
-/// `batch {calls: [{method, params?}…], stopOnError?: true}` → `{results: [reply…], completed}`.
+/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?}` → `{results: [reply…], completed}`.
 ///
 /// Runs the calls in order through `one` (which returns each call's reply object). With
 /// `stopOnError` (the default) the batch stops after the first failed call; `completed` counts the
-/// calls that ran. Nested batches, `ui.screenshot` and `app.quit` are rejected.
+/// calls that ran. Nested batches, `ui.screenshot` and `app.quit` are rejected. The batch's `doc`
+/// targets every call that names no document of its own.
 pub fn batch(params: Value, mut one: impl FnMut(&str, Value) -> Value) -> Result<Value, String> {
     let Some(calls) = params.get("calls").and_then(Value::as_array) else { return Err("missing `calls` (an array of {method, params})".into()) };
     if calls.len() > MAX_BATCH {
         return Err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
     }
     let stop = params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
+    let doc = params.get("doc").filter(|d| !d.is_null());
     let mut results = Vec::with_capacity(calls.len());
     for call in calls {
         let r = match call.get("method").and_then(Value::as_str) {
             None => json!({"ok": false, "error": "missing `method`"}),
             Some(m) if NOT_IN_BATCH.contains(&m) => json!({"ok": false, "error": format!("`{m}` can't run inside a batch")}),
             Some(m) => {
-                let p = match call.get("params") {
+                let mut p = match call.get("params") {
                     Some(p) if !p.is_null() => p.clone(),
                     _ => json!({}),
                 };
+                splinx_engine::target::inherit_target(&mut p, doc);
                 one(m, p)
             }
         };
