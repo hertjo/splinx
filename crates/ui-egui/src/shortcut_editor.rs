@@ -17,7 +17,7 @@ use crate::state::{Dialog, UiState};
 use crate::theme::{self, Tokens};
 use crate::{JonzierApp, menus, widgets};
 
-pub const PRESETS: &[&str] = &["Jonzier Defaults", "Classic Defaults"];
+pub const PRESETS: &[&str] = &["Jonziér Defaults", "Classic Defaults"];
 pub const CUSTOM: &str = "Custom";
 /// Set names earlier versions saved: (old name, current name).
 pub const LEGACY_PRESETS: &[(&str, &str)] = &[("Illustrator Defaults", "Classic Defaults")]; // brand-ok: legacy preference value
@@ -355,7 +355,7 @@ pub fn export_json(set: &str, overrides: &BTreeMap<String, String>) -> Value {
 }
 
 pub fn import_json(v: &Value) -> Result<(String, BTreeMap<String, String>), String> {
-    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a Jonzier shortcut set (missing `overrides`)")?;
+    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a Jonziér shortcut set (missing `overrides`)")?;
     let mut out = BTreeMap::new();
     for (k, v) in o {
         let s = v.as_str().ok_or_else(|| format!("shortcut for `{k}` must be a string"))?;
@@ -447,7 +447,7 @@ pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<V
         "shortcuts.export" => {
             let v = export_json(&app.ui.shortcut_set, &app.ui.shortcut_overrides);
             let bytes = serde_json::to_vec_pretty(&v).unwrap_or_default();
-            let path = s("path").or_else(|| app.services.pick_save.as_mut().and_then(|f| f(&crate::FilePick::named("Jonzier Shortcuts.json"))));
+            let path = s("path").or_else(|| app.services.pick_save.as_mut().and_then(|f| f(&crate::FilePick::named("Jonziér Shortcuts.json"))));
             match path {
                 Some(path) => match app.services.write.as_mut() {
                     Some(w) => w(&path, &bytes).map(|_| json!({"path": path})),
@@ -455,7 +455,7 @@ pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<V
                 },
                 None => match app.services.download.as_mut() {
                     Some(dl) => {
-                        dl("Jonzier Shortcuts.json", &bytes);
+                        dl("Jonziér Shortcuts.json", &bytes);
                         Ok(Value::Null)
                     }
                     None => Ok(v),

@@ -331,7 +331,7 @@ const KEEPS_MENU_NAMES: [&str; 3] = ["cs", "ja", "pt-br"];
 /// names and the perspective grid presets (names, shown untranslated wherever else they appear).
 /// Each language's own name in the Language menu is left alone too.
 const MENU_KEEP_AS_IS: &[&str] = &[
-    "Jonzier",
+    "Jonziér",
     "OpenType",
     "Essentials",
     "Essentials Classic",

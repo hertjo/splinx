@@ -51,7 +51,7 @@ jobs:
           if grep -oE '<Icon Id="[^"]*"' packaging/windows/jonzier.wxs | grep -vE '\.(ico|exe)"$'; then
             echo "::error::Icon Id must end in .ico or .exe"; exit 1
           fi
-          desktop-file-validate packaging/linux/app.jonzier.jonzier.desktop
-          sed -e 's/@VERSION@/0.0.0/' -e 's/@DATE@/2026-01-01/' packaging/linux/app.jonzier.jonzier.metainfo.xml.in >"$RUNNER_TEMP/app.jonzier.jonzier.metainfo.xml"
-          appstreamcli validate --no-net --explain "$RUNNER_TEMP/app.jonzier.jonzier.metainfo.xml"
-          python3 -c "import yaml; m = yaml.safe_load(open('packaging/linux/flatpak/app.jonzier.jonzier.yml')); assert m['id'] == 'app.jonzier.jonzier' and m['command'] == 'jonzier'"
+          desktop-file-validate packaging/linux/app.jonzier.Jonzier.desktop
+          sed -e 's/@VERSION@/0.0.0/' -e 's/@DATE@/2026-01-01/' packaging/linux/app.jonzier.Jonzier.metainfo.xml.in >"$RUNNER_TEMP/app.jonzier.Jonzier.metainfo.xml"
+          appstreamcli validate --no-net --explain "$RUNNER_TEMP/app.jonzier.Jonzier.metainfo.xml"
+          python3 -c "import yaml; m = yaml.safe_load(open('packaging/linux/flatpak/app.jonzier.Jonzier.yml')); assert m['id'] == 'app.jonzier.Jonzier' and m['command'] == 'jonzier'"

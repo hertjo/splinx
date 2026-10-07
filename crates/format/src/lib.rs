@@ -68,13 +68,13 @@ pub fn is_native_name(name: &str) -> bool {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("not a Jonzier file: {0}")]
+    #[error("not a Jonziér file: {0}")]
     NotJonzier(String),
-    #[error("file version {0} is newer than this Jonzier supports ({VERSION})")]
+    #[error("file version {0} is newer than this Jonziér supports ({VERSION})")]
     TooNew(u32),
     #[error("invalid image data for `{0}`")]
     BadImage(String),
-    #[error("can't save version {0}: Jonzier writes versions {MIN_VERSION} to {VERSION}")]
+    #[error("can't save version {0}: Jonziér writes versions {MIN_VERSION} to {VERSION}")]
     BadVersion(u32),
     #[error("version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files")]
     CompressedTooOld(u32),
@@ -211,7 +211,7 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
     // Older apps only know the name from before the rename.
     w.field("format", &if o.version < VERSION { LEGACY_EXTENSION } else { EXTENSION })?;
     w.field("version", &o.version)?;
-    w.field("generator", &format!("Jonzier {}", env!("CARGO_PKG_VERSION")))?;
+    w.field("generator", &format!("Jonziér {}", env!("CARGO_PKG_VERSION")))?;
     if let Some(png) = &o.preview {
         w.field("preview", &blob("image/png", png))?;
     }

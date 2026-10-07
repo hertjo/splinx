@@ -1363,40 +1363,97 @@ fn draw_overlays(p: &egui::Painter, xf: &Xf, overlays: &[Overlay], t: &Tokens) {
 fn home(app: &mut JonzierApp, ui: &mut Ui, rect: egui::Rect) {
     let t = Tokens::get(ui.ctx());
     ui.painter().rect_filled(rect, 0.0, t.panel_darker);
-    let inner = rect.shrink2(vec2((rect.width() - 820.0).max(40.0) / 2.0, 60.0));
+    let inner = rect.shrink2(vec2((rect.width() - 860.0).max(40.0) / 2.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
     let ui = &mut child;
-    ui.label(egui::RichText::new(tl!("Welcome to Jonzier")).font(theme::semibold(26.0)).color(t.text));
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new(tl!("Vector illustration — fast, open, scriptable.")).size(14.0).color(t.text_dim));
-    ui.add_space(22.0);
-    ui.horizontal(|ui| {
-        if widgets::primary_button(ui, tl!("New file")).clicked() {
-            app.run("file.newDialog", json!({})).ok();
-        }
-        ui.add_space(8.0);
-        if widgets::secondary_button(ui, tl!("Open")).clicked() {
-            app.run("file.open", json!({})).ok();
-        }
-    });
-    ui.add_space(28.0);
-    ui.label(egui::RichText::new(tl!("Quickly start a new file")).font(theme::semibold(14.0)).color(t.text));
-    ui.add_space(10.0);
-    // A few of New Document's presets (`file.newPresets`), as its cards.
-    let presets = ["Letter", "A4", "Web 1920×1080", "Phone 390×844", "Postcard", "Social Square Post 1080×1080"];
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
-        let cards: Vec<_> = presets.iter().filter_map(|name| jonzier_engine::cmd::newdoc::find(&app.session, name)).collect();
-        for s in cards {
-            if crate::dialogs::preset_card(ui, &s, false).clicked() {
-                app.run("file.new", json!({ "preset": s.name })).ok();
+    egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| {
+        ui.add_space(56.0);
+        // Brand header: the mark, the name, what it is for.
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(60.0, 60.0), egui::Sense::hover());
+            crate::brand::paint_mark(ui, r);
+            ui.add_space(10.0);
+            ui.vertical(|ui| {
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new("Jonziér").font(theme::semibold(30.0)).color(t.text_strong));
+                ui.label(egui::RichText::new(tl!("Vector figures for papers, posters and slides.")).size(14.0).color(t.text_dim));
+            });
+        });
+        ui.add_space(24.0);
+        ui.horizontal(|ui| {
+            if widgets::primary_button(ui, tl!("New file")).clicked() {
+                app.run("file.newDialog", json!({})).ok();
+            }
+            ui.add_space(8.0);
+            if widgets::secondary_button(ui, tl!("Open")).clicked() {
+                app.run("file.open", json!({})).ok();
+            }
+        });
+        ui.add_space(36.0);
+        home_section(ui, &t, tl!("Start a paper figure"), tl!("Artboards at the exact column and text widths of the LaTeX templates"));
+        // New Document's Paper Figures presets (`file.newPresets`), as its cards.
+        let presets = ["ACM Column", "ACM Full Width", "IEEE Column", "NeurIPS / ICLR Text Width", "ICML Full Width", "Beamer Slide 16:9"];
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+            let cards: Vec<_> = presets.iter().filter_map(|name| jonzier_engine::cmd::newdoc::find(&app.session, name)).collect();
+            for s in cards {
+                if crate::dialogs::preset_card(ui, &s, false).clicked() {
+                    app.run("file.new", json!({ "preset": s.name })).ok();
+                }
+            }
+        });
+        let recent: Vec<String> = crate::io::recent_files(app).iter().take(8).cloned().collect();
+        if !recent.is_empty() {
+            ui.add_space(32.0);
+            home_section(ui, &t, tl!("Recent"), "");
+            for (i, path) in recent.iter().enumerate() {
+                if recent_row(ui, &t, path).clicked() {
+                    app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
+                }
             }
         }
+        ui.add_space(48.0);
     });
-    ui.add_space(28.0);
-    ui.label(egui::RichText::new(tl!("Community")).font(theme::semibold(14.0)).color(t.text));
-    ui.add_space(10.0);
-    crate::community::links(app, ui);
+}
+
+/// A Home screen section title with an optional dim caption.
+fn home_section(ui: &mut Ui, t: &Tokens, title: &str, caption: &str) {
+    ui.label(egui::RichText::new(title).font(theme::semibold(15.0)).color(t.text_strong));
+    if !caption.is_empty() {
+        ui.label(egui::RichText::new(caption).size(12.0).color(t.text_dim));
+    }
+    ui.add_space(12.0);
+}
+
+/// One recent file on the Home screen: its name, then its folder (home shortened to ~).
+fn recent_row(ui: &mut Ui, t: &Tokens, path: &str) -> egui::Response {
+    let p = std::path::Path::new(path);
+    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
+    let mut folder = p.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
+    if let Some(home) = std::env::var_os("HOME").map(|h| h.to_string_lossy().to_string())
+        && !home.is_empty()
+        && let Some(rest) = folder.strip_prefix(&home)
+    {
+        folder = format!("~{rest}");
+    }
+    let w = ui.available_width().min(640.0);
+    let (r, resp) = ui.allocate_exact_size(vec2(w, 34.0), egui::Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(r, egui::CornerRadius::same(6), t.hover);
+    }
+    crate::icons::paint(ui, "history", egui::Rect::from_center_size(r.left_center() + vec2(16.0, 0.0), vec2(14.0, 14.0)), t.text_dim);
+    let name_g = ui.painter().layout_no_wrap(name, theme::semibold(13.0), t.text_strong);
+    let name_w = name_g.size().x;
+    ui.painter().galley(r.left_center() + vec2(34.0, -name_g.size().y / 2.0), name_g, t.text_strong);
+    let clip = egui::Rect::from_min_max(r.min, r.max - vec2(8.0, 0.0));
+    ui.painter().with_clip_rect(clip).text(
+        r.left_center() + vec2(34.0 + name_w + 12.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        folder,
+        egui::FontId::proportional(12.0),
+        t.text_dim,
+    );
+    resp.on_hover_text(path)
 }
 
 fn kurbo_flatten(p: &BezPath, tol: f64, f: &mut impl FnMut(PathEl)) {

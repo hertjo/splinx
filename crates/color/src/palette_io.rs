@@ -30,7 +30,7 @@ impl PaletteFormat {
     }
     pub fn label(self) -> &'static str {
         match self {
-            PaletteFormat::Native => "Jonzier Swatches (.vcswatches)",
+            PaletteFormat::Native => "Jonziér Swatches (.vcswatches)",
             PaletteFormat::Gpl => "GPL Palette (.gpl)",
             PaletteFormat::Css => "CSS Custom Properties (.css)",
         }

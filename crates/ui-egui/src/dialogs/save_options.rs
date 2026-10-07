@@ -301,7 +301,7 @@ mod tests {
         // The save panel offers every save format, the document's own first.
         let pick = &picks.borrow()[0];
         let labels: Vec<&str> = pick.filters.iter().map(|f| f.0).collect();
-        assert_eq!(labels, ["Jonzier", "Jonzier Template", "PDF", "SVG", "SVG Compressed", "PDF-compatible .ai"]);
+        assert_eq!(labels, ["Jonziér", "Jonziér Template", "PDF", "SVG", "SVG Compressed", "PDF-compatible .ai"]);
         assert_eq!(pick.name, "Untitled-1.jonzier");
         let d = dialog(&app);
         assert_eq!((d.kind.as_str(), d.str("path").as_str(), d.str("mode").as_str()), ("svgOptions", "art.svg", "save"));
@@ -339,7 +339,7 @@ mod tests {
         app.run("file.saveAsTemplate", json!({})).unwrap();
         let pick = &picks.borrow()[1];
         assert_eq!((pick.name.as_str(), pick.folder.as_deref()), ("Untitled-1 template.jztemplate", Some("/templates")));
-        assert_eq!(pick.filters, [("Jonzier Template", &["jztemplate"][..])]);
+        assert_eq!(pick.filters, [("Jonziér Template", &["jztemplate"][..])]);
         assert_eq!(written.borrow()[1].0, "copy.jonzier", "the picked name is kept");
     }
 
