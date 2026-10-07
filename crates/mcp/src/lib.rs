@@ -38,6 +38,8 @@ mod tests;
 #[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
+mod tests_doctarget;
+#[cfg(test)]
 mod tests_exportas;
 #[cfg(test)]
 mod tests_fileio;
