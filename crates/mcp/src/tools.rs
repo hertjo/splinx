@@ -73,8 +73,49 @@ fn tool(name: &str, title: &str, desc: &str, schema: Value, read_only: bool) -> 
     })
 }
 
+/// Tools that act on a document and take `doc` to act on one other than the active one.
+pub const DOC_TOOLS: &[&str] = &[
+    "run_command",
+    "invoke_menu",
+    "inspect_document",
+    "pointer_gesture",
+    "draw_path",
+    "draw_shape",
+    "set_paint",
+    "screenshot",
+    "save_file",
+    "export",
+    "add_text",
+    "apply_effect",
+    "pathfinder",
+    "transform",
+    "create_graph",
+    "text_wrap",
+    "undo",
+    "redo",
+];
+
+fn doc_schema() -> Value {
+    json!({
+        "description": "The document to act on: its id (`doc` in document.list / file.new results) or its name, tab title, path or file name. Default: the active document, which stays active either way",
+        "anyOf": [{"type": "integer"}, {"type": "string"}]
+    })
+}
+
 /// All tools, in `tools/list` order.
 pub fn tool_definitions() -> Vec<Value> {
+    let mut tools = all_tools();
+    for t in &mut tools {
+        if DOC_TOOLS.contains(&t["name"].as_str().unwrap_or_default())
+            && let Some(props) = t["inputSchema"]["properties"].as_object_mut()
+        {
+            props.insert("doc".into(), doc_schema());
+        }
+    }
+    tools
+}
+
+fn all_tools() -> Vec<Value> {
     let empty = || obj(json!({}), &[]);
     vec![
         tool(
@@ -806,8 +847,30 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, Str
     }
 }
 
+/// A backend whose document calls all go to one document (`doc`): the active one stays active.
+struct Targeted<'a> {
+    inner: &'a mut dyn Backend,
+    doc: Value,
+}
+
+impl Backend for Targeted<'_> {
+    fn call(&mut self, method: &str, mut params: Value) -> Result<Value, String> {
+        // The tool is the session's, not a document's.
+        if method != "ui.tool.select" {
+            splinx_engine::target::inherit_target(&mut params, Some(&self.doc));
+        }
+        self.inner.call(method, params)
+    }
+    fn has_ui(&self) -> bool {
+        self.inner.has_ui()
+    }
+    fn describe(&self) -> String {
+        self.inner.describe()
+    }
+}
+
 /// Run one tool. Failures (unknown tool, bad arguments, command errors) come back as an
-/// `isError` result so the model can read and correct them.
+/// `isError` result so the model can read and correct them. Tools in [`DOC_TOOLS`] take `doc`.
 pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
     let empty = Map::new();
     let a = match args {
@@ -815,7 +878,16 @@ pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
         Value::Null => &empty,
         _ => return ToolResult::error("tool arguments must be a JSON object"),
     };
-    match dispatch(b, name, a) {
+    let r = match a.get("doc").filter(|d| !d.is_null()) {
+        None => dispatch(b, name, a),
+        Some(_) if !DOC_TOOLS.contains(&name) => Err("`doc` isn't taken here: this tool acts on the app or the active document".into()),
+        Some(doc) => {
+            let mut rest = a.clone();
+            rest.remove("doc");
+            dispatch(&mut Targeted { inner: b, doc: doc.clone() }, name, &rest)
+        }
+    };
+    match r {
         Ok(r) => r,
         Err(e) => ToolResult::error(format!("{name}: {e}")),
     }
