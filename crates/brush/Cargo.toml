@@ -1,0 +1,17 @@
+[package]
+name = "jonzier-brush"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jonzier brushes: calligraphic, scatter, art, pattern and bristle brush definitions and stroke geometry"
+
+[lints]
+workspace = true
+
+[dependencies]
+jonzier-geom = { workspace = true }
+jonzier-color = { workspace = true }
+jonzier-doc = { workspace = true }
+kurbo = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
