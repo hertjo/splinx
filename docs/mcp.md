@@ -1,8 +1,8 @@
-# Jonzier MCP server
+# Jonziér MCP server
 
 `jonzier-cli mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server on stdio
 (newline-delimited JSON-RPC 2.0, protocol `2025-06-18`; `2025-03-26` and `2024-11-05` also accepted). Agents use it to
-draw, inspect and look at Jonzier documents.
+draw, inspect and look at Jonziér documents.
 
 It has two backends:
 
@@ -265,7 +265,7 @@ can't be read becomes a placeholder in its box, named in `warnings` and `missing
 
 Native files: `run_command document.save {compress: true}` writes a gzip-compressed `.jonzier` (the
 `useCompression` preference makes that the default for saves; compressed files open like any other, told apart by
-their content). `version: 2` or `1` writes a file older Jonzier versions open (format name `jonzier`, never
+their content). `version: 2` or `1` writes a file older Jonziér versions open (format name `jonzier`, never
 compressed), and `preview: true` embeds a PNG of the first artboard, at most 256 px on its longer side. A save writes
 a temporary file and renames it over the old one, so a failed save never damages the file; only the images the
 document uses are written, and document keys written by a newer version are kept.
@@ -367,7 +367,7 @@ art outside them goes to a layer per page. `layers: false` gives one layer per p
 {"name":"run_command","arguments":{"command":"document.open","params":{"path":"/tmp/map.pdf","textAs":"outlines","layers":false}}}
 ```
 
-Preserve Editing (`preserveEditing`, on in the `Jonzier Default` preset) embeds the native document in the PDF as
+Preserve Editing (`preserveEditing`, on in the `Jonziér Default` preset) embeds the native document in the PDF as
 an embedded file (`jonzier-editing.jonzier`; files named `jonzier-editing.jonzier` are read too) with a
 hash of the pages it was written with. `open_file` / `document.open` of such a PDF, `.ai` or `.ait` (no `pages` picked) restores the
 document exactly (`restored: true`); when another app changed the pages, or the data can't be read, the artwork is
@@ -991,7 +991,7 @@ text in embedded subset fonts with a ToUnicode map; fonts whose licence forbids 
 warning.
 
 ```json
-{"name":"run_command","arguments":{"command":"document.exportPdf","params":{"path":"/tmp/press.pdf","output":{"conversion":"preserveNumbers","destination":"Jonzier Generic CMYK (SWOP-like)","profiles":"destination","outputIntent":"Jonzier Generic CMYK (SWOP-like)","trapped":true},"advanced":{"outlineText":false}}}}
+{"name":"run_command","arguments":{"command":"document.exportPdf","params":{"path":"/tmp/press.pdf","output":{"conversion":"preserveNumbers","destination":"Jonziér Generic CMYK (SWOP-like)","profiles":"destination","outputIntent":"Jonziér Generic CMYK (SWOP-like)","trapped":true},"advanced":{"outlineText":false}}}}
 ```
 
 ## Scale Strokes & Effects
@@ -1257,7 +1257,7 @@ bounds, or the artboard less a 36 pt margin.
 
 ## PDF presets
 
-`pdf.preset.list` lists the built-in presets (`Jonzier Default`, which preserves editing, then High Quality Print,
+`pdf.preset.list` lists the built-in presets (`Jonziér Default`, which preserves editing, then High Quality Print,
 Press Quality, Smallest File Size and the PDF/X presets, `builtIn: true`; `supported` says the writer produces the
 preset's standard) and the saved ones, each with its `description` and `settings`. `pdf.preset.save {name?,
 newName?, description?, preset?, …document.exportPdf options}` creates or changes a saved preset (a change starts from
@@ -1288,7 +1288,7 @@ password?}` (the page's objects), `clipboard.importImage {dataBase64, mime?}` (a
 physical size) or `clipboard.importText {text}` (point text in the default type style), each centred on `center`
 (default: the first artboard); then any `edit.paste*` command pastes it. The desktop app does this itself: Copy and
 Cut publish the formats to the system clipboard, and a Paste outside text editing first reads what another app
-copied (SVG, then PDF, then text, then a bitmap; SVG markup in text counts as SVG). Pasting what Jonzier copied
+copied (SVG, then PDF, then text, then a bitmap; SVG markup in text counts as SVG). Pasting what Jonziér copied
 keeps the lossless internal clipboard. Windows carries every format both ways; macOS and Linux carry one format
 (the text, else the PNG) and paste text and bitmaps. On the web only SVG text goes through the system clipboard.
 
@@ -1534,7 +1534,7 @@ minutes). Several apps running at once (agents' instances included) never see ea
 and an area being restored or discarded is held, so two apps launched together never both take it.
 
 `file.recovery.list` → `{copies: [{file, title, path, format, saved, open, running}], location}` (`open`: the copy of a
-document open here; `running`: kept by another Jonzier that is running). `file.recovery.restore {file?}` opens
+document open here; `running`: kept by another Jonziér that is running). `file.recovery.restore {file?}` opens
 copies left behind (default: all) as `"<name> [Recovered]"`: modified, and Save asks where to save them (suggesting
 their original file); the copy moves into this app's area. `file.recovery.discard {file?}` deletes them. Without a
 folder or browser storage the commands are disabled and say how to set one.
@@ -1560,7 +1560,7 @@ or in `options` (`file.formatOptions {format}` lists them with their values):
   (default true) with false write blank pages around the native document (smaller; other apps show empty pages).
 - `.ai` only: `compress` (default true) is the PDF option `compression.compressText`.
 
-File → Save As asks for these in the save options dialog (Jonzier Options) after the save panel; Save, Save a Copy
+File → Save As asks for these in the save options dialog (Jonziér Options) after the save panel; Save, Save a Copy
 and Save as Template reuse the options as last saved (or Use Compression).
 
 ```json
@@ -1582,7 +1582,7 @@ white and gradients and patterns as one colour. What a format leaves out comes b
 
 `document.open` and `file.place` read `.emf` and `.wmf` (placeable or not) into one artboard, the picture's frame, and
 one layer: paths with their fills and strokes (pens become strokes with caps, joins and dashes), clipping groups,
-images and point type in the font the file names. Records Jonzier doesn't read (EMF+ drawing among them) are
+images and point type in the font the file names. Records Jonziér doesn't read (EMF+ drawing among them) are
 skipped with one warning. `clipboard.importEmf {dataBase64, center?}` loads an EMF or WMF picture into the clipboard
 for `edit.paste`; the app pastes `image/emf` from the system clipboard ahead of text and bitmaps when the platform's
 clipboard service offers it (the Windows desktop service doesn't read metafiles yet).
@@ -1695,7 +1695,7 @@ show) is the flat render. `maxEditability: true` turns layers and sublayers into
 named as the Layers panel names it (text objects by their text); layers with a clipping mask, an opacity mask, an
 appearance of their own or knockout stay one pixel layer. Hidden layers and objects are left out unless
 `hiddenLayers: true` writes them as hidden layers. `layers: false` writes one flat image, on white where nothing is
-drawn. Files are at most 30000 pixels a side; PSD files don't open in Jonzier.
+drawn. Files are at most 30000 pixels a side; PSD files don't open in Jonziér.
 
 ```json
 {"name":"export","arguments":{"path":"/tmp/poster.psd","options":{"ppi":300,"maxEditability":true}}}
@@ -1738,7 +1738,7 @@ unless `replace`). Saved presets live with the preferences. To print with a pres
 ## EPS and PostScript import
 
 `document.open` and `file.place` read `.eps` files, and PostScript by any name (an `.ai` saved without PDF
-compatibility opens as artwork; an `.ait` one as a new untitled document). An EPS file Jonzier wrote restores the
+compatibility opens as artwork; an `.ait` one as a new untitled document). An EPS file Jonziér wrote restores the
 document it carries (`restored: true`, as Preserve Editing does for PDF and SVG); when that document can't be read the
 PostScript is read instead and the first warning says why.
 
@@ -1784,7 +1784,7 @@ its standard: what it still breaks (transparency, RGB in PDF/X-1a, a font not em
 writing a file that only claims the standard.
 
 ```json
-{"name":"run_command","arguments":{"command":"document.exportPdf","params":{"path":"/tmp/press.pdf","preset":"PDF/X-1a:2001","output":{"outputIntent":"Jonzier Generic CMYK (SWOP-like)","outputCondition":"Coated","trapped":false}}}}
+{"name":"run_command","arguments":{"command":"document.exportPdf","params":{"path":"/tmp/press.pdf","preset":"PDF/X-1a:2001","output":{"outputIntent":"Jonziér Generic CMYK (SWOP-like)","outputCondition":"Coated","trapped":false}}}}
 ```
 
 ## Print tiling
@@ -1825,7 +1825,7 @@ colours keep their numbers with `preserveNumbers`), so a CMYK profile writes dev
 CMYK one. Settings saved before these options load with their defaults.
 
 ```json
-{"name":"run_command","arguments":{"command":"file.print","params":{"path":"/tmp/proof.pdf","settings":{"advanced":{"overprints":"simulate","flattenerPreset":"High Resolution"},"color":{"profile":"Jonzier Generic CMYK (SWOP-like)","intent":"perceptual"}}}}}
+{"name":"run_command","arguments":{"command":"file.print","params":{"path":"/tmp/proof.pdf","settings":{"advanced":{"overprints":"simulate","flattenerPreset":"High Resolution"},"color":{"profile":"Jonziér Generic CMYK (SWOP-like)","intent":"perceptual"}}}}}
 ```
 
 ### Rotated bounding boxes

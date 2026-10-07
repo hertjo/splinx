@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and package Jonzier for Linux (<arch> is x86_64 or aarch64):
+# Build and package Jonziér for Linux (<arch> is x86_64 or aarch64):
 #
 #   $DIST/jonzier-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
 #   $DIST/jonzier-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
@@ -15,7 +15,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=app.jonzier.jonzier
+APP_ID=app.jonzier.Jonzier
 
 SKIP_BUILD=0
 FORMATS="appimage deb rpm tar"
@@ -34,10 +34,10 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export JONZIER_MAINTAINER="${JONZIER_MAINTAINER:-Jonzier maintainers <jonzier@jonzier.ai>}"
+export JONZIER_MAINTAINER="${JONZIER_MAINTAINER:-Jonziér maintainers <jonzier@localhost>}"
 BASENAME="jonzier-$VERSION-linux-$ARCH"
 
-echo "==> Jonzier $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> Jonziér $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
   (cd "$ROOT" && cargo build --release --locked -p jonzier -p jonzier-cli)
@@ -92,7 +92,7 @@ fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
 if has appimage; then
-  APPDIR="$WORK/Jonzier.AppDir"
+  APPDIR="$WORK/Jonziér.AppDir"
   cp -R "$STAGE" "$APPDIR"
   mv "$APPDIR/usr/share/doc" "$WORK/doc-unused"
   ln -s usr/bin/jonzier "$APPDIR/AppRun"

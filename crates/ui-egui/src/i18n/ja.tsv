@@ -2,19 +2,18 @@
 # (empty context = a plain UI string; `@id` = a command id; `@plural` = "one|other" forms).
 #
 # Clean-room: menu and feature names follow the names Japanese users of vector illustration
-# software know, written from the meaning of Jonzier's English labels; no other application's
+# software know, written from the meaning of Jonziér's English labels; no other application's
 # Japanese localisation was copied. Toggles read as their action (「…を表示」「…を隠す」).
 #
 # Coverage: the whole interface — every menu string and every `tl!` literal (`complete_menus`,
 # tested). Left in English on purpose (`MENU_KEEP_AS_IS` in the tests): the product name, language
 # names, OpenType, the built-in workspace names and the bracketed perspective grid preset names.
-	About Jonzier	Jonzier について
+	About Jonziér	Jonziér について
 	All Scripts	すべての文字
 	Any Kind	すべての種類
 	Decorative	装飾
 	Favorites	お気に入り
 	Japanese	日本語
-	Join Our GitHub	GitHub に参加
 	Line-end Punctuation Half Width	行末約物半角
 	Mojikumi	文字組み
 	Latin	欧文
@@ -30,7 +29,7 @@
 	Medium Dark	やや暗い
 	Medium Light	やや明るい
 	Light	明るい
-	Quit Jonzier	Jonzier を終了
+	Quit Jonziér	Jonziér を終了
 	File	ファイル
 	New…	新規…
 	New from Template…	テンプレートから新規…
@@ -551,11 +550,8 @@
 	Save Swatch Library…	スウォッチライブラリを保存…
 	Symbol Libraries	シンボルライブラリ
 	Help	ヘルプ
-	Jonzier Website	Jonzier の Web サイト
-	Jonzier on github.com/hertjo/jonzier	github.com/hertjo/jonzier の Jonzier
-	Jonzier on GitHub	GitHub の Jonzier
 	Search Commands…	コマンドを検索…
-	Jonzier Help…	Jonzier ヘルプ…
+	Jonziér Help…	Jonziér ヘルプ…
 	Preview	プレビュー
 	Show Edges	エッジを表示
 	Show Corner Widget	コーナーウィジェットを表示
@@ -752,7 +748,6 @@
 	Arrange: Bring to Front	重ね順: 最前面へ
 	Arrowheads:	矢印:
 	Art using a deleted global swatch keeps its colour.	削除したグローバルスウォッチを使っているアートは、そのカラーを保持します。
-	Jonzier website	Jonzier のウェブサイト
 	Artboard Options	アートボードオプション
 	Artboard Options: edit with the Artboard tool	アートボードオプション: アートボードツールで編集
 	Artboard Options…	アートボードオプション…
@@ -897,7 +892,6 @@
 	Coming soon — tracked in the parity plan	近日対応予定
 	Command Click to Select Objects Behind	Command+クリックで背面のオブジェクトを選択
 	Command Dialog	コマンドダイアログ
-	Community	コミュニティ
 	Compatibility:	互換性:
 	Compatible Gradient and Gradient Mesh Printing	互換性のあるグラデーションとグラデーションメッシュのプリント
 	Complement	補色
@@ -1395,8 +1389,6 @@
 	Isolate Group	グループを分離
 	Italian	イタリア語
 	Join Tool	結合ツール
-	Join our GitHub	GitHub に参加
-	Join the Jonzier community on GitHub (github.com/hertjo/jonzier)	GitHub で Jonzier コミュニティに参加 (github.com/hertjo/jonzier)
 	Join the lines of each paragraph	段落内の行を連結
 	Justification…	文字組み…
 	Keep Formatting	書式を保持
@@ -1888,7 +1880,6 @@
 	Quality {quality}	画質 {quality}
 	Quality:	画質:
 	Quick Actions	クイックアクション
-	Quickly start a new file	新規ファイルをすばやく作成
 	RECENT	最近使用したもの
 	Radar Graph Tool	レーダーチャートツール
 	Radial Gradient	円形グラデーション
@@ -2241,7 +2232,6 @@
 	Solid	実線
 	Sort by Kind	種類順に並べ替え
 	Sort by Name	名前順に並べ替え
-	Source code on GitHub	GitHub のソースコード
 	Space After Paragraph	段落後のアキ
 	Space Before Paragraph	段落前のアキ
 	Spaces	スペース
@@ -2456,8 +2446,7 @@
 	Variable Width Profile	可変幅プロファイル
 	Variation:	バリエーション:
 	Vector Halftone	ベクトルハーフトーン
-	Vector illustration — fast, open, scriptable.	ベクターイラスト — 高速・オープン・スクリプト対応
-	Jonzier didn't quit normally last time. These documents had unsaved changes:	Jonzier は前回正常に終了しませんでした。次のドキュメントに未保存の変更があります:
+	Jonziér didn't quit normally last time. These documents had unsaved changes:	Jonziér は前回正常に終了しませんでした。次のドキュメントに未保存の変更があります:
 	Vectors	ベクター
 	Version {version} — open-source vector illustration in pure Rust.	バージョン {version} — Rust だけで書かれたオープンソースのベクターイラストアプリ。
 	Version:	バージョン:
@@ -2478,7 +2467,6 @@
 	Web Shift	Web シフト
 	Web Snap:	Web スナップ:
 	Weight:	線幅:
-	Welcome to Jonzier	Jonzier へようこそ
 	When pasting text	テキストをペーストするとき
 	White	白
 	Widget Position:	ウィジェットの位置：
@@ -2620,7 +2608,6 @@
 	Delete these {n} graphic styles?	これら {n} 個のグラフィックスタイルを削除しますか？
 	Delete this {n} graphic style?	この {n} 個のグラフィックスタイルを削除しますか？
 	Discarded {} recovered document(s)	復元したドキュメント {} 個を破棄しました
-	GitHub	GitHub
 	Do Not Move	移動しない
 	Document Swatches	ドキュメントのスウォッチ
 	Document profile	ドキュメントプロファイル
@@ -2742,7 +2729,6 @@
 	Packaged {n} file(s){note}	{n} 個のファイルをパッケージしました{note}
 	Page information	ページ情報
 	Paragraph Style	段落スタイル
-	Part of Jonzier. MIT OR Apache-2.0. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + Jonzier.	Jonzier の一員。MIT OR Apache-2.0。フォント：Source Sans 3、Inter、JetBrains Mono (OFL)。アイコン：Lucide (ISC) + Jonzier。
 	Perspective grid presets	遠近グリッドプリセット
 	Phone 390×844	スマートフォン 390×844
 	Place onto a new locked, dimmed template layer below the current layer	現在のレイヤーの下に、ロックされ淡色表示の新規テンプレートレイヤーとして配置
@@ -2908,7 +2894,7 @@
 	Select Art	アートを選択
 	Show All Layers	すべてのレイヤーを表示
 	Unlock All Layers	すべてのレイヤーのロックを解除
-	Applies the next time Jonzier starts.	Jonzier の次回起動時に適用されます。
+	Applies the next time Jonziér starts.	Jonziér の次回起動時に適用されます。
 	Dim Images to:	画像の表示濃度：
 	Edit Selection	選択範囲を編集
 	Graphics: {adapter}	グラフィック：{adapter}
@@ -2942,3 +2928,6 @@
 	Saved Selection 23	保存した選択範囲 23
 	Saved Selection 24	保存した選択範囲 24
 	Saved Selection 25	保存した選択範囲 25
+	Vector figures for papers, posters and slides.	論文・ポスター・スライドのためのベクター図版。
+	Start a paper figure	論文用の図を始める
+	Artboards at the exact column and text widths of the LaTeX templates	LaTeX テンプレートの段幅・本文幅ぴったりのアートボード

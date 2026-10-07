@@ -46,7 +46,7 @@ fn main() {
         let id = d.alloc_id();
         let t = jonzier_doc::TextObject::point(
             Point::new(x, y),
-            &format!("Label {i} — Jonzier"),
+            &format!("Label {i} — Jonziér"),
             jonzier_doc::CharStyle { size: 10.0 + (i % 5) as f64 * 4.0, ..Default::default() },
         );
         d.insert(Some(l), usize::MAX, Node::new(id, jonzier_doc::NodeKind::Text(Box::new(t)))).unwrap();

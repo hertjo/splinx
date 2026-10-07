@@ -2,23 +2,23 @@
 <!-- AppStream metadata (software centres, Flathub). Template: package.sh and the Flatpak
      manifest substitute @VERSION@ and @DATE@ from Cargo.toml and the build date. -->
 <component type="desktop-application">
-  <id>app.jonzier.jonzier</id>
+  <id>app.jonzier.Jonzier</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT OR Apache-2.0</project_license>
-  <name>Jonzier</name>
+  <name>Jonziér</name>
   <summary>Draw and edit vector illustrations, SVG and PDF</summary>
-  <developer id="ai.jonzier">
+  <developer id="app.jonzier">
     <name>Learning Machines LLC</name>
   </developer>
   <description>
     <p>
-      Jonzier is an open-source vector illustration app. Draw with pen, shape and brush tools,
+      Jonziér is an open-source vector illustration app. Draw with pen, shape and brush tools,
       style art with fills, strokes, gradients and live effects, lay out artboards and type, and
       open and save SVG and PDF.
     </p>
   </description>
-  <launchable type="desktop-id">app.jonzier.jonzier.desktop</launchable>
-  <icon type="stock">app.jonzier.jonzier</icon>
+  <launchable type="desktop-id">app.jonzier.Jonzier.desktop</launchable>
+  <icon type="stock">app.jonzier.Jonzier</icon>
   <!-- Only url types known to appstream 0.15 (Ubuntu 22.04, where CI validates): no vcs-browser. -->
   <url type="homepage">https://github.com/hertjo/jonzier</url>
   <url type="bugtracker">https://github.com/hertjo/jonzier/issues</url>

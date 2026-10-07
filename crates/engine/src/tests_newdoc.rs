@@ -148,7 +148,7 @@ fn categories_list_generated_presets_with_neutral_names() {
     let mut s = Session::new();
     let r = s.execute("file.newPresets", &json!({})).unwrap();
     let names: Vec<&str> = r["categories"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["Recent", "Saved", "Mobile", "Web", "Print", "Film & Video", "Art & Illustration", "Branding", "Social"]);
+    assert_eq!(names, ["Recent", "Saved", "Paper Figures", "Mobile", "Web", "Print", "Film & Video", "Art & Illustration", "Branding", "Social"]);
     let print = presets(&mut s, "print");
     let letter = print.iter().find(|p| p["name"] == "Letter").unwrap();
     assert_eq!(
@@ -156,7 +156,7 @@ fn categories_list_generated_presets_with_neutral_names() {
         (Some("612 × 792 pt"), Some("cmyk"), Some("portrait"))
     );
     assert_eq!(presets(&mut s, "Film & Video").iter().find(|p| p["name"] == "4K UHD").unwrap()["size"], "3840 × 2160 px");
-    for c in ["Mobile", "Web", "Print", "Film & Video", "Art & Illustration", "Branding", "Social"] {
+    for c in ["Paper Figures", "Mobile", "Web", "Print", "Film & Video", "Art & Illustration", "Branding", "Social"] {
         assert!(!presets(&mut s, c).is_empty(), "{c}");
     }
     // A listed preset can be passed straight back to file.new.
@@ -222,4 +222,16 @@ fn rearrange_keeps_its_grid() {
     let mut s = new_doc(json!({"width": 100, "height": 50, "artboards": 3}));
     s.execute("artboard.rearrange", &json!({"columns": 2, "spacing": 5})).unwrap();
     assert_eq!(boards(&s).iter().map(|r| (r.x0, r.y0)).collect::<Vec<_>>(), [(0.0, 0.0), (105.0, 0.0), (0.0, 55.0)]);
+}
+
+#[test]
+fn paper_figure_presets_are_latex_column_and_text_widths() {
+    let mut s = Session::new();
+    let papers = presets(&mut s, "Paper Figures");
+    let size = |name: &str| papers.iter().find(|p| p["name"] == name).unwrap()["size"].as_str().unwrap().to_string();
+    assert!(size("ACM Column").starts_with("241.14 × "));
+    assert!(size("ACM Full Width").starts_with("506.3 × "));
+    assert!(size("IEEE Column").starts_with("252 × "));
+    assert!(size("NeurIPS / ICLR Text Width").starts_with("397.48 × "));
+    assert!(size("ICML Full Width").starts_with("487.82 × "));
 }

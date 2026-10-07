@@ -94,38 +94,40 @@ pub struct Tokens {
 impl Tokens {
     pub fn for_brightness(b: Brightness) -> Self {
         let hex = |s: u32| Color32::from_rgb((s >> 16) as u8, (s >> 8) as u8, s as u8);
+        // Jonziér's own palette: neutrals tinted toward the violet of the app icon, the icon's
+        // violet as the accent, softer corners. The other brightness levels keep their greys.
         let base = Tokens {
             dark: true,
-            app_bar: hex(0x262626),
-            panel: hex(0x323232),
-            panel_darker: hex(0x282828),
-            input: hex(0x1f1f1f),
-            input_border: hex(0x464646),
-            border: hex(0x1b1b1b),
-            divider: hex(0x3f3f3f),
-            text: hex(0xd8d8d8),
-            text_dim: hex(0xa8a8a8),
-            text_disabled: hex(0x6e6e6e),
-            icon: hex(0xcfcfcf),
-            hover: hex(0x444444),
-            tool_active: hex(0x1d1d1d),
-            accent: hex(0x378ef0),
-            accent_strong: hex(0x1473e6),
-            row_selected: hex(0x484b50),
-            pasteboard: hex(0x1e1e1e),
-            ruler: hex(0x2f2f2f),
-            ruler_tick: hex(0x8a8a8a),
-            smart_guide: hex(0xff3dfc),
+            app_bar: hex(0x18171d),
+            panel: hex(0x232229),
+            panel_darker: hex(0x1c1b22),
+            input: hex(0x16151b),
+            input_border: hex(0x3d3b47),
+            border: hex(0x111015),
+            divider: hex(0x33313b),
+            text: hex(0xdedce6),
+            text_dim: hex(0x9f9cab),
+            text_disabled: hex(0x666370),
+            icon: hex(0xd2d0db),
+            hover: hex(0x33313d),
+            tool_active: hex(0x3b3266),
+            accent: hex(0x8b70ff),
+            accent_strong: hex(0x6a4cf0),
+            row_selected: hex(0x3a3454),
+            pasteboard: hex(0x141318),
+            ruler: hex(0x1f1e25),
+            ruler_tick: hex(0x7d7a88),
+            smart_guide: hex(0xff5ad1),
             guide: hex(0x4affff),
-            measure_bg: Color32::from_rgba_unmultiplied(92, 92, 92, 235),
-            button: hex(0x444444),
-            radius: 2,
-            text_strong: hex(0xf5f5f5),
-            tab_strip: hex(0x282828),
-            button_border: hex(0x6a6a6a),
-            selection: hex(0x4f80ff),
-            anchor_selected: hex(0x3d82ff),
-            flyout_active: hex(0x54b2f7),
+            measure_bg: Color32::from_rgba_unmultiplied(48, 44, 66, 240),
+            button: hex(0x302e38),
+            radius: 5,
+            text_strong: hex(0xf6f5fa),
+            tab_strip: hex(0x1c1b22),
+            button_border: hex(0x5a5766),
+            selection: hex(0x7b5cff),
+            anchor_selected: hex(0x7b5cff),
+            flyout_active: hex(0xab97ff),
             font_size: 13.0,
             caption_close: hex(0xc42b1c),
             caption_close_text: Color32::WHITE,
@@ -215,7 +217,7 @@ impl Tokens {
     }
 
     pub fn get(ctx: &egui::Context) -> Tokens {
-        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::NULL)).unwrap_or_else(|| Tokens::for_brightness(Brightness::MediumDark))
+        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::NULL)).unwrap_or_else(|| Tokens::for_brightness(Brightness::Dark))
     }
     pub fn cr(&self) -> CornerRadius {
         CornerRadius::same(self.radius)

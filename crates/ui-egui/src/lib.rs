@@ -17,7 +17,6 @@ pub mod background;
 mod brand;
 pub mod canvas;
 pub mod chrome;
-pub mod community;
 pub mod control;
 pub mod cursors;
 pub mod dialogs;
@@ -492,7 +491,7 @@ impl JonzierApp {
         r
     }
 
-    /// Open a link in the browser (Help → GitHub, website, GitHub…).
+    /// Open a link in the browser.
     pub fn open_url(&mut self, url: &str) {
         match self.services.open_url.as_mut() {
             Some(open) => open(url),
