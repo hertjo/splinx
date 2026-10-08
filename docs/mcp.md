@@ -169,6 +169,21 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `text_wrap` | `{ids?, offset?, invert?, release?}` | Area type below the objects (same layer) flows around them. |
 | `undo` / `redo` | `{}` | |
 
+Targeting a document: every tool that acts on a document (`run_command`, `invoke_menu`, `inspect_document`,
+`pointer_gesture`, `draw_path`, `draw_shape`, `set_paint`, `screenshot`, `save_file`, `export`, `add_text`,
+`apply_effect`, `pathfinder`, `transform`, `create_graph`, `text_wrap`, `undo`, `redo`) takes an optional `doc`: the
+document's id (`doc` in the results of `file.new`, `document.open` and `document.list`) or its name, tab title, path
+or file name. The call then acts on that document as if it were active, and the active document stays active (a
+call that itself opens, activates or closes documents keeps that change). Without `doc` a tool acts on the active
+document, as before. A name several open documents share, or one no document has, is an error that lists the open
+documents and their ids. The other tools act on the app or the session and refuse `doc`.
+
+```json
+{"name":"run_command","arguments":{"command":"file.new","params":{"name":"wave","width":300,"height":160}}}
+{"name":"draw_shape","arguments":{"shape":"ellipse","x":10,"y":10,"width":50,"height":50,"fill":"#0500b5","doc":"wave"}}
+{"name":"screenshot","arguments":{"doc":"wave"}}
+```
+
 Appearance stacks: an object can carry several fills and strokes (`appearance.addFill`, `appearance.addStroke`), indexed
 in paint order (0 is painted first, the bottom row of the Appearance panel). `paint.setFill`, `paint.setStroke`,
 `stroke.set`, `stroke.setAdvanced`, `paint.editGradient`, `paint.setGradientGeom` and `transparency.set` take
