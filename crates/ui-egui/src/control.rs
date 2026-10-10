@@ -21,7 +21,10 @@
 //!   modified document: `ui.dialog.confirm` saves, set `discard: true` then confirm to discard)
 //! - `app.export {path?, format?, …document.export options}`: encoded by the engine, written through
 //!   the host; the document keeps its path. No path → `{dataBase64, format, bytes}` (as headless)
-//! - `batch {calls: [{method, params?}…], stopOnError?}`: many requests in one frame → `{results, completed}`
+//! - `batch {calls: [{method, params?}…], stopOnError?, doc?}`: many requests in one frame → `{results, completed}`
+//!
+//! Requests that finish within the request ([`DOC_METHODS`]) take `doc` in their params (a document id
+//! or name): they act on that document instead of the active one, which stays active.
 
 use std::sync::mpsc::Sender;
 
@@ -81,7 +84,7 @@ pub fn inspect(app: &SplinxApp, ctx: &egui::Context) -> Value {
         "view": app.view().map(|v| serde_json::to_value(v).unwrap_or_default()),
         "canvasRect": app.canvas_rect.map(|c| json!([c.left(), c.top(), c.width(), c.height()])),
         "window": [r.width(), r.height()],
-        "documents": app.session.documents().iter().map(|d| json!({"title": d.title(), "dirty": d.is_dirty()})).collect::<Vec<_>>(),
+        "documents": app.session.documents().iter().map(|d| json!({"doc": d.uid, "title": d.title(), "dirty": d.is_dirty()})).collect::<Vec<_>>(),
         "activeDocument": app.session.active_index(),
         "perf": {"frameMs": app.perf.frame_ms, "renderMs": app.perf.render_ms, "fps": app.perf.fps},
         "graphicsAdapter": app.graphics_adapter,
@@ -106,7 +109,40 @@ fn key_from(name: &str) -> Option<egui::Key> {
     })
 }
 
+/// Methods a request can aim at a document other than the active one with `doc` (they finish
+/// within the request; the others act in later frames, on whatever is active then).
+pub const DOC_METHODS: &[&str] =
+    &["engine.execute", "ui.menu.invoke", "command", "engine.commands", "document.inspect", "ui.pointer", "ui.render", "app.save", "app.export"];
+
 pub fn handle(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
+    if req.method != "batch" && req.params.get("doc").is_some_and(|d| !d.is_null()) {
+        return targeted(app, ctx, req);
+    }
+    handle_active(app, ctx, req)
+}
+
+/// A request naming its document (`doc`): run it with that document active, then make the one
+/// active before active again (`splinx_engine::target`).
+fn targeted(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
+    if !DOC_METHODS.contains(&req.method.as_str()) {
+        return err(format!(
+            "`{}` can't target a document (`doc`): it acts in a later frame on the active document (switch with document.activate)",
+            req.method
+        ));
+    }
+    let mut params = req.params.clone();
+    let Some(target) = splinx_engine::target::take_target(&mut params) else { return handle_active(app, ctx, req) };
+    let entered = match app.session.enter_document(&target) {
+        Ok(e) => e,
+        Err(e) => return err(e),
+    };
+    let sub = ControlRequest { method: req.method.clone(), params, reply: req.reply.clone() };
+    let out = handle_active(app, ctx, &sub);
+    app.session.leave_document(entered);
+    out
+}
+
+fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     let p = &req.params;
     let s = |k: &str| p.get(k).and_then(Value::as_str);
     // A running script's requests: the document it is about to change, as it was.
@@ -337,7 +373,8 @@ pub const MAX_BATCH: usize = 100_000;
 /// Methods a batch can't run: another batch, and those whose reply needs later frames or ends the app.
 const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
 
-/// `batch {calls: [{method, params?}…], stopOnError?: true}` → `{results: [reply…], completed}`.
+/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?}` → `{results: [reply…], completed}`
+/// (the batch's `doc` targets every call that names no document of its own).
 ///
 /// Runs the calls in order within one frame: a script drawing a figure sends one request per frame
 /// instead of one per shape, and the app answers it at once rather than a frame later each time.
@@ -350,16 +387,18 @@ fn batch(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outc
         return err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
     }
     let stop = req.params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
+    let doc = req.params.get("doc").filter(|d| !d.is_null());
     let mut results = Vec::with_capacity(calls.len());
     for call in calls {
         let reply = match call.get("method").and_then(Value::as_str) {
             None => json!({"ok": false, "error": "missing `method`"}),
             Some(m) if NOT_IN_BATCH.contains(&m) => json!({"ok": false, "error": format!("`{m}` can't run inside a batch")}),
             Some(m) => {
-                let params = match call.get("params") {
+                let mut params = match call.get("params") {
                     Some(p) if !p.is_null() => p.clone(),
                     _ => json!({}),
                 };
+                splinx_engine::target::inherit_target(&mut params, doc);
                 let sub = ControlRequest { method: m.to_string(), params, reply: req.reply.clone() };
                 let outcome = splinx_engine::guard::catch_panic(|| handle(app, ctx, &sub))
                     .unwrap_or_else(|msg| err(format!("internal error: {msg} (please report this bug)")));
@@ -471,5 +510,43 @@ mod tests {
         let r = send(&mut app, "batch", json!({"calls": [rect(0.0), {"method": "document.inspect"}, {"method": "engine.commands"}]}));
         assert_eq!(r["result"]["completed"], 3, "{r}");
         assert!(r["result"]["results"][2]["result"].as_array().is_some_and(|c| !c.is_empty()));
+    }
+
+    #[test]
+    fn requests_target_a_document_by_id_or_name_and_leave_the_active_one_active() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let a = app.run("file.new", json!({"name": "wave", "width": 200, "height": 200})).unwrap()["doc"].clone();
+        app.run("file.new", json!({"name": "surface", "width": 100, "height": 100})).unwrap();
+        let count = |app: &SplinxApp, i: usize| app.session.documents()[i].doc.layers[0].children().unwrap().len();
+        // One request by id, a batch by name, one call of a batch by its own target.
+        let r =
+            send(&mut app, "engine.execute", json!({"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}, "doc": a}));
+        assert_eq!(r["ok"], true, "{r}");
+        let r = send(&mut app, "batch", json!({"doc": "wave", "calls": [rect(0.0), rect(10.0), {"method": "document.inspect"}]}));
+        assert_eq!(r["result"]["completed"], 3, "{r}");
+        assert_eq!(r["result"]["results"][2]["result"]["artboards"][0]["width"], 200.0, "{r}");
+        let mut own = rect(20.0);
+        own["params"]["doc"] = json!("surface");
+        send(&mut app, "batch", json!({"doc": "wave", "calls": [own]}));
+        assert_eq!((count(&app, 0), count(&app, 1)), (3, 1));
+        assert_eq!(app.session.active_index(), Some(1), "the active document stays active");
+        // Without a target: the active document, as before.
+        send(&mut app, "batch", json!({"calls": [rect(0.0)]}));
+        assert_eq!(count(&app, 1), 2);
+        // ui.inspect names each document's id.
+        let r = send(&mut app, "ui.inspect", json!({}));
+        assert_eq!(r["result"]["documents"][0]["doc"], a, "{r}");
+        // An unknown document, and methods that act in a later frame, are errors.
+        let r = send(
+            &mut app,
+            "engine.execute",
+            json!({"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}, "doc": "nope"}),
+        );
+        assert!(r["error"].as_str().unwrap().contains("no open document called \"nope\""), "{r}");
+        for m in ["ui.key", "ui.click", "ui.screenshot", "ui.dialog.confirm"] {
+            let r = send(&mut app, m, json!({"doc": "wave", "key": "a"}));
+            assert!(r["error"].as_str().unwrap().contains("can't target a document"), "{m}: {r}");
+        }
+        assert_eq!((count(&app, 0), count(&app, 1)), (3, 2));
     }
 }
