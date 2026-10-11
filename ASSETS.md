@@ -300,7 +300,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/x.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/zoom-in.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC; derived from Feather, also MIT (`assets/icons/LICENSE-lucide.txt`) |  |
 | `docs/images/readme-banner.svg` | Splinx contributors | Original composition rendered by Splinx with `clients/python/examples/readme_banner.py`, using the existing Splinx mark and LaTeX glyph outlines | MIT | Hopf fibers, a branching cobordism with a computed heat field, an Enneper minimal surface, and a trefoil on a torus; equations and gradient-flow annotations describe the plotted objects |
-| `docs/images/readme-banner.png` | Splinx contributors | PNG rendering of the same original banner, exported through Splinx PDF and pdftocairo | MIT | Raster preview of `readme-banner.svg` |
+| `docs/images/readme-banner.png` | Splinx contributors | PNG rendering of the same original banner, rasterized from its SVG with resvg on a transparent canvas | MIT | Raster preview of `readme-banner.svg` |
 | `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
 | `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
 | `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT |  |
