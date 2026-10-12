@@ -32,39 +32,14 @@ The canvas is rasterized on the CPU (`jonzier-render`, vello_cpu); the GPU (wgpu
 - The `WGPU_POWER_PREF` environment variable (`low`, `high` or `none`) overrides the preference.
 - Help › About and the control channel's `ui.inspect` (`graphicsAdapter`) show the adapter in use, and the app logs it at startup.
 
-## Fonts: extra-fonts (optional build input)
+## Fonts
 
-Font files are never committed to this repository. Fonts shared by the sibling apps live in
-[hertjo/extra-fonts](https://github.com/hertjo/extra-fonts); the rules are in house-rules
-[`standards/fonts.md`](https://github.com/hertjo/house-rules/blob/main/standards/fonts.md). To add
-a font, add it there. (The Latin fonts in `assets/fonts/` predate the rule and stay.)
-
-Jonziér builds, tests and runs without extra-fonts. To embed its Japanese fonts (BIZ UDPGothic
-for UI text, Shippori Mincho and BIZ UDMincho for document text), point the `EXTRA_FONTS_DIR` build
-option at a checkout:
-
-```sh
-git clone https://github.com/hertjo/extra-fonts ../extra-fonts
-EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo run --release -p jonzier
-EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo xtask ci   # also runs the Japanese-glyph tests
-```
-
-- `crates/text/build.rs` reads the checkout's `fonts/manifest.txt` and embeds every font it lists as
-  `jonzier_text::EXTRA_FONTS` (empty without `EXTRA_FONTS_DIR`). Give it an absolute path:
-  build scripts run in the crate's directory (a relative path is taken from the workspace root
-  as a convenience, but CI and the docs always use absolute paths). Nothing is downloaded, and
-  extra-fonts is never a `Cargo.toml` dependency. A bad path is a build warning, or an error with
-  `EXTRA_FONTS_REQUIRED=1` (release builds).
-- Web (wasm32) builds embed only BIZ UDPGothic Regular (+4.7 MB of `.wasm`), to stay well under
-  static hosts' per-file limits (Cloudflare Pages: 25 MiB). Shippori Mincho, which this repo used to
-  embed everywhere, was 8.7 MB, so the web build is still smaller than before.
-- Document text: the Japanese faces join the font database after the bundled fonts (Mincho first),
-  so they are the fallback for Japanese after the requested font; installed system fonts come after.
-- UI: `theme::install_fonts` adds them at the end of every egui family (BIZ UDPGothic first), after
-  the UI fonts and before the installed fonts `ui_fonts.rs` discovers for other scripts.
-- Tests that need Japanese glyphs skip with a message when built without extra-fonts. The FreeBSD
-  CI job and every release job (`release.yml`) check extra-fonts out at a pinned commit; release
-  packages carry each embedded font's `OFL-<family>.txt`.
+The bundled fonts (the Latin UI and document fonts in `assets/fonts/`) are listed in
+[`ASSETS.md`](../ASSETS.md); never commit other font files. Chinese, Japanese and Korean text, in
+documents and in the UI, uses the installed system fonts: they join the font database after the
+bundled fonts, and `ui_fonts.rs` adds an installed font covering a script the UI fonts lack as a
+fallback the first time it is drawn. The web build has no system fonts and no CJK font, so such
+characters show as missing-glyph boxes there.
 
 ## Localisation
 
@@ -105,9 +80,8 @@ tells the two scripts apart, so the Traditional catalog is never shown to a Simp
 - Not translated on purpose: status-bar messages and errors (agents and tests read them), names that are
   user data (layers, swatches, fonts, documents), the tab title's colour mode. Not done yet: locale-aware
   number and date formats, right-to-left layout, locale detection on the web. Chinese and Japanese UI text
-  is drawn with extra-fonts' BIZ UDPGothic when the build embeds it (see Fonts above), else with an installed
-  system font; the glyph test checks Latin-script catalogs always and the CJK ones only with extra-fonts.
-  A Traditional Chinese UI font is still to be added to extra-fonts for the web build.
+  is drawn with an installed system font (see Fonts above); the glyph test checks the Latin-script
+  characters of every catalog.
 
 ## Vendor names gate
 

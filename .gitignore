@@ -5,5 +5,3 @@ plan/
 /corpus
 /log
 .DS_Store
-# A extra-fonts checkout for EXTRA_FONTS_DIR (CI and release workflows check it out here)
-/extra-fonts

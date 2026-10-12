@@ -70,13 +70,6 @@ jobs:
       JONZIER_BUILD_DATE: ${{ needs.version.outputs.date }}
     steps:
       - uses: actions/checkout@v4
-      # Japanese UI/document fonts, embedded by crates/text/build.rs (EXTRA_FONTS_DIR on the build
-      # step). Bump the commit deliberately; see house-rules standards/fonts.md.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: hertjo/extra-fonts
-          ref: abb83316d96aa59c1cf64784289e378fe9fa5695
-          path: extra-fonts
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
@@ -97,8 +90,6 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          EXTRA_FONTS_DIR: ${{ github.workspace }}/extra-fonts
-          EXTRA_FONTS_REQUIRED: "1"
         run: packaging/macos/package.sh --arch universal
       - uses: actions/upload-artifact@v4
         with:
@@ -129,13 +120,6 @@ jobs:
       JONZIER_BUILD_DATE: ${{ needs.version.outputs.date }}
     steps:
       - uses: actions/checkout@v4
-      # Japanese UI/document fonts, embedded by crates/text/build.rs (EXTRA_FONTS_DIR on the build
-      # step). Bump the commit deliberately; see house-rules standards/fonts.md.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: hertjo/extra-fonts
-          ref: abb83316d96aa59c1cf64784289e378fe9fa5695
-          path: extra-fonts
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -160,8 +144,6 @@ jobs:
           AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
           AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
           AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
-          EXTRA_FONTS_DIR: ${{ github.workspace }}/extra-fonts
-          EXTRA_FONTS_REQUIRED: "1"
         run: ./packaging/windows/package.ps1 -Arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
@@ -188,13 +170,6 @@ jobs:
       NFPM_VERSION: 2.47.0
     steps:
       - uses: actions/checkout@v4
-      # Japanese UI/document fonts, embedded by crates/text/build.rs (EXTRA_FONTS_DIR on the build
-      # step). Bump the commit deliberately; see house-rules standards/fonts.md.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: hertjo/extra-fonts
-          ref: abb83316d96aa59c1cf64784289e378fe9fa5695
-          path: extra-fonts
       - name: Install build and packaging tools
         run: |
           sudo apt-get update
@@ -212,9 +187,6 @@ jobs:
         if: inputs.version != ''
         run: cargo xtask version set "$JONZIER_VERSION"
       - name: Build and package (AppImage, deb, rpm, tar.gz)
-        env:
-          EXTRA_FONTS_DIR: ${{ github.workspace }}/extra-fonts
-          EXTRA_FONTS_REQUIRED: "1"
         run: packaging/linux/package.sh
       - name: Check the packages
         run: |
@@ -244,13 +216,6 @@ jobs:
       JONZIER_BUILD_DATE: ${{ needs.version.outputs.date }}
     steps:
       - uses: actions/checkout@v4
-      # Japanese UI/document fonts, embedded by crates/text/build.rs (EXTRA_FONTS_DIR in the VM).
-      # Bump the commit deliberately; see house-rules standards/fonts.md.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: hertjo/extra-fonts
-          ref: abb83316d96aa59c1cf64784289e378fe9fa5695
-          path: extra-fonts
       - uses: dtolnay/rust-toolchain@stable
         if: inputs.version != ''
       - name: Apply version override
@@ -272,8 +237,6 @@ jobs:
             . "$HOME/.cargo/env"
             git config --global --add safe.directory "$PWD"
             # Build outside the checkout so only dist/ is copied back out of the VM.
-            # The extra-fonts checkout is synced into the VM with the workspace.
-            export EXTRA_FONTS_DIR="$PWD/extra-fonts" EXTRA_FONTS_REQUIRED=1
             export CARGO_TARGET_DIR=/var/tmp/jonzier-target CARGO_BUILD_JOBS=4
             bash packaging/freebsd/package.sh
       - uses: actions/upload-artifact@v4
@@ -293,13 +256,6 @@ jobs:
       TRUNK_VERSION: 0.21.14
     steps:
       - uses: actions/checkout@v4
-      # Japanese UI/document fonts, embedded by crates/text/build.rs (EXTRA_FONTS_DIR on the build
-      # step). Bump the commit deliberately; see house-rules standards/fonts.md.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: hertjo/extra-fonts
-          ref: abb83316d96aa59c1cf64784289e378fe9fa5695
-          path: extra-fonts
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -315,9 +271,6 @@ jobs:
         if: inputs.version != ''
         run: cargo xtask version set "$JONZIER_VERSION"
       - name: Build and zip
-        env:
-          EXTRA_FONTS_DIR: ${{ github.workspace }}/extra-fonts
-          EXTRA_FONTS_REQUIRED: "1"
         run: packaging/web/package.sh
       - uses: actions/upload-artifact@v4
         with:
