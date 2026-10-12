@@ -335,7 +335,7 @@ fn default_stack(app: &mut JonzierApp, ui: &mut Ui) {
         let (r, _) = row(ui, false);
         eye(ui, r, ("ap-def-fx", id), e.visible, false);
         text(ui, pos2(r.left() + EYE_W + 24.0 + if id.0.is_some() { 12.0 } else { 0.0 }, r.center().y), &shown_effect_label(&e.id), false);
-        icons::paint(ui, "dc-fx", Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)), t.icon);
+        icons::paint(ui, "jz-fx", Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)), t.icon);
     };
     for (i, it) in ap.items.iter().enumerate().rev() {
         let (r, _) = row(ui, false);
@@ -708,7 +708,7 @@ fn effect_row(app: &mut JonzierApp, ui: &mut Ui, item: Option<usize>, k: usize, 
             set_pstate(ui.ctx(), &open_key, !open);
         }
     }
-    icons::paint(ui, "dc-fx", Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)), t.icon);
+    icons::paint(ui, "jz-fx", Rect::from_center_size(r.right_center() - vec2(14.0, 0.0), vec2(16.0, 16.0)), t.icon);
     if resp.clicked() {
         select_row(app, ui.ctx(), this);
     }
@@ -838,23 +838,23 @@ fn swatch_picker(app: &mut JonzierApp, ui: &mut Ui, index: usize) {
 fn bottom(app: &mut JonzierApp, ui: &mut Ui, node: Option<&Node>, sel: Sel) {
     let has = node.is_some();
     widgets::bottom_bar(ui, |ui| {
-        if widgets::icon_button_enabled(ui, "dc-new-stroke", tl!("Add New Stroke"), false, has, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-new-stroke", tl!("Add New Stroke"), false, has, 24.0).clicked() {
             app.run("appearance.addStroke", json!({})).ok();
         }
-        if widgets::icon_button_enabled(ui, "dc-new-fill", tl!("Add New Fill"), false, has, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-new-fill", tl!("Add New Fill"), false, has, 24.0).clicked() {
             app.run("appearance.addFill", json!({})).ok();
         }
-        let fx = widgets::icon_button_enabled(ui, "dc-fx", tl!("Add New Effect"), false, has, 24.0);
+        let fx = widgets::icon_button_enabled(ui, "jz-fx", tl!("Add New Effect"), false, has, 24.0);
         egui::Popup::menu(&fx).show(|ui| {
             fx_menu(app, ui);
         });
         ui.add_space((ui.available_width() - 3.0 * 28.0).max(0.0));
         let basic = node.is_none_or(|n| n.appearance.is_basic());
-        if widgets::icon_button_enabled(ui, "dc-clear", tl!("Clear Appearance"), false, has, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-clear", tl!("Clear Appearance"), false, has, 24.0).clicked() {
             app.run("appearance.clear", json!({})).ok();
         }
         let can = has && sel.editable();
-        if widgets::icon_button_enabled(ui, "dc-new-item", tl!("Duplicate Selected Item"), false, can, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-new-item", tl!("Duplicate Selected Item"), false, can, 24.0).clicked() {
             duplicate_selected(app, ui, node, sel);
         }
         if widgets::icon_button_enabled(ui, "trash-2", tl!("Delete Selected Item"), false, can, 24.0).clicked() {

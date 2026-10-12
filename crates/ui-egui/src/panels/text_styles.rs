@@ -122,7 +122,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui, kind: Kind) {
         ui.add_space((ui.available_width() - 2.0 * 28.0).max(0.0));
         if widgets::icon_button_enabled(
             ui,
-            "dc-new-item",
+            "jz-new-item",
             &crate::i18n::fmt(tl!("Create New {kind} Style"), &[("kind", kind.what_label())]),
             false,
             true,

@@ -318,7 +318,7 @@ fn bottom<K: LibraryKind>(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
             }
         }
         ui.add_space((ui.available_width() - 28.0).max(0.0));
-        if widgets::icon_button_enabled(ui, "dc-new-item", K::ADD, false, !selected.is_empty(), 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-new-item", K::ADD, false, !selected.is_empty(), 24.0).clicked() {
             K::add(app, id, selected.clone());
         }
     });
