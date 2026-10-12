@@ -300,21 +300,40 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/dusk-poster.png` | Jonziér contributors | Rendered by Jonziér from `examples/dusk-poster.jonzier` | MIT OR Apache-2.0 |  |
 | `examples/dusk-poster.jonzier` | Jonziér contributors | Original artwork built through the Jonziér command API | MIT OR Apache-2.0 |  |
 | `examples/dusk-poster.svg` | Jonziér contributors | SVG export of the above | MIT OR Apache-2.0 |  |
-| `docs/images/app.png` | Johannes Herter | Screenshot of Jonziér itself showing `fig-charts`, drawn by `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-plot.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-charts.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-surface.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-orbit.gif` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` (encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/fig-vector.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
-| `docs/images/talk-schrodinger-bridge.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/alexander-horned-sphere.gif` | Johannes Herter | Rendered by Jonziér with `clients/python/examples/alexander.py` (PDF frames encoded with ffmpeg and gifsicle) | MIT OR Apache-2.0 |  |
+| `docs/images/app-stab3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-traj3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-bridge3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-syz.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-riemann3d.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-quintic.png` | Johannes Herter | Screenshot of Jonziér itself, showing a figure from the owner's talk slides (drawn with Jonziér) | MIT OR Apache-2.0 |  |
+| `docs/images/app-charts.png` | Johannes Herter | Screenshot of Jonziér itself showing `fig-charts`, drawn by `clients/python/examples/readme_figures.py` | MIT OR Apache-2.0 |  |
+| `docs/images/talk-noise-to-data.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-ode-vs-sde-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-data-density-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-flow-grid.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-bridge-density-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-bridge-paths-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-schrodinger-bridge.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-langevin.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-burgers-shock.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-relu-regions.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
-| `docs/images/talk-relu-network.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-torus-fibration.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-torus-degeneration.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-torus-vanishing-paths.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `docs/images/talk-calabi-yau-quintic.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-flow-matching-field.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-duoprism-flow.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-eddy-field.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-burgers-shock.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-shock-rarefaction-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-rk-stability-3d.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-relu-regions.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
+| `docs/images/talk-network-to-blocks.gif` | Johannes Herter | Animation from the owner's talk slides, drawn with Jonziér (PDF frames encoded with ffmpeg) | MIT OR Apache-2.0 |  |
 | `examples/neon-drive.jonzier` | Jonziér contributors | Original artwork built through the Jonziér command API | MIT OR Apache-2.0 |  |
 | `examples/ribbons.jonzier` | Jonziér contributors | Original artwork built through the Jonziér command API | MIT OR Apache-2.0 |  |
 | `examples/feature-sheet.jonzier` | Jonziér contributors | Original artwork built through the Jonziér command API | MIT OR Apache-2.0 |  |
