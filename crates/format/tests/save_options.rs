@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use serde_json::Value;
 use jonzier_doc::links::LinkInfo;
 use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
 use jonzier_format::{ICC_MIME, SaveOptions, load, load_file, pdf_content, save_with};
 use jonzier_geom::Affine;
+use serde_json::Value;
 
 fn json_of(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()

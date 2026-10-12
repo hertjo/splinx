@@ -352,9 +352,7 @@ fn validate_group(key: &str, current: &Value, v: &Value) -> std::result::Result<
             if let (Some(o), Some(p)) = (merged.as_object_mut(), v.as_object()) {
                 o.extend(p.clone());
             }
-            serde_json::from_value::<jonzier_tools::distort::perspective::widget::WidgetOptions>(merged)
-                .map(|o| json!(o))
-                .map_err(|e| e.to_string())
+            serde_json::from_value::<jonzier_tools::distort::perspective::widget::WidgetOptions>(merged).map(|o| json!(o)).map_err(|e| e.to_string())
         }
         _ => Err(format!("unknown preference `{key}`")),
     }

@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use std::f64::consts::PI;
 
-use kurbo::{ParamCurve, Point, Rect, Shape as _};
 use jonzier_geom::{FillRule, PathData, SubPath};
 use jonzier_pathops::*;
+use kurbo::{ParamCurve, Point, Rect, Shape as _};
 
 const NZ: FillRule = FillRule::NonZero;
 

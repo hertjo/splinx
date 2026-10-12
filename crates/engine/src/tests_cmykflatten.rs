@@ -1,10 +1,10 @@
 //! Flatten Transparency in CMYK documents composites inks, as the canvas shows them (M3.90).
 
-use serde_json::{Value, json};
 use jonzier_color::{BlendMode, Color};
 use jonzier_doc::{AppearanceItem, Node, NodeKind};
 use jonzier_geom::{Point, Rect, Shape};
 use jonzier_render::Renderer;
+use serde_json::{Value, json};
 
 use super::*;
 

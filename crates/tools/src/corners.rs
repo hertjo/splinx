@@ -2,9 +2,9 @@
 //! (or sharpens) all four corners together. The Selection and Direct Selection tools share this,
 //! and the canvas draws the widgets from the same geometry.
 
-use serde_json::json;
 use jonzier_doc::{Document, LiveShape, NodeId, NodeKind, Selection};
 use jonzier_geom::{Affine, Point, Vec2};
+use serde_json::json;
 
 use crate::{Action, Overlay, ToolContext};
 

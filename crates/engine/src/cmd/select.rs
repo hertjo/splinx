@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeId, NodeKind};
+use serde_json::{Value, json};
 
 use super::*;
 

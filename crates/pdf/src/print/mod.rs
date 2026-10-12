@@ -32,12 +32,12 @@ mod tiling;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use kurbo::{Affine, Rect};
-use serde::Serialize;
 use jonzier_color::cms::{self, ProfileKind};
 use jonzier_doc::marks::PrinterMarks;
 use jonzier_doc::overprint::{clear_overprints, multiply_overprints};
 use jonzier_doc::{ColorMode, Document, Node, NodeKind};
+use kurbo::{Affine, Rect};
+use serde::Serialize;
 
 pub use layout::{MAX_TILES, TileGrid};
 pub use plates::print_inks;

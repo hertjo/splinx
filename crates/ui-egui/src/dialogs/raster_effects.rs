@@ -62,8 +62,7 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
         }
     });
     ui.add_space(4.0);
-    let own =
-        if app.session.active().is_some_and(|s| s.doc.color_mode == jonzier_doc::ColorMode::Cmyk) { ("cmyk", "CMYK") } else { ("rgb", "RGB") };
+    let own = if app.session.active().is_some_and(|s| s.doc.color_mode == jonzier_doc::ColorMode::Cmyk) { ("cmyk", "CMYK") } else { ("rgb", "RGB") };
     choice(ui, d, "colorModel", tl!("Color Model:"), &[own, ("grayscale", tl!("Grayscale")), ("bitmap", tl!("Bitmap"))]);
     ui.add_space(6.0);
     widgets::label_row(ui, tl!("Background:"), LABEL, |ui| {
@@ -96,8 +95,8 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use crate::JonzierApp;
 

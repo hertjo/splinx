@@ -7,10 +7,10 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, CharStyle, Document, GraphKind, GraphSpec, Justify, Node, NodeId, NodeKind, TextObject};
 use jonzier_geom::{Affine, BezPath, PathData, Point, Rect, shapes};
+use serde_json::{Value, json};
 
 use super::typecmd::refresh_bounds;
 use super::*;
@@ -591,8 +591,8 @@ fn set_type(s: &mut Session, p: &Value) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_doc::NodeKind;
+    use serde_json::json;
 
     use crate::{NodeId, Session};
 

@@ -1,9 +1,9 @@
 //! Proptest strategies: geometry, engine command sequences, junk parameters.
 
-use proptest::prelude::*;
-use serde_json::{Value, json};
 use jonzier_engine::{Session, command_specs};
 use jonzier_geom::{Anchor, PathData, Point, Rect, SubPath};
+use proptest::prelude::*;
+use serde_json::{Value, json};
 
 use crate::fixtures::{art_nodes, top_level_ids};
 
@@ -279,9 +279,7 @@ impl Op {
             .map(|d| {
                 art_nodes(d)
                     .iter()
-                    .filter(|n| {
-                        !d.parent_of(n.id).and_then(|p| d.node(p)).is_some_and(|p| matches!(p.kind, jonzier_doc::NodeKind::Compound { .. }))
-                    })
+                    .filter(|n| !d.parent_of(n.id).and_then(|p| d.node(p)).is_some_and(|p| matches!(p.kind, jonzier_doc::NodeKind::Compound { .. })))
                     .map(|n| n.id)
                     .collect()
             })

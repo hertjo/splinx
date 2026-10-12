@@ -8,11 +8,11 @@
 //! and `swatches`. `stroke` and `original` come from the opener.
 
 use egui::{Rect, Sense, Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_color::cms::{self, Lab};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::ColorMode;
 use jonzier_engine::cmd::color_value;
+use serde_json::{Value, json};
 
 use super::DialogSpec;
 use crate::panels::color::{GAMUT_WARNING, WEB_WARNING, gamut_fix, hex_digits, is_web_safe, parse_hex, warning_chip, web_safe};

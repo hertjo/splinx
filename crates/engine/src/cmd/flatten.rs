@@ -23,8 +23,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use jonzier_color::blend::{cmyk_planes, composite, planes_cmyk};
 use jonzier_color::{BlendMode, Color, Paint};
 use jonzier_doc::appearance::{AppearanceItem, FillLayer};
@@ -32,6 +30,8 @@ use jonzier_doc::{Appearance, ColorMode, Document, Effect, ImageBlob, ImageObjec
 use jonzier_geom::{Affine, FillRule, PathData, Rect, shapes};
 use jonzier_pathops as po;
 use jonzier_render::effects;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use super::edit::roots_of;
 use super::menucmds::{MAX_PIXELS, isolated_doc, unique_key};

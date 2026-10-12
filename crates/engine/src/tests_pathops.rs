@@ -1,9 +1,9 @@
 //! Tests for Pathfinder, Object → Path and Type commands.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, NodeKind};
 use jonzier_geom::{FillRule, PathData, Rect};
+use serde_json::{Value, json};
 
 use super::*;
 

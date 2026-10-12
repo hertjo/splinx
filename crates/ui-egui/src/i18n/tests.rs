@@ -142,8 +142,7 @@ fn bundled_catalogs_are_consistent() {
                 assert_eq!(src.ends_with('…'), tr.ends_with('…'), "{}: ellipsis mismatch: {src:?}", l.code);
             }
             if ctx == "@id" {
-                let known =
-                    crate::menus::UI_COMMANDS.iter().any(|c| c.0 == src) || jonzier_engine::cmd::command_specs().iter().any(|c| c.id == src);
+                let known = crate::menus::UI_COMMANDS.iter().any(|c| c.0 == src) || jonzier_engine::cmd::command_specs().iter().any(|c| c.id == src);
                 assert!(known, "{}: unknown command id {src:?}", l.code);
             }
         }

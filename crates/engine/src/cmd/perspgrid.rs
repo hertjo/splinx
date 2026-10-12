@@ -9,8 +9,6 @@
 //! View options (Lock Grid, Lock Station Point, Snap to Grid, Show Rulers) are view state on
 //! the grid: they toggle without an undo step, as Show Grid does.
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use jonzier_doc::{Document, NodeId};
 use jonzier_geom::{Point, Rect, Vec2};
 use jonzier_tools::distort::perspective::Plane;
@@ -18,6 +16,8 @@ use jonzier_tools::distort::perspective::define::{BUILTINS, LETTER, first_artboa
 use jonzier_tools::distort::perspective::widget::{WidgetCorner, WidgetPlace};
 use jonzier_tools::distort::perspective::{GridDefinition, PerspectiveGrid};
 use jonzier_tools::{PointerEvent, PointerKind, ToolKey};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use super::distortcmds::{grid_of, silent, store_grid};
 use super::*;

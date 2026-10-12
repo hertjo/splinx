@@ -15,11 +15,11 @@ mod resources;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_brush::Brush;
 use jonzier_color::Swatch;
 use jonzier_doc::{Document, GraphicStyle, ImageBlob, Node, NodeId, PatternDef, Symbol, TextStyleDef};
 use jonzier_geom::Rect;
+use serde_json::{Value, json};
 
 pub use flavours::{BITMAP, EMF, Flavour, PASTE_ORDER, PDF, PNG, SVG, TEXT};
 pub(crate) use resources::SwatchChoices;

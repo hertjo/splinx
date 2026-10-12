@@ -5,8 +5,8 @@
 //! platform side as [`Services::system_clipboard`](crate::Services::system_clipboard); without it
 //! (the web) Copy publishes SVG text through egui and Paste takes SVG text only.
 
-use serde_json::{Value, json};
 use jonzier_engine::cmd::clipboard::{EMF, Flavour, PASTE_ORDER, PDF, SVG, TEXT, looks_like_svg};
+use serde_json::{Value, json};
 
 use crate::JonzierApp;
 

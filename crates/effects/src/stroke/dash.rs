@@ -7,8 +7,8 @@
 //! whole number of periods, stretched or squeezed to fit, starting and ending in the middle of the
 //! first dash, so a dash is centred on every corner and on both ends of an open path.
 
-use kurbo::{BezPath, ParamCurve, ParamCurveArclen, PathSeg, Point, Shape, Vec2};
 use jonzier_doc::{Dash, LineCap};
+use kurbo::{BezPath, ParamCurve, ParamCurveArclen, PathSeg, Point, Shape, Vec2};
 
 use super::{ARCLEN_ACCURACY, kink, push_seg, segments, subpaths, tangent};
 

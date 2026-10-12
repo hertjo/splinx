@@ -546,11 +546,7 @@ fn shaper_turns_rough_strokes_into_live_shapes_and_scribbles_delete() {
     stroke(&mut s, &rect);
     let id = s.doc().unwrap().selection.objects[0];
     let n = s.doc().unwrap().doc.node(id).unwrap().clone();
-    assert!(
-        matches!(n.kind, jonzier_doc::NodeKind::Path { live: Some(jonzier_doc::LiveShape::Rectangle { .. }), .. }),
-        "{:?}",
-        n.kind_label()
-    );
+    assert!(matches!(n.kind, jonzier_doc::NodeKind::Path { live: Some(jonzier_doc::LiveShape::Rectangle { .. }), .. }), "{:?}", n.kind_label());
     // A zig-zag over it deletes it.
     let zig: Vec<(f64, f64)> = (0..30).map(|i| (150.0 + (i % 2) as f64 * 80.0, 120.0 + i as f64 * 2.0)).collect();
     stroke(&mut s, &zig);

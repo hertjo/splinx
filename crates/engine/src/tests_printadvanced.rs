@@ -1,11 +1,11 @@
 //! File → Print › Advanced: simulated overprints print what Overprint Preview shows, Print as
 //! Bitmap prints images of the art, and a flattener preset flattens transparency first.
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, NodeKind};
 use jonzier_geom::Rect;
 use jonzier_pdf::PrintSettings;
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 

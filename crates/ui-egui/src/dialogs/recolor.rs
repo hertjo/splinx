@@ -19,12 +19,12 @@
 //! `limitTo` reduces the rows again.
 
 use egui::{Rect, Sense, Ui, pos2, vec2};
-use serde_json::{Value, json};
 use jonzier_color::harmony::{Harmony, move_on_wheel};
 use jonzier_color::recolor::{ColorKey, Method};
 use jonzier_color::{Color, keep_model};
 use jonzier_engine::cmd::color_value;
 use jonzier_engine::cmd::swatchlib;
+use serde_json::{Value, json};
 
 use super::{DialogSpec, form};
 use crate::panels::c32;

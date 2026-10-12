@@ -5,9 +5,9 @@
 //! first point to close; Backspace/Delete removes the last touched point; Esc/Enter ends the path.
 //! A rubber band shows the curve to the cursor.
 
-use serde_json::{Value, json};
 use jonzier_doc::NodeId;
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
 use super::{FEEDBACK, catmull_rom};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};

@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use serde_json::{Value, json};
 use jonzier_doc::SavedView;
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::cmd::fileio::{SaveMode, save_plan};

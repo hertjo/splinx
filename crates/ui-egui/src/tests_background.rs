@@ -4,12 +4,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
 use jonzier_doc::{Appearance, Document, Node};
 use jonzier_engine::Session;
 use jonzier_geom::{Rect, shapes};
+use serde_json::{Value, json};
 
-use crate::{Services, JonzierApp, background, io};
+use crate::{JonzierApp, Services, background, io};
 
 type Files = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
 

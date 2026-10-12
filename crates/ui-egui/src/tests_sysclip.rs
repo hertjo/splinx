@@ -4,13 +4,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_engine::Session;
 use jonzier_engine::cmd::clipboard::{BITMAP, Flavour, PDF, PNG, SVG, TEXT};
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
-use crate::{Services, SystemClipboard, JonzierApp, menus};
+use crate::{JonzierApp, Services, SystemClipboard, menus};
 
 /// The fake clipboard's contents: what the app wrote, or what "another app" copied.
 #[derive(Default)]

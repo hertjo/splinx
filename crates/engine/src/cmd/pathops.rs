@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::BlendMode;
 use jonzier_doc::appearance::{AppearanceItem, StrokeLayer};
 use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind, TextObject};
 use jonzier_geom::{FillRule, PathData};
 use jonzier_pathops as po;
 use jonzier_pathops::{BoolOp, PathfinderOp};
+use serde_json::{Value, json};
 
 use super::edit::selected_roots;
 use super::*;
@@ -478,13 +478,7 @@ pub(crate) fn with_transparency(d: &mut Document, mut n: Node, opacity: f32, ble
 /// outline of the stroke (as on the canvas) filled with the stroke's paint, opacity, blend mode
 /// and effects (a gradient along or across the stroke: gradient meshes in a clip group shaped
 /// like the outline). `None` when it paints nothing.
-pub(crate) fn outlined_stroke(
-    d: &mut Document,
-    brushes: &[jonzier_brush::Brush],
-    path: &PathData,
-    rule: FillRule,
-    st: &StrokeLayer,
-) -> Option<Node> {
+pub(crate) fn outlined_stroke(d: &mut Document, brushes: &[jonzier_brush::Brush], path: &PathData, rule: FillRule, st: &StrokeLayer) -> Option<Node> {
     if let Some(b) = st.brush.as_deref().and_then(|name| brushes.iter().find(|b| b.name == name)) {
         let mut pieces = jonzier_brush::stroke_pieces(b, &path.to_bezpath(), st);
         let art = match pieces.len() {

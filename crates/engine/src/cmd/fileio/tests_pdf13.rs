@@ -2,9 +2,9 @@
 //! no transparency (no soft masks, blend modes, constant opacity or transparency groups): it is
 //! flattened with the chosen preset, and reads back looking like the canvas.
 
-use serde_json::{Value, json};
 use jonzier_geom::Rect;
 use jonzier_render::{Rendered, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -95,8 +95,7 @@ fn pdf_1_3_flattens_all_transparency_and_looks_the_same() {
     let id = flat.alloc_id();
     let rect = jonzier_geom::shapes::rectangle(Rect::new(10.0, 10.0, 50.0, 50.0));
     let paint = jonzier_color::Paint::solid(jonzier_color::Color::BLACK);
-    flat.insert(Some(l), 0, jonzier_doc::Node::path(id, rect, jonzier_doc::Appearance::basic(paint, jonzier_color::Paint::None, 0.0)))
-        .unwrap();
+    flat.insert(Some(l), 0, jonzier_doc::Node::path(id, rect, jonzier_doc::Appearance::basic(paint, jonzier_color::Paint::None, 0.0))).unwrap();
     assert!(transparency(&jonzier_pdf::export(&flat, &opts).unwrap()).is_empty());
 }
 
@@ -149,7 +148,5 @@ fn pdf_1_3_files_are_encrypted_with_40_bit_rc4_and_can_be_linearised() {
         s.execute("document.open", &json!({"dataBase64": jonzier_format::base64_encode(&pdf), "name": "old.pdf", "password": password})).unwrap();
         assert_eq!(s.doc().unwrap().doc.artboards.len(), 1, "{password}");
     }
-    assert!(
-        s.execute("document.open", &json!({"dataBase64": jonzier_format::base64_encode(&pdf), "name": "old.pdf", "password": "nope"})).is_err()
-    );
+    assert!(s.execute("document.open", &json!({"dataBase64": jonzier_format::base64_encode(&pdf), "name": "old.pdf", "password": "nope"})).is_err());
 }

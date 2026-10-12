@@ -2,8 +2,8 @@
 //! and tool keys (Enter/Esc/↑/↓ while drawing).
 
 use egui::{Key, KeyboardShortcut, Modifiers};
-use serde_json::json;
 use jonzier_tools::{Mods, ToolKey};
+use serde_json::json;
 
 use crate::JonzierApp;
 
@@ -499,8 +499,7 @@ mod tests {
         let a = app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap()["id"].clone();
         let b = app.session.execute("shape.ellipse", &json!({"x": 20, "y": 20, "width": 50, "height": 50})).unwrap()["id"].clone();
         app.session.execute("select.set", &json!({"ids": [a]})).unwrap();
-        let order =
-            |app: &JonzierApp| -> Vec<u64> { app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id.0).collect() };
+        let order = |app: &JonzierApp| -> Vec<u64> { app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id.0).collect() };
         let (a, b) = (a.as_u64().unwrap(), b.as_u64().unwrap());
         assert_eq!(order(&app), [a, b]);
         let press = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
@@ -559,8 +558,7 @@ mod tests {
         app.session.execute("perspective.attach", &json!({"ids": [id], "plane": "right"})).unwrap();
         app.select_tool("perspectiveSelection");
         let v = app.view_info();
-        let c =
-            app.session.doc().unwrap().doc.node(jonzier_engine::doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().center();
+        let c = app.session.doc().unwrap().doc.node(jonzier_engine::doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().center();
         app.session.pointer(&PointerEvent::new(PointerKind::Down, c.x, c.y), v).unwrap();
         app.session.pointer(&PointerEvent::new(PointerKind::Drag, c.x + 30.0, c.y), v).unwrap();
         let key = |repeat| egui::Event::Key { key: Key::Num5, physical_key: None, pressed: true, repeat, modifiers: Modifiers::NONE };

@@ -1,7 +1,7 @@
 //! The Puppet Warp tool in the UI: its Control bar (Expand, Show Mesh, Select All Pins) and hint.
 
-use serde_json::json;
 use jonzier_engine::Session;
+use serde_json::json;
 
 use crate::{JonzierApp, chrome, tests_labels::painted_text};
 

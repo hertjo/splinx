@@ -11,11 +11,11 @@
 //! samples the colour under the cursor into the selected gradient stop (`paint.sampleColor
 //! {stop}`) and switches back to that tool.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::hit::{HitKind, hit_test};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
 use super::paint_owner;
 use crate::params::color_json;
@@ -199,14 +199,8 @@ mod tests {
         let mut png = vec![];
         img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
         d.images.insert("px".into(), ImageBlob::png(png));
-        let im = ImageObject {
-            key: "px".into(),
-            width: 3,
-            height: 1,
-            xf: jonzier_geom::Affine::scale(10.0),
-            link: None,
-            placement: Default::default(),
-        };
+        let im =
+            ImageObject { key: "px".into(), width: 3, height: 1, xf: jonzier_geom::Affine::scale(10.0), link: None, placement: Default::default() };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(im))).unwrap();
         let (s, p) = (Selection::default(), paint());
         let mut cx = cx(&d, &s, &p);
@@ -248,10 +242,7 @@ mod tests {
 
     #[test]
     fn radial_sample_honours_aspect() {
-        let mut g = jonzier_color::GradientPaint::new(jonzier_color::Gradient {
-            kind: jonzier_color::GradientKind::Radial,
-            ..Default::default()
-        });
+        let mut g = jonzier_color::GradientPaint::new(jonzier_color::Gradient { kind: jonzier_color::GradientKind::Radial, ..Default::default() });
         // Radius 100 along x, 50 across: 50 pt above the centre is already the outer (black) edge.
         g.geom = Some(jonzier_color::GradientGeom { start: Point::ZERO, end: Point::new(100.0, 0.0), aspect: 0.5, focal: None });
         let paint = Paint::Gradient(Box::new(g));

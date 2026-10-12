@@ -43,10 +43,10 @@ pub mod transform;
 pub mod transparency;
 
 use egui::{Rect, Sense, Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_color::{BlendMode, Color, Paint};
 use jonzier_doc::{Node, StrokeLayer};
 use jonzier_engine::inspect::StrokeMixed;
+use serde_json::{Value, json};
 
 use crate::theme::Tokens;
 use crate::widgets::{Live, dim_label};

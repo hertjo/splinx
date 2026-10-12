@@ -9,11 +9,11 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
 use jonzier_color::cms::{self, ColorSettings, Intent, Model, ProofTarget};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::ColorMode;
 use jonzier_render::proof;
+use serde_json::{Value, json};
 
 use super::*;
 

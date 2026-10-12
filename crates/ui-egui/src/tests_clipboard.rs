@@ -1,13 +1,13 @@
 //! Paste in the app: the Swatch Conflict dialog, pasting at the view centre, the Paste menu items
 //! enabled by SVG on the system clipboard, and the Layers panel's Paste Remembers Layers.
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::NodeId;
 use jonzier_engine::Session;
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
-use crate::{Services, JonzierApp, dialogs, menus};
+use crate::{JonzierApp, Services, dialogs, menus};
 
 fn run(app: &mut JonzierApp, id: &str, p: Value) -> Value {
     app.run(id, p).unwrap_or_else(|e| panic!("{id}: {e}"))

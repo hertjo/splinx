@@ -3,9 +3,9 @@
 //! Bottom: fill/stroke proxy, colour/gradient/none, drawing modes, screen mode, Edit Toolbar.
 
 use egui::{Color32, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
-use serde_json::json;
 use jonzier_color::Paint;
 use jonzier_tools::{TOOL_GROUPS, ToolInfo, tool_info};
+use serde_json::json;
 
 use crate::theme::{self, Tokens};
 use crate::{JonzierApp, icons, widgets};

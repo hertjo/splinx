@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::text::{CharStyle, TextObject};
 use jonzier_doc::{Appearance, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol};
 use jonzier_geom::{Point, shapes};
+use serde_json::{Value, json};
 
 use super::*;
 

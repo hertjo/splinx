@@ -1,11 +1,11 @@
 //! The document's stroke bounds and clicks (`jonzier_doc` reach) against the geometry the
 //! stroke really paints: every painted point is inside the visual bounds and hits.
 
-use kurbo::{BezPath, Point, Rect, Shape};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{ArrowAlign, Arrowhead, Dash, LineCap, LineJoin, StrokeAlign, StrokeLayer, WidthProfile};
 use jonzier_geom::hit::fill_contains;
 use jonzier_geom::{FillRule, PathData};
+use kurbo::{BezPath, Point, Rect, Shape};
 
 use super::outline_region;
 

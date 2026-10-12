@@ -6,13 +6,13 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use kurbo::Shape;
 use jonzier_color::{BlendMode, Color, GradientKind, GradientPaint, Paint};
 use jonzier_doc::{
     AppearanceItem, ColorMode, Document, Effect, ImageObject, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject,
 };
 use jonzier_effects::stroke::{self, WrittenShape};
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2};
+use kurbo::Shape;
 
 use crate::ps::{self, clip_op, fill_op, push_nums, push_path};
 use crate::{EpsOptions, Level, Overprint};

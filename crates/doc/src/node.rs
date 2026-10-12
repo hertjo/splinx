@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::BlendMode;
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
+use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::live::{BlendSpec, EnvelopeKind, GradientMesh, Outliner};

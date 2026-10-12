@@ -5,10 +5,10 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use serde_json::json;
 use jonzier_color::cms;
 use jonzier_engine::cmd::colormgmt::{PROFILES_KEY, doc_profiles};
 use jonzier_testkit::fixtures::session;
+use serde_json::json;
 
 /// The active Color Settings: one test at a time.
 fn settings() -> MutexGuard<'static, ()> {

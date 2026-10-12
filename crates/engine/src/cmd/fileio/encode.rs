@@ -3,9 +3,6 @@
 
 use std::borrow::Cow;
 
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 use jonzier_doc::{Artboard, Document};
 use jonzier_geom::Rect;
 use jonzier_render::AntiAlias;
@@ -13,6 +10,9 @@ use jonzier_render::encode::jpeg::{self, JpegOptions};
 use jonzier_render::encode::quantize::{Dither, PaletteOptions, Reduction};
 use jonzier_render::encode::tiff::{ByteOrder, TiffOptions};
 use jonzier_render::encode::{RasterExportOptions, RasterFormat, bmp, psd, tga};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use super::super::*;
 use super::Format;

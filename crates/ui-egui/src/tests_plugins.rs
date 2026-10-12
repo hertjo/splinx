@@ -2,9 +2,9 @@
 //! filter dialog with its live preview, plug-in effects in the effect dialog, and installing
 //! `.wasm` files through File › Open.
 
-use serde_json::{Value, json};
 use jonzier_engine::Session;
 use jonzier_plugins::wat as tpl;
+use serde_json::{Value, json};
 
 use crate::state::Dialog;
 use crate::{JonzierApp, dialogs, io, menus, theme};

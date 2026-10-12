@@ -1,9 +1,9 @@
 //! `document.open` PDF options `textAs` and `layers`.
 
-use serde_json::{Value, json};
 use jonzier_doc::NodeKind;
 use jonzier_pdf::TextAs;
 use jonzier_testkit::pdf::{PdfPage, first_extra, pdf, pdf_with_catalog};
+use serde_json::{Value, json};
 
 use super::*;
 

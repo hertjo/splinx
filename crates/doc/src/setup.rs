@@ -3,9 +3,9 @@
 //! options and the document's typographic defaults. Every field is defaulted, so documents saved
 //! before Document Setup existed load unchanged.
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::Color;
 use jonzier_geom::Rect;
+use serde::{Deserialize, Serialize};
 
 use crate::text::ScriptMetrics;
 

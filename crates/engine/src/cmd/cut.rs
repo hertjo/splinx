@@ -6,11 +6,11 @@
 //! Knife and Path Eraser helpers). Each command is one undo step; the tools in
 //! `jonzier_tools::cut` preview it live while dragging.
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use jonzier_geom::{Affine, Anchor, FillRule, PathData, Point, Rect, SubPath, Vec2};
 use jonzier_pathops as po;
 use jonzier_pathops::BoolOp;
+use serde_json::{Value, json};
 
 use super::draw2::{components, erase_outline, ids_json, replace_with_pieces};
 use super::edit::selected_roots;

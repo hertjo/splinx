@@ -36,8 +36,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read as _, Write as _};
 
-use serde::{Deserialize, Serialize};
 use jonzier_doc::{Document, ImageBlob};
+use serde::{Deserialize, Serialize};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use atomic::{write_atomic, write_atomic_with};
