@@ -1,6 +1,6 @@
 """README banner drawn in Splinx: Hopf fibers, a heat-colored cobordism, an Enneper surface, and a trefoil.
 
-Run with numpy, Pillow, scipy, scikit-image, tectonic and pdftocairo available:
+Run with numpy, Pillow, scipy, scikit-image, tectonic, pdftocairo and resvg available:
     PYTHONPATH=clients/python python clients/python/examples/readme_banner.py
 
 The curve is gamma(s)=((1+2/5 cos(3s)) exp(2is), 2/5 sin(3s)).
@@ -318,6 +318,7 @@ if __name__ == '__main__':
         with sx.doc('readme-banner', W, H, out=temp, svg=True, incremental=False):
             banner()
         (OUT / 'readme-banner.svg').write_bytes((Path(temp) / 'readme-banner.svg').read_bytes())
-        subprocess.run(['pdftocairo', '-png', '-singlefile', '-scale-to-x', '2700', '-scale-to-y', '-1',
-                        str(Path(temp) / 'readme-banner.pdf'), str(OUT / 'readme-banner')], check=True)
+        # Rasterize the SVG on a transparent canvas so rounded corners work in dark mode.
+        subprocess.run(['resvg', '--width', '2700', str(OUT / 'readme-banner.svg'),
+                        str(OUT / 'readme-banner.png')], check=True)
     print('Wrote', OUT / 'readme-banner.svg', 'and PNG preview')
