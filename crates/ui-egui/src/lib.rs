@@ -690,7 +690,7 @@ impl JonzierApp {
         i18n::set_current(self.ui_language());
         if !self.styled {
             theme::install_fonts(ctx);
-            theme::apply(ctx, self.ui.brightness);
+            theme::apply(ctx, self.ui.brightness.is_dark(ctx.system_theme()));
             egui_extras::install_image_loaders(ctx);
             self.styled = true;
         } else {

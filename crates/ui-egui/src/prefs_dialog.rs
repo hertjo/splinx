@@ -60,6 +60,8 @@ pub fn restore(app: &mut JonzierApp) {
         // Older preference files: keep the saved brightness.
         p.ui_brightness = app.ui.brightness.id().into();
     }
+    // Older versions saved four brightness levels: map them onto the theme choices.
+    p.ui_brightness = Brightness::from_saved(&p.ui_brightness).id().into();
     // Older preference files kept the interface language with the UI state; English was the
     // default there, so only another language is carried over (onto an unset preference).
     if let Some(code) = app.ui.legacy_language.take()
@@ -74,7 +76,8 @@ pub fn restore(app: &mut JonzierApp) {
 
 #[derive(Clone, Copy, PartialEq)]
 struct Applied {
-    brightness: Brightness,
+    /// The resolved palette (System follows the operating system's appearance).
+    dark: bool,
     white_canvas: bool,
     threads: i32,
 }
@@ -87,11 +90,13 @@ pub fn apply_runtime(app: &mut JonzierApp, ctx: &egui::Context) {
     {
         app.ui.brightness = b;
     }
-    let want = Applied { brightness: app.ui.brightness, white_canvas: p.canvas_color == "white", threads: p.render_threads };
+    // Cheap per-frame check: the palette is re-applied only when the resolved value changes.
+    let dark = app.ui.brightness.is_dark(ctx.system_theme());
+    let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads };
     let id = egui::Id::new("jz-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {
-        theme::apply(ctx, want.brightness);
+        theme::apply(ctx, want.dark);
         if want.white_canvas {
             let mut t = Tokens::get(ctx);
             t.pasteboard = egui::Color32::WHITE;
@@ -395,6 +400,40 @@ mod tests {
         a.ui.engine_prefs = Value::Null;
         restore(&mut a);
         assert_eq!(a.session.prefs.ui_brightness, "light");
+    }
+
+    #[test]
+    fn older_brightness_levels_map_onto_the_theme() {
+        for (saved, theme) in [("mediumDark", "dark"), ("mediumLight", "light"), ("dark", "dark"), ("purple", "system")] {
+            let mut a = app();
+            let p = Prefs { ui_brightness: saved.into(), ..Prefs::default() };
+            a.ui.engine_prefs = p.to_json();
+            restore(&mut a);
+            assert_eq!(a.session.prefs.ui_brightness, theme, "{saved}");
+        }
+        assert_eq!(Prefs::default().ui_brightness, "system");
+    }
+
+    #[test]
+    fn system_theme_follows_the_os_appearance() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        assert_eq!(a.ui.brightness, Brightness::System);
+        let frame = |ctx: &egui::Context, theme: Option<egui::Theme>, a: &mut JonzierApp| {
+            let input = egui::RawInput { system_theme: theme, ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| apply_runtime(a, ui.ctx()));
+            out.textures_delta.clear();
+            Tokens::get(ctx)
+        };
+        assert!(!frame(&ctx, Some(egui::Theme::Light), &mut a).dark);
+        assert_eq!(ctx.theme(), egui::Theme::Light);
+        assert!(frame(&ctx, Some(egui::Theme::Dark), &mut a).dark);
+        assert_eq!(ctx.theme(), egui::Theme::Dark);
+        assert!(frame(&ctx, None, &mut a).dark, "unknown appearance falls back to dark");
+        a.run("window.brightness", json!({"brightness": "light"})).unwrap();
+        assert!(!frame(&ctx, Some(egui::Theme::Dark), &mut a).dark);
+        assert_eq!(a.session.prefs.ui_brightness, "light");
+        assert!(a.run("window.brightness", json!({"brightness": "mediumGrey"})).is_err());
     }
 
     /// Performance › Graphics Processor (#306): shown with its restart note, applied by OK and
