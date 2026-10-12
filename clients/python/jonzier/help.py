@@ -37,6 +37,10 @@ PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
   jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
 
+PALETTES
+  pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
+  jz.use_palette(pal); with jz.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
+
 LOOKING WITHOUT RENDERING
   jz.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
   jz.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
