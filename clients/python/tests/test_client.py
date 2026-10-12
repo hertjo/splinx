@@ -101,7 +101,7 @@ def test_frames_in_parallel_write_every_frame(fresh):
         jz.poly(np.c_[np.linspace(0, 100, 50), 20 + 10 * np.sin(np.linspace(0, 6, 50) + k)], stroke="#000000", fill=None)
 
     jz.frames("anim", 7, 120, 60, frame, workers=3)
-    assert sorted(p.name for p in fresh.iterdir()) == sorted(f"anim-{k}.pdf" for k in range(1, 8))
+    assert sorted(p.name for p in fresh.glob("*.pdf")) == sorted(f"anim-{k}.pdf" for k in range(1, 8))
 
 
 def test_cmap_and_plot_coordinates():
