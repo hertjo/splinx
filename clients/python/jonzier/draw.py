@@ -29,13 +29,14 @@ from contextlib import contextmanager
 import numpy as np
 
 from . import check as _check
+from .help import help  # noqa: A004 - jz.help()
 from .client import JonzierError, Pending, Session, _origin, find_cli
 from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help",
 ]
 
 OUT = "figs"
