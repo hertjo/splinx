@@ -9,6 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="$ROOT/assets/app-icon"
 SVG="$DIR/jonzier.svg"
+SMALL="$DIR/jonzier-small.svg"  # the simplified artwork, used at 48 px and below
 ID="app.jonzier.Jonzier"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -18,10 +19,15 @@ command -v resvg >/dev/null || { echo "error: resvg not found (brew install resv
 # The SVG is a full-bleed 512 tile, used as-is on Windows and Linux. macOS icons follow Apple's grid:
 # the tile is 824/1024 of the canvas with a transparent margin, so widen the viewBox around it.
 MAC="$TMP/mac.svg"
+MAC_SMALL="$TMP/mac-small.svg"
 sed 's/viewBox="0 0 512 512"/viewBox="-62.136 -62.136 636.272 636.272"/' "$SVG" >"$MAC"
+sed 's/viewBox="0 0 512 512"/viewBox="-62.136 -62.136 636.272 636.272"/' "$SMALL" >"$MAC_SMALL"
 grep -q 'viewBox="-62.136' "$MAC" || { echo "error: $SVG has no 512 viewBox" >&2; exit 1; }
 
 render() { resvg -w "$2" -h "$2" "$1" "$3" </dev/null; }
+# The artwork for a size: the detailed one above 48 px, the simplified one at 48 px and below.
+art() { if [ "$1" -le 48 ]; then echo "$SMALL"; else echo "$SVG"; fi; }
+mac_art() { if [ "$1" -le 48 ]; then echo "$MAC_SMALL"; else echo "$MAC"; fi; }
 
 render "$SVG" 1024 "$DIR/jonzier-1024.png"
 # Runtime window/Dock icon on macOS (embedded by apps/jonzier/src/main.rs).
@@ -30,7 +36,7 @@ render "$MAC" 512 "$DIR/jonzier-macos-512.png"
 # Linux hicolor theme (the 256 one is also the runtime icon on Windows and Linux).
 for s in 16 24 32 48 64 128 256 512; do
   mkdir -p "$DIR/hicolor/${s}x${s}/apps"
-  render "$SVG" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"
+  render "$(art "$s")" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"
 done
 mkdir -p "$DIR/hicolor/scalable/apps"
 cp "$DIR/jonzier-small.svg" "$DIR/hicolor/scalable/apps/$ID.svg"
@@ -38,7 +44,7 @@ cp "$DIR/jonzier-small.svg" "$DIR/hicolor/scalable/apps/$ID.svg"
 # Windows .ico.
 ICO_PNGS=()
 for s in 16 20 24 32 40 48 64 128 256; do
-  render "$SVG" "$s" "$TMP/ico-$s.png"
+  render "$(art "$s")" "$s" "$TMP/ico-$s.png"
   ICO_PNGS+=("$TMP/ico-$s.png")
 done
 (cd "$ROOT" && cargo run -q -p xtask -- ico "$DIR/jonzier.ico" "${ICO_PNGS[@]}")
@@ -48,8 +54,8 @@ if command -v iconutil >/dev/null; then
   SET="$TMP/jonzier.iconset"
   mkdir -p "$SET"
   for s in 16 32 128 256 512; do
-    render "$MAC" "$s" "$SET/icon_${s}x${s}.png"
-    render "$MAC" $((s * 2)) "$SET/icon_${s}x${s}@2x.png"
+    render "$(mac_art "$s")" "$s" "$SET/icon_${s}x${s}.png"
+    render "$(mac_art $((s * 2)))" $((s * 2)) "$SET/icon_${s}x${s}@2x.png"
   done
   iconutil -c icns -o "$DIR/jonzier.icns" "$SET"
 else

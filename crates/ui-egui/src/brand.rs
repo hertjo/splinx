@@ -1,6 +1,7 @@
-//! The Jonzier brand mark: the app icon (the engraved dragon, `assets/app-icon/`, see its
-//! README). The PNG carries the icon's rounded corners; it is decoded once per context into a
-//! mipmapped texture, so it stays crisp from the 22 pt app-bar mark to the About box.
+//! The Jonzier brand mark: the app icon (a J turning from a wireframe into a rendered surface,
+//! `assets/app-icon/`, see its README). The PNG carries the icon's rounded corners; it is decoded
+//! once per context into a mipmapped texture, so it stays crisp from the 22 pt app-bar mark to the
+//! About box.
 
 use egui::{Color32, Context, Id, Rect, TextureHandle, TextureOptions, Ui, pos2};
 
