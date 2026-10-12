@@ -37,7 +37,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
 ]
 
 OUT = "figs"
@@ -666,3 +666,6 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
             width = max(width, w)
     height = size * 1.2 if row else gap * max(len(items) - 1, 0) + size * 1.2
     return width, height
+
+
+from .anim import Anim  # noqa: E402 (anim uses this module)

@@ -90,6 +90,23 @@ with jz.doc("banner", 1500, 205, svg=True):    # banner.pdf and banner.svg
 In the SVG, palette colours become `style="fill:var(--c-navy)"` and the ink becomes `currentColor`, so a drawing
 placed in a web page follows its light / dark theme. `pal.dark()` gives the dark values.
 
+## Animations: one scene, three exports
+
+```python
+def scene(t):                       # t in [0, 1): a loop
+    jz.poly(curve(t), stroke="#0500b5", width=1.6, fill=None)
+
+a = jz.Anim("wave", 300, 160, scene, duration=4, fps=30)
+a.frames(workers=4)                 # wave-1.pdf … wave-120.pdf for slides
+a.mp4(scale=2, workers=4)           # wave.mp4, rendered by the engine
+a.web(keyframes=24)                 # wave.html + wave.json: a canvas player
+```
+
+The web player records the drawing calls, not pixels: static shapes are stored once, shapes whose path keeps its
+structure store only their numbers per key frame and are interpolated at the display's frame rate (24 key frames
+play smoothly at 120 Hz), and opacity changes are interpolated too. It redraws at the device pixel ratio, pauses
+off screen, and `wave.html?t=0.25` shows a single moment (a poster).
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Tests

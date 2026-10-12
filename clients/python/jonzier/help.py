@@ -37,6 +37,12 @@ PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
   jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
 
+ANIMATION  (one scene(t), t in [0, 1), exported three ways)
+  a = jz.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
+  a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
+  web: canvas player (name.html + name.json); interpolates between key frames, static shapes stored once;
+       name.html?t=0.25 shows one moment. web() can't record images.
+
 PALETTES
   pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
   jz.use_palette(pal); with jz.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
