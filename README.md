@@ -1,274 +1,210 @@
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/jonzier-logo-white.svg">
-      <img alt="Jonzier" src="docs/brand/jonzier-logo.svg" width="200">
-    </picture>
-  </a>
-</p>
-
-
 <h1 align="center">Jonziér</h1>
 
 <p align="center">
-  <b>Vector illustration; an open-source, clean-room reimplementation of Adobe Illustrator, rebuilt in pure Rust.</b>
+  <b>A vector illustration app for mathematical figures, written in Rust.</b><br>
+  Draw by hand, script it from Python, or drive it from an agent: one engine, vector PDFs out.
 </p>
 
 <p align="center">
-  A fast, open-source, clean-room take on the Adobe Illustrator workflow. It runs natively on
-  macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly. Built by Johannes Herter.
+  <img src="docs/images/app.png" alt="Jonziér with a chart figure open: grouped bars with value labels, a quiver plot, a heat map with a colour bar and a bar chart with a cut y axis" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Status: in active development" src="https://img.shields.io/badge/status-in%20active%20development-e8573f">
-  <img alt="Written in pure Rust" src="https://img.shields.io/badge/pure-Rust-b83a24?logo=rust&logoColor=white">
-  <img alt="Runs on macOS, Windows, Linux, FreeBSD and the web" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20FreeBSD%20%C2%B7%20Web-555555">
-  <img alt="MCP server for agents" src="https://img.shields.io/badge/agents-MCP%20server-555555">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555555">
-</p>
-
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier"><img alt="Join the Jonzier community on GitHub" src="https://img.shields.io/badge/Join%20us%20on%20GitHub-5865F2?style=for-the-badge&logo=github&logoColor=white" height="40"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier"><b>Jonziér on github.com/hertjo/jonzier</b></a> ·
-  <a href="https://github.com/hertjo/jonzier">Jonzier</a> ·
-  <a href="https://github.com/hertjo/jonzier">All sibling apps</a>
-</p>
-
-<br>
-
-<p align="center">
-  <img src="docs/images/shot-1-neon.png" alt="Jonziér editing the Neon Drive poster: the title is selected, the Appearance panel shows the settings of its live Outer Glow, and the Properties panel shows its character settings" width="100%">
-  <br><sub><b>Neon Drive</b>: a Pathfinder-cut sun, live Outer Glow on the type and grid, and clipping masks · <code>examples/neon-drive.jonzier</code></sub>
-</p>
-
-> [!NOTE]
-> **Jonzier is a community of artists from all walks of life.** Digital, generative, music,
-> games &mdash; if you make things, you're one of us. **[Come say hi on GitHub](https://github.com/hertjo/jonzier).**
-
-<p align="center">
-  <a href="#a-look-around">A look around</a> ·
-  <a href="#made-in-jonzier">Made in Jonziér</a> ·
-  <a href="#why-jonzier">Why Jonziér</a> ·
+  <a href="#from-our-talks">From our talks</a> ·
+  <a href="#figures-from-python">Figures from Python</a> ·
+  <a href="#the-editor">The editor</a> ·
+  <a href="#automation">Automation</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#status">Status</a> ·
-  <a href="#the-sibling-apps">The sibling apps</a> ·
-  <a href="#license-and-credits">License</a>
+  <a href="#license">License</a>
 </p>
 
-## A look around
+## What it is
+
+Jonziér is a desktop vector editor with the workflow of a professional illustration app (Pen, Direct Selection,
+Pathfinder, Appearance, Layers, live effects) and an engine built to be scripted. Every menu item and tool is a
+command, every command can be sent over a JSON control channel, and a headless engine renders without a window.
+On top of that sits [`clients/python`](clients/python), a figure-drawing package for papers, slides and
+animations: LaTeX labels as glyph outlines, plots, charts, 3D surfaces and layout checks that report problems as
+text.
+
+It runs on macOS, Windows and Linux. This is a private project and isn't distributed.
+
+## From our talks
+
+Animations from lecture and seminar slides, each drawn frame by frame with Jonziér from a short Python script.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-2-ribbons.png" alt="Three live blend ribbons clipped to the artboard, one selected with its key paths showing; the Layers panel lists the clip group, the blends and the selected blend's two key paths" width="100%">
-  <p align="center"><sub><b>Live Blends and Layers</b>: editable key paths, smooth colour, every object a row</sub></p>
+  <img src="docs/images/talk-schrodinger-bridge.gif" alt="Schrödinger bridge: free diffusion from two peaks, and the most likely paths that end at an observed distribution" width="100%">
+  <p align="center"><sub><b>Schrödinger bridge</b>: free diffusion from two peaks, and the most likely paths that end at an observed distribution</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-4-bezier.png" alt="Direct Selection tool showing anchor points and Bézier handles on a crescent built with Pathfinder, with the contextual task bar below it" width="100%">
-  <p align="center"><sub><b>Pen and Direct Selection</b>: real Bézier anchors and handles, plus a contextual task bar</sub></p>
+  <img src="docs/images/talk-bridge-density-3d.gif" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
+  <p align="center"><sub><b>Diffusion bridge density</b>: from sharp degraded peaks through a blur to the clean data distribution</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-5-perspective.png" alt="Two lit building facades drawn on the left and right planes of a two-point perspective grid at sunset, with the Perspective Selection tool and the Plane Switching Widget" width="100%">
-  <p align="center"><sub><b>Perspective Grid</b>: art attached to its planes stays editable in perspective · <code>examples/perspective-city.jonzier</code></sub></p>
+  <img src="docs/images/talk-bridge-paths-3d.gif" alt="Bridge paths in space-time: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0" width="100%">
+  <p align="center"><sub><b>Bridge paths in space-time</b>: hundreds of random paths from degraded samples at t = 1 to restored ones at t = 0</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-3-sheet.png" alt="Four artboards in the light UI theme: Pathfinder, Gradient Mesh, radial Repeat and Envelope Distort" width="100%">
-  <p align="center"><sub><b>Multiple artboards, light theme</b>: Pathfinder · Gradient Mesh · live radial Repeat · Envelope Distort · <code>examples/feature-sheet.jonzier</code></sub></p>
+  <img src="docs/images/talk-langevin.gif" alt="Langevin dynamics: particles spread from one corner over the peaks of a density landscape" width="100%">
+  <p align="center"><sub><b>Langevin dynamics</b>: particles spread from one corner over the peaks of a density landscape</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-burgers-shock.gif" alt="Burgers' equation: a smooth bump steepens into a shock, with its characteristics" width="100%">
+  <p align="center"><sub><b>Burgers' equation</b>: a smooth bump steepens into a shock, with its characteristics</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-relu-regions.gif" alt="ReLU networks cut the plane: deeper networks split the input into more linear pieces, up to 881 regions" width="100%">
+  <p align="center"><sub><b>ReLU networks cut the plane</b>: deeper networks split the input into more linear pieces, up to 881 regions</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-relu-network.gif" alt="Activation patterns: as x sweeps, neurons switch on and off and each pattern draws one linear piece" width="100%">
+  <p align="center"><sub><b>Activation patterns</b>: as x sweeps, neurons switch on and off and each pattern draws one linear piece</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/talk-calabi-yau-quintic.gif" alt="A Calabi–Yau slice: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted" width="100%">
+  <p align="center"><sub><b>A Calabi–Yau slice</b>: a turning view of z₁⁵ + z₂⁵ = 1 with one sheet and its wedge highlighted</sub></p>
 </td>
 </tr>
 </table>
 
-## Made in Jonziér
+## Figures from Python
 
-Every piece below was built entirely through Jonziér's command API, the same one the MCP server
-exposes to agents, and exported by Jonziér's own renderer. The source files are in
-[`examples/`](examples).
+```python
+import numpy as np
+from jonzier import draw as jz
 
-<table>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/art-neon-drive.png" alt="Neon Drive synthwave poster: a striped orange sun setting between purple mountains over a glowing pink grid" width="100%">
-  <p align="center"><sub><b>Neon Drive</b>: synthwave poster with glowing type and grid</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/dusk-poster.png" alt="Dusk poster: a gradient sky with stars and birds, a glowing sun behind layered purple mountains and pine trees" width="100%">
-  <p align="center"><sub><b>Dusk</b>: gradient sky, glowing sun, layered mountains</sub></p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-  <img src="docs/images/art-ribbons.png" alt="Live Blends: three wide ribbons blending yellow to pink and teal to purple, crossing over a dark background" width="100%">
-  <p align="center"><sub><b>Live Blends</b>: 70 steps, smooth colour, editable spines</sub></p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/art-repeat.png" alt="Radial Repeat mandala: teal petals around a coral center, ringed by yellow dots" width="100%">
-  <p align="center"><sub><b>Radial Repeat</b>: a live mandala</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/art-envelope.png" alt="Envelope Distort: rainbow stripes and the word WARP bent into a waving flag" width="100%">
-  <p align="center"><sub><b>Envelope Distort</b>: striped type warped into a flag</sub></p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/art-mesh.png" alt="Gradient Mesh: three softly shaded purple, pink and cyan spheres on a dark background" width="100%">
-  <p align="center"><sub><b>Gradient Mesh</b>: shaded spheres</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/art-pathfinder.png" alt="Pathfinder: a purple gradient crescent moon and three orange stars on a peach background" width="100%">
-  <p align="center"><sub><b>Pathfinder</b>: a crescent and stars from exact booleans</sub></p>
-</td>
-</tr>
-</table>
+def figure():
+    x = np.linspace(0, 4 * np.pi, 400)
+    P = jz.Plot(46, 26, 250, 140, (0, 4 * np.pi), (-1.25, 1.25))
+    P.frame(xt=[(k * np.pi, s) for k, s in enumerate(["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$", r"$4\pi$"])],
+            yt="auto", xl="$t$", yl="$u(t)$")
+    P.area(x, -np.exp(-x / 8), np.exp(-x / 8), "#A9C6DD", 45)
+    P.line(x, np.exp(-x / 8) * np.cos(2 * x), "#0500b5", 1.4)
 
-## Why Jonziér
+jz.single("damped", 440, 200, figure, check=True)    # figs/damped.pdf, plus a layout report
+```
 
-- **Familiar.** Illustrator's layout, tools, menus, panels and shortcuts: the Pen, Direct Selection,
-  Pathfinder, Smart Guides, Appearance, Swatches, Layers and more. You already know how to use it.
-- **Fast.** Multithreaded SIMD rendering off the UI thread. 20,000 shapes render in about 27 ms at
-  full retina resolution while the interface stays at 120 fps.
-- **Robust.** Exact curve booleans (no "cannot perform operation"), unlimited undo via structural
-  sharing, and property-tested file round trips.
-- **Open.** A documented native format (`.jonzier`, JSON), first-class SVG, PDF (and
-  PDF-compatible `.ai`) import and export, PNG/JPEG/WebP export, Export for Screens, and SVGZ,
-  templates, GIF, TIFF and BMP on open.
-- **Agent-native.** Every menu item, tool gesture, panel and dialog can be driven over a JSON
-  control channel and an **MCP server**, so agents can draw, edit and export the
-  way a person does.
-- **Everywhere.** One codebase for the desktop apps and the same UI in the browser.
+<p align="center"><img src="docs/images/fig-plot.png" alt="A damped oscillation with its envelope, a shaded band, sample points, a legend and a small heat map, all labels typeset in LaTeX" width="100%"></p>
+
+Each frame goes to a headless engine as one batched request, so a figure takes milliseconds, and
+`frames(..., workers=N)` renders animations in parallel. Labels are real LaTeX (tectonic, cached), placed as
+outlines, so the PDFs need no fonts.
+
+### Charts
+
+Bars with value labels placed for you (above, below, or inside when there's no room), grouped bars, quiver plots,
+vector heat maps with values in contrasting ink, colour bars, round tick values (`yt="auto"`) and cut y axes.
+
+<p align="center"><img src="docs/images/fig-charts.png" alt="Grouped bars with value labels and a legend, a rotating vector field, a heat map with values and a colour bar, and bars on a cut y axis" width="100%"></p>
+
+### 3D surfaces with hidden lines
+
+`jz.Scene3D` rasterizes shaded surfaces into a z-buffer but keeps mesh lines, curves and the axis box as vector
+paths, cut where they're hidden. Axis labels move clear of their edges at any angle.
+
+<p align="center"><img src="docs/images/fig-surface.png" alt="Two views of a shaded surface with a white mesh and a curve on it; the parts of the curve and mesh behind the bump are hidden" width="100%"></p>
+
+### Animation
+
+One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or follow smooth key-frame paths;
+`fit="sphere"` keeps the scale fixed while the camera moves.
+
+<p align="center"><img src="docs/images/fig-orbit.gif" alt="The camera orbits the surface while the bump in the middle rises and falls" width="60%"></p>
+
+### Light and dark
+
+`jz.Palette` maps named colours to light and dark variants, and `doc(..., svg=True)` writes SVGs whose colours
+are `var(--c-name)` and whose ink is `currentColor`, so one file follows a web page's theme.
+
+<p align="center"><img src="docs/images/fig-themes.png" alt="The same three curves on a white background and on a dark background with lighter colours" width="100%"></p>
+
+### Checking a layout without looking at it
+
+`check=True` reports layout problems as short text, each naming the script line that drew the items:
+
+```
+check legend_bug: 3 issues
+  overlap: text 'I$^2$SB' and 'conditional diffusion (Pale…' overlap by 4.5 pt (figs.py:42; figs.py:42)
+  crossed: text '$f(x)$' is crossed by a line (figs.py:57; line figs.py:51)
+  tiny: 7 labels are below 4.5 pt as shown, smallest 3.4 pt: 'I$^2$SB' (figs.py:42)
+```
+
+Unchanged animation frames are skipped (`INCREMENTAL`), `jz.sheet()` puts the first, middle and last frame on one
+small PNG, and `jz.help()` prints the whole API on one screen. The package is documented in
+[`clients/python/README.md`](clients/python/README.md); every image in this README comes from
+[`clients/python/examples/readme_figures.py`](clients/python/examples/readme_figures.py).
+
+## The editor
+
+Pathfinder booleans on exact curves, gradients, live Blends, Repeat, Envelope Distort and live effects, all
+editable afterwards, and all reachable from scripts:
+
+<p align="center"><img src="docs/images/fig-vector.png" alt="A Venn diagram whose lens is an exact Pathfinder intersection with a gradient, a radial Repeat of one petal, a 12-step Blend between two curves, and striped bands warped into a flag with a drop shadow" width="100%"></p>
+
+- **Drawing:** Pen, Curvature, Pencil, shapes, Shape Builder, Width tool, brushes, symbols, Perspective Grid.
+- **Paint:** swatches, gradients (linear, radial, freeform), Gradient Mesh, Appearance with several fills and
+  strokes, transparency and blend modes, live effects (shadows, glows, warps, Roughen, Pathfinder effects).
+- **Type:** point, area and path type, character and paragraph styles, threading, OpenType features.
+- **Files:** the native `.jonzier` format (JSON), SVG, PDF (with PDF/X) and PDF-compatible `.ai`, EPS, DXF,
+  EMF/WMF, PSD, PNG/JPEG/WebP/TIFF, Export for Screens, Print and Package.
+- **Robust:** unlimited undo with structural sharing, no panics in shipped code (every entry point rolls back
+  on a bug), fuzzed importers and property-tested file round trips.
+- **Fast:** multithreaded SIMD rendering off the UI thread; 20,000 shapes render in about 27 ms at retina
+  resolution.
+
+## Automation
+
+| | |
+|---|---|
+| control channel | `jonzier --control 7979`: JSON lines on `127.0.0.1:7979` reach every command, plus screenshots and renders ([`docs/control-protocol.md`](docs/control-protocol.md)) |
+| batch | `{"method": "batch", "params": {"calls": [...]}}` runs up to 100,000 calls in one request, each rolled back on its own if it fails |
+| appearance on create | shapes take `appearance: {fill, stroke, width, dash, opacity}` in the same call: no selection, no paint state |
+| headless server | `jonzier-cli serve --stdio` or `--port N`: the engine without a window (0.03 ms per request), one isolated session per connection |
+| MCP | `jonzier-cli mcp`: the same commands as MCP tools ([`docs/mcp.md`](docs/mcp.md)) |
+| batch CLI | `jonzier-cli run --in file.jonzier --cmd ... --export out.pdf`, `convert`, `info`, `bench`, `perf` |
 
 ## Quick start
 
 ```sh
 cargo run --release -p jonzier                          # desktop app
-cargo run --release -p jonzier -- examples/dusk-poster.jonzier
-cargo run --release -p jonzier -- --control 7979        # + JSON control channel
-cargo run --release -p jonzier-cli -- mcp               # MCP server (stdio)
-cargo run --release -p jonzier-cli -- run --in examples/ribbons.jonzier --export out.pdf   # headless batch
-cargo run --release -p jonzier-cli -- bench examples/neon-drive.jonzier                   # render timing
-cargo xtask bundle                                        # dist/Jonziér.app (macOS)
-cd apps/jonzier-web && trunk build --release            # web build → dist/web
-cargo xtask ci                                            # fmt, clippy, tests, layering, wasm, vendor names
+cargo run --release -p jonzier -- --control 7979        # with the JSON control channel
+cargo build --release -p jonzier-cli                     # headless server, MCP, batch tools
+cargo xtask bundle                                       # dist/Jonziér.app (macOS)
+cargo xtask ci                                           # fmt, clippy, tests, layering, wasm
+
+cd clients/python && uv run --no-project --with numpy --with pillow python examples/readme_figures.py
 ```
 
-Japanese fonts come from [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts), an optional
-build input (releases always use it): `EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo run --release -p jonzier` (an absolute path).
-Without it, Japanese text uses the installed system fonts. See [`docs/development.md`](docs/development.md#fonts-extra-fonts-optional-build-input).
-
-On laptops with two graphics processors, Jonziér uses the power-saving (integrated) one by default.
-To use the discrete one, choose **Preferences › Performance › Graphics Processor › High Performance**
-and restart, or start the app with `WGPU_POWER_PREF=high` (see [`docs/development.md`](docs/development.md#desktop-graphics-processor)).
-
-### Use it from agents
-
-Register the MCP server with your MCP client:
-
-```sh
-mcp add jonzier -- /path/to/jonzier-cli mcp
-```
-
-The details are in [`docs/mcp.md`](docs/mcp.md) and [`docs/control-protocol.md`](docs/control-protocol.md).
+The Python package finds `jonzier-cli` through `$JONZIER_CLI`, the PATH, or this repository's `target/` folder.
+LaTeX labels need `tectonic` and `pdftocairo`; MP4 export needs `ffmpeg`. Build options (fonts, graphics
+processor) are in [`docs/development.md`](docs/development.md).
 
 ## Status
 
-Jonziér is under active development. [**ROADMAP.md**](ROADMAP.md) covers what ships today, the
-milestones, and honest time-to-parity estimates.
+In active development. [`ROADMAP.md`](ROADMAP.md) tracks what works, what's missing and what's next. Everyday
+vector illustration is close to complete (drawing and path tools, Pathfinder and Shape Builder, paint, gradients,
+appearance and transparency, type, files); missing are 3D and Materials in the editor, the raster effect gallery,
+Variables, and a pass over every tool's small behaviours.
 
-**Where we are (2026-10-06):** roughly 69–75% of Illustrator's features exist and work, and about 40–55% of
-"a power user can't tell the difference". Everyday vector illustration is close to usable: drawing and path tools,
-Pathfinder and Shape Builder, paint, gradients, appearance and transparency, type with styles and threading, and
-files (SVG, PDF and PDF-compatible `.ai` with PDF/X, EPS, DXF, EMF/WMF, raster formats and PSD, Print, Package). The scores are
-self-assessed, so the [honest assessment](ROADMAP.md#honest-assessment-2026-10-05) explains how far to trust them.
+**Workspace:** `crates/{geom, color, doc, pathops, text, effects, trace, brush, render, svg, pdf, eps, cad,
+metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{jonzier, jonzier-cli, jonzier-web}` and
+`clients/python`. Contributor rules (clean-room, assets, no panics, quality gates) are in
+[`AGENTS.md`](AGENTS.md); every bundled asset is listed with its licence in [`ASSETS.md`](ASSETS.md).
 
-**What's missing:**
-- 3D and Materials;
-- the Photoshop-style raster effects (Effect Gallery);
-- CJK composition for vertical type (vertical type itself has initial support, with a Japanese interface);
-- Variables and scripting;
-- an interaction-fidelity pass covering every tool's modifiers and small behaviours;
-- packaging for Windows and Linux.
+## License
 
-**Where we're going:** next is the interaction-fidelity pass alongside the raster-effects package, then 3D and
-advanced type, then hardening and packaging for 1.0. The prioritized list is in
-[Where we're lacking](ROADMAP.md#where-were-lacking-in-priority-order).
+MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Copyright (c) 2026 Johannes
+Herter. Bundled assets keep their own open licences, listed in [ASSETS.md](ASSETS.md) and [NOTICE](NOTICE).
 
-**Workspace:** `crates/{geom, color, doc, pathops, text, effects, trace, brush, render, svg, pdf, eps, cad, metafile, format, tools, engine, ui-egui, mcp, testkit}`
-and `apps/{jonzier, jonzier-cli, jonzier-web}`. The egui frontend is its own crate, so
-the UI can be swapped without touching the engine.
-
-Agent and contributor rules (clean-room, the asset policy, no panics in shipped code, quality gates) are in
-[`AGENTS.md`](AGENTS.md); [`docs/development.md`](docs/development.md#robustness-jonzier-never-crashes)
-explains how Jonziér avoids crashing, and [`docs/releasing.md`](docs/releasing.md) how releases are built,
-signed and published. Every bundled asset is listed with its licence in [`ASSETS.md`](ASSETS.md).
-
-## The sibling apps
-
-Jonziér is one of the **sibling apps**: free, open-source creative tools from the
-[Jonzier](https://github.com/hertjo/jonzier) team, each written from scratch in Rust and each able to
-stand on its own.
-
-| | App | What it's for | Code | Learn more |
-|:-:|---|---|---|---|
-| <img src="https://raw.githubusercontent.com/hertjo/photoapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.photoapp.png" alt="" width="32" height="32"> | **PhotoApp** | Image editing: layers, masks, type and real PSD files | [GitHub](https://github.com/hertjo/photoapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/jonzier/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.Jonzier.png" alt="" width="32" height="32"> | **Jonziér** | **Vector illustration · you are here** | [GitHub](https://github.com/hertjo/jonzier) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/filmapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.filmapp.png" alt="" width="32" height="32"> | **FilmApp** | Video editing, color and sound | [GitHub](https://github.com/hertjo/filmapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/lightapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.lightapp.png" alt="" width="32" height="32"> | **LightApp** | Photo library and raw development | [GitHub](https://github.com/hertjo/lightapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/pdfapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.pdfapp.png" alt="" width="32" height="32"> | **PdfApp** | Reading, organizing and protecting PDFs | [GitHub](https://github.com/hertjo/pdfapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/effectapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.effectapp.png" alt="" width="32" height="32"> | **EffectApp** | Motion graphics and visual effects | [GitHub](https://github.com/hertjo/effectapp) | [Website](https://github.com/hertjo/jonzier) |
-| <img src="https://raw.githubusercontent.com/hertjo/designapp/main/assets/app-icon/hicolor/64x64/apps/app.jonzier.designapp.png" alt="" width="32" height="32"> | **DesignApp** | Page layout and publishing | [GitHub](https://github.com/hertjo/designapp) | [Website](https://github.com/hertjo/jonzier) |
-
-And [**Jonzier**](https://github.com/hertjo/jonzier) itself, our AI image and video studio for artists who want real control.
-
-<br>
-
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier"><img alt="Join the Jonzier community on GitHub" src="https://img.shields.io/badge/Join%20us%20on%20GitHub-5865F2?style=for-the-badge&logo=github&logoColor=white" height="40"></a>
-</p>
-
-<h3 align="center">Come make things with us</h3>
-
-<p align="center">
-  Our GitHub is where artists of every kind hang out: people who paint, shoot, draw, cut film,
-  set type, and people still figuring out what they like to make. Share what you're working on,
-  ask for help, tell us what's broken, or tell us what you wish these tools could do.
-  Whatever your medium and however long you've been at it, you're welcome here.
-</p>
-
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier"><b>github.com/hertjo/jonzier</b></a> ·
-  <a href="https://github.com/hertjo/jonzier">github.com/hertjo/jonzier</a> ·
-  <a href="https://github.com/hertjo/jonzier">The sibling apps</a> ·
-  <a href="https://github.com/hertjo/jonzier">Jonziér</a>
-</p>
-
-## License and credits
-
-Jonziér is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
-Copyright (c) 2026 Johannes Herter and the Jonziér contributors. Required notices are in [NOTICE](NOTICE).
-
-Bundled fonts, icons, images and other assets keep their own open licenses; each one is listed
-with its author, source and license in [ASSETS.md](ASSETS.md). Release builds also embed the
-Japanese fonts of [extra-fonts](https://github.com/hertjo/extra-fonts/blob/main/ATTRIBUTION.md)
-(SIL Open Font License 1.1).
-
-The app icon (an engraved dragon on Jonziér red, `#e8573f`) is the owner's original artwork; its
-palette and files are in [`assets/app-icon/`](assets/app-icon/README.md).
-
-The Jonzier name, wordmark and logos in [`docs/brand/`](docs/brand/) are trademarks of the
-Johannes Herter and are not covered by this license. They may be used only unmodified, and only as
-part of this repository and Jonziér, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt).
-Forks and modified versions must remove them.
-
-<sub>Adobe, Photoshop, Illustrator, Premiere Pro, Lightroom, Acrobat, After Effects and InDesign are trademarks or registered trademarks of Adobe Inc. in the United States and/or other countries. Jonziér is an independent, open-source project and is not affiliated with, sponsored by or endorsed by Adobe Inc.; these names are used only to describe the workflows it is compatible with.</sub>
-
-<p align="center">
-  <a href="https://github.com/hertjo/jonzier"><img alt="Jonzier" src="docs/brand/jonzier-mark.svg" width="28"></a><br>
-  <sub>Made by the <a href="https://github.com/hertjo/jonzier">Jonzier</a> team and community.</sub>
-</p>
+<sub>Adobe and Illustrator are trademarks or registered trademarks of Adobe Inc. Jonziér is an independent
+project, not affiliated with or endorsed by Adobe Inc.; the names describe the workflow it follows.</sub>

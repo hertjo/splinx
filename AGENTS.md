@@ -1,6 +1,6 @@
 # Jonziér — instructions for agents
 
-Jonziér is a clean-room, open-source, Rust-native vector illustration app targeting Adobe Illustrator parity (and beyond). It runs natively on macOS, Windows and Linux, and on the web via WASM. Siblings: `../photoapp` (Photoshop-class) and `../pdfapp` (Acrobat-class); same conventions.
+Jonziér is a clean-room, open-source, Rust-native vector illustration app targeting Adobe Illustrator parity (and beyond). It runs natively on macOS, Windows and Linux, and on the web via WASM.
 
 Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "jonzier"` headers still open (`jonzier_format::LEGACY_EXTENSION`), and preferences migrate from the old config folder. Keep those paths working; use the new name everywhere else.
 
@@ -22,8 +22,8 @@ Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "
     - Creative Commons with redistribution allowed.
   - **Every asset file must have a row in [`ASSETS.md`](ASSETS.md)** (path, author, source URL, licence, notes). Put licence texts next to the assets (e.g. `assets/fonts/OFL-*.txt`) and summarize them in `NOTICE`.
   - `cargo xtask assets` (run by `cargo xtask ci`) fails on any unattributed asset.
-  - **Fonts live in [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts), never in this repo** (rules: house-rules [`standards/fonts.md`](https://github.com/hertjo/house-rules/blob/main/standards/fonts.md)). Never commit a font file here; add new fonts to extra-fonts. The app uses it only through the optional `EXTRA_FONTS_DIR` build option (`EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo xtask ci`; use an absolute path), read by `crates/text/build.rs` into `jonzier_text::EXTRA_FONTS`; never add it to a `Cargo.toml`. Everything must build, test and run with `EXTRA_FONTS` empty, and tests of its glyphs skip when it is. Details: `docs/development.md` › Fonts.
-  - Code and original assets are MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`). The Jonzier logos in `docs/brand/` are trademarks, not open source, under `docs/brand/LICENSE-brand.txt`: never modify them or use them outside Jonziér.
+  - **Fonts live in [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts), never in this repo**. Never commit a font file here; add new fonts to extra-fonts. The app uses it only through the optional `EXTRA_FONTS_DIR` build option (`EXTRA_FONTS_DIR="$PWD/../extra-fonts" cargo xtask ci`; use an absolute path), read by `crates/text/build.rs` into `jonzier_text::EXTRA_FONTS`; never add it to a `Cargo.toml`. Everything must build, test and run with `EXTRA_FONTS` empty, and tests of its glyphs skip when it is. Details: `docs/development.md` › Fonts.
+  - Code and original assets are MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).
   - Prefer art generated in code for defaults (swatches, brushes, symbols, patterns, cursors). If the provenance of an asset is unclear, don't add it.
   - Reference screenshots of Illustrator stay local under the gitignored `plan/` and are never committed, published or used as assets.
 - **Never crash: no panics in shipped code.** A crash loses the user's unsaved work. Files, pasted data, MCP and control messages, and command params are all untrusted input.
@@ -37,8 +37,8 @@ Formerly **Jonzier** (renamed 2026-10-01): old `.jonzier` files and `"format": "
 - **Everything is a command.** User-visible behaviour = a command in `crates/engine/src/cmd/*` (id, label, menu path, shortcut, params doc, `enabled`, `run`) + tests. Tools emit commands (Begin/Preview/Commit). UI-only commands live in `crates/ui-egui/src/menus.rs` (`UI_COMMANDS`). The control channel and MCP reach all of them.
 - **Layering** is enforced by `cargo xtask layers`. Nothing below L6 depends on egui/eframe/winit/rfd.
 - **The UI is thin**: panels read engine state and act through `app.run(id, params)`. Colours come from `theme::Tokens`.
-- **Rust only** (no handwritten JS/TS). **Never break wasm** (`cargo xtask wasm`).
-- **Shared test corpora.** Real-file test oracles (Photoshop-authored PSDs, etc.) live in [`hertjo/photoapp-corpus`](https://github.com/hertjo/photoapp-corpus), explained in [house-rules `standards/test-corpora.md`](https://github.com/hertjo/house-rules/blob/main/standards/test-corpora.md). Never commit large binary fixtures to this repo; fetch them pinned by commit and sha256-verified, as PhotoApp does with `cargo xtask corpus`.
+- **Rust only** (no handwritten JS/TS). **Never break wasm** (`cargo xtask wasm`). Exception: `clients/python` is the Python client and figure-drawing package (not part of the app); keep it in step with the control protocol.
+- **Test corpora.** Never commit large binary fixtures to this repo; fetch them pinned by commit and sha256-verified (`cargo xtask corpus`).
 - **Quality gates** before every commit: `cargo xtask ci` (fmt, clippy -D warnings including the no-panic lints, tests, layers, wasm). One task id per commit (`M2.1: pen tool`).
 
 ## Running and looking at the app
