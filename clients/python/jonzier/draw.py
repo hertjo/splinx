@@ -38,7 +38,7 @@ __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
-    "Scene3D", "Camera", "camera_path", "orbit",
+    "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken",
 ]
 
 OUT = "figs"
@@ -569,11 +569,17 @@ class Plot:
         return np.c_[self.X(xs), self.Y(ys)]
 
     def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=6.5, box=False, yl_side="top"):
-        """Axes on the left and bottom; ticks given as (value, label)."""
+        """Axes on the left and bottom; ticks given as (value, label), or "auto" for :func:`nice_ticks`. ``grid``:
+        True, "x" or "y" (lines at those ticks only), or False."""
+        if isinstance(xt, str):
+            xt = nice_ticks(self.xa, self.xb)
+        if isinstance(yt, str):
+            yt = nice_ticks(self.ya, self.yb)
         x0, y0, w, h = self.x0, self.y0, self.w, self.h
-        if grid and (xt or yt):
-            multi([[[self.X(a), y0], [self.X(a), y0 + h]] for a, _ in xt] +
-                  [[[x0, self.Y(b)], [x0 + w, self.Y(b)]] for b, _ in yt], stroke=HAIR, width=0.4, fill=None)
+        gx, gy = (xt if grid in (True, "x") else []), (yt if grid in (True, "y") else [])
+        if gx or gy:
+            multi([[[self.X(a), y0], [self.X(a), y0 + h]] for a, _ in gx] +
+                  [[[x0, self.Y(b)], [x0 + w, self.Y(b)]] for b, _ in gy], stroke=HAIR, width=0.4, fill=None)
         if box:
             poly([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], True, stroke=INK, width=0.6, fill=None)
         else:
@@ -642,6 +648,88 @@ class Plot:
     def text(self, s, x, y, size=7, col=INK, anchor="left", dx=0, dy=0, bg=None):
         return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
 
+    def bars(self, xs, ys, width=0.8, col=INK, base=0.0, labels=True, fmt="{:g}", size=6.0, group=(0, 1), opacity=None):
+        """Bars from ``base`` to each y at x (data units, ``width`` wide), with value labels above (below for
+        negative bars; inside, in white, when there's no room). ``group=(i, n)``: bar i of n side by side per x.
+        ``fmt``: a format string (typeset as math) or a function of the value returning LaTeX; ``labels=False``
+        for none. Bars are clipped to the window; a value outside it gets no label (see :class:`Broken`)."""
+        i, n = group
+        xs, ys = np.atleast_1d(np.asarray(xs, float)), np.atleast_1d(np.asarray(ys, float))
+        bw = width / n
+        lo_y, hi_y = min(self.ya, self.yb), max(self.ya, self.yb)
+        for x, y in zip(xs + (i - (n - 1) / 2) * bw, ys):
+            if not np.isfinite(y):
+                continue
+            a, b = sorted((float(np.clip(base, lo_y, hi_y)), float(np.clip(y, lo_y, hi_y))))
+            left = max(float(self.X(x - bw / 2)), self.x0)
+            right = min(float(self.X(x + bw / 2)), self.x0 + self.w)
+            if right <= left:
+                continue
+            top, bot = float(self.Y(b)), float(self.Y(a))
+            if bot - top > 1e-6:
+                rect(left, top, right - left, bot - top, fill=col, stroke=None, opacity=opacity)
+            if not labels or not lo_y <= y <= hi_y:
+                continue
+            lab = fmt(y) if callable(fmt) else f"${fmt.format(y)}$"
+            box = texbox(lab, size)
+            cx, up = (left + right) / 2, y >= base
+            yy = float(self.Y(y))
+            if up and yy - 2 - box["h"] >= self.y0 - 0.5:
+                tex(lab, cx, yy - 2, size, INK, "center", valign="bottom")
+            elif not up and yy + 2 + box["h"] <= self.y0 + self.h + 0.5:
+                tex(lab, cx, yy + 2, size, INK, "center", valign="top")
+            else:
+                tex(lab, cx, yy + 2 if up else yy - 2, size, "#FFFFFF", "center", valign="top" if up else "bottom")
+
+    def quiver(self, X, Y, U, V, col=INK, w=0.6, scale=None, head=3.0, min_len=0.6) -> float:
+        """Arrows (U, V) at (X, Y), all data units. ``scale`` (pt per data unit of the vector) defaults to the
+        longest arrow ≈ 0.9 × the arrow spacing; returns it, so other frames can reuse it. Arrows shorter than
+        ``min_len`` pt are left out. Two engine calls in total (shafts, heads)."""
+        X, Y, U, V = (np.asarray(a, float).ravel() for a in (X, Y, U, V))
+        du = U * self.w / (self.xb - self.xa)
+        dv = -V * self.h / (self.yb - self.ya)
+        L = np.hypot(du, dv)
+        ok = np.isfinite(L) & np.isfinite(X) & np.isfinite(Y)
+        if scale is None:
+            spacing = np.sqrt(self.w * self.h / max(int(ok.sum()), 1))
+            top = L[ok].max() if ok.any() else 0.0
+            scale = 0.9 * spacing / top if top > 0 else 1.0
+        shafts, heads = [], []
+        for x, y, ux, uy, l in zip(self.X(X[ok]), self.Y(Y[ok]), du[ok], dv[ok], L[ok]):
+            ln = l * scale
+            if ln < min_len:
+                continue
+            d = np.array([ux, uy]) / l
+            nrm = np.array([-d[1], d[0]])
+            hd = min(head, 0.45 * ln)
+            a, b = np.array([x, y]), np.array([x, y]) + d * ln
+            shafts.append([a, b - d * hd * 0.6])
+            heads.append([b, b - d * hd + nrm * hd * 0.42, b - d * hd - nrm * hd * 0.42])
+        multi(shafts, stroke=col, width=w, fill=None)
+        multi(heads, closed=True, fill=col, stroke=None)
+        return scale
+
+    def cells(self, M, lo, hi, stops=SEQ, fmt=None, size=6.0, gap=0.0):
+        """A heat map of vector cells filling the window: ``M[i, j]`` with i along y (bottom row first). ``fmt``
+        (a format string or function, as in :meth:`bars`) writes each value in its cell, in white on dark
+        cells. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
+        M = np.atleast_2d(np.asarray(M, float))
+        rows, cols = M.shape
+        C = cmap(M, lo, hi, stops)
+        cw, ch = self.w / cols, self.h / rows
+        for i in range(rows):
+            for j in range(cols):
+                if not np.isfinite(M[i, j]):
+                    continue
+                x, y = self.x0 + j * cw, self.y0 + (rows - 1 - i) * ch
+                r, g, b = (int(v) for v in C[i, j])
+                rect(x + gap / 2, y + gap / 2, cw - gap, ch - gap, fill=f"#{r:02X}{g:02X}{b:02X}", stroke=None)
+                if fmt:
+                    lab = fmt(M[i, j]) if callable(fmt) else f"${fmt.format(M[i, j])}$"
+                    dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 140
+                    tex(lab, x + cw / 2, y + ch / 2, size, "#FFFFFF" if dark else INK, "center", valign="middle",
+                        maxw=cw - 2)
+
 
 def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
     """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
@@ -671,3 +759,4 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
 
 from .anim import Anim  # noqa: E402 (anim uses this module)
 from .three import Camera, Scene3D, camera_path, orbit  # noqa: E402
+from .charts import Broken, colorbar, nice_ticks  # noqa: E402
