@@ -37,13 +37,7 @@ It runs on macOS, Windows and Linux.
 
 ## Made in Splinx
 
-<table>
-<tr>
-<td width="64%" valign="middle"><img src="docs/images/splinx-build.webp" alt="A Splinx window: the Sphinx logo's outlines are drawn spline by spline, the shapes and mesh patches fill in, gradients add shading, and tiles fly off the mesh" width="100%"></td>
-<td width="36%" valign="middle"><h3>The logo, built in Splinx</h3><p>The Splinx logo drawn from scratch in Splinx: the tile, every spline segment by segment with the Pen, the fills patch
-by patch, the gradients, then the tiles flying off the mesh.</p><p><a href="docs/images/splinx-build.mp4">Watch the full-quality video</a></p></td>
-</tr>
-</table>
+<p><img src="docs/images/splinx-build.webp" alt="Splinx logo drawing animation" width="100%"></p>
 
 <table>
 <tr>
