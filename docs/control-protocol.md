@@ -578,3 +578,17 @@ It applies to the new object only, as one undo step with its creation. The paint
 next object drawn stay as they were (an object drawn without `appearance` still follows them). An unknown key is
 rejected before anything is created; a value that fails (a colour that doesn't parse) takes the new object back
 out and returns the error. `text.create` keeps `style` for the font style.
+## Headless server: `jonzier-cli serve`
+
+`jonzier-cli serve` speaks this protocol on a headless engine (`jonzier_mcp::Headless`): engine commands
+(`engine.execute`, `engine.commands`), `document.inspect`, `app.open` / `app.save` / `app.export`, `ui.render`
+and `batch`. `ui.*` methods that need a window are refused. There is no frame loop, so a request is answered as
+soon as the engine finishes it (≈0.03 ms for a simple shape, against one frame or more in the desktop app).
+
+- `jonzier-cli serve --stdio` (the default): one session on stdin/stdout. A script spawns one process per worker,
+  so parallel workers never share a document or paint state.
+- `jonzier-cli serve --port N [--max-connections 64]`: listens on `127.0.0.1:N` (`0` picks a free port, printed on
+  stderr); every connection is a fresh, isolated session.
+
+Line handling is shared with the desktop app (`jonzier_mcp::control_lines`): the same 4 MiB line cap, and a line
+that isn't a request object gets one error reply and ends the session.

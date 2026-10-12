@@ -1,0 +1,271 @@
+//! The control channel's wire format, shared by the desktop app's loopback server and the headless
+//! `jonzier-cli serve`: one JSON request object per line in, one reply object per line out.
+//!
+//! Only requests are read: a line that is not a JSON object with a string `method` (an HTTP request
+//! line from a browser's cross-origin `fetch`, a stray `nc`, binary junk, invalid UTF-8) gets one
+//! error reply and the connection is closed, so nothing sent after it runs. Lines are bounded
+//! ([`MAX_LINE`]). See `docs/control-protocol.md`.
+
+use std::io::{BufRead, BufReader, Read, Write};
+
+use serde_json::{Value, json};
+
+use crate::Backend;
+
+/// Longest accepted request line (bytes, without the newline). Anything longer is refused and the
+/// connection closed.
+pub const MAX_LINE: usize = 4 * 1024 * 1024;
+
+/// Most calls one `batch` request may carry.
+pub const MAX_BATCH: usize = 100_000;
+
+/// One parsed line.
+#[derive(Debug)]
+pub enum Line {
+    Request {
+        id: Value,
+        method: String,
+        params: Value,
+    },
+    Blank,
+    /// Not a request: reply with this error and close the connection.
+    Reject(String),
+}
+
+pub fn parse_line(bytes: &[u8]) -> Line {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Line::Reject("not a control request (invalid UTF-8); closing the connection".into());
+    };
+    let text = text.trim();
+    if text.is_empty() {
+        return Line::Blank;
+    }
+    let msg = match serde_json::from_str::<Value>(text) {
+        Ok(v) => v,
+        Err(e) => return Line::Reject(format!("bad JSON ({e}); expected one JSON request object per line; closing the connection")),
+    };
+    let Some(obj) = msg.as_object() else {
+        return Line::Reject("not a control request (expected a JSON object); closing the connection".into());
+    };
+    let Some(method) = obj.get("method").and_then(Value::as_str) else {
+        return Line::Reject("not a control request (missing string `method`); closing the connection".into());
+    };
+    Line::Request {
+        id: obj.get("id").cloned().unwrap_or(Value::Null),
+        method: method.to_string(),
+        params: obj.get("params").cloned().unwrap_or(json!({})),
+    }
+}
+
+/// Read one `\n`-terminated line of at most `max` bytes into `buf` (newline stripped).
+/// `Ok(false)` at end of stream; `Err` when the line is too long or the read fails.
+pub fn read_bounded_line(reader: &mut impl BufRead, buf: &mut Vec<u8>, max: usize) -> Result<bool, String> {
+    buf.clear();
+    // `take` bounds the bytes buffered for one line: a peer can't make us allocate more than `max`.
+    let limit = u64::try_from(max).unwrap_or(u64::MAX).saturating_add(1);
+    let n = reader.take(limit).read_until(b'\n', buf).map_err(|e| e.to_string())?;
+    if n == 0 {
+        return Ok(false);
+    }
+    if buf.last() == Some(&b'\n') {
+        buf.pop();
+        if buf.last() == Some(&b'\r') {
+            buf.pop();
+        }
+        return Ok(true);
+    }
+    if buf.len() > max {
+        return Err(format!("request line longer than {max} bytes; closing the connection"));
+    }
+    // Last line without a newline, then end of stream.
+    Ok(true)
+}
+
+/// Serve requests from `read`, answering on `out`, until the peer closes, sends something that is
+/// not a request, or `handle` returns `None` (the host is gone). `handle` gets `(method, params)`
+/// and returns the reply object (the request's `id` is added here).
+pub fn serve_lines<R: Read, W: Write>(read: R, mut out: W, mut handle: impl FnMut(String, Value) -> Option<Value>) {
+    let mut reader = BufReader::new(read);
+    let mut buf = Vec::new();
+    loop {
+        let reject = match read_bounded_line(&mut reader, &mut buf, MAX_LINE) {
+            Ok(false) => return,
+            Err(e) => e,
+            Ok(true) => match parse_line(&buf) {
+                Line::Blank => continue,
+                Line::Reject(e) => e,
+                Line::Request { id, method, params } => {
+                    let Some(mut r) = handle(method, params) else { return };
+                    if let Some(o) = r.as_object_mut() {
+                        o.insert("id".into(), id);
+                    }
+                    if writeln!(out, "{r}").and_then(|()| out.flush()).is_err() {
+                        return;
+                    }
+                    continue;
+                }
+            },
+        };
+        // Best effort: the connection closes either way, and a peer that can't read the reason loses nothing.
+        let _ = writeln!(out, "{}", json!({"ok": false, "error": reject})).and_then(|()| out.flush());
+        return;
+    }
+}
+
+/// Methods a batch can't run: another batch, and those whose reply needs a later frame or ends the host.
+pub const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
+
+/// The reply object for one request to `backend` (`{ok, result}` or `{ok: false, error}`), with
+/// `batch` handled here so every backend runs it the same way (see [`batch`]).
+pub fn reply(backend: &mut dyn Backend, method: &str, params: Value) -> Value {
+    if method == "batch" {
+        return match batch(params, |m, p| reply(backend, m, p)) {
+            Ok(v) => json!({"ok": true, "result": v}),
+            Err(e) => json!({"ok": false, "error": e}),
+        };
+    }
+    match backend.call(method, params) {
+        Ok(v) => json!({"ok": true, "result": v}),
+        Err(e) => json!({"ok": false, "error": e}),
+    }
+}
+
+/// `batch {calls: [{method, params?}…], stopOnError?: true}` → `{results: [reply…], completed}`.
+///
+/// Runs the calls in order through `one` (which returns each call's reply object). With
+/// `stopOnError` (the default) the batch stops after the first failed call; `completed` counts the
+/// calls that ran. Nested batches, `ui.screenshot` and `app.quit` are rejected.
+pub fn batch(params: Value, mut one: impl FnMut(&str, Value) -> Value) -> Result<Value, String> {
+    let Some(calls) = params.get("calls").and_then(Value::as_array) else { return Err("missing `calls` (an array of {method, params})".into()) };
+    if calls.len() > MAX_BATCH {
+        return Err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
+    }
+    let stop = params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
+    let mut results = Vec::with_capacity(calls.len());
+    for call in calls {
+        let r = match call.get("method").and_then(Value::as_str) {
+            None => json!({"ok": false, "error": "missing `method`"}),
+            Some(m) if NOT_IN_BATCH.contains(&m) => json!({"ok": false, "error": format!("`{m}` can't run inside a batch")}),
+            Some(m) => {
+                let p = match call.get("params") {
+                    Some(p) if !p.is_null() => p.clone(),
+                    _ => json!({}),
+                };
+                one(m, p)
+            }
+        };
+        let failed = r.get("ok").and_then(Value::as_bool) != Some(true);
+        results.push(r);
+        if failed && stop {
+            break;
+        }
+    }
+    let completed = results.len();
+    Ok(json!({"results": results, "completed": completed}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(input: &[u8]) -> (Vec<Value>, Vec<String>) {
+        let mut out = Vec::new();
+        let mut calls = Vec::new();
+        serve_lines(input, &mut out, |m, _p| {
+            calls.push(m);
+            Some(json!({"ok": true, "result": null}))
+        });
+        let replies = String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).collect();
+        (replies, calls)
+    }
+
+    #[test]
+    fn requests_are_answered_in_order_with_ids() {
+        let (r, calls) = run(b"{\"id\":1,\"method\":\"a\"}\n\n{\"id\":2,\"method\":\"b\",\"params\":{}}\r\n{\"method\":\"c\"}");
+        assert_eq!(calls, ["a", "b", "c"]);
+        assert_eq!(r.len(), 3);
+        assert_eq!(r[0]["id"], 1);
+        assert_eq!(r[1]["id"], 2);
+        assert_eq!(r[2]["id"], Value::Null);
+    }
+
+    #[test]
+    fn http_request_closes_before_the_body_runs() {
+        // A browser's cross-origin `fetch` POST: the request line is rejected and the
+        // connection closed, so the JSON body is never executed.
+        let http = b"POST / HTTP/1.1\r\nHost: 127.0.0.1:7979\r\nOrigin: https://attacker.example\r\nContent-Type: text/plain\r\n\r\n\
+            {\"id\":7,\"method\":\"engine.execute\",\"params\":{\"command\":\"file.new\",\"params\":{}}}\n";
+        let (r, calls) = run(http);
+        assert!(calls.is_empty(), "nothing may run: {calls:?}");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0]["ok"], false);
+        assert!(r[0]["error"].as_str().unwrap().contains("closing the connection"));
+    }
+
+    #[test]
+    fn non_request_json_closes_the_connection() {
+        for junk in [
+            &b"[1,2]\n{\"method\":\"a\"}\n"[..],
+            b"{\"id\":1}\n{\"method\":\"a\"}\n",
+            b"{\"method\":5}\n{\"method\":\"a\"}\n",
+            b"\xff\xfe\n{\"method\":\"a\"}\n",
+        ] {
+            let (r, calls) = run(junk);
+            assert!(calls.is_empty(), "{calls:?}");
+            assert_eq!(r.len(), 1);
+            assert_eq!(r[0]["ok"], false);
+        }
+    }
+
+    #[test]
+    fn a_request_before_junk_still_runs() {
+        let (r, calls) = run(b"{\"method\":\"a\"}\nGET / HTTP/1.1\n{\"method\":\"b\"}\n");
+        assert_eq!(calls, ["a"]);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[1]["ok"], false);
+    }
+
+    #[test]
+    fn overlong_line_is_refused() {
+        // One byte over the limit, then a valid request: neither runs.
+        let mut input = vec![b'x'; MAX_LINE + 1];
+        input.extend_from_slice(b"\n{\"method\":\"a\"}\n");
+        let (r, calls) = run(&input);
+        assert!(calls.is_empty(), "{calls:?}");
+        assert_eq!(r.len(), 1);
+        assert!(r[0]["error"].as_str().unwrap().contains("longer than"));
+    }
+
+    #[test]
+    fn line_at_the_limit_is_accepted() {
+        let mut buf = Vec::new();
+        let line = vec![b'a'; 10];
+        let mut input = line.clone();
+        input.push(b'\n');
+        assert_eq!(read_bounded_line(&mut &input[..], &mut buf, 10), Ok(true));
+        assert_eq!(buf, line);
+        assert!(read_bounded_line(&mut &[b'a'; 11][..], &mut buf, 10).is_err());
+    }
+
+    fn rect(x: f64) -> Value {
+        json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": x, "y": 0, "width": 5, "height": 5}}})
+    }
+
+    #[test]
+    fn headless_batch_runs_in_order_and_stops_on_error() {
+        let mut h = crate::Headless::new();
+        assert_eq!(reply(&mut h, "engine.execute", json!({"command": "file.new", "params": {"width": 100, "height": 100}}))["ok"], true);
+        let r = reply(&mut h, "batch", json!({"calls": [rect(0.0), rect(10.0)]}));
+        assert_eq!(r["result"]["completed"], 2, "{r}");
+        let bad = json!({"method": "engine.execute", "params": {"command": "no.such"}});
+        let r = reply(&mut h, "batch", json!({"calls": [rect(0.0), bad.clone(), rect(20.0)]}));
+        assert_eq!(r["result"]["completed"], 2, "{r}");
+        let r = reply(&mut h, "batch", json!({"calls": [rect(0.0), bad, rect(20.0)], "stopOnError": false}));
+        assert_eq!(r["result"]["completed"], 3, "{r}");
+        for m in NOT_IN_BATCH {
+            let r = reply(&mut h, "batch", json!({"calls": [{"method": m}]}));
+            assert_eq!(r["result"]["results"][0]["ok"], false, "{m}");
+        }
+        assert_eq!(reply(&mut h, "batch", json!({}))["ok"], false);
+    }
+}
