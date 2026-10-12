@@ -1,4 +1,4 @@
-//! The command palette: fuzzy search over every command and tool.
+//! The command palette: fuzzy search over every command, tool and panel.
 
 use std::sync::Arc;
 
@@ -7,7 +7,15 @@ use serde_json::json;
 use crate::theme::Tokens;
 use crate::{JonzierApp, menus};
 
-/// Everything the palette searches: (label, command id or `tool:<id>`, shortcut).
+/// The prefix of a panel's palette id (`panel:<id>` runs `window.panel {panel: id}`).
+const PANEL: &str = "panel:";
+
+/// Every panel the palette opens: the Inspector's tabs, then the other panels (id, English label).
+fn panels() -> impl Iterator<Item = (&'static str, &'static str)> {
+    crate::state::DockTab::ALL.into_iter().map(|t| (t.info().0, t.info().1)).chain(crate::state::ICON_PANELS.iter().map(|p| (p.0, p.1)))
+}
+
+/// Everything the palette searches: (label, command id, `tool:<id>` or `panel:<id>`, shortcut).
 pub fn items() -> Vec<(String, String, String)> {
     let mut items = vec![];
     // Aliases kept for older scripts run a command that is listed already.
@@ -22,12 +30,21 @@ pub fn items() -> Vec<(String, String, String)> {
     for tool in jonzier_tools::catalog::all_tools() {
         items.push((tool.label.to_string(), format!("tool:{}", tool.id), crate::shortcut_editor::tool_shortcut(tool.id).unwrap_or("").to_string()));
     }
+    for (id, label) in panels() {
+        let shortcut = crate::shortcut_editor::panel_shortcut(id).unwrap_or("").to_string();
+        items.push((format!("Panel: {label}"), format!("{PANEL}{id}"), shortcut));
+    }
     items
 }
 
 /// A palette label in `lang`: each `›`-separated menu segment and the command label translate on
-/// their own.
+/// their own; "Panel: Name" as "Panel" and the panel's name.
 fn shown_label(lang: crate::i18n::Lang, label: &str) -> String {
+    if let Some(name) = label.strip_prefix("Panel: ") {
+        // Entries are built for the UI language (`tl!`); tests build them for others too.
+        let template = if lang == crate::i18n::current() { tl!("Panel: {name}") } else { crate::i18n::tr(lang, "Panel: {name}") };
+        return crate::i18n::fmt(template, &[("name", crate::i18n::tr(lang, name))]);
+    }
     label.split(" › ").map(|s| crate::i18n::tr(lang, s)).collect::<Vec<_>>().join(" › ")
 }
 
@@ -78,34 +95,68 @@ pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
     let entries = entries(ctx, crate::i18n::current());
     let matches: Vec<&Entry> = entries.iter().filter(|e| q.split_whitespace().all(|w| e.haystack.contains(w))).take(14).collect();
     let mut run: Option<String> = None;
-    egui::Area::new(egui::Id::new("palette")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 90.0]).show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).fill(t.panel).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(520.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut app.ui.palette_query).hint_text(tl!("Search commands and tools…")).desired_width(500.0));
-            r.request_focus();
-            ui.add_space(6.0);
-            for (i, e) in matches.iter().enumerate() {
-                let resp = ui.add(
-                    egui::Button::new(e.shown.as_str())
-                        .shortcut_text(menus::pretty_shortcut(&e.shortcut))
-                        .min_size(egui::vec2(500.0, 24.0))
-                        .selected(i == 0),
+    egui::Area::new(egui::Id::new("palette")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 70.0]).show(ctx, |ui| {
+        egui::Frame::popup(ui.style())
+            .fill(t.panel)
+            .stroke(egui::Stroke::new(1.0, t.divider))
+            .corner_radius(egui::CornerRadius::same(t.radius + 4))
+            .inner_margin(egui::Margin::same(8))
+            .shadow(egui::epaint::Shadow {
+                offset: [0, 8],
+                blur: 28,
+                spread: 0,
+                color: egui::Color32::from_black_alpha(if t.dark { 110 } else { 40 }),
+            })
+            .show(ui, |ui| {
+                ui.set_width(560.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let r = ui.add(
+                    egui::TextEdit::singleline(&mut app.ui.palette_query)
+                        .hint_text(tl!("Search commands, tools and panels…"))
+                        .frame(egui::Frame::NONE)
+                        .margin(egui::Margin::symmetric(8, 8))
+                        .font(egui::FontId::proportional(14.0))
+                        .desired_width(544.0),
                 );
-                if resp.clicked() {
-                    run = Some(e.id.clone());
+                r.request_focus();
+                if !matches.is_empty() {
+                    ui.add_space(6.0);
+                    let (line, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+                    ui.painter().rect_filled(line, 0.0, t.divider);
+                    ui.add_space(6.0);
                 }
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::Enter))
-                && let Some(first) = matches.first()
-            {
-                run = Some(first.id.clone());
-            }
-        });
+                for (i, e) in matches.iter().enumerate() {
+                    let (row, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
+                    if i == 0 {
+                        ui.painter().rect_filled(row, t.cr(), t.row_selected);
+                    } else if resp.hovered() {
+                        ui.painter().rect_filled(row, t.cr(), t.hover);
+                    }
+                    let shortcut = menus::pretty_shortcut(&e.shortcut);
+                    let sc = ui.painter().layout_no_wrap(shortcut, egui::FontId::proportional(12.0), t.text_dim);
+                    let label_right = row.right() - 16.0 - sc.size().x;
+                    ui.painter().galley(egui::pos2(row.right() - 10.0 - sc.size().x, row.center().y - sc.size().y / 2.0), sc, t.text_dim);
+                    let mut job = egui::text::LayoutJob::simple_singleline(e.shown.clone(), egui::FontId::proportional(13.0), t.text_strong);
+                    job.wrap = egui::text::TextWrapping::truncate_at_width((label_right - row.left() - 20.0).max(40.0));
+                    let label = ui.fonts_mut(|f| f.layout_job(job));
+                    ui.painter().galley(egui::pos2(row.left() + 10.0, row.center().y - label.size().y / 2.0), label, t.text_strong);
+                    if resp.clicked() {
+                        run = Some(e.id.clone());
+                    }
+                }
+                if ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && let Some(first) = matches.first()
+                {
+                    run = Some(first.id.clone());
+                }
+            });
     });
     if let Some(id) = run {
         app.ui.palette_open = false;
         if let Some(tool) = id.strip_prefix("tool:") {
             app.select_tool(tool);
+        } else if let Some(panel) = id.strip_prefix(PANEL) {
+            menus::invoke(app, "window.panel", json!({ "panel": panel }));
         } else {
             menus::invoke(app, &id, json!({}));
         }

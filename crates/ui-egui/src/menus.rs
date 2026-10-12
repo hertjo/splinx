@@ -190,6 +190,25 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("window.toolbarColumns", "Toolbar: Single/Double Column", "", "{}"),
     ("window.toolbarAdvanced", "Toolbar: Advanced / Basic", "", "{}"),
     ("window.taskBar", "Contextual Task Bar", "", "{}"),
+    (
+        "window.toolDock",
+        "Tool Dock",
+        "",
+        "{on?: bool} the tools float in a dock at the bottom of the canvas (true) or stand in the column at the left (false); toggles when omitted",
+    ),
+    ("window.iconColumn", "Panel Icons", "", "{on?: bool} show the column of panel icons beside the Inspector; toggles when omitted"),
+    (
+        "window.compactMenu",
+        "Compact Menu",
+        "",
+        "{on?: bool} without a native menu bar, put the menus behind one menu button in the top bar; toggles when omitted",
+    ),
+    (
+        "window.quietChrome",
+        "Quiet Status Bar",
+        "",
+        "{on?: bool} a slim, dim status bar with the tool hint, and document tabs only while several documents are open; toggles when omitted",
+    ),
     ("window.dock", "Panels", "Tab", "{} show/hide all panels"),
     ("window.panel", "Show Panel", "", "{panel: id} e.g. layers, swatches, stroke (case-insensitive; display labels like \"Layers\" work too)"),
     (
@@ -204,7 +223,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{brightness: system|light|dark} (system follows the light or dark appearance of the operating system; the older levels mediumDark and mediumLight read as dark and light)",
     ),
-    ("window.workspace", "Workspace", "", "{name} switch workspace (Essentials, Essentials Classic, Painting, …)"),
+    (
+        "window.workspace",
+        "Workspace",
+        "",
+        "{name} switch workspace (Studio, Classic, Essentials Classic, Painting, …; Essentials, the old name of Classic, works too)",
+    ),
     ("window.workspace.reset", "Reset Essentials", "", "{} reset the current workspace"),
     ("window.workspace.new", "New Workspace…", "", "{name?} save the current layout"),
     ("window.workspace.manage", "Manage Workspaces…", "", "{}"),
@@ -741,7 +765,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
 /// is accepted too, so `"Layers"` and `"Swatches"` work the way agents write them.
 fn normalize_panel(input: &str) -> Option<&'static str> {
     let name = input.trim();
-    if name.eq_ignore_ascii_case("properties") {
+    if name.eq_ignore_ascii_case("properties") || name.eq_ignore_ascii_case("inspector") {
         return Some("properties");
     }
     if name.eq_ignore_ascii_case("layers") {
@@ -969,6 +993,25 @@ pub fn run_ui_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Resul
         "window.toolbarColumns" => flag(&mut app.ui.toolbar_double),
         "window.toolbarAdvanced" => flag(&mut app.ui.toolbar_advanced),
         "window.taskBar" => flag(&mut app.ui.task_bar),
+        "window.toolDock" | "window.iconColumn" | "window.compactMenu" | "window.quietChrome" => {
+            let field = match id {
+                "window.toolDock" => &mut app.ui.tool_dock,
+                "window.iconColumn" => &mut app.ui.icon_column,
+                "window.compactMenu" => &mut app.ui.compact_menu,
+                _ => &mut app.ui.quiet_chrome,
+            };
+            match p.get("on") {
+                None | Some(Value::Null) => *field = !*field,
+                Some(Value::Bool(b)) => *field = *b,
+                Some(_) => return Some(Err("on must be true or false".into())),
+            }
+            let on = *field;
+            if id == "window.toolDock" && on {
+                app.ui.toolbar = true;
+            }
+            app.ui.flyout = None;
+            Ok(json!(on))
+        }
         "window.dock" => {
             let on = !(app.ui.dock && app.ui.toolbar);
             app.ui.dock = on;
@@ -1290,6 +1333,10 @@ pub fn checked(app: &JonzierApp, id: &str, p: &Value) -> Option<bool> {
         "window.toolbar" => app.ui.toolbar,
         "window.toolbarAdvanced" => app.ui.toolbar_advanced,
         "window.taskBar" => app.ui.task_bar,
+        "window.toolDock" => app.ui.tool_dock,
+        "window.iconColumn" => app.ui.icon_column,
+        "window.compactMenu" => app.ui.compact_menu,
+        "window.quietChrome" => app.ui.quiet_chrome,
         "window.panel" => {
             let panel = p.get("panel").and_then(Value::as_str).unwrap_or("");
             let canonical = normalize_panel(panel);
@@ -2272,6 +2319,10 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Contextual Task Bar", "window.taskBar"),
                 c("Tools", "window.toolbar"),
                 sub("Toolbars", vec![c("Advanced", "window.toolbarAdvanced"), c("Single / Double Column", "window.toolbarColumns")]),
+                c("Tool Dock", "window.toolDock"),
+                c("Panel Icons", "window.iconColumn"),
+                c("Compact Menu", "window.compactMenu"),
+                c("Quiet Status Bar", "window.quietChrome"),
                 Sep,
                 panel("Actions", "actions"),
                 panel("Align", "align"),
@@ -2298,7 +2349,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("Navigator", "navigator"),
                 panel("Pathfinder", "pathfinder"),
                 panel("Pattern Options", "patternOptions"),
-                panel("Properties", "properties"),
+                panel("Inspector", "properties"),
                 panel("Separations Preview", "separations"),
                 panel("Stroke", "stroke"),
                 todo("SVG Interactivity"),
@@ -2493,6 +2544,24 @@ pub fn menu_bar(app: &mut JonzierApp, ui: &mut egui::Ui) -> f32 {
         invoke(app, &id, p);
     }
     end
+}
+
+/// The compact menu (`window.compactMenu`): one menu button whose popup lists the menu bar's
+/// titles, each opening its menu to the side. Returns the button's response.
+pub fn compact_menu(app: &mut JonzierApp, ui: &mut egui::Ui) -> egui::Response {
+    let mut clicked: Option<(String, Value)> = None;
+    let resp = widgets::icon_button(ui, "menu", tl!("Menu"), false, 28.0);
+    let tree = menu_tree();
+    egui::Popup::menu(&resp).show(|ui| {
+        ui.set_min_width(200.0);
+        for (title, items) in &tree {
+            ui.menu_button(tl!(title), |ui| menu_body(app, ui, items, &mut clicked));
+        }
+    });
+    if let Some((id, p)) = clicked {
+        invoke(app, &id, p);
+    }
+    resp
 }
 
 /// Whether the pointer at `p` is really over the menu title `title`: inside it, and with no
@@ -3245,7 +3314,7 @@ mod tests {
         ] {
             assert!(shows_a_name(id, label), "{id} {label}");
         }
-        for (id, label) in [("object.group", "Group"), ("window.workspace", "Essentials"), ("effect.apply", "Drop Shadow")] {
+        for (id, label) in [("object.group", "Group"), ("window.workspace", "Classic"), ("effect.apply", "Drop Shadow")] {
             assert!(!shows_a_name(id, label), "{id} {label}");
         }
     }

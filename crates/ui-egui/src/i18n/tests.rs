@@ -328,7 +328,8 @@ const KEEPS_MENU_NAMES: [&str; 3] = ["cs", "ja", "pt-br"];
 const MENU_KEEP_AS_IS: &[&str] = &[
     "Jonziér",
     "OpenType",
-    "Essentials",
+    "Studio",
+    "Classic",
     "Essentials Classic",
     "Automation",
     "Layout",

@@ -1,6 +1,11 @@
-//! The Tools panel. Default: Illustrator 2026's categorized single-column toolbar (Select, Shapes,
-//! Draw, Modify, Type, Navigate, Color). Window → Toolbars → Advanced shows every tool group.
-//! Bottom: fill/stroke proxy, colour/gradient/none, drawing modes, screen mode, Edit Toolbar.
+//! The tools, in two layouts that share their slots, buttons and flyouts:
+//! - the tool column at the left (Classic): the categorized single-column toolbar (Select, Shapes,
+//!   Draw, Modify, Type, Navigate, Color), with the fill/stroke proxy, colour/gradient/none, drawing
+//!   modes, screen mode and Edit Toolbar under it;
+//! - the tool dock (Studio, `window.toolDock`): one row floating at the bottom centre of the
+//!   canvas, the categories apart, the fill/stroke proxy at its right end; flyouts open upwards.
+//!
+//! Window → Toolbars → Advanced shows every tool group.
 
 use egui::{Color32, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
 use jonzier_color::Paint;
@@ -154,11 +159,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                     ui.painter().rect_stroke(card, CornerRadius::same(6), grid, egui::StrokeKind::Inside);
                 }
                 if let Some((slot, rect)) = open_flyout {
-                    app.ui.flyout = Some(0);
-                    ui.data_mut(|d| {
-                        d.insert_temp(egui::Id::new("flyout-anchor"), rect);
-                        d.insert_temp(egui::Id::new("flyout-tools"), slot.iter().map(|s| s.to_string()).collect::<Vec<String>>());
-                    });
+                    open_slot_flyout(app, ui.ctx(), &slot, rect, false);
                 }
                 ui.add_space(8.0);
                 bottom_controls(app, ui, &t);
@@ -169,6 +170,99 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// Tool cell size in the toolbar grid.
 const CELL: egui::Vec2 = vec2(34.0, 32.0);
+
+/// Open the flyout of the tool slot `slot` next to its button at `anchor`: to the right of the
+/// column's buttons, or above the dock's (`up`).
+fn open_slot_flyout(app: &mut JonzierApp, ctx: &egui::Context, slot: &[&str], anchor: egui::Rect, up: bool) {
+    app.ui.flyout = Some(0);
+    ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::new("flyout-anchor"), anchor);
+        d.insert_temp(egui::Id::new("flyout-up"), up);
+        d.insert_temp(egui::Id::new("flyout-tools"), slot.iter().map(|s| s.to_string()).collect::<Vec<String>>());
+    });
+}
+
+/// The tool dock's button size.
+pub const DOCK_CELL: egui::Vec2 = vec2(34.0, 34.0);
+/// Padding inside the tool dock, and its distance from the canvas's bottom edge.
+const DOCK_PAD: f32 = 6.0;
+const DOCK_MARGIN: f32 = 14.0;
+
+/// The tool dock's id (its egui area).
+pub fn dock_id() -> egui::Id {
+    egui::Id::new("tool-dock")
+}
+
+/// The tool dock shows: the tools are on, in the dock layout, over a document's canvas.
+pub fn dock_visible(app: &JonzierApp) -> bool {
+    app.ui.toolbar && app.ui.tool_dock && app.ui.screen_mode < 3 && app.ui.home.is_none() && app.session.active().is_some()
+}
+
+/// How much of the canvas's bottom the tool dock takes (0 without it): floating bars keep above it.
+pub fn dock_reserve(app: &JonzierApp) -> f32 {
+    if dock_visible(app) { DOCK_CELL.y + 2.0 * DOCK_PAD + DOCK_MARGIN + 8.0 } else { 0.0 }
+}
+
+/// The tool dock: the slots in one row floating at the bottom centre of the canvas, a hairline
+/// between categories, Edit Toolbar and the fill/stroke proxy at the right end. The buttons are
+/// the column's ([`tool_cell`]): a click selects, Alt-click cycles, a double-click opens the tool's
+/// options, a long press or a right-click opens the slot's flyout (upwards).
+pub fn show_dock(app: &mut JonzierApp, ctx: &egui::Context) {
+    if !dock_visible(app) {
+        return;
+    }
+    let Some(canvas) = app.canvas_rect else { return };
+    let t = Tokens::get(ctx);
+    let all = slots(app);
+    let active = app.session.tool_id().to_string();
+    let held_id = egui::Id::new("toolbar-held");
+    if ctx.input(|inp| inp.pointer.any_pressed()) {
+        ctx.data_mut(|d| d.remove::<egui::Id>(held_id));
+    }
+    let held: Option<egui::Id> = ctx.data(|d| d.get_temp(held_id));
+    let mut open_flyout: Option<(Vec<&'static str>, egui::Rect)> = None;
+    let at = pos2(canvas.center().x, canvas.bottom() - DOCK_MARGIN);
+    egui::Area::new(dock_id()).order(egui::Order::Middle).pivot(egui::Align2::CENTER_BOTTOM).fixed_pos(at).show(ctx, |ui| {
+        egui::Frame::NONE
+            .fill(t.panel)
+            .stroke(Stroke::new(1.0, t.divider))
+            .corner_radius(CornerRadius::same(t.radius + DOCK_PAD as u8))
+            .inner_margin(egui::Margin::same(DOCK_PAD as i8))
+            .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 34 }) })
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                    let separator = |ui: &mut Ui| {
+                        let (r, _) = ui.allocate_exact_size(vec2(13.0, DOCK_CELL.y), Sense::hover());
+                        ui.painter()
+                            .line_segment([pos2(r.center().x, r.top() + 8.0), pos2(r.center().x, r.bottom() - 8.0)], Stroke::new(1.0, t.divider));
+                    };
+                    for (k, (cat, slot)) in all.iter().enumerate() {
+                        if k > 0 && cat.is_some() {
+                            separator(ui);
+                        }
+                        let (_, cell) = ui.allocate_space(DOCK_CELL);
+                        tool_cell(app, ui, cell, slot, &active, held, held_id, &mut open_flyout);
+                    }
+                    separator(ui);
+                    if widgets::icon_button(ui, "ellipsis", "Edit Toolbar", false, DOCK_CELL.y).clicked() {
+                        app.ui.dialog = Some(crate::state::Dialog::new("allTools", json!({})));
+                    }
+                    // The proxy's swap and default marks reach past its square: room around it.
+                    ui.add_space(8.0);
+                    ui.vertical(|ui| {
+                        ui.add_space(4.0);
+                        crate::panels::proxy(app, ui, DOCK_CELL.y - 8.0);
+                    });
+                    ui.add_space(8.0);
+                });
+            });
+    });
+    if let Some((slot, rect)) = open_flyout {
+        open_slot_flyout(app, ctx, &slot, rect, true);
+    }
+    flyout(app, ctx);
+}
 
 /// One cell of the toolbar grid: the slot's shown tool, its flyout mark, and its clicks (click
 /// selects, Alt-click cycles the slot, double-click opens options, long press or right-click opens
@@ -193,13 +287,23 @@ fn tool_cell(
     let resp = ui.interact(rect, ui.id().with(("tool-cell", *first)), Sense::click_and_drag());
     let well = rect.shrink(3.0);
     if is_active {
-        ui.painter().rect_filled(well, CornerRadius::same(4), t.tool_active);
-        ui.painter().rect_stroke(well, CornerRadius::same(4), Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        ui.painter().rect_filled(well, t.cr(), t.tool_active);
     } else if resp.hovered() {
-        ui.painter().rect_filled(well, CornerRadius::same(4), t.hover);
+        ui.painter().rect_filled(well, t.cr(), t.hover);
     }
     let ir = egui::Rect::from_center_size(rect.center(), vec2(17.0, 17.0));
-    icons::paint(ui, icons::tool_icon(shown.icon), ir, if is_active { t.text_strong } else { t.icon });
+    icons::paint(
+        ui,
+        icons::tool_icon(shown.icon),
+        ir,
+        if is_active && !t.dark {
+            t.accent_strong
+        } else if is_active {
+            t.text_strong
+        } else {
+            t.icon
+        },
+    );
     if slot.len() > 1 {
         let c = rect.right_bottom() + vec2(-5.0, -5.0);
         ui.painter().add(egui::Shape::convex_polygon(vec![c, c + vec2(-3.5, 0.0), c + vec2(0.0, -3.5)], t.text_dim, Stroke::NONE));
@@ -360,54 +464,61 @@ fn flyout(app: &mut JonzierApp, ctx: &egui::Context) {
     }
     let anchor: egui::Rect =
         ctx.data(|d| d.get_temp(egui::Id::new("flyout-anchor"))).unwrap_or(egui::Rect::from_min_size(pos2(40.0, 100.0), vec2(32.0, 32.0)));
+    let up: bool = ctx.data(|d| d.get_temp(egui::Id::new("flyout-up"))).unwrap_or(false);
     let t = Tokens::get(ctx);
     let mut chosen = None;
-    let resp = egui::Area::new(egui::Id::new("tool-flyout")).order(egui::Order::Foreground).fixed_pos(anchor.right_top() + vec2(8.0, -1.0)).show(
-        ctx,
-        |ui| {
-            egui::Frame::NONE
-                .fill(t.panel)
-                .stroke(Stroke::new(1.0, t.input_border))
-                .shadow(egui::epaint::Shadow { offset: [0, 3], blur: 10, spread: 0, color: Color32::from_black_alpha(90) })
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                    let w = 250.0;
-                    for id in &tools {
-                        let Some(tool) = tool_info(id) else { continue };
-                        let active = app.session.tool_id() == tool.id;
-                        let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-                        if resp.hovered() {
-                            ui.painter().rect_filled(r, 0.0, t.hover);
-                        }
-                        if active {
-                            ui.painter().rect_filled(egui::Rect::from_center_size(r.left_center() + vec2(12.0, 0.0), vec2(5.0, 5.0)), 0.0, t.text);
-                        }
-                        let ir = egui::Rect::from_min_size(r.min + vec2(24.0, 6.0), vec2(18.0, 18.0));
-                        icons::paint(ui, icons::tool_icon(tool.icon), ir, t.icon);
-                        let color = if active { t.flyout_active } else { t.text_strong };
+    // Right of a column button, or above a dock button.
+    let area = egui::Area::new(egui::Id::new("tool-flyout")).order(egui::Order::Foreground);
+    let area = if up {
+        area.pivot(egui::Align2::LEFT_BOTTOM).fixed_pos(anchor.left_top() + vec2(-4.0, -10.0))
+    } else {
+        area.fixed_pos(anchor.right_top() + vec2(8.0, -1.0))
+    };
+    let resp = area.show(ctx, |ui| {
+        egui::Frame::NONE
+            .fill(t.panel)
+            .stroke(Stroke::new(1.0, t.divider))
+            .corner_radius(t.cr())
+            .inner_margin(egui::Margin::symmetric(0, 4))
+            .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 40 }) })
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                let w = 250.0;
+                for id in &tools {
+                    let Some(tool) = tool_info(id) else { continue };
+                    let active = app.session.tool_id() == tool.id;
+                    let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
+                    if resp.hovered() {
+                        ui.painter().rect_filled(r.shrink2(vec2(4.0, 0.0)), CornerRadius::same(5), t.hover);
+                    }
+                    if active {
+                        ui.painter().circle_filled(r.left_center() + vec2(13.0, 0.0), 2.5, t.accent);
+                    }
+                    let ir = egui::Rect::from_min_size(r.min + vec2(24.0, 6.0), vec2(18.0, 18.0));
+                    icons::paint(ui, icons::tool_icon(tool.icon), ir, t.icon);
+                    let color = if active { t.flyout_active } else { t.text_strong };
+                    ui.painter().text(
+                        r.left_center() + vec2(52.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        tl!(tool.label),
+                        egui::FontId::proportional(13.0),
+                        color,
+                    );
+                    if let Some(sc) = crate::shortcut_editor::tool_shortcut(tool.id) {
                         ui.painter().text(
-                            r.left_center() + vec2(52.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
-                            tl!(tool.label),
+                            r.right_center() - vec2(18.0, 0.0),
+                            egui::Align2::RIGHT_CENTER,
+                            format!("({sc})"),
                             egui::FontId::proportional(13.0),
                             color,
                         );
-                        if let Some(sc) = crate::shortcut_editor::tool_shortcut(tool.id) {
-                            ui.painter().text(
-                                r.right_center() - vec2(18.0, 0.0),
-                                egui::Align2::RIGHT_CENTER,
-                                format!("({sc})"),
-                                egui::FontId::proportional(13.0),
-                                color,
-                            );
-                        }
-                        if resp.clicked() {
-                            chosen = Some(tool.id);
-                        }
                     }
-                });
-        },
-    );
+                    if resp.clicked() {
+                        chosen = Some(tool.id);
+                    }
+                }
+            });
+    });
     if let Some(id) = chosen {
         app.select_tool(id);
     } else if resp.response.clicked_elsewhere() && !ctx.input(|i| i.pointer.interact_pos().is_some_and(|p| anchor.contains(p))) {
@@ -533,6 +644,7 @@ pub(crate) mod tests {
     #[test]
     fn double_clicking_the_hand_zoom_and_transform_tools() {
         let mut app = JonzierApp::new(Session::new(), Default::default());
+        app.ui.tool_dock = false;
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.canvas_rect = Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(660.0, 460.0)));
         app.run("view.setZoom", json!({"zoom": 333, "center": [10, 10]})).unwrap();

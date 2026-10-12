@@ -147,6 +147,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/jz-measure.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
 | `assets/icons/jz-mesh.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
 | `assets/icons/jz-mirror-cut.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
+| `assets/icons/jz-moon.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 | Dark theme (the top bar's theme toggle) |
 | `assets/icons/jz-new-fill.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
 | `assets/icons/jz-new-item.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
 | `assets/icons/jz-new-stroke.svg` | Jonziér contributors | Original work, drawn for Jonziér | MIT OR Apache-2.0 |  |
