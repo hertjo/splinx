@@ -53,13 +53,13 @@ fn compressed_files_load() {
     assert_eq!(doc_json(&load(&packed).unwrap()), doc_json(&load(&plain).unwrap()));
     // Compressed files are compact even when pretty was asked for.
     assert!(!flate2_unpack(&packed).contains(&b'\n'));
-    // A legacy (v2, pre-rename) file compressed by hand opens too.
+    // An older (v2) file compressed by hand opens too.
     let text = String::from_utf8(plain.clone()).unwrap();
-    let legacy = text.replacen("\"format\":\"jonzier\",\"version\":3", "\"format\":\"jonzier\",\"version\":2", 1);
-    assert_ne!(legacy, text);
-    let legacy = gzip(legacy.as_bytes());
-    assert!(sniff(&legacy));
-    assert_eq!(doc_json(&load(&legacy).unwrap()), doc_json(&load(&plain).unwrap()));
+    let older = text.replacen("\"format\":\"jonzier\",\"version\":3", "\"format\":\"jonzier\",\"version\":2", 1);
+    assert_ne!(older, text);
+    let older = gzip(older.as_bytes());
+    assert!(sniff(&older));
+    assert_eq!(doc_json(&load(&older).unwrap()), doc_json(&load(&plain).unwrap()));
     // Other gzip data (an SVGZ) is not a native file.
     assert!(!sniff(&gzip(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
     assert!(load(&packed[..packed.len() / 2]).is_err(), "a truncated file is an error");
@@ -111,7 +111,7 @@ fn keys_from_newer_versions_round_trip() {
     check_native_roundtrip(&d).unwrap();
 }
 
-/// A document as the first version wrote it (format name `jonzier`, anchors as maps).
+/// A document as the first version wrote it (anchors as maps).
 const V1_FILE: &str = r#"{"format":"jonzier","version":1,"generator":"Jonzier 0.1.0","document":{"version":1,"title":"Old","artboards":[{"id":1,"name":"Artboard 1","rect":{"x0":0.0,"y0":0.0,"x1":100.0,"y1":80.0}}],
 "layers":[{"id":1,"name":"Layer 1","visible":true,"locked":false,"opacity":1.0,"kind":{"type":"layer","children":[
 {"id":2,"visible":true,"locked":false,"opacity":1.0,"kind":{"type":"path","path":{"subpaths":[{"anchors":[
@@ -139,7 +139,7 @@ fn saves_down_to_older_versions() {
     for version in [1, 2] {
         let bytes = save_with(&d, &opts(version, false)).unwrap();
         let v = json_of(&bytes);
-        assert_eq!((v["format"].as_str(), v["version"].as_u64()), (Some("jonzier"), Some(version as u64)), "older apps know the old name");
+        assert_eq!((v["format"].as_str(), v["version"].as_u64()), (Some("jonzier"), Some(version as u64)));
         // Profiles where those versions keep them.
         assert_eq!(v["document"]["unknown"]["colorProfiles"], json!({"rgb": null, "cmyk": "Coated"}));
         assert!(v["document"].get("color_profiles").is_none());

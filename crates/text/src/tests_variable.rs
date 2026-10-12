@@ -115,7 +115,7 @@ fn an_embedded_instance_is_a_static_font_of_that_instance() {
 
 #[test]
 fn installed_variable_fonts_list_their_instances_before_loading() {
-    let dir = std::env::temp_dir().join(format!("vc-varfonts-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-varfonts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("Varitest[wght].ttf"), font()).unwrap();

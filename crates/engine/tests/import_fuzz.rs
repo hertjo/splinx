@@ -1,6 +1,6 @@
 //! Untrusted files never crash the app: garbage, truncated, mutated and hostile SVG, PDF and DXF input,
-//! mutated raster images placed with File → Place, and swatch (`.vcswatches`, `.gpl`), graphic style (`.vcstyles`) and flattener preset
-//! (`.vcflattener`) libraries, and native files (compressed, damaged, saved for older versions),
+//! mutated raster images placed with File → Place, and swatch (`.jzswatches`, `.gpl`), graphic style (`.jzstyles`) and flattener preset
+//! (`.jzflattener`) libraries, and native files (compressed, damaged, saved for older versions),
 //! must load as an error or as a document that then renders and exports, without a panic; nor may
 //! bitmaps, PDF and text pasted from other apps, nor EMF and WMF pictures (damaged files, records
 //! of every kind with random contents) opened, placed or pasted, nor EPS and PostScript files
@@ -145,7 +145,7 @@ fn arb_svg_attr() -> impl Strategy<Value = String> {
         "type",
         "preserveAspectRatio",
         "overflow",
-        "data-vc-blend",
+        "data-jz-blend",
     ]);
     let value = prop_oneof![
         arb_num(),
@@ -568,7 +568,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn library_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "GIMP Palette\n","{\"format\": \"vcswatches\", ", "{\"format\": \"vcstyles\", ", "{\"format\": \"vcflattener\", "])) {
+    fn library_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "GIMP Palette\n","{\"format\": \"jzswatches\", ", "{\"format\": \"jzstyles\", ", "{\"format\": \"jzflattener\", "])) {
         let data = format!("{head}{s}");
         swatches("swatch library garbage", &data)?;
         styles("style library garbage", &data)?;
@@ -577,7 +577,7 @@ proptest! {
 
     #[test]
     fn mutated_swatch_libraries_never_panic(cut in 0usize..20_000, edits in prop::collection::vec(arb_edit(), 0..10), gpl in any::<bool>()) {
-        let text = saved("swatch.library.save", json!({"format": if gpl { "gpl" } else { "vcswatches" }}));
+        let text = saved("swatch.library.save", json!({"format": if gpl { "gpl" } else { "jzswatches" }}));
         swatches("mutated swatch library", &mutate_text(&text, cut, &edits))?;
     }
 
@@ -710,7 +710,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn pdf_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcpdfpresets\", ", "{\"format\": \"vcpdfpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
+    fn pdf_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"jzpdfpresets\", ", "{\"format\": \"jzpdfpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
         pdf_presets("pdf presets garbage", &format!("{head}{s}"))?;
     }
 
@@ -1196,7 +1196,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn print_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcprintpresets\", ", "{\"format\": \"vcprintpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
+    fn print_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"jzprintpresets\", ", "{\"format\": \"jzprintpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
         print_presets("print presets garbage", &format!("{head}{s}"))?;
     }
 
@@ -1227,7 +1227,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn perspective_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcperspective\", ", "{\"format\": \"vcperspective\", \"presets\": [{\"name\": \"x\", \"kind\": 3, \"scale\": "])) {
+    fn perspective_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"jzperspective\", ", "{\"format\": \"jzperspective\", \"presets\": [{\"name\": \"x\", \"kind\": 3, \"scale\": "])) {
         perspective_presets("perspective presets garbage", &format!("{head}{s}"))?;
     }
 

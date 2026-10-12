@@ -69,12 +69,6 @@ fn prefs_path() -> Option<std::path::PathBuf> {
     prefs_path_for("Jonzier", "jonzier")
 }
 
-/// The same place for the app Jonziér was forked from (Jonzier): read once if there are no
-/// Jonziér preferences yet, so settings carry over.
-fn legacy_prefs_path() -> Option<std::path::PathBuf> {
-    prefs_path_for("Jonzier", "jonzier")
-}
-
 fn prefs_path_for(name: &str, lower: &str) -> Option<std::path::PathBuf> {
     let base = if cfg!(target_os = "macos") {
         std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support").join(name))
@@ -99,7 +93,7 @@ fn read_prefs() -> Option<jonzier_ui_egui::UiState> {
     if !prefs_enabled() {
         return None;
     }
-    let bytes = prefs_path().and_then(|p| std::fs::read(p).ok()).or_else(|| legacy_prefs_path().and_then(|p| std::fs::read(p).ok()))?;
+    let bytes = prefs_path().and_then(|p| std::fs::read(p).ok())?;
     serde_json::from_slice(&bytes).ok()
 }
 

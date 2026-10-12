@@ -234,9 +234,9 @@ fn spot_colours_are_separations_and_overprints_are_kept_or_dropped() {
     let ps = text(&export(&d, &opts(&d), None, None).unwrap());
     assert_eq!(dsc(&ps, "DocumentCustomColors").as_deref(), Some("(Gold Ink)"));
     assert_eq!(dsc(&ps, "CMYKCustomColor").as_deref(), Some("0 0.2 0.8 0.1 (Gold Ink)"));
-    assert!(ps.contains("/VCsp0 [/Separation (Gold Ink) cvn /DeviceCMYK {dup 0 mul exch dup 0.2 mul exch dup 0.8 mul exch 0.1 mul}] def"), "{ps}");
+    assert!(ps.contains("/JZsp0 [/Separation (Gold Ink) cvn /DeviceCMYK {dup 0 mul exch dup 0.2 mul exch dup 0.8 mul exch 0.1 mul}] def"), "{ps}");
     let page = checked_page(&ps);
-    assert!(page.contains("true op\nVCsp0 setcolorspace 0.5 setcolor\n") && page.contains("false op"), "{page}");
+    assert!(page.contains("true op\nJZsp0 setcolorspace 0.5 setcolor\n") && page.contains("false op"), "{page}");
     assert!(!page_of(&d, &EpsOptions { overprint: Overprint::Discard, ..opts(&d) }).contains("true op"));
 }
 
@@ -295,7 +295,7 @@ fn images_are_flate_with_masked_pixels_at_level_3_and_run_length_at_level_2() {
         ),
         "{ps}"
     );
-    assert!(ps.contains("/DataSource VCsrc /FlateDecode filter >> image\nVCsrc flushfile } exec\n"), "{ps}");
+    assert!(ps.contains("/DataSource JZsrc /FlateDecode filter >> image\nJZsrc flushfile } exec\n"), "{ps}");
     assert!(l3.warnings.is_empty(), "{:?}", l3.warnings);
     let pixels = ps::inflate(&image_data(&ps), 1 << 20).unwrap();
     let (g, key) = ([0, 200, 0], [255, 0, 255]);

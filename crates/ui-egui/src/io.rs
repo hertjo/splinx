@@ -12,7 +12,7 @@ use crate::state::Dialog;
 use crate::{FilePick, JonzierApp, Services, dialogs};
 
 /// Template extensions New from Template's open dialog lists first.
-const TEMPLATE_EXTS: &[&str] = &["jztemplate", "ait", "jonzier", "jonzier"];
+const TEMPLATE_EXTS: &[&str] = &["jztemplate", "ait", "jonzier"];
 
 /// Open bytes of any readable format as a new document (templates open untitled); swatch and
 /// graphic style library files open in the library panel and flattener, PDF, print and perspective

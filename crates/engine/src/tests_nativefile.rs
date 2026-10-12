@@ -16,7 +16,7 @@ fn session() -> Session {
 }
 
 fn tmp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("vc-native-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("jz-native-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -54,7 +54,7 @@ fn compressed_saves_open_by_their_content() {
     let plain = saved(&mut s, json!({}));
     assert!(!is_compressed(&plain) && packed.len() < plain.len());
     // Recognised by its content, whatever the name says.
-    for name in ["a.jonzier", "a.jonzier", "a.svgz", "a.bin"] {
+    for name in ["a.jonzier", "a.svgz", "a.bin"] {
         let r = open(&mut s, name, &packed);
         assert_eq!(r["format"], "jonzier", "{name}");
         assert_eq!(s.doc().unwrap().doc.node_count(), 2);
