@@ -17,7 +17,6 @@ import os
 import shutil
 import socket
 import subprocess
-import sys
 import traceback
 from pathlib import Path
 
@@ -90,7 +89,7 @@ class Session:
 
     def __init__(self, cli: str | None = None, max_batch_bytes: int = 3_000_000):
         self._proc = subprocess.Popen(
-            [cli or find_cli(), "serve", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr
+            [cli or find_cli(), "serve", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE  # stderr: inherited (works when sys.stderr is replaced, e.g. Jupyter, pytest)
         )
         self._r, self._w = self._proc.stdout, self._proc.stdin
         self._sock = None
