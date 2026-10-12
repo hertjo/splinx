@@ -24,13 +24,16 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
 
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   jz.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
-  jz.texw(s, size) → width          jonzier.tex.set_preamble(r"\documentclass…\begin{document}")
+  jz.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
+  jz.texw(s, size) → width   jz.texbox(s, size) → {w, h, ascent, descent}   measure, then place
+  jz.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
+  jonzier.tex.set_preamble(r"\documentclass…\begin{document}")
 
 PLOTS  P = jz.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
-  jz.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11)
+  jz.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
   jz.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      jz.SEQ, jz.DIV: default colour maps
   jz.INK, jz.MUTED, jz.HAIR: default text, tick and grid colours
 
@@ -47,7 +50,7 @@ ENGINE
 
 GOTCHAS
   P.heat(arr): arr[0] is the BOTTOM row (y up); don't flip it yourself.
-  legend() stacks items DOWNWARD by gap; gap=0 puts them all on one spot (jz.check reports it).
+  legend() stacks items DOWNWARD by gap (row=True: left to right, measured); gap=0 stacks them on one spot.
   tex() places the baseline at y, not the top; texw() measures before placing.
   A failing call raises JonzierError naming the command and your script line; LaTeX errors raise LatexError.
   workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.

@@ -36,7 +36,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row",
 ]
 
 OUT = "figs"
@@ -413,13 +413,29 @@ def rect(x, y, w, h, radius=0, **look) -> Pending:
     return session().queue("shape.rectangle", x=x, y=y, width=w, height=h, radius=radius, appearance=_look(**look))
 
 
-def tex(s, x, y, size, color=INK, anchor="left", bg=None) -> float:
-    """LaTeX with its baseline at y; returns the width. ``bg``: a backing rectangle in that colour."""
+def texbox(s, size) -> dict:
+    """The box ``tex(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: top to
+    baseline). Measure first, then place."""
     t = render(s, 10.0)
+    sc = size / 10.0
+    return {"w": t["width"] * sc, "h": t["height"] * sc, "ascent": t["baseline"] * sc, "descent": (t["height"] - t["baseline"]) * sc}
+
+
+def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None) -> float:
+    """LaTeX at (x, y); returns the width.
+
+    ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
+    the label at y. ``maxw``: shrink the label to fit this width, down to ``min_size`` (default 60 % of ``size``).
+    ``bg``: a backing rectangle in that colour.
+    """
+    t = render(s, 10.0)
+    if maxw and t["width"] * size / 10.0 > maxw:
+        size = max(min_size if min_size is not None else 0.6 * size, maxw / t["width"] * 10.0)
     sc = size / 10.0
     w = t["width"] * sc
     tx = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
-    top = y - t["baseline"] * sc
+    h = t["height"] * sc
+    top = {"baseline": y - t["baseline"] * sc, "top": y, "middle": y - h / 2, "bottom": y - h}[valign]
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
     d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
@@ -432,6 +448,13 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None) -> float:
 def texw(s, size) -> float:
     """The width of ``tex(s, …, size)`` in points."""
     return render(s, 10.0)["width"] * size / 10.0
+
+
+def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
+    """Labels left to right from x, ``gap`` pt apart, measured so they never touch; returns the x after the last."""
+    for lab in labels:
+        x += tex(lab, x, y, size, color, **kw) + gap
+    return x - gap if labels else x
 
 
 def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None):
@@ -600,15 +623,27 @@ class Plot:
         return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
 
 
-def legend(items, x, y, size=6.5, gap=11):
-    """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``, drawn downwards."""
-    for i, (lab, col, kind) in enumerate(items):
-        yy = y + i * gap
+def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
+    """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
+
+    Drawn downwards ``gap`` pt apart, or with ``row=True`` left to right, each item placed after the measured
+    width of the previous label plus ``gap_x``. Returns the legend's (width, height) in pt.
+    """
+    xx, yy, width = x, y, 0.0
+    for lab, col, kind in items:
         if kind in ("line", "dash", "step"):
-            poly([[x, yy - 2.2], [x + 13, yy - 2.2]], stroke=col, width=1.2 if kind != "dash" else 0.9,
+            poly([[xx, yy - 2.2], [xx + 13, yy - 2.2]], stroke=col, width=1.2 if kind != "dash" else 0.9,
                  dash=[2.5, 2] if kind == "dash" else None, fill=None)
         elif kind == "dot":
-            dots([[x + 6.5, yy - 2.2]], 1.8, col)
+            dots([[xx + 6.5, yy - 2.2]], 1.8, col)
         elif kind == "box":
-            rect(x + 2, yy - 6, 9, 7.5, fill=col, stroke=None)
-        tex(lab, x + 17, yy, size, INK)
+            rect(xx + 2, yy - 6, 9, 7.5, fill=col, stroke=None)
+        w = 17 + tex(lab, xx + 17, yy, size, INK)
+        if row:
+            xx += w + gap_x
+            width = xx - gap_x - x
+        else:
+            yy += gap
+            width = max(width, w)
+    height = size * 1.2 if row else gap * max(len(items) - 1, 0) + size * 1.2
+    return width, height
