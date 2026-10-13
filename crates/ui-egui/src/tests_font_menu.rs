@@ -1,11 +1,11 @@
 //! The font menu's samples, ↑/↓ highlight with live preview, and applying or undoing the preview.
 
-use jonzier_doc::NodeKind;
-use jonzier_engine::Session;
-use jonzier_text::FontDb;
 use serde_json::json;
+use splinx_doc::NodeKind;
+use splinx_engine::Session;
+use splinx_text::FontDb;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::font_menu::{FontPick, MenuLook, font_menu};
 
 fn key(k: egui::Key) -> Vec<egui::Event> {
@@ -92,15 +92,15 @@ fn samples_show_the_text_in_the_family_or_a_generic_sample() {
 #[test]
 fn preview_changes_the_text_live_and_only_a_choice_is_a_step() {
     let ctx = egui::Context::default();
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     let id = app.session.execute("text.create", &json!({"x": 20, "y": 50, "text": "Gagaku", "font": "Inter"})).unwrap()["id"].as_u64().unwrap();
     app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
-    let font = |app: &JonzierApp| match &app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().kind {
+    let font = |app: &SplinxApp| match &app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().kind {
         NodeKind::Text(t) => t.first_style().font_family,
         _ => String::new(),
     };
-    let steps = |app: &JonzierApp| app.session.active().unwrap().history.undo.len();
+    let steps = |app: &SplinxApp| app.session.active().unwrap().history.undo.len();
     assert_eq!(crate::font_menu::sample_text(&app).as_deref(), Some("Gagaku"));
     let before = steps(&app);
     crate::font_menu::apply(&mut app, &ctx, FontPick::Preview("Source Serif 4".into(), None));
@@ -118,7 +118,7 @@ fn preview_changes_the_text_live_and_only_a_choice_is_a_step() {
 
 #[test]
 fn bundled_families_are_classified() {
-    use jonzier_text::FontClass;
+    use splinx_text::FontClass;
     let db = FontDb::global();
     let class = |f: &str| db.family_traits(f).class;
     assert_eq!(class("JetBrains Mono"), FontClass::Monospaced);
@@ -163,7 +163,7 @@ fn right_arrow_lists_a_familys_styles_and_they_preview() {
 
 #[test]
 fn stars_mark_favourites_and_the_preferences_size_the_rows() {
-    let mut app = JonzierApp::new(Session::new(), crate::Services::default());
+    let mut app = SplinxApp::new(Session::new(), crate::Services::default());
     let ctx = egui::Context::default();
     crate::font_menu::apply(&mut app, &ctx, FontPick::Favorite("Inter".into()));
     crate::font_menu::apply(&mut app, &ctx, FontPick::Favorite("Source Serif 4".into()));

@@ -29,10 +29,10 @@ mod tests_fontnames;
 
 use std::sync::Arc;
 
-use jonzier_color::Paint;
-use jonzier_color::swatch::Swatch;
-use jonzier_doc::{ColorMode, Document, ImageBlob, ImageObject, LayerColor, Node, NodeKind};
-use jonzier_geom::{Affine, Rect};
+use splinx_color::Paint;
+use splinx_color::swatch::Swatch;
+use splinx_doc::{ColorMode, Document, ImageBlob, ImageObject, LayerColor, Node, NodeKind};
+use splinx_geom::{Affine, Rect};
 
 use graphics::{GState, Out};
 use interp::Interp;
@@ -114,7 +114,7 @@ impl Dsc {
 /// What went wrong, for the user.
 fn reason(e: &PsError) -> String {
     match e {
-        PsError::Ps("undefined", at) => format!("it uses `{at}`, which Jonziér's PostScript reader doesn't know"),
+        PsError::Ps("undefined", at) => format!("it uses `{at}`, which Splinx's PostScript reader doesn't know"),
         PsError::Ps(name, at) if at.is_empty() => format!("a PostScript error ({name})"),
         PsError::Ps(name, at) => format!("a PostScript error ({name} in `{at}`)"),
         PsError::Limit(what) => what.to_string(),
@@ -145,7 +145,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, String> {
     let drew = !out.drawn.is_empty();
     let why = match (&result, drew) {
         (Ok(()), true) => return Ok(finish(out)),
-        (Ok(()), false) => "it draws nothing Jonziér's PostScript reader can show".to_string(),
+        (Ok(()), false) => "it draws nothing Splinx's PostScript reader can show".to_string(),
         (Err(e), _) => reason(e),
     };
     if let Some(doc) = tiff.and_then(|t| preview(t, frame)) {
@@ -169,14 +169,14 @@ pub fn import(bytes: &[u8]) -> Result<Imported, String> {
 /// spot swatches, in CMYK when most process colours were.
 fn finish(mut out: Out) -> Imported {
     let drawn = std::mem::take(&mut out.drawn);
-    let mut children = jonzier_doc::clipnest::nest(&mut out.doc, drawn);
+    let mut children = splinx_doc::clipnest::nest(&mut out.doc, drawn);
     if !out.shadings.is_empty() {
         graphics::collapse(&mut children, &out.shadings);
     }
     let mut doc = out.doc;
     if out.cmyk > out.rgb {
         doc.color_mode = ColorMode::Cmyk;
-        (doc.swatches, doc.swatch_groups) = jonzier_color::default_swatches(ColorMode::Cmyk.model());
+        (doc.swatches, doc.swatch_groups) = splinx_color::default_swatches(ColorMode::Cmyk.model());
     }
     for (name, color) in out.spots {
         if doc.swatch(&name).is_none() {

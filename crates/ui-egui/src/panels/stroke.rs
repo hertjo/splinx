@@ -2,15 +2,15 @@
 //! with three dash/gap pairs, arrowheads with rendered previews, arrow scale, width profiles.
 
 use egui::{Color32, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, ArrowAlign, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, WidthProfile};
-use jonzier_engine::inspect::StrokeMixed;
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, ArrowAlign, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, WidthProfile};
+use splinx_engine::inspect::StrokeMixed;
 
 use super::{character, current_stroke, pstate, set_pstate, stroke_mixed};
 use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
-use crate::{JonzierApp, icons};
+use crate::{SplinxApp, icons};
 
 pub const WEIGHT_PRESETS: [f64; 22] =
     [0.25, 0.5, 0.75, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0];
@@ -71,7 +71,7 @@ fn arrow_label(a: Option<Arrowhead>) -> &'static str {
 
 /// Apply Stroke panel options (`stroke.set` params): while the Type tool edits text, to the
 /// selected characters' stroke.
-fn set(app: &mut JonzierApp, p: Value) {
+fn set(app: &mut SplinxApp, p: Value) {
     if character::text_editing(app).is_some() {
         character::range_style(app, json!({ "strokeOptions": p }));
     } else {
@@ -81,12 +81,12 @@ fn set(app: &mut JonzierApp, p: Value) {
 
 /// The weight the Stroke panel, Control bar and Properties panel show: blank where the selected
 /// objects differ, the default for new art without a stroke.
-pub(crate) fn shown_weight(app: &JonzierApp, st: Option<&StrokeLayer>, mixed: &StrokeMixed) -> Option<f64> {
+pub(crate) fn shown_weight(app: &SplinxApp, st: Option<&StrokeLayer>, mixed: &StrokeMixed) -> Option<f64> {
     (!mixed.weight).then(|| st.map_or(app.session.paint.stroke_width, |s| s.width))
 }
 
 /// The weight spinner (Stroke panel, Control bar): Units > Stroke, presets, blank when mixed.
-pub(crate) fn weight_field(app: &mut JonzierApp, ui: &mut Ui, id: &str, weight: Option<f64>, width: f32) {
+pub(crate) fn weight_field(app: &mut SplinxApp, ui: &mut Ui, id: &str, weight: Option<f64>, width: f32) {
     if let Some(w) = widgets::spin_field(ui, id, weight, app.session.stroke_unit(), width, 1.0, 0.0, &WEIGHT_PRESETS) {
         set(app, json!({"weight": w}));
     }
@@ -94,14 +94,14 @@ pub(crate) fn weight_field(app: &mut JonzierApp, ui: &mut Ui, id: &str, weight: 
 
 /// The Stroke panel in a popover anchored to `resp` (the Control bar's and the Properties
 /// panel's Stroke links), which a click on it toggles.
-pub(crate) fn popover(app: &mut JonzierApp, resp: &egui::Response) {
+pub(crate) fn popover(app: &mut SplinxApp, resp: &egui::Response) {
     egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_width(260.0);
         show(app, ui);
     });
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let st = current_stroke(app);
     let mixed = stroke_mixed(app, ui.ctx());
@@ -293,11 +293,11 @@ pub(super) fn arrow_doc(a: Option<Arrowhead>, start: bool, w: f64, h: f64) -> Op
     } else {
         st.end_arrow = a
     }
-    let mut bp = jonzier_geom::BezPath::new();
+    let mut bp = splinx_geom::BezPath::new();
     bp.move_to((3.0, h / 2.0));
     bp.line_to((w - 3.0, h / 2.0));
     let (id, l) = (doc.alloc_id(), doc.layers[0].id);
-    doc.insert(Some(l), 0, Node::path(id, jonzier_geom::PathData::from_bezpath(&bp), ap)).ok()?;
+    doc.insert(Some(l), 0, Node::path(id, splinx_geom::PathData::from_bezpath(&bp), ap)).ok()?;
     Some(doc)
 }
 
@@ -377,7 +377,7 @@ pub fn paint_profile(ui: &Ui, r: Rect, points: Option<&[(f64, f64, f64)]>, color
 /// The Profile dropdown (Stroke panel, Control bar): the stroke's own silhouette on the button
 /// (a custom profile too), the built-in profiles and then the saved ones in the list. Returns the
 /// id or name picked.
-pub(crate) fn profile_dropdown(app: &JonzierApp, ui: &mut Ui, cur: Option<&WidthProfile>) -> Option<String> {
+pub(crate) fn profile_dropdown(app: &SplinxApp, ui: &mut Ui, cur: Option<&WidthProfile>) -> Option<String> {
     let t = Tokens::get(ui.ctx());
     let (r, resp) = ui.allocate_exact_size(vec2(100.0, 24.0), Sense::click());
     ui.painter().rect_filled(r, 2, t.input);
@@ -420,7 +420,7 @@ pub(crate) fn profile_dropdown(app: &JonzierApp, ui: &mut Ui, cur: Option<&Width
     out
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let hidden: bool = pstate(ui.ctx(), "stroke-hide-options");
     if menu_item(ui, if hidden { tl!("Show Options") } else { tl!("Hide Options") }, true, false) {
         set_pstate(ui.ctx(), "stroke-hide-options", !hidden);
@@ -470,7 +470,7 @@ mod tests {
 
     #[test]
     fn arrow_align_buttons_need_a_head() {
-        let mut st = StrokeLayer::new(jonzier_color::Paint::None, 1.0);
+        let mut st = StrokeLayer::new(splinx_color::Paint::None, 1.0);
         assert_eq!(arrow_align_state(None), (ArrowAlign::Extend, false));
         assert_eq!(arrow_align_state(Some(&st)), (ArrowAlign::Extend, false));
         st.start_arrow = Some(Arrowhead::Bar);
@@ -482,7 +482,7 @@ mod tests {
     }
 
     /// Run the panel and its ≡ menu for one headless frame.
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             show(app, ui);
@@ -493,9 +493,9 @@ mod tests {
 
     #[test]
     fn panel_draws_for_lines_with_and_without_heads() {
-        use jonzier_engine::Session;
-        let mut app = JonzierApp::new(Session::new(), Default::default());
-        let r = |app: &mut JonzierApp, id: &str, p: Value| app.session.execute(id, &p).unwrap();
+        use splinx_engine::Session;
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        let r = |app: &mut SplinxApp, id: &str, p: Value| app.session.execute(id, &p).unwrap();
         r(&mut app, "file.new", json!({"width": 100, "height": 100}));
         frame(&mut app);
         r(&mut app, "shape.line", json!({"x1": 10, "y1": 50, "x2": 90, "y2": 50}));
@@ -511,10 +511,10 @@ mod tests {
 
     #[test]
     fn while_typing_the_panel_strokes_the_selected_characters() {
-        use jonzier_doc::NodeKind;
-        use jonzier_engine::{Session, ViewInfo};
-        use jonzier_tools::{PointerEvent, PointerKind};
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        use splinx_doc::NodeKind;
+        use splinx_engine::{Session, ViewInfo};
+        use splinx_tools::{PointerEvent, PointerKind};
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let v = ViewInfo::default();
         app.session.select_tool("type", v).unwrap();

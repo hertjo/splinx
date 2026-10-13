@@ -4,10 +4,10 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Point, Rect, Vec2, shapes};
-use jonzier_svg::{ExportOptions, export, import};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Point, Rect, Vec2, shapes};
+use splinx_svg::{ExportOptions, export, import};
 
 fn doc(geom: GradientGeom) -> Document {
     let mut gp = GradientPaint::new(Gradient { kind: GradientKind::Radial, ..Gradient::default() });

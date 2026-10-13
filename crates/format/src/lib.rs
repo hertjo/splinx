@@ -1,13 +1,13 @@
-//! The native `.jonzier` format.
+//! The native `.splinx` format.
 //!
-//! A `.jonzier` file is UTF-8 JSON, gzip-compressed when saved with Use Compression (told apart
+//! A `.splinx` file is UTF-8 JSON, gzip-compressed when saved with Use Compression (told apart
 //! by its magic bytes on open, whatever the version):
 //! ```json
-//! { "format": "jonzier", "version": 3, "generator": "Jonzier 0.1.0",
+//! { "format": "splinx", "version": 3, "generator": "Splinx 0.1.0",
 //!   "preview": { "mime": "image/png", "data": "<base64>" },
 //!   "profiles": { "<profile name>": { "mime": "application/vnd.iccprofile", "data": "<base64>" } },
 //!   "pdf": { "mime": "application/pdf", "data": "<base64>" },
-//!   "document": { …jonzier_doc::Document… },
+//!   "document": { …splinx_doc::Document… },
 //!   "images": { "<key>": { "mime": "image/png", "data": "<base64>" } } }
 //! ```
 //! It is lossless for everything in the document model; foreign data lives in `document.unknown`
@@ -36,8 +36,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read as _, Write as _};
 
-use jonzier_doc::{Document, ImageBlob};
 use serde::{Deserialize, Serialize};
+use splinx_doc::{Document, ImageBlob};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use atomic::{write_atomic, write_atomic_with};
@@ -50,13 +50,17 @@ pub const MIN_VERSION: u32 = 1;
 pub const COMPRESSED_SINCE: u32 = 3;
 /// Most pixels on the longer side of an embedded preview.
 pub const PREVIEW_MAX: u32 = 256;
-pub const EXTENSION: &str = "jonzier";
+pub const EXTENSION: &str = "splinx";
+/// Compatibility: the extension and `"format"` header the app wrote under its previous name. Files
+/// with it still open as native documents; nothing writes it. (The old names still read are
+/// listed in `docs/development.md` › Compatibility.)
+pub const LEGACY_EXTENSION: &str = "jonzier";
 /// Most bytes a compressed file may unpack to (a guard against decompression bombs).
 const MAX_UNPACKED: u64 = 512 << 20;
 
 /// Is `ext` (without the dot, any case) a native document extension?
 pub fn is_native_ext(ext: &str) -> bool {
-    ext.eq_ignore_ascii_case(EXTENSION)
+    ext.eq_ignore_ascii_case(EXTENSION) || ext.eq_ignore_ascii_case(LEGACY_EXTENSION)
 }
 
 /// Does the file name or path end in a native document extension?
@@ -66,13 +70,13 @@ pub fn is_native_name(name: &str) -> bool {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("not a Jonziér file: {0}")]
-    NotJonzier(String),
-    #[error("file version {0} is newer than this Jonziér supports ({VERSION})")]
+    #[error("not a Splinx file: {0}")]
+    NotSplinx(String),
+    #[error("file version {0} is newer than this Splinx supports ({VERSION})")]
     TooNew(u32),
     #[error("invalid image data for `{0}`")]
     BadImage(String),
-    #[error("can't save version {0}: Jonziér writes versions {MIN_VERSION} to {VERSION}")]
+    #[error("can't save version {0}: Splinx writes versions {MIN_VERSION} to {VERSION}")]
     BadVersion(u32),
     #[error("version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files")]
     CompressedTooOld(u32),
@@ -194,7 +198,7 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
             // Include Linked Files keeps the file's bytes whenever they are loaded.
             let preview_only = linked.contains(k) && (!o.include_linked || b.is_proxy());
             let image = match b.proxy.as_ref().filter(|_| preview_only) {
-                Some(p) => Image { mime: jonzier_doc::links::PROXY_MIME.into(), data: base64_encode(p), proxy: true },
+                Some(p) => Image { mime: splinx_doc::links::PROXY_MIME.into(), data: base64_encode(p), proxy: true },
                 None => Image { mime: b.mime.clone(), data: base64_encode(&b.bytes), proxy: false },
             };
             (k.as_str(), image)
@@ -208,7 +212,7 @@ pub fn save_with(doc: &Document, o: &SaveOptions) -> Result<Vec<u8>, FormatError
     let mut w = Envelope { out: Vec::with_capacity(size), pretty };
     w.field("format", &EXTENSION)?;
     w.field("version", &o.version)?;
-    w.field("generator", &format!("Jonziér {}", env!("CARGO_PKG_VERSION")))?;
+    w.field("generator", &format!("Splinx {}", env!("CARGO_PKG_VERSION")))?;
     if let Some(png) = &o.preview {
         w.field("preview", &blob("image/png", png))?;
     }
@@ -309,7 +313,7 @@ fn unpack(bytes: &[u8]) -> Result<Cow<'_, [u8]>, FormatError> {
     flate2::read::GzDecoder::new(bytes)
         .take(MAX_UNPACKED + 1)
         .read_to_end(&mut raw)
-        .map_err(|e| FormatError::NotJonzier(format!("damaged compressed data: {e}")))?;
+        .map_err(|e| FormatError::NotSplinx(format!("damaged compressed data: {e}")))?;
     if raw.len() as u64 > MAX_UNPACKED {
         return Err(FormatError::TooBig);
     }
@@ -351,9 +355,9 @@ pub fn load_info(bytes: &[u8]) -> Result<(Document, FileInfo), FormatError> {
 /// [`load`], with everything else the file carries.
 pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
     let text = unpack(bytes)?;
-    let f: File = serde_json::from_slice(&text).map_err(|e| FormatError::NotJonzier(e.to_string()))?;
-    if f.format != EXTENSION {
-        return Err(FormatError::NotJonzier(format!("format is `{}`", f.format)));
+    let f: File = serde_json::from_slice(&text).map_err(|e| FormatError::NotSplinx(e.to_string()))?;
+    if f.format != EXTENSION && f.format != LEGACY_EXTENSION {
+        return Err(FormatError::NotSplinx(format!("format is `{}`", f.format)));
     }
     if f.version > VERSION {
         return Err(FormatError::TooNew(f.version));
@@ -401,7 +405,7 @@ pub fn pdf_content(bytes: &[u8]) -> Option<Vec<u8>> {
     base64_decode(&head(bytes)?.pdf?.data)
 }
 
-/// Does this look like a `.jonzier` file (compressed or not)?
+/// Does this look like a `.splinx` file (compressed or not)?
 pub fn sniff(bytes: &[u8]) -> bool {
     const HEAD: usize = 256;
     let head: Cow<'_, [u8]> = if is_compressed(bytes) {
@@ -414,7 +418,7 @@ pub fn sniff(bytes: &[u8]) -> bool {
     };
     // The cut may split a character.
     let s = String::from_utf8_lossy(&head);
-    s.trim_start().starts_with('{') && s.contains("\"jonzier\"")
+    s.trim_start().starts_with('{') && [EXTENSION, LEGACY_EXTENSION].iter().any(|f| s.contains(&format!("\"{f}\"")))
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -465,13 +469,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_jonzier_files_open() {
+    fn only_splinx_files_open() {
         let d = Document::new(100.0, 50.0);
         let text = String::from_utf8(save(&d, false)).unwrap();
         assert!(sniff(text.as_bytes()));
         assert_eq!(load(text.as_bytes()).unwrap().artboards[0].rect, d.artboards[0].rect);
-        assert!(is_native_name("old/Poster.Jonzier") && is_native_name("new.jonzier") && !is_native_name("x.svg"));
+        assert!(is_native_name("old/Poster.Splinx") && is_native_name("new.splinx") && !is_native_name("x.svg"));
         assert!(load(br#"{"format":"other","version":1,"document":{}}"#).is_err());
+    }
+
+    #[test]
+    fn files_saved_under_the_previous_name_open() {
+        let d = Document::new(100.0, 50.0);
+        let text = String::from_utf8(save(&d, false)).unwrap();
+        let (new, old) = (format!("\"{EXTENSION}\""), format!("\"{LEGACY_EXTENSION}\""));
+        let old = text.replacen(&new, &old, 1);
+        assert!(!old.contains(&new), "{old}");
+        assert!(sniff(old.as_bytes()));
+        assert_eq!(load(old.as_bytes()).unwrap().artboards[0].rect, d.artboards[0].rect);
+        assert!(is_native_name(&format!("old/Poster.{LEGACY_EXTENSION}")) && is_native_name(&format!("P.{}", LEGACY_EXTENSION.to_uppercase())));
     }
 
     #[test]
@@ -485,8 +501,8 @@ mod tests {
         assert_eq!(load_info(v1.as_bytes()).unwrap().1, FileInfo { version: 1 });
         assert!(load_info(v1.as_bytes()).unwrap().1.is_old());
     }
-    use jonzier_doc::{Appearance, ImageObject, Node, NodeKind};
-    use jonzier_geom::{Affine, Rect, shapes};
+    use splinx_doc::{Appearance, ImageObject, Node, NodeKind};
+    use splinx_geom::{Affine, Rect, shapes};
 
     #[test]
     fn roundtrip() {

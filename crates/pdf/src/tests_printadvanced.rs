@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use hayro_syntax::Pdf;
-use jonzier_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, Intent};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Rect, shapes};
 use serde_json::{Value, json};
+use splinx_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, Intent};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Rect, shapes};
 
 use crate::*;
 

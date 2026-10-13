@@ -5,10 +5,10 @@
 
 use std::collections::HashSet;
 
-use jonzier_color::{Color, Gradient, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Rect, shapes};
-use jonzier_svg::{ExportOptions, ObjectIds, Styling, export, import};
+use splinx_color::{Color, Gradient, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Rect, shapes};
+use splinx_svg::{ExportOptions, ObjectIds, Styling, export, import};
 
 /// A document with a named rectangle, an unnamed gradient-filled one and a second layer.
 fn doc(title: &str, shift: f64) -> Document {

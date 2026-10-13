@@ -4,7 +4,7 @@
 //! starts with "Live Paint". Its first child is a hidden group named "Live Paint Sources" holding
 //! the original paths (the planar map's inputs, used by Release, Merge and re-computation); then
 //! come the faces (paths named "Face", fill only) and the edges (open paths named "Edge", stroke
-//! only). See `jonzier_tools::builder` for the shared helpers.
+//! only). See `splinx_tools::builder` for the shared helpers.
 //!
 //! **Image Trace** makes a group named "Image Trace" holding the source image (hidden, bottom)
 //! and the traced filled paths above it, mapped with the image's transform. Expand drops the
@@ -12,16 +12,16 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::appearance::{AppearanceItem, FillLayer, StrokeLayer};
-use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
-use jonzier_geom::{FillRule, Point, Rect, Shape as _};
-use jonzier_pathops as po;
-use jonzier_tools::builder::{
+use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::appearance::{AppearanceItem, FillLayer, StrokeLayer};
+use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
+use splinx_geom::{FillRule, Point, Rect, Shape as _};
+use splinx_pathops as po;
+use splinx_tools::builder::{
     self as b, EDGE_NAME, FACE_NAME, LIVE_PAINT_NAME, SOURCES_NAME, edge_near, face_at, is_live_paint, sample_polyline, shapes_for, sorted_roots,
 };
-use jonzier_trace as tr;
-use serde_json::{Value, json};
+use splinx_trace as tr;
 
 use super::edit::selected_roots;
 use super::paint::paint_from;
@@ -632,7 +632,7 @@ fn trace_make(s: &mut Session, p: &Value, expand: bool) -> Result<Value> {
     // Pixel space of the decoded raster → the image object's pixel space → document.
     let sx = img.width.max(1) as f64 / raster.width.max(1) as f64;
     let sy = img.height.max(1) as f64 / raster.height.max(1) as f64;
-    let xf = img.xf * jonzier_geom::Affine::scale_non_uniform(sx, sy);
+    let xf = img.xf * splinx_geom::Affine::scale_non_uniform(sx, sy);
     let (npaths, anchors, colors) = (res.paths.len(), res.anchor_count(), res.palette.len());
     let label = if expand { "Image Trace (Make and Expand)" } else { "Image Trace" };
     let id = s.edit(label, |d, sel| {

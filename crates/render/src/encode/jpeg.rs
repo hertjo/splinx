@@ -5,8 +5,8 @@
 
 use std::collections::HashMap;
 
-use jonzier_color::cms::{self, lab};
 use jpeg_encoder::{ColorType, Density, Encoder};
+use splinx_color::cms::{self, lab};
 
 use crate::Rendered;
 

@@ -4,12 +4,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_engine::Session;
-use jonzier_geom::{Rect, shapes};
 use serde_json::{Value, json};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_engine::Session;
+use splinx_geom::{Rect, shapes};
 
-use crate::{JonzierApp, Services, background, io};
+use crate::{Services, SplinxApp, background, io};
 
 type Files = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
 
@@ -29,7 +29,7 @@ impl Gate {
 }
 
 /// An app whose thread-safe writer records files once `gate` opens.
-fn app(gate: Gate) -> (JonzierApp, Files) {
+fn app(gate: Gate) -> (SplinxApp, Files) {
     let files = Files::default();
     let f = files.clone();
     let services = Services {
@@ -41,7 +41,7 @@ fn app(gate: Gate) -> (JonzierApp, Files) {
         })),
         ..Default::default()
     };
-    (JonzierApp::new(Session::new(), services), files)
+    (SplinxApp::new(Session::new(), services), files)
 }
 
 /// A document of `n` paths.
@@ -65,22 +65,22 @@ fn a_50k_path_save_returns_at_once_and_the_file_appears_later() {
     let gate = Gate::default();
     let (mut app, files) = app(gate.clone());
     app.session.add_document(paths(50_000), None);
-    let r = app.run("file.save", json!({"path": "/docs/big.jonzier"})).unwrap();
-    assert_eq!((r["background"].as_bool(), r["path"].as_str()), (Some(true), Some("/docs/big.jonzier")));
+    let r = app.run("file.save", json!({"path": "/docs/big.splinx"})).unwrap();
+    assert_eq!((r["background"].as_bool(), r["path"].as_str()), (Some(true), Some("/docs/big.splinx")));
     assert!(written(&files).is_empty(), "nothing written yet");
     assert_eq!(app.background.jobs.len(), 1);
-    assert!(app.ui.status.starts_with("Saving big.jonzier"));
+    assert!(app.ui.status.starts_with("Saving big.splinx"));
     // The document is saved once the file is written.
     assert!(app.session.doc().unwrap().is_dirty() && app.session.doc().unwrap().path.is_none());
     gate.open();
     background::wait_all(&mut app);
-    assert_eq!(written(&files), ["/docs/big.jonzier"]);
+    assert_eq!(written(&files), ["/docs/big.splinx"]);
     let st = app.session.doc().unwrap();
     assert!(!st.is_dirty());
-    assert_eq!(st.path.as_deref(), Some("/docs/big.jonzier"));
-    assert_eq!(app.ui.status, "Saved /docs/big.jonzier");
+    assert_eq!(st.path.as_deref(), Some("/docs/big.splinx"));
+    assert_eq!(app.ui.status, "Saved /docs/big.splinx");
     let bytes = files.lock().unwrap()[0].1.clone();
-    assert_eq!(jonzier_format::load(&bytes).unwrap().node_count(), 50_001);
+    assert_eq!(splinx_format::load(&bytes).unwrap().node_count(), 50_001);
 }
 
 #[test]
@@ -89,13 +89,13 @@ fn the_dirty_state_follows_the_snapshot() {
     let (mut app, files) = app(gate.clone());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
-    app.run("file.save", json!({"path": "/docs/a.jonzier"})).unwrap();
+    app.run("file.save", json!({"path": "/docs/a.splinx"})).unwrap();
     // Edited while the file is written: still modified afterwards.
     app.run("shape.rectangle", json!({"x": 20, "y": 0, "width": 10, "height": 10})).unwrap();
     gate.open();
     background::wait_all(&mut app);
     assert!(app.session.doc().unwrap().is_dirty(), "the edit came after the snapshot");
-    let saved = jonzier_format::load(&files.lock().unwrap()[0].1).unwrap();
+    let saved = splinx_format::load(&files.lock().unwrap()[0].1).unwrap();
     assert_eq!(saved.node_count(), 2, "the file holds the snapshot");
     // Undoing back to the snapshot is clean again.
     app.run("edit.undo", json!({})).unwrap();
@@ -116,7 +116,7 @@ fn exports_run_in_the_background_and_the_preference_turns_both_off() {
     // Preferences off: at once, through the ordinary writer (which this app refuses).
     app.session.execute("prefs.set", &json!({"values": {"backgroundSave": false, "backgroundExport": false}})).unwrap();
     assert!(io::export(&mut app, Some("svg"), Some("/out/b.svg".into()), &json!({})).is_err());
-    assert!(app.run("file.save", json!({"path": "/docs/x.jonzier"})).is_err());
+    assert!(app.run("file.save", json!({"path": "/docs/x.splinx"})).is_err());
     assert!(app.background.jobs.is_empty());
 }
 
@@ -125,7 +125,7 @@ fn quitting_waits_for_background_saves() {
     let gate = Gate::default();
     let (mut app, files) = app(gate.clone());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
-    app.run("file.save", json!({"path": "/docs/q.jonzier"})).unwrap();
+    app.run("file.save", json!({"path": "/docs/q.splinx"})).unwrap();
     let opener = gate.clone();
     let release = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -136,11 +136,11 @@ fn quitting_waits_for_background_saves() {
     release.join().unwrap();
     assert!(r.is_null(), "{r}");
     assert_eq!(app.ui.status, "quit");
-    assert_eq!(written(&files), ["/docs/q.jonzier"]);
+    assert_eq!(written(&files), ["/docs/q.splinx"]);
 }
 
 /// The status bar's texts in one headless frame.
-fn status_bar_texts(app: &mut JonzierApp) -> Vec<String> {
+fn status_bar_texts(app: &mut SplinxApp) -> Vec<String> {
     fn texts(s: &egui::Shape, out: &mut Vec<String>) {
         match s {
             egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
@@ -161,10 +161,10 @@ fn the_status_bar_shows_progress() {
     let gate = Gate::default();
     let (mut app, _) = app(gate.clone());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
-    app.run("file.save", json!({"path": "/docs/p.jonzier"})).unwrap();
+    app.run("file.save", json!({"path": "/docs/p.splinx"})).unwrap();
     io::export(&mut app, Some("svg"), Some("/out/p.svg".into()), &json!({})).unwrap();
     let busy = status_bar_texts(&mut app);
-    assert!(busy.iter().any(|t| t == "Saving p.jonzier… (+1)"), "{busy:?}");
+    assert!(busy.iter().any(|t| t == "Saving p.splinx… (+1)"), "{busy:?}");
     gate.open();
     background::wait_all(&mut app);
     let done = status_bar_texts(&mut app);
@@ -175,7 +175,7 @@ fn the_status_bar_shows_progress() {
 fn bad_options_fail_before_going_to_the_background() {
     let (mut app, files) = app(Gate::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
-    for bad in [json!({"path": "/docs/v.jonzier", "version": 9}), json!({"path": "/docs/v.jonzier", "version": 1, "compress": true})] {
+    for bad in [json!({"path": "/docs/v.splinx", "version": 9}), json!({"path": "/docs/v.splinx", "version": 1, "compress": true})] {
         assert!(app.run("file.save", bad.clone()).is_err(), "{bad}");
     }
     assert!(app.background.jobs.is_empty() && written(&files).is_empty());

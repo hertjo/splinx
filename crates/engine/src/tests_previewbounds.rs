@@ -1,10 +1,10 @@
 //! Use Preview Bounds: the Transform panel values, the bounding box, Align and Distribute measure
 //! visual bounds (strokes included) when it is on.
 
-use jonzier_doc::NodeId;
-use jonzier_geom::Rect;
-use jonzier_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_doc::NodeId;
+use splinx_geom::Rect;
+use splinx_tools::{PointerEvent, PointerKind};
 
 use super::*;
 

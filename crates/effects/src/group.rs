@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::{Appearance, AppearanceItem, Node, NodeId, NodeKind, StrokeLayer};
-use jonzier_geom::{FillRule, PathData, Rect};
-use jonzier_pathops::{self as po, PathfinderOp};
+use splinx_doc::{Appearance, AppearanceItem, Node, NodeId, NodeKind, StrokeLayer};
+use splinx_geom::{FillRule, PathData, Rect};
+use splinx_pathops::{self as po, PathfinderOp};
 
 /// Effect ids of the Pathfinder submenu with their operation, in Illustrator's menu order.
 pub const PATHFINDER_EFFECTS: [(&str, &str, PathfinderOp); 10] = [
@@ -182,7 +182,7 @@ pub fn member_shapes(n: &Node) -> Vec<(PathData, FillRule)> {
                 }
             }
             NodeKind::Group { .. } | NodeKind::Layer { .. } => members(n, out),
-            _ if jonzier_doc::live::is_live(n) => members(&crate::reshape::outlined_members(n), out),
+            _ if splinx_doc::live::is_live(n) => members(&crate::reshape::outlined_members(n), out),
             _ => {}
         }
     }
@@ -281,9 +281,9 @@ pub fn evaluate_container(n: &Node) -> Option<Node> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_color::{Color, Paint};
-    use jonzier_doc::{Effect, NodeId};
-    use jonzier_geom::{Rect, shapes};
+    use splinx_color::{Color, Paint};
+    use splinx_doc::{Effect, NodeId};
+    use splinx_geom::{Rect, shapes};
 
     fn sq(id: u64, x: f64, color: Color) -> Arc<Node> {
         Arc::new(Node::path(

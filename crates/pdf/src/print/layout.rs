@@ -6,11 +6,11 @@
 //! tiling, the whole printed area (the artboard grown by its bleed and marks) from its top-left
 //! corner, of which each page shows one tile.
 
-use jonzier_doc::marks::outset;
-use jonzier_doc::range::parse_range;
-use jonzier_doc::{Document, Node, NodeKind};
 use kurbo::{Affine, Rect};
 use serde::Serialize;
+use splinx_doc::marks::outset;
+use splinx_doc::range::parse_range;
+use splinx_doc::{Document, Node, NodeKind};
 
 use super::{Emulsion, Orientation, PrintArtboards, PrintScaling, PrintSettings};
 use crate::PdfError;

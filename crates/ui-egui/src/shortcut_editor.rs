@@ -15,12 +15,16 @@ use serde_json::{Value, json};
 
 use crate::state::{Dialog, UiState};
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, menus, widgets};
+use crate::{SplinxApp, menus, widgets};
 
-pub const PRESETS: &[&str] = &["Jonziér Defaults", "Classic Defaults"];
+pub const PRESETS: &[&str] = &["Splinx Defaults", "Classic Defaults"];
 pub const CUSTOM: &str = "Custom";
 /// Set names earlier versions saved: (old name, current name).
-pub const LEGACY_PRESETS: &[(&str, &str)] = &[("Illustrator Defaults", "Classic Defaults")]; // brand-ok: legacy preference value
+pub const LEGACY_PRESETS: &[(&str, &str)] = &[
+    ("Illustrator Defaults", "Classic Defaults"), // brand-ok: legacy preference value
+    // Compatibility: the default set under the app's previous name.
+    ("Jonziér Defaults", "Splinx Defaults"),
+];
 
 /// The current name of a shortcut set: names earlier versions saved map to today's.
 pub fn set_name(name: &str) -> &str {
@@ -93,7 +97,7 @@ fn global_override(key: &str) -> Option<&'static str> {
 
 /// Registry default shortcut of a command (engine or UI command).
 pub fn default_command_shortcut(id: &str) -> Option<&'static str> {
-    if let Some(c) = jonzier_engine::find_command(id) {
+    if let Some(c) = splinx_engine::find_command(id) {
         return c.shortcut;
     }
     menus::UI_COMMANDS.iter().find(|c| c.0 == id).map(|c| c.2).filter(|s| !s.is_empty())
@@ -115,7 +119,7 @@ pub const PANEL_SHORTCUTS: &[(&str, &str)] = &[
 /// Default shortcut of an entry key (`tool:<id>`, `panel:<id>` or a command id).
 pub fn default_of(key: &str) -> Option<&'static str> {
     if let Some(t) = key.strip_prefix("tool:") {
-        return jonzier_tools::tool_info(t).and_then(|t| t.shortcut);
+        return splinx_tools::tool_info(t).and_then(|t| t.shortcut);
     }
     if let Some(p) = key.strip_prefix("panel:") {
         return PANEL_SHORTCUTS.iter().find(|(id, _)| *id == p).map(|(_, sc)| *sc);
@@ -159,14 +163,14 @@ pub fn panel_shortcut(panel: &str) -> Option<&'static str> {
 /// Tool whose (effective) shortcut is `key` ("V", "Shift+M").
 pub fn tool_for_key(key: &str) -> Option<&'static str> {
     let n = normalize(key)?;
-    jonzier_tools::catalog::all_tools().find(|t| tool_shortcut(t.id).and_then(normalize).as_deref() == Some(n.as_str())).map(|t| t.id)
+    splinx_tools::catalog::all_tools().find(|t| tool_shortcut(t.id).and_then(normalize).as_deref() == Some(n.as_str())).map(|t| t.id)
 }
 
 /// Command whose effective shortcut is exactly `key` (for single-key command shortcuts: X, D, /).
 pub fn command_for_key(key: &str) -> Option<&'static str> {
     let n = normalize(key)?;
     let hit = |id: &'static str| command_shortcut(id).and_then(normalize).as_deref() == Some(n.as_str());
-    jonzier_engine::command_specs().iter().map(|c| c.id).chain(menus::UI_COMMANDS.iter().map(|c| c.0)).find(|id| hit(id))
+    splinx_engine::command_specs().iter().map(|c| c.id).chain(menus::UI_COMMANDS.iter().map(|c| c.0)).find(|id| hit(id))
 }
 
 // ---------- chords ----------
@@ -242,11 +246,11 @@ pub struct Entry {
 pub fn entries() -> &'static [Entry] {
     static E: OnceLock<Vec<Entry>> = OnceLock::new();
     E.get_or_init(|| {
-        let mut v: Vec<Entry> = jonzier_tools::catalog::all_tools()
+        let mut v: Vec<Entry> = splinx_tools::catalog::all_tools()
             .map(|t| Entry { key: format!("tool:{}", t.id), label: t.label.to_string(), group: "Tools".into(), is_tool: true })
             .collect();
         let mut seen = HashSet::new();
-        for c in jonzier_engine::command_specs() {
+        for c in splinx_engine::command_specs() {
             if (c.menu.is_empty() && c.shortcut.is_none()) || !seen.insert(c.id) {
                 continue;
             }
@@ -349,13 +353,13 @@ pub fn preset(name: &str) -> Option<BTreeMap<String, String>> {
     PRESETS.contains(&set_name(name)).then(BTreeMap::new)
 }
 
-/// Export format: `{"format": "jonzier-shortcuts", "set": name, "overrides": {...}}`.
+/// Export format: `{"format": "splinx-shortcuts", "set": name, "overrides": {...}}`.
 pub fn export_json(set: &str, overrides: &BTreeMap<String, String>) -> Value {
-    json!({"format": "jonzier-shortcuts", "version": 1, "set": set, "overrides": overrides})
+    json!({"format": "splinx-shortcuts", "version": 1, "set": set, "overrides": overrides})
 }
 
 pub fn import_json(v: &Value) -> Result<(String, BTreeMap<String, String>), String> {
-    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a Jonziér shortcut set (missing `overrides`)")?;
+    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a Splinx shortcut set (missing `overrides`)")?;
     let mut out = BTreeMap::new();
     for (k, v) in o {
         let s = v.as_str().ok_or_else(|| format!("shortcut for `{k}` must be a string"))?;
@@ -369,7 +373,7 @@ pub fn import_json(v: &Value) -> Result<(String, BTreeMap<String, String>), Stri
 
 // ---------- UI commands ----------
 
-pub fn open(app: &mut JonzierApp) {
+pub fn open(app: &mut SplinxApp) {
     let ov = serde_json::to_value(&app.ui.shortcut_overrides).unwrap_or(json!({}));
     app.ui.dialog = Some(Dialog::new(
         "shortcuts",
@@ -382,7 +386,7 @@ fn dialog_overrides(d: &Dialog) -> BTreeMap<String, String> {
 }
 
 /// OK: commit the working set.
-pub fn confirm(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn confirm(app: &mut SplinxApp) -> Result<Value, String> {
     let Some(d) = app.ui.dialog.clone() else { return Err("no dialog open".into()) };
     app.ui.shortcut_overrides = dialog_overrides(&d);
     app.ui.shortcut_set = d.str("set");
@@ -392,7 +396,7 @@ pub fn confirm(app: &mut JonzierApp) -> Result<Value, String> {
 }
 
 /// `shortcuts.*` UI commands. `None` = not ours.
-pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub fn run_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "edit.keyboardShortcuts" => {
@@ -447,7 +451,7 @@ pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<V
         "shortcuts.export" => {
             let v = export_json(&app.ui.shortcut_set, &app.ui.shortcut_overrides);
             let bytes = serde_json::to_vec_pretty(&v).unwrap_or_default();
-            let path = s("path").or_else(|| app.services.pick_save.as_mut().and_then(|f| f(&crate::FilePick::named("Jonziér Shortcuts.json"))));
+            let path = s("path").or_else(|| app.services.pick_save.as_mut().and_then(|f| f(&crate::FilePick::named("Splinx Shortcuts.json"))));
             match path {
                 Some(path) => match app.services.write.as_mut() {
                     Some(w) => w(&path, &bytes).map(|_| json!({"path": path})),
@@ -455,7 +459,7 @@ pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<V
                 },
                 None => match app.services.download.as_mut() {
                     Some(dl) => {
-                        dl("Jonziér Shortcuts.json", &bytes);
+                        dl("Splinx Shortcuts.json", &bytes);
                         Ok(Value::Null)
                     }
                     None => Ok(v),
@@ -491,13 +495,13 @@ pub fn run_command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<V
 }
 
 /// While recording, Escape cancels the recording instead of closing the dialog.
-pub fn is_recording(app: &JonzierApp) -> bool {
+pub fn is_recording(app: &SplinxApp) -> bool {
     app.ui.dialog.as_ref().is_some_and(|d| d.kind == "shortcuts" && !d.str("__recording").is_empty())
 }
 
 // ---------- dialog ----------
 
-pub fn show(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(mut d) = app.ui.dialog.clone() else { return };
     let t = Tokens::get(ctx);
     let mut ov = dialog_overrides(&d);

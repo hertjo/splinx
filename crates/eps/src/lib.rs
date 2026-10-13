@@ -37,8 +37,8 @@ mod tiff;
 pub use import::{Imported, family_style, import};
 pub use print::{PrintJob, PrintPage, print};
 
-use jonzier_doc::Document;
-use jonzier_geom::{Point, Rect};
+use splinx_doc::Document;
+use splinx_geom::{Point, Rect};
 
 /// The PostScript language level the file needs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -211,7 +211,7 @@ pub fn export(doc: &Document, opts: &EpsOptions, preview: Option<&Raster>, thumb
     if ![r.x0, r.y0, r.x1, r.y1, opts.origin.x, opts.origin.y].iter().all(|v| v.is_finite()) {
         return Err("the export region is not finite".into());
     }
-    let baked = jonzier_effects::bake_document(doc);
+    let baked = splinx_effects::bake_document(doc);
     let doc = baked.as_ref().unwrap_or(doc);
     let page = scene::Scene::new(doc, opts).run();
     let mut warnings = page.warnings;
@@ -237,10 +237,13 @@ pub fn export(doc: &Document, opts: &EpsOptions, preview: Option<&Raster>, thumb
     Ok(EpsOutput { bytes, warnings })
 }
 
-/// Comment lines that start a data section the file carries (`%Jonzier_BeginData: <name>`)
+/// Comment lines that start a data section the file carries (`%Splinx_BeginData: <name>`)
 /// and end it; between them, ASCII85 lines after `% `.
-const BEGIN_DATA: &str = "%Jonzier_BeginData: ";
-const END_DATA: &str = "%Jonzier_EndData";
+const BEGIN_DATA: &str = "%Splinx_BeginData: ";
+const END_DATA: &str = "%Splinx_EndData";
+/// Compatibility: the same comments in files written under the app's previous name, still read.
+const LEGACY_BEGIN_DATA: &str = "%Jonzier_BeginData: ";
+const LEGACY_END_DATA: &str = "%Jonzier_EndData";
 /// The data sections.
 const NATIVE: &str = "native";
 const THUMBNAIL: &str = "thumbnail";
@@ -251,10 +254,10 @@ const MAX_NATIVE: u64 = 1 << 30;
 /// language level, data, and the spot colours `custom` with their CMYK equivalents.
 pub(crate) fn comments(s: &mut String, title: &str, created: Option<i64>, level: Level, custom: &[(String, [f32; 4])]) {
     use std::fmt::Write;
-    let _ = writeln!(s, "%%Creator: Jonzier {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(s, "%%Creator: Splinx {}", env!("CARGO_PKG_VERSION"));
     let _ = writeln!(s, "%%Title: {}", ps::string(title));
     if let Some(t) = created {
-        let [y, mo, d, h, mi, se] = jonzier_doc::metadata::civil(t);
+        let [y, mo, d, h, mi, se] = splinx_doc::metadata::civil(t);
         let _ = writeln!(s, "%%CreationDate: ({y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{se:02} UTC)");
     }
     let _ = writeln!(s, "%%LanguageLevel: {}", level.id());
@@ -319,10 +322,10 @@ fn data_section(s: &mut String, name: &str, bytes: &[u8]) {
 fn read_data(ps: &[u8], name: &str) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(ps);
     let mut lines = text.lines();
-    lines.find(|l| l.strip_prefix(BEGIN_DATA).is_some_and(|n| n.trim() == name))?;
+    lines.find(|l| l.strip_prefix(BEGIN_DATA).or_else(|| l.strip_prefix(LEGACY_BEGIN_DATA)).is_some_and(|n| n.trim() == name))?;
     let mut encoded = String::new();
     for l in lines {
-        if l.starts_with(END_DATA) {
+        if l.starts_with(END_DATA) || l.starts_with(LEGACY_END_DATA) {
             return ps::ascii85_decode(&encoded);
         }
         encoded.push_str(l.strip_prefix('%').unwrap_or(l));
@@ -385,8 +388,8 @@ pub fn native(bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// Does the EPS file carry a native document (readable or not)?
 pub fn has_native(bytes: &[u8]) -> bool {
-    let marker = format!("{BEGIN_DATA}{NATIVE}");
-    sections(bytes).is_some_and(|(ps, _)| ps.windows(marker.len()).any(|w| w == marker.as_bytes()))
+    let markers = [format!("{BEGIN_DATA}{NATIVE}"), format!("{LEGACY_BEGIN_DATA}{NATIVE}")];
+    sections(bytes).is_some_and(|(ps, _)| markers.iter().any(|m| ps.windows(m.len()).any(|w| w == m.as_bytes())))
 }
 
 /// The PNG thumbnail an EPS file written by [`export`] carries, if any.

@@ -1,9 +1,9 @@
 //! Menu long-tail commands (Object/Edit/Select/Type/View/File), driven through `Session::execute`.
 
-use jonzier_color::Color;
-use jonzier_doc::{ColorMode, LiveShape, Node, NodeKind, TextKind};
-use jonzier_geom::Rect;
 use serde_json::{Value, json};
+use splinx_color::Color;
+use splinx_doc::{ColorMode, LiveShape, Node, NodeKind, TextKind};
+use splinx_geom::Rect;
 
 use super::*;
 
@@ -309,7 +309,7 @@ fn blend_make_release_options() {
     assert_eq!(undo_len(&s), n + 1);
     let gn = node(&s, g);
     assert!(matches!(gn.kind, NodeKind::Blend { .. }), "live blend");
-    let ch = jonzier_doc::live::expand_live(&gn);
+    let ch = splinx_doc::live::expand_live(&gn);
     assert_eq!(ch.len(), 5);
     // Middle step: halfway in position, size and colour.
     let mid = &ch[2];
@@ -319,7 +319,7 @@ fn blend_make_release_options() {
     assert!((c[0] - 0.5).abs() < 1e-3);
     // Options: 1 step.
     s.execute("object.blend.options", &json!({"steps": 1})).unwrap();
-    assert_eq!(jonzier_doc::live::expand_live(&node(&s, g)).len(), 3);
+    assert_eq!(splinx_doc::live::expand_live(&node(&s, g)).len(), 3);
     // Release: keys only, back in the layer.
     let r = s.execute("object.blend.release", &json!({})).unwrap();
     assert_eq!(r["ids"].as_array().unwrap().len(), 2);
@@ -556,7 +556,7 @@ fn saved_selections_live_in_the_document() {
     sel(&mut s, &[a, b]);
     s.execute("select.save", &json!({"name": "Both"})).unwrap();
     // They travel with the file.
-    let loaded = jonzier_format::load(&jonzier_format::save_file(&s.doc().unwrap().doc)).unwrap();
+    let loaded = splinx_format::load(&splinx_format::save_file(&s.doc().unwrap().doc)).unwrap();
     assert_eq!(loaded.saved_selections.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "Both"]);
     // Saving is an undo step.
     s.execute("edit.undo", &json!({})).unwrap();

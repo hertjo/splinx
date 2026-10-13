@@ -2,26 +2,26 @@
 //! point.
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, vec2};
-use jonzier_color::{Freeform, FreeformMode, Paint};
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_color::{Freeform, FreeformMode, Paint};
+use splinx_engine::Session;
 
 use super::*;
 
 /// A selected rectangle with a freeform fill.
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 300, "height": 300}));
     run(&mut app, "shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100}));
     run(&mut app, "paint.editGradient", json!({"kind": "freeform"}));
     app
 }
 
-fn run(app: &mut JonzierApp, id: &str, p: Value) -> Value {
+fn run(app: &mut SplinxApp, id: &str, p: Value) -> Value {
     app.session.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
 }
 
-fn freeform(app: &JonzierApp) -> Freeform {
+fn freeform(app: &SplinxApp) -> Freeform {
     match current_paints(app).0 {
         Paint::Gradient(g) => g.freeform.expect("placed points"),
         p => panic!("expected a gradient fill, got {p:?}"),
@@ -29,7 +29,7 @@ fn freeform(app: &JonzierApp) -> Freeform {
 }
 
 /// One frame of `f` with `events`: the texts drawn and their centres.
-fn frame(ctx: &egui::Context, app: &mut JonzierApp, events: Vec<Event>, f: fn(&mut JonzierApp, &mut egui::Ui)) -> Vec<(String, Pos2)> {
+fn frame(ctx: &egui::Context, app: &mut SplinxApp, events: Vec<Event>, f: fn(&mut SplinxApp, &mut egui::Ui)) -> Vec<(String, Pos2)> {
     fn texts(s: &egui::Shape, out: &mut Vec<(String, Pos2)>) {
         match s {
             egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos + t.galley.rect.center().to_vec2())),
@@ -49,7 +49,7 @@ fn at(texts: &[(String, Pos2)], s: &str) -> Pos2 {
     texts.iter().find(|(t, _)| t == s).unwrap_or_else(|| panic!("`{s}` not drawn: {texts:?}")).1
 }
 
-fn click(ctx: &egui::Context, app: &mut JonzierApp, pos: Pos2, f: fn(&mut JonzierApp, &mut egui::Ui)) -> Vec<(String, Pos2)> {
+fn click(ctx: &egui::Context, app: &mut SplinxApp, pos: Pos2, f: fn(&mut SplinxApp, &mut egui::Ui)) -> Vec<(String, Pos2)> {
     let b = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     frame(ctx, app, vec![Event::PointerMoved(pos), b(true)], f);
     frame(ctx, app, vec![b(false)], f);
@@ -57,7 +57,7 @@ fn click(ctx: &egui::Context, app: &mut JonzierApp, pos: Pos2, f: fn(&mut Jonzie
 }
 
 /// Click the field drawn at `pos`, replace its text with `text` and press Enter.
-fn type_into(ctx: &egui::Context, app: &mut JonzierApp, pos: Pos2, text: &str, f: fn(&mut JonzierApp, &mut egui::Ui)) {
+fn type_into(ctx: &egui::Context, app: &mut SplinxApp, pos: Pos2, text: &str, f: fn(&mut SplinxApp, &mut egui::Ui)) {
     click(ctx, app, pos, f);
     let key = |k, modifiers| Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers };
     frame(ctx, app, vec![key(Key::A, Modifiers::COMMAND), Event::Text(text.into())], f);

@@ -1,7 +1,7 @@
 //! Pixel snapping for type-optimized anti-aliasing.
 
-use jonzier_doc::CharStyle;
 use kurbo::{Affine, Shape};
+use splinx_doc::CharStyle;
 
 use super::*;
 

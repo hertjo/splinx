@@ -3,10 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jonzier_color::Paint;
-use jonzier_doc::{ColorMode, Document, Node, NodeId, NodeKind};
-use jonzier_geom::{Affine, Rect};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::{ColorMode, Document, Node, NodeId, NodeKind};
+use splinx_geom::{Affine, Rect};
 
 use super::*;
 
@@ -131,7 +131,7 @@ fn sections(d: &Document, info: &Value, fonts: &BTreeSet<(String, String)>, imag
                 "symbols" => names("symbols"),
                 "fonts" => fonts.iter().map(|(f, s)| (format!("{f} {s}"), String::new())).collect(),
                 "fontDetails" => {
-                    let db = jonzier_text::FontDb::global();
+                    let db = splinx_text::FontDb::global();
                     fonts
                         .iter()
                         .map(|(family, style)| {
@@ -258,8 +258,8 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
             }
             for item in &n.appearance.items {
                 let paint = match item {
-                    jonzier_doc::AppearanceItem::Fill(f) => &f.paint,
-                    jonzier_doc::AppearanceItem::Stroke(s) => &s.paint,
+                    splinx_doc::AppearanceItem::Fill(f) => &f.paint,
+                    splinx_doc::AppearanceItem::Stroke(s) => &s.paint,
                 };
                 if let Some(k) = paint_kind(paint) {
                     *counts.entry(k).or_default() += 1;
@@ -345,11 +345,11 @@ fn pixel_perfect(s: &mut Session, p: &Value) -> Result<Value> {
             // Whole-pixel stroke weights; odd ones centre on half pixels.
             let mut odd = false;
             for item in &mut node.appearance.items {
-                if let jonzier_doc::AppearanceItem::Stroke(st) = item
+                if let splinx_doc::AppearanceItem::Stroke(st) = item
                     && st.width > 0.0
                 {
                     st.width = st.width.round().max(1.0);
-                    odd |= st.width as i64 % 2 == 1 && st.align == jonzier_doc::StrokeAlign::Center;
+                    odd |= st.width as i64 % 2 == 1 && st.align == splinx_doc::StrokeAlign::Center;
                 }
             }
             if let Some(b) = node.geometric_bounds() {

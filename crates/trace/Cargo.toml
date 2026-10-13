@@ -1,16 +1,16 @@
 [package]
-name = "jonzier-trace"
+name = "splinx-trace"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier Image Trace: raster to vector tracing (quantize, boundary follow, polygon, Bezier fit)"
+description = "Splinx Image Trace: raster to vector tracing (quantize, boundary follow, polygon, Bezier fit)"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-pathops = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-pathops = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 serde = { workspace = true }

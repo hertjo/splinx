@@ -1,0 +1,433 @@
+"""3D surfaces with hidden lines, and camera paths for animating them.
+
+Shaded surfaces are rasterized into a z-buffer (numpy) and placed as one image; mesh lines, curves, points and the
+axis box are drawn as vector paths, cut into the runs the z-buffer says are visible. The camera is orthographic,
+given by azimuth / elevation in degrees::
+
+    S = jz.Scene3D(W, H, az=-60, el=25, box=((x0, x1), (y0, y1), (z0, z1)), ox=x, oy=y)
+    S.surface(X, Y, Z)              # grid arrays; colours from a colour map of Z unless colors=(n, m, 3) is given
+    S.floor()                       # back faces of the box (hairlines), before the image
+    S.place()                       # the shaded image
+    S.mesh(X, Y, Z)                 # grid lines, visible parts only
+    S.lines([(xs, ys, zs)], col)    # any curves, visible parts only
+    S.axes_labels("$x$", "$y$", "$z$")
+
+For an animation, build the scene from a camera: ``Scene3D(W, H, camera=orbit(t), box=…, fit="sphere")``.
+``fit="sphere"`` scales by the box's bounding sphere, so the size stays put while the camera turns (the default
+``fit="box"`` fills the frame at each angle, which pumps the zoom during an orbit).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from . import draw as _d
+
+__all__ = ["Camera", "Scene3D", "camera_path", "orbit"]
+
+
+# ---------------------------------------------------------------- cameras
+@dataclass(frozen=True)
+class Camera:
+    """Where the scene is seen from: azimuth and elevation (degrees), zoom, and a shift of the picture (pt)."""
+
+    az: float = -60.0
+    el: float = 25.0
+    zoom: float = 1.0
+    shift: tuple = (0.0, 0.0)
+
+    def _vec(self):
+        return np.array([self.az, self.el, self.zoom, self.shift[0], self.shift[1]], float)
+
+
+def _cam(v) -> Camera:
+    return Camera(float(v[0]), float(v[1]), float(v[2]), (float(v[3]), float(v[4])))
+
+
+def camera_path(keys, t: float) -> Camera:
+    """The camera at time t on a smooth path through key cameras ``[(t0, Camera), (t1, Camera), …]``.
+
+    The path passes through every key, with continuous velocity in between and zero velocity at the first and last
+    key (it eases in and out). Azimuths are not wrapped: -60 → 300 turns a full circle.
+    """
+    keys = sorted(keys, key=lambda k: k[0])
+    if not keys:
+        return Camera()
+    ts = np.array([k[0] for k in keys], float)
+    P = np.array([(k[1] if isinstance(k[1], Camera) else Camera(*k[1:]))._vec() for k in keys])
+    if t <= ts[0] or len(keys) == 1:
+        return _cam(P[0])
+    if t >= ts[-1]:
+        return _cam(P[-1])
+    i = int(np.searchsorted(ts, t, side="right") - 1)
+    # cardinal (Catmull–Rom) tangents for uneven key times; zero at the ends
+    def tangent(j):
+        if j == 0 or j == len(ts) - 1:
+            return np.zeros(5)
+        return (P[j + 1] - P[j - 1]) / (ts[j + 1] - ts[j - 1])
+
+    h = ts[i + 1] - ts[i]
+    s = (t - ts[i]) / h
+    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+    return _cam(h00 * P[i] + h10 * h * tangent(i) + h01 * P[i + 1] + h11 * h * tangent(i + 1))
+
+
+def orbit(t: float, az0: float = -60.0, turns: float = 1.0, el: float = 25.0, bob: float = 0.0, zoom: float = 1.0) -> Camera:
+    """A camera turning ``turns`` times around the z axis as t goes 0 → 1, starting at ``az0``. ``bob``: the
+    elevation swings by ± bob degrees once per turn. Loops seamlessly for whole ``turns``."""
+    a = 2 * np.pi * turns * t
+    return Camera(az0 + 360.0 * turns * t, el + bob * np.sin(a), zoom)
+
+
+# ---------------------------------------------------------------- the scene
+def _box_blur(a, size):
+    """Mean over a (rows, cols) window with edge padding (scipy.ndimage.uniform_filter, mode="nearest")."""
+    for axis, k in enumerate(size):
+        if k <= 1:
+            continue
+        r = k // 2
+        pad = [(0, 0)] * a.ndim
+        pad[axis] = (r, k - 1 - r)
+        c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis, dtype=float)
+        c = np.concatenate([np.zeros_like(np.take(c, [0], axis=axis)), c], axis=axis)
+        n = a.shape[axis]
+        a = (np.take(c, np.arange(k, n + k), axis=axis) - np.take(c, np.arange(0, n), axis=axis)) / k
+    return a
+
+
+class Scene3D:
+    """A W×H panel at (ox, oy) of the document showing the box ``((x0, x1), (y0, y1), (z0, z1))``.
+
+    ``aspect``: the drawn proportions of the box; ``res``: z-buffer pixels per pt; ``margin``: pt kept free around
+    the box; ``camera`` (a :class:`Camera`) overrides az / el / zoom / shift; ``fit``: "box" fills the panel at this
+    angle, "sphere" uses the same scale at every angle (for camera moves).
+    """
+
+    def __init__(self, W, H, az=-60.0, el=25.0, box=((0, 1), (0, 1), (0, 1)), aspect=(1.0, 1.0, 0.6), res=3.0,
+                 margin=12, zoom=1.0, shift=(0, 0), ox=0, oy=0, camera: Camera | None = None, fit="box"):
+        if camera is not None:
+            az, el, zoom, shift = camera.az, camera.el, camera.zoom, camera.shift
+        if fit not in ("box", "sphere"):
+            raise ValueError(f'fit must be "box" or "sphere", not {fit!r}')
+        self.W, self.H, self.res = W, H, res
+        self.ox, self.oy = ox, oy
+        self.box = [tuple(map(float, b)) for b in box]
+        self.aspect = np.array(aspect, float)
+        a, e = np.radians(az), np.radians(el)
+        self.D = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])  # towards the viewer
+        R = np.cross([0, 0, 1.0], self.D)
+        if np.linalg.norm(R) < 1e-9:  # straight down or up: keep the azimuth's orientation
+            R = np.array([-np.sin(a), np.cos(a), 0.0])
+        self.R = R / np.linalg.norm(R)
+        self.U = np.cross(self.D, self.R)
+        C = (np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float) - 0.5) * self.aspect
+        u, v = C @ self.R, C @ self.U
+        if fit == "sphere":
+            rad = np.linalg.norm(self.aspect) / 2
+            s = min(W - 2 * margin, H - 2 * margin) / (2 * rad) * zoom
+            self.c = np.array([W / 2 + shift[0], H / 2 + shift[1]])
+        else:
+            s = min((W - 2 * margin) / (u.max() - u.min()), (H - 2 * margin) / (v.max() - v.min())) * zoom
+            self.c = np.array([W / 2 - s * (u.max() + u.min()) / 2 + shift[0], H / 2 + s * (v.max() + v.min()) / 2 + shift[1]])
+        self.s = s
+        self.img = np.zeros((int(H * res), int(W * res), 4), np.uint8)
+        self.zb = np.full((int(H * res), int(W * res)), -np.inf)
+
+    # -- coordinates
+    def norm(self, X, Y, Z):
+        (x0, x1), (y0, y1), (z0, z1) = self.box
+        P = np.stack([(np.asarray(X, float) - x0) / (x1 - x0), (np.asarray(Y, float) - y0) / (y1 - y0),
+                      (np.asarray(Z, float) - z0) / (z1 - z0)], -1) - 0.5
+        return P * self.aspect
+
+    def proj_local(self, X, Y, Z):
+        """Panel coordinates (pt) and depth (larger = nearer) of data points."""
+        P = self.norm(X, Y, Z)
+        return self.c[0] + self.s * (P @ self.R), self.c[1] - self.s * (P @ self.U), P @ self.D
+
+    def proj(self, X, Y, Z):
+        """Document coordinates (pt) and depth of data points."""
+        sx, sy, d = self.proj_local(X, Y, Z)
+        return sx + self.ox, sy + self.oy, d
+
+    # -- surfaces
+    def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
+                smooth=(5, 3)):
+        """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, else
+        ``stops`` (default ``jz.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
+        (rows, cols), which hides banding along discontinuities; (1, 1) turns it off."""
+        X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
+        zl = zlim or self.box[2]
+        if colors is None:
+            colors = _d.cmap(Z, zl[0], zl[1], stops or _d.SEQ)
+        colors = np.asarray(colors, float)
+        P = self.norm(X, Y, Z)
+        N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+        N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
+        N *= np.where(N @ self.D < 0, -1.0, 1.0)[..., None]  # face the viewer
+        L = np.array(light, float)
+        L /= np.linalg.norm(L)
+        lam = _box_blur(np.clip(N @ L, 0, 1), smooth)
+        spec = _box_blur(np.clip(N @ ((L + self.D) / np.linalg.norm(L + self.D)), 0, 1) ** 24, smooth)
+        col = np.clip(colors * ((1 - shade) + shade * lam)[..., None] + 255 * 0.18 * spec[..., None], 0, 255)
+        sx, sy, d = self.proj_local(X, Y, Z)
+        for p, z, c in self._grid_tris(sx, sy, d, col):
+            self._tri(p, z, c, alpha)
+
+    def translucent(self, patches, alpha=0.78, light=(0.3, -0.4, 0.9), shade=0.45):
+        """Several surfaces drawn as one translucent object: all triangles sorted back to front and alpha-blended,
+        both sides shaded. ``patches = [(X, Y, Z, colors[, alpha])]``. Doesn't write the z-buffer."""
+        tris = []
+        L = np.array(light, float)
+        L /= np.linalg.norm(L)
+        for patch in patches:
+            X, Y, Z, colors = (np.asarray(a, float) for a in patch[:4])
+            pa = patch[4] if len(patch) > 4 else alpha
+            P = self.norm(X, Y, Z)
+            N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+            N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
+            col = np.clip(colors * ((1 - shade) + shade * np.abs(N @ L))[..., None], 0, 255)
+            sx, sy, d = self.proj_local(X, Y, Z)
+            tris += [(sum(z) / 3, p, c, pa) for p, z, c in self._grid_tris(sx, sy, d, col)]
+        tris.sort(key=lambda t: t[0])
+        for _, p, c, a in tris:
+            hit = self._cover(p)
+            if hit is None:
+                continue
+            sl, ins, (w0, w1, w2) = hit
+            self._blend(sl, ins, w0[..., None] * c[0] + w1[..., None] * c[1] + w2[..., None] * c[2], a)
+
+    def _grid_tris(self, sx, sy, d, col):
+        r = self.res
+        n, m = sx.shape
+        for i in range(n - 1):
+            for j in range(m - 1):
+                for tri in (((i, j), (i + 1, j), (i + 1, j + 1)), ((i, j), (i + 1, j + 1), (i, j + 1))):
+                    yield [(sx[a] * r, sy[a] * r) for a in tri], [d[a] for a in tri], [col[a] for a in tri]
+
+    def _cover(self, p):
+        """Pixels inside triangle p (z-buffer pixel coords): (slices, inside mask, barycentric weights) or None."""
+        (x0, y0), (x1, y1), (x2, y2) = p
+        xmin, xmax = int(max(0, np.floor(min(x0, x1, x2)))), int(min(self.img.shape[1] - 1, np.ceil(max(x0, x1, x2))))
+        ymin, ymax = int(max(0, np.floor(min(y0, y1, y2)))), int(min(self.img.shape[0] - 1, np.ceil(max(y0, y1, y2))))
+        if xmin > xmax or ymin > ymax:
+            return None
+        den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(den) < 1e-9:
+            return None
+        xs, ys = np.meshgrid(np.arange(xmin, xmax + 1) + 0.5, np.arange(ymin, ymax + 1) + 0.5)
+        w0 = ((y1 - y2) * (xs - x2) + (x2 - x1) * (ys - y2)) / den
+        w1 = ((y2 - y0) * (xs - x2) + (x0 - x2) * (ys - y2)) / den
+        w2 = 1 - w0 - w1
+        inside = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+        if not inside.any():
+            return None
+        return (slice(ymin, ymax + 1), slice(xmin, xmax + 1)), inside, (w0, w1, w2)
+
+    def _blend(self, sl, mask, cc, a):
+        im = self.img[sl]
+        old = im[mask].astype(float)
+        oa = old[:, 3:4] / 255.0
+        out_a = a + oa * (1 - a)
+        rgb = (cc[mask] * a + old[:, :3] * oa * (1 - a)) / np.maximum(out_a, 1e-6)
+        im[mask, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        im[mask, 3] = (out_a[:, 0] * 255).astype(np.uint8)
+
+    def _tri(self, p, z, c, alpha):
+        hit = self._cover(p)
+        if hit is None:
+            return
+        sl, inside, (w0, w1, w2) = hit
+        zz = w0 * z[0] + w1 * z[1] + w2 * z[2]
+        sub = self.zb[sl]
+        upd = inside & (zz > sub)
+        if not upd.any():
+            return
+        cc = w0[..., None] * c[0] + w1[..., None] * c[1] + w2[..., None] * c[2]
+        if alpha >= 255:
+            sub[upd] = zz[upd]
+            im = self.img[sl]
+            im[upd, :3] = cc[upd].astype(np.uint8)
+            im[upd, 3] = 255
+        else:  # a translucent sheet blends over what's behind it and keeps the opaque surface's depth
+            self._blend(sl, upd, cc, alpha / 255.0)
+
+    # -- vector overlays
+    def visible(self, X, Y, Z, eps=0.012):
+        """For each data point: is it in front of every surface drawn so far (within ``eps``, in box units)?"""
+        sx, sy, d = self.proj_local(np.atleast_1d(X), np.atleast_1d(Y), np.atleast_1d(Z))
+        r = self.res
+        h, w = self.zb.shape
+        ix = np.clip((sx * r).astype(int), 0, w - 1)
+        iy = np.clip((sy * r).astype(int), 0, h - 1)
+        zmax = np.full(len(ix), -np.inf)
+        for di in (-1, 0, 1):  # nothing in the small neighbourhood clearly in front
+            for dj in (-1, 0, 1):
+                zmax = np.maximum(zmax, self.zb[np.clip(iy + di, 0, h - 1), np.clip(ix + dj, 0, w - 1)])
+        return d >= zmax - eps
+
+    def visible_runs(self, X, Y, Z, eps=0.012):
+        """The visible pieces of a curve, as (k, 2) arrays in document coordinates."""
+        X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
+        vis = self.visible(X, Y, Z, eps)
+        sx, sy, _ = self.proj(X, Y, Z)
+        runs, start = [], None
+        for k, v in enumerate(np.r_[vis, False]):
+            if v and start is None:
+                start = k
+            elif not v and start is not None:
+                if k - start > 1:
+                    runs.append(np.c_[sx[start:k], sy[start:k]])
+                start = None
+        return runs
+
+    def lines(self, curves, col=None, w=0.5, dash=None, hidden=True, eps=0.012):
+        """Curves ``[(xs, ys, zs), …]`` drawn where visible (everywhere if ``hidden=False``)."""
+        segs = []
+        for xs, ys, zs in curves:
+            if hidden:
+                segs += self.visible_runs(xs, ys, zs, eps)
+            else:
+                sx, sy, _ = self.proj(xs, ys, zs)
+                segs.append(np.c_[sx, sy])
+        if segs:
+            return _d.multi(segs, stroke=col or _d.INK, width=w, dash=dash, fill=None)
+        return None
+
+    def dots(self, xs, ys, zs, r=1.6, col=None, hidden=True, eps=0.012):
+        """Points, the hidden ones left out."""
+        xs, ys, zs = (np.atleast_1d(np.asarray(a, float)) for a in (xs, ys, zs))
+        keep = self.visible(xs, ys, zs, eps) if hidden else np.ones(len(xs), bool)
+        sx, sy, _ = self.proj(xs[keep], ys[keep], zs[keep])
+        _d.dots(np.c_[sx, sy], r, col or _d.INK)
+
+    def mesh(self, X, Y, Z, every=(4, 4), col="#FFFFFF", w=0.35, dense=6, jump=0.18):
+        """Grid lines of a surface (every k-th row / column), sampled ``dense`` times finer for clean clipping.
+        Lines are cut where z jumps by more than ``jump`` × the box's z range (a shock wall)."""
+        X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
+        n, m = Z.shape
+        dz = jump * (self.box[2][1] - self.box[2][0])
+
+        def dens(a, b, c):
+            t = np.linspace(0, len(a) - 1, (len(a) - 1) * dense + 1)
+            k = np.arange(len(a))
+            return np.interp(t, k, a), np.interp(t, k, b), np.interp(t, k, c)
+
+        def split(a, b, c):
+            out, s0 = [], 0
+            for k in list(np.where(np.abs(np.diff(c)) > dz)[0]) + [len(a) - 1]:
+                if k + 1 - s0 > 1:
+                    out.append(dens(a[s0:k + 1], b[s0:k + 1], c[s0:k + 1]))
+                s0 = k + 1
+            return out
+
+        curves = []
+        for i in range(0, n, every[0]):
+            curves += split(X[i], Y[i], Z[i])
+        for j in range(0, m, every[1]):
+            curves += split(X[:, j], Y[:, j], Z[:, j])
+        return self.lines(curves, col, w)
+
+    def _back(self):
+        (x0, x1), (y0, y1), _ = self.box
+        return (x0 if self.D[0] > 0 else x1), (y0 if self.D[1] > 0 else y1)
+
+    def floor(self, col=None, w=0.5, grid=4):
+        """The three back faces of the box as hairlines, with a ``grid`` × ``grid`` floor grid; draw it before
+        :meth:`place`."""
+        (x0, x1), (y0, y1), (z0, z1) = self.box
+        bx, by = self._back()
+        edges = [((x0, by, z0), (x1, by, z0)), ((bx, y0, z0), (bx, y1, z0)), ((bx, by, z0), (bx, by, z1)),
+                 ((x0, by, z1), (x1, by, z1)), ((bx, y0, z1), (bx, y1, z1)), ((x0, by, z0), (x0, by, z1)),
+                 ((x1, by, z0), (x1, by, z1)), ((bx, y0, z0), (bx, y0, z1)), ((bx, y1, z0), (bx, y1, z1))]
+        for t in np.linspace(0, 1, grid + 2)[1:-1]:
+            xx, yy = x0 + t * (x1 - x0), y0 + t * (y1 - y0)
+            edges += [((xx, y0, z0), (xx, y1, z0)), ((x0, yy, z0), (x1, yy, z0))]
+        segs = []
+        for a, b in edges:
+            sx, sy, _ = self.proj(*(np.array([a[i], b[i]]) for i in range(3)))
+            segs.append(np.c_[sx, sy])
+        return _d.multi(segs, stroke=col or _d.HAIR, width=w, fill=None)
+
+    def label(self, s, x, y, z, size=7, col=None, anchor="center", dx=0, dy=0):
+        """A LaTeX label at a data point (shifted by dx, dy pt)."""
+        sx, sy, _ = self.proj(np.array([x]), np.array([y]), np.array([z]))
+        return _d.tex(s, float(sx[0]) + dx, float(sy[0]) + dy, size, col or _d.INK, anchor)
+
+    def axes_labels(self, xl, yl, zl, size=7.5, col=None, gap=4.0):
+        """Axis names beside the front floor edges, pushed outward from the box ``gap`` pt clear of the edge, and at
+        the top of the back vertical edge. An axis seen end-on, or an empty name, gets none."""
+        (x0, x1), (y0, y1), (z0, z1) = self.box
+        bx, by = self._back()
+        fx, fy = x0 + x1 - bx, y0 + y1 - by
+        col = col or _d.MUTED
+        cx, cy, _ = self.proj((x0 + x1) / 2, (y0 + y1) / 2, z0)
+
+        def side(s, a, b):
+            sx, sy, _ = self.proj(*(np.array([a[i], b[i]]) for i in range(3)))
+            if not s or np.hypot(sx[1] - sx[0], sy[1] - sy[0]) < size:
+                return
+            mx, my = (sx[0] + sx[1]) / 2, (sy[0] + sy[1]) / 2
+            ex, ey = sx[1] - sx[0], sy[1] - sy[0]
+            nx, ny = -ey, ex  # normal of the edge, turned away from the floor's centre
+            if nx * (mx - cx) + ny * (my - cy) < 0:
+                nx, ny = -nx, -ny
+            L = np.hypot(nx, ny)
+            nx, ny = nx / L, ny / L
+            b = _d.texbox(s, size)
+            off = gap + abs(nx) * b["w"] / 2 + abs(ny) * b["h"] / 2
+            _d.tex(s, float(mx + nx * off), float(my + ny * off), size, col, "center", valign="middle")
+
+        side(xl, (x0, fy, z0), (x1, fy, z0))
+        side(yl, (fx, y0, z0), (fx, y1, z0))
+        if zl:
+            self.label(zl, bx, by, z1, size, col, dy=-5)
+
+    # -- Gaussian splats
+    def project_splats(self, means3d, covs3d):
+        """Means (n, 3) and covariances (n, 3, 3) (data units; or a sigma, or (n,) sigmas) → document means (n, 2),
+        panel covariances (n, 2, 2) in pt² and depths (n,), larger = nearer. The projection is linear, so
+        ``Σ₂ = J Σ₃ Jᵀ`` with ``J = s [R; -U] diag(aspect / box size)`` (the 2×3 map from data to pt) is exact."""
+        m = np.atleast_2d(np.asarray(means3d, float))
+        n = len(m)
+        c = np.asarray(covs3d, float)
+        if c.ndim == 0 or (c.ndim == 1 and len(c) == n):
+            c = np.broadcast_to(c, (n,))[:, None, None] ** 2 * np.eye(3)
+        elif c.shape == (3, 3):
+            c = np.broadcast_to(c, (n, 3, 3))
+        sx, sy, d = self.proj(m[:, 0], m[:, 1], m[:, 2])
+        size = np.array([b[1] - b[0] for b in self.box], float)
+        J = self.s * np.stack([self.R, -self.U]) * (self.aspect / size)[None, :]
+        return np.c_[sx, sy], J @ c @ J.T, d
+
+    def splats(self, means3d, covs3d, colors, opacity=0.8, style="contours", hidden=True, eps=0.012, **kw):
+        """3D Gaussian splats: projected (:meth:`project_splats`), sorted far to near and drawn by
+        :func:`splinx.splats.splats` (``levels``, ``extent``, ``outline``, ``res`` … pass through).
+
+        ``style="soft"`` composites them into a raster on the z-buffer's pixel grid and skips the pixels behind a
+        surface drawn so far (a splat's depth is its mean's); call it after :meth:`place`. ``style="contours"``
+        stays vector: with ``hidden``, splats whose mean is behind a surface are left out, the rest are not cut."""
+        from . import splats as _sp
+
+        xy, cov, d = self.project_splats(means3d, covs3d)
+        n = len(xy)
+        col = _sp._rgb(colors, n)
+        op = np.broadcast_to(np.asarray(opacity, float), (n,))
+        keep = np.ones(n, bool)
+        if hidden and style != "soft":
+            m = np.atleast_2d(np.asarray(means3d, float))
+            keep = self.visible(m[:, 0], m[:, 1], m[:, 2], eps)
+        idx = np.where(keep)[0]
+        idx = idx[np.argsort(d[idx], kind="stable")]  # far first
+        if style != "soft":
+            return _sp.splats(xy, cov, col, op, style=style, order=idx, **kw)
+        extent, res = kw.get("extent", 3.0), self.res
+        box = (self.ox, self.oy, self.ox + self.zb.shape[1] / res, self.oy + self.zb.shape[0] / res)
+        rgba, box = _sp.rasterize(xy, cov, col, op, extent, res, idx, box=box, depth=d,
+                                  zbuf=self.zb if hidden else None, eps=eps)
+        return _sp._place(rgba, box, kw.get("name", "splats"))
+
+    def place(self, name="surf"):
+        """Place the rasterized surfaces as an image covering the panel."""
+        _d.image(self.img, self.ox, self.oy, self.W, self.H, name)

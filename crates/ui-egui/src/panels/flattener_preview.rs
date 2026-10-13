@@ -11,18 +11,18 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use egui::{Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use jonzier_doc::Document;
-use jonzier_engine::cmd::FlattenOptions;
-use jonzier_engine::cmd::flatten::{FlattenReport, Highlight, Overprints};
-use jonzier_geom::{Affine, Point, Rect as DRect};
-use jonzier_render::RenderOptions;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use splinx_doc::Document;
+use splinx_engine::cmd::FlattenOptions;
+use splinx_engine::cmd::flatten::{FlattenReport, Highlight, Overprints};
+use splinx_geom::{Affine, Point, Rect as DRect};
+use splinx_render::RenderOptions;
 
 use super::navigator::{doc_to_thumb, thumb_to_doc};
 use crate::dialogs::flatten::{options_editor, preset_dropdown};
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The panel id (Window → Flattener Preview).
 pub const ID: &str = "flattenerPreview";
@@ -115,7 +115,7 @@ struct Cache {
     shot: Option<Shot>,
     view: View,
     generation: u64,
-    renderer: Option<jonzier_render::Renderer>,
+    renderer: Option<splinx_render::Renderer>,
     key: Option<Key>,
     tex: Option<egui::TextureHandle>,
 }
@@ -126,7 +126,7 @@ thread_local! {
 
 /// Take a new snapshot of the active document and work out what flattening it would do →
 /// `flattener.preview`'s answer for the panel's highlight.
-pub fn refresh(app: &mut JonzierApp) -> Result<Value, String> {
+pub fn refresh(app: &mut SplinxApp) -> Result<Value, String> {
     let set = &app.ui.flattener_preview;
     let (o, report) = app.session.flattener_report(&set.params()).map_err(|e| e.to_string())?;
     let (options, overprints) = (set.options.clone(), set.overprints);
@@ -150,7 +150,7 @@ pub fn refresh(app: &mut JonzierApp) -> Result<Value, String> {
 
 /// `ui.flattenerPreview {highlight?, overprints?, preset?, options?, showOptions?}`: set the panel's
 /// settings (a preset loads its options, then `options` adjust them), show the panel and refresh.
-pub(crate) fn command(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let mut set = app.ui.flattener_preview.clone();
     if let Some(h) = p.get("highlight").and_then(Value::as_str) {
         set.highlight = Highlight::parse(h).ok_or_else(|| format!("unknown highlight `{h}`"))?;
@@ -183,7 +183,7 @@ fn merged(base: &FlattenOptions, over: &Value) -> Value {
     v
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else {
         super::empty_state(ui, "eye", tl!("No document"), tl!("Open a document to preview its flattening."));
@@ -287,7 +287,7 @@ fn preview_area(ui: &mut Ui, t: &Tokens, h: Highlight, overprints: Overprints) {
         let px = [(rect.width() * ppp) as u32, (rect.height() * ppp) as u32];
         let k = (shot.generation, h, overprints == Overprints::Simulate, [visible.x0, visible.y0, visible.x1, visible.y1].map(f64::to_bits), px);
         if *key != Some(k) || tex.is_none() {
-            let r = renderer.get_or_insert_with(jonzier_render::Renderer::new);
+            let r = renderer.get_or_insert_with(splinx_render::Renderer::new);
             let img = render(r, shot, visible, px, h, overprints, t.highlight);
             match tex {
                 Some(tx) => tx.set(img, egui::TextureOptions::LINEAR),
@@ -307,7 +307,7 @@ fn preview_area(ui: &mut Ui, t: &Tokens, h: Highlight, overprints: Overprints) {
 /// `visible` of the snapshot at most `px` pixels: in colour without a highlight, else in grey with
 /// the highlighted art in `color`.
 fn render(
-    r: &mut jonzier_render::Renderer,
+    r: &mut splinx_render::Renderer,
     shot: &Shot,
     visible: DRect,
     px: [u32; 2],
@@ -344,7 +344,7 @@ fn render(
     egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels)
 }
 
-pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     if widgets::menu_item(ui, tl!("Refresh"), app.session.active().is_some(), false)
         && let Err(e) = refresh(app)
     {
@@ -373,11 +373,11 @@ pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     /// A half-transparent blue rectangle over type, and a green square apart.
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.run("text.create", json!({"x": 20, "y": 80, "text": "Under", "size": 48})).unwrap();
         let top = app.run("shape.rectangle", json!({"x": 10, "y": 30, "width": 200, "height": 80})).unwrap()["id"].clone();
@@ -388,7 +388,7 @@ mod tests {
     }
 
     /// Two headless frames of the panel (the texture uploads in the first).
-    fn frame(app: &mut JonzierApp) -> egui::Context {
+    fn frame(app: &mut SplinxApp) -> egui::Context {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         for _ in 0..2 {
@@ -404,7 +404,7 @@ mod tests {
             let Cache { shot, view, renderer, .. } = &mut *c;
             let shot = shot.as_ref().unwrap();
             render(
-                renderer.get_or_insert_with(jonzier_render::Renderer::new),
+                renderer.get_or_insert_with(splinx_render::Renderer::new),
                 shot,
                 view.visible(shot.fit),
                 [300, 200],
@@ -435,7 +435,7 @@ mod tests {
             (
                 shot.fit,
                 render(
-                    renderer.get_or_insert_with(jonzier_render::Renderer::new),
+                    renderer.get_or_insert_with(splinx_render::Renderer::new),
                     shot,
                     fit,
                     [300, 200],

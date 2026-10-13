@@ -5,16 +5,16 @@
 //! leaves the document as it was, or as a document that then renders and exports, without a
 //! panic.
 //!
-//! `PROPTEST_CASES=2000 cargo test -p jonzier-engine --test plugin_fuzz` runs a deeper search.
+//! `PROPTEST_CASES=2000 cargo test -p splinx-engine --test plugin_fuzz` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_engine::Session;
-use jonzier_plugins::wat as tpl;
-use jonzier_testkit::catch_quiet;
-use jonzier_testkit::fixtures::rich_session;
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
+use splinx_engine::Session;
+use splinx_plugins::wat as tpl;
+use splinx_testkit::catch_quiet;
+use splinx_testkit::fixtures::rich_session;
 
 const DESATURATE: &[u8] = include_bytes!("../../plugins/tests/fixtures/desaturate.wasm");
 
@@ -28,20 +28,20 @@ fn config() -> ProptestConfig {
 }
 
 fn install(s: &mut Session, wasm: &[u8]) -> Result<Value, String> {
-    s.execute("plugin.install", &json!({"dataBase64": jonzier_format::base64_encode(wasm)})).map_err(|e| e.to_string())
+    s.execute("plugin.install", &json!({"dataBase64": splinx_format::base64_encode(wasm)})).map_err(|e| e.to_string())
 }
 
 /// The document renders and exports without panicking.
 fn renders(s: &Session, what: &str) -> Result<(), TestCaseError> {
     let d = &s.doc().unwrap().doc;
     let r = catch_quiet(|| {
-        let mut r = jonzier_render::Renderer::new();
+        let mut r = splinx_render::Renderer::new();
         if let Some(ab) = d.artboards.first() {
             let _ = r.render_region(d, ab.rect, 0.25, true).to_png();
         }
-        let _ = jonzier_svg::export(d, &jonzier_svg::ExportOptions::default());
-        let _ = jonzier_engine::export_pdf(d, &jonzier_pdf::PdfOptions::default());
-        let _ = jonzier_format::save_file(d);
+        let _ = splinx_svg::export(d, &splinx_svg::ExportOptions::default());
+        let _ = splinx_engine::export_pdf(d, &splinx_pdf::PdfOptions::default());
+        let _ = splinx_format::save_file(d);
     });
     r.map_err(|msg| TestCaseError::fail(format!("{what}: panicked: {msg}")))
 }
@@ -221,7 +221,7 @@ proptest! {
         let mut s = rich_session();
         s.execute("select.all", &json!({})).unwrap();
         let st = s.doc().unwrap();
-        let inputs: Vec<u64> = jonzier_plugins::objects::filter_targets(&st.doc, &st.selection.objects).iter().map(|i| i.0).collect();
+        let inputs: Vec<u64> = splinx_plugins::objects::filter_targets(&st.doc, &st.selection.objects).iter().map(|i| i.0).collect();
         let out = output(&objects, &inputs, junk);
         let id = if effect { "fuzz.effect" } else { "fuzz.filter" };
         let src = tpl::returning(&tpl::manifest(id, if effect { "effect" } else { "filter" }, "{}"), &out);

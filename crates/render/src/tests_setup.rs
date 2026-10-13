@@ -1,6 +1,6 @@
 //! Document Setup options the renderer honours.
 
-use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
+use splinx_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
 
 use super::*;
 

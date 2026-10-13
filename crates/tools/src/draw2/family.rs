@@ -5,8 +5,8 @@
 //! While dragging, ↑/↓ change the spiral's segments, the grid rows or the concentric dividers; ←/→
 //! change grid columns / radial dividers.
 
-use jonzier_geom::{Point, Rect, Vec2};
 use serde_json::{Value, json};
+use splinx_geom::{Point, Rect, Vec2};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -221,7 +221,7 @@ impl Tool for FamilyTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn grid_drag_and_arrows() {

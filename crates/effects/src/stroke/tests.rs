@@ -1,6 +1,6 @@
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ArrowAlign, Arrowhead, Dash, LineCap, StrokeLayer, WidthProfile};
 use kurbo::{BezPath, PathEl, Point, Rect, Shape, Vec2};
+use splinx_color::{Color, Paint};
+use splinx_doc::{ArrowAlign, Arrowhead, Dash, LineCap, StrokeLayer, WidthProfile};
 
 use super::*;
 
@@ -129,10 +129,10 @@ fn line_outline_uses_the_profile_dashes_or_a_plain_stroke() {
 
 #[test]
 fn aligned_width_doubles_only_closed_inside_and_outside_strokes() {
-    let mut st = stroke(3.0, |s| s.align = jonzier_doc::StrokeAlign::Inside);
+    let mut st = stroke(3.0, |s| s.align = splinx_doc::StrokeAlign::Inside);
     assert_eq!(aligned_width(&st, true), 6.0);
     assert_eq!(aligned_width(&st, false), 3.0);
-    st.align = jonzier_doc::StrokeAlign::Center;
+    st.align = splinx_doc::StrokeAlign::Center;
     assert_eq!(aligned_width(&st, true), 3.0);
 }
 

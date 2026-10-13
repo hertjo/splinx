@@ -1,9 +1,9 @@
 //! Knockout groups, the knockout shape and the page group (Transparency panel).
 
 use super::*;
-use jonzier_color::{BlendMode as Blend, Color, Paint};
-use jonzier_doc::{Appearance, Knockout, Node};
-use jonzier_geom::shapes;
+use splinx_color::{BlendMode as Blend, Color, Paint};
+use splinx_doc::{Appearance, Knockout, Node};
+use splinx_geom::shapes;
 
 /// A 50% opaque rectangle: red at 10..60, blue at 40..90 (they overlap at 40..60).
 fn half(d: &mut Document, x: f64, rgb: (f32, f32, f32)) -> Node {
@@ -77,7 +77,7 @@ fn opacity_defines_the_knockout_shape() {
             let blue = Arc::make_mut(&mut g.children_mut().unwrap()[1]);
             blue.opacity = 1.0;
             blue.knockout_shape = shape;
-            blue.mask = Some(Box::new(jonzier_doc::OpacityMask::new(white, true)));
+            blue.mask = Some(Box::new(splinx_doc::OpacityMask::new(white, true)));
         }));
         let want = if shape { HALF_KNOCKED } else { BLUE_OVER_WHITE };
         // A mid-grey mask is ~50% (luminance 0.5, not gamma-corrected): allow a little more slack.

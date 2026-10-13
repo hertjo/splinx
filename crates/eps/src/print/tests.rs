@@ -1,9 +1,9 @@
 //! PostScript print jobs: DSC page comments, the setup of each sheet, and a file the PostScript
 //! reader reads back.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Node, NodeId};
-use jonzier_geom::{Affine, Rect, shapes};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Node, NodeId};
+use splinx_geom::{Affine, Rect, shapes};
 
 use super::*;
 

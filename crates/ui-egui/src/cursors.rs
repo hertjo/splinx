@@ -3,7 +3,7 @@
 //! Selection), pen nib with state badges, crosshair for drawing tools, curved arrows for rotate.
 
 use egui::{Color32, Painter, Pos2, Shape, Stroke, pos2, vec2};
-use jonzier_tools::Cursor;
+use splinx_tools::Cursor;
 
 const INK: Color32 = Color32::BLACK;
 const HALO: Color32 = Color32::WHITE;

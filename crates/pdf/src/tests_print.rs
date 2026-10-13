@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint, Swatch};
-use jonzier_doc::{Appearance, Artboard, Document, LayerColor, Node, NodeKind};
-use jonzier_geom::{Rect, shapes};
-use jonzier_testkit::raster::render_region;
 use serde_json::json;
+use splinx_color::{Color, Paint, Swatch};
+use splinx_doc::{Appearance, Artboard, Document, LayerColor, Node, NodeKind};
+use splinx_geom::{Rect, shapes};
+use splinx_testkit::raster::render_region;
 
 use crate::*;
 
@@ -218,7 +218,7 @@ fn print_layers_and_template_layers() {
 #[test]
 fn cmyk_and_a_spot_separate_into_five_plates() {
     let mut d = doc(200.0, 100.0, &[]);
-    d.color_mode = jonzier_doc::ColorMode::Cmyk;
+    d.color_mode = splinx_doc::ColorMode::Cmyk;
     d.swatches.push(Swatch { name: "Gold".into(), paint: Paint::solid(Color::cmyk(0.0, 0.2, 0.8, 0.1)), global: true, spot: true });
     let layer = d.default_layer().unwrap();
     let cyan = Paint::solid(Color::cmyk(1.0, 0.0, 0.0, 0.0));

@@ -4,8 +4,8 @@
 //! crate). Which plane an object lies on is kept on the object, so copies, duplicates and pastes
 //! stay attached and deleted objects leave nothing stale behind.
 
-use jonzier_geom::{Homography, Rect};
 use serde::{Deserialize, Serialize};
+use splinx_geom::{Homography, Rect};
 
 use crate::{Node, NodeKind};
 
@@ -59,7 +59,7 @@ impl Node {
     }
 
     /// Keep a projection drawing the same picture moved by `a` (the flat art moves by `a` too).
-    pub(crate) fn transform_projection(&mut self, a: jonzier_geom::Affine) {
+    pub(crate) fn transform_projection(&mut self, a: splinx_geom::Affine) {
         if let Some(p) = self.perspective.as_deref_mut()
             && let Some(h) = p.homography().and_then(|h| h.conjugated(a))
         {

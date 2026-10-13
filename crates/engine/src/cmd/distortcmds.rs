@@ -1,17 +1,17 @@
 //! Commands behind the distortion tools: width points, Liquify, Puppet Warp and the Perspective
-//! Grid. The geometry kernels live in `jonzier_tools::distort` (shared with the tools).
+//! Grid. The geometry kernels live in `splinx_tools::distort` (shared with the tools).
 //!
 //! The perspective grid definition is document data stored under
 //! `Document.unknown["perspectiveGrid"]` (read/written by [`grid_of`] / [`store_grid`]).
 
 use std::sync::Arc;
 
-use jonzier_doc::{Document, Node, NodeId, NodeKind, PuppetPin, WidthProfile};
-use jonzier_geom::{Affine, Homography, PathData, Point, Rect};
-use jonzier_tools::distort::liquify::{Dabber, LiquifyParams, PathStroke, Sample, reach_bounds};
-use jonzier_tools::distort::perspective::{self as persp, PerspectiveGrid, Plane};
-use jonzier_tools::distort::{PinSet, arap, collect_points, mesh_for, project_node, stroke_owner, warp_from_rest, warp_node_with};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeId, NodeKind, PuppetPin, WidthProfile};
+use splinx_geom::{Affine, Homography, PathData, Point, Rect};
+use splinx_tools::distort::liquify::{Dabber, LiquifyParams, PathStroke, Sample, reach_bounds};
+use splinx_tools::distort::perspective::{self as persp, PerspectiveGrid, Plane};
+use splinx_tools::distort::{PinSet, arap, collect_points, mesh_for, project_node, stroke_owner, warp_from_rest, warp_node_with};
 
 use super::edit::{duplicate_in, selected_roots};
 use super::*;
@@ -204,14 +204,14 @@ fn uniform() -> WidthProfile {
 const SAME_T: f64 = 1e-6;
 
 /// The stroke of `id` that width point commands edit (a compound path's for its members).
-fn stroke_mut(d: &mut Document, id: NodeId) -> Result<&mut jonzier_doc::StrokeLayer> {
+fn stroke_mut(d: &mut Document, id: NodeId) -> Result<&mut splinx_doc::StrokeLayer> {
     let id = stroke_owner(d, id);
     let n = d.node_mut(id).ok_or(EngineError::NoNode(id))?;
     n.appearance.stroke_mut().ok_or_else(|| EngineError::Other("the object has no stroke".into()))
 }
 
 /// [`stroke_mut`], which must have a weight.
-fn weighted_stroke(d: &mut Document, id: NodeId) -> Result<&mut jonzier_doc::StrokeLayer> {
+fn weighted_stroke(d: &mut Document, id: NodeId) -> Result<&mut splinx_doc::StrokeLayer> {
     let st = stroke_mut(d, id)?;
     if st.width <= 0.0 {
         return Err(EngineError::Other("the stroke has no weight".into()));
@@ -903,7 +903,7 @@ fn persp_move(s: &mut Session, p: &Value) -> Result<Value> {
     // Snap to Grid: a correction for the objects on the first one's plane and depth.
     let fix = if perp { None } else { super::perspgrid::snap_fix(&s.doc()?.doc, &ids, p, (from, to)) };
     let snapped =
-        move |pl: Plane, depth: f64, dv: jonzier_geom::Vec2| dv + fix.filter(|f| f.0 == pl && f.1 == depth).map_or(jonzier_geom::Vec2::ZERO, |f| f.2);
+        move |pl: Plane, depth: f64, dv: splinx_geom::Vec2| dv + fix.filter(|f| f.0 == pl && f.1 == depth).map_or(splinx_geom::Vec2::ZERO, |f| f.2);
     // In-plane: the plane-space offset under the pointer; perpendicular: the depth it reaches.
     let step = |g: &PerspectiveGrid, pl: Plane, depth: f64| -> Result<(Homography, f64)> {
         if perp {
@@ -1039,7 +1039,7 @@ fn persp_nudge(s: &mut Session, p: &Value) -> Result<Value> {
     let g = grid_of(&st.doc);
     let (plane, depth, rect) = g.plane_bounds(&st.doc, &ids).ok_or_else(|| EngineError::Other("the selection isn't in perspective".into()))?;
     let from = g.homography_at(plane, depth).and_then(|h| h.apply(rect.center())).ok_or_else(beyond_horizon)?;
-    let to = from + jonzier_geom::Vec2::new(dx.clamp(-1.0, 1.0), dy.clamp(-1.0, 1.0)) * k;
+    let to = from + splinx_geom::Vec2::new(dx.clamp(-1.0, 1.0), dy.clamp(-1.0, 1.0)) * k;
     persp_move(
         s,
         &json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>(), "from": [from.x, from.y], "to": [to.x, to.y], "copy": bool_or(p, "copy", false)}),
@@ -1124,7 +1124,7 @@ fn edit_text(s: &mut Session, p: &Value) -> Result<Value> {
         // Shown flat where it is drawn: the type moves there and the projection moves the other
         // way, so the picture stays.
         let (Some(flat), Some(drawn)) = (t.bounds(), t.bounds().and_then(|b| h.map_rect_bbox(b))) else { return Ok(()) };
-        let shift = jonzier_geom::Affine::translate(drawn.center() - flat.center());
+        let shift = splinx_geom::Affine::translate(drawn.center() - flat.center());
         t.transform(shift);
         if let Some(rec) = n.perspective.as_deref_mut() {
             rec.projection = Some(h.then_after(&Homography::from_affine(shift.inverse())).to_array());

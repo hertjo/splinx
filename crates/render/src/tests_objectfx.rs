@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::text::{CharStyle, TextObject};
-use jonzier_doc::{Appearance, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol};
-use jonzier_geom::{Point, shapes};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::text::{CharStyle, TextObject};
+use splinx_doc::{Appearance, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol};
+use splinx_geom::{Point, shapes};
 
 use super::*;
 
@@ -130,7 +130,7 @@ fn geometry_effects_reshape_type_through_its_outlines() {
     assert!(changed > 100, "{changed} pixels changed");
     // The reshaped art is plain paths painted with the text's fill.
     let n = &d.layers[0].children().unwrap()[0];
-    let art = jonzier_effects::reshape(n, None).unwrap();
+    let art = splinx_effects::reshape(n, None).unwrap();
     let (mut text, mut black) = (0, 0);
     art.walk(&mut |m| {
         text += usize::from(matches!(m.kind, NodeKind::Text(_)));

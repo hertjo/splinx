@@ -1,8 +1,8 @@
 //! Stroke geometry from the Stroke panel's commands (`cmd/stroke.rs`): arrowhead alignment and
 //! the width-profile presets.
 
-use jonzier_doc::{ArrowAlign, StrokeLayer, WidthProfile};
 use serde_json::json;
+use splinx_doc::{ArrowAlign, StrokeLayer, WidthProfile};
 
 use super::*;
 
@@ -23,7 +23,7 @@ fn arrow_align_is_set_per_stroke_and_validated() {
     assert_eq!(stroke(&s, id).arrow_align, ArrowAlign::Extend);
     s.execute("stroke.set", &json!({"endArrow": "TriangleOpen", "arrowAlign": "tip"})).unwrap();
     let st = stroke(&s, id);
-    assert_eq!((st.end_arrow, st.arrow_align), (Some(jonzier_doc::Arrowhead::TriangleOpen), ArrowAlign::Tip));
+    assert_eq!((st.end_arrow, st.arrow_align), (Some(splinx_doc::Arrowhead::TriangleOpen), ArrowAlign::Tip));
     s.execute("stroke.set", &json!({"arrowAlign": "extend", "ids": [id.0]})).unwrap();
     assert_eq!(stroke(&s, id).arrow_align, ArrowAlign::Extend);
     assert!(s.execute("stroke.set", &json!({"arrowAlign": "middle"})).is_err());
@@ -50,7 +50,7 @@ fn profiles_come_from_the_preset_catalogue() {
     }
     assert!(spec.params.contains("arrowAlign"));
     // …and every arrowhead name `startArrow`/`endArrow` accept.
-    for a in jonzier_doc::Arrowhead::ALL {
+    for a in splinx_doc::Arrowhead::ALL {
         let name = serde_json::to_value(a).unwrap();
         assert!(spec.params.contains(name.as_str().unwrap()), "{name}");
         s.execute("stroke.set", &json!({"endArrow": name})).unwrap();
@@ -67,10 +67,10 @@ fn arrow_align_and_profiles_survive_the_native_format() {
     )
     .unwrap();
     let doc = &s.doc().unwrap().doc;
-    let back = jonzier_format::load(&jonzier_format::save(doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(doc, false)).unwrap();
     assert_eq!(back.node(id).unwrap().appearance.stroke().unwrap(), &stroke(&s, id));
     // A stroke with the default alignment writes nothing new, so older builds read it unchanged.
     s.execute("stroke.set", &json!({"arrowAlign": "extend"})).unwrap();
-    let text = String::from_utf8(jonzier_format::save(&s.doc().unwrap().doc, true)).unwrap();
+    let text = String::from_utf8(splinx_format::save(&s.doc().unwrap().doc, true)).unwrap();
     assert!(!text.contains("arrow_align"));
 }

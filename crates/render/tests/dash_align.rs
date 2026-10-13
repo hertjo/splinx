@@ -1,11 +1,11 @@
 //! Pixel tests for dashes fitted to corners and for width profiles with dashes and joins, drawn
-//! on the canvas from the shared stroke geometry (`jonzier_effects::stroke`).
+//! on the canvas from the shared stroke geometry (`splinx_effects::stroke`).
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Dash, Document, LineJoin, StrokeLayer, WidthProfile};
-use jonzier_geom::{PathData, Point, Rect, SubPath, shapes};
-use jonzier_testkit::fixtures::DocBuilder;
-use jonzier_testkit::raster::{Image, render_region};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Dash, Document, LineJoin, StrokeLayer, WidthProfile};
+use splinx_geom::{PathData, Point, Rect, SubPath, shapes};
+use splinx_testkit::fixtures::DocBuilder;
+use splinx_testkit::raster::{Image, render_region};
 
 /// Pixels per point in these tests.
 const S: f64 = 4.0;

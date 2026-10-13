@@ -6,13 +6,13 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Appearance, CharStyle, Document, Effect, Node, NodeKind, OpacityMask, Symbol, TextObject, TextRun};
-use jonzier_geom::{Affine, Point, Rect, shapes};
-use jonzier_svg::{Encoding, ExportOptions, Profile, Styling, compress_bytes, editing, export_full, import, text_of};
-use jonzier_testkit::format::base64_decode;
 use serde_json::json;
 use skrifa::raw::TableProvider;
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Appearance, CharStyle, Document, Effect, Node, NodeKind, OpacityMask, Symbol, TextObject, TextRun};
+use splinx_geom::{Affine, Point, Rect, shapes};
+use splinx_svg::{Encoding, ExportOptions, Profile, Styling, compress_bytes, editing, export_full, import, text_of};
+use splinx_testkit::format::base64_decode;
 
 fn add(d: &mut Document, mut n: Node) {
     n.id = d.alloc_id();
@@ -27,7 +27,7 @@ fn style(family: &str, font_style: &str) -> CharStyle {
 fn text(at: Point, runs: &[(&str, CharStyle)]) -> Node {
     let mut t = TextObject::point(at, "", runs[0].1.clone());
     t.runs = runs.iter().map(|(s, st)| TextRun { text: (*s).into(), style: st.clone() }).collect();
-    Node::new(jonzier_doc::NodeId(0), NodeKind::Text(Box::new(t)))
+    Node::new(splinx_doc::NodeId(0), NodeKind::Text(Box::new(t)))
 }
 
 /// The line of type [`doc`] holds: Latin-1 characters and others the bundled fonts have.
@@ -38,7 +38,7 @@ fn doc() -> Document {
     let mut d = Document::new(300.0, 200.0);
     d.title = "Grüße 中文".into();
     let red = Appearance::basic(Paint::solid(Color::rgb8(255, 0, 0)), Paint::None, 0.0);
-    let mut sq = Node::path(jonzier_doc::NodeId(0), shapes::rectangle(Rect::new(10.0, 10.0, 60.0, 60.0)), red);
+    let mut sq = Node::path(splinx_doc::NodeId(0), shapes::rectangle(Rect::new(10.0, 10.0, 60.0, 60.0)), red);
     sq.name = Some("方块".into());
     add(&mut d, sq);
     add(&mut d, text(Point::new(20.0, 120.0), &[(LINE, style("Source Sans 3", "Regular"))]));
@@ -133,24 +133,24 @@ fn tiny_has_no_filters_masks_symbols_or_style_sheets() {
     let mut d = Document::new(300.0, 200.0);
     let fill = |r, g, b| Appearance::basic(Paint::solid(Color::rgb8(r, g, b)), Paint::None, 0.0);
     // A shadowed square, a masked one in Multiply, a symbol instance and an outside stroke.
-    let mut a = Node::path(jonzier_doc::NodeId(0), shapes::rectangle(Rect::new(10.0, 10.0, 60.0, 60.0)), fill(255, 0, 0));
+    let mut a = Node::path(splinx_doc::NodeId(0), shapes::rectangle(Rect::new(10.0, 10.0, 60.0, 60.0)), fill(255, 0, 0));
     a.appearance.effects.push(Effect { id: "stylize.dropShadow".into(), params: json!({}), visible: true });
     add(&mut d, a);
-    let mut b = Node::path(jonzier_doc::NodeId(0), shapes::rectangle(Rect::new(80.0, 10.0, 130.0, 60.0)), fill(0, 0, 255));
+    let mut b = Node::path(splinx_doc::NodeId(0), shapes::rectangle(Rect::new(80.0, 10.0, 130.0, 60.0)), fill(0, 0, 255));
     b.blend = BlendMode::Multiply;
     b.mask =
         Some(Box::new(OpacityMask::new(Node::path(d.alloc_id(), shapes::ellipse(Rect::new(80.0, 10.0, 130.0, 60.0)), fill(255, 255, 255)), true)));
     add(&mut d, b);
     let art = Node::path(d.alloc_id(), shapes::rectangle(Rect::new(-5.0, -5.0, 5.0, 5.0)), fill(0, 128, 0));
     d.symbols.push(Symbol { name: "Dot".into(), art: Arc::new(art) });
-    add(&mut d, Node::new(jonzier_doc::NodeId(0), NodeKind::SymbolInstance { symbol: "Dot".into(), xf: Affine::translate((200.0, 30.0)) }));
+    add(&mut d, Node::new(splinx_doc::NodeId(0), NodeKind::SymbolInstance { symbol: "Dot".into(), xf: Affine::translate((200.0, 30.0)) }));
     let mut c = Node::path(
-        jonzier_doc::NodeId(0),
+        splinx_doc::NodeId(0),
         shapes::rectangle(Rect::new(150.0, 100.0, 250.0, 150.0)),
         Appearance::basic(Paint::None, Paint::solid(Color::BLACK), 6.0),
     );
-    if let Some(jonzier_doc::AppearanceItem::Stroke(s)) = c.appearance.items.get_mut(1) {
-        s.align = jonzier_doc::StrokeAlign::Outside;
+    if let Some(splinx_doc::AppearanceItem::Stroke(s)) = c.appearance.items.get_mut(1) {
+        s.align = splinx_doc::StrokeAlign::Outside;
     }
     add(&mut d, c);
     let full = export_full(&d, &ExportOptions { styling: Styling::InternalCss, ..Default::default() }, None).svg;
@@ -220,8 +220,8 @@ fn embedded_fonts_hold_only_the_glyphs_used() {
 /// file would show its default instance in browsers (#296).
 #[test]
 fn variable_font_instances_embed_as_themselves() {
-    use jonzier_text::test_fonts::{VARIABLE_FAMILY, variable_font};
-    let db = jonzier_text::FontDb::global();
+    use splinx_text::test_fonts::{VARIABLE_FAMILY, variable_font};
+    let db = splinx_text::FontDb::global();
     db.add_font(variable_font().unwrap());
     let mut d = Document::new(300.0, 200.0);
     add(&mut d, text(Point::new(20.0, 60.0), &[("ll", style(VARIABLE_FAMILY, "Regular")), ("ll", style(VARIABLE_FAMILY, "Bold"))]));
@@ -267,7 +267,7 @@ fn licensed_font(family: &str, fs_type: u16) -> Vec<u8> {
 
 #[test]
 fn font_licences_are_respected() {
-    let db = jonzier_text::FontDb::global();
+    let db = splinx_text::FontDb::global();
     db.add_font(licensed_font("Sealed Sans 3", 0x0002));
     db.add_font(licensed_font("Wholed Sans 3", 0x0100));
     assert!(db.has_family("Sealed Sans 3") && db.has_family("Wholed Sans 3"));

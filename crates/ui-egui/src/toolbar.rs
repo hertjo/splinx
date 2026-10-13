@@ -8,12 +8,12 @@
 //! Window → Toolbars → Advanced shows every tool group.
 
 use egui::{Color32, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
-use jonzier_color::Paint;
-use jonzier_tools::{TOOL_GROUPS, ToolInfo, tool_info};
 use serde_json::json;
+use splinx_color::Paint;
+use splinx_tools::{TOOL_GROUPS, ToolInfo, tool_info};
 
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, icons, widgets};
+use crate::{SplinxApp, icons, widgets};
 
 const PITCH: f32 = 30.0;
 const WIDTH: f32 = 46.0;
@@ -61,7 +61,7 @@ fn tip(t: &ToolInfo) -> String {
 }
 
 /// Slots of the current layout: (category label for the first slot of a category, tool ids).
-fn slots(app: &JonzierApp) -> Vec<(Option<&'static str>, Vec<&'static str>)> {
+fn slots(app: &SplinxApp) -> Vec<(Option<&'static str>, Vec<&'static str>)> {
     if app.ui.toolbar_advanced {
         TOOL_GROUPS.iter().map(|g| (None, g.iter().map(|t| t.id).collect())).collect()
     } else {
@@ -70,7 +70,7 @@ fn slots(app: &JonzierApp) -> Vec<(Option<&'static str>, Vec<&'static str>)> {
 }
 
 /// Remember the tool shown in the slot that contains `id`.
-pub fn remember(app: &mut JonzierApp, id: &str) {
+pub fn remember(app: &mut SplinxApp, id: &str) {
     for (_, s) in slots(app) {
         if s.contains(&id) {
             app.ui.slot_tool.insert(s[0].to_string(), id.to_string());
@@ -78,7 +78,7 @@ pub fn remember(app: &mut JonzierApp, id: &str) {
     }
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let all = slots(app);
     let avail = ui.available_height();
@@ -173,7 +173,7 @@ const CELL: egui::Vec2 = vec2(34.0, 32.0);
 
 /// Open the flyout of the tool slot `slot` next to its button at `anchor`: to the right of the
 /// column's buttons, or above the dock's (`up`).
-fn open_slot_flyout(app: &mut JonzierApp, ctx: &egui::Context, slot: &[&str], anchor: egui::Rect, up: bool) {
+fn open_slot_flyout(app: &mut SplinxApp, ctx: &egui::Context, slot: &[&str], anchor: egui::Rect, up: bool) {
     app.ui.flyout = Some(0);
     ctx.data_mut(|d| {
         d.insert_temp(egui::Id::new("flyout-anchor"), anchor);
@@ -194,12 +194,12 @@ pub fn dock_id() -> egui::Id {
 }
 
 /// The tool dock shows: the tools are on, in the dock layout, over a document's canvas.
-pub fn dock_visible(app: &JonzierApp) -> bool {
+pub fn dock_visible(app: &SplinxApp) -> bool {
     app.ui.toolbar && app.ui.tool_dock && app.ui.screen_mode < 3 && app.ui.home.is_none() && app.session.active().is_some()
 }
 
 /// How much of the canvas's bottom the tool dock takes (0 without it): floating bars keep above it.
-pub fn dock_reserve(app: &JonzierApp) -> f32 {
+pub fn dock_reserve(app: &SplinxApp) -> f32 {
     if dock_visible(app) { DOCK_CELL.y + 2.0 * DOCK_PAD + DOCK_MARGIN + 8.0 } else { 0.0 }
 }
 
@@ -207,7 +207,7 @@ pub fn dock_reserve(app: &JonzierApp) -> f32 {
 /// between categories, Edit Toolbar and the fill/stroke proxy at the right end. The buttons are
 /// the column's ([`tool_cell`]): a click selects, Alt-click cycles, a double-click opens the tool's
 /// options, a long press or a right-click opens the slot's flyout (upwards).
-pub fn show_dock(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn show_dock(app: &mut SplinxApp, ctx: &egui::Context) {
     if !dock_visible(app) {
         return;
     }
@@ -269,7 +269,7 @@ pub fn show_dock(app: &mut JonzierApp, ctx: &egui::Context) {
 /// the flyout).
 #[allow(clippy::too_many_arguments)]
 fn tool_cell(
-    app: &mut JonzierApp,
+    app: &mut SplinxApp,
     ui: &mut Ui,
     rect: egui::Rect,
     slot: &[&'static str],
@@ -344,13 +344,13 @@ fn tool_cell(
 /// Options; the Print Tiling tool's resets the print tiling. As in the reference app, the Hand
 /// tool's fits the artboard in the window, the Zoom tool's shows it at 100%, and the Rotate, Scale,
 /// Reflect and Shear tools' are their Object › Transform dialogs.
-pub fn open_options(app: &mut JonzierApp, tool: &str) -> Result<serde_json::Value, String> {
+pub fn open_options(app: &mut SplinxApp, tool: &str) -> Result<serde_json::Value, String> {
     match tool {
         "hand" => app.run("view.fitArtboard", json!({})),
         "zoom" => app.run("view.actualSize", json!({})),
         "rotate" | "scale" | "reflect" | "shear" => {
             let id = format!("object.{tool}");
-            if let Some(c) = jonzier_engine::find_command(&id) {
+            if let Some(c) = splinx_engine::find_command(&id) {
                 (c.enabled)(&app.session)?;
             }
             crate::menus::invoke(app, &id, json!({}));
@@ -373,15 +373,15 @@ pub fn open_options(app: &mut JonzierApp, tool: &str) -> Result<serde_json::Valu
         // A double click on the Print Tiling tool puts the pages back where the placement puts them.
         "printTiling" => app.run("print.tiling.set", json!({ "reset": true })),
         // The Liquify tools: their Tool Options (the Global Brush Dimensions and the tool's own).
-        _ if jonzier_tools::settings::LIQUIFY.contains(&tool) => crate::dialogs::liquify::open(app, tool),
-        _ if jonzier_tools::tool_info(tool).is_none() => Err(format!("unknown tool `{tool}`")),
+        _ if splinx_tools::settings::LIQUIFY.contains(&tool) => crate::dialogs::liquify::open(app, tool),
+        _ if splinx_tools::tool_info(tool).is_none() => Err(format!("unknown tool `{tool}`")),
         _ => Err(format!("the {tool} tool has no options")),
     }
 }
 
 /// The active tool's options in the Control bar: Mirror & Cut's axis and the side it keeps, Puppet
 /// Warp's mesh and pins (set through `tool.setOption`).
-pub fn control_bar_options(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn control_bar_options(app: &mut SplinxApp, ui: &mut Ui) {
     /// (value, label) of each choice.
     type Choices = &'static [(&'static str, &'static str)];
     const MIRROR: [(&str, &str, Choices); 2] = [
@@ -408,7 +408,7 @@ pub fn control_bar_options(app: &mut JonzierApp, ui: &mut Ui) {
     ui.separator();
 }
 
-fn bottom_controls(app: &mut JonzierApp, ui: &mut Ui, t: &Tokens) {
+fn bottom_controls(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens) {
     ui.vertical_centered(|ui| crate::panels::proxy(app, ui, 36.0));
     ui.add_space(5.0);
     // Color (the last solid colour), Gradient (the last gradient) and None, as commands.
@@ -436,9 +436,9 @@ fn bottom_controls(app: &mut JonzierApp, ui: &mut Ui, t: &Tokens) {
         let modes = ["jz-draw-normal", "jz-draw-behind", "jz-draw-inside"];
         let names = ["Draw Normal", "Draw Behind", "Draw Inside"];
         let m = match app.session.draw_mode {
-            jonzier_engine::DrawMode::Normal => 0,
-            jonzier_engine::DrawMode::Behind => 1,
-            jonzier_engine::DrawMode::Inside => 2,
+            splinx_engine::DrawMode::Normal => 0,
+            splinx_engine::DrawMode::Behind => 1,
+            splinx_engine::DrawMode::Inside => 2,
         };
         if widgets::icon_button(ui, modes[m], &format!("{} (Shift+D)", tl!(names[m])), m != 0, 26.0).clicked() {
             app.run("view.drawMode", json!({})).ok();
@@ -453,7 +453,7 @@ fn bottom_controls(app: &mut JonzierApp, ui: &mut Ui, t: &Tokens) {
     let _ = t;
 }
 
-fn flyout(app: &mut JonzierApp, ctx: &egui::Context) {
+fn flyout(app: &mut SplinxApp, ctx: &egui::Context) {
     if app.ui.flyout.is_none() {
         return;
     }
@@ -531,7 +531,7 @@ fn flyout(app: &mut JonzierApp, ctx: &egui::Context) {
 
 /// The Puppet Warp tool's Control bar: Expand (how far the mesh reaches past the art), Show Mesh
 /// and Select All Pins.
-fn puppet_warp_options(app: &mut JonzierApp, ui: &mut Ui) {
+fn puppet_warp_options(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let opts = app.session.tool_options();
     ui.label(egui::RichText::new(tl!("Expand:")).size(12.0).color(t.text));
@@ -552,17 +552,17 @@ fn puppet_warp_options(app: &mut JonzierApp, ui: &mut Ui) {
 #[cfg(test)]
 pub(crate) mod tests {
     use egui::{Event, PointerButton, Pos2};
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     use super::*;
 
     /// One headless frame of the toolbar; returns the tool buttons' rects, top to bottom.
-    fn frame(app: &mut JonzierApp, ctx: &egui::Context, time: f64, events: Vec<Event>) -> Vec<egui::Rect> {
+    fn frame(app: &mut SplinxApp, ctx: &egui::Context, time: f64, events: Vec<Event>) -> Vec<egui::Rect> {
         frame_in(app, ctx, time, events, 1200.0)
     }
 
     /// [`frame`] in a window `height` points tall.
-    fn frame_in(app: &mut JonzierApp, ctx: &egui::Context, time: f64, events: Vec<Event>, height: f32) -> Vec<egui::Rect> {
+    fn frame_in(app: &mut SplinxApp, ctx: &egui::Context, time: f64, events: Vec<Event>, height: f32) -> Vec<egui::Rect> {
         let input = egui::RawInput {
             time: Some(time),
             events,
@@ -590,7 +590,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_toolbar_scrolls_in_a_short_window() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         // 500 pt: even two columns don't fit, so Edit Toolbar (the last button) starts below the window.
@@ -611,7 +611,7 @@ pub(crate) mod tests {
     }
 
     /// A double-click at `at`, `time` seconds in (a second apart from the last).
-    fn double_click(app: &mut JonzierApp, ctx: &egui::Context, time: f64, at: Pos2) {
+    fn double_click(app: &mut SplinxApp, ctx: &egui::Context, time: f64, at: Pos2) {
         let b = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
         frame(app, ctx, time, vec![Event::PointerMoved(at), b(true), b(false), b(true), b(false)]);
         frame(app, ctx, time + 0.1, vec![]);
@@ -619,7 +619,7 @@ pub(crate) mod tests {
 
     #[test]
     fn double_clicking_a_tool_button_opens_its_options() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         let buttons = frame(&mut app, &ctx, 0.0, vec![]);
@@ -643,7 +643,7 @@ pub(crate) mod tests {
 
     #[test]
     fn double_clicking_the_hand_zoom_and_transform_tools() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.ui.tool_dock = false;
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.canvas_rect = Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(660.0, 460.0)));
@@ -666,13 +666,13 @@ pub(crate) mod tests {
         app.run("tool.options", json!({"tool": "rotate"})).unwrap();
         app.ui.dialog.as_mut().unwrap().fields.insert("angle".into(), json!(90));
         crate::dialogs::confirm(&mut app).unwrap();
-        let b = app.session.active().unwrap().doc.node(jonzier_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
+        let b = app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap();
         assert!((b.x0 - 20.0).abs() < 1e-9 && (b.y0 - 0.0).abs() < 1e-9 && (b.width() - 20.0).abs() < 1e-9, "{b:?}");
     }
 
     #[test]
     fn right_clicking_a_tool_group_opens_its_flyout() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         let ctx = egui::Context::default();
         let buttons = frame(&mut app, &ctx, 0.0, vec![]);
@@ -710,7 +710,7 @@ pub(crate) mod tests {
     #[test]
     fn type_button_long_press_selects_vertical_type_in_both_layouts() {
         for advanced in [false, true] {
-            let mut app = JonzierApp::new(Session::new(), Default::default());
+            let mut app = SplinxApp::new(Session::new(), Default::default());
             app.ui.toolbar_advanced = advanced;
             let all = slots(&app);
             let index = all.iter().position(|(_, tools)| tools.contains(&"type")).unwrap();

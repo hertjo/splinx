@@ -14,8 +14,8 @@
 
 use std::sync::Arc;
 
-use jonzier_doc::{Appearance, AppearanceItem, Document, FillLayer, Node, NodeKind, StrokeLayer};
-use jonzier_geom::{FillRule, PathData};
+use splinx_doc::{Appearance, AppearanceItem, Document, FillLayer, Node, NodeKind, StrokeLayer};
+use splinx_geom::{FillRule, PathData};
 
 use crate::group::{has_own_paint, paints};
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
     has_pathfinder, is_geometry, needs_outline, reshape,
 };
 
-fn item_effects(item: &AppearanceItem) -> &[jonzier_doc::Effect] {
+fn item_effects(item: &AppearanceItem) -> &[splinx_doc::Effect] {
     match item {
         AppearanceItem::Fill(f) => &f.effects,
         AppearanceItem::Stroke(s) => &s.effects,
@@ -59,11 +59,11 @@ fn geometry(n: &Node) -> Option<(PathData, FillRule)> {
     }
 }
 
-fn apply(effects: &[jonzier_doc::Effect], path: &PathData, ctx: &GeomContext) -> PathData {
+fn apply(effects: &[splinx_doc::Effect], path: &PathData, ctx: &GeomContext) -> PathData {
     if !has_geometry(effects) || path.is_empty() {
         return path.clone();
     }
-    let b = jonzier_geom::Shape::bounding_box(&path.to_bezpath());
+    let b = splinx_geom::Shape::bounding_box(&path.to_bezpath());
     apply_geometry_with(effects, path, b, ctx)
 }
 
@@ -143,7 +143,7 @@ fn bake_pieces(d: &mut Document, mut m: Node) -> Node {
 
 /// Give `n` and its descendants a new id wherever one was already `seen` (the pieces evaluated art
 /// copies from its source keep ids of their own).
-pub fn fresh_ids(d: &mut Document, n: &mut Node, seen: &mut std::collections::HashSet<jonzier_doc::NodeId>) {
+pub fn fresh_ids(d: &mut Document, n: &mut Node, seen: &mut std::collections::HashSet<splinx_doc::NodeId>) {
     if !seen.insert(n.id) {
         n.id = d.alloc_id();
         seen.insert(n.id);
@@ -339,9 +339,9 @@ pub fn bake_document(doc: &Document) -> Option<Document> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_doc::{Effect, NodeId};
-    use jonzier_geom::{Rect, shapes};
     use serde_json::json;
+    use splinx_doc::{Effect, NodeId};
+    use splinx_geom::{Rect, shapes};
 
     fn fx(id: &str, params: serde_json::Value) -> Effect {
         Effect { id: id.into(), params, visible: true }

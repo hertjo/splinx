@@ -1,16 +1,16 @@
 //! Swatch libraries (Window → Swatch Libraries, the Swatches panel's library button): read-only
 //! sets of swatches the library panel shows. The built-in libraries are computed in
-//! [`jonzier_color::libraries`]; User Defined ones are the library files in the user library
+//! [`splinx_color::libraries`]; User Defined ones are the library files in the user library
 //! folder ([`Libraries`]), and Other Library… loads more from files. `swatch.library.add` copies
 //! swatches into the document; `swatch.library.save` writes the document's ([`palette_io`]).
 
 use std::sync::Arc;
 
-use jonzier_color::libraries::{BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES, builtin_library};
-use jonzier_color::palette_io::{self, PaletteFormat};
-use jonzier_color::recolor::Palette;
-use jonzier_color::{Paint, Swatch, SwatchGroup, SwatchLibrary, default_swatches};
 use serde_json::{Value, json};
+use splinx_color::libraries::{BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES, builtin_library};
+use splinx_color::palette_io::{self, PaletteFormat};
+use splinx_color::recolor::Palette;
+use splinx_color::{Paint, Swatch, SwatchGroup, SwatchLibrary, default_swatches};
 
 use super::fileio::{create_dir, read_file, write_file};
 use super::menucmds::squash;
@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Swatch Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .jzswatches or .gpl library, or the swatches of any document Jonziér opens (see document.formats), for the library panel (Window → Swatch Libraries lists it until the app quits) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .jzswatches or .gpl library, or the swatches of any document Splinx opens (see document.formats), for the library panel (Window → Swatch Libraries lists it until the app quits) → {library: id, name, count}",
             always,
             load
         ),
@@ -78,7 +78,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 /// The libraries beyond the built-in ones: User Defined (the library files in the user library
 /// folder, as last scanned) and loaded ones (`swatch.library.load`). Graphic style libraries use
-/// the same with [`jonzier_doc::StyleLibrary`] ([`super::stylelib`]).
+/// the same with [`splinx_doc::StyleLibrary`] ([`super::stylelib`]).
 #[derive(Clone, Debug, Default)]
 pub struct Libraries<L = SwatchLibrary> {
     /// The user library folder. The desktop app sets it; without one (the web, headless sessions)
@@ -189,7 +189,7 @@ impl<L: LibraryFile> Libraries<L> {
         let bytes = match (path, str_param(p, "data"), str_param(p, "dataBase64")) {
             (Some(path), ..) => read_file(path)?,
             (None, Some(text), _) => text.as_bytes().to_vec(),
-            (None, None, Some(b64)) => jonzier_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad dataBase64"))?,
+            (None, None, Some(b64)) => splinx_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad dataBase64"))?,
             _ => return Err(bad(cmd, "give `path`, `data` or `dataBase64`")),
         };
         let file = str_param(p, "name").map(str::to_string).or_else(|| path.map(file_name)).unwrap_or_else(|| "Library".into());
@@ -312,7 +312,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// The document's swatches `names` (swatches or colour groups; empty: all) as a library named
 /// `name`, without None and patterns.
-fn document_library(d: &jonzier_doc::Document, names: &[String], name: String, cmd: &str) -> Result<SwatchLibrary> {
+fn document_library(d: &splinx_doc::Document, names: &[String], name: String, cmd: &str) -> Result<SwatchLibrary> {
     if let Some(n) = names.iter().find(|n| !d.swatch_name_taken(n)) {
         return Err(bad(cmd, format!("no swatch or colour group `{n}`")));
     }

@@ -2,27 +2,27 @@
 //! applies to the selection.
 
 use egui::{Event, PointerButton, Pos2, Rect, pos2, vec2};
-use jonzier_doc::{NodeId, NodeKind};
-use jonzier_engine::Session;
-use jonzier_geom::Point;
 use serde_json::json;
+use splinx_doc::{NodeId, NodeKind};
+use splinx_engine::Session;
+use splinx_geom::Point;
 
 use crate::canvas::Xf;
 use crate::menus::{self, Item};
-use crate::{JonzierApp, canvas};
+use crate::{SplinxApp, canvas};
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
-fn rect(app: &mut JonzierApp, x: f64, y: f64) -> NodeId {
+fn rect(app: &mut SplinxApp, x: f64, y: f64) -> NodeId {
     NodeId(app.run("shape.rectangle", json!({"x": x, "y": y, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap())
 }
 
 /// One headless frame of the canvas on an 800 × 600 window → the text painted, with its rect.
-fn frame(app: &mut JonzierApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
+fn frame(app: &mut SplinxApp, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
     let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), events, ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| canvas::show(app, ui));
     out.textures_delta.clear();
@@ -43,7 +43,7 @@ fn press(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
 }
 
 /// Click `button` at `pos` (move, press, release, then a frame to show the result).
-fn click(app: &mut JonzierApp, ctx: &egui::Context, pos: Pos2, button: PointerButton) -> Vec<(String, Rect)> {
+fn click(app: &mut SplinxApp, ctx: &egui::Context, pos: Pos2, button: PointerButton) -> Vec<(String, Rect)> {
     frame(app, ctx, vec![Event::PointerMoved(pos)]);
     frame(app, ctx, vec![press(pos, button, true)]);
     frame(app, ctx, vec![press(pos, button, false)]);
@@ -51,7 +51,7 @@ fn click(app: &mut JonzierApp, ctx: &egui::Context, pos: Pos2, button: PointerBu
 }
 
 /// Where document point `p` is on screen (after a first frame laid the canvas out).
-fn screen(app: &JonzierApp, x: f64, y: f64) -> Pos2 {
+fn screen(app: &SplinxApp, x: f64, y: f64) -> Pos2 {
     Xf::new(app.canvas_rect.unwrap(), app.view().unwrap()).to_screen(Point::new(x, y))
 }
 

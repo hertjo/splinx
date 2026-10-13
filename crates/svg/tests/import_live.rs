@@ -6,13 +6,13 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Appearance, Document, Effect, Node, NodeKind};
-use jonzier_effects::RasterFx;
-use jonzier_geom::{Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, export, import, import_with_report};
-use jonzier_testkit::raster::{Image, assert_similar, render_artboard};
 use serde_json::json;
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Appearance, Document, Effect, Node, NodeKind};
+use splinx_effects::RasterFx;
+use splinx_geom::{Point, Rect, shapes};
+use splinx_svg::{ExportOptions, export, import, import_with_report};
+use splinx_testkit::raster::{Image, assert_similar, render_artboard};
 
 fn svg(body: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120">{body}</svg>"#)
@@ -143,7 +143,7 @@ fn a_gaussian_blur_becomes_the_effect_with_its_radius() {
 
 /// The one drop shadow of the only object: (dx, dy, blur, colour, opacity %).
 fn shadow(d: &Document) -> (f64, f64, f64, Color, f32) {
-    let fx = jonzier_effects::raster_effects(&effects(d));
+    let fx = splinx_effects::raster_effects(&effects(d));
     match fx.as_slice() {
         [RasterFx::DropShadow { dx, dy, blur, color, opacity, mode }] => {
             assert_eq!(*mode, BlendMode::Normal, "filters composite normally");
@@ -215,8 +215,8 @@ fn exported_effects_import_as_the_same_effects() {
         d.insert(Some(l), 0, n).unwrap();
         let (back, w) = import_with_report(&export(&d, &ExportOptions::default())).unwrap();
         assert!(w.is_empty(), "{w:?}");
-        let got = jonzier_effects::raster_effects(&art(&back)[0].appearance.effects);
-        assert_eq!(got, jonzier_effects::raster_effects(&effects), "{effects:?}");
+        let got = splinx_effects::raster_effects(&art(&back)[0].appearance.effects);
+        assert_eq!(got, splinx_effects::raster_effects(&effects), "{effects:?}");
     }
 }
 
@@ -229,21 +229,21 @@ fn symbols_and_effects_export_import_export_is_stable() {
         shapes::ellipse(Rect::new(0.0, 0.0, 20.0, 20.0)),
         Appearance::basic(Paint::solid(Color::rgb8(200, 30, 30)), Paint::None, 0.0),
     );
-    d.symbols.push(jonzier_doc::Symbol { name: "Dot".into(), art: Arc::new(dot) });
+    d.symbols.push(splinx_doc::Symbol { name: "Dot".into(), art: Arc::new(dot) });
     let l = d.layers[0].id;
     for x in [10.0, 60.0] {
         let id = d.alloc_id();
         d.insert(
             Some(l),
             usize::MAX,
-            Node::new(id, NodeKind::SymbolInstance { symbol: "Dot".into(), xf: jonzier_geom::Affine::translate((x, 40.0)) }),
+            Node::new(id, NodeKind::SymbolInstance { symbol: "Dot".into(), xf: splinx_geom::Affine::translate((x, 40.0)) }),
         )
         .unwrap();
     }
     let mut blurred = Node::path(d.alloc_id(), shapes::rectangle(Rect::new(120.0, 30.0, 180.0, 90.0)), Appearance::default_art());
     blurred.appearance.effects.push(Effect { id: "stylize.dropShadow".into(), params: json!({"x": 3.0, "y": 3.0, "blur": 2.0}), visible: true });
     d.insert(Some(l), usize::MAX, blurred).unwrap();
-    let opts = ExportOptions { object_ids: jonzier_svg::ObjectIds::Minimal, ..Default::default() };
+    let opts = ExportOptions { object_ids: splinx_svg::ObjectIds::Minimal, ..Default::default() };
     let first = export(&d, &opts);
     let second = export(&import(&first).unwrap(), &opts);
     let strip = |s: &str| s.lines().filter(|l| !l.contains("<title>")).collect::<Vec<_>>().join("\n");

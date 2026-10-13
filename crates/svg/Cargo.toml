@@ -1,20 +1,20 @@
 [package]
-name = "jonzier-svg"
+name = "splinx-svg"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier SVG import and export"
+description = "Splinx SVG import and export"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-color = { workspace = true }
-jonzier-doc = { workspace = true }
-jonzier-effects = { workspace = true }
-jonzier-brush = { workspace = true }
-jonzier-text = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-color = { workspace = true }
+splinx-doc = { workspace = true }
+splinx-effects = { workspace = true }
+splinx-brush = { workspace = true }
+splinx-text = { workspace = true }
 kurbo = { workspace = true }
 usvg = { workspace = true }
 thiserror = { workspace = true }
@@ -31,8 +31,8 @@ svgtypes = "0.16"
 # Reading embedded font subsets back.
 skrifa = { workspace = true }
 # A variable font built in code (no font file is committed).
-jonzier-text = { workspace = true, features = ["test-fonts"] }
+splinx-text = { workspace = true, features = ["test-fonts"] }
 resvg = { version = "0.45", default-features = false }
-jonzier-testkit = { workspace = true }
+splinx-testkit = { workspace = true }
 proptest = { workspace = true }
 image = { workspace = true }

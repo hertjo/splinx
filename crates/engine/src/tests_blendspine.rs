@@ -2,11 +2,11 @@
 //! straight spine becomes a path on the first edit), keys picked and edited live, Release keeping
 //! the spine as a path.
 
-use jonzier_color::Paint;
-use jonzier_doc::live::BlendSpec;
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::{Point, Rect};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::live::BlendSpec;
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::{Point, Rect};
 
 use super::*;
 
@@ -44,7 +44,7 @@ fn blend(s: &mut Session) -> (NodeId, NodeId, NodeId) {
 }
 
 fn steps(s: &Session, g: NodeId) -> Vec<Node> {
-    jonzier_doc::live::expand_live(&node(s, g))
+    splinx_doc::live::expand_live(&node(s, g))
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn moving_a_key_point_moves_the_key_and_the_other_way_round() {
     s.execute("object.move", &json!({"dx": 0, "dy": 50})).unwrap();
     let n = node(&s, g);
     let NodeKind::Blend { children, spec } = &n.kind else { panic!() };
-    let (path, _) = jonzier_doc::live::blend_spine(children, spec).unwrap();
+    let (path, _) = splinx_doc::live::blend_spine(children, spec).unwrap();
     assert_eq!(path.subpaths[0].anchors[1].p, Point::new(105.0, 55.0));
     assert!(s.execute("object.blend.spine.moveAnchor", &json!({"id": g.0, "anchor": 9, "x": 0, "y": 0})).is_err());
     assert!(s.execute("object.blend.spine.moveAnchor", &json!({"id": g.0, "anchor": 0, "x": f64::MAX, "y": 0})).is_err());
@@ -164,12 +164,12 @@ fn direct_selection_picks_keys_and_edits_update_the_blend_live() {
     let mut s = session();
     let (a, _, g) = blend(&mut s);
     s.execute("paint.setFill", &json!({"ids": [a.0], "color": "#000000"})).ok();
-    let opt = jonzier_doc::hit::HitOptions::default();
-    let h = jonzier_doc::hit::hit_test(&s.doc().unwrap().doc, Point::new(3.0, 3.0), opt).unwrap();
+    let opt = splinx_doc::hit::HitOptions::default();
+    let h = splinx_doc::hit::hit_test(&s.doc().unwrap().doc, Point::new(3.0, 3.0), opt).unwrap();
     assert_eq!((h.leaf, h.top_object(None)), (a, g), "the key is hit; the Selection tool still takes the blend");
-    let h = jonzier_doc::hit::hit_test(&s.doc().unwrap().doc, Point::new(55.0, 5.0), opt).unwrap();
+    let h = splinx_doc::hit::hit_test(&s.doc().unwrap().doc, Point::new(55.0, 5.0), opt).unwrap();
     assert_eq!(h.leaf, g, "a step hits as the blend");
-    let mut r = jonzier_render::Renderer::new();
+    let mut r = splinx_render::Renderer::new();
     let before = r.render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 120.0, 20.0), 1.0, true).pixel(55, 5);
     s.execute("paint.setFill", &json!({"ids": [a.0], "color": "#ff0000"})).unwrap();
     let after = r.render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 120.0, 20.0), 1.0, true).pixel(55, 5);
@@ -182,7 +182,7 @@ fn key_anchors_round_trip() {
     let (_, _, g) = blend(&mut s);
     s.execute("object.blend.spine.addAnchor", &json!({"id": g.0, "x": 55, "y": 5})).unwrap();
     let d = &s.doc().unwrap().doc;
-    let back = jonzier_format::load(&jonzier_format::save(d, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(d, false)).unwrap();
     assert_eq!(&back.layers, &d.layers);
     let old: BlendSpec = serde_json::from_value(json!({"spine": {"subpaths": []}})).unwrap();
     assert!(old.key_anchors.is_empty());

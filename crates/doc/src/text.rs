@@ -1,8 +1,8 @@
-//! Text objects (model only; layout and glyph outlines live in `jonzier-text`).
+//! Text objects (model only; layout and glyph outlines live in `splinx-text`).
 
-use jonzier_color::{Color, Paint};
-use jonzier_geom::{Affine, PathData, Point, Rect, Vec2};
 use serde::{Deserialize, Serialize};
+use splinx_color::{Color, Paint};
+use splinx_geom::{Affine, PathData, Point, Rect, Vec2};
 
 use crate::appearance::{Appearance, AppearanceItem, Dash, FillLayer, LineCap, LineJoin, StrokeLayer};
 
@@ -577,7 +577,7 @@ mod tests {
     /// 120 × 40 area type at (40, 40), its text drawn at twice its size.
     fn area_type() -> TextObject {
         let mut t = TextObject::point(Point::ZERO, "Some text", CharStyle::default());
-        t.kind = TextKind::Area { frame: jonzier_geom::shapes::rectangle(Rect::new(0.0, 0.0, 60.0, 20.0)) };
+        t.kind = TextKind::Area { frame: splinx_geom::shapes::rectangle(Rect::new(0.0, 0.0, 60.0, 20.0)) };
         t.xf = Affine::translate((40.0, 40.0)) * Affine::scale(2.0);
         t
     }

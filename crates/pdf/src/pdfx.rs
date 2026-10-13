@@ -17,7 +17,7 @@
 //! standard forbids that is still there refuses the export, rather than a file claiming a
 //! standard it breaks.
 
-use jonzier_color::cms::{self, Cms, ProfileKind};
+use splinx_color::cms::{self, Cms, ProfileKind};
 
 use crate::lab_spot::find;
 use crate::patch::{Patch, Xref};

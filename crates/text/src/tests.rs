@@ -1,7 +1,7 @@
 use super::*;
-use jonzier_doc::{CharStyle, Justify, TextKind, TextRun};
-use jonzier_geom::PathData;
 use kurbo::{Affine, Shape};
+use splinx_doc::{CharStyle, Justify, TextKind, TextRun};
+use splinx_geom::PathData;
 
 /// The bundled fonts only: what these tests measure doesn't change with the fonts installed.
 fn db() -> &'static FontDb {
@@ -297,7 +297,7 @@ fn on_path_placement() {
 
 #[test]
 fn on_path_effects_orient_glyphs() {
-    use jonzier_doc::PathEffect;
+    use splinx_doc::PathEffect;
     let mut diag = BezPath::new();
     diag.move_to((0.0, 0.0));
     diag.line_to((400.0, 400.0));
@@ -394,7 +394,7 @@ fn layout_is_fast() {
 
 #[test]
 fn tab_stops_position_text() {
-    use jonzier_doc::{TabAlign, TabStop};
+    use splinx_doc::{TabAlign, TabStop};
     let stop = |position: f64, align: TabAlign| TabStop { position, align, leader: String::new(), align_on: '.' };
     let x_of = |t: &TextObject, byte: usize| layout(db(), t).glyphs.iter().find(|g| g.byte == byte).map(|g| g.origin.x).unwrap();
     // Default stops every 36 pt.

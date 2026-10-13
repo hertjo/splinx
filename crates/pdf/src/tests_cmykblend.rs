@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Appearance, ColorMode, Document, Node, NodeId, OpacityMask};
-use jonzier_geom::{Rect, shapes};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Appearance, ColorMode, Document, Node, NodeId, OpacityMask};
+use splinx_geom::{Rect, shapes};
 
 use crate::*;
 

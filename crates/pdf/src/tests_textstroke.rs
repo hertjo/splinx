@@ -1,9 +1,9 @@
 //! Strokes on type keep every stroke option in PDF: the characters' cap, join, miter limit and
 //! dash array, and the alignment of the object's own strokes.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{AppearanceItem, CharStyle, Dash, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
-use jonzier_geom::Point;
+use splinx_color::{Color, Paint};
+use splinx_doc::{AppearanceItem, CharStyle, Dash, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
+use splinx_geom::Point;
 
 use crate::*;
 

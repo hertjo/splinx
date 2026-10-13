@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use jonzier_doc::{NodeId, NodeKind};
-use jonzier_geom::{Anchor, AnchorKind, PathData, Point, SubPath, Vec2};
 use serde_json::{Value, json};
+use splinx_doc::{NodeId, NodeKind};
+use splinx_geom::{Anchor, AnchorKind, PathData, Point, SubPath, Vec2};
 
 use super::create::anchor_from_json;
 use super::*;
@@ -108,7 +108,7 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
-fn path_mut(d: &mut jonzier_doc::Document, id: NodeId) -> Result<&mut PathData> {
+fn path_mut(d: &mut splinx_doc::Document, id: NodeId) -> Result<&mut PathData> {
     let n = d.node_mut(id).ok_or(EngineError::NoNode(id))?;
     match &mut n.kind {
         NodeKind::Path { path, live, .. } => {
@@ -177,7 +177,7 @@ pub(crate) fn move_anchors(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 None => {
                     if let Some(n) = doc.node_mut(*id) {
-                        n.transform(jonzier_geom::Affine::translate(d), false);
+                        n.transform(splinx_geom::Affine::translate(d), false);
                     }
                 }
             }
@@ -229,7 +229,7 @@ fn selected_paths(s: &Session) -> Result<Vec<NodeId>> {
 }
 
 /// The paths in the subtrees of `ids` (in groups and compound paths too), each once.
-pub(super) fn paths_in(d: &jonzier_doc::Document, ids: &[NodeId]) -> Vec<NodeId> {
+pub(super) fn paths_in(d: &splinx_doc::Document, ids: &[NodeId]) -> Vec<NodeId> {
     let mut out = BTreeSet::new();
     for n in ids.iter().filter_map(|id| d.node(*id)) {
         n.walk(&mut |c| {
@@ -480,9 +480,9 @@ fn reshape(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let origin = sp.anchors[grabbed].p;
         let r = radius.unwrap_or_else(|| {
-            let mut bp = jonzier_geom::BezPath::new();
+            let mut bp = splinx_geom::BezPath::new();
             sp.to_bezpath_into(&mut bp);
-            let b = jonzier_geom::Shape::bounding_box(&bp);
+            let b = splinx_geom::Shape::bounding_box(&bp);
             (b.width().hypot(b.height()) / 2.0).max(1.0)
         });
         for (i, a) in sp.anchors.iter_mut().enumerate() {

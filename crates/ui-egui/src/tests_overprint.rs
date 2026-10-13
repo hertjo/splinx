@@ -1,14 +1,14 @@
 //! Edit → Edit Colors → Overprint Black… opens its parameter dialog, which applies the command.
 
-use jonzier_doc::NodeId;
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_doc::NodeId;
+use splinx_engine::Session;
 
-use crate::{JonzierApp, dialogs, menus};
+use crate::{SplinxApp, dialogs, menus};
 
 #[test]
 fn overprint_black_menu_opens_the_dialog() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let id = NodeId(app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap());
     let rich = json!({"c": 60, "m": 40, "y": 40, "k": 100});

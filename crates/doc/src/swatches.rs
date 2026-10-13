@@ -9,8 +9,8 @@
 
 use std::sync::Arc;
 
-use jonzier_color::swatch::REGISTRATION;
-use jonzier_color::{Color, Paint, Swatch, tint_percent};
+use splinx_color::swatch::REGISTRATION;
+use splinx_color::{Color, Paint, Swatch, tint_percent};
 
 use crate::{AppearanceItem, Document, Node, NodeId, NodeKind};
 
@@ -22,10 +22,10 @@ impl Document {
     pub fn swatches_iter_mut(&mut self) -> impl Iterator<Item = &mut Swatch> {
         self.swatches.iter_mut().chain(self.swatch_groups.iter_mut().flat_map(|g| g.swatches.iter_mut()))
     }
-    /// Swatch `name`, the built-in Registration swatch ([`jonzier_color::swatch::registration`])
+    /// Swatch `name`, the built-in Registration swatch ([`splinx_color::swatch::registration`])
     /// included.
     pub fn swatch(&self, name: &str) -> Option<&Swatch> {
-        self.swatches_iter().find(|s| s.name == name).or_else(|| (name == REGISTRATION).then(jonzier_color::swatch::registration))
+        self.swatches_iter().find(|s| s.name == name).or_else(|| (name == REGISTRATION).then(splinx_color::swatch::registration))
     }
     pub fn swatch_mut(&mut self, name: &str) -> Option<&mut Swatch> {
         self.swatches_iter_mut().find(|s| s.name == name)
@@ -45,8 +45,8 @@ impl Document {
     pub fn linked_color(&self, color: Color, spot: bool) -> Color {
         match color {
             Color::Lab { .. } if spot && !self.spot_use_lab => {
-                let cms = jonzier_color::cms::active();
-                cms.convert(&color, jonzier_color::cms::Model::Cmyk, cms.settings().intent)
+                let cms = splinx_color::cms::active();
+                cms.convert(&color, splinx_color::cms::Model::Cmyk, cms.settings().intent)
             }
             _ => color,
         }
@@ -294,8 +294,8 @@ fn map_trees(v: &mut [Arc<Node>], f: &mut LinkFn) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_color::SwatchGroup;
-    use jonzier_geom::{Rect, shapes};
+    use splinx_color::SwatchGroup;
+    use splinx_geom::{Rect, shapes};
 
     use super::*;
     use crate::Appearance;

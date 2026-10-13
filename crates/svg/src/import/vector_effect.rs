@@ -6,8 +6,8 @@
 
 use std::collections::HashSet;
 
-use jonzier_doc::TextObject;
-use jonzier_geom::Affine;
+use splinx_doc::TextObject;
+use splinx_geom::Affine;
 use usvg::roxmltree;
 
 use super::css::{Styles, XNode};

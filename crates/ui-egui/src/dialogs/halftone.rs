@@ -5,13 +5,13 @@
 //! Fields: `shape`, `frequency`, `angle`, `mode`, `color`, `invert`, `clip`, `keepOriginal` (the
 //! command's parameters) and `preview`.
 
-use jonzier_color::Color;
 use serde_json::{Value, json};
+use splinx_color::Color;
 
 use super::{DialogSpec, form};
 use crate::panels::c32;
 use crate::state::Dialog;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Vector Halftone.
 pub const KIND: &str = "vectorHalftone";
@@ -28,7 +28,7 @@ pub fn fields() -> Value {
     json!({"shape": "circle", "frequency": 20, "angle": 45, "mode": "mono", "color": "#000000", "invert": false, "clip": true, "keepOriginal": false, "preview": true})
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let shapes =
         [("circle", tl!("Circle")), ("ellipse", tl!("Ellipse")), ("square", tl!("Square")), ("diamond", tl!("Diamond")), ("line", tl!("Line"))];
     form::choice(ui, d, "shape", tl!("Shape"), (LABEL_W, 140.0), &shapes);
@@ -49,6 +49,6 @@ fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     false
 }
 
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     form::commit_preview(app, CMD, form::params(d))
 }

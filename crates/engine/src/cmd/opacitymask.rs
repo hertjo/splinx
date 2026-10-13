@@ -1,16 +1,16 @@
 //! Opacity masks (Transparency panel): make, release, enable/disable, link/unlink, clip, invert,
 //! and the panel's state (`transparency.info`).
 //!
-//! The mask art is stored on the masked object ([`jonzier_doc::OpacityMask`]), outside the
+//! The mask art is stored on the masked object ([`splinx_doc::OpacityMask`]), outside the
 //! layer tree, so it is never hit-tested or selected. Its luminance sets the object's opacity.
 //! Every command here (and `transparency.set`) acts on [`transparency_targets`]: explicit ids, else
 //! the object whose mask is being edited, else the selection.
 
 use std::collections::HashSet;
 
-use jonzier_color::BlendMode;
-use jonzier_doc::{Document, Knockout, Node, NodeId, OpacityMask, Selection};
 use serde_json::{Value, json};
+use splinx_color::BlendMode;
+use splinx_doc::{Document, Knockout, Node, NodeId, OpacityMask, Selection};
 
 use super::maskedit::{begin, finish, mask_group, mask_parts, show_editing};
 use super::*;
@@ -484,8 +484,8 @@ mod tests {
         select(&mut s, &[a, b]);
         s.execute("transparency.makeOpacityMask", &json!({"invert": true})).unwrap();
         let d = s.doc().unwrap().doc.clone();
-        let bytes = jonzier_format::save(&d, false);
-        let back = jonzier_format::load(&bytes).unwrap();
+        let bytes = splinx_format::save(&d, false);
+        let back = splinx_format::load(&bytes).unwrap();
         assert_eq!(back.node(NodeId(a)).unwrap().mask, d.node(NodeId(a)).unwrap().mask);
     }
 }

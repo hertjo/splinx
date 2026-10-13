@@ -1,9 +1,9 @@
 //! Group, layer and type appearance through commands: their own fills, strokes and effects, the
 //! Contents (Characters) slot, `target: "contents"`, Target Contents and effects on layers.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Node, NodeKind};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Node, NodeKind};
 
 use super::*;
 
@@ -36,8 +36,8 @@ fn group(s: &mut Session) -> (NodeId, [NodeId; 2]) {
 
 fn pixel(s: &Session, x: u32, y: u32) -> [u8; 4] {
     let doc = s.doc().unwrap().doc.clone();
-    let opts = jonzier_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
-    jonzier_render::Renderer::new().render(&doc, 200, 200, jonzier_geom::Affine::IDENTITY, &opts).pixel(x, y)
+    let opts = splinx_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
+    splinx_render::Renderer::new().render(&doc, 200, 200, splinx_geom::Affine::IDENTITY, &opts).pixel(x, y)
 }
 
 const GREEN: [u8; 4] = [0, 255, 0, 255];
@@ -131,7 +131,7 @@ fn group_appearance_round_trips_and_expands() {
     run(&mut s, "appearance.moveItem", json!({"from": "contents", "to": 1}));
     run(&mut s, "effect.apply", json!({"effect": "distort.transform", "params": {"moveV": 50}}));
     let doc = s.doc().unwrap().doc.clone();
-    let back = jonzier_format::load(&jonzier_format::save(&doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&doc, false)).unwrap();
     assert_eq!(back.node(g).unwrap().appearance, doc.node(g).unwrap().appearance);
     assert_eq!(back.node(g).unwrap().appearance.contents_index, Some(1));
     // Expand Appearance: the fill and stroke become paths below and above the moved members.

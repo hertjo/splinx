@@ -1,9 +1,9 @@
 //! Dashes fitted to corners and path ends from `stroke.set` (`alignDashes`, `dashOffset`), and
 //! Outline Stroke of fitted dashes.
 
-use jonzier_doc::Dash;
 use kurbo::Shape;
 use serde_json::json;
+use splinx_doc::Dash;
 
 use super::tests_outlinestroke::{outline, path_of};
 use super::*;
@@ -56,7 +56,7 @@ fn align_dashes_and_the_offset_edit_the_pattern_in_place() {
 fn fitted_dashes_survive_the_native_format() {
     let (mut s, id) = session_with_rect();
     set(&mut s, json!({"dash": [12, 6], "dashOffset": 2, "alignDashes": true}));
-    let back = jonzier_format::load(&jonzier_format::save(&s.doc().unwrap().doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&s.doc().unwrap().doc, false)).unwrap();
     assert_eq!(back.node(id).unwrap().appearance.stroke().unwrap().dash, dash_of(&s, id));
 }
 

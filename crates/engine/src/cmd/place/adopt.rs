@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jonzier_color::Paint;
-use jonzier_doc::{AppearanceItem, Document, Node, NodeKind};
+use splinx_color::Paint;
+use splinx_doc::{AppearanceItem, Document, Node, NodeKind};
 
 use super::unique_name;
 

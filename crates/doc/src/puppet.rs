@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use jonzier_geom::Point;
+use splinx_geom::Point;
 
 use crate::{Document, Node, NodeId};
 
@@ -62,7 +62,7 @@ impl Document {
 mod tests {
     use super::*;
     use crate::Appearance;
-    use jonzier_geom::{Rect, shapes};
+    use splinx_geom::{Rect, shapes};
 
     #[test]
     fn pins_hold_until_their_objects_change_and_are_never_saved() {

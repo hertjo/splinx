@@ -1,9 +1,9 @@
 //! The Liquify tools: their options (Brush Affects, Simplify, Use Pressure Pen, Show Brush Size),
 //! Alt-drag brush sizing, holding still, what they leave alone and incremental strokes.
 
-use jonzier_geom::{PathData, Point};
-use jonzier_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_geom::{PathData, Point};
+use splinx_tools::{Mods, PointerEvent, PointerKind};
 
 use super::*;
 
@@ -291,7 +291,7 @@ fn guides_are_left_alone_in_selection_mode_and_the_tool_reports_skips() {
     assert!(matches!(ui.first(), Some(UiRequest::Status(m)) if m.contains("type")), "{ui:?}");
     s.pointer(&ev(PointerKind::Up, 290.0, 200.0), v).unwrap();
     assert_eq!(path(&s, g), guide);
-    assert_ne!(path(&s, a).bounds().unwrap(), jonzier_geom::Rect::new(120.0, 120.0, 280.0, 280.0));
+    assert_ne!(path(&s, a).bounds().unwrap(), splinx_geom::Rect::new(120.0, 120.0, 280.0, 280.0));
 }
 
 // ---------- incremental strokes ----------

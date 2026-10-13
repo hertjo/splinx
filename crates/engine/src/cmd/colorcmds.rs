@@ -7,15 +7,15 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use jonzier_color::cms::Model;
-use jonzier_color::harmony::{Guide, GuideOptions, Harmony, Variation};
-use jonzier_color::{Color, Paint, keep_model};
-use jonzier_doc::live::lerp_color;
-use jonzier_doc::pattern::PatternDef;
-pub(crate) use jonzier_doc::recolor::map_paint;
-use jonzier_doc::recolor::{ColorVisitor, Reach, map_links, recolor_node};
-use jonzier_doc::{Document, ImageBlob, Node, NodeId, NodeKind};
 use serde_json::{Value, json};
+use splinx_color::cms::Model;
+use splinx_color::harmony::{Guide, GuideOptions, Harmony, Variation};
+use splinx_color::{Color, Paint, keep_model};
+use splinx_doc::live::lerp_color;
+use splinx_doc::pattern::PatternDef;
+pub(crate) use splinx_doc::recolor::map_paint;
+use splinx_doc::recolor::{ColorVisitor, Reach, map_links, recolor_node};
+use splinx_doc::{Document, ImageBlob, Node, NodeId, NodeKind};
 
 use super::edit::selected_roots;
 use super::*;

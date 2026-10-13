@@ -1,4 +1,4 @@
-//! The Jonzier engine façade.
+//! The Splinx engine façade.
 //!
 //! Every user-visible action is a command with a stable id (`object.group`, `select.same.fillColor`,
 //! `shape.rectangle`…) and JSON parameters. The egui UI, the CLI, the control channel and the MCP
@@ -14,19 +14,19 @@ pub mod units;
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, GradientPaint, Paint};
-use jonzier_doc::{Document, NodeId, NodeKind, Selection};
-use jonzier_geom::Affine;
-use jonzier_tools::{PaintDefaults, Tool};
 use serde_json::{Value, json};
+use splinx_color::{Color, GradientPaint, Paint};
+use splinx_doc::{Document, NodeId, NodeKind, Selection};
+use splinx_geom::Affine;
+use splinx_tools::{PaintDefaults, Tool};
 
 pub use cmd::EyedropperOptions;
 pub use cmd::clipboard::Clipboard;
 pub use cmd::distortcmds::perspective_click;
 pub use cmd::rasterfx::{export_pdf, flatten_raster_effects};
 pub use cmd::{CommandInfo, CommandSpec, command_specs, find_command};
-pub use jonzier_doc as doc;
-pub use jonzier_tools as tools;
+pub use splinx_doc as doc;
+pub use splinx_tools as tools;
 pub use tooling::{UiRequest, ViewInfo};
 
 #[derive(Debug, thiserror::Error)]
@@ -48,8 +48,8 @@ pub enum EngineError {
     Internal { cmd: String, msg: String },
 }
 
-impl From<jonzier_doc::DocError> for EngineError {
-    fn from(e: jonzier_doc::DocError) -> Self {
+impl From<splinx_doc::DocError> for EngineError {
+    fn from(e: splinx_doc::DocError) -> Self {
         EngineError::Other(e.to_string())
     }
 }
@@ -161,7 +161,7 @@ pub struct DocState {
     pub converted: bool,
     /// The view saved into native files (`Document::last_view`); the UI keeps it current before a
     /// save and restores it when the document opens.
-    pub view: Option<jonzier_doc::SavedView>,
+    pub view: Option<splinx_doc::SavedView>,
     /// Restored by Data Recovery: the title says "[Recovered]" and Save asks where to save it
     /// (suggesting `path`, the file it was copied from) instead of overwriting that file.
     pub recovered: bool,
@@ -198,7 +198,7 @@ impl DocState {
             uid: NEXT_DOC_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             mask_view: None,
             transparency_grid: false,
-            format: "jonzier",
+            format: "splinx",
             save_options: Default::default(),
             converted: false,
             view,
@@ -318,7 +318,7 @@ fn strip_replay_only(id: &str, p: &mut Value) {
 /// Cheap sanity check after an edit: artboards and the objects just touched (the selection) must
 /// have finite, in-range geometry, so saved files always reload and renderers never see NaN/∞.
 fn doc_sane(d: &Document, sel: &Selection) -> bool {
-    let ok = |r: jonzier_geom::Rect| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite() && v.abs() <= MAX_COORD);
+    let ok = |r: splinx_geom::Rect| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite() && v.abs() <= MAX_COORD);
     d.artboards.iter().all(|a| ok(a.rect)) && sel.objects.iter().all(|id| d.node(*id).and_then(|n| n.geometric_bounds()).is_none_or(ok))
 }
 
@@ -427,9 +427,9 @@ pub struct Prefs {
     /// The Python the Script panel runs scripts with: a command name on the PATH or a path; `uv`
     /// runs them through uv (`uv run --with numpy --with pillow`); empty (or `python3`, the
     /// default of earlier versions): Auto, the first Python found that imports numpy and Pillow.
-    /// `$JONZIER_PYTHON` wins when set.
+    /// `$SPLINX_PYTHON` wins when set.
     pub script_python: String,
-    /// The folder holding the `jonzier` Python package, put on the scripts' `PYTHONPATH` (empty:
+    /// The folder holding the `splinx` Python package, put on the scripts' `PYTHONPATH` (empty:
     /// the package next to the app, as the desktop app finds it).
     pub script_python_path: String,
     // User Interface
@@ -498,7 +498,7 @@ pub struct Prefs {
     /// Width profiles saved to the Stroke panel's Profile list (`stroke.widthProfile.*`). Not a
     /// Preferences dialog field, so it has no [`cmd::prefscmds::PREF_SPECS`] row.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub width_profiles: Vec<jonzier_doc::SavedProfile>,
+    pub width_profiles: Vec<splinx_doc::SavedProfile>,
     /// General → Use Japanese Crop Marks: the style of Create Trim Marks and Effect → Crop Marks.
     pub japanese_crop_marks: bool,
     /// Appearance panel → New Art Has Basic Appearance (on): new art takes one fill and stroke;
@@ -518,9 +518,9 @@ pub struct Prefs {
     /// Edit → PDF Presets: the user's presets (the built-in ones aren't stored). A local library,
     /// not a Preferences dialog field: resetting the preferences keeps it; `pdf.preset.*` edit it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub pdf_presets: Vec<jonzier_pdf::PdfPreset>,
+    pub pdf_presets: Vec<splinx_pdf::PdfPreset>,
     // File Handling (continued)
-    /// Where Save as Template and New from Template start ("" = `Documents/Jonzier Templates`).
+    /// Where Save as Template and New from Template start ("" = `Documents/Splinx Templates`).
     pub templates_folder: String,
     /// Open older native files as "<name> [Converted]" so Save asks for a new name.
     pub append_converted: bool,
@@ -543,7 +543,7 @@ pub struct Prefs {
     /// `object.setBounds`).
     pub constrain_proportions: bool,
     /// The tools' persistent options by store (a tool id, or a store a family shares: `liquify`
-    /// holds the Liquify tools' Global Brush Dimensions), see [`jonzier_tools::settings`]:
+    /// holds the Liquify tools' Global Brush Dimensions), see [`splinx_tools::settings`]:
     /// kept across tool switches and saved with the preferences. Not a Preferences dialog field:
     /// resetting the preferences keeps them; `tool.setOption` edits them.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -552,16 +552,16 @@ pub struct Prefs {
     /// library, not a Preferences dialog field: resetting the preferences keeps it;
     /// `perspective.presets.*` edit it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub perspective_presets: Vec<jonzier_tools::distort::perspective::GridDefinition>,
+    pub perspective_presets: Vec<splinx_tools::distort::perspective::GridDefinition>,
     /// Blend Options set with no blend selected: what new blends start with
     /// (`object.blend.options`; none: Smooth Color, Align to Page). A tool setting, not a
     /// Preferences dialog field: it has no [`cmd::prefscmds::PREF_SPECS`] row and resetting the
     /// preferences keeps it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub blend_options: Option<jonzier_doc::live::BlendDefaults>,
+    pub blend_options: Option<splinx_doc::live::BlendDefaults>,
     /// Perspective Grid Options (double-click the Perspective Grid tool): whether the Plane
     /// Switching Widget shows and where (`perspective.widget.options`).
-    pub perspective_widget: jonzier_tools::distort::perspective::widget::WidgetOptions,
+    pub perspective_widget: splinx_tools::distort::perspective::widget::WidgetOptions,
 }
 
 impl Default for Prefs {
@@ -680,7 +680,7 @@ impl Default for Prefs {
             touch_gestures: true,
             override_char_color: true,
             pattern_tile_edge_color: {
-                let [r, g, b] = jonzier_doc::LAYER_COLORS[0].1;
+                let [r, g, b] = splinx_doc::LAYER_COLORS[0].1;
                 Color::rgb8(r, g, b).to_hex()
             },
             eyedropper: Default::default(),
@@ -772,7 +772,7 @@ pub struct Session {
     pub(crate) in_tool_actions: bool,
     /// Envelope Options with no envelope selected: the options and fidelity new envelopes get
     /// (`None`: the reference app's defaults, fidelity 50); not saved.
-    pub(crate) envelope_defaults: Option<(jonzier_doc::live::EnvelopeOptions, f64)>,
+    pub(crate) envelope_defaults: Option<(splinx_doc::live::EnvelopeOptions, f64)>,
     /// The Liquify stroke the last live preview applied, which the next sample of the drag goes on
     /// from ([`cmd::distortcmds::LiquifyStroke`]).
     pub(crate) liquify_stroke: Option<Box<cmd::distortcmds::LiquifyStroke>>,
@@ -796,7 +796,7 @@ impl Session {
             fill_active: true,
             clipboard: Clipboard::default(),
             journal: vec![],
-            tool: jonzier_tools::create("selection"),
+            tool: splinx_tools::create("selection"),
             last_view: ViewInfo::default(),
             depth: 0,
             tool_panic: None,

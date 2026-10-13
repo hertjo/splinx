@@ -5,11 +5,11 @@
 
 use std::collections::HashMap;
 
-use jonzier_color::recolor::{ColorKey, Method, Preserve, Rng, RowMap, cluster};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::swatches::node_colors;
-use jonzier_doc::{AppearanceItem, Document, NodeId, NodeKind};
 use serde_json::{Value, json};
+use splinx_color::recolor::{ColorKey, Method, Preserve, Rng, RowMap, cluster};
+use splinx_color::{Color, Paint};
+use splinx_doc::swatches::node_colors;
+use splinx_doc::{AppearanceItem, Document, NodeId, NodeKind};
 
 use super::colorcmds::{Recolor, Scope};
 use super::*;

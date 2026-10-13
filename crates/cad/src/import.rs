@@ -22,7 +22,7 @@ mod entity;
 mod reader;
 mod text;
 
-use jonzier_doc::{Document, Unit};
+use splinx_doc::{Document, Unit};
 
 pub use reader::BINARY_SENTINEL;
 

@@ -1,21 +1,21 @@
-//! Neutral wording in menus and panels: what users read names Jonzier's own features.
+//! Neutral wording in menus and panels: what users read names Splinx's own features.
 
 use egui::epaint::Shape;
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::menus::{self, Item};
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app
 }
 
 /// Every string painted by `f` in a headless frame (app fonts installed), one per line. The second
 /// of two frames: windows size themselves invisibly in their first.
-pub(crate) fn painted_text(app: &mut JonzierApp, mut f: impl FnMut(&mut JonzierApp, &mut egui::Ui)) -> String {
+pub(crate) fn painted_text(app: &mut SplinxApp, mut f: impl FnMut(&mut SplinxApp, &mut egui::Ui)) -> String {
     let ctx = egui::Context::default();
     crate::theme::install_fonts(&ctx);
     ctx.run_ui(egui::RawInput::default(), |ui| f(app, ui)).textures_delta.clear();
@@ -64,7 +64,7 @@ fn library_submenus_are_disabled_placeholders() {
 
 #[test]
 fn stroke_profiles_have_descriptive_names() {
-    let labels: Vec<&str> = jonzier_doc::WidthProfile::PRESETS.iter().map(|p| p.label).collect();
+    let labels: Vec<&str> = splinx_doc::WidthProfile::PRESETS.iter().map(|p| p.label).collect();
     assert_eq!(labels, ["Uniform", "Lens", "Taper Start", "Taper End", "Pinch", "Teardrop", "Wave"]);
 }
 
@@ -89,16 +89,25 @@ fn edit_menu_lists_pdf_presets() {
 
 #[test]
 fn clipboard_preferences_name_the_legacy_format_neutrally() {
-    let label = |key: &str| jonzier_engine::cmd::prefscmds::PREF_SPECS.iter().find(|p| p.key == key).unwrap().label;
+    let label = |key: &str| splinx_engine::cmd::prefscmds::PREF_SPECS.iter().find(|p| p.key == key).unwrap().label;
     assert_eq!(label("copyAicb"), "Legacy vector clipboard (no transparency)");
     assert_eq!(label("aicbMode"), "Legacy vector clipboard");
+}
+
+#[test]
+fn shortcut_sets_of_the_previous_app_name_are_accepted() {
+    for (old, new) in crate::shortcut_editor::LEGACY_PRESETS {
+        let ui: crate::state::UiState = serde_json::from_value(json!({ "shortcut_set": old })).unwrap();
+        assert_eq!(ui.shortcut_set, *new);
+    }
+    assert!(crate::shortcut_editor::LEGACY_PRESETS.iter().any(|(_, new)| *new == crate::shortcut_editor::PRESETS[0]));
 }
 
 #[test]
 fn shortcut_set_old_name_is_accepted() {
     use crate::shortcut_editor::{PRESETS, import_json};
     let (old, _) = crate::shortcut_editor::LEGACY_PRESETS[0];
-    assert_eq!(PRESETS, ["Jonziér Defaults", "Classic Defaults"]);
+    assert_eq!(PRESETS, ["Splinx Defaults", "Classic Defaults"]);
     // UI preferences saved by an earlier version load (and save again) under the current name.
     let ui: crate::state::UiState = serde_json::from_value(json!({ "shortcut_set": old })).unwrap();
     assert_eq!(ui.shortcut_set, "Classic Defaults");
@@ -112,8 +121,8 @@ fn shortcut_set_old_name_is_accepted() {
     let mut app = app();
     app.run("shortcuts.preset", json!({ "name": old })).unwrap();
     assert_eq!(app.ui.shortcut_set, "Classic Defaults");
-    app.run("shortcuts.preset", json!({ "name": "Jonziér Defaults" })).unwrap();
-    assert_eq!(app.ui.shortcut_set, "Jonziér Defaults");
+    app.run("shortcuts.preset", json!({ "name": "Splinx Defaults" })).unwrap();
+    assert_eq!(app.ui.shortcut_set, "Splinx Defaults");
     assert!(app.run("shortcuts.preset", json!({ "name": "Nope" })).is_err());
     let (set, _) = import_json(&json!({ "set": old, "overrides": {} })).unwrap();
     assert_eq!(set, "Classic Defaults");

@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::state::{DockTab, ICON_PANEL_GROUPS, ICON_PANELS};
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, icons, panels, widgets};
+use crate::{SplinxApp, icons, panels, widgets};
 
 const ICON_COL: f32 = 38.0;
 /// Height of the strip along the top of a dock column that carries its double arrow.
@@ -29,7 +29,7 @@ fn column_left_id() -> egui::Id {
 
 /// Collapse the tabbed group to icons or expand it again (`window.collapseDock`). Expanding while
 /// one of its panels is popped out shows that panel's tab instead.
-pub fn set_collapsed(app: &mut JonzierApp, collapsed: bool) {
+pub fn set_collapsed(app: &mut SplinxApp, collapsed: bool) {
     app.ui.dock_collapsed = collapsed;
     app.ui.dock = true;
     if !collapsed && let Some(tab) = app.ui.open_panel.as_deref().and_then(DockTab::from_id) {
@@ -54,7 +54,7 @@ fn collapse_header(ui: &mut Ui, collapsed: bool) -> bool {
 }
 
 /// Run `window.collapseDock` for a click on a double arrow.
-fn toggle(app: &mut JonzierApp, collapsed: bool) {
+fn toggle(app: &mut SplinxApp, collapsed: bool) {
     // It only fails on bad params, which this never sends; show it all the same.
     if let Err(e) = app.run("window.collapseDock", json!({ "collapsed": collapsed })) {
         app.ui.status = e;
@@ -66,7 +66,7 @@ const CELL: f32 = 30.0;
 
 /// A group of the column as a bordered card of icon cells: a click pops a panel out (or puts it
 /// away).
-fn icon_card(app: &mut JonzierApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
+fn icon_card(app: &mut SplinxApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
     let t = Tokens::get(ui.ctx());
     if items.is_empty() {
         return;
@@ -99,7 +99,7 @@ fn icon_card(app: &mut JonzierApp, ui: &mut Ui, items: &[(&str, &str, &str)]) {
 /// Height of the Inspector's tab strip.
 const TABS: f32 = 40.0;
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     // Collapsed, the tabbed group needs the column for its icons.
     let column_shown = app.ui.icon_column || app.ui.dock_collapsed;
@@ -204,7 +204,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
 
 /// A panel popped out next to the icon column: an icon panel, or one of the tabbed group's panels
 /// while the dock is collapsed.
-pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
+pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(id) = app.ui.open_panel.clone() else { return };
     let tab = DockTab::from_id(&id);
     let label = match tab {
@@ -308,15 +308,15 @@ pub fn floating_panel(app: &mut JonzierApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::json;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::toolbar::tests::{wheel, widget_rects};
 
     /// An app in the Classic workspace (the panel icons beside the dock).
-    fn classic() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn classic() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("window.workspace", json!({"name": "Classic"})).unwrap();
         app
     }
@@ -374,7 +374,7 @@ mod tests {
 
     /// A frame of the dock and its flyout on a 1600 × 1000 window.
     struct Harness {
-        app: JonzierApp,
+        app: SplinxApp,
         ctx: egui::Context,
         time: f64,
     }
@@ -385,7 +385,7 @@ mod tests {
         }
 
         /// The harness around `app` (in any workspace).
-        fn with(mut app: JonzierApp) -> Self {
+        fn with(mut app: SplinxApp) -> Self {
             app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
             app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
             let ctx = egui::Context::default();
@@ -503,7 +503,7 @@ mod tests {
 
     #[test]
     fn the_collapse_command_sets_or_toggles_the_dock() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         assert_eq!(app.run("window.collapseDock", json!({})).unwrap(), json!(true));
         assert!(app.ui.dock_collapsed && crate::menus::checked(&app, "window.collapseDock", &json!({})) == Some(true));
         assert_eq!(app.run("window.collapseDock", json!({"collapsed": true})).unwrap(), json!(true));

@@ -1,11 +1,11 @@
 //! Agent-friendly document summaries and view-models for panels.
 
-use jonzier_doc::{ArrowAlign, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, WidthProfile};
 use serde_json::{Value, json};
+use splinx_doc::{ArrowAlign, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, WidthProfile};
 
 use crate::Session;
 
-fn rect_json(r: Option<jonzier_geom::Rect>) -> Value {
+fn rect_json(r: Option<splinx_geom::Rect>) -> Value {
     match r {
         Some(r) => json!({ "x": r.x0, "y": r.y0, "width": r.width(), "height": r.height() }),
         None => Value::Null,
@@ -33,7 +33,7 @@ pub fn node_summary(n: &Node) -> Value {
         // Type shows its characters' paint: the first run's, as paint.proxies and the Stroke
         // options read it. Fills and strokes of the type object itself, above or below its
         // characters, come separately so the two stay apart.
-        let default = jonzier_doc::CharStyle::default();
+        let default = splinx_doc::CharStyle::default();
         let style = t.runs.first().map_or(&default, |r| &r.style);
         v["fill"] = json!(style.fill.label());
         v["stroke"] = json!(style.stroke.label());
@@ -121,7 +121,7 @@ fn name_of<T: PartialEq>(table: &[(T, &'static str)], v: T) -> &'static str {
 /// else the topmost stroke of its own (groups and layers too). None without a stroke.
 pub fn node_stroke(n: &Node) -> Option<StrokeLayer> {
     match &n.kind {
-        NodeKind::Text(t) => Some(t.runs.first().map_or_else(|| jonzier_doc::CharStyle::default().stroke_layer(), |r| r.style.stroke_layer())),
+        NodeKind::Text(t) => Some(t.runs.first().map_or_else(|| splinx_doc::CharStyle::default().stroke_layer(), |r| r.style.stroke_layer())),
         _ => n.appearance.stroke().cloned(),
     }
 }

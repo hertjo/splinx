@@ -46,7 +46,7 @@ import sys
 
 import numpy as np
 
-from jonzier import draw as jz
+from splinx import draw as jz
 
 # ---------------------------------------------------------------- parameters
 W, H = 480, 320                 # pt; rasterised at 108 dpi this is 720 x 480 px

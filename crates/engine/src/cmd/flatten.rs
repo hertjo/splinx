@@ -23,15 +23,15 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use jonzier_color::blend::{cmyk_planes, composite, planes_cmyk};
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::appearance::{AppearanceItem, FillLayer};
-use jonzier_doc::{Appearance, ColorMode, Document, Effect, ImageBlob, ImageObject, Knockout, Node, NodeId, NodeKind};
-use jonzier_geom::{Affine, FillRule, PathData, Rect, shapes};
-use jonzier_pathops as po;
-use jonzier_render::effects;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use splinx_color::blend::{cmyk_planes, composite, planes_cmyk};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::appearance::{AppearanceItem, FillLayer};
+use splinx_doc::{Appearance, ColorMode, Document, Effect, ImageBlob, ImageObject, Knockout, Node, NodeId, NodeKind};
+use splinx_geom::{Affine, FillRule, PathData, Rect, shapes};
+use splinx_pathops as po;
+use splinx_render::effects;
 
 use super::edit::roots_of;
 use super::menucmds::{MAX_PIXELS, isolated_doc, unique_key};
@@ -416,7 +416,7 @@ fn presets_import(s: &mut Session, p: &Value) -> Result<Value> {
     let bytes = match (str_param(p, "path"), str_param(p, "data"), str_param(p, "dataBase64")) {
         (Some(path), ..) => super::fileio::read_file(path)?,
         (None, Some(text), _) => text.as_bytes().to_vec(),
-        (None, None, Some(b64)) => jonzier_format::base64_decode(b64).ok_or_else(|| bad(C, "bad dataBase64"))?,
+        (None, None, Some(b64)) => splinx_format::base64_decode(b64).ok_or_else(|| bad(C, "bad dataBase64"))?,
         _ => return Err(bad(C, "give `path`, `data` or `dataBase64`")),
     };
     let file: PresetFile = serde_json::from_slice(&bytes).map_err(|e| bad(C, format!("not a flattener presets file: {e}")))?;
@@ -812,7 +812,7 @@ fn plan(src: &Document, roots: &[NodeId], o: &FlattenOptions, render: bool) -> R
     // Geometry effects first: what is left on the art are raster effects.
     let baked = effects::bake_document(&tmp).unwrap_or(tmp);
     let art: Vec<Node> = baked.layers[0].children().into_iter().flatten().map(|a| (**a).clone()).collect();
-    let mut sc = Scratch { brushes: jonzier_brush::library(&baked), doc: baked.clone() };
+    let mut sc = Scratch { brushes: splinx_brush::library(&baked), doc: baked.clone() };
     let plain: Vec<Node> = art.iter().map(|n| sc.plain(n)).collect();
     let reaches: Vec<Option<Rect>> = plain.iter().map(reach).collect();
     let see_through: Vec<bool> = plain.iter().map(|n| n.shows_transparency() || o.draws_see_through_image(n)).collect();
@@ -948,7 +948,7 @@ fn render_raster(doc: &Document, art: &[Node], rect: Rect, ppi: f64, clip: Optio
         rect.x0 + (rect.width() * scale).ceil().max(1.0) / scale,
         rect.y0 + (rect.height() * scale).ceil().max(1.0) / scale,
     );
-    let mut r = jonzier_render::Renderer::new();
+    let mut r = splinx_render::Renderer::new();
     let mut img = r.render_region(&isolated_doc(doc, art.to_vec()), region, scale, !o.preserve_alpha);
     if o.no_transparency.is_some() && clip.is_some() && !o.preserve_alpha {
         // Without transparency the clip alone shapes the image: it is opaque, over white (its
@@ -1030,13 +1030,13 @@ pub(crate) fn flatten_document(doc: &Document, o: &FlattenOptions) -> Result<Opt
         return Ok(None);
     }
     let mut d = doc.clone();
-    apply(&mut d, &mut jonzier_doc::Selection::default(), plan, o)?;
+    apply(&mut d, &mut splinx_doc::Selection::default(), plan, o)?;
     Ok(Some(d))
 }
 
 // ---------- apply ----------
 
-fn apply(d: &mut Document, sel: &mut jonzier_doc::Selection, plan: Plan, o: &FlattenOptions) -> Result<(Vec<NodeId>, usize, usize)> {
+fn apply(d: &mut Document, sel: &mut splinx_doc::Selection, plan: Plan, o: &FlattenOptions) -> Result<(Vec<NodeId>, usize, usize)> {
     let (mut vector, mut rasterized) = (0, 0);
     let mut ids = vec![];
     for f in plan.flat {
@@ -1066,7 +1066,7 @@ fn apply(d: &mut Document, sel: &mut jonzier_doc::Selection, plan: Plan, o: &Fla
             d.remove(*r)?;
         }
     }
-    let brushes = if o.strokes_to_outlines { jonzier_brush::library(d) } else { vec![] };
+    let brushes = if o.strokes_to_outlines { splinx_brush::library(d) } else { vec![] };
     for mut id in plan.kept {
         if o.text_to_outlines {
             id = outline_texts_under(d, id)?;
@@ -1168,7 +1168,7 @@ fn drop_overprints(n: &mut Node) {
 struct Scratch {
     /// A copy of the document the art comes from (outlining allocates ids in it).
     doc: Document,
-    brushes: Vec<jonzier_brush::Brush>,
+    brushes: Vec<splinx_brush::Brush>,
 }
 
 impl Scratch {
@@ -1182,12 +1182,12 @@ impl Scratch {
         let made = match &n.kind {
             NodeKind::Text(_) => outlined_text(n),
             NodeKind::SymbolInstance { symbol, .. } => {
-                let art = self.doc.symbols.iter().find(|s| &s.name == symbol).map(|s| jonzier_render::instance_art(&s.art, n));
+                let art = self.doc.symbols.iter().find(|s| &s.name == symbol).map(|s| splinx_render::instance_art(&s.art, n));
                 art.and_then(|a| effects::outline_art(n, Some(&a))).map(|g| carry(n, g))
             }
             NodeKind::Blend { .. } | NodeKind::Envelope { .. } | NodeKind::Repeat(_) => {
                 let hook: &dyn Fn(&Node) -> Option<Node> = &effects::outline_text;
-                Some(carry(n, jonzier_doc::live::expanded_group(n, Some(hook))))
+                Some(carry(n, splinx_doc::live::expanded_group(n, Some(hook))))
             }
             NodeKind::Path { guide: false, .. } | NodeKind::Compound { .. } => outline_strokes(&mut self.doc, &self.brushes, n),
             _ => None,
@@ -1370,7 +1370,7 @@ impl Builder {
     /// What colour `c` composites as ([`Fill::planes`]).
     fn planes(&self, c: &Color) -> [[f32; 3]; 2] {
         if self.cmyk {
-            let cms = jonzier_color::cms::active();
+            let cms = splinx_color::cms::active();
             cmyk_planes(cms.to_cmyk(c, cms.settings().intent))
         } else {
             [c.to_rgb(); 2]

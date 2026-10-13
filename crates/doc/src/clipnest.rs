@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use jonzier_geom::{BezPath, FillRule, PathData};
+use splinx_geom::{BezPath, FillRule, PathData};
 
 use crate::appearance::Appearance;
 use crate::{Document, Node, NodeKind};

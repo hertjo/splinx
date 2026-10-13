@@ -1,9 +1,9 @@
 //! Transform & utility tools driven through `Session::pointer`, and their commands.
 
-use jonzier_color::{Color, Paint};
-use jonzier_geom::{Point, Rect};
-use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::json;
+use splinx_color::{Color, Paint};
+use splinx_geom::{Point, Rect};
+use splinx_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use super::*;
 

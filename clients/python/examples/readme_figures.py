@@ -1,4 +1,4 @@
-"""The README's figures, drawn with Jonziér: python examples/readme_figures.py [out_dir] (default docs/images).
+"""The README's figures, drawn with Splinx: python examples/readme_figures.py [out_dir] (default docs/images).
 
 Every image in the README comes from this script: vector PDFs written by the engine, rasterized with pdftoppm
 (and the animation encoded as an animated WebP with img2webp).
@@ -13,8 +13,8 @@ import tempfile
 
 import numpy as np
 
-from jonzier import Session
-from jonzier import draw as jz
+from splinx import Session
+from splinx import draw as jz
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images")

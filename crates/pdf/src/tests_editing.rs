@@ -1,10 +1,10 @@
 //! Preserve Editing: the native document as an embedded file, found again (also under its legacy
 //! name) and checked against the pages it was written with.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Rect, shapes};
 use serde_json::json;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Rect, shapes};
 
 use crate::*;
 
@@ -47,6 +47,21 @@ fn the_native_document_comes_back_intact() {
         assert_eq!(imported.native, Some(e));
         assert_eq!(imported.document.artboards.len(), 1);
     }
+}
+
+#[test]
+fn editing_data_under_the_legacy_name_is_read() {
+    let r = pdf_with(Some(b"native"), false);
+    let (new, old) = (EDITING_FILE.as_bytes(), LEGACY_EDITING_FILE.as_bytes());
+    let mut bytes = r.bytes.clone();
+    let mut renamed = 0;
+    while bytes.windows(new.len()).any(|w| w == new) {
+        bytes = patched(&bytes, new, old);
+        renamed += 1;
+    }
+    assert!(renamed > 0);
+    let e = editing(&bytes).unwrap();
+    assert_eq!((e.data.as_slice(), e.intact), (&b"native"[..], true));
 }
 
 #[test]

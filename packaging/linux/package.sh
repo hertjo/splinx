@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build and package Jonziér for Linux (<arch> is x86_64 or aarch64):
+# Build and package Splinx for Linux (<arch> is x86_64 or aarch64):
 #
-#   $DIST/jonzier-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
-#   $DIST/jonzier-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/jonzier-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
-#   $DIST/jonzier-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
+#   $DIST/splinx-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
+#   $DIST/splinx-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/splinx-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
+#   $DIST/splinx-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #
@@ -15,7 +15,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=app.jonzier.Jonzier
+APP_ID=app.splinx.Splinx
 
 SKIP_BUILD=0
 FORMATS="appimage deb rpm tar"
@@ -34,13 +34,13 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export JONZIER_MAINTAINER="${JONZIER_MAINTAINER:-Jonziér maintainers <jonzier@localhost>}"
-BASENAME="jonzier-$VERSION-linux-$ARCH"
+export SPLINX_MAINTAINER="${SPLINX_MAINTAINER:-Splinx maintainers <splinx@localhost>}"
+BASENAME="splinx-$VERSION-linux-$ARCH"
 
-echo "==> Jonziér $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> Splinx $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
-  (cd "$ROOT" && cargo build --release --locked -p jonzier -p jonzier-cli)
+  (cd "$ROOT" && cargo build --release --locked -p splinx -p splinx-cli)
 fi
 BIN="$CARGO_TARGET_DIR/release"
 WORK="$CARGO_TARGET_DIR/linux-package"
@@ -48,18 +48,18 @@ STAGE="$WORK/root"
 rm -rf "$WORK"
 
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
-install -Dm755 "$BIN/jonzier" "$STAGE/usr/bin/jonzier"
-install -Dm755 "$BIN/jonzier-cli" "$STAGE/usr/bin/jonzier-cli"
-strip "$STAGE/usr/bin/jonzier" "$STAGE/usr/bin/jonzier-cli" 2>/dev/null || true
+install -Dm755 "$BIN/splinx" "$STAGE/usr/bin/splinx"
+install -Dm755 "$BIN/splinx-cli" "$STAGE/usr/bin/splinx-cli"
+strip "$STAGE/usr/bin/splinx" "$STAGE/usr/bin/splinx-cli" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$JONZIER_BUILD_DATE/g" \
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$SPLINX_BUILD_DATE/g" \
   "$HERE/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/usr/share/icons/"
-mkdir -p "$STAGE/usr/share/doc/jonzier"
-copy_docs "$STAGE/usr/share/doc/jonzier"
+mkdir -p "$STAGE/usr/share/doc/splinx"
+copy_docs "$STAGE/usr/share/doc/splinx"
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop"
@@ -92,10 +92,10 @@ fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
 if has appimage; then
-  APPDIR="$WORK/Jonziér.AppDir"
+  APPDIR="$WORK/Splinx.AppDir"
   cp -R "$STAGE" "$APPDIR"
   mv "$APPDIR/usr/share/doc" "$WORK/doc-unused"
-  ln -s usr/bin/jonzier "$APPDIR/AppRun"
+  ln -s usr/bin/splinx "$APPDIR/AppRun"
   cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   cp "$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
   ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
@@ -115,6 +115,6 @@ if has appimage; then
   echo "wrote $OUT"
 fi
 
-"$STAGE/usr/bin/jonzier-cli" --version
+"$STAGE/usr/bin/splinx-cli" --version
 echo "==> done"
 ls -lh "$DIST"

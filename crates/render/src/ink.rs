@@ -4,7 +4,7 @@
 //! over magenta prints both inks (blue, C100 M100 through the CMYK profile), where screen RGB would
 //! give the product of the two display colours. The renderer composites additive values, so a CMYK
 //! document that shows transparency is drawn twice, once per ink plane
-//! ([`jonzier_color::blend::cmyk_planes`]): every colour painted as its complemented C, M and
+//! ([`splinx_color::blend::cmyk_planes`]): every colour painted as its complemented C, M and
 //! Y ([`Ink::Cmy`]), then as its complemented K, a grey ([`Ink::K`]). Blend modes, opacity,
 //! groups, knockouts and effects composite the planes exactly as they composite RGB, which is CMYK
 //! blending. [`compose`] reads each pixel's inks back and shows them through the working CMYK
@@ -17,10 +17,10 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use jonzier_color::Color;
-use jonzier_color::blend::{cmyk_planes, planes_cmyk};
-use jonzier_color::cms::{self, Cms, ProofLut, lab};
-use jonzier_doc::{ColorMode, Document};
+use splinx_color::Color;
+use splinx_color::blend::{cmyk_planes, planes_cmyk};
+use splinx_color::cms::{self, Cms, ProofLut, lab};
+use splinx_doc::{ColorMode, Document};
 use vello_cpu::Pixmap;
 use vello_cpu::peniko;
 

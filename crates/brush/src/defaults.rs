@@ -4,9 +4,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeId, NodeKind};
-use jonzier_geom::{Anchor, FillRule, PathData, Point, Rect, SubPath, shapes};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeId, NodeKind};
+use splinx_geom::{Anchor, FillRule, PathData, Point, Rect, SubPath, shapes};
 
 use crate::{ArtBrush, ArtScale, Bristle, BristleShape, Brush, BrushKind, Calligraphic, Colorization, Direction, PatternBrush, PatternFit, Scatter};
 

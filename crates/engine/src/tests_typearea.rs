@@ -2,12 +2,12 @@
 //! and the text reflows at its size; Direct Selection reshapes the frame by a corner or an edge.
 //! Point type still scales.
 
-use jonzier_doc::{NodeKind, TextKind, TextObject};
-use jonzier_geom::{Affine, Point, Rect};
-use jonzier_text::TextLayout;
-use jonzier_tools::bbox::Handle;
-use jonzier_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_doc::{NodeKind, TextKind, TextObject};
+use splinx_geom::{Affine, Point, Rect};
+use splinx_text::TextLayout;
+use splinx_tools::bbox::Handle;
+use splinx_tools::{Mods, PointerEvent, PointerKind};
 
 use super::*;
 
@@ -55,7 +55,7 @@ fn frame(s: &Session, id: NodeId) -> Rect {
 }
 
 fn layout(s: &Session, id: NodeId) -> TextLayout {
-    jonzier_text::layout(jonzier_text::FontDb::global(), &text(s, id))
+    splinx_text::layout(splinx_text::FontDb::global(), &text(s, id))
 }
 
 fn undo_len(s: &Session) -> usize {

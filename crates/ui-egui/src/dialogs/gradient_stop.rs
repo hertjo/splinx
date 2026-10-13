@@ -12,14 +12,14 @@
 //! and confirm.
 
 use egui::{Sense, vec2};
-use jonzier_color::gradient::move_stop;
-use jonzier_color::{Color, FreeformPoint, GradientKind, GradientStop, Paint};
-use jonzier_geom::Point;
-use jonzier_tools::params::color_json;
 use serde_json::{Value, json};
+use splinx_color::gradient::move_stop;
+use splinx_color::{Color, FreeformPoint, GradientKind, GradientStop, Paint};
+use splinx_geom::Point;
+use splinx_tools::params::color_json;
 
 use super::{DialogResult, DialogSpec};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::canvas::Xf;
 use crate::panels::active_paint;
 use crate::panels::gradient::{edit_point, set_stops, shown_points};
@@ -51,7 +51,7 @@ impl Target {
     }
 }
 
-fn selected(app: &JonzierApp) -> Option<Target> {
+fn selected(app: &SplinxApp) -> Option<Target> {
     let Paint::Gradient(g) = active_paint(app) else { return None };
     if g.gradient.kind == GradientKind::Freeform {
         let f = shown_points(&g);
@@ -69,13 +69,13 @@ fn recolor(mut stops: Vec<GradientStop>, i: usize, color: Color, link: Option<(S
 }
 
 /// Solid colours of the document's swatches (groups included), with their names.
-fn swatch_colors(app: &JonzierApp) -> Vec<(String, Color)> {
+fn swatch_colors(app: &SplinxApp) -> Vec<(String, Color)> {
     let Some(st) = app.session.active() else { return vec![] };
     let d = &st.doc;
     d.swatches.iter().chain(d.swatch_groups.iter().flat_map(|g| g.swatches.iter())).filter_map(|s| Some((s.name.clone(), s.paint.color()?))).collect()
 }
 
-fn show(app: &mut JonzierApp, ctx: &egui::Context) {
+fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(d) = app.ui.dialog.clone() else { return };
     // The stop or point went away (undo, another object selected): nothing left to edit.
     let Some(target) = selected(app) else {
@@ -142,7 +142,7 @@ fn show(app: &mut JonzierApp, ctx: &egui::Context) {
 }
 
 /// Document swatches as tiles: a click gives the stop (or point) that colour.
-fn swatch_grid(app: &mut JonzierApp, ui: &mut egui::Ui, target: &Target) {
+fn swatch_grid(app: &mut SplinxApp, ui: &mut egui::Ui, target: &Target) {
     let colors = swatch_colors(app);
     if colors.is_empty() {
         widgets::dim_label(ui, tl!("The document has no colour swatches."));
@@ -173,7 +173,7 @@ fn swatch_grid(app: &mut JonzierApp, ui: &mut egui::Ui, target: &Target) {
 
 /// Apply the `color` (hex), `opacity` and `location` or `spread` (percentages) set in `f` to the
 /// target as one edit; returns the stop's (or point's) index after it.
-fn apply(app: &mut JonzierApp, target: &Target, f: &Value) -> usize {
+fn apply(app: &mut SplinxApp, target: &Target, f: &Value) -> usize {
     let pct = |k: &str| f.get(k).and_then(Value::as_f64).map(|v| (v / 100.0).clamp(0.0, 1.0));
     let color = f.get("color").and_then(Value::as_str).and_then(crate::panels::color::parse_hex);
     match target {
@@ -209,7 +209,7 @@ fn apply(app: &mut JonzierApp, target: &Target, f: &Value) -> usize {
 
 /// OK (agents): apply the `color`, `opacity` and `location` (a point: `spread`) fields that are
 /// set, then close.
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> DialogResult {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> DialogResult {
     let target = selected(app).ok_or("no gradient stop or freeform point is selected")?;
     if let Some(hex) = d.fields.get("color").and_then(Value::as_str) {
         crate::panels::color::parse_hex(hex).ok_or_else(|| format!("bad colour `{hex}` (#rrggbb)"))?;
@@ -221,15 +221,15 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> DialogResult {
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
-    use jonzier_tools::{PointerEvent, PointerKind};
+    use splinx_engine::Session;
+    use splinx_tools::{PointerEvent, PointerKind};
 
     use super::*;
 
     /// A rectangle with a three-stop gradient from (100, 150) to (200, 150), the Gradient tool
     /// and stop 1 selected.
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
         let stops = json!([{"offset": 0, "color": "#ffffff"}, {"offset": 0.5, "color": "#00ff00"}, {"offset": 1, "color": "#000000"}]);
@@ -239,7 +239,7 @@ mod tests {
         app
     }
 
-    fn stops(app: &JonzierApp) -> Vec<GradientStop> {
+    fn stops(app: &SplinxApp) -> Vec<GradientStop> {
         match selected(app) {
             Some(Target::Stop(stops, _)) => stops,
             _ => panic!("no stop selected"),
@@ -247,7 +247,7 @@ mod tests {
     }
 
     /// One headless frame of the dialog layer and the shortcuts.
-    fn frame(app: &mut JonzierApp, events: Vec<egui::Event>) {
+    fn frame(app: &mut SplinxApp, events: Vec<egui::Event>) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
@@ -340,7 +340,7 @@ mod tests {
         let mut app = app();
         app.run("paint.editGradient", json!({"kind": "freeform"})).unwrap();
         app.run("paint.freeform.addPoint", json!({"at": [150, 150], "color": "#0000ff"})).unwrap();
-        let point = |app: &JonzierApp| match selected(app) {
+        let point = |app: &SplinxApp| match selected(app) {
             Some(Target::Point(p, i)) => (p, i),
             _ => panic!("no point selected"),
         };

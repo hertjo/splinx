@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/app-icon/jonzier-1024.png" alt="The Jonziér icon: a J that turns from a wireframe into a rendered surface, with a Bézier accent" width="132"></p>
+<p align="center"><img src="assets/app-icon/splinx-1024.png" alt="The Splinx icon: a J that turns from a wireframe into a rendered surface, with a Bézier accent" width="132"></p>
 
-<h1 align="center">Jonziér</h1>
+<h1 align="center">Splinx</h1>
 
 <p align="center">
   <b>A vector illustration app for mathematical figures, written in Rust.</b><br>
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-hero.png" alt="Jonziér with a four-panel figure: convergence of one-step methods on log axes, a posterior histogram with its density and credible interval, the Riemann surface of the square root, and a trefoil knot on a translucent torus" width="100%">
+  <img src="docs/images/app-hero.png" alt="Splinx with a four-panel figure: convergence of one-step methods on log axes, a posterior histogram with its density and credible interval, the Riemann surface of the square root, and a trefoil knot on a translucent torus" width="100%">
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 ## What it is
 
-Jonziér is a desktop vector editor with the workflow of a professional illustration app (Pen, Direct Selection,
+Splinx is a desktop vector editor with the workflow of a professional illustration app (Pen, Direct Selection,
 Pathfinder, Appearance, Layers, live effects) and an engine built to be scripted. Every menu item and tool is a
 command, every command can be sent over a JSON control channel, and a headless engine renders without a window.
 On top of that sits [`clients/python`](clients/python), a figure-drawing package for papers, slides and
@@ -46,7 +46,7 @@ frames, z-buffered surfaces with vector mesh lines, LaTeX labels, 150 frames ren
 
 ## From our talks
 
-Animations from lecture and seminar slides, each drawn frame by frame with Jonziér from a short Python script: diffusion models, tori and their degenerations, flow fields, shocks, and neural networks.
+Animations from lecture and seminar slides, each drawn frame by frame with Splinx from a short Python script: diffusion models, tori and their degenerations, flow fields, shocks, and neural networks.
 
 <table>
 <tr>
@@ -192,7 +192,7 @@ Figures from talk slides open in the editor as ordinary vector art: every curve,
 
 ```python
 import numpy as np
-from jonzier import draw as jz
+from splinx import draw as jz
 
 def figure():
     x = np.linspace(0, 4 * np.pi, 400)
@@ -280,7 +280,7 @@ editable afterwards, and all reachable from scripts:
 - **Paint:** swatches, gradients (linear, radial, freeform), Gradient Mesh, Appearance with several fills and
   strokes, transparency and blend modes, live effects (shadows, glows, warps, Roughen, Pathfinder effects).
 - **Type:** point, area and path type, character and paragraph styles, threading, OpenType features.
-- **Files:** the native `.jonzier` format (JSON), SVG, PDF (with PDF/X) and PDF-compatible `.ai`, EPS, DXF,
+- **Files:** the native `.splinx` format (JSON), SVG, PDF (with PDF/X) and PDF-compatible `.ai`, EPS, DXF,
   EMF/WMF, PSD, PNG/JPEG/WebP/TIFF, Export for Screens, Print and Package.
 - **Robust:** unlimited undo with structural sharing, no panics in shipped code (every entry point rolls back
   on a bug), fuzzed importers and property-tested file round trips.
@@ -291,26 +291,26 @@ editable afterwards, and all reachable from scripts:
 
 | | |
 |---|---|
-| control channel | `jonzier --control 7979`: JSON lines on `127.0.0.1:7979` reach every command, plus screenshots and renders ([`docs/control-protocol.md`](docs/control-protocol.md)) |
+| control channel | `splinx --control 7979`: JSON lines on `127.0.0.1:7979` reach every command, plus screenshots and renders ([`docs/control-protocol.md`](docs/control-protocol.md)) |
 | batch | `{"method": "batch", "params": {"calls": [...]}}` runs up to 100,000 calls in one request, each rolled back on its own if it fails |
 | appearance on create | shapes take `appearance: {fill, stroke, width, dash, opacity}` in the same call: no selection, no paint state |
-| headless server | `jonzier-cli serve --stdio` or `--port N`: the engine without a window (0.03 ms per request), one isolated session per connection |
-| MCP | `jonzier-cli mcp`: the same commands as MCP tools ([`docs/mcp.md`](docs/mcp.md)) |
-| batch CLI | `jonzier-cli run --in file.jonzier --cmd ... --export out.pdf`, `convert`, `info`, `bench`, `perf` |
+| headless server | `splinx-cli serve --stdio` or `--port N`: the engine without a window (0.03 ms per request), one isolated session per connection |
+| MCP | `splinx-cli mcp`: the same commands as MCP tools ([`docs/mcp.md`](docs/mcp.md)) |
+| batch CLI | `splinx-cli run --in file.splinx --cmd ... --export out.pdf`, `convert`, `info`, `bench`, `perf` |
 
 ## Quick start
 
 ```sh
-cargo run --release -p jonzier                          # desktop app
-cargo run --release -p jonzier -- --control 7979        # with the JSON control channel
-cargo build --release -p jonzier-cli                     # headless server, MCP, batch tools
-cargo xtask bundle                                       # dist/Jonziér.app (macOS)
+cargo run --release -p splinx                          # desktop app
+cargo run --release -p splinx -- --control 7979        # with the JSON control channel
+cargo build --release -p splinx-cli                     # headless server, MCP, batch tools
+cargo xtask bundle                                       # dist/Splinx.app (macOS)
 cargo xtask ci                                           # fmt, clippy, tests, layering, wasm
 
 cd clients/python && uv run --no-project --with numpy --with pillow python examples/readme_figures.py
 ```
 
-The Python package finds `jonzier-cli` through `$JONZIER_CLI`, the PATH, or this repository's `target/` folder.
+The Python package finds `splinx-cli` through `$SPLINX_CLI`, the PATH, or this repository's `target/` folder.
 LaTeX labels need `tectonic` and `pdftocairo`; MP4 export needs `ffmpeg`. Build options (fonts, graphics
 processor) are in [`docs/development.md`](docs/development.md).
 
@@ -322,7 +322,7 @@ appearance and transparency, type, files); missing are 3D and Materials in the e
 Variables, and a pass over every tool's small behaviours.
 
 **Workspace:** `crates/{geom, color, doc, pathops, text, effects, trace, brush, render, svg, pdf, eps, cad,
-metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{jonzier, jonzier-cli, jonzier-web}` and
+metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{splinx, splinx-cli, splinx-web}` and
 `clients/python`. Contributor rules (clean-room, assets, no panics, quality gates) are in
 [`AGENTS.md`](AGENTS.md); every bundled asset is listed with its licence in [`ASSETS.md`](ASSETS.md).
 
@@ -331,5 +331,5 @@ metafile, format, tools, engine, ui-egui, mcp, testkit}`, `apps/{jonzier, jonzie
 MIT OR Apache-2.0 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Copyright (c) 2026 Johannes
 Herter. Bundled assets keep their own open licences, listed in [ASSETS.md](ASSETS.md) and [NOTICE](NOTICE).
 
-<sub>Adobe and Illustrator are trademarks or registered trademarks of Adobe Inc. Jonziér is an independent
+<sub>Adobe and Illustrator are trademarks or registered trademarks of Adobe Inc. Splinx is an independent
 project, not affiliated with or endorsed by Adobe Inc.; the names describe the workflow it follows.</sub>

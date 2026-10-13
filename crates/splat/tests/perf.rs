@@ -1,11 +1,11 @@
 //! Renderer throughput on a synthetic million-splat scene. Ignored by default (timing, not
-//! correctness): `cargo test -p jonzier-splat --release --test perf -- --ignored --nocapture`.
+//! correctness): `cargo test -p splinx-splat --release --test perf -- --ignored --nocapture`.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::time::Instant;
 
-use jonzier_splat::{Camera, Splats, covariance, project, render::render_with_weights, vectorize_by};
+use splinx_splat::{Camera, Splats, covariance, project, render::render_with_weights, vectorize_by};
 
 /// `n` splats in a noisy shell-and-ground scene (a deterministic LCG, no fixtures).
 fn scene(n: usize) -> Splats {
@@ -34,7 +34,7 @@ fn a_million_splats_at_1024_by_768() {
     let s = scene(1_000_000);
     let cam = Camera { azimuth: 30.0, elevation: 20.0, ..Camera::default() }.fit(&s.robust_bounds(0.01, 0.99).unwrap(), 1024.0 / 768.0, 1.05);
     let t = Instant::now();
-    let img = jonzier_splat::render(&s, &cam, 1024, 768, None).unwrap();
+    let img = splinx_splat::render(&s, &cam, 1024, 768, None).unwrap();
     let render = t.elapsed();
     let v = cam.view(1024, 768);
     let t = Instant::now();

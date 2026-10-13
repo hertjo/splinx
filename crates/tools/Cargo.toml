@@ -1,19 +1,19 @@
 [package]
-name = "jonzier-tools"
+name = "splinx-tools"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier tool state machines: pointer events in, commands and overlays out"
+description = "Splinx tool state machines: pointer events in, commands and overlays out"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-geom = { workspace = true }
-jonzier-color = { workspace = true }
-jonzier-doc = { workspace = true }
-jonzier-pathops = { workspace = true }
-jonzier-text = { workspace = true }
+splinx-geom = { workspace = true }
+splinx-color = { workspace = true }
+splinx-doc = { workspace = true }
+splinx-pathops = { workspace = true }
+splinx-text = { workspace = true }
 kurbo = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

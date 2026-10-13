@@ -1,0 +1,300 @@
+"""Animations as a function of time, exported three ways from one scene.
+
+    a = jz.Anim("wave", 300, 160, scene=lambda t: jz.poly(curve(t), stroke="#0500b5", fill=None), duration=4, fps=30)
+    a.frames()        # wave-1.pdf … wave-120.pdf (slides)
+    a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
+    a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
+
+``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
+(``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
+
+The web export records the drawing calls instead of rendering pixels. Each *slot* (the n-th shape of a frame) is
+either static (the same in every frame: stored once), interpolable (the same path structure in every frame, only
+numbers change: stored as numbers per key frame, and the player interpolates between key frames, so playback is as
+smooth as the display) or stepped (stored per frame). Fills, strokes, widths, dashes and opacity are kept.
+"""
+from __future__ import annotations
+
+import json
+import math
+import multiprocessing as mp
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+from . import draw
+from .client import Pending
+
+__all__ = ["Anim"]
+
+_NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+
+
+def _ellipse_d(x, y, w, h):
+    rx, ry = w / 2, h / 2
+    cx, cy = x + rx, y + ry
+    kx, ky = 0.5523 * rx, 0.5523 * ry
+    return (f"M{cx + rx:.2f},{cy:.2f} C{cx + rx:.2f},{cy + ky:.2f} {cx + kx:.2f},{cy + ry:.2f} {cx:.2f},{cy + ry:.2f} "
+            f"C{cx - kx:.2f},{cy + ry:.2f} {cx - rx:.2f},{cy + ky:.2f} {cx - rx:.2f},{cy:.2f} "
+            f"C{cx - rx:.2f},{cy - ky:.2f} {cx - kx:.2f},{cy - ry:.2f} {cx:.2f},{cy - ry:.2f} "
+            f"C{cx + kx:.2f},{cy - ry:.2f} {cx + rx:.2f},{cy - ky:.2f} {cx + rx:.2f},{cy:.2f} Z")
+
+
+def _rect_d(x, y, w, h, r=0):
+    r = max(0.0, min(r or 0, w / 2, h / 2))
+    if r <= 0:
+        return f"M{x:.2f},{y:.2f} L{x + w:.2f},{y:.2f} L{x + w:.2f},{y + h:.2f} L{x:.2f},{y + h:.2f} Z"
+    k = 0.5523 * r
+    return (f"M{x + r:.2f},{y:.2f} L{x + w - r:.2f},{y:.2f} C{x + w - r + k:.2f},{y:.2f} {x + w:.2f},{y + r - k:.2f} {x + w:.2f},{y + r:.2f} "
+            f"L{x + w:.2f},{y + h - r:.2f} C{x + w:.2f},{y + h - r + k:.2f} {x + w - r + k:.2f},{y + h:.2f} {x + w - r:.2f},{y + h:.2f} "
+            f"L{x + r:.2f},{y + h:.2f} C{x + r - k:.2f},{y + h:.2f} {x:.2f},{y + h - r + k:.2f} {x:.2f},{y + h - r:.2f} "
+            f"L{x:.2f},{y + r:.2f} C{x:.2f},{y + r - k:.2f} {x + r - k:.2f},{y:.2f} {x + r:.2f},{y:.2f} Z")
+
+
+class _Recorder:
+    """Stands in for a Session while a scene runs: keeps each shape as a path and its look."""
+
+    kind = "recorder"
+
+    def __init__(self):
+        self.ops: list[dict] = []
+        self._queue: list = []
+        self.prelude = None
+        self.requests = 0
+
+    def queue(self, command, **p):
+        ap = p.get("appearance") or {}
+        if command == "path.create":
+            d = p.get("d")
+        elif command == "shape.ellipse":
+            d = _ellipse_d(p["x"], p["y"], p["width"], p["height"])
+        elif command == "shape.rectangle":
+            d = _rect_d(p["x"], p["y"], p["width"], p["height"], p.get("radius", 0))
+        elif command == "transparency.set":
+            d = None
+        else:
+            raise NotImplementedError(f"Anim.web() can't record `{command}` (images and other commands need frames()/mp4())")
+        if d:
+            self.ops.append({"d": d, "fill": ap.get("fill"), "stroke": ap.get("stroke"), "w": ap.get("width", 1.0) if ap.get("stroke") else 0,
+                             "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "op": ap.get("opacity", 100)})
+        h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
+        h.done = True
+        h._result = {"id": len(self.ops)}
+        return h
+
+    def ex(self, command, **p):
+        raise NotImplementedError(f"Anim.web() can't record `{command}` (images need frames()/mp4())")
+
+    def call(self, method, params=None):
+        raise NotImplementedError(f"Anim.web() can't record `{method}`")
+
+    def flush(self):
+        pass
+
+    def _run_prelude(self):
+        pass
+
+
+def _split(d: str):
+    """Path data → (template with {} for numbers, numbers)."""
+    nums = [float(x) for x in _NUM.findall(d)]
+    return _NUM.sub("{}", d), nums
+
+
+class Anim:
+    def __init__(self, name: str, W: float, H: float, scene, duration: float = 4.0, fps: int = 30,
+                 out: str | None = None, loop: bool = True):
+        self.name, self.W, self.H, self.scene = name, W, H, scene
+        self.duration, self.fps, self.out, self.loop = duration, fps, out, loop
+
+    def n_frames(self, fps=None) -> int:
+        return max(2, int(round(self.duration * (fps or self.fps))))
+
+    def t(self, k: int, n: int) -> float:
+        """Time of frame k (1-based) of n."""
+        return (k - 1) / n if self.loop else (k - 1) / (n - 1)
+
+    def _folder(self):
+        return self.out or draw.OUT
+
+    # ---------------------------------------------------------------- PDFs
+    def frames(self, n: int | None = None, workers: int = 1, check=False):
+        """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
+        n = n or self.n_frames()
+        return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
+
+    # ---------------------------------------------------------------- video
+    def mp4(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
+            workers: int = 1, crf: int = 18) -> str:
+        """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError("mp4() needs ffmpeg")
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        path = path or os.path.join(self._folder(), f"{self.name}.mp4")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            global _MP4_JOB
+            _MP4_JOB = (self, n, scale, tmp)
+            try:
+                if workers <= 1:
+                    _mp4_worker(list(range(1, n + 1)))
+                else:
+                    chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
+                    with mp.get_context("fork").Pool(workers) as pool:
+                        pool.map(_mp4_worker, chunks)
+            finally:
+                _MP4_JOB = None
+            w = int(math.ceil(self.W * scale)) // 2 * 2
+            h = int(math.ceil(self.H * scale)) // 2 * 2
+            cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}",
+                   "-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png"),
+                   "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=yuv420p",
+                   "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart", path]
+            subprocess.run(cmd, check=True)
+        if not draw.QUIET:
+            print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
+        return path
+
+    # ---------------------------------------------------------------- web
+    def record(self, n: int) -> list[list[dict]]:
+        """The drawing calls of n key frames, as path ops."""
+        rec = _Recorder()
+        saved = draw._S
+        draw._S = rec
+        frames = []
+        try:
+            for k in range(1, n + 1):
+                rec.ops = []
+                draw._check.begin(self.W, self.H)
+                self.scene(self.t(k, n))
+                frames.append(rec.ops)
+        finally:
+            draw._S = saved
+        return frames
+
+    def web(self, path: str | None = None, keyframes: int | None = None, lerp: bool = True, bg: str | None = None,
+            title: str | None = None) -> str:
+        """A standalone HTML canvas player (and its JSON) for the animation.
+
+        ``keyframes`` (default duration × fps) is how many moments are recorded; with ``lerp`` the player
+        interpolates the numbers of slots whose path structure stays the same, so even few key frames play
+        smoothly. Static shapes are stored once.
+        """
+        n = keyframes or self.n_frames()
+        frames = self.record(n)
+        counts = {len(f) for f in frames}
+        slots = []
+        if len(counts) == 1:
+            keys = ("fill", "stroke", "w", "dash", "cap", "op")
+            for i in range(counts.pop()):
+                seq = [f[i] for f in frames]
+                looks = [{k: o[k] for k in keys} for o in seq]
+                slot: dict = {}
+                if all(lk == looks[0] for lk in looks):
+                    slot["look"] = looks[0]
+                elif all({k: v for k, v in lk.items() if k != "op"} == {k: v for k, v in looks[0].items() if k != "op"} for lk in looks):
+                    slot["look"] = looks[0]
+                    slot["alpha"] = [lk["op"] for lk in looks]  # only the opacity changes: interpolated
+                else:
+                    slot["looks"] = looks
+                if all(o["d"] == seq[0]["d"] for o in seq):
+                    slot["d"] = seq[0]["d"]
+                else:
+                    parts = [_split(o["d"]) for o in seq]
+                    if lerp and all(p[0] == parts[0][0] for p in parts):
+                        slot["tmpl"] = parts[0][0].split("{}")
+                        slot["nums"] = [[round(x, 2) for x in p[1]] for p in parts]
+                    else:
+                        slot["ds"] = [o["d"] for o in seq]
+                slots.append(slot)
+            data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
+                    "bg": bg, "slots": slots}
+        else:
+            # The number of shapes changes between frames: store whole frames (stepped).
+            data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
+                    "bg": bg, "frames": frames}
+        folder = self._folder()
+        os.makedirs(folder, exist_ok=True)
+        path = path or os.path.join(folder, f"{self.name}.html")
+        js = json.dumps(data, separators=(",", ":"))
+        with open(os.path.splitext(path)[0] + ".json", "w") as fh:
+            fh.write(js)
+        with open(path, "w") as fh:
+            fh.write(_PLAYER.replace("__TITLE__", title or self.name).replace("__DATA__", js))
+        if not draw.QUIET:
+            kinds = {"static": sum("d" in s for s in slots), "interpolated": sum("tmpl" in s for s in slots),
+                     "stepped": sum("ds" in s for s in slots)} if slots else {"stepped frames": n}
+            print(f"wrote {path} ({n} key frames; " + ", ".join(f"{v} {k}" for k, v in kinds.items()) + ")", flush=True)
+        return path
+
+
+_MP4_JOB = None
+
+
+def _mp4_worker(ks):
+    anim, n, scale, tmp = _MP4_JOB
+    draw._S = None
+    s = draw.session()
+    try:
+        for k in ks:
+            r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
+            draw._check.begin(anim.W, anim.H)
+            anim.scene(anim.t(k, n))
+            s.flush()
+            s.call("ui.render", {"path": os.path.join(tmp, f"f-{k:05d}.png"), "scale": scale})
+            s.ex("file.close", index=r["index"])
+    finally:
+        s.close()
+        draw._S = None
+
+
+# A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
+# key frames where the path structure allows), pauses when off screen.
+_PLAYER = r"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>html,body{margin:0;height:100%}body{display:grid;place-items:center}canvas{width:min(100vw,100%);max-height:100vh}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+const A = __DATA__;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+cv.style.aspectRatio = A.W + " / " + A.H;
+function fit() { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3);
+  cv.width = Math.max(2, Math.round(r.width * d)); cv.height = Math.max(2, Math.round(r.width * d * A.H / A.W)); }
+new ResizeObserver(() => { fit(); if (fixed !== null) requestAnimationFrame(frame); }).observe(cv); fit();
+function paint(o, d, alpha) {
+  const p = new Path2D(d);
+  ctx.globalAlpha = (alpha == null ? (o.op == null ? 100 : o.op) : alpha) / 100;
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(p); }
+  if (o.stroke && o.w > 0) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.w; ctx.lineCap = o.cap || "butt";
+    ctx.lineJoin = "round"; ctx.setLineDash(o.dash || []); ctx.stroke(p); }
+}
+function lerpD(t, a, b, u) { let s = t[0]; for (let i = 0; i < a.length; i++) s += (a[i] + (b[i] - a[i]) * u).toFixed(2) + t[i + 1]; return s; }
+let visible = true;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(cv);
+// ?t=0.25 shows that moment (0..1) and stops: a poster, or a deterministic check
+const fixed = new URLSearchParams(location.search).get("t");
+function frame(now) {
+  if (fixed === null) requestAnimationFrame(frame);
+  if (!visible && fixed === null) return;
+  const n = A.n, tt = fixed !== null ? Math.max(0, Math.min(1, +fixed)) : null;
+  const pos = tt !== null ? (A.loop ? tt * n % n : tt * (n - 1))
+    : A.loop ? ((now / 1000) / A.duration * n) % n : Math.min(n - 1, ((now / 1000) % (A.duration + 1)) / A.duration * (n - 1));
+  const i = Math.floor(pos), j = A.loop ? (i + 1) % n : Math.min(i + 1, n - 1), u = pos - i;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (A.bg) { ctx.fillStyle = A.bg; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(cv.width / A.W, 0, 0, cv.height / A.H, 0, 0);
+  if (A.frames) { for (const o of A.frames[i]) paint(o, o.d); return; }
+  for (const s of A.slots) {
+    const look = s.look || s.looks[i];
+    const alpha = s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : null;
+    const d = s.d || (s.tmpl ? lerpD(s.tmpl, s.nums[i], s.nums[j], u) : s.ds[i]);
+    paint(look, d, alpha);
+  }
+}
+requestAnimationFrame(frame);
+</script></body></html>
+"""

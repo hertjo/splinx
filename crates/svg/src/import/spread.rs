@@ -2,8 +2,8 @@
 //! repeated (every other period mirrored, for reflect) as many times as the painted area needs,
 //! and the gradient stretched over those periods.
 
-use jonzier_color::{GradientGeom, GradientKind, GradientStop};
-use jonzier_geom::{Point, Rect};
+use splinx_color::{GradientGeom, GradientKind, GradientStop};
+use splinx_geom::{Point, Rect};
 
 /// Most periods a gradient is expanded to.
 pub(super) const MAX_PERIODS: usize = 64;
@@ -96,7 +96,7 @@ fn mirror(period: &[GradientStop]) -> Vec<GradientStop> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_color::Color;
+    use splinx_color::Color;
 
     fn stops() -> Vec<GradientStop> {
         let mut a = GradientStop::new(0.0, Color::BLACK);

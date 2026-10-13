@@ -4,10 +4,10 @@ mod common;
 
 use std::f64::consts::PI;
 
-use jonzier_geom::{FillRule, PathData, SubPath};
-use jonzier_pathops::*;
 use kurbo::{ParamCurve, Point, Rect, Shape as _};
 use proptest::prelude::*;
+use splinx_geom::{FillRule, PathData, SubPath};
+use splinx_pathops::*;
 
 const NZ: FillRule = FillRule::NonZero;
 

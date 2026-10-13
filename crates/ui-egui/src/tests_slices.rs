@@ -1,20 +1,20 @@
 //! Slices on the canvas and in the menus.
 
 use egui::{Pos2, vec2};
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 
-fn app() -> JonzierApp {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
-    app.session.paint.stroke = jonzier_color::Paint::None;
+    app.session.paint.stroke = splinx_color::Paint::None;
     app
 }
 
 /// One headless canvas frame on an 800 × 600 window; the texts it painted.
-fn frame_texts(app: &mut JonzierApp, ctx: &egui::Context) -> Vec<String> {
+fn frame_texts(app: &mut SplinxApp, ctx: &egui::Context) -> Vec<String> {
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
     out.textures_delta.clear();
@@ -52,7 +52,7 @@ fn the_canvas_numbers_slices_until_they_are_hidden() {
 #[test]
 fn slice_menu_items_follow_the_state() {
     let mut app = app();
-    let en = |app: &JonzierApp, id: &str| crate::menus::enabled(app, id);
+    let en = |app: &SplinxApp, id: &str| crate::menus::enabled(app, id);
     assert!(!en(&app, "object.slice.make") && !en(&app, "object.slice.release") && !en(&app, "object.slice.deleteAll"));
     assert!(en(&app, "object.slice.fromGuides"));
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
@@ -77,7 +77,7 @@ fn slice_menu_items_follow_the_state() {
 fn slice_tool_cursors_are_drawn_in_code() {
     let ctx = egui::Context::default();
     let mut out = ctx.run_ui(Default::default(), |ui| {
-        for c in [jonzier_tools::Cursor::Slice, jonzier_tools::Cursor::SliceSelect] {
+        for c in [splinx_tools::Cursor::Slice, splinx_tools::Cursor::SliceSelect] {
             assert!(crate::cursors::paint(ui.painter(), c, egui::pos2(50.0, 50.0)), "{c:?}");
         }
     });
@@ -95,8 +95,8 @@ fn the_slice_tools_are_real_tools() {
     // Double-clicking a slice opens Slice Options.
     let id = app.run("object.slice.create", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
     let view = app.view_info();
-    let ev = jonzier_tools::PointerEvent::new(jonzier_tools::PointerKind::DoubleClick, 20.0, 20.0);
+    let ev = splinx_tools::PointerEvent::new(splinx_tools::PointerKind::DoubleClick, 20.0, 20.0);
     crate::canvas::dispatch(&mut app, &ev, view);
     assert_eq!(app.ui.dialog.as_ref().map(|d| d.kind.as_str()), Some(crate::dialogs::slices::OPTIONS));
-    assert_eq!(app.session.active().unwrap().selection.slices, vec![jonzier_doc::NodeId(id)]);
+    assert_eq!(app.session.active().unwrap().selection.slices, vec![splinx_doc::NodeId(id)]);
 }

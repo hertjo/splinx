@@ -2,10 +2,10 @@
 //! selection's fill and stroke colour values.
 
 use egui::{Sense, Ui, vec2};
-use jonzier_color::{Color, Paint};
+use splinx_color::{Color, Paint};
 
 use super::{current_paints, first_selected, pstate, set_pstate};
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
 
@@ -44,7 +44,7 @@ fn paint_block(ui: &mut Ui, p: &Paint) {
     });
 }
 
-pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let units = app.session.general_unit();
     let p = app.hover_doc.unwrap_or_default();
@@ -75,7 +75,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     paint_block(ui, &f);
     paint_block(ui, &s);
     if let Some(n) = first_selected(app)
-        && let jonzier_doc::NodeKind::Text(tx) = &n.kind
+        && let splinx_doc::NodeKind::Text(tx) = &n.kind
     {
         widgets::divider(ui);
         let st = tx.first_style();
@@ -90,7 +90,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     }
 }
 
-pub fn menu(_app: &mut JonzierApp, ui: &mut Ui) {
+pub fn menu(_app: &mut SplinxApp, ui: &mut Ui) {
     let hidden: bool = pstate(ui.ctx(), "info-hide-options");
     if menu_item(ui, if hidden { tl!("Show Options") } else { tl!("Hide Options") }, true, false) {
         set_pstate(ui.ctx(), "info-hide-options", !hidden);

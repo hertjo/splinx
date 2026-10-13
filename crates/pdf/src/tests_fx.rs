@@ -1,9 +1,9 @@
 //! Raster effects in PDF export: not written yet, so a fill's, a stroke's or the object's own
 //! raster effect is reported.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Effect, Node, NodeId};
-use jonzier_geom::{Rect, shapes};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Effect, Node, NodeId};
+use splinx_geom::{Rect, shapes};
 
 use crate::*;
 

@@ -1,4 +1,4 @@
-//! Jonzier path operations: booleans (Pathfinder), shape builder regions, offset, outline stroke,
+//! Splinx path operations: booleans (Pathfinder), shape builder regions, offset, outline stroke,
 //! simplify and the other Object → Path commands.
 //!
 //! Booleans are curve-preserving: `linesweeper`'s robust sweep-line works directly on cubic

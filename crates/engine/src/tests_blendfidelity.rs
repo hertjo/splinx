@@ -2,10 +2,10 @@
 //! and symbols interpolating, knockout on the canvas, and Expand / Release keeping what the
 //! blend carries.
 
-use jonzier_color::Paint;
-use jonzier_doc::{Knockout, Node, NodeKind};
-use jonzier_geom::{Point, Rect};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::{Knockout, Node, NodeKind};
+use splinx_geom::{Point, Rect};
 
 use super::*;
 
@@ -28,7 +28,7 @@ fn node(s: &Session, id: NodeId) -> Node {
 }
 
 fn steps(s: &Session, g: NodeId) -> Vec<Node> {
-    jonzier_doc::live::expand_live(&node(s, g))
+    splinx_doc::live::expand_live(&node(s, g))
 }
 
 fn make(s: &mut Session, ids: &[NodeId], steps: u32) -> NodeId {
@@ -59,7 +59,7 @@ fn dashes_caps_and_width_profiles_interpolate() {
     let (first, last) = (stroke(&st[1]), stroke(&st[3]));
     assert_eq!(first.dash.as_ref().unwrap().pattern, vec![12.5, 7.5], "the gaps close towards the solid key");
     assert!(last.dash.as_ref().unwrap().pattern[1] < first.dash.as_ref().unwrap().pattern[1]);
-    assert_eq!((first.cap, last.cap), (jonzier_doc::LineCap::Butt, jonzier_doc::LineCap::Round), "caps switch halfway");
+    assert_eq!((first.cap, last.cap), (splinx_doc::LineCap::Butt, splinx_doc::LineCap::Round), "caps switch halfway");
     assert_eq!(stroke(&st[2]).profile.unwrap().at(0.0), (0.5, 0.5), "the lens profile comes in gradually");
 }
 
@@ -143,7 +143,7 @@ fn knockout_blends_draw_as_they_export() {
     let g = make(&mut s, &[a, b], 3);
     assert_eq!(node(&s, g).knockout, Knockout::On, "blends knock out by default");
     let px =
-        |s: &Session| jonzier_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 60.0, 40.0), 1.0, true).pixel(30, 20);
+        |s: &Session| splinx_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 60.0, 40.0), 1.0, true).pixel(30, 20);
     let on = px(&s);
     assert!((i32::from(on[1]) - 128).abs() <= 3, "one layer of 50 % red over white: {on:?}");
     s.execute("object.setProps", &json!({"ids": [g.0], "knockout": "off"})).unwrap();
@@ -153,7 +153,7 @@ fn knockout_blends_draw_as_they_export() {
     let mut t = session();
     let (c, d) = (rect(&mut t, 0.0, 0.0, 10.0, 10.0), rect(&mut t, 100.0, 0.0, 10.0, 10.0));
     let h = make(&mut t, &[c, d], 3);
-    assert_eq!(jonzier_doc::live::expanded_group(&node(&t, h), None).knockout, Knockout::Off);
+    assert_eq!(splinx_doc::live::expanded_group(&node(&t, h), None).knockout, Knockout::Off);
 }
 
 #[test]
@@ -163,8 +163,8 @@ fn expand_and_release_keep_what_the_blend_carries() {
     let g = make(&mut s, &[a, b], 2);
     s.execute("object.setProps", &json!({"ids": [g.0], "name": "Fade", "opacity": 40, "isolate": true})).unwrap();
     s.edit("mask", |d, _| {
-        let art = Node::path(d.alloc_id(), jonzier_geom::shapes::rectangle(Rect::new(0.0, 0.0, 50.0, 10.0)), Default::default());
-        let mask = jonzier_doc::OpacityMask::new(art, false);
+        let art = Node::path(d.alloc_id(), splinx_geom::shapes::rectangle(Rect::new(0.0, 0.0, 50.0, 10.0)), Default::default());
+        let mask = splinx_doc::OpacityMask::new(art, false);
         d.node_mut(g).unwrap().mask = Some(Box::new(mask));
         Ok(())
     })

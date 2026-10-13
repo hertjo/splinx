@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use hayro_interpret::pattern::ShadingPattern;
 use hayro_interpret::shading::{ShadingFunction, ShadingType};
-use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_doc::live::{GradientMesh, H_DOWN, H_LEFT, H_RIGHT, H_UP, MeshPoint, lerp_color};
-use jonzier_doc::{Node, NodeKind, OpacityMask};
 use kurbo::{BezPath, Circle, Point, Rect, Shape, Vec2};
+use splinx_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_doc::live::{GradientMesh, H_DOWN, H_LEFT, H_RIGHT, H_UP, MeshPoint, lerp_color};
+use splinx_doc::{Node, NodeKind, OpacityMask};
 
 use crate::import::round3;
 use crate::import_color::{Colors, Native};
@@ -306,6 +306,6 @@ pub(crate) fn fold_stop_opacity(content: &Node, mask: &OpacityMask) -> Option<No
 }
 
 /// `node` (filling `bounds`) clipped to `clip`: a clip group.
-pub(crate) fn clipped(clip: Node, node: Node, id: jonzier_doc::NodeId) -> Node {
+pub(crate) fn clipped(clip: Node, node: Node, id: splinx_doc::NodeId) -> Node {
     Node::new(id, NodeKind::Group { children: vec![Arc::new(clip), Arc::new(node)], clip: true })
 }

@@ -1,4 +1,4 @@
-//! Jonzier tools: pointer events in → commands and overlays out.
+//! Splinx tools: pointer events in → commands and overlays out.
 //!
 //! Tools never mutate the document directly. They emit [`Action`]s that the engine executes:
 //! `Begin` snapshots the document, each `Preview` re-applies one command on top of that snapshot
@@ -31,11 +31,11 @@ pub mod symbolism;
 pub mod text;
 pub mod xform;
 
-use jonzier_color::Paint;
-use jonzier_doc::{Document, NodeId, Selection, Unit};
-use jonzier_geom::{BezPath, Point, Rect, Vec2};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use splinx_color::Paint;
+use splinx_doc::{Document, NodeId, Selection, Unit};
+use splinx_geom::{BezPath, Point, Rect, Vec2};
 
 pub use catalog::{TOOL_GROUPS, ToolInfo, tool_info};
 
@@ -156,10 +156,10 @@ pub struct PaintDefaults {
     /// The appearance new art takes (stroke options, more fills and strokes, effects), its top
     /// fill and stroke repainted with `fill`, `stroke` and `stroke_width`; `None`: one plain fill
     /// and stroke. Its placed gradients are relative to the unit box.
-    pub appearance: Option<jonzier_doc::Appearance>,
+    pub appearance: Option<splinx_doc::Appearance>,
     /// New art's opacity and blend mode.
     pub opacity: f32,
-    pub blend: jonzier_color::BlendMode,
+    pub blend: splinx_color::BlendMode,
     /// The graphic style the template came from (by name): new art is linked to it.
     pub style: Option<String>,
     /// The template is the last selection's appearance (New Art Has Basic Appearance off): with
@@ -171,8 +171,8 @@ impl Default for PaintDefaults {
     /// White fill, 1 pt black stroke, nothing else.
     fn default() -> Self {
         Self {
-            fill: Paint::solid(jonzier_color::Color::WHITE),
-            stroke: Paint::solid(jonzier_color::Color::BLACK),
+            fill: Paint::solid(splinx_color::Color::WHITE),
+            stroke: Paint::solid(splinx_color::Color::BLACK),
             stroke_width: 1.0,
             appearance: None,
             opacity: 1.0,
@@ -276,8 +276,8 @@ impl ToolContext<'_> {
     pub fn offset_label(&self, dx: f64, dy: f64) -> String {
         format!("dX: {}\ndY: {}", self.len(dx), self.len(dy))
     }
-    pub fn hit_options(&self) -> jonzier_doc::hit::HitOptions {
-        jonzier_doc::hit::HitOptions { tol: self.tol(3.0), outline: self.outline, path_only: false }
+    pub fn hit_options(&self) -> splinx_doc::hit::HitOptions {
+        splinx_doc::hit::HitOptions { tol: self.tol(3.0), outline: self.outline, path_only: false }
     }
 }
 
@@ -471,8 +471,8 @@ pub(crate) fn json_ids(ids: &[NodeId]) -> Value {
 #[cfg(test)]
 pub(crate) mod testutil {
     use super::*;
-    use jonzier_doc::{Appearance, Node};
-    use jonzier_geom::shapes;
+    use splinx_doc::{Appearance, Node};
+    use splinx_geom::shapes;
 
     pub fn doc_with_rect() -> (Document, NodeId) {
         let mut d = Document::new(500.0, 500.0);
@@ -487,9 +487,9 @@ pub(crate) mod testutil {
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let mut t = jonzier_doc::TextObject::point(Point::new(300.0, 300.0), "Some words", Default::default());
-        t.kind = jonzier_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, 120.0, 40.0)) };
-        d.insert(Some(l), 1, Node::new(id, jonzier_doc::NodeKind::Text(Box::new(t)))).unwrap();
+        let mut t = splinx_doc::TextObject::point(Point::new(300.0, 300.0), "Some words", Default::default());
+        t.kind = splinx_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, 120.0, 40.0)) };
+        d.insert(Some(l), 1, Node::new(id, splinx_doc::NodeKind::Text(Box::new(t)))).unwrap();
         (d, id)
     }
 

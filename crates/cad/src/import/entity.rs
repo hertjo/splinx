@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use jonzier_doc::Justify;
-use jonzier_geom::{Affine, Point, Vec2};
 use kurbo::{BezPath, PathEl};
+use splinx_doc::Justify;
+use splinx_geom::{Affine, Point, Vec2};
 
 use super::curve::{self, Vertex};
 use super::reader::{Groups, Pair, Record, groups, number};

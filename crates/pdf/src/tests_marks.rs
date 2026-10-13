@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint, Swatch};
-use jonzier_doc::marks::PrinterMarks;
-use jonzier_doc::{Appearance, Document, LayerColor, Node, NodeKind};
-use jonzier_geom::{Rect, shapes};
 use serde_json::json;
+use splinx_color::{Color, Paint, Swatch};
+use splinx_doc::marks::PrinterMarks;
+use splinx_doc::{Appearance, Document, LayerColor, Node, NodeKind};
+use splinx_geom::{Rect, shapes};
 
 use crate::*;
 

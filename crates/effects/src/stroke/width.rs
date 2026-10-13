@@ -10,8 +10,8 @@
 
 use std::f64::consts::PI;
 
-use jonzier_doc::{LineCap, LineJoin, StrokeLayer, WidthProfile};
 use kurbo::{BezPath, ParamCurve, PathEl, PathSeg, Point, Vec2};
+use splinx_doc::{LineCap, LineJoin, StrokeLayer, WidthProfile};
 
 use super::{kink, segments, subpaths, unit};
 
@@ -300,7 +300,7 @@ mod tests {
     }
 
     fn capped(cap: LineCap) -> StrokeLayer {
-        let mut st = StrokeLayer::new(jonzier_color::Paint::None, 10.0);
+        let mut st = StrokeLayer::new(splinx_color::Paint::None, 10.0);
         st.cap = cap;
         st
     }

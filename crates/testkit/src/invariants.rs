@@ -2,9 +2,9 @@
 
 use std::collections::HashSet;
 
-use jonzier_doc::{Document, NodeKind};
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_doc::{Document, NodeKind};
+use splinx_engine::Session;
 
 /// Serialize a document to JSON (the canonical form for equality checks).
 pub fn doc_json(doc: &Document) -> Value {
@@ -88,11 +88,11 @@ pub fn check_session(s: &Session) -> Result<(), String> {
     Ok(())
 }
 
-/// `.jonzier` save → load → the JSON of the document and of what loaded, without `images`: a
+/// `.splinx` save → load → the JSON of the document and of what loaded, without `images`: a
 /// save keeps only the images in use, which must come back byte for byte.
 fn native_roundtrip(doc: &Document) -> Result<(Value, Value), String> {
-    let bytes = jonzier_format::save(doc, false);
-    let back = jonzier_format::load(&bytes).map_err(|e| format!("load: {e}"))?;
+    let bytes = splinx_format::save(doc, false);
+    let back = splinx_format::load(&bytes).map_err(|e| format!("load: {e}"))?;
     if let Some(k) = back.images.iter().find(|(k, b)| doc.images.get(*k).map(|d| &d.bytes) != Some(&b.bytes)).map(|(k, _)| k) {
         return Err(format!("native round trip changed image `{k}`"));
     }
@@ -117,7 +117,7 @@ fn native_roundtrip(doc: &Document) -> Result<(Value, Value), String> {
     Ok((strip(doc_json(doc)), strip(doc_json(&back))))
 }
 
-/// `.jonzier` save → load must reproduce the document (numbers compared to 1e-12 relative —
+/// `.splinx` save → load must reproduce the document (numbers compared to 1e-12 relative —
 /// see [`check_native_roundtrip_exact`] for the bit-exact version).
 pub fn check_native_roundtrip(doc: &Document) -> Result<(), String> {
     let (a, b) = native_roundtrip(doc)?;
@@ -127,7 +127,7 @@ pub fn check_native_roundtrip(doc: &Document) -> Result<(), String> {
     Ok(())
 }
 
-/// Bit-exact `.jonzier` round trip (every f64 must survive).
+/// Bit-exact `.splinx` round trip (every f64 must survive).
 pub fn check_native_roundtrip_exact(doc: &Document) -> Result<(), String> {
     let (a, b) = native_roundtrip(doc)?;
     if a != b {
@@ -151,8 +151,8 @@ pub fn json_approx_eq(a: &Value, b: &Value, rel: f64) -> bool {
 
 /// SVG export must not panic and must re-import.
 pub fn check_svg_roundtrip(doc: &Document) -> Result<Document, String> {
-    let svg = jonzier_svg::export(doc, &jonzier_svg::ExportOptions::default());
-    jonzier_svg::import(&svg).map_err(|e| format!("svg re-import: {e}\n{svg}"))
+    let svg = splinx_svg::export(doc, &splinx_svg::ExportOptions::default());
+    splinx_svg::import(&svg).map_err(|e| format!("svg re-import: {e}\n{svg}"))
 }
 
 /// `document.inspect` must succeed and serialize.

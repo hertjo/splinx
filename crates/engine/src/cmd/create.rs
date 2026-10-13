@@ -1,8 +1,8 @@
 //! Creating art: shapes, paths, text.
 
-use jonzier_doc::{Appearance, CharStyle, LiveShape, Node, NodeKind, TextObject};
-use jonzier_geom::{Affine, Anchor, AnchorKind, FillRule, PathData, Point, Rect, SubPath, shapes};
 use serde_json::{Value, json};
+use splinx_doc::{Appearance, CharStyle, LiveShape, Node, NodeKind, TextObject};
+use splinx_geom::{Affine, Anchor, AnchorKind, FillRule, PathData, Point, Rect, SubPath, shapes};
 
 use super::newart::NewArt;
 use super::*;
@@ -161,7 +161,7 @@ pub(crate) fn add_look(s: &mut Session, label: &str, kind: NodeKind, look: NewAr
                         let (par, idx, _) = d.position(target).ok_or(crate::EngineError::NoNode(target))?;
                         let mut mask = d.node(target).cloned().ok_or(crate::EngineError::NoNode(target))?;
                         mask.id = d.alloc_id();
-                        mask.appearance = Appearance::basic(jonzier_color::Paint::None, jonzier_color::Paint::None, 0.0);
+                        mask.appearance = Appearance::basic(splinx_color::Paint::None, splinx_color::Paint::None, 0.0);
                         if let NodeKind::Path { clipping, .. } = &mut mask.kind {
                             *clipping = true;
                         }
@@ -270,7 +270,7 @@ fn star(s: &mut Session, p: &Value) -> Result<Value> {
 /// Flare tool: a lens flare built from radial-gradient paths in Screen mode — a bright centre, a halo
 /// ring, rays of varying length and rings along the path to the end point.
 fn flare(s: &mut Session, p: &Value) -> Result<Value> {
-    use jonzier_color::{BlendMode, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+    use splinx_color::{BlendMode, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
     let c = Point::new(f64_req(p, "cx", "shape.flare")?, f64_req(p, "cy", "shape.flare")?);
     let pct = |k: &str, d: f64| (f64_or(p, k, d) / 100.0).clamp(0.0, 10.0);
     let r = (f64_or(p, "diameter", 100.0) / 2.0).max(0.5);
@@ -287,7 +287,7 @@ fn flare(s: &mut Session, p: &Value) -> Result<Value> {
         (Some(x), Some(y)) => Point::new(x, y),
         _ => {
             let a = f64_or(p, "direction", 45.0).to_radians();
-            c + jonzier_geom::Vec2::new(a.cos(), -a.sin()) * f64_or(p, "pathLength", 300.0)
+            c + splinx_geom::Vec2::new(a.cos(), -a.sin()) * f64_or(p, "pathLength", 300.0)
         }
     };
     // Deterministic pseudo-random sizes (same parameters → same flare).
@@ -298,10 +298,10 @@ fn flare(s: &mut Session, p: &Value) -> Result<Value> {
         seed ^= seed << 17;
         (seed >> 11) as f64 / (1u64 << 53) as f64
     };
-    let stop = |offset: f32, opacity: f32| GradientStop { opacity, ..GradientStop::new(offset, jonzier_color::Color::WHITE) };
+    let stop = |offset: f32, opacity: f32| GradientStop { opacity, ..GradientStop::new(offset, splinx_color::Color::WHITE) };
     let radial = |centre: Point, radius: f64, stops: Vec<GradientStop>| {
         let mut g = GradientPaint::new(Gradient { kind: GradientKind::Radial, stops });
-        g.geom = Some(GradientGeom { start: centre, end: centre + jonzier_geom::Vec2::new(radius, 0.0), aspect: 1.0, focal: None });
+        g.geom = Some(GradientGeom { start: centre, end: centre + splinx_geom::Vec2::new(radius, 0.0), aspect: 1.0, focal: None });
         Paint::Gradient(Box::new(g))
     };
     let circle = |centre: Point, radius: f64| shapes::ellipse(Rect::from_center_size(centre, (radius * 2.0, radius * 2.0)));
@@ -312,15 +312,15 @@ fn flare(s: &mut Session, p: &Value) -> Result<Value> {
     parts.push(("Halo", circle(c, halo_r), radial(c, halo_r, vec![stop(0.0, 0.0), stop(inner * 0.75, 0.0), stop(inner, 0.5), stop(1.0, 0.0)]), 1.0));
     // Rays: thin spikes of random length (Longest = % of the centre radius), fading outwards.
     if rays > 0 {
-        let mut bp = jonzier_geom::BezPath::new();
+        let mut bp = splinx_geom::BezPath::new();
         let mut reach: f64 = 0.0;
         for i in 0..rays {
             let a = std::f64::consts::TAU * (i as f64 + rnd() * 0.6) / rays as f64;
             let len = r * longest * (1.0 - ray_fuzz * 0.75 * rnd()).max(0.1);
             reach = reach.max(len);
             let w = r * 0.035;
-            let dir = jonzier_geom::Vec2::new(a.cos(), a.sin());
-            let n = jonzier_geom::Vec2::new(-dir.y, dir.x) * w;
+            let dir = splinx_geom::Vec2::new(a.cos(), a.sin());
+            let n = splinx_geom::Vec2::new(-dir.y, dir.x) * w;
             bp.move_to(c + n);
             bp.line_to(c + dir * len);
             bp.line_to(c - n);
@@ -372,8 +372,8 @@ fn line(s: &mut Session, p: &Value) -> Result<Value> {
     let live = LiveShape::Line { a, b };
     // Lines are stroked, never filled (Illustrator ignores the fill for new open lines).
     let look = s.new_art_look(
-        jonzier_color::Paint::None,
-        if s.paint.stroke.is_none() { jonzier_color::Paint::solid(jonzier_color::Color::BLACK) } else { s.paint.stroke.clone() },
+        splinx_color::Paint::None,
+        if s.paint.stroke.is_none() { splinx_color::Paint::solid(splinx_color::Color::BLACK) } else { s.paint.stroke.clone() },
         s.paint.stroke_width.max(0.1),
     );
     add_look(s, "Line", path_kind(live.to_path(), Some(live)), look, None)
@@ -399,7 +399,7 @@ fn arc(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn grid_group(s: &mut Session, label: &str, paths: Vec<PathData>) -> Result<Value> {
     let parent = s.doc()?.insertion_parent();
-    let look = s.new_art_look(jonzier_color::Paint::None, s.paint.stroke.clone(), s.paint.stroke_width);
+    let look = s.new_art_look(splinx_color::Paint::None, s.paint.stroke.clone(), s.paint.stroke_width);
     let id = s.edit(label, |d, sel| {
         let children = paths
             .into_iter()
@@ -444,7 +444,7 @@ pub(crate) fn anchor_from_json(v: &Value) -> Option<Anchor> {
 
 fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
     let path = if let Some(d) = str_param(p, "d") {
-        let bp = jonzier_geom::BezPath::from_svg(d).map_err(|e| bad("path.create", format!("bad path data: {e}")))?;
+        let bp = splinx_geom::BezPath::from_svg(d).map_err(|e| bad("path.create", format!("bad path data: {e}")))?;
         PathData::from_bezpath(&bp)
     } else {
         let anchors: Vec<Anchor> = p
@@ -463,7 +463,7 @@ fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
     // Open paths drawn with a stroke of None would be invisible: mimic Illustrator and keep what the user set.
     let ap = &mut look.appearance;
     if !path.is_closed() && ap.stroke_paint().is_none() && ap.fill_paint().is_none() {
-        ap.set_stroke(jonzier_color::Paint::solid(jonzier_color::Color::BLACK));
+        ap.set_stroke(splinx_color::Paint::solid(splinx_color::Color::BLACK));
     }
     add_look(s, "Pen", path_kind(path, None), look, None)
 }
@@ -475,13 +475,13 @@ fn text_create(s: &mut Session, p: &Value) -> Result<Value> {
     let mut t = TextObject::point(Point::new(x, y), text, new_type_style(s, p));
     t.vertical = p.get("vertical").and_then(Value::as_bool).unwrap_or(false);
     // New type is composed the Japanese way (punctuation spacing), as the Type tools set it.
-    t.para.mojikumi = jonzier_doc::Mojikumi::LineEndHalf;
+    t.para.mojikumi = splinx_doc::Mojikumi::LineEndHalf;
     if let Some(a) = p.get("area") {
         let w = f64_or(a, "width", 200.0);
         let h = f64_or(a, "height", 100.0);
-        t.kind = jonzier_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, w, h)) };
+        t.kind = splinx_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, w, h)) };
     }
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
     t.cached_bounds = Some(lay.bounds);
     add_node(s, "Type", NodeKind::Text(Box::new(t)), Appearance::default(), None)
 }
@@ -500,9 +500,9 @@ pub(crate) fn new_type_style(s: &Session, p: &Value) -> CharStyle {
         style.font_style = f.to_string();
     }
     style.fill = match p.get("color").and_then(color_value) {
-        Some(c) => jonzier_color::Paint::solid(c),
-        None if !s.paint.fill.is_none() && s.paint.fill != jonzier_color::Paint::solid(jonzier_color::Color::WHITE) => s.paint.fill.clone(),
-        None => jonzier_color::Paint::solid(jonzier_color::Color::BLACK),
+        Some(c) => splinx_color::Paint::solid(c),
+        None if !s.paint.fill.is_none() && s.paint.fill != splinx_color::Paint::solid(splinx_color::Color::WHITE) => s.paint.fill.clone(),
+        None => splinx_color::Paint::solid(splinx_color::Color::BLACK),
     };
     style
 }

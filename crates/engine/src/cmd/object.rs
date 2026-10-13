@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Paint};
-use jonzier_doc::{Appearance, Document, Knockout, Node, NodeId, NodeKind, OrientedBox, Scaling};
-use jonzier_geom::{Affine, FillRule, Point, Rect, Vec2};
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Paint};
+use splinx_doc::{Appearance, Document, Knockout, Node, NodeId, NodeKind, OrientedBox, Scaling};
+use splinx_geom::{Affine, FillRule, Point, Rect, Vec2};
 
 use super::edit::{duplicate_in, selected_roots};
 use super::opacitymask::percent;
@@ -199,7 +199,7 @@ pub(crate) fn scaling(s: &mut Session, p: &Value) -> Scaling {
     let corners = bool_or(p, "corners", s.prefs.scale_corners);
     s.note_journal("strokes", json!(strokes));
     s.note_journal("corners", json!(corners));
-    Scaling { strokes, effects: strokes.then_some(jonzier_render::effects::scale_effect), keep_type_strokes: !strokes, keep_corners: !corners }
+    Scaling { strokes, effects: strokes.then_some(splinx_render::effects::scale_effect), keep_type_strokes: !strokes, keep_corners: !corners }
 }
 
 /// Apply `xf` to `ids` (`copy` param: duplicate first; `strokes`/`corners`: see [`scaling`];
@@ -272,7 +272,7 @@ fn rotate(s: &mut Session, p: &Value) -> Result<Value> {
     let o = origin_of(s, p, &ids)?;
     let mut angle = f64_or(p, "angle", 0.0);
     if bool_or(p, "absolute", false) {
-        angle = jonzier_geom::normalize_deg(angle - s.doc()?.doc.bbox_angle(&ids));
+        angle = splinx_geom::normalize_deg(angle - s.doc()?.doc.bbox_angle(&ids));
     }
     // Angles are counter-clockwise; y is down, so negate.
     let a = about(o, Affine::rotate(-angle.to_radians()));
@@ -342,7 +342,7 @@ fn arrange(s: &mut Session, how: Arrange) -> Result<Value> {
     };
     s.edit(label, |d, _| {
         // Arrange within each parent independently (selections may span layers/groups).
-        let mut by_parent: Vec<(Option<jonzier_doc::NodeId>, Vec<jonzier_doc::NodeId>)> = vec![];
+        let mut by_parent: Vec<(Option<splinx_doc::NodeId>, Vec<splinx_doc::NodeId>)> = vec![];
         for id in &ids {
             let par = d.parent_of(*id);
             match by_parent.iter_mut().find(|(p, _)| *p == par) {
@@ -919,7 +919,7 @@ fn set_bounds(s: &mut Session, p: &Value) -> Result<Value> {
     let v = if s.prefs.use_preview_bounds { d.oriented_bounds(&ids, true).map_or(g, |b| b.rect) } else { g };
     let m = [g.x0 - v.x0, g.y0 - v.y0, v.x1 - g.x1, v.y1 - g.y1];
     let refi = p.get("reference").and_then(Value::as_u64).unwrap_or(4) as usize;
-    let rp = jonzier_geom::reference_point(v, refi);
+    let rp = splinx_geom::reference_point(v, refi);
     let mut w = f64_or(p, "width", v.width());
     let mut h = f64_or(p, "height", v.height());
     if bool_or(p, "proportional", false) {
@@ -941,7 +941,7 @@ fn set_bounds(s: &mut Session, p: &Value) -> Result<Value> {
     let scale = about(rp, Affine::scale_non_uniform(sx, sy));
     // Move the new visual box's reference point to x, y (default: where it was): the geometric
     // box's reference point moves with the art, the margin from it to the visual one by `f`.
-    let gp = jonzier_geom::reference_point(g, refi);
+    let gp = splinx_geom::reference_point(g, refi);
     let new_rp = scale * gp + (rp - gp) * f(sx, sy);
     // x, y place the reference point on the page.
     let page = frame.to_doc() * rp;
@@ -968,12 +968,12 @@ fn set_live_shape(s: &mut Session, p: &Value) -> Result<Value> {
         for id in &ids {
             let Some(NodeKind::Path { path, live: Some(live), .. }) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
             match live {
-                jonzier_doc::LiveShape::Rectangle { radii, .. } => {
+                splinx_doc::LiveShape::Rectangle { radii, .. } => {
                     if let Some(r) = p.get("radius").and_then(Value::as_f64) {
                         *radii = [r.max(0.0); 4];
                     }
                 }
-                jonzier_doc::LiveShape::Polygon { sides, .. } => {
+                splinx_doc::LiveShape::Polygon { sides, .. } => {
                     if let Some(n) = p.get("sides").and_then(Value::as_u64) {
                         *sides = n.clamp(3, 1000) as u32;
                     }

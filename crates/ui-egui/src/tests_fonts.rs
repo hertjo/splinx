@@ -1,19 +1,19 @@
 //! The font menus list the installed fonts without asking for them (#36), and the font dropdown
 //! searches them.
 
-use jonzier_engine::Session;
-use jonzier_text::{FontDb, system_font_dirs};
 use serde_json::json;
+use splinx_engine::Session;
+use splinx_text::{FontDb, system_font_dirs};
 
 use crate::tests_labels::shapes_text;
-use crate::{JonzierApp, menus, widgets};
+use crate::{SplinxApp, menus, widgets};
 
 #[test]
 fn type_font_menu_lists_every_available_family() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({})).unwrap();
     let fonts =
-        |app: &JonzierApp| -> Vec<String> { menus::menu_entries(app).into_iter().filter(|e| e.path == ["Type", "Font"]).map(|e| e.label).collect() };
+        |app: &SplinxApp| -> Vec<String> { menus::menu_entries(app).into_iter().filter(|e| e.path == ["Type", "Font"]).map(|e| e.label).collect() };
     let labels = fonts(&app);
     assert_eq!(labels, *FontDb::global().menu_family_list());
     let installed = FontDb::with_font_dirs(system_font_dirs());
@@ -71,7 +71,7 @@ fn the_font_dropdown_searches_the_families_and_enter_picks_the_first_match() {
 
 #[test]
 fn the_character_panel_menu_refreshes_the_font_list() {
-    let mut app = JonzierApp::new(Session::new(), Default::default());
+    let mut app = SplinxApp::new(Session::new(), Default::default());
     app.run("file.new", json!({})).unwrap();
     // The installed fonts are always listed: the menu offers to look for new ones instead.
     let text = crate::tests_labels::painted_text(&mut app, crate::panels::character::menu);

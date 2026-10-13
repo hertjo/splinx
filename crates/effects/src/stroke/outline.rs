@@ -7,10 +7,10 @@
 //! - [`outline_region`]: the area a stroke paints as one clean path (Outline Stroke and the live
 //!   Outline Stroke effect).
 
-use jonzier_doc::{LineCap, LineJoin, StrokeAlign, StrokeLayer};
-use jonzier_geom::{FillRule, PathData};
-use jonzier_pathops::BoolOp;
 use kurbo::{BezPath, Rect, Shape};
+use splinx_doc::{LineCap, LineJoin, StrokeAlign, StrokeLayer};
+use splinx_geom::{FillRule, PathData};
+use splinx_pathops::BoolOp;
 
 use super::{StrokePieces, aligned_width, is_closed, line_outline, stroke_pieces};
 
@@ -112,10 +112,10 @@ pub fn outline_region(path: &PathData, rule: FillRule, st: &StrokeLayer) -> Path
     let pieces = stroke_pieces(&bp, st);
     let mut parts = vec![line_outline(&pieces.line, st, aligned_width(st, closed), OUTLINE_TOL)];
     parts.extend(pieces.heads.into_iter().map(|h| h.outline));
-    let region = jonzier_pathops::stroke_region(&parts);
+    let region = splinx_pathops::stroke_region(&parts);
     match st.align {
-        StrokeAlign::Inside if closed => jonzier_pathops::boolean(&region, FillRule::NonZero, path, rule, BoolOp::Intersect),
-        StrokeAlign::Outside if closed => jonzier_pathops::boolean(&region, FillRule::NonZero, path, rule, BoolOp::Difference),
+        StrokeAlign::Inside if closed => splinx_pathops::boolean(&region, FillRule::NonZero, path, rule, BoolOp::Intersect),
+        StrokeAlign::Outside if closed => splinx_pathops::boolean(&region, FillRule::NonZero, path, rule, BoolOp::Difference),
         _ => region,
     }
 }

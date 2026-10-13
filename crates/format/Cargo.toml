@@ -1,21 +1,21 @@
 [package]
-name = "jonzier-format"
+name = "splinx-format"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier native .jonzier format (versioned JSON, embedded images)"
+description = "Splinx native .splinx format (versioned JSON, embedded images)"
 
 [lints]
 workspace = true
 
 [dependencies]
-jonzier-doc = { workspace = true }
+splinx-doc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 flate2 = { workspace = true }
 
 [dev-dependencies]
-jonzier-testkit = { workspace = true }
+splinx-testkit = { workspace = true }
 proptest = { workspace = true }
-jonzier-geom = { workspace = true }
+splinx-geom = { workspace = true }

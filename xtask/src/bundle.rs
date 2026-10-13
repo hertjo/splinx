@@ -1,5 +1,5 @@
-//! `cargo xtask bundle`: build the release app and wrap it as `dist/Jonziér.app` (macOS), with the
-//! committed app icon `assets/app-icon/jonzier.icns` (regenerate it with `packaging/icons.sh`).
+//! `cargo xtask bundle`: build the release app and wrap it as `dist/Splinx.app` (macOS), with the
+//! committed app icon `assets/app-icon/splinx.icns` (regenerate it with `packaging/icons.sh`).
 
 use std::path::Path;
 use std::process::Command;
@@ -7,22 +7,22 @@ use std::process::Command;
 pub fn run(root: &Path) -> Result<(), String> {
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .current_dir(root)
-        .args(["build", "--release", "-p", "jonzier", "-p", "jonzier-cli"])
+        .args(["build", "--release", "-p", "splinx", "-p", "splinx-cli"])
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("release build failed".into());
     }
     let target = std::env::var("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| root.join("target"));
-    let app = root.join("dist/Jonziér.app/Contents");
-    let _ = std::fs::remove_dir_all(root.join("dist/Jonziér.app"));
+    let app = root.join("dist/Splinx.app/Contents");
+    let _ = std::fs::remove_dir_all(root.join("dist/Splinx.app"));
     std::fs::create_dir_all(app.join("MacOS")).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(app.join("Resources")).map_err(|e| e.to_string())?;
-    std::fs::copy(target.join("release/jonzier"), app.join("MacOS/Jonzier")).map_err(|e| format!("copy app: {e}"))?;
-    std::fs::copy(target.join("release/jonzier-cli"), app.join("MacOS/jonzier-cli")).map_err(|e| format!("copy cli: {e}"))?;
-    std::fs::copy(root.join("assets/app-icon/jonzier.icns"), app.join("Resources/Jonzier.icns")).map_err(|e| format!("copy icon: {e}"))?;
+    std::fs::copy(target.join("release/splinx"), app.join("MacOS/Splinx")).map_err(|e| format!("copy app: {e}"))?;
+    std::fs::copy(target.join("release/splinx-cli"), app.join("MacOS/splinx-cli")).map_err(|e| format!("copy cli: {e}"))?;
+    std::fs::copy(root.join("assets/app-icon/splinx.icns"), app.join("Resources/Splinx.icns")).map_err(|e| format!("copy icon: {e}"))?;
     std::fs::write(app.join("Info.plist"), info_plist(env!("CARGO_PKG_VERSION"))).map_err(|e| e.to_string())?;
-    println!("built {}", root.join("dist/Jonziér.app").display());
+    println!("built {}", root.join("dist/Splinx.app").display());
     Ok(())
 }
 
@@ -32,18 +32,18 @@ fn info_plist(version: &str) -> String {
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Jonziér</string>
-<key>CFBundleDisplayName</key><string>Jonziér</string>
-<key>CFBundleIdentifier</key><string>app.jonzier.Jonzier</string>
-<key>CFBundleExecutable</key><string>Jonzier</string>
-<key>CFBundleIconFile</key><string>Jonzier</string>
+<key>CFBundleName</key><string>Splinx</string>
+<key>CFBundleDisplayName</key><string>Splinx</string>
+<key>CFBundleIdentifier</key><string>app.splinx.Splinx</string>
+<key>CFBundleExecutable</key><string>Splinx</string>
+<key>CFBundleIconFile</key><string>Splinx</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>{version}</string>
 <key>CFBundleVersion</key><string>{version}</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>CFBundleDocumentTypes</key><array>
- <dict><key>CFBundleTypeName</key><string>Jonziér Document</string><key>CFBundleTypeExtensions</key><array><string>jonzier</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
+ <dict><key>CFBundleTypeName</key><string>Splinx Document</string><key>CFBundleTypeExtensions</key><array><string>splinx</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
  <dict><key>CFBundleTypeName</key><string>SVG</string><key>CFBundleTypeExtensions</key><array><string>svg</string></array><key>CFBundleTypeRole</key><string>Editor</string></dict>
  <dict><key>CFBundleTypeName</key><string>PDF Document</string><key>CFBundleTypeExtensions</key><array><string>pdf</string><string>ai</string></array><key>CFBundleTypeRole</key><string>Viewer</string></dict>
 </array>
@@ -82,15 +82,15 @@ mod tests {
         }
         let read = |p: &str| std::fs::read_to_string(crate::root().join(p)).unwrap();
         let plist = read("packaging/macos/Info.plist.in");
-        assert!(plist.contains("<array><string>jonzier</string></array>"), "native format extensions");
-        assert!(read("packaging/linux/app.jonzier.Jonzier.desktop").contains("Categories=Graphics;2DGraphics;VectorGraphics;"));
-        assert!(read("packaging/linux/app.jonzier.Jonzier.metainfo.xml.in").contains("<category>VectorGraphics</category>"));
+        assert!(plist.contains("<array><string>splinx</string></array>"), "native format extensions");
+        assert!(read("packaging/linux/app.splinx.Splinx.desktop").contains("Categories=Graphics;2DGraphics;VectorGraphics;"));
+        assert!(read("packaging/linux/app.splinx.Splinx.metainfo.xml.in").contains("<category>VectorGraphics</category>"));
     }
 
     #[test]
     fn dev_bundle_plist_names_types_neutrally() {
         let p = info_plist("1.2.3");
         assert!(p.contains("<key>CFBundleShortVersionString</key><string>1.2.3</string>"));
-        assert!(p.contains("<string>Jonziér Document</string>") && p.contains("<string>PDF Document</string>"));
+        assert!(p.contains("<string>Splinx Document</string>") && p.contains("<string>PDF Document</string>"));
     }
 }
