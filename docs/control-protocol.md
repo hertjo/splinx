@@ -209,7 +209,10 @@ without `--control`, and `JONZIER_LIVE=1`, so the Python package redraws its fig
 on a line, `script.live {on?}` re-runs on save and when typing pauses. `script.status` also has the Python scripts
 run with (`python {kind: python|uv, program, label, ready, source, uv}`, found once per `scriptPython` value;
 `findingPython` while it is looked for) and, after a failed import, `missingModule {module, package, command}`.
-`edit.preferences {focus: "scriptPython"}` opens Preferences at that field. New and Open ask before replacing unsaved
+`edit.preferences {focus: "scriptPython"}` opens Preferences at that field. After a run that redrew a document,
+`script.status` has `changes {document, unchanged, changed, added, removed, summary, outlined, more}` (the canvas
+outlines them for ~2.5 s); `script.showChanges {on?}` keeps the outlines until the next run and
+`script.compare {on?}` draws the document as the run found it (the document itself is untouched). New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection

@@ -10,7 +10,8 @@
 //!
 //! Commands (`UI_COMMANDS`): `script.new`, `script.open`, `script.save`, `script.run`,
 //! `script.stop`, `script.live`, `script.goto`, `script.setText`, `script.clearOutput`,
-//! `script.status`.
+//! `script.status`, `script.showChanges`, `script.compare` (what a run changed:
+//! [`crate::script_changes`]).
 
 use std::ops::Range;
 use std::sync::mpsc::Receiver;
@@ -76,11 +77,14 @@ pub struct ScriptState {
     /// The output console's height (points) and whether it is open.
     pub output_height: f32,
     pub output_open: bool,
+    /// Keep the canvas's highlights of what the last run changed until the next run
+    /// (`script.showChanges`) instead of fading them out.
+    pub show_changes: bool,
 }
 
 impl Default for ScriptState {
     fn default() -> Self {
-        Self { text: STARTER.to_string(), path: None, dirty: false, live: false, output_height: 170.0, output_open: true }
+        Self { text: STARTER.to_string(), path: None, dirty: false, live: false, output_height: 170.0, output_open: true, show_changes: false }
     }
 }
 
@@ -249,6 +253,8 @@ pub struct Runtime {
     /// Python that run used.
     pub missing: Option<script_output::MissingModule>,
     pub ran_with: Option<PythonInfo>,
+    /// What the last run changed, for the canvas ([`crate::script_changes`]).
+    pub changes: crate::script_changes::Changes,
 }
 
 impl Runtime {
@@ -341,6 +347,7 @@ pub fn enabled(app: &JonzierApp, id: &str) -> Option<bool> {
         "script.run" => app.services.run_script.is_some() && shortcut_active(app),
         "script.stop" => app.script.running() || app.script.waiting(),
         "script.clearOutput" => !app.script.output.is_empty(),
+        "script.compare" => app.script.changes.result.is_some(),
         _ if id.starts_with("script.") => true,
         _ => return None,
     })
@@ -420,6 +427,7 @@ pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value
             Ok(Value::Null)
         }
         "script.status" => Ok(status_json(app)),
+        "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
         _ => return None,
     })
 }
@@ -535,6 +543,7 @@ pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
             app.script.output.clear();
             app.script.missing = None;
             app.script.ran_with = app.script.python.clone();
+            app.script.changes.start();
             // A copy in the temporary folder reads as the script's own name in the output.
             app.script.alias = (job.path.as_deref() != Some(run.path.as_str())).then(|| (run.path.clone(), app.ui.script.name()));
             app.script.ran = Some(run.path.clone());
@@ -609,6 +618,9 @@ fn status_json(app: &JonzierApp) -> Value {
             json!({"kind": kind, "program": program, "label": p.label, "ready": p.ready, "source": p.source, "uv": p.uv})
         }),
         "findingPython": rt.finding.is_some(),
+        "changes": crate::script_changes::status(app),
+        "showChanges": app.ui.script.show_changes,
+        "comparing": rt.changes.comparing(),
         "missingModule": rt.missing.as_ref().map(|m| json!({
             "module": m.module,
             "package": m.package,
@@ -663,6 +675,7 @@ pub fn poll(app: &mut JonzierApp, ctx: &egui::Context) {
                     };
                     app.script.run = None;
                     app.script.status = Status::Done { secs, code };
+                    crate::script_changes::run_ended(app);
                 }
             }
         }
@@ -835,8 +848,73 @@ fn toolbar(app: &mut JonzierApp, ui: &mut Ui, bar: Rect) {
     if resp.on_hover_text(tl!("Run on save and when typing pauses")).clicked() {
         crate::menus::invoke(app, "script.live", json!({}));
     }
+    // Changes: a pill like Live; its dots are the canvas's three highlight colours.
+    let keep = app.ui.script.show_changes;
+    let changes_w = 88.0;
+    let changes_rect = Rect::from_center_size(egui::pos2(live_rect.left() - 6.0 - changes_w / 2.0, mid), vec2(changes_w, 24.0));
+    let resp = ui.interact(changes_rect, ui.id().with("script-changes"), Sense::click());
+    let fill = if keep {
+        t.tool_active
+    } else if resp.hovered() {
+        t.hover
+    } else {
+        t.button
+    };
+    ui.painter().rect_filled(changes_rect, CornerRadius::same(12), fill);
+    ui.painter().rect_stroke(
+        changes_rect,
+        CornerRadius::same(12),
+        Stroke::new(1.0, if keep { t.accent } else { t.button_border }),
+        egui::StrokeKind::Inside,
+    );
+    for (k, c) in [t.diff_added, t.diff_changed, t.diff_removed].into_iter().enumerate() {
+        let p = egui::pos2(changes_rect.left() + 10.0 + k as f32 * 5.5, mid);
+        if keep {
+            ui.painter().circle_filled(p, 2.6, c);
+        } else {
+            ui.painter().circle_stroke(p, 2.2, Stroke::new(1.1, c));
+        }
+    }
+    ui.painter().text(
+        egui::pos2(changes_rect.left() + 29.0, mid),
+        egui::Align2::LEFT_CENTER,
+        tl!("Changes"),
+        theme::semibold(12.0),
+        if keep { t.text_strong } else { t.text },
+    );
+    if resp.on_hover_text(tl!("Keep what the last run changed outlined on the canvas until the next run")).clicked() {
+        crate::menus::invoke(app, "script.showChanges", json!({}));
+    }
+    // Previous: hold to see the art as it was before the last run.
+    let has = app.script.changes.result.is_some();
+    let prev = Rect::from_center_size(egui::pos2(changes_rect.left() - 4.0 - 13.0, mid), vec2(26.0, 26.0));
+    let resp = ui.interact(prev, ui.id().with("script-previous"), if has { Sense::click_and_drag() } else { Sense::hover() });
+    let held = has && resp.is_pointer_button_down_on();
+    if held != app.script.changes.held {
+        app.script.changes.held = held;
+        ui.ctx().request_repaint();
+    }
+    let on = held || (has && app.script.changes.compare);
+    if on {
+        ui.painter().rect_filled(prev, CornerRadius::same(6), t.tool_active);
+    } else if resp.hovered() && has {
+        ui.painter().rect_filled(prev, CornerRadius::same(6), t.hover);
+    }
+    icons::paint(
+        ui,
+        "history",
+        prev.shrink(6.0),
+        if !has {
+            t.text_disabled
+        } else if on || resp.hovered() {
+            t.text_strong
+        } else {
+            t.icon
+        },
+    );
+    resp.on_hover_text(if has { tl!("Hold to see the previous run") } else { tl!("Run the script twice to compare runs") });
     // New, Open, Save.
-    let mut x = live_rect.left() - 10.0;
+    let mut x = prev.left() - 8.0;
     for (icon, tip, id) in
         [("save", "Save Script", "script.save"), ("folder-open", "Open Script…", "script.open"), ("file-plus", "New Script", "script.new")]
     {
@@ -967,7 +1045,32 @@ fn output_console(app: &mut JonzierApp, ui: &mut Ui, rect: Rect) {
         app.script.output.clear();
     }
     let (status, color) = status_text(app, &t);
-    if !status.is_empty() {
+    let summary = matches!(app.script.status, Status::Done { .. }).then(|| app.script.changes.result.as_ref()).flatten();
+    if let Some(r) = summary {
+        // The run's time, then what it changed, the counts in the canvas's colours.
+        let area = Rect::from_min_max(egui::pos2(toggle.right(), header.top()), egui::pos2(clear.left() - 6.0, header.bottom()));
+        let font = egui::FontId::proportional(12.0);
+        let fmt = |c: Color32| egui::text::TextFormat { font_id: font.clone(), color: c, ..Default::default() };
+        let mut job = egui::text::LayoutJob::default();
+        let secs = match app.script.status {
+            Status::Done { secs, .. } => secs,
+            _ => 0.0,
+        };
+        job.append(&format!("{secs:.1} s · "), 0.0, fmt(color));
+        if r.changed + r.added + r.removed == 0 {
+            job.append(tl!("No visual changes"), 0.0, fmt(t.text_dim));
+        } else {
+            for (k, (text, kind)) in r.parts().into_iter().enumerate() {
+                if k > 0 {
+                    job.append(" · ", 0.0, fmt(t.text_dim));
+                }
+                job.append(&text, 0.0, fmt(kind.map_or(t.text_dim, |k| crate::script_changes::color(&t, k))));
+            }
+        }
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        let pos = egui::pos2(area.right() - galley.size().x, area.center().y - galley.size().y / 2.0);
+        ui.painter().with_clip_rect(area).galley(pos, galley, t.text_dim);
+    } else if !status.is_empty() {
         let area = Rect::from_min_max(egui::pos2(toggle.right(), header.top()), egui::pos2(clear.left() - 6.0, header.bottom()));
         if app.script.running() || app.script.waiting() {
             let c = egui::pos2(
@@ -1250,13 +1353,15 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 /// The Script panel's ≡ menu.
 pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
     let running = app.script.running() || app.script.waiting();
-    let items: [(&str, &str, bool, bool); 7] = [
+    let items: [(&str, &str, bool, bool); 9] = [
         ("New Script", "script.new", true, false),
         ("Open Script…", "script.open", app.services.pick_open.is_some(), false),
         ("Save Script", "script.save", true, false),
         ("Run Script", "script.run", app.services.run_script.is_some() && !running, false),
         ("Stop Script", "script.stop", running, false),
         ("Live Run", "script.live", true, app.ui.script.live),
+        ("Show Changes", "script.showChanges", true, app.ui.script.show_changes),
+        ("Compare with Previous Run", "script.compare", app.script.changes.result.is_some(), app.script.changes.compare),
         ("Clear Output", "script.clearOutput", !app.script.output.is_empty(), false),
     ];
     for (label, id, enabled, checked) in items {
