@@ -105,6 +105,58 @@ pub struct ScriptJob {
     /// Preferences: the Python to run (`scriptPython`) and the package folder (`scriptPythonPath`).
     pub python: String,
     pub python_path: String,
+    /// The interpreter found for `python` ([`crate::Services::find_python`]); none: the host
+    /// decides from `python` alone.
+    pub interpreter: Option<Interpreter>,
+}
+
+/// What runs a script.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Interpreter {
+    /// This Python (a path, or a command name on the PATH).
+    Python(String),
+    /// uv (this program) runs it with numpy and Pillow it provides itself
+    /// (`uv run --no-project --with numpy --with pillow python …`).
+    Uv(String),
+}
+
+/// The Python the Script panel runs scripts with, as the host found it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PythonInfo {
+    pub interpreter: Interpreter,
+    /// What the panel calls it: `~/.cache/jonzier-venv`, `/opt/homebrew/bin/python3`, `uv`.
+    pub label: String,
+    /// numpy and Pillow import with it (uv provides them).
+    pub ready: bool,
+    /// Why this one: `$JONZIER_PYTHON`, `preference`, `virtualenv`, `auto`, `fallback`.
+    pub source: String,
+    /// uv, when it is installed (the panel offers to run scripts with it).
+    pub uv: Option<String>,
+}
+
+impl PythonInfo {
+    /// `~/.cache/jonzier-venv (numpy ✓)`.
+    pub fn describe(&self) -> String {
+        match &self.interpreter {
+            Interpreter::Uv(_) => format!("{} ({})", self.label, tl!("numpy and Pillow on demand")),
+            Interpreter::Python(_) => format!("{} (numpy {})", self.label, if self.ready { "✓" } else { "✗" }),
+        }
+    }
+
+    /// The command that installs `package` for this Python (none for uv, which has no
+    /// environment of its own to install into).
+    pub fn install_command(&self, package: &str) -> Option<String> {
+        match &self.interpreter {
+            Interpreter::Python(p) => Some(format!("{} -m pip install {package}", script_output::shell_word(p))),
+            Interpreter::Uv(_) => None,
+        }
+    }
+}
+
+/// Whether the `scriptPython` preference asks the host to find a Python (empty, or `python3`, the
+/// default of earlier versions).
+pub fn python_is_auto(pref: &str) -> bool {
+    matches!(pref.trim(), "" | "python3")
 }
 
 /// A line of output or the end of a run.
@@ -127,6 +179,9 @@ pub struct ScriptRun {
 
 /// Starts a script (the desktop host).
 pub type RunScriptFn = Box<dyn FnMut(&ScriptJob) -> Result<ScriptRun, String>>;
+/// Finds the Python for a `scriptPython` preference off the UI thread (the desktop host): the
+/// answer arrives on the receiver.
+pub type FindPythonFn = Box<dyn FnMut(&str) -> Receiver<PythonInfo>>;
 /// Starts the control server on a free localhost port: the port and the requests it receives.
 pub type StartControlFn = Box<dyn FnMut() -> Result<(u16, Receiver<ControlRequest>), String>>;
 
@@ -135,6 +190,8 @@ pub type StartControlFn = Box<dyn FnMut() -> Result<(u16, Receiver<ControlReques
 pub enum Status {
     #[default]
     Idle,
+    /// Run asked for while the Python to run it with is still being looked for.
+    FindingPython,
     /// Started at (ms, [`crate::now_ms`]).
     Running(f64),
     /// Ended after `secs` with this exit code.
@@ -181,6 +238,17 @@ pub struct Runtime {
     pub confirm: Option<Confirm>,
     /// The cursor's line and column.
     pub cursor: (usize, usize),
+    /// The Python scripts run with, found for the preference `python_for` (cached until it changes).
+    pub python: Option<PythonInfo>,
+    pub python_for: Option<String>,
+    /// The search under way ([`crate::Services::find_python`]).
+    finding: Option<Receiver<PythonInfo>>,
+    /// Run as soon as the search ends.
+    run_when_found: bool,
+    /// The module the last run couldn't import (the output shows how to install it), and the
+    /// Python that run used.
+    pub missing: Option<script_output::MissingModule>,
+    pub ran_with: Option<PythonInfo>,
 }
 
 impl Runtime {
@@ -195,6 +263,9 @@ impl Runtime {
             && !copy.is_empty()
         {
             text = text.replace(copy.as_str(), name);
+        }
+        if stderr && let Some(m) = script_output::missing_module(&text) {
+            self.missing = Some(m);
         }
         let refs = match &self.ran {
             Some(script) => {
@@ -232,6 +303,14 @@ impl Runtime {
             (run.stop)();
             self.status = Status::Stopped;
         }
+        if std::mem::take(&mut self.run_when_found) {
+            self.status = Status::Stopped;
+        }
+    }
+
+    /// A run waits for the Python search to end.
+    pub fn waiting(&self) -> bool {
+        self.run_when_found
     }
 }
 
@@ -260,7 +339,7 @@ pub fn shortcut_active(app: &JonzierApp) -> bool {
 pub fn enabled(app: &JonzierApp, id: &str) -> Option<bool> {
     Some(match id {
         "script.run" => app.services.run_script.is_some() && shortcut_active(app),
-        "script.stop" => app.script.running(),
+        "script.stop" => app.script.running() || app.script.waiting(),
         "script.clearOutput" => !app.script.output.is_empty(),
         _ if id.starts_with("script.") => true,
         _ => return None,
@@ -304,7 +383,7 @@ pub fn command(app: &mut JonzierApp, id: &str, p: &Value) -> Option<Result<Value
         "script.save" => save(app, path),
         "script.run" => run(app),
         "script.stop" => {
-            let was = app.script.running();
+            let was = app.script.running() || app.script.waiting();
             app.script.stop();
             Ok(json!({"stopped": was}))
         }
@@ -422,6 +501,16 @@ pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
         app.script.status = Status::Failed(msg.clone());
         return Err(msg);
     }
+    // The Python to run it with: a search under way (or due, the preference changed) ends first.
+    if python_search_due(app) {
+        start_python_search(app);
+    }
+    if app.script.finding.is_some() {
+        app.script.stop();
+        app.script.run_when_found = true;
+        app.script.status = Status::FindingPython;
+        return Ok(json!({"running": false, "findingPython": true}));
+    }
     let port = match ensure_control(app) {
         Ok(p) => p,
         Err(e) => {
@@ -438,11 +527,14 @@ pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
         port,
         python: app.session.prefs.script_python.clone(),
         python_path: app.session.prefs.script_python_path.clone(),
+        interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
     };
     let Some(start) = app.services.run_script.as_mut() else { return Err("no script runner".into()) };
     match start(&job) {
         Ok(run) => {
             app.script.output.clear();
+            app.script.missing = None;
+            app.script.ran_with = app.script.python.clone();
             // A copy in the temporary folder reads as the script's own name in the output.
             app.script.alias = (job.path.as_deref() != Some(run.path.as_str())).then(|| (run.path.clone(), app.ui.script.name()));
             app.script.ran = Some(run.path.clone());
@@ -455,6 +547,22 @@ pub fn run(app: &mut JonzierApp) -> Result<Value, String> {
             app.script.status = Status::Failed(e.clone());
             Err(e)
         }
+    }
+}
+
+/// Whether the Python for the current `scriptPython` preference still has to be looked for.
+fn python_search_due(app: &JonzierApp) -> bool {
+    app.services.find_python.is_some()
+        && app.script.finding.is_none()
+        && app.script.python_for.as_deref() != Some(app.session.prefs.script_python.as_str())
+}
+
+/// Look for the Python for the current preference (the host answers off the UI thread).
+fn start_python_search(app: &mut JonzierApp) {
+    let pref = app.session.prefs.script_python.clone();
+    if let Some(find) = app.services.find_python.as_mut() {
+        app.script.finding = Some(find(&pref));
+        app.script.python_for = Some(pref);
     }
 }
 
@@ -475,6 +583,7 @@ fn status_json(app: &JonzierApp) -> Value {
     let rt = &app.script;
     let (state, secs, code, error) = match &rt.status {
         Status::Idle => ("idle", None, None, None),
+        Status::FindingPython => ("findingPython", None, None, None),
         Status::Running(since) => ("running", Some((crate::now_ms() - since) / 1000.0), None, None),
         Status::Done { secs, code } => (if *code == Some(0) { "finished" } else { "failed" }, Some(*secs), *code, None),
         Status::Stopped => ("stopped", None, None, None),
@@ -492,11 +601,49 @@ fn status_json(app: &JonzierApp) -> Value {
         "port": app.control_port,
         "output": rt.output.iter().map(|l| json!({"text": l.text, "stderr": l.stderr, "lines": l.refs.iter().map(|r| r.1).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "markers": rt.markers().iter().map(|m| json!({"line": m.line, "error": m.error})).collect::<Vec<_>>(),
+        "python": rt.python.as_ref().map(|p| {
+            let (kind, program) = match &p.interpreter {
+                Interpreter::Python(x) => ("python", x),
+                Interpreter::Uv(x) => ("uv", x),
+            };
+            json!({"kind": kind, "program": program, "label": p.label, "ready": p.ready, "source": p.source, "uv": p.uv})
+        }),
+        "findingPython": rt.finding.is_some(),
+        "missingModule": rt.missing.as_ref().map(|m| json!({
+            "module": m.module,
+            "package": m.package,
+            "command": rt.ran_with.as_ref().and_then(|p| p.install_command(&m.package)),
+        })),
     })
 }
 
-/// Per frame: take the running script's output, and run a Live script once typing pauses.
+/// Per frame: look for the Python to run scripts with (once, again when the preference changes),
+/// take the running script's output, and run a Live script once typing pauses.
 pub fn poll(app: &mut JonzierApp, ctx: &egui::Context) {
+    let prefs_open = app.ui.dialog.as_ref().is_some_and(|d| d.kind == "preferences");
+    if python_search_due(app) && (panel_shown(app) || prefs_open || app.script.run_when_found) {
+        start_python_search(app);
+    }
+    if let Some(rx) = app.script.finding.as_ref() {
+        let found = match rx.try_recv() {
+            Ok(info) => Some(Some(info)),
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            // The search gave up: the host's own default runs scripts.
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(None),
+        };
+        match found {
+            Some(info) => {
+                app.script.python = info;
+                app.script.finding = None;
+                if std::mem::take(&mut app.script.run_when_found) {
+                    app.script.status = Status::Idle;
+                    // A failure to start shows in the panel.
+                    let _ = run(app);
+                }
+            }
+            None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
+        }
+    }
     if let Some(run) = app.script.run.as_ref() {
         let mut events = vec![];
         while let Ok(e) = run.events.try_recv() {
@@ -634,13 +781,18 @@ fn toolbar(app: &mut JonzierApp, ui: &mut Ui, bar: Rect) {
     let can_run = app.services.run_script.is_some();
     let run_w = 70.0;
     let run_rect = Rect::from_center_size(egui::pos2(bar.right() - 10.0 - run_w / 2.0, mid), vec2(run_w, 24.0));
-    if app.script.running() {
+    if app.script.running() || app.script.waiting() {
         if bar_button(ui, run_rect, tl!("Stop"), Some("stop"), false, true).on_hover_text(tl!("Stop the script")).clicked() {
             crate::menus::invoke(app, "script.stop", json!({}));
         }
     } else {
         let tip = if can_run {
-            format!("{} ({})", tl!("Run the script"), crate::menus::pretty_shortcut("Cmd+Enter"))
+            let python = match (&app.script.python, app.script.finding.is_some()) {
+                (_, true) => format!("\n{}", tl!("Looking for Python…")),
+                (Some(p), false) => format!("\n{} {}", tl!("Python:"), p.describe()),
+                (None, false) => String::new(),
+            };
+            format!("{} ({}){python}", tl!("Run the script"), crate::menus::pretty_shortcut("Cmd+Enter"))
         } else {
             tl!("Scripts run in the desktop app.").to_string()
         };
@@ -753,7 +905,8 @@ fn confirm_strip(app: &mut JonzierApp, ui: &mut Ui, strip: Rect) {
 /// The status line's text and colour.
 fn status_text(app: &JonzierApp, t: &Tokens) -> (String, Color32) {
     match &app.script.status {
-        Status::Idle => (String::new(), t.text_dim),
+        Status::Idle => (app.script.python.as_ref().map(|p| format!("{} {}", tl!("Python:"), p.describe())).unwrap_or_default(), t.text_dim),
+        Status::FindingPython => (tl!("Looking for Python…").to_string(), t.accent),
         Status::Running(since) => (format!("{} {:.1} s", tl!("Running…"), (crate::now_ms() - since) / 1000.0), t.accent),
         Status::Done { secs, code: Some(0) } => (crate::i18n::fmt(tl!("Finished in {secs} s"), &[("secs", &format!("{secs:.1}"))]), t.text_dim),
         Status::Done { code: Some(c), .. } => (crate::i18n::fmt(tl!("Failed (exit code {code})"), &[("code", &c.to_string())]), t.error),
@@ -816,7 +969,7 @@ fn output_console(app: &mut JonzierApp, ui: &mut Ui, rect: Rect) {
     let (status, color) = status_text(app, &t);
     if !status.is_empty() {
         let area = Rect::from_min_max(egui::pos2(toggle.right(), header.top()), egui::pos2(clear.left() - 6.0, header.bottom()));
-        if app.script.running() {
+        if app.script.running() || app.script.waiting() {
             let c = egui::pos2(
                 area.right() - ui.painter().layout_no_wrap(status.clone(), egui::FontId::proportional(12.0), color).size().x - 12.0,
                 area.center().y,
@@ -832,6 +985,7 @@ fn output_console(app: &mut JonzierApp, ui: &mut Ui, rect: Rect) {
     ui.painter().rect_filled(body, 0.0, t.code_bg);
     ui.painter().line_segment([body.left_top() + vec2(0.0, 0.5), body.right_top() + vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
     let mut goto = None;
+    let mut hint = None;
     ui.scope_builder(egui::UiBuilder::new().max_rect(body.shrink2(vec2(0.0, 1.0))).id_salt("script-output"), |ui| {
         ui.set_clip_rect(body.intersect(ui.clip_rect()));
         egui::ScrollArea::both().id_salt("script-output-scroll").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
@@ -853,12 +1007,171 @@ fn output_console(app: &mut JonzierApp, ui: &mut Ui, rect: Rect) {
                         goto = Some(l);
                     }
                 }
+                if let Some(m) = app.script.missing.as_ref().filter(|_| !app.script.running()) {
+                    ui.add_space(8.0);
+                    hint = missing_hint(ui, &missing_note(m, app.script.ran_with.as_ref(), &app.session.prefs.script_python), &t);
+                }
             });
         });
     });
     if let Some(l) = goto {
         app.script.goto = Some((l, true));
     }
+    match hint {
+        Some(HintAction::Copy(cmd)) => {
+            ui.ctx().copy_text(cmd);
+            app.status(tl!("Copied the install command"));
+        }
+        Some(HintAction::UseUv) => {
+            // Future runs too: the preference says uv.
+            if let Err(e) = app.run("prefs.set", json!({"key": "scriptPython", "value": "uv"})) {
+                app.status(e);
+            } else {
+                crate::prefs_dialog::snapshot(app);
+                crate::menus::invoke(app, "script.run", json!({}));
+            }
+        }
+        Some(HintAction::Choose(key)) => crate::menus::invoke(app, "edit.preferences", json!({"focus": key})),
+        None => {}
+    }
+}
+
+/// A button of the missing-module note.
+#[derive(Clone, Debug, PartialEq)]
+enum HintAction {
+    Copy(String),
+    UseUv,
+    /// Open Preferences at this preference.
+    Choose(&'static str),
+}
+
+/// What the note under a failed import says and offers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MissingNote {
+    pub text: String,
+    /// The install command (copied, never run).
+    pub command: Option<String>,
+    /// Offer to run scripts with uv (installed, and not what runs them already).
+    pub uv: bool,
+    /// The preference "Choose…" opens Preferences at, and the button's label.
+    pub choose: (&'static str, &'static str),
+}
+
+/// The note for module `m` missing in `python` (`pref`: the `scriptPython` preference, for when
+/// the Python wasn't looked for).
+pub fn missing_note(m: &script_output::MissingModule, python: Option<&PythonInfo>, pref: &str) -> MissingNote {
+    if m.module.split('.').next() == Some("jonzier") {
+        return MissingNote {
+            text: crate::i18n::fmt(
+                tl!("Python can't find the {module} package. Set the folder holding it in Preferences › Script Panel › Python Package Folder."),
+                &[("module", "jonzier")],
+            ),
+            command: None,
+            uv: false,
+            choose: ("scriptPythonPath", "Choose Folder…"),
+        };
+    }
+    let uv_available = python.is_some_and(|p| p.uv.is_some());
+    let fallback;
+    let python = match python {
+        Some(p) => p,
+        None => {
+            let program = if python_is_auto(pref) { "python3".to_string() } else { pref.trim().to_string() };
+            fallback =
+                PythonInfo { interpreter: Interpreter::Python(program.clone()), label: program, ready: false, source: String::new(), uv: None };
+            &fallback
+        }
+    };
+    if let Interpreter::Uv(_) = python.interpreter {
+        return MissingNote {
+            text: crate::i18n::fmt(
+                tl!(
+                    "The module {module} isn't one uv adds here (it adds numpy and Pillow). Choose a Python that has it in Preferences › Script Panel."
+                ),
+                &[("module", &m.module)],
+            ),
+            command: None,
+            uv: false,
+            choose: ("scriptPython", "Choose Python…"),
+        };
+    }
+    let command = python.install_command(&m.package);
+    let text = crate::i18n::fmt(
+        tl!(
+            "The module {module} isn't installed for {python}. Install it with `{command}` — or choose another Python in Preferences › Script Panel."
+        ),
+        &[("module", &m.module), ("python", &python.label), ("command", command.as_deref().unwrap_or(""))],
+    );
+    MissingNote { text, command, uv: uv_available, choose: ("scriptPython", "Choose Python…") }
+}
+
+/// The note under the output after a failed import: what is missing, how to install it, and
+/// buttons. Returns the button clicked.
+fn missing_hint(ui: &mut Ui, note: &MissingNote, t: &Tokens) -> Option<HintAction> {
+    let mut action = None;
+    egui::Frame::NONE
+        .fill(t.accent.gamma_multiply(if t.dark { 0.16 } else { 0.08 }))
+        .stroke(Stroke::new(1.0, t.accent.gamma_multiply(0.45)))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(egui::Margin { left: 10, right: 10, top: 8, bottom: 8 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                let (icon, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui, "info", icon, t.accent);
+                ui.vertical(|ui| {
+                    // The command in code type, the rest as prose.
+                    let mut job = egui::text::LayoutJob::default();
+                    let prose = egui::text::TextFormat { font_id: egui::FontId::proportional(12.5), color: t.text_strong, ..Default::default() };
+                    let code =
+                        egui::text::TextFormat { font_id: theme::mono(11.5), color: t.text_strong, background: t.code_bg, ..Default::default() };
+                    for (k, part) in note.text.split('`').enumerate() {
+                        job.append(part, 0.0, if k % 2 == 1 { code.clone() } else { prose.clone() });
+                    }
+                    job.wrap.max_width = ui.available_width();
+                    ui.label(job);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if let Some(cmd) = &note.command
+                            && note_button(ui, tl!("Copy command"), true).on_hover_text(cmd.as_str()).clicked()
+                        {
+                            action = Some(HintAction::Copy(cmd.clone()));
+                        }
+                        if note.uv
+                            && note_button(ui, tl!("Use uv"), false)
+                                .on_hover_text(tl!("Run scripts with uv from now on: it provides numpy and Pillow itself"))
+                                .clicked()
+                        {
+                            action = Some(HintAction::UseUv);
+                        }
+                        if note_button(ui, tl!(note.choose.1), false).clicked() {
+                            action = Some(HintAction::Choose(note.choose.0));
+                        }
+                    });
+                });
+            });
+        });
+    action
+}
+
+/// A compact button of the missing-module note.
+fn note_button(ui: &mut Ui, label: &str, primary: bool) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let fg = if primary { Color32::WHITE } else { t.text_strong };
+    let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(12.0), fg);
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, 22.0), Sense::click());
+    let fill = match (primary, resp.hovered()) {
+        (true, true) => t.accent,
+        (true, false) => t.accent_strong,
+        (false, true) => t.hover,
+        (false, false) => t.button,
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(5), fill);
+    if !primary {
+        ui.painter().rect_stroke(rect, CornerRadius::same(5), Stroke::new(1.0, t.button_border), egui::StrokeKind::Inside);
+    }
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, fg);
+    resp
 }
 
 /// Whether an output line is the message of an exception (`NameError: name 'x' is not defined`).
@@ -936,7 +1249,7 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 
 /// The Script panel's ≡ menu.
 pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
-    let running = app.script.running();
+    let running = app.script.running() || app.script.waiting();
     let items: [(&str, &str, bool, bool); 7] = [
         ("New Script", "script.new", true, false),
         ("Open Script…", "script.open", app.services.pick_open.is_some(), false),
@@ -954,7 +1267,7 @@ pub fn menu(app: &mut JonzierApp, ui: &mut Ui) {
     }
     ui.separator();
     if widgets::menu_item_name(ui, tl!("Script Preferences…"), true, false) {
-        crate::prefs_dialog::open(app, Some("Performance & Storage"));
+        crate::menus::invoke(app, "edit.preferences", json!({"focus": "scriptPython"}));
         ui.close();
     }
 }
@@ -1005,7 +1318,7 @@ mod tests {
             let jobs = jobs.lock().unwrap();
             assert_eq!(jobs.len(), 1);
             assert_eq!(jobs[0].port, 54321);
-            assert_eq!(jobs[0].python, "python3");
+            assert_eq!(jobs[0].python, "", "Auto");
             assert_eq!(jobs[0].text, STARTER);
             assert!(!jobs[0].saved, "an unsaved script runs from a copy");
         }
@@ -1203,6 +1516,178 @@ mod tests {
         frame(&mut app, &ctx, 0.7, vec![key(egui::Key::Enter, egui::Modifiers::COMMAND)]);
         assert!(matches!(&app.script.status, Status::Failed(e) if e.contains("desktop app")), "{:?}", app.script.status);
         assert!(app.script.focused);
+    }
+
+    /// A Python search the test answers: the preferences it was asked for, and the sender.
+    type Searches = Arc<Mutex<Vec<(String, std::sync::mpsc::Sender<PythonInfo>)>>>;
+
+    fn with_finder(app: &mut JonzierApp) -> Searches {
+        let searches: Searches = Arc::new(Mutex::new(vec![]));
+        let s = searches.clone();
+        app.services.find_python = Some(Box::new(move |pref: &str| {
+            let (tx, rx) = channel();
+            s.lock().unwrap().push((pref.to_string(), tx));
+            rx
+        }));
+        searches
+    }
+
+    fn venv(uv: bool) -> PythonInfo {
+        PythonInfo {
+            interpreter: Interpreter::Python("/Users/me/.cache/jonzier-venv/bin/python3".into()),
+            label: "~/.cache/jonzier-venv".into(),
+            ready: true,
+            source: "auto".into(),
+            uv: uv.then(|| "/opt/homebrew/bin/uv".to_string()),
+        }
+    }
+
+    #[test]
+    fn a_run_waits_for_the_python_search_and_uses_what_it_found() {
+        let (mut app, jobs, _) = app_with_runner();
+        let searches = with_finder(&mut app);
+        let ctx = egui::Context::default();
+        // Nothing looks for Python while nothing needs it.
+        poll(&mut app, &ctx);
+        assert!(searches.lock().unwrap().is_empty());
+        let r = app.run("script.run", json!({})).unwrap();
+        assert_eq!(r["findingPython"], true);
+        assert_eq!(app.script.status, Status::FindingPython);
+        assert!(jobs.lock().unwrap().is_empty(), "not before the search ends");
+        assert!(crate::menus::enabled(&app, "script.stop"), "a waiting run can be stopped");
+        assert_eq!(app.run("script.status", json!({})).unwrap()["state"], "findingPython");
+        let tx = searches.lock().unwrap()[0].1.clone();
+        assert_eq!(searches.lock().unwrap()[0].0, "", "Auto");
+        tx.send(venv(false)).unwrap();
+        poll(&mut app, &ctx);
+        {
+            let jobs = jobs.lock().unwrap();
+            assert_eq!(jobs.len(), 1, "the run starts when the Python is known");
+            assert_eq!(jobs[0].interpreter, Some(Interpreter::Python("/Users/me/.cache/jonzier-venv/bin/python3".into())));
+        }
+        let st = app.run("script.status", json!({})).unwrap();
+        assert_eq!((st["python"]["label"].as_str(), st["python"]["ready"].as_bool()), (Some("~/.cache/jonzier-venv"), Some(true)));
+        // Cached: the next run doesn't look again.
+        app.run("script.run", json!({})).unwrap();
+        assert_eq!(searches.lock().unwrap().len(), 1);
+        assert_eq!(jobs.lock().unwrap().len(), 2);
+        // A new preference: looked for again.
+        app.run("prefs.set", json!({"key": "scriptPython", "value": "uv"})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        assert_eq!(searches.lock().unwrap().len(), 2);
+        assert_eq!(searches.lock().unwrap()[1].0, "uv");
+        // A search that gives up: the run goes ahead with the host's default.
+        searches.lock().unwrap().clear();
+        poll(&mut app, &ctx);
+        assert_eq!(jobs.lock().unwrap().len(), 3);
+        assert_eq!(jobs.lock().unwrap()[2].interpreter, None);
+    }
+
+    #[test]
+    fn stop_cancels_a_waiting_run() {
+        let (mut app, jobs, _) = app_with_runner();
+        let searches = with_finder(&mut app);
+        app.run("script.run", json!({})).unwrap();
+        assert_eq!(app.run("script.stop", json!({})).unwrap()["stopped"], true);
+        assert_eq!(app.script.status, Status::Stopped);
+        let tx = searches.lock().unwrap()[0].1.clone();
+        tx.send(venv(false)).unwrap();
+        poll(&mut app, &egui::Context::default());
+        assert!(jobs.lock().unwrap().is_empty(), "stopped: it doesn't start later");
+        assert!(app.script.python.is_some(), "the Python found is kept");
+    }
+
+    #[test]
+    fn a_missing_module_says_how_to_install_it() {
+        let (mut app, _, sender) = app_with_runner();
+        app.script.python = Some(venv(true));
+        app.script.python_for = Some(String::new());
+        app.run("window.panel", json!({"panel": "script"})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        let tx = sender.lock().unwrap().clone().unwrap();
+        tx.send(ScriptEvent::Stderr("Traceback (most recent call last):".into())).unwrap();
+        tx.send(ScriptEvent::Stderr("ModuleNotFoundError: No module named 'PIL'".into())).unwrap();
+        tx.send(ScriptEvent::Exit(Some(1))).unwrap();
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        poll(&mut app, &ctx);
+        let m = app.script.missing.clone().unwrap();
+        assert_eq!((m.module.as_str(), m.package.as_str()), ("PIL", "pillow"));
+        let st = app.run("script.status", json!({})).unwrap();
+        assert_eq!(st["missingModule"]["command"], "/Users/me/.cache/jonzier-venv/bin/python3 -m pip install pillow");
+        let note = missing_note(&m, app.script.ran_with.as_ref(), "");
+        assert!(note.text.contains("isn't installed for ~/.cache/jonzier-venv"), "{}", note.text);
+        assert!(note.uv && note.choose.0 == "scriptPython");
+        // The note shows under the output, with its buttons.
+        let mut out = frame(&mut app, &ctx, 0.0, vec![]);
+        for k in 1..4 {
+            out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
+        }
+        let texts = painted_texts(&out);
+        assert!(texts.iter().any(|t| t.contains("The module PIL isn't installed") && t.contains("-m pip install pillow")), "{texts:?}");
+        for label in ["Copy command", "Use uv", "Choose Python…"] {
+            assert!(texts.iter().any(|t| t == label), "{label} in {texts:?}");
+        }
+        // A new run starts without it.
+        app.run("script.run", json!({})).unwrap();
+        assert!(app.script.missing.is_none());
+        assert!(app.run("script.status", json!({})).unwrap()["missingModule"].is_null());
+    }
+
+    #[test]
+    fn missing_notes_fit_the_python() {
+        let m = |module: &str| script_output::missing_module(&format!("ModuleNotFoundError: No module named '{module}'")).unwrap();
+        // uv mode: nothing to pip install into, choose a Python instead.
+        let uv = PythonInfo {
+            interpreter: Interpreter::Uv("/opt/homebrew/bin/uv".into()),
+            label: "uv".into(),
+            ready: true,
+            source: "preference".into(),
+            uv: Some("/opt/homebrew/bin/uv".into()),
+        };
+        let n = missing_note(&m("scipy"), Some(&uv), "uv");
+        assert!(n.command.is_none() && !n.uv && n.text.contains("scipy"), "{n:?}");
+        // The package itself: its folder preference.
+        let n = missing_note(&m("jonzier"), Some(&venv(true)), "");
+        assert_eq!(n.choose, ("scriptPythonPath", "Choose Folder…"));
+        // Not looked for (no finder): the preference's Python, by name.
+        let n = missing_note(&m("cv2"), None, "");
+        assert_eq!(n.command.as_deref(), Some("python3 -m pip install opencv-python"));
+        assert!(!n.uv);
+        let n = missing_note(&m("numpy"), None, "/My Pythons/python3");
+        assert!(n.command.unwrap().starts_with('\''), "a path with a space is quoted");
+    }
+
+    #[test]
+    fn choose_python_opens_preferences_at_the_interpreter() {
+        let mut app = JonzierApp::new(Session::new(), Services::default());
+        app.run("edit.preferences", json!({"focus": "scriptPython"})).unwrap();
+        let d = app.ui.dialog.clone().unwrap();
+        assert_eq!(d.fields["__category"], "Performance & Storage");
+        assert_eq!(d.fields["__focus"], "scriptPython");
+        assert!(app.run("edit.preferences", json!({"focus": "noSuchPref"})).is_err());
+        // The field shows Auto (empty) and takes the keyboard.
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        app.script.python = Some(venv(false));
+        app.script.python_for = Some(String::new());
+        let mut texts = vec![];
+        for k in 0..3 {
+            let input = egui::RawInput {
+                time: Some(f64::from(k) * 0.1),
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1400.0, 900.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| crate::prefs_dialog::show(&mut app, ui.ctx()));
+            out.textures_delta.clear();
+            texts = painted_texts(&out);
+        }
+        assert!(texts.iter().any(|t| t == "Auto"), "the placeholder: {texts:?}");
+        assert!(texts.iter().any(|t| t.contains("~/.cache/jonzier-venv (numpy ✓)")), "what Auto found: {texts:?}");
+        assert!(ctx.memory(|m| m.focused()).is_some(), "the field has the keyboard");
+        assert!(!app.ui.dialog.as_ref().unwrap().fields.contains_key("__focus"), "once");
     }
 
     #[test]
