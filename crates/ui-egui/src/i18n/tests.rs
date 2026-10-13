@@ -1,29 +1,18 @@
 use super::catalog::{Catalog, parse_entries, placeholders};
 use super::*;
 
-const ZH: fn() -> Lang = || Lang::from_code("zh-hant").expect("zh-hant registered");
+/// The test-only pseudo-language (`pseudo.tsv`): bracketed strings.
+const QPS: fn() -> Lang = || Lang::from_code("qps").expect("qps registered under test");
 
 #[test]
 fn tags_map_to_languages() {
     assert_eq!(lang_from_tag("en_US.UTF-8"), Some(Lang::EN));
     assert_eq!(lang_from_tag("C"), Some(Lang::EN));
     assert_eq!(lang_from_tag("POSIX"), Some(Lang::EN));
-    assert_eq!(lang_from_tag("fr_FR"), None);
-    assert_eq!(lang_from_tag("ja_JP.UTF-8"), Lang::from_code("ja"));
-    assert_eq!(lang_from_tag("ja"), Lang::from_code("ja"));
-    // Traditional Chinese: by region, by script, and with a region after the script.
-    assert_eq!(lang_from_tag("zh_TW.UTF-8"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh-TW"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh-HK"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh_MO"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh-Hant"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh-Hant-TW"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh-Hant-HK"), Some(ZH()));
-    assert_eq!(lang_from_tag("zh_TW.UTF-8@radical"), Some(ZH()));
-    // Simplified Chinese locales never pick up the Traditional catalog (they resolve to a
-    // `zh-hans` catalog once one is registered, and to English until then).
-    for tag in ["zh-CN", "zh_CN.UTF-8", "zh_SG", "zh-Hans", "zh-Hans-CN", "zh"] {
-        assert_ne!(lang_from_tag(tag), Some(ZH()), "{tag}");
+    assert_eq!(lang_from_tag("qps-PLOC"), Some(QPS()));
+    // English only: other languages aren't registered.
+    for tag in ["fr_FR", "ja_JP.UTF-8", "zh-TW", "zh-Hant-HK", "cs", "pt_BR"] {
+        assert_eq!(lang_from_tag(tag), None, "{tag}");
     }
     assert_eq!(lang_from_tag(""), None);
     assert_eq!(lang_from_tag("_"), None);
@@ -39,31 +28,33 @@ fn candidates_walk_from_specific_to_general() {
 
 #[test]
 fn os_language_lists_are_parsed() {
-    assert_eq!(first_supported("(\n    \"zh-Hant-TW\",\n    \"en-US\"\n)\n"), Some(ZH()));
     assert_eq!(first_supported("(\n    \"fr-FR\",\n    \"en-US\"\n)\n"), Some(Lang::EN));
+    assert_eq!(first_supported("(\n    \"qps-PLOC\",\n    \"en-US\"\n)\n"), Some(QPS()));
     assert_eq!(first_supported("("), None);
     // Windows: `reg query HKCU\Control Panel\International /v LocaleName`.
-    let reg = "\r\nHKEY_CURRENT_USER\\Control Panel\\International\r\n    LocaleName    REG_SZ    zh-TW\r\n\r\n";
-    assert_eq!(registry_locale(reg).as_deref(), Some("zh-TW"));
-    assert_eq!(registry_locale(reg).as_deref().and_then(lang_from_tag), Some(ZH()));
+    let reg = "\r\nHKEY_CURRENT_USER\\Control Panel\\International\r\n    LocaleName    REG_SZ    en-GB\r\n\r\n";
+    assert_eq!(registry_locale(reg).as_deref(), Some("en-GB"));
+    assert_eq!(registry_locale(reg).as_deref().and_then(lang_from_tag), Some(Lang::EN));
     assert_eq!(registry_locale("ERROR: The system was unable to find the specified registry key or value."), None);
 }
 
 #[test]
 fn preferences_resolve_with_fallback() {
-    assert_eq!(Lang::from_pref("zh-hant"), ZH());
-    assert_eq!(Lang::from_pref("ZH-Hant"), ZH());
+    assert_eq!(Lang::from_pref("qps"), QPS());
+    assert_eq!(Lang::from_pref("QPS"), QPS());
     assert_eq!(Lang::from_pref("en"), Lang::EN);
-    // `auto` and unknown codes follow the system (English under test).
+    // `auto` and unknown codes (a language an older version shipped) follow the system (English
+    // under test).
     assert_eq!(Lang::from_pref("auto"), Lang::EN);
+    assert_eq!(Lang::from_pref("zh-hant"), Lang::EN);
     assert_eq!(Lang::from_pref("xx-unknown"), Lang::EN);
 }
 
 #[test]
 fn current_language_is_a_frame_setting() {
-    set_current(ZH());
-    assert_eq!(current(), ZH());
-    assert_eq!(t("Layers"), "圖層");
+    set_current(QPS());
+    assert_eq!(current(), QPS());
+    assert_eq!(t("Layers"), "[Layers]");
     set_current(Lang::EN);
     assert_eq!(current(), Lang::EN);
     assert_eq!(t("Layers"), "Layers");
@@ -72,11 +63,13 @@ fn current_language_is_a_frame_setting() {
 #[test]
 fn lookups_fall_back_to_english() {
     assert_eq!(tr(Lang::EN, "Layers"), "Layers");
-    assert_eq!(tr(ZH(), "Layers"), "圖層");
-    assert_eq!(tr(ZH(), "no such label"), "no such label");
-    assert_eq!(tr_id(ZH(), "no.such.id", "Layers"), "圖層");
-    assert_eq!(tr_ctx(ZH(), "no such context", "Layers"), "圖層");
-    assert!(has(ZH(), "Layers"));
+    assert_eq!(tr(QPS(), "Layers"), "[Layers]");
+    assert_eq!(tr(QPS(), "no such label"), "no such label");
+    assert_eq!(tr_id(QPS(), "no.such.id", "Layers"), "[Layers]");
+    assert_eq!(tr_id(QPS(), "file.save", "Save"), "[Save!]");
+    assert_eq!(tr_ctx(QPS(), "no such context", "Layers"), "[Layers]");
+    assert_eq!(tr_ctx(QPS(), "menu", "Window"), "[Window (menu)]");
+    assert!(has(QPS(), "Layers"));
     assert!(!has(Lang::EN, "Layers"));
 }
 
@@ -104,8 +97,8 @@ fn plurals_and_placeholders() {
     assert_eq!(trn(Lang::EN, 1, "{n} item", "{n} items"), "1 item");
     assert_eq!(trn(Lang::EN, 0, "{n} item", "{n} items"), "0 items");
     assert_eq!(trn(Lang::EN, 7, "{n} item", "{n} items"), "7 items");
-    assert_eq!(trn(ZH(), 1, "{n} item", "{n} items"), "1 個項目");
-    assert_eq!(trn(ZH(), 7, "{n} item", "{n} items"), "7 個項目");
+    assert_eq!(trn(QPS(), 1, "{n} item", "{n} items"), "1 [item]");
+    assert_eq!(trn(QPS(), 7, "{n} item", "{n} items"), "7 [items]");
     assert_eq!(fmt("{b} before {a}", &[("a", "x"), ("b", "y"), ("c", "z")]), "y before x");
     assert_eq!(fmt("{missing}", &[]), "{missing}");
     assert_eq!(placeholders("a {x} b {y} {"), ["x", "y"]);
@@ -161,31 +154,27 @@ fn partial_catalogs_only_translate_strings_the_ui_shows() {
     }
 }
 
-/// Jonzier › Language (`app.language`) sets the `interfaceLanguage` preference, which is what
-/// persists; the checked item follows the preference, and a bad code is an error, not a change.
+/// `app.language` sets the `interfaceLanguage` preference, which is what persists; `checked`
+/// follows the preference, and a bad code is an error, not a change.
 #[test]
 fn language_command_sets_the_preference() {
     use crate::menus::{checked, run_ui_command};
     let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
     assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "auto"})), Some(true));
-    run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "ja"})).unwrap().unwrap();
-    assert_eq!(app.session.prefs.interface_language, "ja");
-    assert_eq!(app.ui_language(), Lang::from_code("ja").unwrap());
-    assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "ja"})), Some(true));
+    run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "qps"})).unwrap().unwrap();
+    assert_eq!(app.session.prefs.interface_language, "qps");
+    assert_eq!(app.ui_language(), QPS());
+    assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "qps"})), Some(true));
     assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "auto"})), Some(false));
-    assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "zh-hant"})), Some(false));
-    let err = run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "xx"})).unwrap().unwrap_err();
-    assert!(err.contains("auto") && err.contains("zh-hant"), "{err}");
-    assert_eq!(app.session.prefs.interface_language, "ja");
+    assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "en"})), Some(false));
+    let err = run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "ja"})).unwrap().unwrap_err();
+    assert!(err.contains("auto") && err.contains("en"), "{err}");
+    assert_eq!(app.session.prefs.interface_language, "qps");
     run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "auto"})).unwrap().unwrap();
     assert_eq!(app.session.prefs.interface_language, "auto");
     assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "auto"})), Some(true));
-    // Every registered language is in the menu, by its own name.
-    let labels: Vec<String> =
-        crate::menus::menu_entries(&app).into_iter().filter(|e| e.command.as_deref() == Some("app.language")).map(|e| e.label).collect();
-    for l in Lang::all() {
-        assert!(labels.iter().any(|x| x == l.name()), "{} missing from {labels:?}", l.code());
-    }
+    // English only: no Language menu to choose from.
+    assert!(!crate::menus::menu_entries(&app).iter().any(|e| e.command.as_deref() == Some("app.language")));
 }
 
 /// Chinese and Japanese characters (CJK punctuation, kana, ideographs, full-width forms).
@@ -226,21 +215,6 @@ fn bundled_fonts_cover_the_catalogs() {
     assert!(missing.is_empty(), "characters without a glyph: {missing:#?}");
 }
 
-/// The Traditional Chinese catalog holds no Simplified-only characters (a translation written
-/// in the wrong script would read as a typo to every user).
-#[test]
-fn zh_hant_has_no_simplified_characters() {
-    const SIMPLIFIED_ONLY: &str = "们这为来时间个说对会发现过还没动开关图层选设项编辑显视帮删预览导节线连择报错误处据库经体应该样点击确认标记录输进转换调约维护启闭锁义类网络页颜绘画宽长边缘缩镜复贴渐滤笔钢区饱参数变号单双属组齐径锚轮阴阳实际让从产东车门问闪并坚测试运术压缩叠饰够亚质纸张档缺省认识";
-    let (entries, _) = parse_entries(ZH().0.source);
-    let mut bad = Vec::new();
-    for (ctx, src, tr) in entries {
-        if let Some(c) = tr.chars().find(|c| SIMPLIFIED_ONLY.contains(*c)) {
-            bad.push(format!("{ctx} {src:?} → {tr:?} has {c:?}"));
-        }
-    }
-    assert!(bad.is_empty(), "simplified characters in zh-hant.tsv:\n{}", bad.join("\n"));
-}
-
 /// Every menu string (top-level titles, submenu names, item labels, section headers, UI and
 /// engine command labels and menu paths) has an entry in each language that claims complete menus.
 #[test]
@@ -249,9 +223,7 @@ fn complete_languages_translate_every_menu_string() {
     assert!(strings.len() > 500, "menu scan found only {} strings", strings.len());
     for l in LANGUAGES.iter().filter(|l| l.complete_menus) {
         let cat = l.catalog();
-        // Languages that keep the product, workspace and perspective preset names in English.
-        let kept = |s: &str| KEEPS_MENU_NAMES.contains(&l.code) && MENU_KEEP_AS_IS.contains(&s);
-        let missing: Vec<_> = strings.iter().filter(|s| !kept(s) && cat.plain(s).is_none()).collect();
+        let missing: Vec<_> = strings.iter().filter(|s| cat.plain(s).is_none()).collect();
         assert!(missing.is_empty(), "{}: {} untranslated menu strings: {missing:#?}", l.code, missing.len());
     }
 }
@@ -315,169 +287,11 @@ fn dump_source_strings() {
     std::fs::write(path, text).expect("write dump");
 }
 
-fn cs() -> Lang {
-    Lang::from_code("cs").expect("cs registered")
-}
-
-/// Languages whose catalogs leave [`MENU_KEEP_AS_IS`] in English.
-const KEEPS_MENU_NAMES: [&str; 3] = ["cs", "ja", "pt-br"];
-
-/// Menu labels the menu-complete catalogs (Czech, Japanese) show as they are: the product name, a format name, the built-in workspace
-/// names and the perspective grid presets (names, shown untranslated wherever else they appear).
-/// Each language's own name in the Language menu is left alone too.
-const MENU_KEEP_AS_IS: &[&str] = &[
-    "Jonziér",
-    "OpenType",
-    "Studio",
-    "Classic",
-    "Essentials Classic",
-    "Automation",
-    "Layout",
-    "Painting",
-    "Printing and Proofing",
-    "Tracing",
-    "Typography",
-    "Web",
-    "[1P-Normal View]",
-    "[1P-Low View]",
-    "[1P-High View]",
-    "[2P-Normal View]",
-    "[2P-Low View]",
-    "[2P-High View]",
-    "[3P-Normal View]",
-    "[3P-Low View]",
-];
-
-/// Every menu title, submenu, item and header label with its command and params (`""`/null for
-/// the ones that run nothing).
-fn menu_labels() -> Vec<(&'static str, &'static str, serde_json::Value)> {
-    use crate::menus::Item;
-    fn walk(items: &[Item], out: &mut Vec<(&'static str, &'static str, serde_json::Value)>) {
-        for i in items {
-            match i {
-                Item::Cmd(l, id, p) => out.push((l, id, p.clone())),
-                Item::Todo(l, _) | Item::Header(l) => out.push((l, "", serde_json::Value::Null)),
-                Item::Sub(l, children) => {
-                    out.push((l, "", serde_json::Value::Null));
-                    walk(children, out);
-                }
-                Item::Sep => {}
-            }
-        }
-    }
-    let mut labels = vec![];
-    for (title, items) in crate::menus::menu_tree() {
-        labels.push((title, "", serde_json::Value::Null));
-        walk(&items, &mut labels);
-    }
-    labels
-}
-
-/// The labels toggling items switch to ("Show Guides" once guides are hidden…), from a document
-/// with every toggle flipped.
-fn toggled_labels() -> Vec<String> {
-    use serde_json::json;
-    let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
-    app.run("file.new", json!({})).unwrap();
-    app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
-    app.run("object.envelope.makeWithWarp", json!({})).unwrap();
-    let toggles = [
-        "view.outline",
-        "view.edges",
-        "view.cornerWidget",
-        "view.textThreads",
-        "type.hiddenCharacters",
-        "view.gradientAnnotator",
-        "view.artboards",
-        "view.rulers",
-        "view.boundingBox",
-        "view.transparencyGrid",
-        "view.guides",
-        "view.grid",
-        "view.guides.lock",
-        "view.slices.hide",
-        "view.printTiling",
-        "perspective.grid.show",
-        "perspective.grid.rulers",
-        "perspective.grid.lock",
-        "object.envelope.editContents",
-    ];
-    let mut labels = vec![];
-    for id in toggles {
-        let before = crate::menus::dynamic_label(&app, id, "");
-        app.run(id, json!({})).unwrap();
-        let after = crate::menus::dynamic_label(&app, id, "");
-        assert_ne!(before, after, "{id} didn't toggle its label");
-        labels.extend([before, after]);
-    }
-    labels
-}
-
-/// Czech, Japanese and Brazilian Portuguese cover every menu label, the Show/Hide pairs and the
-/// canvas context menu included (panels and dialogs not yet).
-#[test]
-fn menu_catalogs_translate_every_menu_label() {
-    let labels = menu_labels();
-    // What the menus show (recent files and fonts, user presets and libraries show their names).
-    let shown = crate::menus::menu_strings();
-    let language_name = |l: &str| Lang::all().any(|lang| lang.name() == l);
-    // Font names and sizes, and installed plug-ins' own names, are not interface text.
-    let interface = |(label, id, p): &(&str, &str, serde_json::Value)| {
-        let plugin = *id == "plugin.dialog" || p.get("effect").and_then(serde_json::Value::as_str).is_some_and(|e| e.starts_with("plugin."));
-        *id != "text.setStyle" && !plugin && shown.contains(*label) && !MENU_KEEP_AS_IS.contains(label) && !language_name(label)
-    };
-    let mut all: Vec<String> = labels.iter().filter(|l| interface(l)).map(|(l, ..)| l.to_string()).collect();
-    all.extend(toggled_labels());
-    all.extend(crate::menus::CONTEXT_LABELS.iter().map(|l| l.to_string()));
-    all.sort();
-    all.dedup();
-    for code in KEEPS_MENU_NAMES {
-        let lang = Lang::from_code(code).expect("registered");
-        let missing: Vec<&String> = all.iter().filter(|l| !has(lang, l)).collect();
-        assert!(missing.is_empty(), "{code}: untranslated menu labels: {missing:?}");
-        for keep in MENU_KEEP_AS_IS {
-            assert!(labels.iter().any(|(l, ..)| l == keep), "`{keep}` isn't a menu label");
-            assert!(!has(lang, keep), "{code}: `{keep}` is both kept and translated");
-        }
-    }
-    assert_eq!(tr(cs(), "File"), "Soubor");
-    assert_eq!(tr(Lang::from_code("ja").expect("ja"), "File"), "ファイル");
-    assert_eq!(tr(Lang::from_code("pt-br").expect("pt-br"), "File"), "Arquivo");
-}
-
-#[test]
-fn czech_plurals_have_three_forms() {
-    let forms: Vec<usize> = [0, 1, 2, 4, 5, 11, 21].into_iter().map(plural_czech).collect();
-    assert_eq!(forms, [2, 0, 1, 1, 2, 2, 2]);
-}
-
-/// Czech letters (and the punctuation Czech text uses) come from each family's own first font, not
-/// from a fallback further down the stack. (`has_glyph` can't tell: it counts characters of the
-/// face that draws missing glyphs, the first one, as missing.)
-#[test]
-fn czech_glyphs_are_available_without_system_fonts() {
-    let ctx = egui::Context::default();
-    crate::theme::install_fonts(&ctx);
-    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
-    output.textures_delta.clear();
-    ctx.fonts_mut(|fonts| {
-        let families: Vec<_> = fonts.definitions().families.iter().map(|(f, stack)| (f.clone(), stack.first().cloned())).collect();
-        for (family, first) in families {
-            let first = first.unwrap();
-            let mut font = fonts.fonts.font(&family);
-            let chars = font.characters();
-            for ch in "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ„“‚‘…–".chars() {
-                assert!(chars.get(&ch).is_some_and(|fonts| fonts.contains(&first)), "{first} ({family:?}) has no {ch}");
-            }
-        }
-    });
-}
-
 /// A language chosen in an older version (saved with the UI state as `"language"`) carries over to
-/// the `interfaceLanguage` preference, and isn't written back.
+/// the `interfaceLanguage` preference while it is registered, and isn't written back.
 #[test]
 fn a_language_saved_by_an_older_version_carries_over() {
-    for (saved, want) in [("ja", "ja"), ("cs", "cs"), ("pt-br", "pt-br"), ("en", "auto"), ("xx", "auto")] {
+    for (saved, want) in [("qps", "qps"), ("ja", "auto"), ("cs", "auto"), ("en", "auto"), ("xx", "auto")] {
         let ui: crate::state::UiState = serde_json::from_value(serde_json::json!({"language": saved})).unwrap();
         let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
         app.ui = ui;
@@ -487,9 +301,9 @@ fn a_language_saved_by_an_older_version_carries_over() {
     }
     // A preference already set wins over the old field.
     let ui: crate::state::UiState =
-        serde_json::from_value(serde_json::json!({"language": "ja", "engine_prefs": {"interfaceLanguage": "cs"}})).unwrap();
+        serde_json::from_value(serde_json::json!({"language": "qps", "engine_prefs": {"interfaceLanguage": "en"}})).unwrap();
     let mut app = crate::JonzierApp::new(jonzier_engine::Session::new(), crate::Services::default());
     app.ui = ui;
     crate::prefs_dialog::restore(&mut app);
-    assert_eq!(app.session.prefs.interface_language, "cs");
+    assert_eq!(app.session.prefs.interface_language, "en");
 }
