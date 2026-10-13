@@ -1857,6 +1857,13 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Save as PDF…", "file.export.pdf"),
                 c("Save for Office Documents…", "document.exportForOffice"),
                 c("Revert", "file.revert"),
+                sub(
+                    "Data Recovery",
+                    vec![
+                        c("Clean Up Recovery Data", "file.recovery.clean"),
+                        cp("Remove All Recovery Data Left Behind", "file.recovery.clean", json!({"all": true})),
+                    ],
+                ),
                 Sep,
                 c("Place…", "file.place"),
                 Sep,

@@ -93,7 +93,10 @@ fn shortcut_matches(shortcut: &str, key: &str, mods: Mods) -> bool {
 impl Headless {
     /// A session with no document (the first `file.new` / `app.open` creates one).
     pub fn new() -> Self {
-        Self { session: Session::new(), renderer: Renderer::new(), view: ViewInfo::default() }
+        let mut session = Session::new();
+        // Headless documents live as long as their connection or script: no recovery copies.
+        session.recovery.turn_off();
+        Self { session, renderer: Renderer::new(), view: ViewInfo::default() }
     }
 
     /// A session with a fresh default (Letter) document, ready to draw into.

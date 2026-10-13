@@ -24,6 +24,8 @@ pub struct Timer {
     last: Option<f64>,
     /// When the heartbeat was last refreshed (app time, s).
     beat: f64,
+    /// Stale copies left behind are to be cleaned up once the startup question is answered.
+    clean_pending: bool,
 }
 
 /// Each frame: the startup question once, the timer and the heartbeat (`now`: app time in
@@ -31,7 +33,14 @@ pub struct Timer {
 pub fn frame(app: &mut SplinxApp, now: f64) -> Option<f64> {
     if !app.recovery.checked {
         app.recovery.checked = true;
+        // Another dialog in the way: nothing is offered, so nothing is cleaned up this launch.
+        app.recovery.clean_pending = app.ui.dialog.is_none();
         offer(app);
+    }
+    // Never while the user is being asked about the copies: they decide first.
+    if app.recovery.clean_pending && !app.ui.dialog.as_ref().is_some_and(|d| d.kind == KIND) {
+        app.recovery.clean_pending = false;
+        clean(app);
     }
     tick(app, now);
     if !(0.0..recovery::HEARTBEAT_EVERY).contains(&(now - app.recovery.beat)) {
@@ -57,6 +66,27 @@ pub fn offer(app: &mut SplinxApp) -> bool {
     }
     app.ui.dialog = Some(Dialog::new(KIND, json!({ "copies": left })));
     true
+}
+
+/// Remove stale copies left behind (`file.recovery.clean`: older than `recoveryKeepDays`, beyond
+/// `recoveryMaxSize`) → the command's result, if there is a store.
+pub fn clean(app: &mut SplinxApp) -> Option<Value> {
+    recovery::store(&app.session)?;
+    match app.session.execute("file.recovery.clean", &json!({})) {
+        Ok(r) => {
+            if r["removed"].as_array().is_some_and(|v| !v.is_empty())
+                && let Some(m) = r["message"].as_str()
+            {
+                log::info!("{m}");
+                app.status(m.to_string());
+            }
+            Some(r)
+        }
+        Err(e) => {
+            log::warn!("Couldn't clean up recovery data: {e}");
+            None
+        }
+    }
 }
 
 /// Start a recovery copy of every document that needs one when the interval has passed since the
