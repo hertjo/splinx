@@ -11,7 +11,7 @@ Draw by hand, script it from Python, or drive it from an agent: one engine, vect
 <a href="#status">Status</a>
 </p>
 
-<p><img src="docs/images/app-hero.png" alt="Splinx with a four-panel figure: convergence of one-step methods on log axes, a posterior histogram with its density and credible interval, the Riemann surface of the square root, and a trefoil knot on a translucent torus" width="100%"></p>
+<p><img src="docs/images/splinx-build.webp" alt="Splinx logo drawing animation" width="100%"></p>
 
 <table>
 <tr>
@@ -36,8 +36,6 @@ It runs on macOS, Windows and Linux.
 </details>
 
 ## Made in Splinx
-
-<p><img src="docs/images/splinx-build.webp" alt="Splinx logo drawing animation" width="100%"></p>
 
 <table>
 <tr>
@@ -289,7 +287,7 @@ editable afterwards, and all reachable from scripts:
 <details>
 <summary>More figures in the editor — six screenshots</summary>
 
-Figures from talk slides open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited. (The hero above is [`clients/python/examples/readme_hero.py`](clients/python/examples/readme_hero.py).)
+Figures from talk slides open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited.
 
 <table>
 <tr>
