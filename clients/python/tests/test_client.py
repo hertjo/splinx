@@ -70,6 +70,27 @@ def test_sessions_are_separate_engines():
         assert (len(objects(a)), len(objects(b))) == (1, 0)
 
 
+def test_requests_can_target_a_document_by_id_or_name():
+    with Session() as s:
+        wave = s.ex("file.new", name="wave", width=300, height=160)["doc"]
+        s.ex("file.new", name="surface", width=200, height=100)
+        # One call, a block of queued calls, and a session default.
+        s.call("engine.execute", {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}}, doc=wave)
+        with s.target("wave"):
+            for i in range(3):
+                s.queue("shape.ellipse", x=i * 10, y=0, width=5, height=5)
+        s.queue("shape.ellipse", x=0, y=0, width=5, height=5)  # the active document
+        s.flush()
+        assert len(s.call("document.inspect", doc="wave")["layers"][0]["children"]) == 4
+        assert len(objects(s)) == 1, "the active document got only the untargeted call"
+        docs = s.ex("document.list")
+        assert [d["active"] for d in docs] == [False, True] and docs[0]["doc"] == wave
+        s.doc = wave
+        assert s.call("document.inspect")["artboards"][0]["width"] == 300
+        with pytest.raises(SplinxError, match="no open document"):
+            s.call("document.inspect", doc="nope")
+
+
 @pytest.fixture
 def fresh(tmp_path):
     sx.use(Session())
