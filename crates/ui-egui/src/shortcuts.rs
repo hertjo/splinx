@@ -243,7 +243,10 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context) {
         // Editing keys with modifiers, clipboard and Cmd+A.
         crate::panels::character::route_type_input(app, ctx);
         // Enter was already delivered above as ToolKey::Enter (newline).
-        let fire = all_shortcuts().into_iter().filter(|(sc, ..)| sc.modifiers.command).find(|(sc, ..)| ctx.input_mut(|i| consume(i, sc, false)));
+        let fire = all_shortcuts()
+            .into_iter()
+            .filter(|(sc, id, _)| sc.modifiers.command && (*id != "script.run" || crate::script::shortcut_active(app)))
+            .find(|(sc, ..)| ctx.input_mut(|i| consume(i, sc, false)));
         if let Some((_, id, p)) = fire {
             crate::menus::invoke(app, id, p);
         }
@@ -349,6 +352,10 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context) {
         // X, D, /, `,` and `.`).
         let plain = !(sc.modifiers.command || sc.modifiers.alt || sc.modifiers.ctrl);
         if plain && (sc.logical_key.name().len() == 1 || matches!(sc.logical_key, Key::Slash | Key::Comma | Key::Period)) {
+            continue;
+        }
+        // ⌘↩ runs the script only while its panel shows.
+        if id == "script.run" && !crate::script::shortcut_active(app) {
             continue;
         }
         let native = app.native_shortcuts.contains(id);

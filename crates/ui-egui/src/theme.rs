@@ -131,6 +131,18 @@ pub struct Tokens {
     pub error: Color32,
     /// Warning marks (a modified linked file).
     pub warning: Color32,
+    /// The Script panel's code editor: its background, line-number gutter and current line.
+    pub code_bg: Color32,
+    pub code_gutter: Color32,
+    pub code_line: Color32,
+    /// Python syntax colours in the code editor (all readable on `code_bg` and `code_line`).
+    pub syn_keyword: Color32,
+    pub syn_string: Color32,
+    pub syn_number: Color32,
+    pub syn_comment: Color32,
+    pub syn_function: Color32,
+    pub syn_builtin: Color32,
+    pub syn_decorator: Color32,
 }
 
 impl Tokens {
@@ -180,6 +192,16 @@ impl Tokens {
             bleed: hex(0xf03030),
             error: hex(0xf06470),
             warning: hex(0xf0b440),
+            code_bg: hex(0x10142e),
+            code_gutter: hex(0x10142e),
+            code_line: hex(0x1a2048),
+            syn_keyword: hex(0x9fadff),
+            syn_string: hex(0x86dcb0),
+            syn_number: hex(0xcfa8ff),
+            syn_comment: hex(0x8188ad),
+            syn_function: hex(0x7cd3f2),
+            syn_builtin: hex(0xf2a6cf),
+            syn_decorator: hex(0xf2c46d),
         }
     }
 
@@ -224,6 +246,16 @@ impl Tokens {
             bleed: hex(0xf03030),
             error: hex(0xc8323f),
             warning: hex(0xb86e00),
+            code_bg: hex(0xffffff),
+            code_gutter: hex(0xffffff),
+            code_line: hex(0xf5f6fb),
+            syn_keyword: hex(0x3346c8),
+            syn_string: hex(0x18794e),
+            syn_number: hex(0x8a3fd1),
+            syn_comment: hex(0x646979),
+            syn_function: hex(0x0b6e99),
+            syn_builtin: hex(0xa63d7a),
+            syn_decorator: hex(0xa15c00),
         }
     }
 
@@ -399,6 +431,20 @@ mod tests {
             }
             // White labels on the primary button.
             assert!(contrast(Color32::WHITE, t.accent_strong) >= 4.5, "button label: {}", contrast(Color32::WHITE, t.accent_strong));
+        }
+    }
+
+    #[test]
+    fn syntax_colours_are_readable_in_the_code_editor() {
+        for t in [Tokens::paper(), Tokens::ink()] {
+            let syntax = [t.text, t.syn_keyword, t.syn_string, t.syn_number, t.syn_comment, t.syn_function, t.syn_builtin, t.syn_decorator, t.error];
+            for bg in [t.code_bg, t.code_line, t.code_gutter] {
+                for c in syntax {
+                    assert!(contrast(c, bg) >= 4.5, "{c:?} on {bg:?}: {}", contrast(c, bg));
+                }
+            }
+            // The line numbers (dim) stay readable in the gutter.
+            assert!(contrast(t.text_dim, t.code_gutter) >= 4.5);
         }
     }
 

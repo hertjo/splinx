@@ -200,6 +200,15 @@ toggles), is saved with the preferences and captured by workspaces. Classic (for
 Preferences saved in Essentials by an older version move to Studio once (`studioMigrated` in the UI state).
 The command palette lists every panel as "Panel: Name" (it runs `window.panel {panel}`).
 
+Script panel (`window.panel {panel: "script"}`, the Inspector's fourth tab): a Python code editor that runs the
+script against this app (desktop). `script.setText {text}` or `script.open {path}` loads a script, `script.run` starts
+it (with `JONZIER_PORT` set to this app's control port, started on demand on a free 127.0.0.1 port when the app runs
+without `--control`, and `JONZIER_LIVE=1`, so the Python package redraws its figure in one document of the app),
+`script.status` reports `state` (`running`, `finished`, `failed`…), `exitCode`, the `output` lines and the gutter
+`markers` (script lines named by tracebacks and errors), `script.stop` kills it, `script.goto {line}` puts the editor
+on a line, `script.live {on?}` re-runs on save and when typing pauses. New and Open ask before replacing unsaved
+changes (`discard: true` skips that). See `docs/development.md` › Script panel.
+
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection
 (fields `preset`: a preset name, setting it loads that preset's options; the option keys of
 `object.flattenTransparency`: `balance` 0–100, `lineArtPpi` and `gradientPpi` 1–2400, `textToOutlines`,

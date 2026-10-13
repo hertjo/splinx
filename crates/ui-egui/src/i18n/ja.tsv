@@ -2940,3 +2940,39 @@
 	Panel: {name}	パネル: {name}
 	Theme: {theme}	テーマ: {theme}
 	Search commands, tools and panels…	コマンド、ツール、パネルを検索…
+# Script panel
+	New Script	新規スクリプト
+	Open Script…	スクリプトを開く…
+	Save Script	スクリプトを保存
+	Run Script	スクリプトを実行
+	Stop Script	スクリプトを停止
+	Live Run	ライブ実行
+	Go to Line	行へ移動
+	Set Script Text	スクリプトのテキストを設定
+	Clear Output	出力をクリア
+	Script Status	スクリプトの状態
+	Script	スクリプト
+	Script Panel	スクリプトパネル
+	List Documents	ドキュメント一覧
+	Python Interpreter	Python インタープリター
+	Python Package Folder	Python パッケージフォルダー
+	Scripts run in the desktop app.	スクリプトはデスクトップアプリで実行されます。
+	Stop	停止
+	Stop the script	スクリプトを停止
+	Run the script	スクリプトを実行
+	Run	実行
+	Live	ライブ
+	Run on save and when typing pauses	保存時と入力が止まったときに実行
+	unsaved changes	未保存の変更
+	Not saved yet	まだ保存されていません
+	{name} has unsaved changes.	{name} には未保存の変更があります。
+	Running…	実行中…
+	Finished in {secs} s	{secs} 秒で完了
+	Failed (exit code {code})	失敗 (終了コード {code})
+	Ended by a signal	シグナルで終了
+	Stopped	停止しました
+	Show or hide the output	出力の表示/非表示
+	Run the script ({shortcut}): what it prints shows here.	スクリプトを実行 ({shortcut}): 出力はここに表示されます。
+	Go to line {line}	{line} 行目へ移動
+	Script Preferences…	スクリプトの環境設定…
+	Mark as Unmodified	未変更としてマーク
