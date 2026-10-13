@@ -74,7 +74,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Perspective Grid Presets",
             [],
             None,
-            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .jzperspective file (JSON) → {path, count}; without path → {data: the file's text, count}",
+            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .sxperspective file (JSON) → {path, count}; without path → {data: the file's text, count}",
             always,
             presets_export
         ),
@@ -83,7 +83,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import Perspective Grid Presets",
             [],
             None,
-            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .jzperspective file (as perspective.presets.export writes) to the saved ones → {imported: [names]}",
+            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .sxperspective file (as perspective.presets.export writes) to the saved ones → {imported: [names]}",
             always,
             presets_import
         ),
@@ -136,7 +136,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 /// The `format` of a perspective grid presets file, also its extension.
-pub const PRESET_FORMAT: &str = "jzperspective";
+pub const PRESET_FORMAT: &str = "sxperspective";
 
 /// The extensions of perspective grid presets files (opening one imports it).
 pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT];

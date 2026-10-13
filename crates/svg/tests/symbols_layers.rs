@@ -245,8 +245,4 @@ fn editing_data_notices_edits_made_elsewhere() {
     // Unique ids hash the final output.
     let unique = export_full(&d, &ExportOptions { object_ids: splinx_svg::ObjectIds::Unique, ..opts }, Some(b"native bytes")).svg;
     assert!(editing(&unique).unwrap().intact);
-    // Written under the app's previous name: its namespace is read too.
-    let old = svg.replace(splinx_svg::EDITING_NS, splinx_svg::LEGACY_EDITING_NS);
-    assert!(!old.contains(splinx_svg::EDITING_NS));
-    assert_eq!(editing(&old).unwrap().data, e.data);
 }

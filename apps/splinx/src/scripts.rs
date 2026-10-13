@@ -222,12 +222,12 @@ mod tests {
 
     #[test]
     fn uv_mode_provides_numpy_and_pillow() {
-        let script = Path::new("/tmp/jz/fig.py");
+        let script = Path::new("/tmp/sx/fig.py");
         let (program, args) = command_line(&Interpreter::Uv("/opt/homebrew/bin/uv".into()), script);
         assert_eq!(program, "/opt/homebrew/bin/uv");
-        assert_eq!(args, ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python", "/tmp/jz/fig.py"].map(OsString::from));
+        assert_eq!(args, ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python", "/tmp/sx/fig.py"].map(OsString::from));
         let (program, args) = command_line(&Interpreter::Python("/venv/bin/python3".into()), script);
-        assert_eq!((program.as_str(), args), ("/venv/bin/python3", vec![OsString::from("/tmp/jz/fig.py")]));
+        assert_eq!((program.as_str(), args), ("/venv/bin/python3", vec![OsString::from("/tmp/sx/fig.py")]));
     }
 
     /// A found interpreter wins over the preference (a fake one that prints its arguments).
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn the_found_interpreter_runs_the_script() {
         use std::os::unix::fs::PermissionsExt as _;
-        let dir = std::env::temp_dir().join(format!("jz-found-py-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sx-found-py-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let fake = dir.join("uv");
         std::fs::write(&fake, "#!/bin/sh\necho \"$@\"\n").unwrap();
@@ -262,7 +262,7 @@ mod tests {
         // This repository's clients/python, from the binary's folder or where it was built.
         let dir = package_dir("", Some(Path::new("/nowhere/target/release/splinx"))).unwrap();
         assert!(dir.join("splinx").join("draw.py").is_file(), "{}", dir.display());
-        assert_eq!(package_dir(" /opt/jz ", None), Some(PathBuf::from("/opt/jz")));
+        assert_eq!(package_dir(" /opt/sx ", None), Some(PathBuf::from("/opt/sx")));
         let pp = python_path(Some(Path::new("/a")), Some(Path::new("/b")), Some(OsString::from("/c"))).unwrap();
         assert_eq!(std::env::split_paths(&pp).collect::<Vec<_>>(), [PathBuf::from("/a"), PathBuf::from("/b"), PathBuf::from("/c")]);
         assert_eq!(python_path(None, None, None), None);

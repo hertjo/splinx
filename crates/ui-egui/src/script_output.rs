@@ -111,7 +111,7 @@ fn failed_at(line: &str, out: &mut Vec<FileRef>) {
     }
 }
 
-/// `(path:N; path:N)` (the layout report of `jz.check`).
+/// `(path:N; path:N)` (the layout report of `sx.check`).
 fn parenthesized(line: &str, out: &mut Vec<FileRef>) {
     let mut from = 0;
     while let Some(k) = line.get(from..).and_then(|s| s.find('(')) {
@@ -222,8 +222,8 @@ mod tests {
 
     #[test]
     fn traceback_frames() {
-        let l = r#"  File "/tmp/jz/fig.py", line 7, in <module>"#;
-        assert_eq!(pairs(l), [("/tmp/jz/fig.py".into(), 7, r#"/tmp/jz/fig.py", line 7"#)]);
+        let l = r#"  File "/tmp/sx/fig.py", line 7, in <module>"#;
+        assert_eq!(pairs(l), [("/tmp/sx/fig.py".into(), 7, r#"/tmp/sx/fig.py", line 7"#)]);
         // Syntax errors name the line without a function.
         assert_eq!(pairs(r#"  File "fig.py", line 12"#), [("fig.py".into(), 12, r#"fig.py", line 12"#)]);
         assert!(pairs(r#"  File "<string>", line x"#).is_empty());

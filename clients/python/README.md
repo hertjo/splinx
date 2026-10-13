@@ -4,16 +4,16 @@ Draw figures with Splinx from Python: a client for the control protocol and a dr
 
 ```python
 import numpy as np
-from splinx import draw as jz
+from splinx import draw as sx
 
-jz.OUT = "figs"
+sx.OUT = "figs"
 
 def frame(k):
     x = np.linspace(0, 1, 400)
-    jz.poly(np.c_[20 + 260 * x, 80 - 40 * np.sin(6 * x + k / 4)], stroke="#0500b5", width=1.5, fill=None)
-    jz.tex(rf"$t = {k / 24:.2f}$", 20, 20, 9)
+    sx.poly(np.c_[20 + 260 * x, 80 - 40 * np.sin(6 * x + k / 4)], stroke="#0500b5", width=1.5, fill=None)
+    sx.tex(rf"$t = {k / 24:.2f}$", 20, 20, 9)
 
-jz.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-24.pdf
+sx.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-24.pdf
 ```
 
 ## How it talks to Splinx
@@ -36,16 +36,16 @@ press Run (⌘↩) and the figure appears in a document of the app. The app runs
 numpy and Pillow (an active virtualenv, `~/.cache/splinx-venv`, uv, then `python3`; Preferences › Script Panel ›
 Python Interpreter picks another, `uv` runs scripts through uv) with:
 
-- `SPLINX_PORT`: its control port. `jz.session()` connects to it (`Session.connect(port)`) instead of starting a
+- `SPLINX_PORT`: its control port. `sx.session()` connects to it (`Session.connect(port)`) instead of starting a
   headless engine; this works from any shell too (`SPLINX_PORT=7980 python fig.py` draws in a running
   `splinx --control 7980`).
-- `SPLINX_LIVE=1`: live mode (`jz.live()`). `jz.single` and `jz.doc` draw into the app's open document named after
+- `SPLINX_LIVE=1`: live mode (`sx.live()`). `sx.single` and `sx.doc` draw into the app's open document named after
   the figure, deleting what it held (its view and zoom stay), and leave it open without unsaved changes (the script and
   the PDF keep it, so quitting doesn't ask about it and Data Recovery keeps no copy), so each run updates the figure in
   place instead of opening another document; a new size replaces the document. The PDF is written as usual, and
-  never skipped as unchanged. `jz.frames` still closes its frame documents.
+  never skipped as unchanged. `sx.frames` still closes its frame documents.
 
-Errors and `jz.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
+Errors and `sx.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
 them into links to those lines.
 
 ## The drawing API
@@ -63,7 +63,7 @@ The names match the figure helpers it replaces, so a script ports by changing it
 
 ## Checking a layout without looking at it
 
-`jz.check(scale=1.0, min_pt=4.5, lines=True)` (inside a draw function), `single(..., check=True)` and
+`sx.check(scale=1.0, min_pt=4.5, lines=True)` (inside a draw function), `single(..., check=True)` and
 `frames(..., check=True)` report layout problems as short text, from what the drawing calls recorded:
 
 ```
@@ -80,19 +80,19 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 
 ## Redrawing only what changed, and looking at it cheaply
 
-- **Incremental frames** (`jz.INCREMENTAL = True`, the default): each frame's queued drawing calls are hashed before
+- **Incremental frames** (`sx.INCREMENTAL = True`, the default): each frame's queued drawing calls are hashed before
   anything is sent; a frame that hashes the same as when its PDF was written is skipped (the hash includes the
   package version and the engine binary). 72 frames: 14.2 s the first time, 0.1 s unchanged, 0.8 s with one frame
   changed. Frames that place images or read a result back are always drawn. Per call: `doc(..., incremental=False)`.
-- **`jz.sheet(name, frames=None, dpi=60, cols=None)`**: one small PNG of chosen frames (default first, middle, last),
+- **`sx.sheet(name, frames=None, dpi=60, cols=None)`**: one small PNG of chosen frames (default first, middle, last),
   each with a `frame k` header, saved as `<OUT>/<name>-sheet.png`. Far fewer tokens than opening the frames.
 - **Quiet output**: one line per call (`wrote anim: 72 frames (1 drawn, 71 unchanged, 0.8s, 4 workers)`);
-  `jz.QUIET = True` silences it.
+  `sx.QUIET = True` silences it.
 
 ## Help on one screen, and LaTeX that fails clearly
 
-- `jz.help()` prints the whole drawing API, its conventions and its gotchas in under 80 lines (about 1500 tokens,
-  against ~8000 for reading `draw.py`); `jz.help(obj)` prints one signature and docstring. A test keeps the sheet
+- `sx.help()` prints the whole drawing API, its conventions and its gotchas in under 80 lines (about 1500 tokens,
+  against ~8000 for reading `draw.py`); `sx.help(obj)` prints one signature and docstring. A test keeps the sheet
   in step with `draw.__all__`.
 - Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
   typeset raises `LatexError: LaTeX can't typeset '$x^{2$': Missing } inserted` instead of a page of log.
@@ -100,10 +100,10 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 ## Palettes and theme-aware SVG
 
 ```python
-pal = jz.Palette.load("design/palette.json")   # flat {name: hex}, or ink/paper + accents {name: {light, dark}}
-jz.use_palette(pal)
-with jz.doc("banner", 1500, 205, svg=True):    # banner.pdf and banner.svg
-    jz.poly(P, stroke=pal.navy, width=1.5, fill=None)
+pal = sx.Palette.load("design/palette.json")   # flat {name: hex}, or ink/paper + accents {name: {light, dark}}
+sx.use_palette(pal)
+with sx.doc("banner", 1500, 205, svg=True):    # banner.pdf and banner.svg
+    sx.poly(P, stroke=pal.navy, width=1.5, fill=None)
 ```
 
 In the SVG, palette colours become `style="fill:var(--c-navy)"` and the ink becomes `currentColor`, so a drawing
@@ -113,9 +113,9 @@ placed in a web page follows its light / dark theme. `pal.dark()` gives the dark
 
 ```python
 def scene(t):                       # t in [0, 1): a loop
-    jz.poly(curve(t), stroke="#0500b5", width=1.6, fill=None)
+    sx.poly(curve(t), stroke="#0500b5", width=1.6, fill=None)
 
-a = jz.Anim("wave", 300, 160, scene, duration=4, fps=30)
+a = sx.Anim("wave", 300, 160, scene, duration=4, fps=30)
 a.frames(workers=4)                 # wave-1.pdf … wave-120.pdf for slides
 a.mp4(scale=2, workers=4)           # wave.mp4, rendered by the engine
 a.web(keyframes=24)                 # wave.html + wave.json: a canvas player
@@ -131,37 +131,37 @@ Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(comma
 ## Charts
 
 ```python
-P = jz.Plot(40, 30, 200, 120, (-0.6, 3.6), (0, 10))
-P.frame(xt=[(k, f"$M_{k}$") for k in range(4)], yt="auto", grid="y")   # yt="auto": jz.nice_ticks
+P = sx.Plot(40, 30, 200, 120, (-0.6, 3.6), (0, 10))
+P.frame(xt=[(k, f"$M_{k}$") for k in range(4)], yt="auto", grid="y")   # yt="auto": sx.nice_ticks
 P.bars(range(4), [3.2, 7.5, 9.9, 1.25], group=(0, 2), col="#0500b5")   # value labels above, below or inside
 P.bars(range(4), [2.0, 5.5, 8.1, 0.4], group=(1, 2), col="#6b67ee")
 scale = Q.quiver(X, Y, U, V)              # arrows; returns the scale so every frame can share it
 R.cells(M, 0, 10, fmt="{:.1f}", gap=1)    # vector heat map with values in contrasting ink
-jz.colorbar(x, y, 8, 110, 0, 10, label="$v$")
-B = jz.Broken(x, y, 140, 120, (-0.6, 3.6), [(0, 10), (90, 110)], ratios=[2, 1])   # cut y axis
+sx.colorbar(x, y, 8, 110, 0, 10, label="$v$")
+B = sx.Broken(x, y, 140, 120, (-0.6, 3.6), [(0, 10), (90, 110)], ratios=[2, 1])   # cut y axis
 B.frame(xt=..., yl="count"); B.bars(range(4), [4, 8.5, 102, 6])
 ```
 
 `Broken` stacks one `Plot` per y range with break marks between them; its drawing methods draw into every part,
-clipped, and y ticks right at a cut are left out. Every label these helpers place is recorded for `jz.check()`.
+clipped, and y ticks right at a cut are left out. Every label these helpers place is recorded for `sx.check()`.
 
 ## 3D surfaces with hidden lines
 
-`jz.Scene3D` draws a surface plot whose shading is a raster but whose lines stay vector: surfaces go into a
+`sx.Scene3D` draws a surface plot whose shading is a raster but whose lines stay vector: surfaces go into a
 z-buffer and are placed as one image, and mesh lines, curves, points and the axis box are cut into the pieces the
 z-buffer says are visible.
 
 ```python
-S = jz.Scene3D(260, 200, az=-55, el=28, box=((-2, 2), (-2, 2), (0, 1)))
-S.surface(X, Y, Z)                  # colours from jz.SEQ over z, or colors=(n, m, 3)
+S = sx.Scene3D(260, 200, az=-55, el=28, box=((-2, 2), (-2, 2), (0, 1)))
+S.surface(X, Y, Z)                  # colours from sx.SEQ over z, or colors=(n, m, 3)
 S.floor(); S.place()                # back faces of the box, then the shaded image
 S.mesh(X, Y, Z, every=(4, 4))       # grid lines, hidden parts left out
 S.lines([(xs, ys, zs)], "#0500b5", 1.4)
 S.axes_labels("$x$", "$y$", "$u$")  # pushed clear of their edges; none for an axis seen end-on
 ```
 
-Camera moves: `Scene3D(..., camera=jz.orbit(t, turns=1, bob=8), fit="sphere")` turns around the z axis and loops
-seamlessly; `jz.camera_path([(0, jz.Camera(-60, 20)), (0.5, jz.Camera(0, 45, 1.4)), (1, …)], t)` passes through key
+Camera moves: `Scene3D(..., camera=sx.orbit(t, turns=1, bob=8), fit="sphere")` turns around the z axis and loops
+seamlessly; `sx.camera_path([(0, sx.Camera(-60, 20)), (0.5, sx.Camera(0, 45, 1.4)), (1, …)], t)` passes through key
 cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while the camera moves. Use it with
 `frames`, `Anim.frames` or `Anim.mp4`; `Anim.web()` can't record images, so there only line drawings work (no
 `place()`). It needs only numpy.
@@ -169,8 +169,8 @@ cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while 
 ## Gaussian splats
 
 ```python
-jz.splats(means, covs, colors, opacity=0.8, style="contours", levels=7, extent=3.0, outline=True)
-jz.splats(means, covs, colors, style="soft", res=3)          # one RGBA raster, placed as an image
+sx.splats(means, covs, colors, opacity=0.8, style="contours", levels=7, extent=3.0, outline=True)
+sx.splats(means, covs, colors, style="soft", res=3)          # one RGBA raster, placed as an image
 S.splats(means3d, covs3d, colors, style="soft")              # in a Scene3D, after S.place()
 ```
 

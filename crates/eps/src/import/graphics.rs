@@ -631,7 +631,7 @@ impl Interp<'_> {
         let sh = d.borrow().get(&Key::name("Shading")).cloned();
         match (kind, sh) {
             (Some(2.0), Some(Obj::Dict(sh))) => {
-                let m = d.borrow().get(&Key::name("JZMatrix")).and_then(|o| o.items().and_then(|i| super::interp::matrix_of(&i.borrow())));
+                let m = d.borrow().get(&Key::name("SXMatrix")).and_then(|o| o.items().and_then(|i| super::interp::matrix_of(&i.borrow())));
                 let m = self.out.page * m.unwrap_or(self.g.ctm);
                 Ok(self.gradient(&sh, m)?.map_or(Paint::None, |g| Paint::Gradient(Box::new(g))))
             }
@@ -883,7 +883,7 @@ impl Interp<'_> {
                 let m = self.pop_matrix()?;
                 let d = self.pop_dict()?;
                 let mut copy = d.borrow().clone();
-                copy.insert(Key::name("JZMatrix"), matrix_obj(self.g.ctm * m));
+                copy.insert(Key::name("SXMatrix"), matrix_obj(self.g.ctm * m));
                 self.push(Obj::dict(copy))?;
             }
             SetOverprint => self.g.overprint = self.pop_bool()?,

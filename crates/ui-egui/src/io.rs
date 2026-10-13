@@ -12,7 +12,7 @@ use crate::state::Dialog;
 use crate::{FilePick, Services, SplinxApp, dialogs};
 
 /// Template extensions New from Template's open dialog lists first.
-const TEMPLATE_EXTS: &[&str] = &["jztemplate", "ait", "splinx"];
+const TEMPLATE_EXTS: &[&str] = &["sxtemplate", "ait", "splinx"];
 
 /// Open bytes of any readable format as a new document (templates open untitled); swatch and
 /// graphic style library files open in the library panel and flattener, PDF, print and perspective
@@ -108,7 +108,7 @@ pub fn open_path(app: &mut SplinxApp, path: &str) -> Result<(), String> {
 
 /// File → New from Template…: a template (or any readable file) as a new untitled document. Without
 /// a path the open dialog starts in the Templates folder. On the web the browser's file picker
-/// opens it (`.jztemplate`, `.ait` and template files open untitled there too).
+/// opens it (`.sxtemplate`, `.ait` and template files open untitled there too).
 pub fn new_from_template(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
     let path = match path {
         Some(p) => p,

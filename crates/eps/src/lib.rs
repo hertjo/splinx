@@ -241,9 +241,6 @@ pub fn export(doc: &Document, opts: &EpsOptions, preview: Option<&Raster>, thumb
 /// and end it; between them, ASCII85 lines after `% `.
 const BEGIN_DATA: &str = "%Splinx_BeginData: ";
 const END_DATA: &str = "%Splinx_EndData";
-/// Compatibility: the same comments in files written under the app's previous name, still read.
-const LEGACY_BEGIN_DATA: &str = "%Jonzier_BeginData: ";
-const LEGACY_END_DATA: &str = "%Jonzier_EndData";
 /// The data sections.
 const NATIVE: &str = "native";
 const THUMBNAIL: &str = "thumbnail";
@@ -288,11 +285,11 @@ fn document(o: &EpsOptions, setup: &str, body: &str, custom: &[(String, [f32; 4]
     s.push_str(ps::PROLOG);
     s.push_str("%%EndProlog\n%%BeginSetup\n");
     if !setup.is_empty() {
-        s.push_str("JZdict begin\n");
+        s.push_str("SXdict begin\n");
         s.push_str(setup);
         s.push_str("end\n");
     }
-    s.push_str("%%EndSetup\n%%Page: 1 1\nJZdict begin\nq\n");
+    s.push_str("%%EndSetup\n%%Page: 1 1\nSXdict begin\nq\n");
     // Document space (y down) onto the page (y up from the origin).
     let _ = writeln!(s, "[1 0 0 -1 {} {}] cm", ps::num(-o.origin.x), ps::num(o.origin.y));
     s.push_str(body);
@@ -322,10 +319,10 @@ fn data_section(s: &mut String, name: &str, bytes: &[u8]) {
 fn read_data(ps: &[u8], name: &str) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(ps);
     let mut lines = text.lines();
-    lines.find(|l| l.strip_prefix(BEGIN_DATA).or_else(|| l.strip_prefix(LEGACY_BEGIN_DATA)).is_some_and(|n| n.trim() == name))?;
+    lines.find(|l| l.strip_prefix(BEGIN_DATA).is_some_and(|n| n.trim() == name))?;
     let mut encoded = String::new();
     for l in lines {
-        if l.starts_with(END_DATA) || l.starts_with(LEGACY_END_DATA) {
+        if l.starts_with(END_DATA) {
             return ps::ascii85_decode(&encoded);
         }
         encoded.push_str(l.strip_prefix('%').unwrap_or(l));
@@ -388,8 +385,8 @@ pub fn native(bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// Does the EPS file carry a native document (readable or not)?
 pub fn has_native(bytes: &[u8]) -> bool {
-    let markers = [format!("{BEGIN_DATA}{NATIVE}"), format!("{LEGACY_BEGIN_DATA}{NATIVE}")];
-    sections(bytes).is_some_and(|(ps, _)| markers.iter().any(|m| ps.windows(m.len()).any(|w| w == m.as_bytes())))
+    let marker = format!("{BEGIN_DATA}{NATIVE}");
+    sections(bytes).is_some_and(|(ps, _)| ps.windows(marker.len()).any(|w| w == marker.as_bytes()))
 }
 
 /// The PNG thumbnail an EPS file written by [`export`] carries, if any.

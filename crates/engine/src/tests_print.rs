@@ -59,7 +59,7 @@ fn print_writes_the_saved_setup_with_overrides() {
     assert_eq!((info.pages[0].width.round(), info.pages[0].height.round()), (842.0, 595.0));
     assert_eq!(s.execute("print.setup", &json!({})).unwrap()["settings"]["copies"], 1, "printing doesn't change the saved setup");
     // To a file.
-    let path = std::env::temp_dir().join(format!("jz-print-{}.pdf", std::process::id()));
+    let path = std::env::temp_dir().join(format!("sx-print-{}.pdf", std::process::id()));
     let v = s.execute("file.print", &json!({"path": path.to_string_lossy()})).unwrap();
     assert_eq!(v["pages"], 1);
     assert_eq!(std::fs::read(&path).unwrap().len() as u64, v["bytes"].as_u64().unwrap());

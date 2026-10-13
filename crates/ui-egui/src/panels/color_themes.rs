@@ -216,7 +216,7 @@ fn create(app: &mut SplinxApp, ui: &mut Ui) {
             save(app, &ctx);
         }
         let doc = app.session.active().is_some();
-        if widgets::icon_button_enabled(ui, "jz-folder", tl!("Add to Swatches"), false, doc, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-folder", tl!("Add to Swatches"), false, doc, 24.0).clicked() {
             add_draft_to_swatches(app, &ctx);
         }
         ui.add_space((ui.available_width() - 28.0).max(0.0));
@@ -283,7 +283,7 @@ fn my_themes(app: &mut SplinxApp, ui: &mut Ui) {
             edit_saved(app, &ctx, n);
         }
         let doc = app.session.active().is_some();
-        if widgets::icon_button_enabled(ui, "jz-folder", tl!("Add to Swatches"), false, some && doc, 24.0).clicked()
+        if widgets::icon_button_enabled(ui, "sx-folder", tl!("Add to Swatches"), false, some && doc, 24.0).clicked()
             && let Some(n) = &pick
         {
             app.run("colorTheme.addToSwatches", json!({ "name": n })).ok();

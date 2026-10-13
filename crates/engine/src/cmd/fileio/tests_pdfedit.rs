@@ -16,7 +16,7 @@ fn open(s: &mut Session, name: &str, bytes: &[u8]) -> Value {
 }
 
 fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("jz-pdfedit-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-pdfedit-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name).to_string_lossy().to_string()
 }

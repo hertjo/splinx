@@ -11,13 +11,13 @@ use crate::theme::Tokens;
 use crate::widgets::{self, menu_item};
 
 pub const ALIGNMENTS: [(Justify, &str, &str, &str); 7] = [
-    (Justify::Left, "jz-para-left", "Align left", "left"),
-    (Justify::Center, "jz-para-center", "Align center", "center"),
-    (Justify::Right, "jz-para-right", "Align right", "right"),
-    (Justify::JustifyLeft, "jz-para-justify-left", "Justify with last line aligned left", "justifyLeft"),
-    (Justify::JustifyCenter, "jz-para-justify-center", "Justify with last line aligned center", "justifyCenter"),
-    (Justify::JustifyRight, "jz-para-justify-right", "Justify with last line aligned right", "justifyRight"),
-    (Justify::JustifyAll, "jz-para-justify-all", "Justify all lines", "justifyAll"),
+    (Justify::Left, "sx-para-left", "Align left", "left"),
+    (Justify::Center, "sx-para-center", "Align center", "center"),
+    (Justify::Right, "sx-para-right", "Align right", "right"),
+    (Justify::JustifyLeft, "sx-para-justify-left", "Justify with last line aligned left", "justifyLeft"),
+    (Justify::JustifyCenter, "sx-para-justify-center", "Justify with last line aligned center", "justifyCenter"),
+    (Justify::JustifyRight, "sx-para-justify-right", "Justify with last line aligned right", "justifyRight"),
+    (Justify::JustifyAll, "sx-para-justify-all", "Justify all lines", "justifyAll"),
 ];
 
 /// Paragraph attributes apply to the whole text object (ending a Type tool typing session first).

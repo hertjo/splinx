@@ -23,7 +23,7 @@ repository by `splinx_logo.py`: the image was recoloured to flat tones and trace
 got a linear gradient fitted to the image's pixels, and the flying tiles are drawn procedurally (seeded). The
 script needs numpy, Pillow and vtracer (`pip install numpy pillow vtracer`) and the reference image, which is not
 committed; its docstring has the details. The SVG masters are the committed source of truth; the PNG, ICNS and ICO
-files are renders of them. Licence: see `LICENSE.txt` (MIT OR Apache-2.0).
+files are renders of them. Licence: see `LICENSE.txt` (MIT).
 
 **Regenerate:** `python3 splinx_logo.py traced.svg totrace.png .` rewrites both masters (only with the reference
 image); `packaging/icons.sh` (needs resvg, and iconutil on macOS) renders every PNG size, `splinx.icns`,

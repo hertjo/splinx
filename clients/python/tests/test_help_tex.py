@@ -1,20 +1,20 @@
-"""jz.help() stays complete; labels with % and # work; LaTeX errors are short and say what's wrong."""
+"""sx.help() stays complete; labels with % and # work; LaTeX errors are short and say what's wrong."""
 import pytest
 
-from splinx import draw as jz
+from splinx import draw as sx
 from splinx.tex import LatexError, escape, render
 
 
 def test_the_sheet_mentions_every_public_name(capsys):
-    text = jz.help()
+    text = sx.help()
     assert capsys.readouterr().out == text
-    missing = [n for n in jz.__all__ if n not in text and n not in ("session", "use")]
+    missing = [n for n in sx.__all__ if n not in text and n not in ("session", "use")]
     assert not missing, f"add to splinx/help.py: {missing}"
     assert len(text.splitlines()) < 80, "keep it to one screen"
 
 
 def test_help_on_one_object(capsys):
-    text = jz.help(jz.Plot.heat)
+    text = sx.help(sx.Plot.heat)
     assert text.startswith("Plot.heat(self, arr, lo, hi") and "bottom row first" in text
 
 

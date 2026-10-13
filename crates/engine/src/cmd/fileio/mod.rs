@@ -440,7 +440,7 @@ pub const FORMATS: &[Format] = &[
     Format {
         id: "splinx",
         label: "Splinx",
-        extensions: &[splinx_format::EXTENSION, splinx_format::LEGACY_EXTENSION],
+        extensions: &[splinx_format::EXTENSION],
         mime: "application/json",
         read: true,
         write: true,
@@ -531,7 +531,7 @@ pub const FORMATS: &[Format] = &[
     Format {
         id: "template",
         label: "Splinx Template",
-        extensions: &["jztemplate"],
+        extensions: &["sxtemplate"],
         mime: "application/json",
         read: true,
         write: true,
@@ -560,7 +560,6 @@ pub const FORMATS: &[Format] = &[
 /// Every extension `document.open` reads (the "All readable files" filter of open dialogs).
 pub const OPEN_EXTS: &[&str] = &[
     "splinx",
-    splinx_format::LEGACY_EXTENSION,
     "svg",
     "svgz",
     "pdf",
@@ -574,7 +573,7 @@ pub const OPEN_EXTS: &[&str] = &[
     "tif",
     "tiff",
     "bmp",
-    "jztemplate",
+    "sxtemplate",
     "dxf",
     "emf",
     "wmf",
@@ -599,7 +598,6 @@ pub const TEXT_EXTS: &[&str] = &["txt"];
 /// Every extension File → Place reads: [`OPEN_EXTS`] and [`TEXT_EXTS`].
 pub const PLACE_EXTS: &[&str] = &[
     "splinx",
-    splinx_format::LEGACY_EXTENSION,
     "svg",
     "svgz",
     "pdf",
@@ -613,7 +611,7 @@ pub const PLACE_EXTS: &[&str] = &[
     "tif",
     "tiff",
     "bmp",
-    "jztemplate",
+    "sxtemplate",
     "dxf",
     "emf",
     "wmf",

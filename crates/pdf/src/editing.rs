@@ -13,10 +13,7 @@ use crate::PdfError;
 use crate::lab_spot::find;
 
 /// The embedded file holding the native document (its name among the PDF's attachments).
-/// As long as [`LEGACY_EDITING_FILE`].
 pub const EDITING_FILE: &str = "splinx-editing-data-1.splinx";
-/// Compatibility: the editing file's name under the app's previous name, still read.
-pub const LEGACY_EDITING_FILE: &str = "jonzier-editing-data.jonzier";
 
 /// The editing file's description: this text, then the hash of the pages.
 const DESCRIPTION: &str = "Splinx editing data; page hash ";
@@ -111,10 +108,7 @@ fn editing_spec<'a>(node: &Dict<'a>, depth: usize) -> Option<Dict<'a>> {
 
 /// A file specification naming the editing file.
 fn is_editing_file(spec: &Dict<'_>) -> bool {
-    [&b"UF"[..], b"F"]
-        .into_iter()
-        .filter_map(|k| spec.get::<PdfString<'_>>(k))
-        .any(|name| [EDITING_FILE, LEGACY_EDITING_FILE].iter().any(|f| name.as_bytes() == f.as_bytes()))
+    [&b"UF"[..], b"F"].into_iter().filter_map(|k| spec.get::<PdfString<'_>>(k)).any(|name| name.as_bytes() == EDITING_FILE.as_bytes())
 }
 
 /// FNV-1a of the pages' media boxes and decoded content, as 16 hex digits.
