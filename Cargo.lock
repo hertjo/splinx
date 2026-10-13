@@ -2140,6 +2140,7 @@ dependencies = [
  "jonzier-pdf",
  "jonzier-plugins",
  "jonzier-render",
+ "jonzier-splat",
  "jonzier-svg",
  "jonzier-testkit",
  "jonzier-text",
@@ -2307,6 +2308,14 @@ dependencies = [
  "vello_common 0.2.0",
  "vello_cpu 0.2.0",
  "weezl",
+]
+
+[[package]]
+name = "jonzier-splat"
+version = "0.4.0"
+dependencies = [
+ "proptest",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

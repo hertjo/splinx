@@ -60,6 +60,7 @@ mod recolor;
 pub mod recovery;
 mod select;
 pub(crate) mod slices;
+mod splats;
 mod stroke;
 mod style;
 pub mod stylelib;
@@ -257,6 +258,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(cut::specs());
         v.extend(halftone::specs());
         v.extend(perspgrid::specs());
+        v.extend(splats::specs());
         v
     })
 }

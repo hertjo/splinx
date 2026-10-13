@@ -49,6 +49,7 @@ fn write(doc: &Document, opts: &ExportOptions, native: Option<&[u8]>, id_prefix:
         defs: String::new(),
         classes: Vec::new(),
         used_ids: HashSet::new(),
+        next_id: HashMap::new(),
         names: HashMap::new(),
         depth: 1,
         patterns: HashMap::new(),
@@ -215,6 +216,9 @@ struct Writer<'a> {
     /// Unique CSS declaration blocks; class name is `cls-{index + 1}`.
     classes: Vec<String>,
     used_ids: HashSet<String>,
+    /// Per `fresh_id` prefix, the number to try next (every lower one is taken: ids are never
+    /// released), so generating n ids stays linear.
+    next_id: HashMap<String, usize>,
     names: HashMap<NodeId, String>,
     depth: usize,
     /// `<pattern>` def ids by pattern name + placement.
@@ -488,13 +492,14 @@ impl Writer<'_> {
     }
 
     fn fresh_id(&mut self, prefix: &str) -> String {
-        let mut i = 1;
+        let mut i = self.next_id.get(prefix).copied().unwrap_or(1);
         loop {
             let id = format!("{}{prefix}-{i}", self.id_prefix);
+            i += 1;
             if self.used_ids.insert(id.clone()) {
+                self.next_id.insert(prefix.to_string(), i);
                 return id;
             }
-            i += 1;
         }
     }
     /// `base` (with the unique prefix) if free, else `base-2`, `base-3`…
