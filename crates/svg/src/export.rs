@@ -538,6 +538,15 @@ impl Writer<'_> {
             _ => format!(" id=\"{}\"", xml_escape(id)),
         }
     }
+    /// A matrix whose linear part is unit-scale (a rotation and a squash, applied to lengths in
+    /// user space): its four linear terms get three more decimals than coordinates, so the shape it
+    /// maps (e.g. a gradient's extent ellipse) keeps the precision of the coordinates.
+    fn unit_matrix(&self, m: Affine) -> String {
+        let c = m.as_coeffs();
+        let fine = |v: f64| fmt_num(v, self.opts.decimals.saturating_add(3).min(9));
+        format!("matrix({} {} {} {} {} {})", fine(c[0]), fine(c[1]), fine(c[2]), fine(c[3]), self.num(c[4]), self.num(c[5]))
+    }
+
     fn matrix(&self, m: Affine) -> String {
         let c = m.as_coeffs();
         format!("matrix({} {} {} {} {} {})", self.num(c[0]), self.num(c[1]), self.num(c[2]), self.num(c[3]), self.num(c[4]), self.num(c[5]))
@@ -728,9 +737,10 @@ impl Writer<'_> {
                     format!(" cx=\"{}\" cy=\"{}\" r=\"{r}\"{f}", self.num(s.x), self.num(s.y))
                 } else {
                     let v = e - s;
-                    let m = Affine::translate(s.to_vec2()) * Affine::rotate(v.y.atan2(v.x)) * Affine::scale_non_uniform(1.0, geom.aspect);
+                    // The renderer's floor on the aspect ratio keeps the matrix invertible.
+                    let m = Affine::translate(s.to_vec2()) * Affine::rotate(v.y.atan2(v.x)) * Affine::scale_non_uniform(1.0, geom.aspect.max(1e-3));
                     let f = geom.focal.map(|f| focal(self, m.inverse() * f)).unwrap_or_default();
-                    format!(" cx=\"0\" cy=\"0\" r=\"{r}\"{f} gradientTransform=\"{}\"", self.matrix(m))
+                    format!(" cx=\"0\" cy=\"0\" r=\"{r}\"{f} gradientTransform=\"{}\"", self.unit_matrix(m))
                 };
                 ("radialGradient", "radial-gradient", attrs)
             }

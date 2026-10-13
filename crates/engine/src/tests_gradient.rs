@@ -260,6 +260,21 @@ fn aspect_works_on_type_and_run_strokes_fit_the_inflated_box() {
     assert_eq!(g.gradient.kind, GradientKind::Radial);
 }
 
+#[test]
+fn a_rotated_elliptical_radial_from_the_command_exports_its_extent() {
+    let mut s = session();
+    let id = rect(&mut s, 0.0, 0.0, 200.0, 200.0);
+    s.execute("paint.setFill", &json!({"gradient": {"kind": "radial"}})).unwrap();
+    s.execute("paint.setGradientGeom", &json!({"start": [100, 100], "end": [160, 130], "aspect": 40})).unwrap();
+    let g = fill_geom(&s, id);
+    assert!((g.aspect - 0.4).abs() < 1e-9 && g.end == Point::new(160.0, 130.0), "{g:?}");
+    let doc = &s.doc().unwrap().doc;
+    let svg = jonzier_svg::export(doc, &Default::default());
+    assert!(svg.contains("gradientTransform=\"matrix(0.894427 0.447214 -0.178885 0.357771 100 100)\""), "{svg}");
+    let pdf = jonzier_pdf::export(doc, &jonzier_pdf::PdfOptions::uncompressed()).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/ShadingType 3"));
+}
+
 // ---------- M3.17: the interactive annotator ----------
 
 /// A 100 × 100 rectangle at (100, 100) with a horizontal fill gradient across it, and the
