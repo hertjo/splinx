@@ -6,9 +6,7 @@ Every non-code asset in this repository (icons, images, fonts, example art, colo
 
 Generated-in-code art is original and has no file to list. This covers the default swatches, brushes, symbols, patterns, graphic styles, image-trace presets and the vector tool cursors (`crates/ui-egui/src/cursors.rs`).
 
-**Font files are never committed here.** Fonts shared by the sibling apps live in [hertjo/extra-fonts](https://github.com/hertjo/extra-fonts) (rules: house-rules [`standards/fonts.md`](https://github.com/hertjo/house-rules/blob/main/standards/fonts.md)). The small Latin UI/document fonts below predate that rule and stay.
-
-**Optional build input: extra-fonts.** Builds made with `EXTRA_FONTS_DIR=<extra-fonts checkout>` (all official releases) embed the Japanese fonts listed in its [`ATTRIBUTION.md`](https://github.com/hertjo/extra-fonts/blob/main/ATTRIBUTION.md): BIZ UDPGothic Regular and Bold, Shippori Mincho Regular and BIZ UDMincho Regular (web builds: BIZ UDPGothic Regular only), all under the SIL Open Font License 1.1. They are not files in this repository; release packages carry each one's `OFL-<family>.txt`. Builds without `EXTRA_FONTS_DIR` embed none of them.
+**Font files beyond the bundled fonts listed below are never committed here.** Chinese, Japanese and Korean text (documents and UI) uses the installed system fonts; no CJK font is bundled or embedded.
 
 | Asset | Author | Source | Licence | Notes |
 |---|---|---|---|---|

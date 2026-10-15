@@ -1,5 +1,4 @@
-//! Vertical type (bundled fonts: `§` and `×` stand upright like CJK, letters lie on their side;
-//! Japanese text only with extra-fonts' faces, skipped without them).
+//! Vertical type (bundled fonts: `§` and `×` stand upright like CJK, letters lie on their side).
 use super::*;
 use jonzier_doc::{CharStyle, Justify, TextKind};
 use jonzier_geom::PathData;
@@ -237,29 +236,6 @@ fn tracking_spaces_upright_marks_without_moving_them_off_the_centre_line() {
     }
     let step = ink(&tracked, 1).center().y - ink(&tracked, 0).center().y;
     assert!((step - 24.0).abs() < 1e-6, "one em plus 200/1000 em of tracking: {step}");
-}
-
-/// Issue #260 as reported, with a Japanese face of extra-fonts (whose own digits are proportional).
-#[test]
-fn japanese_numbers_keep_their_own_cells_down_the_column() {
-    let Some(face) = crate::extra_fonts::japanese_ui_fonts(false).into_iter().next() else {
-        eprintln!("skipped: built without extra-fonts (set EXTRA_FONTS_DIR to a extra-fonts checkout to run it)");
-        return;
-    };
-    let db = FontDb::with_font_dirs(vec![]);
-    let text = "はただ商店 秋のセール 10月22日まで";
-    let t = vertical_styled(text, CharStyle { size: 28.0, font_family: face.family.into(), font_style: face.style.into(), ..CharStyle::default() });
-    let l = layout(&db, &t);
-    assert!(l.glyphs.iter().filter(|g| !text[g.byte..].starts_with(' ')).all(|g| g.gid != 0), "real glyphs, no tofu");
-    assert_own_cells(&l, text, 0.5);
-    for block in ["10月", "22日"] {
-        let first = glyph_of(&l, text, block);
-        let g = &l.glyphs[first];
-        assert!((g.advance - 28.0).abs() < 1e-9 && l.glyphs[first + 1].advance == 0.0, "{block}: one em");
-        assert!((l.glyphs[first + 2].origin.y - (g.origin.y + 28.0)).abs() < 1e-9, "{block}: the next character follows the em");
-        let inks = ink(&l, first).union(ink(&l, first + 1));
-        assert!(inks.center().x.abs() < 2.8, "{block} centred on the column: {inks:?}");
-    }
 }
 
 /// Upright glyphs take their cell from the font's vertical metrics: the advance down the column,

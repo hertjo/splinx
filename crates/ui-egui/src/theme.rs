@@ -256,26 +256,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     let mut mono = vec!["JetBrainsMono".to_string()];
     mono.extend(fallback);
     fonts.families.insert(FontFamily::Name(FONT_MONO.into()), mono);
-    add_extra_fonts(&mut fonts);
     ctx.set_fonts(fonts);
-}
-
-/// The egui name of a extra-fonts face.
-pub(crate) fn craft_font_name(f: &jonzier_text::ExtraFont) -> String {
-    format!("extra-fonts {} {}", f.family, f.style)
-}
-
-/// The Japanese extra-fonts faces (when built with `EXTRA_FONTS_DIR`) as fallbacks at the end of
-/// every family, after the app's own fonts and before the installed fonts `ui_fonts` adds: BIZ
-/// UDPGothic first (bold first in the semibold family), then the Mincho faces.
-fn add_extra_fonts(fonts: &mut FontDefinitions) {
-    for f in jonzier_text::EXTRA_FONTS.iter().filter(|f| f.is_japanese()) {
-        fonts.font_data.insert(craft_font_name(f), Arc::new(FontData::from_static(f.bytes)));
-    }
-    for (family, stack) in fonts.families.iter_mut() {
-        let bold = *family == FontFamily::Name(FONT_UI_SEMIBOLD.into());
-        stack.extend(jonzier_text::extra_fonts::japanese_ui_fonts(bold).into_iter().map(craft_font_name));
-    }
 }
 
 /// Apply tokens to egui's global style.

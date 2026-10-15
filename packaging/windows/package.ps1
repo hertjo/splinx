@@ -110,12 +110,6 @@ foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE') {
   $p = Join-Path $Root $f
   if (Test-Path $p) { Copy-Item $p $Portable }
 }
-# Built with extra-fonts (EXTRA_FONTS_DIR, release builds): the embedded fonts' licences.
-if ($env:EXTRA_FONTS_DIR) {
-  foreach ($ofl in Get-ChildItem -Path (Join-Path $env:EXTRA_FONTS_DIR 'fonts\*\OFL.txt') -ErrorAction SilentlyContinue) {
-    Copy-Item $ofl.FullName (Join-Path $Portable "OFL-$($ofl.Directory.Name).txt")
-  }
-}
 $Zip = Join-Path $Dist "jonzier-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
