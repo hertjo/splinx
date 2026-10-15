@@ -145,6 +145,7 @@ pub fn panel_menu_items(app: &mut JonzierApp, ui: &mut Ui, id: &str) {
         links::ID => links::menu(app, ui),
         asset_export::ID => asset_export::menu(app, ui),
         css_properties::ID => css_properties::menu(app, ui),
+        "script" => crate::script::menu(app, ui),
         _ => {
             ui.add_enabled(false, egui::Button::new(tl!("No options")).frame(false));
         }

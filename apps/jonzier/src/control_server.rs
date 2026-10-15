@@ -21,18 +21,15 @@ use serde_json::json;
 /// Connections served at once; further ones get an error line and are closed.
 pub const MAX_CONNECTIONS: usize = 16;
 
-pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
+/// Listen on `127.0.0.1:port` (0: a free port the system picks). Returns the port it listens on
+/// and the requests it receives.
+pub fn start(port: u16, ctx: egui::Context) -> Result<(u16, Receiver<ControlRequest>), String> {
     let (tx, rx) = channel::<ControlRequest>();
-    let listener = match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("jonzier: control server failed to bind 127.0.0.1:{port}: {e}");
-            return rx;
-        }
-    };
+    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("control server failed to bind 127.0.0.1:{port}: {e}"))?;
+    let port = listener.local_addr().map_err(|e| format!("control server: {e}"))?.port();
     eprintln!("jonzier: control server listening on 127.0.0.1:{port}");
     std::thread::spawn(move || accept_loop(listener, tx, ctx));
-    rx
+    Ok((port, rx))
 }
 
 fn accept_loop(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Context) {
@@ -92,6 +89,16 @@ mod tests {
         assert_eq!(lines.len(), 2, "{text}");
         assert!(lines[0].contains("\"id\":7"));
         assert!(lines[1].contains("closing the connection"));
+    }
+
+    #[test]
+    fn port_zero_listens_on_a_free_localhost_port() {
+        let (port, rx) = start(0, egui::Context::default()).unwrap();
+        assert_ne!(port, 0);
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.write_all(b"{\"id\":1,\"method\":\"ui.inspect\"}\n").unwrap();
+        let req = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(req.method, "ui.inspect");
     }
 
     #[test]

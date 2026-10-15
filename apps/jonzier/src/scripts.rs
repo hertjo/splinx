@@ -1,0 +1,249 @@
+//! Running the Script panel's Python scripts (`jonzier_ui_egui::script`): `python3` (the
+//! `scriptPython` preference, or `$JONZIER_PYTHON`) runs the script with `JONZIER_PORT` set to the
+//! app's control port and `JONZIER_LIVE=1`, the `jonzier` package on its `PYTHONPATH`. Its output
+//! streams back line by line; Stop kills it.
+
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use jonzier_ui_egui::{ScriptEvent, ScriptJob, ScriptRun};
+
+/// Bytes of one output line kept (the rest of a longer line is dropped).
+const MAX_LINE: u64 = 64 * 1024;
+
+/// Start `job`.
+pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
+    let path = script_file(job)?;
+    let cwd = working_dir(job.path.as_deref());
+    let python = python(&job.python, std::env::var("JONZIER_PYTHON").ok());
+    let package = package_dir(&job.python_path, std::env::current_exe().ok().as_deref());
+    let script_dir = path.parent().map(Path::to_path_buf);
+    let pythonpath = python_path(package.as_deref(), script_dir.as_deref(), std::env::var_os("PYTHONPATH"));
+    let mut cmd = Command::new(&python);
+    cmd.arg(&path)
+        .current_dir(&cwd)
+        .env("JONZIER_PORT", job.port.to_string())
+        .env("JONZIER_LIVE", "1")
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(pp) = pythonpath {
+        cmd.env("PYTHONPATH", pp);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        // No console window flashing up for the script.
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("can't run {python}: {e} (set Preferences › Performance & Storage › Python Interpreter)"))?;
+    let (tx, rx) = channel();
+    let readers = [
+        child.stdout.take().map(|o| reader(o, tx.clone(), ScriptEvent::Stdout)),
+        child.stderr.take().map(|e| reader(e, tx.clone(), ScriptEvent::Stderr)),
+    ];
+    let child = Arc::new(Mutex::new(child));
+    let waiting = Arc::clone(&child);
+    std::thread::spawn(move || {
+        let code = wait(&waiting);
+        // Every line before the end.
+        for r in readers.into_iter().flatten() {
+            let _ = r.join();
+        }
+        // The panel may be gone (the app quitting): nobody to tell.
+        let _ = tx.send(ScriptEvent::Exit(code));
+    });
+    let stop = move || {
+        if let Ok(mut c) = child.lock() {
+            // Already ended: nothing to kill.
+            let _ = c.kill();
+        }
+    };
+    Ok(ScriptRun { path: path.to_string_lossy().to_string(), events: rx, stop: Box::new(stop) })
+}
+
+/// Poll the child until it ends (polling keeps the lock free for Stop). Its exit code; none when a
+/// signal ended it or it can't be waited for.
+fn wait(child: &Mutex<Child>) -> Option<i32> {
+    loop {
+        let status = match child.lock() {
+            Ok(mut c) => c.try_wait(),
+            Err(_) => return None,
+        };
+        match status {
+            Ok(Some(s)) => return s.code(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+            Err(_) => return None,
+        }
+    }
+}
+
+/// A thread sending each line of `stream` as `wrap(line)`.
+fn reader(stream: impl Read + Send + 'static, tx: Sender<ScriptEvent>, wrap: fn(String) -> ScriptEvent) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let mut r = BufReader::new(stream);
+        let mut buf = vec![];
+        loop {
+            buf.clear();
+            match r.by_ref().take(MAX_LINE).read_until(b'\n', &mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    // A line longer than the cap: skip to its end.
+                    if buf.last() != Some(&b'\n') && buf.len() as u64 >= MAX_LINE {
+                        let mut rest = vec![];
+                        let _ = r.read_until(b'\n', &mut rest);
+                    }
+                    let line = String::from_utf8_lossy(&buf).trim_end_matches(['\n', '\r']).to_string();
+                    if tx.send(wrap(line)).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    })
+}
+
+/// The file Python runs: the script's own when it holds the editor's text, else a copy of the text
+/// in a temporary folder, named like the script.
+fn script_file(job: &ScriptJob) -> Result<PathBuf, String> {
+    if let Some(p) = job.path.as_deref().filter(|_| job.saved) {
+        return Ok(PathBuf::from(p));
+    }
+    // A folder per run (a run still going keeps its file); older runs' folders go.
+    static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let base = std::env::temp_dir().join(format!("jonzier-scripts-{}", std::process::id()));
+    if let Some(old) = n.checked_sub(8) {
+        // Best effort: a leftover folder in the temporary folder harms nothing.
+        let _ = std::fs::remove_dir_all(base.join(old.to_string()));
+    }
+    let dir = base.join(n.to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| format!("can't write the script to {}: {e}", dir.display()))?;
+    let name = job.path.as_deref().and_then(|p| Path::new(p).file_name()).map_or_else(|| OsString::from("untitled.py"), |n| n.to_os_string());
+    let file = dir.join(name);
+    std::fs::write(&file, job.text.as_bytes()).map_err(|e| format!("can't write the script to {}: {e}", file.display()))?;
+    Ok(file)
+}
+
+/// Where the script runs: its folder, else the home folder.
+fn working_dir(path: Option<&str>) -> PathBuf {
+    path.and_then(|p| Path::new(p).parent())
+        .filter(|d| !d.as_os_str().is_empty() && d.is_dir())
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from))
+        .unwrap_or_else(std::env::temp_dir)
+}
+
+/// The Python to run: `$JONZIER_PYTHON`, else the preference, else `python3`.
+fn python(pref: &str, env: Option<String>) -> String {
+    env.map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| Some(pref.trim().to_string()).filter(|s| !s.is_empty()))
+        .unwrap_or_else(|| "python3".to_string())
+}
+
+/// The folder holding the `jonzier` package: the `scriptPythonPath` preference, else
+/// `clients/python` two folders above the app's binary (a build in the repository's `target/`),
+/// else the repository this app was built from.
+fn package_dir(pref: &str, exe: Option<&Path>) -> Option<PathBuf> {
+    if !pref.trim().is_empty() {
+        return Some(PathBuf::from(pref.trim()));
+    }
+    let has_package = |p: &Path| p.join("jonzier").is_dir();
+    let beside = exe.and_then(|e| Some(e.parent()?.join("../../clients/python"))).filter(|p| has_package(p));
+    let built = Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python"))).filter(|p| has_package(p));
+    beside.or(built).map(|p| p.canonicalize().unwrap_or(p))
+}
+
+/// `PYTHONPATH`: the package, the script's folder, then what it was.
+fn python_path(package: Option<&Path>, script_dir: Option<&Path>, old: Option<OsString>) -> Option<OsString> {
+    let mut parts: Vec<PathBuf> = package.into_iter().chain(script_dir).map(Path::to_path_buf).collect();
+    if let Some(old) = old {
+        parts.extend(std::env::split_paths(&old));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    std::env::join_paths(parts).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job(text: &str, path: Option<&str>, saved: bool) -> ScriptJob {
+        ScriptJob { text: text.into(), path: path.map(str::to_string), saved, port: 1, python: "python3".into(), python_path: String::new() }
+    }
+
+    #[test]
+    fn the_environment_wins_over_the_preference() {
+        assert_eq!(python("python3", None), "python3");
+        assert_eq!(python("/opt/py/bin/python", None), "/opt/py/bin/python");
+        assert_eq!(python("python3", Some("/venv/bin/python".into())), "/venv/bin/python");
+        assert_eq!(python("", Some("  ".into())), "python3");
+    }
+
+    #[test]
+    fn the_package_is_found_next_to_the_build() {
+        // This repository's clients/python, from the binary's folder or where it was built.
+        let dir = package_dir("", Some(Path::new("/nowhere/target/release/jonzier"))).unwrap();
+        assert!(dir.join("jonzier").join("draw.py").is_file(), "{}", dir.display());
+        assert_eq!(package_dir(" /opt/jz ", None), Some(PathBuf::from("/opt/jz")));
+        let pp = python_path(Some(Path::new("/a")), Some(Path::new("/b")), Some(OsString::from("/c"))).unwrap();
+        assert_eq!(std::env::split_paths(&pp).collect::<Vec<_>>(), [PathBuf::from("/a"), PathBuf::from("/b"), PathBuf::from("/c")]);
+        assert_eq!(python_path(None, None, None), None);
+    }
+
+    #[test]
+    fn unsaved_text_runs_from_a_copy_named_like_the_script() {
+        let f = script_file(&job("print(1)\n", Some("/somewhere/fig.py"), false)).unwrap();
+        assert_eq!(f.file_name().unwrap(), "fig.py");
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "print(1)\n");
+        assert_eq!(script_file(&job("x", Some("/somewhere/fig.py"), true)).unwrap(), PathBuf::from("/somewhere/fig.py"));
+        assert_eq!(script_file(&job("x", None, false)).unwrap().file_name().unwrap(), "untitled.py");
+        assert!(working_dir(Some("/no/such/folder/fig.py")).is_dir(), "falls back to the home folder");
+    }
+
+    /// End to end with the system's Python (skipped where there is none).
+    #[test]
+    fn a_script_streams_its_output_and_exit_code() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let text =
+            "import os, sys\nprint('port', os.environ['JONZIER_PORT'], os.environ['JONZIER_LIVE'])\nprint('oops', file=sys.stderr)\nsys.exit(3)\n";
+        let mut j = job(text, None, false);
+        j.port = 4321;
+        let run = run(&j).unwrap();
+        let mut events = vec![];
+        while let Ok(e) = run.events.recv_timeout(Duration::from_secs(20)) {
+            let end = matches!(e, ScriptEvent::Exit(_));
+            events.push(e);
+            if end {
+                break;
+            }
+        }
+        assert!(events.contains(&ScriptEvent::Stdout("port 4321 1".into())), "{events:?}");
+        assert!(events.contains(&ScriptEvent::Stderr("oops".into())), "{events:?}");
+        assert_eq!(events.last(), Some(&ScriptEvent::Exit(Some(3))));
+    }
+
+    #[test]
+    fn stop_kills_a_running_script() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let mut run = run(&job("import time\nprint('started', flush=True)\ntime.sleep(60)\n", None, false)).unwrap();
+        assert_eq!(run.events.recv_timeout(Duration::from_secs(20)).unwrap(), ScriptEvent::Stdout("started".into()));
+        (run.stop)();
+        let end = run.events.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert!(matches!(end, ScriptEvent::Exit(c) if c != Some(0)), "{end:?}");
+    }
+}

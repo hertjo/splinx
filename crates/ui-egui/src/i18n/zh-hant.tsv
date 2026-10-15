@@ -2973,3 +2973,39 @@
 	Search commands, tools and panels…	搜尋指令、工具與面板…
 	Studio	工作室
 	Classic	經典
+# Script panel
+	New Script	新增指令碼
+	Open Script…	開啟指令碼…
+	Save Script	儲存指令碼
+	Run Script	執行指令碼
+	Stop Script	停止指令碼
+	Live Run	即時執行
+	Go to Line	跳至行
+	Set Script Text	設定指令碼文字
+	Clear Output	清除輸出
+	Script Status	指令碼狀態
+	Script	指令碼
+	Script Panel	指令碼面板
+	List Documents	列出文件
+	Python Interpreter	Python 直譯器
+	Python Package Folder	Python 套件資料夾
+	Scripts run in the desktop app.	指令碼在桌面版應用程式中執行。
+	Stop	停止
+	Stop the script	停止指令碼
+	Run the script	執行指令碼
+	Run	執行
+	Live	即時
+	Run on save and when typing pauses	儲存時及停止輸入時執行
+	unsaved changes	未儲存的變更
+	Not saved yet	尚未儲存
+	{name} has unsaved changes.	{name} 有未儲存的變更。
+	Running…	執行中…
+	Finished in {secs} s	已於 {secs} 秒內完成
+	Failed (exit code {code})	失敗（結束代碼 {code}）
+	Ended by a signal	因訊號而結束
+	Stopped	已停止
+	Show or hide the output	顯示或隱藏輸出
+	Run the script ({shortcut}): what it prints shows here.	執行指令碼（{shortcut}）：輸出會顯示在這裡。
+	Go to line {line}	跳至第 {line} 行
+	Script Preferences…	指令碼偏好設定…
+	Mark as Unmodified	標記為未修改

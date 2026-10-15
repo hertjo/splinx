@@ -580,3 +580,42 @@
 	Panel: {name}	Panel: {name}
 	Theme: {theme}	Motiv: {theme}
 	Search commands, tools and panels…	Hledat příkazy, nástroje a panely…
+# Script panel
+	New Script	Nový skript
+	Open Script…	Otevřít skript…
+	Save Script	Uložit skript
+	Run Script	Spustit skript
+	Stop Script	Zastavit skript
+	Live Run	Živé spouštění
+	Go to Line	Přejít na řádek
+	Set Script Text	Nastavit text skriptu
+	Clear Output	Vymazat výstup
+	Script Status	Stav skriptu
+	Script	Skript
+	Script Panel	Panel Skript
+	List Documents	Seznam dokumentů
+	Python Interpreter	Interpret Pythonu
+	Python Package Folder	Složka balíčku Pythonu
+	Scripts run in the desktop app.	Skripty se spouštějí v desktopové aplikaci.
+	Stop	Zastavit
+	Stop the script	Zastavit skript
+	Run the script	Spustit skript
+	Run	Spustit
+	Live	Živě
+	Run on save and when typing pauses	Spustit při uložení a při pauze v psaní
+	unsaved changes	neuložené změny
+	Not saved yet	Zatím neuloženo
+	{name} has unsaved changes.	{name} obsahuje neuložené změny.
+	Discard	Zahodit
+	Cancel	Zrušit
+	Running…	Probíhá…
+	Finished in {secs} s	Dokončeno za {secs} s
+	Failed (exit code {code})	Selhalo (návratový kód {code})
+	Ended by a signal	Ukončeno signálem
+	Stopped	Zastaveno
+	Output	Výstup
+	Show or hide the output	Zobrazit nebo skrýt výstup
+	Run the script ({shortcut}): what it prints shows here.	Spusťte skript ({shortcut}): jeho výstup se zobrazí zde.
+	Go to line {line}	Přejít na řádek {line}
+	Script Preferences…	Předvolby skriptů…
+	Mark as Unmodified	Označit jako nezměněný

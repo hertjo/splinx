@@ -2415,6 +2415,7 @@ dependencies = [
  "jonzier-text",
  "jonzier-tools",
  "log",
+ "proptest",
  "serde",
  "serde_json",
  "wat",
