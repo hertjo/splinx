@@ -24,12 +24,14 @@ from contextlib import contextmanager
 
 import numpy as np
 
-from .client import Pending, Session
+from . import check as _check
+from .client import Pending, Session, _origin
 from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
+    "check",
 ]
 
 OUT = "figs"
@@ -61,6 +63,7 @@ def use(s: Session):
 def doc(name: str, W: float, H: float, out: str | None = None):
     """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`)."""
     s = session()
+    _check.begin(W, H)
     r = s.ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")
     try:
         yield
@@ -74,59 +77,112 @@ def doc(name: str, W: float, H: float, out: str | None = None):
         s.ex("file.close", index=r["index"])
 
 
-def single(name: str, W: float, H: float, draw, out: str | None = None):
-    """One figure: ``draw()`` draws it."""
+def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]:
+    """Layout messages for the document being drawn (see :mod:`jonzier.check`); call it inside ``draw``."""
+    return _check.report(scale=scale, min_pt=min_pt, lines=lines)
+
+
+def _check_opts(check) -> dict | None:
+    if not check:
+        return None
+    return dict(check) if isinstance(check, dict) else {}
+
+
+def _print_issues(name: str, by_frame: dict):
+    """One line per distinct message, with the frames it occurs in."""
+    msgs: dict[str, list] = {}
+    for k, ms in sorted(by_frame.items()):
+        for m in ms:
+            msgs.setdefault(m, []).append(k)
+    if not msgs:
+        print(f"check {name}: clean", flush=True)
+        return
+    print(f"check {name}: {len(msgs)} issue{'s' if len(msgs) > 1 else ''}", flush=True)
+    for m, ks in msgs.items():
+        where = "" if ks == [None] else f"[frame{'s' if len(ks) > 1 else ''} {_ranges(ks)}] "
+        print(f"  {where}{m}", flush=True)
+
+
+def _ranges(ks) -> str:
+    ks = sorted(k for k in ks if k is not None)
+    out, i = [], 0
+    while i < len(ks):
+        j = i
+        while j + 1 < len(ks) and ks[j + 1] == ks[j] + 1:
+            j += 1
+        out.append(str(ks[i]) if i == j else f"{ks[i]}-{ks[j]}")
+        i = j + 1
+    return ",".join(out)
+
+
+def single(name: str, W: float, H: float, draw, out: str | None = None, check=False):
+    """One figure: ``draw()`` draws it. ``check=True`` (or a dict of :func:`check` options) prints a layout report."""
     t = time.time()
+    opts = _check_opts(check)
+    issues = {}
     with doc(name, W, H, out):
         draw()
+        if opts is not None:
+            issues[None] = _check.report(**opts)
     print(f"wrote {name} ({time.time() - t:.1f}s)", flush=True)
+    if opts is not None:
+        _print_issues(name, issues)
+    return issues.get(None)
 
 
 _JOB = None  # (name, W, H, draw, out) of the running frames(): forked workers inherit it, so draw is never pickled
 
 
 def _frames_worker(ks):
-    name, W, H, draw, out = _JOB
     global _S
     _S = None  # a fresh engine in this process
     try:
-        for k in ks:
-            with doc(f"{name}-{k}", W, H, out):
-                draw(k)
+        return _frames_inline(ks)
     finally:
         if _S is not None:
             _S.close()
-    return len(ks)
 
 
 def _frames_inline(ks):
-    name, W, H, draw, out = _JOB
+    name, W, H, draw, out, opts = _JOB
+    issues = {}
     for k in ks:
         with doc(f"{name}-{k}", W, H, out):
             draw(k)
+            if opts is not None:
+                issues[k] = _check.report(**opts)
+    return issues
 
 
-def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, workers: int = 1):
+def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, workers: int = 1, check=False):
     """An animation: ``<name>-1.pdf … <name>-n.pdf``; ``draw(k)`` draws frame k (1-based) from scratch.
 
     ``workers > 1`` renders in that many processes (forked, so ``draw`` may be a closure), each with its own engine.
+    ``check=True`` (or a dict of :func:`check` options) prints one line per distinct layout issue with the frames it
+    occurs in, and returns ``{frame: [messages]}``.
     """
     global _JOB
     t = time.time()
-    _JOB = (name, W, H, draw, out)
+    opts = _check_opts(check)
+    _JOB = (name, W, H, draw, out, opts)
+    issues: dict = {}
     try:
         if workers <= 1 or n <= 1:
-            parent = _S
-            _frames_worker(range(1, n + 1)) if parent is None else _frames_inline(range(1, n + 1))
+            issues = _frames_worker(range(1, n + 1)) if _S is None else _frames_inline(range(1, n + 1))
         else:
             workers = min(workers, n)
             chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
             ctx = mp.get_context("fork")
             with ctx.Pool(workers) as pool:
-                pool.map(_frames_worker, chunks)
+                for part in pool.map(_frames_worker, chunks):
+                    issues.update(part)
     finally:
         _JOB = None
     print(f"wrote {name}: {n} frames ({time.time() - t:.1f}s{f', {workers} workers' if workers > 1 else ''})", flush=True)
+    if opts is not None:
+        _print_issues(name, issues)
+        return issues
+    return None
 
 
 # ---------------------------------------------------------------- appearance
@@ -176,20 +232,33 @@ def _d(P, closed=False) -> str:
     return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in P) + (" Z" if closed else "")
 
 
+def _record_paths(paths, ap):
+    pts = np.concatenate([np.asarray(P, float) for P in paths])
+    w = (ap.get("width") or 0) / 2 if ap.get("stroke") else 0
+    box = (pts[:, 0].min() - w, pts[:, 1].min() - w, pts[:, 0].max() + w, pts[:, 1].max() + w)
+    _check.add(_check.Item("line" if ap.get("stroke") and not ap.get("fill") else "shape", box, _origin(),
+                           pieces=[np.asarray(P, float) for P in paths] if ap.get("stroke") else []))
+
+
 def poly(P, closed=False, **look) -> Pending | None:
     if len(P) < 2:
         return None
-    return session().queue("path.create", d=_d(P, closed), closed=closed, appearance=_look(**look))
+    ap = _look(**look)
+    _record_paths([np.r_[np.asarray(P, float), np.asarray(P, float)[:1]] if closed else P], ap)
+    return session().queue("path.create", d=_d(P, closed), closed=closed, appearance=ap)
 
 
 def multi(paths, closed=False, **look) -> Pending | None:
     paths = [np.asarray(P) for P in paths if len(P) > 1]
     if paths:
-        return session().queue("path.create", d=" ".join(_d(P, closed) for P in paths), closed=closed, appearance=_look(**look))
+        ap = _look(**look)
+        _record_paths(paths, ap)
+        return session().queue("path.create", d=" ".join(_d(P, closed) for P in paths), closed=closed, appearance=ap)
     return None
 
 
 def circle(x, y, r, **look) -> Pending:
+    _check.add(_check.Item("shape", (x - r, y - r, x + r, y + r), _origin()))
     return session().queue("shape.ellipse", x=x - r, y=y - r, width=2 * r, height=2 * r, appearance=_look(**look))
 
 
@@ -209,11 +278,13 @@ def dots(P, r=1.6, col=INK, opacity=None):
     ap = {"fill": col, "stroke": None}
     if opacity is not None:
         ap["opacity"] = opacity
+    _check.add(_check.Item("shape", (P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r), _origin()))
     for i in range(0, len(segs), 400):
         session().queue("path.create", d=" ".join(segs[i:i + 400]), closed=True, appearance=ap)
 
 
 def rect(x, y, w, h, radius=0, **look) -> Pending:
+    _check.add(_check.Item("shape", (x, y, x + w, y + h), _origin()))
     return session().queue("shape.rectangle", x=x, y=y, width=w, height=h, radius=radius, appearance=_look(**look))
 
 
@@ -227,6 +298,7 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None) -> float:
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
     d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
+    _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
     if d:
         session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None})
     return w
@@ -257,6 +329,7 @@ def image(arr, x, y, w, h, name="img"):
     im = Image.fromarray(arr).resize((arr.shape[1] * k, arr.shape[0] * k), Image.NEAREST)
     buf = io.BytesIO()
     im.save(buf, "PNG")
+    _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
     r = s.ex("file.place", name=f"{name}.png", dataBase64=base64.b64encode(buf.getvalue()).decode(), link=False)
     ids = r.get("ids") or [r.get("id")]
