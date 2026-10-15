@@ -78,6 +78,18 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 - Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
   typeset raises `LatexError: LaTeX can't typeset '$x^{2$': Missing } inserted` instead of a page of log.
 
+## Palettes and theme-aware SVG
+
+```python
+pal = jz.Palette.load("design/palette.json")   # flat {name: hex}, or ink/paper + accents {name: {light, dark}}
+jz.use_palette(pal)
+with jz.doc("banner", 1500, 205, svg=True):    # banner.pdf and banner.svg
+    jz.poly(P, stroke=pal.navy, width=1.5, fill=None)
+```
+
+In the SVG, palette colours become `style="fill:var(--c-navy)"` and the ink becomes `currentColor`, so a drawing
+placed in a web page follows its light / dark theme. `pal.dark()` gives the dark values.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Tests
