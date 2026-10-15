@@ -113,6 +113,8 @@ class Session:
         self._queue: list[Pending] = []
         self._qbytes = 0
         self._next = 0
+        # Run once right before the next request goes out (a document created only when something is sent).
+        self.prelude = None
         self.requests = 0  # round trips, for curiosity and tests
 
     # ---------------------------------------------------------------- wire
@@ -127,8 +129,14 @@ class Session:
         self.requests += 1
         return json.loads(raw)
 
+    def _run_prelude(self):
+        if self.prelude is not None:
+            fn, self.prelude = self.prelude, None
+            fn()
+
     def call(self, method: str, params: dict | None = None):
         """Send one request now (after anything queued) and return its result."""
+        self._run_prelude()
         self.flush()
         r = self._send(method, params or {})
         if not r.get("ok"):
@@ -153,6 +161,7 @@ class Session:
         """Send everything queued as one ``batch``; raise :class:`JonzierError` on the first failed call."""
         if not self._queue:
             return
+        self._run_prelude()
         q, self._queue, self._qbytes = self._queue, [], 0
         calls = [{"method": p.method, "params": p.params} for p in q]
         r = self._send("batch", {"calls": calls})

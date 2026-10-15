@@ -59,6 +59,17 @@ label), `tiny` (labels below `min_pt` at the shown size `scale`, e.g. `0.6` for 
 Every message names the script lines that drew the items. For animations each distinct issue is printed once with
 the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale": 0.6}`.
 
+## Redrawing only what changed, and looking at it cheaply
+
+- **Incremental frames** (`jz.INCREMENTAL = True`, the default): each frame's queued drawing calls are hashed before
+  anything is sent; a frame that hashes the same as when its PDF was written is skipped (the hash includes the
+  package version and the engine binary). 72 frames: 14.2 s the first time, 0.1 s unchanged, 0.8 s with one frame
+  changed. Frames that place images or read a result back are always drawn. Per call: `doc(..., incremental=False)`.
+- **`jz.sheet(name, frames=None, dpi=60, cols=None)`**: one small PNG of chosen frames (default first, middle, last),
+  each with a `frame k` header, saved as `<OUT>/<name>-sheet.png`. Far fewer tokens than opening the frames.
+- **Quiet output**: one line per call (`wrote anim: 72 frames (1 drawn, 71 unchanged, 0.8s, 4 workers)`);
+  `jz.QUIET = True` silences it.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Tests
