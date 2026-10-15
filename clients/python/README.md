@@ -109,6 +109,23 @@ off screen, and `wave.html?t=0.25` shows a single moment (a poster).
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
+## Charts
+
+```python
+P = jz.Plot(40, 30, 200, 120, (-0.6, 3.6), (0, 10))
+P.frame(xt=[(k, f"$M_{k}$") for k in range(4)], yt="auto", grid="y")   # yt="auto": jz.nice_ticks
+P.bars(range(4), [3.2, 7.5, 9.9, 1.25], group=(0, 2), col="#0500b5")   # value labels above, below or inside
+P.bars(range(4), [2.0, 5.5, 8.1, 0.4], group=(1, 2), col="#6b67ee")
+scale = Q.quiver(X, Y, U, V)              # arrows; returns the scale so every frame can share it
+R.cells(M, 0, 10, fmt="{:.1f}", gap=1)    # vector heat map with values in contrasting ink
+jz.colorbar(x, y, 8, 110, 0, 10, label="$v$")
+B = jz.Broken(x, y, 140, 120, (-0.6, 3.6), [(0, 10), (90, 110)], ratios=[2, 1])   # cut y axis
+B.frame(xt=..., yl="count"); B.bars(range(4), [4, 8.5, 102, 6])
+```
+
+`Broken` stacks one `Plot` per y range with break marks between them; its drawing methods draw into every part,
+clipped, and y ticks right at a cut are left out. Every label these helpers place is recorded for `jz.check()`.
+
 ## 3D surfaces with hidden lines
 
 `jz.Scene3D` draws a surface plot whose shading is a raster but whose lines stay vector: surfaces go into a
