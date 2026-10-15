@@ -1372,8 +1372,6 @@
 	Media	媒體
 	Medium	中
 	Medium (150 ppi)	中 (150 ppi)
-	Medium Dark	中等深色
-	Medium Light	中等淺色
 	Medium Thumbnail View	中縮圖檢視
 	Medium Thumbnails	中縮圖
 	Menu Dialog	選單對話框
@@ -2558,6 +2556,7 @@
 	Symbol Styler Tool	符號樣式器工具
 	Symbolism Tool	符號工具
 	Symbols	符號
+	System	跟隨系統
 	System Layout	系統配置
 	Tab	定位字元
 	Tab Stops	定位點
@@ -2591,6 +2590,7 @@
 	The Print Tiling tool placed the pages.	已由列印拼貼工具放置頁面。
 	The selected objects have no CSS of their own (see below).	選取的物件沒有自己的 CSS (請見下方)。
 	The system's settings of this printer	此印表機的系統設定
+	Theme	主題
 	Thin Space	細空格
 	Third Space	三分之一空格
 	Third Vanishing Point:	第三消失點：
@@ -2698,7 +2698,6 @@
 	Type:	類型：
 	Type…	文字…
 	Typography	字體排印
-	UI Brightness	介面亮度
 	UI Scaling	介面縮放
 	Underline	底線
 	Undo	復原

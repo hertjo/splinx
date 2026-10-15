@@ -118,7 +118,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                     };
                     ui.painter().rect_stroke(mr, 0.0, border, StrokeKind::Inside);
                     if m.disabled {
-                        let red = Stroke::new(2.0, egui::Color32::from_rgb(220, 40, 40));
+                        let red = Stroke::new(2.0, t.error);
                         ui.painter().line_segment([mr.left_top(), mr.right_bottom()], red);
                         ui.painter().line_segment([mr.right_top(), mr.left_bottom()], red);
                     }

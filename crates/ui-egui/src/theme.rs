@@ -1,39 +1,81 @@
-//! Design tokens (Illustrator's four UI brightness levels), fonts and egui style.
+//! Design tokens (Jonziér's light "paper" and dark "ink" palettes), fonts and egui style.
+//!
+//! The theme preference is System (follow the operating system's light or dark appearance),
+//! Light or Dark. [`Brightness::is_dark`] resolves it; [`apply`] styles both of egui's themes so
+//! egui never falls back to its stock look when the system flips appearance.
 
 use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// The UI theme preference (`uiBrightness`, `window.brightness`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Brightness {
-    Dark,
+    /// Follow the system's light or dark appearance.
     #[default]
-    MediumDark,
-    MediumLight,
+    System,
     Light,
+    Dark,
 }
 
 impl Brightness {
-    pub const ALL: [Brightness; 4] = [Brightness::Dark, Brightness::MediumDark, Brightness::MediumLight, Brightness::Light];
+    pub const ALL: [Brightness; 3] = [Brightness::System, Brightness::Light, Brightness::Dark];
     pub fn label(self) -> &'static str {
         match self {
-            Brightness::Dark => "Dark",
-            Brightness::MediumDark => "Medium Dark",
-            Brightness::MediumLight => "Medium Light",
+            Brightness::System => "System",
             Brightness::Light => "Light",
+            Brightness::Dark => "Dark",
         }
     }
     pub fn id(self) -> &'static str {
         match self {
-            Brightness::Dark => "dark",
-            Brightness::MediumDark => "mediumDark",
-            Brightness::MediumLight => "mediumLight",
+            Brightness::System => "system",
             Brightness::Light => "light",
+            Brightness::Dark => "dark",
         }
     }
+    /// An id or label, or one of the four brightness levels older versions saved (the two
+    /// darker ones read as Dark, the two lighter ones as Light).
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|b| b.id().eq_ignore_ascii_case(s) || b.label().eq_ignore_ascii_case(s))
+        let s = s.trim();
+        if let Some(b) = Self::ALL.into_iter().find(|b| b.id().eq_ignore_ascii_case(s) || b.label().eq_ignore_ascii_case(s)) {
+            return Some(b);
+        }
+        let squashed: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        if squashed.eq_ignore_ascii_case("mediumDark") {
+            Some(Brightness::Dark)
+        } else if squashed.eq_ignore_ascii_case("mediumLight") {
+            Some(Brightness::Light)
+        } else {
+            None
+        }
+    }
+    /// A saved value: anything unknown follows the system.
+    pub fn from_saved(s: &str) -> Self {
+        Self::parse(s).unwrap_or_default()
+    }
+    /// Whether the dark palette shows, given the system appearance (dark when it is unknown).
+    pub fn is_dark(self, system: Option<egui::Theme>) -> bool {
+        match self {
+            Brightness::Dark => true,
+            Brightness::Light => false,
+            Brightness::System => system != Some(egui::Theme::Light),
+        }
+    }
+}
+
+impl Serialize for Brightness {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+/// Never fails, so an older or damaged UI state file still loads (unknown values follow the system).
+impl<'de> Deserialize<'de> for Brightness {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(v.as_str().map_or_else(Self::default, Self::from_saved))
     }
 }
 
@@ -92,136 +134,109 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    pub fn for_brightness(b: Brightness) -> Self {
-        let hex = |s: u32| Color32::from_rgb((s >> 16) as u8, (s >> 8) as u8, s as u8);
-        // Jonziér's own palette: neutrals tinted toward the violet of the app icon, the icon's
-        // violet as the accent, softer corners. The other brightness levels keep their greys.
-        let base = Tokens {
+    /// The dark ("ink") palette or the light ("paper") one.
+    pub fn for_dark(dark: bool) -> Self {
+        if dark { Self::ink() } else { Self::paper() }
+    }
+
+    /// Dark: deep ink-blue chrome from the app icon, a lavender-blue accent.
+    pub fn ink() -> Self {
+        Tokens {
             dark: true,
-            app_bar: hex(0x18171d),
-            panel: hex(0x232229),
-            panel_darker: hex(0x1c1b22),
-            input: hex(0x16151b),
-            input_border: hex(0x3d3b47),
-            border: hex(0x111015),
-            divider: hex(0x33313b),
-            text: hex(0xdedce6),
-            text_dim: hex(0x9f9cab),
-            text_disabled: hex(0x666370),
-            icon: hex(0xd2d0db),
-            hover: hex(0x33313d),
-            tool_active: hex(0x3b3266),
-            accent: hex(0x8b70ff),
-            accent_strong: hex(0x6a4cf0),
-            row_selected: hex(0x3a3454),
-            pasteboard: hex(0x141318),
-            ruler: hex(0x1f1e25),
-            ruler_tick: hex(0x7d7a88),
+            app_bar: hex(0x0e1230),
+            panel: hex(0x141938),
+            panel_darker: hex(0x10142e),
+            input: hex(0x1a2046),
+            input_border: hex(0x2a3262),
+            border: hex(0x0b0e27),
+            divider: hex(0x222952),
+            text: hex(0xe8eaf6),
+            text_dim: hex(0x9aa0c0),
+            text_disabled: hex(0x5d6389),
+            icon: hex(0xc6cbe8),
+            hover: hex(0x212857),
+            tool_active: hex(0x2c3678),
+            accent: hex(0x7c8cff),
+            accent_strong: hex(0x5366e0),
+            row_selected: hex(0x262f6a),
+            pasteboard: hex(0x0b0f26),
+            ruler: hex(0x10142e),
+            ruler_tick: hex(0x6b7299),
             smart_guide: hex(0xff5ad1),
-            guide: hex(0x4affff),
-            measure_bg: Color32::from_rgba_unmultiplied(48, 44, 66, 240),
-            button: hex(0x302e38),
-            radius: 5,
-            text_strong: hex(0xf6f5fa),
-            tab_strip: hex(0x1c1b22),
-            button_border: hex(0x5a5766),
-            selection: hex(0x7b5cff),
-            anchor_selected: hex(0x7b5cff),
-            flyout_active: hex(0xab97ff),
+            guide: hex(0x4ae0ff),
+            measure_bg: Color32::from_rgba_unmultiplied(17, 22, 58, 235),
+            button: hex(0x1d234d),
+            radius: 7,
+            text_strong: hex(0xf7f8fe),
+            tab_strip: hex(0x10142e),
+            button_border: hex(0x2f386c),
+            selection: hex(0x7c8cff),
+            anchor_selected: hex(0x7c8cff),
+            flyout_active: hex(0xa9b4f5),
             font_size: 13.0,
             caption_close: hex(0xc42b1c),
             caption_close_text: Color32::WHITE,
             highlight: hex(0xff3030),
             bleed: hex(0xf03030),
-            error: hex(0xe34850),
-            warning: hex(0xf0a330),
-        };
-        match b {
-            Brightness::Dark => base,
-            // Measured from Illustrator 2026 (plan/illustrator/10-observed-ui.md §1).
-            Brightness::MediumDark => Tokens {
-                app_bar: hex(0x535353),
-                panel: hex(0x535353),
-                panel_darker: hex(0x424242),
-                tab_strip: hex(0x424242),
-                input: hex(0x454545),
-                input_border: hex(0x5f5f5f),
-                border: hex(0x383838),
-                divider: hex(0x4b4b4b),
-                text: hex(0xd1d1d1),
-                text_strong: hex(0xffffff),
-                text_dim: hex(0xb0b0b0),
-                text_disabled: hex(0x7a7a7a),
-                icon: hex(0xc2c2c2),
-                hover: hex(0x606060),
-                tool_active: hex(0x303030),
-                row_selected: hex(0x52677c),
-                pasteboard: hex(0x606060),
-                ruler: hex(0x333333),
-                ruler_tick: hex(0x8a8a8a),
-                button: hex(0x535353),
-                button_border: hex(0x747474),
-                ..base
-            },
-            Brightness::MediumLight => Tokens {
-                tab_strip: hex(0xa6a6a6),
-                text_strong: hex(0x000000),
-                button_border: hex(0x7a7a7a),
-                dark: false,
-                app_bar: hex(0xa9a9a9),
-                panel: hex(0xb8b8b8),
-                panel_darker: hex(0xaaaaaa),
-                input: hex(0xd6d6d6),
-                input_border: hex(0x8c8c8c),
-                border: hex(0x969696),
-                divider: hex(0x9e9e9e),
-                text: hex(0x1f1f1f),
-                text_dim: hex(0x3c3c3c),
-                text_disabled: hex(0x7c7c7c),
-                icon: hex(0x2a2a2a),
-                hover: hex(0xc8c8c8),
-                tool_active: hex(0x969696),
-                row_selected: hex(0x9fb4d6),
-                pasteboard: hex(0xa0a0a0),
-                ruler: hex(0xc2c2c2),
-                ruler_tick: hex(0x4a4a4a),
-                button: hex(0xcacaca),
-                ..base
-            },
-            Brightness::Light => Tokens {
-                tab_strip: hex(0xdddddd),
-                text_strong: hex(0x000000),
-                button_border: hex(0x9a9a9a),
-                dark: false,
-                app_bar: hex(0xe4e4e4),
-                panel: hex(0xf0f0f0),
-                panel_darker: hex(0xe2e2e2),
-                input: hex(0xffffff),
-                input_border: hex(0xb4b4b4),
-                border: hex(0xcfcfcf),
-                divider: hex(0xd6d6d6),
-                text: hex(0x1f1f1f),
-                text_dim: hex(0x4b4b4b),
-                text_disabled: hex(0x9a9a9a),
-                icon: hex(0x303030),
-                hover: hex(0xdddddd),
-                tool_active: hex(0xcdcdcd),
-                row_selected: hex(0xc8daf7),
-                pasteboard: hex(0xdcdcdc),
-                ruler: hex(0xeaeaea),
-                ruler_tick: hex(0x5a5a5a),
-                button: hex(0xe0e0e0),
-                ..base
-            },
+            error: hex(0xf06470),
+            warning: hex(0xf0b440),
+        }
+    }
+
+    /// Light: warm paper chrome, ink text, a calm blue accent.
+    pub fn paper() -> Self {
+        Tokens {
+            dark: false,
+            app_bar: hex(0xf3f2ee),
+            panel: hex(0xfbfaf8),
+            panel_darker: hex(0xf3f2ee),
+            input: hex(0xffffff),
+            input_border: hex(0xdddbd5),
+            border: hex(0xe3e1db),
+            divider: hex(0xe8e6e1),
+            text: hex(0x1b2033),
+            text_dim: hex(0x646979),
+            text_disabled: hex(0xa6a9b4),
+            icon: hex(0x353a52),
+            hover: hex(0xeceffb),
+            tool_active: hex(0xdfe5fb),
+            accent: hex(0x3b5bdb),
+            accent_strong: hex(0x2b3fc4),
+            row_selected: hex(0xe2e7fb),
+            pasteboard: hex(0xebeae6),
+            ruler: hex(0xf3f2ee),
+            ruler_tick: hex(0x8a8e9c),
+            smart_guide: hex(0xe0389e),
+            guide: hex(0x0fa3c2),
+            measure_bg: Color32::from_rgba_unmultiplied(17, 22, 58, 230),
+            button: hex(0xffffff),
+            radius: 7,
+            text_strong: hex(0x11163a),
+            tab_strip: hex(0xf3f2ee),
+            button_border: hex(0xdcdad3),
+            selection: hex(0x3b5bdb),
+            anchor_selected: hex(0x3b5bdb),
+            flyout_active: hex(0x2b3fc4),
+            font_size: 13.0,
+            caption_close: hex(0xc42b1c),
+            caption_close_text: Color32::WHITE,
+            highlight: hex(0xff3030),
+            bleed: hex(0xf03030),
+            error: hex(0xc8323f),
+            warning: hex(0xb86e00),
         }
     }
 
     pub fn get(ctx: &egui::Context) -> Tokens {
-        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::NULL)).unwrap_or_else(|| Tokens::for_brightness(Brightness::Dark))
+        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::NULL)).unwrap_or_else(Tokens::ink)
     }
     pub fn cr(&self) -> CornerRadius {
         CornerRadius::same(self.radius)
     }
+}
+
+const fn hex(s: u32) -> Color32 {
+    Color32::from_rgb((s >> 16) as u8, (s >> 8) as u8, s as u8)
 }
 
 pub const FONT_UI: &str = "ui";
@@ -259,24 +274,27 @@ pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
-/// Apply tokens to egui's global style.
-pub fn apply(ctx: &egui::Context, b: Brightness) {
-    let t = Tokens::for_brightness(b);
+/// Apply the dark or light tokens to egui. Both of egui's themes get the same style and the
+/// theme is pinned to the resolved one, so egui never shows its stock style (it would when the
+/// system appearance flips under `ThemePreference::System`).
+pub fn apply(ctx: &egui::Context, dark: bool) {
+    let t = Tokens::for_dark(dark);
     ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, t));
+    ctx.set_theme(if dark { egui::Theme::Dark } else { egui::Theme::Light });
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.panel;
     v.window_fill = t.panel;
     v.extreme_bg_color = t.input;
     v.faint_bg_color = t.panel_darker;
     v.window_stroke = Stroke::new(1.0, t.border);
-    v.window_corner_radius = CornerRadius::same(6);
-    v.menu_corner_radius = CornerRadius::same(6);
-    v.selection.bg_fill = t.accent.gamma_multiply(0.55);
+    v.window_corner_radius = CornerRadius::same(10);
+    v.menu_corner_radius = CornerRadius::same(8);
+    v.selection.bg_fill = if t.dark { t.accent.gamma_multiply(0.45) } else { t.accent.gamma_multiply(0.25) };
     v.selection.stroke = Stroke::new(1.0, t.accent);
     v.hyperlink_color = t.accent;
     v.override_text_color = Some(t.text);
-    v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(if t.dark { 120 } else { 60 }) };
-    v.window_shadow = egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark { 140 } else { 70 }) };
+    v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(if t.dark { 120 } else { 28 }) };
+    v.window_shadow = egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark { 140 } else { 36 }) };
     let w = &mut v.widgets;
     for (wv, fill) in [
         (&mut w.noninteractive, t.panel),
@@ -291,11 +309,13 @@ pub fn apply(ctx: &egui::Context, b: Brightness) {
         wv.fg_stroke = Stroke::new(1.0, t.text);
     }
     w.noninteractive.bg_stroke = Stroke::new(1.0, t.divider);
-    w.inactive.bg_stroke = Stroke::NONE;
+    // A hairline keeps checkboxes and buttons visible where their fill is close to the panel.
+    w.inactive.bg_stroke = Stroke::new(1.0, t.button_border);
     w.hovered.bg_stroke = Stroke::new(1.0, t.input_border);
     w.active.bg_stroke = Stroke::new(1.0, t.accent);
-    ctx.set_visuals(v);
-    ctx.global_style_mut(|s| {
+    ctx.set_visuals_of(egui::Theme::Dark, v.clone());
+    ctx.set_visuals_of(egui::Theme::Light, v);
+    ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 5.0);
         s.spacing.button_padding = egui::vec2(6.0, 2.0);
         s.spacing.interact_size = egui::vec2(24.0, 24.0);
@@ -322,7 +342,92 @@ mod tests {
         for b in Brightness::ALL {
             assert_eq!(Brightness::parse(b.id()), Some(b));
             assert_eq!(Brightness::parse(b.label()), Some(b));
+            let json = serde_json::to_string(&b).unwrap();
+            assert_eq!(serde_json::from_str::<Brightness>(&json).unwrap(), b);
         }
-        assert!(!Tokens::for_brightness(Brightness::Light).dark);
+        assert!(!Tokens::for_dark(false).dark);
+        assert!(Tokens::for_dark(true).dark);
+    }
+
+    #[test]
+    fn older_brightness_levels_carry_over() {
+        assert_eq!(Brightness::from_saved("dark"), Brightness::Dark);
+        assert_eq!(Brightness::from_saved("mediumDark"), Brightness::Dark);
+        assert_eq!(Brightness::from_saved("Medium Dark"), Brightness::Dark);
+        assert_eq!(Brightness::from_saved("light"), Brightness::Light);
+        assert_eq!(Brightness::from_saved("mediumLight"), Brightness::Light);
+        assert_eq!(Brightness::from_saved("purple"), Brightness::System);
+        // The UI state file saved the enum's variant names.
+        assert_eq!(serde_json::from_str::<Brightness>("\"MediumDark\"").unwrap(), Brightness::Dark);
+        assert_eq!(serde_json::from_str::<Brightness>("\"MediumLight\"").unwrap(), Brightness::Light);
+        assert_eq!(serde_json::from_str::<Brightness>("42").unwrap(), Brightness::System);
+        assert_eq!(Brightness::default(), Brightness::System);
+    }
+
+    #[test]
+    fn system_follows_the_os_and_falls_back_to_dark() {
+        assert!(Brightness::System.is_dark(None));
+        assert!(Brightness::System.is_dark(Some(egui::Theme::Dark)));
+        assert!(!Brightness::System.is_dark(Some(egui::Theme::Light)));
+        assert!(Brightness::Dark.is_dark(Some(egui::Theme::Light)));
+        assert!(!Brightness::Light.is_dark(Some(egui::Theme::Dark)));
+    }
+
+    /// WCAG 2 contrast ratio of two opaque colours.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        fn lum(c: Color32) -> f32 {
+            let ch = |v: u8| {
+                let v = f32::from(v) / 255.0;
+                if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+        }
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn palettes_have_readable_text() {
+        for t in [Tokens::paper(), Tokens::ink()] {
+            for bg in [t.panel, t.panel_darker, t.app_bar, t.input] {
+                assert!(contrast(t.text, bg) >= 7.0, "text {:?} on {bg:?}: {}", t.text, contrast(t.text, bg));
+                assert!(contrast(t.text_dim, bg) >= 4.5, "dim text {:?} on {bg:?}: {}", t.text_dim, contrast(t.text_dim, bg));
+            }
+            // Selected rows and the active tool keep their labels readable.
+            for bg in [t.row_selected, t.tool_active, t.hover] {
+                assert!(contrast(t.text, bg) >= 7.0, "text on {bg:?}: {}", contrast(t.text, bg));
+            }
+            // White labels on the primary button.
+            assert!(contrast(Color32::WHITE, t.accent_strong) >= 4.5, "button label: {}", contrast(Color32::WHITE, t.accent_strong));
+        }
+    }
+
+    /// Prints the contrast ratios (`cargo test -p jonzier-ui-egui contrast_report -- --nocapture --ignored`).
+    #[test]
+    #[ignore]
+    fn contrast_report() {
+        for (name, t) in [("paper", Tokens::paper()), ("ink", Tokens::ink())] {
+            println!(
+                "{name}: text/panel {:.2}, dim/panel {:.2}, text/app_bar {:.2}, dim/app_bar {:.2}, white/accent_strong {:.2}",
+                contrast(t.text, t.panel),
+                contrast(t.text_dim, t.panel),
+                contrast(t.text, t.app_bar),
+                contrast(t.text_dim, t.app_bar),
+                contrast(Color32::WHITE, t.accent_strong)
+            );
+        }
+    }
+
+    #[test]
+    fn apply_styles_both_egui_themes() {
+        let ctx = egui::Context::default();
+        apply(&ctx, false);
+        assert_eq!(ctx.theme(), egui::Theme::Light);
+        assert_eq!(ctx.style_of(egui::Theme::Dark).visuals.panel_fill, Tokens::paper().panel);
+        assert_eq!(ctx.style_of(egui::Theme::Light).visuals.panel_fill, Tokens::paper().panel);
+        apply(&ctx, true);
+        assert_eq!(ctx.theme(), egui::Theme::Dark);
+        assert_eq!(ctx.style_of(egui::Theme::Light).visuals.panel_fill, Tokens::ink().panel);
+        assert_eq!(Tokens::get(&ctx).panel, Tokens::ink().panel);
     }
 }
