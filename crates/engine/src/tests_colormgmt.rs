@@ -3,13 +3,13 @@
 
 use std::sync::Mutex;
 
-use serde_json::{Value, json};
 use jonzier_color::cms::{self, Intent, Lab, delta_e2000};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{ColorMode, Document};
 use jonzier_geom::Affine;
 use jonzier_render::proof::{ProofSetup, ProofTarget};
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -318,8 +318,7 @@ fn has_cmyk_op(pdf: &str) -> bool {
 }
 
 fn pdf_text(doc: &Document) -> String {
-    let bytes =
-        jonzier_pdf::export(doc, &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() }).unwrap();
+    let bytes = jonzier_pdf::export(doc, &jonzier_pdf::PdfOptions { created: Some(0), ..jonzier_pdf::PdfOptions::uncompressed() }).unwrap();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 

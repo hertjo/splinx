@@ -1,10 +1,10 @@
 //! Window → Attributes (`attributes.set`, `attributes.info`, `path.setFillRule`, `path.reverse`)
 //! and the links SVG export writes for objects with a URL.
 
-use serde_json::{Value, json};
 use jonzier_doc::{ImageMap, NodeKind};
 use jonzier_geom::{Affine, FillRule};
 use jonzier_render::{RenderOptions, Renderer};
+use serde_json::{Value, json};
 
 use super::*;
 

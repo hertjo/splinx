@@ -2,9 +2,9 @@
 
 use std::io::Cursor;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
 use jonzier_geom::Affine;
+use serde_json::{Value, json};
 
 use super::super::*;
 use super::pdfimport::LoadOptions;

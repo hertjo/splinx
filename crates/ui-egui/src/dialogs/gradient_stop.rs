@@ -12,11 +12,11 @@
 //! and confirm.
 
 use egui::{Sense, vec2};
-use serde_json::{Value, json};
 use jonzier_color::gradient::move_stop;
 use jonzier_color::{Color, FreeformPoint, GradientKind, GradientStop, Paint};
 use jonzier_geom::Point;
 use jonzier_tools::params::color_json;
+use serde_json::{Value, json};
 
 use super::{DialogResult, DialogSpec};
 use crate::JonzierApp;

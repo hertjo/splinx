@@ -9,7 +9,7 @@ use jonzier_engine::cmd::fileio;
 use jonzier_engine::cmd::recovery::RecoveryStore;
 use jonzier_ui_egui::place::{DropTarget, PlaceArrival, PlaceInbox};
 use jonzier_ui_egui::print::{PrintJob, PrintService, Printer};
-use jonzier_ui_egui::{Services, JonzierApp};
+use jonzier_ui_egui::{JonzierApp, Services};
 use wasm_bindgen::JsCast as _;
 
 type Inbox = Arc<Mutex<Vec<(String, Vec<u8>)>>>;

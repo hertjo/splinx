@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
-use serde_json::{Value, json};
 use jonzier_color::cms;
 use jonzier_doc::Document;
 use jonzier_format::{PREVIEW_MAX, SaveOptions};
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use super::super::*;
 use super::{Format, FormatOption};

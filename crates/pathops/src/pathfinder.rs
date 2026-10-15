@@ -3,9 +3,9 @@
 
 use std::collections::HashMap;
 
+use jonzier_geom::{FillRule, PathData};
 use kurbo::{BezPath, ParamCurve, ParamCurveNearest, Point, Shape as _};
 use linesweeper::topology::ContourIdx;
-use jonzier_geom::{FillRule, PathData};
 
 use crate::boolean::{Arrangement, Multi, Seg, all_contours_to_path, contours_to_path, fill_bezpath, segs_to_subpath, unite_all};
 
@@ -371,8 +371,8 @@ fn mid_point(c: &[Seg]) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::prelude::*;
     use jonzier_geom::{Rect, SubPath, shapes};
+    use proptest::prelude::*;
 
     /// The faces one contour pass per mask finds: what [`regions_of`] must match exactly.
     fn regions_one_mask_at_a_time(arr: &Arrangement) -> Vec<Region> {

@@ -12,7 +12,6 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::appearance::{AppearanceItem, FillLayer, StrokeLayer};
 use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind, Selection};
@@ -22,6 +21,7 @@ use jonzier_tools::builder::{
     self as b, EDGE_NAME, FACE_NAME, LIVE_PAINT_NAME, SOURCES_NAME, edge_near, face_at, is_live_paint, sample_polyline, shapes_for, sorted_roots,
 };
 use jonzier_trace as tr;
+use serde_json::{Value, json};
 
 use super::edit::selected_roots;
 use super::paint::paint_from;

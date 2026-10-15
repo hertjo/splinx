@@ -4,8 +4,8 @@
 //! the shape being drawn); a click without a drag asks the UI for the size dialog (like
 //! Illustrator). ↑/↓ during a polygon/star drag change the side/point count.
 
-use serde_json::{Value, json};
 use jonzier_geom::{Point, Rect};
+use serde_json::{Value, json};
 
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 

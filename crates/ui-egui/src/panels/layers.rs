@@ -27,9 +27,9 @@
 use std::collections::HashSet;
 
 use egui::{Color32, Sense, Stroke, StrokeKind, Ui, vec2};
+use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use jonzier_doc::{Document, Node, NodeId, NodeKind};
 
 use crate::theme::Tokens;
 use crate::widgets::{Live, PanelDrag};
@@ -899,8 +899,8 @@ pub fn expand(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use super::*;
 

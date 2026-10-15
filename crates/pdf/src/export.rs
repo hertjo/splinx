@@ -4,6 +4,12 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use jonzier_color::{BlendMode, Color, GradientKind, Paint};
+use jonzier_doc::{AppearanceItem, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
+use jonzier_effects::stroke::{self, WrittenShape};
+use jonzier_geom::{Affine, BezPath, FillRule, Rect};
+use jonzier_text::TextLayout;
+use jonzier_text::embed::Embedding;
 use krilla::color::separation::{Color as SepColor, SeparationColorant, SeparationSpace};
 use krilla::color::{cmyk, luma, rgb};
 use krilla::configure::{Archival, ConfigurationBuilder, PdfVersion};
@@ -16,12 +22,6 @@ use krilla::paint::{Fill, LinearGradient, RadialGradient, SpreadMethod, Stop, St
 use krilla::surface::Surface;
 use krilla::text::{GlyphId, KrillaGlyph};
 use kurbo::{PathEl, Shape, Vec2};
-use jonzier_color::{BlendMode, Color, GradientKind, Paint};
-use jonzier_doc::{AppearanceItem, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, TextObject};
-use jonzier_effects::stroke::{self, WrittenShape};
-use jonzier_geom::{Affine, BezPath, FillRule, Rect};
-use jonzier_text::TextLayout;
-use jonzier_text::embed::Embedding;
 
 use crate::forms::Mark;
 use crate::lab_spot::{find, rfind};

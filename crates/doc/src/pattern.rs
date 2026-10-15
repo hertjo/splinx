@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::Paint;
 use jonzier_geom::{Affine, Point, Rect, Vec2};
+use serde::{Deserialize, Serialize};
 
 use crate::appearance::AppearanceItem;
 use crate::node::{Node, NodeId, NodeKind};

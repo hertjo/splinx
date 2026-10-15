@@ -4,9 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, ImageObject, LinkInfo, NodeKind};
 use jonzier_geom::Rect;
+use serde_json::{Value, json};
 
 use super::*;
 

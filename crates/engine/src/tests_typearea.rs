@@ -2,12 +2,12 @@
 //! and the text reflows at its size; Direct Selection reshapes the frame by a corner or an edge.
 //! Point type still scales.
 
-use serde_json::{Value, json};
 use jonzier_doc::{NodeKind, TextKind, TextObject};
 use jonzier_geom::{Affine, Point, Rect};
 use jonzier_text::TextLayout;
 use jonzier_tools::bbox::Handle;
 use jonzier_tools::{Mods, PointerEvent, PointerKind};
+use serde_json::{Value, json};
 
 use super::*;
 

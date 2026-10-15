@@ -13,7 +13,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Color32, Rect, Response, Sense, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
-use serde_json::{Value, json};
 use jonzier_color::{BlendMode, Paint};
 use jonzier_doc::style_libs::STYLE_LIBRARIES;
 use jonzier_doc::text::{CharStyle, TextObject};
@@ -21,6 +20,7 @@ use jonzier_doc::{Appearance, AppearanceItem, Document, GraphicStyle, Node, Node
 use jonzier_engine::cmd::stylelib;
 use jonzier_engine::cmd::swatchlib::LibraryInfo;
 use jonzier_geom::{Affine, Point, shapes};
+use serde_json::{Value, json};
 
 use super::library_panel::{self, LibraryKind, LibraryRef, Row};
 use super::{alt_held, pstate, selection_len, set_pstate};
@@ -174,15 +174,7 @@ fn render(app: &JonzierApp, paints: Paints, g: &GraphicStyle, preview: Preview, 
 }
 
 /// The thumbnail of style `g` (`look`: its [`look_hash`]) at `size` points.
-fn thumb(
-    app: &JonzierApp,
-    ctx: &egui::Context,
-    paints: Paints,
-    g: &GraphicStyle,
-    look: u64,
-    preview: Preview,
-    size: f32,
-) -> Option<TextureHandle> {
+fn thumb(app: &JonzierApp, ctx: &egui::Context, paints: Paints, g: &GraphicStyle, look: u64, preview: Preview, size: f32) -> Option<TextureHandle> {
     let px = (size * ctx.pixels_per_point()).round().max(8.0) as u32;
     // Override Character Color changes only how type takes a style.
     let key = (look, px, preview, preview == Preview::Text && app.session.prefs.override_char_color);
@@ -787,8 +779,7 @@ pub(crate) fn window_menu() -> Vec<Item> {
         "window.userGraphicStyleLibrary9",
         "window.userGraphicStyleLibrary10",
     ];
-    let open =
-        |b: &'static jonzier_doc::style_libs::BuiltinStyleLibrary| Item::Cmd(b.name, GraphicStyleLibraries::OPEN, json!({ "library": b.id }));
+    let open = |b: &'static jonzier_doc::style_libs::BuiltinStyleLibrary| Item::Cmd(b.name, GraphicStyleLibraries::OPEN, json!({ "library": b.id }));
     let mut items: Vec<Item> = STYLE_LIBRARIES.iter().map(open).collect();
     items.extend([
         Item::Sep,

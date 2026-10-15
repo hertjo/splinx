@@ -3,10 +3,10 @@
 //! for the overprinting fills and strokes).
 
 use hayro_syntax::object::{Array, Dict, Name, ObjectIdentifier};
-use serde_json::{Value, json};
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, CharStyle, Document, LayerColor, Node, NodeKind, TextObject};
 use jonzier_geom::{Point, Rect, shapes};
+use serde_json::{Value, json};
 
 use crate::*;
 

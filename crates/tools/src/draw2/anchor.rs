@@ -7,9 +7,9 @@
 //! the curve.
 //! Scissors: click a path to split it there.
 
-use serde_json::json;
 use jonzier_doc::NodeId;
 use jonzier_geom::Point;
+use serde_json::json;
 
 use super::{hit_anchor, hit_segment, insert_anchor, remove_anchor};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};

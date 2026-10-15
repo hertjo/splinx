@@ -1,7 +1,7 @@
 //! Window → Type → Tabs: tab stops of the selected text objects' paragraphs.
 
-use serde_json::{Value, json};
 use jonzier_doc::{NodeKind, TabAlign, TabStop};
+use serde_json::{Value, json};
 
 use super::typecmd::{refresh_bounds, text_targets};
 use super::*;

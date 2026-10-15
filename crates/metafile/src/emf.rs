@@ -7,9 +7,9 @@
 //! DC; images are StretchDIBits (opaque) or AlphaBlend (with transparency) under a world transform
 //! that places their pixels.
 
-use kurbo::PathEl;
 use jonzier_doc::{LineCap, LineJoin};
 use jonzier_geom::{Affine, BezPath, FillRule, Point, Rect};
+use kurbo::PathEl;
 
 use crate::bytes::Out;
 use crate::dib::{self, Rgba};

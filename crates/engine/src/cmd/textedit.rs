@@ -1,11 +1,11 @@
 //! Rich text editing commands: range edits and range styling (what the Type tool and the
 //! Character panel use while editing), creating area / on-path type from a path, and Fit Headline.
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::{Appearance, CharStyle, Node, NodeId, NodeKind, TextKind, TextObject, TextRun};
 use jonzier_geom::Affine;
 use jonzier_text::edit;
+use serde_json::{Value, json};
 
 use super::stroke::StrokeChange;
 use super::typecmd::refresh_bounds;

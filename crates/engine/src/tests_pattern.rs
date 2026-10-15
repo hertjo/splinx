@@ -1,10 +1,10 @@
 //! Pattern swatches, pattern editing mode and Repeat, driven through `Session::execute`.
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::pattern::{PATTERN_EDIT_LAYER, RepeatKind, TileType};
 use jonzier_doc::{Node, NodeKind};
 use jonzier_geom::{Point, Rect};
+use serde_json::{Value, json};
 
 use super::*;
 

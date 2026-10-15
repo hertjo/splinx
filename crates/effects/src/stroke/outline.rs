@@ -7,10 +7,10 @@
 //! - [`outline_region`]: the area a stroke paints as one clean path (Outline Stroke and the live
 //!   Outline Stroke effect).
 
-use kurbo::{BezPath, Rect, Shape};
 use jonzier_doc::{LineCap, LineJoin, StrokeAlign, StrokeLayer};
 use jonzier_geom::{FillRule, PathData};
 use jonzier_pathops::BoolOp;
+use kurbo::{BezPath, Rect, Shape};
 
 use super::{StrokePieces, aligned_width, is_closed, line_outline, stroke_pieces};
 

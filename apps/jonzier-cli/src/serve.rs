@@ -11,9 +11,9 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use serde_json::json;
 use jonzier_mcp::Headless;
 use jonzier_mcp::control_lines::{reply, serve_lines};
+use serde_json::json;
 
 /// Sessions served at once over `--port` unless `--max-connections` says otherwise.
 pub const MAX_CONNECTIONS: usize = 64;

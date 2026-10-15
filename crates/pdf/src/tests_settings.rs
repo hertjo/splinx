@@ -1,9 +1,9 @@
 //! Save PDF settings: JSON shape, checks and the warnings for options not applied yet.
 
-use serde_json::json;
 use jonzier_color::{Color, Paint};
 use jonzier_doc::{Appearance, Document, Node};
 use jonzier_geom::{Rect, shapes};
+use serde_json::json;
 
 use crate::*;
 

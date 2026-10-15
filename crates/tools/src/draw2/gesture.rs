@@ -6,9 +6,9 @@
 //! near an end of a selected open path continues it. The other tools collect the drag polyline
 //! (shown as an overlay) and run one command on release.
 
-use serde_json::{Value, json};
 use jonzier_doc::NodeId;
 use jonzier_geom::Point;
+use serde_json::{Value, json};
 
 use super::{FEEDBACK, points_json, polyline};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};

@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use egui::{Sense, Ui, vec2};
-use serde_json::{Value, json};
 use jonzier_doc::{Appearance, Document, Node, color::Color, color::Paint};
+use serde_json::{Value, json};
 
 use super::{first_selected, pstate, set_pstate};
 use crate::JonzierApp;

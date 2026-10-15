@@ -6,12 +6,12 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use muda::accelerator::Accelerator;
-use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use serde_json::Value;
 use jonzier_ui_egui::JonzierApp;
 use jonzier_ui_egui::i18n::{self, Lang, t};
 use jonzier_ui_egui::menus::{self, Item};
+use muda::accelerator::Accelerator;
+use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use serde_json::Value;
 
 enum Handle {
     Plain(MenuItem),
@@ -135,13 +135,7 @@ impl NativeMenu {
     }
 }
 
-fn build(
-    app: &JonzierApp,
-    parent: &Submenu,
-    entries: &[Item],
-    items: &mut HashMap<String, (String, Value, Handle, String)>,
-    counter: &mut usize,
-) {
+fn build(app: &JonzierApp, parent: &Submenu, entries: &[Item], items: &mut HashMap<String, (String, Value, Handle, String)>, counter: &mut usize) {
     for e in entries {
         match e {
             Item::Sep => {

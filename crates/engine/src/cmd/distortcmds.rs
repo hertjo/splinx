@@ -6,12 +6,12 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_doc::{Document, Node, NodeId, NodeKind, PuppetPin, WidthProfile};
 use jonzier_geom::{Affine, Homography, PathData, Point, Rect};
 use jonzier_tools::distort::liquify::{Dabber, LiquifyParams, PathStroke, Sample, reach_bounds};
 use jonzier_tools::distort::perspective::{self as persp, PerspectiveGrid, Plane};
 use jonzier_tools::distort::{PinSet, arap, collect_points, mesh_for, project_node, stroke_owner, warp_from_rest, warp_node_with};
+use serde_json::{Value, json};
 
 use super::edit::{duplicate_in, selected_roots};
 use super::*;
@@ -902,9 +902,8 @@ fn persp_move(s: &mut Session, p: &Value) -> Result<Value> {
     let (perp, copy) = (bool_or(p, "perpendicular", false), bool_or(p, "copy", false));
     // Snap to Grid: a correction for the objects on the first one's plane and depth.
     let fix = if perp { None } else { super::perspgrid::snap_fix(&s.doc()?.doc, &ids, p, (from, to)) };
-    let snapped = move |pl: Plane, depth: f64, dv: jonzier_geom::Vec2| {
-        dv + fix.filter(|f| f.0 == pl && f.1 == depth).map_or(jonzier_geom::Vec2::ZERO, |f| f.2)
-    };
+    let snapped =
+        move |pl: Plane, depth: f64, dv: jonzier_geom::Vec2| dv + fix.filter(|f| f.0 == pl && f.1 == depth).map_or(jonzier_geom::Vec2::ZERO, |f| f.2);
     // In-plane: the plane-space offset under the pointer; perpendicular: the depth it reaches.
     let step = |g: &PerspectiveGrid, pl: Plane, depth: f64| -> Result<(Homography, f64)> {
         if perp {

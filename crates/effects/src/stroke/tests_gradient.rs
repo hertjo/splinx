@@ -1,7 +1,7 @@
-use kurbo::{BezPath, Point, Shape, Vec2};
 use jonzier_color::{Color, Gradient, GradientPaint, GradientStop, Paint};
 use jonzier_doc::{ArrowAlign, Arrowhead, Dash, LineCap, LineJoin, StrokeAlign, StrokeGradientMode, StrokeLayer, WidthProfile};
 use jonzier_geom::FillRule;
+use kurbo::{BezPath, Point, Shape, Vec2};
 
 use super::*;
 

@@ -1,9 +1,9 @@
 //! The font menu's samples, ↑/↓ highlight with live preview, and applying or undoing the preview.
 
-use serde_json::json;
 use jonzier_doc::NodeKind;
 use jonzier_engine::Session;
 use jonzier_text::FontDb;
+use serde_json::json;
 
 use crate::JonzierApp;
 use crate::font_menu::{FontPick, MenuLook, font_menu};

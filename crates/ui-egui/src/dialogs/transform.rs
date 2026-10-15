@@ -91,8 +91,8 @@ fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use jonzier_engine::Session;
+    use serde_json::json;
 
     use crate::JonzierApp;
 

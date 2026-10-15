@@ -4,8 +4,8 @@
 //! then a click sets the end point of the rings. Reshape: drag a point of a selected path; the
 //! engine's `path.reshape` adds an anchor there if needed and moves the neighbourhood smoothly.
 
-use serde_json::{Value, json};
 use jonzier_geom::{Point, Vec2};
+use serde_json::{Value, json};
 
 use crate::distort::{BLUE, ellipse_path};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};

@@ -4,12 +4,12 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kurbo::{PathEl, Shape};
 use jonzier_color::swatch::REGISTRATION;
 use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
 use jonzier_doc::clipnest::{Clip, Drawn};
 use jonzier_doc::{Appearance, AppearanceItem, Dash, Document, FillLayer, LineCap, LineJoin, Node, NodeId, NodeKind, StrokeLayer};
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2};
+use kurbo::{PathEl, Shape};
 
 use super::interp::{Interp, MAX_GSAVE, matrix_obj};
 use super::obj::{DictRef, Key, Obj, Op, PsError, Res, ps_err};

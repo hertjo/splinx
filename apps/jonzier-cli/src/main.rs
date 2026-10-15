@@ -38,8 +38,8 @@ macro_rules! out {
 mod perf;
 mod serve;
 
-use serde_json::{Value, json};
 use jonzier_mcp::{Backend, DEFAULT_ADDR, Headless, Remote, Server};
+use serde_json::{Value, json};
 
 /// stdout went away. A reader that stopped early (a closed pipe) ends the program quietly, as
 /// ripgrep does; any other write error is reported.

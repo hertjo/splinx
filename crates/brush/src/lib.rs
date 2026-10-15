@@ -18,10 +18,10 @@ mod warp;
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::Paint;
 use jonzier_doc::{Appearance, AppearanceItem, Document, FillLayer, Node, NodeId, NodeKind, StrokeLayer};
 use jonzier_geom::{BezPath, Rect};
+use serde::{Deserialize, Serialize};
 
 pub use colorize::{colorize, instance_art, stain, tint_node};
 pub use defaults::defaults;

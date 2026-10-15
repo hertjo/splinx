@@ -2016,6 +2016,428 @@ dependencies = [
 ]
 
 [[package]]
+name = "jonzier"
+version = "0.4.0"
+dependencies = [
+ "arboard",
+ "clipboard-win",
+ "eframe",
+ "egui",
+ "image",
+ "jonzier-engine",
+ "jonzier-mcp",
+ "jonzier-ui-egui",
+ "log",
+ "muda",
+ "objc2 0.6.4",
+ "objc2-app-kit 0.3.2",
+ "rfd",
+ "serde_json",
+ "webbrowser",
+ "winit",
+ "winresource",
+]
+
+[[package]]
+name = "jonzier-brush"
+version = "0.4.0"
+dependencies = [
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-geom",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-cad"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-pathops",
+ "jonzier-text",
+ "kurbo 0.13.1",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-cli"
+version = "0.4.0"
+dependencies = [
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-engine",
+ "jonzier-format",
+ "jonzier-geom",
+ "jonzier-mcp",
+ "jonzier-render",
+ "jonzier-svg",
+ "jonzier-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-color"
+version = "0.4.0"
+dependencies = [
+ "kurbo 0.13.1",
+ "moxcms",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-doc"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-color",
+ "jonzier-geom",
+ "kurbo 0.13.1",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-effects"
+version = "0.4.0"
+dependencies = [
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-geom",
+ "jonzier-pathops",
+ "jonzier-plugins",
+ "jonzier-text",
+ "kurbo 0.13.1",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-engine"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "jonzier-brush",
+ "jonzier-cad",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-eps",
+ "jonzier-format",
+ "jonzier-geom",
+ "jonzier-metafile",
+ "jonzier-pathops",
+ "jonzier-pdf",
+ "jonzier-plugins",
+ "jonzier-render",
+ "jonzier-svg",
+ "jonzier-testkit",
+ "jonzier-text",
+ "jonzier-tools",
+ "jonzier-trace",
+ "kurbo 0.13.1",
+ "log",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wat",
+]
+
+[[package]]
+name = "jonzier-eps"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-render",
+ "jonzier-testkit",
+ "jonzier-text",
+ "kurbo 0.13.1",
+]
+
+[[package]]
+name = "jonzier-format"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "jonzier-doc",
+ "jonzier-geom",
+ "jonzier-testkit",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-geom"
+version = "0.4.0"
+dependencies = [
+ "jonzier-testkit",
+ "kurbo 0.13.1",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-mcp"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-doc",
+ "jonzier-engine",
+ "jonzier-format",
+ "jonzier-geom",
+ "jonzier-render",
+ "jonzier-svg",
+ "jonzier-testkit",
+ "jonzier-tools",
+ "log",
+ "proptest",
+ "serde_json",
+ "socket2",
+]
+
+[[package]]
+name = "jonzier-metafile"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-text",
+ "kurbo 0.13.1",
+]
+
+[[package]]
+name = "jonzier-pathops"
+version = "0.4.0"
+dependencies = [
+ "jonzier-geom",
+ "jonzier-testkit",
+ "kurbo 0.13.1",
+ "linesweeper",
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-pdf"
+version = "0.4.0"
+dependencies = [
+ "aes",
+ "flate2",
+ "hayro-interpret",
+ "hayro-syntax",
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-testkit",
+ "jonzier-text",
+ "krilla",
+ "kurbo 0.13.1",
+ "log",
+ "md-5",
+ "serde",
+ "serde_json",
+ "sha2",
+ "skrifa 0.47.0",
+ "smallvec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-plugins"
+version = "0.4.0"
+dependencies = [
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-geom",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wasmi",
+ "wat",
+]
+
+[[package]]
+name = "jonzier-render"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "gif",
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-testkit",
+ "jonzier-text",
+ "jpeg-encoder",
+ "log",
+ "proptest",
+ "psd",
+ "serde_json",
+ "tiff",
+ "vello_common 0.2.0",
+ "vello_cpu 0.2.0",
+ "weezl",
+]
+
+[[package]]
+name = "jonzier-svg"
+version = "0.4.0"
+dependencies = [
+ "flate2",
+ "image",
+ "jonzier-brush",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-geom",
+ "jonzier-testkit",
+ "jonzier-text",
+ "kurbo 0.13.1",
+ "proptest",
+ "resvg",
+ "serde",
+ "serde_json",
+ "skrifa 0.47.0",
+ "svgtypes 0.16.1",
+ "thiserror 2.0.21",
+ "usvg 0.48.1",
+]
+
+[[package]]
+name = "jonzier-testkit"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-engine",
+ "jonzier-format",
+ "jonzier-geom",
+ "jonzier-render",
+ "jonzier-svg",
+ "kurbo 0.13.1",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-text"
+version = "0.4.0"
+dependencies = [
+ "harfrust 0.13.3",
+ "jonzier-doc",
+ "jonzier-geom",
+ "kurbo 0.13.1",
+ "log",
+ "skrifa 0.47.0",
+ "subsetter",
+ "write-fonts",
+]
+
+[[package]]
+name = "jonzier-tools"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-geom",
+ "jonzier-pathops",
+ "jonzier-text",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "jonzier-trace"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "jonzier-geom",
+ "jonzier-pathops",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "jonzier-ui-egui"
+version = "0.4.0"
+dependencies = [
+ "egui",
+ "egui_extras",
+ "image",
+ "jonzier-cad",
+ "jonzier-color",
+ "jonzier-doc",
+ "jonzier-effects",
+ "jonzier-engine",
+ "jonzier-eps",
+ "jonzier-format",
+ "jonzier-geom",
+ "jonzier-pdf",
+ "jonzier-plugins",
+ "jonzier-render",
+ "jonzier-svg",
+ "jonzier-testkit",
+ "jonzier-text",
+ "jonzier-tools",
+ "log",
+ "serde",
+ "serde_json",
+ "wat",
+]
+
+[[package]]
+name = "jonzier-web"
+version = "0.4.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "jonzier-engine",
+ "jonzier-format",
+ "jonzier-ui-egui",
+ "js-sys",
+ "log",
+ "rfd",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "jpeg-encoder"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4244,428 +4666,6 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "jonzier"
-version = "0.4.0"
-dependencies = [
- "arboard",
- "clipboard-win",
- "eframe",
- "egui",
- "image",
- "log",
- "muda",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "rfd",
- "serde_json",
- "jonzier-engine",
- "jonzier-mcp",
- "jonzier-ui-egui",
- "webbrowser",
- "winit",
- "winresource",
-]
-
-[[package]]
-name = "jonzier-brush"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "serde",
- "serde_json",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
-]
-
-[[package]]
-name = "jonzier-cad"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "serde_json",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-cli"
-version = "0.4.0"
-dependencies = [
- "serde_json",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-mcp",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
-]
-
-[[package]]
-name = "jonzier-color"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "moxcms",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "jonzier-doc"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-color",
- "jonzier-geom",
-]
-
-[[package]]
-name = "jonzier-effects"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "serde_json",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-plugins",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-engine"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "kurbo 0.13.1",
- "log",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-brush",
- "jonzier-cad",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-eps",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-metafile",
- "jonzier-pathops",
- "jonzier-pdf",
- "jonzier-plugins",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-text",
- "jonzier-tools",
- "jonzier-trace",
- "wat",
-]
-
-[[package]]
-name = "jonzier-eps"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "kurbo 0.13.1",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-testkit",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-format"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-testkit",
-]
-
-[[package]]
-name = "jonzier-geom"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-testkit",
-]
-
-[[package]]
-name = "jonzier-mcp"
-version = "0.4.0"
-dependencies = [
- "image",
- "log",
- "proptest",
- "serde_json",
- "socket2",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-tools",
-]
-
-[[package]]
-name = "jonzier-metafile"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-pathops"
-version = "0.4.0"
-dependencies = [
- "kurbo 0.13.1",
- "linesweeper",
- "proptest",
- "thiserror 2.0.21",
- "jonzier-geom",
- "jonzier-testkit",
-]
-
-[[package]]
-name = "jonzier-pdf"
-version = "0.4.0"
-dependencies = [
- "aes",
- "flate2",
- "hayro-interpret",
- "hayro-syntax",
- "image",
- "krilla",
- "kurbo 0.13.1",
- "log",
- "md-5",
- "serde",
- "serde_json",
- "sha2",
- "skrifa 0.47.0",
- "smallvec",
- "thiserror 2.0.21",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-plugins"
-version = "0.4.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "wasmi",
- "wat",
-]
-
-[[package]]
-name = "jonzier-render"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "gif",
- "image",
- "jpeg-encoder",
- "log",
- "proptest",
- "psd",
- "serde_json",
- "tiff",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
- "vello_common 0.2.0",
- "vello_cpu 0.2.0",
- "weezl",
-]
-
-[[package]]
-name = "jonzier-svg"
-version = "0.4.0"
-dependencies = [
- "flate2",
- "image",
- "kurbo 0.13.1",
- "proptest",
- "resvg",
- "serde",
- "serde_json",
- "skrifa 0.47.0",
- "svgtypes 0.16.1",
- "thiserror 2.0.21",
- "usvg 0.48.1",
- "jonzier-brush",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-geom",
- "jonzier-testkit",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-testkit"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "proptest",
- "serde_json",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-render",
- "jonzier-svg",
-]
-
-[[package]]
-name = "jonzier-text"
-version = "0.4.0"
-dependencies = [
- "harfrust 0.13.3",
- "kurbo 0.13.1",
- "log",
- "skrifa 0.47.0",
- "subsetter",
- "jonzier-doc",
- "jonzier-geom",
- "write-fonts",
-]
-
-[[package]]
-name = "jonzier-tools"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-geom",
- "jonzier-pathops",
- "jonzier-text",
-]
-
-[[package]]
-name = "jonzier-trace"
-version = "0.4.0"
-dependencies = [
- "image",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "jonzier-geom",
- "jonzier-pathops",
-]
-
-[[package]]
-name = "jonzier-ui-egui"
-version = "0.4.0"
-dependencies = [
- "egui",
- "egui_extras",
- "image",
- "log",
- "serde",
- "serde_json",
- "jonzier-cad",
- "jonzier-color",
- "jonzier-doc",
- "jonzier-effects",
- "jonzier-engine",
- "jonzier-eps",
- "jonzier-format",
- "jonzier-geom",
- "jonzier-pdf",
- "jonzier-plugins",
- "jonzier-render",
- "jonzier-svg",
- "jonzier-testkit",
- "jonzier-text",
- "jonzier-tools",
- "wat",
-]
-
-[[package]]
-name = "jonzier-web"
-version = "0.4.0"
-dependencies = [
- "eframe",
- "egui",
- "js-sys",
- "log",
- "rfd",
- "jonzier-engine",
- "jonzier-format",
- "jonzier-ui-egui",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]

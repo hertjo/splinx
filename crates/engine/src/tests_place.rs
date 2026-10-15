@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
 use jonzier_color::Paint;
 use jonzier_doc::{AppearanceItem, Node, NodeKind};
 use jonzier_geom::Rect;
 use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -143,8 +143,8 @@ fn replace_keeps_the_transform_and_the_stacking_place() {
 #[test]
 fn replace_needs_exactly_one_selected_object() {
     let mut s = session();
-    let r = s
-        .execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": jonzier_format::base64_encode(&png(2, 2, [0; 4], None))}));
+    let r =
+        s.execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": jonzier_format::base64_encode(&png(2, 2, [0; 4], None))}));
     assert!(r.unwrap_err().to_string().contains("select the one object"));
 }
 

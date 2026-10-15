@@ -6,11 +6,11 @@
 
 use std::collections::HashSet;
 
-use serde::{Deserialize, Serialize};
 use jonzier_color::{BlendMode, Color, GradientKind, GradientPaint, Paint};
 use jonzier_doc::{AppearanceItem, CharStyle, Document, Justify, LineCap, LiveShape, Node, NodeId, NodeKind, StrokeAlign, StrokeLayer, TextKind};
 use jonzier_effects::RasterFx;
 use jonzier_geom::{Affine, PathData, Point, Rect};
+use serde::{Deserialize, Serialize};
 
 use crate::export::sanitize_id;
 use crate::fmt_num;

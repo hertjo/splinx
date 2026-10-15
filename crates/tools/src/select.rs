@@ -5,10 +5,10 @@
 //! along the objects' axes. A handle drag resizes area type's frame (the type area) instead of
 //! scaling its type: the text reflows at its size.
 
-use serde_json::{Value, json};
 use jonzier_doc::hit::{hit_test, marquee};
 use jonzier_doc::{NodeId, OrientedBox};
 use jonzier_geom::{Affine, Point, Rect};
+use serde_json::{Value, json};
 
 use crate::bbox::{Handle, hit_handle, in_rotate_zone, move_delta, rotate_for_drag, scale_for_drag};
 use crate::corners::{CornerDrag, over_widget};

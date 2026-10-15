@@ -1,7 +1,7 @@
 //! Offset Path and Outline Stroke.
 
-use kurbo::{BezPath, PathEl, Stroke, StrokeOpts};
 use jonzier_geom::{FillRule, PathData, SubPath};
+use kurbo::{BezPath, PathEl, Stroke, StrokeOpts};
 
 pub use kurbo::{Cap, Join};
 

@@ -1,10 +1,10 @@
 //! Clipboard flavours (M4.57): PNG, PDF and plain text out; bitmaps, plain text and PDF in; the
 //! Clipboard Handling preferences.
 
-use serde_json::{Value, json};
 use jonzier_doc::{NodeKind, TextObject};
 use jonzier_geom::Point;
 use jonzier_tools::{Mods, PointerEvent, PointerKind, ToolKey};
+use serde_json::{Value, json};
 
 use super::*;
 use crate::cmd::clipboard::{PDF, PNG, SVG, TEXT};

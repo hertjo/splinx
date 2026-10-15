@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use kurbo::PathEl;
 use jonzier_color::Paint;
 use jonzier_doc::{AppearanceItem, Dash, Document, ImageObject, Node, NodeKind, StrokeLayer, TextKind, TextObject, Unit};
 use jonzier_effects::stroke;
 use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect};
+use kurbo::PathEl;
 
 use crate::aci::nearest_aci;
 use crate::writer::{Codes, Drawing, EntityStyle, Handle, ImageDef, Layer, LineType, fixed};

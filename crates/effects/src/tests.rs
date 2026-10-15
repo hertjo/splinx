@@ -1,6 +1,6 @@
-use serde_json::{Value, json};
 use jonzier_doc::Effect;
 use jonzier_geom::{PathData, Point, Rect, Shape, SubPath, shapes};
+use serde_json::{Value, json};
 
 use super::*;
 
