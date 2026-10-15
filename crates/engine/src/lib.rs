@@ -14,7 +14,7 @@ pub mod units;
 
 use std::sync::Arc;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use jonzier_color::{Color, GradientPaint, Paint};
 use jonzier_doc::{Document, NodeId, NodeKind, Selection};
 use jonzier_geom::Affine;
@@ -55,6 +55,35 @@ impl From<jonzier_doc::DocError> for EngineError {
 }
 
 pub type Result<T> = std::result::Result<T, EngineError>;
+
+/// Create commands that take an `appearance` param ([`Session::execute`]).
+pub const STYLED_ON_CREATE: &[&str] = &[
+    "shape.rectangle",
+    "shape.ellipse",
+    "shape.polygon",
+    "shape.star",
+    "shape.line",
+    "shape.spiral",
+    "shape.arc",
+    "shape.rectangularGrid",
+    "shape.polarGrid",
+    "path.create",
+    "text.create",
+];
+
+/// `appearance` is an object with known keys only (checked before the object is created).
+fn check_style(style: &Value) -> Result<()> {
+    let bad = |msg: String| EngineError::BadParams { cmd: "appearance".into(), msg };
+    let Some(st) = style.as_object() else { return Err(bad("`appearance` must be an object".into())) };
+    if let Some(k) = st.keys().find(|k| !STYLE_KEYS.contains(&k.as_str())) {
+        return Err(bad(format!("unknown appearance key `{k}` (known: {})", STYLE_KEYS.join(", "))));
+    }
+    Ok(())
+}
+
+/// The keys a create command's `appearance` takes.
+pub const STYLE_KEYS: &[&str] =
+    &["fill", "stroke", "width", "cap", "join", "dash", "dashOffset", "miterLimit", "align", "startArrow", "endArrow", "profile", "opacity", "blend"];
 
 /// One undo step.
 #[derive(Clone, Debug)]
@@ -928,9 +957,21 @@ impl Session {
             self.note_depth = 1;
             self.batch_stash = None;
         }
+        let style = params.get("appearance").filter(|v| !v.is_null() && STYLED_ON_CREATE.contains(&id));
+        if let Some(style) = style {
+            check_style(style)?;
+        }
+        let undo_before = style.and_then(|_| self.active().map(|d| d.history.undo.len()));
         let r = if self.depth == 0 { self.run_guarded(id, |s| (spec.run)(s, params)) } else { self.run_nested(|s| (spec.run)(s, params)) };
         let r = r?;
-        if self.depth == 0 {
+        if let Some(style) = style {
+            // A styled object is the script's explicit choice: it doesn't become the paint
+            // defaults or the look of the next object drawn.
+            let paint = self.paint.clone();
+            let styled = self.style_new_object(&r, style, undo_before);
+            self.paint = paint;
+            styled?;
+        } else if self.depth == 0 {
             self.inherit_new_art();
         }
         if spec.journal && self.depth == 0 && self.active().is_none_or(|d| d.interaction.is_none()) {
@@ -941,6 +982,96 @@ impl Session {
             self.after_command();
         }
         Ok(r)
+    }
+
+    /// Give the object a create command just made the look in its `appearance` param, as one undo step
+    /// with its creation: `fill` / `stroke` (a colour, `"none"`/`null`, or a `paint.setFill` object)
+    /// run `paint.setFill` / `paint.setStroke`, the stroke options run `stroke.set` and `opacity` /
+    /// `blend` run `transparency.set`, each on the new object only (the paint defaults stay as they
+    /// are). Scripts draw a styled shape in one call instead of selecting it and setting four
+    /// panels. A style that fails takes the new object back out and returns the error.
+    fn style_new_object(&mut self, created: &Value, style: &Value, undo_before: Option<usize>) -> Result<()> {
+        check_style(style)?;
+        let Some(st) = style.as_object() else { return Ok(()) };
+        let Some(id) = created.get("id").and_then(Value::as_u64) else { return Ok(()) };
+        let paint = |v: &Value| -> Value {
+            let mut p = match v {
+                Value::Null => json!({"none": true}),
+                Value::String(c) if c == "none" => json!({"none": true}),
+                Value::String(c) => json!({"color": c}),
+                Value::Object(_) => v.clone(),
+                other => json!({"color": other}),
+            };
+            p["ids"] = json!([id]);
+            p
+        };
+        let mut steps: Vec<(&str, Value)> = vec![];
+        if let Some(v) = st.get("fill") {
+            steps.push(("paint.setFill", paint(v)));
+        }
+        if let Some(v) = st.get("stroke") {
+            steps.push(("paint.setStroke", paint(v)));
+        }
+        let pick = |pairs: &[(&str, &str)]| -> Option<Value> {
+            let mut m = serde_json::Map::new();
+            for (from, to) in pairs {
+                if let Some(v) = st.get(*from) {
+                    m.insert((*to).to_string(), v.clone());
+                }
+            }
+            (!m.is_empty()).then(|| {
+                m.insert("ids".into(), json!([id]));
+                Value::Object(m)
+            })
+        };
+        if let Some(p) = pick(&[
+            ("width", "weight"),
+            ("cap", "cap"),
+            ("join", "join"),
+            ("dash", "dash"),
+            ("dashOffset", "dashOffset"),
+            ("miterLimit", "miterLimit"),
+            ("align", "align"),
+            ("startArrow", "startArrow"),
+            ("endArrow", "endArrow"),
+            ("profile", "profile"),
+        ]) {
+            steps.push(("stroke.set", p));
+        }
+        if let Some(p) = pick(&[("opacity", "opacity"), ("blend", "blend")]) {
+            steps.push(("transparency.set", p));
+        }
+        if steps.is_empty() {
+            return Ok(());
+        }
+        // The creation's undo entry already holds the document as it was before the object: drop
+        // the entries the style steps add, so one undo removes the styled object.
+        let mark = self.active().map_or(0, |d| d.history.undo.len());
+        let created_entry = undo_before.is_some_and(|b| mark > b);
+        let limit = self.doc_mut()?.history.limit;
+        self.doc_mut()?.history.limit = usize::MAX;
+        let mut failure = None;
+        for (cmd, p) in steps {
+            if let Err(e) = self.run_nested(|s| s.execute(cmd, &p)) {
+                failure = Some(e);
+                break;
+            }
+        }
+        let st = self.doc_mut()?;
+        st.history.undo.truncate(mark);
+        st.history.limit = limit;
+        while st.history.undo.len() > limit {
+            st.history.undo.remove(0);
+        }
+        if let Some(e) = failure {
+            if created_entry && let Some(entry) = st.history.undo.pop() {
+                st.doc = entry.doc;
+                st.selection = entry.selection;
+                st.revision += 1;
+            }
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Record `key: value` in the running top-level command's journal entry (or its interaction's
@@ -1230,6 +1361,8 @@ mod tests_colormgmt;
 mod tests_colorthemes;
 #[cfg(test)]
 mod tests_containers;
+#[cfg(test)]
+mod tests_createappearance;
 #[cfg(test)]
 mod tests_css;
 #[cfg(test)]
