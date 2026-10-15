@@ -1,118 +1,185 @@
-"""Jonziér app icon: a J made of walk-on-spheres steps, glowing in its own heat field.
+"""Jonziér app icon: a J that is drawn as a wireframe at the top and rendered as a shaded surface by the hook.
 
-* The J's centreline is one stem plus two cubic Béziers. Spheres are placed along it the way a walk on
-  spheres moves: each centre lies on the previous sphere's boundary (arc-length step = radius).
-* The heat field is u = exp(-d / L), d = distance to the J and its accent (the heat source);
-  its isotherms are drawn as filled vector bands, like Jonziér's own figures.
-Usage: python3 jonzier_icon.py out.svg [variant]
+The J is a tube of constant radius around a centreline (a straight stem and a half-circle hook). Its surface is
+tessellated into small patches shaded as a cylinder lit from the upper left; the patches fade in along the letter
+while the wireframe (longitudinal lines and rings) fades out, so the letter reads as a construction grid turning
+into a finished figure. A faint drafting grid on the tile fades the same way. The accent is a cubic Bézier curve
+drawn the way an editor shows it: anchors as squares, handles as thin lines, control points as dots.
+
+    python3 jonzier_icon.py jonzier.svg              the full icon (512 viewBox)
+    python3 jonzier_icon.py jonzier-small.svg small  the simplified icon for 16-48 px
 """
-
-import math
 import sys
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
-TILE_R = 112
-BASE = "#1A1240"
-BANDS = ["#2A1A63", "#43228A", "#6A2A9E", "#9A3596", "#C9497F"]
-STEM = [(300.0, 118.0), (300.0, 300.0)]
-HOOK = [(300.0, 300.0), (300.0, 398.0), (246.0, 432.0), (194.0, 432.0)]
-TAIL = [(194.0, 432.0), (146.0, 432.0), (118.0, 404.0), (112.0, 368.0)]
-ACCENT = [(300.0, 80.0), (350.0, 30.0)]
-# optical centring of the mark in the tile
-SHIFT = (-2.0, 10.0)
+TILE, RX = 512, 112
+INK = "#11163A"          # the tile
+GRID = "#FFFFFF"         # drafting grid (very faint)
+WIRE = "#A9B4F5"         # the wireframe on the tile
+MINT = "#2FBF8F"         # control points
+SHADES = [(0.0, (22, 30, 92)), (0.35, (43, 63, 196)), (0.7, (110, 132, 240)), (0.9, (196, 205, 252)),
+          (1.0, (255, 255, 255))]
+R = 39.0                 # tube radius
+STEM_TOP, STEM_BOT, X = 104.0, 312.0, 300.0
+HOOK_C, HOOK_R = (224.0, 312.0), 76.0
+LIGHT = np.array([-0.45, -0.55, 0.70])
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
 
 
-def cubic(p, t):
-    a, b, c, d = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t**3
-    return (a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1])
+def centreline(n=420):
+    """Points, unit tangents and arc-length parameter s in [0, 1] along the J (stem, then the hook)."""
+    stem_len = STEM_BOT - STEM_TOP
+    hook_len = np.pi * HOOK_R
+    total = stem_len + hook_len
+    pts, tans = [], []
+    for u in np.linspace(0, total, n):
+        if u <= stem_len:
+            pts.append((X, STEM_TOP + u))
+            tans.append((0.0, 1.0))
+        else:
+            a = (u - stem_len) / HOOK_R  # 0 → π, from the right side through the bottom to the left
+            pts.append((HOOK_C[0] + HOOK_R * np.cos(a), HOOK_C[1] + HOOK_R * np.sin(a)))
+            tans.append((-np.sin(a), np.cos(a)))
+    return np.array(pts), np.array(tans), np.linspace(0, 1, n)
 
 
-def centreline(n=900):
-    pts = [(STEM[0][0], STEM[0][1] + (STEM[1][1] - STEM[0][1]) * i / 200) for i in range(200)]
-    pts += [cubic(HOOK, i / 350) for i in range(350)]
-    pts += [cubic(TAIL, i / 350) for i in range(351)]
-    return np.array(pts) + np.array(SHIFT)
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def sphere_chain(line, r0=60.0, r1=34.0):
-    """Centres along the line, each on the previous sphere's boundary; radius tapers r0 -> r1."""
-    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    total = seg[-1]
-    out, s = [], 0.0
-    while s <= total + 1e-6:
-        r = r0 + (r1 - r0) * s / total
-        out.append((*np.array([np.interp(s, seg, line[:, 0]), np.interp(s, seg, line[:, 1])]), r))
-        s += r
-    # land the last sphere exactly on the end of the J
-    x, y, r = out[-1]
-    out[-1] = (line[-1, 0], line[-1, 1], r)
+def shade(v, normal2d):
+    """Brightness of the cylinder at cross position v in [-1, 1] (screen normal direction normal2d)."""
+    nz = np.sqrt(max(0.0, 1 - v * v))
+    n = np.array([v * normal2d[0], v * normal2d[1], nz])
+    lam = max(0.0, float(n @ LIGHT))
+    h = LIGHT + np.array([0, 0, 1.0])
+    spec = max(0.0, float(n @ (h / np.linalg.norm(h)))) ** 60
+    return min(1.0, 0.12 + 0.74 * lam + 0.18 * spec)
+
+
+def colour(b):
+    for (t0, c0), (t1, c1) in zip(SHADES, SHADES[1:]):
+        if b <= t1:
+            f = (b - t0) / (t1 - t0)
+            return "#%02X%02X%02X" % tuple(int(round(c0[i] + f * (c1[i] - c0[i]))) for i in range(3))
+    return "#FFFFFF"
+
+
+def f2(x):
+    return f"{x:.2f}"
+
+
+def surface(pts, tans, s, fade=True, bands=28):
+    """Shaded patches of the tube; each patch strokes itself in its own colour to hide seams."""
+    out = []
+    vs = np.linspace(-1, 1, bands + 1)
+    normals = np.c_[-tans[:, 1], tans[:, 0]]  # left of the direction of travel
+    for i in range(len(pts) - 1):
+        a = smooth(0.18, 0.62, s[i]) if fade else 1.0
+        if a <= 0.01:
+            continue
+        for j in range(bands):
+            v0, v1 = vs[j], vs[j + 1]
+            # a cylinder seen from the front: cross position w = R sin(theta), patches even in theta
+            w0, w1 = R * np.sin(np.pi / 2 * v0), R * np.sin(np.pi / 2 * v1)
+            q = [pts[i] + w0 * normals[i], pts[i + 1] + w0 * normals[i + 1],
+                 pts[i + 1] + w1 * normals[i + 1], pts[i] + w1 * normals[i]]
+            c = colour(shade(np.sin(np.pi / 2 * (v0 + v1) / 2), normals[i]))
+            d = "M" + " L".join(f"{f2(x)},{f2(y)}" for x, y in q) + " Z"
+            out.append(f'<path d="{d}" fill="{c}" stroke="{c}" stroke-width="0.6" fill-opacity="{a:.3f}" '
+                       f'stroke-opacity="{a:.3f}"/>')
     return out
 
 
-def field(line):
-    acc = np.array([[ACCENT[0][0] + (ACCENT[1][0] - ACCENT[0][0]) * t, ACCENT[0][1] + (ACCENT[1][1] - ACCENT[0][1]) * t] for t in np.linspace(0, 1, 60)]) + np.array(SHIFT)
-    src = np.vstack([line[::3], acc])
-    xs = np.arange(0, 513, 2.0)
-    X, Y = np.meshgrid(xs, xs)
-    d = np.full(X.shape, 1e9)
-    for chunk in np.array_split(src, 12):
-        dd = np.sqrt((X[..., None] - chunk[:, 0]) ** 2 + (Y[..., None] - chunk[:, 1]) ** 2).min(-1)
-        d = np.minimum(d, dd)
-    return X, Y, np.exp(-d / 95.0)
+def wireframe(pts, tans, s):
+    """Longitudinal lines and rings, fading from the tile's lavender to fine white lines on the surface."""
+    out = []
+    normals = np.c_[-tans[:, 1], tans[:, 0]]
+    # longitudinal lines, split into short runs so their opacity can follow s
+    for th in np.linspace(-np.pi / 2, np.pi / 2, 9):
+        w = R * np.sin(th)
+        line = pts + w * normals
+        for i in range(0, len(pts) - 6, 6):
+            a = 0.95 - 0.65 * smooth(0.3, 0.8, s[i])
+            col = WIRE if s[i] < 0.5 else "#FFFFFF"
+            seg = line[i:i + 7]
+            d = "M" + " L".join(f"{f2(x)},{f2(y)}" for x, y in seg)
+            out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{1.5 - 0.7 * s[i]:.2f}" '
+                       f'stroke-opacity="{a:.3f}" stroke-linecap="round"/>')
+    # rings: half ellipses (the far side hidden), as if seen slightly from above
+    for i in range(0, len(pts), 14):
+        a = 0.95 - 0.65 * smooth(0.3, 0.8, s[i])
+        col = WIRE if s[i] < 0.5 else "#FFFFFF"
+        th = np.linspace(-np.pi / 2, np.pi / 2, 25)
+        ring = [pts[i] + R * np.sin(t) * normals[i] + 0.28 * R * np.cos(t) * tans[i] for t in th]
+        d = "M" + " L".join(f"{f2(x)},{f2(y)}" for x, y in ring)
+        out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{1.4 - 0.6 * s[i]:.2f}" '
+                   f'stroke-opacity="{a:.3f}"/>')
+    # the open top end, a full ellipse in the wireframe colour
+    th = np.linspace(0, 2 * np.pi, 49)
+    top = [pts[0] + R * np.sin(t) * np.array([1.0, 0]) + 0.28 * R * np.cos(t) * np.array([0, 1.0]) for t in th]
+    out.append('<path d="M' + " L".join(f"{f2(x)},{f2(y)}" for x, y in top) +
+               f' Z" fill="none" stroke="{WIRE}" stroke-width="1.6"/>')
+    return out
 
 
-def svg(variant="rings"):
-    line = centreline()
-    X, Y, U = field(line)
-    cmap = plt.get_cmap("magma")
-    levels = np.linspace(0.30, 0.80, 5)
-    out = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">',
-        f'  <defs><clipPath id="tile"><rect width="512" height="512" rx="{TILE_R}" ry="{TILE_R}"/></clipPath></defs>',
-        f'  <rect width="512" height="512" rx="{TILE_R}" ry="{TILE_R}" fill="{BASE}"/>',
-        '  <g id="heat-field" clip-path="url(#tile)">',
-    ]
-    for k, lev in enumerate(levels):
-        cs = plt.contourf(X, Y, U, levels=[lev, 10])
-        d = " ".join(path_d(p) for p in cs.get_paths() if len(p.vertices))
-        plt.close("all")
-        col = BANDS[k]
-        out.append(f'    <path d="{d}" fill="{col}" fill-rule="nonzero"/>')
-    out.append("  </g>")
-    chain = sphere_chain(line)
-    out.append('  <g id="walk-on-spheres">')
-    if variant == "rings":
-        for x, y, r in chain:
-            out.append(f'    <circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="3.5"/>')
-        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _ in chain)
-        out.append(f'    <polyline points="{pts}" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>')
-        for x, y, _ in chain:
-            out.append(f'    <circle cx="{x:.1f}" cy="{y:.1f}" r="13" fill="#FFFFFF"/>')
-    else:  # solid beads
-        for x, y, r in chain:
-            out.append(f'    <circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#FFFFFF" stroke="{hexc(cmap(0.25))}" stroke-width="4"/>')
-    out.append("  </g>")
-    (a, b), (c, d) = [(x + SHIFT[0], y + SHIFT[1]) for x, y in ACCENT]
-    out.append(f'  <path d="M{a} {b} L{c} {d}" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round"/>')
-    out.append("</svg>")
-    return "\n".join(out)
+def cap(pts, tans):
+    """The rendered end of the hook: a disc shaded like the tube's end."""
+    p, t = pts[-1], tans[-1]
+    rot = f'transform="rotate({np.degrees(np.arctan2(t[1], t[0])) + 90:.2f} {f2(p[0])} {f2(p[1])})"'
+    return [f'<ellipse cx="{f2(p[0])}" cy="{f2(p[1])}" rx="{R:.2f}" ry="{0.28 * R:.2f}" fill="{colour(0.3)}" {rot}/>',
+            f'<ellipse cx="{f2(p[0] - 0.12 * R)}" cy="{f2(p[1] - 0.03 * R)}" rx="{0.7 * R:.2f}" ry="{0.16 * R:.2f}" '
+            f'fill="{colour(0.5)}" {rot}/>',
+            f'<ellipse cx="{f2(p[0])}" cy="{f2(p[1])}" rx="{R:.2f}" ry="{0.28 * R:.2f}" fill="none" stroke="#FFFFFF" '
+            f'stroke-width="1" stroke-opacity="0.35" {rot}/>']
 
 
-def hexc(rgba):
-    return "#" + "".join(f"{round(c * 255):02X}" for c in rgba[:3])
+def drafting_grid():
+    """A faint square grid on the tile, strongest at the top left, gone by the bottom right."""
+    out = []
+    for k in range(32, TILE, 32):
+        a = 0.09 * (1 - smooth(120, 470, k))
+        out.append(f'<path d="M{k},0 V{TILE}" stroke="{GRID}" stroke-width="1" stroke-opacity="{a:.3f}"/>')
+        out.append(f'<path d="M0,{k} H{TILE}" stroke="{GRID}" stroke-width="1" stroke-opacity="{a:.3f}"/>')
+    return out
 
 
-def path_d(p):
-    s = []
-    for (x, y), code in zip(p.vertices, p.codes):
-        s.append(f"M{x:.1f} {y:.1f}" if code == 1 else "Z" if code == 79 else f"L{x:.1f} {y:.1f}")
-    return " ".join(s)
+def accent(detail=True):
+    """A cubic Bézier stroke above the stem, with its anchors, handles and control points."""
+    A, C1, C2, B = (318.0, 84.0), (336.0, 36.0), (374.0, 82.0), (398.0, 32.0)
+    out = [f'<path d="M{A[0]},{A[1]} C{C1[0]},{C1[1]} {C2[0]},{C2[1]} {B[0]},{B[1]}" fill="none" stroke="#FFFFFF" '
+           f'stroke-width="{13 if detail else 18}" stroke-linecap="round"/>']
+    if detail:
+        for p, c in ((A, C1), (B, C2)):
+            out.append(f'<path d="M{p[0]},{p[1]} L{c[0]},{c[1]}" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.7"/>')
+            out.append(f'<circle cx="{c[0]}" cy="{c[1]}" r="6" fill="{MINT}"/>')
+        for p in (A, B):
+            out.append(f'<rect x="{p[0] - 7}" y="{p[1] - 7}" width="14" height="14" fill="#FFFFFF" stroke="{INK}" '
+                       f'stroke-width="2.5"/>')
+    return out
+
+
+def svg(small=False):
+    pts, tans, s = centreline()
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TILE} {TILE}">',
+             f'<defs><clipPath id="tile"><rect width="{TILE}" height="{TILE}" rx="{RX}"/></clipPath></defs>',
+             f'<rect width="{TILE}" height="{TILE}" rx="{RX}" fill="{INK}"/>', '<g clip-path="url(#tile)">']
+    mark = ['<g transform="translate(16 12)">']
+    if small:
+        mark += surface(pts, tans, s, fade=False, bands=16) + cap(pts, tans)
+    else:
+        parts += drafting_grid()
+        mark += surface(pts, tans, s) + cap(pts, tans) + wireframe(pts, tans, s)
+    body = mark + accent(detail=not small) + ["</g>"]
+    if small:  # bigger and centred, for 16-48 px
+        body = ['<g transform="translate(256 256) scale(1.16) translate(-268 -237)">'] + body + ["</g>"]
+    parts += body + ["</g>", "</svg>"]
+    return "\n".join(parts) + "\n"
 
 
 if __name__ == "__main__":
-    open(sys.argv[1], "w").write(svg(sys.argv[2] if len(sys.argv) > 2 else "rings"))
+    out = sys.argv[1] if len(sys.argv) > 1 else "jonzier.svg"
+    with open(out, "w") as fh:
+        fh.write(svg(small=len(sys.argv) > 2 and sys.argv[2] == "small"))
