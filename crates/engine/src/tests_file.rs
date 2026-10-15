@@ -65,7 +65,7 @@ fn serialize_and_reopen() {
 fn save_and_open_path() {
     let mut s = session();
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 80, "height": 40})).unwrap();
-    let dir = std::env::temp_dir().join(format!("dc-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("t.jonzier");
     s.execute("document.save", &json!({"path": path.to_string_lossy()})).unwrap();
@@ -115,7 +115,7 @@ fn export_for_screens_writes_every_combination() {
     let mut s = Session::new();
     s.execute("file.new", &json!({"width": 100, "height": 80, "artboards": 2})).unwrap();
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
-    let dir = std::env::temp_dir().join(format!("dc-efs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-efs-{}", std::process::id()));
     let r = s
         .execute("document.exportForScreens", &json!({"folder": dir.to_string_lossy(), "formats": [{"format": "png", "scale": 1}, {"format": "png", "scale": 2}, {"format": "jpg"}, {"format": "svg"}, {"format": "webp"}]}))
         .unwrap();

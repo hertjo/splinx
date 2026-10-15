@@ -132,7 +132,7 @@ pub fn control_bar(app: &mut JonzierApp, ui: &mut Ui) {
                     _ => tl!(crate::panels::appearance::object_label(app)),
                 };
                 ui.label(egui::RichText::new(label).font(theme::semibold(12.0)).color(t.text));
-                if anchor_mode && widgets::icon_button(ui, "dc-pen-delete", "Remove Anchor Points", false, 24.0).clicked() {
+                if anchor_mode && widgets::icon_button(ui, "jz-pen-delete", "Remove Anchor Points", false, 24.0).clicked() {
                     crate::menus::invoke(app, "path.removeAnchors", json!({}));
                 }
                 ui.add_space(6.0);

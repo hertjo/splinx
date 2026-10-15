@@ -225,10 +225,10 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
         if widgets::icon_button_enabled(ui, "palette", tl!("Edit or Apply Colors"), false, doc, 24.0).clicked() {
             edit_or_apply(app, &g);
         }
-        if widgets::icon_button_enabled(ui, "dc-new-item", tl!("Save selected colors as swatches"), false, !sel.is_empty(), 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "jz-new-item", tl!("Save selected colors as swatches"), false, !sel.is_empty(), 24.0).clicked() {
             save_selected(app, &ctx);
         }
-        if widgets::icon_button(ui, "dc-folder", tl!("Save color group to Swatch panel"), false, 24.0).clicked() {
+        if widgets::icon_button(ui, "jz-folder", tl!("Save color group to Swatch panel"), false, 24.0).clicked() {
             let cs: Vec<_> = g.colors.iter().map(color_json).collect();
             app.run("swatch.newGroup", json!({"name": h.label(), "colors": cs})).ok();
         }

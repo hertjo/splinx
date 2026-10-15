@@ -3408,7 +3408,7 @@ mod tests {
 
     #[test]
     fn recent_files_track_opens_and_saves() {
-        let dir = std::env::temp_dir().join(format!("dc-recent-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("jz-recent-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut app = JonzierApp::new(
             jonzier_engine::Session::new(),

@@ -187,9 +187,9 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
             ui.horizontal(|ui| {
                 widgets::dim_label(ui, tl!("Type:"));
                 for (k, icon, tip) in [
-                    (GradientKind::Linear, "dc-grad-linear", tl!("Linear Gradient")),
-                    (GradientKind::Radial, "dc-grad-radial", tl!("Radial Gradient")),
-                    (GradientKind::Freeform, "dc-grad-freeform", tl!("Freeform Gradient")),
+                    (GradientKind::Linear, "jz-grad-linear", tl!("Linear Gradient")),
+                    (GradientKind::Radial, "jz-grad-radial", tl!("Radial Gradient")),
+                    (GradientKind::Freeform, "jz-grad-freeform", tl!("Freeform Gradient")),
                 ] {
                     if widgets::icon_button(ui, icon, tip, is_grad && kind == k, 24.0).clicked() {
                         edit(app, json!({"kind": k.label().to_lowercase()}), Live::Released);
@@ -215,9 +215,9 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         widgets::dim_label(ui, tl!("Stroke:"));
         for (m, icon, tip) in [
-            (StrokeGradientMode::Within, "dc-grad-stroke-within", tl!("Gradient within stroke")),
-            (StrokeGradientMode::Along, "dc-grad-stroke-along", tl!("Gradient along stroke")),
-            (StrokeGradientMode::Across, "dc-grad-stroke-across", tl!("Gradient across stroke")),
+            (StrokeGradientMode::Within, "jz-grad-stroke-within", tl!("Gradient within stroke")),
+            (StrokeGradientMode::Along, "jz-grad-stroke-along", tl!("Gradient along stroke")),
+            (StrokeGradientMode::Across, "jz-grad-stroke-across", tl!("Gradient across stroke")),
         ] {
             let on = stroke_mode == Some(m);
             if widgets::icon_button_enabled(ui, icon, tip, on, stroke_mode.is_some(), 22.0).clicked() && !on {
@@ -247,7 +247,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
                 if let Some(a) = set {
                     edit(app, json!({"angle": a}), Live::Released);
                 }
-                if widgets::icon_button_enabled(ui, "dc-reverse", tl!("Reverse Gradient"), false, is_grad, 22.0).clicked() {
+                if widgets::icon_button_enabled(ui, "jz-reverse", tl!("Reverse Gradient"), false, is_grad, 22.0).clicked() {
                     edit(app, json!({"reverse": true}), Live::Released);
                 }
             });

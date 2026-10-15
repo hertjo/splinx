@@ -513,7 +513,7 @@ fn show_more(app: &mut JonzierApp, ctx: &egui::Context) {
             artboards(ui, &mut d, 76.0);
             ui.add_space(10.0);
             for (l, icon) in [
-                (ArtboardLayout::GridByRow, "dc-grid-view"),
+                (ArtboardLayout::GridByRow, "jz-grid-view"),
                 (ArtboardLayout::GridByColumn, "grid-3x3"),
                 (ArtboardLayout::Row, "arrow-left-right"),
                 (ArtboardLayout::Column, "arrow-up-down"),

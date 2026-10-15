@@ -329,7 +329,7 @@ fn bottom_controls(app: &mut JonzierApp, ui: &mut Ui, t: &Tokens) {
     });
     ui.add_space(6.0);
     ui.vertical_centered(|ui| {
-        let modes = ["dc-draw-normal", "dc-draw-behind", "dc-draw-inside"];
+        let modes = ["jz-draw-normal", "jz-draw-behind", "jz-draw-inside"];
         let names = ["Draw Normal", "Draw Behind", "Draw Inside"];
         let m = match app.session.draw_mode {
             jonzier_engine::DrawMode::Normal => 0,
@@ -339,7 +339,7 @@ fn bottom_controls(app: &mut JonzierApp, ui: &mut Ui, t: &Tokens) {
         if widgets::icon_button(ui, modes[m], &format!("{} (Shift+D)", tl!(names[m])), m != 0, 26.0).clicked() {
             app.run("view.drawMode", json!({})).ok();
         }
-        if widgets::icon_button(ui, "dc-screen-mode", "Change Screen Mode (F)", false, 26.0).clicked() {
+        if widgets::icon_button(ui, "jz-screen-mode", "Change Screen Mode (F)", false, 26.0).clicked() {
             app.run("view.screenMode", json!({})).ok();
         }
         if widgets::icon_button(ui, "ellipsis", "Edit Toolbar", false, 26.0).clicked() {
