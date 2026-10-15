@@ -21,6 +21,7 @@
 //!   modified document: `ui.dialog.confirm` saves, set `discard: true` then confirm to discard)
 //! - `app.export {path?, format?, …document.export options}`: encoded by the engine, written through
 //!   the host; the document keeps its path. No path → `{dataBase64, format, bytes}` (as headless)
+//! - `batch {calls: [{method, params?}…], stopOnError?}`: many requests in one frame → `{results, completed}`
 
 use std::sync::mpsc::Sender;
 
@@ -323,8 +324,57 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             ok(Value::Null)
         }
+        "batch" => batch(app, ctx, req),
         other => err(format!("unknown method `{other}`")),
     }
+}
+
+/// Most calls one `batch` request may carry (a request line is at most 4 MiB anyway).
+pub const MAX_BATCH: usize = 100_000;
+
+/// Methods a batch can't run: another batch, and those whose reply needs later frames or ends the app.
+const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
+
+/// `batch {calls: [{method, params?}…], stopOnError?: true}` → `{results: [reply…], completed}`.
+///
+/// Runs the calls in order within one frame: a script drawing a figure sends one request per frame
+/// instead of one per shape, and the app answers it at once rather than a frame later each time.
+/// Every reply is the same object a single request gets (`{ok, result}` or `{ok: false, error}`);
+/// each call is guarded on its own, so a panic fails that call only. With `stopOnError` (the
+/// default) the batch stops after the first failed call; `completed` counts the calls that ran.
+fn batch(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
+    let Some(calls) = req.params.get("calls").and_then(Value::as_array) else { return err("missing `calls` (an array of {method, params})") };
+    if calls.len() > MAX_BATCH {
+        return err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
+    }
+    let stop = req.params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
+    let mut results = Vec::with_capacity(calls.len());
+    for call in calls {
+        let reply = match call.get("method").and_then(Value::as_str) {
+            None => json!({"ok": false, "error": "missing `method`"}),
+            Some(m) if NOT_IN_BATCH.contains(&m) => json!({"ok": false, "error": format!("`{m}` can't run inside a batch")}),
+            Some(m) => {
+                let params = match call.get("params") {
+                    Some(p) if !p.is_null() => p.clone(),
+                    _ => json!({}),
+                };
+                let sub = ControlRequest { method: m.to_string(), params, reply: req.reply.clone() };
+                let outcome = jonzier_engine::guard::catch_panic(|| handle(app, ctx, &sub))
+                    .unwrap_or_else(|msg| err(format!("internal error: {msg} (please report this bug)")));
+                match outcome {
+                    Outcome::Done(v) => v,
+                    Outcome::Screenshot { .. } => json!({"ok": false, "error": "screenshots can't run inside a batch"}),
+                }
+            }
+        };
+        let failed = reply.get("ok").and_then(Value::as_bool) != Some(true);
+        results.push(reply);
+        if failed && stop {
+            break;
+        }
+    }
+    let completed = results.len();
+    ok(json!({"results": results, "completed": completed}))
 }
 
 pub fn save_screenshot(app: &mut JonzierApp, image: &egui::ColorImage, path: Option<&str>) -> Value {
@@ -344,5 +394,80 @@ pub fn save_screenshot(app: &mut JonzierApp, image: &egui::ColorImage, path: Opt
             Err(e) => json!({"ok": false, "error": e}),
         },
         None => json!({"ok": false, "error": "no writer configured"}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+    use jonzier_engine::Session;
+
+    use super::{ControlRequest, Outcome, handle};
+    use crate::JonzierApp;
+
+    fn send(app: &mut JonzierApp, method: &str, params: Value) -> Value {
+        let (req, _rx) = ControlRequest::new(method, params);
+        let Outcome::Done(r) = handle(app, &egui::Context::default(), &req) else { panic!("not done") };
+        r
+    }
+
+    fn app() -> JonzierApp {
+        let mut app = JonzierApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        app
+    }
+
+    fn rect(x: f64) -> Value {
+        json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": x, "y": 10, "width": 5, "height": 5}}})
+    }
+
+    fn objects(app: &JonzierApp) -> usize {
+        app.session.active().unwrap().doc.layers[0].children().unwrap().len()
+    }
+
+    #[test]
+    fn batch_runs_every_call_in_order() {
+        let mut app = app();
+        let r = send(&mut app, "batch", json!({"calls": [rect(0.0), rect(10.0), rect(20.0)]}));
+        assert_eq!(r["ok"], true, "{r}");
+        let results = r["result"]["results"].as_array().unwrap();
+        assert_eq!(results.len(), 3);
+        assert!(results.iter().all(|x| x["ok"] == true && x["result"]["id"].is_u64()), "{r}");
+        assert_eq!(r["result"]["completed"], 3);
+        assert_eq!(objects(&app), 3);
+    }
+
+    #[test]
+    fn batch_stops_at_the_first_error_unless_asked_not_to() {
+        let mut app = app();
+        let bad = json!({"method": "engine.execute", "params": {"command": "no.such.command"}});
+        let r = send(&mut app, "batch", json!({"calls": [rect(0.0), bad.clone(), rect(20.0)]}));
+        assert_eq!(r["result"]["completed"], 2, "{r}");
+        assert_eq!(r["result"]["results"][1]["ok"], false);
+        assert_eq!(objects(&app), 1);
+        let r = send(&mut app, "batch", json!({"calls": [rect(0.0), bad, rect(20.0)], "stopOnError": false}));
+        assert_eq!(r["result"]["completed"], 3, "{r}");
+        assert_eq!(objects(&app), 3);
+    }
+
+    #[test]
+    fn batch_rejects_what_it_cannot_run() {
+        let mut app = app();
+        for m in ["batch", "ui.screenshot", "app.quit"] {
+            let r = send(&mut app, "batch", json!({"calls": [{"method": m, "params": {}}]}));
+            assert_eq!(r["result"]["results"][0]["ok"], false, "{m}: {r}");
+        }
+        let r = send(&mut app, "batch", json!({"calls": [{"params": {}}]}));
+        assert_eq!(r["result"]["results"][0]["ok"], false);
+        assert_eq!(send(&mut app, "batch", json!({}))["ok"], false);
+        assert_eq!(send(&mut app, "batch", json!({"calls": "nope"}))["ok"], false);
+    }
+
+    #[test]
+    fn batch_mixes_engine_commands_and_inspection() {
+        let mut app = app();
+        let r = send(&mut app, "batch", json!({"calls": [rect(0.0), {"method": "document.inspect"}, {"method": "engine.commands"}]}));
+        assert_eq!(r["result"]["completed"], 3, "{r}");
+        assert!(r["result"]["results"][2]["result"].as_array().is_some_and(|c| !c.is_empty()));
     }
 }

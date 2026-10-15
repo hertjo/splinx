@@ -16,6 +16,7 @@ so only enable it while you use it. Transport: `apps/jonzier/src/control_server.
 | Method | Params | |
 |---|---|---|
 | `engine.execute` | `{command, params}` | run any engine or UI command (see `engine.commands`) |
+| `batch` | `{calls: [{method, params?}…], stopOnError?: true}` | run many requests in one frame → `{results: [reply…], completed}`. Each reply is what that request alone would get (`{ok, result}` or `{ok: false, error}`); with `stopOnError` the batch ends after the first failure and `completed` counts the calls that ran. A script drawing a figure sends one batch per frame instead of one request per shape (the app answers requests once per frame). At most 100 000 calls, and the whole line is still capped at 4 MiB, so split larger frames. `batch`, `ui.screenshot` and `app.quit` can't run inside one |
 | `engine.commands` | | every command with label, shortcut, params doc, enablement |
 | `document.inspect` | | layer tree, selection, history, paint defaults |
 | `ui.inspect` | | tool, UI state, view, canvas rect, window size, perf, background saves and exports still running |
