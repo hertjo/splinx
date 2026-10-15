@@ -109,6 +109,27 @@ off screen, and `wave.html?t=0.25` shows a single moment (a poster).
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
+## 3D surfaces with hidden lines
+
+`jz.Scene3D` draws a surface plot whose shading is a raster but whose lines stay vector: surfaces go into a
+z-buffer and are placed as one image, and mesh lines, curves, points and the axis box are cut into the pieces the
+z-buffer says are visible.
+
+```python
+S = jz.Scene3D(260, 200, az=-55, el=28, box=((-2, 2), (-2, 2), (0, 1)))
+S.surface(X, Y, Z)                  # colours from jz.SEQ over z, or colors=(n, m, 3)
+S.floor(); S.place()                # back faces of the box, then the shaded image
+S.mesh(X, Y, Z, every=(4, 4))       # grid lines, hidden parts left out
+S.lines([(xs, ys, zs)], "#0500b5", 1.4)
+S.axes_labels("$x$", "$y$", "$u$")  # pushed clear of their edges; none for an axis seen end-on
+```
+
+Camera moves: `Scene3D(..., camera=jz.orbit(t, turns=1, bob=8), fit="sphere")` turns around the z axis and loops
+seamlessly; `jz.camera_path([(0, jz.Camera(-60, 20)), (0.5, jz.Camera(0, 45, 1.4)), (1, …)], t)` passes through key
+cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while the camera moves. Use it with
+`frames`, `Anim.frames` or `Anim.mp4`; `Anim.web()` can't record images, so there only line drawings work (no
+`place()`). It needs only numpy.
+
 ## Tests
 
 ```sh
