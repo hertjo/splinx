@@ -18,17 +18,16 @@ only protocol messages.
 
 ```sh
 cargo build --release -p jonzier-cli
-mcp add jonzier -- "$PWD/target/release/jonzier-cli" mcp
-# or pin a mode:
-mcp add jonzier-headless -- "$PWD/target/release/jonzier-cli" mcp --headless
-mcp add jonzier-app -- "$PWD/target/release/jonzier-cli" mcp --connect 127.0.0.1:7979
 ```
 
-Other clients use the same command in their JSON config:
+Register `jonzier-cli mcp` as a stdio server in your MCP client's config:
 
 ```json
 {"mcpServers": {"jonzier": {"command": "/abs/path/target/release/jonzier-cli", "args": ["mcp"]}}}
 ```
+
+Pin a mode with extra args: `["mcp", "--headless"]` (an engine of its own) or
+`["mcp", "--connect", "127.0.0.1:7979"]` (a running app).
 
 For a live session, start the app first: `cargo run --release -p jonzier -- --control 7979`.
 
