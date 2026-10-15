@@ -2,6 +2,12 @@
 
 Run:  python alexander.py [out_dir]      PDF frames out_dir/alexander-1.pdf ... -150.pdf (default ./alexander)
       FRAMES=1,75,150 python alexander.py [out_dir]   only these frames, with a layout check
+      RES=3.2 python alexander.py [out_dir]          sharper shading (raster pixels per pt; default 2)
+
+An animated WebP (what the README uses: 1440 px, full colour), from frames rendered with RES=3.2:
+      for f in out_dir/alexander-*.pdf; do pdftoppm -r 216 -png -singlefile "$f" "${f%.pdf}"; done
+      img2webp -loop 0 -lossy -q 85 -m 6 $(for k in $(seq 1 149); do echo -d 40 out_dir/alexander-$k.png; done) \
+        -d 1500 out_dir/alexander-150.png -o alexander.webp
 
 A GIF from the frames (720 px wide, 25 fps, the last frame held):
       for f in out_dir/alexander-*.pdf; do pdftoppm -r 108 -png -singlefile "$f" "${f%.pdf}"; done
@@ -321,7 +327,7 @@ def split_mesh(X, Y, Z, rows, cols, radius):
 
 
 def scene(t, check=False):
-    S = jz.Scene3D(W, H, camera=camera(t), box=BOX, aspect=(1, 1, 1), fit="sphere", res=2.0, margin=10)
+    S = jz.Scene3D(W, H, camera=camera(t), box=BOX, aspect=(1, 1, 1), fit="sphere", res=float(os.environ.get("RES", 2.0)), margin=10)
     fill = float(ramp(t, *FILL))
     span = BOX[0][1] - BOX[0][0]               # world units per box unit (the box has aspect 1)
     pixel = 1.0 / (S.s * S.res)                # one z-buffer pixel in box units
