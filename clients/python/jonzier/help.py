@@ -55,6 +55,10 @@ ANIMATION  (one scene(t), t in [0, 1), exported three ways)
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
   jz.orbit(t, az0, turns=1, el, bob=0) / jz.camera_path([(t, jz.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
 
+SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)
+  jz.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
+  S.splats(means3d, covs3d, colors, style=…) after S.place(); jonzier.splats.svg_splat / levels for web SVG
+
 PALETTES
   pal = jz.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
   jz.use_palette(pal); with jz.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor

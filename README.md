@@ -225,6 +225,20 @@ paths, cut where they're hidden. Axis labels move clear of their edges at any an
 
 <p align="center"><img src="docs/images/fig-surface.png" alt="Two views of a shaded surface with a white mesh and a curve on it; the parts of the curve and mesh behind the bump are hidden" width="100%"></p>
 
+### Gaussian splats
+
+`jz.splats` draws anisotropic 2D Gaussians as vector contour stacks (layer opacities solved so every ring shows the
+Gaussian's alpha, so they stay vector in PDF and SVG) or as a soft raster; `Scene3D.splats` projects 3D Gaussians
+with the camera and draws them far to near.
+
+```python
+jz.splats(means, covs, colors, opacity=0.8, outline=True)          # (n, 2) pt, (n, 2, 2) pt², hex colours
+S = jz.Scene3D(232, 196, -58, 30, box=((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)))
+S.splats(means3d, covs3d, colors, style="soft")                    # projected Σ₂ = J Σ₃ Jᵀ, z-buffered
+```
+
+<p align="center"><img src="docs/images/fig-splats.png" alt="Left: two interleaved moons and a blob fitted by fourteen Gaussians, drawn as stacked translucent ellipses with their one-sigma outlines over the data points. Right: elongated soft splats along a trefoil torus knot in a 3D box, oriented along the curve, with a soft shadow on the floor" width="100%"></p>
+
 ### Animation
 
 One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or follow smooth key-frame paths;
