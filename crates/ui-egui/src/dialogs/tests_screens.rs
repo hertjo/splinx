@@ -45,7 +45,7 @@ fn open(app: &mut JonzierApp) {
 }
 
 fn temp_folder(tag: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("vc-efs-{tag}-{}", std::process::id()))
+    std::env::temp_dir().join(format!("jz-efs-{tag}-{}", std::process::id()))
 }
 
 #[test]

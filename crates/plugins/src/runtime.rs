@@ -8,7 +8,7 @@ use wasmi::{
 use crate::manifest::{MAX_MANIFEST_BYTES, Manifest};
 use crate::{Error, Result};
 
-/// The plug-in ABI version this host implements (`vc_abi_version` must return it).
+/// The plug-in ABI version this host implements (`jz_abi_version` must return it).
 pub const ABI_VERSION: i32 = 1;
 
 /// Fuel handed out per slice; between slices the host checks the deadline.
@@ -24,7 +24,7 @@ pub struct Limits {
     /// Largest output JSON read back.
     pub max_output_bytes: usize,
     /// Instructions (fuel) any call may use, plus [`Limits::fuel_per_byte`] per byte of input for
-    /// `vc_run`.
+    /// `jz_run`.
     pub fuel_base: u64,
     pub fuel_per_byte: u64,
     /// Deepest call nesting.
@@ -118,7 +118,7 @@ fn wasm_err(e: wasmi::Error) -> Error {
     if e.as_trap_code() == Some(wasmi::TrapCode::OutOfFuel) { Error::Limit("instruction budget".into()) } else { Error::Trap(e.to_string()) }
 }
 
-/// `vc_run(input_ptr, input_len, params_ptr, params_len) -> len << 32 | ptr` (negative: error).
+/// `jz_run(input_ptr, input_len, params_ptr, params_len) -> len << 32 | ptr` (negative: error).
 type RunArgs = (i32, i32, i32, i32);
 
 impl Plugin {
@@ -144,21 +144,21 @@ impl Plugin {
         let mut p = Plugin { manifest: Manifest::placeholder(), engine, module, limits, size: bytes.len(), source: None, serial: 0 };
         let deadline = Deadline::new(&p.limits);
         let mut live = p.instantiate()?;
-        let version: TypedFunc<(), i32> = live.func("vc_abi_version")?;
+        let version: TypedFunc<(), i32> = live.func("jz_abi_version")?;
         let v = p.call(&mut live, &version, (), p.limits.fuel_base, &deadline)?;
         if v != ABI_VERSION {
-            return Err(Error::Abi(format!("vc_abi_version returned {v}; this host implements version {ABI_VERSION}")));
+            return Err(Error::Abi(format!("jz_abi_version returned {v}; this host implements version {ABI_VERSION}")));
         }
-        let manifest: TypedFunc<(), i64> = live.func("vc_manifest")?;
+        let manifest: TypedFunc<(), i64> = live.func("jz_manifest")?;
         let packed = p.call(&mut live, &manifest, (), p.limits.fuel_base, &deadline)?;
-        let text = live.read_packed(packed, "vc_manifest", MAX_MANIFEST_BYTES).map_err(|e| match e {
+        let text = live.read_packed(packed, "jz_manifest", MAX_MANIFEST_BYTES).map_err(|e| match e {
             Error::Limit(_) => Error::Manifest(format!("manifest is too long (limit {MAX_MANIFEST_BYTES} bytes)")),
             e => e,
         })?;
         p.manifest = Manifest::parse(&text)?;
         // The other exports must exist with the right types.
-        live.func::<i32, i32>("vc_alloc")?;
-        live.func::<RunArgs, i64>("vc_run")?;
+        live.func::<i32, i32>("jz_alloc")?;
+        live.func::<RunArgs, i64>("jz_run")?;
         Ok(p)
     }
 
@@ -232,7 +232,7 @@ impl Plugin {
         }
     }
 
-    /// Runs `vc_run` on `input` (the objects JSON) with `params` (the parameters JSON) in a fresh
+    /// Runs `jz_run` on `input` (the objects JSON) with `params` (the parameters JSON) in a fresh
     /// instance and returns the output JSON bytes.
     pub fn run(&self, input: &[u8], params: &[u8]) -> Result<Vec<u8>> {
         self.run_limited(input, params, &self.limits)
@@ -251,14 +251,14 @@ impl Plugin {
         total.ok_or_else(|| Error::Limit("memory budget (the selection is too large to hand over)".into()))?;
         let deadline = Deadline::new(limits);
         let mut live = self.instantiate()?;
-        let alloc: TypedFunc<i32, i32> = live.func("vc_alloc")?;
-        let run: TypedFunc<RunArgs, i64> = live.func("vc_run")?;
+        let alloc: TypedFunc<i32, i32> = live.func("jz_alloc")?;
+        let run: TypedFunc<RunArgs, i64> = live.func("jz_run")?;
         let place = |live: &mut Live, bytes: &[u8]| -> Result<usize> {
             let ptr = self.call(live, &alloc, bytes.len().max(1) as i32, limits.fuel_base, &deadline)? as u32 as usize;
             if ptr == 0 {
-                return Err(Error::Failed("vc_alloc returned 0 (out of memory)".into()));
+                return Err(Error::Failed("jz_alloc returned 0 (out of memory)".into()));
             }
-            let outside = || Error::Abi("vc_alloc returned a block outside memory".into());
+            let outside = || Error::Abi("jz_alloc returned a block outside memory".into());
             let end = ptr.checked_add(bytes.len()).ok_or_else(outside)?;
             live.memory.data_mut(&mut live.store).get_mut(ptr..end).ok_or_else(outside)?.copy_from_slice(bytes);
             Ok(ptr)
@@ -268,7 +268,7 @@ impl Plugin {
         let fuel = limits.fuel_base.saturating_add((input.len() as u64).saturating_mul(limits.fuel_per_byte));
         let packed = self.call(&mut live, &run, (iptr as i32, input.len() as i32, pptr as i32, params.len() as i32), fuel, &deadline)?;
         if packed < 0 {
-            return Err(Error::Failed(format!("vc_run returned error code {packed}")));
+            return Err(Error::Failed(format!("jz_run returned error code {packed}")));
         }
         live.read_packed(packed, "the output", limits.max_output_bytes)
     }

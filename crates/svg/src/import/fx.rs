@@ -17,7 +17,7 @@ use usvg::roxmltree;
 
 /// Attribute our export writes on the filter of a shadow or glow whose blend mode isn't normal
 /// (filters composite normally; the mode comes back on import).
-pub(crate) const BLEND: &str = "data-vc-blend";
+pub(crate) const BLEND: &str = "data-jz-blend";
 
 /// The blend modes our export recorded ([`BLEND`]), by filter id.
 pub(super) fn blends(xml: &roxmltree::Document) -> HashMap<String, String> {

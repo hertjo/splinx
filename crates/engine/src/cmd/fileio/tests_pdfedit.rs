@@ -16,7 +16,7 @@ fn open(s: &mut Session, name: &str, bytes: &[u8]) -> Value {
 }
 
 fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("vc-pdfedit-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-pdfedit-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name).to_string_lossy().to_string()
 }
@@ -67,22 +67,6 @@ fn pages_changed_elsewhere_open_as_artwork_with_a_warning() {
     let damaged = patched(&pdf, b"{\"format\":\"jonzier\"", b"{\"format\":\"jonzieX\"");
     let r = open(&mut s, "damaged.pdf", &damaged);
     assert_eq!(r["warnings"][0], load::EDITING_DAMAGED, "{r}");
-}
-
-#[test]
-fn the_legacy_payload_name_is_accepted() {
-    let mut s = rich();
-    let before = comparable(&s.doc().unwrap().doc);
-    let pdf = b64(&s.execute("document.exportPdf", &json!({"compression": {"compressText": false}})).unwrap());
-    let (name, legacy) = (format!("({})", jonzier_pdf::EDITING_FILE), format!("({})", jonzier_pdf::LEGACY_EDITING_FILE));
-    let legacy = format!("{legacy}{}", " ".repeat(name.len() - legacy.len()));
-    let mut old = pdf.clone();
-    while let Some(at) = old.windows(name.len()).position(|w| w == name.as_bytes()) {
-        old[at..at + name.len()].copy_from_slice(legacy.as_bytes());
-    }
-    assert!(!String::from_utf8_lossy(&old).contains(jonzier_pdf::EDITING_FILE));
-    assert_eq!(open(&mut s, "old.pdf", &old)["restored"], true);
-    assert_eq!(comparable(&s.doc().unwrap().doc), before);
 }
 
 #[test]

@@ -55,7 +55,7 @@ fn collection(faces: &[Vec<u8>]) -> Vec<u8> {
 /// A font folder (with a subfolder, a damaged font and a file that isn't a font) holding
 /// [`FAMILY`] Regular and Bold.
 fn font_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("vc-sysfonts-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-sysfonts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Sub")).unwrap();
     std::fs::write(dir.join("Sysfont-Regular.ttf"), renamed("SourceSans3-Regular.ttf")).unwrap();

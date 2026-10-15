@@ -199,7 +199,7 @@ fn export_selection_reports_the_encoders_warnings() {
 fn template_opens_as_untitled() {
     let mut s = session();
     s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap();
-    let dir = std::env::temp_dir().join(format!("vc-tpl-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-tpl-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("letterhead.jonzier");
     s.execute("file.saveAsTemplate", &json!({"path": path.to_str().unwrap()})).unwrap();
@@ -218,7 +218,7 @@ fn raster_export_too_large_is_an_error_not_a_crash() {
     let mut s = Session::new();
     s.execute("file.new", &json!({"width": 16383, "height": 16383})).unwrap();
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 100, "height": 100})).unwrap();
-    let dir = std::env::temp_dir().join(format!("vc-raster-limit-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-raster-limit-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for format in ["png", "jpg", "webp"] {
         let path = dir.join(format!("big.{format}"));
@@ -241,7 +241,7 @@ fn japanese_file_names_save_open_and_export() {
     let mut s = session();
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 80, "height": 40})).unwrap();
     s.execute("text.create", &json!({"x": 10, "y": 80, "text": "日本語のテキスト"})).unwrap();
-    let dir = std::env::temp_dir().join(format!("vc-日本語フォルダ-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("jz-日本語フォルダ-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("運動会カード（最終版）・2024.jonzier");
     s.execute("document.save", &json!({"path": path.to_string_lossy()})).unwrap();

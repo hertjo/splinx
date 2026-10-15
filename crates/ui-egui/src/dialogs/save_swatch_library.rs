@@ -2,7 +2,7 @@
 //! under Window → Swatch Libraries → User Defined) or a file picked in a save dialog (a download
 //! on the web). OK runs `swatch.library.save`.
 //!
-//! Fields: `name`, `format` (`vcswatches`, `gpl` or `css`), `user` (save to the user library
+//! Fields: `name`, `format` (`jzswatches`, `gpl` or `css`), `user` (save to the user library
 //! folder), `selectedOnly` and `names` (the swatches selected in the Swatches panel), `__user`
 //! (there is a user library folder).
 //!

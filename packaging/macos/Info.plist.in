@@ -45,7 +45,7 @@
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © the Jonziér authors. MIT OR Apache-2.0.</string>
 
-  <!-- Jonziér's own format (.jonzier is its name from before the rename). -->
+  <!-- Jonziér's own format. -->
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
@@ -63,7 +63,7 @@
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
-        <array><string>jonzier</string><string>jonzier</string></array>
+        <array><string>jonzier</string></array>
         <key>public.mime-type</key>
         <array><string>application/x-jonzier</string></array>
       </dict>

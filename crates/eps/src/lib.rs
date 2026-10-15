@@ -285,11 +285,11 @@ fn document(o: &EpsOptions, setup: &str, body: &str, custom: &[(String, [f32; 4]
     s.push_str(ps::PROLOG);
     s.push_str("%%EndProlog\n%%BeginSetup\n");
     if !setup.is_empty() {
-        s.push_str("VCdict begin\n");
+        s.push_str("JZdict begin\n");
         s.push_str(setup);
         s.push_str("end\n");
     }
-    s.push_str("%%EndSetup\n%%Page: 1 1\nVCdict begin\nq\n");
+    s.push_str("%%EndSetup\n%%Page: 1 1\nJZdict begin\nq\n");
     // Document space (y down) onto the page (y up from the origin).
     let _ = writeln!(s, "[1 0 0 -1 {} {}] cm", ps::num(-o.origin.x), ps::num(o.origin.y));
     s.push_str(body);
