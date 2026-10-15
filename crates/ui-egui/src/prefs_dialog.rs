@@ -300,6 +300,8 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str) {
                     ui.label(egui::RichText::new(hex).color(t.text_dim).size(11.0));
                 });
             }
+            // One language (English only for now): nothing to choose.
+            PrefKind::Text if sp.key == "interfaceLanguage" && crate::i18n::Lang::all().count() < 2 => {}
             PrefKind::Text if sp.key == "interfaceLanguage" => {
                 // `auto` plus every registered language, by its own name.
                 labeled(ui, sp.label, |ui| {

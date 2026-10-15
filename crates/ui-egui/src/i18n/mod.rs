@@ -1,16 +1,30 @@
 //! UI localisation. Strings in code stay English and are the default lookup keys; a per-language
-//! catalog (`*.tsv`, see `zh-hant.tsv` for the format) maps them to display text at render time.
-//! Command ids, menu paths used for logic, the control channel, the CLI and MCP never see
-//! translated text, so agents and scripts are unaffected. A string without a translation is shown
-//! in English.
+//! catalog (`<code>.tsv`) would map them to display text at render time. Command ids, menu paths
+//! used for logic, the control channel, the CLI and MCP never see translated text, so agents and
+//! scripts are unaffected. A string without a translation is shown in English.
+//!
+//! For now the interface is English only: [`LANGUAGES`] registers English alone, and new strings
+//! need no catalog rows. The machinery stays so a language can come back without code changes
+//! (the tests run it on a small pseudo-language, `pseudo.tsv`).
+//!
+//! # Catalog format
+//! Lines of `context <TAB> source <TAB> translation`; `#` comments and blank lines are ignored.
+//! - context empty: a plain UI string (`source` is the English text in the code);
+//! - `@id`: a command id (e.g. `file.saveAs`), which wins over the English text for that menu item;
+//! - `@plural`: `source` is "one|other" (the English forms), the translation the language's forms
+//!   joined by `|` (see [`LangInfo::plural`]);
+//! - anything else: a disambiguating context passed to [`tr_ctx`].
+//!
+//! Escapes `\n`, `\t` and `\\` work inside a column; `{name}` placeholders must appear in both.
 //!
 //! # Adding a language
-//! 1. Add `xx.tsv` next to `zh-hant.tsv` (copy its header; translate from the *meaning* of the
-//!    English text, clean-room, see `zh-hant.tsv`).
+//! 1. Add `xx.tsv` next to this file; translate from the *meaning* of the English text
+//!    (clean-room: never from another product's localisation resources).
 //! 2. Add one row to [`LANGUAGES`] (code, native name, catalog, plural rule).
 //!
-//! That is all: the Preferences dropdown, the system-locale match and the catalog tests (parse,
-//! placeholders, plural forms, menu coverage) pick it up from the registry.
+//! That is all: the Preferences language row (shown once two languages exist), the system-locale
+//! match and the catalog tests (parse, placeholders, plural forms, menu coverage) pick it up from
+//! the registry.
 //!
 //! # Looking strings up
 //! - [`t`] / the `tl!` macro: a plain string in the language the UI is drawn in. [`tr`] takes the
@@ -29,13 +43,13 @@ use catalog::Catalog;
 
 /// One supported UI language.
 pub struct LangInfo {
-    /// BCP 47 code, lowercase (`ja`, `zh-hant`, `pt-br`). Also the `interfaceLanguage` value.
+    /// BCP 47 code, lowercase (`en`, `ja`, `zh-hant`). Also the `interfaceLanguage` value.
     pub code: &'static str,
     /// The language's name in itself, shown in the Preferences dropdown.
     pub name: &'static str,
     /// Catalog file contents (empty for the built-in English).
     pub source: &'static str,
-    /// Plural form index for a count (English: 0 = one, 1 = other; Chinese: always 0).
+    /// Plural form index for a count (English: 0 = one, 1 = other; a language without plurals: always 0).
     pub plural: fn(u64) -> usize,
     /// Must the catalog cover every menu string? (checked by the tests)
     pub complete_menus: bool,
@@ -46,46 +60,23 @@ fn plural_one_other(n: u64) -> usize {
     usize::from(n != 1)
 }
 
-fn plural_none(_: u64) -> usize {
-    0
-}
+/// The registry. English first: it is the fallback and the source language. The interface is
+/// English only for now.
+#[cfg(not(test))]
+pub static LANGUAGES: [LangInfo; 1] =
+    [LangInfo { code: "en", name: "English", source: "", plural: plural_one_other, complete_menus: false, catalog: OnceLock::new() }];
 
-/// Czech: 1 is `one`, 2–4 `few`, everything else (0, 5…) `other`.
-fn plural_czech(n: u64) -> usize {
-    match n {
-        1 => 0,
-        2..=4 => 1,
-        _ => 2,
-    }
-}
-
-/// The registry. English first: it is the fallback and the source language.
-pub static LANGUAGES: [LangInfo; 5] = [
+/// Under test, a pseudo-language besides English (`qps`, a handful of bracketed strings) runs the
+/// lookups, plurals, contexts and the translate-or-not decisions.
+#[cfg(test)]
+pub static LANGUAGES: [LangInfo; 2] = [
     LangInfo { code: "en", name: "English", source: "", plural: plural_one_other, complete_menus: false, catalog: OnceLock::new() },
-    // Japanese: the whole interface (every menu string and `tl!` literal), keeping the product,
-    // workspace and perspective preset names in English (`MENU_KEEP_AS_IS`).
-    LangInfo { code: "ja", name: "日本語", source: include_str!("ja.tsv"), plural: plural_none, complete_menus: true, catalog: OnceLock::new() },
-    // Czech: every menu label (`menu_catalogs_translate_every_menu_label`); panels and dialogs not yet.
-    LangInfo { code: "cs", name: "Čeština", source: include_str!("cs.tsv"), plural: plural_czech, complete_menus: false, catalog: OnceLock::new() },
-    // Brazilian Portuguese: every menu label (`menu_catalogs_translate_every_menu_label`), every
-    // `tl!` literal and the plural messages; left English on purpose are the `MENU_KEEP_AS_IS`
-    // strings (product name, language names, workspace names, perspective grid presets).
     LangInfo {
-        code: "pt-br",
-        name: "Português (Brasil)",
-        source: include_str!("pt-br.tsv"),
+        code: "qps",
+        name: "Pseudo",
+        source: include_str!("pseudo.tsv"),
         plural: plural_one_other,
         complete_menus: false,
-        catalog: OnceLock::new(),
-    },
-    // Traditional Chinese in the vocabulary used in Taiwan; `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant-*`
-    // locales all resolve here (see `candidates`).
-    LangInfo {
-        code: "zh-hant",
-        name: "繁體中文",
-        source: include_str!("zh-hant.tsv"),
-        plural: plural_none,
-        complete_menus: true,
         catalog: OnceLock::new(),
     },
 ];

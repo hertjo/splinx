@@ -915,7 +915,7 @@ mod tests {
     /// is, even when it reads like one.
     #[test]
     fn only_generated_names_are_translated() {
-        let zh = crate::i18n::Lang::from_code("zh-hant").unwrap();
+        let qps = crate::i18n::Lang::from_code("qps").unwrap();
         let mut app = JonzierApp::new(Session::new(), Default::default());
         let run = |app: &mut JonzierApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
@@ -924,12 +924,12 @@ mod tests {
         let doc = &app.session.active().unwrap().doc;
         let names = |id: u64| {
             let n = doc.node(NodeId(id)).unwrap();
-            (n.display_name(), painted_name(n, &n.display_name(), zh))
+            (n.display_name(), painted_name(n, &n.display_name(), qps))
         };
         assert_eq!(names(text), ("<Path>".to_string(), "<Path>".to_string()));
         let (stored, painted) = names(rect);
         let inner = stored.trim_start_matches('<').trim_end_matches('>');
-        assert_eq!(painted, format!("<{}>", crate::i18n::tr(zh, inner)));
+        assert_eq!(painted, format!("<{}>", crate::i18n::tr(qps, inner)));
         assert_ne!(painted, stored, "translated");
     }
 
