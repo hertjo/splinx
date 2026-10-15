@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-quintic.png" alt="Jonziér editing a figure of a slice of the quintic Calabi–Yau surface beside its branch-point diagram" width="100%">
+  <img src="docs/images/app-hero.png" alt="Jonziér with four figures from talk slides on one artboard: a slice of the quintic Calabi–Yau surface with its branch-point diagram, Runge–Kutta stability surfaces with a magnifier, a diffusion bridge density in 3D, and a torus fibred over a circle" width="100%">
 </p>
 
 <p align="center">
