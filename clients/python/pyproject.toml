@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jonzier"
+version = "0.1.0"
+description = "Python client and figure-drawing API for the Jonziér vector app"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+dependencies = ["numpy", "pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["jonzier"]
