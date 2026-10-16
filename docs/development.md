@@ -37,8 +37,21 @@ document of its own and updates in place on every run.
   numbers in a gutter that stays put while long lines scroll sideways, the current line banded. Tab inserts four
   spaces (indents every selected line), Shift+Tab dedents, Enter keeps the indentation (one level more after a `:`,
   one less after `return`/`pass`/…), ⌘/ toggles comments, ⌘↩ runs, ⌘S saves the script; undo is the text edit's.
-- **Running** (desktop only, `apps/jonzier/src/scripts.rs`, through `Services::run_script`): the app runs `python3`
-  (Preferences › Performance & Storage › Script Panel › Python Interpreter, `scriptPython`; `$JONZIER_PYTHON` wins)
+- **Which Python** (desktop only, `apps/jonzier/src/python_finder.rs`, through `Services::find_python`):
+  `$JONZIER_PYTHON` wins; Preferences › Performance & Storage › Script Panel › Python Interpreter (`scriptPython`)
+  names one (a path or a command on the PATH), or `uv`, which runs scripts as
+  `uv run --no-project --with numpy --with pillow python <script>` (uv provides the packages itself). Empty (Auto,
+  the default; `python3`, the default of earlier versions, counts as Auto) picks the first suitable candidate: an
+  active virtualenv (`$VIRTUAL_ENV/bin/python3`), `~/.cache/jonzier-venv/bin/python3`, uv (on the PATH, or in
+  `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), `python3` on the PATH, then
+  `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`, `/usr/bin/python3` (an app opened from the Finder has a short
+  PATH). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within 8 s; when none is, the first one
+  that exists runs scripts anyway. The search runs on a thread of its own, once (again when the preference changes),
+  when the panel or Preferences first shows or a run needs it; a run asked for meanwhile starts when it ends
+  (`script.status` state `findingPython`). The Run button's tooltip and the output's status line say which Python
+  runs (`Python: ~/.cache/jonzier-venv (numpy ✓)`), and so does the note under Python Interpreter (an "Auto"
+  placeholder when it is empty); `script.status` has it as `python {kind, program, label, ready, source, uv}`.
+- **Running** (desktop only, `apps/jonzier/src/scripts.rs`, through `Services::run_script`): that Python runs
   on the script's file, or on a copy in the temporary folder while it has unsaved changes, in the script's folder
   (else the home folder). The environment has `JONZIER_PORT` (the app's control port), `JONZIER_LIVE=1` and a
   `PYTHONPATH` with the package folder (`scriptPythonPath`; empty: `clients/python` two folders above the binary,
@@ -48,8 +61,14 @@ document of its own and updates in place on every run.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
   (`… failed at <file>:<line>: …`) and `jz.check()` report lines (`(<file>:<line>; …)`) that name the script are links
-  to that line; the gutter marks the line that failed (red) and the lines layout reports name (amber). The parser
-  reads untrusted text: unit tests and a proptest.
+  to that line; the gutter marks the line that failed (red) and the lines layout reports name (amber). A failed
+  import (`ModuleNotFoundError: No module named 'X'`) adds a note under the output: the module isn't installed for
+  that Python, with the command that installs it (`<python> -m pip install <package>`, import names mapped to their
+  packages: `PIL` → `pillow`, `cv2` → `opencv-python`, `sklearn` → `scikit-learn`, `yaml` → `pyyaml`…) and buttons:
+  Copy command (pip never runs by itself), Use uv (when uv is installed: sets `scriptPython` to `uv` and runs
+  again) and Choose Python… (`edit.preferences {focus: "scriptPython"}` opens Preferences at that field).
+  `script.status` has it as `missingModule {module, package, command}`. The parsers read untrusted text: unit tests
+  and proptests.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers). New and Open

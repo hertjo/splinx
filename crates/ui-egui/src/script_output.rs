@@ -2,6 +2,9 @@
 //! (`File "fig.py", line 7, in <module>`), the drawing package's errors
 //! (`… failed at fig.py:12: …`) and its layout reports (`… (fig.py:42; fig.py:43)`).
 //!
+//! Also the module a failed import names (`ModuleNotFoundError: No module named 'numpy'`), so the
+//! panel can say how to install it ([`missing_module`]).
+//!
 //! The output is untrusted text (anything a script prints): the parser never panics, caps what it
 //! reads and returns byte ranges on char boundaries of the line.
 
@@ -140,6 +143,75 @@ pub fn is_script(file: &str, script: &str) -> bool {
     !f.contains('/') && s.rsplit('/').next() == Some(f.as_str())
 }
 
+/// A module a script couldn't import.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingModule {
+    /// The name the error gives (`numpy.linalg`).
+    pub module: String,
+    /// The package to install for it (`pillow` for `PIL`).
+    pub package: String,
+}
+
+/// Longest module name taken from an error line.
+const MAX_MODULE: usize = 200;
+
+/// The module `line` says is missing: `ModuleNotFoundError: No module named 'x'` (and the older
+/// `ImportError: No module named x`), as a traceback's last line prints it.
+pub fn missing_module(line: &str) -> Option<MissingModule> {
+    const KEY: &str = "No module named ";
+    let end = (0..=line.len().min(MAX_SCAN)).rev().find(|i| line.is_char_boundary(*i)).unwrap_or(0);
+    let line = line.get(..end)?;
+    let at = line.find(KEY)?;
+    // The exception's name before it (`ModuleNotFoundError: `, `jonzier.x.ImportError: `).
+    let head = line.get(..at)?.trim_end();
+    let head = head.strip_suffix(':')?;
+    if !(head.ends_with("ModuleNotFoundError") || head.ends_with("ImportError")) || head.contains(char::is_whitespace) {
+        return None;
+    }
+    let rest = line.get(at + KEY.len()..)?;
+    let (quoted, rest) = match rest.chars().next() {
+        Some(q @ ('\'' | '"')) => (Some(q), rest.get(1..)?),
+        _ => (None, rest),
+    };
+    let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.')).unwrap_or(rest.len());
+    let module = rest.get(..end)?;
+    if let Some(q) = quoted
+        && !rest.get(end..)?.starts_with(q)
+    {
+        return None;
+    }
+    let top = module.split('.').next()?;
+    if module.is_empty() || module.len() > MAX_MODULE || top.is_empty() || top.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(MissingModule { module: module.to_string(), package: pip_name(top).to_string() })
+}
+
+/// The package that provides the module imported as `top` (`PIL` → `pillow`).
+pub fn pip_name(top: &str) -> &str {
+    match top {
+        "PIL" => "pillow",
+        "cv2" => "opencv-python",
+        "sklearn" => "scikit-learn",
+        "skimage" => "scikit-image",
+        "yaml" => "pyyaml",
+        "bs4" => "beautifulsoup4",
+        "dateutil" => "python-dateutil",
+        "Crypto" => "pycryptodome",
+        "OpenGL" => "PyOpenGL",
+        other => other,
+    }
+}
+
+/// `program` as a shell word: quoted when it holds anything but plain path characters.
+pub fn shell_word(program: &str) -> String {
+    let plain = !program.is_empty() && program.chars().all(|c| c.is_ascii_alphanumeric() || "/._-+~:\\".contains(c));
+    if plain {
+        return program.to_string();
+    }
+    if cfg!(windows) { format!("\"{}\"", program.replace('"', "\\\"")) } else { format!("'{}'", program.replace('\'', "'\\''")) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,7 +260,55 @@ mod tests {
         assert!(!is_script("/usr/lib/python3/site.py", "/tmp/a/fig.py"));
     }
 
+    #[test]
+    fn missing_modules_are_named() {
+        let m = missing_module("ModuleNotFoundError: No module named 'numpy'").unwrap();
+        assert_eq!((m.module.as_str(), m.package.as_str()), ("numpy", "numpy"));
+        // Import names that aren't the package's name.
+        for (import, package) in [("PIL", "pillow"), ("cv2", "opencv-python"), ("sklearn", "scikit-learn"), ("yaml", "pyyaml")] {
+            let m = missing_module(&format!("ModuleNotFoundError: No module named '{import}'")).unwrap();
+            assert_eq!(m.package, package, "{import}");
+        }
+        // A submodule: the package of its top level.
+        let m = missing_module("ModuleNotFoundError: No module named 'PIL.Image'").unwrap();
+        assert_eq!((m.module.as_str(), m.package.as_str()), ("PIL.Image", "pillow"));
+        // Python 2's wording, and a qualified exception name.
+        assert_eq!(missing_module("ImportError: No module named yaml").unwrap().package, "pyyaml");
+        assert_eq!(missing_module("builtins.ModuleNotFoundError: No module named \"scipy\"").unwrap().module, "scipy");
+        // Not an import error.
+        assert_eq!(missing_module("print('No module named x')"), None);
+        assert_eq!(missing_module("    No module named 'x'"), None);
+        assert_eq!(missing_module("ValueError: No module named 'x'"), None);
+        assert_eq!(missing_module("ModuleNotFoundError: No module named ''"), None);
+        assert_eq!(missing_module("ModuleNotFoundError: No module named 'a b'"), None);
+        assert_eq!(missing_module("ModuleNotFoundError: No module named '9x'"), None);
+    }
+
+    #[test]
+    fn commands_quote_their_program() {
+        assert_eq!(shell_word("/opt/homebrew/bin/python3"), "/opt/homebrew/bin/python3");
+        if !cfg!(windows) {
+            assert_eq!(shell_word("/Users/me/My Python/bin/python3"), "'/Users/me/My Python/bin/python3'");
+            assert_eq!(shell_word("it's"), "'it'\\''s'");
+        }
+        assert_eq!(shell_word(""), if cfg!(windows) { "\"\"" } else { "''" });
+    }
+
     proptest::proptest! {
+        /// Any text: no panic; a module found is a dotted name and a package to install.
+        #[test]
+        fn arbitrary_import_errors_never_panic(line in "\\PC{0,200}", head in proptest::sample::select(vec![
+            "ModuleNotFoundError: No module named ", "ImportError: No module named '", "x: No module named \"", "",
+        ])) {
+            for l in [line.clone(), format!("{head}{line}")] {
+                if let Some(m) = missing_module(&l) {
+                    proptest::prop_assert!(!m.module.is_empty() && m.module.len() <= MAX_MODULE);
+                    proptest::prop_assert!(m.module.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'));
+                    proptest::prop_assert!(!m.package.is_empty());
+                }
+            }
+        }
+
         /// Any text: no panic, at most MAX_REFS references, spans on char boundaries in order.
         #[test]
         fn arbitrary_output_never_panics(line in "\\PC{0,200}") {
