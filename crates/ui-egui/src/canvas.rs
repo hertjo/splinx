@@ -183,7 +183,10 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
     context_menu(app, &resp, &xf);
     let painter = ui.painter_at(rect);
     let Some(st) = app.session.active() else { return };
-    let doc = st.doc.clone();
+    // Script panel › Previous: the art as the previous run left it (the document is untouched).
+    let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);
+    let comparing = compare.is_some();
+    let doc = compare.unwrap_or_else(|| st.doc.clone());
     let mask_view = st.shown_mask();
 
     // Pasteboard, artboard shadows and paper (Document Setup: the transparency grid's look, the
@@ -231,6 +234,7 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
         ppp,
         hidden: vec![],
         rot: v.rotation,
+        compare: comparing,
     };
     if !app.canvas.worker_started {
         app.canvas.worker_started = true;
@@ -349,6 +353,8 @@ pub fn show(app: &mut JonzierApp, ui: &mut Ui) {
         let overlays = app.session.overlays(view_info);
         draw_overlays(&painter, &xf, &overlays, &t);
     }
+    // What the last script run changed.
+    crate::script_changes::paint(app, ui, &painter, &xf);
     ime_output(app, ui.ctx(), &xf);
     crate::place::paint_drop_highlight(app, ui.ctx(), &painter, rect);
 
@@ -821,7 +827,7 @@ fn rulers(ui: &Ui, full: egui::Rect, xf: &Xf, hover: Option<Point>, unit: Unit, 
     }
 }
 
-fn to_screen_path(bp: &BezPath, xf: &Xf) -> Vec<Vec<Pos2>> {
+pub(crate) fn to_screen_path(bp: &BezPath, xf: &Xf) -> Vec<Vec<Pos2>> {
     // Flatten for drawing: a polyline per subpath (tolerance ~0.25 screen px).
     let mut out: Vec<Vec<Pos2>> = vec![];
     let a = xf.affine();
@@ -862,7 +868,7 @@ fn c32(rgb: [u8; 3]) -> Color32 {
 
 /// Outline of a node for highlighting (paths, compound children, area type frames, other
 /// text/image bounds).
-fn node_outline(n: &Node) -> BezPath {
+pub(crate) fn node_outline(n: &Node) -> BezPath {
     let mut bp = BezPath::new();
     walk_drawn(n, &mut |c| match &c.kind {
         NodeKind::Path { path, .. } => bp.extend(path.to_bezpath()),

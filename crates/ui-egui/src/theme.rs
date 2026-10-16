@@ -143,6 +143,11 @@ pub struct Tokens {
     pub syn_function: Color32,
     pub syn_builtin: Color32,
     pub syn_decorator: Color32,
+    /// The canvas's highlights of what a script run changed (Script panel): added objects, changed
+    /// ones and the ghosts of removed ones. They lie over art on white paper in both palettes.
+    pub diff_added: Color32,
+    pub diff_changed: Color32,
+    pub diff_removed: Color32,
 }
 
 impl Tokens {
@@ -202,6 +207,9 @@ impl Tokens {
             syn_function: hex(0x7cd3f2),
             syn_builtin: hex(0xf2a6cf),
             syn_decorator: hex(0xf2c46d),
+            diff_added: hex(0x27b385),
+            diff_changed: hex(0x6b7cff),
+            diff_removed: hex(0xde6576),
         }
     }
 
@@ -256,6 +264,9 @@ impl Tokens {
             syn_function: hex(0x0b6e99),
             syn_builtin: hex(0xa63d7a),
             syn_decorator: hex(0xa15c00),
+            diff_added: hex(0x1fa67a),
+            diff_changed: hex(0x3b5bdb),
+            diff_removed: hex(0xd0566b),
         }
     }
 
@@ -431,6 +442,17 @@ mod tests {
             }
             // White labels on the primary button.
             assert!(contrast(Color32::WHITE, t.accent_strong) >= 4.5, "button label: {}", contrast(Color32::WHITE, t.accent_strong));
+        }
+    }
+
+    #[test]
+    fn change_highlights_show_on_white_paper_and_differ() {
+        for t in [Tokens::paper(), Tokens::ink()] {
+            let all = [t.diff_added, t.diff_changed, t.diff_removed];
+            for c in all {
+                assert!(contrast(c, Color32::WHITE) >= 2.5, "{c:?}: {}", contrast(c, Color32::WHITE));
+            }
+            assert!(all[0] != all[1] && all[1] != all[2] && all[0] != all[2]);
         }
     }
 

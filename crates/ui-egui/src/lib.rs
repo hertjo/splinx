@@ -37,6 +37,8 @@ pub mod print;
 pub mod recovery;
 pub mod render_worker;
 pub mod script;
+pub mod script_changes;
+pub mod script_diff;
 pub mod script_output;
 pub mod shortcut_editor;
 pub mod shortcuts;
@@ -261,6 +263,8 @@ pub struct CacheKey {
     pub ppp: f32,
     pub hidden: Vec<u64>,
     pub rot: f64,
+    /// Drawn as the previous script run left it ([`script_changes`]).
+    pub compare: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
