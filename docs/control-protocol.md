@@ -420,7 +420,8 @@ Data Recovery: at launch, copies left behind by a crash open the `recovery` dial
 instance keeps, so instances started side by side for screenshots don't get it). Fields: `copies` (`[{file, title,
 saved}]`, from `file.recovery.list`) and `discard`. `ui.dialog.confirm` restores them all (`file.recovery.restore`
 each, opening "<name> [Recovered]" documents), `discard: true` then confirm deletes them, `ui.dialog.cancel` keeps them
-for the next launch. While copies are written in the background `ui.inspect` lists them under `background`
+for the next launch. Once the dialog is answered (not before), the app removes stale copies left behind
+(`file.recovery.clean`: older than `recoveryKeepDays` days or beyond `recoveryMaxSize` MB, oldest first). While copies are written in the background `ui.inspect` lists them under `background`
 ("Saving recovery data for <name>").
 
 Native save options: File → Save As to a native or `.ai` file opens the `saveOptions` dialog after the save panel

@@ -384,7 +384,7 @@ fn recovery_commands_with_a_damaged_store_and_junk_params() {
     }
     let path = safe_path();
     for fx in Fixture::ALL {
-        for id in ["file.recovery.save", "file.recovery.list", "file.recovery.restore", "file.recovery.discard"] {
+        for id in ["file.recovery.save", "file.recovery.list", "file.recovery.restore", "file.recovery.discard", "file.recovery.clean"] {
             let spec = command_specs().iter().find(|c| c.id == id).unwrap();
             for p in std::iter::once(json!({})).chain(junk_params(spec.params, &path)) {
                 let mut s = fx.session();
