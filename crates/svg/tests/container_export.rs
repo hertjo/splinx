@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Document, Effect, FillLayer, Node};
-use jonzier_geom::{Rect, shapes};
-use jonzier_svg::{ExportOptions, export};
 use serde_json::json;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Document, Effect, FillLayer, Node};
+use splinx_geom::{Rect, shapes};
+use splinx_svg::{ExportOptions, export};
 
 /// A group of a red and a blue square with a green fill of its own (`below`: under the members).
 fn doc(below: bool, effects: Vec<Effect>) -> Document {
@@ -54,7 +54,7 @@ fn group_effects_bake_into_the_members_and_filter_the_group() {
     let open = svg.find("<g filter=\"url(#").expect("a filter group");
     assert!(svg[open..].contains("#ff0000") && svg[open..].contains("#0000ff") && svg[open..].contains("#00ff00"), "{svg}");
     // The members moved down by 100 pt.
-    let doc = jonzier_effects::bake_document(&doc(false, vec![fx("distort.transform", json!({"moveV": 100}))])).unwrap();
+    let doc = splinx_effects::bake_document(&doc(false, vec![fx("distort.transform", json!({"moveV": 100}))])).unwrap();
     let g = &doc.layers[0].children().unwrap()[0];
     let b = g.geometric_bounds().unwrap();
     assert!((b.y0 - 120.0).abs() < 1e-6, "{b:?}");

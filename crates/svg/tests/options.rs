@@ -3,10 +3,10 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, CharStyle, Document, ImageBlob, ImageObject, Node, NodeKind, TextKind, TextObject, TextRun};
-use jonzier_geom::{Affine, Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, ImageMode, ObjectIds, Styling, export, export_full, import};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, CharStyle, Document, ImageBlob, ImageObject, Node, NodeKind, TextKind, TextObject, TextRun};
+use splinx_geom::{Affine, Point, Rect, shapes};
+use splinx_svg::{ExportOptions, ImageMode, ObjectIds, Styling, export, export_full, import};
 
 /// A red rectangle with an awkward name, point type and area type of two paragraphs each.
 fn doc() -> Document {

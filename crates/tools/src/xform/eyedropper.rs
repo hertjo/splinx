@@ -11,11 +11,11 @@
 //! samples the colour under the cursor into the selected gradient stop (`paint.sampleColor
 //! {stop}`) and switches back to that tool.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::hit::{HitKind, hit_test};
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::Point;
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::hit::{HitKind, hit_test};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::Point;
 
 use super::paint_owner;
 use crate::params::color_json;
@@ -29,7 +29,7 @@ pub struct EyedropperTool {
 
 /// The colour of `paint` at `p` (gradients are sampled along their vector, radial ones honouring
 /// their aspect ratio).
-pub fn paint_color_at(paint: &Paint, bounds: Option<jonzier_geom::Rect>, p: Point) -> Option<Color> {
+pub fn paint_color_at(paint: &Paint, bounds: Option<splinx_geom::Rect>, p: Point) -> Option<Color> {
     match paint {
         Paint::Solid { color, .. } => Some(*color),
         Paint::Gradient(g) => {
@@ -70,7 +70,7 @@ impl Tool for EyedropperTool {
         if ev.kind != PointerKind::Down {
             return vec![];
         }
-        let opts = jonzier_doc::hit::HitOptions { path_only: false, ..cx.hit_options() };
+        let opts = splinx_doc::hit::HitOptions { path_only: false, ..cx.hit_options() };
         let Some(h) = hit_test(cx.doc, ev.pos, opts) else { return vec![] };
         let src = paint_owner(cx.doc, h.leaf);
         let Some(n) = cx.doc.node(src) else { return vec![] };
@@ -111,7 +111,7 @@ impl Tool for EyedropperTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     #[test]
     fn click_copies_appearance_shift_samples_color() {
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn clicking_an_image_samples_its_pixels() {
-        use jonzier_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
+        use splinx_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
         let mut d = Document::new(500.0, 500.0);
         let l = d.layers[0].id;
         let id = d.alloc_id();
@@ -200,7 +200,7 @@ mod tests {
         img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
         d.images.insert("px".into(), ImageBlob::png(png));
         let im =
-            ImageObject { key: "px".into(), width: 3, height: 1, xf: jonzier_geom::Affine::scale(10.0), link: None, placement: Default::default() };
+            ImageObject { key: "px".into(), width: 3, height: 1, xf: splinx_geom::Affine::scale(10.0), link: None, placement: Default::default() };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(im))).unwrap();
         let (s, p) = (Selection::default(), paint());
         let mut cx = cx(&d, &s, &p);
@@ -212,23 +212,23 @@ mod tests {
 
     #[test]
     fn gradient_sampled_along_vector() {
-        let g = jonzier_color::GradientPaint::new(jonzier_color::Gradient::default());
+        let g = splinx_color::GradientPaint::new(splinx_color::Gradient::default());
         let paint = Paint::Gradient(Box::new(g));
-        let r = jonzier_geom::Rect::new(0.0, 0.0, 100.0, 10.0);
+        let r = splinx_geom::Rect::new(0.0, 0.0, 100.0, 10.0);
         assert_eq!(paint_color_at(&paint, Some(r), Point::new(0.0, 5.0)).unwrap().to_hex(), "#ffffff");
         assert_eq!(paint_color_at(&paint, Some(r), Point::new(100.0, 5.0)).unwrap().to_hex(), "#000000");
     }
 
     #[test]
     fn type_gradients_are_sampled_in_text_space() {
-        use jonzier_color::{Gradient, GradientGeom, GradientPaint};
-        use jonzier_doc::{CharStyle, Document, Node, NodeKind, TextObject};
+        use splinx_color::{Gradient, GradientGeom, GradientPaint};
+        use splinx_doc::{CharStyle, Document, Node, NodeKind, TextObject};
         let mut d = Document::new(500.0, 500.0);
         let l = d.layers[0].id;
         let id = d.alloc_id();
         // Type turned 90°: its baseline runs down from (100, 100).
         let mut t = TextObject::point(Point::ZERO, "Gradient", CharStyle { size: 20.0, ..Default::default() });
-        t.xf = jonzier_geom::Affine::translate((100.0, 100.0)) * jonzier_geom::Affine::rotate(std::f64::consts::FRAC_PI_2);
+        t.xf = splinx_geom::Affine::translate((100.0, 100.0)) * splinx_geom::Affine::rotate(std::f64::consts::FRAC_PI_2);
         let mut g = GradientPaint::new(Gradient::default());
         g.geom = Some(GradientGeom { start: Point::ZERO, end: Point::new(100.0, 0.0), aspect: 1.0, focal: None });
         t.runs[0].style.fill = Paint::Gradient(Box::new(g));
@@ -242,9 +242,9 @@ mod tests {
 
     #[test]
     fn radial_sample_honours_aspect() {
-        let mut g = jonzier_color::GradientPaint::new(jonzier_color::Gradient { kind: jonzier_color::GradientKind::Radial, ..Default::default() });
+        let mut g = splinx_color::GradientPaint::new(splinx_color::Gradient { kind: splinx_color::GradientKind::Radial, ..Default::default() });
         // Radius 100 along x, 50 across: 50 pt above the centre is already the outer (black) edge.
-        g.geom = Some(jonzier_color::GradientGeom { start: Point::ZERO, end: Point::new(100.0, 0.0), aspect: 0.5, focal: None });
+        g.geom = Some(splinx_color::GradientGeom { start: Point::ZERO, end: Point::new(100.0, 0.0), aspect: 0.5, focal: None });
         let paint = Paint::Gradient(Box::new(g));
         assert_eq!(paint_color_at(&paint, None, Point::new(0.0, -50.0)).unwrap().to_hex(), "#000000");
         assert_eq!(paint_color_at(&paint, None, Point::new(50.0, 0.0)).unwrap().to_hex(), "#808080");

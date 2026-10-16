@@ -1,11 +1,11 @@
-//! The document's stroke bounds and clicks (`jonzier_doc` reach) against the geometry the
+//! The document's stroke bounds and clicks (`splinx_doc` reach) against the geometry the
 //! stroke really paints: every painted point is inside the visual bounds and hits.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{ArrowAlign, Arrowhead, Dash, LineCap, LineJoin, StrokeAlign, StrokeLayer, WidthProfile};
-use jonzier_geom::hit::fill_contains;
-use jonzier_geom::{FillRule, PathData};
 use kurbo::{BezPath, Point, Rect, Shape};
+use splinx_color::{Color, Paint};
+use splinx_doc::{ArrowAlign, Arrowhead, Dash, LineCap, LineJoin, StrokeAlign, StrokeLayer, WidthProfile};
+use splinx_geom::hit::fill_contains;
+use splinx_geom::{FillRule, PathData};
 
 use super::outline_region;
 

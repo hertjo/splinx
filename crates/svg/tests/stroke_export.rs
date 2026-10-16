@@ -4,11 +4,11 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, WidthProfile};
-use jonzier_geom::{PathData, Point, SubPath, shapes};
-use jonzier_svg::{ExportOptions, export};
-use jonzier_testkit::raster::{Image, assert_similar, render_artboard};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, WidthProfile};
+use splinx_geom::{PathData, Point, SubPath, shapes};
+use splinx_svg::{ExportOptions, export};
+use splinx_testkit::raster::{Image, assert_similar, render_artboard};
 
 fn add(d: &mut Document, path: PathData, f: impl FnOnce(&mut StrokeLayer)) {
     let mut st = StrokeLayer::new(Paint::solid(Color::rgb(0.1, 0.2, 0.6)), 4.0);

@@ -4,9 +4,9 @@
 
 use std::fmt::Write as _;
 
-use jonzier_doc::{Document, ImageMap, Node, NodeKind};
-use jonzier_geom::Rect;
 use kurbo::{PathEl, Shape};
+use splinx_doc::{Document, ImageMap, Node, NodeKind};
+use splinx_geom::Rect;
 
 /// Where the image map goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub fn build(doc: &Document, region: Rect, scale: f64, kind: MapKind, file: usiz
         collect(l, region, scale, &mut areas);
     }
     areas.reverse();
-    let (width, height) = jonzier_render::region_pixels(region, scale);
+    let (width, height) = splinx_render::region_pixels(region, scale);
     (!areas.is_empty()).then_some(Map { kind, file, width, height, areas })
 }
 

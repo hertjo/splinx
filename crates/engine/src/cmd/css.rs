@@ -1,11 +1,11 @@
-//! Window → CSS Properties: the CSS web pages style objects with ([`jonzier_svg::css_rules`],
+//! Window → CSS Properties: the CSS web pages style objects with ([`splinx_svg::css_rules`],
 //! which writes each property as SVG export writes it), for the selection or the whole document,
 //! and the `.css` file with the pictures of the art it rasterizes.
 
-use jonzier_doc::NodeId;
-use jonzier_svg::{CssOptions, CssSheet, css_rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use splinx_doc::NodeId;
+use splinx_svg::{CssOptions, CssSheet, css_rules};
 
 use super::fileio::{default_name, encode, isolated, write_file};
 use super::*;
@@ -122,7 +122,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         }
         None => {
             let images: Vec<Value> =
-                images.iter().map(|(name, bytes)| json!({ "name": name, "dataBase64": jonzier_format::base64_encode(bytes) })).collect();
+                images.iter().map(|(name, bytes)| json!({ "name": name, "dataBase64": splinx_format::base64_encode(bytes) })).collect();
             Ok(json!({ "data": css, "name": default_name(doc, "css"), "rules": n, "images": images, "warnings": sheet.warnings }))
         }
     }

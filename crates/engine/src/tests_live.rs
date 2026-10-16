@@ -1,10 +1,10 @@
 //! Live blends, envelopes and gradient meshes, driven through `Session::execute`.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::live::{self, BlendOrientation, BlendSpacing, EnvelopeKind};
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::{Point, Rect};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::live::{self, BlendOrientation, BlendSpacing, EnvelopeKind};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::{Point, Rect};
 
 use super::*;
 
@@ -57,8 +57,8 @@ fn steps_of(s: &Session, id: NodeId) -> Vec<Node> {
     live::expand_live(&node(s, id))
 }
 
-fn render(s: &Session, region: Rect) -> jonzier_render::Rendered {
-    jonzier_render::Renderer::new().render_region(&s.doc().unwrap().doc, region, 1.0, true)
+fn render(s: &Session, region: Rect) -> splinx_render::Rendered {
+    splinx_render::Renderer::new().render_region(&s.doc().unwrap().doc, region, 1.0, true)
 }
 
 fn all_anchors(nodes: &[Node]) -> Vec<Point> {
@@ -448,7 +448,7 @@ fn envelope_transform_moves_mesh_points() {
     sel(&mut s, &[a]);
     let e = id_of(&s.execute("object.envelope.makeWithMesh", &json!({"rows": 1, "cols": 1})).unwrap());
     s.edit("move", |d, _| {
-        d.node_mut(e).unwrap().transform(jonzier_geom::Affine::translate((10.0, 20.0)), false);
+        d.node_mut(e).unwrap().transform(splinx_geom::Affine::translate((10.0, 20.0)), false);
         Ok(())
     })
     .unwrap();
@@ -460,7 +460,7 @@ fn envelope_transform_moves_mesh_points() {
 
 // ---------- Gradient mesh ----------
 
-fn mesh_of(s: &Session, id: NodeId) -> jonzier_doc::GradientMesh {
+fn mesh_of(s: &Session, id: NodeId) -> splinx_doc::GradientMesh {
     match &node(s, id).kind {
         NodeKind::Mesh(m) => m.clone(),
         k => panic!("{k:?}"),
@@ -526,7 +526,7 @@ fn mesh_point_colour_move_and_undo() {
     s.execute("object.mesh.movePoint", &json!({"id": a.0, "index": 3, "x": 120, "y": 130})).unwrap();
     assert_eq!(mesh_of(&s, a).points[3].p, Point::new(120.0, 130.0));
     s.execute("object.mesh.movePoint", &json!({"id": a.0, "index": 3, "x": 125, "y": 130, "handle": 1})).unwrap();
-    assert_eq!(mesh_of(&s, a).points[3].handles[1], jonzier_geom::Vec2::new(5.0, 0.0));
+    assert_eq!(mesh_of(&s, a).points[3].handles[1], splinx_geom::Vec2::new(5.0, 0.0));
     s.execute("edit.undo", &json!({})).unwrap();
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(mesh_of(&s, a).points[3].p, Point::new(100.0, 100.0));
@@ -589,7 +589,7 @@ fn mesh_hit_test_inside() {
     sel(&mut s, &[a]);
     s.execute("object.mesh.create", &json!({"rows": 2, "cols": 2})).unwrap();
     let d = &s.doc().unwrap().doc;
-    let h = jonzier_doc::hit::hit_test(d, Point::new(50.0, 30.0), jonzier_doc::hit::HitOptions { tol: 1.0, outline: false, path_only: false });
+    let h = splinx_doc::hit::hit_test(d, Point::new(50.0, 30.0), splinx_doc::hit::HitOptions { tol: 1.0, outline: false, path_only: false });
     assert_eq!(h.map(|h| h.leaf), Some(a));
 }
 
@@ -634,8 +634,8 @@ fn live_doc() -> Session {
 fn live_objects_round_trip_through_native_format() {
     let s = live_doc();
     let d = &s.doc().unwrap().doc;
-    let bytes = jonzier_format::save(d, false);
-    let back = jonzier_format::load(&bytes).unwrap();
+    let bytes = splinx_format::save(d, false);
+    let back = splinx_format::load(&bytes).unwrap();
     assert_eq!(&back.layers, &d.layers);
     let mut kinds = vec![];
     back.walk(|n| kinds.push(n.kind_label()));
@@ -647,17 +647,17 @@ fn live_objects_round_trip_through_native_format() {
 #[test]
 fn svg_export_expands_live_objects() {
     let s = live_doc();
-    let svg = jonzier_svg::export(&s.doc().unwrap().doc, &Default::default());
+    let svg = splinx_svg::export(&s.doc().unwrap().doc, &Default::default());
     // 4 blend objects + envelope content + 4 patches × 64 mesh pieces.
     let paths = svg.matches("<path").count();
     assert!(paths >= 4 + 1 + 256, "{paths}");
-    assert!(jonzier_svg::import(&svg).is_ok());
+    assert!(splinx_svg::import(&svg).is_ok());
 }
 
 #[test]
 fn pdf_export_expands_live_objects() {
     let s = live_doc();
-    let pdf = jonzier_pdf::export(&s.doc().unwrap().doc, &Default::default()).unwrap();
+    let pdf = splinx_pdf::export(&s.doc().unwrap().doc, &Default::default()).unwrap();
     assert!(pdf.starts_with(b"%PDF"));
 }
 
@@ -665,7 +665,7 @@ fn pdf_export_expands_live_objects() {
 fn old_documents_still_load() {
     let s = session();
     let d = &s.doc().unwrap().doc;
-    let back = jonzier_format::load(&jonzier_format::save(d, true)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(d, true)).unwrap();
     assert_eq!(back.layers.len(), d.layers.len());
 }
 

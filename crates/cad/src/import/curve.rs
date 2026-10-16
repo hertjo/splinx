@@ -4,8 +4,8 @@
 //! Curves are built in drawing units with tolerances relative to their own size, so they keep
 //! their accuracy at any scale the drawing is imported at.
 
-use jonzier_geom::{Affine, Point};
 use kurbo::{Arc, BezPath, Shape, Vec2};
+use splinx_geom::{Affine, Point};
 
 /// Arcs are approximated to within this fraction of their radius.
 const ARC_TOLERANCE: f64 = 1e-6;
@@ -269,7 +269,7 @@ pub(crate) fn through(pts: &[Point], closed: bool) -> Option<BezPath> {
 }
 
 /// `bp`'s bounds, when it has any finite extent.
-pub(crate) fn bounds(bp: &BezPath) -> Option<jonzier_geom::Rect> {
+pub(crate) fn bounds(bp: &BezPath) -> Option<splinx_geom::Rect> {
     if bp.elements().is_empty() {
         return None;
     }

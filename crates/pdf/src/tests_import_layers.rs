@@ -1,9 +1,9 @@
 //! Optional content groups become layers: name, visibility, print state and lock; art that is
 //! off comes in as a hidden layer.
 
-use jonzier_color::Color;
-use jonzier_doc::{Document, Node, NodeKind};
-use jonzier_testkit::pdf::{PdfPage, first_extra, pdf_with_catalog};
+use splinx_color::Color;
+use splinx_doc::{Document, Node, NodeKind};
+use splinx_testkit::pdf::{PdfPage, first_extra, pdf_with_catalog};
 
 use crate::tests_import_fidelity::stream;
 use crate::*;

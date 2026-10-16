@@ -3,12 +3,12 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::blend::blend_rgb;
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Appearance, Document, Node, OpacityMask};
-use jonzier_geom::{Rect, shapes};
-use jonzier_svg::{ExportOptions, export};
-use jonzier_testkit::raster::{Image, render_artboard};
+use splinx_color::blend::blend_rgb;
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Appearance, Document, Node, OpacityMask};
+use splinx_geom::{Rect, shapes};
+use splinx_svg::{ExportOptions, export};
+use splinx_testkit::raster::{Image, render_artboard};
 
 fn rect(d: &mut Document, r: Rect, rgb: [u8; 3]) -> Node {
     Node::path(d.alloc_id(), shapes::rectangle(r), Appearance::basic(Paint::solid(Color::rgb8(rgb[0], rgb[1], rgb[2])), Paint::None, 0.0))
@@ -37,7 +37,7 @@ fn every_blend_mode_follows_the_reference_formulas() {
     // (backdrop, source, whether a non-separable result leaves the gamut). resvg's rasteriser
     // departs from the reference formulas when Hue, Saturation, Color or Luminosity have to clip
     // their result back into the gamut, so those cases are checked on the canvas only
-    // (jonzier-render's blend tests).
+    // (splinx-render's blend tests).
     let pairs: [([u8; 3], [u8; 3], bool); 4] = [
         ([51, 128, 230], [153, 64, 128], false),
         ([230, 26, 102], [77, 204, 179], true),

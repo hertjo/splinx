@@ -1,16 +1,16 @@
 //! Gaussian splat scenes (3D Gaussian Splatting point clouds) as art: `splats.import` reads a PLY
-//! or `.splat` scene ([`jonzier_splat`]), views it with an orbit camera and places it as one group
+//! or `.splat` scene ([`splinx_splat`]), views it with an orbit camera and places it as one group
 //! on the artboard — the most important splats as vector ellipses with elliptical radial-gradient
 //! fills that follow the Gaussian, a soft raster render of every splat as a placed image, or both.
 //! `splats.info` reports what a file holds. See `docs/splats.md`.
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_doc::{Appearance, Document, ImageBlob, ImageObject, Node, NodeKind};
-use jonzier_geom::{Affine, Point, Rect, Vec2, shapes};
-use jonzier_splat::{Bounds, Camera, ColourBy, ColourMap, Ellipse, Projected, Splats, fit_to_picture, project, render_with_weights, vectorize_by};
 use serde_json::{Value, json};
+use splinx_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_doc::{Appearance, Document, ImageBlob, ImageObject, Node, NodeKind};
+use splinx_geom::{Affine, Point, Rect, Vec2, shapes};
+use splinx_splat::{Bounds, Camera, ColourBy, ColourMap, Ellipse, Projected, Splats, fit_to_picture, project, render_with_weights, vectorize_by};
 
 use super::*;
 use crate::MAX_COORD;
@@ -51,10 +51,10 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 /// The scene a command's params name.
-fn load(p: &Value, cmd: &str) -> Result<(Splats, jonzier_splat::Layout, String)> {
+fn load(p: &Value, cmd: &str) -> Result<(Splats, splinx_splat::Layout, String)> {
     let src = fileio::source(p, cmd)?;
     let name = fileio::file_name(src.name);
-    let (s, layout) = jonzier_splat::read(src.name, &src.bytes).map_err(|e| bad(cmd, format!("{name}: {e}")))?;
+    let (s, layout) = splinx_splat::read(src.name, &src.bytes).map_err(|e| bad(cmd, format!("{name}: {e}")))?;
     s.validate().map_err(|e| bad(cmd, format!("{name}: {e}")))?;
     Ok((s, layout, name))
 }
@@ -272,7 +272,7 @@ fn splat_node(d: &mut Document, e: &Ellipse, scale: f64, offset: Vec2) -> Option
 }
 
 /// Straight RGBA8 pixels as PNG.
-fn png(img: &jonzier_splat::Image) -> Result<Vec<u8>> {
+fn png(img: &splinx_splat::Image) -> Result<Vec<u8>> {
     let buf = image::RgbaImage::from_raw(img.width, img.height, img.rgba.clone())
         .ok_or_else(|| EngineError::Other("splat render: bad pixel buffer".into()))?;
     let mut out = Vec::new();
@@ -408,7 +408,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         let k = (ppi / 72.0).min(MAX_SOFT_SIDE / w.max(h));
         let (pw, ph) = ((w * k).round().max(1.0) as u32, (h * k).round().max(1.0) as u32);
-        let img = jonzier_splat::render(&scene, &cam, pw, ph, None).map_err(|e| bad(IMPORT, e.to_string()))?;
+        let img = splinx_splat::render(&scene, &cam, pw, ph, None).map_err(|e| bad(IMPORT, e.to_string()))?;
         Some((png(&img)?, pw, ph))
     };
 

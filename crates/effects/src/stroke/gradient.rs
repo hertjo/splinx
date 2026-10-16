@@ -13,11 +13,11 @@
 //! fill them ([`gradient_slices`]); Outline Stroke turns the strip into a gradient mesh
 //! ([`gradient_meshes`]).
 
-use jonzier_doc::color::{Gradient, GradientGeom, GradientPaint, Paint};
-use jonzier_doc::live::{H_DOWN, H_LEFT, H_RIGHT, H_UP, lerp_color};
-use jonzier_doc::{GradientMesh, LineJoin, MeshPoint, StrokeAlign, StrokeGradientMode, StrokeLayer};
-use jonzier_geom::FillRule;
 use kurbo::{BezPath, Point, Shape, Vec2};
+use splinx_doc::color::{Gradient, GradientGeom, GradientPaint, Paint};
+use splinx_doc::live::{H_DOWN, H_LEFT, H_RIGHT, H_UP, lerp_color};
+use splinx_doc::{GradientMesh, LineJoin, MeshPoint, StrokeAlign, StrokeGradientMode, StrokeLayer};
+use splinx_geom::FillRule;
 
 use super::width::{flatten, left, length, split_at};
 use super::{aligned_width, cap_extent, is_closed, segments, subpaths, unit};
@@ -357,7 +357,7 @@ pub fn written_slices(bp: &BezPath, rule: FillRule, st: &StrokeLayer, outlines: 
     let g = &st.path_gradient()?.gradient;
     let clip = match outlines {
         [one] => one.clone(),
-        _ => jonzier_pathops::stroke_region(outlines).to_bezpath(),
+        _ => splinx_pathops::stroke_region(outlines).to_bezpath(),
     };
     let grow = if g.stops.iter().all(|s| s.opacity >= 1.0) { SLICE_GROW } else { 0.0 };
     let slices = gradient_slices(bp, rule, st, SLICE_TOL, SLICE_MARGIN, grow)

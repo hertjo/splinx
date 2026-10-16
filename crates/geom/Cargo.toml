@@ -1,9 +1,9 @@
 [package]
-name = "jonzier-geom"
+name = "splinx-geom"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jonzier geom"
+description = "Splinx geom"
 
 [lints]
 workspace = true
@@ -14,6 +14,6 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-jonzier-testkit = { workspace = true }
+splinx-testkit = { workspace = true }
 proptest = { workspace = true }
 serde_json = { workspace = true }

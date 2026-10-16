@@ -1,8 +1,8 @@
 //! Graphic Styles panel depth: Merge Graphic Styles, moving styles and Override Character Color.
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{GraphicStyle, NodeId, NodeKind};
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{GraphicStyle, NodeId, NodeKind};
 
 use super::*;
 

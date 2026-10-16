@@ -3,16 +3,16 @@
 
 use std::borrow::Cow;
 
-use jonzier_doc::{Artboard, Document};
-use jonzier_geom::Rect;
-use jonzier_render::AntiAlias;
-use jonzier_render::encode::jpeg::{self, JpegOptions};
-use jonzier_render::encode::quantize::{Dither, PaletteOptions, Reduction};
-use jonzier_render::encode::tiff::{ByteOrder, TiffOptions};
-use jonzier_render::encode::{RasterExportOptions, RasterFormat, bmp, psd, tga};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use splinx_doc::{Artboard, Document};
+use splinx_geom::Rect;
+use splinx_render::AntiAlias;
+use splinx_render::encode::jpeg::{self, JpegOptions};
+use splinx_render::encode::quantize::{Dither, PaletteOptions, Reduction};
+use splinx_render::encode::tiff::{ByteOrder, TiffOptions};
+use splinx_render::encode::{RasterExportOptions, RasterFormat, bmp, psd, tga};
 
 use super::super::*;
 use super::Format;
@@ -70,7 +70,7 @@ pub struct Encoded {
     /// `(artboard, bytes)`; the artboard names the file when there are several.
     pub files: Vec<(Option<usize>, Vec<u8>)>,
     /// Images to write next to the file(s) (SVG `images: "link"`).
-    pub linked: Vec<jonzier_svg::LinkedImage>,
+    pub linked: Vec<splinx_svg::LinkedImage>,
     /// Image maps, each written beside its image under the image's name (raster `imageMap`).
     pub maps: Vec<imagemap::Map>,
     /// The encoder's warnings (features approximated or left out, options not applied yet).
@@ -330,7 +330,7 @@ pub(super) fn options<T: DeserializeOwned + Default>(f: &Format, p: &Value) -> R
 const WEBP_SIDE: f64 = 16383.0;
 
 /// Refuse a raster export its format can't store (instead of writing an empty file). The
-/// renderer's own size limits are [`jonzier_render::raster_size`]'s.
+/// renderer's own size limits are [`splinx_render::raster_size`]'s.
 fn check_format_size(f: &Format, w: f64, h: f64) -> Result<()> {
     let max = match f.id {
         "webp" => WEBP_SIDE,
@@ -369,7 +369,7 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
     // SVG reads its own `useArtboards` (an SVG option).
     let use_artboards = if f.raster || matches!(f.id, "pdf" | "dxf" | "emf" | "wmf") { use_artboards(p)? } else { None };
     if use_artboards == Some(false) {
-        let bounds = jonzier_render::encode::art_bounds(doc).ok_or_else(|| bad(C, "nothing to export: the document has no visible art"))?;
+        let bounds = splinx_render::encode::art_bounds(doc).ok_or_else(|| bad(C, "nothing to export: the document has no visible art"))?;
         let mut q = super::export::without_artboards(p);
         if let Some(o) = q.as_object_mut() {
             o.remove("useArtboards");
@@ -377,7 +377,7 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
         return encode_all(&single_artboard(doc, bounds, "Art"), f.id, &q);
     }
     let bytes = match f.id {
-        "jonzier" => super::native::encode(C, f, doc, p)?,
+        "splinx" => super::native::encode(C, f, doc, p)?,
         // A native file flagged so opening it starts a new untitled document.
         "template" => {
             let mut d = doc.clone();
@@ -389,8 +389,8 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
         "dxf" => return super::dxf::encode(doc, p, use_artboards),
         // EPS reads its own `useArtboards` (the art's bounds unless asked).
         "eps" => return super::eps::encode(doc, p),
-        "emf" => return super::metafile::encode(doc, p, use_artboards, jonzier_metafile::Kind::Emf),
-        "wmf" => return super::metafile::encode(doc, p, use_artboards, jonzier_metafile::Kind::Wmf),
+        "emf" => return super::metafile::encode(doc, p, use_artboards, splinx_metafile::Kind::Emf),
+        "wmf" => return super::metafile::encode(doc, p, use_artboards, splinx_metafile::Kind::Wmf),
         "pdf" => {
             let (bytes, warnings) = super::pdf::encode(C, doc, p)?;
             return Ok(Encoded { warnings, ..Encoded::one(bytes) });
@@ -399,7 +399,7 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
             let o: RasterOptions = options(f, p)?;
             // New Document → Background Contents: White makes the export opaque, unless `background`
             // says otherwise (JPEG has no alpha: white either way).
-            let page = (doc.setup.background == jonzier_doc::Background::White).then_some([255; 3]);
+            let page = (doc.setup.background == splinx_doc::Background::White).then_some([255; 3]);
             let settings = o.settings(page)?;
             let scale = settings.scale();
             let format = match f.id {
@@ -425,16 +425,16 @@ pub fn encode_all(doc: &Document, format: &str, p: &Value) -> Result<Encoded> {
                 _ => MapKind::None,
             };
             let mut enc = Encoded::default();
-            let mut renderer = jonzier_render::Renderer::new();
+            let mut renderer = splinx_render::Renderer::new();
             for b in chosen {
                 let region = doc.artboards.get(b).ok_or_else(|| bad(C, format!("no artboard {}", b + 1)))?.rect;
                 check_format_size(f, region.width() * scale, region.height() * scale)?;
-                jonzier_render::raster_size(region, scale).map_err(|e| bad(C, e))?;
+                splinx_render::raster_size(region, scale).map_err(|e| bad(C, e))?;
                 enc.maps.extend(imagemap::build(doc, region, scale, map, enc.files.len()));
                 let bytes = renderer.export_region(doc, region, format, &settings).map_err(EngineError::Other)?;
                 // File Info as PNG text chunks.
                 let bytes = if matches!(format, RasterFormat::Png | RasterFormat::Png8) {
-                    jonzier_render::encode::png::with_text(bytes, &doc.metadata.png_text(&doc.title))
+                    splinx_render::encode::png::with_text(bytes, &doc.metadata.png_text(&doc.title))
                 } else {
                     bytes
                 };

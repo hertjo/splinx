@@ -5,11 +5,11 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, CharStyle, Document, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol, TextObject};
-use jonzier_geom::{Affine, Point, Rect, shapes};
-use jonzier_render::{Rendered, Renderer};
 use serde_json::json;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, CharStyle, Document, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol, TextObject};
+use splinx_geom::{Affine, Point, Rect, shapes};
+use splinx_render::{Rendered, Renderer};
 
 use super::*;
 
@@ -59,7 +59,7 @@ fn assert_written(what: &str, d: &Document) {
     assert!(r.warnings.is_empty(), "{what}: {:?}", r.warnings);
     assert!(String::from_utf8_lossy(&r.bytes).contains("/Subtype/Image"), "{what}: an image XObject");
     let canvas = render(d);
-    let diff = mean_diff(&canvas, &render(&jonzier_pdf::import(&r.bytes).unwrap()));
+    let diff = mean_diff(&canvas, &render(&splinx_pdf::import(&r.bytes).unwrap()));
     let mut plain = d.clone();
     for l in &mut plain.layers {
         crate::cmd::rasterfx::strip_raster(Arc::make_mut(l), true);

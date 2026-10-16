@@ -19,19 +19,19 @@
 //! `limitTo` reduces the rows again.
 
 use egui::{Rect, Sense, Ui, pos2, vec2};
-use jonzier_color::harmony::{Harmony, move_on_wheel};
-use jonzier_color::recolor::{ColorKey, Method};
-use jonzier_color::{Color, keep_model};
-use jonzier_engine::cmd::color_value;
-use jonzier_engine::cmd::swatchlib;
 use serde_json::{Value, json};
+use splinx_color::harmony::{Harmony, move_on_wheel};
+use splinx_color::recolor::{ColorKey, Method};
+use splinx_color::{Color, keep_model};
+use splinx_engine::cmd::color_value;
+use splinx_engine::cmd::swatchlib;
 
 use super::{DialogSpec, form};
 use crate::panels::c32;
 use crate::panels::swatches::{DOCUMENT_SWATCHES, colour_libraries, limit_key};
 use crate::state::Dialog;
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Recolor Artwork.
 pub const KIND: &str = "recolor";
@@ -62,7 +62,7 @@ const PRESETS: [&str; 5] = ["Custom", "1 Color Job", "2 Color Job", "3 Color Job
 /// count (an n-colour job) or the new colours to assign (without art or a group they are the
 /// rows, which OK saves as a new colour group); `library` limits to a library or "document" (""
 /// picks the first library).
-pub fn open(app: &mut JonzierApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let art = !st.selection.is_empty();
     let group = p.get("group").and_then(Value::as_str);
@@ -117,7 +117,7 @@ fn key(c: &Color) -> Value {
 /// The name a new colour group (opened on colours alone) starts with.
 const NEW_GROUP: &str = "Color Group";
 
-fn first_library(app: &JonzierApp) -> Option<String> {
+fn first_library(app: &SplinxApp) -> Option<String> {
     colour_libraries(app).into_iter().next().map(|l| l.id)
 }
 
@@ -132,7 +132,7 @@ fn reduce_params(d: &Dialog) -> Value {
 
 /// Reduce the art's colours into rows again when the count, preserve flags or library changed
 /// (assigning a group's colours or the opener's colours as the new colours).
-fn sync(app: &mut JonzierApp, d: &mut Dialog) {
+fn sync(app: &mut SplinxApp, d: &mut Dialog) {
     const DONE: &str = "__reduced";
     let sig = reduce_params(d);
     if !d.bool("__art") || d.fields.get(DONE) == Some(&sig) {
@@ -157,7 +157,7 @@ fn sync(app: &mut JonzierApp, d: &mut Dialog) {
 }
 
 /// With Limit to Library, the rows' new colours snap to the library's nearest colours.
-fn snap(app: &JonzierApp, d: &Dialog, rows: &mut [Value]) {
+fn snap(app: &SplinxApp, d: &Dialog, rows: &mut [Value]) {
     let Some(palette) = Some(d.str("limitTo")).filter(|l| !l.is_empty()).and_then(|l| swatchlib::limit_palette(&app.session, &l)) else { return };
     for r in rows {
         if let Some(c) = to_color(r) {
@@ -205,7 +205,7 @@ fn apply_params(d: &Dialog) -> Value {
     p
 }
 
-fn body(app: &mut JonzierApp, ui: &mut Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     sync(app, d);
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
@@ -248,7 +248,7 @@ fn body(app: &mut JonzierApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 
 /// OK: keep the previewed recolour as one undo step (or apply it, e.g. to a colour group only; or
 /// save colours opened alone as a new colour group).
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut d = d.clone();
     sync(app, &mut d);
     if d.bool("__newGroup") {
@@ -267,7 +267,7 @@ fn preset_of(d: &Dialog) -> usize {
     }
 }
 
-fn set_preset(app: &JonzierApp, d: &mut Dialog, i: usize) {
+fn set_preset(app: &SplinxApp, d: &mut Dialog, i: usize) {
     match i {
         1..=3 => {
             d.fields.insert("colors".into(), json!(i));
@@ -289,7 +289,7 @@ fn chip(ui: &Ui, r: Rect, c: Color, dim: bool) {
 }
 
 /// The Assign tab. Returns true when the rows changed.
-fn assign_tab(app: &mut JonzierApp, ui: &mut Ui, d: &mut Dialog, rows: &mut Vec<Value>) -> bool {
+fn assign_tab(app: &mut SplinxApp, ui: &mut Ui, d: &mut Dialog, rows: &mut Vec<Value>) -> bool {
     let t = Tokens::get(ui.ctx());
     let mut changed = false;
     let total: usize = rows.iter().map(|r| r["from"].as_array().map_or(0, Vec::len)).sum();

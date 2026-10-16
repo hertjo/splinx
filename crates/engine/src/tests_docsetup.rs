@@ -1,9 +1,9 @@
 //! File → Document Setup (`document.setup`): validation, one undo step, round-trips, and the
 //! options other commands read (typographer's quotes, superscript/subscript, SVG text export).
 
-use jonzier_doc::{CharPosition, DocSetup, ExportText, GridSize, NodeId, NodeKind, ScriptMetrics, TextObject, TextStyleDef, Unit};
-use jonzier_tools::{PointerEvent, PointerKind, ToolKey};
 use serde_json::{Value, json};
+use splinx_doc::{CharPosition, DocSetup, ExportText, GridSize, NodeId, NodeKind, ScriptMetrics, TextObject, TextStyleDef, Unit};
+use splinx_tools::{PointerEvent, PointerKind, ToolKey};
 
 use super::*;
 
@@ -208,7 +208,7 @@ fn setup_survives_save_and_load() {
     )
     .unwrap();
     let d = &s.doc().unwrap().doc;
-    let back = jonzier_format::load(&jonzier_format::save_file(d)).unwrap();
+    let back = splinx_format::load(&splinx_format::save_file(d)).unwrap();
     assert_eq!(back.setup, d.setup);
     assert_eq!(back.setup.grid_colors_name(), "Custom");
 }
@@ -221,7 +221,7 @@ fn svg_text_export_follows_the_export_text_setting() {
         let mut p = p;
         p["format"] = json!("svg");
         let r = s.execute("document.export", &p).unwrap();
-        String::from_utf8(jonzier_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()).unwrap()
+        String::from_utf8(splinx_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()).unwrap()
     };
     assert!(svg(&mut s, json!({})).contains("<text"));
     s.execute("document.setup", &json!({"exportText": "appearance"})).unwrap();
@@ -243,8 +243,8 @@ fn discard_white_overprint_keeps_white_overprints_in_overprint_preview() {
     let white = rect(&mut s, "#ffffff");
     s.execute("object.setOverprint", &json!({"fill": true, "ids": [white]})).unwrap();
     let centre = |s: &Session| {
-        let opts = jonzier_render::RenderOptions { background: Some([255; 4]), overprint_preview: true, ..Default::default() };
-        jonzier_render::Renderer::new().render(&s.doc().unwrap().doc, 40, 40, jonzier_geom::Affine::IDENTITY, &opts).pixel(20, 20)
+        let opts = splinx_render::RenderOptions { background: Some([255; 4]), overprint_preview: true, ..Default::default() };
+        splinx_render::Renderer::new().render(&s.doc().unwrap().doc, 40, 40, splinx_geom::Affine::IDENTITY, &opts).pixel(20, 20)
     };
     // On by default: the white knocks out as it will print.
     assert_eq!(centre(&s), [255, 255, 255, 255]);
@@ -262,5 +262,5 @@ fn saved_flattener_presets_and_background_contents() {
     assert_eq!(setup(&s).flattener_preset, None, "the default is not stored");
     let r = s.execute("document.setup", &json!({"backgroundContents": "white"})).unwrap();
     assert_eq!(r["backgroundContents"], "white");
-    assert_eq!(setup(&s).background, jonzier_doc::Background::White);
+    assert_eq!(setup(&s).background, splinx_doc::Background::White);
 }

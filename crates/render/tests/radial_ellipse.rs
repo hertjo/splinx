@@ -2,11 +2,11 @@
 //! axis the vector (start → end), its minor axis `aspect` × the vector's length. The pixels along
 //! both axes follow the gradient exactly.
 
-use jonzier_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, Document};
-use jonzier_geom::{Point, Rect, Vec2, shapes};
-use jonzier_testkit::fixtures::DocBuilder;
-use jonzier_testkit::raster::{Image, render_view};
+use splinx_color::{Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, Document};
+use splinx_geom::{Point, Rect, Vec2, shapes};
+use splinx_testkit::fixtures::DocBuilder;
+use splinx_testkit::raster::{Image, render_view};
 
 /// A 200 pt square filled with a white-to-black radial on `geom`.
 fn radial(geom: GradientGeom) -> Document {

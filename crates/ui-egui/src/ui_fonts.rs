@@ -12,7 +12,7 @@ use std::sync::Arc;
 use egui::epaint::Shape;
 use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
 use egui::{FontData, FontFamily, FontId, LayerId};
-use jonzier_text::{FontDb, FontFace};
+use splinx_text::{FontDb, FontFace};
 
 #[derive(Default)]
 pub(crate) struct UiFonts {

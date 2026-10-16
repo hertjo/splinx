@@ -9,8 +9,8 @@
 //! objects (never to the dragged artboard or the art moving with it); the artboard's own bleed edges
 //! snap too.
 
-use jonzier_geom::{Point, Rect, Vec2};
 use serde_json::{Value, json};
+use splinx_geom::{Point, Rect, Vec2};
 
 use super::{BLUE, polygon, rect_corners};
 use crate::bbox::{Handle, hit_handle, move_delta, scale_for_drag};
@@ -96,7 +96,7 @@ impl ArtboardTool {
             return Point::new(p.x.round(), p.y.round());
         }
         if cx.snap_to_grid {
-            return jonzier_geom::snap::snap_point_to_grid(p, grid_step(cx));
+            return splinx_geom::snap::snap_point_to_grid(p, grid_step(cx));
         }
         let Some(t) = &self.targets else { return p };
         let offsets: &[Vec2] = if bleed == Vec2::ZERO { &[] } else { &[bleed] };
@@ -114,7 +114,7 @@ impl ArtboardTool {
             return Vec2::new((tl.x + d.x).round() - tl.x, (tl.y + d.y).round() - tl.y);
         }
         if cx.snap_to_grid {
-            return jonzier_geom::snap::snap_point_to_grid(tl + d, grid_step(cx)) - tl;
+            return splinx_geom::snap::snap_point_to_grid(tl + d, grid_step(cx)) - tl;
         }
         let Some(t) = (if copy { &self.copy_targets } else { &self.targets }) else { return d };
         let moved = rect + d;
@@ -353,7 +353,7 @@ impl Tool for ArtboardTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     fn ev(kind: PointerKind, x: f64, y: f64) -> PointerEvent {
         PointerEvent::new(kind, x, y)
@@ -361,7 +361,7 @@ mod tests {
 
     /// [`doc_with_rect`] (artboard 1 at 0–500, a rectangle at 100–200) plus Artboard 2 at x 600–800,
     /// y 0–200.
-    fn two_boards() -> jonzier_doc::Document {
+    fn two_boards() -> splinx_doc::Document {
         let (mut d, _) = doc_with_rect();
         let mut ab = d.artboards[0].clone();
         ab.rect = Rect::new(600.0, 0.0, 800.0, 200.0);
@@ -426,8 +426,8 @@ mod tests {
         let mut d = two_boards();
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let art = jonzier_geom::shapes::rectangle(Rect::new(650.0, 50.0, 660.0, 60.0));
-        d.insert(Some(l), 0, jonzier_doc::Node::path(id, art, jonzier_doc::Appearance::default_art())).unwrap();
+        let art = splinx_geom::shapes::rectangle(Rect::new(650.0, 50.0, 660.0, 60.0));
+        d.insert(Some(l), 0, splinx_doc::Node::path(id, art, splinx_doc::Appearance::default_art())).unwrap();
         let (s, p) = (Selection::default(), paint());
         let c = cx(&d, &s, &p);
         let mut t = ArtboardTool::default();

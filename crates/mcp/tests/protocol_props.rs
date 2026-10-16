@@ -4,13 +4,13 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_doc::Document;
-use jonzier_mcp::{Headless, Server, tool_definitions};
-use jonzier_testkit::catch_quiet;
-use jonzier_testkit::invariants::{check_document, doc_json};
-use jonzier_testkit::strategies::{arb_ops, junk_values};
 use proptest::prelude::*;
 use serde_json::{Value, json};
+use splinx_doc::Document;
+use splinx_mcp::{Headless, Server, tool_definitions};
+use splinx_testkit::catch_quiet;
+use splinx_testkit::invariants::{check_document, doc_json};
+use splinx_testkit::strategies::{arb_ops, junk_values};
 
 fn server() -> Server {
     Server::new(Box::new(Headless::with_document()))
@@ -31,7 +31,7 @@ fn call(s: &mut Server, name: &str, args: Value) -> Value {
 }
 
 fn document(s: &mut Server) -> Document {
-    let v = rpc(s, 2, "resources/read", json!({"uri": "jonzier://document/json"}));
+    let v = rpc(s, 2, "resources/read", json!({"uri": "splinx://document/json"}));
     let text = v["result"]["contents"][0]["text"].as_str().unwrap_or_else(|| panic!("{v}"));
     serde_json::from_str(text).expect("document JSON")
 }
@@ -98,8 +98,8 @@ fn tool_definitions_are_valid() {
 
 #[test]
 fn every_tool_survives_empty_and_junk_arguments() {
-    let dir = jonzier_testkit::temp_dir("mcp-junk");
-    let safe = dir.join("junk.jonzier").to_string_lossy().to_string();
+    let dir = splinx_testkit::temp_dir("mcp-junk");
+    let safe = dir.join("junk.splinx").to_string_lossy().to_string();
     let mut failures = vec![];
     for t in tool_definitions() {
         let name = t["name"].as_str().unwrap().to_string();
@@ -247,7 +247,7 @@ fn completions_are_well_formed_and_survive_junk() {
         cases.push(json!({"ref": {"type": "ref/prompt", "name": "nope"}, "argument": {"name": "x", "value": ""}}));
     }
     for t in templates(&mut s) {
-        for v in ["", "1", "%", "jonzier://x"] {
+        for v in ["", "1", "%", "splinx://x"] {
             cases.push(json!({"ref": {"type": "ref/resource", "uri": t["uriTemplate"]}, "argument": {"name": "id", "value": v}}));
         }
     }
@@ -337,7 +337,7 @@ fn the_new_methods_survive_junk_and_keep_the_document_valid() {
     let before = doc_json(&document(&mut s));
 
     let mut cases: Vec<(&str, Value)> = vec![];
-    for uri in ["jonzier://document", "jonzier://object/1", "jonzier://nope", "", "x://y", "%"] {
+    for uri in ["splinx://document", "splinx://object/1", "splinx://nope", "", "x://y", "%"] {
         cases.push(("resources/read", json!({"uri": uri})));
         cases.push(("resources/read", json!({})));
         cases.push(("resources/read", json!({"uri": 5})));
@@ -352,7 +352,7 @@ fn the_new_methods_survive_junk_and_keep_the_document_valid() {
     }
     for ref_ in [
         json!({"type": "ref/prompt", "name": "poster"}),
-        json!({"type": "ref/resource", "uri": "jonzier://object/{id}"}),
+        json!({"type": "ref/resource", "uri": "splinx://object/{id}"}),
         json!({"type": "ref/other"}),
         json!("x"),
         json!([]),
@@ -403,7 +403,7 @@ fn advertised_capabilities_all_answer() {
     }
     // And nothing is advertised that the server does not answer.
     assert!(caps["resources"].get("subscribe").is_none(), "subscribe is advertised but not implemented: {caps}");
-    assert_eq!(err_code(&mut s, 3, "resources/subscribe", json!({"uri": "jonzier://document"})), -32601);
+    assert_eq!(err_code(&mut s, 3, "resources/subscribe", json!({"uri": "splinx://document"})), -32601);
 }
 
 /// A capability the server advertises must be one it answers, and one it does not advertise must
@@ -445,9 +445,9 @@ proptest! {
         let mut srv = server();
         // Match the headless default document, dated as it is (File Info dates come from the clock).
         let d_remote = doc_json(&document(&mut srv));
-        let mut local = jonzier_engine::Session::new();
+        let mut local = splinx_engine::Session::new();
         let created = &d_remote["metadata"]["created"];
-        jonzier_testkit::fixtures::exec(&mut local, "file.new", json!({"width": 612, "height": 792, "created": created}));
+        splinx_testkit::fixtures::exec(&mut local, "file.new", json!({"width": 612, "height": 792, "created": created}));
         let d_local = doc_json(&local.doc().unwrap().doc);
         prop_assume!(d_remote == d_local);
         for op in &ops {
@@ -461,7 +461,7 @@ proptest! {
         check_document(&got).map_err(TestCaseError::fail)?;
         { let (g, l) = (doc_json(&got), doc_json(&local.doc().unwrap().doc)); // 1e-12: JSON text round trips aren't bit-exact (serde_json without float_roundtrip; see
         // crates/format/tests/prop_format.rs::bug_f64_bit_exact_roundtrip).
-        prop_assert!(jonzier_testkit::invariants::json_approx_eq(&g, &l, 1e-12), "MCP and local sessions diverged: {}", jonzier_testkit::invariants::first_diff(&l, &g, "$")); }
+        prop_assert!(splinx_testkit::invariants::json_approx_eq(&g, &l, 1e-12), "MCP and local sessions diverged: {}", splinx_testkit::invariants::first_diff(&l, &g, "$")); }
     }
 }
 
@@ -470,8 +470,8 @@ proptest! {
 /// so an agent can continue it in the next call; that case is not listed.)
 #[test]
 fn tools_never_leave_interactions_open() {
-    use jonzier_mcp::call_tool;
-    use jonzier_testkit::invariants::check_session;
+    use splinx_mcp::call_tool;
+    use splinx_testkit::invariants::check_session;
     let cases = [
         ("pointer_gesture", json!({"tool": "rectangle", "events": [{"kind": "down", "x": 10, "y": 10}, {"kind": "bogus", "x": 50, "y": 50}]})),
         ("pointer_gesture", json!({"tool": "pen", "events": [{"kind": "down", "x": 10, "y": 10}, {"kind": "drag", "x": "a", "y": 50}]})),

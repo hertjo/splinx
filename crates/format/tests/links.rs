@@ -1,14 +1,14 @@
-//! Linked images in `.jonzier` files: their link details round-trip, and an image only linked
+//! Linked images in `.splinx` files: their link details round-trip, and an image only linked
 //! images show is saved as its preview.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::sync::Arc;
 
-use jonzier_doc::{Document, ImageBlob, ImageObject, LinkInfo, Node, NodeKind};
-use jonzier_format::{base64_decode, load, save};
-use jonzier_geom::Affine;
 use serde_json::Value;
+use splinx_doc::{Document, ImageBlob, ImageObject, LinkInfo, Node, NodeKind};
+use splinx_format::{base64_decode, load, save};
+use splinx_geom::Affine;
 
 fn image(d: &mut Document, key: &str, link: Option<LinkInfo>) {
     let (id, layer) = (d.alloc_id(), d.layers[0].id);

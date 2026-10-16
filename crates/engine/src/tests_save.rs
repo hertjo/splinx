@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use jonzier_doc::SavedView;
-use jonzier_geom::Point;
 use serde_json::{Value, json};
+use splinx_doc::SavedView;
+use splinx_geom::Point;
 
 use super::*;
 use crate::cmd::fileio::{SaveMode, save_plan};
@@ -33,7 +33,7 @@ fn path(d: &std::path::Path, name: &str) -> String {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    jonzier_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    splinx_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 fn objects(s: &Session) -> usize {
@@ -84,7 +84,7 @@ fn save_as_takes_on_path_format_and_options() {
     let svg = s.execute("file.formatOptions", &json!({"format": "svg"})).unwrap();
     assert_eq!(svg["options"]["outlineText"]["value"], false, "another format shows its defaults");
     let ids: Vec<&str> = o["saveFormats"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["jonzier", "template", "pdf", "svg", "svgz", "ai"]);
+    assert_eq!(ids, ["splinx", "template", "pdf", "svg", "svgz", "ai"]);
     // SVGZ is gzip-compressed SVG and reopens as SVGZ.
     let svgz = path(&d, "doc.svgz");
     s.execute("file.saveAs", &json!({"path": svgz})).unwrap();
@@ -103,12 +103,12 @@ fn save_as_takes_on_path_format_and_options() {
 fn another_format_without_a_path_hands_the_bytes_back() {
     let d = dir("otherfmt");
     let mut s = session();
-    let native = path(&d, "a.jonzier");
+    let native = path(&d, "a.splinx");
     s.execute("document.save", &json!({"path": native})).unwrap();
     let r = s.execute("document.save", &json!({"format": "svg"})).unwrap();
     assert!(String::from_utf8(b64(&r)).unwrap().starts_with("<?xml"));
     assert_eq!(r["name"], "a.svg");
-    assert!(jonzier_format::sniff(&std::fs::read(&native).unwrap()), "the native file isn't overwritten with SVG");
+    assert!(splinx_format::sniff(&std::fs::read(&native).unwrap()), "the native file isn't overwritten with SVG");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -116,16 +116,16 @@ fn another_format_without_a_path_hands_the_bytes_back() {
 fn save_a_copy_keeps_the_path_title_and_modified_state() {
     let d = dir("copy");
     let mut s = session();
-    let native = path(&d, "poster.jonzier");
+    let native = path(&d, "poster.splinx");
     s.execute("document.save", &json!({"path": native})).unwrap();
     rect(&mut s);
     let r = s.execute("file.saveCopy", &json!({})).unwrap();
-    assert_eq!((r["name"].as_str(), r["folder"].as_str()), (Some("poster copy.jonzier"), Some(d.to_string_lossy().as_ref())));
+    assert_eq!((r["name"].as_str(), r["folder"].as_str()), (Some("poster copy.splinx"), Some(d.to_string_lossy().as_ref())));
     let copy = path(&d, "poster copy.svg");
     s.execute("file.saveCopy", &json!({"path": copy})).unwrap();
     assert!(std::fs::read_to_string(&copy).unwrap().starts_with("<?xml"));
     let st = s.doc().unwrap();
-    assert_eq!((st.path.as_deref(), st.format, st.title()), (Some(native.as_str()), "jonzier", "poster.jonzier".to_string()));
+    assert_eq!((st.path.as_deref(), st.format, st.title()), (Some(native.as_str()), "splinx", "poster.splinx".to_string()));
     assert!(st.is_dirty(), "a copy leaves the document modified");
     let _ = std::fs::remove_dir_all(d);
 }
@@ -135,7 +135,7 @@ fn revert_reloads_the_saved_file_in_the_same_tab() {
     let d = dir("revert");
     let mut s = session();
     rect(&mut s);
-    let native = path(&d, "a.jonzier");
+    let native = path(&d, "a.splinx");
     s.execute("document.save", &json!({"path": native})).unwrap();
     assert!(s.execute("file.revert", &json!({})).is_err(), "nothing to revert");
     s.execute("file.new", &json!({})).unwrap();
@@ -167,7 +167,7 @@ fn revert_reloads_the_saved_file_in_the_same_tab() {
 fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
     let d = dir("tpl");
     let mut s = session();
-    let source = path(&d, "flyer.jonzier");
+    let source = path(&d, "flyer.splinx");
     s.execute("document.save", &json!({"path": source})).unwrap();
     s.prefs.templates_folder = path(&d, "Templates");
     let r = s.execute("file.saveAsTemplate", &json!({})).unwrap();
@@ -192,43 +192,43 @@ fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
     // With no preference the folder is under the user's home (where there is one).
     s.prefs.templates_folder.clear();
     if let Some(f) = crate::cmd::fileio::templates_folder(&s.prefs) {
-        assert!(f.ends_with("Jonziér Templates"), "{f}");
+        assert!(f.ends_with("Splinx Templates"), "{f}");
     }
     let _ = std::fs::remove_dir_all(d);
 }
 
 /// A native file as an older version wrote it (format version `version`).
 fn old_file(version: u32) -> Vec<u8> {
-    let text = String::from_utf8(jonzier_format::save(&jonzier_doc::Document::new(50.0, 50.0), false)).unwrap();
-    text.replacen(&format!("\"version\":{}", jonzier_format::VERSION), &format!("\"version\":{version}"), 1).into_bytes()
+    let text = String::from_utf8(splinx_format::save(&splinx_doc::Document::new(50.0, 50.0), false)).unwrap();
+    text.replacen(&format!("\"version\":{}", splinx_format::VERSION), &format!("\"version\":{version}"), 1).into_bytes()
 }
 
 #[test]
 fn older_native_files_open_converted_and_save_under_a_new_name() {
     let d = dir("converted");
-    let v2 = path(&d, "logo.jonzier");
+    let v2 = path(&d, "logo.splinx");
     std::fs::write(&v2, old_file(2)).unwrap();
-    let v1 = path(&d, "badge.jonzier");
+    let v1 = path(&d, "badge.splinx");
     std::fs::write(&v1, old_file(1)).unwrap();
     let mut s = Session::new();
     s.execute("document.open", &json!({"path": v2})).unwrap();
     assert_eq!(s.doc().unwrap().title(), "logo [Converted]");
-    // Save doesn't overwrite the old file: it asks for a .jonzier name.
+    // Save doesn't overwrite the old file: it asks for a .splinx name.
     let r = s.execute("document.save", &json!({})).unwrap();
-    assert_eq!((r["name"].as_str(), r.get("path")), (Some("logo.jonzier"), None));
+    assert_eq!((r["name"].as_str(), r.get("path")), (Some("logo.splinx"), None));
     assert_eq!(std::fs::read(&v2).unwrap(), old_file(2));
     let r = s.execute("document.open", &json!({"path": v1})).unwrap();
     assert_eq!(r["title"], "badge [Converted]");
-    let saved = path(&d, "badge2.jonzier");
+    let saved = path(&d, "badge2.splinx");
     s.execute("file.saveAs", &json!({"path": saved})).unwrap();
-    assert_eq!(s.doc().unwrap().title(), "badge2.jonzier");
+    assert_eq!(s.doc().unwrap().title(), "badge2.splinx");
     assert!(!s.doc().unwrap().converted);
     // A current file isn't converted; with the preference off old files open as they are.
     s.execute("document.open", &json!({"path": saved})).unwrap();
-    assert_eq!(s.doc().unwrap().title(), "badge2.jonzier");
+    assert_eq!(s.doc().unwrap().title(), "badge2.splinx");
     s.prefs.append_converted = false;
     s.execute("document.open", &json!({"path": v2})).unwrap();
-    assert_eq!(s.doc().unwrap().title(), "logo.jonzier");
+    assert_eq!(s.doc().unwrap().title(), "logo.splinx");
     assert_eq!(s.execute("document.save", &json!({})).unwrap()["path"].as_str(), Some(v2.as_str()));
     let _ = std::fs::remove_dir_all(d);
 }
@@ -240,13 +240,13 @@ fn the_saved_view_round_trips_without_dirtying() {
     let view = SavedView { name: String::new(), center: Point::new(40.0, 25.0), zoom: 3.0, rotation: 15.0 };
     s.doc_mut().unwrap().view = Some(view.clone());
     assert!(!s.doc().unwrap().is_dirty(), "the view isn't an edit");
-    let native = path(&d, "v.jonzier");
+    let native = path(&d, "v.splinx");
     s.execute("document.save", &json!({"path": native})).unwrap();
     assert_eq!(s.doc().unwrap().doc.last_view, None, "only the written file carries it");
     s.execute("document.open", &json!({"path": native})).unwrap();
     assert_eq!(s.doc().unwrap().view.as_ref(), Some(&view));
     // Files without a view (older ones) open with none; SVG doesn't carry it.
-    let doc = jonzier_format::load(&jonzier_format::save(&jonzier_doc::Document::new(5.0, 5.0), false)).unwrap();
+    let doc = splinx_format::load(&splinx_format::save(&splinx_doc::Document::new(5.0, 5.0), false)).unwrap();
     assert_eq!(doc.last_view, None);
     let svg = path(&d, "v.svg");
     s.execute("document.save", &json!({"path": svg})).unwrap();
@@ -261,7 +261,7 @@ fn save_plans_suggest_names_and_folders() {
     s.execute("file.info", &json!({"title": "Map"})).unwrap();
     let plan = |s: &Session, mode, p: Value| save_plan(s, mode, &p).unwrap();
     let p = plan(&s, SaveMode::Save, json!({}));
-    assert_eq!((p.path, p.name.as_str(), p.format.id, p.folder), (None, "Map.jonzier", "jonzier", None));
+    assert_eq!((p.path, p.name.as_str(), p.format.id, p.folder), (None, "Map.splinx", "splinx", None));
     assert_eq!(plan(&s, SaveMode::Copy, json!({"format": "pdf"})).name, "Map copy.pdf");
     assert_eq!(plan(&s, SaveMode::Template, json!({"format": "svg"})).format.id, "template", "a template is always native");
     assert_eq!(SaveMode::of("file.saveCopy"), Some(SaveMode::Copy));
@@ -280,7 +280,7 @@ fn document_color_mode_is_one_command_with_a_hidden_alias() {
     let before = s.doc().unwrap().doc.clone();
     let r = s.execute("file.documentColorMode", &json!({"mode": "rgb", "convert": false})).unwrap();
     assert_eq!(r["changed"], 0);
-    assert_eq!(s.doc().unwrap().doc.color_mode, jonzier_doc::ColorMode::Rgb);
+    assert_eq!(s.doc().unwrap().doc.color_mode, splinx_doc::ColorMode::Rgb);
     assert_eq!(s.doc().unwrap().doc.layers, before.layers, "colours untouched");
     let e = s.execute("file.documentColorMode", &json!({"mode": "lab"})).unwrap_err().to_string();
     assert!(e.contains("file.documentColorMode"), "{e}");
@@ -316,7 +316,7 @@ fn a_pdf_opened_in_part_is_not_saved_back_over_the_whole_file() {
     // One page of it: Save asks for a name instead of dropping the other page.
     s.execute("document.open", &json!({"path": pdf, "pages": "1"})).unwrap();
     let st = s.doc().unwrap();
-    assert_eq!((st.path.as_deref(), st.format), (None, "jonzier"));
+    assert_eq!((st.path.as_deref(), st.format), (None, "splinx"));
     assert!(s.execute("document.save", &json!({})).unwrap().get("dataBase64").is_some());
     let _ = std::fs::remove_dir_all(d);
 }

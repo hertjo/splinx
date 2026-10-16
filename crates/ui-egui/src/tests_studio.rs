@@ -2,24 +2,24 @@
 //! one Inspector without panel icons, panels from the command palette; Classic one switch away.
 
 use egui::{Event, PointerButton, Pos2, Rect, vec2};
-use jonzier_engine::Session;
 use serde_json::json;
+use splinx_engine::Session;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::toolbar::tests::widget_rects;
 
 const SCREEN: egui::Vec2 = vec2(1400.0, 900.0);
 
 /// Whole-window frames of an app with a 400 × 300 document and a rectangle in it.
 struct Window {
-    app: JonzierApp,
+    app: SplinxApp,
     ctx: egui::Context,
     time: f64,
 }
 
 impl Window {
     fn new() -> Self {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
         app.run("select.none", json!({})).unwrap();

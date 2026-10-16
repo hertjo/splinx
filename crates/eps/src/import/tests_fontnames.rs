@@ -1,8 +1,8 @@
 //! Type names the available family as the font spells it, not as the PostScript name splits into
 //! words (#130).
 
-use jonzier_doc::NodeKind;
-use jonzier_text::FontDb;
+use splinx_doc::NodeKind;
+use splinx_text::FontDb;
 
 use crate::import::import;
 

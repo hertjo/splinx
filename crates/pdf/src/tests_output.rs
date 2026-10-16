@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use hayro_syntax::Pdf;
 use hayro_syntax::object::{Array, Dict, Name, ObjectIdentifier, Stream};
-use jonzier_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, SRGB};
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
-use jonzier_geom::{Affine, Rect, shapes};
 use serde_json::{Value, json};
+use splinx_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, SRGB};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
+use splinx_geom::{Affine, Rect, shapes};
 
 use crate::*;
 

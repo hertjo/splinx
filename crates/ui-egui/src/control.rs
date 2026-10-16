@@ -25,10 +25,10 @@
 
 use std::sync::mpsc::Sender;
 
-use jonzier_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_tools::{Mods, PointerEvent, PointerKind};
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::canvas::Xf;
 
 pub type ControlResponse = Value;
@@ -64,7 +64,7 @@ fn wrap(r: Result<Value, String>) -> Outcome {
     }
 }
 
-pub fn all_commands(app: &JonzierApp) -> Value {
+pub fn all_commands(app: &SplinxApp) -> Value {
     let mut v: Vec<Value> = app.session.commands().into_iter().map(|c| serde_json::to_value(c).unwrap_or_default()).collect();
     for (id, label, sc, params) in crate::menus::UI_COMMANDS {
         v.push(json!({"id": id, "label": label, "shortcut": sc, "params": params, "enabled": crate::menus::enabled(app, id), "ui": true}));
@@ -72,7 +72,7 @@ pub fn all_commands(app: &JonzierApp) -> Value {
     Value::Array(v)
 }
 
-pub fn inspect(app: &JonzierApp, ctx: &egui::Context) -> Value {
+pub fn inspect(app: &SplinxApp, ctx: &egui::Context) -> Value {
     let r = ctx.content_rect();
     json!({
         "tool": app.session.tool_id(),
@@ -106,7 +106,7 @@ fn key_from(name: &str) -> Option<egui::Key> {
     })
 }
 
-pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
+pub fn handle(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     let p = &req.params;
     let s = |k: &str| p.get(k).and_then(Value::as_str);
     // A running script's requests: the document it is about to change, as it was.
@@ -124,7 +124,7 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -
         "ui.menu.list" => ok(serde_json::to_value(crate::menus::menu_entries(app)).unwrap_or_default()),
         "ui.contextMenu.list" => ok(serde_json::to_value(crate::menus::context_entries(app)).unwrap_or_default()),
         "ui.tool.select" => wrap(app.run("tool.select", json!({"tool": s("tool").unwrap_or("")}))),
-        "ui.tool.list" => ok(serde_json::to_value(jonzier_tools::TOOL_GROUPS).unwrap_or_default()),
+        "ui.tool.list" => ok(serde_json::to_value(splinx_tools::TOOL_GROUPS).unwrap_or_default()),
         "ui.pointer" => {
             let Some(events) = p.get("events").and_then(Value::as_array) else { return err("missing `events`") };
             let base_mods: Mods = p.get("mods").and_then(|m| serde_json::from_value(m.clone()).ok()).unwrap_or_default();
@@ -147,7 +147,7 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -
                         None => return err("no canvas yet"),
                     }
                 } else {
-                    jonzier_geom::Point::new(x, y)
+                    splinx_geom::Point::new(x, y)
                 };
                 let mods = e.get("mods").and_then(|m| serde_json::from_value(m.clone()).ok()).unwrap_or(base_mods);
                 crate::canvas::dispatch(app, &PointerEvent { kind, pos, mods, pressure: PointerEvent::json_pressure(e) }, view);
@@ -299,7 +299,7 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -
             let doc = st.doc.clone();
             let Some(r) = doc.artboards.first().map(|a| a.rect) else { return err("no artboard") };
             let scale = p.get("scale").and_then(Value::as_f64).unwrap_or(1.0);
-            if let Err(e) = jonzier_render::raster_size(r, scale) {
+            if let Err(e) = splinx_render::raster_size(r, scale) {
                 return err(e);
             }
             let img = app.canvas.renderer.render_region(&doc, r, scale, true);
@@ -312,7 +312,7 @@ pub fn handle(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -
                     Some(w) => wrap(w(path, &png).map(|_| json!({"path": path, "width": img.width, "height": img.height}))),
                     None => err("no writer"),
                 },
-                None => ok(json!({"width": img.width, "height": img.height, "pngBase64": jonzier_format::base64_encode(&png)})),
+                None => ok(json!({"width": img.width, "height": img.height, "pngBase64": splinx_format::base64_encode(&png)})),
             }
         }
         "app.open" => wrap(app.run("file.open", json!({"path": s("path")}))),
@@ -344,7 +344,7 @@ const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
 /// Every reply is the same object a single request gets (`{ok, result}` or `{ok: false, error}`);
 /// each call is guarded on its own, so a panic fails that call only. With `stopOnError` (the
 /// default) the batch stops after the first failed call; `completed` counts the calls that ran.
-fn batch(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
+fn batch(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     let Some(calls) = req.params.get("calls").and_then(Value::as_array) else { return err("missing `calls` (an array of {method, params})") };
     if calls.len() > MAX_BATCH {
         return err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
@@ -361,7 +361,7 @@ fn batch(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Out
                     _ => json!({}),
                 };
                 let sub = ControlRequest { method: m.to_string(), params, reply: req.reply.clone() };
-                let outcome = jonzier_engine::guard::catch_panic(|| handle(app, ctx, &sub))
+                let outcome = splinx_engine::guard::catch_panic(|| handle(app, ctx, &sub))
                     .unwrap_or_else(|msg| err(format!("internal error: {msg} (please report this bug)")));
                 match outcome {
                     Outcome::Done(v) => v,
@@ -379,13 +379,13 @@ fn batch(app: &mut JonzierApp, ctx: &egui::Context, req: &ControlRequest) -> Out
     ok(json!({"results": results, "completed": completed}))
 }
 
-pub fn save_screenshot(app: &mut JonzierApp, image: &egui::ColorImage, path: Option<&str>) -> Value {
+pub fn save_screenshot(app: &mut SplinxApp, image: &egui::ColorImage, path: Option<&str>) -> Value {
     let [w, h] = image.size;
     let Some(path) = path else {
         return json!({"ok": true, "result": {"width": w, "height": h}});
     };
     let rgba: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
-    let img = jonzier_render::Rendered { width: w as u32, height: h as u32, pixels: rgba };
+    let img = splinx_render::Rendered { width: w as u32, height: h as u32, pixels: rgba };
     let png = match img.to_png() {
         Ok(png) => png,
         Err(e) => return json!({"ok": false, "error": e}),
@@ -401,20 +401,20 @@ pub fn save_screenshot(app: &mut JonzierApp, image: &egui::ColorImage, path: Opt
 
 #[cfg(test)]
 mod tests {
-    use jonzier_engine::Session;
     use serde_json::{Value, json};
+    use splinx_engine::Session;
 
     use super::{ControlRequest, Outcome, handle};
-    use crate::JonzierApp;
+    use crate::SplinxApp;
 
-    fn send(app: &mut JonzierApp, method: &str, params: Value) -> Value {
+    fn send(app: &mut SplinxApp, method: &str, params: Value) -> Value {
         let (req, _rx) = ControlRequest::new(method, params);
         let Outcome::Done(r) = handle(app, &egui::Context::default(), &req) else { panic!("not done") };
         r
     }
 
-    fn app() -> JonzierApp {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app
     }
@@ -423,7 +423,7 @@ mod tests {
         json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": x, "y": 10, "width": 5, "height": 5}}})
     }
 
-    fn objects(app: &JonzierApp) -> usize {
+    fn objects(app: &SplinxApp) -> usize {
         app.session.active().unwrap().doc.layers[0].children().unwrap().len()
     }
 

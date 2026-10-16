@@ -1,9 +1,9 @@
 //! Graphic styles: transparency, capture from groups and type, add-apply, unique names, links
 //! (redefine, break link, delete, rename), Select All Unused, Sort by Name and Select > Same.
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{GraphicStyle, Knockout, Node};
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{GraphicStyle, Knockout, Node};
 
 use super::*;
 
@@ -66,7 +66,7 @@ fn styles_carry_opacity_and_blend_through_a_save() {
 
     // Native round trip: the style's transparency, its id and the objects' links survive.
     let doc = s.doc().unwrap().doc.clone();
-    let back = jonzier_format::load(&jonzier_format::save(&doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&doc, false)).unwrap();
     assert_eq!(back.graphic_styles, doc.graphic_styles);
     assert_eq!(back.node(b).unwrap().graphic_style, Some(g.id));
     // Styles and objects from files without links still load (and get an id when first linked).

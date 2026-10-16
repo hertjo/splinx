@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use jonzier_color::Color;
-use jonzier_color::cms::{self, Cms, Model, ProfileKind};
-use jonzier_color::swatch::REGISTRATION;
-use jonzier_doc::inks::{Link, inks, plates, visit_node_colors};
-use jonzier_doc::overprint::multiply_overprints;
-use jonzier_doc::{ColorMode, Document, Node};
+use splinx_color::Color;
+use splinx_color::cms::{self, Cms, Model, ProfileKind};
+use splinx_color::swatch::REGISTRATION;
+use splinx_doc::inks::{Link, inks, plates, visit_node_colors};
+use splinx_doc::overprint::multiply_overprints;
+use splinx_doc::{ColorMode, Document, Node};
 
 use super::{DEFAULT_FREQUENCY, PrintInk, PrintSettings};
 

@@ -1,11 +1,11 @@
 //! Editing envelopes on the canvas: Edit Contents hit-testing, mesh points and handles.
 
-use jonzier_doc::hit::{HitOptions, hit_test};
-use jonzier_doc::live::{self, EnvelopeMap};
-use jonzier_doc::{EnvelopeKind, Node, NodeKind};
-use jonzier_geom::{Affine, Point, Vec2};
-use jonzier_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_doc::hit::{HitOptions, hit_test};
+use splinx_doc::live::{self, EnvelopeMap};
+use splinx_doc::{EnvelopeKind, Node, NodeKind};
+use splinx_geom::{Affine, Point, Vec2};
+use splinx_tools::{PointerEvent, PointerKind};
 
 use super::*;
 
@@ -114,7 +114,7 @@ fn mesh_handles_turn_with_the_envelope_and_round_trip() {
     let want = Affine::rotate(-std::f64::consts::FRAC_PI_2) * Point::new(50.0, 0.0);
     assert!((h - want.to_vec2()).hypot() < 1e-9, "{h:?}");
     let d = &s.doc().unwrap().doc;
-    let back = jonzier_format::load(&jonzier_format::save(d, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(d, false)).unwrap();
     assert_eq!(back.node(e), d.node(e));
     // Mesh envelopes saved before handles existed load as smooth meshes.
     let mut old = serde_json::to_value(node(&s, e)).unwrap();
@@ -127,7 +127,7 @@ fn mesh_handles_turn_with_the_envelope_and_round_trip() {
 fn reset_with_mesh_keeps_the_warp_shape_along_the_grid() {
     let mut s = session();
     let (_, e) = enveloped(&mut s, "object.envelope.makeWithWarp", json!({"style": "arc", "bend": 60}));
-    let warp = EnvelopeMap::of(&node(&s, e)).unwrap().surface_mesh(2, 2, jonzier_color::Color::BLACK);
+    let warp = EnvelopeMap::of(&node(&s, e)).unwrap().surface_mesh(2, 2, splinx_color::Color::BLACK);
     s.execute("object.envelope.resetWithMesh", &json!({"rows": 2, "cols": 2})).unwrap();
     let (_, _, points, handles) = mesh(&s, e);
     for (q, (p, h)) in warp.points.iter().zip(points.iter().zip(&handles)) {

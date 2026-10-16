@@ -1,11 +1,11 @@
-//! `cargo run --release -p jonzier-render --example bench` — render timing on synthetic documents.
+//! `cargo run --release -p splinx-render --example bench` — render timing on synthetic documents.
 // Example (dev tool): unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Node};
-use jonzier_geom::{Affine, Point, Rect, shapes};
-use jonzier_render::{RenderOptions, Renderer};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Node};
+use splinx_geom::{Affine, Point, Rect, shapes};
+use splinx_render::{RenderOptions, Renderer};
 
 fn rng(seed: &mut u64) -> f64 {
     *seed ^= *seed << 13;
@@ -44,12 +44,12 @@ fn main() {
         let x = rng(&mut seed) * 1500.0;
         let y = rng(&mut seed) * 1150.0 + 20.0;
         let id = d.alloc_id();
-        let t = jonzier_doc::TextObject::point(
+        let t = splinx_doc::TextObject::point(
             Point::new(x, y),
-            &format!("Label {i} — Jonziér"),
-            jonzier_doc::CharStyle { size: 10.0 + (i % 5) as f64 * 4.0, ..Default::default() },
+            &format!("Label {i} — Splinx"),
+            splinx_doc::CharStyle { size: 10.0 + (i % 5) as f64 * 4.0, ..Default::default() },
         );
-        d.insert(Some(l), usize::MAX, Node::new(id, jonzier_doc::NodeKind::Text(Box::new(t)))).unwrap();
+        d.insert(Some(l), usize::MAX, Node::new(id, splinx_doc::NodeKind::Text(Box::new(t)))).unwrap();
     }
     let mut r = Renderer::new();
     if let Ok(t) = std::env::var("THREADS") {

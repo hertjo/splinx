@@ -1,8 +1,8 @@
 //! Commands the panels need beyond the core set: artboard reorder/duplicate and the advanced
 //! Character/Paragraph attributes.
 
-use jonzier_doc::NodeKind;
 use serde_json::{Value, json};
+use splinx_doc::NodeKind;
 
 use super::*;
 use crate::EngineError;
@@ -55,14 +55,14 @@ fn artboard_duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         let src = d.artboards.get(i).cloned().ok_or_else(|| EngineError::Other("no such artboard".into()))?;
         let right = d.artboards.iter().map(|a| a.rect.x1).fold(f64::MIN, f64::max);
         let dx = right + 20.0 - src.rect.x0;
-        Ok(push_artboard_copy(d, &src, jonzier_geom::Rect::new(src.rect.x0 + dx, src.rect.y0, src.rect.x1 + dx, src.rect.y1)))
+        Ok(push_artboard_copy(d, &src, splinx_geom::Rect::new(src.rect.x0 + dx, src.rect.y0, src.rect.x1 + dx, src.rect.y1)))
     })?;
     Ok(json!({"index": index}))
 }
 
 /// Add a copy of artboard `src` at `rect`, named `<name> copy` (`<name> copy 2`… when taken),
 /// with an id of its own → its index.
-pub(crate) fn push_artboard_copy(d: &mut jonzier_doc::Document, src: &jonzier_doc::Artboard, rect: jonzier_geom::Rect) -> usize {
+pub(crate) fn push_artboard_copy(d: &mut splinx_doc::Document, src: &splinx_doc::Artboard, rect: splinx_geom::Rect) -> usize {
     let mut a = src.clone();
     a.id = d.artboards.iter().map(|a| a.id).max().unwrap_or(0).saturating_add(1);
     let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
@@ -120,8 +120,8 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
     let mojikumi = match p.get("mojikumi") {
         None => None,
         Some(v) => Some(match v.as_str() {
-            Some("none") => jonzier_doc::Mojikumi::None,
-            Some("lineEndHalf") => jonzier_doc::Mojikumi::LineEndHalf,
+            Some("none") => splinx_doc::Mojikumi::None,
+            Some("lineEndHalf") => splinx_doc::Mojikumi::LineEndHalf,
             _ => return Err(bad(C, "`mojikumi` must be \"none\" or \"lineEndHalf\"")),
         }),
     };

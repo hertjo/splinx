@@ -1,14 +1,14 @@
 //! `document.open` PDF options `textAs` and `layers`.
 
-use jonzier_doc::NodeKind;
-use jonzier_pdf::TextAs;
-use jonzier_testkit::pdf::{PdfPage, first_extra, pdf, pdf_with_catalog};
 use serde_json::{Value, json};
+use splinx_doc::NodeKind;
+use splinx_pdf::TextAs;
+use splinx_testkit::pdf::{PdfPage, first_extra, pdf, pdf_with_catalog};
 
 use super::*;
 
 fn open(s: &mut Session, bytes: &[u8], extra: Value) -> crate::Result<Value> {
-    let mut p = json!({"name": "art.pdf", "dataBase64": jonzier_format::base64_encode(bytes)});
+    let mut p = json!({"name": "art.pdf", "dataBase64": splinx_format::base64_encode(bytes)});
     if let (Some(o), Value::Object(e)) = (p.as_object_mut(), extra) {
         o.extend(e);
     }

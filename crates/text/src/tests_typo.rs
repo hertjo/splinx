@@ -2,9 +2,9 @@
 //! hyphenation, OpenType features, area type options.
 
 use super::*;
-use jonzier_doc::{CharStyle, Justify, TextKind, TextRun};
-use jonzier_geom::PathData;
 use kurbo::{Affine, Circle, Shape};
+use splinx_doc::{CharStyle, Justify, TextKind, TextRun};
+use splinx_geom::PathData;
 
 fn db() -> &'static FontDb {
     FontDb::global()

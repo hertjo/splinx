@@ -1,6 +1,6 @@
-//! Jonzier text: font database, shaping, layout, glyph outlines.
+//! Splinx text: font database, shaping, layout, glyph outlines.
 //!
-//! API contract used by `jonzier-render`, `jonzier-tools` and the UI:
+//! API contract used by `splinx-render`, `splinx-tools` and the UI:
 //! - [`FontDb::global`]: process-wide database preloaded with the bundled OFL fonts.
 //! - [`layout`]: lays out a [`TextObject`] into glyph outlines in *text space* (apply `t.xf` to
 //!   get document coordinates), plus line and caret information.
@@ -23,11 +23,11 @@ pub mod thread;
 
 pub use features::OtFeatures;
 pub use fontdb::{FALLBACK_FAMILY, FontClass, FontDb, FontFace, FontMatch, FontTraits, style_weight, system_font_dirs};
-pub use jonzier_doc::TextObject;
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 pub use layout::{layout, layout_with};
+pub use splinx_doc::TextObject;
 
-pub use jonzier_doc::FirstBaseline;
+pub use splinx_doc::FirstBaseline;
 
 /// Paragraph composer (Paragraph panel menu).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

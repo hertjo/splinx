@@ -1,13 +1,13 @@
 # Gaussian splat scenes
 
-Jonziér can turn a 3D Gaussian Splatting scene (a radiance field trained as millions of
+Splinx can turn a 3D Gaussian Splatting scene (a radiance field trained as millions of
 anisotropic 3D Gaussians) into 2D art: vector ellipses with Gaussian gradient fills, a soft raster
-render, or both. The work happens in the `jonzier-splat` crate (no UI or workspace dependencies,
+render, or both. The work happens in the `splinx-splat` crate (no UI or workspace dependencies,
 wasm-safe) and the `splats.import` / `splats.info` commands, so the app, the control channel, MCP
-and `jonzier-cli` all reach it.
+and `splinx-cli` all reach it.
 
 ```sh
-jonzier-cli run --cmd file.new --params '{"width":1024,"height":768}' \
+splinx-cli run --cmd file.new --params '{"width":1024,"height":768}' \
   --cmd splats.import --params '{"path":"scene.ply","style":"hybrid","colour":"pca"}' \
   --export scene.svg --export scene.png
 ```
@@ -121,7 +121,7 @@ On a recent laptop (release build): 1 M synthetic splats render at 1024 × 768 i
 0.25–0.4 s (projection alone ~20 ms). A 200 k-splat scene (64 MB PLY) imports onto a 1600 × 1200 pt
 artboard in about 0.35 s as a soft render, 0.45 s as a hybrid (render, contribution pass, 2000 vector
 splats) and 0.4 s as fitted vector art (2000 splats; 0.75 s for 20 000), reading included. SVG export
-of 30 000 vector splats takes about 1 s. `cargo test -p jonzier-splat --release --test perf -- --ignored
+of 30 000 vector splats takes about 1 s. `cargo test -p splinx-splat --release --test perf -- --ignored
 --nocapture` measures the renderer.
 
 ## Limitations

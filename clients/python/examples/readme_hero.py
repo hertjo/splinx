@@ -1,10 +1,10 @@
-"""The README's hero figure: four panels on one artboard (two plots, two 3D figures), drawn with Jonziér.
+"""The README's hero figure: four panels on one artboard (two plots, two 3D figures), drawn with Splinx.
 
 Run:  python readme_hero.py [out_dir]   writes out_dir/hero.pdf (default: the current folder)
 """
 import numpy as np
 
-from jonzier import draw as jz
+from splinx import draw as jz
 
 DEEP, BLUE, LAV, MINT, GREY, HAIRC = "#1B2A4A", "#3B5BDB", "#B9C3F7", "#2FBF8F", "#9AA3B2", "#E6E8EF"
 VIOLET = "#7048E8"

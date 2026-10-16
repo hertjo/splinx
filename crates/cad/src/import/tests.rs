@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, Document, Justify, Node, NodeKind, TextObject, Unit};
-use jonzier_geom::{Affine, FillRule, Point, Rect, shapes};
 use kurbo::ParamCurve;
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, Document, Justify, Node, NodeKind, TextObject, Unit};
+use splinx_geom::{Affine, FillRule, Point, Rect, shapes};
 
 use super::*;
 
@@ -399,7 +399,7 @@ fn text_and_multiline_text() {
 
 /// Where the first line's baseline starts and ends, in document coordinates.
 fn baseline_ends(t: &TextObject) -> (Point, Point) {
-    let layout = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+    let layout = splinx_text::layout(splinx_text::FontDb::global(), t);
     let l = &layout.lines[0];
     (t.xf * Point::new(l.x0, l.baseline), t.xf * Point::new(l.x1, l.baseline))
 }

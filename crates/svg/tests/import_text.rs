@@ -3,11 +3,11 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::{GradientKind, Paint};
-use jonzier_doc::{CharStyle, Document, Justify, Node, NodeKind, TextKind, TextObject};
-use jonzier_geom::{Point, Rect};
-use jonzier_svg::{import, import_with_report};
-use jonzier_text::{FontDb, layout};
+use splinx_color::{GradientKind, Paint};
+use splinx_doc::{CharStyle, Document, Justify, Node, NodeKind, TextKind, TextObject};
+use splinx_geom::{Point, Rect};
+use splinx_svg::{import, import_with_report};
+use splinx_text::{FontDb, layout};
 
 fn svg(body: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="300">{body}</svg>"#)
@@ -340,9 +340,9 @@ fn white_space_handling() {
 
 #[test]
 fn placeholder_ids_never_clash_with_the_files() {
-    let d = open(r#"<rect id="jonzier-text-0" width="5" height="5"/><text y="20">Safe</text>"#);
+    let d = open(r#"<rect id="splinx-text-0" width="5" height="5"/><text y="20">Safe</text>"#);
     assert_eq!(only_text(&d).plain_text(), "Safe");
-    assert_eq!(art(&d)[0].name.as_deref(), Some("jonzier-text-0"));
+    assert_eq!(art(&d)[0].name.as_deref(), Some("splinx-text-0"));
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn linked_text_keeps_its_url_and_stroke_style() {
     assert_eq!(n.url(), Some("https://example.com/t"));
     let st = only_text(&d).first_style();
     assert!(close(st.stroke_width, 1.2, 1e-9), "{}", st.stroke_width);
-    assert_eq!(st.stroke_join, jonzier_doc::LineJoin::Round);
+    assert_eq!(st.stroke_join, splinx_doc::LineJoin::Round);
     assert_eq!(st.stroke_dash.as_ref().map(|d| d.pattern.clone()), Some(vec![2.0, 1.0]));
 }
 

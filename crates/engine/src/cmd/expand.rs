@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
-use jonzier_color::cms::Model;
-use jonzier_color::freeform::spread_scale;
-use jonzier_color::{Color, Gradient, GradientKind, GradientPaint, Paint};
-use jonzier_doc::appearance::{AppearanceItem, FillLayer};
-use jonzier_doc::live::{GradientMesh, lerp_color};
-use jonzier_doc::{Appearance, Document, Node, NodeId, NodeKind};
-use jonzier_geom::{Affine, PathData, Point, Rect, SubPath, Vec2, shapes};
 use serde_json::{Value, json};
+use splinx_color::cms::Model;
+use splinx_color::freeform::spread_scale;
+use splinx_color::{Color, Gradient, GradientKind, GradientPaint, Paint};
+use splinx_doc::appearance::{AppearanceItem, FillLayer};
+use splinx_doc::live::{GradientMesh, lerp_color};
+use splinx_doc::{Appearance, Document, Node, NodeId, NodeKind};
+use splinx_geom::{Affine, PathData, Point, Rect, SubPath, Vec2, shapes};
 
 use super::edit::selected_roots;
 use super::menucmds::{run_raw, squash};
@@ -360,7 +360,7 @@ impl Frame {
         let (mut t0, mut t1) = range(&|c| (c - geom.start).dot(along) / along.hypot2());
         let (s0, s1) = range(&|c| (c - geom.start).dot(normal));
         if radial {
-            let geom = jonzier_color::GradientGeom { end: geom.start + along, ..geom };
+            let geom = splinx_color::GradientGeom { end: geom.start + along, ..geom };
             (t0, t1) = (0.0, range(&|c| geom.param_at(GradientKind::Radial, c)).1);
         }
         // Keep a sliver of span so the art maps back invertibly.

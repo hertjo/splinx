@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use jonzier_doc::{Document, Node, NodeId, NodeKind};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeId, NodeKind};
 
 use super::*;
 
@@ -281,8 +281,8 @@ fn same_graphic_style(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// An appearance attribute Select > Same > Appearance Attribute matches.
 enum Attribute {
-    Item(jonzier_doc::AppearanceItem),
-    Effect(jonzier_doc::Effect),
+    Item(splinx_doc::AppearanceItem),
+    Effect(splinx_doc::Effect),
 }
 
 fn same_attribute(s: &mut Session, p: &Value) -> Result<Value> {

@@ -1,14 +1,14 @@
 //! Overprinting (Attributes panel → Overprint Fill / Overprint Stroke, Edit → Edit Colors →
 //! Overprint Black): each fill and stroke, and each character's fill and stroke, can overprint
-//! ([`jonzier_doc::FillLayer::overprint`]). Overprint Preview and Separations Preview show it.
+//! ([`splinx_doc::FillLayer::overprint`]). Overprint Preview and Separations Preview show it.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use jonzier_doc::overprint::OverprintBlack;
-use jonzier_doc::{Document, ImageMap, Node, NodeId, NodeKind};
-use jonzier_geom::FillRule;
 use serde_json::{Value, json};
+use splinx_doc::overprint::OverprintBlack;
+use splinx_doc::{Document, ImageMap, Node, NodeId, NodeKind};
+use splinx_geom::FillRule;
 
 use super::appearance::{ItemTarget, item_target};
 use super::edit::selected_roots;

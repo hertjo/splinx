@@ -4,10 +4,10 @@
 
 use std::rc::Rc;
 
-use jonzier_color::Paint;
-use jonzier_doc::{CharStyle, Node, NodeId, NodeKind, TextObject};
-use jonzier_geom::{Affine, Point, Vec2};
-use jonzier_text::TextLayout;
+use splinx_color::Paint;
+use splinx_doc::{CharStyle, Node, NodeId, NodeKind, TextObject};
+use splinx_geom::{Affine, Point, Vec2};
+use splinx_text::TextLayout;
 
 use super::interp::{Interp, matrix_obj, matrix_of};
 use super::obj::{Dict, DictRef, Key, Obj, Op, PsError, Res, ps_err};
@@ -247,12 +247,12 @@ impl Interp<'_> {
         }
         let (family, font_style) = family_style(&name);
         // The available family's own spelling: `MicrosoftYaHei` is Microsoft YaHei, not "Microsoft Ya Hei".
-        let font_family = jonzier_text::FontDb::global().find_family(&family).unwrap_or(family);
+        let font_family = splinx_text::FontDb::global().find_family(&family).unwrap_or(family);
         let text: String = s.iter().map(|b| char::from(*b)).filter(|c| !c.is_control()).collect();
-        let fill = if self.g.paint.is_none() { Paint::solid(jonzier_color::Color::BLACK) } else { self.g.paint.clone() };
+        let fill = if self.g.paint.is_none() { Paint::solid(splinx_color::Color::BLACK) } else { self.g.paint.clone() };
         let style = CharStyle { font_family, font_style, size, fill, stroke: Paint::None, ..CharStyle::default() };
         let mut t = TextObject::point(Point::ZERO, &text, style);
-        let layout = jonzier_text::layout(jonzier_text::FontDb::global(), &t);
+        let layout = splinx_text::layout(splinx_text::FontDb::global(), &t);
         t.xf = m * Affine::scale_non_uniform(1.0 / size, -1.0 / size);
         t.cached_bounds = Some(layout.bounds);
         let adv: f64 = layout.glyphs.iter().map(|g| g.advance).sum();

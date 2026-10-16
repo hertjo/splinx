@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Write;
 use std::path::Path;
 
-use jonzier_doc::{Document, Node, NodeKind};
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeKind};
 
 use super::fileio::{create_dir, write_file};
 use super::*;
@@ -22,7 +22,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Package",
         [],
         None,
-        "{folder?, name?: (default: \"<document> Folder\"), copyLinks?: true, linksFolder?: true (the linked files go in Links/, else next to the document), relink?: true (the packaged document links to the copies), copyFonts?: true (the fonts its type uses go in Fonts/; fonts whose licence doesn't allow embedding are left out), report?: true (<document> Report.txt)} copy the saved document as it is now into folder/name as <document>.jonzier with its linked files and fonts; the open document doesn't change → {folder, files: [paths relative to folder/name], links, fonts (counts copied), missingLinks: [file names not found], skippedFonts: [{font, reason}]}; no folder → the same with {name: \"<name>.zip\", dataBase64} (a zip of the files in <name>/) instead of folder",
+        "{folder?, name?: (default: \"<document> Folder\"), copyLinks?: true, linksFolder?: true (the linked files go in Links/, else next to the document), relink?: true (the packaged document links to the copies), copyFonts?: true (the fonts its type uses go in Fonts/; fonts whose licence doesn't allow embedding are left out), report?: true (<document> Report.txt)} copy the saved document as it is now into folder/name as <document>.splinx with its linked files and fonts; the open document doesn't change → {folder, files: [paths relative to folder/name], links, fonts (counts copied), missingLinks: [file names not found], skippedFonts: [{font, reason}]}; no folder → the same with {name: \"<name>.zip\", dataBase64} (a zip of the files in <name>/) instead of folder",
         has_doc,
         package
     )]
@@ -120,7 +120,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
     // The fonts.
     let (mut fonts, mut skipped) = (0, vec![]);
     if o.copy_fonts {
-        let db = jonzier_text::FontDb::global();
+        let db = splinx_text::FontDb::global();
         let mut files = HashSet::new();
         lines.push("FONTS".to_string());
         for (family, style) in used_fonts(&st.doc) {
@@ -151,14 +151,14 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
 
     // The document, linking to the copies.
     let mut doc = (*st.doc).clone();
-    let doc_name = format!("{stem}.{}", jonzier_format::EXTENSION);
+    let doc_name = format!("{stem}.{}", splinx_format::EXTENSION);
     if let Some(root) = &root
         && let Some(d) = super::links::with_relative_paths(&doc, &root.join(&doc_name).to_string_lossy())
     {
         doc = d;
     }
     if o.relink && !copies.is_empty() {
-        let copied = |im: &jonzier_doc::ImageObject| im.link.as_ref().is_some_and(|l| copies.contains_key(&l.path));
+        let copied = |im: &splinx_doc::ImageObject| im.link.as_ref().is_some_and(|l| copies.contains_key(&l.path));
         doc.update_images(copied, |im| {
             if let Some(l) = &mut im.link
                 && let Some(rel) = copies.get(&l.path)
@@ -168,7 +168,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
             }
         });
     }
-    entries.insert(0, (doc_name.clone(), jonzier_format::save_file(&doc)));
+    entries.insert(0, (doc_name.clone(), splinx_format::save_file(&doc)));
     taken.insert(doc_name.to_lowercase());
 
     // The report.
@@ -198,7 +198,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
             let zip = zip(&named)?;
             out["name"] = json!(format!("{name}.zip"));
             out["bytes"] = json!(zip.len());
-            out["dataBase64"] = json!(jonzier_format::base64_encode(&zip));
+            out["dataBase64"] = json!(splinx_format::base64_encode(&zip));
         }
     }
     Ok(out)
@@ -208,8 +208,8 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The MS-DOS time and date a zip entry records: now (UTC), else 1980-01-01.
 fn dos_time() -> (u16, u16) {
-    let Some(t) = jonzier_doc::metadata::now_unix() else { return (0, 0x21) };
-    let [y, mo, d, h, mi, s] = jonzier_doc::metadata::civil(t);
+    let Some(t) = splinx_doc::metadata::now_unix() else { return (0, 0x21) };
+    let [y, mo, d, h, mi, s] = splinx_doc::metadata::civil(t);
     let date = (((y - 1980).clamp(0, 127) << 9) | (mo << 5) | d) as u16;
     (((h << 11) | (mi << 5) | (s / 2)) as u16, date)
 }

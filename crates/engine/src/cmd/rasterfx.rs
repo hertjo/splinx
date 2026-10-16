@@ -10,15 +10,15 @@
 
 use std::sync::Arc;
 
-use jonzier_color::Paint;
-use jonzier_doc::rastersettings::MAX_ADD_AROUND;
-use jonzier_doc::{
+use serde_json::{Map, Value, json};
+use splinx_color::Paint;
+use splinx_doc::rastersettings::MAX_ADD_AROUND;
+use splinx_doc::{
     Appearance, AppearanceItem, ColorMode, Document, Effect, ImageBlob, ImageObject, Node, NodeId, NodeKind, RasterColorModel, StrokeLayer,
 };
-use jonzier_geom::{Affine, FillRule, PathData, Rect};
-use jonzier_render::effects::{self, RasterFx};
-use jonzier_render::{AntiAlias, RenderOptions};
-use serde_json::{Map, Value, json};
+use splinx_geom::{Affine, FillRule, PathData, Rect};
+use splinx_render::effects::{self, RasterFx};
+use splinx_render::{AntiAlias, RenderOptions};
 
 use super::*;
 
@@ -139,14 +139,14 @@ pub(crate) fn clip_group(d: &mut Document, path: PathData, rule: FillRule, art: 
 }
 
 /// Render `nodes` alone over transparency: (premultiplied pixels, width, height).
-fn render(doc: &Document, nodes: Vec<Node>, region: Rect, scale: f64, anti_alias: AntiAlias) -> jonzier_render::Rendered {
+fn render(doc: &Document, nodes: Vec<Node>, region: Rect, scale: f64, anti_alias: AntiAlias) -> splinx_render::Rendered {
     let mut tmp = doc.clone();
-    let mut layer = Node::layer(NodeId(u64::MAX), "raster", jonzier_doc::LayerColor::Preset(0));
+    let mut layer = Node::layer(NodeId(u64::MAX), "raster", splinx_doc::LayerColor::Preset(0));
     if let Some(ch) = layer.children_mut() {
         *ch = nodes.into_iter().map(Arc::new).collect();
     }
     tmp.layers = vec![Arc::new(layer)];
-    let mut r = jonzier_render::Renderer::new();
+    let mut r = splinx_render::Renderer::new();
     r.threads = 0;
     r.render_region_with(&tmp, region, scale, &RenderOptions { skip_templates: true, anti_alias, ..Default::default() })
 }
@@ -165,7 +165,7 @@ pub(crate) fn effects_scale(doc: &Document) -> f64 {
 pub(crate) fn effect_image(out: &mut Document, whole: &Node, knockout: Option<&Node>, scale: f64) -> Option<Node> {
     // What it paints (its members' effects included), and how far its fills' and strokes' raster
     // effects reach beyond that.
-    let b = jonzier_render::painted_bounds(whole)?;
+    let b = splinx_render::painted_bounds(whole)?;
     let look = out.raster_effects.clone();
     let reach = whole.appearance.items.iter().map(|i| effects::outset(i.effects())).fold(0.0, f64::max) + 2.0 + look.add_around;
     let b = b.inflate(reach, reach);
@@ -332,7 +332,7 @@ fn split_items(out: &mut Document, n: &Node) -> Option<Node> {
 /// instance alone has no size to render its effects' image over. `None` for other objects.
 fn placed_symbol(d: &Document, n: &Node) -> Option<Node> {
     let NodeKind::SymbolInstance { symbol, xf } = &n.kind else { return None };
-    let mut art = jonzier_render::instance_art(&d.symbols.iter().find(|s| s.name == *symbol)?.art, n);
+    let mut art = splinx_render::instance_art(&d.symbols.iter().find(|s| s.name == *symbol)?.art, n);
     art.transform(*xf, false);
     Some(Node { kind: NodeKind::Group { children: vec![Arc::new(art)], clip: false }, ..n.clone() })
 }
@@ -435,26 +435,23 @@ pub fn flatten_raster_effects(doc: &Document) -> Option<Document> {
 }
 
 /// PDF bytes for `doc`, with raster effects rendered as images.
-pub fn export_pdf(doc: &Document, opts: &jonzier_pdf::PdfOptions) -> std::result::Result<Vec<u8>, jonzier_pdf::PdfError> {
+pub fn export_pdf(doc: &Document, opts: &splinx_pdf::PdfOptions) -> std::result::Result<Vec<u8>, splinx_pdf::PdfError> {
     export_pdf_with_report(doc, opts).map(|r| r.bytes)
 }
 
 /// Like [`export_pdf`], also returning the writer's warnings (options not applied yet, features
 /// approximated or left out).
-pub fn export_pdf_with_report(
-    doc: &Document,
-    opts: &jonzier_pdf::PdfOptions,
-) -> std::result::Result<jonzier_pdf::ExportReport, jonzier_pdf::PdfError> {
+pub fn export_pdf_with_report(doc: &Document, opts: &splinx_pdf::PdfOptions) -> std::result::Result<splinx_pdf::ExportReport, splinx_pdf::PdfError> {
     match flatten_raster_effects(doc) {
-        Some(d) => jonzier_pdf::export_with_report(&d, opts),
-        None => jonzier_pdf::export_with_report(doc, opts),
+        Some(d) => splinx_pdf::export_with_report(&d, opts),
+        None => splinx_pdf::export_with_report(doc, opts),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use jonzier_doc::NodeKind;
     use serde_json::json;
+    use splinx_doc::NodeKind;
 
     use crate::Session;
 
@@ -483,6 +480,6 @@ mod tests {
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.contains("/Image"), "the PDF embeds the effect images");
         // The source document is untouched.
-        assert!(s.doc().unwrap().doc.node(jonzier_doc::NodeId(r)).unwrap().appearance.effects.len() == 1);
+        assert!(s.doc().unwrap().doc.node(splinx_doc::NodeId(r)).unwrap().appearance.effects.len() == 1);
     }
 }

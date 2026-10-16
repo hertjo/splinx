@@ -2,13 +2,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{
+use splinx_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, Paint};
+use splinx_doc::{
     Appearance, AppearanceItem, CharStyle, Dash, Document, FillLayer, ImageBlob, ImageObject, LineCap, LineJoin, Node, NodeId, NodeKind, StrokeAlign,
     StrokeLayer, TextKind, TextObject,
 };
-use jonzier_geom::{Affine, FillRule, PathData, Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, ObjectIds, Styling, export, import, import_with_report};
+use splinx_geom::{Affine, FillRule, PathData, Point, Rect, shapes};
+use splinx_svg::{ExportOptions, ObjectIds, Styling, export, import, import_with_report};
 
 fn doc_with(nodes: Vec<Node>) -> Document {
     let mut d = Document::new(200.0, 200.0);
@@ -389,7 +389,7 @@ fn text_roundtrip_and_escaping() {
 #[test]
 fn text_on_path_roundtrip() {
     let mut d = Document::new(200.0, 200.0);
-    let mut curve = jonzier_geom::BezPath::new();
+    let mut curve = splinx_geom::BezPath::new();
     curve.move_to((20.0, 150.0));
     curve.curve_to((60.0, 40.0), (140.0, 40.0), (180.0, 150.0));
     let mut t = TextObject::point(Point::new(0.0, 0.0), "On a curve", CharStyle { size: 14.0, ..CharStyle::default() });
@@ -644,9 +644,9 @@ fn area_type_exports_its_wrapped_lines() {
     let mut d = Document::new(400.0, 300.0);
     let text = "Centred area text that wraps onto more than one line here";
     let mut t = TextObject::point(Point::new(0.0, 0.0), text, CharStyle { size: 18.0, ..CharStyle::default() });
-    t.kind = jonzier_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, 200.0, 150.0)) };
+    t.kind = splinx_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, 200.0, 150.0)) };
     t.xf = Affine::translate((100.0, 50.0));
-    t.para.justify = jonzier_doc::Justify::Center;
+    t.para.justify = splinx_doc::Justify::Center;
     let id = d.alloc_id();
     let d = doc_with(vec![Node::new(id, NodeKind::Text(Box::new(t)))]);
     let svg = export(&d, &ExportOptions::default());
@@ -717,7 +717,7 @@ fn import_tspan_on_the_same_baseline_stays_on_the_line() {
     // The styled runs stay (a kerned space may split the first one: "world" keeps its x).
     let red: Vec<&str> = t.runs.iter().filter(|r| r.style.fill.color().is_some_and(|c| c.to_hex() == "#ff0000")).map(|r| r.text.trim()).collect();
     assert_eq!(red, ["world"], "{:?}", t.runs);
-    let lay = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), t);
     let w = lay.glyphs.iter().find(|g| t.plain_text()[g.byte..].starts_with('w')).unwrap();
     assert!(((t.xf * w.origin).x - 65.6).abs() < 0.05, "{:?}", t.xf * w.origin);
 }
@@ -785,7 +785,7 @@ fn masked_doc(clip: bool, invert: bool) -> Document {
     let white = Appearance::basic(Paint::solid(Color::WHITE), Paint::None, 0.0);
     let mut n = rect_node(&mut d, Rect::new(10.0, 10.0, 90.0, 90.0), red);
     let art = rect_node(&mut d, Rect::new(10.0, 10.0, 50.0, 90.0), white);
-    let mut m = jonzier_doc::OpacityMask::new(art, clip);
+    let mut m = splinx_doc::OpacityMask::new(art, clip);
     m.invert = invert;
     n.mask = Some(Box::new(m));
     let l = d.layers[0].id;
@@ -836,7 +836,7 @@ fn opentype_features_export_as_css() {
 fn live_effects_export_as_geometry_and_filters() {
     let mut d = Document::new(400.0, 400.0);
     let mut n = rect_node(&mut d, Rect::new(100.0, 100.0, 200.0, 200.0), Appearance::default_art());
-    let fx = |id: &str, p: serde_json::Value| jonzier_doc::Effect { id: id.into(), params: p, visible: true };
+    let fx = |id: &str, p: serde_json::Value| splinx_doc::Effect { id: id.into(), params: p, visible: true };
     n.appearance.effects.push(fx("path.offsetPath", serde_json::json!({"offset": 10.0})));
     n.appearance.effects.push(fx("stylize.dropShadow", serde_json::json!({"x": 7.0, "y": 7.0, "blur": 5.0})));
     let l = d.layers[0].id;

@@ -1,8 +1,8 @@
-Jonziér app icon (jonzier.svg, jonzier-small.svg and every file derived from them in this
-directory: jonzier-1024.png, jonzier-macos-512.png, jonzier.icns, jonzier.ico, hicolor/),
-and its generator jonzier_icon.py.
+Splinx app icon (splinx.svg, splinx-small.svg and every file derived from them in this
+directory: splinx-1024.png, splinx-macos-512.png, splinx.icns, splinx.ico, hicolor/),
+and its generator splinx_icon.py.
 
-Original artwork made for Jonziér (no third-party material). Licensed like the rest of the project,
+Original artwork made for Splinx (no third-party material). Licensed like the rest of the project,
 under either of
 
   * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
@@ -10,4 +10,4 @@ under either of
 
 at your option.
 
-Regenerate: python3 jonzier_icon.py jonzier.svg, then render the PNG/ICNS/ICO sizes from it.
+Regenerate: python3 splinx_icon.py splinx.svg, then render the PNG/ICNS/ICO sizes from it.

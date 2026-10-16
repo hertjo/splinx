@@ -9,13 +9,13 @@
 
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Paint};
-use jonzier_doc::{Appearance, Node, NodeId};
-use jonzier_geom::hit::fill_contains;
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
-use jonzier_pathops as po;
-use jonzier_pathops::BoolOp;
 use serde_json::{Value, json};
+use splinx_color::{BlendMode, Color, Paint};
+use splinx_doc::{Appearance, Node, NodeId};
+use splinx_geom::hit::fill_contains;
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, shapes};
+use splinx_pathops as po;
+use splinx_pathops::BoolOp;
 
 use super::edit::selected_roots;
 use super::menucmds::isolated_doc;
@@ -173,22 +173,19 @@ fn halftone(s: &mut Session, p: &Value) -> Result<Value> {
             n
         })
         .collect();
-    let outline = if clip {
-        jonzier_render::effects::clip_outline(&Node::group(NodeId(u64::MAX), nodes.iter().cloned().map(Arc::new).collect()))
-    } else {
-        None
-    };
+    let outline =
+        if clip { splinx_render::effects::clip_outline(&Node::group(NodeId(u64::MAX), nodes.iter().cloned().map(Arc::new).collect())) } else { None };
     // Sample the art at about four pixels per cell.
     let scale = (4.0 / cell).min((MAX_SAMPLE_PIXELS / b.area()).sqrt()).clamp(0.01, 16.0);
     let region = b.inflate(cell, cell);
     let tmp = isolated_doc(&st.doc, nodes);
-    let mut r = jonzier_render::Renderer::new();
-    let (w, h) = jonzier_render::region_pixels(region, scale);
+    let mut r = splinx_render::Renderer::new();
+    let (w, h) = splinx_render::region_pixels(region, scale);
     let (w, h) = (w as usize, h as usize);
     let px = if mono {
         r.render_region(&tmp, region, scale, true).pixels
     } else {
-        r.render_region_inks(&tmp, region, scale, &jonzier_render::RenderOptions { skip_templates: true, ..Default::default() })
+        r.render_region_inks(&tmp, region, scale, &splinx_render::RenderOptions { skip_templates: true, ..Default::default() })
     };
     if px.len() < w * h * 4 {
         return Err(EngineError::Other("the art could not be sampled".into()));

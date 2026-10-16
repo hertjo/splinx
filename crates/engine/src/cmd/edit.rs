@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jonzier_doc::{Document, Node, NodeId, Unit};
-use jonzier_geom::Affine;
 use serde_json::{Value, json};
+use splinx_doc::{Document, Node, NodeId, Unit};
+use splinx_geom::Affine;
 
 use super::clipboard::SwatchChoices;
 use super::*;
@@ -214,7 +214,7 @@ pub(crate) fn roots_of(doc: &Document, ids: Vec<NodeId>) -> Vec<NodeId> {
     let mut sel: Vec<NodeId> = ids
         .into_iter()
         .map(|id| match doc.parent_of(id).and_then(|p| doc.node(p).map(|n| (p, n))) {
-            Some((p, n)) if matches!(n.kind, jonzier_doc::NodeKind::Compound { .. }) => p,
+            Some((p, n)) if matches!(n.kind, splinx_doc::NodeKind::Compound { .. }) => p,
             _ => id,
         })
         .collect();
@@ -385,7 +385,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Duplicate `roots` directly above each original, transform the copies, select them.
-pub(crate) fn duplicate_in(d: &mut Document, sel: &mut jonzier_doc::Selection, roots: &[NodeId], xf: Affine) -> Result<Vec<NodeId>> {
+pub(crate) fn duplicate_in(d: &mut Document, sel: &mut splinx_doc::Selection, roots: &[NodeId], xf: Affine) -> Result<Vec<NodeId>> {
     let mut out = vec![];
     for id in roots {
         let Some((par, idx, _)) = d.position(*id) else { continue };
@@ -445,8 +445,8 @@ mod tests {
         assert_eq!(s.prefs.script_python, "", "Auto");
         assert!(s.prefs.script_python_path.is_empty());
         s.execute("prefs.set", &json!({"key": "scriptPython", "value": "/usr/bin/python3.12"})).unwrap();
-        s.execute("prefs.set", &json!({"key": "scriptPythonPath", "value": "/opt/jonzier/python"})).unwrap();
-        assert_eq!((s.prefs.script_python.as_str(), s.prefs.script_python_path.as_str()), ("/usr/bin/python3.12", "/opt/jonzier/python"));
+        s.execute("prefs.set", &json!({"key": "scriptPythonPath", "value": "/opt/splinx/python"})).unwrap();
+        assert_eq!((s.prefs.script_python.as_str(), s.prefs.script_python_path.as_str()), ("/usr/bin/python3.12", "/opt/splinx/python"));
         assert!(s.execute("prefs.set", &json!({"key": "scriptPython", "value": 3})).is_err());
     }
 }

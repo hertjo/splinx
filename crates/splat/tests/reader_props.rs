@@ -2,14 +2,14 @@
 //! and `.splat` files, and hostile headers (huge counts, odd types, lists) read as an error or as a
 //! scene that projects, renders and vectorizes.
 //!
-//! `PROPTEST_CASES=20000 cargo test -p jonzier-splat --test reader_props` runs a deeper search.
+//! `PROPTEST_CASES=20000 cargo test -p splinx-splat --test reader_props` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeMap;
 
-use jonzier_splat::{Camera, Splats, ply, project, read, render, splatfmt, vectorize};
 use proptest::prelude::*;
+use splinx_splat::{Camera, Splats, ply, project, read, render, splatfmt, vectorize};
 
 fn config() -> ProptestConfig {
     let mut c = ProptestConfig { failure_persistence: None, ..ProptestConfig::default() };

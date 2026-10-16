@@ -3,10 +3,10 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_doc::NodeKind;
-use jonzier_pdf::{ImportOptions, import_with_report};
-use jonzier_testkit::pdf::{PdfPage, pdf_with};
-use jonzier_text::{FontDb, system_font_dirs};
+use splinx_doc::NodeKind;
+use splinx_pdf::{ImportOptions, import_with_report};
+use splinx_testkit::pdf::{PdfPage, pdf_with};
+use splinx_text::{FontDb, system_font_dirs};
 
 #[test]
 fn a_fresh_session_resolves_pdf_fonts_to_installed_families() {

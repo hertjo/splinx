@@ -5,12 +5,12 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::Arc;
 
-use jonzier_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use jonzier_doc::{
+use splinx_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use splinx_doc::{
     Appearance, AppearanceItem, Dash, Document, FillLayer, ImageBlob, ImageObject, LayerColor, LineCap, LineJoin, Node, NodeKind, PatternDef,
     StrokeLayer, Unit,
 };
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2, shapes};
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Vec2, shapes};
 use usvg::roxmltree;
 
 use crate::export::Reuse;
@@ -103,7 +103,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions) -> Result<(Document, Vec<S
             let mut children = std::mem::take(&mut loose);
             children.extend(im.children(g, base * aff(g.transform())));
             let id = im.doc.alloc_id();
-            let preset = (im.doc.layers.len() % jonzier_doc::LAYER_COLORS.len()) as u8;
+            let preset = (im.doc.layers.len() % splinx_doc::LAYER_COLORS.len()) as u8;
             let name = im.name_of(g.id()).to_string();
             let mut l = Node::layer(id, &name, LayerColor::Preset(preset));
             if let Some(ch) = l.children_mut() {
@@ -212,7 +212,7 @@ struct SymbolMade {
 /// `n` with every object id (its descendants' and its mask art's too) zeroed, to compare art.
 fn without_ids(n: &Node) -> Node {
     let mut n = n.clone();
-    n.id = jonzier_doc::NodeId(0);
+    n.id = splinx_doc::NodeId(0);
     if let Some(m) = n.mask.as_deref_mut() {
         m.art = Arc::new(without_ids(&m.art));
     }
@@ -281,7 +281,7 @@ fn mask_flags(xml: &roxmltree::Document) -> HashMap<String, (bool, bool)> {
 }
 
 /// Prefix of the ids [`prepass`] gives the elements it has to find again that have none.
-const MADE_UP_ID: &str = "jonzier-id-";
+const MADE_UP_ID: &str = "splinx-id-";
 
 /// Is `id` one [`prepass`] made up (not a name)?
 fn made_up(id: &str) -> bool {
@@ -643,7 +643,7 @@ impl Importer {
                 let name = unique_name(self.name_of(&sym), |n| self.doc.symbols.iter().any(|s| s.name == n));
                 let reuse = Reuse::of(&self.doc, &art);
                 let made = SymbolMade { name: name.clone(), art: without_ids(&art), reuse };
-                self.doc.symbols.push(jonzier_doc::Symbol { name: name.clone(), art: Arc::new(art) });
+                self.doc.symbols.push(splinx_doc::Symbol { name: name.clone(), art: Arc::new(art) });
                 self.symbols.insert(sym, made);
                 if !whole || !reuse.allows(xf) {
                     return None;
@@ -814,7 +814,7 @@ impl Importer {
     /// `<mask>` → opacity mask (luminance; alpha masks are approximated by their luminance). A
     /// mask our export wrote gets its options back ([`mask_flags`]) and its art without what
     /// stands for them: the inverting filter group and the backdrop rectangle.
-    fn opacity_mask(&mut self, m: &usvg::Mask, ts: Affine, label: &str) -> Option<Box<jonzier_doc::OpacityMask>> {
+    fn opacity_mask(&mut self, m: &usvg::Mask, ts: Affine, label: &str) -> Option<Box<splinx_doc::OpacityMask>> {
         if m.kind() == usvg::MaskType::Alpha {
             self.warn(format!("alpha mask on {label} imported as a luminance opacity mask"));
         }
@@ -840,7 +840,7 @@ impl Importer {
             1 => Arc::unwrap_or_clone(children.pop()?),
             _ => self.named("", NodeKind::Group { children, clip: false }),
         };
-        let mut mask = jonzier_doc::OpacityMask::new(art, clip);
+        let mut mask = splinx_doc::OpacityMask::new(art, clip);
         mask.invert = invert;
         Some(Box::new(mask))
     }

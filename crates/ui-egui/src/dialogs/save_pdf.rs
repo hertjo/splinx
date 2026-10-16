@@ -11,19 +11,19 @@
 
 use std::sync::LazyLock;
 
-use jonzier_doc::Unit;
-use jonzier_engine::cmd::FlattenOptions;
-use jonzier_engine::cmd::fileio::{SaveMode, pdf};
-use jonzier_pdf::{
+use serde_json::{Map, Value, json};
+use splinx_doc::Unit;
+use splinx_engine::cmd::FlattenOptions;
+use splinx_engine::cmd::fileio::{SaveMode, pdf};
+use splinx_pdf::{
     Changes, Choice, ColorConversion, Compatibility, Downsample, Encryption, ImageCodec, JpegQuality, MarkKind, MonoCodec, Overprint, PdfSettings,
     Printing, ProfileInclusion, Standard,
 };
-use serde_json::{Map, Value, json};
 
 use super::{DialogSpec, form};
 use crate::state::Dialog;
 use crate::theme::{self, Tokens};
-use crate::{JonzierApp, io, widgets};
+use crate::{SplinxApp, io, widgets};
 
 pub(super) const KIND: &str = "savePdf";
 
@@ -53,7 +53,7 @@ static DEFAULTS: LazyLock<Value> = LazyLock::new(|| serde_json::to_value(PdfSett
 /// Is `name` a built-in PDF preset's? Those are ours (translated where listed); the saved ones are
 /// names.
 pub(super) fn is_builtin_preset(name: &str) -> bool {
-    static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| jonzier_pdf::builtin_presets().into_iter().map(|p| p.name).collect());
+    static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| splinx_pdf::builtin_presets().into_iter().map(|p| p.name).collect());
     NAMES.iter().any(|n| n == name)
 }
 
@@ -76,7 +76,7 @@ pub(super) const TOP_LABEL_WIDTH: f32 = LIST_WIDTH + 26.0;
 
 /// Open the dialog with `params` (`document.exportPdf` options and `path?`) applied over their
 /// preset.
-pub fn open(app: &mut JonzierApp, params: &Value) -> Result<Value, String> {
+pub fn open(app: &mut SplinxApp, params: &Value) -> Result<Value, String> {
     let mut fields = settings_fields(app, params)?;
     let s = |k: &str| params.get(k).and_then(Value::as_str);
     fields.insert("preset".into(), json!(s("preset").unwrap_or(pdf::DEFAULT_PRESET)));
@@ -93,7 +93,7 @@ pub fn open(app: &mut JonzierApp, params: &Value) -> Result<Value, String> {
 
 /// The settings `params` ask for (their preset, built-in or saved, with their options applied) as
 /// dialog fields. A standard the writer can't produce yet still shows (Save PDF then says so).
-fn settings_fields(app: &JonzierApp, params: &Value) -> Result<Map<String, Value>, String> {
+fn settings_fields(app: &SplinxApp, params: &Value) -> Result<Map<String, Value>, String> {
     let settings = pdf::resolve("ui.savePdfDialog", params, &app.session.prefs.pdf_presets).map_err(|e| e.to_string())?;
     match serde_json::to_value(settings).map_err(|e| e.to_string())? {
         Value::Object(fields) => Ok(fields),
@@ -115,7 +115,7 @@ fn params(d: &Dialog) -> Value {
 /// Save PDF: write the file (a PDF copy, or the PDF a Save As / Save a Copy asked for, `__save`);
 /// the dialog stays open when that fails (bad range, cancelled save…). While Save Preset… asks for
 /// a name, OK (and Enter) saves the preset instead.
-fn confirm(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     if d.fields.contains_key(SAVE_AS) {
         let mut d = d.clone();
         let r = save_preset(app, &mut d);
@@ -144,7 +144,7 @@ fn preset_params(d: &Dialog) -> Value {
 }
 
 /// Save Preset…: save the settings under the typed name and pick that preset.
-fn save_preset(app: &mut JonzierApp, d: &mut Dialog) -> Result<Value, String> {
+fn save_preset(app: &mut SplinxApp, d: &mut Dialog) -> Result<Value, String> {
     let mut p = preset_params(d);
     p["name"] = json!(d.str(SAVE_AS));
     let r = app.run("pdf.preset.save", p)?;
@@ -156,7 +156,7 @@ fn save_preset(app: &mut JonzierApp, d: &mut Dialog) -> Result<Value, String> {
 
 /// Open the preset editor on the saved preset `name`, or on a new preset starting from `preset`
 /// (default: the app default).
-pub fn open_preset(app: &mut JonzierApp, params: &Value) -> Result<Value, String> {
+pub fn open_preset(app: &mut SplinxApp, params: &Value) -> Result<Value, String> {
     let s = |k: &str| params.get(k).and_then(Value::as_str);
     let (base, name, description, editing) = match s("name") {
         Some(name) => {
@@ -177,7 +177,7 @@ pub fn open_preset(app: &mut JonzierApp, params: &Value) -> Result<Value, String
 
 /// Save Preset (the preset editor's OK): `pdf.preset.save`, then back to Edit → PDF Presets on it.
 /// A new preset may not take the name of another one.
-fn confirm_preset(app: &mut JonzierApp, d: &Dialog) -> Result<Value, String> {
+fn confirm_preset(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
     let mut p = preset_params(d);
     let (name, editing) = (d.str("name"), d.str(EDITING));
     if editing.is_empty() {
@@ -307,7 +307,7 @@ pub(super) fn text(ui: &mut egui::Ui, d: &mut Dialog, path: &str, enabled: bool)
 
 // ---------- the dialog ----------
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let editor = d.kind == PRESET_KIND;
     if editor {
@@ -397,7 +397,7 @@ fn standard_chosen(d: &mut Dialog, standard: Standard) {
 
 /// The Preset row (the presets, built-in and saved, and Save Preset…) and, while Save Preset…
 /// asks for a name, the row taking it.
-fn preset_rows(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn preset_rows(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     row_with(ui, tl!("Preset:"), TOP_LABEL_WIDTH, |ui| {
         let presets = pdf::presets(&app.session);
         let names: Vec<&str> = presets.iter().map(String::as_str).collect();
@@ -435,7 +435,7 @@ fn preset_rows(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
 }
 
 /// Replace the settings with preset `name`'s (the artboard choice and path stay).
-fn apply_preset(app: &mut JonzierApp, d: &mut Dialog, name: &str) {
+fn apply_preset(app: &mut SplinxApp, d: &mut Dialog, name: &str) {
     match settings_fields(app, &json!({ "preset": name })) {
         Ok(settings) => {
             d.fields.extend(settings);
@@ -512,7 +512,7 @@ fn compression(ui: &mut egui::Ui, d: &mut Dialog) {
     flag(ui, d, "compression.compressText", tl!("Compress text and line art"), true);
 }
 
-pub(super) fn marks_and_bleeds(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+pub(super) fn marks_and_bleeds(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let unit = app.session.general_unit();
     const MARKS: [(&str, &str); 4] = [
         ("marks.trim", "Trim marks"),
@@ -584,7 +584,7 @@ pub(super) fn profile_pick(ui: &mut egui::Ui, d: &mut Dialog, path: &str, names:
 }
 
 fn output(ui: &mut egui::Ui, d: &mut Dialog) {
-    let profiles = jonzier_color::cms::profiles();
+    let profiles = splinx_color::cms::profiles();
     let names = |blank: &'static str| -> Vec<&str> { std::iter::once(blank).chain(profiles.iter().map(|p| p.name.as_str())).collect() };
     let standard = choice::<Standard>(d, "standard").unwrap_or_default();
     heading(ui, tl!("Color"));
@@ -621,7 +621,7 @@ fn output(ui: &mut egui::Ui, d: &mut Dialog) {
     }
 }
 
-fn advanced(app: &JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn advanced(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     heading(ui, tl!("Fonts"));
     let outline = get(d, "advanced.outlineText").as_bool() == Some(true);
     row(ui, tl!("Subset fonts below:"), |ui| {
@@ -741,7 +741,7 @@ pub(super) fn option_label(option: &str) -> String {
 
 /// `document.pdfSettings` for the dialog with the document's warnings (an export in memory),
 /// cached until a field or the document changes.
-fn summary_of(app: &mut JonzierApp, ctx: &egui::Context, p: &Value) -> Result<Value, String> {
+fn summary_of(app: &mut SplinxApp, ctx: &egui::Context, p: &Value) -> Result<Value, String> {
     let revision = app.session.active().map_or(0, |s| s.revision);
     let stamp = egui::Id::new((p.to_string(), revision));
     let key = egui::Id::new("save-pdf-summary");
@@ -757,7 +757,7 @@ fn summary_of(app: &mut JonzierApp, ctx: &egui::Context, p: &Value) -> Result<Va
     v
 }
 
-fn summary(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) {
+fn summary(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
     let t = Tokens::get(ui.ctx());
     let v = match summary_of(app, ui.ctx(), &params(d)) {
         Ok(v) => v,
@@ -808,7 +808,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
     use super::*;
     use crate::Services;
@@ -818,12 +818,12 @@ mod tests {
     /// The built-in presets are told from saved ones by name (only theirs are translated).
     #[test]
     fn built_in_presets_are_known_by_name() {
-        assert!(jonzier_pdf::builtin_presets().iter().all(|p| is_builtin_preset(&p.name)));
+        assert!(splinx_pdf::builtin_presets().iter().all(|p| is_builtin_preset(&p.name)));
         assert!(is_builtin_preset(pdf::DEFAULT_PRESET) && !is_builtin_preset("Default") && !is_builtin_preset("My Preset"));
     }
 
     /// An app with two artboards whose writer and URL opener record what they get.
-    fn app() -> (JonzierApp, Log, Log) {
+    fn app() -> (SplinxApp, Log, Log) {
         let (written, opened) = (Log::default(), Log::default());
         let (w, o) = (written.clone(), opened.clone());
         let services = Services {
@@ -834,21 +834,21 @@ mod tests {
             open_url: Some(Box::new(move |u: &str| o.borrow_mut().push((u.to_string(), vec![])))),
             ..Default::default()
         };
-        let mut app = JonzierApp::new(Session::new(), services);
+        let mut app = SplinxApp::new(Session::new(), services);
         app.run("file.new", json!({"width": 120, "height": 90, "artboards": 3})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
         (app, written, opened)
     }
 
     /// One headless frame of the dialog layer.
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn set_field(app: &mut JonzierApp, path: &str, v: Value) {
+    fn set_field(app: &mut SplinxApp, path: &str, v: Value) {
         set(app.ui.dialog.as_mut().expect("dialog open"), path, v);
     }
 
@@ -891,7 +891,7 @@ mod tests {
         assert_eq!(w.len(), 1);
         assert_eq!(w[0].0, "/tmp/out.pdf");
         assert!(w[0].1.starts_with(b"%PDF-1.5"), "compatibility reaches the writer");
-        assert_eq!(jonzier_pdf::import(&w[0].1).unwrap().artboards.len(), 2, "range 1,3");
+        assert_eq!(splinx_pdf::import(&w[0].1).unwrap().artboards.len(), 2, "range 1,3");
         assert!(!String::from_utf8_lossy(&w[0].1).contains("/FlateDecode"), "uncompressed content");
         assert_eq!(opened.borrow().len(), 1, "View PDF after Saving opens the file once");
         let url = &opened.borrow()[0].0;
@@ -967,11 +967,11 @@ mod tests {
         let r = super::super::confirm(&mut app).unwrap();
         assert_eq!(r["warnings"], json!([]), "marks and bleed are applied");
         let bytes = &written.borrow()[0].1;
-        let page = &jonzier_pdf::info(bytes, None).unwrap().pages[0];
-        let trim = page.boxes.iter().find(|(b, _)| *b == jonzier_pdf::CropTo::Trim).unwrap().1;
+        let page = &splinx_pdf::info(bytes, None).unwrap().pages[0];
+        let trim = page.boxes.iter().find(|(b, _)| *b == splinx_pdf::CropTo::Trim).unwrap().1;
         assert_eq!((trim.width(), trim.x0), (120.0, 9.0 + 18.0 + 0.25), "the trim box is the artboard, inside the bleed and marks");
         let mut ellipse = false;
-        jonzier_pdf::import(bytes).unwrap().walk(|n| {
+        splinx_pdf::import(bytes).unwrap().walk(|n| {
             let b = n.path_data().and_then(|p| p.bounds()).unwrap_or_default();
             ellipse |= (b.width() - 20.0).abs() < 0.1 && (b.height() - 20.0).abs() < 0.1;
         });
@@ -1045,7 +1045,7 @@ mod tests {
         }
         let r = super::super::confirm(&mut app).unwrap();
         assert_eq!(r["warnings"], json!([]));
-        let back = jonzier_pdf::import(&written.borrow()[0].1).unwrap();
+        let back = splinx_pdf::import(&written.borrow()[0].1).unwrap();
         let names: Vec<_> = back.layers.iter().filter_map(|l| l.name.clone()).collect();
         // The empty pages of the other artboards come in as page layers.
         assert_eq!(names[..2], ["Layer 1", "Notes"]);

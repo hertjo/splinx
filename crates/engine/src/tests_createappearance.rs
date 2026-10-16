@@ -1,8 +1,8 @@
 //! `appearance` on create commands: the new object's paint, stroke and opacity in the same call, one undo step.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{LineCap, Node};
 use serde_json::{Value, json};
+use splinx_color::{Color, Paint};
+use splinx_doc::{LineCap, Node};
 
 use super::*;
 

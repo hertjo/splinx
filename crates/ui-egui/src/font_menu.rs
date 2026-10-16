@@ -13,9 +13,9 @@ use std::sync::Arc;
 use egui::{Color32, Sense, Ui, vec2};
 use serde_json::json;
 
-use jonzier_text::FontClass;
+use splinx_text::FontClass;
 
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::theme::Tokens;
 use crate::widgets;
 
@@ -51,7 +51,7 @@ impl Default for MenuLook<'static> {
 }
 
 impl<'a> MenuLook<'a> {
-    pub fn of(app: &'a JonzierApp) -> Self {
+    pub fn of(app: &'a SplinxApp) -> Self {
         let row = match app.session.prefs.font_preview_size.as_str() {
             "small" => 20.0,
             "large" => 32.0,
@@ -228,7 +228,7 @@ fn list(ui: &mut Ui, state_id: egui::Id, st: &mut MenuState, current: &str, samp
         }
     });
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    let db = jonzier_text::FontDb::global();
+    let db = splinx_text::FontDb::global();
     let families = db.family_list();
     // The current family by its own name (a document may name it in Japanese: ヒラギノ角ゴシック).
     let current = db.canonical(current, "").0;
@@ -515,8 +515,8 @@ const MAX_ASPECT: f32 = 10.0;
 /// `text` (or [`FALLBACK_SAMPLE`] when the font lacks some of its characters) set in `family`,
 /// `px` pixels high: a coverage mask as white with alpha.
 fn render_sample(family: &str, style: &str, text: &str, px: u32) -> Option<egui::ColorImage> {
-    let db = jonzier_text::FontDb::global();
-    let face: Arc<jonzier_text::FontFace> = db.face(family, style)?;
+    let db = splinx_text::FontDb::global();
+    let face: Arc<splinx_text::FontFace> = db.face(family, style)?;
     let covers = |s: &str| !s.trim().is_empty() && s.chars().filter(|c| !c.is_whitespace()).all(|c| face.covers(c));
     let text = if covers(text) { text } else { FALLBACK_SAMPLE };
     if !covers(text) && !face.family.eq_ignore_ascii_case(family) {
@@ -526,16 +526,16 @@ fn render_sample(family: &str, style: &str, text: &str, px: u32) -> Option<egui:
     let em = (asc + desc).max(1.0) / face.units_per_em();
     // The em box fills the height with a little air.
     let size = px as f64 * 0.8 / em;
-    let style = jonzier_doc::CharStyle { font_family: face.family.clone(), font_style: face.style.clone(), size, ..Default::default() };
-    let t = jonzier_doc::TextObject::point(jonzier_geom::Point::ZERO, text, style);
-    let layout = jonzier_text::layout(db, &t);
+    let style = splinx_doc::CharStyle { font_family: face.family.clone(), font_style: face.style.clone(), size, ..Default::default() };
+    let t = splinx_doc::TextObject::point(splinx_geom::Point::ZERO, text, style);
+    let layout = splinx_text::layout(db, &t);
     let mut path = layout.to_bezpath();
     let b = layout.bounds;
     let w = (b.width().ceil() as u32 + 2).clamp(1, (px as f32 * MAX_ASPECT) as u32) as usize;
     let h = px as usize;
     // Baseline where the ascent fits the top (with the air above it).
     let baseline = px as f64 * 0.1 + asc / face.units_per_em() * size;
-    path.apply_affine(jonzier_geom::Affine::translate((1.0 - b.x0.min(0.0), baseline)));
+    path.apply_affine(splinx_geom::Affine::translate((1.0 - b.x0.min(0.0), baseline)));
     let mask = crate::panels::glyphs::rasterize(&path, w, h);
     Some(egui::ColorImage::new([w, h], mask.iter().map(|&a| Color32::from_rgba_premultiplied(a, a, a, a)).collect()))
 }
@@ -549,7 +549,7 @@ pub(crate) fn render_sample_for_test(family: &str, text: &str, px: u32) -> Optio
 
 /// What the font menus preview on and apply to: the Type tool's selected range while it edits
 /// text (the whole text when nothing is selected), else the selected text objects.
-pub(crate) fn apply(app: &mut JonzierApp, ctx: &egui::Context, pick: FontPick) {
+pub(crate) fn apply(app: &mut SplinxApp, ctx: &egui::Context, pick: FontPick) {
     let previewing = crate::panels::pstate::<bool>(ctx, "font-previewing");
     match pick {
         FontPick::Preview(f, style) => {
@@ -596,7 +596,7 @@ pub(crate) fn apply(app: &mut JonzierApp, ctx: &egui::Context, pick: FontPick) {
 
 /// The command that sets font `family` (and `style`, else the closest the family has) on what the
 /// menus act on.
-fn font_command(app: &JonzierApp, family: &str, style: Option<&str>) -> (&'static str, serde_json::Value) {
+fn font_command(app: &SplinxApp, family: &str, style: Option<&str>) -> (&'static str, serde_json::Value) {
     let mut p = json!({"font": family});
     if let Some(s) = style {
         p["style"] = json!(s);
@@ -616,15 +616,15 @@ fn font_command(app: &JonzierApp, family: &str, style: Option<&str>) -> (&'stati
 
 /// The text the menus sample: the Type tool's selected characters, else the first line of the
 /// first selected text object, at most a dozen characters.
-pub(crate) fn sample_text(app: &JonzierApp) -> Option<String> {
+pub(crate) fn sample_text(app: &SplinxApp) -> Option<String> {
     let doc = &app.session.active()?.doc;
     let text = match crate::panels::character::text_editing(app) {
         Some((id, a, b)) if b > a => match &doc.node(id)?.kind {
-            jonzier_doc::NodeKind::Text(t) => t.plain_text().get(a..b).map(str::to_string),
+            splinx_doc::NodeKind::Text(t) => t.plain_text().get(a..b).map(str::to_string),
             _ => None,
         },
         _ => app.session.active()?.selection.objects.iter().find_map(|id| match &doc.node(*id)?.kind {
-            jonzier_doc::NodeKind::Text(t) => Some(t.plain_text()),
+            splinx_doc::NodeKind::Text(t) => Some(t.plain_text()),
             _ => None,
         }),
     }?;

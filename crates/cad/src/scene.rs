@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use jonzier_color::Paint;
-use jonzier_doc::{AppearanceItem, Dash, Document, ImageObject, Node, NodeKind, StrokeLayer, TextKind, TextObject, Unit};
-use jonzier_effects::stroke;
-use jonzier_geom::{Affine, BezPath, FillRule, PathData, Point, Rect};
 use kurbo::PathEl;
+use splinx_color::Paint;
+use splinx_doc::{AppearanceItem, Dash, Document, ImageObject, Node, NodeKind, StrokeLayer, TextKind, TextObject, Unit};
+use splinx_effects::stroke;
+use splinx_geom::{Affine, BezPath, FillRule, PathData, Point, Rect};
 
 use crate::aci::nearest_aci;
 use crate::writer::{Codes, Drawing, EntityStyle, Handle, ImageDef, Layer, LineType, fixed};
@@ -177,7 +177,7 @@ pub(crate) struct Scene<'a> {
     /// Image keys → index into `images` (`None`: left out).
     by_key: HashMap<String, Option<usize>>,
     warnings: Vec<String>,
-    brushes: Option<Vec<jonzier_brush::Brush>>,
+    brushes: Option<Vec<splinx_brush::Brush>>,
     extents: Option<[f64; 4]>,
     /// The opacity of the containers around the current object.
     opacity: f32,
@@ -316,7 +316,7 @@ impl<'a> Scene<'a> {
             }
             // Live blends, envelopes, meshes and repeats are written as their evaluated art.
             NodeKind::Blend { .. } | NodeKind::Envelope { .. } | NodeKind::Mesh(_) | NodeKind::Repeat(_) => {
-                let g = jonzier_effects::expand_live_deep(Some(self.doc), n);
+                let g = splinx_effects::expand_live_deep(Some(self.doc), n);
                 for c in g.children().into_iter().flatten() {
                     self.node(c, false);
                 }
@@ -345,13 +345,13 @@ impl<'a> Scene<'a> {
 
     /// Warn about what DXF can't hold in `n`'s look.
     fn note_losses(&mut self, n: &Node) {
-        if n.blend != jonzier_color::BlendMode::Normal {
+        if n.blend != splinx_color::BlendMode::Normal {
             self.warn("blending modes are left out");
         }
         if n.mask.as_ref().is_some_and(|m| !m.disabled) {
             self.warn("opacity masks are left out");
         }
-        let raster = |fx: &[jonzier_doc::Effect]| fx.iter().any(|e| e.visible && jonzier_effects::is_raster(&e.id));
+        let raster = |fx: &[splinx_doc::Effect]| fx.iter().any(|e| e.visible && splinx_effects::is_raster(&e.id));
         if raster(&n.appearance.effects) || n.appearance.items.iter().any(|i| raster(i.effects())) {
             self.warn("raster effects (shadows, glows, blurs, feathering) are left out");
         }
@@ -376,7 +376,7 @@ impl<'a> Scene<'a> {
     /// One colour for a paint: a solid colour, the average of a gradient's stops, or a pattern's
     /// first solid fill.
     fn paint_rgb(&mut self, p: &Paint) -> Option<[u8; 3]> {
-        let rgb = |c: &jonzier_color::Color| {
+        let rgb = |c: &splinx_color::Color| {
             let [r, g, b, _] = c.to_rgba8(1.0);
             [r, g, b]
         };
@@ -499,9 +499,9 @@ impl<'a> Scene<'a> {
 
     fn brush_art(&mut self, bp: &BezPath, st: &StrokeLayer) -> Option<Vec<Node>> {
         let doc = self.doc;
-        let brushes = self.brushes.get_or_insert_with(|| jonzier_brush::library(doc));
+        let brushes = self.brushes.get_or_insert_with(|| splinx_brush::library(doc));
         let b = st.brush.as_deref().and_then(|name| brushes.iter().find(|b| b.name == name))?;
-        Some(jonzier_brush::stroke_pieces(b, bp, st))
+        Some(splinx_brush::stroke_pieces(b, bp, st))
     }
 
     /// A filled area as a solid hatch (R12: its outlines). `clean`: the path has no overlaps, so
@@ -514,7 +514,7 @@ impl<'a> Scene<'a> {
         }
         let several = bp.elements().iter().filter(|e| matches!(e, PathEl::MoveTo(_))).count() > 1;
         let normalized = (rule == FillRule::NonZero && several && !clean)
-            .then(|| jonzier_pathops::try_normalize(&PathData::from_bezpath(bp), rule).ok())
+            .then(|| splinx_pathops::try_normalize(&PathData::from_bezpath(bp), rule).ok())
             .flatten()
             .map(|p| p.to_bezpath());
         let loops: Vec<Vec<Point>> = polygons(normalized.as_ref().unwrap_or(bp)).into_iter().filter(|p| p.len() >= 3).collect();
@@ -667,7 +667,7 @@ impl<'a> Scene<'a> {
     fn text(&mut self, n: &Node, t: &TextObject) {
         let outline = self.o.preserve == Preserve::Appearance || self.o.outline_text || matches!(t.kind, TextKind::OnPath { .. });
         if outline {
-            if let Some(o) = jonzier_effects::outline_text(n) {
+            if let Some(o) = splinx_effects::outline_text(n) {
                 self.node(&o, true);
             }
             return;
@@ -675,7 +675,7 @@ impl<'a> Scene<'a> {
         if !n.appearance.items.is_empty() {
             self.warn(TYPE_ITEMS);
         }
-        let layout = jonzier_text::layout(jonzier_text::FontDb::global(), t);
+        let layout = splinx_text::layout(splinx_text::FontDb::global(), t);
         let plain = t.plain_text();
         let xf = self.to_dxf * t.xf;
         let [a, b, c, d, _, _] = xf.as_coeffs();
@@ -833,7 +833,7 @@ impl<'a> Scene<'a> {
 }
 
 /// The first visible solid fill colour in `n` (pattern art).
-fn first_solid(n: &Node) -> Option<jonzier_color::Color> {
+fn first_solid(n: &Node) -> Option<splinx_color::Color> {
     let own = n.appearance.items.iter().find_map(|i| match i {
         AppearanceItem::Fill(f) if f.visible => f.paint.color(),
         _ => None,

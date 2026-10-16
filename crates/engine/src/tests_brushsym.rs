@@ -1,9 +1,9 @@
 //! Brushes and symbols: commands, tools, rendering and persistence.
 
-use jonzier_doc::{Node, NodeKind};
-use jonzier_geom::Rect;
-use jonzier_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::{Value, json};
+use splinx_doc::{Node, NodeKind};
+use splinx_geom::Rect;
+use splinx_tools::{Mods, PointerEvent, PointerKind};
 
 use super::*;
 
@@ -361,7 +361,7 @@ fn brushed_strokes_and_instances_render() {
     let l = line(&mut s);
     s.execute("brush.apply", &json!({"name": "Chain", "ids": [l.0]})).unwrap();
     let doc = s.doc().unwrap().doc.clone();
-    let img = jonzier_render::Renderer::new().render_region(&doc, Rect::new(0.0, 0.0, 400.0, 300.0), 1.0, true);
+    let img = splinx_render::Renderer::new().render_region(&doc, Rect::new(0.0, 0.0, 400.0, 300.0), 1.0, true);
     let dark = |x: u32, y: u32| {
         let p = img.pixel(x, y);
         (p[0] as u32 + p[1] as u32 + p[2] as u32) < 300
@@ -374,17 +374,17 @@ fn brushed_strokes_and_instances_render() {
 }
 
 #[test]
-fn brushes_and_symbols_survive_jonzier_round_trip() {
+fn brushes_and_symbols_survive_splinx_round_trip() {
     let mut s = session();
     make_symbol(&mut s);
     s.execute("brush.new", &json!({"type": "calligraphic", "name": "Mine", "params": {"size": 7}})).unwrap();
     let l = line(&mut s);
     s.execute("brush.apply", &json!({"name": "Mine", "ids": [l.0]})).unwrap();
     let doc = s.doc().unwrap().doc.clone();
-    let bytes = jonzier_format::save(&doc, false);
-    let back = jonzier_format::load(&bytes).unwrap();
-    assert_eq!(jonzier_brush::library(&back), jonzier_brush::library(&doc));
-    assert_eq!(jonzier_brush::find(&back, "Mine").map(|b| b.kind.type_id()), Some("calligraphic"));
+    let bytes = splinx_format::save(&doc, false);
+    let back = splinx_format::load(&bytes).unwrap();
+    assert_eq!(splinx_brush::library(&back), splinx_brush::library(&doc));
+    assert_eq!(splinx_brush::find(&back, "Mine").map(|b| b.kind.type_id()), Some("calligraphic"));
     assert_eq!(back.symbols, doc.symbols);
     assert_eq!(back.unknown.get("symbolSizes"), doc.unknown.get("symbolSizes"));
     let bl = back.node(l).unwrap();

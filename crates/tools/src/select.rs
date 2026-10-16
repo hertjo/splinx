@@ -5,10 +5,10 @@
 //! along the objects' axes. A handle drag resizes area type's frame (the type area) instead of
 //! scaling its type: the text reflows at its size.
 
-use jonzier_doc::hit::{hit_test, marquee};
-use jonzier_doc::{NodeId, OrientedBox};
-use jonzier_geom::{Affine, Point, Rect};
 use serde_json::{Value, json};
+use splinx_doc::hit::{hit_test, marquee};
+use splinx_doc::{NodeId, OrientedBox};
+use splinx_geom::{Affine, Point, Rect};
 
 use crate::bbox::{Handle, hit_handle, in_rotate_zone, move_delta, rotate_for_drag, scale_for_drag};
 use crate::corners::{CornerDrag, over_widget};
@@ -110,10 +110,10 @@ impl Tool for SelectionTool {
                 self.state = State::Idle;
                 if let Some(h) = hit_test(cx.doc, p, cx.hit_options()) {
                     let top = h.top_object(cx.isolation);
-                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, jonzier_doc::NodeKind::Group { .. })) {
+                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. })) {
                         return vec![Action::Exec("object.isolate".into(), json!({ "id": top.0 }))];
                     }
-                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, jonzier_doc::NodeKind::Text(_))) {
+                    if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Text(_))) {
                         return vec![Action::SwitchTool("type".into())];
                     }
                 } else if cx.isolation.is_some() {
@@ -197,7 +197,7 @@ impl Tool for SelectionTool {
                 if cx.snap_to_pixel
                     && let Some(b) = self.start_bounds
                 {
-                    d = jonzier_geom::Vec2::new((b.x0 + d.x).round() - b.x0, (b.y0 + d.y).round() - b.y0);
+                    d = splinx_geom::Vec2::new((b.x0 + d.x).round() - b.x0, (b.y0 + d.y).round() - b.y0);
                     self.guides.clear();
                 }
                 self.state = State::Moving { start, began: true, deselect: None };
@@ -319,8 +319,8 @@ impl Tool for SelectionTool {
 
 /// Is `n` area type (text in a frame) whose frame the tools reshape? Type in perspective isn't:
 /// it transforms whole.
-pub(crate) fn is_area_type(n: &jonzier_doc::Node) -> bool {
-    n.perspective.is_none() && matches!(&n.kind, jonzier_doc::NodeKind::Text(t) if matches!(t.kind, jonzier_doc::TextKind::Area { .. }))
+pub(crate) fn is_area_type(n: &splinx_doc::Node) -> bool {
+    n.perspective.is_none() && matches!(&n.kind, splinx_doc::NodeKind::Text(t) if matches!(t.kind, splinx_doc::TextKind::Area { .. }))
 }
 
 /// The resize cursor for handle `h` of a box turned by `angle` (counter-clockwise degrees): the
@@ -340,7 +340,7 @@ fn handle_cursor(h: Handle, angle: f64) -> Cursor {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use jonzier_doc::Selection;
+    use splinx_doc::Selection;
 
     fn ev(kind: PointerKind, x: f64, y: f64) -> PointerEvent {
         PointerEvent::new(kind, x, y)
@@ -447,12 +447,12 @@ mod tests {
 
     #[test]
     fn handle_drag_snaps_to_the_other_objects_with_smart_guides() {
-        use jonzier_doc::{Appearance, Node};
+        use splinx_doc::{Appearance, Node};
         let (mut d, _) = doc_with_rect();
         let l = d.layers[0].id;
         let id = d.alloc_id();
         let r = Rect::new(250.0, 100.0, 300.0, 150.0);
-        d.insert(Some(l), 1, Node::path(id, jonzier_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
+        d.insert(Some(l), 1, Node::path(id, splinx_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
         let mut s = Selection::default();
         s.add(id);
         let p = paint();
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn handle_drag_of_a_turned_box_snaps_on_the_page() {
-        use jonzier_doc::{Appearance, Node};
+        use splinx_doc::{Appearance, Node};
         let matrix = |a: &[Action]| {
             let Action::Preview(_, v) = &a[0] else { panic!("{a:?}") };
             let m: Vec<f64> = v["matrix"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
@@ -490,7 +490,7 @@ mod tests {
             let l = d.layers[0].id;
             let id = d.alloc_id();
             let r = Rect::new(250.0, 100.0, 300.0, 150.0);
-            d.insert(Some(l), 1, Node::path(id, jonzier_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
+            d.insert(Some(l), 1, Node::path(id, splinx_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
             let c = Point::new(275.0, 125.0);
             d.node_mut(id)
                 .unwrap()

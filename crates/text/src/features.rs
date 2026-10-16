@@ -1,7 +1,7 @@
 //! OpenType feature selection (the OpenType panel), resolved per character style.
 
 use harfrust::{Feature, Tag};
-use jonzier_doc::CharStyle;
+use splinx_doc::CharStyle;
 
 /// OpenType features applied during shaping. Kerning, `case` and ligature suppression are driven
 /// by the character style (`kerning`, `all_caps`, `tracking`); the rest are layout-wide options.
@@ -154,8 +154,8 @@ impl OtFeatures {
 mod tests {
     use super::*;
     use crate::{FontDb, layout};
-    use jonzier_doc::TextObject;
-    use jonzier_geom::Point;
+    use splinx_doc::TextObject;
+    use splinx_geom::Point;
 
     fn glyphs(features: &[&str]) -> usize {
         let st = CharStyle { font_family: "Source Serif 4".into(), features: features.iter().map(|s| s.to_string()).collect(), ..Default::default() };

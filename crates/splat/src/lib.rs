@@ -1,4 +1,4 @@
-//! Gaussian splat scenes (3D Gaussian Splatting point clouds) for Jonziér.
+//! Gaussian splat scenes (3D Gaussian Splatting point clouds) for Splinx.
 //!
 //! - [`read`] loads a scene from the standard 3DGS PLY layout (binary or ASCII) or the compact
 //!   32-byte `.splat` layout into [`Splats`]: means, 3D covariances `Σ = R S Sᵀ Rᵀ`, colours (SH

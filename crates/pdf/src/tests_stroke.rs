@@ -1,10 +1,10 @@
 //! Stroke geometry in PDF export: arrowheads and the trimmed line are written as the shared
-//! `jonzier_effects::stroke` outlines, and they take the stroke opacity once.
+//! `splinx_effects::stroke` outlines, and they take the stroke opacity once.
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, ArrowAlign, Arrowhead, Document, Node, NodeId, NodeKind, StrokeLayer};
-use jonzier_effects::stroke::{OUTLINE_TOL, line_outline, stroke_pieces};
-use jonzier_geom::{Point, Rect, Shape, shapes};
+use splinx_color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, ArrowAlign, Arrowhead, Document, Node, NodeId, NodeKind, StrokeLayer};
+use splinx_effects::stroke::{OUTLINE_TOL, line_outline, stroke_pieces};
+use splinx_geom::{Point, Rect, Shape, shapes};
 
 use crate::*;
 

@@ -1,0 +1,819 @@
+"""Drawing figures with Splinx: documents, frames, primitives, LaTeX labels, plots.
+
+The names follow the figure helpers this replaces (``doc``, ``frames``, ``single``, ``paint``, ``poly``,
+``multi``, ``circle``, ``dots``, ``rect``, ``opacity``, ``tex``, ``texw``, ``arrow``, ``image``, ``cmap``,
+``Plot``, ``legend``), so a figure script ports by changing its import. What changed underneath:
+
+* every shape is one queued engine call carrying its own ``appearance`` (fill, stroke, width, dash, opacity): no
+  selection, no paint state in the engine. ``paint(...)`` sets the Python-side default for the shapes that follow,
+  and every primitive also takes ``fill=``, ``stroke=``, ``width=``, ``dash=``, ``cap=``, ``opacity=``;
+* a whole frame goes to the engine as one batch, on a headless engine by default (no window, no frame waits);
+* ``frames(..., workers=N)`` renders frames in N processes, each with its own engine.
+
+Primitives return a :class:`~splinx.client.Pending`; ``opacity(handle, pct)`` sets the opacity of a shape that
+hasn't been sent yet without another call.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import multiprocessing as mp
+import os
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+
+import numpy as np
+
+from . import check as _check
+from .help import help  # noqa: A004 - jz.help()
+from .palette import Palette
+from .client import SplinxError, Pending, Session, _origin, find_cli
+from .tex import render, xform
+
+__all__ = [
+    "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
+    "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
+    "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live",
+]
+
+OUT = "figs"
+QUIET = False  # True: no "wrote …" lines (layout reports still print)
+INCREMENTAL = True  # skip frames whose drawing calls haven't changed since their PDF was written
+_STATS = {"drawn": 0, "skipped": 0}
+_PALETTE: Palette | None = None
+
+
+def use_palette(pal: Palette | None):
+    """SVGs written by ``doc(..., svg=True)`` map this palette's colours to ``var(--c-<name>)`` and its ink to
+    ``currentColor``, so they follow a web page's light / dark theme."""
+    global _PALETTE
+    _PALETTE = pal
+INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
+SEQ = [(0, "#FFFFFF"), (0.35, "#F6D58A"), (0.7, "#E07B2E"), (1, "#7A2E00")]
+DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#B94700")]
+
+_S: Session | None = None
+_STYLE: dict = {"fill": None, "stroke": INK, "width": 1.0, "dash": None, "cap": "round"}
+
+
+# ---------------------------------------------------------------- the engine
+def session() -> Session:
+    """This process's engine, made on first use: the desktop app when ``$SPLINX_PORT`` names its control port
+    (the app's Script panel sets it), else a headless ``splinx-cli serve`` of its own."""
+    global _S
+    if _S is None:
+        port = os.environ.get("SPLINX_PORT", "").strip()
+        if port:
+            try:
+                number = int(port)
+            except ValueError:
+                raise SplinxError(f"SPLINX_PORT must be a port number, not {port!r}") from None
+            _S = Session.connect(number)
+        else:
+            _S = Session()
+    return _S
+
+
+def live() -> bool:
+    """Live mode (``$SPLINX_LIVE=1`` with ``$SPLINX_PORT``, as the app's Script panel runs scripts): :func:`doc`
+    and :func:`single` draw into an open document of the app named after the figure, replacing what it holds,
+    and leave it open, so running the script again updates the figure in place."""
+    return os.environ.get("SPLINX_LIVE") == "1" and bool(os.environ.get("SPLINX_PORT", "").strip())
+
+
+def _live_document(s: Session, name: str, W: float, H: float):
+    """The index of the app's document ``name`` made ready to draw into again (everything on it deleted, its
+    view kept), or a new one. A document of another size is replaced."""
+    def ex(command, **params):
+        r = s._send("engine.execute", {"command": command, "params": params})
+        if not r.get("ok"):
+            raise SplinxError(f"{command} {params} failed: {r.get('error')}")
+        return r.get("result")
+
+    for d in ex("document.list") or []:
+        if d.get("name") != name or d.get("path"):
+            continue
+        same = abs((d.get("width") or 0) - W) < 1e-6 and abs((d.get("height") or 0) - H) < 1e-6
+        if not same:
+            ex("file.close", index=d["index"])
+            break
+        ex("document.activate", index=d["index"])
+        ex("select.all")
+        # Nothing selected (an empty document): nothing to delete.
+        r = s._send("engine.execute", {"command": "edit.clear", "params": {}})
+        if not r.get("ok") and "select" not in str(r.get("error", "")).lower():
+            raise SplinxError(f"edit.clear failed: {r.get('error')}")
+        return d["index"]
+    return ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")["index"]
+
+
+def use(s: Session):
+    """Draw with ``s`` from now on (e.g. ``use(Session.connect(7980))`` to watch in the desktop app)."""
+    global _S
+    _S = s
+
+
+# ---------------------------------------------------------------- documents
+_ENGINE_STAMP = None
+
+
+def _engine_stamp() -> str:
+    """Changes when the package or the engine binary does, so cached frames are redrawn after an upgrade."""
+    global _ENGINE_STAMP
+    if _ENGINE_STAMP is None:
+        from . import __version__
+        try:
+            cli = find_cli()
+            _ENGINE_STAMP = f"{__version__}|{os.path.getmtime(cli)}"
+        except (OSError, FileNotFoundError):
+            _ENGINE_STAMP = __version__
+    return _ENGINE_STAMP
+
+
+def _key(W, H, queue) -> str:
+    calls = [p.params for p in queue]
+    blob = json.dumps([_engine_stamp(), W, H, calls], sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha1(blob.encode()).hexdigest()
+
+
+def _stamp_path(folder: str, name: str) -> str:
+    return os.path.join(folder, ".splinx", f"{name}.sha1")
+
+
+@contextmanager
+def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False,
+        _reuse: bool = True):
+    """A W×H pt document; on exit its PDF is written to ``<out>/<name>.pdf`` (default :data:`OUT`).
+
+    The engine document is created only when something is sent. With ``incremental`` (default
+    :data:`INCREMENTAL`), a frame whose drawing calls hash the same as when its PDF was last written is not sent
+    at all (frames that place images or read results back are always drawn).
+    ``svg=True`` also writes ``<name>.svg`` (themed through :func:`use_palette` when a palette is set).
+    In :func:`live` mode it draws into the app's document ``name`` (reused, its contents replaced) and leaves it
+    open; the PDF is written all the same.
+    """
+    s = session()
+    _check.begin(W, H)
+    folder = out or OUT
+    path = os.path.join(folder, f"{name}.pdf")
+    keep = _reuse and live()
+    state = {"index": None}
+
+    def create():
+        if keep:
+            state["index"] = _live_document(s, name, W, H)
+            return
+        r = s._send("engine.execute", {"command": "file.new", "params": {
+            "name": name, "width": W, "height": H, "units": "Points", "backgroundContents": "transparent"}})
+        if not r.get("ok"):
+            raise SplinxError(f"file.new {name} failed: {r.get('error')}")
+        state["index"] = r["result"]["index"]
+
+    s.prelude = create
+    try:
+        yield
+        # Live: always drawn (the app's document was emptied for it).
+        inc = (INCREMENTAL if incremental is None else incremental) and not keep
+        key = _key(W, H, s._queue) if inc and state["index"] is None else None
+        if key and svg:
+            key += f"|svg|{sorted(_PALETTE._colors.items()) if _PALETTE else None}"
+        stamp = _stamp_path(folder, name)
+        done = os.path.exists(path) and (not svg or os.path.exists(os.path.join(folder, f"{name}.svg")))
+        if key and done and os.path.exists(stamp) and open(stamp).read() == key:
+            s._queue.clear()
+            _STATS["skipped"] += 1
+        else:
+            s._run_prelude()
+            s.flush()
+            data = s.ex("document.export", format="pdf")
+            os.makedirs(folder, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(base64.b64decode(data["dataBase64"]))
+            if svg:
+                text = base64.b64decode(s.ex("document.export", format="svg")["dataBase64"]).decode()
+                if _PALETTE is not None:
+                    text = _PALETTE.themed_svg(text)
+                with open(os.path.join(folder, f"{name}.svg"), "w") as fh:
+                    fh.write(text)
+            if key:
+                os.makedirs(os.path.dirname(stamp), exist_ok=True)
+                with open(stamp, "w") as fh:
+                    fh.write(key)
+            _STATS["drawn"] += 1
+    finally:
+        s.prelude = None
+        s._queue.clear()
+        if state["index"] is not None and keep:
+            # The figure stays open in the app, without a selection showing on it, and without unsaved changes:
+            # the script and the PDF keep it (quitting doesn't ask about it, Data Recovery keeps no copy).
+            s._send("engine.execute", {"command": "select.none", "params": {}})
+            s._send("engine.execute", {"command": "document.markSaved", "params": {}})
+        elif state["index"] is not None:
+            s.ex("file.close", index=state["index"])
+
+
+def check(scale: float = 1.0, min_pt: float = 4.5, lines: bool = True) -> list[str]:
+    """Layout messages for the document being drawn (see :mod:`splinx.check`); call it inside ``draw``."""
+    return _check.report(scale=scale, min_pt=min_pt, lines=lines)
+
+
+def _check_opts(check) -> dict | None:
+    if not check:
+        return None
+    return dict(check) if isinstance(check, dict) else {}
+
+
+def _print_issues(name: str, by_frame: dict):
+    """One line per distinct message, with the frames it occurs in."""
+    msgs: dict[str, list] = {}
+    for k, ms in sorted(by_frame.items()):
+        for m in ms:
+            msgs.setdefault(m, []).append(k)
+    if not msgs:
+        print(f"check {name}: clean", flush=True)
+        return
+    print(f"check {name}: {len(msgs)} issue{'s' if len(msgs) > 1 else ''}", flush=True)
+    for m, ks in msgs.items():
+        where = "" if ks == [None] else f"[frame{'s' if len(ks) > 1 else ''} {_ranges(ks)}] "
+        print(f"  {where}{m}", flush=True)
+
+
+def _ranges(ks) -> str:
+    ks = sorted(k for k in ks if k is not None)
+    out, i = [], 0
+    while i < len(ks):
+        j = i
+        while j + 1 < len(ks) and ks[j + 1] == ks[j] + 1:
+            j += 1
+        out.append(str(ks[i]) if i == j else f"{ks[i]}-{ks[j]}")
+        i = j + 1
+    return ",".join(out)
+
+
+def single(name: str, W: float, H: float, draw, out: str | None = None, check=False):
+    """One figure: ``draw()`` draws it. ``check=True`` (or a dict of :func:`check` options) prints a layout report."""
+    t = time.time()
+    opts = _check_opts(check)
+    issues = {}
+    before = dict(_STATS)
+    with doc(name, W, H, out):
+        draw()
+        if opts is not None:
+            issues[None] = _check.report(**opts)
+    if not QUIET:
+        same = _STATS["skipped"] > before["skipped"]
+        print(f"wrote {name} ({'unchanged' if same else f'{time.time() - t:.1f}s'})", flush=True)
+    if opts is not None:
+        _print_issues(name, issues)
+    return issues.get(None)
+
+
+_JOB = None  # (name, W, H, draw, out) of the running frames(): forked workers inherit it, so draw is never pickled
+
+
+def _frames_worker(ks):
+    global _S
+    _S = None  # a fresh engine in this process
+    try:
+        return _frames_inline(ks)
+    finally:
+        if _S is not None:
+            _S.close()
+
+
+def _frames_inline(ks):
+    name, W, H, draw, out, opts = _JOB
+    issues = {}
+    before = dict(_STATS)
+    for k in ks:
+        # Frames never stay open in the app (live mode keeps single figures only).
+        with doc(f"{name}-{k}", W, H, out, _reuse=False):
+            draw(k)
+            if opts is not None:
+                issues[k] = _check.report(**opts)
+    return issues, _STATS["drawn"] - before["drawn"], _STATS["skipped"] - before["skipped"]
+
+
+def frames(name: str, n: int, W: float, H: float, draw, out: str | None = None, workers: int = 1, check=False):
+    """An animation: ``<name>-1.pdf … <name>-n.pdf``; ``draw(k)`` draws frame k (1-based) from scratch.
+
+    ``workers > 1`` renders in that many processes (forked, so ``draw`` may be a closure), each with its own engine.
+    ``check=True`` (or a dict of :func:`check` options) prints one line per distinct layout issue with the frames it
+    occurs in, and returns ``{frame: [messages]}``.
+    """
+    global _JOB
+    t = time.time()
+    opts = _check_opts(check)
+    _JOB = (name, W, H, draw, out, opts)
+    issues: dict = {}
+    drawn = skipped = 0
+    try:
+        if workers <= 1 or n <= 1:
+            issues, drawn, skipped = _frames_worker(range(1, n + 1)) if _S is None else _frames_inline(range(1, n + 1))
+        else:
+            workers = min(workers, n)
+            chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
+            ctx = mp.get_context("fork")
+            with ctx.Pool(workers) as pool:
+                for part, d, sk in pool.map(_frames_worker, chunks):
+                    issues.update(part)
+                    drawn += d
+                    skipped += sk
+    finally:
+        _JOB = None
+    if not QUIET:
+        parts = [f"{drawn} drawn"] + ([f"{skipped} unchanged"] if skipped else [])
+        parts += [f"{time.time() - t:.1f}s"] + ([f"{workers} workers"] if workers > 1 else [])
+        print(f"wrote {name}: {n} frames ({', '.join(parts)})", flush=True)
+    if opts is not None:
+        _print_issues(name, issues)
+        return issues
+    return None
+
+
+# ---------------------------------------------------------------- contact sheets
+def sheet(name: str, frames=None, out: str | None = None, dpi: int = 60, cols: int | None = None, path: str | None = None) -> str:
+    """One small PNG of chosen frames of ``<out>/<name>-k.pdf`` (or ``<name>.pdf``), each tile labelled with its
+    frame number: a cheap way to look at an animation. ``frames``: frame numbers (negative counts from the end;
+    default first, middle, last). Returns the PNG's path (default ``<out>/<name>-sheet.png``)."""
+    from PIL import Image, ImageDraw
+
+    folder = out or OUT
+    have = {}
+    for f in os.listdir(folder):
+        if f.startswith(name + "-") and f.endswith(".pdf") and f[len(name) + 1:-4].isdigit():
+            have[int(f[len(name) + 1:-4])] = os.path.join(folder, f)
+    if not have and os.path.exists(os.path.join(folder, f"{name}.pdf")):
+        have = {1: os.path.join(folder, f"{name}.pdf")}
+    if not have:
+        raise FileNotFoundError(f"no {name}-*.pdf or {name}.pdf in {folder}")
+    ks = sorted(have)
+    if frames is None:
+        frames = [ks[0], ks[len(ks) // 2], ks[-1]]
+    pick = []
+    for k in frames:
+        k = ks[k] if k < 0 else k
+        if k in have and k not in pick:
+            pick.append(k)
+    tiles = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in pick:
+            stem = os.path.join(tmp, str(k))
+            try:
+                subprocess.run(["pdftoppm", "-r", str(dpi), "-png", "-singlefile", have[k], stem], check=True, capture_output=True)
+            except FileNotFoundError:
+                raise RuntimeError("sheet() needs pdftoppm (poppler)") from None
+            art = Image.open(stem + ".png").convert("RGB")
+            im = Image.new("RGB", (art.width, art.height + 14), (238, 238, 238))
+            im.paste(art, (0, 14))
+            ImageDraw.Draw(im).text((4, 1), f"frame {k}", fill=(150, 0, 0))
+            tiles.append(im)
+    cols = cols or min(len(tiles), 3)
+    rows = (len(tiles) + cols - 1) // cols
+    tw, th = max(t.width for t in tiles), max(t.height for t in tiles)
+    canvas = Image.new("RGB", (cols * tw + (cols - 1) * 4, rows * th + (rows - 1) * 4), (255, 255, 255))
+    for i, t in enumerate(tiles):
+        canvas.paste(t, ((i % cols) * (tw + 4), (i // cols) * (th + 4)))
+    path = path or os.path.join(folder, f"{name}-sheet.png")
+    canvas.save(path)
+    if not QUIET:
+        print(f"sheet {name}: frames {', '.join(map(str, pick))} -> {path}", flush=True)
+    return path
+
+
+# ---------------------------------------------------------------- appearance
+def paint(fill=None, stroke=None, weight=1.0, dash=None, cap="round"):
+    """Set the look of the shapes drawn next (Python-side; the engine keeps no paint state)."""
+    _STYLE.update(fill=fill, stroke=stroke, width=weight, dash=dash, cap=cap)
+
+
+@contextmanager
+def style(**kw):
+    """Temporarily change the default look: ``with style(stroke=BLUE, width=2): ...``."""
+    saved = dict(_STYLE)
+    _STYLE.update(kw)
+    try:
+        yield
+    finally:
+        _STYLE.clear()
+        _STYLE.update(saved)
+
+
+def _look(fill=..., stroke=..., width=..., dash=..., cap=..., opacity=None) -> dict:
+    st = dict(_STYLE)
+    for k, v in (("fill", fill), ("stroke", stroke), ("width", width), ("dash", dash), ("cap", cap)):
+        if v is not ...:
+            st[k] = v
+    ap = {"fill": st["fill"] or None, "stroke": st["stroke"] or None}
+    if st["stroke"]:
+        ap.update(width=st["width"], cap=st["cap"], join="round", dash=st["dash"])
+    if opacity is not None:
+        ap["opacity"] = opacity
+    return ap
+
+
+def opacity(handle: Pending | None, pct: float):
+    """Set a shape's opacity (0–100): free while it's still queued, one call after it was sent."""
+    if handle is None:
+        return
+    if not handle.done:
+        handle.params["params"].setdefault("appearance", {})["opacity"] = pct
+    elif handle.id is not None:
+        session().queue("transparency.set", ids=[handle.id], opacity=pct)
+
+
+# ---------------------------------------------------------------- primitives
+def _d(P, closed=False) -> str:
+    P = np.asarray(P, float)
+    return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in P) + (" Z" if closed else "")
+
+
+def _record_paths(paths, ap):
+    pts = np.concatenate([np.asarray(P, float) for P in paths])
+    w = (ap.get("width") or 0) / 2 if ap.get("stroke") else 0
+    box = (pts[:, 0].min() - w, pts[:, 1].min() - w, pts[:, 0].max() + w, pts[:, 1].max() + w)
+    _check.add(_check.Item("line" if ap.get("stroke") and not ap.get("fill") else "shape", box, _origin(),
+                           pieces=[np.asarray(P, float) for P in paths] if ap.get("stroke") else []))
+
+
+def poly(P, closed=False, **look) -> Pending | None:
+    if len(P) < 2:
+        return None
+    ap = _look(**look)
+    _record_paths([np.r_[np.asarray(P, float), np.asarray(P, float)[:1]] if closed else P], ap)
+    return session().queue("path.create", d=_d(P, closed), closed=closed, appearance=ap)
+
+
+def multi(paths, closed=False, **look) -> Pending | None:
+    paths = [np.asarray(P) for P in paths if len(P) > 1]
+    if paths:
+        ap = _look(**look)
+        _record_paths(paths, ap)
+        return session().queue("path.create", d=" ".join(_d(P, closed) for P in paths), closed=closed, appearance=ap)
+    return None
+
+
+def circle(x, y, r, **look) -> Pending:
+    _check.add(_check.Item("shape", (x - r, y - r, x + r, y + r), _origin()))
+    return session().queue("shape.ellipse", x=x - r, y=y - r, width=2 * r, height=2 * r, appearance=_look(**look))
+
+
+def dots(P, r=1.6, col=INK, opacity=None):
+    """Many filled dots as compound paths of 400 (fast)."""
+    P = np.asarray(P, float)
+    if not len(P):
+        return
+    k = 0.5523 * r
+    segs = [
+        f"M{x + r:.2f},{y:.2f} C{x + r:.2f},{y + k:.2f} {x + k:.2f},{y + r:.2f} {x:.2f},{y + r:.2f} "
+        f"C{x - k:.2f},{y + r:.2f} {x - r:.2f},{y + k:.2f} {x - r:.2f},{y:.2f} "
+        f"C{x - r:.2f},{y - k:.2f} {x - k:.2f},{y - r:.2f} {x:.2f},{y - r:.2f} "
+        f"C{x + k:.2f},{y - r:.2f} {x + r:.2f},{y - k:.2f} {x + r:.2f},{y:.2f} Z"
+        for x, y in P
+    ]
+    ap = {"fill": col, "stroke": None}
+    if opacity is not None:
+        ap["opacity"] = opacity
+    _check.add(_check.Item("shape", (P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r), _origin()))
+    for i in range(0, len(segs), 400):
+        session().queue("path.create", d=" ".join(segs[i:i + 400]), closed=True, appearance=ap)
+
+
+def rect(x, y, w, h, radius=0, **look) -> Pending:
+    _check.add(_check.Item("shape", (x, y, x + w, y + h), _origin()))
+    return session().queue("shape.rectangle", x=x, y=y, width=w, height=h, radius=radius, appearance=_look(**look))
+
+
+def texbox(s, size) -> dict:
+    """The box ``tex(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: top to
+    baseline). Measure first, then place."""
+    t = render(s, 10.0)
+    sc = size / 10.0
+    return {"w": t["width"] * sc, "h": t["height"] * sc, "ascent": t["baseline"] * sc, "descent": (t["height"] - t["baseline"]) * sc}
+
+
+def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None) -> float:
+    """LaTeX at (x, y); returns the width.
+
+    ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
+    the label at y. ``maxw``: shrink the label to fit this width, down to ``min_size`` (default 60 % of ``size``).
+    ``bg``: a backing rectangle in that colour.
+    """
+    t = render(s, 10.0)
+    if maxw and t["width"] * size / 10.0 > maxw:
+        size = max(min_size if min_size is not None else 0.6 * size, maxw / t["width"] * 10.0)
+    sc = size / 10.0
+    w = t["width"] * sc
+    tx = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
+    h = t["height"] * sc
+    top = {"baseline": y - t["baseline"] * sc, "top": y, "middle": y - h / 2, "bottom": y - h}[valign]
+    if bg:
+        rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
+    d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
+    _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
+    if d:
+        session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None})
+    return w
+
+
+def texw(s, size) -> float:
+    """The width of ``tex(s, …, size)`` in points."""
+    return render(s, 10.0)["width"] * size / 10.0
+
+
+def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
+    """Labels left to right from x, ``gap`` pt apart, measured so they never touch; returns the x after the last."""
+    for lab in labels:
+        x += tex(lab, x, y, size, color, **kw) + gap
+    return x - gap if labels else x
+
+
+def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    L = np.linalg.norm(b - a)
+    if L < 1e-6:
+        return
+    d = (b - a) / L
+    n = np.array([-d[1], d[0]])
+    poly([a, b - d * head * 0.6], stroke=col, width=w, dash=dash, fill=None)
+    poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None)
+
+
+def image(arr, x, y, w, h, name="img"):
+    """Place an RGB(A) uint8 array as a raster, nearest-neighbour upsampled so it stays crisp."""
+    from PIL import Image
+
+    arr = np.asarray(arr)
+    k = max(1, int(np.ceil(1200 / max(arr.shape[:2]))))
+    im = Image.fromarray(arr).resize((arr.shape[1] * k, arr.shape[0] * k), Image.NEAREST)
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
+    s = session()
+    r = s.ex("file.place", name=f"{name}.png", dataBase64=base64.b64encode(buf.getvalue()).decode(), link=False)
+    ids = r.get("ids") or [r.get("id")]
+    s.ex("select.set", ids=ids)
+    s.ex("object.setBounds", x=x, y=y, width=w, height=h, proportional=False, reference=0)
+    s.ex("select.none")
+
+
+def cmap(vals, lo, hi, stops):
+    """Piecewise-linear colour map; ``stops = [(t, '#rrggbb'), …]`` with t in [0, 1] → uint8 RGB."""
+    t = np.clip((np.asarray(vals, float) - lo) / (hi - lo), 0, 1)
+    ts = np.array([s for s, _ in stops])
+    cs = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in stops], float)
+    return np.stack([np.interp(t, ts, cs[:, i]) for i in range(3)], -1).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- plots
+def _clip(P, x0, y0, x1, y1):
+    """Split a polyline into pieces inside the box [x0, x1] × [y0, y1] (Liang–Barsky per segment)."""
+    out, cur = [], []
+    for a, b in zip(P[:-1], P[1:]):
+        d = b - a
+        t0, t1, ok = 0.0, 1.0, True
+        for p, q in ((-d[0], a[0] - x0), (d[0], x1 - a[0]), (-d[1], a[1] - y0), (d[1], y1 - a[1])):
+            if abs(p) < 1e-12:
+                if q < 0:
+                    ok = False
+                    break
+            else:
+                r = q / p
+                if p < 0:
+                    t0 = max(t0, r)
+                else:
+                    t1 = min(t1, r)
+        if not ok or t0 > t1:
+            if len(cur) > 1:
+                out.append(np.array(cur))
+            cur = []
+            continue
+        A, B = a + t0 * d, a + t1 * d
+        if not cur or np.linalg.norm(np.array(cur[-1]) - A) > 1e-6:
+            if len(cur) > 1:
+                out.append(np.array(cur))
+            cur = [A]
+        cur.append(B)
+        if t1 < 1:
+            out.append(np.array(cur))
+            cur = []
+    if len(cur) > 1:
+        out.append(np.array(cur))
+    return out
+
+
+class Plot:
+    """A data window [xa, xb] × [ya, yb] drawn in the box (x0, y0, w, h), y up."""
+
+    def __init__(self, x0, y0, w, h, xlim, ylim):
+        self.x0, self.y0, self.w, self.h = x0, y0, w, h
+        self.xa, self.xb = xlim
+        self.ya, self.yb = ylim
+
+    def X(self, x):
+        return self.x0 + (np.asarray(x, float) - self.xa) / (self.xb - self.xa) * self.w
+
+    def Y(self, y):
+        return self.y0 + self.h - (np.asarray(y, float) - self.ya) / (self.yb - self.ya) * self.h
+
+    def P(self, xs, ys):
+        return np.c_[self.X(xs), self.Y(ys)]
+
+    def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=6.5, box=False, yl_side="top"):
+        """Axes on the left and bottom; ticks given as (value, label), or "auto" for :func:`nice_ticks`. ``grid``:
+        True, "x" or "y" (lines at those ticks only), or False."""
+        if isinstance(xt, str):
+            xt = nice_ticks(self.xa, self.xb)
+        if isinstance(yt, str):
+            yt = nice_ticks(self.ya, self.yb)
+        x0, y0, w, h = self.x0, self.y0, self.w, self.h
+        gx, gy = (xt if grid in (True, "x") else []), (yt if grid in (True, "y") else [])
+        if gx or gy:
+            multi([[[self.X(a), y0], [self.X(a), y0 + h]] for a, _ in gx] +
+                  [[[x0, self.Y(b)], [x0 + w, self.Y(b)]] for b, _ in gy], stroke=HAIR, width=0.4, fill=None)
+        if box:
+            poly([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], True, stroke=INK, width=0.6, fill=None)
+        else:
+            poly([[x0, y0], [x0, y0 + h], [x0 + w, y0 + h]], stroke=INK, width=0.6, fill=None)
+        for a, lab in xt:
+            if lab:
+                tex(lab, self.X(a), y0 + h + size + 3, size, MUTED, "center")
+        for b, lab in yt:
+            if lab:
+                tex(lab, x0 - 3.5, self.Y(b) + size * 0.33, size, MUTED, "right")
+        if xl:
+            tex(xl, x0 + w + 4, y0 + h + 2.5, size + 1, INK, "left")
+        if yl:
+            if yl_side == "top":
+                tex(yl, x0 + 3, y0 - 3, size + 1, INK, "left")
+            else:
+                tex(yl, x0 - 4, y0 + 3, size + 1, INK, "right")
+
+    def line(self, xs, ys, col=INK, w=1.0, dash=None, clip=True):
+        P = self.P(xs, ys)
+        good = np.isfinite(P).all(1)
+        pieces, cur = [], []
+        for p, g in zip(P, good):
+            if g:
+                cur.append(p)
+            elif cur:
+                pieces.append(np.array(cur))
+                cur = []
+        if cur:
+            pieces.append(np.array(cur))
+        if clip:
+            pieces = [q for p in pieces if len(p) > 1
+                      for q in _clip(p, self.x0 - 0.01, self.y0 - 0.01, self.x0 + self.w + 0.01, self.y0 + self.h + 0.01)]
+        return multi(pieces, stroke=col, width=w, dash=dash, fill=None)
+
+    def lines(self, segs, col=INK, w=0.6, dash=None):
+        pieces = []
+        for xs, ys in segs:
+            pieces += _clip(self.P(xs, ys), self.x0, self.y0, self.x0 + self.w, self.y0 + self.h)
+        return multi(pieces, stroke=col, width=w, dash=dash, fill=None)
+
+    def steps(self, xe, vals, col=INK, w=1.0, fill=None, fill_op=None):
+        """A piecewise-constant function on the cells [xe[j], xe[j+1]]."""
+        xs = np.repeat(xe, 2)[1:-1]
+        ys = np.repeat(vals, 2)
+        if fill:
+            base = max(self.ya, 0) if self.ya <= 0 <= self.yb else self.ya
+            P = np.r_[self.P(xs, ys), [[self.X(xs[-1]), self.Y(base)], [self.X(xs[0]), self.Y(base)]]]
+            poly(P, True, fill=fill, stroke=None, opacity=fill_op)
+        return self.line(xs, ys, col, w)
+
+    def area(self, xs, ylo, yhi, col, op=None):
+        P = np.r_[self.P(xs, yhi), self.P(xs[::-1], ylo[::-1])]
+        return poly(P, True, fill=col, stroke=None, opacity=op)
+
+    def dots(self, xs, ys, r=1.5, col=INK):
+        P = self.P(xs, ys)
+        inside = ((P[:, 0] >= self.x0 - 0.1) & (P[:, 0] <= self.x0 + self.w + 0.1)
+                  & (P[:, 1] >= self.y0 - 0.1) & (P[:, 1] <= self.y0 + self.h + 0.1))
+        dots(P[inside], r, col)
+
+    def heat(self, arr, lo, hi, stops=SEQ, name="heat"):
+        """``arr[i, j]`` with i along y (bottom row first), j along x, filling the whole window."""
+        image(cmap(np.asarray(arr)[::-1], lo, hi, stops), self.x0, self.y0, self.w, self.h, name)
+
+    def text(self, s, x, y, size=7, col=INK, anchor="left", dx=0, dy=0, bg=None):
+        return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
+
+    def bars(self, xs, ys, width=0.8, col=INK, base=0.0, labels=True, fmt="{:g}", size=6.0, group=(0, 1), opacity=None):
+        """Bars from ``base`` to each y at x (data units, ``width`` wide), with value labels above (below for
+        negative bars; inside, in white, when there's no room). ``group=(i, n)``: bar i of n side by side per x.
+        ``fmt``: a format string (typeset as math) or a function of the value returning LaTeX; ``labels=False``
+        for none. Bars are clipped to the window; a value outside it gets no label (see :class:`Broken`)."""
+        i, n = group
+        xs, ys = np.atleast_1d(np.asarray(xs, float)), np.atleast_1d(np.asarray(ys, float))
+        bw = width / n
+        lo_y, hi_y = min(self.ya, self.yb), max(self.ya, self.yb)
+        for x, y in zip(xs + (i - (n - 1) / 2) * bw, ys):
+            if not np.isfinite(y):
+                continue
+            a, b = sorted((float(np.clip(base, lo_y, hi_y)), float(np.clip(y, lo_y, hi_y))))
+            left = max(float(self.X(x - bw / 2)), self.x0)
+            right = min(float(self.X(x + bw / 2)), self.x0 + self.w)
+            if right <= left:
+                continue
+            top, bot = float(self.Y(b)), float(self.Y(a))
+            if bot - top > 1e-6:
+                rect(left, top, right - left, bot - top, fill=col, stroke=None, opacity=opacity)
+            if not labels or not lo_y <= y <= hi_y:
+                continue
+            lab = fmt(y) if callable(fmt) else f"${fmt.format(y)}$"
+            box = texbox(lab, size)
+            cx, up = (left + right) / 2, y >= base
+            yy = float(self.Y(y))
+            if up and yy - 2 - box["h"] >= self.y0 - 0.5:
+                tex(lab, cx, yy - 2, size, INK, "center", valign="bottom")
+            elif not up and yy + 2 + box["h"] <= self.y0 + self.h + 0.5:
+                tex(lab, cx, yy + 2, size, INK, "center", valign="top")
+            else:
+                tex(lab, cx, yy + 2 if up else yy - 2, size, "#FFFFFF", "center", valign="top" if up else "bottom")
+
+    def quiver(self, X, Y, U, V, col=INK, w=0.6, scale=None, head=3.0, min_len=0.6) -> float:
+        """Arrows (U, V) at (X, Y), all data units. ``scale`` (pt per data unit of the vector) defaults to the
+        longest arrow ≈ 0.9 × the arrow spacing; returns it, so other frames can reuse it. Arrows shorter than
+        ``min_len`` pt are left out. Two engine calls in total (shafts, heads)."""
+        X, Y, U, V = (np.asarray(a, float).ravel() for a in (X, Y, U, V))
+        du = U * self.w / (self.xb - self.xa)
+        dv = -V * self.h / (self.yb - self.ya)
+        L = np.hypot(du, dv)
+        ok = np.isfinite(L) & np.isfinite(X) & np.isfinite(Y)
+        if scale is None:
+            spacing = np.sqrt(self.w * self.h / max(int(ok.sum()), 1))
+            top = L[ok].max() if ok.any() else 0.0
+            scale = 0.9 * spacing / top if top > 0 else 1.0
+        shafts, heads = [], []
+        for x, y, ux, uy, l in zip(self.X(X[ok]), self.Y(Y[ok]), du[ok], dv[ok], L[ok]):
+            ln = l * scale
+            if ln < min_len:
+                continue
+            d = np.array([ux, uy]) / l
+            nrm = np.array([-d[1], d[0]])
+            hd = min(head, 0.45 * ln)
+            a, b = np.array([x, y]), np.array([x, y]) + d * ln
+            shafts.append([a, b - d * hd * 0.6])
+            heads.append([b, b - d * hd + nrm * hd * 0.42, b - d * hd - nrm * hd * 0.42])
+        multi(shafts, stroke=col, width=w, fill=None)
+        multi(heads, closed=True, fill=col, stroke=None)
+        return scale
+
+    def cells(self, M, lo, hi, stops=SEQ, fmt=None, size=6.0, gap=0.0):
+        """A heat map of vector cells filling the window: ``M[i, j]`` with i along y (bottom row first). ``fmt``
+        (a format string or function, as in :meth:`bars`) writes each value in its cell, in white on dark
+        cells. ``gap``: pt of white space between cells. Unlike :meth:`heat` it stays vector."""
+        M = np.atleast_2d(np.asarray(M, float))
+        rows, cols = M.shape
+        C = cmap(M, lo, hi, stops)
+        cw, ch = self.w / cols, self.h / rows
+        for i in range(rows):
+            for j in range(cols):
+                if not np.isfinite(M[i, j]):
+                    continue
+                x, y = self.x0 + j * cw, self.y0 + (rows - 1 - i) * ch
+                r, g, b = (int(v) for v in C[i, j])
+                rect(x + gap / 2, y + gap / 2, cw - gap, ch - gap, fill=f"#{r:02X}{g:02X}{b:02X}", stroke=None)
+                if fmt:
+                    lab = fmt(M[i, j]) if callable(fmt) else f"${fmt.format(M[i, j])}$"
+                    dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 140
+                    tex(lab, x + cw / 2, y + ch / 2, size, "#FFFFFF" if dark else INK, "center", valign="middle",
+                        maxw=cw - 2)
+
+
+def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
+    """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
+
+    Drawn downwards ``gap`` pt apart, or with ``row=True`` left to right, each item placed after the measured
+    width of the previous label plus ``gap_x``. Returns the legend's (width, height) in pt.
+    """
+    xx, yy, width = x, y, 0.0
+    for lab, col, kind in items:
+        if kind in ("line", "dash", "step"):
+            poly([[xx, yy - 2.2], [xx + 13, yy - 2.2]], stroke=col, width=1.2 if kind != "dash" else 0.9,
+                 dash=[2.5, 2] if kind == "dash" else None, fill=None)
+        elif kind == "dot":
+            dots([[xx + 6.5, yy - 2.2]], 1.8, col)
+        elif kind == "box":
+            rect(xx + 2, yy - 6, 9, 7.5, fill=col, stroke=None)
+        w = 17 + tex(lab, xx + 17, yy, size, INK)
+        if row:
+            xx += w + gap_x
+            width = xx - gap_x - x
+        else:
+            yy += gap
+            width = max(width, w)
+    height = size * 1.2 if row else gap * max(len(items) - 1, 0) + size * 1.2
+    return width, height
+
+
+from .anim import Anim  # noqa: E402 (anim uses this module)
+from .three import Camera, Scene3D, camera_path, orbit  # noqa: E402
+from .charts import Broken, colorbar, nice_ticks  # noqa: E402
+from .splats import splats  # noqa: E402

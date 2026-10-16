@@ -30,7 +30,7 @@ impl Class {
     }
 }
 
-/// The layering table. Names are package names without the `jonzier-`
+/// The layering table. Names are package names without the `splinx-`
 /// prefix.
 pub const TABLE: &[(&str, Class)] = &[
     ("geom", Class::Layer(0)),
@@ -51,7 +51,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("mcp", Class::Layer(6)),
     ("testkit", Class::Testkit),
     // L7 apps and tooling
-    ("jonzier", Class::Exempt),
+    ("splinx", Class::Exempt),
     ("cli", Class::Exempt),
     ("web", Class::Exempt),
     ("xtask", Class::Exempt),
@@ -87,7 +87,7 @@ pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "rfd
 pub const UI_MIN_LAYER: u8 = 6;
 
 pub fn short_name(pkg: &str) -> &str {
-    pkg.strip_prefix("jonzier-").unwrap_or(pkg)
+    pkg.strip_prefix("splinx-").unwrap_or(pkg)
 }
 
 pub fn classify(pkg: &str) -> Option<Class> {
@@ -145,7 +145,7 @@ impl std::fmt::Display for Violation {
                 write!(f, "{krate}: standalone crate must not depend on workspace crate {dep}")
             }
             Violation::TestkitAsNormalDep { krate } => {
-                write!(f, "{krate}: jonzier-testkit may only be a dev-dependency")
+                write!(f, "{krate}: splinx-testkit may only be a dev-dependency")
             }
             Violation::UiBelowL6 { krate, dep, layer } => {
                 write!(f, "{krate} (L{layer}) depends on UI crate `{dep}`; UI toolkits are only allowed in L6+")
@@ -253,76 +253,76 @@ mod tests {
     #[test]
     fn clean_downward_graph_passes() {
         let g = [
-            c("jonzier-geom", &[("kurbo", Normal, false)]),
-            c("jonzier-doc", &[("jonzier-geom", Normal, true)]),
-            c("jonzier-engine", &[("jonzier-doc", Normal, true), ("jonzier-testkit", Dev, true)]),
-            c("jonzier-ui-egui", &[("jonzier-engine", Normal, true), ("egui", Normal, false)]),
-            c("jonzier-cli", &[("jonzier-ui-egui", Normal, true)]),
+            c("splinx-geom", &[("kurbo", Normal, false)]),
+            c("splinx-doc", &[("splinx-geom", Normal, true)]),
+            c("splinx-engine", &[("splinx-doc", Normal, true), ("splinx-testkit", Dev, true)]),
+            c("splinx-ui-egui", &[("splinx-engine", Normal, true), ("egui", Normal, false)]),
+            c("splinx-cli", &[("splinx-ui-egui", Normal, true)]),
         ];
         assert!(check(&g).is_empty(), "{:?}", check(&g));
     }
 
     #[test]
     fn upward_dependency_flagged() {
-        let v = check(&[c("jonzier-doc", &[("jonzier-engine", Normal, true)])]);
+        let v = check(&[c("splinx-doc", &[("splinx-engine", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 1, to: 5, .. }]));
     }
 
     #[test]
     fn sideways_dependency_flagged() {
-        let v = check(&[c("jonzier-text", &[("jonzier-pathops", Normal, true)])]);
+        let v = check(&[c("splinx-text", &[("splinx-pathops", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 2, to: 2, .. }]));
     }
 
     #[test]
     fn l0_foundation_chain_allowed_one_way() {
-        assert!(check(&[c("jonzier-color", &[("jonzier-geom", Normal, true)])]).is_empty());
-        let v = check(&[c("jonzier-geom", &[("jonzier-color", Normal, true)])]);
+        assert!(check(&[c("splinx-color", &[("splinx-geom", Normal, true)])]).is_empty());
+        let v = check(&[c("splinx-geom", &[("splinx-color", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 0, to: 0, .. }]));
     }
 
     #[test]
     fn self_dev_dependency_ignored() {
-        assert!(check(&[c("jonzier-doc", &[("jonzier-doc", Dev, true)])]).is_empty());
+        assert!(check(&[c("splinx-doc", &[("splinx-doc", Dev, true)])]).is_empty());
     }
 
     #[test]
     fn upward_dev_dependency_flagged() {
-        let v = check(&[c("jonzier-geom", &[("jonzier-doc", Dev, true)])]);
+        let v = check(&[c("splinx-geom", &[("splinx-doc", Dev, true)])]);
         assert!(matches!(v[..], [Violation::Upward { kind: Dev, .. }]));
     }
 
     #[test]
     fn ui_crates_below_l6_flagged() {
         for dep in ["egui", "eframe", "winit", "egui_kittest", "rfd", "bevy_ecs", "bevy"] {
-            let v = check(&[c("jonzier-engine", &[(dep, Normal, false)])]);
+            let v = check(&[c("splinx-engine", &[(dep, Normal, false)])]);
             assert!(matches!(v[..], [Violation::UiBelowL6 { layer: 5, .. }]), "{dep}");
         }
-        assert!(check(&[c("jonzier-engine", &[("egui_extras_not", Normal, false)])]).is_empty());
-        assert!(check(&[c("jonzier-mcp", &[("winit", Normal, false)])]).is_empty());
+        assert!(check(&[c("splinx-engine", &[("egui_extras_not", Normal, false)])]).is_empty());
+        assert!(check(&[c("splinx-mcp", &[("winit", Normal, false)])]).is_empty());
     }
 
     #[test]
     fn unregistered_crate_is_error() {
-        let v = check(&[c("jonzier-mystery", &[])]);
-        assert!(matches!(&v[..], [Violation::Unregistered { krate }] if krate == "jonzier-mystery"));
+        let v = check(&[c("splinx-mystery", &[])]);
+        assert!(matches!(&v[..], [Violation::Unregistered { krate }] if krate == "splinx-mystery"));
         assert!(v[0].to_string().contains("register"));
     }
 
     #[test]
     fn testkit_only_as_dev_dependency() {
-        let v = check(&[c("jonzier-render", &[("jonzier-testkit", Normal, true)])]);
+        let v = check(&[c("splinx-render", &[("splinx-testkit", Normal, true)])]);
         assert!(matches!(v[..], [Violation::TestkitAsNormalDep { .. }]));
-        assert!(check(&[c("jonzier-render", &[("jonzier-testkit", Dev, true)])]).is_empty());
+        assert!(check(&[c("splinx-render", &[("splinx-testkit", Dev, true)])]).is_empty());
         // testkit itself may use anything up to L5 but not L6 crates.
-        assert!(check(&[c("jonzier-testkit", &[("jonzier-engine", Normal, true)])]).is_empty());
-        assert!(!check(&[c("jonzier-testkit", &[("jonzier-ui-egui", Normal, true)])]).is_empty());
+        assert!(check(&[c("splinx-testkit", &[("splinx-engine", Normal, true)])]).is_empty());
+        assert!(!check(&[c("splinx-testkit", &[("splinx-ui-egui", Normal, true)])]).is_empty());
     }
 
     #[test]
     fn apps_and_xtask_exempt() {
-        for app in ["jonzier", "jonzier-cli", "jonzier-web", "xtask"] {
-            assert!(check(&[c(app, &[("egui", Normal, false), ("jonzier-ui-egui", Normal, true)])]).is_empty());
+        for app in ["splinx", "splinx-cli", "splinx-web", "xtask"] {
+            assert!(check(&[c(app, &[("egui", Normal, false), ("splinx-ui-egui", Normal, true)])]).is_empty());
         }
     }
 
@@ -330,17 +330,17 @@ mod tests {
     fn metadata_parsing() {
         let meta: Value = serde_json::from_str(
             r#"{"packages":[
-                {"name":"jonzier-doc","dependencies":[
-                    {"name":"jonzier-geom","kind":null,"path":"/x/crates/geom"},
+                {"name":"splinx-doc","dependencies":[
+                    {"name":"splinx-geom","kind":null,"path":"/x/crates/geom"},
                     {"name":"serde","kind":null},
                     {"name":"proptest","kind":"dev"}]},
-                {"name":"jonzier-geom","dependencies":[]}
+                {"name":"splinx-geom","dependencies":[]}
             ]}"#,
         )
         .unwrap();
         let g = from_metadata(&meta).unwrap();
         assert_eq!(g.len(), 2);
-        let doc = g.iter().find(|c| c.name == "jonzier-doc").unwrap();
+        let doc = g.iter().find(|c| c.name == "splinx-doc").unwrap();
         assert!(doc.deps[0].workspace && !doc.deps[1].workspace);
         assert_eq!(doc.deps[2].kind, Dev);
         assert!(check(&g).is_empty());

@@ -4,13 +4,13 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use jonzier_color::freeform::spread_scale;
-use jonzier_color::{Color, Freeform, FreeformPoint, Gradient, GradientKind, GradientPaint, Paint};
-use jonzier_doc::{Appearance, AppearanceItem, Document, Node, NodeId, NodeKind};
-use jonzier_geom::{Point, Rect, shapes};
-use jonzier_svg::{ExportOptions, ImageMode, export_full, import};
-use jonzier_testkit::format::base64_decode;
-use jonzier_testkit::raster::{assert_similar, render_artboard};
+use splinx_color::freeform::spread_scale;
+use splinx_color::{Color, Freeform, FreeformPoint, Gradient, GradientKind, GradientPaint, Paint};
+use splinx_doc::{Appearance, AppearanceItem, Document, Node, NodeId, NodeKind};
+use splinx_geom::{Point, Rect, shapes};
+use splinx_svg::{ExportOptions, ImageMode, export_full, import};
+use splinx_testkit::format::base64_decode;
+use splinx_testkit::raster::{assert_similar, render_artboard};
 
 /// Red at the top left, blue at the bottom right, a half-transparent green at the top right.
 fn freeform() -> Paint {
@@ -98,8 +98,8 @@ fn linked_images_write_the_gradient_next_to_the_svg_and_characters_stay_linear()
     assert_eq!(o.linked.len(), 1);
     assert!(o.linked[0].name.ends_with(".png") && o.svg.contains(&format!("xlink:href=\"{}\"", o.linked[0].name)), "{}", o.svg);
     // Characters keep a (linear) gradient paint, with a warning.
-    let style = jonzier_doc::CharStyle { size: 30.0, fill: freeform(), ..Default::default() };
-    let t = jonzier_doc::TextObject::point(Point::new(20.0, 60.0), "Hi", style);
+    let style = splinx_doc::CharStyle { size: 30.0, fill: freeform(), ..Default::default() };
+    let t = splinx_doc::TextObject::point(Point::new(20.0, 60.0), "Hi", style);
     let o = export_full(&doc_with(Node::new(NodeId(0), NodeKind::Text(Box::new(t)))), &ExportOptions::default(), None);
     assert!(o.svg.contains("linearGradient") && !o.svg.contains("<image"), "{}", o.svg);
     assert!(o.warnings.iter().any(|w| w.contains("characters")), "{:?}", o.warnings);

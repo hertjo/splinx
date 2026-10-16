@@ -5,34 +5,34 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use egui::{Pos2, Rect, pos2, vec2};
-use jonzier_doc::NodeId;
-use jonzier_engine::Session;
 use serde_json::{Value, json};
+use splinx_doc::NodeId;
+use splinx_engine::Session;
 
 use super::asset_export::{ID, menu, show};
 use crate::widgets::PanelDrag;
-use crate::{JonzierApp, Services};
+use crate::{Services, SplinxApp};
 
 type Log = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
 
 /// An app with two unstroked squares; `web` gives it a download service (recorded in the log).
-fn app(web: bool) -> (JonzierApp, Log, [u64; 2]) {
+fn app(web: bool) -> (SplinxApp, Log, [u64; 2]) {
     let log = Log::default();
     let l = log.clone();
     let mut services = Services::default();
     if web {
         services.download = Some(Box::new(move |name: &str, bytes: &[u8]| l.borrow_mut().push((name.to_string(), bytes.to_vec()))));
     }
-    let mut app = JonzierApp::new(Session::new(), services);
+    let mut app = SplinxApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
-    app.session.paint.stroke = jonzier_color::Paint::None;
+    app.session.paint.stroke = splinx_color::Paint::None;
     let mut rect = |x: f64| app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 20})).unwrap()["id"].as_u64().unwrap();
     let ids = [rect(10.0), rect(100.0)];
     (app, log, ids)
 }
 
 /// One frame of the panel, 236 pt wide as in the dock → its texts and where they are.
-fn frame(ctx: &egui::Context, app: &mut JonzierApp, events: Vec<egui::Event>, alt: bool) -> Vec<(String, Rect)> {
+fn frame(ctx: &egui::Context, app: &mut SplinxApp, events: Vec<egui::Event>, alt: bool) -> Vec<(String, Rect)> {
     fn texts(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
         match s {
             egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect())),
@@ -72,7 +72,7 @@ fn at(texts: &[(String, Rect)], label: &str) -> Pos2 {
         .center()
 }
 
-fn assets(app: &mut JonzierApp) -> Vec<Value> {
+fn assets(app: &mut SplinxApp) -> Vec<Value> {
     app.run("assets.list", json!({})).unwrap()["assets"].as_array().unwrap().clone()
 }
 

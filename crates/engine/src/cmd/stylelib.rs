@@ -1,6 +1,6 @@
 //! Graphic style libraries (Window → Graphic Style Libraries, the Graphic Styles panel's library
 //! button): read-only sets of graphic styles the library panel shows. The built-in libraries are
-//! generated in [`jonzier_doc::style_libs`]; User Defined ones are the `.jzstyles` files in the
+//! generated in [`splinx_doc::style_libs`]; User Defined ones are the `.jzstyles` files in the
 //! user library folder ([`Libraries`]), and Other Library… loads more from files.
 //! `graphicStyle.addFromLibrary` copies styles into the document; `graphicStyle.saveLibrary`
 //! writes the document's.
@@ -8,10 +8,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use jonzier_color::Paint;
-use jonzier_doc::style_libs::{self, STYLE_LIBRARIES, STYLES_EXT, builtin_style_library};
-use jonzier_doc::{Document, GraphicStyle, PatternDef, StyleLibrary};
 use serde_json::{Value, json};
+use splinx_color::Paint;
+use splinx_doc::style_libs::{self, STYLE_LIBRARIES, STYLES_EXT, builtin_style_library};
+use splinx_doc::{Document, GraphicStyle, PatternDef, StyleLibrary};
 
 use super::menucmds::squash;
 use super::swatch::str_list;
@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Graphic Style Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .jzstyles library, or the graphic styles of any document Jonziér opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .jzstyles library, or the graphic styles of any document Splinx opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits) → {library: id, name, count}",
             always,
             load
         ),

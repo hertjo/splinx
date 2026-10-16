@@ -1,9 +1,9 @@
 """Measured layout: labels placed from their real boxes never collide."""
 import pytest
 
-from jonzier import Session
-from jonzier import check as _check
-from jonzier import draw as jz
+from splinx import Session
+from splinx import check as _check
+from splinx import draw as jz
 
 
 @pytest.fixture(autouse=True)

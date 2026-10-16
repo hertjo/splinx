@@ -1,8 +1,8 @@
 //! Serializable UI state (read and driven by the control channel).
 
-use jonzier_geom::Point;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use splinx_geom::Point;
 
 use crate::theme::Brightness;
 
@@ -31,7 +31,7 @@ impl Default for View {
 
 impl View {
     /// The view a document opens at: the one it was saved with, else fitted on first display.
-    pub fn of(st: &jonzier_engine::DocState) -> Self {
+    pub fn of(st: &splinx_engine::DocState) -> Self {
         match &st.view {
             Some(v) if v.zoom.is_finite() && v.zoom > 0.0 && v.center.x.is_finite() && v.center.y.is_finite() => Self {
                 zoom: v.zoom.clamp(0.0313, 640.0),
@@ -214,7 +214,7 @@ impl Dialog {
     pub fn f64(&self, k: &str, d: f64) -> f64 {
         match self.fields.get(k) {
             Some(Value::Number(n)) => n.as_f64().unwrap_or(d),
-            Some(Value::String(s)) => jonzier_doc::Unit::Points.parse(s).unwrap_or(d),
+            Some(Value::String(s)) => splinx_doc::Unit::Points.parse(s).unwrap_or(d),
             _ => d,
         }
     }
@@ -325,7 +325,7 @@ pub struct UiState {
     pub engine_prefs: Value,
     /// Color Guide panel: variation kind, steps and amount (Color Guide Options).
     #[serde(default)]
-    pub color_guide: jonzier_color::harmony::GuideOptions,
+    pub color_guide: splinx_color::harmony::GuideOptions,
     /// The library open in the library panel (Window → Swatch Libraries).
     #[serde(default)]
     pub library_panel: Option<crate::panels::library_panel::OpenLibrary>,
@@ -399,7 +399,7 @@ impl UiState {
         self.status.clear();
         self.about = false;
         self.open_panel = None;
-        if self.group_tool.len() != jonzier_tools::TOOL_GROUPS.len() {
+        if self.group_tool.len() != splinx_tools::TOOL_GROUPS.len() {
             self.group_tool = UiState::default().group_tool;
         }
         self.migrate_to_studio();
@@ -452,7 +452,7 @@ impl Default for UiState {
             view: ViewFlags::default(),
             dialog: None,
             flyout: None,
-            group_tool: jonzier_tools::TOOL_GROUPS.iter().map(|g| g[0].id.to_string()).collect(),
+            group_tool: splinx_tools::TOOL_GROUPS.iter().map(|g| g[0].id.to_string()).collect(),
             last_selection_tool: "selection".into(),
             status: String::new(),
             palette_open: false,

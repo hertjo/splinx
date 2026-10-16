@@ -1,9 +1,9 @@
 //! View → New View… / Edit Views…: saved views stored in the document; per-document view
 //! toggles (Show Transparency Grid).
 
-use jonzier_doc::SavedView;
-use jonzier_geom::Point;
 use serde_json::{Value, json};
+use splinx_doc::SavedView;
+use splinx_geom::Point;
 
 use super::*;
 
@@ -124,7 +124,7 @@ mod tests {
         s.execute("view.saved.edit", &json!({"name": "Logo", "delete": true})).unwrap();
         assert_eq!(s.doc().unwrap().doc.views.len(), 1);
         // Views travel with the file.
-        let bytes = jonzier_format::save_file(&s.doc().unwrap().doc);
-        assert_eq!(jonzier_format::load(&bytes).unwrap().views[0].name, "Overview");
+        let bytes = splinx_format::save_file(&s.doc().unwrap().doc);
+        assert_eq!(splinx_format::load(&bytes).unwrap().views[0].name, "Overview");
     }
 }

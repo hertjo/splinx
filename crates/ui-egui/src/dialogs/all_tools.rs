@@ -1,14 +1,14 @@
 //! The All Tools drawer: every tool as a button; picking one selects it and closes the drawer.
 
 use super::DialogSpec;
-use crate::JonzierApp;
+use crate::SplinxApp;
 use crate::state::Dialog;
 
 pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("All Tools").into(), body, ok: None, ..DialogSpec::FORM };
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, _: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, _: &mut Dialog) -> bool {
     let mut picked = false;
-    for g in jonzier_tools::TOOL_GROUPS {
+    for g in splinx_tools::TOOL_GROUPS {
         ui.horizontal_wrapped(|ui| {
             for tool in g.iter() {
                 let shown = tl!(tool.label);

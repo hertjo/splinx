@@ -7,15 +7,15 @@
 //! (setting them on a saved preset saves it; a new `name` renames it once the field isn't being
 //! edited; on a built-in preset they go back).
 
-use jonzier_engine::cmd::FlattenOptions;
-use jonzier_engine::cmd::flatten::{PRESET_EXTS, PRESET_FORMAT};
 use serde_json::{Value, json};
+use splinx_engine::cmd::FlattenOptions;
+use splinx_engine::cmd::flatten::{PRESET_EXTS, PRESET_FORMAT};
 
 use super::flatten::{options_editor, put_options};
 use super::{DialogSpec, form};
 use crate::state::Dialog;
 use crate::theme::Tokens;
-use crate::{JonzierApp, widgets};
+use crate::{SplinxApp, widgets};
 
 /// The dialog kind of Transparency Flattener Presets.
 pub const KIND: &str = "flattenerPresets";
@@ -36,7 +36,7 @@ pub(super) const SPEC: DialogSpec = DialogSpec {
 };
 
 /// Open the presets manager on `selected` (default: the first preset).
-pub fn open(app: &mut JonzierApp, selected: Option<&str>) {
+pub fn open(app: &mut SplinxApp, selected: Option<&str>) {
     let first = FlattenOptions::preset_label(FlattenOptions::PRESETS[0]).unwrap_or_default();
     app.ui.dialog = Some(Dialog::new(KIND, json!({ "selected": selected.unwrap_or(first) })));
 }
@@ -50,7 +50,7 @@ enum Action {
     Export,
 }
 
-fn body(app: &mut JonzierApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let t = Tokens::get(ui.ctx());
     let presets = app.session.flattener_presets();
     let builtins = FlattenOptions::PRESETS.len();
@@ -159,7 +159,7 @@ fn select(d: &mut Dialog, name: &str) {
     d.fields.remove(SHOWN);
 }
 
-fn run(app: &mut JonzierApp, d: &mut Dialog, act: Action, current: &str) -> Result<(), String> {
+fn run(app: &mut SplinxApp, d: &mut Dialog, act: Action, current: &str) -> Result<(), String> {
     match act {
         Action::Select(name) => select(d, &name),
         Action::New => {
@@ -197,27 +197,27 @@ fn run(app: &mut JonzierApp, d: &mut Dialog, act: Action, current: &str) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jonzier_engine::Session;
+    use splinx_engine::Session;
 
-    fn frame(app: &mut JonzierApp) {
+    fn frame(app: &mut SplinxApp) {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::super::show(app, ui.ctx()));
         out.textures_delta.clear();
     }
 
-    fn set(app: &mut JonzierApp, k: &str, v: Value) {
+    fn set(app: &mut SplinxApp, k: &str, v: Value) {
         app.ui.dialog.as_mut().unwrap().fields.insert(k.into(), v);
         frame(app);
     }
 
-    fn field(app: &JonzierApp, k: &str) -> Value {
+    fn field(app: &SplinxApp, k: &str) -> Value {
         app.ui.dialog.as_ref().unwrap().fields.get(k).cloned().unwrap_or_default()
     }
 
     #[test]
     fn edits_save_saved_presets_and_leave_built_in_ones() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("ui.flattenerPresetsDialog", json!({})).unwrap();
         frame(&mut app);
         assert_eq!((field(&app, "selected"), field(&app, "lineArtPpi")), (json!("High Resolution"), json!(1200.0)));
@@ -254,14 +254,14 @@ mod tests {
 
     #[test]
     fn saved_presets_persist_with_the_ui_state_and_preferences_still_apply() {
-        let mut app = JonzierApp::new(Session::new(), Default::default());
+        let mut app = SplinxApp::new(Session::new(), Default::default());
         app.run("flattener.presets.save", json!({"name": "Kept", "lineArtPpi": 600})).unwrap();
         // Preferences OK with saved presets around (they aren't preference fields).
         app.run("edit.preferences", json!({})).unwrap();
         crate::prefs_dialog::confirm(&mut app).unwrap();
         crate::prefs_dialog::snapshot(&mut app);
         let saved = serde_json::to_vec(&app.ui).unwrap();
-        let mut back = JonzierApp::new(Session::new(), Default::default());
+        let mut back = SplinxApp::new(Session::new(), Default::default());
         back.ui = serde_json::from_slice::<crate::UiState>(&saved).unwrap().sanitized();
         crate::prefs_dialog::restore(&mut back);
         assert_eq!(back.session.prefs.flattener_presets, app.session.prefs.flattener_presets);
@@ -279,7 +279,7 @@ mod tests {
             write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
             ..Default::default()
         };
-        let mut app = JonzierApp::new(Session::new(), services);
+        let mut app = SplinxApp::new(Session::new(), services);
         app.run("flattener.presets.save", json!({"name": "Mine", "balance": 20})).unwrap();
         app.run("ui.flattenerPresetsDialog", json!({"selected": "Mine"})).unwrap();
         let mut d = app.ui.dialog.clone().unwrap();

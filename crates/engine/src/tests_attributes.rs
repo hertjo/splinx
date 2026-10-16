@@ -1,10 +1,10 @@
 //! Window → Attributes (`attributes.set`, `attributes.info`, `path.setFillRule`, `path.reverse`)
 //! and the links SVG export writes for objects with a URL.
 
-use jonzier_doc::{ImageMap, NodeKind};
-use jonzier_geom::{Affine, FillRule};
-use jonzier_render::{RenderOptions, Renderer};
 use serde_json::{Value, json};
+use splinx_doc::{ImageMap, NodeKind};
+use splinx_geom::{Affine, FillRule};
+use splinx_render::{RenderOptions, Renderer};
 
 use super::*;
 
@@ -167,7 +167,7 @@ fn attributes_survive_a_native_round_trip() {
     let a = rect(&mut s, 10.0);
     run(&mut s, "attributes.set", json!({"showCenter": false, "imageMap": "polygon", "url": "https://example.com/x", "note": "keep"}));
     let doc = s.doc().unwrap().doc.clone();
-    let back = jonzier_format::load(&jonzier_format::save(&doc, false)).unwrap();
+    let back = splinx_format::load(&splinx_format::save(&doc, false)).unwrap();
     assert_eq!(back.node(a).unwrap().attrs, doc.node(a).unwrap().attrs);
     assert!(back.node(a).unwrap().attrs.is_some());
 }
@@ -178,10 +178,10 @@ fn svg_export_links_objects_and_import_reads_the_links_back() {
     let a = rect(&mut s, 10.0);
     rect(&mut s, 50.0);
     run(&mut s, "attributes.set", json!({"ids": [a.0], "url": "https://example.com/?a=1&b=2"}));
-    let svg = jonzier_svg::export(&s.doc().unwrap().doc, &Default::default());
+    let svg = splinx_svg::export(&s.doc().unwrap().doc, &Default::default());
     assert_eq!(svg.matches("<a ").count(), 1, "{svg}");
     assert!(svg.contains("xlink:href=\"https://example.com/?a=1&amp;b=2\""), "{svg}");
-    let back = jonzier_svg::import(&svg).unwrap();
+    let back = splinx_svg::import(&svg).unwrap();
     let mut urls = vec![];
     back.walk(|n| {
         if let NodeKind::Path { .. } = n.kind {

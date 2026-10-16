@@ -1,10 +1,10 @@
 //! An in-process engine session that answers the control-channel methods itself.
 
-use jonzier_engine::{Session, UiRequest, ViewInfo};
-use jonzier_geom::Point;
-use jonzier_render::Renderer;
-use jonzier_tools::{Mods, PointerEvent, PointerKind, TOOL_GROUPS, ToolKey};
 use serde_json::{Value, json};
+use splinx_engine::{Session, UiRequest, ViewInfo};
+use splinx_geom::Point;
+use splinx_render::Renderer;
+use splinx_tools::{Mods, PointerEvent, PointerKind, TOOL_GROUPS, ToolKey};
 
 use crate::backend::Backend;
 
@@ -29,7 +29,7 @@ const HOST_COMMANDS: &[(&str, &str, &str)] = &[
     (
         "file.save",
         "Save",
-        "{path?, format?, options?, svg?: {…SVG options}} = document.save: .jonzier, .ai (a PDF that reopens editable), .pdf, .svg or .svgz (default: the document's own path and format)",
+        "{path?, format?, options?, svg?: {…SVG options}} = document.save: .splinx, .ai (a PDF that reopens editable), .pdf, .svg or .svgz (default: the document's own path and format)",
     ),
     ("file.export", "Export…", "{path?, format?, artboard?, range?, scale?, …} = document.export (no path → dataBase64)"),
     (
@@ -134,7 +134,7 @@ impl Headless {
 
     fn select_tool(&mut self, p: &Value) -> Result<Value, String> {
         let t = s(p, "tool").ok_or("missing `tool`")?;
-        if jonzier_tools::tool_info(t).is_none() {
+        if splinx_tools::tool_info(t).is_none() {
             return Err(format!("unknown tool `{t}` (see ui.tool.list)"));
         }
         self.session.select_tool(t, self.view).map_err(|e| e.to_string())?;
@@ -196,7 +196,7 @@ impl Headless {
             self.apply_ui_requests(reqs, &mut out)?;
             return Ok(json!({"handledBy": "tool", "requests": out}));
         }
-        if let Some(c) = jonzier_engine::command_specs().iter().find(|c| c.shortcut.is_some_and(|sc| shortcut_matches(sc, key, mods))) {
+        if let Some(c) = splinx_engine::command_specs().iter().find(|c| c.shortcut.is_some_and(|sc| shortcut_matches(sc, key, mods))) {
             let r = self.exec(c.id, &json!({}))?;
             return Ok(json!({"handledBy": "command", "command": c.id, "result": r}));
         }
@@ -224,7 +224,7 @@ impl Headless {
         let idx = p.get("artboard").and_then(Value::as_u64).unwrap_or(0) as usize;
         let r = doc.artboards.get(idx).map(|a| a.rect).ok_or("no such artboard")?;
         let scale = p.get("scale").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.01, 16.0);
-        jonzier_render::raster_size(r, scale)?;
+        splinx_render::raster_size(r, scale)?;
         let img = self.renderer.render_region(&doc, r, scale, true);
         let png = img.to_png()?;
         match s(p, "path") {
@@ -232,7 +232,7 @@ impl Headless {
                 std::fs::write(path, &png).map_err(|e| format!("write {path}: {e}"))?;
                 Ok(json!({"path": path, "width": img.width, "height": img.height}))
             }
-            None => Ok(json!({"width": img.width, "height": img.height, "pngBase64": jonzier_format::base64_encode(&png)})),
+            None => Ok(json!({"width": img.width, "height": img.height, "pngBase64": splinx_format::base64_encode(&png)})),
         }
     }
 
@@ -284,7 +284,7 @@ impl Backend for Headless {
             "app.export" => self.export(p),
             "app.quit" => Ok(Value::Null),
             m if m.starts_with("ui.") => {
-                Err(format!("`{m}` needs the desktop app (start `jonzier --control 7979` and use `jonzier-cli mcp --connect`)"))
+                Err(format!("`{m}` needs the desktop app (start `splinx --control 7979` and use `splinx-cli mcp --connect`)"))
             }
             other => Err(format!("unknown method `{other}`")),
         }

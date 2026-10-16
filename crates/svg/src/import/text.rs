@@ -24,11 +24,11 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::str::FromStr;
 
-use jonzier_color::{Color, Paint};
-use jonzier_doc::{CharStyle, Dash, Justify, LineCap, LineJoin, StrokeLayer, TextKind, TextObject, TextRun};
-use jonzier_geom::kurbo::ParamCurveArclen;
-use jonzier_geom::{Affine, BezPath, PathData, Point, Rect};
-use jonzier_text::{FontDb, TextLayout};
+use splinx_color::{Color, Paint};
+use splinx_doc::{CharStyle, Dash, Justify, LineCap, LineJoin, StrokeLayer, TextKind, TextObject, TextRun};
+use splinx_geom::kurbo::ParamCurveArclen;
+use splinx_geom::{Affine, BezPath, PathData, Point, Rect};
+use splinx_text::{FontDb, TextLayout};
 use usvg::roxmltree;
 
 use super::css::{Styles, XNode};
@@ -163,7 +163,7 @@ impl TextSlots {
 
 /// Replace every `<text>` usvg would draw by a placeholder group (see the module docs).
 pub(super) fn prepare<'s>(svg: &'s str, xml: &roxmltree::Document, dpi: f64, warnings: &mut Vec<String>) -> (Cow<'s, str>, TextSlots) {
-    let mut prefix = String::from("jonzier-text-");
+    let mut prefix = String::from("splinx-text-");
     while xml.descendants().any(|n| n.attribute("id").is_some_and(|id| id.starts_with(&prefix))) {
         prefix.insert(0, '_');
     }
@@ -777,7 +777,7 @@ fn point_text(cells: &[Cell]) -> TextObject {
 }
 
 fn measure(t: &TextObject) -> TextLayout {
-    jonzier_text::layout(FontDb::global(), t)
+    splinx_text::layout(FontDb::global(), t)
 }
 
 /// Total advance of a laid-out single line.

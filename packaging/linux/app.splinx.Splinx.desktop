@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Splinx
+GenericName=Vector Graphics Editor
+Comment=Draw and edit vector illustrations, SVG and PDF
+Exec=splinx %F
+TryExec=splinx
+Icon=app.splinx.Splinx
+Terminal=false
+StartupNotify=true
+StartupWMClass=app.splinx.Splinx
+Categories=Graphics;2DGraphics;VectorGraphics;
+Keywords=vector;illustration;svg;pdf;drawing;bezier;
+MimeType=image/svg+xml;application/pdf;

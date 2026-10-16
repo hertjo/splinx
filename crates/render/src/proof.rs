@@ -10,7 +10,7 @@
 //!   Registration swatch print their tint on every plate, spot plates included.
 //!   Placed raster images are not separated (limitation).
 //! * **Overprint Preview** (and Separations Preview, which implies it): fills and strokes that
-//!   overprint ([`jonzier_doc::FillLayer::overprint`], characters' too) are drawn with
+//!   overprint ([`splinx_doc::FillLayer::overprint`], characters' too) are drawn with
 //!   Multiply, which approximates their inks printing over the inks below: a zero ink lets the
 //!   inks below show through, where a knockout would replace them.
 //!
@@ -20,12 +20,12 @@
 use std::borrow::Cow;
 use std::sync::RwLock;
 
-use jonzier_color::Color;
-use jonzier_color::cms::{self, Cms, PROCESS_PLATES};
-pub use jonzier_color::cms::{Intent, ProofSetup, ProofTarget};
-use jonzier_doc::Document;
-pub use jonzier_doc::inks::{Inks, Link, Plate, inks, map_document_colors, map_node_colors, plates, spot_color};
-use jonzier_doc::overprint::multiply_overprints;
+use splinx_color::Color;
+use splinx_color::cms::{self, Cms, PROCESS_PLATES};
+pub use splinx_color::cms::{Intent, ProofSetup, ProofTarget};
+use splinx_doc::Document;
+pub use splinx_doc::inks::{Inks, Link, Plate, inks, map_document_colors, map_node_colors, plates, spot_color};
+use splinx_doc::overprint::multiply_overprints;
 
 use crate::RenderOptions;
 

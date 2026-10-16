@@ -9,9 +9,9 @@
 
 use std::collections::HashMap;
 
-use jonzier_color::Paint;
-use jonzier_doc::{CharStyle, TextKind, TextObject, TextRun};
 use kurbo::{Affine, BezPath, Point, Vec2};
+use splinx_color::Paint;
+use splinx_doc::{CharStyle, TextKind, TextObject, TextRun};
 
 /// One glyph's placement: its baseline origin, advance direction, size and horizontal scale.
 #[derive(Clone, Copy, Debug)]
@@ -264,11 +264,11 @@ impl TextLine {
         t.runs.extend(runs);
         let angle = self.at.dir.atan2();
         t.xf = Affine::translate(self.at.origin.to_vec2()) * Affine::rotate(angle);
-        let db = jonzier_text::FontDb::global();
+        let db = splinx_text::FontDb::global();
         if let Some(path) = path {
-            t.kind = TextKind::OnPath { path: jonzier_geom::PathData::from_bezpath(&path), start: 0.0 };
+            t.kind = TextKind::OnPath { path: splinx_geom::PathData::from_bezpath(&path), start: 0.0 };
             t.xf = Affine::IDENTITY;
-            t.cached_bounds = Some(jonzier_text::layout(db, &t).bounds);
+            t.cached_bounds = Some(splinx_text::layout(db, &t).bounds);
             return Some((t, self.opacity));
         }
         let (start, along) = match self.upright {
@@ -285,7 +285,7 @@ impl TextLine {
         // layout sets them by their advances. Spread over the gaps between characters (tracking
         // follows each character, the last one's past the end of the line).
         let length = (self.next - start).dot(along);
-        let laid = jonzier_text::layout(db, &t);
+        let laid = splinx_text::layout(db, &t);
         let natural: f64 = laid.glyphs.iter().map(|g| g.advance).sum();
         let chars: usize = t.runs.iter().map(|r| r.text.chars().count()).sum();
         let size = self.at.size;
@@ -296,7 +296,7 @@ impl TextLine {
                 r.style.tracking = tracking;
             }
             // Tracked: laid out again for its bounds.
-            bounds = jonzier_text::layout(db, &t).bounds;
+            bounds = splinx_text::layout(db, &t).bounds;
         }
         t.cached_bounds = Some(bounds);
         Some((t, self.opacity))
@@ -338,7 +338,7 @@ pub(crate) struct Families(HashMap<String, String>);
 
 impl Families {
     pub fn available() -> Self {
-        Self(jonzier_text::FontDb::global().families().into_iter().map(|f| (norm(&f), f)).collect())
+        Self(splinx_text::FontDb::global().families().into_iter().map(|f| (norm(&f), f)).collect())
     }
 
     /// The family and style of a font with base (PostScript) name `name`, or of weight `weight`
@@ -350,7 +350,7 @@ impl Families {
             _ => name,
         };
         // An installed face of that exact PostScript name: its own family and style.
-        if let Some((family, style)) = jonzier_text::FontDb::global().by_postscript_name(name) {
+        if let Some((family, style)) = splinx_text::FontDb::global().by_postscript_name(name) {
             return (family, style, true);
         }
         let (fam, style) = name.split_once(['-', ',']).unwrap_or((name, ""));
