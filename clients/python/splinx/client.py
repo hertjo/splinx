@@ -6,6 +6,12 @@ A :class:`Session` talks to one engine:
   and no frame waits, so separate sessions (separate processes) can draw in parallel.
 * ``Session.connect(7980)`` talks to a running desktop app instead (to watch a figure being drawn).
 
+Requests act on the app's active document unless they name another: ``Session(doc=...)`` (or setting
+``session.doc``) targets every request of a session, ``with session.target(doc):`` the requests made inside it, and
+``call(..., doc=...)`` one request. ``doc`` is a document id (``doc`` in ``file.new`` / ``document.open`` /
+``document.list`` results) or its name, tab title, path or file name; the active document stays active. Two scripts
+connected to one app can so draw into two documents at once.
+
 Drawing calls are queued with :meth:`Session.queue` and sent together as one ``batch`` request when a result is
 needed (:meth:`Session.flush`, any :meth:`Session.call`, or a queue that grows past ``max_batch_bytes``). A failed
 call raises :class:`SplinxError` naming the command, its params and the line of *your* code that queued it.
@@ -18,6 +24,7 @@ import shutil
 import socket
 import subprocess
 import traceback
+from contextlib import contextmanager
 from pathlib import Path
 
 __all__ = ["SplinxError", "Pending", "Session", "find_cli"]
@@ -87,29 +94,33 @@ class Pending:
 class Session:
     """One engine: a headless ``splinx-cli serve`` process (default) or a running desktop app (:meth:`connect`)."""
 
-    def __init__(self, cli: str | None = None, max_batch_bytes: int = 3_000_000):
+    def __init__(self, cli: str | None = None, max_batch_bytes: int = 3_000_000, doc: int | str | None = None):
         self._proc = subprocess.Popen(
             [cli or find_cli(), "serve", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE  # stderr: inherited (works when sys.stderr is replaced, e.g. Jupyter, pytest)
         )
         self._r, self._w = self._proc.stdout, self._proc.stdin
         self._sock = None
         self.kind = "headless"
-        self._init(max_batch_bytes)
+        self._init(max_batch_bytes, doc)
 
     @classmethod
-    def connect(cls, port: int = 7980, host: str = "127.0.0.1", max_batch_bytes: int = 3_000_000) -> "Session":
-        """A session on a running desktop app (``splinx --control PORT``)."""
+    def connect(
+        cls, port: int = 7980, host: str = "127.0.0.1", max_batch_bytes: int = 3_000_000, doc: int | str | None = None
+    ) -> "Session":
+        """A session on a running desktop app (``splinx --control PORT``); ``doc`` targets one of its documents."""
         self = cls.__new__(cls)
         self._proc = None
         self._sock = socket.create_connection((host, port))
         f = self._sock.makefile("rwb")
         self._r, self._w = f, f
         self.kind = f"app {host}:{port}"
-        self._init(max_batch_bytes)
+        self._init(max_batch_bytes, doc)
         return self
 
-    def _init(self, max_batch_bytes):
+    def _init(self, max_batch_bytes, doc=None):
         self.max_batch_bytes = max_batch_bytes
+        # The document requests act on (an id or a name); None: the active document.
+        self.doc = doc
         self._queue: list[Pending] = []
         self._qbytes = 0
         self._next = 0
@@ -134,11 +145,29 @@ class Session:
             fn, self.prelude = self.prelude, None
             fn()
 
-    def call(self, method: str, params: dict | None = None):
-        """Send one request now (after anything queued) and return its result."""
+    def _targeted(self, params: dict | None, doc=None) -> dict:
+        """``params`` with the request's document (``doc``, else the session's) unless they name one."""
+        params = dict(params or {})
+        doc = self.doc if doc is None else doc
+        if doc is not None:
+            params.setdefault("doc", doc)
+        return params
+
+    @contextmanager
+    def target(self, doc: int | str | None):
+        """Requests made inside the ``with`` block act on document ``doc`` (None: the active document)."""
+        before, self.doc = self.doc, doc
+        try:
+            yield self
+        finally:
+            self.doc = before
+
+    def call(self, method: str, params: dict | None = None, doc: int | str | None = None):
+        """Send one request now (after anything queued) and return its result; ``doc`` overrides the target."""
         self._run_prelude()
         self.flush()
-        r = self._send(method, params or {})
+        params = self._targeted(params, doc)
+        r = self._send(method, params)
         if not r.get("ok"):
             raise SplinxError(f"{method} {_short(params)} failed at {_origin()}: {r.get('error')}")
         return r.get("result")
@@ -150,7 +179,7 @@ class Session:
     # ---------------------------------------------------------------- batching
     def queue(self, command: str, **params) -> Pending:
         """Queue one engine command; it is sent with the next batch. Returns a :class:`Pending`."""
-        p = Pending(self, "engine.execute", {"command": command, "params": params}, _origin())
+        p = Pending(self, "engine.execute", self._targeted({"command": command, "params": params}), _origin())
         self._queue.append(p)
         self._qbytes += len(json.dumps(params, default=str)) + 64
         if self._qbytes > self.max_batch_bytes:

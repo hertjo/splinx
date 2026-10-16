@@ -259,7 +259,32 @@ impl Headless {
 }
 
 impl Backend for Headless {
-    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    /// Every method takes an optional `doc` (a document id or name): it then acts on that document
+    /// instead of the active one, which stays active ([`splinx_engine::target`]).
+    fn call(&mut self, method: &str, mut params: Value) -> Result<Value, String> {
+        match splinx_engine::target::take_target(&mut params) {
+            None => self.call_active(method, params),
+            Some(t) => {
+                let entered = self.session.enter_document(&t).map_err(|e| e.to_string())?;
+                let r = self.call_active(method, params);
+                self.session.leave_document(entered);
+                r
+            }
+        }
+    }
+
+    fn has_ui(&self) -> bool {
+        false
+    }
+
+    fn describe(&self) -> String {
+        "headless".into()
+    }
+}
+
+impl Headless {
+    /// One method on the active document.
+    fn call_active(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let p = &params;
         match method {
             "engine.execute" | "ui.menu.invoke" | "command" => {
@@ -288,13 +313,5 @@ impl Backend for Headless {
             }
             other => Err(format!("unknown method `{other}`")),
         }
-    }
-
-    fn has_ui(&self) -> bool {
-        false
-    }
-
-    fn describe(&self) -> String {
-        "headless".into()
     }
 }

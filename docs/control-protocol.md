@@ -13,10 +13,34 @@ its request line is rejected first. At most 16 connections are served at once; f
 line and are closed. Clients that get an error reply should reconnect. The port has no authentication,
 so only enable it while you use it. Transport: `apps/splinx/src/control_server.rs`.
 
+**Targeting a document.** A request acts on the active document unless its params name another with `doc`: the
+document's id (`doc` in the results of `file.new`, `document.open` and `document.list`, and in `ui.inspect`'s
+`documents`; it stays the same while the document is open) or a string, matched against the document's name
+(`file.new`'s `name`), its tab title, its path and its file name, in that order. The request then runs as if that
+document were active, and the document active before is active again afterwards, so two scripts can draw into two
+documents at once without switching tabs. A request that itself opens, activates or closes documents keeps the
+document it leaves active. Switching resets the tool as a tab switch does (a drag in progress is cancelled, typing is
+committed).
+
+```json
+{"id": 1, "method": "engine.execute", "params": {"command": "file.new", "params": {"name": "wave", "width": 300, "height": 160}}}
+{"id": 2, "method": "engine.execute", "params": {"command": "shape.ellipse", "params": {"x": 10, "y": 10, "width": 50, "height": 50}, "doc": "wave"}}
+{"id": 3, "method": "batch", "params": {"doc": 12, "calls": [{"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}}}, {"method": "document.inspect", "params": {"doc": "wave"}}]}}
+```
+
+- `doc` is taken by the methods that finish within the request: `engine.execute` (and `ui.menu.invoke`),
+  `engine.commands` (enablement), `document.inspect`, `ui.pointer`, `ui.render`, `app.save` and `app.export`. In the
+  desktop app the others (`ui.key`, `ui.text`, `ui.click`, `ui.screenshot`, `ui.dialog.*`, …) act in a later frame
+  on whatever document is active then, so they refuse `doc`; `splinx-cli serve` takes it on every method.
+- A `batch`'s `doc` targets each call that names no document of its own.
+- A document no open document matches, a name several share (name it by id), or a `doc` that is neither a number nor
+  a string is an error listing the open documents with their ids; nothing runs.
+- Without `doc`, requests behave exactly as before.
+
 | Method | Params | |
 |---|---|---|
 | `engine.execute` | `{command, params}` | run any engine or UI command (see `engine.commands`) |
-| `batch` | `{calls: [{method, params?}…], stopOnError?: true}` | run many requests in one frame → `{results: [reply…], completed}`. Each reply is what that request alone would get (`{ok, result}` or `{ok: false, error}`); with `stopOnError` the batch ends after the first failure and `completed` counts the calls that ran. A script drawing a figure sends one batch per frame instead of one request per shape (the app answers requests once per frame). At most 100 000 calls, and the whole line is still capped at 4 MiB, so split larger frames. `batch`, `ui.screenshot` and `app.quit` can't run inside one |
+| `batch` | `{calls: [{method, params?}…], stopOnError?: true, doc?}` | run many requests in one frame → `{results: [reply…], completed}`. Each reply is what that request alone would get (`{ok, result}` or `{ok: false, error}`); with `stopOnError` the batch ends after the first failure and `completed` counts the calls that ran. A script drawing a figure sends one batch per frame instead of one request per shape (the app answers requests once per frame). At most 100 000 calls, and the whole line is still capped at 4 MiB, so split larger frames. `batch`, `ui.screenshot` and `app.quit` can't run inside one |
 | `engine.commands` | | every command with label, shortcut, params doc, enablement |
 | `document.inspect` | | layer tree, selection, history, paint defaults |
 | `ui.inspect` | | tool, UI state, view, canvas rect, window size, perf, background saves and exports still running |
