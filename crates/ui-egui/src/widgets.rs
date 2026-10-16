@@ -404,7 +404,7 @@ pub fn fill_stroke_proxy(ui: &mut Ui, fill: &Paint, stroke: &Paint, mixed: (bool
     let def_r = Rect::from_min_size(pos2(rect.left(), rect.bottom() - size * 0.3), Vec2::splat(size * 0.3));
     let swap = ui.interact(swap_r, ui.id().with("swap-proxy"), Sense::click());
     let def = ui.interact(def_r, ui.id().with("default-proxy"), Sense::click());
-    icons::paint(ui, "jz-swap", swap_r.shrink(1.0), if swap.hovered() { t.text } else { t.icon });
+    icons::paint(ui, "sx-swap", swap_r.shrink(1.0), if swap.hovered() { t.text } else { t.icon });
     let a = Rect::from_min_size(def_r.min + vec2(1.0, 1.0), Vec2::splat(size * 0.14));
     let b = Rect::from_min_size(def_r.min + vec2(size * 0.1, size * 0.1), Vec2::splat(size * 0.14));
     ui.painter().rect_filled(b, 0.0, Color32::BLACK);

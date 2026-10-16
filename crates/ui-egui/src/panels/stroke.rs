@@ -22,8 +22,8 @@ fn silhouette(points: &[(f64, f64, f64)]) -> Option<&[(f64, f64, f64)]> {
 
 /// The Arrowheads Align buttons: (alignment, `stroke.set` value, icon, tooltip).
 const ARROW_ALIGN: [(ArrowAlign, &str, &str, &str); 2] = [
-    (ArrowAlign::Extend, "extend", "jz-arrow-extend", "Tip extends past the end point"),
-    (ArrowAlign::Tip, "tip", "jz-arrow-tip", "Tip on the end point"),
+    (ArrowAlign::Extend, "extend", "sx-arrow-extend", "Tip extends past the end point"),
+    (ArrowAlign::Tip, "tip", "sx-arrow-tip", "Tip on the end point"),
 ];
 
 /// Which Align button is on, and whether they are usable (only a stroke with a head can be aligned).
@@ -126,9 +126,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         row_label(ui, tl!("Cap:"));
         for (v, icon, tip, name) in [
-            (LineCap::Butt, "jz-cap-butt", tl!("Butt Cap"), "butt"),
-            (LineCap::Round, "jz-cap-round", tl!("Round Cap"), "round"),
-            (LineCap::Square, "jz-cap-square", tl!("Projecting Cap"), "square"),
+            (LineCap::Butt, "sx-cap-butt", tl!("Butt Cap"), "butt"),
+            (LineCap::Round, "sx-cap-round", tl!("Round Cap"), "round"),
+            (LineCap::Square, "sx-cap-square", tl!("Projecting Cap"), "square"),
         ] {
             if widgets::icon_button(ui, icon, tip, cap == Some(v), 24.0).clicked() {
                 set(app, json!({"cap": name}));
@@ -138,9 +138,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         row_label(ui, tl!("Corner:"));
         for (v, icon, tip, name) in [
-            (LineJoin::Miter, "jz-join-miter", tl!("Miter Join"), "miter"),
-            (LineJoin::Round, "jz-join-round", tl!("Round Join"), "round"),
-            (LineJoin::Bevel, "jz-join-bevel", tl!("Bevel Join"), "bevel"),
+            (LineJoin::Miter, "sx-join-miter", tl!("Miter Join"), "miter"),
+            (LineJoin::Round, "sx-join-round", tl!("Round Join"), "round"),
+            (LineJoin::Bevel, "sx-join-bevel", tl!("Bevel Join"), "bevel"),
         ] {
             if widgets::icon_button(ui, icon, tip, join == Some(v), 24.0).clicked() {
                 set(app, json!({"join": name}));
@@ -159,9 +159,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         row_label(ui, tl!("Align Stroke:"));
         for (v, icon, tip, name) in [
-            (StrokeAlign::Center, "jz-stroke-center", tl!("Align Stroke to Center"), "center"),
-            (StrokeAlign::Inside, "jz-stroke-inside", tl!("Align Stroke to Inside"), "inside"),
-            (StrokeAlign::Outside, "jz-stroke-outside", tl!("Align Stroke to Outside"), "outside"),
+            (StrokeAlign::Center, "sx-stroke-center", tl!("Align Stroke to Center"), "center"),
+            (StrokeAlign::Inside, "sx-stroke-inside", tl!("Align Stroke to Inside"), "inside"),
+            (StrokeAlign::Outside, "sx-stroke-outside", tl!("Align Stroke to Outside"), "outside"),
         ] {
             // Only closed paths take a stroke inside or outside (not open paths, not type).
             let enabled = v == StrokeAlign::Center || mixed.can_align;
@@ -186,10 +186,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         }
         ui.add_space((ui.available_width() - 56.0).max(0.0));
         let on = dash.is_some();
-        if widgets::icon_button_enabled(ui, "jz-dash-exact", tl!("Exact dash lengths"), on && !align_corners, on, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-dash-exact", tl!("Exact dash lengths"), on && !align_corners, on, 24.0).clicked() {
             set(app, json!({"alignDashes": false}));
         }
-        if widgets::icon_button_enabled(ui, "jz-dash-align", tl!("Fit dashes to corners and ends"), on && align_corners, on, 24.0).clicked() {
+        if widgets::icon_button_enabled(ui, "sx-dash-align", tl!("Fit dashes to corners and ends"), on && align_corners, on, 24.0).clicked() {
             set(app, json!({"alignDashes": true}));
         }
     });

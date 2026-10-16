@@ -233,7 +233,7 @@ fn unique_name(base: &str, taken: impl Fn(&str) -> bool) -> String {
     name
 }
 
-/// The stops our export added for midpoints (`data-jz-midpoint`), by gradient id: for each stop,
+/// The stops our export added for midpoints (`data-sx-midpoint`), by gradient id: for each stop,
 /// the midpoint it stands for.
 fn midpoint_stops(xml: &roxmltree::Document) -> HashMap<String, Vec<Option<f32>>> {
     xml.descendants()
@@ -243,7 +243,7 @@ fn midpoint_stops(xml: &roxmltree::Document) -> HashMap<String, Vec<Option<f32>>
             let marks: Vec<Option<f32>> = g
                 .children()
                 .filter(|c| c.tag_name().name() == "stop")
-                .map(|c| c.attribute("data-jz-midpoint").and_then(|v| v.parse().ok()))
+                .map(|c| c.attribute("data-sx-midpoint").and_then(|v| v.parse().ok()))
                 .collect();
             marks.iter().any(Option::is_some).then(|| (id.to_string(), marks))
         })

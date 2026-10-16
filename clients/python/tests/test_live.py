@@ -5,7 +5,7 @@ import os
 import pytest
 
 from splinx import SplinxError, Session
-from splinx import draw as jz
+from splinx import draw as sx
 
 
 @pytest.fixture
@@ -13,43 +13,43 @@ def fresh(monkeypatch, tmp_path):
     """No session yet, output in a temporary folder, no environment from the caller."""
     monkeypatch.delenv("SPLINX_PORT", raising=False)
     monkeypatch.delenv("SPLINX_LIVE", raising=False)
-    monkeypatch.setattr(jz, "_S", None)
-    monkeypatch.setattr(jz, "OUT", str(tmp_path))
-    monkeypatch.setattr(jz, "QUIET", True)
+    monkeypatch.setattr(sx, "_S", None)
+    monkeypatch.setattr(sx, "OUT", str(tmp_path))
+    monkeypatch.setattr(sx, "QUIET", True)
     yield monkeypatch
-    if jz._S is not None:
-        jz._S.close()
-        jz._S = None
+    if sx._S is not None:
+        sx._S.close()
+        sx._S = None
 
 
 def test_the_port_in_the_environment_connects_to_the_app(fresh):
     calls = []
     fresh.setattr(Session, "connect", classmethod(lambda cls, port, **kw: calls.append(port) or "app session"))
     fresh.setenv("SPLINX_PORT", "54321")
-    assert jz.session() == "app session"
+    assert sx.session() == "app session"
     assert calls == [54321]
-    jz._S = None
+    sx._S = None
 
 
 def test_a_bad_port_says_so(fresh):
     fresh.setenv("SPLINX_PORT", "not-a-port")
     with pytest.raises(SplinxError, match="SPLINX_PORT"):
-        jz.session()
+        sx.session()
 
 
 def test_without_the_port_a_headless_engine_starts(fresh):
-    s = jz.session()
+    s = sx.session()
     assert s.kind == "headless"
-    assert not jz.live()
+    assert not sx.live()
 
 
 def test_live_needs_both_variables(fresh):
     fresh.setenv("SPLINX_LIVE", "1")
-    assert not jz.live(), "no app to draw into"
+    assert not sx.live(), "no app to draw into"
     fresh.setenv("SPLINX_PORT", "1")
-    assert jz.live()
+    assert sx.live()
     fresh.setenv("SPLINX_LIVE", "0")
-    assert not jz.live()
+    assert not sx.live()
 
 
 def documents(s):
@@ -63,7 +63,7 @@ def objects(s):
 def live_engine(fresh):
     """A headless engine standing in for the app, in live mode."""
     s = Session()
-    jz.use(s)
+    sx.use(s)
     fresh.setenv("SPLINX_PORT", "1")  # live() only looks at it; the session is the one installed above
     fresh.setenv("SPLINX_LIVE", "1")
     return s
@@ -76,22 +76,22 @@ def test_runs_redraw_one_document_in_place(fresh, tmp_path):
     def draw_circles(n):
         def draw():
             for i in range(n):
-                jz.circle(20 + 10 * i, 20, 4)
+                sx.circle(20 + 10 * i, 20, 4)
         return draw
 
-    jz.single("live-fig", 200, 100, draw_circles(3))
+    sx.single("live-fig", 200, 100, draw_circles(3))
     docs = [d for d in documents(s) if d["name"] == "live-fig"]
     assert len(docs) == 1, "the figure stays open in the app"
     assert docs[0]["active"]
     assert len(objects(s)) == 3
     assert (tmp_path / "live-fig.pdf").exists(), "the PDF is written as usual"
     # Run again: the same document, its contents replaced, nothing piling up.
-    jz.single("live-fig", 200, 100, draw_circles(5))
+    sx.single("live-fig", 200, 100, draw_circles(5))
     names = [d["name"] for d in documents(s)]
     assert names.count("live-fig") == 1 and len(names) == 2, names
     assert len(objects(s)) == 5
     # The same run unchanged is drawn again (never skipped as unchanged in live mode).
-    jz.single("live-fig", 200, 100, draw_circles(5))
+    sx.single("live-fig", 200, 100, draw_circles(5))
     assert len(objects(s)) == 5
     assert s.call("document.inspect")["selection"] == [], "no selection showing on the figure"
     assert not [d for d in documents(s) if d["name"] == "live-fig"][0]["dirty"], "the script and PDF keep it"
@@ -99,20 +99,20 @@ def test_runs_redraw_one_document_in_place(fresh, tmp_path):
 
 def test_a_new_size_replaces_the_document(fresh):
     s = live_engine(fresh)
-    jz.single("sized", 200, 100, lambda: jz.rect(10, 10, 20, 20))
-    jz.single("sized", 300, 120, lambda: jz.rect(10, 10, 20, 20))
+    sx.single("sized", 200, 100, lambda: sx.rect(10, 10, 20, 20))
+    sx.single("sized", 300, 120, lambda: sx.rect(10, 10, 20, 20))
     docs = [d for d in documents(s) if d["name"] == "sized"]
     assert len(docs) == 1 and (docs[0]["width"], docs[0]["height"]) == (300, 120)
 
 
 def test_frames_never_stay_open(fresh):
     s = live_engine(fresh)
-    jz.frames("anim", 3, 100, 60, lambda k: jz.circle(10 * k, 30, 5))
+    sx.frames("anim", 3, 100, 60, lambda k: sx.circle(10 * k, 30, 5))
     assert not [d for d in documents(s) if d["name"].startswith("anim")]
 
 
 def test_outside_live_mode_documents_close(fresh):
     s = Session()
-    jz.use(s)
-    jz.single("closed", 100, 60, lambda: jz.circle(10, 30, 5))
+    sx.use(s)
+    sx.single("closed", 100, 60, lambda: sx.circle(10, 30, 5))
     assert documents(s) == []

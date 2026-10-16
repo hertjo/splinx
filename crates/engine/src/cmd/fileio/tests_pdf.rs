@@ -134,7 +134,7 @@ fn options_not_applied_yet_and_document_features_warn() {
 #[test]
 fn export_pdf_writes_a_path() {
     let mut s = session(2);
-    let dir = std::env::temp_dir().join(format!("jz-exportpdf-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sx-exportpdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("out.pdf").to_string_lossy().to_string();
     let v = export(&mut s, json!({"path": path, "range": "2"}));

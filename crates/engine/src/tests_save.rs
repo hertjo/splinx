@@ -22,7 +22,7 @@ fn rect(s: &mut Session) {
 
 /// A fresh folder for one test.
 fn dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("jz-save-{tag}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("sx-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -171,12 +171,12 @@ fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
     s.execute("document.save", &json!({"path": source})).unwrap();
     s.prefs.templates_folder = path(&d, "Templates");
     let r = s.execute("file.saveAsTemplate", &json!({})).unwrap();
-    assert_eq!(r["name"], "flyer template.jztemplate");
+    assert_eq!(r["name"], "flyer template.sxtemplate");
     assert_eq!(r["folder"].as_str(), Some(s.prefs.templates_folder.as_str()));
     assert_ne!(r["name"].as_str(), std::path::Path::new(&source).file_name().and_then(|n| n.to_str()), "never the source file");
     // Writing it leaves the document alone; opening it gives an untitled document.
     rect(&mut s);
-    let tpl = path(&d, "flyer template.jztemplate");
+    let tpl = path(&d, "flyer template.sxtemplate");
     s.execute("file.saveAsTemplate", &json!({"path": tpl})).unwrap();
     assert_eq!(s.doc().unwrap().path.as_deref(), Some(source.as_str()));
     assert!(s.doc().unwrap().is_dirty());
@@ -328,7 +328,7 @@ fn a_template_places_like_a_native_file() {
     let tpl = s.execute("document.serialize", &json!({"format": "template"})).unwrap();
     s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
     let empty = s.doc().unwrap().doc.node_count();
-    s.execute("file.place", &json!({"name": "card.jztemplate", "dataBase64": tpl["dataBase64"]})).unwrap();
+    s.execute("file.place", &json!({"name": "card.sxtemplate", "dataBase64": tpl["dataBase64"]})).unwrap();
     let st = s.doc().unwrap();
     assert!(st.doc.node_count() > empty && !st.selection.is_empty(), "the template's art is placed and selected");
 }

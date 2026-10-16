@@ -896,12 +896,12 @@ mod tests {
 
     #[test]
     fn numbers_comments_and_decorators() {
-        let k = kinds("x = 1.5e-3 + 0x1F + .5 + 10_000  # note\n@jz.cache\ndef f(): a @ b");
+        let k = kinds("x = 1.5e-3 + 0x1F + .5 + 10_000  # note\n@sx.cache\ndef f(): a @ b");
         for n in ["1.5e-3", "0x1F", ".5", "10_000"] {
             assert!(k.contains(&(n, Tok::Number)), "{n}: {k:?}");
         }
         assert!(k.contains(&("# note", Tok::Comment)));
-        assert!(k.contains(&("@jz.cache", Tok::Decorator)));
+        assert!(k.contains(&("@sx.cache", Tok::Decorator)));
         // `@` as matrix multiplication isn't a decorator.
         assert!(k.contains(&("@", Tok::Punct)), "{k:?}");
     }

@@ -30,10 +30,7 @@ pub(super) fn show(app: &mut SplinxApp, ctx: &egui::Context) {
             });
             ui.add_space(12.0);
             ui.label(
-                egui::RichText::new(tl!(
-                    "MIT OR Apache-2.0. Forked from Splinx. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + Splinx."
-                ))
-                .size(11.0),
+                egui::RichText::new(tl!("MIT License. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + Splinx.")).size(11.0),
             );
             // The GPU the window renders with, for bug reports (Preferences › Performance picks it).
             if let Some(adapter) = &app.graphics_adapter {

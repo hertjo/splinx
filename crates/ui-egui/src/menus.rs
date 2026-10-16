@@ -382,13 +382,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "window.swatchLibrary.other",
         "Other Library…",
         "",
-        "{path?} (default: pick a file) load a .jzswatches or .gpl library, or another document's swatches (engine: swatch.library.load), and open it in the library panel",
+        "{path?} (default: pick a file) load a .sxswatches or .gpl library, or another document's swatches (engine: swatch.library.load), and open it in the library panel",
     ),
     (
         "ui.saveSwatchLibrary",
         "Save Swatch Library…",
         "",
-        "{names?: [the swatches selected in the Swatches panel]} open Save Swatch Library (dialog `saveSwatchLibrary`: name, format: jzswatches|gpl|css, user: save to the user library folder, selectedOnly); OK runs swatch.library.save",
+        "{names?: [the swatches selected in the Swatches panel]} open Save Swatch Library (dialog `saveSwatchLibrary`: name, format: sxswatches|gpl|css, user: save to the user library folder, selectedOnly); OK runs swatch.library.save",
     ),
     ("window.userSwatchLibrary1", "User Swatch Library 1", "", "{} open the 1. User Defined swatch library (swatch.library.list, category user)"),
     ("window.userSwatchLibrary2", "User Swatch Library 2", "", "{} open the 2. User Defined swatch library"),
@@ -464,7 +464,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "window.graphicStyleLibrary.other",
         "Other Library…",
         "",
-        "{path?} (default: pick a file) load a .jzstyles library, or another document's graphic styles (engine: graphicStyle.loadLibrary), and open it in the library panel",
+        "{path?} (default: pick a file) load a .sxstyles library, or another document's graphic styles (engine: graphicStyle.loadLibrary), and open it in the library panel",
     ),
     (
         "ui.saveGraphicStyleLibrary",
@@ -3566,7 +3566,7 @@ mod tests {
 
     #[test]
     fn recent_files_track_opens_and_saves() {
-        let dir = std::env::temp_dir().join(format!("jz-recent-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sx-recent-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut app = SplinxApp::new(
             splinx_engine::Session::new(),

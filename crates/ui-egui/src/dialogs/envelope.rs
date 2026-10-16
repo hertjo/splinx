@@ -256,7 +256,7 @@ pub fn control_bar(app: &mut SplinxApp, ui: &mut egui::Ui) {
     let Some((editing, bar)) = bar_of(app) else { return };
     let mut run: Option<(&str, Value)> = None;
     ui.separator();
-    for (contents, icon, tip) in [(false, "jz-mesh", tl!("Edit Envelope")), (true, "shapes", tl!("Edit Contents"))] {
+    for (contents, icon, tip) in [(false, "sx-mesh", tl!("Edit Envelope")), (true, "shapes", tl!("Edit Contents"))] {
         if widgets::icon_button(ui, icon, tip, editing == contents, 24.0).clicked() && editing != contents {
             run = Some(("object.envelope.editContents", json!({ "editing": contents })));
         }
@@ -305,7 +305,7 @@ pub fn control_bar(app: &mut SplinxApp, ui: &mut egui::Ui) {
     {
         run = Some(r);
     }
-    if widgets::icon_button(ui, "jz-options", tl!("Envelope Options"), false, 24.0).clicked() {
+    if widgets::icon_button(ui, "sx-options", tl!("Envelope Options"), false, 24.0).clicked() {
         crate::menus::invoke(app, OPTIONS_CMD, json!({}));
     }
     if let Some((cmd, p)) = run

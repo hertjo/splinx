@@ -98,7 +98,7 @@ pub(crate) struct Scene<'a> {
     cms: Arc<splinx_color::cms::Cms>,
     body: String,
     setup: String,
-    /// Spot colour spaces defined in the setup (`JZsp<i>`): swatch name and CMYK equivalent.
+    /// Spot colour spaces defined in the setup (`SXsp<i>`): swatch name and CMYK equivalent.
     spots: Vec<(String, [f32; 4])>,
     warnings: Vec<String>,
     brushes: Option<Vec<splinx_brush::Brush>>,
@@ -197,7 +197,7 @@ impl<'a> Scene<'a> {
             self.cms.to_cmyk(&color, self.cms.settings().intent).map(unit)
         };
         let i = self.spots.len();
-        let _ = write!(self.setup, "/JZsp{i} [/Separation ");
+        let _ = write!(self.setup, "/SXsp{i} [/Separation ");
         if registration {
             self.setup.push_str("/All /DeviceCMYK {dup dup dup}");
         } else {
@@ -223,7 +223,7 @@ impl<'a> Scene<'a> {
                 });
             }
             Ink::Spot { space, tint } => {
-                let _ = writeln!(self.body, "JZsp{space} setcolorspace {} setcolor", ps::num(f64::from(tint)));
+                let _ = writeln!(self.body, "SXsp{space} setcolorspace {} setcolor", ps::num(f64::from(tint)));
             }
         }
     }
@@ -927,7 +927,7 @@ impl<'a> Scene<'a> {
         let decode = "0 1 ".repeat(n);
         let _ = write!(
             out,
-            "{{ /JZsrc currentfile /ASCII85Decode filter def\n<< /ImageType {} /Width {w} /Height {h} /BitsPerComponent 8 /Decode [{}] /ImageMatrix [{w} 0 0 {h} 0 0]",
+            "{{ /SXsrc currentfile /ASCII85Decode filter def\n<< /ImageType {} /Width {w} /Height {h} /BitsPerComponent 8 /Decode [{}] /ImageMatrix [{w} 0 0 {h} 0 0]",
             if keyed { 4 } else { 1 },
             decode.trim_end()
         );
@@ -937,7 +937,7 @@ impl<'a> Scene<'a> {
         }
         // The procedure is read whole before it runs: the image data follows it, and flushing the
         // ASCII85 filter afterwards reads past its end marker.
-        let _ = writeln!(out, "\n/DataSource JZsrc {filter} filter >> image\nJZsrc flushfile }} exec");
+        let _ = writeln!(out, "\n/DataSource SXsrc {filter} filter >> image\nSXsrc flushfile }} exec");
         out.push_str(&ps::ascii85(&encoded));
         Some(out)
     }

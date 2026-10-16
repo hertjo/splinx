@@ -5,7 +5,7 @@ import re
 import pytest
 
 from splinx import Session
-from splinx import draw as jz
+from splinx import draw as sx
 from splinx.palette import Palette
 
 SITE = {
@@ -45,17 +45,17 @@ def test_themed_svg_maps_accents_to_css_variables_and_ink_to_current_color(pal):
 
 
 def test_doc_writes_a_themed_svg(pal, tmp_path):
-    jz.use(Session())
-    jz.OUT = str(tmp_path)
-    jz.use_palette(pal)
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
+    sx.use_palette(pal)
     try:
-        with jz.doc("themed", 100, 60, svg=True):
-            jz.rect(10, 10, 30, 20, fill=pal.navy, stroke=pal.ink)
-            jz.circle(70, 30, 10, fill=pal.mint, stroke=None)
+        with sx.doc("themed", 100, 60, svg=True):
+            sx.rect(10, 10, 30, 20, fill=pal.navy, stroke=pal.ink)
+            sx.circle(70, 30, 10, fill=pal.mint, stroke=None)
         svg = (tmp_path / "themed.svg").read_text()
         assert "var(--c-navy)" in svg and "var(--c-mint)" in svg and "currentColor" in svg, svg
         assert (tmp_path / "themed.pdf").exists()
     finally:
-        jz.use_palette(None)
-        jz.session().close()
-        jz._S = None
+        sx.use_palette(None)
+        sx.session().close()
+        sx._S = None

@@ -7,17 +7,17 @@ import pytest
 
 from splinx import Session
 from splinx import check as _check
-from splinx import draw as jz
+from splinx import draw as sx
 from splinx import splats as sp
 
 
 @pytest.fixture
 def engine(tmp_path):
-    jz.use(Session())
-    jz.OUT = str(tmp_path)
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
     yield tmp_path
-    jz.session().close()
-    jz._S = None
+    sx.session().close()
+    sx._S = None
 
 
 @pytest.mark.parametrize("opacity,levels,extent", [(0.8, 7, 3.0), (1.0, 4, 2.5), (0.35, 12, 3.5)])
@@ -36,9 +36,9 @@ def test_layer_opacities_reproduce_the_gaussian_at_ring_midpoints(opacity, level
 
 
 def test_covariance_forms_give_the_same_ellipses():
-    sx, sy, rho = 6.0, 2.5, 0.4
-    full = np.array([[sx**2, rho * sx * sy], [rho * sx * sy, sy**2]])
-    a = sp.covariances([[sx, sy, rho]] * 3, 3)
+    qx, qy, rho = 6.0, 2.5, 0.4
+    full = np.array([[qx**2, rho * qx * qy], [rho * qx * qy, qy**2]])
+    a = sp.covariances([[qx, qy, rho]] * 3, 3)
     b = sp.covariances(np.stack([full] * 3), 3)
     assert np.allclose(a, b)
     assert np.allclose(sp.covariances(4.0, 2), sp.covariances([[4, 4, 0], [4, 4, 0]], 2))
@@ -56,7 +56,7 @@ def test_covariance_forms_give_the_same_ellipses():
 def test_isotropic_3d_gaussian_projects_to_a_circle_of_the_right_radius():
     box = ((-2, 2), (0, 4), (1, 5))  # side 4 in data units
     for az, el in [(-60, 25), (30, 70), (135, -10)]:
-        S = jz.Scene3D(300, 240, az, el, box, aspect=(1, 1, 1), fit="sphere")
+        S = sx.Scene3D(300, 240, az, el, box, aspect=(1, 1, 1), fit="sphere")
         xy, cov, _ = S.project_splats([[0, 2, 3]], 0.5)
         r = S.s * 0.5 / 4
         assert np.allclose(cov[0], r**2 * np.eye(2), atol=1e-9)
@@ -68,7 +68,7 @@ def test_isotropic_3d_gaussian_projects_to_a_circle_of_the_right_radius():
 
 
 def test_scene_splats_are_drawn_far_to_near(monkeypatch):
-    S = jz.Scene3D(200, 160, -60, 25, ((0, 1), (0, 1), (0, 1)))
+    S = sx.Scene3D(200, 160, -60, 25, ((0, 1), (0, 1), (0, 1)))
     means = np.array([[0.5, 0.5, 0.5], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.9, 0.1, 0.3]])
     _, _, d = S.project_splats(means, 0.05)
     seen = {}
@@ -93,7 +93,7 @@ def test_soft_peak_alpha_is_the_opacity_at_the_mean():
 
 
 def test_soft_scene_splats_skip_pixels_behind_a_surface():
-    S = jz.Scene3D(200, 160, -60, 60, ((0, 1), (0, 1), (0, 1)))
+    S = sx.Scene3D(200, 160, -60, 60, ((0, 1), (0, 1), (0, 1)))
     X, Y = np.meshgrid(np.linspace(0, 1, 8), np.linspace(0, 1, 8))
     S.surface(X, Y, np.full_like(X, 0.5))
     xy, cov, d = S.project_splats([[0.5, 0.5, 0.3], [0.5, 0.5, 0.8]], 0.04)
@@ -109,16 +109,16 @@ def test_end_to_end_figure_writes_a_pdf(engine):
     covs = np.c_[rng.uniform(4, 12, 12), rng.uniform(2, 6, 12), rng.uniform(-0.8, 0.8, 12)]
 
     def draw():
-        jz.splats(means, covs, ["#3B5BDB", "#2FBF8F", "#7048E8"] * 4, outline=True)
-        jz.splats(means + 200, covs, "#3B5BDB", style="soft", opacity=rng.uniform(0.3, 1, 12))
-        S = jz.Scene3D(160, 140, -50, 25, ((0, 1), (0, 1), (0, 1)), ox=400)
+        sx.splats(means, covs, ["#3B5BDB", "#2FBF8F", "#7048E8"] * 4, outline=True)
+        sx.splats(means + 200, covs, "#3B5BDB", style="soft", opacity=rng.uniform(0.3, 1, 12))
+        S = sx.Scene3D(160, 140, -50, 25, ((0, 1), (0, 1), (0, 1)), ox=400)
         t = np.linspace(0, 1, 20)
         S.splats(np.c_[t, t, t], 0.03, "#7048E8", style="soft")
         S.splats(np.c_[t, 1 - t, t], 0.03, "#2FBF8F", levels=4)
         kinds = [it.kind for it in _check.items()]
         assert kinds.count("shape") == 12 + 20 and kinds.count("image") == 2
 
-    jz.single("splats", 560, 420, draw)
+    sx.single("splats", 560, 420, draw)
     pdf = os.path.join(engine, "splats.pdf")
     assert os.path.getsize(pdf) > 2000 and open(pdf, "rb").read(5) == b"%PDF-"
 

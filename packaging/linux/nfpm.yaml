@@ -15,7 +15,7 @@ priority: optional
 maintainer: ${SPLINX_MAINTAINER}
 vendor: Learning Machines LLC
 homepage: https://github.com/hertjo/splinx
-license: MIT OR Apache-2.0
+license: MIT
 description: |-
   Open-source, native vector illustration app.
   Pen, shape and brush tools, artboards, type, gradients, symbols and live

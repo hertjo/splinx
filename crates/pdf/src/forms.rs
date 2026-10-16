@@ -66,9 +66,9 @@ pub(crate) fn form(s: &mut Surface, mark: Mark, draw: impl FnOnce(&mut Surface))
 // ---------- finishing the written file ----------
 
 /// The resource name of the overprinting graphics state.
-const OVERPRINT_GS: &str = "JZop";
+const OVERPRINT_GS: &str = "SXop";
 /// The prefix of the resource names of the layers' optional content groups (then the index).
-const LAYER_OC: &str = "JZoc";
+const LAYER_OC: &str = "SXoc";
 /// The most bytes of a form's content read to find its mark.
 const HEAD: u64 = 64;
 
@@ -150,7 +150,7 @@ fn resources<'o>(objects: &'o HashMap<u32, Object<'_>>, o: &'o Object<'_>) -> Op
     }
 }
 
-/// Add `entries` (`/JZoc0 12 0 R`) to the `category` (`Properties`, `ExtGState`) of resource
+/// Add `entries` (`/SXoc0 12 0 R`) to the `category` (`Properties`, `ExtGState`) of resource
 /// dictionary `res`.
 fn add_resources(patch: &mut Patch, res: &Obj<'_>, category: &str, entries: &str) -> Result<(), PdfError> {
     match (res.get(category.as_bytes()), res) {

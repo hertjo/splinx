@@ -93,7 +93,7 @@ pub fn apply_runtime(app: &mut SplinxApp, ctx: &egui::Context) {
     // Cheap per-frame check: the palette is re-applied only when the resolved value changes.
     let dark = app.ui.brightness.is_dark(ctx.system_theme());
     let want = Applied { dark, white_canvas: p.canvas_color == "white", threads: p.render_threads };
-    let id = egui::Id::new("jz-applied-prefs");
+    let id = egui::Id::new("sx-applied-prefs");
     let prev: Option<Applied> = ctx.data(|d| d.get_temp::<Option<Applied>>(id)).flatten();
     if prev != Some(want) {
         theme::apply(ctx, want.dark);

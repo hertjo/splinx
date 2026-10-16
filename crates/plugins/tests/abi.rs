@@ -17,7 +17,7 @@ fn build(src: &str) -> Vec<u8> {
     wat::parse_str(src).unwrap_or_else(|e| panic!("bad test WAT: {e}\n{src}"))
 }
 
-/// A filter whose `jz_run` body is `run`, with `extra` module fields.
+/// A filter whose `sx_run` body is `run`, with `extra` module fields.
 fn module(manifest: &str, run: &str, extra: &str) -> Vec<u8> {
     build(&tpl::module(manifest, run, extra, 1))
 }
@@ -131,18 +131,18 @@ fn malformed_and_oversized_modules_are_refused() {
     let huge = build(r#"(module (memory (export "memory") 60000))"#);
     assert!(Plugin::load(&huge, Limits::default()).is_err());
     let no_run = build(
-        r#"(module (memory (export "memory") 1) (func (export "jz_abi_version") (result i32) (i32.const 1))
-           (func (export "jz_manifest") (result i64) (i64.const 0)))"#,
+        r#"(module (memory (export "memory") 1) (func (export "sx_abi_version") (result i32) (i32.const 1))
+           (func (export "sx_manifest") (result i64) (i64.const 0)))"#,
     );
     assert!(Plugin::load(&no_run, Limits::default()).is_err());
-    let src = r#"(module (memory (export "memory") 1) (func (export "jz_abi_version") (result i32) (i32.const 1))
-           (func (export "jz_manifest") (result i64) (i64.const 0x00000064ffffff00))
-           (func (export "jz_alloc") (param i32) (result i32) (i32.const 16))
-           (func (export "jz_run") (param i32 i32 i32 i32) (result i64) (i64.const 0)))"#;
+    let src = r#"(module (memory (export "memory") 1) (func (export "sx_abi_version") (result i32) (i32.const 1))
+           (func (export "sx_manifest") (result i64) (i64.const 0x00000064ffffff00))
+           (func (export "sx_alloc") (param i32) (result i32) (i32.const 16))
+           (func (export "sx_run") (param i32 i32 i32 i32) (result i64) (i64.const 0)))"#;
     assert!(matches!(Plugin::load(&build(src), Limits::default()), Err(Error::Abi(_))));
     let bogus_alloc = build(&tpl::module(MANIFEST, "(i64.const 0)", "", 1).replace(
-        "(func (export \"jz_alloc\") (param $n i32) (result i32) (local $old i32)",
-        "(func (export \"jz_alloc\") (param $n i32) (result i32) (local $old i32) (return (i32.const -16))",
+        "(func (export \"sx_alloc\") (param $n i32) (result i32) (local $old i32)",
+        "(func (export \"sx_alloc\") (param $n i32) (result i32) (local $old i32) (return (i32.const -16))",
     ));
     let (e, _) = run_err(&bogus_alloc, Limits::default());
     assert!(matches!(e, Error::Abi(_)), "{e}");
@@ -170,9 +170,9 @@ fn memory_cap_limits_input_and_growth() {
     let p = Plugin::load(&echo, Limits { max_memory_bytes: 1 << 20, ..Limits::default() }).unwrap();
     assert!(p.run(&vec![b' '; 300 << 10], b"{}").is_ok(), "fits in half the memory");
     assert!(matches!(p.run(&vec![b' '; 600 << 10], b"{}"), Err(Error::Limit(_))), "doesn't");
-    // Growing past the cap fails inside the module (memory.grow returns -1): jz_alloc gives 0.
+    // Growing past the cap fails inside the module (memory.grow returns -1): sx_alloc gives 0.
     let p = Plugin::load(&echo, Limits { max_memory_bytes: 64 << 10, ..Limits::default() }).unwrap();
-    assert!(matches!(p.run(b"{}", b"{}"), Err(Error::Failed(m)) if m.contains("jz_alloc")));
+    assert!(matches!(p.run(b"{}", b"{}"), Err(Error::Failed(m)) if m.contains("sx_alloc")));
 }
 
 #[test]

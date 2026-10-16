@@ -8,19 +8,19 @@ use crate::SplinxApp;
 use crate::widgets::{self, menu_item};
 
 pub const SHAPE_MODES: [(&str, &str, &str); 4] = [
-    ("jz-pf-unite", "Unite", "unite"),
-    ("jz-pf-minus-front", "Minus Front", "minusFront"),
-    ("jz-pf-intersect", "Intersect", "intersect"),
-    ("jz-pf-exclude", "Exclude", "exclude"),
+    ("sx-pf-unite", "Unite", "unite"),
+    ("sx-pf-minus-front", "Minus Front", "minusFront"),
+    ("sx-pf-intersect", "Intersect", "intersect"),
+    ("sx-pf-exclude", "Exclude", "exclude"),
 ];
 
 pub const PATHFINDERS: [(&str, &str, &str); 6] = [
-    ("jz-pf-divide", "Divide", "divide"),
-    ("jz-pf-trim", "Trim", "trim"),
-    ("jz-pf-merge", "Merge", "merge"),
-    ("jz-pf-crop", "Crop", "crop"),
-    ("jz-pf-outline", "Outline", "outline"),
-    ("jz-pf-minus-back", "Minus Back", "minusBack"),
+    ("sx-pf-divide", "Divide", "divide"),
+    ("sx-pf-trim", "Trim", "trim"),
+    ("sx-pf-merge", "Merge", "merge"),
+    ("sx-pf-crop", "Crop", "crop"),
+    ("sx-pf-outline", "Outline", "outline"),
+    ("sx-pf-minus-back", "Minus Back", "minusBack"),
 ];
 
 fn run(app: &mut SplinxApp, ui: &Ui, op: &str, label: &str) {

@@ -32,13 +32,13 @@ pub const STARTER: &str = r##""""A damped oscillation, drawn into this window.
 Change something and press Run (Cmd+Enter): the figure updates in place.
 """
 import numpy as np
-from splinx import draw as jz
+from splinx import draw as sx
 
 
 def draw():
     t = np.linspace(0, 4 * np.pi, 400)
     envelope = np.exp(-t / 8)
-    P = jz.Plot(42, 28, 250, 128, (0, 4 * np.pi), (-1.2, 1.2))
+    P = sx.Plot(42, 28, 250, 128, (0, 4 * np.pi), (-1.2, 1.2))
     ticks = ["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$", r"$4\pi$"]
     P.frame(xt=list(zip(np.arange(5) * np.pi, ticks)), yt="auto", xl="$t$", yl="$u$")
     P.area(t, -envelope, envelope, "#B9C3F7", 35)
@@ -47,11 +47,11 @@ def draw():
     P.text(r"$u = e^{-t/8}\cos 2t$", 2.3 * np.pi, 0.95, 7.5, "#3B5BDB")
 
 
-jz.single("oscillation", 320, 190, draw)
+sx.single("oscillation", 320, 190, draw)
 "##;
 
 /// What New starts from.
-pub const BLANK: &str = "import numpy as np\nfrom splinx import draw as jz\n\n\ndef draw():\n    pass\n\n\njz.single(\"figure\", 320, 200, draw)\n";
+pub const BLANK: &str = "import numpy as np\nfrom splinx import draw as sx\n\n\ndef draw():\n    pass\n\n\nsx.single(\"figure\", 320, 200, draw)\n";
 
 /// Seconds Live waits after the last keystroke before it runs the script.
 pub const LIVE_DELAY_MS: f64 = 800.0;
@@ -934,7 +934,7 @@ fn toolbar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect) {
     let name_right = x - 8.0;
     let name_rect = Rect::from_min_max(egui::pos2(bar.left() + 12.0, bar.top()), egui::pos2(name_right.max(bar.left() + 12.0), bar.bottom()));
     let painter = ui.painter().with_clip_rect(name_rect);
-    icons::paint(ui, "jz-fx", Rect::from_center_size(egui::pos2(name_rect.left() + 7.0, mid), vec2(14.0, 14.0)), t.text_dim);
+    icons::paint(ui, "sx-fx", Rect::from_center_size(egui::pos2(name_rect.left() + 7.0, mid), vec2(14.0, 14.0)), t.text_dim);
     let galley = painter.layout_no_wrap(app.ui.script.name(), theme::semibold(12.5), t.text_strong);
     let gx = name_rect.left() + 20.0;
     let gw = galley.size().x;
@@ -1401,7 +1401,7 @@ mod tests {
                 j.lock().unwrap().push(job.clone());
                 let (tx, rx) = channel();
                 *s.lock().unwrap() = Some(tx);
-                Ok(ScriptRun { path: job.path.clone().unwrap_or_else(|| "/tmp/jz-run/untitled.py".into()), events: rx, stop: Box::new(|| {}) })
+                Ok(ScriptRun { path: job.path.clone().unwrap_or_else(|| "/tmp/sx-run/untitled.py".into()), events: rx, stop: Box::new(|| {}) })
             })),
             start_control: Some(Box::new(|| {
                 let (_tx, rx) = channel();
@@ -1430,7 +1430,7 @@ mod tests {
         let tx = sender.lock().unwrap().clone().unwrap();
         tx.send(ScriptEvent::Stdout("wrote oscillation (0.4s)".into())).unwrap();
         tx.send(ScriptEvent::Stderr("Traceback (most recent call last):".into())).unwrap();
-        tx.send(ScriptEvent::Stderr("  File \"/tmp/jz-run/untitled.py\", line 7, in <module>".into())).unwrap();
+        tx.send(ScriptEvent::Stderr("  File \"/tmp/sx-run/untitled.py\", line 7, in <module>".into())).unwrap();
         tx.send(ScriptEvent::Stderr("NameError: name 'x' is not defined".into())).unwrap();
         tx.send(ScriptEvent::Exit(Some(1))).unwrap();
         let ctx = egui::Context::default();
@@ -1461,7 +1461,7 @@ mod tests {
 
     #[test]
     fn open_save_new_and_unsaved_changes() {
-        let dir = std::env::temp_dir().join(format!("jz-script-cmds-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sx-script-cmds-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("fig.py");
         std::fs::write(&file, "print('hi')\r\n").unwrap();
@@ -1576,7 +1576,7 @@ mod tests {
             out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
         }
         let texts = painted_texts(&out);
-        assert!(texts.iter().any(|t| t.contains("def draw():") && t.contains("jz.single(")), "the code is shown");
+        assert!(texts.iter().any(|t| t.contains("def draw():") && t.contains("sx.single(")), "the code is shown");
         let lines = STARTER.split('\n').count();
         for n in 1..=lines.min(20) {
             assert!(texts.iter().any(|t| *t == n.to_string()), "line number {n} in {texts:?}");

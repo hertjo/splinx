@@ -97,7 +97,7 @@ fn midpoints_come_back() {
     });
     let svg = export(&d, &ExportOptions::default());
     assert_eq!(svg.matches("<stop ").count(), 3, "the midpoint as a stop for other viewers: {svg}");
-    assert!(svg.contains("offset=\"0.25\"") && svg.contains("data-jz-midpoint=\"0.25\""), "{svg}");
+    assert!(svg.contains("offset=\"0.25\"") && svg.contains("data-sx-midpoint=\"0.25\""), "{svg}");
     let back = import(&svg).unwrap();
     let n = &back.layers[0].children().unwrap()[0];
     let Paint::Gradient(g) = n.appearance.fill_paint() else { panic!("{svg}") };

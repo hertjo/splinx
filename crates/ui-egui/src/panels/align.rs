@@ -35,21 +35,21 @@ pub fn align_params(base: Value, to: AlignTo, n_selected: usize) -> Value {
 }
 
 pub const ALIGN: [(&str, &str, &str, &str); 6] = [
-    ("jz-al-left", "Horizontal Align Left", "horizontal", "left"),
-    ("jz-al-hcenter", "Horizontal Align Center", "horizontal", "center"),
-    ("jz-al-right", "Horizontal Align Right", "horizontal", "right"),
-    ("jz-al-top", "Vertical Align Top", "vertical", "top"),
-    ("jz-al-vcenter", "Vertical Align Center", "vertical", "center"),
-    ("jz-al-bottom", "Vertical Align Bottom", "vertical", "bottom"),
+    ("sx-al-left", "Horizontal Align Left", "horizontal", "left"),
+    ("sx-al-hcenter", "Horizontal Align Center", "horizontal", "center"),
+    ("sx-al-right", "Horizontal Align Right", "horizontal", "right"),
+    ("sx-al-top", "Vertical Align Top", "vertical", "top"),
+    ("sx-al-vcenter", "Vertical Align Center", "vertical", "center"),
+    ("sx-al-bottom", "Vertical Align Bottom", "vertical", "bottom"),
 ];
 
 pub const DISTRIBUTE: [(&str, &str, &str, &str); 6] = [
-    ("jz-dist-top", "Vertical Distribute Top", "vertical", "top"),
-    ("jz-dist-vcenter", "Vertical Distribute Center", "vertical", "center"),
-    ("jz-dist-bottom", "Vertical Distribute Bottom", "vertical", "bottom"),
-    ("jz-dist-left", "Horizontal Distribute Left", "horizontal", "left"),
-    ("jz-dist-hcenter", "Horizontal Distribute Center", "horizontal", "center"),
-    ("jz-dist-right", "Horizontal Distribute Right", "horizontal", "right"),
+    ("sx-dist-top", "Vertical Distribute Top", "vertical", "top"),
+    ("sx-dist-vcenter", "Vertical Distribute Center", "vertical", "center"),
+    ("sx-dist-bottom", "Vertical Distribute Bottom", "vertical", "bottom"),
+    ("sx-dist-left", "Horizontal Distribute Left", "horizontal", "left"),
+    ("sx-dist-hcenter", "Horizontal Distribute Center", "horizontal", "center"),
+    ("sx-dist-right", "Horizontal Distribute Right", "horizontal", "right"),
 ];
 
 pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
@@ -92,10 +92,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             ui.horizontal(|ui| {
                 let on = n >= 2;
                 let sp = if key { Some(spacing) } else { None };
-                if widgets::icon_button_enabled(ui, "jz-dist-vspace", tl!("Vertical Distribute Space"), false, on, 28.0).clicked() {
+                if widgets::icon_button_enabled(ui, "sx-dist-vspace", tl!("Vertical Distribute Space"), false, on, 28.0).clicked() {
                     app.run("object.distributeSpacing", json!({"axis": "vertical", "spacing": sp})).ok();
                 }
-                if widgets::icon_button_enabled(ui, "jz-dist-hspace", tl!("Horizontal Distribute Space"), false, on, 28.0).clicked() {
+                if widgets::icon_button_enabled(ui, "sx-dist-hspace", tl!("Horizontal Distribute Space"), false, on, 28.0).clicked() {
                     app.run("object.distributeSpacing", json!({"axis": "horizontal", "spacing": sp})).ok();
                 }
                 ui.add_enabled_ui(key, |ui| {
@@ -110,9 +110,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             widgets::subheader(ui, tl!("Align To:"));
             ui.horizontal(|ui| {
                 for (v, icon, tip) in [
-                    (AlignTo::Selection, "jz-alignto-selection", tl!("Align to Selection")),
-                    (AlignTo::Key, "jz-alignto-key", tl!("Align to Key Object")),
-                    (AlignTo::Artboard, "jz-alignto-artboard", tl!("Align to Artboard")),
+                    (AlignTo::Selection, "sx-alignto-selection", tl!("Align to Selection")),
+                    (AlignTo::Key, "sx-alignto-key", tl!("Align to Key Object")),
+                    (AlignTo::Artboard, "sx-alignto-artboard", tl!("Align to Artboard")),
                 ] {
                     if widgets::icon_button(ui, icon, tl!(tip), to == v, 28.0).clicked() {
                         set_pstate(ui.ctx(), "align-to", v);
