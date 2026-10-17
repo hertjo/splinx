@@ -82,6 +82,133 @@ pub fn quantize(img: &Raster, params: &TraceParams) -> Quantized {
     }
 }
 
+/// Coverage at which a pixel counts as ink (photographed strokes are soft: their cores rarely
+/// reach full coverage).
+const INK_COVERAGE: f64 = 0.25;
+/// Ink colours closer than this (`cluster::color_dist`) are one ink.
+const SAME_INK: f64 = 40.0;
+/// Hue strength (RGB distance from grey) above which a pixel only matches inks of its hue.
+const MIN_TINT: f64 = 18.0;
+
+/// Colour quantization of a drawing on a white background (see `background`). Every pixel is
+/// seen as ink laid over white with some coverage (anti-aliased stroke edges, faint marker). The
+/// palette is `k - 1` ink colours found among the strongly inked pixels (bins weighted by the
+/// square root of their count, so a less used marker colour keeps its own entry) plus white; each
+/// pixel takes the ink colour that explains it best if its coverage reaches `INK_COVERAGE`, else
+/// white.
+/// Stroke edges so keep their ink's hue instead of becoming a separate greyish colour.
+pub(crate) fn quantize_ink(img: &Raster, k: u32) -> Quantized {
+    let mut bins: Vec<Bin> = vec![Bin::default(); 1 << 15];
+    for p in img.rgba.as_chunks::<4>().0 {
+        if p[3] >= 128 {
+            let b = &mut bins[key(p[0], p[1], p[2])];
+            b.n += 1;
+            b.sum[0] += p[0] as u64;
+            b.sum[1] += p[1] as u64;
+            b.sum[2] += p[2] as u64;
+        }
+    }
+    let darkest = |c: [f64; 3]| c.iter().copied().fold(f64::INFINITY, f64::min);
+    let core: Vec<(usize, [f64; 3], f64)> =
+        bins.iter().enumerate().filter(|(_, b)| b.n > 0 && darkest(b.mean()) < 110.0).map(|(i, b)| (i, b.mean(), (b.n as f64).sqrt())).collect();
+    let mut centers = if core.is_empty() { Vec::new() } else { kmeans_rgb(&core, k.clamp(3, 256) as usize - 1) };
+    // Fewer inks than palette entries: k-means splits one ink into near-identical shades, and
+    // strokes would then alternate between them. Merge shades closer than `SAME_INK`.
+    let mut merged: Vec<[f64; 3]> = Vec::with_capacity(centers.len());
+    for c in centers.drain(..) {
+        if !merged.iter().any(|m| crate::cluster::color_dist(*m, c) < SAME_INK) {
+            merged.push(c);
+        }
+    }
+    let mut centers = merged;
+    let white = centers.len();
+    centers.push([255.0; 3]);
+    // Hue part of a colour difference from white (what is left after removing the grey part).
+    let chroma = |d: [f64; 3]| {
+        let m = (d[0] + d[1] + d[2]) / 3.0;
+        d.map(|v| v - m)
+    };
+    let norm = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    // Best ink and its coverage for colour `p`: p ≈ white·(1 − a) + ink·a. A clearly tinted pixel
+    // (a pale, blurred coloured stroke) only matches inks of about its hue: by coverage alone it
+    // would be explained as well by a grey ink.
+    let unmix = |p: [f64; 3]| -> usize {
+        let d = p.map(|v| 255.0 - v);
+        let dc = chroma(d);
+        let tinted = norm(dc) >= MIN_TINT;
+        let mut best = (f64::INFINITY, white);
+        for (ci, c) in centers.iter().enumerate().take(white) {
+            let e = c.map(|v| 255.0 - v);
+            if tinted {
+                let ec = chroma(e);
+                let n = norm(ec) * norm(dc);
+                if n <= 0.0 || dc.iter().zip(&ec).map(|(x, y)| x * y).sum::<f64>() / n < 0.8 {
+                    continue;
+                }
+            }
+            let ee: f64 = e.iter().map(|v| v * v).sum();
+            if ee < 1.0 {
+                continue;
+            }
+            let a = (d.iter().zip(&e).map(|(x, y)| x * y).sum::<f64>() / ee).clamp(0.0, 1.0);
+            let r: f64 = d.iter().zip(&e).map(|(x, y)| (x - a * y).powi(2)).sum();
+            if a >= INK_COVERAGE && r < best.0 {
+                best = (r, ci);
+            }
+        }
+        best.1
+    };
+    let mut lut = vec![0u16; 1 << 15];
+    for (i, b) in bins.iter().enumerate() {
+        if b.n > 0 {
+            lut[i] = unmix(b.mean()) as u16;
+        }
+    }
+    let labels: Vec<u16> = img.rgba.as_chunks::<4>().0.iter().map(|p| if p[3] < 128 { TRANSPARENT } else { lut[key(p[0], p[1], p[2])] }).collect();
+    let labels = majority_ink(labels, img.width as usize, img.height as usize, white as u16);
+    let palette = centers.iter().map(|c| c.map(|v| v.round().clamp(0.0, 255.0) as u8)).collect();
+    compact(labels, palette)
+}
+
+/// Give every ink pixel the most common ink colour of its 3×3 neighbourhood (ties keep its own),
+/// so a stroke whose pixels hesitate between two similar inks becomes one colour. Which pixels
+/// are ink doesn't change.
+fn majority_ink(labels: Vec<u16>, w: usize, h: usize, white: u16) -> Vec<u16> {
+    if labels.len() != w * h {
+        return labels;
+    }
+    let mut out = labels.clone();
+    let mut count: Vec<(u16, u8)> = Vec::with_capacity(9);
+    for y in 0..h {
+        for x in 0..w {
+            let me = labels[y * w + x];
+            if me == white || me == TRANSPARENT {
+                continue;
+            }
+            count.clear();
+            for yy in y.saturating_sub(1)..(y + 2).min(h) {
+                for xx in x.saturating_sub(1)..(x + 2).min(w) {
+                    let l = labels[yy * w + xx];
+                    if l == white || l == TRANSPARENT {
+                        continue;
+                    }
+                    match count.iter_mut().find(|c| c.0 == l) {
+                        Some(c) => c.1 += 1,
+                        None => count.push((l, 1)),
+                    }
+                }
+            }
+            let own = count.iter().find(|c| c.0 == me).map_or(0, |c| c.1);
+            if let Some(&(l, n)) = count.iter().max_by_key(|c| c.1)
+                && n > own
+            {
+                out[y * w + x] = l;
+            }
+        }
+    }
+    out
+}
+
 /// Drop unused palette entries and merge duplicates.
 fn compact(mut labels: Vec<u16>, palette: Vec<[u8; 3]>) -> Quantized {
     let mut used = vec![false; palette.len()];
@@ -176,7 +303,7 @@ fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
     2.0 * dr * dr + 4.0 * dg * dg + 3.0 * db * db
 }
 
-fn nearest_rgb(centers: &[[f64; 3]], c: [f64; 3]) -> usize {
+pub(crate) fn nearest_rgb(centers: &[[f64; 3]], c: [f64; 3]) -> usize {
     let mut best = (f64::INFINITY, 0);
     for (i, &m) in centers.iter().enumerate() {
         let d = dist2(m, c);
@@ -188,7 +315,7 @@ fn nearest_rgb(centers: &[[f64; 3]], c: [f64; 3]) -> usize {
 }
 
 /// Median cut for the initial palette, then weighted k-means refinement over histogram bins.
-fn kmeans_rgb(used: &[(usize, [f64; 3], f64)], k: usize) -> Vec<[f64; 3]> {
+pub(crate) fn kmeans_rgb(used: &[(usize, [f64; 3], f64)], k: usize) -> Vec<[f64; 3]> {
     if used.is_empty() {
         return vec![[255.0; 3]];
     }

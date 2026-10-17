@@ -119,7 +119,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Make",
             ["Object", "Image Trace"],
             None,
-            "{id?: image or Image Trace group (default: selection), preset?: name (imageTrace.presets), params?: {mode: \"blackAndWhite\"|\"grayscale\"|\"color\", threshold: 0-255, colors: 2-256, paths: 0-100, corners: 0-100, noise: px, method: \"abutting\"|\"overlapping\", ignoreWhite, snapCurvesToLines}} → {id, paths, anchors, colors}",
+            "{id?: image or Image Trace group (default: selection), preset?: name (imageTrace.presets), params?: {mode: \"blackAndWhite\"|\"grayscale\"|\"color\", threshold: 0-255 (black and white), colors: 2-256 (palette size; in color mode also how finely shades split), paths: 0-100 (fidelity: higher = tighter curves, less smoothing), corners: 0-100 (higher = more corners), noise: px (regions smaller than this many pixels are merged into their most similar neighbour), method: \"abutting\"|\"overlapping\" (alias layering: \"cutout\"|\"stacked\": stacked shapes extend under the details drawn on top of them, so no gaps), palette: \"limited\"|\"fullTone\" (color mode: at most `colors` colours, or every region keeps its own), layerDifference: 0-255 (color mode: colour difference that makes a region a shape of its own; 0 = from colors), ignoreWhite, snapCurvesToLines, removeBackground (flatten a photographed or scanned whiteboard/paper background to white first)}} → {id, paths, anchors, colors}. Abutting shapes share their edges exactly (no gaps or overlaps). Presets for flat artwork: \"Logo\"; for drawings photographed on a board or paper: \"Whiteboard and Scan\"",
             has_selection_or_ids,
             |s, p| trace_make(s, p, false)
         ),
