@@ -303,6 +303,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/readme-banner.png` | Splinx contributors | PNG rendering of the same original banner, rasterized from its SVG with resvg on a transparent canvas | MIT | Raster preview of `readme-banner.svg` |
 | `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
 | `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
+| `docs/images/trace-whiteboard.png` | Johannes Herter | Owner's whiteboard photo next to its Image Trace result (Splinx, `Whiteboard and Scan` preset), composed with Pillow | MIT |  |
+| `docs/images/trace-landscape.png` | Johannes Herter | Owner's landscape illustration next to its Image Trace result (Splinx, `16 Colors` preset), composed with Pillow | MIT |  |
 | `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT |  |
 | `examples/dusk-poster.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
 | `examples/dusk-poster.svg` | Splinx contributors | SVG export of the above | MIT |  |
