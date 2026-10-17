@@ -274,6 +274,8 @@ pub struct Runtime {
     pub changes: crate::script_changes::Changes,
     /// The parameters the script declared, and when the controls run it next ([`crate::script_params`]).
     pub params: crate::script_params::Params,
+    /// The animation the last run recorded, for the timeline ([`crate::script_timeline`]).
+    pub timeline: crate::script_timeline::Timeline,
 }
 
 impl Runtime {
@@ -395,6 +397,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             // A new script starts from its own defaults.
             app.ui.script.params.remove(&crate::script_params::script_key(&app.ui.script));
             app.script.params.declared.clear();
+            app.script.timeline = Default::default();
             app.ui.script.dirty = false;
             app.script.output.clear();
             app.script.status = Status::Idle;
@@ -451,6 +454,12 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "script.status" => Ok(status_json(app)),
         "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
         "script.params" | "script.param.set" | "script.param.reset" => return crate::script_params::command(app, id, p),
+        "script.timeline.begin"
+        | "script.timeline.frame"
+        | "script.timeline.end"
+        | "script.timeline.seek"
+        | "script.timeline.play"
+        | "script.timeline.loop" => return crate::script_timeline::command(app, id, p),
         _ => return None,
     })
 }
@@ -496,6 +505,7 @@ fn open(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
     app.script.edited_at = None;
     app.script.goto = Some((1, false));
     app.script.params.declared.clear();
+    app.script.timeline = Default::default();
     show_panel(app);
     Ok(json!({"path": path, "lines": app.ui.script.text.split('\n').count()}))
 }
@@ -583,6 +593,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
             app.script.ran = Some(run.path.clone());
             app.script.status = Status::Running(crate::now_ms());
             crate::script_params::run_started(app, quiet);
+            crate::script_timeline::run_started(app);
             let path = run.path.clone();
             app.script.run = Some(run);
             Ok(json!({"running": true, "path": path, "port": port}))
@@ -657,6 +668,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "showChanges": app.ui.script.show_changes,
         "comparing": rt.changes.comparing(),
         "params": crate::script_params::status(app),
+        "timeline": crate::script_timeline::status(app),
         "missingModule": rt.missing.as_ref().map(|m| json!({
             "module": m.module,
             "package": m.package,
@@ -712,7 +724,9 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
                     app.script.run = None;
                     app.script.status = Status::Done { secs, code };
                     crate::script_params::run_ended(app, code, secs);
-                    if !app.script.params.quiet_run {
+                    // An animation's frames redraw the whole figure: no outlines of what changed.
+                    let animated = crate::script_timeline::run_ended(app, code);
+                    if !app.script.params.quiet_run && !animated {
                         crate::script_changes::run_ended(app);
                     }
                 }
@@ -733,6 +747,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         }
     }
     crate::script_params::poll(app, ctx);
+    crate::script_timeline::poll(app, ctx);
 }
 
 // ---------------------------------------------------------------- the panel
@@ -757,10 +772,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let output_h = if app.ui.script.output_open { app.ui.script.output_height.clamp(HEADER + 40.0, max_output.max(HEADER + 40.0)) } else { HEADER };
     let output_h = output_h.min(rest.height() - 40.0).max(HEADER.min(rest.height()));
     // The Parameters strip sits on the output; at most ~40 % of what the editor would get.
-    let params_h = crate::script_params::height(app, ((rest.height() - output_h) * 0.4).floor());
-    let editor = Rect::from_min_max(rest.min, egui::pos2(rest.right(), rest.bottom() - output_h - params_h));
+    // The Timeline strip (an animation script) under it.
+    let timeline_h = crate::script_timeline::height(app).min(((rest.height() - output_h) * 0.3).floor().max(0.0));
+    let params_h = crate::script_params::height(app, ((rest.height() - output_h - timeline_h) * 0.4).floor());
+    let editor = Rect::from_min_max(rest.min, egui::pos2(rest.right(), rest.bottom() - output_h - params_h - timeline_h));
     let params = Rect::from_min_max(egui::pos2(rest.left(), editor.bottom()), egui::pos2(rest.right(), editor.bottom() + params_h));
-    let output = Rect::from_min_max(egui::pos2(rest.left(), params.bottom()), rest.max);
+    let timeline = Rect::from_min_max(egui::pos2(rest.left(), params.bottom()), egui::pos2(rest.right(), params.bottom() + timeline_h));
+    let output = Rect::from_min_max(egui::pos2(rest.left(), timeline.bottom()), rest.max);
     let markers = app.script.markers();
     let goto = app.script.goto.take();
     let mut text = std::mem::take(&mut app.ui.script.text);
@@ -785,6 +803,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if params_h > 0.0 {
         crate::script_params::show(app, ui, params);
+    }
+    if timeline_h > 0.0 {
+        crate::script_timeline::show(app, ui, timeline);
     }
     output_console(app, ui, output);
     ui.painter().line_segment([bar.left_bottom() - vec2(0.0, 0.5), bar.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
@@ -1949,6 +1970,113 @@ mod tests {
         assert!(app.script.params.throttle.pending);
         let st = app.run("script.status", json!({})).unwrap();
         assert_eq!(st["params"][0]["value"], 3, "the default shows");
+    }
+
+    /// What an animation script does in live mode: three frames, a dot moving right.
+    fn record_animation(app: &mut SplinxApp) {
+        if app.session.active().is_some() {
+            // Live mode redraws the figure's document (emptied first).
+            app.run("select.all", json!({})).unwrap();
+            app.run("edit.clear", json!({})).unwrap();
+        } else {
+            app.run("file.new", json!({"name": "dot", "width": 200, "height": 100, "units": "Points"})).unwrap();
+        }
+        app.run("script.timeline.begin", json!({"name": "dot", "frames": 3, "fps": 3, "duration": 1, "loop": true})).unwrap();
+        for k in 1..=3u32 {
+            let x = 10.0 + 50.0 * f64::from(k - 1);
+            app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 10, "height": 10})).unwrap();
+            app.run("script.timeline.frame", json!({"frame": k, "clear": k < 3})).unwrap();
+        }
+    }
+
+    /// The left edge of each object the active document holds.
+    fn lefts(app: &SplinxApp) -> Vec<f64> {
+        use splinx_geom::Shape as _;
+        let st = app.session.active().unwrap();
+        crate::script_diff::objects(&st.doc.layers).iter().map(|i| crate::canvas::node_outline(&i.node).bounding_box().x0.round()).collect()
+    }
+
+    #[test]
+    fn the_timeline_scrubs_through_the_recorded_frames_without_a_rerun() {
+        let (mut app, jobs, sender) = app_with_runner();
+        assert!(app.run("script.timeline.seek", json!({"frame": 1})).is_err(), "nothing recorded");
+        app.run("script.run", json!({})).unwrap();
+        record_animation(&mut app);
+        assert_eq!(lefts(&app), [110.0], "the last frame drawn");
+        assert!(app.run("script.timeline.frame", json!({"frame": 4})).is_err());
+        app.run("script.timeline.end", json!({})).unwrap();
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        let ctx = egui::Context::default();
+        poll(&mut app, &ctx);
+        assert!(app.script.changes.result.is_none(), "no outlines for an animation");
+        let st = app.run("script.status", json!({})).unwrap();
+        assert_eq!(st["timeline"]["frames"], 3);
+        assert_eq!(st["timeline"]["recorded"], 3);
+        // Scrubbing: the frame's art, at once; no run, no unsaved changes.
+        let clean = !app.session.active().unwrap().is_dirty();
+        let r = app.run("script.timeline.seek", json!({"frame": 1})).unwrap();
+        assert_eq!((r["frame"].clone(), r["t"].clone()), (json!(1), json!(0.0)));
+        assert_eq!(lefts(&app), [10.0]);
+        assert_eq!(app.run("script.timeline.seek", json!({"t": 0.4})).unwrap()["frame"], 2);
+        assert_eq!(lefts(&app), [60.0]);
+        assert_eq!(jobs.lock().unwrap().len(), 1, "no re-run");
+        assert_eq!(!app.session.active().unwrap().is_dirty(), clean);
+        assert!(app.run("script.timeline.seek", json!({"frame": 9})).is_err());
+        // Playing steps at the frame rate and wraps.
+        assert_eq!(app.run("script.timeline.play", json!({})).unwrap()["playing"], true);
+        app.script.timeline.playing = Some((crate::now_ms() - 700.0, 1));
+        poll(&mut app, &ctx);
+        assert_eq!(lefts(&app), [10.0], "frame 2 + 2.1 frames: wrapped to frame 1");
+        assert_eq!(app.run("script.timeline.play", json!({})).unwrap()["playing"], false);
+        assert_eq!(app.run("script.timeline.loop", json!({})).unwrap()["loop"], false);
+        app.run("script.timeline.seek", json!({"frame": 2})).unwrap();
+        // A re-run records again and shows the frame shown before.
+        app.run("script.run", json!({})).unwrap();
+        record_animation(&mut app);
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(app.script.timeline.current, 1);
+        assert_eq!(lefts(&app), [60.0]);
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        poll(&mut app, &ctx);
+        // A clean run that draws no animation: no timeline.
+        app.run("script.run", json!({})).unwrap();
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        poll(&mut app, &ctx);
+        assert!(app.run("script.status", json!({})).unwrap()["timeline"].is_null());
+    }
+
+    #[test]
+    fn the_timeline_strip_shows_the_frame_counter() {
+        let (mut app, _, sender) = app_with_runner();
+        app.run("window.panel", json!({"panel": "script"})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        record_animation(&mut app);
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        poll(&mut app, &ctx);
+        app.run("script.timeline.seek", json!({"frame": 2})).unwrap();
+        let mut out = frame(&mut app, &ctx, 0.0, vec![]);
+        for k in 1..4 {
+            out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
+        }
+        let texts = painted_texts(&out);
+        for label in ["Timeline", "dot", "2 / 3", "0.33 s"] {
+            assert!(texts.iter().any(|t| t == label), "{label} in {texts:?}");
+        }
+    }
+
+    #[test]
+    fn bad_timeline_requests_say_why() {
+        let (mut app, _, _) = app_with_runner();
+        assert!(app.run("script.timeline.begin", json!({"frames": 3})).unwrap_err().contains("document"));
+        app.run("file.new", json!({"name": "a", "width": 10, "height": 10, "units": "Points"})).unwrap();
+        for bad in [json!({}), json!({"frames": 0}), json!({"frames": 5000}), json!({"frames": 3, "fps": -1}), json!({"frames": 3, "duration": 0})] {
+            assert!(app.run("script.timeline.begin", bad.clone()).is_err(), "{bad}");
+        }
+        assert!(app.run("script.timeline.frame", json!({"frame": 1})).is_err(), "not recording");
+        assert!(app.run("script.timeline.play", json!({})).is_err(), "nothing to play");
     }
 
     #[test]
