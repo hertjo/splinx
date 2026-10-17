@@ -1,0 +1,121 @@
+"""sx.Anim in the app's Script panel: every frame drawn into the app's document and kept for the timeline.
+
+A headless engine stands in for the app; the timeline's UI commands (script.timeline.*) are answered by a small
+stand-in that keeps what the document holds at each frame, as the panel does."""
+import math
+
+import pytest
+
+from splinx import Session
+from splinx import anim as A
+from splinx import draw as sx
+
+
+class TimelineApp:
+    """Wraps a headless Session's wire: script.timeline.* requests (alone or in a batch) are handled here."""
+
+    def __init__(self, s: Session, supported=True):
+        self.s, self.supported = s, supported
+        self.raw = s._send
+        self.begun = None
+        self.frames = {}
+        self.ended = 0
+        s._send = self.send
+
+    def objects(self):
+        r = self.raw("document.inspect", {})
+        return [(c.get("kind"), round(c["bounds"]["x"], 1)) for c in r["result"]["layers"][0]["children"]]
+
+    def timeline(self, params):
+        cmd, p = params["command"], params.get("params") or {}
+        if not cmd.startswith("script.timeline."):
+            return None
+        if not self.supported:
+            return {"ok": False, "error": f"unknown command `{cmd}`"}
+        if cmd == "script.timeline.begin":
+            self.begun = p
+        elif cmd == "script.timeline.frame":
+            self.frames[p["frame"]] = self.objects()
+            if p.get("clear"):
+                self.raw("engine.execute", {"command": "select.all", "params": {}})
+                self.raw("engine.execute", {"command": "edit.clear", "params": {}})
+        elif cmd == "script.timeline.end":
+            self.ended += 1
+        return {"ok": True, "result": {}}
+
+    def send(self, method, params):
+        if method == "engine.execute":
+            r = self.timeline(params)
+            if r is not None:
+                return r
+        if method == "batch":
+            results = []
+            for c in params["calls"]:
+                r = self.timeline(c["params"]) if c["method"] == "engine.execute" else None
+                if r is None:
+                    r = self.raw("batch", {"calls": [c]})["result"]["results"][0]
+                results.append(r)
+            return {"ok": True, "result": {"results": results, "completed": len(results)}}
+        return self.raw(method, params)
+
+
+@pytest.fixture
+def live(monkeypatch, tmp_path):
+    s = Session()
+    sx.use(s)
+    monkeypatch.setattr(sx, "OUT", str(tmp_path))
+    monkeypatch.setattr(sx, "QUIET", True)
+    monkeypatch.setenv("SPLINX_PORT", "1")
+    monkeypatch.setenv("SPLINX_LIVE", "1")
+    yield s
+    s.close()
+    sx._S = None
+
+
+def scene(t):
+    sx.circle(20 + 100 * t, 50, 5, fill="#0500b5", stroke=None)
+    sx.rect(10, 80, 20, 10, fill="#2fbf8f", stroke=None)
+
+
+def test_preview_keeps_every_frame_for_the_timeline(live):
+    app = TimelineApp(live)
+    a = sx.Anim("dot", 200, 100, scene, duration=1, fps=4)
+    assert a.preview() == 4
+    assert app.begun == {"name": "dot", "frames": 4, "fps": 4.0, "duration": 1, "loop": True}
+    assert sorted(app.frames) == [1, 2, 3, 4] and app.ended == 1
+    xs = [next(x for kind, x in app.frames[k] if kind == "Ellipse") for k in range(1, 5)]
+    assert xs == [pytest.approx(15 + 100 * a.t(k, 4), abs=0.2) for k in range(1, 5)], "each frame drawn at its t"
+    assert all(len(f) == 2 for f in app.frames.values()), "the document emptied between frames"
+    docs = live.ex("document.list")
+    assert [d["name"] for d in docs].count("dot") == 1, "drawn into the document named after the animation"
+
+
+def test_the_exports_preview_first_in_live_mode(live):
+    app = TimelineApp(live)
+    a = sx.Anim("w", 200, 100, scene, duration=1, fps=3, loop=False)
+    a.web()
+    assert app.begun["frames"] == 3 and app.begun["loop"] is False
+    a.web()
+    assert app.ended == 1, "once per animation"
+
+
+def test_previews_are_capped(live):
+    TimelineApp(live)
+    a = sx.Anim("long", 10, 10, scene, duration=100, fps=30)
+    with pytest.raises(ValueError):
+        a.preview(n=A.MAX_PREVIEW_FRAMES + 1)
+
+
+def test_an_app_without_the_timeline_still_runs_the_script(live):
+    app = TimelineApp(live, supported=False)
+    assert sx.Anim("old", 200, 100, scene, duration=1, fps=4).preview() is None
+    assert app.frames == {}
+
+
+def test_outside_the_panel_preview_does_nothing(monkeypatch):
+    monkeypatch.delenv("SPLINX_LIVE", raising=False)
+    calls = []
+    monkeypatch.setattr(sx, "_S", type("S", (), {"__getattr__": lambda self, k: calls.append(k)})())
+    assert sx.Anim("x", 10, 10, lambda t: math.sin(t)).preview() is None
+    assert calls == []
+    monkeypatch.setattr(sx, "_S", None)

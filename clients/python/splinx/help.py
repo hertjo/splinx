@@ -42,11 +42,11 @@ CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")];
   sx.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
   B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
 
-ANIMATION  (one scene(t), t in [0, 1), exported three ways)
+ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
-  web: canvas player (name.html + name.json); interpolates between key frames, static shapes stored once;
-       name.html?t=0.25 shows one moment. web() can't record images.
+  a.preview(n=None): live mode only, every frame kept for the panel's timeline (the exports call it first)
+  web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
 
 3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")

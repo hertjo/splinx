@@ -241,7 +241,12 @@ reports the parameters it declares (`sx.slider`, `sx.checkbox`, `sx.param`, `sx.
 number|int|bool|choice|color, value, default, min?, max?, step?, options?, label?}]}`; the panel shows a control for
 each, `script.param.set {name, value}` sets one (kept per script; the script runs again with the values in
 `SPLINX_PARAMS`, at most ~10 runs a second) and `script.param.reset {name?}` goes back to the defaults;
-`script.status` has `params`. New and Open ask before replacing unsaved
+`script.status` has `params`. An animation (`sx.Anim` in live mode) records its frames for the panel's timeline
+with `script.timeline.begin {name, frames, fps?, duration?, loop?}`, `script.timeline.frame {frame, clear?}` after
+drawing each frame into the active document, and `script.timeline.end`; `script.timeline.seek {frame? | t?}` shows
+a recorded frame (instant, no re-run), `script.timeline.play {on?}` and `script.timeline.loop {on?}` drive playback,
+and `script.status` has `timeline {name, frames, recorded, recording, frame, t, seconds, fps, duration, loop, cyclic,
+playing}` (null without one). New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection
