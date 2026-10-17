@@ -41,6 +41,12 @@ It runs on macOS, Windows and Linux.
 
 <p align="center"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
 
+### Image Trace
+
+<p align="center"><img src="docs/images/trace-whiteboard.png" alt="A photo of a whiteboard full of marker maths next to its Image Trace result: a white board with clean vector strokes in the ink colours; below, a zoomed formula in pixels and as vector paths" width="100%"></p>
+
+<p align="center"><img src="docs/images/trace-landscape.png" alt="A flat-colour landscape next to its Image Trace result with smooth layered silhouettes; below, a pine tip zoomed in pixels and as vector paths" width="100%"></p>
+
 ## From our talks
 
 Animations from lecture and seminar slides, each drawn frame by frame with Splinx from a short Python script.
