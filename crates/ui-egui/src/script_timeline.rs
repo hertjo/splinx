@@ -1,0 +1,476 @@
+//! Script timeline: scrubbing through an animation script's frames in the Script panel.
+//!
+//! In live mode an animation (`sx.Anim`, `clients/python/splinx/anim.py`) draws each of its
+//! frames into the app's document named after it and, after each one, asks the panel to keep it:
+//! `script.timeline.begin {name, frames, fps, duration, loop}` before the first frame, then
+//! `script.timeline.frame {frame, clear?}` after drawing frame `frame` (1-based), which keeps that
+//! document's layers (shared `Arc`s: no copy of the art) and, with `clear`, empties the document
+//! for the next frame, and `script.timeline.end` after the last.
+//!
+//! The panel then shows a Timeline strip above the output: play / pause, loop, a scrubber over
+//! the frames and the frame counter. Showing a frame puts its kept layers back into the document
+//! (no undo step; a document without unsaved changes stays so), so scrubbing is instant: no re-run.
+//! Playing steps through the frames at the animation's frame rate, wrapping when it loops. A
+//! re-run (an edit, a parameter) records the frames again and shows the frame shown before; a
+//! clean run that records no animation removes the strip. `script.timeline.seek {frame? | t?}`,
+//! `script.timeline.play {on?}` and `script.timeline.loop {on?}` drive it from the control
+//! channel; `script.status` has `timeline`.
+
+use std::sync::Arc;
+
+use egui::{CornerRadius, Rect, Sense, Stroke, Ui, vec2};
+use serde_json::{Value, json};
+use splinx_doc::Node;
+
+use crate::SplinxApp;
+use crate::theme::{self, Tokens};
+
+/// Frames a timeline holds at most.
+pub const MAX_FRAMES: usize = 1000;
+/// The strip's height.
+pub const HEIGHT: f32 = 58.0;
+/// The longest name kept.
+const MAX_NAME: usize = 200;
+
+/// The animation the last run recorded.
+#[derive(Clone, Debug, Default)]
+pub struct Timeline {
+    /// The document the frames were drawn into (its uid); none: no animation.
+    pub doc: Option<u64>,
+    pub name: String,
+    pub fps: f64,
+    pub duration: f64,
+    /// The animation loops (`sx.Anim(loop=True)`): its frames' times run over [0, 1), not [0, 1].
+    pub cyclic: bool,
+    /// Playback wraps around at the end (the Loop button; starts as `cyclic`).
+    pub looping: bool,
+    /// Each frame's layers (none: not recorded yet).
+    pub frames: Vec<Option<Vec<Arc<Node>>>>,
+    /// The frame shown (0-based).
+    pub current: usize,
+    /// Playing: since when (ms) and from which frame.
+    pub playing: Option<(f64, usize)>,
+    /// A run is drawing the frames now.
+    pub recording: bool,
+    /// The run under way recorded an animation.
+    reported: bool,
+}
+
+impl Timeline {
+    /// Frames declared.
+    pub fn len(&self) -> usize {
+        self.frames.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+
+    /// Frames recorded.
+    pub fn recorded(&self) -> usize {
+        self.frames.iter().filter(|f| f.is_some()).count()
+    }
+
+    /// The animation's time `t` (0..1) of frame `k` (0-based), as `sx.Anim.t` computes it.
+    pub fn t(&self, k: usize) -> f64 {
+        let n = self.len();
+        if self.cyclic || n < 2 { k as f64 / n.max(1) as f64 } else { k as f64 / (n - 1) as f64 }
+    }
+
+    /// The frame shown at time `t` (0..1).
+    pub fn frame_at(&self, t: f64) -> usize {
+        let n = self.len();
+        if n == 0 || !t.is_finite() {
+            return 0;
+        }
+        let k = if self.cyclic { t * n as f64 } else { t * (n.saturating_sub(1)) as f64 };
+        (k.round().max(0.0) as usize).min(n - 1)
+    }
+
+    /// Show the timeline (frames recorded, not recording).
+    pub fn ready(&self) -> bool {
+        self.doc.is_some() && !self.recording && self.recorded() > 0
+    }
+
+    /// The frame `playing` shows at `now` (ms), and whether playback ended (no loop).
+    pub fn play_frame(&self, now: f64) -> Option<(usize, bool)> {
+        let (since, from) = self.playing?;
+        let n = self.len();
+        if n == 0 || !(self.fps.is_finite() && self.fps > 0.0) {
+            return None;
+        }
+        let steps = (((now - since).max(0.0) / 1000.0) * self.fps).floor();
+        let steps = if steps.is_finite() { steps.min(1.0e9) as usize } else { 0 };
+        let k = from + steps;
+        if self.looping {
+            Some((k % n, false))
+        } else if k >= n - 1 {
+            Some((n - 1, true))
+        } else {
+            Some((k, false))
+        }
+    }
+}
+
+/// A run starts.
+pub fn run_started(app: &mut SplinxApp) {
+    app.script.timeline.reported = false;
+}
+
+/// The run ended: recording stops; a clean run that recorded nothing has no timeline. Returns
+/// whether this run recorded an animation.
+pub fn run_ended(app: &mut SplinxApp, code: Option<i32>) -> bool {
+    let tl = &mut app.script.timeline;
+    let reported = tl.reported;
+    if tl.recording {
+        finish(app);
+    }
+    let tl = &mut app.script.timeline;
+    if code == Some(0) && !reported {
+        *tl = Timeline::default();
+    }
+    reported
+}
+
+/// Recording is over: show the frame the timeline showed before (or the last one drawn).
+fn finish(app: &mut SplinxApp) {
+    let tl = &mut app.script.timeline;
+    tl.recording = false;
+    let n = tl.len();
+    if n == 0 {
+        return;
+    }
+    tl.current = tl.current.min(n - 1);
+    let k = nearest(tl, tl.current);
+    if let Some(k) = k {
+        let _ = show_frame(app, k);
+    }
+}
+
+/// The recorded frame nearest before `k` (else after it).
+fn nearest(tl: &Timeline, k: usize) -> Option<usize> {
+    (0..=k.min(tl.len().saturating_sub(1)))
+        .rev()
+        .find(|&i| tl.frames.get(i).is_some_and(Option::is_some))
+        .or_else(|| (k..tl.len()).find(|&i| tl.frames.get(i).is_some_and(Option::is_some)))
+}
+
+/// Put frame `k`'s layers into the animation's document.
+pub fn show_frame(app: &mut SplinxApp, k: usize) -> Result<usize, String> {
+    let tl = &app.script.timeline;
+    let uid = tl.doc.ok_or("no animation: run a script that draws an sx.Anim")?;
+    let k = nearest(tl, k).ok_or("no frame recorded yet")?;
+    let layers = tl.frames.get(k).cloned().flatten().ok_or("no frame recorded yet")?;
+    let Some(st) = app.session.document_mut(uid) else {
+        app.script.timeline = Timeline::default();
+        return Err("the animation's document is closed".into());
+    };
+    let same = st.doc.layers.len() == layers.len() && st.doc.layers.iter().zip(&layers).all(|(a, b)| Arc::ptr_eq(a, b));
+    if !same {
+        let clean = !st.is_dirty();
+        Arc::make_mut(&mut st.doc).layers = layers;
+        // The selection names objects of the frame shown before.
+        st.selection = Default::default();
+        st.revision += 1;
+        if clean {
+            st.mark_saved();
+        }
+    }
+    app.script.timeline.current = k;
+    Ok(k)
+}
+
+fn num(p: &Value, key: &str) -> Option<f64> {
+    p.get(key).and_then(Value::as_f64).filter(|x| x.is_finite())
+}
+
+/// `script.timeline.*`; `None` for other ids.
+pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+    Some(match id {
+        "script.timeline.begin" => begin(app, p),
+        "script.timeline.frame" => frame(app, p),
+        "script.timeline.end" => {
+            if app.script.timeline.recording {
+                finish(app);
+            }
+            Ok(json!({"frames": app.script.timeline.recorded()}))
+        }
+        "script.timeline.seek" => seek(app, p),
+        "script.timeline.play" => {
+            let tl = &mut app.script.timeline;
+            if !tl.ready() {
+                return Some(Err("no animation to play: run a script that draws an sx.Anim".into()));
+            }
+            let on = p.get("on").and_then(Value::as_bool).unwrap_or(tl.playing.is_none());
+            tl.playing = None;
+            if on {
+                // At the end of a timeline that doesn't loop: from the start again.
+                let from = if !tl.looping && tl.current + 1 >= tl.len() { 0 } else { tl.current };
+                tl.playing = Some((crate::now_ms(), from));
+            }
+            Ok(json!({"playing": on}))
+        }
+        "script.timeline.loop" => {
+            let tl = &mut app.script.timeline;
+            let on = p.get("on").and_then(Value::as_bool).unwrap_or(!tl.looping);
+            if tl.looping != on {
+                tl.looping = on;
+                // Keep playing from the frame shown.
+                if tl.playing.is_some() {
+                    tl.playing = Some((crate::now_ms(), tl.current));
+                }
+            }
+            Ok(json!({"loop": on}))
+        }
+        _ => return None,
+    })
+}
+
+fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let n = p.get("frames").and_then(Value::as_u64).ok_or("frames must be a whole number")?;
+    let n = usize::try_from(n).ok().filter(|n| (1..=MAX_FRAMES).contains(n)).ok_or_else(|| format!("frames must be 1 to {MAX_FRAMES}"))?;
+    let fps = num(p, "fps").unwrap_or(30.0);
+    if !(fps > 0.0 && fps <= 240.0) {
+        return Err("fps must be above 0 and at most 240".into());
+    }
+    let duration = num(p, "duration").unwrap_or(n as f64 / fps);
+    if !(duration > 0.0 && duration <= 86_400.0) {
+        return Err("duration must be above 0 seconds and at most a day".into());
+    }
+    let uid = app.session.active().map(|s| s.uid).ok_or("no document to record the frames of")?;
+    let name: String = p.get("name").and_then(Value::as_str).unwrap_or("").chars().take(MAX_NAME).collect();
+    let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
+    let old = std::mem::take(&mut app.script.timeline);
+    // The same animation again: the frame shown (at the same moment), and playing on.
+    let again = old.doc == Some(uid) && old.name == name && !old.is_empty();
+    let mut tl = Timeline {
+        doc: Some(uid),
+        name,
+        fps,
+        duration,
+        cyclic: looping,
+        looping,
+        frames: vec![None; n],
+        recording: true,
+        reported: true,
+        ..Default::default()
+    };
+    if again {
+        tl.current = tl.frame_at(old.t(old.current));
+        tl.looping = old.looping;
+        if old.playing.is_some() {
+            tl.playing = Some((crate::now_ms(), tl.current));
+        }
+    }
+    app.script.timeline = tl;
+    Ok(json!({"frames": n}))
+}
+
+fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let k = p.get("frame").and_then(Value::as_u64).ok_or("frame must be a whole number from 1")?;
+    let tl = &app.script.timeline;
+    if !tl.recording {
+        return Err("no animation is being recorded (script.timeline.begin first)".into());
+    }
+    let k = usize::try_from(k).ok().filter(|k| (1..=tl.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))?;
+    let st = app.session.active().ok_or("no document")?;
+    if Some(st.uid) != tl.doc {
+        return Err("the frames go into the document the animation began in".into());
+    }
+    let layers = st.doc.layers.clone();
+    if let Some(slot) = app.script.timeline.frames.get_mut(k - 1) {
+        *slot = Some(layers);
+    }
+    if p.get("clear").and_then(Value::as_bool).unwrap_or(false) {
+        // Empty the document for the next frame (nothing to select on an empty frame: fine).
+        if app.run("select.all", json!({})).is_ok() {
+            let _ = app.run("edit.clear", json!({}));
+        }
+    }
+    Ok(json!({"frame": k, "recorded": app.script.timeline.recorded()}))
+}
+
+fn seek(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let tl = &app.script.timeline;
+    if !tl.ready() {
+        return Err("no animation to scrub: run a script that draws an sx.Anim".into());
+    }
+    let k = if let Some(f) = p.get("frame").and_then(Value::as_u64) {
+        usize::try_from(f).ok().filter(|f| (1..=tl.len()).contains(f)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))? - 1
+    } else if let Some(t) = num(p, "t") {
+        tl.frame_at(t.clamp(0.0, 1.0))
+    } else {
+        return Err("give frame (1-based) or t (0..1)".into());
+    };
+    app.script.timeline.playing = None;
+    let k = show_frame(app, k)?;
+    Ok(json!({"frame": k + 1, "t": app.script.timeline.t(k)}))
+}
+
+/// `script.status`'s `timeline` (null: none).
+pub fn status(app: &SplinxApp) -> Value {
+    let tl = &app.script.timeline;
+    if tl.doc.is_none() {
+        return Value::Null;
+    }
+    json!({
+        "name": tl.name,
+        "frames": tl.len(),
+        "recorded": tl.recorded(),
+        "recording": tl.recording,
+        "frame": tl.current + 1,
+        "t": tl.t(tl.current),
+        "seconds": tl.t(tl.current) * tl.duration,
+        "fps": tl.fps,
+        "duration": tl.duration,
+        "loop": tl.looping,
+        "cyclic": tl.cyclic,
+        "playing": tl.playing.is_some(),
+    })
+}
+
+/// Per frame: playback.
+pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
+    let tl = &app.script.timeline;
+    if tl.recording || !tl.ready() {
+        return;
+    }
+    let Some((k, ended)) = tl.play_frame(crate::now_ms()) else { return };
+    if k != tl.current && show_frame(app, k).is_err() {
+        return;
+    }
+    if ended {
+        app.script.timeline.playing = None;
+    } else {
+        let fps = app.script.timeline.fps.clamp(1.0, 240.0);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(1.0 / fps));
+    }
+}
+
+// ---------------------------------------------------------------- the strip
+
+/// The strip's height (none: no animation).
+pub fn height(app: &SplinxApp) -> f32 {
+    if app.script.timeline.doc.is_some() && !app.script.timeline.is_empty() { HEIGHT } else { 0.0 }
+}
+
+/// The Timeline strip in `rect`.
+pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
+    let t = Tokens::get(ui.ctx());
+    if rect.height() < 4.0 {
+        return;
+    }
+    ui.painter().rect_filled(rect, 0.0, t.panel);
+    ui.painter().line_segment([rect.left_top() + vec2(0.0, 0.5), rect.right_top() + vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
+    let ready = app.script.timeline.ready();
+    let tl = app.script.timeline.clone();
+    // Top row: the title, the frame counter and time.
+    let top = Rect::from_min_size(rect.min, vec2(rect.width(), 24.0));
+    let title = ui.painter().text(
+        egui::pos2(top.left() + 12.0, top.center().y),
+        egui::Align2::LEFT_CENTER,
+        tl!("Timeline"),
+        theme::semibold(12.0),
+        t.text_strong,
+    );
+    ui.painter().text(
+        egui::pos2(title.right() + 6.0, top.center().y),
+        egui::Align2::LEFT_CENTER,
+        &tl.name,
+        egui::FontId::proportional(11.5),
+        t.text_dim,
+    );
+    let counter =
+        if tl.recording { format!("{} {} / {}", tl!("Recording"), tl.recorded(), tl.len()) } else { format!("{} / {}", tl.current + 1, tl.len()) };
+    let time = format!("{:.2} s", tl.t(tl.current) * tl.duration);
+    let tg = ui.painter().text(egui::pos2(top.right() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, time, theme::mono(11.5), t.text_dim);
+    ui.painter().text(egui::pos2(tg.left() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, counter, theme::mono(11.5), t.text_strong);
+    // Bottom row: play / pause, loop, the scrubber.
+    let row = Rect::from_min_max(egui::pos2(rect.left(), top.bottom()), egui::pos2(rect.right(), rect.bottom() - 4.0));
+    let play = Rect::from_center_size(egui::pos2(row.left() + 22.0, row.center().y), vec2(24.0, 22.0));
+    let pr = ui.interact(play, ui.id().with("script-timeline-play"), if ready { Sense::click() } else { Sense::hover() });
+    button_bg(ui, play, pr.hovered() && ready, &t);
+    let fg = if ready { t.text_strong } else { t.text_disabled };
+    if tl.playing.is_some() {
+        for dx in [-3.0, 3.0] {
+            ui.painter().rect_filled(Rect::from_center_size(play.center() + vec2(dx, 0.0), vec2(3.0, 10.0)), 1.0, fg);
+        }
+    } else {
+        let c = play.center();
+        ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-3.5, -5.5), c + vec2(5.5, 0.0), c + vec2(-3.5, 5.5)], fg, Stroke::NONE));
+    }
+    let play_tip = if tl.playing.is_some() { tl!("Pause") } else { tl!("Play") };
+    if pr.on_hover_text(play_tip).clicked()
+        && let Err(e) = app.run("script.timeline.play", json!({}))
+    {
+        app.status(e);
+    }
+    let lp = Rect::from_center_size(egui::pos2(play.right() + 18.0, row.center().y), vec2(24.0, 22.0));
+    let lr = ui.interact(lp, ui.id().with("script-timeline-loop"), Sense::click());
+    button_bg(ui, lp, lr.hovered(), &t);
+    if tl.looping {
+        ui.painter().rect_stroke(lp, CornerRadius::same(5), Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+    }
+    crate::icons::paint(ui, "rotate-cw", Rect::from_center_size(lp.center(), vec2(13.0, 13.0)), if tl.looping { t.accent } else { t.text_dim });
+    if lr.on_hover_text(tl!("Loop")).clicked()
+        && let Err(e) = app.run("script.timeline.loop", json!({}))
+    {
+        app.status(e);
+    }
+    let area = Rect::from_min_max(egui::pos2(lp.right() + 10.0, row.top()), egui::pos2(row.right() - 12.0, row.bottom()));
+    if area.width() < 30.0 || tl.is_empty() {
+        return;
+    }
+    let mut k = tl.current;
+    let mut changed = false;
+    ui.scope_builder(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
+        ui.add_enabled_ui(ready, |ui| {
+            ui.spacing_mut().slider_width = area.width().max(30.0);
+            let s = egui::Slider::new(&mut k, 0..=tl.len() - 1).show_value(false).clamping(egui::SliderClamping::Always);
+            changed = ui.add(s).on_hover_text(tl!("Drag to scrub through the frames")).changed();
+        });
+    });
+    if changed && let Err(e) = app.run("script.timeline.seek", json!({"frame": k + 1})) {
+        app.status(e);
+    }
+}
+
+fn button_bg(ui: &Ui, rect: Rect, hovered: bool, t: &Tokens) {
+    ui.painter().rect_filled(rect, CornerRadius::same(5), if hovered { t.hover } else { t.button });
+    ui.painter().rect_stroke(rect, CornerRadius::same(5), Stroke::new(1.0, t.button_border), egui::StrokeKind::Inside);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tl(n: usize, looping: bool) -> Timeline {
+        Timeline { doc: Some(1), fps: 10.0, duration: n as f64 / 10.0, cyclic: looping, looping, frames: vec![Some(vec![]); n], ..Default::default() }
+    }
+
+    #[test]
+    fn frame_times_match_the_python_anim() {
+        let a = tl(4, true);
+        assert_eq!((a.t(0), a.t(3)), (0.0, 0.75), "a loop never reaches t = 1");
+        let b = tl(5, false);
+        assert_eq!((b.t(0), b.t(4)), (0.0, 1.0));
+        for k in 0..4 {
+            assert_eq!(a.frame_at(a.t(k)), k);
+        }
+        assert_eq!(b.frame_at(2.0), 4, "clamped");
+        assert_eq!(b.frame_at(f64::NAN), 0);
+    }
+
+    #[test]
+    fn playback_wraps_when_looping_and_stops_otherwise() {
+        let mut a = tl(4, true);
+        a.playing = Some((0.0, 2));
+        assert_eq!(a.play_frame(0.0), Some((2, false)));
+        assert_eq!(a.play_frame(150.0), Some((3, false)));
+        assert_eq!(a.play_frame(250.0), Some((0, false)), "wraps");
+        a.looping = false;
+        assert_eq!(a.play_frame(250.0), Some((3, true)), "holds the last frame");
+        a.playing = None;
+        assert_eq!(a.play_frame(250.0), None);
+    }
+}
