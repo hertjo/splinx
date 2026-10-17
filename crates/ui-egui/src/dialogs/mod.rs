@@ -22,6 +22,7 @@ pub mod edit_selection;
 mod effect;
 pub mod envelope;
 pub mod eps_options;
+pub mod equation_settings;
 pub mod expand;
 mod export_as;
 mod export_for_screens;
@@ -273,6 +274,7 @@ registry! {
     PerspectivePlane: [perspective_plane::KIND] => perspective_plane::SPEC,
     LayerOptions: [layer_options::KIND] => layer_options::SPEC,
     LayersPanelOptions: [layers_panel_options::KIND] => layers_panel_options::SPEC,
+    EquationSettings: [equation_settings::KIND] => equation_settings::SPEC,
 }
 
 /// The button labels the shared dialog frame can show (OK, discard and the fixed Cancel/Close),

@@ -11,6 +11,14 @@ pub fn open_tool_dialog(app: &mut SplinxApp, kind: &str, p: Value) {
     let x = p.get("x").and_then(Value::as_f64).unwrap_or(0.0);
     let y = p.get("y").and_then(Value::as_f64).unwrap_or(0.0);
     let d = match kind {
+        // Double-click (or Enter) on a live equation: its source in an editor beside it.
+        "editEquation" => {
+            let ctx = app.equations.ctx.clone().unwrap_or_default();
+            if let Err(e) = crate::equations::open_editor(app, &ctx, p.get("id").and_then(Value::as_u64), crate::equations::Place::Canvas) {
+                app.status(e);
+            }
+            return;
+        }
         "rectangle" | "ellipse" => Dialog::new(kind, json!({"x": x, "y": y, "width": "100 pt", "height": "100 pt"})),
         "roundedRectangle" => Dialog::new(kind, json!({"x": x, "y": y, "width": "100 pt", "height": "100 pt", "radius": "12 pt"})),
         "polygon" => Dialog::new(kind, json!({"x": x, "y": y, "radius": "50 pt", "sides": 6})),

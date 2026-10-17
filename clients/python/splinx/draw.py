@@ -33,6 +33,7 @@ from .help import help  # noqa: A004 - sx.help()
 from .palette import Palette
 from .client import SplinxError, Pending, Session, _origin, find_cli
 from .params import checkbox, color, param, slider
+from . import tex as _tex
 from .tex import render, xform
 
 __all__ = [
@@ -504,7 +505,8 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
 
     ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
     the label at y. ``maxw``: shrink the label to fit this width, down to ``min_size`` (default 60 % of ``size``).
-    ``bg``: a backing rectangle in that colour.
+    ``bg``: a backing rectangle in that colour. In :func:`live` mode the label is a live equation in the app: it
+    keeps its LaTeX source, and double-clicking it edits it there.
     """
     t = render(s, 10.0)
     if maxw and t["width"] * size / 10.0 > maxw:
@@ -516,8 +518,16 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     top = {"baseline": y - t["baseline"] * sc, "top": y, "middle": y - h / 2, "bottom": y - h}[valign]
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
-    d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
     _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
+    if live():
+        # In the app the label stays editable: a live equation keeping its source (double-click it to edit). The
+        # outlines typeset here go along, so the app doesn't typeset them again.
+        outlines = {"d": " ".join(dd for dd, _ in t["paths"]), "width": t["width"], "height": t["height"],
+                    "baseline": t["baseline"]}
+        session().queue("equation.create", latex=s, x=x, y=y, size=size, color=color, anchor=anchor, valign=valign,
+                        preamble=_tex.PREAMBLE, outlines=outlines)
+        return w
+    d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
     if d:
         session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None})
     return w

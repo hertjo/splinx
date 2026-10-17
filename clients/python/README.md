@@ -45,6 +45,11 @@ Python Interpreter picks another, `uv` runs scripts through uv) with:
   place instead of opening another document; a new size replaces the document. The PDF is written as usual, and
   never skipped as unchanged. `sx.frames` still closes its frame documents.
 
+In live mode `sx.tex` labels are live equations in the app (`equation.create`, with the outlines this package
+typeset and its preamble): they keep their LaTeX source, so double-clicking one in the app edits it there, and Type ›
+Equation Settings changes the font or macros of all of them at once. Outside live mode (headless runs, PDFs, frames)
+labels are plain glyph outlines as before.
+
 Errors and `sx.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
 them into links to those lines.
 
@@ -76,7 +81,7 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | documents | `doc(name, W, H)`, `single(name, W, H, draw)`, `frames(name, n, W, H, draw, workers=1)` |
 | look | `paint(fill, stroke, weight, dash, cap)` sets the default; `style(**kw)` is a `with` block; every primitive takes `fill=`, `stroke=`, `width=`, `dash=`, `cap=`, `opacity=` |
 | shapes | `poly(P, closed)`, `multi(paths)`, `circle(x, y, r)`, `rect(x, y, w, h)`, `dots(P, r, col)`, `arrow(a, b)`, `image(rgb, x, y, w, h)` |
-| text | `tex(latex, x, y, size, color, anchor, bg)` (glyph outlines through tectonic; `tex.set_preamble` for fonts and macros), `texw(latex, size)` |
+| text | `tex(latex, x, y, size, color, anchor, bg)` (glyph outlines through tectonic; `tex.set_preamble` for fonts and macros; live equations in the app in live mode), `texw(latex, size)` |
 | plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`; `legend`; `cmap` |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 

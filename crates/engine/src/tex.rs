@@ -1,0 +1,539 @@
+//! LaTeX typesetting for live equations ([`splinx_doc::equation`]).
+//!
+//! The pipeline is the figure package's (`clients/python/splinx/tex.py`): tectonic compiles a
+//! standalone document, pdftocairo turns its PDF into SVG, and the SVG's glyphs become one path in
+//! typeset space (points, y down, the box's top-left at the origin, at 10 pt). Results are cached
+//! on disk under the same names in the same folder (`$SPLINX_TEX_CACHE`, default
+//! `~/.cache/splinx/tex`), so a label a script typeset is ready in the app and back.
+//!
+//! [`Typesetter`] memoizes results in memory and is shared (`Arc`) with the threads that typeset
+//! in the background: the desktop app never runs LaTeX on its UI thread. Commands look results up
+//! with [`Typesetter::cached`] and only typeset themselves where blocking is fine (headless
+//! sessions, [`crate::Session::tex_blocking`]).
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use splinx_doc::equation::{EqBox, TYPESET_SIZE};
+use splinx_geom::{Affine, BezPath, Point};
+
+/// What to typeset: a preamble (`\documentclass` to `\begin{document}`) and a LaTeX source. Always
+/// at [`TYPESET_SIZE`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TexKey {
+    pub head: String,
+    pub latex: String,
+}
+
+impl TexKey {
+    pub fn new(head: impl Into<String>, latex: impl Into<String>) -> Self {
+        Self { head: head.into(), latex: latex.into() }
+    }
+
+    /// The complete LaTeX document.
+    pub fn source(&self) -> String {
+        let k = TYPESET_SIZE;
+        format!("{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n{}\n\\end{{document}}\n", self.head, k * 1.2, escape(&self.latex))
+    }
+
+    /// The name of its files in the cache: the figure package's (`sha1("head|10.0|latex")[:16]`).
+    pub fn cache_name(&self) -> String {
+        let s = format!("{}|{:.1}|{}", self.head, TYPESET_SIZE, escape(&self.latex));
+        sha1_hex(s.as_bytes())[..16].to_string()
+    }
+}
+
+/// An equation typeset: its glyph outlines in typeset space and the box TeX reported.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Typeset {
+    pub path: BezPath,
+    pub bx: EqBox,
+}
+
+/// Why typesetting failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TexFailure {
+    /// LaTeX rejected the source (the first error of its log). The same source fails again, so
+    /// this is remembered.
+    Latex(String),
+    /// The tools are missing or failed to run; trying again later may work.
+    Tool(String),
+}
+
+impl TexFailure {
+    pub fn message(&self) -> &str {
+        match self {
+            TexFailure::Latex(m) | TexFailure::Tool(m) => m,
+        }
+    }
+}
+
+/// Runs LaTeX (or reads a cache): the SVG pdftocairo makes of `key`'s page. Blocking.
+pub trait TexRunner: Send + Sync {
+    fn svg(&self, key: &TexKey) -> Result<String, TexFailure>;
+}
+
+/// Most results kept in memory; the oldest half goes when it fills up.
+const MEMO_MAX: usize = 4096;
+
+/// Typesets with a [`TexRunner`] and remembers the results (see the module docs).
+pub struct Typesetter {
+    runner: Option<Arc<dyn TexRunner>>,
+    memo: Mutex<Memo>,
+}
+
+#[derive(Default)]
+struct Memo {
+    map: HashMap<TexKey, Result<Arc<Typeset>, String>>,
+    order: Vec<TexKey>,
+}
+
+impl Default for Typesetter {
+    /// Tectonic on the desktop, nothing on the web.
+    fn default() -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::new(Some(Arc::new(TectonicRunner::default())))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Self::new(None)
+        }
+    }
+}
+
+impl Typesetter {
+    pub fn new(runner: Option<Arc<dyn TexRunner>>) -> Self {
+        Self { runner, memo: Mutex::new(Memo::default()) }
+    }
+
+    /// Can it typeset at all (false on the web)?
+    pub fn available(&self) -> bool {
+        self.runner.is_some()
+    }
+
+    fn memo(&self) -> std::sync::MutexGuard<'_, Memo> {
+        // A thread that panicked while holding the lock left a consistent map: keep using it.
+        self.memo.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The result for `key` if it's known (typeset before in this process). Never blocks on LaTeX.
+    pub fn cached(&self, key: &TexKey) -> Option<Result<Arc<Typeset>, String>> {
+        self.memo().map.get(key).cloned()
+    }
+
+    /// Remember a result typeset elsewhere (outlines a script sent along with its source).
+    pub fn remember(&self, key: TexKey, t: Arc<Typeset>) {
+        self.store(key, Ok(t));
+    }
+
+    fn store(&self, key: TexKey, r: Result<Arc<Typeset>, String>) {
+        let mut m = self.memo();
+        if m.map.len() >= MEMO_MAX {
+            let old: Vec<TexKey> = m.order.drain(..MEMO_MAX / 2).collect();
+            for k in old {
+                m.map.remove(&k);
+            }
+        }
+        if m.map.insert(key.clone(), r).is_none() {
+            m.order.push(key);
+        }
+    }
+
+    /// Typeset `key` (blocking: LaTeX may take seconds), or return what's remembered.
+    pub fn typeset(&self, key: &TexKey) -> Result<Arc<Typeset>, String> {
+        if let Some(r) = self.cached(key) {
+            return r;
+        }
+        let Some(runner) = &self.runner else { return Err("equations can't be typeset here (LaTeX runs in the desktop app)".into()) };
+        let r = runner.svg(key).and_then(|svg| parse_svg(&svg).map_err(TexFailure::Tool));
+        match r {
+            Ok(t) => {
+                let t = Arc::new(t);
+                self.store(key.clone(), Ok(t.clone()));
+                Ok(t)
+            }
+            Err(TexFailure::Latex(m)) => {
+                self.store(key.clone(), Err(m.clone()));
+                Err(m)
+            }
+            Err(TexFailure::Tool(m)) => Err(m),
+        }
+    }
+}
+
+/// Escape what silently breaks a one-line label: `%` (a comment: the rest is cut off) and `#` (a
+/// macro parameter), unless escaped already. As the figure package does.
+pub fn escape(tex: &str) -> String {
+    let mut out = String::with_capacity(tex.len() + 4);
+    let mut prev = None;
+    for ch in tex.chars() {
+        if (ch == '%' || ch == '#') && prev != Some('\\') {
+            out.push('\\');
+        }
+        out.push(ch);
+        prev = Some(ch);
+    }
+    out
+}
+
+/// The `! …` line of a TeX log with the `l.N …` context line after it, else the last line.
+pub fn first_error(log: &str) -> String {
+    let lines: Vec<&str> = log.lines().map(str::trim_end).collect();
+    for (i, l) in lines.iter().enumerate() {
+        if l.starts_with('!') || l.contains("error:") {
+            let mut msg = l.trim_start_matches(['!', ' ']).replace("error: ", "");
+            // "file.tex:3: " prefixes name a temporary file.
+            if let Some(p) = msg.find(".tex:") {
+                let rest = &msg[p + 5..];
+                if let Some(c) = rest.find(": ")
+                    && rest[..c].chars().all(|ch| ch.is_ascii_digit())
+                {
+                    msg = rest[c + 2..].to_string();
+                }
+            }
+            let msg = msg.trim_start_matches(['!', ' ']).to_string();
+            let ctx = lines.iter().skip(i + 1).take(2).map(|x| x.trim()).find(|x| x.starts_with("l."));
+            return match ctx {
+                Some(c) => format!("{msg} ({c})"),
+                None => msg,
+            };
+        }
+    }
+    lines.iter().rev().find(|l| !l.trim().is_empty()).map_or_else(|| "unknown error".into(), |l| l.trim().to_string())
+}
+
+/// Numbers in an attribute (`matrix(1, 0, 0, -1, 2, 3)`, `0 0 20 10`).
+fn numbers(s: &str) -> Vec<f64> {
+    s.split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E')))
+        .filter(|t| !t.is_empty())
+        .filter_map(|t| t.parse().ok())
+        .collect()
+}
+
+/// Most glyph references one page may have (a guard against hostile SVG in the cache folder).
+const MAX_ITEMS: usize = 200_000;
+
+/// pdftocairo's SVG of a typeset page → its outlines and box (the figure package's reader):
+/// glyphs are `<g id="glyph…"><path d/></g>` in `<defs>`, placed by `<use xlink:href x y>`; rules
+/// are paths, filled or (fraction bars) stroked, which become filled rectangles.
+pub fn parse_svg(svg: &str) -> Result<Typeset, String> {
+    let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let doc = roxmltree::Document::parse_with_options(svg, opts).map_err(|e| format!("unreadable typeset SVG: {e}"))?;
+    let root = doc.root_element();
+    let vb = numbers(root.attribute("viewBox").unwrap_or_default());
+    let (Some(&w), Some(&h)) = (vb.get(2), vb.get(3)) else { return Err("typeset SVG without a viewBox".into()) };
+    if !(w.is_finite() && h.is_finite()) {
+        return Err("typeset SVG with a bad viewBox".into());
+    }
+    let mut glyphs: HashMap<&str, BezPath> = HashMap::new();
+    for g in root.descendants().filter(|n| n.has_tag_name("g") || n.has_tag_name("symbol")) {
+        if let Some(id) = g.attribute("id").filter(|id| id.starts_with("glyph")) {
+            let d = g.children().find(|c| c.has_tag_name("path")).and_then(|p| p.attribute("d")).unwrap_or_default();
+            glyphs.insert(id, BezPath::from_svg(d).unwrap_or_default());
+        }
+    }
+    let mut out = BezPath::new();
+    let mut baselines = vec![];
+    let mut items = 0usize;
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        items += 1;
+        if items > MAX_ITEMS {
+            return Err("typeset SVG too large".into());
+        }
+        let tag = node.tag_name().name();
+        if tag == "defs" || tag == "clipPath" || tag == "mask" {
+            continue;
+        }
+        if tag == "use" {
+            let href = node.attribute(("http://www.w3.org/1999/xlink", "href")).or_else(|| node.attribute("href")).unwrap_or_default();
+            let x = node.attribute("x").and_then(|v| v.parse().ok()).unwrap_or(0.0);
+            let y = node.attribute("y").and_then(|v| v.parse().ok()).unwrap_or(0.0);
+            baselines.push(y);
+            if let Some(g) = glyphs.get(href.trim_start_matches('#')) {
+                out.extend((Affine::translate((x, y)) * g.clone()).elements().iter().copied());
+            }
+        } else if tag == "path"
+            && let Some(d) = node.attribute("d")
+        {
+            let m = numbers(node.attribute("transform").unwrap_or_default());
+            let m = if m.len() == 6 { Affine::new([m[0], m[1], m[2], m[3], m[4], m[5]]) } else { Affine::IDENTITY };
+            let stroke = node.attribute("stroke").filter(|s| *s != "none");
+            if stroke.is_some() {
+                // A rule (fraction bar): a horizontal stroked segment → a filled rectangle.
+                let p = numbers(d);
+                if let [x1, y1, x2, y2, ..] = p[..] {
+                    let hw = node.attribute("stroke-width").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.4) / 2.0;
+                    let mut r = BezPath::new();
+                    r.move_to(Point::new(x1, y1 - hw));
+                    r.line_to(Point::new(x2, y2 - hw));
+                    r.line_to(Point::new(x2, y2 + hw));
+                    r.line_to(Point::new(x1, y1 + hw));
+                    r.close_path();
+                    out.extend((m * r).elements().iter().copied());
+                }
+            } else if let Ok(p) = BezPath::from_svg(d) {
+                out.extend((m * p).elements().iter().copied());
+            }
+        }
+        // Children in document order (the stack is last in, first out).
+        let kids: Vec<_> = node.children().filter(|c| c.is_element()).collect();
+        stack.extend(kids.into_iter().rev());
+    }
+    let baseline = baselines.first().copied().filter(|b| b.is_finite()).unwrap_or(h);
+    Ok(Typeset { path: out, bx: EqBox { width: w, height: h, baseline } })
+}
+
+/// SHA-1 of `data` as lowercase hex (cache file names shared with the figure package; not for
+/// security).
+pub fn sha1_hex(data: &[u8]) -> String {
+    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
+    let mut msg = data.to_vec();
+    let bits = (data.len() as u64).wrapping_mul(8);
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bits.to_be_bytes());
+    for chunk in msg.as_chunks::<64>().0 {
+        let mut w = [0u32; 80];
+        for (i, word) in chunk.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*word);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e] = h;
+        for (i, wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | (!b & d), 0x5A827999),
+                20..=39 => (b ^ c ^ d, 0x6ED9EBA1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
+                _ => (b ^ c ^ d, 0xCA62C1D6),
+            };
+            let t = a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(*wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = t;
+        }
+        for (x, y) in h.iter_mut().zip([a, b, c, d, e]) {
+            *x = x.wrapping_add(y);
+        }
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+/// Typesets with the `tectonic` and `pdftocairo` commands, caching their SVG on disk (desktop).
+#[cfg(not(target_arch = "wasm32"))]
+pub struct TectonicRunner {
+    pub cache: std::path::PathBuf,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for TectonicRunner {
+    fn default() -> Self {
+        let cache = std::env::var_os("SPLINX_TEX_CACHE").filter(|v| !v.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| {
+            let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default();
+            std::path::PathBuf::from(home).join(".cache").join("splinx").join("tex")
+        });
+        Self { cache }
+    }
+}
+
+/// A command-line tool: `$SPLINX_<NAME>`, the PATH, then the usual install folders (an app
+/// opened from the Finder has a short PATH).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    if let Some(p) = std::env::var_os(format!("SPLINX_{}", name.to_ascii_uppercase())).filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
+    if let Some(h) = home {
+        dirs.extend([h.join(".cargo/bin"), h.join(".local/bin")]);
+    }
+    dirs.into_iter().map(|d| d.join(&exe)).find(|p| p.is_file())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl TexRunner for TectonicRunner {
+    fn svg(&self, key: &TexKey) -> Result<String, TexFailure> {
+        use std::process::Command;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static RUN: AtomicU64 = AtomicU64::new(0);
+        let tool = |e: std::io::Error| TexFailure::Tool(e.to_string());
+        let name = key.cache_name();
+        let svg = self.cache.join(format!("{name}.svg"));
+        if let Ok(s) = std::fs::read_to_string(&svg) {
+            return Ok(s);
+        }
+        let tectonic =
+            find_tool("tectonic").ok_or_else(|| TexFailure::Tool("LaTeX isn't installed: equations need `tectonic` (and `pdftocairo`)".into()))?;
+        let pdftocairo = find_tool("pdftocairo").ok_or_else(|| TexFailure::Tool("equations need `pdftocairo` (poppler) besides tectonic".into()))?;
+        std::fs::create_dir_all(&self.cache).map_err(tool)?;
+        // A name of its own per run: another process (a script) may typeset the same source now.
+        let stem = format!("{name}-{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed));
+        let tex = self.cache.join(format!("{stem}.tex"));
+        let pdf = self.cache.join(format!("{stem}.pdf"));
+        let tmp = self.cache.join(format!("{stem}.svg"));
+        let cleanup = || {
+            // Leftovers only cost disk space: ignore failures.
+            let _ = std::fs::remove_file(&tex);
+            let _ = std::fs::remove_file(&pdf);
+            let _ = std::fs::remove_file(&tmp);
+        };
+        std::fs::write(&tex, key.source()).map_err(tool)?;
+        let out = Command::new(&tectonic).args(["-X", "compile"]).arg(&tex).current_dir(&self.cache).output();
+        let out = match out {
+            Ok(o) => o,
+            Err(e) => {
+                cleanup();
+                return Err(TexFailure::Tool(format!("couldn't run tectonic: {e}")));
+            }
+        };
+        if !out.status.success() {
+            cleanup();
+            let log = format!("{}\n{}", String::from_utf8_lossy(&out.stderr), String::from_utf8_lossy(&out.stdout));
+            return Err(TexFailure::Latex(first_error(&log)));
+        }
+        let conv = Command::new(&pdftocairo).arg("-svg").arg(&pdf).arg(&tmp).output();
+        if !conv.as_ref().is_ok_and(|o| o.status.success()) {
+            cleanup();
+            return Err(TexFailure::Tool(match conv {
+                Ok(o) => format!("pdftocairo failed: {}", String::from_utf8_lossy(&o.stderr).trim()),
+                Err(e) => format!("couldn't run pdftocairo: {e}"),
+            }));
+        }
+        let s = std::fs::read_to_string(&tmp).map_err(tool);
+        // Keep the SVG for next time (and for the figure package); a failed rename only loses that.
+        let _ = std::fs::rename(&tmp, &svg);
+        cleanup();
+        s
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// One glyph (a 4 × 6 box) per character of the source, 5 pt apart; `\bad` fails like LaTeX.
+    pub struct FakeRunner {
+        pub runs: Mutex<Vec<TexKey>>,
+    }
+
+    impl FakeRunner {
+        pub fn new() -> Arc<Self> {
+            Arc::new(Self { runs: Mutex::new(vec![]) })
+        }
+    }
+
+    impl TexRunner for FakeRunner {
+        fn svg(&self, key: &TexKey) -> Result<String, TexFailure> {
+            self.runs.lock().unwrap().push(key.clone());
+            if key.latex.contains("\\bad") || key.head.contains("\\bad") {
+                return Err(TexFailure::Latex("Undefined control sequence. (l.6 \\bad)".into()));
+            }
+            // Fonts make glyphs wider: "stix2" in the head doubles the advance.
+            let adv = if key.head.contains("stix2") { 10.0 } else { 5.0 };
+            let n = key.latex.chars().count().max(1);
+            let w = adv * n as f64;
+            let uses: String = (0..n).map(|i| format!("<use xlink:href=\"#glyph-0-0\" x=\"{}\" y=\"7\"/>", i as f64 * adv)).collect();
+            Ok(format!(
+                "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 {w} 9\">\
+                 <defs><g><g id=\"glyph-0-0\"><path d=\"M 0 0 L 4 0 L 4 -6 L 0 -6 Z\"/></g></g></defs>\
+                 <g fill=\"rgb(0%, 0%, 0%)\">{uses}</g></svg>"
+            ))
+        }
+    }
+
+    #[test]
+    fn sha1_matches_the_reference() {
+        assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        let long = vec![b'a'; 1000];
+        assert_eq!(sha1_hex(&long), "291e9a6c66994949b57ba5e650361e98fc36b1ba");
+    }
+
+    #[test]
+    fn cache_names_are_the_figure_packages() {
+        // hashlib.sha1(f"{PREAMBLE}|10.0|$x$".encode()).hexdigest()[:16] in clients/python.
+        let k = TexKey::new(splinx_doc::equation::default_head(), "$x$");
+        assert_eq!(k.cache_name(), sha1_hex(format!("{}|10.0|$x$", k.head).as_bytes())[..16]);
+        assert!(k.source().ends_with("\\fontsize{10.0}{12.00}\\selectfont\n$x$\n\\end{document}\n"));
+    }
+
+    #[test]
+    fn escape_only_unescaped_percent_and_hash() {
+        assert_eq!(escape(r"50% of #3"), r"50\% of \#3");
+        assert_eq!(escape(r"already 50\% and \#"), r"already 50\% and \#");
+        assert_eq!(escape(r"$a & b$"), r"$a & b$");
+    }
+
+    #[test]
+    fn first_error_is_short() {
+        let log = "note: Running TeX ...\nerror: abc-1-2.tex:6: Undefined control sequence\nl.6 $\\nosuch\n";
+        assert_eq!(first_error(log), "Undefined control sequence (l.6 $\\nosuch)");
+        assert_eq!(first_error("! Missing $ inserted.\n<inserted text>\nl.6 x^2"), "Missing $ inserted. (l.6 x^2)");
+        assert_eq!(first_error("\n\nsomething odd\n"), "something odd");
+        assert_eq!(first_error(""), "unknown error");
+    }
+
+    #[test]
+    fn reads_pdftocairo_svg() {
+        let svg = r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20pt" height="10pt" viewBox="0 0 20 10">
+<defs><g><g id="glyph-0-0"><path d="M 0 0 L 2 0 L 2 -5 Z"/></g><g id="glyph-0-1"></g></g>
+<clipPath id="clip-0"><path d="M 0 0 L 20 0 L 20 10 Z"/></clipPath></defs>
+<g fill="rgb(0%, 0%, 0%)" fill-opacity="1">
+<use xlink:href="#glyph-0-0" x="1" y="8"/><use xlink:href="#glyph-0-1" x="5" y="8"/><use xlink:href="#glyph-0-0" x="10" y="8"/>
+</g>
+<path fill="none" stroke-width="0.4" stroke="rgb(0%, 0%, 0%)" d="M 0 0 L 10 0 " transform="matrix(1, 0, 0, -1, 2, 4)"/>
+<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" d="M 15 1 L 18 1 L 18 2 Z"/>
+</svg>"##;
+        let t = parse_svg(svg).unwrap();
+        assert_eq!(t.bx, EqBox { width: 20.0, height: 10.0, baseline: 8.0 });
+        let b = splinx_geom::Shape::bounding_box(&t.path);
+        assert!((b.x0 - 1.0).abs() < 1e-9 && (b.x1 - 18.0).abs() < 1e-9, "{b:?}");
+        assert!((b.y0 - 1.0).abs() < 1e-9 && (b.y1 - 8.0).abs() < 1e-9, "{b:?}");
+        // Two glyphs, the rule as a rectangle and the filled path: four subpaths.
+        assert_eq!(t.path.elements().iter().filter(|e| matches!(e, splinx_geom::PathEl::MoveTo(_))).count(), 4);
+        assert!(parse_svg("<svg/>").is_err());
+        assert!(parse_svg("not xml").is_err());
+    }
+
+    #[test]
+    fn remembers_results_and_latex_errors_but_not_tool_failures() {
+        let fake = FakeRunner::new();
+        let ts = Typesetter::new(Some(fake.clone()));
+        let k = TexKey::new("head", "$ab$");
+        assert!(ts.cached(&k).is_none());
+        let t = ts.typeset(&k).unwrap();
+        assert_eq!(t.bx.width, 20.0);
+        ts.typeset(&k).unwrap();
+        let bad = TexKey::new("head", "$\\bad$");
+        assert!(ts.typeset(&bad).unwrap_err().contains("Undefined control sequence"));
+        assert!(ts.typeset(&bad).is_err());
+        assert_eq!(fake.runs.lock().unwrap().len(), 2, "both remembered");
+        assert!(Typesetter::new(None).typeset(&k).is_err());
+    }
+
+    /// The real tools, when installed (skipped otherwise).
+    #[test]
+    fn tectonic_typesets_when_installed() {
+        if find_tool("tectonic").is_none() || find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let ts = Typesetter::default();
+        let t = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), "$f(x)=\\sin x$")).unwrap();
+        assert!(t.bx.width > 20.0 && t.bx.height > 5.0 && t.bx.baseline > 0.0 && t.bx.baseline <= t.bx.height, "{:?}", t.bx);
+        assert!(!t.path.elements().is_empty());
+        let e = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), "$\\frac{1}{$")).unwrap_err();
+        assert!(!e.is_empty() && e.len() < 400, "{e}");
+    }
+}

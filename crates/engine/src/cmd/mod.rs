@@ -20,6 +20,7 @@ pub(crate) mod docsetup;
 mod draw2;
 mod edit;
 mod effectcmd;
+pub mod equation;
 pub mod expand;
 pub(crate) mod fileinfo;
 pub mod fileio;
@@ -259,6 +260,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(halftone::specs());
         v.extend(perspgrid::specs());
         v.extend(splats::specs());
+        v.extend(equation::specs());
         v
     })
 }

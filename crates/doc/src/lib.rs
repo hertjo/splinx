@@ -9,6 +9,7 @@ pub mod appearance;
 pub mod assets;
 pub mod blend;
 pub mod clipnest;
+pub mod equation;
 pub mod graph;
 pub mod hit;
 pub mod inks;
@@ -57,6 +58,7 @@ pub use appearance::{
     StrokeLayer, WidthProfile,
 };
 pub use assets::ExportAsset;
+pub use equation::{EqAnchor, EqBox, EqVAlign, Equation, TexSettings};
 pub use graph::{GraphKind, GraphSpec};
 pub use hit::{Hit, HitKind};
 pub use links::{LinkInfo, PlacementOptions};
@@ -579,6 +581,10 @@ pub struct Document {
     /// export settings are Export for Screens' ([`Document::export_settings`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assets: Vec<ExportAsset>,
+    /// Type → Equation Settings: the font preset and preamble new equations are typeset with
+    /// ([`equation`]).
+    #[serde(default, skip_serializing_if = "skip::is_default")]
+    pub tex: TexSettings,
     /// Puppet Warp pins on the selected artwork while the tool edits it ([`PuppetPins`]): editing
     /// state, never saved.
     #[serde(skip)]
@@ -651,6 +657,7 @@ impl Document {
             slices_clip_to_artboard: true,
             print_setup: None,
             assets: vec![],
+            tex: TexSettings::default(),
             puppet: None,
         };
         let id = d.alloc_id();
