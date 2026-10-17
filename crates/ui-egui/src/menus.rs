@@ -286,7 +286,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.status",
         "Script Status",
         "",
-        "{} → {state: idle|findingPython|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}], python: {kind, program, label, ready, source, uv}, findingPython, missingModule: {module, package, command}, changes: {document, unchanged, changed, added, removed, summary, outlined, more} (what the last run changed in the document it drew), showChanges, comparing, params: [{name, kind, value, default, min, max, step, options, label}] (the Parameters strip: each declared parameter with the value its control shows)}",
+        "{} → {state: idle|findingPython|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}], python: {kind, program, label, ready, source, uv}, findingPython, missingModule: {module, package, command}, changes: {document, unchanged, changed, added, removed, summary, outlined, more} (what the last run changed in the document it drew), showChanges, comparing, params: [{name, kind, value, default, min, max, step, options, label}] (the Parameters strip: each declared parameter with the value its control shows), timeline: {name, frames, recorded, recording, frame, t, seconds, fps, duration, loop, cyclic, playing} or null}",
     ),
     (
         "script.params",
@@ -306,6 +306,27 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name?} forget the value set for one parameter (default: all of this script's) and run the script again with its defaults → {reset}",
     ),
+    (
+        "script.timeline.begin",
+        "Begin Script Timeline",
+        "",
+        "{name, frames: 1..1000, fps?, duration?, loop?} sent by a running animation script (sx.Anim in live mode) before it draws its frames into the active document → {frames}",
+    ),
+    (
+        "script.timeline.frame",
+        "Keep Script Timeline Frame",
+        "",
+        "{frame: 1-based, clear?} keep the active document's art as that frame of the timeline (shared, no copy); clear: then empty the document for the next frame → {frame, recorded}",
+    ),
+    ("script.timeline.end", "End Script Timeline", "", "{} the animation drew its last frame: the timeline shows the frame shown before → {frames}"),
+    (
+        "script.timeline.seek",
+        "Show Script Timeline Frame",
+        "",
+        "{frame? (1-based) | t? (0..1)} show that frame of the animation in its document (instant: the kept art, no re-run; no undo step) and pause → {frame, t}",
+    ),
+    ("script.timeline.play", "Play Script Timeline", "", "{on?} play or pause the animation at its frame rate (default: toggle) → {playing}"),
+    ("script.timeline.loop", "Loop Script Timeline", "", "{on?} wrap around at the end when playing (default: toggle) → {loop}"),
     ("tool.select", "Select Tool", "", "{tool: id} (see tools)"),
     (
         "tool.setOption",
