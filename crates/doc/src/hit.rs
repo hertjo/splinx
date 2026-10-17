@@ -153,6 +153,10 @@ fn hit_stroke(n: &Node, bp: &splinx_geom::BezPath, rule: splinx_geom::FillRule, 
 
 fn hit_leaf(n: &Node, p: Point, opt: HitOptions) -> Option<HitKind> {
     match &n.kind {
+        // A live equation is clicked anywhere in its glyphs' box, like type (not just on the ink).
+        NodeKind::Path { .. } if n.equation.is_some() && !opt.outline && !opt.path_only => {
+            n.geometric_bounds().filter(|b| b.inflate(opt.tol, opt.tol).contains(p)).map(|_| HitKind::Bounds)
+        }
         NodeKind::Path { path, rule, .. } => {
             let bp = path.to_bezpath();
             if let Some(k) = hit_stroke(n, &bp, *rule, p, opt) {

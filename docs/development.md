@@ -128,6 +128,30 @@ document of its own and updates in place on every run.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 
+## Live equations
+
+Equations (`crates/doc/src/equation.rs`, `crates/engine/src/tex.rs`, `crates/engine/src/cmd/equation.rs`,
+`crates/ui-egui/src/equations.rs`) are paths carrying `Node::equation`: the LaTeX source, size, anchor, the preamble
+they were typeset with, TeX's box and a frame that transforms move. The document's `tex` settings (font preset and
+extra preamble lines) build the preamble new equations get.
+
+- **Typesetting** is the Python package's pipeline: tectonic compiles a standalone page at 10 pt, pdftocairo makes
+  SVG, `tex::parse_svg` reads its glyphs (and turns stroked rules into rectangles). `TectonicRunner` caches the SVG in
+  `$SPLINX_TEX_CACHE` (default `~/.cache/splinx/tex`) under `sha1("preamble|10.0|source")[:16]`, the package's names,
+  and finds the tools on the PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, `~/.cargo/bin` (or `$SPLINX_TECTONIC`,
+  `$SPLINX_PDFTOCAIRO`). `Typesetter` memoizes results (LaTeX errors too) and is shared with worker threads.
+- **Never on the UI thread:** the app sets `Session::tex_blocking` off, so an equation command whose source isn't
+  typeset yet fails instead of waiting. `Session::tex_needs` says what a command will need; the app typesets that on
+  two worker threads (`equations::TexJobs`) before it runs the command: control requests wait in order
+  (`equations::park`), the editor typesets ~0.35 s after typing pauses and previews each result in one interaction,
+  Equation Settings typesets every equation first and then applies them as one undo step. Headless sessions
+  (`splinx-cli`, MCP, tests) typeset inside the command.
+- **Tests** use `splinx_testkit::fixtures::BoxTypesetter` (fixture sessions install it): one box per character, `\bad`
+  fails like a LaTeX error, `stix2` in the preamble doubles the advance. `tex::tests::tectonic_typesets_when_installed`
+  runs the real tools when they are there.
+- Font presets other than Latin Modern and Computer Modern are fetched by tectonic on first use; offline they fail like
+  any LaTeX error and the equations keep their look.
+
 ## Desktop graphics processor
 
 The canvas is rasterized on the CPU (`splinx-render`, vello_cpu); the GPU (wgpu, through eframe) only composites the canvas texture and draws the UI. The desktop app (`apps/splinx/src/main.rs`) therefore asks wgpu for the **power-saving** adapter by default, which is the integrated GPU on hybrid-graphics laptops. Presenting frames rendered on a discrete GPU through the integrated one made the window flicker on some laptops (#306). A machine with one GPU gets that GPU either way.

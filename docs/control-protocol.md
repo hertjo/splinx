@@ -633,6 +633,40 @@ drawing is traced, in its ink colours). The `Logo` preset suits flat-colour artw
 `Whiteboard and Scan` suits drawings photographed on a board or paper (background removed, white ignored). The reply
 is `{id, paths, anchors, colors}`.
 
+## Live equations
+
+A live equation is LaTeX typeset into glyph outlines that keeps its source: a path (kind `Equation` in
+`document.inspect`, with `equation: {latex, size, anchor, valign}`) filled with the equation's colour. Moving,
+scaling or rotating it moves its frame along; editing the source typesets it again in place. Typesetting runs
+tectonic and pdftocairo, cached in `~/.cache/splinx/tex` (`$SPLINX_TEX_CACHE`) under the same names as the Python
+package's `sx.tex`, so labels a script typeset are ready in the app. The desktop app never typesets on its UI
+thread: a request that needs typesetting waits (and the requests after it wait behind it, in order) until it is done
+in the background, then runs; `ui.inspect` reports `equations: {editor, settings, typesetting, waitingRequests}`.
+
+- `equation.create {latex, x, y, size?: 12, color?, anchor?: left|center|right, valign?: baseline|top|middle|bottom,
+  preamble?, outlines?}` → `{id, bounds}`: the anchor point at (x, y). `preamble` is a complete preamble
+  (`\documentclass` up to `\begin{document}`; default: the document's). `outlines: {d, width, height, baseline}` is the
+  source already typeset at 10 pt (SVG path data, y down, the box's top-left at 0,0), as `sx.tex` sends in live mode.
+- `equation.edit {id?, latex?, size?, color?, anchor?, valign?}`: the selected equation by default. New source typesets
+  again with the preamble the equation has; size, anchor and colour change it without typesetting. One undo step; a
+  LaTeX error leaves the equation as it was (`LaTeX can't typeset `…`: Undefined control sequence (l.6 …)`).
+- `equation.preamble {font?, preamble?}`: the document's equation settings. `font` is a preset: `latinModern` (the
+  default, the Python package's preamble), `computerModern`, `libertinus`, `stix`, `times`, `palatino`, `euler`
+  (presets other than the first two are fetched by tectonic the first time; offline they fail like a LaTeX error);
+  `preamble` holds extra lines such as `\newcommand{\R}{\mathbb{R}}`. Every equation is typeset again with them, as one
+  undo step; when one fails nothing changes. Without params it reports `{font, preamble, head, fonts, equations}`.
+- `equation.inspect {id?}` → `{id, latex, size, shownSize, color, anchor, valign, preamble, usesDocumentPreamble,
+  anchorPoint, bounds}`; `equation.list` → `[{id, latex, size}]`.
+- In the app: double-click an equation (or press Enter with it selected) to edit its source in a field next to it
+  (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
+  each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click
+  elsewhere keeps it as one undo step, Esc puts it back. The Inspector has an Equation section (source, size, anchor, colour).
+  `ui.equationInsert {latex?, x?, y?, size?}` adds one and opens its editor; Type › Equation Settings…
+  (`ui.equationSettingsDialog`, dialog `equationSettings` with fields `font` and `preamble`) typesets every equation in
+  the background with progress in the status bar, then applies `equation.preamble`.
+- Saved in `.splinx` files (the node's `equation`, the document's `tex`); older files open with the default settings.
+  SVG export writes the outlines with the source in `data-latex`; PDF writes the outlines.
+
 ## Drawing from scripts: appearance on create
 
 Every create command (`shape.rectangle`, `shape.ellipse`, `shape.polygon`, `shape.star`, `shape.line`,

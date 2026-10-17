@@ -64,6 +64,9 @@ pub fn node_summary(n: &Node) -> Value {
         NodeKind::Path { path, .. } => {
             v["anchors"] = json!(path.anchor_count());
             v["closed"] = json!(path.is_closed());
+            if let Some(e) = &n.equation {
+                v["equation"] = json!({"latex": e.latex, "size": e.size, "anchor": e.anchor.id(), "valign": e.valign.id()});
+            }
         }
         NodeKind::Text(t) => v["text"] = json!(t.plain_text()),
         _ => {}

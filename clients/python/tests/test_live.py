@@ -116,3 +116,36 @@ def test_outside_live_mode_documents_close(fresh):
     sx.use(s)
     sx.single("closed", 100, 60, lambda: sx.circle(10, 30, 5))
     assert documents(s) == []
+
+
+def test_labels_are_live_equations_in_the_app(fresh, tmp_path):
+    s = live_engine(fresh)
+
+    def draw():
+        sx.tex(r"$f(x)=\sin x$", 20, 40, 12, "#2F6690")
+        sx.tex(r"$\alpha$", 150, 40, 10, anchor="center", valign="top")
+
+    sx.single("live-tex", 200, 100, draw)
+    kids = objects(s)
+    eqs = [k for k in kids if k["kind"] == "Equation"]
+    assert [e["equation"]["latex"] for e in eqs] == [r"$\alpha$", r"$f(x)=\sin x$"], kids
+    first = s.ex("equation.inspect", id=eqs[1]["id"])
+    assert first["anchorPoint"] == [20, 40] and first["size"] == 12 and first["color"].lower() == "#2f6690"
+    assert first["usesDocumentPreamble"], "the package's preamble is the document's default"
+    assert s.ex("equation.inspect", id=eqs[0]["id"])["anchor"] == "center"
+    # The outlines are the ones a headless run draws (same typesetting, same place): the ink inside the box.
+    b, w = eqs[1]["bounds"], sx.texw(r"$f(x)=\sin x$", 12)
+    assert 0.9 * w < b["width"] <= w and 20 <= b["x"] < 22 and b["y"] < 40 < b["y"] + b["height"] + 4
+    # Editing in the app typesets again.
+    r = s.ex("equation.edit", id=eqs[1]["id"], latex=r"$f(x)=\cos x$")
+    assert r["latex"] == r"$f(x)=\cos x$"
+    assert (tmp_path / "live-tex.pdf").exists()
+
+
+def test_outside_live_mode_labels_stay_paths(fresh):
+    s = Session()
+    sx.use(s)
+    with sx.doc("plain-tex", 100, 60):
+        sx.tex(r"$x^2$", 10, 30, 10)
+        kinds = [k["kind"] for k in objects(s)]
+    assert kinds == ["Path"], kinds
