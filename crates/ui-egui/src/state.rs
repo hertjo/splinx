@@ -399,6 +399,7 @@ impl UiState {
         self.status.clear();
         self.about = false;
         self.open_panel = None;
+        crate::script_params::sanitize(&mut self.script.params);
         if self.group_tool.len() != splinx_tools::TOOL_GROUPS.len() {
             self.group_tool = UiState::default().group_tool;
         }

@@ -71,8 +71,9 @@ document of its own and updates in place on every run.
   and proptests.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
-  `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers). New and Open
-  ask before replacing unsaved changes (`discard: true` skips the question).
+  `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers),
+  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`. New and Open ask before replacing
+  unsaved changes (`discard: true` skips the question).
 - **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
   the first control request it sends with a document active snapshots that document before the request runs (its
   layer list: shared `Arc`s, no copy of the art). Live mode activates the figure's document before it deletes and
@@ -94,8 +95,25 @@ document of its own and updates in place on every run.
   snapshot's layers; the document, its undo history and its saved state are untouched). The output's status line
   reads `0.4 s · 12 unchanged · 3 changed · 1 added · 2 removed` (or `No visual changes`), and `script.status` has
   `changes {document, unchanged, changed, added, removed, summary, outlined, more}`, `showChanges` and `comparing`.
-- The script, its file, Live and the console's height are kept with the UI preferences; the first Script panel shows
-  a starter figure.
+- **Parameters** (`crates/ui-egui/src/script_params.rs`, `clients/python/splinx/params.py`): `sx.slider(name, lo,
+  hi, default, step)`, `sx.checkbox(name, default)`, `sx.param(name, default, lo, hi, step)` and `sx.color(name, hex)` declare values a figure reads. In a normal run they are their
+  defaults, or what `$SPLINX_PARAMS` (a JSON object `{name: value}`, or the path of a file holding one) gives them
+  (clamped into a slider's range, rounded for an int, ignored when of the wrong type). In live mode the package
+  reports the declared parameters with the UI command `script.params {params: [{name, kind, value, default, min?,
+  max?, step?, options?, label?}]}`, sent right before the script's next request (declaring several costs one round
+  trip), or at exit; an app without the command ignores it. The panel shows a Parameters strip above the output (at
+  most ~40 % of the editor's height, collapsible, with Reset): a slider with its value for `number` and `int`, a
+  switch for `bool`, a dropdown for `choice`, a colour well for `color` (theme tokens). Moving a control runs
+  `script.param.set {name, value}`: the value is kept per script (its file, else `untitled.py`) with the UI
+  preferences, and the script runs again with the values set in `SPLINX_PARAMS` (the runner never passes an
+  inherited one on). Re-runs are throttled: at most one start per 100 ms (~10 runs a second), always with the latest
+  values; a run under way is cancelled for new values unless the script is quick (its last run took ≤ 0.5 s), which
+  is let finish so every step shows. These runs don't outline what changed (it would flash at every step).
+  `script.param.reset {name?}` forgets the values and runs again. A clean run that declares nothing removes the strip;
+  a failed run keeps it. The report is untrusted input: validated and capped (64 parameters, 100 options, names of
+  64 characters), unit tests and proptests. `script.status` has `params` (each with the value its control shows).
+- The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
+  first Script panel shows a starter figure.
 
 ## Desktop graphics processor
 

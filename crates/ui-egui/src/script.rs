@@ -80,11 +80,26 @@ pub struct ScriptState {
     /// Keep the canvas's highlights of what the last run changed until the next run
     /// (`script.showChanges`) instead of fading them out.
     pub show_changes: bool,
+    /// The values the Parameters strip set, per script ([`crate::script_params::script_key`]):
+    /// passed to its runs in `SPLINX_PARAMS`.
+    pub params: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>>,
+    /// The Parameters strip is open.
+    pub params_open: bool,
 }
 
 impl Default for ScriptState {
     fn default() -> Self {
-        Self { text: STARTER.to_string(), path: None, dirty: false, live: false, output_height: 170.0, output_open: true, show_changes: false }
+        Self {
+            text: STARTER.to_string(),
+            path: None,
+            dirty: false,
+            live: false,
+            output_height: 170.0,
+            output_open: true,
+            show_changes: false,
+            params: Default::default(),
+            params_open: true,
+        }
     }
 }
 
@@ -112,6 +127,8 @@ pub struct ScriptJob {
     /// The interpreter found for `python` ([`crate::Services::find_python`]); none: the host
     /// decides from `python` alone.
     pub interpreter: Option<Interpreter>,
+    /// The Parameters strip's values as a JSON object (`SPLINX_PARAMS`); none: nothing set.
+    pub params: Option<String>,
 }
 
 /// What runs a script.
@@ -255,6 +272,8 @@ pub struct Runtime {
     pub ran_with: Option<PythonInfo>,
     /// What the last run changed, for the canvas ([`crate::script_changes`]).
     pub changes: crate::script_changes::Changes,
+    /// The parameters the script declared, and when the controls run it next ([`crate::script_params`]).
+    pub params: crate::script_params::Params,
 }
 
 impl Runtime {
@@ -373,6 +392,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.script.confirm = None;
             app.ui.script = ScriptState { text: BLANK.to_string(), live: app.ui.script.live, ..app.ui.script.clone() };
             app.ui.script.path = None;
+            // A new script starts from its own defaults.
+            app.ui.script.params.remove(&crate::script_params::script_key(&app.ui.script));
+            app.script.params.declared.clear();
             app.ui.script.dirty = false;
             app.script.output.clear();
             app.script.status = Status::Idle;
@@ -428,6 +450,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         }
         "script.status" => Ok(status_json(app)),
         "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
+        "script.params" | "script.param.set" | "script.param.reset" => return crate::script_params::command(app, id, p),
         _ => return None,
     })
 }
@@ -472,6 +495,7 @@ fn open(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
     app.script.status = Status::Idle;
     app.script.edited_at = None;
     app.script.goto = Some((1, false));
+    app.script.params.declared.clear();
     show_panel(app);
     Ok(json!({"path": path, "lines": app.ui.script.text.split('\n').count()}))
 }
@@ -503,6 +527,15 @@ fn save(app: &mut SplinxApp, path: Option<String>) -> Result<Value, String> {
 
 /// Run the editor's script against this app.
 pub fn run(app: &mut SplinxApp) -> Result<Value, String> {
+    start(app, false)
+}
+
+/// Run it for the Parameters strip's new values (no outlines of what changed).
+pub fn run_quiet(app: &mut SplinxApp) -> Result<Value, String> {
+    start(app, true)
+}
+
+fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
     app.script.edited_at = None;
     if app.services.run_script.is_none() {
         let msg = tl!("Scripts run in the desktop app.").to_string();
@@ -536,6 +569,7 @@ pub fn run(app: &mut SplinxApp) -> Result<Value, String> {
         python: app.session.prefs.script_python.clone(),
         python_path: app.session.prefs.script_python_path.clone(),
         interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
+        params: crate::script_params::env_json(app),
     };
     let Some(start) = app.services.run_script.as_mut() else { return Err("no script runner".into()) };
     match start(&job) {
@@ -548,6 +582,7 @@ pub fn run(app: &mut SplinxApp) -> Result<Value, String> {
             app.script.alias = (job.path.as_deref() != Some(run.path.as_str())).then(|| (run.path.clone(), app.ui.script.name()));
             app.script.ran = Some(run.path.clone());
             app.script.status = Status::Running(crate::now_ms());
+            crate::script_params::run_started(app, quiet);
             let path = run.path.clone();
             app.script.run = Some(run);
             Ok(json!({"running": true, "path": path, "port": port}))
@@ -621,6 +656,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "changes": crate::script_changes::status(app),
         "showChanges": app.ui.script.show_changes,
         "comparing": rt.changes.comparing(),
+        "params": crate::script_params::status(app),
         "missingModule": rt.missing.as_ref().map(|m| json!({
             "module": m.module,
             "package": m.package,
@@ -675,7 +711,10 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
                     };
                     app.script.run = None;
                     app.script.status = Status::Done { secs, code };
-                    crate::script_changes::run_ended(app);
+                    crate::script_params::run_ended(app, code, secs);
+                    if !app.script.params.quiet_run {
+                        crate::script_changes::run_ended(app);
+                    }
                 }
             }
         }
@@ -693,6 +732,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
             ctx.request_repaint_after(std::time::Duration::from_millis(wait as u64 + 1));
         }
     }
+    crate::script_params::poll(app, ctx);
 }
 
 // ---------------------------------------------------------------- the panel
@@ -716,8 +756,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let max_output = (rest.height() - 80.0).max(HEADER);
     let output_h = if app.ui.script.output_open { app.ui.script.output_height.clamp(HEADER + 40.0, max_output.max(HEADER + 40.0)) } else { HEADER };
     let output_h = output_h.min(rest.height() - 40.0).max(HEADER.min(rest.height()));
-    let editor = Rect::from_min_max(rest.min, egui::pos2(rest.right(), rest.bottom() - output_h));
-    let output = Rect::from_min_max(egui::pos2(rest.left(), editor.bottom()), rest.max);
+    // The Parameters strip sits on the output; at most ~40 % of what the editor would get.
+    let params_h = crate::script_params::height(app, ((rest.height() - output_h) * 0.4).floor());
+    let editor = Rect::from_min_max(rest.min, egui::pos2(rest.right(), rest.bottom() - output_h - params_h));
+    let params = Rect::from_min_max(egui::pos2(rest.left(), editor.bottom()), egui::pos2(rest.right(), editor.bottom() + params_h));
+    let output = Rect::from_min_max(egui::pos2(rest.left(), params.bottom()), rest.max);
     let markers = app.script.markers();
     let goto = app.script.goto.take();
     let mut text = std::mem::take(&mut app.ui.script.text);
@@ -739,6 +782,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if r.run {
         crate::menus::invoke(app, "script.run", json!({}));
+    }
+    if params_h > 0.0 {
+        crate::script_params::show(app, ui, params);
     }
     output_console(app, ui, output);
     ui.painter().line_segment([bar.left_bottom() - vec2(0.0, 0.5), bar.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.divider));
@@ -1353,7 +1399,8 @@ fn spinner(ui: &Ui, center: egui::Pos2, color: Color32) {
 /// The Script panel's ≡ menu.
 pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
     let running = app.script.running() || app.script.waiting();
-    let items: [(&str, &str, bool, bool); 9] = [
+    let has_params = app.ui.script.params.get(&crate::script_params::script_key(&app.ui.script)).is_some_and(|m| !m.is_empty());
+    let items: [(&str, &str, bool, bool); 10] = [
         ("New Script", "script.new", true, false),
         ("Open Script…", "script.open", app.services.pick_open.is_some(), false),
         ("Save Script", "script.save", true, false),
@@ -1363,6 +1410,7 @@ pub fn menu(app: &mut SplinxApp, ui: &mut Ui) {
         ("Show Changes", "script.showChanges", true, app.ui.script.show_changes),
         ("Compare with Previous Run", "script.compare", app.script.changes.result.is_some(), app.script.changes.compare),
         ("Clear Output", "script.clearOutput", !app.script.output.is_empty(), false),
+        ("Reset Script Parameters", "script.param.reset", has_params, false),
     ];
     for (label, id, enabled, checked) in items {
         if widgets::menu_item(ui, label, enabled, checked) {
@@ -1793,6 +1841,133 @@ mod tests {
         assert!(texts.iter().any(|t| t.contains("~/.cache/splinx-venv (numpy ✓)")), "what Auto found: {texts:?}");
         assert!(ctx.memory(|m| m.focused()).is_some(), "the field has the keyboard");
         assert!(!app.ui.dialog.as_ref().unwrap().fields.contains_key("__focus"), "once");
+    }
+
+    fn declare(app: &mut SplinxApp) {
+        let report = json!({"params": [
+            {"name": "waves", "kind": "int", "value": 3, "default": 3, "min": 1, "max": 12},
+            {"name": "damping", "kind": "number", "value": 0.12, "default": 0.12, "min": 0.0, "max": 0.5},
+            {"name": "grid", "kind": "bool", "value": true, "default": true},
+            {"name": "curve", "kind": "choice", "options": ["sin", "cos"], "value": "sin", "default": "sin"},
+            {"name": "ink", "kind": "color", "value": "#3b5bdb", "default": "#3b5bdb"},
+        ]});
+        assert_eq!(app.run("script.params", report).unwrap()["count"], 5);
+    }
+
+    #[test]
+    fn the_parameters_strip_shows_what_the_script_declared() {
+        let (mut app, _, _) = app_with_runner();
+        app.run("window.panel", json!({"panel": "script"})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        declare(&mut app);
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        let mut out = frame(&mut app, &ctx, 0.0, vec![]);
+        for k in 1..4 {
+            out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
+        }
+        let texts = painted_texts(&out);
+        for label in ["Parameters", "5", "waves", "damping", "grid", "curve", "ink", "Reset", "sin", "#3b5bdb"] {
+            assert!(texts.iter().any(|t| t == label), "{label} in {texts:?}");
+        }
+        let st = app.run("script.status", json!({})).unwrap();
+        assert_eq!(st["params"].as_array().unwrap().len(), 5);
+        assert_eq!(st["params"][0]["kind"], "int");
+        // Collapsed: only its header.
+        app.ui.script.params_open = false;
+        let out = frame(&mut app, &ctx, 0.5, vec![]);
+        let texts = painted_texts(&out);
+        assert!(texts.iter().any(|t| t == "Parameters") && !texts.iter().any(|t| t == "damping"), "{texts:?}");
+    }
+
+    #[test]
+    fn setting_a_value_runs_the_script_again_with_it() {
+        let (mut app, jobs, sender) = app_with_runner();
+        app.ui.script.path = Some("/figs/wave.py".into());
+        assert!(app.run("script.param.set", json!({"name": "waves", "value": 5})).unwrap_err().contains("run it first"));
+        app.run("script.run", json!({})).unwrap();
+        assert_eq!(jobs.lock().unwrap()[0].params, None, "nothing set yet");
+        declare(&mut app);
+        let tx = sender.lock().unwrap().clone().unwrap();
+        tx.send(ScriptEvent::Exit(Some(0))).unwrap();
+        let ctx = egui::Context::default();
+        poll(&mut app, &ctx);
+        assert_eq!(app.script.params.declared.len(), 5, "kept after the run");
+        let r = app.run("script.param.set", json!({"name": "waves", "value": 7.6})).unwrap();
+        assert_eq!(r["value"], 8, "rounded");
+        assert!(app.run("script.param.set", json!({"name": "curve", "value": "tan"})).is_err());
+        assert!(app.run("script.param.set", json!({"name": "nope", "value": 1})).is_err());
+        app.run("script.param.set", json!({"name": "ink", "value": "#F00"})).unwrap();
+        poll(&mut app, &ctx);
+        {
+            let jobs = jobs.lock().unwrap();
+            assert_eq!(jobs.len(), 2, "the values run the script");
+            let env: Value = serde_json::from_str(jobs[1].params.as_deref().unwrap()).unwrap();
+            assert_eq!(env, json!({"ink": "#ff0000", "waves": 8}));
+        }
+        assert!(app.script.params.quiet_run, "a controls' run");
+        // Values coming quicker than ten a second: the next run waits, then takes the latest.
+        app.run("script.param.set", json!({"name": "waves", "value": 9})).unwrap();
+        app.run("script.param.set", json!({"name": "waves", "value": 10})).unwrap();
+        poll(&mut app, &ctx);
+        assert_eq!(jobs.lock().unwrap().len(), 2, "too soon");
+        app.script.params.throttle.last_start = Some(crate::now_ms() - 150.0);
+        // The first run was quick: the one under way is let finish…
+        assert!(app.script.params.throttle.expected_ms.unwrap() <= crate::script_params::QUICK_RUN_MS);
+        poll(&mut app, &ctx);
+        assert_eq!(jobs.lock().unwrap().len(), 2, "a quick run under way finishes first");
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        poll(&mut app, &ctx);
+        poll(&mut app, &ctx);
+        assert_eq!(jobs.lock().unwrap().len(), 3, "then the latest values run");
+        let env: Value = serde_json::from_str(jobs.lock().unwrap()[2].params.as_deref().unwrap()).unwrap();
+        assert_eq!(env["waves"], 10, "the latest value");
+        declare(&mut app); // what the script reports on every run
+        // …while a slow script's run is cancelled for new values.
+        app.script.params.throttle.expected_ms = Some(3000.0);
+        app.run("script.param.set", json!({"name": "waves", "value": 11})).unwrap();
+        app.script.params.throttle.last_start = Some(crate::now_ms() - 150.0);
+        poll(&mut app, &ctx);
+        assert_eq!(jobs.lock().unwrap().len(), 4, "cancelled and started again");
+        assert!(matches!(app.script.status, Status::Running(_)));
+        // The same value again: nothing to run.
+        assert_eq!(app.run("script.param.set", json!({"name": "waves", "value": 11})).unwrap()["rerun"], false);
+        // Kept per script, across a restart.
+        let saved: crate::UiState = serde_json::from_slice(&serde_json::to_vec(&app.ui).unwrap()).unwrap();
+        let saved = saved.sanitized();
+        assert_eq!(saved.script.params["/figs/wave.py"]["waves"], 11);
+        // Another script has its own (none).
+        app.ui.script.path = Some("/figs/other.py".into());
+        assert_eq!(crate::script_params::env_json(&app), None);
+        app.ui.script.path = Some("/figs/wave.py".into());
+        // Reset: the defaults again, and a run.
+        app.script.params.throttle = Default::default();
+        assert_eq!(app.run("script.param.reset", json!({"name": "ink"})).unwrap()["reset"], 1);
+        assert_eq!(app.run("script.param.reset", json!({})).unwrap()["reset"], 1);
+        assert!(!app.ui.script.params.contains_key("/figs/wave.py"));
+        assert!(app.script.params.throttle.pending);
+        let st = app.run("script.status", json!({})).unwrap();
+        assert_eq!(st["params"][0]["value"], 3, "the default shows");
+    }
+
+    #[test]
+    fn a_clean_run_that_declares_nothing_clears_the_strip() {
+        let (mut app, _, sender) = app_with_runner();
+        app.run("script.run", json!({})).unwrap();
+        declare(&mut app);
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        let ctx = egui::Context::default();
+        poll(&mut app, &ctx);
+        // A failed run keeps them (the script may declare them after the line that failed).
+        app.run("script.run", json!({})).unwrap();
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(1))).unwrap();
+        poll(&mut app, &ctx);
+        assert_eq!(app.script.params.declared.len(), 5);
+        app.run("script.run", json!({})).unwrap();
+        sender.lock().unwrap().clone().unwrap().send(ScriptEvent::Exit(Some(0))).unwrap();
+        poll(&mut app, &ctx);
+        assert!(app.script.params.declared.is_empty());
     }
 
     #[test]

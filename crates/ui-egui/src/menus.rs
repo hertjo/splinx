@@ -286,7 +286,25 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.status",
         "Script Status",
         "",
-        "{} → {state: idle|findingPython|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}], python: {kind, program, label, ready, source, uv}, findingPython, missingModule: {module, package, command}, changes: {document, unchanged, changed, added, removed, summary, outlined, more} (what the last run changed in the document it drew), showChanges, comparing}",
+        "{} → {state: idle|findingPython|running|finished|failed|stopped, seconds, exitCode, error, path, ran, dirty, live, port, output: [{text, stderr, lines}], markers: [{line, error}], python: {kind, program, label, ready, source, uv}, findingPython, missingModule: {module, package, command}, changes: {document, unchanged, changed, added, removed, summary, outlined, more} (what the last run changed in the document it drew), showChanges, comparing, params: [{name, kind, value, default, min, max, step, options, label}] (the Parameters strip: each declared parameter with the value its control shows)}",
+    ),
+    (
+        "script.params",
+        "Script Parameters",
+        "",
+        "{params: [{name, kind: number|int|bool|choice|color, value, default, min?, max?, step?, options?, label?}]} sent by a running script (sx.slider, sx.checkbox, sx.param, sx.color in live mode): the parameters it declares, shown as controls in the Script panel's Parameters strip (sliders, switches, dropdowns, colour wells); at most 64, names unique → {count}",
+    ),
+    (
+        "script.param.set",
+        "Set Script Parameter",
+        "",
+        "{name, value} set a declared parameter (clamped into a slider's range, rounded for int; a choice must be one of the options, a colour \"#rrggbb\"); the value is kept for this script and the script runs again with it in SPLINX_PARAMS (at most ~10 runs a second, a slow run under way is cancelled) → {name, value, rerun}",
+    ),
+    (
+        "script.param.reset",
+        "Reset Script Parameters",
+        "",
+        "{name?} forget the value set for one parameter (default: all of this script's) and run the script again with its defaults → {reset}",
     ),
     ("tool.select", "Select Tool", "", "{tool: id} (see tools)"),
     (
