@@ -1,13 +1,13 @@
 """The Alexander horned sphere, grown level by level: a wireframe that fills in as the camera dives into the clasps.
 
-Run:  python alexander.py [out_dir]      PDF frames out_dir/alexander-1.pdf ... -150.pdf (default ./alexander)
-      FRAMES=1,75,150 python alexander.py [out_dir]   only these frames, with a layout check
+Run:  python alexander.py [out_dir]      PDF frames out_dir/alexander-1.pdf ... -300.pdf (default ./alexander)
+      FRAMES=1,150,300 python alexander.py [out_dir]   only these frames, with a layout check
       RES=3.2 python alexander.py [out_dir]          sharper shading (raster pixels per pt; default 2)
 
 An animated WebP (what the README uses: 1440 px, full colour), from frames rendered with RES=3.2:
       for f in out_dir/alexander-*.pdf; do pdftoppm -r 216 -png -singlefile "$f" "${f%.pdf}"; done
-      img2webp -loop 0 -lossy -q 85 -m 6 $(for k in $(seq 1 149); do echo -d 40 out_dir/alexander-$k.png; done) \
-        -d 1500 out_dir/alexander-150.png -o alexander.webp
+      img2webp -loop 0 -lossy -q 85 -m 6 $(for k in $(seq 1 299); do echo -d 40 out_dir/alexander-$k.png; done) \
+        -d 1500 out_dir/alexander-300.png -o alexander.webp
 
 A GIF from the frames (720 px wide, 25 fps, the last frame held):
       for f in out_dir/alexander-*.pdf; do pdftoppm -r 108 -png -singlefile "$f" "${f%.pdf}"; done
@@ -24,7 +24,7 @@ those loops has a gap of its own, at the centre of the loop it is linked with, a
 The limit S is a topological sphere, but its outside is not simply connected: a loop around the base of a horn
 can't be pulled off, because every clasp holds it.
 
-Here the horns are drawn to depth 5 (levels 0-4). A clasp of size r around a gap at g with axis e is a Hopf pair
+Here the horns are drawn to depth 8 (levels 0-7). A clasp of size r around a gap at g with axis e is a Hopf pair
 of circles
 
     A: centre g - r/2 e, radius r, in the plane (e, n)
@@ -50,8 +50,8 @@ from splinx import draw as sx
 
 # ---------------------------------------------------------------- parameters
 W, H = 480, 320                 # pt; rasterised at 108 dpi this is 720 x 480 px
-N_FRAMES = 150                  # 6 s at 25 fps
-DEPTH = 5                       # horn levels 0..4
+N_FRAMES = 300                  # 12 s at 25 fps
+DEPTH = 8                       # horn levels 0..7
 SCALE = 0.45                    # child clasp size / parent clasp size
 THICK = 0.22                    # tube radius / loop radius
 R0 = 2.0                        # radius of the first near-loop
@@ -171,7 +171,7 @@ def loop_horns(c, r, u, v, h_tip, level, rho0, rho1, n_s, n_t, root=False):
 
 
 # grid sizes per level: (rows along, columns around)
-SIZES = [(90, 30), (64, 26), (44, 20), (30, 16), (22, 12)]
+SIZES = [(90, 30), (64, 26), (48, 22), (40, 20), (34, 18), (28, 16), (24, 14), (22, 12)]
 
 
 def build():
@@ -219,8 +219,8 @@ CENTRE = np.array([0.0, 0.0, 0.25])
 BALL_C = np.array([0, 0, -R0 + 0.15])
 
 # ---------------------------------------------------------------- timeline
-GROW = [(0.06, 0.26), (0.24, 0.40), (0.38, 0.53), (0.51, 0.65), (0.63, 0.77)]   # level -> (start, end) of growth
-FILL = (0.34, 0.86)                                                             # surface alpha 0 -> 1
+GROW = [(0.025 + 0.1083 * k, 0.15 + 0.1083 * k) for k in range(DEPTH)]          # level -> (start, end) of growth
+FILL = (0.17, 0.85)                                                             # surface alpha 0 -> 1
 
 
 def growth(level, t):
@@ -232,7 +232,7 @@ def level_shown(t):
     return int(sum(growth(k, t) > 0.02 for k in range(DEPTH)))
 
 
-# the dive: towards a depth-3 clasp (inside which the last horns clasp)
+# the dive: towards a clasp of the last level
 def pick_target():
     deep = [(g, r) for lv, g, r in CLASPS if lv == DEPTH - 1]
     # the one nearest the viewer of the final camera
@@ -242,9 +242,9 @@ def pick_target():
 
 
 # camera keys (t, azimuth, elevation, zoom); the zoom is interpolated on a log scale so the dive feels steady
-CAM_KEYS = [(0.0, -72, 16, 1.9), (0.3, -40, 24, 1.0), (0.62, 12, 36, 2.8), (1.0, 66, 46, 11.0)]
+CAM_KEYS = [(0.0, -72, 16, 1.9), (0.15, -40, 24, 1.0), (0.45, 0, 32, 5.4), (0.75, 40, 40, 29.0), (1.0, 70, 46, 120.0)]
 CAM_END = CAM_KEYS[-1][1:]
-T_DIVE = 0.3                    # the camera frames the whole loop here, then dives
+T_DIVE = 0.15                   # the camera frames the whole loop here, then dives
 TARGET = pick_target()
 ANCHOR = (0.36 * W, 0.52 * H)   # where the art is centred on the page (keeps the top right free for the formulas)
 
@@ -408,7 +408,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "alexander"
     os.makedirs(out, exist_ok=True)
     sx.OUT = out
-    only = os.environ.get("FRAMES")  # e.g. FRAMES=1,60,150 for a quick look
+    only = os.environ.get("FRAMES")  # e.g. FRAMES=1,150,300 for a quick look
     n = N_FRAMES
     # typeset every label once up front, so parallel workers find them in the cache
     for s in (TITLE, *FACTS, *(stage(k) for k in range(DEPTH + 1))):
