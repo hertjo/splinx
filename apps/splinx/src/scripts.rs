@@ -40,6 +40,11 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     if let Some(pp) = pythonpath {
         cmd.env("PYTHONPATH", pp);
     }
+    // The Parameters strip's values; never ones inherited from the app's own environment.
+    match &job.params {
+        Some(p) => cmd.env("SPLINX_PARAMS", p),
+        None => cmd.env_remove("SPLINX_PARAMS"),
+    };
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
@@ -207,6 +212,7 @@ mod tests {
             python: "python3".into(),
             python_path: String::new(),
             interpreter: None,
+            params: None,
         }
     }
 
@@ -300,6 +306,33 @@ mod tests {
         assert!(events.contains(&ScriptEvent::Stdout("port 4321 1".into())), "{events:?}");
         assert!(events.contains(&ScriptEvent::Stderr("oops".into())), "{events:?}");
         assert_eq!(events.last(), Some(&ScriptEvent::Exit(Some(3))));
+    }
+
+    /// The Parameters strip's values reach the script; an inherited `SPLINX_PARAMS` never does.
+    #[test]
+    fn parameter_values_reach_the_script() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let text = "import os\nprint('params', os.environ.get('SPLINX_PARAMS', '-'))\n";
+        let lines = |params: Option<&str>| {
+            let mut j = job(text, None, false);
+            j.params = params.map(str::to_string);
+            let run = run(&j).unwrap();
+            let mut out = vec![];
+            while let Ok(e) = run.events.recv_timeout(Duration::from_secs(20)) {
+                let end = matches!(e, ScriptEvent::Exit(_));
+                out.push(e);
+                if end {
+                    break;
+                }
+            }
+            out
+        };
+        let out = lines(Some(r#"{"waves":8}"#));
+        assert!(out.contains(&ScriptEvent::Stdout(r#"params {"waves":8}"#.into())), "{out:?}");
+        let out = lines(None);
+        assert!(out.contains(&ScriptEvent::Stdout("params -".into())), "{out:?}");
     }
 
     #[test]

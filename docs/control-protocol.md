@@ -236,7 +236,12 @@ run with (`python {kind: python|uv, program, label, ready, source, uv}`, found o
 `edit.preferences {focus: "scriptPython"}` opens Preferences at that field. After a run that redrew a document,
 `script.status` has `changes {document, unchanged, changed, added, removed, summary, outlined, more}` (the canvas
 outlines them for ~2.5 s); `script.showChanges {on?}` keeps the outlines until the next run and
-`script.compare {on?}` draws the document as the run found it (the document itself is untouched). New and Open ask before replacing unsaved
+`script.compare {on?}` draws the document as the run found it (the document itself is untouched). A running script
+reports the parameters it declares (`sx.slider`, `sx.checkbox`, `sx.param`, `sx.color`) with `script.params {params: [{name, kind:
+number|int|bool|choice|color, value, default, min?, max?, step?, options?, label?}]}`; the panel shows a control for
+each, `script.param.set {name, value}` sets one (kept per script; the script runs again with the values in
+`SPLINX_PARAMS`, at most ~10 runs a second) and `script.param.reset {name?}` goes back to the defaults;
+`script.status` has `params`. New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection
