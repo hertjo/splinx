@@ -3,15 +3,14 @@ from __future__ import annotations
 
 import inspect
 
-SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down)
+SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down); sx.help(obj): one signature
 
 DOCUMENTS
   sx.OUT = "figs"                         output folder
   sx.single(name, W, H, draw, check=False)            draw() → OUT/name.pdf
   sx.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
   with sx.doc(name, W, H): ...            the same by hand
-  sx.INCREMENTAL = True                   unchanged frames are skipped (images / read-backs always redraw)
-  sx.QUIET = False                        one "wrote …" line per call
+  sx.INCREMENTAL = True   unchanged frames are skipped (images / read-backs always redraw)   sx.QUIET = False: "wrote …"
 
 LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0..100)
   sx.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow
@@ -67,8 +66,9 @@ LOOKING WITHOUT RENDERING
   sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
   sx.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
 
-HELP
-  sx.help() this sheet; sx.help(obj) one signature and docstring, e.g. sx.help(sx.Plot.heat)
+PARAMETERS  (Script panel: a control each, moving it re-runs; else the default or $SPLINX_PARAMS {name: value})
+  sx.slider(name, lo, hi, default=lo, step=None) → float (int slider when step is an int)   sx.checkbox(name, False)
+  sx.param(name, default, lo, hi, step): kind from default (slider, bool, [options] dropdown)   sx.color(name, hex)
 
 ENGINE
   sx.session() → Session (headless splinx-cli serve; one per process)   sx.use(Session.connect(7980))

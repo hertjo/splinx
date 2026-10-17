@@ -126,6 +126,9 @@ class Session:
         self._next = 0
         # Run once right before the next request goes out (a document created only when something is sent).
         self.prelude = None
+        # Run (with the session) before every request that sends: they may send requests of their own with _send
+        # (the parameter report of splinx.params).
+        self.hooks: list = []
         self.requests = 0  # round trips, for curiosity and tests
 
     # ---------------------------------------------------------------- wire
@@ -141,6 +144,8 @@ class Session:
         return json.loads(raw)
 
     def _run_prelude(self):
+        for hook in list(self.hooks):
+            hook(self)
         if self.prelude is not None:
             fn, self.prelude = self.prelude, None
             fn()

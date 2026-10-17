@@ -48,6 +48,25 @@ Python Interpreter picks another, `uv` runs scripts through uv) with:
 Errors and `sx.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
 them into links to those lines.
 
+### Parameters
+
+```python
+k = sx.slider("k", 0, 1, default=0.5)          # number slider from 0 to 1 (step= optional)
+waves = sx.slider("waves", 1, 12, default=3, step=1)  # int slider (an int step and int bounds)
+grid = sx.checkbox("grid", True)               # on/off switch
+curve = sx.param("curve", ["sin", "cos"])      # dropdown, the first option is the default
+ink = sx.color("ink", "#3b5bdb")               # colour well
+damping = sx.param("damping", 0.12, 0, 0.5)    # the general form: the kind follows the default
+```
+
+A parameter is its default, or the value `$SPLINX_PARAMS` gives it: a JSON object `{"waves": 5}` (or the path of
+a JSON file holding one); `splinx.params.set_overrides({...})` does the same from Python. Values outside a slider's
+range are clamped, ones of the wrong type ignored. From the Script panel the script reports what it declares
+(`script.params`, one request before its next one) and the panel shows a Parameters strip with a control for each
+(a slider with its value, a switch, a dropdown, a colour well); dragging one runs the script again with the new
+value (at most ~10 runs a second), kept per script. Removing a declaration removes its control on the next clean
+run; Reset goes back to the defaults.
+
 ## The drawing API
 
 The names match the figure helpers it replaces, so a script ports by changing its import:
