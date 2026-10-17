@@ -37,16 +37,9 @@ It runs on macOS, Windows and Linux.
 
 ## Made in Splinx
 
-<table>
-<tr>
-<td width="36%" valign="middle"><h3>The Alexander horned sphere</h3><p>A sphere whose outside isn't simply connected: two horns grow from a ball and clasp like chain links, each clasp
-sprouts two smaller ones, forever. This animation starts as a wireframe, grows five levels of linked horns and fills
-the grid with a shaded surface while the camera dives about 11× into the clasps. 62 tubes on parallel-transport
-frames, z-buffered surfaces with vector mesh lines, LaTeX labels, 150 frames rendered in 27 s by
-<a href="clients/python/examples/alexander.py"><code>clients/python/examples/alexander.py</code></a>.</p></td>
-<td width="64%" valign="middle"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></td>
-</tr>
-</table>
+### The Alexander horned sphere
+
+<p align="center"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
 
 ## From our talks
 
