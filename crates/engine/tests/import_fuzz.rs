@@ -4,7 +4,8 @@
 //! must load as an error or as a document that then renders and exports, without a panic; nor may
 //! bitmaps, PDF and text pasted from other apps, nor EMF and WMF pictures (damaged files, records
 //! of every kind with random contents) opened, placed or pasted, nor EPS and PostScript files
-//! (damaged ones, hostile programs) read by the PostScript interpreter.
+//! (damaged ones, hostile programs) read by the PostScript interpreter. Image Trace runs on arbitrary small
+//! images with arbitrary parameters.
 //!
 //! `PROPTEST_CASES=20000 cargo test -p splinx-engine --test import_fuzz` runs a deeper search.
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
@@ -636,6 +637,47 @@ proptest! {
             let _ = s.execute("file.place", &p);
         });
         prop_assert!(r.is_ok(), "{name}: panicked: {:?}", r.err());
+    }
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// Image Trace on arbitrary small images with arbitrary (also out-of-range) parameters never
+    /// panics, and its output stays bounded.
+    #[test]
+    fn image_trace_of_arbitrary_images_never_panics(
+        w in 1u32..24,
+        h in 1u32..24,
+        pal in prop::collection::vec(any::<[u8; 4]>(), 1..6),
+        picks in prop::collection::vec(0usize..6, 1..600),
+        mode in prop::sample::select(vec!["blackAndWhite", "grayscale", "color", "Color"]),
+        method in prop::sample::select(vec!["abutting", "overlapping", "stacked", "cutout"]),
+        palette in prop::sample::select(vec!["limited", "fullTone", "automatic"]),
+        colors in -5i64..400,
+        nums in prop::collection::vec(-50.0f64..400.0, 4),
+        noise in 0u64..200,
+        flags in any::<[bool; 2]>(),
+    ) {
+        let img = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba(pal[picks[(y * w + x) as usize % picks.len()] % pal.len()]));
+        let mut png = vec![];
+        img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let r = catch_quiet(|| {
+            let mut s = splinx_engine::Session::new();
+            s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
+            s.execute("file.place", &json!({"name": "t.png", "dataBase64": splinx_format::base64_encode(&png)})).unwrap();
+            let params = json!({
+                "mode": mode, "method": method, "palette": palette, "colors": colors.max(0), "threshold": (nums[0].abs() as u64).min(255),
+                "paths": nums[1], "corners": nums[2], "layerDifference": nums[3], "noise": noise,
+                "ignoreWhite": flags[0], "snapCurvesToLines": flags[1],
+            });
+            if let Ok(res) = s.execute("imageTrace.makeAndExpand", &json!({"params": params})) {
+                let paths = res["paths"].as_u64().unwrap_or(0);
+                assert!(paths <= (w * h) as u64, "{paths} paths for {w}x{h}");
+                let _ = splinx_svg::export(&s.doc().unwrap().doc, &splinx_svg::ExportOptions::default());
+            }
+        });
+        prop_assert!(r.is_ok(), "panicked: {:?}", r.err());
     }
 }
 

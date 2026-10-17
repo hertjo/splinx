@@ -135,7 +135,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 }
             }
         });
-        for (key, label) in [("snapCurvesToLines", tl!("Snap Curves To Lines")), ("ignoreWhite", tl!("Ignore White"))] {
+        for (key, label) in
+            [("snapCurvesToLines", tl!("Snap Curves To Lines")), ("ignoreWhite", tl!("Ignore White")), ("removeBackground", tl!("Remove Background"))]
+        {
             let on = st.params[key].as_bool().unwrap_or(false);
             if widgets::check(ui, label, on, true) {
                 st.params[key] = json!(!on);
