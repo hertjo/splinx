@@ -145,6 +145,15 @@ structure store only their numbers per key frame and are interpolated at the dis
 play smoothly at 120 Hz), and opacity changes are interpolated too. It redraws at the device pixel ratio, pauses
 off screen, and `wave.html?t=0.25` shows a single moment (a poster).
 
+### The timeline in the Script panel
+
+Run from the app's Script panel, an animation draws every frame into the app's document named after it
+(`a.preview()`, which `frames()`, `mp4()` and `web()` call first there; at most 1000 frames, default `duration × fps`)
+and the panel keeps each one for its Timeline strip: play / pause, loop, a scrubber over the frames and the frame
+counter with the time. Scrubbing shows that frame at once, without running the script again; a re-run (an edit, a
+parameter) records the frames anew and stays on the moment shown. A script that only wants the timeline calls
+`a.preview()` alone; outside the panel it does nothing.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Charts

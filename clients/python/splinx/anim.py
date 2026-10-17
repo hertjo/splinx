@@ -4,6 +4,7 @@
     a.frames()        # wave-1.pdf … wave-120.pdf (slides)
     a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
+    a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
 
 ``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
 (``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
@@ -27,7 +28,10 @@ import tempfile
 from . import draw
 from .client import Pending
 
-__all__ = ["Anim"]
+__all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
+
+# Frames the app's timeline holds at most (the Script panel's limit).
+MAX_PREVIEW_FRAMES = 1000
 
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
@@ -108,6 +112,7 @@ class Anim:
                  out: str | None = None, loop: bool = True):
         self.name, self.W, self.H, self.scene = name, W, H, scene
         self.duration, self.fps, self.out, self.loop = duration, fps, out, loop
+        self._previewed = False
 
     def n_frames(self, fps=None) -> int:
         return max(2, int(round(self.duration * (fps or self.fps))))
@@ -119,9 +124,52 @@ class Anim:
     def _folder(self):
         return self.out or draw.OUT
 
+    # ---------------------------------------------------------------- the app's timeline
+    def preview(self, n: int | None = None) -> int | None:
+        """In :func:`splinx.draw.live` mode (the app's Script panel), draw every frame into the app's document
+        ``name`` so the panel's timeline can scrub through them instantly (play, pause, loop) without running the
+        script again; returns the number of frames (default ``duration × fps``, at most :data:`MAX_PREVIEW_FRAMES`).
+        Outside live mode, or with an app that has no timeline, it does nothing and returns None.
+
+        :meth:`frames`, :meth:`mp4` and :meth:`web` call it first in live mode, so an animation script shows its
+        timeline whichever export it makes.
+        """
+        if not draw.live():
+            return None
+        n = int(n or min(self.n_frames(), MAX_PREVIEW_FRAMES))
+        if not 1 <= n <= MAX_PREVIEW_FRAMES:
+            raise ValueError(f"preview: 1 to {MAX_PREVIEW_FRAMES} frames, not {n}")
+        s = draw.session()
+        s.flush()
+        draw._live_document(s, self.name, self.W, self.H)
+        fps = n / self.duration if self.duration > 0 else self.fps
+        r = s._send("engine.execute", {"command": "script.timeline.begin", "params": {
+            "name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}})
+        self._previewed = True
+        if not r.get("ok"):
+            # An app without the timeline (or a headless engine): the script runs on all the same.
+            return None
+        try:
+            for k in range(1, n + 1):
+                draw._check.begin(self.W, self.H)
+                self.scene(self.t(k, n))
+                s.queue("script.timeline.frame", frame=k, clear=k < n)
+                s.flush()
+        finally:
+            s._queue.clear()
+            s._send("engine.execute", {"command": "script.timeline.end", "params": {}})
+            s._send("engine.execute", {"command": "select.none", "params": {}})
+            s._send("engine.execute", {"command": "document.markSaved", "params": {}})
+        return n
+
+    def _auto_preview(self):
+        if draw.live() and not self._previewed:
+            self.preview()
+
     # ---------------------------------------------------------------- PDFs
     def frames(self, n: int | None = None, workers: int = 1, check=False):
         """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
+        self._auto_preview()
         n = n or self.n_frames()
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 
@@ -131,6 +179,7 @@ class Anim:
         """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
         if not shutil.which("ffmpeg"):
             raise RuntimeError("mp4() needs ffmpeg")
+        self._auto_preview()
         fps = fps or self.fps
         n = self.n_frames(fps)
         path = path or os.path.join(self._folder(), f"{self.name}.mp4")
@@ -183,6 +232,7 @@ class Anim:
         interpolates the numbers of slots whose path structure stays the same, so even few key frames play
         smoothly. Static shapes are stored once.
         """
+        self._auto_preview()
         n = keyframes or self.n_frames()
         frames = self.record(n)
         counts = {len(f) for f in frames}

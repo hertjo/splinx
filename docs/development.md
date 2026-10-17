@@ -72,8 +72,8 @@ document of its own and updates in place on every run.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers),
-  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`. New and Open ask before replacing
-  unsaved changes (`discard: true` skips the question).
+  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below). New
+  and Open ask before replacing unsaved changes (`discard: true` skips the question).
 - **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
   the first control request it sends with a document active snapshots that document before the request runs (its
   layer list: shared `Arc`s, no copy of the art). Live mode activates the figure's document before it deletes and
@@ -112,6 +112,19 @@ document of its own and updates in place on every run.
   `script.param.reset {name?}` forgets the values and runs again. A clean run that declares nothing removes the strip;
   a failed run keeps it. The report is untrusted input: validated and capped (64 parameters, 100 options, names of
   64 characters), unit tests and proptests. `script.status` has `params` (each with the value its control shows).
+- **Timeline** (`crates/ui-egui/src/script_timeline.rs`, `Anim.preview` in `clients/python/splinx/anim.py`): in live
+  mode an `sx.Anim` draws every frame (default `duration × fps`, at most 1000) into the app's document named after
+  it, one batch per frame: the scene's commands, then `script.timeline.frame {frame, clear}`, which keeps the
+  document's layers as that frame (shared `Arc`s, no copy of the art) and empties the document for the next one;
+  `script.timeline.begin {name, frames, fps, duration, loop}` comes first and `script.timeline.end` last (an app
+  without the commands: the script runs on without a timeline). `frames()`, `mp4()` and `web()` preview once first.
+  The panel shows a Timeline strip above the output: play / pause, loop, a scrubber, `frame / frames` and the time.
+  Showing a frame swaps its kept layers into the document (no undo step, the selection cleared, a document without
+  unsaved changes stays so), so scrubbing never re-runs the script; playback steps at the animation's frame rate
+  and wraps when Loop is on (it starts as the animation's `loop`; a frame's time follows `sx.Anim.t`). A re-run
+  records anew and keeps the moment shown and the Loop choice; a clean run that records nothing removes the strip;
+  animation runs don't outline what changed. `script.timeline.seek {frame? | t?}`, `script.timeline.play {on?}`,
+  `script.timeline.loop {on?}`; `script.status` has `timeline`.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 
