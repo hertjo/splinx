@@ -1,0 +1,959 @@
+//! Live equations in the app: typesetting in the background, the inline editor, the Inspector's
+//! Equation section and Equation Settings.
+//!
+//! LaTeX never runs on the UI thread. [`TexJobs`] typesets on worker threads into the session's
+//! shared [`Typesetter`] memo, and the equation commands run once what they need is there
+//! (`Session::tex_blocking` is off in the app):
+//! - control requests that would typeset ([`Session::tex_needs`]) wait in a queue, in order, and
+//!   run when their sources are typeset ([`park`], [`poll`]);
+//! - the editor ([`Editor`]) typesets what is typed ~0.35 s after typing pauses, shows each result
+//!   as a live preview of one interaction (the last good render stays while LaTeX works or fails),
+//!   and keeps it as one undo step (Enter or a click elsewhere) or rolls it back (Esc);
+//! - Equation Settings typesets every equation with the new preamble first, showing progress in
+//!   the status bar, then applies them as one undo step ([`apply_settings`]).
+
+use std::collections::{HashSet, VecDeque};
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use splinx_doc::NodeId;
+use splinx_engine::tex::{TexKey, Typesetter};
+
+use crate::control::{ControlRequest, Outcome};
+use crate::theme::Tokens;
+use crate::{SplinxApp, widgets};
+
+/// Seconds after the last keystroke before the editor typesets what was typed.
+pub const DEBOUNCE: f64 = 0.35;
+/// Threads typesetting at once.
+const WORKERS: usize = 2;
+
+/// Background typesetting: worker threads fed with keys, reporting the ones they finished.
+#[derive(Default)]
+pub struct TexJobs {
+    tx: Option<Sender<TexKey>>,
+    done: Option<Receiver<TexKey>>,
+    /// Asked for and not finished yet.
+    pub inflight: HashSet<TexKey>,
+}
+
+impl TexJobs {
+    /// Typeset `keys` in the background (those not known or under way already). False when no
+    /// thread could start (the web: nothing typesets there).
+    pub fn submit(&mut self, typesetter: &Arc<Typesetter>, ctx: &egui::Context, keys: impl IntoIterator<Item = TexKey>) -> bool {
+        if self.tx.is_none() && !self.start(typesetter, ctx) {
+            return false;
+        }
+        let Some(tx) = &self.tx else { return false };
+        for k in keys {
+            if typesetter.cached(&k).is_none() && self.inflight.insert(k.clone()) && tx.send(k.clone()).is_err() {
+                self.inflight.remove(&k);
+                return false;
+            }
+        }
+        true
+    }
+
+    fn start(&mut self, typesetter: &Arc<Typesetter>, ctx: &egui::Context) -> bool {
+        if !typesetter.available() {
+            return false;
+        }
+        let (tx, rx) = std::sync::mpsc::channel::<TexKey>();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<TexKey>();
+        let rx = Arc::new(Mutex::new(rx));
+        let mut started = 0;
+        for i in 0..WORKERS {
+            let (rx, done_tx, ts, ctx) = (rx.clone(), done_tx.clone(), typesetter.clone(), ctx.clone());
+            let spawned = std::thread::Builder::new().name(format!("splinx-tex-{i}")).spawn(move || {
+                loop {
+                    // One key at a time; the lock is released before LaTeX runs.
+                    let next = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
+                    let Ok(key) = next else { break };
+                    // The result (or LaTeX's error) lands in the typesetter's memo.
+                    let _ = splinx_engine::guard::catch_panic(|| ts.typeset(&key));
+                    if done_tx.send(key).is_err() {
+                        break;
+                    }
+                    ctx.request_repaint();
+                }
+            });
+            if spawned.is_ok() {
+                started += 1;
+            }
+        }
+        if started == 0 {
+            return false;
+        }
+        self.tx = Some(tx);
+        self.done = Some(done_rx);
+        true
+    }
+
+    /// Note the keys the workers finished.
+    fn collect(&mut self) {
+        if let Some(rx) = &self.done {
+            while let Ok(k) = rx.try_recv() {
+                self.inflight.remove(&k);
+            }
+        }
+    }
+
+    /// Is `key` neither known nor under way (a typesetting that failed without an answer)?
+    fn lost(&self, typesetter: &Typesetter, key: &TexKey) -> bool {
+        typesetter.cached(key).is_none() && !self.inflight.contains(key)
+    }
+}
+
+/// Where the editor's text field is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    /// Next to the equation on the canvas.
+    Canvas,
+    /// The Inspector's Equation section.
+    Inspector,
+}
+
+/// An equation's source being edited (see the module docs).
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Editor {
+    /// The open document ([`splinx_engine::DocState::uid`]) and the equation.
+    pub doc: u64,
+    pub id: u64,
+    pub place: Place,
+    /// The source when editing began.
+    pub original: String,
+    /// The field's text.
+    pub text: String,
+    /// The source the canvas shows (the last one that typeset).
+    pub shown: String,
+    /// Typesetting asked for and not shown yet.
+    pub requested: Option<String>,
+    /// When the text last changed (app time, s).
+    #[serde(skip)]
+    pub edited_at: f64,
+    /// LaTeX's complaint about the text (the canvas keeps showing `shown`).
+    pub error: Option<String>,
+    /// Enter was pressed while the text was still typesetting: keep it once it arrives.
+    pub closing: bool,
+    /// The field takes the keyboard focus next frame.
+    #[serde(skip)]
+    pub focus: bool,
+    /// The field's screen rect last frame (a press outside it commits).
+    #[serde(skip)]
+    pub rect: Option<egui::Rect>,
+}
+
+/// A change of Equation Settings waiting for its typesetting.
+#[derive(Clone, Debug)]
+pub struct SettingsJob {
+    pub doc: u64,
+    pub params: Value,
+    pub keys: Vec<TexKey>,
+}
+
+/// The app's equation state.
+#[derive(Default)]
+pub struct Equations {
+    pub jobs: TexJobs,
+    pub editor: Option<Editor>,
+    /// Control requests waiting for typesetting, in arrival order (later requests wait behind them).
+    pub parked: VecDeque<ControlRequest>,
+    pub settings: Option<SettingsJob>,
+    /// Type › Insert Equation waiting for its first typesetting: `equation.create` params.
+    pub insert: Option<(u64, Value)>,
+    /// The equation whose editor opens next frame (Insert Equation finished typesetting).
+    pub pending_editor: Option<u64>,
+    /// The UI's context, for code reached without one (tool requests).
+    pub ctx: Option<egui::Context>,
+}
+
+fn now(ctx: &egui::Context) -> f64 {
+    ctx.input(|i| i.time)
+}
+
+/// The one selected object, when it is a live equation.
+pub fn selected(app: &SplinxApp) -> Option<u64> {
+    let st = app.session.active()?;
+    match st.selection.objects[..] {
+        [id] if st.doc.node(id).is_some_and(|n| n.equation.is_some()) => Some(id.0),
+        _ => None,
+    }
+}
+
+/// The preamble an equation was typeset with.
+fn preamble_of(app: &SplinxApp, id: u64) -> Option<String> {
+    app.session.active()?.doc.node(NodeId(id))?.equation.as_ref().map(|e| e.preamble.clone())
+}
+
+fn latex_of(app: &SplinxApp, id: u64) -> Option<String> {
+    app.session.active()?.doc.node(NodeId(id))?.equation.as_ref().map(|e| e.latex.clone())
+}
+
+// ---------- control requests ----------
+
+/// The typesetting a control request waits for (engine commands, also inside a batch).
+fn request_needs(app: &SplinxApp, req: &ControlRequest) -> Vec<TexKey> {
+    let p = &req.params;
+    let s = &app.session;
+    let command = |p: &Value| p.get("command").or_else(|| p.get("id")).and_then(Value::as_str).map(str::to_string);
+    let params = |p: &Value| p.get("params").cloned().filter(|v| !v.is_null()).unwrap_or_else(|| json!({}));
+    match req.method.as_str() {
+        "engine.execute" | "ui.menu.invoke" | "command" if p.get("doc").is_none_or(Value::is_null) => {
+            command(p).map(|c| s.tex_needs(&c, &params(p))).unwrap_or_default()
+        }
+        "batch" if p.get("doc").is_none_or(Value::is_null) => {
+            let mut head: Option<String> = None;
+            let mut out: Vec<TexKey> = vec![];
+            for call in p.get("calls").and_then(Value::as_array).into_iter().flatten() {
+                let m = call.get("method").and_then(Value::as_str).unwrap_or_default();
+                let cp = call.get("params").cloned().unwrap_or_else(|| json!({}));
+                if !matches!(m, "engine.execute" | "ui.menu.invoke" | "command") || cp.get("doc").is_some_and(|d| !d.is_null()) {
+                    continue;
+                }
+                let Some(c) = command(&cp) else { continue };
+                let inner = params(&cp);
+                for k in s.tex_needs_with(&c, &inner, head.as_deref()) {
+                    if !out.contains(&k) {
+                        out.push(k);
+                    }
+                }
+                if c == "equation.preamble" {
+                    head = s.tex_head_after(&inner).or(head);
+                }
+            }
+            out
+        }
+        _ => vec![],
+    }
+}
+
+/// Requests an open editor gives way to: whatever may change the document.
+fn interrupts_editor(req: &ControlRequest) -> bool {
+    matches!(req.method.as_str(), "engine.execute" | "ui.menu.invoke" | "command" | "batch" | "app.open" | "app.save" | "app.quit" | "ui.pointer")
+}
+
+/// Hold `req` back when it must wait for typesetting (or for requests ahead of it that do).
+/// Returns it when it can run now.
+pub fn park(app: &mut SplinxApp, ctx: &egui::Context, req: ControlRequest) -> Option<ControlRequest> {
+    if app.equations.editor.is_some() && interrupts_editor(&req) {
+        commit(app, ctx);
+    }
+    if !app.equations.parked.is_empty() {
+        app.equations.parked.push_back(req);
+        return None;
+    }
+    let needs = request_needs(app, &req);
+    if needs.is_empty() {
+        return Some(req);
+    }
+    let ts = app.session.typesetter.clone();
+    if !app.equations.jobs.submit(&ts, ctx, needs) {
+        // Nothing can typeset here: the command reports that itself.
+        return Some(req);
+    }
+    app.equations.parked.push_back(req);
+    None
+}
+
+/// Requests whose typesetting finished, to run now (in order).
+fn ready_requests(app: &mut SplinxApp, ctx: &egui::Context) -> Vec<ControlRequest> {
+    let mut out = vec![];
+    while let Some(front) = app.equations.parked.front() {
+        let needs = request_needs(app, front);
+        let ts = app.session.typesetter.clone();
+        let waiting: Vec<TexKey> = needs.into_iter().filter(|k| !app.equations.jobs.lost(&ts, k)).collect();
+        if !waiting.is_empty() {
+            // Submitting again is a no-op for keys under way (a batch may need new ones).
+            app.equations.jobs.submit(&ts, ctx, waiting);
+            break;
+        }
+        if let Some(r) = app.equations.parked.pop_front() {
+            out.push(r);
+        }
+    }
+    out
+}
+
+// ---------- the frame ----------
+
+/// Per frame, before the control channel and the canvas: finished typesetting, waiting requests,
+/// the editor's debounce and previews, Equation Settings' progress, a click away from the editor.
+pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
+    if app.equations.ctx.is_none() {
+        app.equations.ctx = Some(ctx.clone());
+    }
+    app.equations.jobs.collect();
+    for req in ready_requests(app, ctx) {
+        let reply = req.reply.clone();
+        let outcome = splinx_engine::guard::catch_panic(|| crate::control::handle(app, ctx, &req))
+            .unwrap_or_else(|msg| crate::control::err(format!("internal error: {msg} (please report this bug)")));
+        match outcome {
+            Outcome::Done(v) => {
+                let _ = reply.send(v);
+            }
+            Outcome::Screenshot { path } => app.queue_screenshot(ctx, path, reply),
+        }
+    }
+    editor_frame(app, ctx);
+    settings_frame(app);
+    insert_frame(app);
+    if !app.equations.jobs.inflight.is_empty() || app.equations.editor.as_ref().is_some_and(|e| e.text != e.shown || e.requested.is_some()) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+}
+
+/// The editor's state, as `ui.inspect` reports it (`equationEditor`).
+pub fn inspect(app: &SplinxApp) -> Value {
+    let settings = app.equations.settings.as_ref().map(|job| {
+        let done = job.keys.iter().filter(|k| !app.equations.jobs.inflight.contains(*k)).count();
+        json!({ "done": done, "total": job.keys.len() })
+    });
+    json!({
+        "editor": serde_json::to_value(&app.equations.editor).unwrap_or_default(),
+        "settings": settings,
+        "typesetting": app.equations.jobs.inflight.len(),
+        "waitingRequests": app.equations.parked.len(),
+    })
+}
+
+// ---------- the editor ----------
+
+/// Edit equation `id` (the selected one when `None`) in a field at `place`.
+pub fn open_editor(app: &mut SplinxApp, ctx: &egui::Context, id: Option<u64>, place: Place) -> Result<Value, String> {
+    let id = match id {
+        Some(i) => i,
+        None => app.session.execute("equation.inspect", &json!({})).map_err(|e| e.to_string())?["id"].as_u64().ok_or("select an equation")?,
+    };
+    if app.equations.editor.as_ref().is_some_and(|e| e.id == id) {
+        if let Some(e) = app.equations.editor.as_mut() {
+            e.place = place;
+            e.focus = true;
+        }
+        return Ok(json!({ "id": id }));
+    }
+    if app.equations.editor.is_some() {
+        commit(app, ctx);
+    }
+    let latex = latex_of(app, id).ok_or_else(|| format!("#{id} isn't an equation"))?;
+    let doc = app.session.active().map(|d| d.uid).ok_or("no document")?;
+    app.session.select(|_, sel| sel.set([NodeId(id)])).map_err(|e| e.to_string())?;
+    app.session.begin_interaction("Edit Equation").map_err(|e| e.to_string())?;
+    app.equations.editor = Some(Editor {
+        doc,
+        id,
+        place,
+        original: latex.clone(),
+        text: latex.clone(),
+        shown: latex,
+        requested: None,
+        edited_at: now(ctx),
+        error: None,
+        closing: false,
+        focus: true,
+        rect: None,
+    });
+    Ok(json!({ "id": id }))
+}
+
+/// The field's text changed.
+fn typed(app: &mut SplinxApp, ctx: &egui::Context, text: String) {
+    let t = now(ctx);
+    if let Some(e) = app.equations.editor.as_mut()
+        && e.text != text
+    {
+        e.text = text;
+        e.edited_at = t;
+    }
+}
+
+/// Show `latex` on the canvas (typeset already).
+fn preview(app: &mut SplinxApp, id: u64, latex: &str) -> Result<(), String> {
+    app.session.preview("equation.edit", &json!({ "id": id, "latex": latex })).map(|_| ()).map_err(|e| e.to_string())
+}
+
+fn editor_frame(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some(ed) = app.equations.editor.clone() else { return };
+    // The document or the equation went away, or the interaction ended (undo, a tool): done.
+    let alive = app.session.active().is_some_and(|d| d.uid == ed.doc && d.interaction.is_some()) && latex_of(app, ed.id).is_some();
+    if !alive {
+        if app.session.active().is_some_and(|d| d.uid == ed.doc) {
+            let _ = app.session.commit_interaction();
+        }
+        app.equations.editor = None;
+        return;
+    }
+    // A press outside the field keeps what the canvas shows (before the canvas sees the press).
+    let pressed = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten());
+    if let (Some(p), Some(r)) = (pressed, ed.rect)
+        && !r.contains(p)
+        && !ed.closing
+    {
+        commit(app, ctx);
+        return;
+    }
+    if ed.closing && pressed.is_some() {
+        finish(app);
+        return;
+    }
+    let t = now(ctx);
+    let Some(head) = preamble_of(app, ed.id) else { return };
+    let ts = app.session.typesetter.clone();
+    // Typeset what was typed once typing pauses.
+    if ed.text != ed.shown
+        && !ed.text.trim().is_empty()
+        && ed.requested.as_deref() != Some(ed.text.as_str())
+        && (t - ed.edited_at >= DEBOUNCE || ed.closing)
+    {
+        app.equations.jobs.submit(&ts, ctx, [TexKey::new(head.clone(), ed.text.clone())]);
+        if let Some(e) = app.equations.editor.as_mut() {
+            e.requested = Some(e.text.clone());
+        }
+    }
+    // A result arrived: show it, or say what LaTeX didn't like.
+    let Some(req) = app.equations.editor.as_ref().and_then(|e| e.requested.clone()) else {
+        if ed.closing {
+            finish(app);
+        }
+        return;
+    };
+    let key = TexKey::new(head, req.clone());
+    let result = ts.cached(&key);
+    if result.is_none() && !app.equations.jobs.lost(&ts, &key) {
+        return;
+    }
+    let outcome = match result {
+        Some(Ok(_)) => preview(app, ed.id, &req).map(|_| req.clone()),
+        Some(Err(e)) => Err(e),
+        None => Err("typesetting failed".into()),
+    };
+    let failed_preview = outcome.is_err() && matches!(ts.cached(&key), Some(Ok(_)));
+    if failed_preview && ed.shown != ed.original {
+        // The failed preview put the original back: show the last good one again.
+        let _ = preview(app, ed.id, &ed.shown);
+    }
+    if let Some(e) = app.equations.editor.as_mut() {
+        e.requested = None;
+        match outcome {
+            Ok(shown) => {
+                e.shown = shown;
+                e.error = None;
+            }
+            Err(msg) => e.error = Some(short_error(&msg)),
+        }
+    }
+    if ed.closing {
+        finish(app);
+    }
+}
+
+/// LaTeX's first error line, kept short for the field.
+fn short_error(msg: &str) -> String {
+    let m = msg.trim();
+    let m: String = m.chars().take(140).collect();
+    if m.len() < msg.trim().len() { format!("{m}…") } else { m }
+}
+
+/// Enter or a click elsewhere: keep the text once it is typeset (at once when it is).
+pub fn commit(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some(ed) = app.equations.editor.clone() else { return };
+    if ed.text == ed.shown || ed.text.trim().is_empty() || ed.error.is_some() && ed.requested.is_none() {
+        if ed.error.is_some() && ed.text != ed.shown {
+            app.status(format!("Kept the last equation that typeset: {}", ed.error.as_deref().unwrap_or_default()));
+        }
+        finish(app);
+        return;
+    }
+    let ts = app.session.typesetter.clone();
+    if let Some(head) = preamble_of(app, ed.id) {
+        let key = TexKey::new(head, ed.text.clone());
+        if let Some(Ok(_)) = ts.cached(&key) {
+            if preview(app, ed.id, &ed.text).is_err() && ed.shown != ed.original {
+                let _ = preview(app, ed.id, &ed.shown);
+            }
+            finish(app);
+            return;
+        }
+        if ts.cached(&key).is_none() && app.equations.jobs.submit(&ts, ctx, [key]) {
+            // Still typesetting: the field closes and the result is kept when it arrives.
+            if let Some(e) = app.equations.editor.as_mut() {
+                e.requested = Some(e.text.clone());
+                e.closing = true;
+            }
+            return;
+        }
+    }
+    finish(app);
+}
+
+/// Keep what the canvas shows as one undo step and close the editor.
+fn finish(app: &mut SplinxApp) {
+    let Some(ed) = app.equations.editor.take() else { return };
+    if app.session.active().is_some_and(|d| d.uid == ed.doc)
+        && let Err(e) = app.session.commit_interaction()
+    {
+        app.status(e.to_string());
+    }
+}
+
+/// Esc: put the equation back as it was.
+pub fn cancel(app: &mut SplinxApp) {
+    let Some(ed) = app.equations.editor.take() else { return };
+    if app.session.active().is_some_and(|d| d.uid == ed.doc) {
+        let _ = app.session.cancel_interaction();
+    }
+}
+
+/// The source field (both places): typing, Enter, Esc, the hint or error line under it.
+fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
+    let Some(ed) = app.equations.editor.clone() else { return };
+    let t = Tokens::get(ui.ctx());
+    let mut text = ed.text.clone();
+    let resp = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .id(egui::Id::new(("equation-source", ed.place)))
+            .font(egui::TextStyle::Monospace)
+            .desired_width(width)
+            .hint_text(tl!("LaTeX, e.g. $f(x)=\\sin x$")),
+    );
+    if ed.focus {
+        resp.request_focus();
+        if let Some(e) = app.equations.editor.as_mut() {
+            e.focus = false;
+        }
+    }
+    let ctx = ui.ctx().clone();
+    typed(app, &ctx, text);
+    let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
+    let mut rect = resp.rect;
+    let status = match (&ed.error, ed.requested.is_some() || ed.text != ed.shown && !ed.text.trim().is_empty()) {
+        (Some(e), _) => Some((e.clone(), t.error)),
+        (None, true) => Some((tl!("Typesetting…").to_string(), t.text_dim)),
+        (None, false) => Some((tl!("Enter to apply · Esc to cancel").to_string(), t.text_dim)),
+    };
+    if let Some((msg, color)) = status {
+        let r = ui.add(egui::Label::new(egui::RichText::new(msg).size(11.0).color(color)).wrap());
+        rect = rect.union(r.rect);
+    }
+    if let Some(e) = app.equations.editor.as_mut() {
+        e.rect = Some(rect.expand(4.0));
+    }
+    if esc && (resp.has_focus() || resp.lost_focus()) {
+        cancel(app);
+    } else if enter && resp.lost_focus() {
+        commit(app, &ctx);
+    }
+}
+
+/// The editor next to its equation on the canvas.
+pub fn show_inline(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some(ed) = app.equations.editor.clone() else { return };
+    if ed.place != Place::Canvas || ed.closing {
+        return;
+    }
+    let (Some(rect), Some(view)) = (app.canvas_rect, app.view().copied()) else { return };
+    let Some(bounds) = app.session.active().and_then(|d| d.doc.node(NodeId(ed.id))).and_then(|n| n.geometric_bounds()) else { return };
+    let xf = crate::canvas::Xf::new(rect, &view);
+    let b = xf.rect_to_screen(bounds);
+    let width = (b.width() + 40.0).clamp(300.0, 560.0);
+    let below = egui::pos2(b.left(), b.bottom() + 10.0);
+    let pos = if below.y + 70.0 > rect.bottom() { egui::pos2(b.left(), b.top() - 80.0) } else { below };
+    let pos = egui::pos2(pos.x.clamp(rect.left() + 6.0, (rect.right() - width - 30.0).max(rect.left() + 6.0)), pos.y.max(rect.top() + 6.0));
+    let t = Tokens::get(ctx);
+    egui::Area::new(egui::Id::new("equation-editor")).order(egui::Order::Foreground).fixed_pos(pos).constrain(true).show(ctx, |ui| {
+        egui::Frame::popup(&ctx.global_style()).fill(t.panel).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            ui.set_width(width);
+            source_field(app, ui, width);
+        });
+    });
+}
+
+/// The Inspector's Equation section for the selected equation `id`.
+pub fn inspector_section(app: &mut SplinxApp, ui: &mut egui::Ui, id: u64) {
+    let Some(info) = app.session.execute("equation.inspect", &json!({ "id": id })).ok() else { return };
+    widgets::section_header(ui, tl!("Equation"));
+    let w = ui.available_width();
+    let editing_here = app.equations.editor.as_ref().is_some_and(|e| e.id == id && e.place == Place::Inspector && !e.closing);
+    if editing_here {
+        source_field(app, ui, w);
+    } else {
+        let mut text = app
+            .equations
+            .editor
+            .as_ref()
+            .filter(|e| e.id == id)
+            .map_or_else(|| info["latex"].as_str().unwrap_or_default().to_string(), |e| e.text.clone());
+        let resp =
+            ui.add(egui::TextEdit::singleline(&mut text).id(egui::Id::new("equation-source-idle")).font(egui::TextStyle::Monospace).desired_width(w));
+        if resp.gained_focus() || resp.has_focus() {
+            let ctx = ui.ctx().clone();
+            if open_editor(app, &ctx, Some(id), Place::Inspector).is_ok() {
+                typed(app, &ctx, text);
+            }
+        }
+    }
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        widgets::dim_label(ui, tl!("Size:"));
+        let size = info["shownSize"].as_f64().unwrap_or(12.0);
+        if let Some(v) = widgets::plain_field(ui, ("equation-size", id), size, "pt", 1, 64.0) {
+            // The shown size includes any scale the object took: set the size before it.
+            let k = size / info["size"].as_f64().unwrap_or(size).max(1e-9);
+            if app.equations.editor.is_some() {
+                let ctx = ui.ctx().clone();
+                commit(app, &ctx);
+            }
+            let _ = app.run("equation.edit", json!({ "id": id, "size": v / k.max(1e-9) }));
+        }
+        widgets::dim_label(ui, tl!("Anchor:"));
+        let anchors = ["left", "center", "right"];
+        let labels = ["Left", "Center", "Right"];
+        let cur = anchors.iter().position(|a| info["anchor"] == *a).and_then(|i| labels.get(i)).copied().unwrap_or("Left");
+        if let Some(i) = widgets::dropdown(ui, ("equation-anchor", id), cur, &labels, 76.0)
+            && let Some(a) = anchors.get(i)
+        {
+            let _ = app.run("equation.edit", json!({ "id": id, "anchor": a }));
+        }
+    });
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        widgets::dim_label(ui, tl!("Color:"));
+        let hex = info["color"].as_str().unwrap_or("#000000").to_string();
+        let (r, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+        if let Some(c) = hex_rgb(&hex) {
+            let t = Tokens::get(ui.ctx());
+            ui.painter().rect_filled(r, 3.0, c);
+            ui.painter().rect_stroke(r, 3.0, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+        }
+        // The hex being typed lives in egui's memory until Enter (or leaving the field) applies it.
+        let key = egui::Id::new(("equation-color", id));
+        let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| hex.clone());
+        let resp = ui.add(egui::TextEdit::singleline(&mut text).id(key.with("field")).font(egui::TextStyle::Monospace).desired_width(84.0));
+        if resp.changed() {
+            ui.data_mut(|d| d.insert_temp(key, text.clone()));
+        }
+        if resp.lost_focus() {
+            ui.data_mut(|d| d.remove::<String>(key));
+            let typed = text.trim();
+            let typed = if typed.starts_with('#') { typed.to_string() } else { format!("#{typed}") };
+            if hex_rgb(&typed).is_some() && !typed.eq_ignore_ascii_case(&hex) {
+                if app.equations.editor.is_some() {
+                    let ctx = ui.ctx().clone();
+                    commit(app, &ctx);
+                }
+                let _ = app.run("equation.edit", json!({ "id": id, "color": typed }));
+            }
+        } else if !resp.has_focus() {
+            ui.data_mut(|d| d.remove::<String>(key));
+        }
+    });
+    ui.add_space(4.0);
+    let half = (w - 6.0) / 2.0;
+    ui.horizontal(|ui| {
+        if widgets::flat_button(ui, tl!("Edit on Canvas"), half).clicked() {
+            let ctx = ui.ctx().clone();
+            if let Err(e) = open_editor(app, &ctx, Some(id), Place::Canvas) {
+                app.status(e);
+            }
+        }
+        if widgets::flat_button(ui, tl!("Equation Settings…"), half).clicked() {
+            crate::menus::invoke(app, "equation.preamble", json!({}));
+        }
+    });
+}
+
+/// `#rrggbb` as a colour (the swatch beside the hex field).
+fn hex_rgb(s: &str) -> Option<egui::Color32> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 || !h.is_ascii() {
+        return None;
+    }
+    let c = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok());
+    Some(egui::Color32::from_rgb(c(0)?, c(2)?, c(4)?))
+}
+
+// ---------- Equation Settings ----------
+
+/// Apply Equation Settings (`equation.preamble` params): typeset every equation first, in the
+/// background, then change them all as one undo step.
+pub fn apply_settings(app: &mut SplinxApp, ctx: &egui::Context, params: Value) -> Result<Value, String> {
+    let doc = app.session.active().map(|d| d.uid).ok_or("no document")?;
+    let keys = app.session.tex_needs("equation.preamble", &params);
+    if keys.is_empty() {
+        return app.run("equation.preamble", params);
+    }
+    let ts = app.session.typesetter.clone();
+    if !app.equations.jobs.submit(&ts, ctx, keys.clone()) {
+        return app.run("equation.preamble", params);
+    }
+    let n = keys.len();
+    app.equations.settings = Some(SettingsJob { doc, params, keys });
+    app.status(format!("Typesetting equations… 0/{n}"));
+    Ok(json!({ "typesetting": n }))
+}
+
+fn settings_frame(app: &mut SplinxApp) {
+    let Some(job) = app.equations.settings.clone() else { return };
+    let ts = app.session.typesetter.clone();
+    let done = job.keys.iter().filter(|k| !app.equations.jobs.inflight.contains(*k)).count();
+    if done < job.keys.len() {
+        app.status(format!("Typesetting equations… {done}/{}", job.keys.len()));
+        return;
+    }
+    app.equations.settings = None;
+    if !app.session.active().is_some_and(|d| d.uid == job.doc) {
+        app.status("Equation Settings weren't applied: the document isn't active any more");
+        return;
+    }
+    if let Some(e) = job.keys.iter().find_map(|k| match ts.cached(k) {
+        Some(Err(e)) => Some(e),
+        None => Some("typesetting failed".to_string()),
+        Some(Ok(_)) => None,
+    }) {
+        app.status(format!("Equation Settings weren't applied: {}", short_error(&e)));
+        return;
+    }
+    match app.run("equation.preamble", job.params.clone()) {
+        Ok(v) => {
+            let n = v["equations"].as_u64().unwrap_or(0);
+            app.status(crate::i18n::tn(n, "Typeset {n} equation again", "Typeset {n} equations again"));
+        }
+        Err(e) => app.status(e),
+    }
+}
+
+// ---------- Insert Equation ----------
+
+/// Type › Insert Equation: a new equation (`$x^2$` unless `latex` is given) at the centre of the
+/// view (or `x`, `y`), then its editor.
+pub fn insert(app: &mut SplinxApp, ctx: &egui::Context, p: &Value) -> Result<Value, String> {
+    let st = app.session.active().ok_or("no document")?;
+    let doc = st.uid;
+    let center = app.view().map(|v| v.center).unwrap_or_default();
+    let mut params = json!({
+        "latex": p.get("latex").and_then(Value::as_str).unwrap_or("$x^2$"),
+        "x": p.get("x").and_then(Value::as_f64).unwrap_or(center.x),
+        "y": p.get("y").and_then(Value::as_f64).unwrap_or(center.y),
+        "size": p.get("size").and_then(Value::as_f64).unwrap_or(24.0),
+    });
+    if let Some(c) = p.get("color") {
+        params["color"] = c.clone();
+    }
+    let keys = app.session.tex_needs("equation.create", &params);
+    let ts = app.session.typesetter.clone();
+    if !keys.is_empty() && app.equations.jobs.submit(&ts, ctx, keys) {
+        app.equations.insert = Some((doc, params));
+        return Ok(json!({ "typesetting": true }));
+    }
+    let r = app.run("equation.create", params)?;
+    open_editor(app, ctx, r["id"].as_u64(), Place::Canvas)
+}
+
+fn insert_frame(app: &mut SplinxApp) {
+    let Some((doc, params)) = app.equations.insert.clone() else { return };
+    let ts = app.session.typesetter.clone();
+    if app.session.tex_needs("equation.create", &params).iter().any(|k| !app.equations.jobs.lost(&ts, k)) {
+        return;
+    }
+    app.equations.insert = None;
+    if !app.session.active().is_some_and(|d| d.uid == doc) {
+        return;
+    }
+    match app.run("equation.create", params) {
+        // The editor opens next frame, where the context is at hand.
+        Ok(r) => app.equations.pending_editor = r["id"].as_u64(),
+        Err(e) => app.status(e),
+    }
+}
+
+/// Open the editor a finished Insert Equation asked for.
+pub fn open_pending(app: &mut SplinxApp, ctx: &egui::Context) {
+    if let Some(id) = app.equations.pending_editor.take()
+        && let Err(e) = open_editor(app, ctx, Some(id), Place::Canvas)
+    {
+        app.status(e);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use splinx_engine::Session;
+
+    fn app() -> (SplinxApp, egui::Context, u64) {
+        let mut app = SplinxApp::new(splinx_testkit::fixtures::session_new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        let ctx = egui::Context::default();
+        app.session.tex_blocking = false;
+        // The fixture typesetter answers at once; give the app the source first.
+        let key = TexKey::new(app.session.active().unwrap().doc.tex.head(), "$ab$");
+        app.session.typesetter.typeset(&key).unwrap();
+        let id = app.run("equation.create", json!({"latex": "$ab$", "x": 50, "y": 100, "size": 10})).unwrap()["id"].as_u64().unwrap();
+        (app, ctx, id)
+    }
+
+    /// Run frames until `done` (the workers finish in the background).
+    fn settle(app: &mut SplinxApp, ctx: &egui::Context, done: impl Fn(&SplinxApp) -> bool) {
+        for _ in 0..400 {
+            poll(app, ctx);
+            if done(app) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("never settled: {}", inspect(app));
+    }
+
+    fn width(app: &SplinxApp, id: u64) -> f64 {
+        app.session.active().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap().width()
+    }
+
+    fn type_text(app: &mut SplinxApp, ctx: &egui::Context, text: &str) {
+        typed(app, ctx, text.to_string());
+        // As if typing paused a while ago.
+        app.equations.editor.as_mut().unwrap().edited_at = -10.0;
+    }
+
+    #[test]
+    fn typing_typesets_in_the_background_and_commits_as_one_undo_step() {
+        let (mut app, ctx, id) = app();
+        let undo = app.session.active().unwrap().history.undo.len();
+        let w0 = width(&app, id);
+        open_editor(&mut app, &ctx, None, Place::Canvas).unwrap();
+        assert!(app.session.in_interaction());
+        type_text(&mut app, &ctx, "$abcd$");
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.shown == "$abcd$"));
+        assert!((width(&app, id) - w0 - 10.0).abs() < 1e-6, "the canvas shows it while editing");
+        commit(&mut app, &ctx);
+        assert!(app.equations.editor.is_none() && !app.session.in_interaction());
+        let st = app.session.active().unwrap();
+        assert_eq!(st.history.undo.len(), undo + 1);
+        assert_eq!(st.history.undo.last().unwrap().label, "Edit Equation");
+        assert_eq!(latex_of(&app, id).unwrap(), "$abcd$");
+    }
+
+    #[test]
+    fn a_latex_error_shows_and_keeps_the_last_good_render() {
+        let (mut app, ctx, id) = app();
+        open_editor(&mut app, &ctx, Some(id), Place::Canvas).unwrap();
+        type_text(&mut app, &ctx, "$abc$");
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.shown == "$abc$"));
+        let w = width(&app, id);
+        type_text(&mut app, &ctx, "$abc\\bad$");
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.error.is_some()));
+        assert!(app.equations.editor.as_ref().unwrap().error.as_ref().unwrap().contains("Undefined control sequence"));
+        assert_eq!(width(&app, id), w, "last good render kept");
+        // Enter keeps the last good one.
+        commit(&mut app, &ctx);
+        assert_eq!(latex_of(&app, id).unwrap(), "$abc$");
+        assert!(app.ui.status.contains("Kept the last equation"));
+    }
+
+    #[test]
+    fn escape_puts_it_back() {
+        let (mut app, ctx, id) = app();
+        let before = app.session.active().unwrap().doc.clone();
+        open_editor(&mut app, &ctx, Some(id), Place::Inspector).unwrap();
+        type_text(&mut app, &ctx, "$zzz$");
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.shown == "$zzz$"));
+        cancel(&mut app);
+        assert!(Arc::ptr_eq(&before, &app.session.active().unwrap().doc));
+        assert!(!app.session.in_interaction());
+    }
+
+    #[test]
+    fn enter_while_typesetting_keeps_the_result_when_it_arrives() {
+        let (mut app, ctx, id) = app();
+        open_editor(&mut app, &ctx, Some(id), Place::Canvas).unwrap();
+        typed(&mut app, &ctx, "$abcdef$".into());
+        commit(&mut app, &ctx);
+        assert!(app.equations.editor.as_ref().is_some_and(|e| e.closing));
+        settle(&mut app, &ctx, |a| a.equations.editor.is_none());
+        assert_eq!(latex_of(&app, id).unwrap(), "$abcdef$");
+    }
+
+    #[test]
+    fn control_requests_wait_for_typesetting_in_order() {
+        let (mut app, ctx, _) = app();
+        let (req, rx) = ControlRequest::new("engine.execute", json!({"command": "equation.create", "params": {"latex": "$new$", "x": 10, "y": 10}}));
+        assert!(park(&mut app, &ctx, req).is_none(), "waits");
+        let (req2, rx2) = ControlRequest::new("document.inspect", json!({}));
+        assert!(park(&mut app, &ctx, req2).is_none(), "waits behind it");
+        settle(&mut app, &ctx, |a| a.equations.parked.is_empty());
+        let r = rx.recv().unwrap();
+        assert_eq!(r["ok"], true, "{r}");
+        let d = rx2.recv().unwrap();
+        assert_eq!(d["result"]["history"], json!(["Equation", "Equation"]), "ran after the create: {d}");
+        // Known now: runs at once.
+        let (req, _) = ControlRequest::new("engine.execute", json!({"command": "equation.create", "params": {"latex": "$new$", "x": 30, "y": 10}}));
+        assert!(park(&mut app, &ctx, req).is_some());
+        // A batch setting the preamble, then creating: waits for both.
+        let calls = json!({"calls": [
+            {"method": "engine.execute", "params": {"command": "equation.preamble", "params": {"font": "stix"}}},
+            {"method": "engine.execute", "params": {"command": "equation.create", "params": {"latex": "$q$", "x": 5, "y": 5}}},
+        ]});
+        let (req, rx) = ControlRequest::new("batch", calls);
+        let needs = request_needs(&app, &req);
+        assert!(needs.len() >= 3 && needs.iter().all(|k| k.head.contains("stix2")), "{needs:?}");
+        assert!(park(&mut app, &ctx, req).is_none());
+        settle(&mut app, &ctx, |a| a.equations.parked.is_empty());
+        let r = rx.recv().unwrap();
+        assert_eq!(r["result"]["completed"], 2, "{r}");
+    }
+
+    #[test]
+    fn settings_typeset_everything_first_then_apply_as_one_step() {
+        let (mut app, ctx, id) = app();
+        let w = width(&app, id);
+        let r = apply_settings(&mut app, &ctx, json!({"font": "stix", "preamble": "\\newcommand{\\R}{\\mathbb{R}}"})).unwrap();
+        assert_eq!(r["typesetting"], 1);
+        assert!(app.ui.status.starts_with("Typesetting equations"));
+        settle(&mut app, &ctx, |a| a.equations.settings.is_none());
+        assert!(width(&app, id) > w);
+        assert_eq!(app.session.active().unwrap().history.undo.last().unwrap().label, "Equation Settings");
+        // One that fails changes nothing.
+        let before = app.session.active().unwrap().doc.clone();
+        apply_settings(&mut app, &ctx, json!({"preamble": "\\bad"})).unwrap();
+        settle(&mut app, &ctx, |a| a.equations.settings.is_none());
+        assert!(Arc::ptr_eq(&before, &app.session.active().unwrap().doc));
+        assert!(app.ui.status.contains("weren't applied"), "{}", app.ui.status);
+    }
+
+    #[test]
+    fn double_click_and_enter_open_the_editor() {
+        let (mut app, ctx, id) = app();
+        app.equations.ctx = Some(ctx.clone());
+        app.run("select.none", json!({})).unwrap();
+        let b = app.session.active().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap();
+        // Between the glyphs (not on ink) still hits the equation.
+        let p = splinx_geom::Point::new(b.x0 + 4.5, b.center().y);
+        let view = app.view_info();
+        crate::canvas::dispatch(&mut app, &splinx_tools::PointerEvent::new(splinx_tools::PointerKind::DoubleClick, p.x, p.y), view);
+        assert_eq!(app.equations.editor.as_ref().map(|e| (e.id, e.place)), Some((id, Place::Canvas)));
+        cancel(&mut app);
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        let r = app.session.tool_key(splinx_tools::ToolKey::Enter, Default::default(), view).unwrap();
+        crate::canvas::apply_requests(&mut app, Ok(r));
+        assert!(app.equations.editor.is_some());
+        let ui = inspect(&app);
+        assert_eq!(ui["editor"]["id"], id);
+        let _ = Session::new();
+    }
+
+    #[test]
+    fn the_settings_dialog_and_inspector_section_show() {
+        let (mut app, _, id) = app();
+        crate::dialogs::equation_settings::open(&mut app).unwrap();
+        let text = crate::tests_labels::painted_text(&mut app, |app, ui| crate::dialogs::show(app, ui.ctx()));
+        for l in ["Equation Settings", "Font:", "Latin Modern", "Preamble:", "OK"] {
+            assert!(text.contains(l), "{l} in {text}");
+        }
+        app.ui.dialog = None;
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        let text = crate::tests_labels::painted_text(&mut app, crate::panels::properties::show);
+        for l in ["Equation", "$ab$", "Size:", "Color:", "#000000", "Edit on Canvas", "Equation Settings…"] {
+            assert!(text.contains(l), "{l} in {text}");
+        }
+    }
+}

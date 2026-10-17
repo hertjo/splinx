@@ -90,6 +90,8 @@ pub fn inspect(app: &SplinxApp, ctx: &egui::Context) -> Value {
         "graphicsAdapter": app.graphics_adapter,
         // Saves and exports still being written in the background (Background Save / Export).
         "background": app.background.jobs.iter().map(|j| j.label.as_str()).collect::<Vec<_>>(),
+        // The equation editor, Equation Settings' progress and typesetting under way.
+        "equations": crate::equations::inspect(app),
     })
 }
 

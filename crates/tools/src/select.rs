@@ -12,7 +12,7 @@ use splinx_geom::{Affine, Point, Rect};
 
 use crate::bbox::{Handle, hit_handle, in_rotate_zone, move_delta, rotate_for_drag, scale_for_drag};
 use crate::corners::{CornerDrag, over_widget};
-use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, json_ids};
+use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, json_ids};
 
 #[derive(Clone, Debug, Default)]
 enum State {
@@ -93,6 +93,14 @@ impl SelectionTool {
     }
 }
 
+/// The one selected object, when it is a live equation.
+fn selected_equation(cx: &ToolContext) -> Option<NodeId> {
+    match cx.selection.objects[..] {
+        [id] if cx.doc.node(id).is_some_and(|n| n.equation.is_some()) => Some(id),
+        _ => None,
+    }
+}
+
 impl Tool for SelectionTool {
     fn id(&self) -> &'static str {
         "selection"
@@ -100,6 +108,20 @@ impl Tool for SelectionTool {
 
     fn busy(&self) -> bool {
         !matches!(self.state, State::Idle)
+    }
+
+    /// Enter with one live equation selected edits its source.
+    fn claims_key(&self, cx: &ToolContext, key: ToolKey) -> bool {
+        key == ToolKey::Enter && matches!(self.state, State::Idle) && selected_equation(cx).is_some()
+    }
+
+    fn key(&mut self, cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
+        match selected_equation(cx) {
+            Some(id) if key == ToolKey::Enter && matches!(self.state, State::Idle) => {
+                vec![Action::Dialog("editEquation".into(), json!({ "id": id.0 }))]
+            }
+            _ => vec![],
+        }
     }
 
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
@@ -110,6 +132,10 @@ impl Tool for SelectionTool {
                 self.state = State::Idle;
                 if let Some(h) = hit_test(cx.doc, p, cx.hit_options()) {
                     let top = h.top_object(cx.isolation);
+                    // A live equation: its LaTeX source opens in an editor next to it.
+                    if cx.doc.node(top).is_some_and(|n| n.equation.is_some()) {
+                        return vec![Action::Dialog("editEquation".into(), json!({ "id": top.0 }))];
+                    }
                     if cx.doc.node(top).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Group { .. })) {
                         return vec![Action::Exec("object.isolate".into(), json!({ "id": top.0 }))];
                     }

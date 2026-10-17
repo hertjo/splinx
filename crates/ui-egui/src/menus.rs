@@ -581,6 +581,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} open File Info (dialog `fileInfo`: the file.info fields, plus __keyword, keywords typed but not added yet); OK runs file.info. The File Info… menu item opens it too",
     ),
     (
+        "ui.equationEdit",
+        "Edit Equation",
+        "",
+        "{id?, place?: canvas|inspector} edit a live equation's LaTeX source (the selected one by default) in a field next to it on the canvas (or the Inspector's): it typesets again ~0.35 s after typing pauses, in the background (the canvas keeps the last good render; a LaTeX error shows under the field); Enter or a click elsewhere keeps it as one undo step, Esc puts it back. Double-click an equation (or Enter with it selected) does the same. ui.inspect: equations.editor",
+    ),
+    (
+        "ui.equationInsert",
+        "Insert Equation",
+        "",
+        "{latex?: \"$x^2$\", x?, y?: the view's centre, size?: 24, color?} a new live equation, then its editor",
+    ),
+    (
+        "ui.equationSettingsDialog",
+        "Equation Settings Dialog",
+        "",
+        "{} open Equation Settings (dialog `equationSettings`: font, preamble); OK typesets every equation in the background (progress in the status bar; ui.inspect: equations.settings), then applies equation.preamble as one undo step. The Type › Equation Settings… menu item opens it too",
+    ),
+    (
         "ui.rasterEffectsSettingsDialog",
         "Document Raster Effects Settings Dialog",
         "",
@@ -1296,6 +1314,17 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         }
         "file.exportAs" => io::export(app, s("format").as_deref(), s("path"), p),
         "ui.fileInfoDialog" => crate::dialogs::file_info::open(app),
+        "ui.equationSettingsDialog" => crate::dialogs::equation_settings::open(app),
+        "ui.equationEdit" | "ui.equationInsert" => {
+            let ctx = app.equations.ctx.clone().unwrap_or_default();
+            if id == "ui.equationInsert" {
+                crate::equations::insert(app, &ctx, p)
+            } else {
+                let place =
+                    if s("place").as_deref() == Some("inspector") { crate::equations::Place::Inspector } else { crate::equations::Place::Canvas };
+                crate::equations::open_editor(app, &ctx, p.get("id").and_then(Value::as_u64), place)
+            }
+        }
         "ui.rasterEffectsSettingsDialog" => crate::dialogs::raster_effects::open(app),
         "ui.pdfPresetsDialog" => {
             crate::dialogs::pdf_presets::open(app, s("selected").as_deref());
@@ -1821,6 +1850,8 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "effect.dialog" | "ui.recolorDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "effect.applyLast" | "effect.last" => app.last_effect.is_some() && app.session.active().is_some_and(|d| !d.selection.is_empty()),
         "file.export.pdf" | "ui.savePdfDialog" | "ui.fileInfoDialog" | "ui.rasterEffectsSettingsDialog" => app.session.active().is_some(),
+        "ui.equationSettingsDialog" | "ui.equationInsert" => app.session.active().is_some(),
+        "ui.equationEdit" => crate::equations::selected(app).is_some(),
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
@@ -2235,6 +2266,10 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     ],
                 ),
                 c("Fit Headline", "text.fitHeadline"),
+                Sep,
+                c("Insert Equation", "ui.equationInsert"),
+                c("Edit Equation", "ui.equationEdit"),
+                c("Equation Settings…", "equation.preamble"),
                 Sep,
                 c("Find Font…", "type.findFont"),
                 sub(
@@ -2913,6 +2948,13 @@ pub fn invoke(app: &mut SplinxApp, id: &str, p: Value) {
     // Edit Selection…: the saved selections in a list, to rename or delete.
     if id == "select.editSaved" && p.as_object().is_none_or(|o| o.is_empty()) {
         if let Err(e) = crate::dialogs::edit_selection::open(app) {
+            app.status(e);
+        }
+        return;
+    }
+    // Equation Settings: its dialog.
+    if id == "equation.preamble" && p.as_object().is_none_or(|o| o.is_empty()) {
+        if let Err(e) = crate::dialogs::equation_settings::open(app) {
             app.status(e);
         }
         return;

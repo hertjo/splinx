@@ -375,6 +375,9 @@ pub struct Node {
     /// Graph object: the group's children are generated from this spec (Object → Graph).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graph: Option<Box<crate::graph::GraphSpec>>,
+    /// Live equation: the path's outlines are this LaTeX source typeset ([`crate::equation`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equation: Option<Box<crate::equation::Equation>>,
     pub kind: NodeKind,
     /// The [`crate::GraphicStyle::id`] last applied to this object. It stays linked while it keeps
     /// that style's look: editing its appearance or transparency breaks the link.
@@ -439,6 +442,7 @@ impl Node {
             trace: None,
             wrap: None,
             graph: None,
+            equation: None,
             kind,
             graphic_style: None,
             attrs: None,
@@ -531,6 +535,7 @@ impl Node {
             NodeKind::Layer { .. } => "Layer",
             NodeKind::Group { clip: true, .. } => "Clip Group",
             NodeKind::Group { .. } => "Group",
+            NodeKind::Path { .. } if self.equation.is_some() => "Equation",
             NodeKind::Path { live: Some(l), .. } => l.label(),
             NodeKind::Path { guide: true, .. } => "Guide",
             NodeKind::Path { .. } => "Path",
@@ -553,6 +558,10 @@ impl Node {
             NodeKind::Text(t) => {
                 let s: String = t.plain_text().chars().take(32).collect();
                 if s.is_empty() { "<Text>".into() } else { s }
+            }
+            NodeKind::Path { .. } if self.equation.is_some() => {
+                let s: String = self.equation.as_ref().map(|e| e.latex.chars().take(32).collect()).unwrap_or_default();
+                if s.trim().is_empty() { "<Equation>".into() } else { s }
             }
             _ => format!("<{}>", self.kind_label()),
         }
@@ -680,6 +689,9 @@ impl Node {
             }
         }
         self.appearance.transform_gradients(a);
+        if let Some(e) = &mut self.equation {
+            e.xf = a * e.xf;
+        }
         match &mut self.kind {
             NodeKind::Path { path, live, .. } => {
                 path.transform(a);

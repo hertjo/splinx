@@ -39,6 +39,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         type_sections(app, ui);
         divider(ui);
     }
+    if n_sel == 1
+        && let Some(n) = first.as_ref().filter(|n| n.equation.is_some())
+    {
+        crate::equations::inspector_section(app, ui, n.id.0);
+        divider(ui);
+    }
     appearance_section(app, ui);
     divider(ui);
     section_header(ui, tl!("Align"));

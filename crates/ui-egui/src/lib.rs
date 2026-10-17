@@ -22,6 +22,7 @@ pub mod control;
 pub mod cursors;
 pub mod dialogs;
 pub mod dock;
+pub mod equations;
 pub mod find_font;
 pub mod font_menu;
 pub mod i18n;
@@ -348,6 +349,8 @@ pub struct SplinxApp {
     pub(crate) ime_marked: Option<String>,
     /// The IME must drop its marked text (see [`Self::take_ime_discard`]).
     pub(crate) ime_discard: bool,
+    /// Live equations: background typesetting, the editor, Equation Settings ([`equations`]).
+    pub equations: equations::Equations,
 }
 
 /// Seconds between two looks at the system clipboard for [`SplinxApp::system_paste`].
@@ -360,6 +363,8 @@ impl SplinxApp {
         if let Some(store) = &services.recovery_store {
             session.recovery.set_store(store.clone());
         }
+        // LaTeX runs on background threads here ([`equations`]), never in a command.
+        session.tex_blocking = false;
         let views = session.documents().iter().map(View::of).collect();
         Self {
             session,
@@ -412,6 +417,7 @@ impl SplinxApp {
             synthetic_modifiers: false,
             ime_marked: None,
             ime_discard: false,
+            equations: Default::default(),
         }
     }
 
@@ -580,6 +586,8 @@ impl SplinxApp {
     fn drain_control(&mut self, ctx: &egui::Context) {
         let Some(rx) = self.control_rx.take() else { return };
         while let Ok(req) = rx.try_recv() {
+            // Requests waiting for LaTeX (and those behind them) run later, in order.
+            let Some(req) = equations::park(self, ctx, req) else { continue };
             let reply = req.reply.clone();
             // Guarded per request: a panic must not drop the channel (taken out of `self` above).
             let outcome = splinx_engine::guard::catch_panic(|| control::handle(self, ctx, &req))
@@ -588,16 +596,19 @@ impl SplinxApp {
                 control::Outcome::Done(v) => {
                     let _ = reply.send(v);
                 }
-                control::Outcome::Screenshot { path } => {
-                    self.screenshot_token += 1;
-                    let token = self.screenshot_token;
-                    let settle = ctx.global_style().animation_time as f64 * 2000.0 + 80.0;
-                    self.queued_screenshots.push((token, now_ms() + settle, 0));
-                    self.pending_screenshots.push((token, path, reply, now_ms() + settle + 8000.0));
-                }
+                control::Outcome::Screenshot { path } => self.queue_screenshot(ctx, path, reply),
             }
         }
         self.control_rx = Some(rx);
+    }
+
+    /// Take a screenshot for a control request once the window has settled.
+    pub(crate) fn queue_screenshot(&mut self, ctx: &egui::Context, path: Option<String>, reply: Sender<ControlResponse>) {
+        self.screenshot_token += 1;
+        let token = self.screenshot_token;
+        let settle = ctx.global_style().animation_time as f64 * 2000.0 + 80.0;
+        self.queued_screenshots.push((token, now_ms() + settle, 0));
+        self.pending_screenshots.push((token, path, reply, now_ms() + settle + 8000.0));
     }
 
     fn issue_screenshots(&mut self, ctx: &egui::Context) {
@@ -773,6 +784,8 @@ impl SplinxApp {
         }
         shortcut_editor::sync(&self.ui);
         prefs_dialog::apply_runtime(self, ctx);
+        equations::open_pending(self, ctx);
+        equations::poll(self, ctx);
         self.drain_control(ctx);
         script::poll(self, ctx);
         if !self.synthetic.is_empty() {
@@ -906,6 +919,7 @@ impl SplinxApp {
             }
             canvas::show(self, ui);
         });
+        equations::show_inline(self, &ctx);
         toolbar::show_dock(self, &ctx);
         dock::floating_panel(self, &ctx);
         panels::library_panel::show_window(self, &ctx);

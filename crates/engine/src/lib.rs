@@ -10,6 +10,7 @@ pub mod cmd;
 pub mod guard;
 pub mod inspect;
 pub mod target;
+pub mod tex;
 mod tooling;
 pub mod units;
 
@@ -786,6 +787,12 @@ pub struct Session {
     pub(crate) liquify_stroke: Option<Box<cmd::distortcmds::LiquifyStroke>>,
     /// A press on the Plane Switching Widget is under way: its drag and release are the widget's.
     pub(crate) plane_widget_press: bool,
+    /// Typesets live equations ([`tex`]); shared with the threads that typeset in the background.
+    pub typesetter: std::sync::Arc<tex::Typesetter>,
+    /// Equation commands may run LaTeX themselves when its result isn't known yet (headless
+    /// sessions). The desktop app turns it off and typesets in the background first: a command
+    /// that would have to wait fails instead of freezing the window.
+    pub tex_blocking: bool,
 }
 
 impl Default for Session {
@@ -830,6 +837,8 @@ impl Session {
             envelope_defaults: None,
             liquify_stroke: None,
             plane_widget_press: false,
+            typesetter: Default::default(),
+            tex_blocking: true,
         }
     }
 
