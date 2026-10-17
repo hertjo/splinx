@@ -362,7 +362,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         rulers(ui, full, &xf, app.hover_doc, app.session.general_unit(), &t);
         ruler_guides(app, ui, full, rect, &xf, &t);
     }
-    if app.ui.task_bar && !app.session.tool_busy() && app.ui.screen_mode < 3 {
+    // The equation editor takes the task bar's place under the selection.
+    if app.ui.task_bar && !app.session.tool_busy() && app.ui.screen_mode < 3 && app.equations.editor.is_none() {
         task_bar(app, ui, &xf);
     }
     // Cursor.
@@ -1178,6 +1179,11 @@ fn selection_overlay(app: &mut SplinxApp, p: &egui::Painter, xf: &Xf) {
         let Some(n) = st.doc.node(*id) else { continue };
         let color = c32(st.doc.layer_color(*id));
         let partial = st.selection.partial(*id);
+        // A live equation reads as one object, like type: its bounding box only (glyph anchors
+        // show with the Direct Selection tool).
+        if n.equation.is_some() && !direct && partial.is_none() {
+            continue;
+        }
         // Path outlines.
         stroke_path(p, &node_outline(n), xf, Stroke::new(1.0, color));
         // Anchors (and handles for selected anchors in direct mode); a mesh envelope's points.

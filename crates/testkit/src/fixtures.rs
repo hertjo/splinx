@@ -27,9 +27,38 @@ pub fn id_of(v: &Value) -> NodeId {
 /// otherwise, and documents made a second apart would not compare equal.
 pub const CREATED: i64 = 1_767_225_600;
 
+/// Typesets equations without LaTeX: one 4 × 6 pt box per character of the source, 5 pt apart
+/// (10 pt apart under a preamble naming `stix2`), the baseline 7 pt below the top of a 9 pt box.
+/// A source or preamble containing `\bad` fails like a LaTeX error. Fixture sessions use it, so
+/// tests and sweeps never run (or wait for) tectonic.
+pub struct BoxTypesetter;
+
+impl splinx_engine::tex::TexRunner for BoxTypesetter {
+    fn svg(&self, key: &splinx_engine::tex::TexKey) -> Result<String, splinx_engine::tex::TexFailure> {
+        if key.latex.contains("\\bad") || key.head.contains("\\bad") {
+            return Err(splinx_engine::tex::TexFailure::Latex("Undefined control sequence. (l.6 \\bad)".into()));
+        }
+        let adv = if key.head.contains("stix2") { 10.0 } else { 5.0 };
+        let n = key.latex.chars().count().clamp(1, 2000);
+        let uses: String = (0..n).map(|i| format!("<use xlink:href=\"#glyph-0-0\" x=\"{}\" y=\"7\"/>", i as f64 * adv)).collect();
+        Ok(format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 {} 9\">\
+             <defs><g><g id=\"glyph-0-0\"><path d=\"M 0 0 L 4 0 L 4 -6 L 0 -6 Z\"/></g></g></defs><g>{uses}</g></svg>",
+            adv * n as f64
+        ))
+    }
+}
+
+/// A session that typesets equations with [`BoxTypesetter`].
+pub fn session_new() -> Session {
+    let mut s = Session::new();
+    s.typesetter = Arc::new(splinx_engine::tex::Typesetter::new(Some(Arc::new(BoxTypesetter))));
+    s
+}
+
 /// A session with one new `w`×`h` document, dated [`CREATED`].
 pub fn session_with(w: f64, h: f64) -> Session {
-    let mut s = Session::new();
+    let mut s = session_new();
     exec(&mut s, "file.new", json!({"width": w, "height": h, "created": CREATED}));
     s
 }

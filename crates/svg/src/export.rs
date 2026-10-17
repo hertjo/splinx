@@ -534,13 +534,15 @@ impl Writer<'_> {
     /// ` id="…"` for a named object, plus ` data-name="…"` with the name itself when the id had to
     /// differ from it (spaces, punctuation, duplicates, the unique prefix).
     fn id_attr(&self, n: &Node) -> String {
+        // A live equation keeps its LaTeX source beside its outlines.
+        let latex = n.equation.as_ref().map(|e| format!(" data-latex=\"{}\"", xml_escape(&e.latex))).unwrap_or_default();
         if self.anonymous {
-            return String::new();
+            return latex;
         }
-        let Some(id) = self.names.get(&n.id) else { return String::new() };
+        let Some(id) = self.names.get(&n.id) else { return latex };
         match n.name.as_deref() {
-            Some(name) if name != id => format!(" id=\"{}\" data-name=\"{}\"", xml_escape(id), xml_escape(name)),
-            _ => format!(" id=\"{}\"", xml_escape(id)),
+            Some(name) if name != id => format!(" id=\"{}\" data-name=\"{}\"{latex}", xml_escape(id), xml_escape(name)),
+            _ => format!(" id=\"{}\"{latex}", xml_escape(id)),
         }
     }
     /// A matrix whose linear part is unit-scale (a rotation and a squash, applied to lengths in

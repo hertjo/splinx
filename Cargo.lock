@@ -3856,6 +3856,7 @@ dependencies = [
  "kurbo 0.13.1",
  "log",
  "proptest",
+ "roxmltree 0.21.1",
  "serde",
  "serde_json",
  "splinx-brush",
