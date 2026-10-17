@@ -40,6 +40,7 @@ pub mod script;
 pub mod script_changes;
 pub mod script_diff;
 pub mod script_output;
+pub mod script_params;
 pub mod shortcut_editor;
 pub mod shortcuts;
 pub mod state;
