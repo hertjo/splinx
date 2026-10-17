@@ -621,6 +621,18 @@ handle); a Mesh tool click inside a mesh envelope adds a row and a column. While
 selected the Control bar shows its controls (Edit Envelope / Edit Contents, warp style, orientation, bend and
 distortions or mesh rows and columns, Reset, Envelope Options); each runs an `object.envelope.*` command.
 
+Image Trace: `imageTrace.make {id?, preset?, params?}` traces the selected image (or re-traces an Image Trace object)
+into a live Image Trace object, `imageTrace.makeAndExpand` straight into shapes; `imageTrace.release` gives the image
+back, `imageTrace.expand` keeps the shapes, `imageTrace.presets` lists every preset with its parameters. `params`
+overrides the preset's: `mode` (`blackAndWhite`, `grayscale`, `color`), `threshold`, `colors`, `paths` (fidelity),
+`corners`, `noise` (regions smaller than this many pixels merge into their neighbours), `method` (`abutting`: shapes
+side by side sharing their edges exactly, with no gaps or overlaps; `overlapping`: larger shapes extend under the
+details on top), `palette` (`limited` or `fullTone`), `layerDifference`, `ignoreWhite`, `snapCurvesToLines` and
+`removeBackground` (flatten an unevenly lit whiteboard, paper photo or scan to white before tracing, so only the
+drawing is traced, in its ink colours). The `Logo` preset suits flat-colour artwork (tight curves, crisp corners);
+`Whiteboard and Scan` suits drawings photographed on a board or paper (background removed, white ignored). The reply
+is `{id, paths, anchors, colors}`.
+
 ## Drawing from scripts: appearance on create
 
 Every create command (`shape.rectangle`, `shape.ellipse`, `shape.polygon`, `shape.star`, `shape.line`,
