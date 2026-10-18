@@ -241,6 +241,21 @@ To pair parts that differ, tag them: `\morphid{name}{…}` in both sources (it t
 in braces) or `sx.Transform(A, B, match={"x": "z"})`, which tags every occurrence of `x` in the first label and
 `z` in the second. Tagged parts pair glyph by glyph; extra glyphs split from or merge into their neighbours.
 
+### Arcs
+
+```python
+A = lambda: sx.tex(r"$x^2 + 2x = 3$", 150, 80, 28, anchor="center")
+B = lambda: sx.tex(r"$x^2 = 3 - 2x$", 150, 80, 28, anchor="center")
+sx.play(sx.Transform(A, B, match={"2x": "2x"}, arc={"2x": 140, "*": 40}), duration=1.6)
+sx.play(sx.MoveTo(label, to=(260, 40), arc=-60))
+```
+
+`arc=` turns the path of every piece's centre into a circular arc through that many degrees: pieces moving right
+bulge one way and pieces moving left the other, so terms that trade places pass each other instead of colliding,
+and short moves bulge little. A dict sets it per piece, by key (`sx.key`), `\morphid` tag or `match=` part, with
+`"*"` for the rest. `sx.MoveTo(fn, to=(x, y))` (or `by=(dx, dy)`) moves a drawing so its centre, or the point of
+its box named by `anchor` (`"top left"`, `"right"`…), lands there, straight or on an arc; it stays there.
+
 ### Appearing, disappearing, writing, moving
 
 ```python

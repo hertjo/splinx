@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "MoveTo", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -140,7 +140,9 @@ class Animate(Animation):
 class Transform(Animation):
     """``a`` turns into ``b`` (drawing functions or captured drawings): shapes are put in correspondence and
     interpolated (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
-    ``arc``: degrees the shapes' centres turn on their way (0: straight). ``unmatched``: what shapes without a
+    ``arc``: degrees the shapes' centres turn on their way (0: straight; one way moving right, the other moving
+    left, so terms trading places pass each other), or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=``
+    part, ``"*"`` for the rest. ``unmatched``: what shapes without a
     partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
     glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts."""
 
@@ -374,6 +376,47 @@ class MoveAlongPath(_Captured):
     def draw(self, u):
         from .morph import emit
         emit(self.drawing().transformed(self._matrix(u)).items)
+
+
+class MoveTo(_Captured):
+    """``obj`` moves so that its centre (or the point ``anchor`` of its box: ``"center"``, ``"left"``, ``"top
+    left"``…) lands on ``to``, along a straight line or an arc turning ``arc`` degrees; it stays there.
+    ``by=(dx, dy)`` instead of ``to`` moves it by that much."""
+
+    def __init__(self, obj, to=None, by=None, arc: float = 0.0, anchor: str = "center", ease=None):
+        if (to is None) == (by is None):
+            raise ValueError("MoveTo: give to=(x, y) or by=(dx, dy)")
+        super().__init__(obj)
+        self.to, self.by, self.arc, self.anchor, self.ease = to, by, arc, anchor, ease
+
+    @property
+    def label(self) -> str:
+        return "Move"
+
+    def _ends(self):
+        d = self.drawing()
+        x0, y0, x1, y1 = d.bbox()
+        words = self.anchor.lower().split()
+        ax = x0 if "left" in words else x1 if "right" in words else (x0 + x1) / 2
+        ay = y0 if "top" in words else y1 if "bottom" in words else (y0 + y1) / 2
+        a = np.array([ax, ay])
+        b = a + np.asarray(self.by, float) if self.by is not None else np.asarray(self.to, float)
+        return a, b
+
+    def _shifted(self, u):
+        from .morph import _arc_point
+        a, b = self._ends()
+        p = _arc_point(a, b, u, self.arc)
+        return self.drawing().shifted(*(p - a))
+
+    def bind(self, screen):
+        e = self._take(screen)
+        end = self._shifted(1.0)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._shifted(u).items)
 
 
 class Indicate(_Captured):
