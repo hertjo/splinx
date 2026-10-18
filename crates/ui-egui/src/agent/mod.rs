@@ -16,6 +16,8 @@ use serde_json::json;
 use crate::SplinxApp;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod ansi;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod brand;
 #[cfg(not(target_arch = "wasm32"))]
 mod demo;
@@ -31,6 +33,8 @@ pub mod md_view;
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod session;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod shell;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod transcript;
 #[cfg(not(target_arch = "wasm32"))]
@@ -292,6 +296,14 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             None => Err("mode must be a string".into()),
         },
+        "agent.shell" => match p.get("command").and_then(Value::as_str) {
+            Some(cmd) => {
+                app.ui.agent.open = true;
+                shell::run(app, cmd)
+            }
+            None => Err("command must be a string".into()),
+        },
+        "agent.shell.stop" => Ok(json!({"stopped": shell::stop(app, p.get("id").and_then(Value::as_u64))})),
         "agent.stop" => {
             let was = app.agent.busy.is_some();
             if app.agent.connection.is_some() {
@@ -319,8 +331,13 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     }
     app.ui.agent.remember(&text);
     app.agent.history_pos = None;
+    if let Some(command) = text.strip_prefix('!') {
+        return shell::run(app, command);
+    }
     app.agent.push(Entry::User { text: text.clone() });
-    if let Err(e) = session::prompt(app, vec![splinx_agent::PromptPart::Text(text)]) {
+    let mut parts = shell::take_context(app);
+    parts.push(splinx_agent::PromptPart::Text(text));
+    if let Err(e) = session::prompt(app, parts) {
         app.agent.push(Entry::Notice { text: e.clone(), error: true });
         return Err(e);
     }
@@ -415,6 +432,33 @@ mod tests {
         assert!(
             matches!(app.agent.entries.iter().rev().find(|e| matches!(e, Entry::Agent { .. })), Some(Entry::Agent { text }) if text == "You said: again")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bang_commands_run_in_a_terminal_and_go_with_the_next_message() {
+        let mut app = app();
+        app.ui.agent.working_dir = Some("/tmp".into());
+        let ctx = egui::Context::default();
+        app.run("agent.send", json!({"text": "!printf '\\033[32mgreen\\033[0m\\n'; pwd"})).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while app.agent.entries.iter().any(|e| matches!(e, Entry::Shell(b) if b.running)) {
+            assert!(std::time::Instant::now() < deadline, "the command never ended");
+            shell::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let Some(Entry::Shell(b)) = app.agent.entries.last() else { panic!("{:?}", app.agent.entries) };
+        let out = b.term.plain();
+        assert!(out.starts_with("green") && out.contains("tmp"), "{out:?}");
+        assert_eq!(b.term.lines[0][0].1.fg, ansi::Color::Indexed(2), "colours kept");
+        assert_eq!(b.exit, Some(Ok(Some(0))));
+        assert_eq!(shell::attached(&app), 1);
+        assert!(app.agent.connection.is_none(), "a ! command never reaches the agent");
+        // The next message takes the output along (once).
+        app.run("agent.send", json!({"text": "what did it print?"})).unwrap();
+        assert_eq!(shell::attached(&app), 0);
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(app.run("agent.send", json!({"text": "!   "})).is_err(), "empty command");
     }
 
     #[test]

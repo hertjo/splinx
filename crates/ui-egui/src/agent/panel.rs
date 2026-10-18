@@ -308,7 +308,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting };
             for (i, e) in rt.entries.iter().enumerate() {
                 view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
-                prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. });
+                prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. } | Entry::Shell(_));
             }
             if let Some(since) = app.agent.busy {
                 if !prev_agentish {
@@ -326,12 +326,21 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             view::Action::Toggle(i) => match app.agent.entries.get_mut(i) {
                 Some(Entry::Tool(tool)) => tool.open = !tool.open,
                 Some(Entry::Thought { open, .. }) => *open = !*open,
+                Some(Entry::Shell(b)) => b.open = !b.open,
                 _ => {}
             },
             view::Action::Answer { request, option, name } => {
                 crate::menus::invoke(app, "agent.permission", json!({"request": request, "option": option, "name": name}));
             }
             view::Action::OpenUrl(url) => app.open_url(&url),
+            view::Action::ShellStop(id) => {
+                crate::menus::invoke(app, "agent.shell.stop", json!({"id": id}));
+            }
+            view::Action::ShellAttach(i) => {
+                if let Some(Entry::Shell(b)) = app.agent.entries.get_mut(i) {
+                    b.attach = !b.attach;
+                }
+            }
             view::Action::Copy(text) => {
                 ui.ctx().copy_text(text);
                 app.ui.status = tl!("Copied").to_string();
@@ -417,11 +426,35 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     let focused = had_focus || app.agent.focus_input;
-    let frame = egui::Frame::NONE
-        .fill(t.input)
-        .stroke(Stroke::new(1.0, if focused { t.accent } else { t.input_border }))
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin { left: 10, right: 6, top: 8, bottom: 6 });
+    let shell_mode = app.agent.input.trim_start().starts_with('!');
+    let attached = super::shell::attached(app);
+    if attached > 0 || shell_mode {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            let (icon, text) = if shell_mode {
+                ("square-terminal", format!("{} {}", tl!("Runs in"), super::short_dir(&super::working_dir(app))))
+            } else if attached == 1 {
+                ("square-terminal", tl!("1 command output goes with your message").to_string())
+            } else {
+                ("square-terminal", format!("{attached} {}", tl!("command outputs go with your message")))
+            };
+            let (r, _) = ui.allocate_exact_size(vec2(13.0, 13.0), Sense::hover());
+            icons::paint(ui, icon, r, if shell_mode { t.warning } else { t.text_dim });
+            ui.label(RichText::new(text).size(11.5).color(t.text_dim));
+        });
+        ui.add_space(4.0);
+    }
+    let border = match (shell_mode, focused) {
+        (true, _) => t.warning,
+        (false, true) => t.accent,
+        _ => t.input_border,
+    };
+    let frame = egui::Frame::NONE.fill(t.input).stroke(Stroke::new(1.0, border)).corner_radius(CornerRadius::same(10)).inner_margin(Margin {
+        left: 10,
+        right: 6,
+        top: 8,
+        bottom: 6,
+    });
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         egui::ScrollArea::vertical().id_salt("agent-input-scroll").max_height(INPUT_MAX).auto_shrink([false, true]).show(ui, |ui| {

@@ -11,5 +11,6 @@ workspace = true
 [dependencies]
 agent-client-protocol = { workspace = true }
 futures = { workspace = true }
+portable-pty = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
