@@ -22,7 +22,7 @@ __all__ = ["draw"]
 
 STYLES = ("ball-and-stick", "spacefill", "sticks", "wireframe", "skeletal", "structural")
 FLAT = ("skeletal", "structural")
-HIGHLIGHT = "#F2B33D"
+HIGHLIGHT = "#9C9AE8"  # the palette's lavender
 TOP = (-90.0, 90.0)  # the camera looking straight down at the xy plane, x right and y up: a 2D drawing
 
 
