@@ -206,3 +206,47 @@ def test_unmatched_shapes_fade_scale_or_split():
     assert len(m.new) == 3 and len(m.gone) == 1, "no key in common: they fade"
     with pytest.raises(ValueError, match="unmatched"):
         Morph(one, three, unmatched="explode")
+
+
+def test_partial_paths_follow_the_arc_length():
+    from splinx.morph import _lengths, partial
+    (segs, _), = parse_path("M0,0 L100,0 L100,100")
+    assert _lengths(partial(segs, 0.25)).sum() == pytest.approx(50, abs=0.1)
+    assert np.allclose(partial(segs, 0.75)[-1, -1], [100, 50], atol=0.1)
+    assert len(partial(segs, 0)) == 0 and np.allclose(partial(segs, 1), segs)
+
+
+def drawn(q, s):
+    return capture(lambda: q.at(s)).items
+
+
+def test_fade_in_and_out_move_scale_and_leave_the_screen():
+    from splinx.transitions import FadeIn, FadeOut
+    dot = lambda: sx.circle(50, 50, 10, fill="#0500b5", stroke=None)
+    q = Sequence().play(FadeIn(dot, shift=(0, 20), scale=0.5), duration=1, ease="linear")
+    q.play(FadeOut(dot, shift=(30, 0)), duration=1, ease="linear")
+    it, = drawn(q, 0.5)
+    assert it.look["opacity"] == pytest.approx(50)
+    assert np.allclose(it.center(), [50, 40]) and it.bbox()[2] - it.bbox()[0] == pytest.approx(15, abs=0.01)
+    it, = drawn(q, 1.5)
+    assert it.look["opacity"] == pytest.approx(50) and np.allclose(it.center(), [65, 50])
+    assert drawn(q, 2) == [], "gone after FadeOut"
+    assert len(drawn(q, 0.999)) == 1 and drawn(q, 0.999)[0].look["opacity"] > 99
+
+
+def test_write_traces_then_fills():
+    from splinx.morph import _lengths
+    from splinx.transitions import Write
+    sq = lambda: sx.rect(0, 0, 40, 40, fill="#0500b5", stroke=None)
+    line = lambda: sx.poly([[0, 60], [100, 60]], stroke="#000000", width=2, fill=None)
+    q = Sequence().play(Write(lambda: (sq(), line()), lag=0), duration=1, ease="linear")
+    early = drawn(q, 0.3)
+    traced = [it for it in early if it.look["fill"] is None and it.look["stroke"] == "#0500b5"]
+    assert len(traced) == 1 and _lengths(traced[0].subs[0][0]).sum() == pytest.approx(80, abs=0.5), "half the outline"
+    stroke = [it for it in early if it.look["stroke"] == "#000000"]
+    assert _lengths(stroke[0].subs[0][0]).sum() == pytest.approx(30, abs=0.5)
+    late = drawn(q, 0.75)
+    fills = [it for it in late if it.look["fill"] == "#0500b5"]
+    assert fills and fills[0].look["opacity"] == pytest.approx(50)
+    end = drawn(q, 1)
+    assert [it.look["fill"] for it in end] == ["#0500b5", None] and len(end) == 2

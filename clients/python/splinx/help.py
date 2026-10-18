@@ -59,6 +59,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   unmatched="fade" | "scale" (to / from its centre) | "morph" (into the nearest of its key: split / merge);
     default: morph within a key both drawings have, else fade
     sx.morph(a, b, t): the in-between at t, in any scene   sx.lerp_color(a, b, t): one OKLab mix of two hex colours
+  sx.FadeIn(fn, shift=(0, 0), scale=1)  sx.FadeOut(fn, shift, scale)  appear / disappear, moving by shift, scaling
+  sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
 

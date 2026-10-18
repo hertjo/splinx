@@ -186,6 +186,22 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 - `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
   `sx.sequence(reset=True)` starts the default one afresh.
 
+### Appearing, disappearing, writing
+
+```python
+title = lambda: sx.tex(r"$e^{i\pi} + 1 = 0$", 150, 90, 28, anchor="center")
+curve = lambda: sx.poly(P, stroke="#0500b5", width=1.6, fill=None)
+sx.play(sx.Write(title), duration=2)                    # traced, then filled
+sx.play(sx.FadeIn(curve, shift=(0, 12)))                 # rises 12 pt into place while it fades in
+sx.play(sx.FadeOut(title, scale=0.8), duration=0.6)      # shrinks a little as it goes; off the screen after
+```
+
+`sx.Write` draws shape after shape (`lag`: how far each starts after the previous, a fraction of its own time;
+default about a fifth). Each outline is traced along its length, a stroked shape in its stroke, a filled one in its
+fill colour (`width` pt wide, by default from its size); then its fill fades in and the tracing line fades out.
+`sx.FadeIn(fn, shift, scale)` starts `shift` away and at `scale` × its size; `sx.FadeOut` ends there. These
+capture the drawing like a morph does, so they work on shapes and LaTeX but not on placed images.
+
 ### Morphs
 
 ```python

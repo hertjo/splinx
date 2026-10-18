@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 
-__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "Sequence", "sequence", "play", "wait", "add", "remove"]
+__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "Sequence", "sequence", "play", "wait", "add", "remove"]
 
 
 # ---------------------------------------------------------------- easing
@@ -149,6 +149,113 @@ class Transform(Animation):
     def draw(self, u):
         self.prepare()
         self._m.draw(u)
+
+
+def _find(screen, obj):
+    return next((e for e in screen if e.obj is obj), None)
+
+
+class _Captured(Animation):
+    """An animation of one drawing's captured shapes."""
+
+    def __init__(self, obj):
+        self.obj = obj
+        self._d = None
+
+    def prepare(self, seq=None):
+        if self._d is None:
+            from .morph import capture
+            self._d = capture(self.obj)
+
+    def drawing(self):
+        self.prepare()
+        return self._d
+
+
+def _moved(items, dx, dy, k, center):
+    """Items scaled by k about center, then shifted."""
+    cx, cy = center
+    M = [[k, 0, cx * (1 - k) + dx], [0, k, cy * (1 - k) + dy]]
+    return [it.transformed(M) for it in items]
+
+
+class FadeIn(_Captured):
+    """``obj`` appears: its opacity goes 0 → full while it moves in by ``shift`` (it starts ``shift`` away from
+    where it ends) and grows from ``scale`` × its size."""
+
+    def __init__(self, obj, shift=(0.0, 0.0), scale: float = 1.0, ease=None):
+        super().__init__(obj)
+        self.shift, self.scale, self.ease = shift, scale, ease
+
+    def bind(self, screen):
+        e = _find(screen, self.obj)
+        return ([e], [e], [_Entry(self.obj)]) if e is not None else ([], [], [_Entry(self.obj)])
+
+    def draw(self, u):
+        from .morph import _faded, emit
+        d = self.drawing()
+        v = 1 - u
+        items = _moved(d.items, -self.shift[0] * v, -self.shift[1] * v, self.scale + (1 - self.scale) * u, d.center())
+        emit([_faded(it, u) for it in items])
+
+
+class FadeOut(FadeIn):
+    """``obj`` disappears: its opacity goes to 0 while it moves by ``shift`` and shrinks to ``scale`` × its
+    size; it is off the screen afterwards."""
+
+    def bind(self, screen):
+        e = _find(screen, self.obj)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import _faded, emit
+        d = self.drawing()
+        items = _moved(d.items, self.shift[0] * u, self.shift[1] * u, 1 + (self.scale - 1) * u, d.center())
+        emit([_faded(it, 1 - u) for it in items])
+
+
+class Write(FadeIn):
+    """``obj`` is drawn as if by hand, shape after shape: each outline is traced along its length (in its stroke,
+    or for a filled shape in its fill colour, ``width`` pt wide: default from its size), then its fill fades in
+    and the tracing line fades out. ``lag``: how far each shape starts after the previous, as a fraction of its
+    own time (default: about a fifth, less for many shapes)."""
+
+    def __init__(self, obj, lag: float | None = None, width: float | None = None, ease=None):
+        super().__init__(obj)
+        self.lag, self.width, self.ease = lag, width, ease
+
+    def draw(self, u):
+        from .morph import Item, emit, partial
+        items = self.drawing().items
+        n = len(items)
+        lag = self.lag if self.lag is not None else min(0.2, 4.0 / max(n, 1))
+        span = 1.0 / (1.0 + lag * (n - 1)) if n > 1 else 1.0
+        out = []
+        for i, it in enumerate(items):
+            v = min(1.0, max(0.0, (u - i * lag * span) / span))
+            if v <= 0:
+                continue
+            if v >= 1:
+                out.append(it)
+                continue
+            look = it.look
+            fill, stroke = look.get("fill"), look.get("stroke")
+            x0, y0, x1, y1 = it.bbox()
+            width = self.width or min(1.5, max(0.25, 0.035 * min(x1 - x0, y1 - y0)))
+            trace = v / 0.6 if fill else v
+            line = {**look, "fill": None, "stroke": stroke or fill, "width": look.get("width") if stroke else width,
+                    "cap": "round"}
+            if fill:
+                k = min(1.0, max(0.0, (v - 0.5) / 0.5))
+                if k > 0:
+                    out.append(Item(it.subs, {**look, "stroke": None, "opacity": look.get("opacity", 100) * k}))
+                if not stroke:
+                    line["opacity"] = look.get("opacity", 100) * (1 - k)
+            subs = [(partial(sg, min(1.0, trace)), closed and trace >= 1) for sg, closed in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs and line["opacity"] > 0:
+                out.append(Item(subs, line))
+        emit(out)
 
 
 # ---------------------------------------------------------------- sequences
