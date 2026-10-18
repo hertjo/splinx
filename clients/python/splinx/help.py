@@ -67,6 +67,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back
   sx.camera(center=None, zoom=None, rotation=None, duration=1)  pan / zoom (geometric) / turn (° clockwise);
     duration=0 at once; sx.CameraMove(…) runs alongside other animations in one play
+  sx.Camera3D(draw, [(0, sx.Camera(-60, 20)), (1, sx.Camera(30, 40, 1.3))] | lambda u: sx.orbit(u))  a Scene3D
+    figure draw(camera) seen from a moving camera, in the same timeline; its last picture stays
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
