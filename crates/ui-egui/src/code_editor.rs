@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use egui::text::{ByteIndex, CCursor, CCursorRange, LayoutJob, TextFormat};
-use egui::{Color32, Key, Modifiers, Stroke, Ui, vec2};
+use egui::{Color32, Key, Modifiers, Sense, Stroke, Ui, vec2};
 
 use crate::theme::{self, Tokens};
 
@@ -605,6 +605,9 @@ pub struct Decor<'a> {
     pub linked: &'a [usize],
     /// Scroll this line into view (the cursor stays).
     pub reveal: Option<usize>,
+    /// How many objects each 1-based line drew: a count in the gutter, which selects them when
+    /// clicked ([`EditorResponse::count_clicked`]).
+    pub counts: Option<&'a std::collections::BTreeMap<u32, usize>>,
 }
 
 /// What happened in the editor this frame.
@@ -622,6 +625,13 @@ pub struct EditorResponse {
     pub cursor: (usize, usize),
     /// The 1-based line under the pointer (over the code or its number).
     pub hovered_line: Option<usize>,
+    /// The line whose gutter count was clicked.
+    pub count_clicked: Option<usize>,
+}
+
+/// A gutter count as shown: `7`, `99+` past 99.
+pub fn count_label(n: usize) -> String {
+    if n > 99 { "99+".to_string() } else { n.to_string() }
 }
 
 /// The editor's text edit id (`id_salt` under `ui`'s id).
@@ -726,7 +736,13 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
     let lines = text.split('\n').count().max(1);
     let digits = lines.to_string().len().max(2);
     let char_w = ui.fonts_mut(|f| f.glyph_width(&theme::mono(FONT_SIZE), '0'));
-    let gutter_w = (digits as f32 * char_w + 30.0).round();
+    // Counts of objects drawn take a column of their own on the gutter's left.
+    let counts = decor.counts.filter(|c| !c.is_empty());
+    let count_w = counts.map_or(0.0, |c| {
+        let widest = c.values().map(|n| count_label(*n).len()).max().unwrap_or(1);
+        (widest as f32 * char_w * 0.85 + 14.0).round()
+    });
+    let gutter_w = (digits as f32 * char_w + 30.0 + count_w).round();
     let margin = egui::Margin { left: 10, right: 24, top: 8, bottom: 40 };
     // The code's width (no wrapping): the text edit is at least as wide, inside a horizontal scroll.
     let job = cached_job(ui, id, text, &t);
@@ -820,6 +836,26 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
                     } else if decor.linked.first() == Some(&line) {
                         let bar = egui::Rect::from_min_size(egui::pos2(gutter.left() + 4.0, r.top() + 3.0), vec2(3.0, r.height() - 6.0));
                         painter.rect_filled(bar, egui::CornerRadius::same(2), t.accent);
+                    }
+                    if let Some(n) = counts.and_then(|c| u32::try_from(line).ok().and_then(|l| c.get(&l))) {
+                        let label = count_label(*n);
+                        let galley = painter.layout_no_wrap(label, theme::mono(10.0), t.accent_strong);
+                        let pill = egui::Rect::from_min_size(
+                            egui::pos2(gutter.left() + 9.0, r.center().y - galley.size().y / 2.0 - 1.0),
+                            galley.size() + vec2(6.0, 2.0),
+                        );
+                        let tip = if *n == 1 {
+                            tl!("1 object drawn here: click to select it").to_string()
+                        } else {
+                            crate::i18n::fmt(tl!("{n} objects drawn here: click to select them"), &[("n", &n.to_string())])
+                        };
+                        let resp = ui.interact(pill.expand(2.0), id.with(("gutter-count", line)), Sense::click()).on_hover_text(tip);
+                        let fill = if resp.hovered() { t.accent.gamma_multiply(0.35) } else { t.accent.gamma_multiply(0.16) };
+                        painter.rect_filled(pill, egui::CornerRadius::same(3), fill);
+                        painter.galley(pill.min + vec2(3.0, 1.0), galley, t.accent_strong);
+                        if resp.clicked() {
+                            response.count_clicked = Some(line);
+                        }
                     }
                 }
             }

@@ -151,6 +151,8 @@ document of its own and updates in place on every run.
   outlines on the canvas every object of the last run it drew, or that code called from it drew (accent halo, at
   most 5,000 outlines, worked out again only when the line or the document changes); `script.objectsOf {line?,
   select?}` lists or selects them.
+  The gutter counts the objects each line drew in the active document (any line of their call chain, `99+` past 99;
+  counted again only when the document or the run changes); clicking a count selects them.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 

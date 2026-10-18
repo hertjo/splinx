@@ -801,7 +801,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let r = ui
         .scope_builder(egui::UiBuilder::new().max_rect(editor).id_salt("script-editor"), |ui| {
             ui.set_clip_rect(editor.intersect(ui.clip_rect()));
-            let decor = code_editor::Decor { linked: &app.script.source.linked, reveal: app.script.source.reveal.take() };
+            let decor = code_editor::Decor {
+                linked: &app.script.source.linked,
+                reveal: app.script.source.reveal.take(),
+                counts: app.script.source.counts.as_ref().map(|c| &c.1),
+            };
             code_editor::show(ui, "script", &mut text, &markers, goto, &decor)
         })
         .inner;
@@ -810,6 +814,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     app.script.cursor = r.cursor;
     app.script.source.hovered = r.hovered_line;
     app.script.source.cursor = r.focused.then_some(r.cursor.0);
+    if let Some(line) = r.count_clicked {
+        crate::script_source::select_line(app, line);
+    }
     crate::script_source::after_panel(app);
     if r.changed {
         app.ui.script.dirty = true;
