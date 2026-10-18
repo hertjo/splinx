@@ -28,7 +28,8 @@ INK, BLUE, ORANGE, MUTED, GRID = sx.INK, "#0500b5", "#E8862A", sx.MUTED, "#C9CCD
 P = sx.Plot(48, 112, 250, 250, (-1.5, 1.5), (-1.5, 1.5))          # the complex plane
 S = sx.Plot(372, 172, 300, 130, (0, 2 * np.pi), (-1.25, 1.25))    # the sine of the angle
 theta = sx.Value(0.0)
-CENTER = (float(P.X(0)), float(P.Y(0)))
+# the view zooms in towards the circle as far as keeps every label (formula, braces, ticks, θ) in the frame
+ZOOM_CENTER = (381.0, 193.5)
 parts = {r"\cos\theta": BLUE, r"i\sin\theta": ORANGE}
 
 
@@ -77,7 +78,7 @@ def scene():
     sx.add(turning_point)
     trace = sx.TracedPath(lambda: S.P([theta()], [np.sin(theta())])[0], ORANGE, width=2.2)
     sx.play(theta.to(2 * np.pi), trace,
-            sx.Chain(sx.CameraMove(center=(CENTER[0] + 40, CENTER[1] - 10), zoom=1.45),
+            sx.Chain(sx.CameraMove(center=ZOOM_CENTER, zoom=1.18),
                      sx.CameraMove(center="canvas", zoom=1.0)), duration=6.0, ease="in_out", label="turn")
     sx.wait(0.4)
     sx.play(theta.to(np.pi), sx.FadeOut(real, shift=(0, 6)), sx.FadeOut(imag, shift=(0, 6)), duration=1.4,

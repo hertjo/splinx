@@ -18,7 +18,7 @@ pub use edit::{
     AverageAxis, SimplifyOptions, add_anchor_points, average, join, remove_anchor, remove_redundant_points, simplify, simplify_with, smooth,
     split_into_grid,
 };
-pub use offset::{Cap, Join, offset_path, outline_stroke, stroke_region};
+pub use offset::{Cap, Join, offset_path, outline_stroke, stroke, stroke_region};
 pub use pathfinder::{PathfinderOp, Region, Shape, merge_regions, pathfinder, region_at, regions};
 pub use planar::{interior_point, live_paint};
 

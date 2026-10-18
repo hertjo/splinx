@@ -205,7 +205,8 @@ zoom and a rotation (degrees the picture turns clockwise). `sx.camera(…, durat
 moves it, keeping what isn't given (`None`); the zoom changes geometrically, so each doubling takes as long. While the
 view isn't the plain one, every frame is captured and redrawn through it, so stroke widths scale with the zoom;
 placed images can't be (`frames()` and `mp4()` say so). In a scene written as a function of t,
-`with sx.view(center, zoom, rotation):` draws a block through a camera.
+`with sx.view(center, zoom, rotation):` draws a block through a camera. The layout check sees labels where the
+camera shows them, so `frames(check=True)` reports a label that a zoom pushes past an edge.
 
 3D figures take part in the same timeline through their own camera:
 
