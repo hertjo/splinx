@@ -382,22 +382,12 @@ impl Default for TectonicRunner {
     }
 }
 
-/// A command-line tool: `$SPLINX_<NAME>`, the PATH, then the usual install folders (an app
-/// opened from the Finder has a short PATH).
+/// A command-line tool: `$SPLINX_<NAME>`, else on the PATH child processes get
+/// ([`crate::search_path::child_path`]: the inherited PATH plus Homebrew, TeX and per-user tool
+/// folders, since an app opened from the Finder has a short PATH).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
-    use std::path::PathBuf;
-    if let Some(p) = std::env::var_os(format!("SPLINX_{}", name.to_ascii_uppercase())).filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(p));
-    }
-    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
-    if let Some(h) = home {
-        dirs.extend([h.join(".cargo/bin"), h.join(".local/bin")]);
-    }
-    dirs.into_iter().map(|d| d.join(&exe)).find(|p| p.is_file())
+    crate::search_path::find_tool(name).ok()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -416,9 +406,12 @@ impl TexRunner for TectonicRunner {
         if let Ok(s) = std::fs::read_to_string(&svg) {
             return Ok(s);
         }
-        let tectonic =
-            find_tool("tectonic").ok_or_else(|| TexFailure::Tool("LaTeX isn't installed: equations need `tectonic` (and `pdftocairo`)".into()))?;
-        let pdftocairo = find_tool("pdftocairo").ok_or_else(|| TexFailure::Tool("equations need `pdftocairo` (poppler) besides tectonic".into()))?;
+        let tectonic = crate::search_path::find_tool("tectonic")
+            .map_err(|e| TexFailure::Tool(format!("LaTeX isn't installed: equations need tectonic and pdftocairo. {e}")))?;
+        let pdftocairo = crate::search_path::find_tool("pdftocairo")
+            .map_err(|e| TexFailure::Tool(format!("equations need pdftocairo (poppler) besides tectonic. {e}")))?;
+        // Tectonic and pdftocairo get the same PATH they were found on.
+        let path = crate::search_path::child_path();
         std::fs::create_dir_all(&self.cache).map_err(tool)?;
         // A name of its own per run: another process (a script) may typeset the same source now.
         let stem = format!("{name}-{}-{}", std::process::id(), RUN.fetch_add(1, Ordering::Relaxed));
@@ -432,7 +425,7 @@ impl TexRunner for TectonicRunner {
             let _ = std::fs::remove_file(&tmp);
         };
         std::fs::write(&tex, key.source()).map_err(tool)?;
-        let out = Command::new(&tectonic).args(["-X", "compile"]).arg(&tex).current_dir(&self.cache).output();
+        let out = Command::new(&tectonic).args(["-X", "compile"]).arg(&tex).current_dir(&self.cache).env("PATH", &path).output();
         let out = match out {
             Ok(o) => o,
             Err(e) => {
@@ -445,7 +438,7 @@ impl TexRunner for TectonicRunner {
             let log = format!("{}\n{}", String::from_utf8_lossy(&out.stderr), String::from_utf8_lossy(&out.stdout));
             return Err(TexFailure::Latex(first_error(&log)));
         }
-        let conv = Command::new(&pdftocairo).arg("-svg").arg(&pdf).arg(&tmp).output();
+        let conv = Command::new(&pdftocairo).arg("-svg").arg(&pdf).arg(&tmp).env("PATH", &path).output();
         if !conv.as_ref().is_ok_and(|o| o.status.success()) {
             cleanup();
             return Err(TexFailure::Tool(match conv {

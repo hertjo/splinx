@@ -44,8 +44,7 @@ document of its own and updates in place on every run.
   the default; `python3`, the default of earlier versions, counts as Auto) picks the first suitable candidate: an
   active virtualenv (`$VIRTUAL_ENV/bin/python3`), `~/.cache/splinx-venv/bin/python3`, uv (on the PATH, or in
   `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), `python3` on the PATH, then
-  `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`, `/usr/bin/python3` (an app opened from the Finder has a short
-  PATH). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within 8 s; when none is, the first one
+  `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`, `/usr/bin/python3` ("the PATH" is the extended one below). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within 8 s; when none is, the first one
   that exists runs scripts anyway. The search runs on a thread of its own, once (again when the preference changes),
   when the panel or Preferences first shows or a run needs it; a run asked for meanwhile starts when it ends
   (`script.status` state `findingPython`). The Run button's tooltip and the output's status line say which Python
@@ -58,6 +57,14 @@ document of its own and updates in place on every run.
   else the repository the app was built from) and the script's folder. Without `--control` the app starts its
   control server when the first script runs, on a free port of 127.0.0.1 (`Services::start_control`), and remembers
   it (`SplinxApp::control_port`). Output streams into the console line by line; ■ Stop kills the process.
+- **PATH** (`crates/engine/src/search_path.rs`): an app opened from the Finder, the Dock or `open` inherits
+  `/usr/bin:/bin:/usr/sbin:/sbin`, so a script calling `sx.tex(...)` couldn't find Homebrew's `tectonic`. Scripts,
+  the Python search and the app's own tectonic/pdftocairo runs get `search_path::child_path()`: the inherited PATH
+  (order kept, each folder once), then whichever of `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/usr/local/bin`,
+  `~/.cargo/bin`, `~/.local/bin` and `/Library/TeX/texbin` exist (Linux: `/usr/local/bin`, `~/.cargo/bin`,
+  `~/.local/bin`, Linuxbrew, `/usr/local/texlive/bin`; Windows: only `%USERPROFILE%\.cargo\bin`), then the folders
+  of the login shell's PATH. The app asks `$SHELL -l -c` for it once at startup on a thread of its own (3 s timeout,
+  remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never asks); until it answers it is simply left out.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
   (`… failed at <file>:<line>: …`) and `sx.check()` report lines (`(<file>:<line>; …)`) that name the script are links
@@ -149,8 +156,9 @@ extra preamble lines) build the preamble new equations get.
   grid, which at 1 unit = 1 pt moved and resized them by up to half a point, so the same glyph differed between
   labels. `TectonicRunner` caches the SVG in
   `$SPLINX_TEX_CACHE` (default `~/.cache/splinx/tex`) under `sha1("preamble|10.0|x10|source")[:16]`, the package's names,
-  and finds the tools on the PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, `~/.cargo/bin` (or `$SPLINX_TECTONIC`,
-  `$SPLINX_PDFTOCAIRO`). `Typesetter` memoizes results (LaTeX errors too) and is shared with worker threads.
+  and finds the tools with `search_path::find_tool`: `$SPLINX_TECTONIC` / `$SPLINX_PDFTOCAIRO`, else on the extended
+  PATH (Script panel › PATH), which also is the PATH they run with. A missing tool's error names it and every folder
+  looked in. `Typesetter` memoizes results (LaTeX errors too) and is shared with worker threads.
 - **Never on the UI thread:** the app sets `Session::tex_blocking` off, so an equation command whose source isn't
   typeset yet fails instead of waiting. `Session::tex_needs` says what a command will need; the app typesets that on
   two worker threads (`equations::TexJobs`) before it runs the command: control requests wait in order
