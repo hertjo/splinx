@@ -683,3 +683,39 @@ def test_tagged_operators_keep_their_spacing():
     plain = render(r"$a + 1 = 0$", 10)["width"]
     assert render(r"$a \morphid{t}{+ 1} = 0$", 10)["width"] == pytest.approx(plain, abs=0.01)
     assert strip_morphid(r"a \morphid{t}{+ 1}") == "a + 1" and strip_morphid(r"\morphid{t}{x}") == "{x}"
+
+
+def test_fades_and_morphs_capture_values_as_they_are_when_they_run():
+    """A drawing that reads a Value is captured as it is when the animation starts (FadeOut, the start of a
+    Transform) or ends (FadeIn, the end of a Transform), not as it was when the sequence began, whether the
+    sequence is prepared up front (as Anim does) or drawn straight away."""
+    from splinx.transitions import Chain, FadeIn, FadeOut, Lagged, Together, Value, decimal
+    for prepare in (True, False):
+        n = Value(2.0)
+        counter = lambda: decimal(n(), 0, 20, 12, digits=0)
+        bar = lambda: sx.rect(0, 0, 10 * n(), 5, fill="#000000", stroke=None)
+        wide = lambda: sx.rect(0, 0, 100, 5, fill="#000000", stroke=None)
+        q = Sequence().add(counter, bar)
+        q.play(n.to(9), duration=1)
+        q.play(FadeOut(counter), Transform(bar, wide), duration=1, ease="linear")
+        if prepare:
+            q.prepare(200, 100)
+        q.at(0.5)                                     # a frame before (lazy captures happen at the first draw)
+        mid = drawn(q, 1.5)
+        widths = sorted(round(float(it.bbox()[2] - it.bbox()[0]), 1) for it in mid)
+        assert widths[-1] == pytest.approx(95, abs=0.5), "the bar morphs from its width at the start (90) to 100"
+        digit = capture(lambda: decimal(9, 0, 20, 12, digits=0)).items[0].bbox()
+        assert any(np.allclose(it.bbox(), digit, atol=0.2) for it in mid if it.look.get("opacity", 100) < 100), \
+            "the counter fades out showing 9, not 2"
+
+    # nested: a fade inside Chain / Lagged / Together sees the value its earlier siblings left
+    m = Value(0.0)
+    dot = lambda: sx.circle(100 * m(), 10, 2, fill="#000000", stroke=None)
+    late = lambda: sx.circle(100 * m(), 30, 2, fill="#000000", stroke=None)
+    q = Sequence().add(dot)
+    q.play(Chain(m.to(0.5), FadeOut(dot), Together(m.to(1.0), Lagged(FadeIn(late)))), duration=3, ease="linear")
+    q.prepare(200, 100)
+    fading = [it for it in drawn(q, 1.5) if it.center()[1] < 20]
+    assert len(fading) == 1 and fading[0].center()[0] == pytest.approx(50, abs=0.5), "out from where m left it"
+    appearing = [it for it in drawn(q, 2.5) if it.center()[1] > 20]
+    assert appearing and appearing[0].center()[0] == pytest.approx(100, abs=0.5), "in as it ends (m = 1)"
