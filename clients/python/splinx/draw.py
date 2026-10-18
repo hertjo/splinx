@@ -1037,6 +1037,7 @@ _PACK_NAMES = {
     ".chem.mechanism": ('Curly', 'curly',),
     ".chem.textbooks": ('Mechanism', 'textbook',),
     ".chem.world": ('Eye', 'World', 'eye_path',),
+    ".chem.react3d": ('Reaction3D', 'reaction3d',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),
