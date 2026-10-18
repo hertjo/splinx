@@ -86,3 +86,20 @@ def test_spin_in_turns_into_place_and_shrink_leaves():
     q = Sequence().add(bar).play(sx.Shrink(bar), duration=1, ease="linear").wait(1)
     assert np.allclose(box(drawn(q, 0.5)), (-10, -1, 10, 1))
     assert drawn(q, 1.5) == []
+
+
+def test_rotate_and_scale_stay_as_they_end():
+    bar = lambda: sx.rect(0, 0, 40, 4, fill="#000000", stroke=None)  # noqa: E731
+    q = Sequence().add(bar).play(sx.Rotate(bar, 90), duration=1, ease="linear").wait(1)
+    q.play(sx.Scale(bar, 2), duration=1, ease="linear")
+    x0, y0, x1, y1 = box(drawn(q, 1.5))
+    assert (x1 - x0, y1 - y0) == pytest.approx((4, 40), abs=0.02) and ((x0 + x1) / 2, (y0 + y1) / 2) == pytest.approx((20, 2))
+    x0, y0, x1, y1 = box(drawn(q, 3))
+    assert (x1 - x0, y1 - y0) == pytest.approx((8, 80), abs=0.02), "scaled from where Rotate left it"
+    # Clockwise on the page (y down): a quarter turn about the left end swings the right end downwards.
+    q = Sequence().add(bar).play(sx.Rotate(bar, 90, about="left"), duration=1, ease="linear")
+    x0, y0, x1, y1 = box(drawn(q, 1))
+    assert y1 == pytest.approx(42, abs=0.05) and x0 == pytest.approx(-2, abs=0.05)
+    # A whole turn comes back.
+    q = Sequence().add(bar).play(sx.Rotate(bar, 360, ease="linear"), duration=1)
+    assert np.allclose(box(drawn(q, 1)), (0, 0, 40, 4), atol=0.02)
