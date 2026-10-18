@@ -25,8 +25,9 @@ import numpy as np
 __all__ = [
     "EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
     "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
-    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Together", "Lagged", "Chain", "Camera3D", "CameraMove",
-    "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add", "remove",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
+    "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
+    "add", "remove",
 ]
 
 
@@ -215,11 +216,13 @@ class Transform(Animation):
     left, so terms trading places pass each other), or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=``
     part, ``"*"`` for the rest. ``unmatched``: what shapes without a
     partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
-    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts."""
+    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts. ``copy=True``: ``a``
+    stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation)."""
 
-    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, ease=None):
+    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None,
+                 copy: bool = False, ease=None):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
-        self.match = match
+        self.match, self.copy = match, copy
         self._m = None
         self._src = a
 
@@ -228,6 +231,8 @@ class Transform(Animation):
         if e is None:
             return [], [], [_Entry(self.b)]
         self._src = e.shown  # where a is now (it may have moved)
+        if self.copy:
+            return [], [], [_Entry(self.b)]
         return [e], [e], [_Entry(self.b)]
 
     def prepare(self, seq=None):
@@ -237,8 +242,9 @@ class Transform(Animation):
 
     def draw(self, u):
         if u == 0 or u == 1:
-            # at rest: drawn as itself (in the app, labels stay live equations)
-            _draw_obj(self._src if u == 0 else self.b)
+            # at rest: drawn as itself (in the app, labels stay live equations); a copy at 0 is under a
+            if u == 1 or not self.copy:
+                _draw_obj(self._src if u == 0 else self.b)
             return
         self.prepare()
         self._m.draw(u)
@@ -944,6 +950,55 @@ class TracedPath(Animation):
     def draw(self, u):
         if self._seq is not None:
             self._trail(self._seq._now)
+
+
+class Circumscribe(_Captured):
+    """A box traced around ``obj`` (``pad`` pt out, in ``color``), then fading away: a highlight that leaves
+    nothing behind."""
+
+    def __init__(self, obj, color: str = "#F2A03D", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
+                 ease=None):
+        super().__init__(obj)
+        self.color, self.pad, self.width, self.radius, self.ease = color, pad, width, radius, ease
+
+    def bind(self, screen):
+        self._take(screen)
+        return [], [], []
+
+    def draw(self, u):
+        from .anim import _rect_d
+        from .morph import Item, emit, parse_path, partial
+        x0, y0, x1, y1 = self.drawing().bbox()
+        p = self.pad
+        (segs, _), = parse_path(_rect_d(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p, self.radius))
+        trace = min(1.0, u / 0.55)
+        fade = 1.0 - min(1.0, max(0.0, (u - 0.6) / 0.4))
+        part = partial(segs, trace)
+        if len(part) and fade > 0:
+            look = {"fill": None, "stroke": self.color, "width": self.width, "dash": None, "cap": "round",
+                    "opacity": 100 * fade}
+            emit([Item([(part, trace >= 1)], look)])
+
+
+class CrossFade(Animation):
+    """``a`` fades out while ``b`` fades in (no morph): for drawings too different to morph well."""
+
+    def __init__(self, a, b, ease=None):
+        self.out, self.into, self.ease = FadeOut(a), FadeIn(b), ease
+        self.anims = [self.out, self.into]
+
+    def bind(self, screen):
+        t1, r1, a1 = self.out.bind(screen)
+        t2, r2, a2 = self.into.bind(screen)
+        return t1 + [e for e in t2 if e not in t1], r1 + [e for e in r2 if e not in r1], a1 + a2
+
+    def prepare(self, seq=None):
+        self.out.prepare(seq)
+        self.into.prepare(seq)
+
+    def draw(self, u):
+        self.out.draw(u)
+        self.into.draw(u)
 
 
 class Together(Animation):

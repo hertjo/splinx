@@ -44,8 +44,8 @@ __all__ = [
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
-    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "brace", "surround", "part", "Wave", "Together",
-    "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
+    "part", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
 OUT = "figs"
@@ -915,6 +915,6 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
                           camera, ease, play, remove, sequence, view, wait, Value, decimal,
                           PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy,
-                          TracedPath)
+                          TracedPath, Circumscribe, CrossFade)
 from .annotate import brace, part, surround  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
