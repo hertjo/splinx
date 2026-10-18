@@ -8,9 +8,11 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, CornerRadius, Margin, Rect, Sense, Stroke, Ui, vec2};
 
 use super::markdown::{self, Align, Block, Inlines};
+use super::math::{Math, Shown};
 use super::view::{Action, code_box};
 use crate::icons;
 use crate::theme::{self, Tokens};
+use splinx_engine::tex::Typesetter;
 
 /// Parsed blocks per chat entry, with the text length they were parsed from (an answer only
 /// grows while it streams, so a new length means a new parse).
@@ -28,6 +30,13 @@ pub fn blocks(cache: &mut MdCache, i: usize, text: &str) -> Arc<Vec<Block>> {
     }
 }
 
+/// What drawing an answer needs besides the blocks: where clicks go, the formulas' typesetting.
+pub struct Env<'a> {
+    pub actions: &'a mut Vec<Action>,
+    pub math: &'a mut Math,
+    pub typesetter: &'a Arc<Typesetter>,
+}
+
 /// Body text size.
 const TEXT: f32 = 13.0;
 
@@ -36,7 +45,13 @@ fn body_font(size: f32, bold: bool) -> egui::FontId {
 }
 
 /// `inlines` as one layout job; returns the byte ranges of its links with their targets.
-pub fn inline_job(inlines: &Inlines, size: f32, color: Color32, bold: bool, t: &Tokens) -> (LayoutJob, Vec<(std::ops::Range<usize>, String)>) {
+pub fn inline_job(
+    inlines: &[markdown::Span],
+    size: f32,
+    color: Color32,
+    bold: bool,
+    t: &Tokens,
+) -> (LayoutJob, Vec<(std::ops::Range<usize>, String)>) {
     let mut job = LayoutJob::default();
     let mut links = vec![];
     for span in inlines {
@@ -69,7 +84,11 @@ pub fn inline_job(inlines: &Inlines, size: f32, color: Color32, bold: bool, t: &
 }
 
 /// A paragraph-like run of inline text, wrapped to the width; links open on click.
-fn inline(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool, actions: &mut Vec<Action>) {
+fn inline(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool, env: &mut Env) {
+    if inlines.iter().any(|s| s.style.math) {
+        inline_with_math(ui, inlines, size, color, bold, env);
+        return;
+    }
     let t = Tokens::get(ui.ctx());
     let (mut job, links) = inline_job(inlines, size, color, bold, &t);
     job.wrap.max_width = ui.available_width().max(40.0);
@@ -86,15 +105,59 @@ fn inline(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool,
     {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         if resp.clicked() {
-            actions.push(Action::OpenUrl(url.clone()));
+            env.actions.push(Action::OpenUrl(url.clone()));
         }
         resp.clone().on_hover_text(url);
     }
     ui.painter().galley(rect.min, galley, color);
 }
 
+/// Inline text with formulas: the runs flow in a wrapping row, each formula an image of its
+/// typeset outlines (its source in monospace until it is typeset).
+fn inline_with_math(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool, env: &mut Env) {
+    let t = Tokens::get(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+        for span in inlines {
+            if span.style.math {
+                formula(ui, &span.text, false, size, color, env);
+                continue;
+            }
+            let (job, _) = inline_job(std::slice::from_ref(span), size, color, bold, &t);
+            let sense = if span.link.is_some() { Sense::click() } else { Sense::hover() };
+            let resp = ui.add(egui::Label::new(job).wrap().sense(sense));
+            if let Some(url) = &span.link {
+                if resp.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+                if resp.clicked() {
+                    env.actions.push(Action::OpenUrl(url.clone()));
+                }
+            }
+        }
+    });
+}
+
+/// One formula: its typeset image (scaled down to fit the width), else its source.
+fn formula(ui: &mut Ui, tex: &str, display: bool, size: f32, color: Color32, env: &mut Env) {
+    let t = Tokens::get(ui.ctx());
+    let ctx = ui.ctx().clone();
+    match env.math.show(&ctx, env.typesetter, tex, display, size, color) {
+        Shown::Ready { texture, size: s, .. } => {
+            let fit = (ui.available_width().max(20.0) / s.x).min(1.0);
+            ui.add(egui::Image::new(&texture).fit_to_exact_size(s * fit)).on_hover_text(tex);
+        }
+        Shown::Pending => {
+            ui.label(egui::RichText::new(tex).font(theme::mono(size - 1.0)).italics().color(t.syn_number));
+        }
+        Shown::Failed(err) => {
+            ui.label(egui::RichText::new(tex).font(theme::mono(size - 1.0)).italics().color(t.syn_number)).on_hover_text(err);
+        }
+    }
+}
+
 /// Draw `blocks` (an answer, a list item, a quote).
-pub fn show(ui: &mut Ui, blocks: &[Block], entry: usize, actions: &mut Vec<Action>, depth: usize) {
+pub fn show(ui: &mut Ui, blocks: &[Block], entry: usize, env: &mut Env, depth: usize) {
     let t = Tokens::get(ui.ctx());
     ui.spacing_mut().item_spacing.y = 6.0;
     for b in blocks {
@@ -107,9 +170,9 @@ pub fn show(ui: &mut Ui, blocks: &[Block], entry: usize, actions: &mut Vec<Actio
                     _ => 13.0,
                 };
                 ui.add_space(if *level <= 2 { 4.0 } else { 2.0 });
-                inline(ui, text, size, t.text_strong, true, actions);
+                inline(ui, text, size, t.text_strong, true, env);
             }
-            Block::Paragraph(text) => inline(ui, text, TEXT, t.text, false, actions),
+            Block::Paragraph(text) => inline(ui, text, TEXT, t.text, false, env),
             Block::List { start, items } => {
                 for (n, (task, item)) in items.iter().enumerate() {
                     ui.horizontal_top(|ui| {
@@ -140,35 +203,33 @@ pub fn show(ui: &mut Ui, blocks: &[Block], entry: usize, actions: &mut Vec<Actio
                                 ui.painter().circle_filled(r.center(), dot, t.text_dim);
                             }
                         }
-                        ui.vertical(|ui| show(ui, item, entry, actions, depth + 1));
+                        ui.vertical(|ui| show(ui, item, entry, env, depth + 1));
                     });
                 }
             }
             Block::Quote(inner) => {
                 let resp = egui::Frame::NONE
                     .inner_margin(Margin { left: 12, right: 0, top: 2, bottom: 2 })
-                    .show(ui, |ui| show(ui, inner, entry, actions, depth + 1));
+                    .show(ui, |ui| show(ui, inner, entry, env, depth + 1));
                 let r = resp.response.rect;
                 ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), CornerRadius::same(2), t.divider);
             }
-            Block::Code { lang, text } => code_box(ui, lang.as_deref(), text, true, entry, actions),
+            Block::Code { lang, text } => code_box(ui, lang.as_deref(), text, true, entry, env.actions),
             Block::Math(tex) => {
-                ui.vertical_centered(|ui| {
-                    ui.label(egui::RichText::new(tex).font(theme::mono(12.5)).italics().color(t.syn_number));
-                });
+                ui.vertical_centered(|ui| formula(ui, tex, true, TEXT + 1.0, t.text_strong, env));
             }
             Block::Rule => {
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), Sense::hover());
                 ui.painter().line_segment([r.left_center(), r.right_center()], Stroke::new(1.0, t.divider));
             }
-            Block::Table { aligns, head, rows } => table(ui, aligns, head, rows, entry, actions),
+            Block::Table { aligns, head, rows } => table(ui, aligns, head, rows, entry, env),
         }
     }
 }
 
 /// A table in a bordered box: a bold header row, rows in alternating bands, scrolling sideways
 /// when wider than the chat.
-fn table(ui: &mut Ui, aligns: &[Align], head: &[Inlines], rows: &[Vec<Inlines>], entry: usize, actions: &mut Vec<Action>) {
+fn table(ui: &mut Ui, aligns: &[Align], head: &[Inlines], rows: &[Vec<Inlines>], entry: usize, env: &mut Env) {
     let t = Tokens::get(ui.ctx());
     egui::Frame::NONE.stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::symmetric(10, 6)).show(
         ui,
@@ -185,7 +246,7 @@ fn table(ui: &mut Ui, aligns: &[Align], head: &[Inlines], rows: &[Vec<Inlines>],
                         _ => None,
                     })
                     .show(ui, |ui| {
-                        let cell = |ui: &mut Ui, c: &Inlines, col: usize, bold: bool, actions: &mut Vec<Action>| {
+                        let cell = |ui: &mut Ui, c: &Inlines, col: usize, bold: bool, env: &mut Env| {
                             let layout = match aligns.get(col) {
                                 Some(Align::Right) => egui::Layout::right_to_left(egui::Align::Center),
                                 Some(Align::Center) => egui::Layout::top_down(egui::Align::Center),
@@ -193,18 +254,18 @@ fn table(ui: &mut Ui, aligns: &[Align], head: &[Inlines], rows: &[Vec<Inlines>],
                             };
                             ui.with_layout(layout, |ui| {
                                 ui.set_max_width(260.0);
-                                inline(ui, c, 12.5, if bold { t.text_strong } else { t.text }, bold, actions);
+                                inline(ui, c, 12.5, if bold { t.text_strong } else { t.text }, bold, env);
                             });
                         };
                         if !head.is_empty() {
                             for (col, c) in head.iter().enumerate() {
-                                cell(ui, c, col, true, actions);
+                                cell(ui, c, col, true, env);
                             }
                             ui.end_row();
                         }
                         for row in rows.iter().take(500) {
                             for (col, c) in row.iter().enumerate() {
-                                cell(ui, c, col, false, actions);
+                                cell(ui, c, col, false, env);
                             }
                             ui.end_row();
                         }
