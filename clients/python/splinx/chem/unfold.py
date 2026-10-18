@@ -13,7 +13,9 @@ import numpy as np
 
 from ..anim.timeline import Animation, Camera3D, _Entry, _find
 from ..three.scene import Camera, orbit
+from .layout import fit_to_drawing
 from .render import HIGHLIGHT, TOP, _Geom, _line_width, _render, _rgb, _scene, _smooth, _state
+from .render import _wedges
 from .structures import Molecule
 
 __all__ = ["Unfold", "align2d", "to_2d", "to_3d"]
@@ -22,23 +24,19 @@ __all__ = ["Unfold", "align2d", "to_2d", "to_3d"]
 def align2d(mol: Molecule) -> Molecule:
     """A copy of ``mol`` turned so its heavy atoms lie as close as possible to its 2D drawing in the xy plane:
     ``coords`` the turned conformer, ``coords2d`` the drawing (:meth:`Molecule.layout2d`, mirrored if that fits
-    better), both in Å and centred on the heavy atoms."""
-    L = mol.layout2d()
+    better, with its wedge flags), both in Å and centred on the heavy atoms."""
+    L, redrawn = mol._layout()
     heavy = np.array([e != "H" for e in mol.elements], bool)
     use = heavy if heavy.sum() >= 3 else np.ones(len(mol), bool)
-    X = mol.coords - mol.coords[use].mean(0)
-    best = None
-    for flip in (1.0, -1.0):
-        Y = np.c_[L[:, 0], flip * L[:, 1], np.zeros(len(L))]
-        U, _, Vt = np.linalg.svd(X[use].T @ Y[use])
-        d = np.sign(np.linalg.det(Vt.T @ U.T)) or 1.0
-        R = Vt.T @ np.diag([1.0, 1.0, d]) @ U.T  # a rotation (det +1): no mirror image of the conformer
-        Xr = X @ R.T
-        err = float(np.sum((Xr[use] - Y[use]) ** 2))
-        if best is None or err < best[0] - 1e-9:
-            best = (err, Xr, Y)
-    _, Xr, Y = best
-    return Molecule(mol.elements, Xr, mol.bonds, mol.orders, name=mol.name, comment=mol.comment, coords2d=Y[:, :2])
+    Xr, Y, flip = fit_to_drawing(mol.coords, L, use)
+    st = None if redrawn else mol.stereo
+    if st is not None and flip < 0:  # the drawing mirrored: its wedges point the other way
+        st = np.sign(st) * np.where(np.abs(st) == 1, 6, np.where(np.abs(st) == 6, 1, 0))
+    out = Molecule(mol.elements, Xr, mol.bonds, mol.orders, name=mol.name, comment=mol.comment, coords2d=Y[:, :2],
+                   stereo=st if st is not None and st.any() else None)
+    out._final2d = True  # already the drawing: never redrawn
+    out._redrawn = redrawn or mol._redrawn
+    return out
 
 
 class Unfold(Animation):
@@ -64,7 +62,9 @@ class Unfold(Animation):
         self.x, self.y, self.size, self.res = x, y, size, res
         self.reverse, self.ease, self._label = reverse, ease, label
         self.cam_end = camera if camera is not None else Camera(-90, 50)
-        self.G = G = _Geom(m, np.c_[m.coords2d, np.zeros(len(m))], style, scale, color, start)
+        self.G = G = _Geom(m, np.c_[m.coords2d, np.zeros(len(m))], style, scale, color, start,
+                           depth=m.coords[:, 2] if m.is_3d() else None, wedges=_wedges(m, m.coords2d, True),
+                           deep=m._redrawn)
         shown2d = G.P2[~G.hidden]
         both = np.vstack([shown2d, G.P3]) if len(m) else np.zeros((1, 3))
         self.center = (both.min(0) + both.max(0)) / 2
