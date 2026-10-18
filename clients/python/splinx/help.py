@@ -90,6 +90,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     target: (x0, y0, x1, y1), a Drawing or a drawing function     sx.TracedPath(lambda: (x(), y()), color, fade=None)
   sx.Transform(a, b, copy=True): a stays, a copy turns into b   sx.CrossFade(a, b)   sx.Circumscribe(fn, color, pad)
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
+  sx.Swap(a, b, arc=90)  sx.Cycle(*fns, arc=90): trade places on arcs   sx.Type(fn, cursor=True): glyph by glyph
+  sx.ChangeSpeed(anim, {0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}): relative speeds through its play
   sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
   sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back   sx.Circumscribe(fn, shape="box"|"circle")

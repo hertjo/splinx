@@ -140,3 +140,45 @@ def test_circumscribe_can_trace_an_ellipse():
     assert (x1 - x0) == pytest.approx(40 * 2 ** 0.5, abs=0.5)
     with pytest.raises(ValueError, match="shape"):
         sx.Circumscribe(square, shape="star")
+
+
+def centre(items):
+    x0, y0, x1, y1 = box(items)
+    return np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+
+
+def test_swap_and_cycle_trade_places_on_arcs():
+    a = lambda: sx.rect(0, 0, 10, 10, fill="#ff0000", stroke=None)  # noqa: E731
+    b = lambda: sx.rect(100, 0, 10, 10, fill="#0000ff", stroke=None)  # noqa: E731
+    c = lambda: sx.rect(50, 80, 10, 10, fill="#00ff00", stroke=None)  # noqa: E731
+    q = Sequence().add(a, b).play(sx.Swap(a, b), duration=1, ease="linear").wait(1)
+    by = lambda q, s, col: [it for it in drawn(q, s) if it.look["fill"] == col]  # noqa: E731
+    assert np.allclose(centre(by(q, 1.5, "#ff0000")), [105, 5]) and np.allclose(centre(by(q, 1.5, "#0000ff")), [5, 5])
+    assert abs(centre(by(q, 0.5, "#ff0000"))[1] - 5) > 10, "on an arc, not straight across"
+    q = Sequence().add(a, b, c).play(sx.Cycle(a, b, c), duration=1, ease="linear")
+    assert np.allclose(centre(by(q, 1, "#0000ff")), [55, 85]) and np.allclose(centre(by(q, 1, "#00ff00")), [5, 5])
+    with pytest.raises(ValueError):
+        sx.Cycle(a)
+
+
+def test_change_speed_reshapes_progress_but_keeps_the_ends():
+    x = sx.Value(0.0)
+    slow_middle = sx.ChangeSpeed(x.to(1), {0: 1, 0.4: 0.1, 0.6: 0.1, 1: 1})
+    q = Sequence().play(slow_middle, duration=1, ease="linear")
+    vals = []
+    for s in (0.25, 0.5, 0.75, 1.0):
+        q.at(s)
+        vals.append(x())
+    assert vals[-1] == pytest.approx(1)
+    assert vals[1] == pytest.approx(0.5, abs=1e-6), "symmetric profile: half way at the middle"
+    assert vals[2] - vals[1] < vals[0], "slow through the middle"
+    with pytest.raises(ValueError):
+        sx.ChangeSpeed(x.to(1), {0: 0, 1: 0})
+
+
+def test_type_shows_glyphs_one_at_a_time_with_a_caret():
+    word = lambda: [sx.rect(12 * k, 0, 10, 10, fill="#000000", stroke=None) for k in range(4)]  # noqa: E731
+    q = Sequence().play(sx.Type(word), duration=1).wait(1)
+    mid = drawn(q, 0.5)
+    assert sum(len(it.subs) for it in mid) == 3, "two glyphs and the caret"
+    assert sum(len(it.subs) for it in drawn(q, 1.5)) == 4, "all of it, no caret"
