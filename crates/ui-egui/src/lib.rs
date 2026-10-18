@@ -50,6 +50,7 @@ pub mod shortcut_editor;
 pub mod shortcuts;
 pub mod state;
 pub mod sysclip;
+pub mod tab_strip;
 pub mod theme;
 pub mod titlebar;
 pub mod toolbar;
@@ -130,6 +131,8 @@ mod tests_synthetic;
 mod tests_sysclip;
 #[cfg(test)]
 mod tests_sysclip_emf;
+#[cfg(test)]
+mod tests_tabstrip;
 #[cfg(test)]
 mod tests_transparencygrid;
 #[cfg(test)]

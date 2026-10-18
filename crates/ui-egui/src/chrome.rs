@@ -279,7 +279,7 @@ pub fn control_bar(app: &mut SplinxApp, ui: &mut Ui) {
 
 /// A document tab's title: "Name* @ 66.67 % (RGB/Preview)", or while an opacity mask is edited
 /// "Name* @ 66.67 % (<Opacity Mask>/Opacity Mask)".
-fn tab_title(d: &splinx_engine::DocState, zoom: f64, outline: bool) -> String {
+pub(crate) fn tab_title(d: &splinx_engine::DocState, zoom: f64, outline: bool) -> String {
     let mode = if d.doc.mask_edit.is_some() {
         format!("<{0}>/{0}", tl!("Opacity Mask"))
     } else {
@@ -289,68 +289,22 @@ fn tab_title(d: &splinx_engine::DocState, zoom: f64, outline: bool) -> String {
     format!("{}{} @ {} ({mode})", d.title(), if d.is_dirty() { "*" } else { "" }, zoom_label(zoom).replace('%', " %"))
 }
 
-/// Document tab strip: "Name* @ 66.67% (RGB/Preview)". Quiet
+/// Document tab strip ([`crate::tab_strip`]): "Name* @ 66.67% (RGB/Preview)". Quiet
 /// ([`crate::state::UiState::quiet_chrome`]): slim tabs with the name only, and no strip while a
 /// single document is open (the top bar names it).
 pub fn doc_tabs(app: &mut SplinxApp, ui: &mut Ui) {
     if app.ui.quiet_chrome {
         if app.session.documents().len() > 1 {
-            quiet_tabs(app, ui);
+            crate::tab_strip::show(app, ui, crate::tab_strip::Look::Quiet);
         }
     } else {
-        tabs(app, ui);
+        crate::tab_strip::show(app, ui, crate::tab_strip::Look::Full);
     }
     breadcrumbs(app, ui);
 }
 
-/// The slim tabs: each document's name (with a dot while it has unsaved changes), the current one
-/// underlined, its × at the right while it is current or hovered.
-fn quiet_tabs(app: &mut SplinxApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
-    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().rect_filled(strip, 0.0, t.app_bar);
-    ui.painter().line_segment([strip.left_bottom() - vec2(0.0, 0.5), strip.right_bottom() - vec2(0.0, 0.5)], Stroke::new(1.0, t.border));
-    let mut x = strip.left() + 8.0;
-    let mut activate = None;
-    let mut close = None;
-    let active = app.session.active_index();
-    for (i, d) in app.session.documents().iter().enumerate() {
-        let is_active = Some(i) == active && app.ui.home.is_none();
-        let galley = ui.painter().layout_no_wrap(d.title(), theme::semibold(12.5), if is_active { t.text_strong } else { t.text_dim });
-        let w = galley.size().x + 52.0;
-        let r = egui::Rect::from_min_size(egui::pos2(x, strip.top() + 3.0), vec2(w, strip.height() - 6.0));
-        let resp = ui.interact(r, ui.id().with(("tab", i)), Sense::click());
-        if resp.hovered() && !is_active {
-            ui.painter().rect_filled(r, t.cr(), t.hover);
-        }
-        if is_active {
-            let line =
-                egui::Rect::from_min_max(egui::pos2(r.left() + 10.0, strip.bottom() - 2.5), egui::pos2(r.right() - 10.0, strip.bottom() - 0.5));
-            ui.painter().rect_filled(line, CornerRadius::same(1), t.accent);
-        }
-        ui.painter().galley(egui::pos2(r.left() + 12.0, r.center().y - galley.size().y / 2.0), galley, t.text);
-        let xr = egui::Rect::from_center_size(egui::pos2(r.right() - 16.0, r.center().y), vec2(11.0, 11.0));
-        let xresp = ui.interact(xr.expand(4.0), ui.id().with(("tabx", i)), Sense::click());
-        if d.is_dirty() && !(xresp.hovered() || resp.hovered()) {
-            ui.painter().circle_filled(xr.center(), 3.0, t.text_dim);
-        } else if is_active || resp.hovered() || xresp.hovered() {
-            if xresp.hovered() {
-                ui.painter().rect_filled(xr.expand(4.0), CornerRadius::same(4), t.hover);
-            }
-            icons::paint(ui, "x", xr, if xresp.hovered() { t.text_strong } else { t.text_dim });
-        }
-        if xresp.clicked() {
-            close = Some(i);
-        } else if resp.clicked() {
-            activate = Some(i);
-        }
-        x += w + 2.0;
-    }
-    switch_tabs(app, activate, close);
-}
-
 /// Close tab `close`, else make `activate` the current document.
-fn switch_tabs(app: &mut SplinxApp, activate: Option<usize>, close: Option<usize>) {
+pub(crate) fn switch_tabs(app: &mut SplinxApp, activate: Option<usize>, close: Option<usize>) {
     if let Some(i) = close {
         if let Err(e) = crate::unsaved::close(app, i) {
             app.status(e);
@@ -359,45 +313,6 @@ fn switch_tabs(app: &mut SplinxApp, activate: Option<usize>, close: Option<usize
         app.ui.home = None;
         app.session.set_active(i);
     }
-}
-
-fn tabs(app: &mut SplinxApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
-    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 35.0), Sense::hover());
-    ui.painter().rect_filled(strip, 0.0, t.tab_strip);
-    ui.painter().line_segment([strip.left_bottom(), strip.right_bottom()], Stroke::new(1.0, t.border));
-    let mut x = strip.left();
-    let mut activate = None;
-    let mut close = None;
-    let active = app.session.active_index();
-    for (i, d) in app.session.documents().iter().enumerate() {
-        let zoom = app.views.get(i).map(|v| v.zoom).unwrap_or(1.0);
-        let title = tab_title(d, zoom, app.ui.view.outline);
-        // On the Home screen no tab is the current one.
-        let is_active = Some(i) == active && app.ui.home.is_none();
-        let galley = ui.painter().layout_no_wrap(title, theme::semibold(12.5), if is_active { t.text_strong } else { t.text_dim });
-        let w = galley.size().x + 50.0;
-        let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), vec2(w, strip.height() - 1.0));
-        let resp = ui.interact(r, ui.id().with(("tab", i)), Sense::click());
-        if is_active {
-            ui.painter().rect_filled(r, 0.0, t.panel);
-        } else if resp.hovered() {
-            ui.painter().rect_filled(r, 0.0, t.hover.gamma_multiply(0.4));
-        }
-        ui.painter().line_segment([r.right_top(), r.right_bottom()], Stroke::new(1.5, t.border));
-        // × at the left like Illustrator.
-        let xr = egui::Rect::from_center_size(egui::pos2(r.left() + 16.0, r.center().y), vec2(12.0, 12.0));
-        let xresp = ui.interact(xr.expand(3.0), ui.id().with(("tabx", i)), Sense::click());
-        icons::paint(ui, "x", xr, if xresp.hovered() { t.text_strong } else { t.text });
-        ui.painter().galley(egui::pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.text);
-        if xresp.clicked() {
-            close = Some(i);
-        } else if resp.clicked() {
-            activate = Some(i);
-        }
-        x += w;
-    }
-    switch_tabs(app, activate, close);
 }
 
 /// The isolation mode's breadcrumb bar (with pattern editing's Save a Copy, Done and Cancel).
