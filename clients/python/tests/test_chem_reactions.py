@@ -173,3 +173,126 @@ def test_double_bond_lines_follow_the_textbook():
     st = a.state(0, 0, 30)
     co = int(np.flatnonzero(a.orders == 2)[0])
     assert [ln[0] for ln in st.lines[co]] == [-0.5, 0.5], "C=O with a neighbour on each side: centred"
+
+
+# ---------------------------------------------------------------- atom mapping and bond changes
+def _el(r, side, nm):
+    return (r.reactants if side == 0 else r.products)[nm[0]].elements[nm[1]]
+
+
+def test_diels_alder_mapping_and_changes():
+    r = chem.reaction("butadiene + ethylene -> cyclohexene")
+    m = r.mapping
+    assert len(m) == 16 and len(set(m.values())) == 16, "every atom paired once"
+    assert all(_el(r, 0, k) == _el(r, 1, v) for k, v in m.items()), "same elements"
+    ch = r.changes()
+    assert ch["broken"] == [] and len(ch["formed"]) == 2 and len(ch["order"]) == 4
+    inv = {v: k for k, v in m.items()}
+    ends = {(0, 2), (0, 3)}  # butadiene's terminal carbons (3=1-2=4 in the record)
+    for a, b in ch["formed"]:
+        src = {inv[a], inv[b]}
+        assert len(src & ends) == 1 and any(s[0] == 1 for s in src), "a diene end bonds to the dienophile"
+    old = sorted(o for _, o, _ in ch["order"])
+    assert old == [1, 2, 2, 2], "C2–C3 becomes double, the three double bonds single"
+
+
+def test_sn2_mapping_and_user_override():
+    r = chem.reaction("hydroxide + bromomethane -> methanol + bromide")
+    m = r.mapping
+    assert m[(0, 0)] == (0, 0) and m[(1, 0)] == (1, 0) and m[(1, 1)] == (0, 1), "O → O, Br → Br, C → C"
+    ch = r.changes()
+    assert ch["broken"] == [((1, 0), (1, 1))] and ch["formed"] == [((0, 0), (0, 1))] and not ch["order"]
+    fe = chem.reaction("acetic acid + ethanol -> ethyl acetate + water")
+    acid_oh = (0, 0)  # acetic acid's hydroxyl O
+    ester_o = [i for i, e in enumerate(fe.products[0].elements) if e == "O"]
+    water_o = (1, 0)
+    fixed = chem.reaction("acetic acid + ethanol -> ethyl acetate + water", mapping={acid_oh: water_o})
+    assert fixed.mapping[acid_oh] == water_o, "the hydroxyl leaves as water (labelling studies)"
+    assert fixed.mapping[(1, 0)][0] == 0 and fixed.mapping[(1, 0)][1] in ester_o, "ethanol's O in the ester"
+    assert len(fixed.changes()["broken"]) == 2
+    with pytest.raises(ValueError, match="pairs"):
+        chem.reaction("hydroxide + bromomethane -> methanol + bromide", mapping={(0, 0): (1, 0)}).mapping
+
+
+def test_products_turned_to_lie_like_their_reactants():
+    r = chem.reaction("hydroxide + bromomethane -> methanol + bromide").place(0, 0, 600)
+    st = r.scheme.states["products"][0]
+    o, c = r.products[0].select("O")[0], r.products[0].select("C")[0]
+    assert st.P[o, 0] < st.P[c, 0] and abs(st.P[o, 1] - st.P[c, 1]) < 1, "HO–C, left to right, as they meet"
+    d = chem.reaction("butadiene + ethylene -> cyclohexene").place(0, 0, 600)
+    P = d.scheme.states["products"][0].P
+    ring = d.products[0].select("C")
+    ang = [np.degrees(np.arctan2(*(P[b] - P[a])[::-1])) % 30 for a, b in d.products[0].bonds.tolist()
+           if a in ring and b in ring]
+    assert np.allclose(np.minimum(ang, 30 - np.array(ang)), 0, atol=0.01), "bonds on the 30° grid"
+
+
+# ---------------------------------------------------------------- the animation
+def test_animation_ends_are_the_static_drawings():
+    for txt in ("butadiene + ethylene -> cyclohexene", "hydroxide + bromomethane -> methanol + bromide"):
+        r = chem.reaction(txt, above="Δ").place(5, 5, 500, lone_pairs=True)
+        A = r.animate()
+        _same(capture(lambda: A.frame(0)), capture(r.before))
+        _same(capture(lambda: A.frame(1)), capture(r.after))
+        S0, S1 = A.state(0), A.state(1)
+        shown = S0.show > 0
+        P0 = np.concatenate([s.P for s in r.scheme.states["reactants"]])
+        assert np.allclose(S0.P[:len(P0)][shown[:len(P0)]], P0[shown[:len(P0)]]), "moving copy starts on them"
+        P1 = np.concatenate([s.P for s in r.scheme.states["products"]])
+        for k, p in enumerate(A.p_of):
+            if p >= 0 and S1.show[k] > 0:
+                assert np.allclose(S1.P[k], P1[p]), "and ends on the products"
+        B = capture(lambda: r.animate(keep=False).frame(1))
+        _same(B, capture(r.result))
+
+
+def _same(d1, d2):
+    assert len(d1.items) == len(d2.items)
+    for a, b in zip(d1.items, d2.items):
+        assert a.look.get("fill") == b.look.get("fill") and a.look.get("stroke") == b.look.get("stroke")
+        assert np.allclose(a.points(), b.points(), atol=1e-6)
+
+
+def test_animation_is_smooth_at_30_fps_and_keeps_atoms_apart():
+    r = chem.reaction("butadiene + ethylene -> cyclohexene").place(0, 0, 560)
+    A = r.animate()
+    frames = [A.state(m).P[:A.U] for m in np.linspace(0, 1, 91)]  # three seconds of morph
+    step = max(np.abs(np.diff(frames, axis=0)).max(axis=(1, 2)))
+    assert step < 0.25 * r.scheme.B, "no jumps between frames"
+    heavy = [k for k in range(A.U) if A.el[k] != "H"]
+    for P in frames:
+        d = np.linalg.norm(P[heavy, None] - P[None, heavy], axis=-1) + np.eye(len(heavy)) * 1e9
+        assert d.min() > 0.5 * r.scheme.B, "atoms never run into each other"
+
+
+def test_bonds_break_form_and_change_order_in_turn():
+    r = chem.reaction("hydroxide + bromomethane -> methanol + bromide").place(0, 0, 560)
+    A = r.animate()
+    kinds = {typ for typ, *_ in A.bonds}
+    assert kinds == {"keep", "break", "form"}
+    brk = [k for k, b in enumerate(A.bonds) if b[0] == "break"][0]
+    frm = [k for k, b in enumerate(A.bonds) if b[0] == "form"][0]
+    g = lambda m, k: A.state(m).grow[k]  # noqa: E731
+    assert g(0, brk) == 1 and g(1, brk) == 0 and g(0, frm) == 0 and g(1, frm) == 1
+    assert g(0.5, brk) < 0.5 and g(0.5, frm) < 0.5, "the old bond goes before the new one comes"
+    d = chem.reaction("butadiene + ethylene -> cyclohexene").place(0, 0, 560).animate()
+    changed = [b for b in d.bonds if b[0] == "keep" and b[6]]
+    assert len(changed) == 4
+    merge = [b for b in changed if len(b[3]) == 2 and any(ln[5] == 0 for ln in b[3])]
+    assert len(merge) == 3, "three second lines merge away"
+
+
+def test_animation_in_a_timeline_and_its_frame_time():
+    import time
+    from splinx.anim.timeline import Sequence
+    r = chem.reaction("hydroxide + bromomethane -> methanol + bromide", above="H₂O").place(0, 0, 500, lone_pairs=True)
+    q = Sequence().add(r.before).wait(1).play(r.animate(), duration=4)
+    q.size = (500, 120)
+    _same(capture(lambda: q.at(0.5)), capture(r.before))
+    _same(capture(lambda: q.at(5.0)), capture(r.after))
+    A = r.animate()
+    capture(lambda: A.frame(0.5))
+    t = time.perf_counter()
+    for k in range(30):
+        capture(lambda: A.frame(k / 30))
+    assert (time.perf_counter() - t) / 30 < 0.03, "a frame well within 1/30 s"

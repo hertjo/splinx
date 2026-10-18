@@ -136,10 +136,14 @@ class Scheme:
     """A reaction placed on the page: the bond length ``B`` (pt), each molecule's :class:`State` (``states``
     by side), the arrow from ``x0`` to ``x1`` at height ``y``, the plus signs, and the ``box`` (x, y, w, h)."""
 
-    def __init__(self, rxn: "Reaction", x, y, width, height, style, lone_pairs, ink, color, bond=None):
+    def __init__(self, rxn: "Reaction", x, y, width, height, style, lone_pairs, ink, color, bond=None,
+                 align=True):
         self.rxn = rxn
         flats = {s: [Flat(m, style) for m in ms] for s, ms in (("reactants", rxn.reactants),
                                                                ("products", rxn.products))}
+        if align:
+            turns = _turns(rxn, flats["reactants"], [f.box(lone_pairs) for f in flats["reactants"]])
+            flats["products"] = [Flat(m, style, turn=t) for m, t in zip(rxn.products, turns)]
         self.flats = flats
         boxes = {s: [f.box(lone_pairs) for f in fs] for s, fs in flats.items()}
         above = [condition_tex(t) for t in _lines(rxn.above)]
@@ -210,7 +214,7 @@ class Scheme:
 
     def paint_side(self, side: str, alpha: float = 1.0):
         for S in self.states[side]:
-            paint(S)
+            paint(S, alpha)
         for s, px in self.plus:
             if s == side:
                 _plus(px, self.y, self.sz, self.ink, alpha)
@@ -235,6 +239,44 @@ class Scheme:
             self.paint_arrow(self.rxn.arrow)
         if "products" in show:
             self.paint_side("products")
+
+
+def _turns(rxn: "Reaction", flats: list, boxes: list) -> list:
+    """Per product, the rotation (2×2) that turns its drawing to lie like the reactant atoms it is made of
+    (mirrored too when that fits better and it has no wedges): atoms then travel the least."""
+    Q, at = {}, 0.0
+    for k, (f, b) in enumerate(zip(flats, boxes)):
+        if k:
+            at += 2 * GAP_PLUS + PLUS
+        off = np.array([at - b[0], -(b[1] + b[3]) / 2])
+        for i in range(f.n):
+            Q[(k, i)] = f.L[i] + off
+        at += b[2] - b[0]
+    out = []
+    mapping = rxn.mapping
+    inv = {v: k for k, v in mapping.items()}
+    for j, mol in enumerate(rxn.products):
+        f = Flat(mol)
+        pts = [(f.L[i], Q[inv[(j, i)]]) for i in range(len(mol)) if (j, i) in inv and mol.elements[i] != "H"
+               and rxn.reactants[inv[(j, i)][0]].elements[inv[(j, i)][1]] != "H"]
+        if len(pts) < 2:
+            out.append(None)
+            continue
+        X = np.array([p[0] for p in pts])
+        Y = np.array([p[1] for p in pts])
+        X, Y = X - X.mean(0), Y - Y.mean(0)
+        best = None
+        for mirror in ((False, True) if not f.kind.any() and len(pts) >= 3 else (False,)):
+            Xm = X * [1, -1] if mirror else X
+            th = np.arctan2((Xm[:, 0] * Y[:, 1] - Xm[:, 1] * Y[:, 0]).sum(), (Xm * Y).sum())
+            th = round(th / (np.pi / 6)) * (np.pi / 6)  # in steps of 30°: bonds stay on the drawing's grid
+            R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+            err = float(((Xm @ R.T - Y) ** 2).sum())
+            T = R @ np.diag([1.0, -1.0]) if mirror else R
+            if best is None or err < best[0] - 1e-6:
+                best = (err, T)
+        out.append(best[1])
+    return out
 
 
 def _lines(t) -> list:
@@ -320,10 +362,12 @@ class Reaction:
         self.above, self.below, self.arrow = above, below, ARROWS[arrow]
         self.user_mapping, self.name = mapping, name
         self._at = None      # (x, y, width, height) of the last placement
-        self._look = dict(style="skeletal", lone_pairs=False, ink=None, color=True, bond=None)
+        self._look = dict(style="skeletal", lone_pairs=False, ink=None, color=True, bond=None, align=True)
         self._scheme = None
         self.before = lambda: self.draw(show=("reactants",))
         self.after = lambda: self.draw()
+        self.result = lambda: self.draw(show=("arrow", "products"))
+        self._mapping = None
 
     def __repr__(self):
         nm = lambda m: m.name or m.formula()  # noqa: E731
@@ -331,13 +375,16 @@ class Reaction:
                 f"{' + '.join(map(nm, self.products))})")
 
     def place(self, x: float, y: float, width: float, height: float | None = None, style: str | None = None,
-              lone_pairs=None, ink: str | None = None, color=None, bond: float | None = None) -> "Reaction":
+              lone_pairs=None, ink: str | None = None, color=None, bond: float | None = None,
+              align: bool | None = None) -> "Reaction":
         """Place the scheme in the box from (x, y), ``width`` wide (at most ``height`` tall), centred in it when
         it is shorter. ``bond``: the bond length in pt (default: from the width, at most width / 15);
         ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots; ``ink``: the lines'
-        colour; ``color=False``: heteroatoms in ink too. Returns the reaction."""
+        colour; ``color=False``: heteroatoms in ink too; ``align`` (default): each product turned to lie like the
+        reactant atoms it is made of (see :attr:`mapping`). Returns the reaction."""
         self._at = (float(x), float(y), float(width), None if height is None else float(height))
-        for k, v in (("style", style), ("lone_pairs", lone_pairs), ("ink", ink), ("color", color), ("bond", bond)):
+        for k, v in (("style", style), ("lone_pairs", lone_pairs), ("ink", ink), ("color", color), ("bond", bond),
+                     ("align", align)):
             if v is not None:
                 self._look[k] = v
         self._scheme = None
@@ -349,7 +396,8 @@ class Reaction:
         if self._scheme is None:
             x, y, w, h = self._at
             lk = self._look
-            self._scheme = Scheme(self, x, y, w, h, lk["style"], lk["lone_pairs"], lk["ink"], lk["color"], lk["bond"])
+            self._scheme = Scheme(self, x, y, w, h, lk["style"], lk["lone_pairs"], lk["ink"], lk["color"], lk["bond"],
+                                  lk["align"])
         return self._scheme
 
     @property
@@ -372,6 +420,39 @@ class Reaction:
         S = self._placed()
         S.paint(PARTS if show == "all" else (show,) if isinstance(show, str) else tuple(show))
         return S
+
+    @property
+    def mapping(self) -> dict:
+        """{(reactant, atom): (product, atom)}: which atom becomes which (paired by element along the bonds so
+        that the fewest bonds change; the ``mapping=`` pairs given by hand kept). Atoms without a partner are
+        missing."""
+        if self._mapping is None:
+            from .atommap import atom_map
+            self._mapping = atom_map(self.reactants, self.products, self.user_mapping)
+        return self._mapping
+
+    def changes(self) -> dict:
+        """The bonds the reaction changes (by :attr:`mapping`): ``broken`` [(reactant atom, reactant atom)],
+        ``formed`` [(product atom, product atom)], ``order`` [((reactant atom, reactant atom), old, new)]; atoms
+        as (molecule index, atom index)."""
+        from .atommap import changes
+        return changes(self.reactants, self.products, self.mapping)
+
+    def animate(self, x: float | None = None, y: float | None = None, width: float | None = None,
+                keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None, **look):
+        """``sx.play(rxn.animate(), duration=4)``: the arrow draws in (``arrow=False``: it is there already),
+        then the reactants turn into the products: atoms glide from their places in the reactants to theirs in
+        the products (each reactant on its own arc, ``arc`` × the default bulge), bonds breaking shrink back,
+        bonds forming grow, double bonds split or merge, letters and charges cross-fade, atoms without a partner
+        drift off. ``keep`` (default): the reactants stay and a copy of them moves (the play ends on the whole
+        scheme, ``rxn.after``); ``keep=False``: they move themselves (ending on ``rxn.result``). Placed where the
+        reaction was drawn, or at x, y, width."""
+        from .motion import ReactionMorph
+        if x is not None:
+            self.place(x, y, width, **look)
+        elif look:
+            self.place(*self._at[:3], height=self._at[3], **look)
+        return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease)
 
     def reactant(self, i: int = 0) -> MolRef:
         return MolRef(self, "reactants", i)
