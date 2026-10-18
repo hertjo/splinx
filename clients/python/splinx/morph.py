@@ -28,7 +28,7 @@ from . import check as _check
 from . import draw as _draw
 from .client import Pending
 
-__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color", "key"]
+__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color", "key", "partial"]
 
 _TOK = re.compile(r"[MmLlHhVvCcSsQqTtZzAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
@@ -174,6 +174,24 @@ def _pieces(seg, k):
         out.append(left)
     out.append(rest)
     return out
+
+
+def partial(segs, p: float) -> np.ndarray:
+    """The first fraction p (0..1) of a curve by arc length, as segments (the last one split)."""
+    segs = np.asarray(segs, float)
+    if p >= 1 or not len(segs):
+        return segs.copy()
+    if p <= 0:
+        return segs[:0].copy()
+    L = _lengths(segs)
+    cum = np.cumsum(L)
+    goal = p * cum[-1]
+    k = int(np.searchsorted(cum, goal))
+    k = min(k, len(segs) - 1)
+    before = cum[k - 1] if k else 0.0
+    t = (goal - before) / L[k] if L[k] > 1e-12 else 1.0
+    head, _ = _split(segs[k], min(1.0, max(0.0, t)))
+    return np.concatenate([segs[:k], head[None]])
 
 
 def resample(segs, m: int) -> np.ndarray:
