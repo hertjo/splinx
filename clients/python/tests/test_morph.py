@@ -607,3 +607,40 @@ def test_plane_lines_bend():
     d = capture(lambda: P.plane(1, 1))
     assert len(d.items) == 2 and len(d.items[0].subs) == 8 and len(d.items[1].subs) == 2, "grid, then the axes"
     assert len(d.items[0].subs[0][0]) == 59, "60 points per line"
+
+
+def test_coloured_parts_braces_and_boxes():
+    from splinx.tex import tag_parts
+    assert tag_parts("x^2 + x", [("x", "x"), ("x^2", "sq")]) == r"\morphid{sq}{x^2} + \morphid{x}{x}"
+    eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 80, 28, anchor="center", colors={"c^2": "#0500b5"})
+    d = capture(eq)
+    blue = [it for it in d.items if it.look["fill"] == "#0500b5"]
+    assert len(blue) == 2 and all(it.meta["tag"] == "c^2" for it in blue)
+    flat = capture(lambda: sx.tex(r"$a + c$", 0, 20, 10, colors={"c": "#FF0000"}))
+    assert [it.look["fill"] for it in flat.items] == ["#1F1F1F", "#1F1F1F", "#FF0000"]
+    c2 = sx.part(eq, "c^2")
+    assert len(c2) == 2 and sx.part(eq, "nothing").items == []
+    x0, y0, x1, y1 = c2.bbox()
+    br = capture(lambda: sx.brace(c2, "bottom", r"$h$"))
+    bx0, by0, bx1, by1 = br.items[0].bbox()
+    assert bx0 == pytest.approx(x0, abs=0.01) and bx1 == pytest.approx(x1, abs=0.01) and by0 > y1, "under the term, as wide"
+    assert br.bbox()[3] > by1, "the label below the tip"
+    side = capture(lambda: sx.brace((0, 0, 10, 40), "right"))
+    assert side.bbox()[0] > 10 and side.bbox()[3] == pytest.approx(40)
+    box = capture(lambda: sx.surround((10, 10, 20, 20), pad=2))
+    assert np.allclose(box.bbox(), (8, 8, 22, 22), atol=0.01), "pad on every side"
+    with pytest.raises(ValueError):
+        sx.brace((0, 0, 1, 1), "diagonal")
+
+
+def test_traced_paths_follow_a_point_through_time():
+    from splinx.transitions import TracedPath, Value
+    x = Value(0)
+    q = Sequence().play(x.to(100), TracedPath(lambda: (x(), 50.0)), duration=1, ease="linear").wait(1)
+    trail = lambda s: [it for it in drawn(q, s) if it.look["stroke"] == "#0500b5"][0].bbox()
+    assert trail(0.5)[0] == 0 and trail(0.5)[2] == pytest.approx(50)
+    assert trail(1.5)[2] == pytest.approx(100), "the whole trail stays"
+    q.at(0.5)
+    assert x() == pytest.approx(50), "the value is back to the moment shown"
+    f = Sequence().play(x.to(100), TracedPath(lambda: (x(), 50.0), fade=0.25), duration=1, ease="linear")
+    assert [it for it in drawn(f, 0.75) if it.look["stroke"]][0].bbox()[0] == pytest.approx(50)

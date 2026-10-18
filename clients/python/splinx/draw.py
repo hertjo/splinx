@@ -44,8 +44,8 @@ __all__ = [
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
-    "ApplyMatrix", "ApplyComplex", "Homotopy", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view",
-    "Camera3D",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "brace", "surround", "part", "Wave", "Together",
+    "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
 OUT = "figs"
@@ -506,18 +506,29 @@ def texbox(s, size) -> dict:
     return {"w": t["width"] * sc, "h": t["height"] * sc, "ascent": t["baseline"] * sc, "descent": (t["height"] - t["baseline"]) * sc}
 
 
-def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None) -> float:
+def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None,
+        colors=None) -> float:
     """LaTeX at (x, y); returns the width.
 
     ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
     the label at y. ``maxw``: shrink the label to fit this width, down to ``min_size`` (default 60 % of ``size``).
-    ``bg``: a backing rectangle in that colour. In :func:`live` mode the label is a live equation in the app: it
-    keeps its LaTeX source, and double-clicking it edits it there.
+    ``bg``: a backing rectangle in that colour. ``colors={"x": "#0500b5"}``: every occurrence of those LaTeX parts
+    in its colour (a part is also a tag for morphs and :func:`splinx.annotate.part`). In :func:`live` mode the label
+    is a live equation in the app (one colour: with ``colors`` it is drawn as outlines): it keeps its LaTeX source,
+    and double-clicking it edits it there.
     """
     ses = session()
     capturing = getattr(ses, "kind", "") == "capture"
+    parts = [(p, p) for p in (colors or {})]
     # captured for a transition with match= hints: those parts tagged, so their glyphs pair up
-    t = render(ses.hinted(s) if capturing else s, 10.0)
+    src = ses.hinted(s, parts) if capturing else (_tex.tag_parts(s, parts) if parts else s)
+    t = render(src, 10.0)
+    hint_parts = {f"match{k}": p for k, (p, _) in enumerate(getattr(ses, "hints", []) or [])}
+
+    def ink(tag):
+        if not colors or tag is None:
+            return color
+        return colors.get(tag) or colors.get(hint_parts.get(tag), color)
     if maxw and t["width"] * size / 10.0 > maxw:
         size = max(min_size if min_size is not None else 0.6 * size, maxw / t["width"] * 10.0)
     sc = size / 10.0
@@ -533,8 +544,15 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         group = ses.next_group()
         for i, ((dd, _), g) in enumerate(zip(t["paths"], t["glyphs"])):
             ses.queue("path.create", d=xform(dd, sc, 0, 0, sc, tx, top), closed=True,
-                      appearance={"fill": color, "stroke": None},
+                      appearance={"fill": ink(g["tag"]), "stroke": None},
                       _meta={"glyph": g["id"], "tag": g["tag"], "group": group, "index": i, "size": size})
+        return w
+    if colors:
+        by: dict = {}
+        for (dd, _), g in zip(t["paths"], t["glyphs"]):
+            by.setdefault(ink(g["tag"]), []).append(xform(dd, sc, 0, 0, sc, tx, top))
+        for col, ds in by.items():
+            session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None})
         return w
     if live():
         # In the app the label stays editable: a live equation keeping its source (double-click it to edit). The
@@ -896,5 +914,7 @@ from .splats import splats  # noqa: E402
 from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
                           camera, ease, play, remove, sequence, view, wait, Value, decimal,
-                          PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy)
+                          PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy,
+                          TracedPath)
+from .annotate import brace, part, surround  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
