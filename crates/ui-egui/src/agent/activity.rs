@@ -388,6 +388,8 @@ mod tests {
             exit: Some(Ok(Some(0))),
             open: true,
             attach: false,
+            login: false,
+            urls: vec![],
         }));
         let e = vec![tool("a", "completed"), shell, tool("b", "completed"), Entry::Plan(vec![]), Entry::Notice { text: "n".into(), error: false }];
         assert_eq!(groups(&e, false).len(), 2);
