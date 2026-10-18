@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove",
@@ -605,6 +605,41 @@ class Shrink(Grow):
     def draw(self, u):
         from .morph import emit
         emit(self._at(1 - u))
+
+
+class Rotate(_Captured):
+    """``obj`` turns by ``angle`` degrees (clockwise on the page; negative: anticlockwise) about its centre, a
+    point of its box (``"left"``, ``"top right"``…) or a point ``(x, y)``, and stays turned. Several turns
+    (``angle=720``) with ``ease="linear"`` spin it at an even speed."""
+
+    def __init__(self, obj, angle: float = 90.0, about="center", ease=None):
+        super().__init__(obj)
+        self.angle, self.about, self.ease = angle, about, ease
+
+    def _matrix(self, u):
+        return _about(_anchor_point(self.drawing(), self.about), 1.0, self.angle * u)
+
+    def bind(self, screen):
+        from .morph import Drawing
+        e = self._take(screen)
+        end = Drawing(self.drawing().transformed(self._matrix(1.0)).items)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self.drawing().transformed(self._matrix(u)).items)
+
+
+class Scale(Rotate):
+    """``obj`` grows or shrinks to ``k`` × its size about its centre (or ``about``) and stays so (stroke widths
+    scale along)."""
+
+    def __init__(self, obj, k: float = 1.5, about="center", ease=None):
+        super().__init__(obj, 0.0, about, ease)
+        self.k = k
+
+    def _matrix(self, u):
+        return _about(_anchor_point(self.drawing(), self.about), 1 + (self.k - 1) * u)
 
 
 def _track(path, n: int = 400) -> np.ndarray:
