@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp", "ApplyMatrix", "ApplyComplex", "Homotopy", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -748,6 +748,148 @@ class Riemann(Animation):
             emit([it.transformed([[1, 0, 0], [0, v, base * (1 - v)]]) for it in d.items] if v > 0 else [])
         else:
             self._stages[k].draw(v)
+
+
+class Warp(_Captured):
+    """``obj`` bent by a point map: every point p goes to ``fn(p)``, each moving on a straight line as the play runs
+    (curves are first split into short segments so they bend smoothly). ``fn(x, y) → (x', y')`` takes numpy arrays.
+    With ``P`` (a :class:`~splinx.draw.Plot`) the map works in its data coordinates (y up), else in pt. The bent
+    drawing stays. See also :class:`ApplyMatrix`, :class:`ApplyComplex` and :class:`Homotopy`."""
+
+    def __init__(self, obj, fn, P=None, step: float = 3.0, ease=None):
+        super().__init__(obj)
+        self.fn, self.P, self.step, self.ease = fn, P, step, ease
+        self._dense = None
+
+    @property
+    def label(self) -> str:
+        return type(self).__name__
+
+    def _to_data(self, pts):
+        if self.P is None:
+            return pts[..., 0], pts[..., 1]
+        P = self.P
+        return (P.xa + (pts[..., 0] - P.x0) / P.w * (P.xb - P.xa),
+                P.ya + (P.y0 + P.h - pts[..., 1]) / P.h * (P.yb - P.ya))
+
+    def _to_pt(self, x, y):
+        if self.P is None:
+            return np.stack([x, y], -1)
+        return np.stack([self.P.X(x), self.P.Y(y)], -1)
+
+    def _map(self, x, y, u):
+        X, Y = self.fn(x, y)
+        return np.asarray(X, float), np.asarray(Y, float)
+
+    def prepare(self, seq=None):
+        super().prepare(seq)
+        if self._dense is None:
+            from .morph import _lengths, resample
+            dense = []
+            for it in self._d.items:
+                subs = []
+                for sg, c in it.subs:
+                    L = float(_lengths(sg).sum())
+                    m = max(len(sg), int(np.ceil(L / max(self.step, 0.1))))
+                    subs.append((resample(sg, min(m, 4000)), c))
+                dense.append((it, subs))
+            self._dense = dense
+            self._target = None if isinstance(self, Homotopy) else [
+                [self._to_pt(*self._map(*self._to_data(sg), 1.0)) for sg, _ in subs] for _, subs in dense]
+
+    def _items(self, u):
+        from .morph import Item
+        self.prepare()
+        out = []
+        for k, (it, subs) in enumerate(self._dense):
+            new = []
+            for j, (sg, c) in enumerate(subs):
+                if self._target is None:
+                    tgt = self._to_pt(*self._map(*self._to_data(sg), u))
+                    new.append((tgt, c))
+                else:
+                    new.append((sg + (self._target[k][j] - sg) * u, c))
+            out.append(Item(new, it.look, it.key, it.meta))
+        return out
+
+    def bind(self, screen):
+        from .morph import Drawing
+        e = self._take(screen)
+        end = _WarpEnd(self)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._items(u))
+
+
+class _WarpEnd:
+    """What a warp leaves on screen (worked out when first drawn)."""
+
+    def __init__(self, warp):
+        self.warp, self._d = warp, None
+
+    def __call__(self):
+        from .morph import Drawing
+        if self._d is None:
+            self._d = Drawing(self.warp._items(1.0))
+        self._d()
+
+    @property
+    def items(self):
+        from .morph import Drawing
+        if self._d is None:
+            self._d = Drawing(self.warp._items(1.0))
+        return self._d.items
+
+
+class ApplyMatrix(Warp):
+    """``obj`` under the 2×2 (or 2×3, with a shift) matrix ``M``, about ``origin`` (default (0, 0) of ``P``'s data,
+    else the drawing's centre): every point slides from where it is to where the matrix takes it."""
+
+    def __init__(self, obj, M, P=None, origin=None, step: float = 3.0, ease=None):
+        M = np.asarray(M, float)
+        if M.shape not in ((2, 2), (2, 3)):
+            raise ValueError("M must be 2×2 or 2×3")
+        self.M, self.origin = M, origin
+        super().__init__(obj, self._apply, P, step, ease)
+
+    def _apply(self, x, y):
+        if self.origin is not None:
+            ox, oy = self.origin
+        elif self.P is not None:
+            ox, oy = 0.0, 0.0
+        else:
+            ox, oy = self._d.center()
+        dx, dy = x - ox, y - oy
+        t = self.M[:, 2] if self.M.shape == (2, 3) else (0.0, 0.0)
+        return ox + self.M[0, 0] * dx + self.M[0, 1] * dy + t[0], oy + self.M[1, 0] * dx + self.M[1, 1] * dy + t[1]
+
+
+class ApplyComplex(Warp):
+    """``obj`` under a complex function: the point x + iy goes to ``f(z)`` (numpy arrays of complex numbers), in
+    ``P``'s data coordinates."""
+
+    def __init__(self, obj, f, P, step: float = 3.0, ease=None):
+        self.f = f
+        super().__init__(obj, self._apply, P, step, ease)
+
+    def _apply(self, x, y):
+        w = np.asarray(self.f(np.asarray(x) + 1j * np.asarray(y)), complex)
+        return w.real, w.imag
+
+
+class Homotopy(Warp):
+    """``obj`` moved by a homotopy ``h(x, y, t) → (x', y')`` (numpy arrays; t from 0 to 1 over the play, eased;
+    ``h(x, y, 0)`` should be the identity), in ``P``'s data coordinates or pt. Its last state stays."""
+
+    def __init__(self, obj, h, P=None, step: float = 3.0, ease=None):
+        self.h = h
+        super().__init__(obj, None, P, step, ease)
+
+    def _map(self, x, y, u):
+        X, Y = self.h(x, y, u)
+        return np.asarray(X, float) * np.ones_like(x), np.asarray(Y, float) * np.ones_like(y)
 
 
 class Together(Animation):

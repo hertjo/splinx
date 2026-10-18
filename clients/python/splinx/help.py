@@ -69,6 +69,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.decimal(x(), px, py, size, digits=2, prefix=r"$x = $", suffix="", sign=False, anchor) → width   ticking numbers
   P.riemann(f, a, b, n, rule="left"|"mid"|"right", col, op) → sum   sx.PlotLine(P, xs, ys, col, w): left to right
   sx.PlotArea(P, xs, lo, hi, col, op, how="sweep"|"rise")   sx.Riemann(P, f, a, b, ns=(2, 4, 8), value=x): splitting
+  P.plane(dx=1, dy=1): bendable grid   sx.ApplyMatrix(fn, [[a, b], [c, d]], P)  sx.ApplyComplex(fn, lambda z: z**2, P)
+  sx.Warp(fn, lambda x, y: (x2, y2), P=None)  sx.Homotopy(fn, lambda x, y, t: (x2, y2), P)   numpy arrays in/out
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
   sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
