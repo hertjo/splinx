@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -161,8 +161,9 @@ class ValueTo(Animation):
 def _values(anims) -> list:
     out = []
     for a in anims:
-        if isinstance(a, ValueTo) and a.v not in out:
-            out.append(a.v)
+        for v in (getattr(a, "v", None), getattr(a, "value", None)):
+            if isinstance(v, Value) and v not in out:
+                out.append(v)
         out += [v for v in _values(getattr(a, "anims", [])) if v not in out]
     return out
 
@@ -606,6 +607,147 @@ class Wave(_Captured):
             lift = 0.5 * (1 + math.cos(math.pi * z)) if abs(z) < 1 else 0.0
             out.append(it.transformed([[1, 0, 0], [0, 1, -self.amplitude * lift]]) if lift else it)
         emit(out)
+
+
+class PlotLine(Animation):
+    """A graph drawn from left to right: ``P.line(xs, ys, col, w, dash)`` of a :class:`~splinx.draw.Plot`
+    revealed up to x = xs[0] + u (xs[-1] − xs[0]); it stays drawn."""
+
+    def __init__(self, P, xs, ys, col="#1F1F1F", w: float = 1.0, dash=None, ease=None):
+        self.P, self.xs, self.ys = P, np.asarray(xs, float), np.asarray(ys, float)
+        self.col, self.w, self.dash, self.ease = col, w, dash, ease
+
+    @property
+    def label(self) -> str:
+        return "Graph"
+
+    def _full(self):
+        self.P.line(self.xs, self.ys, self.col, self.w, self.dash)
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, self._full)]
+
+    def _cut(self, u):
+        xs, ys = self.xs, self.ys
+        x = xs[0] + min(1.0, max(0.0, u)) * (xs[-1] - xs[0])
+        k = int(np.searchsorted(xs, x, side="right"))
+        if k <= 0:
+            return xs[:1], ys[:1]
+        if k >= len(xs):
+            return xs, ys
+        y = np.interp(x, xs[k - 1:k + 1], ys[k - 1:k + 1])
+        return np.r_[xs[:k], x], np.r_[ys[:k], y]
+
+    def draw(self, u):
+        xs, ys = self._cut(u)
+        if len(xs) > 1:
+            self.P.line(xs, ys, self.col, self.w, self.dash)
+
+
+class PlotArea(PlotLine):
+    """The area between ``lo`` and ``hi`` over ``xs`` (``P.area``) filling in: ``how="sweep"`` from left to
+    right, ``"rise"`` up from ``lo``."""
+
+    def __init__(self, P, xs, lo, hi, col="#0500b5", op=35, how: str = "sweep", ease=None):
+        if how not in ("sweep", "rise"):
+            raise ValueError(f"how must be sweep or rise, not {how!r}")
+        xs = np.asarray(xs, float)
+        self.P, self.xs, self.ease = P, xs, ease
+        self.lo = np.broadcast_to(np.asarray(lo, float), xs.shape)
+        self.hi = np.broadcast_to(np.asarray(hi, float), xs.shape)
+        self.col, self.op, self.how = col, op, how
+
+    @property
+    def label(self) -> str:
+        return "Area"
+
+    def _full(self):
+        self.P.area(self.xs, self.lo, self.hi, self.col, self.op)
+
+    def draw(self, u):
+        if self.how == "rise":
+            v = min(1.0, max(0.0, u))
+            if v > 0:
+                self.P.area(self.xs, self.lo, self.lo + (self.hi - self.lo) * v, self.col, self.op)
+            return
+        xs, hi = self._cut_of(self.hi, u)
+        _, lo = self._cut_of(self.lo, u)
+        if len(xs) > 1:
+            self.P.area(xs, lo, hi, self.col, self.op)
+
+    def _cut_of(self, ys, u):
+        self.ys = ys
+        return self._cut(u)
+
+
+class Riemann(Animation):
+    """Riemann sums refining: the rectangles of ``P.riemann(f, a, b, n)`` rise from the axis for ``ns[0]``, then
+    each splits into the rectangles of the next ``n`` in ``ns`` (one morph per step, equal shares of the play).
+    The last ones stay. ``value``: an :class:`Value` set to the sum shown (for a label that counts along)."""
+
+    def __init__(self, P, f, a, b, ns=(2, 4, 8, 16), rule: str = "left", col="#0500b5", op=35, value=None,
+                 ease=None):
+        if not ns:
+            raise ValueError("Riemann needs at least one n")
+        self.P, self.f, self.a, self.b, self.ns = P, f, a, b, [int(n) for n in ns]
+        self.rule, self.col, self.op, self.value, self.ease = rule, col, op, value, ease
+        self._stages = None
+
+    def _rects(self, n, key=None):
+        return lambda: self.P.riemann(self.f, self.a, self.b, n, self.rule, self.col, self.op, key=key)
+
+    def _sum(self, n):
+        from .morph import _Capture
+        from . import draw as _draw
+        saved, _draw._S = _draw._S, _Capture()
+        try:
+            return self.P.riemann(self.f, self.a, self.b, n, self.rule)
+        finally:
+            _draw._S = saved
+
+    def prepare(self, seq=None):
+        if self._stages is None:
+            from .morph import Morph
+            stages = []
+            for n0, n1 in zip(self.ns, self.ns[1:]):
+                parent = lambda j, n0=n0, n1=n1: str(min(n0 - 1, int(j * n0 / n1)))
+                stages.append(Morph(self._rects(n0, key=str), self._rects(n1, key=parent)))
+            self._stages = stages
+            self._sums = [self._sum(n) for n in self.ns]
+
+    @property
+    def label(self) -> str:
+        return "Riemann"
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, self._rects(self.ns[-1]))]
+
+    def update(self, u):
+        if self.value is None:
+            return
+        self.prepare()
+        k, v = self._where(u)
+        sums = self._sums
+        self.value._now = sums[0] * v if k < 0 else sums[k] + (sums[k + 1] - sums[k]) * v
+
+    def _where(self, u):
+        """(-1, v): the first rectangles rising; (k, v): step k of the refinement at v."""
+        parts = len(self.ns)
+        x = min(1.0, max(0.0, u)) * parts
+        i = min(int(x), parts - 1)
+        v = x - i
+        return (-1, v) if i == 0 else (i - 1, v)
+
+    def draw(self, u):
+        from .morph import emit, capture
+        self.prepare()
+        k, v = self._where(u)
+        if k < 0:
+            d = capture(self._rects(self.ns[0]))
+            base = float(self.P.Y(min(max(0.0, min(self.P.ya, self.P.yb)), max(self.P.ya, self.P.yb))))
+            emit([it.transformed([[1, 0, 0], [0, v, base * (1 - v)]]) for it in d.items] if v > 0 else [])
+        else:
+            self._stages[k].draw(v)
 
 
 class Together(Animation):

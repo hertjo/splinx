@@ -321,6 +321,25 @@ out from the start of the sequence, so frames are independent and scrubbing back
 enough to change every frame: its characters are typeset once each (cached) and set side by side, and the LaTeX
 `prefix` and `suffix` once per label.
 
+### Plots in motion
+
+```python
+P = sx.Plot(40, 20, 260, 140, (0, 2), (0, 4.2))
+xs = np.linspace(0, 2, 200)
+S = sx.Value(0)
+sx.add(lambda: P.frame(xt="auto", yt="auto"))
+sx.play(sx.PlotLine(P, xs, xs ** 2, "#0500b5", 1.6), duration=1.5)              # drawn left to right
+sx.play(sx.Riemann(P, lambda x: x ** 2, 0, 2, ns=(2, 4, 8, 16, 32), value=S), duration=5)
+sx.add(lambda: sx.decimal(S(), 290, 30, 11, digits=4, prefix=r"$S_n = $", anchor="right"))
+sx.play(sx.PlotArea(P, xs, 0, xs ** 2, "#F2A03D", 30, how="rise"))            # the exact area rises
+```
+
+`sx.PlotLine(P, xs, ys, …)` draws a graph of a `Plot` from left to right; `sx.PlotArea(P, xs, lo, hi, …)` fills an
+area, sweeping from the left (`how="sweep"`) or rising from `lo` (`"rise"`). `P.riemann(f, a, b, n, rule)` draws
+the rectangles of a Riemann sum (left, mid or right points) and returns the sum; `sx.Riemann(P, f, a, b, ns)` raises
+the first ones from the axis and then splits each rectangle into those of the next n (a morph by key), with
+`value=` following the sum. They leave their final drawing on screen.
+
 ### Morphs
 
 ```python
