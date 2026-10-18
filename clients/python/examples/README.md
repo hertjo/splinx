@@ -56,3 +56,7 @@ figures and showcases (several make the README's images).
 ## physics
 
 - [`physics/phase_flow.py`](physics/phase_flow.py): Stream lines of a damped oscillator's phase plane, and a flow running along them.
+
+## chem
+
+- [`chem/caffeine.py`](chem/caffeine.py): Caffeine, ball and stick, turning once in six seconds (a seamless loop); its nitrogens haloed.

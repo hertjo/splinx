@@ -47,6 +47,7 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb",
 ]
 
 OUT = "figs"
@@ -1005,7 +1006,8 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
 
 # ---------------------------------------------------------------- the packs, loaded when first used
 # Every pack's names are sx.<name> too, but its module is imported only when one of them is first used, so
-# ``from splinx import draw as sx`` stays quick (the packs: splinx.anim, .plot, .geo, .three, .cs, .physics).
+# ``from splinx import draw as sx`` stays quick (the packs: splinx.anim, .plot, .geo, .three, .cs, .physics,
+# .chem); ``sx.chem`` etc. is the pack itself.
 _PACK_NAMES = {
     ".anim.export": ('Anim',),
     ".three.scene": ('Camera', 'Scene3D', 'camera_path', 'orbit',),
@@ -1025,24 +1027,30 @@ _PACK_NAMES = {
     ".cs.codeblock": ('code',),
     ".cs.graphs": ('Graph',),
     ".physics.flows": ('Flow', 'vector_field',),
+    ".chem.sources": ('molecule',),
+    ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
     ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
 }
+_PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
 
 
 def __getattr__(name):
     module = _LAZY.get(name)
+    if module is None and name in _PACKS:
+        module = "." + name
     if module is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     import importlib
-    value = getattr(importlib.import_module(module, __package__), name)
+    mod = importlib.import_module(module, __package__)
+    value = mod if module == "." + name else getattr(mod, name)
     globals()[name] = value  # found directly from now on
     return value
 
 
 def __dir__():
-    return sorted(set(globals()) | set(_LAZY))
+    return sorted(set(globals()) | set(_LAZY) | set(_PACKS))

@@ -27,7 +27,7 @@ sx.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-2
 - A failing call raises `SplinxError` with the command, its params and the line of your script that drew it.
 
 The package is a core (`splinx.draw`: documents, shapes, look, LaTeX, layout) and packs — `splinx.anim`,
-`splinx.plot`, `splinx.geo`, `splinx.three`, `splinx.cs`, `splinx.physics` — whose names are all `sx.<name>` as well
+`splinx.plot`, `splinx.geo`, `splinx.three`, `splinx.cs`, `splinx.physics`, `splinx.chem` — whose names are all `sx.<name>` as well
 but whose code is imported only when one of them is first used: `from splinx import draw as sx` takes about 3 ms of
 its own (numpy, about 22 ms, comes first).
 
@@ -116,6 +116,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.three` | `Scene3D`: shaded surfaces and solids, hidden lines, camera paths and orbits; Gaussian splats | [3D surfaces](#3d-surfaces-with-hidden-lines), [Gaussian splats](#gaussian-splats) |
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
+| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe | [Chemistry](#chemistry) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -151,7 +152,7 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 ## Help on one screen, and LaTeX that fails clearly
 
 - `sx.help()` prints the core of the drawing API, its conventions, its gotchas and the list of packs in under 100
-  lines; `sx.help("anim")` (or `"plot"`, `"geo"`, `"three"`, `"cs"`, `"physics"`) prints one pack's sheet,
+  lines; `sx.help("anim")` (or `"plot"`, `"geo"`, `"three"`, `"cs"`, `"physics"`, `"chem"`) prints one pack's sheet,
   `sx.help("all")` everything, `sx.help(obj)` one signature and docstring. A test keeps the sheets in step with
   `draw.__all__`.
 - Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
@@ -604,6 +605,31 @@ front, largest first unless `order=` gives the indices.
   whose `gradientTransform` encodes Σ plus a `<rect>` filled with it (browsers render elliptical gradients
   exactly); `splinx.splats.levels(opacity, levels, extent)` returns the contour style's `(radius, opacity)` table
   for other writers. `S.project_splats(means3d, covs3d)` gives the projected means, covariances and depths.
+
+## Chemistry
+
+```python
+from splinx import chem
+caffeine = chem.molecule("caffeine")                       # bundled: water, benzene, caffeine
+caffeine.draw(20, 20, 200)                                 # ball and stick; double bonds drawn double
+aspirin = chem.molecule("aspirin")                         # from PubChem once, then from the cache
+aspirin.draw(240, 20, 200, style="sticks", labels="heavy")
+caffeine.draw(460, 20, 200, highlight=caffeine.select("N"), camera=sx.orbit(t))
+```
+
+`chem.molecule` takes a name, `cid=2244`, `smiles="CC(=O)Oc1ccccc1C(=O)O"` or a file (`.xyz`, `.sdf` / `.mol`,
+`.pdb`). Names are looked up in the bundled molecules, then the cache (`~/.cache/splinx/chem`, or
+`$SPLINX_CHEM_CACHE`), then PubChem's public REST API: the 3D conformer with its bond orders, or the 2D structure
+with a warning when there is none. Offline, a molecule that isn't cached raises a `ConnectionError` saying so.
+`chem.from_smiles` embeds a SMILES in 3D locally if RDKit is installed. XYZ files with several frames read as a
+list of molecules; their bonds come from distances (closer than the covalent radii plus 0.4 Å).
+
+`m.atoms`, `m.bonds`, `m.orders` and `m.formula()` describe a molecule; `m.select("N")`, `m.select("heavy")`,
+`m.select(ring=True)` or indices pick atoms for `highlight=` and `labels=`. `style` is `"ball-and-stick"`,
+`"spacefill"`, `"sticks"` or `"wireframe"`; `color={"C": "#333366"}` overrides the element colours. The drawing is
+vector shapes sorted back to front, so `sx.FadeIn(lambda: caffeine.draw(…))` works and
+`sx.Camera3D(lambda cam: caffeine.draw(…, camera=cam), lambda u: sx.orbit(u))` turns it;
+`render="image"` draws true shaded spheres and cylinders into a `Scene3D` z-buffer instead.
 
 ## Tests
 
