@@ -324,7 +324,9 @@ sx.play(x.to(2.6), duration=3)
 `sx.Value(v)` holds a number (or a point, an array). `sx.play(x.to(target))` moves it over the play with the
 play's easing (inside `sx.Lagged` or `sx.Chain` too); any drawing function on screen that reads `x()` is drawn
 from it in every frame, so points ride along curves, tangents turn and labels follow. Every frame works the values
-out from the start of the sequence, so frames are independent and scrubbing back works.
+out from the start of the sequence, so frames are independent and scrubbing back works. Animations that capture a
+drawing (fades, writing, morphs) capture one that reads values as it is when they start (`sx.FadeIn`, `sx.Write` and
+the target of `sx.Transform`: as it is when they end), so a counter fades out showing the number it had reached.
 
 `sx.decimal(value, x, y, size, digits=2, prefix="", suffix="", sign=False, anchor="left")` typesets a number fast
 enough to change every frame: its characters are typeset once each (cached) and set side by side, and the LaTeX

@@ -246,7 +246,8 @@ class Transform(Animation):
     def prepare(self, seq=None):
         if self._m is None:
             from .morph import Morph
-            self._m = Morph(self._src, self.b, self.arc, self.unmatched, self.match)
+            self._m = Morph(_pinned(self, self._src, "start"), _pinned(self, self.b, "end"), self.arc,
+                            self.unmatched, self.match)
 
     def draw(self, u):
         if u == 0 or u == 1:
@@ -262,8 +263,24 @@ def _find(screen, obj):
     return next((e for e in screen if e.obj is obj), None)
 
 
+def _pinned(anim, obj, edge):
+    """``obj`` drawn with every :class:`Value` as it is when ``anim`` starts (``edge="start"``) or ends
+    (``"end"``) in its sequence, whenever it is captured; obj itself outside a sequence or for a Drawing."""
+    from .morph import Drawing
+    seq = getattr(anim, "_seq", None)
+    if seq is None or isinstance(obj, Drawing) or not callable(obj):
+        return obj
+
+    def draw():
+        with seq._values_at(anim, edge):
+            obj()
+    return draw
+
+
 class _Captured(Animation):
-    """An animation of one drawing's captured shapes."""
+    """An animation of one drawing's captured shapes (as the drawing is when it starts: ``_edge``)."""
+
+    _edge = "start"
 
     def __init__(self, obj):
         self.obj = obj
@@ -280,7 +297,7 @@ class _Captured(Animation):
     def prepare(self, seq=None):
         if self._d is None:
             from .morph import capture
-            self._d = capture(self._src)
+            self._d = capture(_pinned(self, self._src, self._edge))
 
     def drawing(self):
         self.prepare()
@@ -305,6 +322,8 @@ class FadeIn(_Captured):
     """``obj`` appears: its opacity goes 0 → full while it moves in by ``shift`` (it starts ``shift`` away from
     where it ends) and grows from ``scale`` × its size. ``lag`` > 0: shape after shape (each glyph of a label in
     turn), each moving and growing about its own centre."""
+
+    _edge = "end"   # what stays on screen after it
 
     def __init__(self, obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None):
         super().__init__(obj)
@@ -337,6 +356,8 @@ class FadeIn(_Captured):
 class FadeOut(FadeIn):
     """``obj`` disappears: its opacity goes to 0 while it moves by ``shift`` and shrinks to ``scale`` × its
     size; it is off the screen afterwards."""
+
+    _edge = "start"
 
     def bind(self, screen):
         e = self._take(screen)
@@ -1178,6 +1199,7 @@ class Sequence:
     def _push(self, op):
         self._ops.append(op)
         self._steps = self._vals = None
+        self.__dict__.pop("_edge_cache", None)
         return self
 
     def add(self, *objs):
@@ -1215,6 +1237,13 @@ class Sequence:
     def _compile(self) -> list:
         if self._steps is not None:
             return self._steps
+        self._compiling = True
+        try:
+            return self._compile_steps()
+        finally:
+            self._compiling = False
+
+    def _compile_steps(self) -> list:
         screen: list[_Entry] = []
         steps, t = [], 0.0
         cam = _CAM0
@@ -1327,6 +1356,62 @@ class Sequence:
             return self.size
         from . import check
         return check._canvas
+
+    def _edges(self, st: _Step) -> dict:
+        """When each animation of a play (nested ones too) starts and ends, in seconds: the last moment its
+        progress is still 0 and the first it reaches 1, sampled over the play."""
+        cache = self.__dict__.setdefault("_edge_cache", {})
+        if id(st) in cache:
+            return cache[id(st)]
+        anims = _all_anims(st.anims)
+        ts = np.linspace(st.start, st.end, 401) if st.end > st.start else np.array([st.start])
+        seen = {id(a): [0.0] * len(ts) for a in anims}
+        k = 0
+        for a in anims:
+            def rec(u, a=a, orig=a.update):
+                seen[id(a)][k] = u
+                orig(u)
+            a.update = rec
+        saved = [v._now for v in self._vals]
+        try:
+            for k, t in enumerate(ts):
+                self._update_values(float(t))
+        finally:
+            for a in anims:
+                del a.update
+            for v, x in zip(self._vals, saved):
+                v._now = x
+        out = {}
+        for a in anims:
+            us = seen[id(a)]
+            started = next((i for i, u in enumerate(us) if u > 1e-9), len(ts) - 1)
+            done = next((i for i, u in enumerate(us) if u >= 1 - 1e-9), len(ts) - 1)
+            out[id(a)] = (float(ts[max(0, started - 1)]), float(ts[done]))
+        cache[id(st)] = out
+        return out
+
+    @contextmanager
+    def _values_at(self, anim, edge: str):
+        """Every :class:`Value` as it is when ``anim`` starts or ends (``edge``), restored afterwards. While the
+        sequence is being compiled (a move measuring what it moves) the values stay as they are."""
+        if self.__dict__.get("_compiling"):
+            yield
+            return
+        steps = self._compile()
+        if self._vals is None:
+            self._vals = _values([a for st in steps for a in st.anims])
+        st = next((st for st in steps if st.kind == "play" and any(a is anim for a in _all_anims(st.anims))), None)
+        if not self._vals or st is None:
+            yield
+            return
+        t = self._edges(st)[id(anim)][0 if edge == "start" else 1]
+        saved = [v._now for v in self._vals]
+        self._update_values(t)
+        try:
+            yield
+        finally:
+            for v, x in zip(self._vals, saved):
+                v._now = x
 
     def _update_values(self, seconds: float):
         """Every :class:`Value` as it is at that moment: from its start, through each play up to then."""
