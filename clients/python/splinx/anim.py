@@ -25,7 +25,6 @@ import shutil
 import subprocess
 import tempfile
 
-from . import draw, transitions
 from .client import Pending
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
@@ -167,8 +166,11 @@ class Anim:
         s.flush()
         draw._live_document(s, self.name, self.W, self.H)
         fps = n / self.duration if self.duration > 0 else self.fps
-        r = s._send("engine.execute", {"command": "script.timeline.begin", "params": {
-            "name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}})
+        params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
+        if isinstance(self.scene, transitions.Sequence):
+            # the sequence's plays and waits, for the timeline to show as labelled spans
+            params["segments"] = self.scene.segments
+        r = s._send("engine.execute", {"command": "script.timeline.begin", "params": params})
         self._previewed = True
         if not r.get("ok"):
             # An app without the timeline (or a headless engine): the script runs on all the same.
@@ -375,3 +377,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 </script></body></html>
 """
+
+
+# Last: draw imports this module at its end, so either can be imported first.
+from . import draw, transitions  # noqa: E402
