@@ -288,6 +288,12 @@ sx.play(sx.FadeOut(title, scale=0.8), duration=0.6)      # shrinks a little as i
 highlight: the drawing swells and takes on the colour, then goes back. Later animations of a moved drawing
 start where it is.
 
+Highlights that leave nothing behind: `sx.PassingFlash(fn, color, width, length=0.25)` runs a stretch of light
+along a drawing's outlines, `sx.Wiggle(fn, angle=8, scale=1.1, n=4)` shakes it in place, `sx.Flash(target)` sends a
+burst of rays out from a point (or a drawing's centre), `sx.Broadcast(target, n=4, radius=60)` spreads rings from
+it, `sx.FocusOn(target)` closes a spotlight in on it, and `sx.Circumscribe(fn, shape="circle")` traces an ellipse
+instead of a box.
+
 `sx.Transform(a, b, copy=True)` leaves `a` where it is and turns a copy of it into `b` (a term carried down to
 the next line of a derivation). `sx.CrossFade(a, b)` fades one out and the other in, for drawings too different to
 morph. `sx.Circumscribe(fn, color, pad)` traces a box around a drawing and lets it fade: a highlight that leaves

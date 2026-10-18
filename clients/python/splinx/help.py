@@ -86,7 +86,10 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
   sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
-  sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back
+  sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back   sx.Circumscribe(fn, shape="box"|"circle")
+  sx.PassingFlash(fn, color, width=3, length=0.25)  light runs along its outlines   sx.Wiggle(fn, angle=8, scale=1.1, n=4)
+  sx.Flash(point|fn, color, n=12, radius=24)  a burst of rays   sx.Broadcast(point|fn, n=4, radius=60)  spreading rings
+  sx.FocusOn(point|fn, radius=220)  a spotlight closes in   (these leave nothing behind)
   sx.camera(center=None, zoom=None, rotation=None, duration=1)  pan / zoom (geometric) / turn (° clockwise);
     duration=0 at once; center="canvas": the middle again; sx.CameraMove(…) alongside others, also in Chain
   sx.Camera3D(draw, [(0, sx.Camera(-60, 20)), (1, sx.Camera(30, 40, 1.3))] | lambda u: sx.orbit(u))  a Scene3D
