@@ -143,9 +143,12 @@ Equations (`crates/doc/src/equation.rs`, `crates/engine/src/tex.rs`, `crates/eng
 they were typeset with, TeX's box and a frame that transforms move. The document's `tex` settings (font preset and
 extra preamble lines) build the preamble new equations get.
 
-- **Typesetting** is the Python package's pipeline: tectonic compiles a standalone page at 10 pt, pdftocairo makes
-  SVG, `tex::parse_svg` reads its glyphs (and turns stroked rules into rectangles). `TectonicRunner` caches the SVG in
-  `$SPLINX_TEX_CACHE` (default `~/.cache/splinx/tex`) under `sha1("preamble|10.0|source")[:16]`, the package's names,
+- **Typesetting** is the Python package's pipeline: tectonic compiles a standalone page at 10 pt, scaled up ten
+  times (`\scalebox{10}`, adding `graphicx` to a preamble without it), pdftocairo makes SVG, `tex::parse_svg` reads
+  its glyphs (and turns stroked rules into rectangles) and they are scaled back: pdftocairo hints glyphs to its unit
+  grid, which at 1 unit = 1 pt moved and resized them by up to half a point, so the same glyph differed between
+  labels. `TectonicRunner` caches the SVG in
+  `$SPLINX_TEX_CACHE` (default `~/.cache/splinx/tex`) under `sha1("preamble|10.0|x10|source")[:16]`, the package's names,
   and finds the tools on the PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, `~/.cargo/bin` (or `$SPLINX_TECTONIC`,
   `$SPLINX_PDFTOCAIRO`). `Typesetter` memoizes results (LaTeX errors too) and is shared with worker threads.
 - **Never on the UI thread:** the app sets `Session::tex_blocking` off, so an equation command whose source isn't

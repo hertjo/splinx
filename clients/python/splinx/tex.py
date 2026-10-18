@@ -114,13 +114,27 @@ def set_preamble(preamble: str):
     _MEMO.clear()
 
 
+# The page is typeset this many times larger (\scalebox) and the outlines scaled back: pdftocairo hints glyphs to its
+# unit grid, which at 1 unit = 1 pt moved and resized glyphs by up to half a point (a glyph came out differently in
+# two labels). The engine (crates/engine/src/tex.rs) does the same, with the same cache names.
+PAGE_SCALE = 10
+
+
+def _with_graphicx(head: str) -> str:
+    if "graphicx" in head:
+        return head
+    i = head.rfind("\\begin{document}")
+    return head if i < 0 else head[:i] + "\\usepackage{graphicx}\n" + head[i:]
+
+
 def _svg(tex: str, size: float) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1(f"{PREAMBLE}|{size}|{tex}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{PREAMBLE}|{size}|x{PAGE_SCALE}|{tex}".encode()).hexdigest()[:16]
     svg = CACHE / f"{key}.svg"
     if not svg.exists():
         src = CACHE / f"{key}.tex"
-        src.write_text(PREAMBLE + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n{tex}\n\\end{{document}}\n")
+        src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
+                       f"\\scalebox{{{PAGE_SCALE}}}{{{tex}}}\n\\end{{document}}\n")
         r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
         if r.returncode:
             src.unlink(missing_ok=True)
@@ -205,7 +219,7 @@ def render(tex: str, size: float = 10.0) -> dict:
                 hw = float(node.get("stroke-width", 0.4)) / 2
                 rect = f"M{x1},{y1 - hw} L{x2},{y2 - hw} L{x2},{y2 + hw} L{x1},{y1 + hw} Z"
                 paths.append((xform(rect, *m), _color(stroke) or fill))
-                info.append({"id": f"rule:{abs(x2 - x1) * m[0]:.1f}x{abs(2 * hw * m[3]):.2f}",
+                info.append({"id": f"rule:{abs(x2 - x1) * m[0] / PAGE_SCALE:.1f}x{abs(2 * hw * m[3]) / PAGE_SCALE:.2f}",
                              "tag": colours.get(_color(stroke) or fill)})
             else:
                 paths.append((xform(node.get("d"), *m), fill))
@@ -214,6 +228,9 @@ def render(tex: str, size: float = 10.0) -> dict:
             walk(ch, fill)
 
     walk(root, "#000000")
-    out = {"paths": paths, "glyphs": info, "width": vb[2], "height": vb[3], "baseline": baselines[0] if baselines else vb[3]}
+    k = 1.0 / PAGE_SCALE
+    paths = [(xform(d, k, 0, 0, k, 0, 0), f) for d, f in paths]
+    out = {"paths": paths, "glyphs": info, "width": vb[2] * k, "height": vb[3] * k,
+           "baseline": (baselines[0] if baselines else vb[3]) * k}
     _MEMO[key] = out
     return out
