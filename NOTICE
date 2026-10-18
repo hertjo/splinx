@@ -14,6 +14,11 @@ list (author, source, license) is in ASSETS.md.
   (Ubuntu Font Licence 1.0), Hack (MIT), Noto Emoji (SIL Open Font License 1.1) and emoji-icon-font
   (MIT). Their license texts ship with that crate.
 
+Third-party brand marks (assets/brands/): the Claude and Claude Code marks are trademarks of
+Anthropic PBC, and the OpenAI Blossom is a trademark of OpenAI. They are not licensed under the MIT
+License. The files are kept as published, and the marks appear only as one-colour glyphs, with their shapes unchanged, to identify the Agent panel's integrations with those
+companies' agents, under the owners' brand guidelines. See ASSETS.md.
+
 Rust dependencies (vello_cpu, kurbo, peniko, skrifa, harfrust, usvg, linesweeper, egui, eframe, …) are
 fetched through crates.io under their own permissive licenses (mostly MIT and/or Apache-2.0; also
 BSD, ISC, Zlib, BSL-1.0 and Unicode-3.0).
