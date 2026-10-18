@@ -503,3 +503,37 @@ def test_move_to_and_by_with_an_arc():
     assert np.allclose(drawn(q, 2)[0].center(), [60, 105])
     with pytest.raises(ValueError):
         MoveTo(box)
+
+
+def test_values_animate_and_drawings_follow_them():
+    from splinx.transitions import Chain, Lagged, Value
+    x = Value(0.0)
+    p = Value((0, 0))
+    dot = lambda: sx.circle(100 * x(), 10, 2, fill="#000000", stroke=None)
+    q = Sequence().add(dot)
+    q.play(x.to(1), duration=1, ease="linear").wait(1)
+    q.play(Chain(x.to(0.5), p.to((10, 20))), duration=2, ease="linear")
+    centers = {s: round(float(drawn(q, s)[0].center()[0]), 3) for s in (0, 0.25, 1.5, 2.5, 3.5, 9)}
+    assert centers == {0: 0, 0.25: 25, 1.5: 100, 2.5: 75, 3.5: 50, 9: 50}
+    q.at(3.5)
+    assert x() == 0.5 and np.allclose(p(), (5, 10))
+    q.at(0)
+    assert x() == 0 and np.allclose(p(), (0, 0)), "every moment from the start: scrubbing back works"
+    y = Value(1)
+    Sequence().play(Lagged(y.to(3), x.to(9), lag=0.5), duration=1, ease="linear").at(0.5)
+    assert y() == pytest.approx(1 + 2 * 0.75) and x() == pytest.approx(9 * 0.25)
+
+
+def test_decimals_count_without_typesetting_each_number():
+    from splinx import tex as T
+    from splinx.transitions import decimal
+    sx.texw("$0$", 10)
+    before = len(T._MEMO)
+    widths = []
+    for v in np.linspace(-5, 5, 41):
+        d = capture(lambda: widths.append(decimal(v, 0, 20, 12, digits=2)))
+        assert len(d.items) == 1
+    assert len(T._MEMO) - before <= 13, "a handful of characters typeset once, not 41 numbers"
+    assert widths[0] > widths[-1], "the minus sign takes room"
+    d = capture(lambda: decimal(3.5, 100, 20, 12, prefix=r"$t = $", suffix=r"\,s", anchor="right"))
+    assert d.bbox()[2] <= 100.01 and len(d.items) > 3
