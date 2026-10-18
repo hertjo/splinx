@@ -7,7 +7,7 @@
 
 A drawing (a function that draws with :mod:`splinx.draw`, or a :class:`Drawing`) is captured as items: one per
 drawn shape, each a list of subpaths of cubic segments with its look. Two drawings correspond item by item, in
-drawing order. Within a pair of items, subpaths are paired by kind (open / closed, and winding for fills) and
+drawing order (or by key: :func:`key`). Within a pair of items, subpaths are paired by kind (open / closed, and winding for fills) and
 position; each pair is resampled to the same number of segments, spread by arc length (the curves themselves are
 kept exactly: segments are only split), and a closed pair is rotated (and turned around when the windings differ)
 so its starting points line up with the least travel. A subpath without a partner shrinks into, or grows out of, a
@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import re
+from contextlib import contextmanager
 
 import numpy as np
 
@@ -27,7 +28,7 @@ from . import check as _check
 from . import draw as _draw
 from .client import Pending
 
-__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color"]
+__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color", "key"]
 
 _TOK = re.compile(r"[MmLlHhVvCcSsQqTtZzAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
@@ -309,7 +310,6 @@ class _Capture:
         self._queue: list = []
         self.prelude = None
         self.requests = 0
-        self.key = None
 
     def queue(self, command, **p):
         from .anim import _ellipse_d, _rect_d
@@ -334,7 +334,7 @@ class _Capture:
                     "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "opacity": ap.get("opacity", 100)}
             subs = parse_path(d)
             if subs:
-                self.items.append(Item(subs, look, self.key, p.get("_meta")))
+                self.items.append(Item(subs, look, "/".join(_KEYS) or None, p.get("_meta")))
         h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
         h.done = True
         h._result = {"id": len(self.items)}
@@ -593,42 +593,96 @@ def _faded(it: Item, k: float) -> Item:
     return Item(it.subs, look, it.key, it.meta)
 
 
-class Morph:
-    """The correspondence between two drawings, computed once; :meth:`items` gives the in-between at s."""
+UNMATCHED = ("fade", "scale", "morph")
 
-    def __init__(self, a, b, arc: float = 0.0):
+
+def _scaled(it: Item, k: float) -> Item:
+    c = it.center()
+    return it.transformed([[k, 0, c[0] * (1 - k)], [0, k, c[1] * (1 - k)]])
+
+
+class Morph:
+    """The correspondence between two drawings, computed once; :meth:`items` gives the in-between at s.
+
+    Shapes drawn inside ``with sx.key(name):`` pair with the shapes of the same key in the other drawing (in
+    drawing order), the others with each other in drawing order. A shape left without a partner does what
+    ``unmatched`` says: ``"fade"`` out or in where it is, ``"scale"`` down to (up from) its centre while fading, or
+    ``"morph"`` into (out of) the nearest shape of its key on the other side, so one shape can split into several
+    or several merge into one. The default: ``"morph"`` within a key that both drawings have, else ``"fade"``.
+    """
+
+    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None):
+        if unmatched is not None and unmatched not in UNMATCHED:
+            raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
         self.a, self.b = capture(a), capture(b)
-        n = min(len(self.a), len(self.b))
-        self.pairs = [_Pair(self.a.items[i], self.b.items[i], arc) for i in range(n)]
-        self.gone = self.a.items[n:]   # only in a: fade out
-        self.new = self.b.items[n:]    # only in b: fade in
+        self.unmatched = unmatched
+        buckets: dict = {}
+        for side, d in ((0, self.a), (1, self.b)):
+            for i, it in enumerate(d.items):
+                buckets.setdefault(it.key, ([], []))[side].append(i)
+        self.pairs, self.gone, self.new = [], [], []  # pairs: (b index, a index, _Pair)
+        for key, (ia, ib) in buckets.items():
+            n = min(len(ia), len(ib))
+            for i, j in zip(ia[:n], ib[:n]):
+                self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
+            mode = unmatched or ("morph" if key is not None and n else "fade")
+            if mode == "morph" and n:
+                for i in ia[n:]:
+                    j = min(ib, key=lambda j: np.hypot(*(self.b.items[j].center() - self.a.items[i].center())))
+                    self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
+                for j in ib[n:]:
+                    i = min(ia, key=lambda i: np.hypot(*(self.b.items[j].center() - self.a.items[i].center())))
+                    self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
+            else:
+                scale = mode == "scale"
+                self.gone += [(self.a.items[i], scale) for i in ia[n:]]
+                self.new += [(self.b.items[j], scale) for j in ib[n:]]
+        self.pairs.sort(key=lambda p: (p[0], p[1]))
 
     def items(self, s: float) -> list:
         if s == 0:
             return list(self.a.items)
         if s == 1:
             return list(self.b.items)
-        out = [it for p in self.pairs for it in p.at(s)]
-        out += [_faded(it, 1 - s / 0.6) for it in self.gone]
-        out += [_faded(it, (s - 0.4) / 0.6) for it in self.new]
+        u = min(1.0, max(0.0, s))
+        out = []
+        for it, scale in self.gone:   # beneath the rest, as they leave
+            out.append(_faded(_scaled(it, 1 - u) if scale else it, 1 - u / 0.6))
+        out += [it for _, _, p in self.pairs for it in p.at(s)]
+        for it, scale in self.new:
+            out.append(_faded(_scaled(it, u) if scale else it, (u - 0.4) / 0.6))
         return out
 
     def draw(self, s: float):
         emit(self.items(s))
 
 
+@contextmanager
+def key(name):
+    """Shapes drawn inside the block carry this key: a morph pairs them with the shapes of the same key in the
+    other drawing. Keys nest (``"a/b"``). Outside a capture it does nothing."""
+    _KEYS.append(str(name))
+    try:
+        yield
+    finally:
+        _KEYS.pop()
+
+
+_KEYS: list = []
+
+
 _CACHE: dict = {}
 
 
-def morph(a, b, t: float, arc: float = 0.0):
-    """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b). The
-    correspondence is cached by the drawings' content, so calling this every frame is cheap."""
+def morph(a, b, t: float, arc: float = 0.0, unmatched: str | None = None):
+    """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
+    :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap."""
     A, B = capture(a), capture(b)
-    key = (A.digest(), B.digest(), arc)
-    m = _CACHE.get(key)
+    k = (A.digest(), B.digest(), arc, unmatched)
+    m = _CACHE.get(k)
     if m is None:
         if len(_CACHE) > 256:
             _CACHE.clear()
-        m = _CACHE[key] = Morph(A, B, arc)
+        m = _CACHE[k] = Morph(A, B, arc, unmatched)
     m.draw(t)
     return m
