@@ -274,6 +274,11 @@ sx.play(sx.FadeOut(title, scale=0.8), duration=0.6)      # shrinks a little as i
 highlight: the drawing swells and takes on the colour, then goes back. Later animations of a moved drawing
 start where it is.
 
+`sx.Transform(a, b, copy=True)` leaves `a` where it is and turns a copy of it into `b` (a term carried down to
+the next line of a derivation). `sx.CrossFade(a, b)` fades one out and the other in, for drawings too different to
+morph. `sx.Circumscribe(fn, color, pad)` traces a box around a drawing and lets it fade: a highlight that leaves
+nothing behind.
+
 `sx.Write` draws shape after shape (`lag`: how far each starts after the previous, a fraction of its own time;
 default about a fifth). Each outline is traced along its length, a stroked shape in its stroke, a filled one in its
 fill colour (`width` pt wide, by default from its size); then its fill fades in and the tracing line fades out.

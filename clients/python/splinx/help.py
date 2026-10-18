@@ -74,6 +74,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.tex(..., colors={"x": "#0500b5"}): parts coloured (and tagged)   sx.part(fn, "x") → Drawing of those glyphs
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
     target: (x0, y0, x1, y1), a Drawing or a drawing function     sx.TracedPath(lambda: (x(), y()), color, fade=None)
+  sx.Transform(a, b, copy=True): a stays, a copy turns into b   sx.CrossFade(a, b)   sx.Circumscribe(fn, color, pad)
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
   sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
