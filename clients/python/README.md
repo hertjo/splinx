@@ -186,6 +186,32 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 - `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
   `sx.sequence(reset=True)` starts the default one afresh.
 
+### Morphs
+
+```python
+square = lambda: sx.rect(40, 40, 80, 80, fill="#0500b5", stroke=None)
+circle = lambda: sx.circle(220, 80, 45, fill="#0500b5", stroke=None)
+sx.add(square)
+sx.play(sx.Transform(square, circle, arc=-60), duration=1.5)   # replaces square; circle stays
+sx.morph(square, circle, 0.5)                                  # or: the in-between at t, in any scene
+```
+
+`sx.Transform(a, b)` turns one drawing into another; `a` and `b` are drawing functions (or `sx.capture(fn)`
+results). Each drawing is captured as its shapes, as cubic Bézier outlines (nothing reaches the engine), and the
+shapes are paired in drawing order:
+
+- within a pair, subpaths are paired by kind (open or closed; for fills, outline or hole) and position, and a
+  subpath without a partner grows out of (or shrinks into) a point, so a disc becomes a ring by opening a hole;
+- each pair is resampled to the same number of segments, spread by arc length (the curves are only split, so
+  both ends are exact), and closed outlines are rotated, and turned round when drawn the other way, so their
+  points line up with the least travel;
+- the in-between blends the outlines about their centres while the centre travels a straight line, or an arc
+  turning `arc` degrees; easings that overshoot (`back`, `elastic`) carry the shape past its end and back;
+- shapes without a partner fade out or in.
+
+`sx.morph(a, b, t)` caches the correspondence by the drawings' content, so it costs little per frame. A captured
+`Drawing` is callable (it draws itself again) and has `bbox()`, `shifted(dx, dy)` and `transformed(M)`.
+
 ## Charts
 
 ```python
