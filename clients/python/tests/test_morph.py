@@ -337,3 +337,32 @@ def test_equation_transform_renders_quickly_and_identically():
     frames = anim.record(120)
     assert time.time() - t < 3, "120 frames of an equation morph in well under the render time"
     assert frames == anim.record(120)
+
+
+def test_camera_moves_pan_zoom_and_turn_the_whole_picture():
+    from splinx.transitions import camera_matrix
+    dot = lambda: sx.circle(30, 20, 2, fill="#000000", stroke=None)
+    q = Sequence().add(dot)
+    q.camera(center=(30, 20), zoom=4, duration=2, ease="linear")
+    q.camera(rotation=90, duration=0)
+    q.wait(1)
+    q.prepare(100, 50)
+    assert q.segments == [{"label": "Camera", "start": 0, "end": 2}, {"label": "wait", "start": 2, "end": 3}]
+    assert drawn(q, 0)[0].center().tolist() == [30, 20], "the view starts as it is"
+    c, z, r = q.camera_at(1)
+    assert c == pytest.approx((40, 22.5)) and z == pytest.approx(2), "zoom grows geometrically"
+    it, = drawn(q, 2.5)
+    assert np.allclose(it.center(), [50, 25]) and it.bbox()[2] - it.bbox()[0] == pytest.approx(16, abs=0.01)
+    M = np.array(camera_matrix((0, 0), 1, 90, 0, 0))
+    assert np.allclose(M[:, :2] @ [1, 0], [0, 1]), "turning the view by 90°: x maps to y down"
+
+
+def test_view_draws_a_block_through_a_camera(tmp_path):
+    from splinx.transitions import view
+    sx._check.begin(200, 100)
+
+    def scene():
+        with view(center=(10, 10), zoom=2):
+            sx.rect(5, 5, 10, 10, fill="#000000", stroke=None, width=1)
+    it, = capture(scene).items
+    assert np.allclose(it.bbox(), (90, 40, 110, 60))
