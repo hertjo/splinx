@@ -32,7 +32,7 @@ document of its own and updates in place on every run.
 
 - **Editor** (`crates/ui-egui/src/code_editor.rs`): an `egui::TextEdit` with a layouter that colours a small
   hand-written Python tokenizer (keywords, built-ins, strings in every quote style with f-string fields as code,
-  numbers, comments, decorators, names after `def`/`class` and called names). Colours are `theme::Tokens`
+  numbers, comments, decorators, names after `def`/`class` and called names). Hovering a colour literal (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, in a string or not) shows a tooltip with its swatch (a checkerboard behind translucent ones) and its hex and rgb values; only the hovered line is read. Colours are `theme::Tokens`
   (`code_bg`, `code_gutter`, `code_line`, `syn_*`, readable at 4.5:1 or better in both palettes, tested). Line
   numbers in a gutter that stays put while long lines scroll sideways, the current line banded. Tab inserts four
   spaces (indents every selected line), Shift+Tab dedents, Enter keeps the indentation (one level more after a `:`,
