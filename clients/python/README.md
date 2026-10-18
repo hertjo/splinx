@@ -158,7 +158,8 @@ and the panel keeps each one for its Timeline strip: play / pause, loop, a scrub
 counter with the time. Scrubbing shows that frame at once, without running the script again; a re-run (an edit, a
 parameter) records the frames anew and stays on the moment shown. A script that only wants the timeline calls
 `a.preview()` alone; outside the panel it does nothing. A sequence (see Transitions) previews the same way and
-also sends its segments (`segments: [{label, start, end}]` in `script.timeline.begin`); while a morph runs its
+also sends its segments (`segments: [{label, start, end}]` in `script.timeline.begin`), which the strip shows as
+labelled spans under the scrubber (click one to see where it starts); while a morph runs its
 glyphs are paths, and at rest its labels are live equations again.
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
