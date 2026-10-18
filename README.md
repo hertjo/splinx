@@ -240,6 +240,10 @@ One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or 
 
 <p align="center"><img src="docs/images/fig-orbit.webp" alt="The camera orbits the surface while the bump in the middle rises and falls" width="60%"></p>
 
+### Transitions
+
+<p><img src="docs/images/fig-transitions.webp" alt="Euler's formula built up with transitions: the formula is written with its cosine and sine parts coloured and braced, a point turns around the unit circle while its sine is traced beside it and the view zooms in and out, the formula morphs glyph by glyph to e to the i pi equals minus one and then to e to the i pi plus one equals zero, which is circled, and the complex plane turns" width="100%"></p>
+
 <details>
 <summary>Checking a layout without looking at it</summary>
 
