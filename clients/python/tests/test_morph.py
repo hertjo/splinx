@@ -366,3 +366,41 @@ def test_view_draws_a_block_through_a_camera(tmp_path):
             sx.rect(5, 5, 10, 10, fill="#000000", stroke=None, width=1)
     it, = capture(scene).items
     assert np.allclose(it.bbox(), (90, 40, 110, 60))
+
+
+def test_camera3d_runs_a_3d_camera_in_the_timeline():
+    from splinx.three import Camera
+    from splinx.transitions import Camera3D
+    seen = []
+    fig = lambda cam: seen.append((round(cam.az, 3), round(cam.el, 3)))
+    q = Sequence()
+    q.play(Camera3D(fig, [(0, Camera(-60, 20)), (1, Camera(30, 40))]), duration=2, ease="linear")
+    q.play(Camera3D(fig, lambda u: Camera(30 + 360 * u, 40)), duration=1, ease="linear")
+    q.wait(1)
+    for s in (0, 1, 2.5, 3.5):
+        q.at(s)
+    assert seen[0] == (-60, 20) and seen[1] == (-15, 30), "half way between the keys"
+    assert seen[2] == (210, 40), "the orbit takes over"
+    assert seen[3] == (390, 40), "its last picture stays, drawn once"
+    assert len(seen) == 4
+
+
+def test_camera3d_draws_a_real_scene3d(tmp_path):
+    from splinx.transitions import Camera3D
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
+    try:
+        X, Y = np.meshgrid(np.linspace(-1, 1, 12), np.linspace(-1, 1, 12))
+        Z = np.exp(-(X ** 2 + Y ** 2))
+
+        def fig(cam):
+            S = sx.Scene3D(120, 90, camera=cam, box=((-1, 1), (-1, 1), (0, 1)), fit="sphere")
+            S.surface(X, Y, Z)
+            S.place()
+            S.mesh(X, Y, Z)
+        q = Sequence().play(Camera3D(fig, lambda u: sx.orbit(u, turns=0.25)), duration=1)
+        sx.Anim("orbit3d", 120, 90, q, fps=4).frames()
+        assert len(list(tmp_path.glob("orbit3d-*.pdf"))) == 4
+    finally:
+        sx.session().close()
+        sx._S = None
