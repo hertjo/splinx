@@ -50,6 +50,20 @@ def add(item: Item):
     _items.append(item)
 
 
+def transform(start: int, M):
+    """Move the items recorded since ``start`` (an index into the record) by the 2×3 affine ``M``: what was
+    drawn through a camera is checked where it shows (boxes of the moved corners, sizes scaled)."""
+    A = np.asarray(M, float)
+    L, t = A[:, :2], A[:, 2]
+    k = float(np.sqrt(abs(np.linalg.det(L))))
+    for it in _items[start:]:
+        x0, y0, x1, y1 = it.box
+        c = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], float) @ L.T + t
+        it.box = (*c.min(0), *c.max(0))
+        it.size *= k
+        it.pieces = [np.asarray(P, float) @ L.T + t for P in it.pieces]
+
+
 def _seg_hits_box(P: np.ndarray, box) -> bool:
     """Does the polyline P (n×2) pass through the axis-aligned box?"""
     x0, y0, x1, y1 = box

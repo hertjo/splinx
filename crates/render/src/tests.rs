@@ -338,6 +338,29 @@ fn blend_mode_on_a_single_fill_is_exact_without_a_layer() {
 }
 
 #[test]
+fn line_with_a_degenerate_curve_is_drawn() {
+    // A traced line rounded to 0.01 starts with a tiny curve whose control points sit on its end;
+    // kurbo stroked it with NaN points and the whole line vanished (a one-frame flicker). The NaN
+    // depends on the exact numbers: these are from such a frame.
+    let mut d = Document::new(720.0, 405.0);
+    let mut bp = BezPath::new();
+    bp.move_to((372.07, 236.97));
+    bp.curve_to((372.07, 236.96), (372.07, 236.96), (372.07, 236.96));
+    bp.curve_to((380.0, 230.0), (385.0, 230.0), (390.0, 236.96));
+    let id = d.alloc_id();
+    let mut ap = Appearance::basic(Paint::None, Paint::solid(Color::BLACK), 2.2);
+    ap.stroke_mut().unwrap().cap = splinx_doc::LineCap::Round;
+    ap.stroke_mut().unwrap().join = splinx_doc::LineJoin::Round;
+    let n = Node::path(id, splinx_geom::PathData::from_bezpath(&bp), ap);
+    let l = d.layers[0].id;
+    d.insert(Some(l), 0, n).unwrap();
+    let opts = RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
+    let r = Renderer::new().render(&d, 100, 100, Affine::translate((-330.0, -190.0)), &opts);
+    let inked = (0..100).flat_map(|y| (0..100).map(move |x| (x, y))).filter(|&(x, y)| r.pixel(x, y)[0] < 128).count();
+    assert!(inked > 20, "{inked} pixels inked");
+}
+
+#[test]
 fn invalid_dash_pattern_strokes_solid() {
     // A negative dash value makes the pattern invalid (PDF `d`, SVG `stroke-dasharray`): the stroke
     // is drawn solid. [-5, 3] used to send the dasher into an endless loop.

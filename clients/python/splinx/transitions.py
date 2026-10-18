@@ -1352,13 +1352,12 @@ class Sequence:
         center, zoom, rotation = self.camera_at(seconds)
         if center is None and zoom == 1 and rotation == 0:
             return self._moment(seconds)
-        from .morph import capture, emit
         W, H = self._canvas()
         try:
-            d = capture(lambda: self._moment(seconds))
+            with _camera(camera_matrix(center, zoom, rotation, W, H)):
+                self._moment(seconds)
         except NotImplementedError as e:
             raise NotImplementedError(f"with the camera moved, everything on screen is redrawn through it: {e}") from None
-        emit(d.transformed(camera_matrix(center, zoom, rotation, W, H)).items)
 
     def _moment(self, seconds: float):
         st = self.step_at(seconds)
@@ -1425,18 +1424,27 @@ def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
     """Draw the block through a camera: ``center`` shown at the middle of the canvas, magnified ``zoom`` times,
     turned ``rotation`` degrees clockwise (for scenes written as a function of t)."""
     from . import check
-    from .morph import _Capture, emit
-    from . import draw as _draw
     W, H = check._canvas
+    with _camera(camera_matrix(center, zoom, rotation, W, H)):
+        yield
+
+
+@contextmanager
+def _camera(M):
+    """What the block draws, drawn moved by the 2×3 affine ``M``; the layout check (:mod:`splinx.check`) records
+    it where it shows."""
+    from . import check as _check
+    from . import draw as _draw
+    from .morph import Drawing, _Capture, emit
     rec = _Capture()
-    saved = _draw._S
+    saved, start = _draw._S, len(_check._items)
     _draw._S = rec
     try:
         yield
     finally:
         _draw._S = saved
-    from .morph import Drawing
-    emit(Drawing(rec.items).transformed(camera_matrix(center, zoom, rotation, W, H)).items)
+    _check.transform(start, M)
+    emit(Drawing(rec.items).transformed(M).items)
 
 
 # ---------------------------------------------------------------- numbers that count
@@ -1455,6 +1463,7 @@ def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: 
     """A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
     typeset once each and set side by side, and ``prefix`` / ``suffix`` (LaTeX, e.g. ``r"$x = $"``) once per
     label. ``digits`` after the point; ``sign``: a + for positive numbers. Returns the width."""
+    from . import check as _check
     from . import draw as _draw
     from .tex import xform
     text = f"{value:+.{digits}f}" if sign else f"{value:.{digits}f}"
@@ -1480,6 +1489,11 @@ def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: 
         ds += [xform(d, sc, 0, 0, sc, cx, top) for d, _ in g["paths"]]
         cx += adv
     if ds:
+        # the number is a label to the layout check too (the prefix and suffix record themselves)
+        tops = [y - g["baseline"] * sc for g, _ in parts]
+        bottoms = [t + g["height"] * sc for t, (g, _) in zip(tops, parts)]
+        _check.add(_check.Item("text", (x0 + pre + gap, min(tops), cx, max(bottoms)), _draw._origin(), label=text,
+                               size=size))
         _draw.session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": color, "stroke": None})
     if suffix:
         _draw.tex(suffix, cx, y, size, color)
