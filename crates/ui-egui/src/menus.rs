@@ -277,6 +277,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{id?, goto?: bool} where the script drew an object (default: the selection) → {id, line, lines, file, run, current} or null; `lines` are the script's lines in its call chain, innermost first; `current`: drawn by the Script panel's last run, whose lines the editor shows; with goto (default true) the editor bands and scrolls to them",
     ),
     (
+        "script.objectsOf",
+        "Objects of Script Line",
+        "",
+        "{line?, select?: bool} the objects in the active document that the Script panel's last run drew at line (default: the editor's cursor line), or that code called from it drew → {line, ids, count}; select: true selects them",
+    ),
+    (
         "script.showChanges",
         "Show Changes",
         "",

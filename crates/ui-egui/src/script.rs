@@ -465,6 +465,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         }
         "script.status" => Ok(status_json(app)),
         "script.sourceOf" => crate::script_source::command(app, p),
+        "script.objectsOf" => crate::script_source::objects_command(app, p),
         "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
         "script.params" | "script.param.set" | "script.param.reset" => return crate::script_params::command(app, id, p),
         "script.timeline.begin"
@@ -807,6 +808,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     app.ui.script.text = text;
     app.script.focused = r.focused;
     app.script.cursor = r.cursor;
+    app.script.source.hovered = r.hovered_line;
+    app.script.source.cursor = r.focused.then_some(r.cursor.0);
+    crate::script_source::after_panel(app);
     if r.changed {
         app.ui.script.dirty = true;
         app.script.edited_at = Some(crate::now_ms());

@@ -10,10 +10,15 @@
 //! - Show Source Line (`script.sourceOf`, the canvas's context menu, ⌘⌥L) does so for the
 //!   selection and shows the panel.
 //! - Holding ⌥ over an object with the Selection tools shows `line N` next to the pointer.
+//! - The other way: the line the editor's cursor is on (while it has the keyboard) or the pointer
+//!   is over outlines on the canvas every object it drew, or that code it called drew
+//!   (`script.objectsOf {line?, select?}` lists or selects them).
 
 use egui::{Color32, CornerRadius, vec2};
 use serde_json::{Value, json};
 use splinx_doc::{NodeId, Source, provenance};
+
+use splinx_geom::{BezPath, Rect, Shape as _};
 
 use crate::SplinxApp;
 use crate::theme::{self, Tokens};
@@ -27,6 +32,66 @@ pub struct SourceLinks {
     pub linked: Vec<usize>,
     /// Scroll the editor to this line next frame (without moving its cursor).
     pub reveal: Option<usize>,
+    /// The editor line under the pointer, and the cursor's line while the editor has the keyboard
+    /// (the panel sets them every frame).
+    pub hovered: Option<usize>,
+    pub cursor: Option<usize>,
+    /// What the canvas outlines for that line.
+    pub glow: Option<Glow>,
+}
+
+/// The objects of one line, outlined on the canvas.
+pub struct Glow {
+    /// Document uid and revision, the line and the run it was worked out for.
+    key: (u64, u64, usize, u64),
+    pub line: usize,
+    pub ids: Vec<NodeId>,
+    /// Outlines and their bounds (at most [`MAX_GLOW`]).
+    pub marks: Vec<(BezPath, Rect)>,
+}
+
+/// Objects outlined at most for a line.
+pub const MAX_GLOW: usize = 5000;
+
+/// The line whose objects the canvas outlines: the one under the pointer, else the cursor's.
+pub fn glow_line(app: &SplinxApp) -> Option<usize> {
+    let l = &app.script.source;
+    l.hovered.or(l.cursor)
+}
+
+/// Keep the outlined objects in step with the line and the document (worked out again only when
+/// either changes).
+fn update_glow(app: &mut SplinxApp) {
+    let line = if app.script.runs > 0 && crate::script::panel_shown(app) { glow_line(app) } else { None };
+    let Some((line, st)) = line.zip(app.session.active()) else {
+        app.script.source.glow = None;
+        return;
+    };
+    let key = (st.uid, st.revision, line, app.script.runs);
+    if app.script.source.glow.as_ref().is_some_and(|g| g.key == key) {
+        return;
+    }
+    let ids = objects_of(app, line);
+    let marks = ids
+        .iter()
+        .take(MAX_GLOW)
+        .filter_map(|id| st.doc.node(*id))
+        .map(|n| {
+            let o = crate::canvas::node_outline(n);
+            let b = o.bounding_box();
+            (o, b)
+        })
+        .collect();
+    app.script.source.glow = Some(Glow { key, line, ids, marks });
+}
+
+/// The objects in the active document the last run drew at `line` (or code called from it).
+pub fn objects_of(app: &SplinxApp, line: usize) -> Vec<NodeId> {
+    let (Some(st), Ok(line)) = (app.session.active(), u32::try_from(line)) else { return vec![] };
+    if app.script.runs == 0 {
+        return vec![];
+    }
+    provenance::objects_of(&st.doc.layers, line, Some(app.script.runs), None)
 }
 
 /// `src` belongs to the last run of the panel's script (its line numbers are the editor's).
@@ -65,6 +130,47 @@ pub fn poll(app: &mut SplinxApp) {
     match selection_source(app) {
         Some(src) if crate::script::panel_shown(app) => link(app, &src),
         _ => app.script.source.linked.clear(),
+    }
+}
+
+/// Per frame, after the panel: the canvas outlines the objects of the line under the pointer or
+/// the cursor.
+pub fn after_panel(app: &mut SplinxApp) {
+    update_glow(app);
+}
+
+/// `script.objectsOf {line?, select?}`: the objects the last run drew at `line` (default: the
+/// cursor's line) in the active document → `{line, ids, count}`; `select` selects them.
+pub fn objects_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let line = match p.get("line") {
+        None | Some(Value::Null) => app.script.cursor.0,
+        Some(v) => v.as_u64().filter(|l| *l >= 1).and_then(|l| usize::try_from(l).ok()).ok_or("line must be a line number (1 or more)")?,
+    };
+    let ids = objects_of(app, line);
+    if p.get("select").and_then(Value::as_bool).unwrap_or(false) {
+        app.run("select.set", json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))?;
+    }
+    Ok(json!({"line": line, "count": ids.len(), "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+}
+
+/// Outline the objects of the line under the pointer or the cursor.
+pub fn paint_glow(app: &SplinxApp, ui: &egui::Ui, p: &egui::Painter, xf: &crate::canvas::Xf) {
+    let Some(g) = app.script.source.glow.as_ref() else { return };
+    let Some(st) = app.session.active() else { return };
+    if g.key.0 != st.uid || g.marks.is_empty() {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let clip = p.clip_rect();
+    for (outline, bounds) in &g.marks {
+        if !xf.rect_to_screen(*bounds).expand(8.0).intersects(clip) {
+            continue;
+        }
+        for line in crate::canvas::to_screen_path(outline, xf) {
+            // A soft halo, then a line that reads on any fill.
+            p.add(egui::Shape::line(line.clone(), egui::Stroke::new(7.0, t.accent.gamma_multiply(0.35))));
+            p.add(egui::Shape::line(line, egui::Stroke::new(2.0, t.accent_strong)));
+        }
     }
 }
 
@@ -231,6 +337,72 @@ pub(crate) mod tests {
         assert!(has(&app));
         app.run("shape.ellipse", json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
         assert!(!has(&app), "drawn by hand: no source");
+    }
+
+    #[test]
+    fn a_line_outlines_the_objects_it_drew() {
+        let (mut app, sender) = app();
+        app.run("script.run", json!({})).unwrap();
+        let a = draw(&mut app, 10.0, 9, json!([9, 30]));
+        let b = draw(&mut app, 60.0, 9, json!([9, 31]));
+        let c = draw(&mut app, 110.0, 12, json!([12]));
+        end_run(&mut app, &sender);
+        app.script.source.cursor = Some(9);
+        after_panel(&mut app);
+        let g = app.script.source.glow.as_ref().unwrap();
+        assert_eq!((g.line, g.ids.clone(), g.marks.len()), (9, vec![NodeId(a), NodeId(b)], 2));
+        // The pointer's line wins over the cursor's; a caller's line outlines what it called.
+        app.script.source.hovered = Some(31);
+        after_panel(&mut app);
+        assert_eq!(app.script.source.glow.as_ref().unwrap().ids, vec![NodeId(b)]);
+        app.script.source.hovered = None;
+        app.script.source.cursor = Some(3);
+        after_panel(&mut app);
+        assert!(app.script.source.glow.as_ref().unwrap().ids.is_empty());
+        app.script.source.cursor = None;
+        after_panel(&mut app);
+        assert!(app.script.source.glow.is_none(), "editor without the keyboard: nothing outlined");
+        // The command lists and selects them.
+        let r = app.run("script.objectsOf", json!({"line": 12, "select": true})).unwrap();
+        assert_eq!((r["count"].clone(), r["ids"].clone()), (json!(1), json!([c])), "{r}");
+        assert_eq!(app.session.active().unwrap().selection.objects, vec![NodeId(c)]);
+        assert!(app.run("script.objectsOf", json!({"line": 0})).is_err());
+        // A new run: until it draws, the old objects belong to no line.
+        app.run("script.run", json!({})).unwrap();
+        assert_eq!(app.run("script.objectsOf", json!({"line": 9})).unwrap()["count"], 0);
+    }
+
+    #[test]
+    fn the_canvas_outlines_the_cursor_lines_objects() {
+        let (mut app, sender) = app();
+        app.run("script.run", json!({})).unwrap();
+        draw(&mut app, 10.0, 4, json!([4]));
+        end_run(&mut app, &sender);
+        app.script.source.cursor = Some(4);
+        after_panel(&mut app);
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        crate::theme::apply(&ctx, false);
+        let count = |app: &mut SplinxApp| {
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
+            out.textures_delta.clear();
+            let accent = Tokens::get(&ctx).accent_strong;
+            fn walk(s: &egui::Shape, accent: Color32, n: &mut usize) {
+                match s {
+                    egui::Shape::Path(p) if matches!(p.stroke.color, egui::epaint::ColorMode::Solid(c) if c == accent) => *n += 1,
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, accent, n)),
+                    _ => {}
+                }
+            }
+            let mut n = 0;
+            out.shapes.iter().for_each(|c| walk(&c.shape, accent, &mut n));
+            n
+        };
+        assert!(count(&mut app) >= 1, "the rectangle of line 4 outlined");
+        app.script.source.cursor = None;
+        after_panel(&mut app);
+        assert_eq!(count(&mut app), 0);
     }
 
     #[test]
