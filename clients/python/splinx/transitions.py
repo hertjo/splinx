@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove",
@@ -1546,6 +1546,113 @@ class Chain(Together):
             v = (u - lo) / (hi - lo) if hi > lo else 1.0
             cam = a.camera_path(self._local(a, min(1.0, max(0.0, v))), cam, middle)
         return cam
+
+
+class Cycle(Together):
+    """Each drawing moves to where the next one is (the last to where the first is), their centres travelling
+    on arcs turning ``arc`` degrees, so they pass each other; they stay in their new places. ``sx.Swap(a, b)`` is
+    the case of two."""
+
+    def __init__(self, *objs, arc: float = 90.0, ease=None, label: str | None = None):
+        if len(objs) < 2:
+            raise ValueError(f"{type(self).__name__} needs at least two drawings")
+        super().__init__(*[MoveTo(o, by=(0, 0), arc=arc) for o in objs], ease=ease, label=label)
+
+    @property
+    def label(self) -> str:
+        return self._label or type(self).__name__
+
+    def bind(self, screen):
+        for m in self.anims:
+            m._take(screen)
+        centres = [m.drawing().center() for m in self.anims]
+        for i, m in enumerate(self.anims):
+            m.by, m.to = None, centres[(i + 1) % len(centres)]
+        return super().bind(screen)
+
+
+class Swap(Cycle):
+    """``a`` and ``b`` trade places, passing each other on arcs (``arc`` degrees)."""
+
+    def __init__(self, a, b, arc: float = 90.0, ease=None, label: str | None = None):
+        super().__init__(a, b, arc=arc, ease=ease, label=label)
+
+
+class ChangeSpeed(Animation):
+    """``anim`` played at changing speed within its play: ``speeds`` maps points of the play (0..1) to relative
+    speeds, joined linearly (``{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}`` slows down through the middle). The animation
+    still runs from its start to its end over the play."""
+
+    def __init__(self, anim, speeds: dict, ease=None):
+        if not isinstance(anim, Animation):
+            raise TypeError("ChangeSpeed takes an animation")
+        pts = sorted((float(k), float(v)) for k, v in speeds.items())
+        if not pts or any(v < 0 for _, v in pts) or any(not 0 <= k <= 1 for k, _ in pts):
+            raise ValueError("speeds: {point in 0..1: speed ≥ 0}")
+        if pts[0][0] > 0:
+            pts.insert(0, (0.0, pts[0][1]))
+        if pts[-1][0] < 1:
+            pts.append((1.0, pts[-1][1]))
+        u = np.linspace(0, 1, 513)
+        v = np.interp(u, [k for k, _ in pts], [s for _, s in pts])
+        cum = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(u))]
+        if cum[-1] <= 0:
+            raise ValueError("speeds: not all 0")
+        self._u, self._p = u, cum / cum[-1]
+        self.anim, self.anims, self.ease = anim, [anim], ease
+
+    @property
+    def label(self) -> str:
+        return self.anim.label
+
+    def _map(self, u):
+        return float(np.interp(min(1.0, max(0.0, u)), self._u, self._p))
+
+    def bind(self, screen):
+        return self.anim.bind(screen)
+
+    def prepare(self, seq=None):
+        prep = getattr(self.anim, "prepare", None)
+        if prep is not None:
+            prep(seq)
+
+    def draw(self, u):
+        self.anim.draw(self._map(u))
+
+    def update(self, u):
+        self.anim.update(self._map(u))
+
+    def camera_path(self, u, cam, middle):
+        return self.anim.camera_path(self._map(u), cam, middle)
+
+    def camera_end(self, cam):
+        return self.anim.camera_end(cam)
+
+
+class Type(FadeIn):
+    """``obj`` is typed: its shapes (a label's glyphs) appear one at a time in drawing order, a caret after the
+    last one (``cursor=False``: none) that goes away at the end. It stays."""
+
+    def __init__(self, obj, cursor: bool = True, color: str | None = None, ease=None):
+        super().__init__(obj)
+        self.cursor, self.color = cursor, color
+        self.ease = "linear" if ease is None else ease
+
+    def draw(self, u):
+        from .morph import Item, emit, parse_path
+        from .anim import _rect_d
+        items = self.drawing().items
+        k = len(items) if u >= 1 else int(min(1.0, max(0.0, u)) * len(items) + 1e-9)
+        shown = items[:k]
+        out = list(shown)
+        if self.cursor and u < 1 and items:
+            _, y0, _, y1 = self.drawing().bbox()
+            x = shown[-1].bbox()[2] + 1.0 if shown else items[0].bbox()[0]
+            h = y1 - y0
+            col = self.color or items[0].look.get("fill") or items[0].look.get("stroke") or "#1F1F1F"
+            (segs, _), = parse_path(_rect_d(x, y0 - 0.1 * h, max(0.8, 0.06 * h), 1.2 * h, 0))
+            out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 100}))
+        emit(out)
 
 
 # ---------------------------------------------------------------- sequences

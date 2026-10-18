@@ -43,7 +43,7 @@ __all__ = [
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
-    "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
@@ -934,7 +934,8 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy,
                           TracedPath, Circumscribe, CrossFade, squish, Create, Uncreate, Unwrite,
                           Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale,
-                          PassingFlash, Wiggle, Flash, Broadcast, FocusOn)
+                          PassingFlash, Wiggle, Flash, Broadcast, FocusOn,
+                          Cycle, Swap, ChangeSpeed, Type)
 from .annotate import brace, part, surround  # noqa: E402
 from .axes import NumberLine  # noqa: E402
 from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
