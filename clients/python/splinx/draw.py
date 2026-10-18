@@ -42,7 +42,7 @@ __all__ = [
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
-    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
+    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate",
 ]
 
 OUT = "figs"
@@ -830,6 +830,6 @@ from .anim import Anim  # noqa: E402 (anim uses this module)
 from .three import Camera, Scene3D, camera_path, orbit  # noqa: E402
 from .charts import Broken, colorbar, nice_ticks  # noqa: E402
 from .splats import splats  # noqa: E402
-from .transitions import (EASINGS, Animate, FadeIn, FadeOut, Sequence, Transform, Write, add, ease,  # noqa: E402
-                          play, remove, sequence, wait)
+from .transitions import (EASINGS, Animate, FadeIn, FadeOut, Indicate, MoveAlongPath, Sequence,  # noqa: E402
+                          Transform, Write, add, ease, play, remove, sequence, wait)
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

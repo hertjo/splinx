@@ -186,15 +186,23 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 - `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
   `sx.sequence(reset=True)` starts the default one afresh.
 
-### Appearing, disappearing, writing
+### Appearing, disappearing, writing, moving
 
 ```python
 title = lambda: sx.tex(r"$e^{i\pi} + 1 = 0$", 150, 90, 28, anchor="center")
 curve = lambda: sx.poly(P, stroke="#0500b5", width=1.6, fill=None)
 sx.play(sx.Write(title), duration=2)                    # traced, then filled
 sx.play(sx.FadeIn(curve, shift=(0, 12)))                 # rises 12 pt into place while it fades in
+sx.play(sx.Indicate(title))                              # a brief highlight
+sx.play(sx.MoveAlongPath(dot, P), duration=2)            # follows the curve
 sx.play(sx.FadeOut(title, scale=0.8), duration=0.6)      # shrinks a little as it goes; off the screen after
 ```
+
+`sx.MoveAlongPath(fn, path, rotate=False)` moves a drawing so its centre follows `path` (points, a function
+`u ↦ (x, y)`, or a drawing function whose first outline is the track) at even speed, and leaves it at the end;
+`rotate=True` turns it as the direction of travel turns (from the direction at the start). `sx.Indicate(fn, scale=1.2, color=…)` is a brief
+highlight: the drawing swells and takes on the colour, then goes back. Later animations of a moved drawing
+start where it is.
 
 `sx.Write` draws shape after shape (`lag`: how far each starts after the previous, a fraction of its own time;
 default about a fifth). Each outline is traced along its length, a stroked shape in its stroke, a filled one in its
