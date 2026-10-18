@@ -355,6 +355,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     // What the last script run changed.
     crate::script_changes::paint(app, ui, &painter, &xf);
+    crate::script_source::paint_hover(app, ui, &painter, &xf);
     ime_output(app, ui.ctx(), &xf);
     crate::place::paint_drop_highlight(app, ui.ctx(), &painter, rect);
 
@@ -908,7 +909,7 @@ fn walk_drawn<'a>(n: &'a Node, f: &mut impl FnMut(&'a Node)) {
 }
 
 /// The topmost editable object under document point `p` at `zoom` (3 px tolerance).
-fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc::hit::Hit> {
+pub(crate) fn hit_at(app: &SplinxApp, p: Point, zoom: f64) -> Option<splinx_doc::hit::Hit> {
     let opt = splinx_doc::hit::HitOptions { tol: 3.0 / zoom, outline: app.ui.view.outline, path_only: false };
     splinx_doc::hit::hit_test(&app.session.active()?.doc, p, opt)
 }
