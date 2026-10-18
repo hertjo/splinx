@@ -24,6 +24,7 @@ pub mod pattern;
 pub mod perspective;
 mod pixels;
 pub mod profiles;
+pub mod provenance;
 pub mod puppet;
 pub mod range;
 pub mod rastersettings;
@@ -67,7 +68,7 @@ pub use metadata::{CopyrightStatus, DocMetadata};
 pub use node::Knockout;
 pub use node::Scaling;
 pub use node::{ImageMap, ObjectAttributes};
-pub use node::{ImageObject, LAYER_COLORS, LayerColor, LiveShape, Node, NodeId, NodeKind, OpacityMask};
+pub use node::{ImageObject, LAYER_COLORS, LayerColor, LiveShape, Node, NodeId, NodeKind, OpacityMask, Source, SourceTag};
 pub use orient::OrientedBox;
 pub use pattern::{Overlap, PatternDef, PatternEdit, RepeatKind, RepeatSpec, TileType};
 pub use perspective::PerspectiveAttachment;
@@ -755,6 +756,36 @@ impl Document {
         let mut cur: &mut Arc<Node> = &mut self.layers[path[0]];
         for &i in &path[1..] {
             cur = &mut Arc::make_mut(cur).children_mut()?[i];
+        }
+        Some(Arc::make_mut(cur))
+    }
+
+    /// [`Document::node_mut`] for an object just made: searched from the top of the stacking
+    /// order down, where new objects go, so it is found after a few steps.
+    pub fn node_mut_recent(&mut self, id: NodeId) -> Option<&mut Node> {
+        fn find(nodes: &[Arc<Node>], id: NodeId, path: &mut Vec<usize>) -> bool {
+            for (i, n) in nodes.iter().enumerate().rev() {
+                path.push(i);
+                if n.id == id {
+                    return true;
+                }
+                if let Some(ch) = n.children()
+                    && find(ch, id, path)
+                {
+                    return true;
+                }
+                path.pop();
+            }
+            false
+        }
+        let mut path = vec![];
+        if !find(&self.layers, id, &mut path) {
+            return None;
+        }
+        let (first, rest) = path.split_first()?;
+        let mut cur: &mut Arc<Node> = self.layers.get_mut(*first)?;
+        for &i in rest {
+            cur = Arc::make_mut(cur).children_mut()?.get_mut(i)?;
         }
         Some(Arc::make_mut(cur))
     }

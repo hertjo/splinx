@@ -26,7 +26,7 @@ import numpy as np
 
 from . import check as _check
 from . import draw as _draw
-from .client import Pending
+from .client import Pending, source, source_of
 
 __all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color", "key", "partial"]
 
@@ -253,10 +253,12 @@ def _align_closed(a, b):
 class Item:
     """One drawn shape: subpaths ``[(segments, closed)]`` and its look (fill, stroke, width, dash, cap, opacity)."""
 
-    __slots__ = ("subs", "look", "key", "meta")
+    __slots__ = ("subs", "look", "key", "meta", "src")
 
-    def __init__(self, subs, look, key=None, meta=None):
+    def __init__(self, subs, look, key=None, meta=None, src=None):
         self.subs, self.look, self.key, self.meta = subs, dict(look), key, dict(meta or {})
+        # The script line that drew it (splinx.client.source): drawn again, the object records it.
+        self.src = src
 
     def points(self) -> np.ndarray:
         return np.concatenate([s.reshape(-1, 2) for s, _ in self.subs]) if self.subs else np.zeros((0, 2))
@@ -281,7 +283,7 @@ class Item:
             look["width"] = look["width"] * k
         if look.get("dash"):
             look["dash"] = [v * k for v in look["dash"]]
-        return Item(subs, look, self.key, self.meta)
+        return Item(subs, look, self.key, self.meta, self.src)
 
     def d(self) -> str:
         return path_d(self.subs)
@@ -374,7 +376,7 @@ class _Capture:
                     "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "opacity": ap.get("opacity", 100)}
             subs = parse_path(d)
             if subs:
-                self.items.append(Item(subs, look, "/".join(_KEYS) or None, p.get("_meta")))
+                self.items.append(Item(subs, look, "/".join(_KEYS) or None, p.get("_meta"), source()))
         h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
         h.done = True
         h._result = {"id": len(self.items)}
@@ -425,26 +427,27 @@ def _appearance(look: dict) -> dict:
 
 
 def emit(items):
-    """Draw items, consecutive ones with the same look as one compound path."""
+    """Draw items, consecutive ones with the same look (and source line) as one compound path."""
     s = _draw.session()
-    run, run_look = [], None
+    run, run_look, run_src = [], None, None
 
     def flush():
         if run:
             ap = _appearance(run_look)
             closed = all(c for it in run for _, c in it.subs)
-            s.queue("path.create", d=path_d([sc for it in run for sc in it.subs]), closed=closed, appearance=ap)
+            with source_of(run_src):
+                s.queue("path.create", d=path_d([sc for it in run for sc in it.subs]), closed=closed, appearance=ap)
 
     for it in items:
         if not it.subs or (it.look.get("opacity", 100) or 0) <= 0:
             continue
         if not (it.look.get("fill") or it.look.get("stroke")):
             continue
-        if run and it.look == run_look:
+        if run and it.look == run_look and it.src is run_src:
             run.append(it)
         else:
             flush()
-            run, run_look = [it], it.look
+            run, run_look, run_src = [it], it.look, it.src
     flush()
 
 
@@ -660,14 +663,14 @@ class _Pair:
             return [self.b]
         c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
         subs = [((1 - s) * a + s * b + c, closed) for a, b, closed in self.subs]
-        key = self.b.key if s >= 0.5 else self.a.key
-        return [Item(subs, look, key) for look, _ in _mix_looks(self.a.look, self.b.look, s)]
+        end = self.b if s >= 0.5 else self.a
+        return [Item(subs, look, end.key, None, end.src) for look, _ in _mix_looks(self.a.look, self.b.look, s)]
 
 
 def _faded(it: Item, k: float) -> Item:
     look = dict(it.look)
     look["opacity"] = (look.get("opacity", 100) or 0) * max(0.0, min(1.0, k))
-    return Item(it.subs, look, it.key, it.meta)
+    return Item(it.subs, look, it.key, it.meta, it.src)
 
 
 UNMATCHED = ("fade", "scale", "morph")

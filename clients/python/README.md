@@ -50,6 +50,11 @@ typeset and its preamble): they keep their LaTeX source, so double-clicking one 
 Equation Settings changes the font or macros of all of them at once. Outside live mode (headless runs, PDFs, frames)
 labels are plain glyph outlines as before.
 
+Every object a script draws in the app remembers the line of the script that drew it, and the script's lines
+that called the code that drew it (`source` on its create request, see `docs/control-protocol.md`). A drawing
+captured for a transition keeps the line that drew it first. Finding the line costs about 2 µs a shape (the
+stack is walked with each file classified once). `SPLINX_SOURCE=1` sends sources from a headless engine too.
+
 Errors and `sx.check()` reports name your script's lines (`failed at fig.py:12`, `(fig.py:42)`); the panel turns
 them into links to those lines.
 

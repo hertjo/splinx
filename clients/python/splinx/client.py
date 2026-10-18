@@ -23,11 +23,11 @@ import os
 import shutil
 import socket
 import subprocess
-import traceback
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-__all__ = ["SplinxError", "Pending", "Session", "find_cli"]
+__all__ = ["SplinxError", "Pending", "Session", "find_cli", "source_of"]
 
 
 class SplinxError(RuntimeError):
@@ -53,13 +53,104 @@ def find_cli() -> str:
     )
 
 
+# ---------------------------------------------------------------- where a call comes from
+# Every queued call knows the line of the user's script that made it: errors name it, and objects created in the
+# desktop app carry it as their source (click a shape, see its line). Walking the stack is cheap when each code
+# file is classified once: this package, the main script, or something else.
+_HERE = str(Path(__file__).resolve().parent)
+_PACKAGE, _MAIN, _OTHER = 0, 1, 2
+_KIND: dict[str, int] = {}
+_MAIN_FILE: list = [None, None]  # [__main__.__file__ as given, its resolved path]
+_SOURCES: dict = {}  # (file, lines) → the source dict sent (one object per call site and chain)
+_OVERRIDE: list = []  # sources set by source_of() (innermost last)
+MAX_CHAIN = 8  # script lines kept per source (the innermost first)
+
+
+def _main_file() -> str | None:
+    f = getattr(sys.modules.get("__main__"), "__file__", None)
+    if f != _MAIN_FILE[0]:
+        _MAIN_FILE[0] = f
+        _MAIN_FILE[1] = os.path.realpath(f) if f else None
+        _KIND.clear()
+    return _MAIN_FILE[1]
+
+
+def _kind(filename: str, main: str | None) -> int:
+    k = _KIND.get(filename)
+    if k is None:
+        real = os.path.realpath(filename) if not filename.startswith("<") else filename
+        k = _PACKAGE if real.startswith(_HERE) else _MAIN if real == main else _OTHER
+        _KIND[filename] = k
+    return k
+
+
+def _site(depth: int = 1):
+    """``(file, line, source)`` of the innermost frame outside this package (the user's call) and the source an
+    object created by it records: ``{"line": n}`` with the main script's lines in the call chain (``lines``,
+    innermost first, when there are several), or ``{"file", "line"}`` when no frame is in the main script."""
+    if _OVERRIDE:
+        src = _OVERRIDE[-1]
+        return src.get("file") or _main_file() or "?", src["line"], src
+    main = _main_file()
+    f = sys._getframe(depth)
+    first, lines = None, []
+    while f is not None:
+        co = f.f_code
+        k = _kind(co.co_filename, main)
+        if k != _PACKAGE:
+            if first is None:
+                first = (co.co_filename, f.f_lineno)
+            if k == _MAIN:
+                lines.append(f.f_lineno)
+                if len(lines) >= MAX_CHAIN:
+                    break
+        f = f.f_back
+    if first is None:
+        return "?", 0, None
+    key = (None, tuple(lines)) if lines else (first[0], (first[1],))
+    src = _SOURCES.get(key)
+    if src is None:
+        src = {"line": key[1][0]}
+        if len(key[1]) > 1:
+            src["lines"] = list(key[1])
+        if key[0] is not None:
+            src["file"] = key[0]
+        if len(_SOURCES) > 100_000:
+            _SOURCES.clear()
+        _SOURCES[key] = src
+    return first[0], first[1], src
+
+
 def _origin() -> str:
     """`file:line` of the first stack frame outside this package (the user's call)."""
-    here = str(Path(__file__).resolve().parent)
-    for fr in reversed(traceback.extract_stack()[:-1]):
-        if not str(Path(fr.filename).resolve()).startswith(here):
-            return f"{fr.filename}:{fr.lineno}"
-    return "?"
+    file, line, _ = _site()
+    return f"{file}:{line}" if line else "?"
+
+
+def source() -> dict | None:
+    """The source an object created here would record (see :func:`_site`)."""
+    return _site()[2]
+
+
+@contextmanager
+def source_of(src: dict | None):
+    """Objects created inside the block record ``src`` (a :func:`source` result) instead of the line that
+    creates them: a drawing captured earlier and drawn later keeps the line that drew it first."""
+    if src is None:
+        yield
+        return
+    _OVERRIDE.append(src)
+    try:
+        yield
+    finally:
+        _OVERRIDE.pop()
+
+
+# Commands that create an object (their result has its id): they carry the source.
+CREATES = frozenset({
+    "path.create", "shape.rectangle", "shape.ellipse", "shape.polygon", "shape.star", "shape.line", "shape.spiral",
+    "shape.arc", "shape.rectangularGrid", "shape.polarGrid", "text.create", "equation.create", "file.place",
+})
 
 
 def _short(v, n=240) -> str:
@@ -130,6 +221,9 @@ class Session:
         # (the parameter report of splinx.params).
         self.hooks: list = []
         self.requests = 0  # round trips, for curiosity and tests
+        # Send each created object's source line (see _site): on by default when drawing in the desktop app.
+        env = os.environ.get("SPLINX_SOURCE", "").strip()
+        self.sources = env == "1" if env else self.kind != "headless"
 
     # ---------------------------------------------------------------- wire
     def _send(self, method: str, params: dict) -> dict:
@@ -179,12 +273,21 @@ class Session:
 
     def ex(self, command: str, **params):
         """Run one engine command now and return its result."""
-        return self.call("engine.execute", {"command": command, "params": params})
+        req = {"command": command, "params": params}
+        if self.sources and command in CREATES:
+            src = _site()[2]
+            if src is not None:
+                req["source"] = src
+        return self.call("engine.execute", req)
 
     # ---------------------------------------------------------------- batching
     def queue(self, command: str, **params) -> Pending:
         """Queue one engine command; it is sent with the next batch. Returns a :class:`Pending`."""
-        p = Pending(self, "engine.execute", self._targeted({"command": command, "params": params}), _origin())
+        file, line, src = _site()
+        req = {"command": command, "params": params}
+        if self.sources and src is not None and command in CREATES:
+            req["source"] = src
+        p = Pending(self, "engine.execute", self._targeted(req), f"{file}:{line}" if line else "?")
         self._queue.append(p)
         self._qbytes += len(json.dumps(params, default=str)) + 64
         if self._qbytes > self.max_batch_bytes:

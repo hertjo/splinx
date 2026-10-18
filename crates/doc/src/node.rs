@@ -398,6 +398,45 @@ pub struct Node {
     /// Object › Perspective: the perspective grid plane the object is attached to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub perspective: Option<Box<crate::PerspectiveAttachment>>,
+    /// The script line that created the object (runtime only: never saved or exported).
+    #[serde(skip)]
+    pub source: SourceTag,
+}
+
+/// Where a script created an object ([`Node::source`]): the line of the script (and the lines of the
+/// script that called the code that drew it, innermost first) in a run of the Script panel.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Source {
+    /// The run that drew it (the app counts the runs of its Script panel; 0 elsewhere).
+    pub run: u64,
+    /// The file when it isn't the script that ran (a module the script imports).
+    pub file: Option<String>,
+    /// 1-based lines, innermost first: the line that drew it, then the lines that called it.
+    pub lines: Vec<u32>,
+}
+
+impl Source {
+    /// The innermost line: where the object was drawn.
+    pub fn line(&self) -> u32 {
+        self.lines.first().copied().unwrap_or(0)
+    }
+}
+
+/// [`Node::source`]: runtime metadata that two otherwise equal objects may differ in, so it never
+/// makes them unequal (an undo state, a replayed journal and a script's redraw compare equal).
+#[derive(Clone, Debug, Default)]
+pub struct SourceTag(pub Option<Arc<Source>>);
+
+impl PartialEq for SourceTag {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl SourceTag {
+    pub fn get(&self) -> Option<&Source> {
+        self.0.as_deref()
+    }
 }
 
 /// Opacity mask: the luminance of the mask art sets the object's opacity (white = opaque).
@@ -449,6 +488,7 @@ impl Node {
             slice: None,
             bbox_angle: 0.0,
             perspective: None,
+            source: SourceTag::default(),
         }
     }
     pub fn path(id: NodeId, path: PathData, appearance: Appearance) -> Self {

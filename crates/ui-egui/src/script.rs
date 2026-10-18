@@ -276,11 +276,20 @@ pub struct Runtime {
     pub params: crate::script_params::Params,
     /// The animation the last run recorded, for the timeline ([`crate::script_timeline`]).
     pub timeline: crate::script_timeline::Timeline,
+    /// Runs started so far: the objects a run draws keep its number with their source line
+    /// (`splinx_doc::Node::source`), so the panel only links the last run's objects to its lines.
+    pub runs: u64,
 }
 
 impl Runtime {
     pub fn running(&self) -> bool {
         self.run.is_some()
+    }
+
+    /// The run objects created now are drawn by: the running script's, 0 for requests from
+    /// elsewhere (a script started outside the panel).
+    pub fn source_run(&self) -> u64 {
+        if self.running() { self.runs } else { 0 }
     }
 
     fn push(&mut self, text: &str, stderr: bool) {
@@ -584,6 +593,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
     let Some(start) = app.services.run_script.as_mut() else { return Err("no script runner".into()) };
     match start(&job) {
         Ok(run) => {
+            app.script.runs += 1;
             app.script.output.clear();
             app.script.missing = None;
             app.script.ran_with = app.script.python.clone();

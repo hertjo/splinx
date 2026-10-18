@@ -154,7 +154,19 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
             let Some(id) = s("command").or(s("id")) else { return err("missing `command`") };
             let params = p.get("params").cloned().unwrap_or(json!({}));
             let params = if params.is_null() { json!({}) } else { params };
-            wrap(app.run(id, params))
+            // Where a script drew it (checked before it runs; kept on the objects it makes).
+            let source = match p.get("source").filter(|v| !v.is_null()) {
+                Some(v) => match splinx_engine::cmd::source::parse_source(v, app.script.source_run()) {
+                    Ok(src) => Some(src),
+                    Err(e) => return err(e),
+                },
+                None => None,
+            };
+            let r = app.run(id, params);
+            if let (Ok(created), Some(src)) = (&r, source) {
+                app.session.tag_created(created, src);
+            }
+            wrap(r)
         }
         "engine.commands" => ok(all_commands(app)),
         "document.inspect" => wrap(app.run("document.inspect", json!({}))),
@@ -550,5 +562,28 @@ mod tests {
             assert!(r["error"].as_str().unwrap().contains("can't target a document"), "{m}: {r}");
         }
         assert_eq!((count(&app, 0), count(&app, 1)), (3, 2));
+    }
+
+    #[test]
+    fn create_requests_carry_their_script_line() {
+        let mut app = app();
+        let call = |line: u64| json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}, "source": {"line": line, "lines": [line, 40]}}});
+        let r = send(&mut app, "batch", json!({"calls": [call(7), call(8)]}));
+        let id = r["result"]["results"][0]["result"]["id"].clone();
+        let of = send(&mut app, "engine.execute", json!({"command": "document.sourceOf", "params": {"id": id}}));
+        assert_eq!((of["result"]["line"].clone(), of["result"]["lines"].clone()), (json!(7), json!([7, 40])), "{of}");
+        // Not from the Script panel's run: run 0.
+        assert_eq!(of["result"]["run"], 0);
+        let r = send(&mut app, "engine.execute", json!({"command": "document.objectsOf", "params": {"line": 40}}));
+        assert_eq!(r["result"]["count"], 2, "{r}");
+        // A bad source is an error and creates nothing.
+        let r = send(
+            &mut app,
+            "engine.execute",
+            json!({"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}, "source": {"line": 0}}),
+        );
+        assert_eq!(r["ok"], false, "{r}");
+        let r = send(&mut app, "engine.execute", json!({"command": "document.objectsOf", "params": {"line": 40}}));
+        assert_eq!(r["result"]["count"], 2, "{r}");
     }
 }
