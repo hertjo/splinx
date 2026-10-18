@@ -397,6 +397,8 @@ def full_chain():
     epicycles(pts, r, alpha=SHOW())
     x, y = pts[-1]
     sx.rect(x - ZW / 2, y - ZH / 2, ZW, ZH, fill=None, stroke=FRAME, width=0.9, opacity=100 * SHOW())
+    if SHOW() > 0.01:                     # the box is what the inset magnifies
+        sx.tex(rf"$\times {ZOOM:g}$", x + ZW / 2 + 2, y - ZH / 2 - 1, 7, FRAME)
 
 
 def inset():
@@ -418,7 +420,8 @@ def inset():
     epicycles(pts, r, view=(c, ZOOM, mid), clip=box, alpha=SHOW())
 
 
-tip_label = tex_at(r"$\textrm{the tip: } S_N(t)$", PX0 + 2, PY0 - 7, 14, {"S_N(t)": LINE})
+tip_label = tex_at(rf"$\textrm{{the tip: }} S_N(t)\textrm{{, the small box }} \times {ZOOM:g}$", PX0 + 2, PY0 - 7, 14,
+                   {"S_N(t)": LINE})
 
 
 def zoom_window(span=0.2, lo=0.15, hi=0.6):
