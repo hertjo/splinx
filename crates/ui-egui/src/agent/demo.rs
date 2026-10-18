@@ -81,3 +81,59 @@ pub fn fill(app: &mut SplinxApp) {
     rt.busy = Some(crate::now_ms());
     app.ui.agent.open = true;
 }
+
+/// A sample chat that ends with an open question card (`agent.demo {questions: true}`).
+pub fn questions(app: &mut SplinxApp) {
+    use splinx_agent::{Question, QuestionOption};
+    let opt = |label: &str, description: Option<&str>| QuestionOption {
+        value: serde_json::Value::String(label.into()),
+        label: label.into(),
+        description: description.map(str::to_string),
+    };
+    let rt = &mut app.agent;
+    rt.new_chat();
+    rt.push(Entry::User { text: "Make an animation of the Pythagorean theorem".into(), chips: vec![] });
+    rt.push(Entry::Agent { text: "A few choices first, so the animation fits what you have in mind.".into() });
+    let questions = vec![
+        Question {
+            key: "question_0".into(),
+            header: Some("Style".into()),
+            text: "Which visual style should the animation have?".into(),
+            options: vec![
+                opt("Clean geometric (Recommended)", Some("Flat shapes, a calm palette, crisp labels")),
+                opt("Chalkboard", Some("Hand-drawn strokes on a dark board")),
+                opt("Blueprint", Some("White lines on blue, technical labels")),
+            ],
+            multi: false,
+            other_key: Some("question_0_custom".into()),
+            text_kind: "string".into(),
+        },
+        Question {
+            key: "question_1".into(),
+            header: Some("Length".into()),
+            text: "How long should it run?".into(),
+            options: vec![opt("About 10 s (Recommended)", None), opt("About 30 s", None)],
+            multi: false,
+            other_key: Some("question_1_custom".into()),
+            text_kind: "string".into(),
+        },
+        Question {
+            key: "question_2".into(),
+            header: Some("Extras".into()),
+            text: "What should it show besides the squares?".into(),
+            options: vec![opt("The formula a² + b² = c²", None), opt("Area labels", None), opt("A rearrangement proof", None)],
+            multi: true,
+            other_key: Some("question_2_custom".into()),
+            text_kind: "string".into(),
+        },
+    ];
+    rt.ask(super::question::Source::Saved, String::new(), questions);
+    if let Some(Entry::Question(c)) = rt.entries.last_mut() {
+        c.pick(0, 0);
+        c.pick(2, 0);
+        c.pick(2, 1);
+        c.focus = 1;
+    }
+    rt.busy = Some(crate::now_ms());
+    app.ui.agent.open = true;
+}

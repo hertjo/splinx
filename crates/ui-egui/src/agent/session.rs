@@ -331,6 +331,8 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             Some(Entry::User { text, .. }) => append(text, &chunk),
             _ => rt.push(Entry::User { text: chunk, chips: vec![] }),
         },
+        Event::ToolCall(c) if rt.question_tools.contains(&c.id) => {}
+        Event::ToolUpdate(u) if rt.question_tools.contains(&u.id) => {}
         Event::ToolCall(c) => {
             let id = c.id.clone();
             let tool = tool_from(c);
@@ -399,9 +401,20 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             let choices = options.into_iter().map(|o| Choice { id: o.id, name: o.name, kind: o.kind }).collect();
             rt.push(Entry::Permission { request, title, kind, tool: tool.id, key, detail, choices, answer: None });
         }
+        Event::Questions { request, tool, message, questions } => {
+            if let Some(id) = tool {
+                // The question card stands for the tool call that asks (Claude Code's).
+                rt.entries.retain(|e| !matches!(e, Entry::Tool(t) if t.id == id));
+                rt.heights.clear();
+                rt.md.clear();
+                rt.question_tools.insert(id);
+            }
+            rt.ask(super::question::Source::Acp(request), message, questions);
+        }
         Event::TurnEnded(reason) => {
             rt.busy = None;
             *save = true;
+            super::question::close_open(&mut rt.entries, super::question::State::Expired);
             // Requests the agent left open are void.
             for e in rt.entries.iter_mut() {
                 if let Entry::Permission { answer: answer @ None, .. } = e {
@@ -420,6 +433,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::Exited(err) => {
             rt.connection = None;
             rt.busy = None;
+            super::question::close_open(&mut rt.entries, super::question::State::Cancelled);
             if let Some(err) = err {
                 rt.push(Entry::Notice { text: format!("The agent stopped: {}", friendly(&err)), error: true });
             }
