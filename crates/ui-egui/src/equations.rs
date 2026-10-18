@@ -179,6 +179,8 @@ pub struct Equations {
     /// The Edit Equation window's preview: (what it shows, its texture), and its zoom (1 = fit).
     pub preview: Option<(u64, egui::TextureHandle)>,
     pub preview_zoom: f32,
+    /// Bumped when the Edit Equation window is to be placed afresh ([`show_window`]).
+    pub window_gen: u64,
 }
 
 fn now(ctx: &egui::Context) -> f64 {
@@ -766,6 +768,19 @@ pub fn editor_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     Ok(json!({ "editor": serde_json::to_value(&app.equations.editor).unwrap_or_default(), "live": app.ui.equation_live }))
 }
 
+/// The Edit Equation window's egui id (a new one each time it is placed afresh).
+fn window_id(app: &SplinxApp) -> egui::Id {
+    egui::Id::new(("equation-window", app.equations.window_gen))
+}
+
+/// Does the Edit Equation window remember a place (`last`: its rect last frame) that isn't wholly
+/// inside the app's window (it shrank, or moved to a smaller display)? egui would only push it in
+/// at the edge.
+fn window_off_screen(ctx: &egui::Context, last: Option<egui::Rect>) -> bool {
+    let screen = ctx.content_rect();
+    last.is_some_and(|r| r.width() <= screen.width() && r.height() <= screen.height() && !screen.expand(1.0).contains_rect(r))
+}
+
 /// The Edit Equation window: the source on the left (several lines, wrapped), the typeset preview on
 /// the right (scaled to fit, zoomable), Live preview, Render, Cancel and Apply below.
 pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
@@ -775,17 +790,26 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     let t = Tokens::get(ctx);
     let mut open = true;
-    let resp = egui::Window::new(tl!("Edit Equation"))
-        .id(egui::Id::new("equation-window"))
+    // Centred in the app's window the first time; later where it was left, unless that no longer
+    // lies inside the app's window (it shrank, or moved to a smaller display): then it starts
+    // afresh, centred. (egui ignores a new position for a window dragged by its title bar, so a
+    // fresh id is the way to place it again.)
+    if window_off_screen(ctx, ed.window_rect) {
+        app.equations.window_gen += 1;
+    }
+    let id = window_id(app);
+    let centre = ctx.content_rect().center();
+    let window = egui::Window::new(tl!("Edit Equation"))
+        .id(id)
         .open(&mut open)
         .resizable(true)
         .collapsible(false)
         .default_size([880.0, 460.0])
         .pivot(egui::Align2::CENTER_CENTER)
-        .default_pos(ctx.content_rect().center())
+        .default_pos(centre)
         .min_size([480.0, 260.0])
-        .frame(egui::Frame::window(&ctx.global_style()).fill(t.panel))
-        .show(ctx, |ui| window_body(app, ui, &ed));
+        .frame(egui::Frame::window(&ctx.global_style()).fill(t.panel));
+    let resp = window.show(ctx, |ui| window_body(app, ui, &ed));
     if let (Some(r), Some(e)) = (resp, app.equations.editor.as_mut()) {
         e.window_rect = Some(r.response.rect);
     }
@@ -1271,6 +1295,35 @@ mod tests {
         let st = app.session.active().unwrap();
         assert_eq!(st.history.undo.len(), undo + 1);
         assert_eq!(latex_of(&app, id).unwrap(), "$a$\n$bcd$");
+    }
+
+    #[test]
+    fn the_window_opens_centred_and_comes_back_when_off_screen() {
+        let (mut app, ctx, id) = app();
+        app.equations.ctx = Some(ctx.clone());
+        app.run("equation.editor", json!({"id": id})).unwrap();
+        crate::theme::install_fonts(&ctx);
+        let frame = |app: &mut SplinxApp, w: f32, h: f32| {
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h))), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| show_window(app, ui.ctx()));
+            out.textures_delta.clear();
+        };
+        let rect = |app: &SplinxApp| egui::AreaState::load(&ctx, window_id(app)).unwrap().rect();
+        for _ in 0..3 {
+            frame(&mut app, 2560.0, 1440.0);
+        }
+        let c = rect(&app).center();
+        assert!((c.x - 1280.0).abs() < 2.0 && (c.y - 720.0).abs() < 2.0, "centred in the app's window: {:?}", rect(&app));
+        // The app's window shrinks: the remembered place is off it, so it is centred again.
+        for _ in 0..3 {
+            frame(&mut app, 1100.0, 700.0);
+        }
+        let c = rect(&app).center();
+        assert!((c.x - 550.0).abs() < 2.0 && (c.y - 350.0).abs() < 2.0, "centred again: {:?}", rect(&app));
+        // Inside the window, a place is kept (here: where it is).
+        frame(&mut app, 1300.0, 800.0);
+        let c = rect(&app).center();
+        assert!((c.x - 550.0).abs() < 2.0, "kept: {:?}", rect(&app));
     }
 
     #[test]
