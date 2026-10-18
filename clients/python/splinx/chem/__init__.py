@@ -1,7 +1,8 @@
 """Pack ``splinx.chem``: molecules — any molecule by name, PubChem CID or SMILES (bundled examples, a disk cache,
 then PubChem), XYZ / SDF / MOL / PDB files, selections, 3D drawings (ball and stick, space filling, sticks,
-wireframe), 2D structure drawings (skeletal, structural), the 2D drawing unfolding into 3D (``Unfold``) and
-reaction schemes (``reaction``)::
+wireframe), 2D structure drawings (skeletal, structural; ``drawing``: placed the way reaction schemes draw them,
+with lone pairs and charges), the 2D drawing unfolding into 3D (``Unfold``, ``Unfold.from_drawing``: from exactly
+a drawing on screen) and reaction schemes (``reaction``)::
 
     from splinx import chem
     m = chem.molecule("caffeine")
@@ -14,6 +15,7 @@ the pack.
 from .structures import *  # noqa: F401,F403
 from .sources import *  # noqa: F401,F403
 from .render import *  # noqa: F401,F403
+from .placed import *  # noqa: F401,F403
 from .unfold import *  # noqa: F401,F403
 from .reactions import *  # noqa: F401,F403
 from .mechanism import *  # noqa: F401,F403

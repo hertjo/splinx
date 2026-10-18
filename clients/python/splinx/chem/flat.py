@@ -416,23 +416,16 @@ def paint(S: State, opacity: float = 1.0):
         col = S.col[i]
         text(_sf(S.el[i]), x, y + 0.04 * lt, lt, col, alpha=al)
         half = 0.5 * _d.texw(_sf(S.el[i]), lt)
-        right = half
         if S.nh[i]:
-            hs = _hgroup(int(S.nh[i]))
             side = int(S.side[i])
-            wh = text(hs, x + side * half, y + 0.04 * lt, lt, col, anchor="left" if side > 0 else "right",
-                      alpha=al)
-            if side > 0:
-                right += wh or _d.texw(hs, lt)
+            text(_hgroup(int(S.nh[i])), x + side * half, y + 0.04 * lt, lt, col, anchor="left" if side > 0 else
+                 "right", alpha=al)
         if S.chg[i] and S.chg_a[i] > 0.004:
-            beyond = _pairs_right(S, i) * 0.36 * lt  # past the dots of a lone pair on the right
-            text(_charge_tex(int(S.chg[i])), x + right + 0.02 * lt + beyond, y - 0.42 * lt, 0.62 * lt, col,
-                 anchor="left", alpha=float(min(S.chg_a[i], 1.0)) * k)
+            cx, cy, anchor, cs, cc = charge_place(S, i)
+            text(_charge_tex(int(S.chg[i])), cx, cy, cs, cc, anchor=anchor, alpha=float(min(S.chg_a[i], 1.0)) * k)
     for i in np.flatnonzero((S.lab <= 0.004) & (S.chg != 0) & (S.chg_a > 0.004)):  # a charged corner
-        x, y = S.P[i]
-        d = _free_dir(S, i)
-        text(_charge_tex(int(S.chg[i])), x + d[0] * 0.42 * B, y + d[1] * 0.42 * B, 0.62 * lt, ink,
-             alpha=float(min(S.chg_a[i], 1.0)) * k)
+        cx, cy, anchor, cs, cc = charge_place(S, i)
+        text(_charge_tex(int(S.chg[i])), cx, cy, cs, cc, anchor=anchor, alpha=float(min(S.chg_a[i], 1.0)) * k)
     # lone pairs: two dots on each free side of the letter
     dots: dict = {}
     r = max(0.07 * lt, 0.55)
@@ -451,6 +444,22 @@ def paint(S: State, opacity: float = 1.0):
             dots.setdefault((S.col[i], _q(al)), []).extend([m + t, m - t])
     for (col, al), pts in dots.items():
         _d.dots(np.array(pts), r=r, col=col, opacity=None if al >= 1 else 100 * al)
+
+
+def charge_place(S: State, i: int) -> tuple:
+    """Where atom i's charge is written: (x, y, anchor, size, colour) — after a letter (and its hydrogens, and a
+    lone pair on its right) at the upper right, or beside a corner away from its bonds."""
+    lt, B = S.sz["lt"], S.sz["B"]
+    x, y = S.P[i]
+    if S.lab[i] > 0.004:
+        half = 0.5 * _d.texw(_sf(S.el[i]), lt)
+        right = half
+        if S.nh[i] and int(S.side[i]) > 0:
+            right += _d.texw(_hgroup(int(S.nh[i])), lt)
+        beyond = _pairs_right(S, i) * 0.36 * lt  # past the dots of a lone pair on the right
+        return x + right + 0.02 * lt + beyond, y - 0.42 * lt, "left", 0.62 * lt, S.col[i]
+    d = _free_dir(S, i)
+    return x + d[0] * 0.42 * B, y + d[1] * 0.42 * B, "center", 0.62 * lt, S.ink
 
 
 def _pairs_right(S: State, i: int) -> float:

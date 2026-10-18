@@ -1031,6 +1031,7 @@ _PACK_NAMES = {
     ".physics.flows": ('Flow', 'vector_field',),
     ".chem.sources": ('molecule',),
     ".chem.unfold": ('Unfold',),
+    ".chem.placed": ('Drawing2D',),
     ".chem.reactions": ('Reaction', 'reaction',),
     ".chem.mechanism": ('Curly', 'curly',),
     ".chem.textbooks": ('Mechanism', 'textbook',),

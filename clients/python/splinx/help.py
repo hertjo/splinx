@@ -210,6 +210,16 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     balls, hydrogens grow out, colours ink → elements (OKLab), camera straight on, then tilting
   sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
     U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
+  d = chem.drawing(m, x, y, size, style="skeletal", lone_pairs=False, hydrogens=(), ink=None)  → Drawing2D: the
+    placed 2D drawing schemes use (positions pt, letters, written-out H, charges, lone pairs; d() draws it);
+    rxn.product(i).drawing() / rxn.reactant(i).drawing() the scheme's own (same picture, one renderer)
+  U = chem.Unfold.from_drawing(d | [d, …] | rxn.product(i) | chem.draw(m, …, style="skeletal"), size=None,
+    camera=sx.Camera(-90, 50), style="ball-and-stick", charges="badge"|"fade", keep_scheme=None, reverse=False)
+    first frame == the drawing on screen; conformer turned onto it (never mirrored); letters, lone pairs, lines
+    fade as balls and sticks grow; written-out H → H atoms; charges → small signs by the atom; ions → one ball
+    d.unfold(…)  rxn.unfold(which="products"|"reactants"|"all"|[rxn.product(0)], keep_scheme=False)  every
+    molecule turns in place, '+', arrow and conditions fade (keep_scheme=True: stay); mech.unfold(…) likewise
+    mech.play(); sx.play(mech.unfold(size=130), duration=3); sx.play(U.orbit(turns=1), duration=6, ease="linear")
   rxn = chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h", arrow="->"|"<=>"|"=>") → Reaction; names ok
     chem.reaction("butadiene + ethylene -> cyclohexene") parses names (chem.molecule) and the arrow (→ ⇌ ⇒)
   rxn.draw(x, y, width, height=None, bond=None, style="skeletal"|"structural", lone_pairs=False, ink=None,
