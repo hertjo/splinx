@@ -42,7 +42,10 @@ __all__ = [
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
-    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
+    "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view",
+    "Camera3D",
 ]
 
 OUT = "figs"
@@ -730,6 +733,23 @@ class Plot:
     def text(self, s, x, y, size=7, col=INK, anchor="left", dx=0, dy=0, bg=None):
         return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
 
+    def plane(self, dx=1.0, dy=1.0, col="#9AA0B5", w=0.6, axes="#1F1F1F", density=60):
+        """Grid lines every ``dx`` / ``dy`` over the window (axes through 0 in ``axes``), each a polyline of
+        ``density`` points so that a warp can bend it (see :class:`splinx.transitions.Warp`)."""
+        xs = np.arange(np.ceil(self.xa / dx) * dx, self.xb + 1e-9, dx)
+        ys = np.arange(np.ceil(self.ya / dy) * dy, self.yb + 1e-9, dy)
+        t = np.linspace(0, 1, density)
+        lines, zero = [], []
+        for x in xs:
+            seg = self.P(np.full(density, x), self.ya + (self.yb - self.ya) * t)
+            (zero if abs(x) < 1e-9 else lines).append(seg)
+        for y in ys:
+            seg = self.P(self.xa + (self.xb - self.xa) * t, np.full(density, y))
+            (zero if abs(y) < 1e-9 else lines).append(seg)
+        multi(lines, stroke=col, width=w, fill=None)
+        if zero and axes:
+            multi(zero, stroke=axes, width=w * 1.6, fill=None)
+
     def riemann(self, f, a, b, n, rule="left", col="#0500b5", op=35, edge=None, w=0.5, key=None):
         """The ``n`` rectangles of a Riemann sum of ``f`` over [a, b]: heights at the ``rule`` point of each cell
         (``"left"``, ``"mid"`` or ``"right"``), filled ``col`` at ``op`` % with edges in ``edge`` (default
@@ -876,5 +896,5 @@ from .splats import splats  # noqa: E402
 from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
                           camera, ease, play, remove, sequence, view, wait, Value, decimal,
-                          PlotLine, PlotArea, Riemann)
+                          PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy)
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

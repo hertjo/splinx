@@ -577,3 +577,33 @@ def test_riemann_sums_refine_by_splitting_rectangles():
     q.at(0)
     assert total() == 0, "scrubbing back resets the value"
     assert Riemann(P, f, 0, 1, ns=(4,), rule="right")._sum(4) == pytest.approx(sum((i + 1) / 4 / 4 for i in range(4)))
+
+
+def test_warps_bend_matrices_shear_and_homotopies_move():
+    from splinx.transitions import ApplyComplex, ApplyMatrix, Homotopy, Warp
+    P = sx.Plot(0, 0, 100, 100, (-1, 1), (-1, 1))
+    seg = lambda: sx.poly([[50, 50], [100, 50]], stroke="#000000", width=1, fill=None)   # x from 0 to 1, y = 0
+    q = Sequence().add(seg).play(ApplyMatrix(seg, [[0, -1], [1, 0]], P), duration=1, ease="linear").wait(1)
+    end = drawn(q, 1.5)[0]
+    assert np.allclose(end.bbox(), (50, 0, 50, 50), atol=1e-6), "turned a quarter: now from 0 to i, up"
+    mid = drawn(q, 0.5)[0]
+    assert np.allclose(mid.bbox(), (50, 25, 75, 50), atol=1e-6), "each point on a straight line: half way"
+    sq = Sequence().add(seg).play(ApplyComplex(seg, lambda z: z ** 2, P), duration=1, ease="linear")
+    assert np.allclose(drawn(sq, 1)[0].bbox(), (50, 50, 100, 50), atol=1e-6), "z² keeps [0, 1] on itself"
+    arc = Sequence().add(seg).play(ApplyComplex(seg, lambda z: np.exp(1j * np.pi / 2 * z), P), duration=1,
+                                   ease="linear").wait(1)
+    pts = np.concatenate([sg.reshape(-1, 2) for sg, _ in drawn(arc, 1.5)[0].subs])
+    r = np.hypot(pts[:, 0] - 50, pts[:, 1] - 50) / 50
+    assert np.allclose(r, 1, atol=0.01), "e^{iπz/2} bends the segment onto the unit circle (split finely enough)"
+    shift = Sequence().add(seg).play(Homotopy(seg, lambda x, y, t: (x, y + t * x), P), duration=1, ease="linear")
+    b = drawn(shift, 0.5)[0].bbox()
+    assert b[1] == pytest.approx(25) and b[3] == pytest.approx(50), "y + t x at t = ½: up to half a unit"
+    pt = Sequence().add(seg).play(Warp(seg, lambda x, y: (x, y + 10)), duration=1, ease="linear")
+    assert drawn(pt, 0.5)[0].bbox()[1] == pytest.approx(55), "no plot: the map works in pt"
+
+
+def test_plane_lines_bend():
+    P = sx.Plot(0, 0, 100, 100, (-2, 2), (-2, 2))
+    d = capture(lambda: P.plane(1, 1))
+    assert len(d.items) == 2 and len(d.items[0].subs) == 8 and len(d.items[1].subs) == 2, "grid, then the axes"
+    assert len(d.items[0].subs[0][0]) == 59, "60 points per line"
