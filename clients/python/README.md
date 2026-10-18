@@ -193,7 +193,12 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 - `sx.Animate(lambda u: …)` draws anything as a function of the eased progress `u` (0 → 1), and leaves its last
   moment on screen (`persist=False`: it disappears).
 - Easings (`ease=`): `linear`, `smooth` (in and out, the default), `in`, `out`, `in_out`, `back` (overshoots),
-  `elastic`, `there_and_back` (0 → 1 → 0), or any function of u; `sx.ease(name)(u)` evaluates one.
+  `elastic`, `there_and_back` (0 → 1 → 0), `there_and_back_with_pause`, `rush_into` (arrives at full speed),
+  `rush_from` (leaves at full speed), `slow_into`, `double_smooth`, `running_start` (backs up first),
+  `not_quite_there` (stops at 70 %), `wiggle` (back and forth, ends where it began), `lingering` (arrives at 80 %),
+  `exponential_decay`, the classic families `in_`, `out_` and `in_out_` × `sine`, `quad`, `cubic`, `quart`,
+  `quint`, `expo`, `circ`, `back`, `elastic`, `bounce` (`in_out_bounce`…), or any function of u;
+  `sx.ease(name)(u)` evaluates one and `sx.squish(ease, a, b)` runs one between progress a and b only.
 - `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
   `sx.sequence(reset=True)` starts the default one afresh.
 
