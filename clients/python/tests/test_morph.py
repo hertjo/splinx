@@ -466,3 +466,40 @@ def test_fade_in_with_lag_and_waves_move_shape_by_shape():
     lifts = [50 - float(sg[:, 0, 1].mean()) for sg in subs]
     assert lifts[2] == pytest.approx(10) and lifts[0] == pytest.approx(0) and lifts[4] == pytest.approx(0), "the hump at the middle"
     assert all(float(sg[:, 0, 1].mean()) == pytest.approx(50) for it in drawn(w, 1) for sg, _ in it.subs)
+
+
+def test_arcs_by_name_and_terms_trading_places_pass_each_other():
+    def a():
+        with sx.key("p"):
+            sx.circle(10, 50, 3, fill="#000000", stroke=None)
+        with sx.key("q"):
+            sx.circle(90, 50, 3, fill="#000000", stroke=None)
+
+    def b():
+        with sx.key("p"):
+            sx.circle(90, 50, 3, fill="#000000", stroke=None)
+        with sx.key("q"):
+            sx.circle(10, 50, 3, fill="#000000", stroke=None)
+    same = Morph(a, b, arc=90)
+    ys = {p.a.key: float(p.at(0.5)[0].center()[1]) for _, _, p in same.pairs}
+    assert ys["p"] < 40 and ys["q"] > 60, "one goes over, the other under"
+    named = Morph(a, b, arc={"p": 60, "*": 0})
+    ys = {p.a.key: float(p.at(0.5)[0].center()[1]) for _, _, p in named.pairs}
+    assert ys["p"] < 45 and ys["q"] == pytest.approx(50), "only p arcs"
+    eq = eq_morph(r"$x+y$", r"$y+x$", match={"x": "x"}, arc={"x": 90})
+    xs = [p for _, _, p in eq.pairs if p.a.meta.get("tag")]
+    assert xs and float(xs[0].at(0.5)[0].center()[1]) < 30, "arcs by match= part"
+    assert _arc_point(np.zeros(2), np.array([10.0, 0]), 0.5, 360) is not None
+
+
+def test_move_to_and_by_with_an_arc():
+    from splinx.transitions import FadeOut, MoveTo
+    box = lambda: sx.rect(0, 0, 20, 10, fill="#000000", stroke=None)
+    q = Sequence().add(box).play(MoveTo(box, to=(100, 100), anchor="top left"), duration=1, ease="linear")
+    q.play(MoveTo(box, by=(-50, 0), arc=180), duration=1, ease="linear").play(FadeOut(box), duration=1)
+    assert np.allclose(drawn(q, 1)[0].bbox()[:2], (100, 100)), "its top left corner lands on the point"
+    mid = drawn(q, 1.5)[0].center()
+    assert mid[0] == pytest.approx(85) and abs(mid[1] - 105) == pytest.approx(25), "half a circle"
+    assert np.allclose(drawn(q, 2)[0].center(), [60, 105])
+    with pytest.raises(ValueError):
+        MoveTo(box)
