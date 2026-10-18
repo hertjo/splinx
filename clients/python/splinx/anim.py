@@ -164,7 +164,7 @@ class Anim:
         self._prepare()
         s = draw.session()
         s.flush()
-        draw._live_document(s, self.name, self.W, self.H)
+        draw._live_document(s, self.name, self.W, self.H, clear=False)
         fps = n / self.duration if self.duration > 0 else self.fps
         params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
         if isinstance(self.scene, transitions.Sequence):
@@ -172,6 +172,10 @@ class Anim:
             params["segments"] = self.scene.segments
         r = s._send("engine.execute", {"command": "script.timeline.begin", "params": params})
         self._previewed = True
+        if not (r.get("ok") and (r.get("result") or {}).get("rerecording")):
+            # A first recording (or an app that doesn't keep showing the last one while recording again): the
+            # document is emptied to draw into.
+            draw._live_document(s, self.name, self.W, self.H)
         if not r.get("ok"):
             # An app without the timeline (or a headless engine): the script runs on all the same.
             return None
