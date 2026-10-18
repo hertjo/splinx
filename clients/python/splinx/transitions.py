@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove",
@@ -465,6 +465,66 @@ class Write(FadeIn):
             if subs and line["opacity"] > 0:
                 out.append(Item(subs, line, src=it.src))
         emit(out)
+
+
+class Create(FadeIn):
+    """``obj`` is drawn along its outlines: every outline grows from its start to its end, filled as it goes,
+    all shapes together (``lag`` > 0: shape after shape, each starting that fraction of its own time after the
+    previous). It stays afterwards."""
+
+    def __init__(self, obj, lag: float = 0.0, ease=None):
+        super().__init__(obj)
+        self.lag, self.ease = lag, ease
+
+    def _at(self, u):
+        from .morph import Item, partial
+        items = self.drawing().items
+        n, out = len(items), []
+        for i, it in enumerate(items):
+            v = _window(u, i, n, self.lag) if self.lag else min(1.0, max(0.0, u))
+            if v <= 0:
+                continue
+            if v >= 1:
+                out.append(it)
+                continue
+            subs = [(partial(sg, v), False) for sg, _ in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs:
+                out.append(Item(subs, it.look, it.key, it.meta, it.src))
+        return out
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._at(u))
+
+
+class Uncreate(Create):
+    """:class:`Create` backwards: every outline shrinks back to its start (``lag``: the last shape first); ``obj`` is
+    off the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._at(1 - u))
+
+
+class Unwrite(Write):
+    """:class:`Write` backwards, the last shape first: the fills fade, the outlines are untraced; ``obj`` is off
+    the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        super().draw(1 - u)
 
 
 def _track(path, n: int = 400) -> np.ndarray:
