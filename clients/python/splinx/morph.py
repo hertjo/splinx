@@ -329,6 +329,15 @@ class _Capture:
         self.prelude = None
         self.requests = 0
 
+    hints: list = []
+
+    def hinted(self, latex: str) -> str:
+        """The label with every occurrence of each hinted part wrapped in ``\\morphid`` (longest parts first)."""
+        for part, tag in sorted(self.hints, key=lambda h: -len(h[0])):
+            if part and part in latex and "\\morphid{" + tag not in latex:
+                latex = latex.replace(part, "\\morphid{%s}{%s}" % (tag, part))
+        return latex
+
     def next_group(self) -> int:
         """A new number for the glyphs of one label."""
         self.groups = getattr(self, "groups", 0) + 1
@@ -377,14 +386,16 @@ class _Capture:
         pass
 
 
-def capture(obj) -> Drawing:
+def capture(obj, hints=None) -> Drawing:
     """What a drawing function draws, as a :class:`Drawing` (nothing is sent to the engine). A Drawing is
-    returned as it is."""
+    returned as it is. ``hints``: ``[(latex part, tag)]``: in LaTeX labels, those parts are tagged as if written
+    ``\\morphid{tag}{part}``."""
     if isinstance(obj, Drawing):
         return obj
     if not callable(obj):
         raise TypeError(f"expected a drawing function or a Drawing, not {type(obj).__name__}")
     rec = _Capture()
+    rec.hints = list(hints or [])
     saved, saved_items = _draw._S, _check.items()
     _draw._S = rec
     try:
@@ -624,42 +635,198 @@ def _scaled(it: Item, k: float) -> Item:
     return it.transformed([[k, 0, c[0] * (1 - k)], [0, k, c[1] * (1 - k)]])
 
 
+def _lcs(x: list, y: list) -> list:
+    """Index pairs of a longest common subsequence of x and y."""
+    n, m = len(x), len(y)
+    L = np.zeros((n + 1, m + 1), int)
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            L[i, j] = L[i + 1, j + 1] + 1 if x[i] == y[j] else max(L[i + 1, j], L[i, j + 1])
+    out, i, j = [], 0, 0
+    while i < n and j < m:
+        if x[i] == y[j]:
+            out.append((i, j))
+            i, j = i + 1, j + 1
+        elif L[i + 1, j] >= L[i, j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def resample_points(P, m):
+    """A closed polygon resampled to m points evenly spaced along it."""
+    P = np.asarray(P, float)
+    Q = np.r_[P, P[:1]]
+    L = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]
+    s = np.linspace(0, L[-1], m, endpoint=False)
+    return np.c_[np.interp(s, L, Q[:, 0]), np.interp(s, L, Q[:, 1])]
+
+
+def _signature(it: Item):
+    """An item's outline, centred and scaled to unit size, each subpath (largest first) as 32 points evenly
+    spaced along it, and its aspect: what glyphs of the same shape share whatever their size and the label
+    they come from."""
+    x0, y0, x1, y1 = it.bbox()
+    size = max(x1 - x0, y1 - y0, 1e-6)
+    c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+    t = np.linspace(0, 1, 9)[:-1]
+    B = np.stack([(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3], 1)
+    subs = sorted(it.subs, key=lambda sc: -abs(_area(sc[0])))
+    outl = [resample_points((np.einsum("tk,nkd->ntd", B, sg).reshape(-1, 2) - c) / size, 32) for sg, _ in subs]
+    return ((x1 - x0) / size, (y1 - y0) / size), outl
+
+
+_ROLL = (np.arange(32)[:, None] + np.arange(32)[None, :]) % 32
+
+
+def _alike(sa, sb, tol: float = 0.05) -> bool:
+    """Do two signatures show the same shape (up to where each outline starts and which way it runs)?"""
+    (aa, pa), (ab, pb) = sa, sb
+    if len(pa) != len(pb) or abs(aa[0] - ab[0]) > 0.1 or abs(aa[1] - ab[1]) > 0.1:
+        return False
+    for p, q in zip(pa, pb):
+        best = min(np.sqrt(((q[_ROLL] - p[None]) ** 2).sum(-1)).mean(1).min(),
+                   np.sqrt(((q[::-1][_ROLL] - p[None]) ** 2).sum(-1)).mean(1).min())
+        if best > tol:
+            return False
+    return True
+
+
+def _shape_classes(items: list) -> list:
+    """A class number per item: items whose outlines are alike share one (so a glyph is recognised in another
+    label even when the typesetter emitted its outline a little differently, or at another size)."""
+    reps, out = [], []
+    for it in items:
+        sig = _signature(it)
+        for k, r in enumerate(reps):
+            if _alike(sig, r):
+                out.append(k)
+                break
+        else:
+            reps.append(sig)
+            out.append(len(reps) - 1)
+    return out
+
+
+def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
+    """Pairs ``(i, j)`` of glyph items of A and B, and the unpaired ones of each.
+
+    Glyphs tagged alike (``\\morphid``, ``match=``) pair among themselves; the rest pair by the longest common
+    subsequence of glyphs (so whatever keeps its order stays together; identical glyphs first, then glyphs of
+    the same shape, such as a 2 in an exponent and on the line), then the same glyphs left over on both sides in
+    order (so moved terms fly to their new places). With ``copies``, a glyph left over on one side pairs with a glyph of the same identity on the other
+    anyway (an expansion copies a term out of the original; terms merge back)."""
+    pairs, la, lb = [], list(range(len(A))), list(range(len(B)))
+    cls = _shape_classes(A + B)
+    ids = {id(it): c for it, c in zip(A + B, cls)}
+    exact = {id(it): it.meta.get("glyph") for it in A + B}
+    gid = lambda it: ids[id(it)]
+    tags_b = {B[j].meta.get("tag") for j in lb} - {None}
+    for tag in [t for t in dict.fromkeys(A[i].meta.get("tag") for i in la) if t in tags_b]:
+        ta = [i for i in la if A[i].meta.get("tag") == tag]
+        tb = [j for j in lb if B[j].meta.get("tag") == tag]
+        sub = [(ta[p], tb[q]) for p, q in _lcs([gid(A[i]) for i in ta], [gid(B[j]) for j in tb])]
+        ra = [i for i in ta if i not in {p for p, _ in sub}]
+        rb = [j for j in tb if j not in {q for _, q in sub}]
+        sub += list(zip(ra, rb))
+        # tagged parts of different lengths: the extra glyphs split from / merge into the nearest
+        for i in ra[len(rb):]:
+            sub.append((i, min(tb, key=lambda j: abs(B[j].center()[0] - A[i].center()[0]))))
+        for j in rb[len(ra):]:
+            sub.append((min(ta, key=lambda i: abs(B[j].center()[0] - A[i].center()[0])), j))
+        pairs += sub
+        la = [i for i in la if i not in ta]
+        lb = [j for j in lb if j not in tb]
+    # the same glyph (same font and size) first, then the same shape (a 2 in an exponent and on the line)
+    for p, q in _lcs([(gid(A[i]), exact[id(A[i])]) for i in la], [(gid(B[j]), exact[id(B[j])]) for j in lb]):
+        pairs.append((la[p], lb[q]))
+    done_a, done_b = {i for i, _ in pairs}, {j for _, j in pairs}
+    la = [i for i in la if i not in done_a]
+    lb = [j for j in lb if j not in done_b]
+    for p, q in _lcs([gid(A[i]) for i in la], [gid(B[j]) for j in lb]):
+        pairs.append((la[p], lb[q]))
+    done_a, done_b = {i for i, _ in pairs}, {j for _, j in pairs}
+    la = [i for i in la if i not in done_a]
+    lb = [j for j in lb if j not in done_b]
+    for i in list(la):  # the same glyph, out of order
+        j = next((j for j in lb if gid(B[j]) == gid(A[i])), None)
+        if j is not None:
+            pairs.append((i, j))
+            la.remove(i)
+            lb.remove(j)
+    if copies:
+        for i in list(la):
+            js = [j for j in range(len(B)) if gid(B[j]) == gid(A[i])]
+            if js:
+                pairs.append((i, min(js, key=lambda j: np.hypot(*(B[j].center() - A[i].center())))))
+                la.remove(i)
+        for j in list(lb):
+            is_ = [i for i in range(len(A)) if gid(A[i]) == gid(B[j])]
+            if is_:
+                pairs.append((min(is_, key=lambda i: np.hypot(*(B[j].center() - A[i].center()))), j))
+                lb.remove(j)
+    return pairs, la, lb
+
+
 class Morph:
     """The correspondence between two drawings, computed once; :meth:`items` gives the in-between at s.
 
     Shapes drawn inside ``with sx.key(name):`` pair with the shapes of the same key in the other drawing (in
-    drawing order), the others with each other in drawing order. A shape left without a partner does what
-    ``unmatched`` says: ``"fade"`` out or in where it is, ``"scale"`` down to (up from) its centre while fading, or
-    ``"morph"`` into (out of) the nearest shape of its key on the other side, so one shape can split into several
-    or several merge into one. The default: ``"morph"`` within a key that both drawings have, else ``"fade"``.
+    drawing order), the others with each other in drawing order. LaTeX glyphs pair by glyph instead (see
+    :func:`_match_glyphs`): ``match={"part of a": "part of b"}`` tags LaTeX parts to pair, as ``\\morphid`` does
+    in the source. A shape left without a partner does what ``unmatched`` says: ``"fade"`` out or in where it is,
+    ``"scale"`` down to (up from) its centre while fading, or ``"morph"`` into (out of) the nearest shape of its
+    key on the other side, so one shape can split into several or several merge into one. The default:
+    ``"morph"`` within a key that both drawings have, else ``"fade"``; a glyph left over pairs with the same glyph
+    on the other side when there is one (it is copied out of it, or merges into it).
     """
 
-    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None):
+    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None):
         if unmatched is not None and unmatched not in UNMATCHED:
             raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
-        self.a, self.b = capture(a), capture(b)
+        hints = list((match or {}).items())
+        self.a = capture(a, [(p, f"match{k}") for k, (p, _) in enumerate(hints)])
+        self.b = capture(b, [(q, f"match{k}") for k, (_, q) in enumerate(hints)])
         self.unmatched = unmatched
         buckets: dict = {}
         for side, d in ((0, self.a), (1, self.b)):
             for i, it in enumerate(d.items):
                 buckets.setdefault(it.key, ([], []))[side].append(i)
         self.pairs, self.gone, self.new = [], [], []  # pairs: (b index, a index, _Pair)
+
+        def pair(i, j):
+            self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
+
+        def dist(i, j):
+            return np.hypot(*(self.b.items[j].center() - self.a.items[i].center()))
+
         for key, (ia, ib) in buckets.items():
-            n = min(len(ia), len(ib))
-            for i, j in zip(ia[:n], ib[:n]):
-                self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
-            mode = unmatched or ("morph" if key is not None and n else "fade")
-            if mode == "morph" and n:
-                for i in ia[n:]:
-                    j = min(ib, key=lambda j: np.hypot(*(self.b.items[j].center() - self.a.items[i].center())))
-                    self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
-                for j in ib[n:]:
-                    i = min(ia, key=lambda i: np.hypot(*(self.b.items[j].center() - self.a.items[i].center())))
-                    self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
-            else:
-                scale = mode == "scale"
-                self.gone += [(self.a.items[i], scale) for i in ia[n:]]
-                self.new += [(self.b.items[j], scale) for j in ib[n:]]
+            ga = [i for i in ia if "glyph" in self.a.items[i].meta]
+            gb = [j for j in ib if "glyph" in self.b.items[j].meta]
+            pa = [i for i in ia if i not in set(ga)]
+            pb = [j for j in ib if j not in set(gb)]
+            n = min(len(pa), len(pb))
+            for i, j in zip(pa[:n], pb[:n]):
+                pair(i, j)
+            shape_mode = unmatched or ("morph" if key is not None and ia and ib else "fade")
+            left = [(pa[n:], pb[n:], shape_mode)]
+            if ga or gb:
+                gp, la, lb = _match_glyphs([self.a.items[i] for i in ga], [self.b.items[j] for j in gb],
+                                           copies=unmatched is None)
+                for p, q in gp:
+                    pair(ga[p], gb[q])
+                left.append(([ga[p] for p in la], [gb[q] for q in lb], unmatched or "fade"))
+            for ra, rb, mode in left:
+                if mode == "morph" and ia and ib:
+                    for i in ra:
+                        pair(i, min(ib, key=lambda j: dist(i, j)))
+                    for j in rb:
+                        pair(min(ia, key=lambda i: dist(i, j)), j)
+                else:
+                    scale = mode == "scale"
+                    self.gone += [(self.a.items[i], scale) for i in ra]
+                    self.new += [(self.b.items[j], scale) for j in rb]
         self.pairs.sort(key=lambda p: (p[0], p[1]))
 
     def items(self, s: float) -> list:
@@ -697,10 +864,14 @@ _KEYS: list = []
 _CACHE: dict = {}
 
 
-def morph(a, b, t: float, arc: float = 0.0, unmatched: str | None = None):
+def morph(a, b, t: float, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None):
     """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
     :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap."""
     A, B = capture(a), capture(b)
+    if match:
+        # the hints change how labels are typeset for matching: capture with them
+        A, B = capture(a, [(p, f"match{k}") for k, p in enumerate(match)]), \
+            capture(b, [(q, f"match{k}") for k, q in enumerate(match.values())])
     k = (A.digest(), B.digest(), arc, unmatched)
     m = _CACHE.get(k)
     if m is None:

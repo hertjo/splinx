@@ -509,7 +509,10 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     ``bg``: a backing rectangle in that colour. In :func:`live` mode the label is a live equation in the app: it
     keeps its LaTeX source, and double-clicking it edits it there.
     """
-    t = render(s, 10.0)
+    ses = session()
+    capturing = getattr(ses, "kind", "") == "capture"
+    # captured for a transition with match= hints: those parts tagged, so their glyphs pair up
+    t = render(ses.hinted(s) if capturing else s, 10.0)
     if maxw and t["width"] * size / 10.0 > maxw:
         size = max(min_size if min_size is not None else 0.6 * size, maxw / t["width"] * 10.0)
     sc = size / 10.0
@@ -520,8 +523,7 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
     _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
-    ses = session()
-    if getattr(ses, "kind", "") == "capture":
+    if capturing:
         # Captured for a transition: one shape per glyph, with what identifies it (see splinx.morph).
         group = ses.next_group()
         for i, ((dd, _), g) in enumerate(zip(t["paths"], t["glyphs"])):
