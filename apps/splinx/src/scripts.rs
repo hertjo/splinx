@@ -3,7 +3,9 @@
 //! `python3`) runs the script with `SPLINX_PORT` set to the app's control port and
 //! `SPLINX_LIVE=1`, the `splinx` package on its `PYTHONPATH`. In uv mode
 //! `uv run --no-project --with numpy --with pillow python <script>` runs it (uv provides the
-//! packages). Its output streams back line by line; Stop kills it.
+//! packages). Its `PATH` is `splinx_engine::search_path::child_path` (the inherited one plus
+//! Homebrew, TeX and per-user tool folders: an app opened from the Finder has a short PATH, and
+//! scripts run `tectonic`). Its output streams back line by line; Stop kills it.
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
@@ -32,6 +34,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         .current_dir(&cwd)
         .env("SPLINX_PORT", job.port.to_string())
         .env("SPLINX_LIVE", "1")
+        .env("PATH", splinx_engine::search_path::child_path())
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .stdin(Stdio::null())
@@ -260,6 +263,42 @@ mod tests {
         }
         let line = format!("run --no-project --with numpy --with pillow python {}", run.path);
         assert!(out.contains(&ScriptEvent::Stdout(line)), "{out:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The script gets the extended PATH: the inherited one first, then the usual tool folders.
+    #[cfg(unix)]
+    #[test]
+    fn a_script_gets_the_extended_path() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("sx-path-py-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("python");
+        std::fs::write(&fake, "#!/bin/sh\necho \"PATH=$PATH\"\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut j = job("print(1)\n", None, false);
+        j.interpreter = Some(Interpreter::Python(fake.to_string_lossy().to_string()));
+        let run = run(&j).unwrap();
+        let mut path = None;
+        while let Ok(e) = run.events.recv_timeout(Duration::from_secs(20)) {
+            match e {
+                ScriptEvent::Stdout(l) if l.starts_with("PATH=") => path = Some(l["PATH=".len()..].to_string()),
+                ScriptEvent::Exit(_) => break,
+                _ => {}
+            }
+        }
+        let got: Vec<PathBuf> = std::env::split_paths(&path.expect("the script printed its PATH")).collect();
+        let mut inherited: Vec<PathBuf> = vec![];
+        for d in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+            if !d.as_os_str().is_empty() && !inherited.contains(&d) {
+                inherited.push(d);
+            }
+        }
+        assert!(got.starts_with(&inherited), "{got:?}");
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        for d in splinx_engine::search_path::common_dirs(home.as_deref()).into_iter().filter(|d| d.is_dir()) {
+            assert!(got.contains(&d), "{} missing from {got:?}", d.display());
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
