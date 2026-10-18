@@ -620,6 +620,8 @@ pub struct EditorResponse {
     pub focused: bool,
     /// The cursor's 1-based line and column.
     pub cursor: (usize, usize),
+    /// The 1-based line under the pointer (over the code or its number).
+    pub hovered_line: Option<usize>,
 }
 
 /// The editor's text edit id (`id_salt` under `ui`'s id).
@@ -823,6 +825,19 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
             }
             if row.ends_with_newline {
                 line += 1;
+            }
+        }
+        if let Some(pos) = ui.ctx().pointer_hover_pos().filter(|p| view.contains(*p) && ui.rect_contains_pointer(view)) {
+            let mut line = 1;
+            for row in &galley.rows {
+                let r = row_rect(row);
+                if pos.y >= r.top() && pos.y < r.bottom() {
+                    response.hovered_line = Some(line);
+                    break;
+                }
+                if row.ends_with_newline {
+                    line += 1;
+                }
             }
         }
         if let Some(line) = goto.map(|g| g.0).or(decor.reveal) {
