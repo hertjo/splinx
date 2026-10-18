@@ -212,6 +212,23 @@ shapes are paired in drawing order:
   out on its own (`sx.lerp_color(a, b, t)` mixes two hex colours the same way);
 - shapes without a partner fade out or in.
 
+Shapes pair in drawing order unless they carry a key: shapes drawn inside `with sx.key("name"):` pair with the
+shapes of that key in the other drawing, wherever they come in it. A shape left without a partner does what
+`unmatched=` says: `"fade"` where it is, `"scale"` down to (or up from) its centre while fading, or `"morph"`
+into (out of) the nearest shape of its key on the other side, so one shape splits into several, or several merge
+into one. By default shapes morph within a key both drawings have and fade otherwise.
+
+```python
+def before():
+    with sx.key("bar"):
+        sx.rect(40, 40, 120, 30, fill="#0500b5", stroke=None)
+def after():
+    with sx.key("bar"):                                   # one bar splits into three
+        for k in range(3):
+            sx.rect(40 + 44 * k, 90, 32, 30, fill="#6b67ee", stroke=None)
+sx.play(sx.Transform(before, after))
+```
+
 `sx.morph(a, b, t)` caches the correspondence by the drawings' content, so it costs little per frame. A captured
 `Drawing` is callable (it draws itself again) and has `bbox()`, `shifted(dx, dy)` and `transformed(M)`.
 
