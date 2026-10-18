@@ -38,7 +38,13 @@ pub struct SourceLinks {
     pub cursor: Option<usize>,
     /// What the canvas outlines for that line.
     pub glow: Option<Glow>,
+    /// How many objects each line drew in the active document (the gutter's counts), with the
+    /// document uid and revision and the run they were counted for.
+    pub counts: Option<(CountKey, std::collections::BTreeMap<u32, usize>)>,
 }
+
+/// What line counts were counted for: the document's uid and revision and the run.
+pub type CountKey = (u64, u64, u64);
 
 /// The objects of one line, outlined on the canvas.
 pub struct Glow {
@@ -137,6 +143,27 @@ pub fn poll(app: &mut SplinxApp) {
 /// the cursor.
 pub fn after_panel(app: &mut SplinxApp) {
     update_glow(app);
+    update_counts(app);
+}
+
+/// Count the objects of each line again when the document or the run changed.
+fn update_counts(app: &mut SplinxApp) {
+    let Some(st) = app.session.active().filter(|_| app.script.runs > 0) else {
+        app.script.source.counts = None;
+        return;
+    };
+    let key = (st.uid, st.revision, app.script.runs);
+    if app.script.source.counts.as_ref().is_some_and(|c| c.0 == key) {
+        return;
+    }
+    let counts = provenance::line_counts(&st.doc.layers, Some(app.script.runs), None);
+    app.script.source.counts = Some((key, counts));
+}
+
+/// The gutter's count of `line` was clicked: select its objects (and show their document).
+pub fn select_line(app: &mut SplinxApp, line: usize) {
+    // An error here means nothing to select, which the count wouldn't show.
+    let _ = objects_command(app, &json!({"line": line, "select": true}));
 }
 
 /// `script.objectsOf {line?, select?}`: the objects the last run drew at `line` (default: the
@@ -403,6 +430,52 @@ pub(crate) mod tests {
         app.script.source.cursor = None;
         after_panel(&mut app);
         assert_eq!(count(&mut app), 0);
+    }
+
+    #[test]
+    fn the_gutter_counts_each_lines_objects_and_a_click_selects_them() {
+        let (mut app, sender) = app();
+        app.ui.script.text = "a = 1\nb = 2\nc = 3".into();
+        app.run("script.run", json!({})).unwrap();
+        let ids: Vec<u64> = (0..12).map(|k| draw(&mut app, 10.0 + 12.0 * f64::from(k), 2, json!([2, 3]))).collect();
+        draw(&mut app, 200.0, 3, json!([3]));
+        end_run(&mut app, &sender);
+        after_panel(&mut app);
+        let counts = app.script.source.counts.as_ref().unwrap().1.clone();
+        assert_eq!(counts.into_iter().collect::<Vec<_>>(), vec![(2, 12), (3, 13)]);
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        crate::theme::apply(&ctx, false);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1400.0, 900.0));
+        let frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
+            let input = egui::RawInput { events, screen_rect: Some(screen), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| crate::dock::show(app, ui));
+            out.textures_delta.clear();
+            out
+        };
+        frame(&mut app, vec![]);
+        let out = frame(&mut app, vec![]);
+        // The count "12" (no line is numbered 12) where it was painted.
+        fn find(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.text() == label => Some(t.pos + t.galley.size() / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let at = out.shapes.iter().find_map(|c| find(&c.shape, "12")).expect("the count is shown");
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(&mut app, vec![egui::Event::PointerMoved(at)]);
+        frame(&mut app, vec![press(true)]);
+        frame(&mut app, vec![press(false)]);
+        let selected: Vec<u64> = app.session.active().unwrap().selection.objects.iter().map(|i| i.0).collect();
+        assert_eq!(selected, ids);
+    }
+
+    #[test]
+    fn counts_read_past_ninety_nine() {
+        assert_eq!(crate::code_editor::count_label(7), "7");
+        assert_eq!(crate::code_editor::count_label(250), "99+");
     }
 
     #[test]
