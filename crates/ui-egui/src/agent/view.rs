@@ -3,7 +3,6 @@
 
 use egui::{Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 
-use super::diff::{self, Line};
 use super::md_view::{self, MdCache};
 use super::transcript::{Entry, Tool};
 use super::{AgentKind, brand};
@@ -227,6 +226,27 @@ pub fn chip_label(ui: &mut Ui, id: &str) {
     ui.painter().galley(egui::pos2(r.left() + 19.0, r.center().y - g.size().y / 2.0), g, t.text_dim);
 }
 
+/// What an entry's height depends on (its content, whether it is open, the width, whether the
+/// agent's name heads it), hashed: a change means it must be measured again.
+pub fn signature(e: &Entry, prev_agentish: bool, width: f32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (width.to_bits(), prev_agentish).hash(&mut h);
+    match e {
+        Entry::User { text, chips } => (0u8, text.len(), chips.len()).hash(&mut h),
+        Entry::Agent { text } => (1u8, text.len()).hash(&mut h),
+        Entry::Thought { text, open } => (2u8, text.len(), open).hash(&mut h),
+        Entry::Tool(t) => {
+            (3u8, &t.title, &t.status, t.open, t.input.as_ref().map(String::len), t.output.as_ref().map(String::len), t.diffs.len()).hash(&mut h)
+        }
+        Entry::Plan(steps) => (4u8, steps).hash(&mut h),
+        Entry::Permission { answer, title, .. } => (5u8, answer, title.len()).hash(&mut h),
+        Entry::Shell(b) => (6u8, b.term.len(), b.running, b.open, b.attach, b.exit.is_some()).hash(&mut h),
+        Entry::Notice { text, .. } => (7u8, text.len()).hash(&mut h),
+    }
+    h.finish()
+}
+
 /// A bordered card filling the width.
 fn card(ui: &mut Ui, border: Color32, add: impl FnOnce(&mut Ui)) {
     let t = Tokens::get(ui.ctx());
@@ -339,8 +359,8 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, waiting: bool, actions: &mut Ve
             if let Some(input) = &tool.input {
                 code_box(ui, None, input, false, i, actions);
             }
-            for (path, old, new) in &tool.diffs {
-                diff_view(ui, path, old.as_deref().unwrap_or(""), new);
+            for (n, ((path, _, _), hunk)) in tool.diffs.iter().zip(&tool.hunks).enumerate() {
+                diff_view(ui, path, hunk, i * 1000 + n);
             }
             if let Some(out) = &tool.output {
                 code_box(ui, None, out, false, i, actions);
@@ -351,25 +371,23 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, waiting: bool, actions: &mut Ve
 
 /// A file edit as a unified diff: removed lines on red, added ones on green, three lines of
 /// context around each change.
-fn diff_view(ui: &mut Ui, path: &str, old: &str, new: &str) {
+fn diff_view(ui: &mut Ui, path: &str, hunk: &[(char, String)], salt: usize) {
     let t = Tokens::get(ui.ctx());
-    let lines = diff::lines(old, new);
-    let hunks = diff::hunks(&lines, 3);
     egui::Frame::NONE.fill(t.code_bg).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         egui::Frame::NONE.inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
             ui.label(RichText::new(path).font(theme::mono(11.5)).color(t.text_dim));
         });
         let line_h = 17.0;
-        egui::ScrollArea::horizontal().id_salt(("agent-diff", path, old.len(), new.len())).show(ui, |ui| {
-            for l in hunks.iter().take(400) {
-                let (sign, text, bg, fg) = match l {
-                    Some(Line::Added(s)) => ("+", *s, t.diff_added.gamma_multiply(0.16), t.text_strong),
-                    Some(Line::Removed(s)) => ("−", *s, t.diff_removed.gamma_multiply(0.16), t.text_strong),
-                    Some(Line::Same(s)) => (" ", *s, Color32::TRANSPARENT, t.text_dim),
-                    None => ("", "⋯", Color32::TRANSPARENT, t.text_disabled),
+        egui::ScrollArea::horizontal().id_salt(("agent-diff", path, salt)).show(ui, |ui| {
+            for (sign, text) in hunk {
+                let (shown, bg, fg) = match sign {
+                    '+' => (format!("+ {text}"), t.diff_added.gamma_multiply(0.16), t.text_strong),
+                    '-' => (format!("− {text}"), t.diff_removed.gamma_multiply(0.16), t.text_strong),
+                    '.' => ("⋯".to_string(), Color32::TRANSPARENT, t.text_disabled),
+                    _ => (format!("  {text}"), Color32::TRANSPARENT, t.text_dim),
                 };
-                let galley = ui.painter().layout_no_wrap(format!("{sign} {text}"), theme::mono(12.0), fg);
+                let galley = ui.painter().layout_no_wrap(shown, theme::mono(12.0), fg);
                 let w = (galley.size().x + 20.0).max(ui.available_width());
                 let (r, _) = ui.allocate_exact_size(vec2(w, line_h), Sense::hover());
                 ui.painter().rect_filled(r, 0.0, bg);
@@ -427,6 +445,6 @@ pub fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry
 
 /// An answer: its Markdown, parsed once per change.
 fn message(ui: &mut Ui, entry: usize, text: &str, md: &mut MdCache, env: &mut md_view::Env) {
-    let blocks = md_view::blocks(md, entry, text);
+    let blocks = md_view::blocks(ui.ctx(), md, entry, text);
     md_view::show(ui, &blocks, entry, env, 0);
 }

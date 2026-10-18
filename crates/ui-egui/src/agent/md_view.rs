@@ -16,15 +16,24 @@ use splinx_engine::tex::Typesetter;
 
 /// Parsed blocks per chat entry, with the text length they were parsed from (an answer only
 /// grows while it streams, so a new length means a new parse).
-pub type MdCache = HashMap<usize, (usize, Arc<Vec<Block>>)>;
+pub type MdCache = HashMap<usize, (usize, Arc<Vec<Block>>, f64)>;
 
-/// The blocks of entry `i`'s `text`, parsed once per change.
-pub fn blocks(cache: &mut MdCache, i: usize, text: &str) -> Arc<Vec<Block>> {
+/// While an answer streams in, it is parsed again at most this often (ms).
+const REPARSE_MS: f64 = 60.0;
+
+/// The blocks of entry `i`'s `text`, parsed once per change (at most every [`REPARSE_MS`]
+/// while it grows, so a long answer streaming in doesn't parse every frame).
+pub fn blocks(ctx: &egui::Context, cache: &mut MdCache, i: usize, text: &str) -> Arc<Vec<Block>> {
+    let now = crate::now_ms();
     match cache.get(&i) {
-        Some((len, b)) if *len == text.len() => b.clone(),
+        Some((len, b, _)) if *len == text.len() => b.clone(),
+        Some((len, b, at)) if *len < text.len() && now - at < REPARSE_MS => {
+            ctx.request_repaint_after(std::time::Duration::from_millis(REPARSE_MS as u64));
+            b.clone()
+        }
         _ => {
             let b = Arc::new(markdown::parse(text));
-            cache.insert(i, (text.len(), b.clone()));
+            cache.insert(i, (text.len(), b.clone(), now));
             b
         }
     }
