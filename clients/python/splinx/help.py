@@ -250,6 +250,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   r = chem.reaction3d(rxn | [reactants], [products], apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) → Reaction3D
     atom for atom in 3D (rxn.mapping; each reactant turned onto the product: endo stays endo): r.positions(u) (n,3)
     r.sticks(u) → a, b, radius, off (bonds forming grow in, C=C slide); r.orders(u); r.molecule_at(u); r.changes
+  it = w.add_reaction(r, at=p | [p0, p1, …] (one per cycle), turn, phase=s, period=s, every=s, repeat=None (forever),
+    fade=0.08, hold=False, spin=(axis, °/s), drift=(vx, vy, vz)) → happening over and over; w.draw(…, eye, t=s) or
+    w.time(t) sets every reaction to t (it.u, it.cycle, it.vis); far ones: a few grouped shapes, like molecules
 """,
 }
 

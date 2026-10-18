@@ -28,7 +28,9 @@ from .. import draw as _d
 from .render import _BANDS, _LAYERS, _LIGHT2D, _Geom, _hex, _rgb, _shade
 from .structures import Molecule
 
-__all__ = ["Eye", "World", "eye_path", "turn"]
+__all__ = ["Eye", "World", "eye_path", "turn"]  # World.add_reaction → ReactionItem
+
+_RB = 0.11  # ball-and-stick's stick radius (Å)
 
 
 # ---------------------------------------------------------------- the eye
@@ -118,6 +120,7 @@ class Item:
         self.at = np.asarray(at, float)
         self.turn = np.eye(3) if turn is None else np.asarray(turn, float)
         self.scale, self.opacity, self.detail = float(scale), float(opacity), detail
+        self.vis = 1.0  # how much of it is there (a reaction between its cycles: 0); drawn at opacity × vis
 
     def positions(self) -> np.ndarray:
         """The atoms where they are in the world now (Å)."""
@@ -125,6 +128,77 @@ class Item:
 
     def center(self) -> np.ndarray:
         return self.pivot * self.scale + self.at
+
+
+class _Sticks:
+    """What World draws of a reaction at one moment: atoms (positions, radii, colours) and half-bond sticks."""
+
+    def __init__(self, r):
+        self.P3 = r.positions(0.0)
+        self.base = r.colors
+        self.ra1 = r.atom_radii(0.0)
+        self.a, self.b, self.r1, self.off = r.sticks(0.0)
+
+
+class ReactionItem(Item):
+    """A :func:`~splinx.chem.reaction3d` happening in a :class:`World`, over and over: cycle k starts at
+    ``phase + k × every`` s and runs its u from 0 to 1 in ``period`` s (``repeat`` cycles, None: forever), fading in
+    and out over the first and last ``fade`` of it; between cycles and before ``phase`` it is not there
+    (``hold=True``: after the last cycle the product stays). ``at``: where (Å), or several places, one per cycle in
+    turn; ``turn`` / ``scale`` / ``opacity`` as :class:`Item`; ``spin`` (axis, °/s) tumbles it, ``drift`` (Å/s)
+    moves it during each cycle. ``world.time(t)`` (or ``world.draw(…, t=t)``) sets every reaction to time t;
+    ``item.u`` and ``item.cycle`` say where it is."""
+
+    def __init__(self, r, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, detail="auto", phase=0.0,
+                 period=6.0, every=None, repeat=None, fade=0.08, hold=False, spin=None, drift=(0.0, 0.0, 0.0)):
+        G = _Sticks(r)
+        places = np.asarray(at, float).reshape(-1, 3)
+        super().__init__(r.molecule, G, places[0], turn, scale, opacity, detail)
+        self.reaction, self.places = r, places
+        self.pivot = np.asarray(r.P1, float).mean(0)
+        self.base_turn = self.turn.copy()
+        self.phase, self.period = float(phase), float(period)
+        self.every = self.period if every is None else max(float(every), self.period)
+        self.repeat, self.fade, self.hold = repeat, float(fade), bool(hold)
+        self.spin, self.drift = spin, np.asarray(drift, float)
+        self.u, self.cycle, self.vis = 0.0, -1, 0.0
+
+    def time(self, t: float):
+        """Set the reaction to time t (s)."""
+        t = float(t)
+        k = int(np.floor((t - self.phase) / self.every)) if t >= self.phase else -1
+        last = None if self.repeat is None else int(self.repeat) - 1
+        local = t - self.phase - k * self.every
+        if k < 0:
+            self.vis, self.u = 0.0, 0.0
+        elif last is not None and (k > last or (k == last and local > self.period)):
+            k = last
+            self.vis, self.u = (1.0, 1.0) if self.hold else (0.0, 1.0)
+            local = self.period
+        elif local > self.period:
+            self.vis, self.u = 0.0, 1.0
+        else:
+            self.u = local / self.period
+            f = max(self.fade, 1e-6)
+            fin = 1.0 if (k == last and self.hold) else _smooth01((1.0 - self.u) / f)
+            self.vis = _smooth01(self.u / f) * fin
+        self.cycle = k
+        if self.vis <= 0.0:
+            return
+        r, G = self.reaction, self.G
+        self.coords = G.P3 = r.positions(self.u)
+        G.ra1 = r.atom_radii(self.u)
+        G.a, G.b, G.r1, G.off = r.sticks(self.u)
+        self.at = self.places[max(k, 0) % len(self.places)] + self.drift * local
+        self.turn = self.base_turn
+        if self.spin is not None:
+            axis, rate = self.spin
+            self.turn = turn(axis, rate * t) @ self.base_turn
+
+
+def _smooth01(x) -> float:
+    x = min(max(float(x), 0.0), 1.0)
+    return x * x * (3 - 2 * x)
 
 
 class _Backdrop:
@@ -203,6 +277,28 @@ class World:
         self.items.append(it)
         return it
 
+    def add_reaction(self, r, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
+                     detail: str = "auto", phase: float = 0.0, period: float = 6.0, every: float | None = None,
+                     repeat: int | None = None, fade: float = 0.08, hold: bool = False, spin=None,
+                     drift=(0.0, 0.0, 0.0)) -> ReactionItem:
+        """Place a reaction happening over and over (``r``: a :func:`~splinx.chem.reaction3d`, or a reaction it
+        takes); returns the :class:`ReactionItem` (see it for ``phase``, ``period``, ``every``, ``repeat``,
+        ``fade``, ``hold``, ``spin``, ``drift``; ``at`` may list one place per cycle). Many reactions can share one
+        ``r``: it is only read."""
+        if not hasattr(r, "positions"):
+            from .react3d import reaction3d
+            r = reaction3d(r)
+        it = ReactionItem(r, at, turn, scale, opacity, detail, phase, period, every, repeat, fade, hold, spin, drift)
+        it.time(0.0)
+        self.items.append(it)
+        return it
+
+    def time(self, t: float):
+        """Set every reaction in the world to time t (s)."""
+        for it in self.items:
+            if isinstance(it, ReactionItem):
+                it.time(t)
+
     def stars(self, n: int = 300, radius: float = 150.0, depth: float = 0.5, size=(0.15, 0.5),
               colors=("#ECE9FF", "#9C9AE8", "#5C5AD6"), seed: int = 1, center=(0.0, 0.0, 0.0),
               opacity: float = 1.0) -> Stars:
@@ -253,8 +349,11 @@ class World:
         return np.clip((np.asarray(e, float) - self.near) / max(self.near, 1e-6), 0.0, 1.0)
 
     # -------------------------------------------------------- drawing
-    def draw(self, x: float, y: float, W: float, H: float, eye: Eye):
-        """Draw the world in the panel (x, y, W, H) as ``eye`` sees it."""
+    def draw(self, x: float, y: float, W: float, H: float, eye: Eye, t: float | None = None):
+        """Draw the world in the panel (x, y, W, H) as ``eye`` sees it (its reactions at time ``t`` s first, when
+        given)."""
+        if t is not None:
+            self.time(t)
         proj = self._projector(x, y, W, H, eye)
         box = (x, y, x + W, y + H)
         for b in self.backdrops:
@@ -262,7 +361,7 @@ class World:
                 (self._stars if isinstance(b, Stars) else self._floor)(b, proj, box)
         entries = []  # (depth, kind, payload): kind 0 an atom, 1 a half bond, 2 a whole small molecule
         for it in self.items:
-            if it.opacity <= 0.004 or not len(it.coords):
+            if it.opacity * it.vis <= 0.004 or not len(it.coords):
                 continue
             P = it.positions()
             ax, ay, w, kf, e = proj(P)
@@ -292,7 +391,7 @@ class World:
     def _full(self, it, P, ax, ay, w, kf, e, ra, rpt, proj, entries):
         G = it.G
         fog = self._fog(w)
-        op = it.opacity * self._near(e)
+        op = it.opacity * it.vis * self._near(e)
         n = len(P)
         for i in range(n):
             if op[i] > 0.004 and rpt[i] > 0.05:
@@ -318,7 +417,7 @@ class World:
         p0, p1 = p0 + shift, p1 + shift
         dep = (d0 + d1) / 2
         fog = self._fog(dep)
-        opb = it.opacity * np.minimum(self._near(e0), self._near(e1))
+        opb = it.opacity * it.vis * np.minimum(self._near(e0), self._near(e1))
         for q in np.flatnonzero((tl[:, 0] > 0.05) & (wA > 0.02) & (opb > 0.004)):
             entries.append((dep[q], 1, (p0[q], p1[q], wA[q], wB[q], lit[q], G.base[a[q]], fog[q], opb[q])))
 
@@ -345,14 +444,15 @@ class World:
         G = it.G
         fog = float(self._fog(np.average(w)))
         fog = round(fog * 24) / 24  # neighbours share colours
-        op = it.opacity * float(np.min(self._near(e)))
+        op = it.opacity * it.vis * float(np.min(self._near(e)))
         if op <= 0.004:
             return
         keys = [tuple(c) for c in G.base.astype(int).tolist()]
         groups: dict = {}
         if heavy > 1.0 and len(G.a):
             a, b = G.a, G.b
-            hw = np.maximum(G.r1 * it.scale * (rpt[a] / np.maximum(G.ra1[a] * it.scale, 1e-9)), 0.25)
+            hw = np.maximum(G.r1 * it.scale * (rpt[a] / np.maximum(G.ra1[a] * it.scale, 1e-9)),
+                            0.25 * np.clip(G.r1 / (0.3 * _RB), 0.0, 1.0))  # a bond forming: from nothing
             p0 = np.stack([ax[a], ay[a]], 1)
             p1 = (p0 + np.stack([ax[b], ay[b]], 1)) / 2
             t = p1 - p0
@@ -361,7 +461,7 @@ class World:
             lat = (G.off * hw)[:, None] * nrm
             hwv = nrm * hw[:, None]
             Q = np.stack([p0 + lat - hwv, p1 + lat - hwv, p1 + lat + hwv, p0 + lat + hwv], 1)
-            for q in np.flatnonzero(tl[:, 0] > 0.05):
+            for q in np.flatnonzero((tl[:, 0] > 0.05) & (G.r1 > 0.02 * _RB)):
                 groups.setdefault(("b", keys[a[q]]), []).append(Q[q])
             for (_, key), qs in groups.items():
                 col = _hex(_fogged(_shade(np.array(key, float), 0.8)[None], fog, self.bg))[0]
