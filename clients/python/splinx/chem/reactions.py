@@ -142,10 +142,11 @@ class Scheme:
         flats = {s: [Flat(m, style) for m in ms] for s, ms in (("reactants", rxn.reactants),
                                                                ("products", rxn.products))}
         if align:
-            turns = _turns(rxn, flats["reactants"], [f.box(lone_pairs) for f in flats["reactants"]])
+            turns = _turns(rxn, flats["reactants"], [f.box(_lp(lone_pairs, "reactants", k)) for k, f in
+                                                     enumerate(flats["reactants"])])
             flats["products"] = [Flat(m, style, turn=t) for m, t in zip(rxn.products, turns)]
         self.flats = flats
-        boxes = {s: [f.box(lone_pairs) for f in fs] for s, fs in flats.items()}
+        boxes = {s: [f.box(_lp(lone_pairs, s, k)) for k, f in enumerate(fs)] for s, fs in flats.items()}
         above = [condition_tex(t) for t in _lines(rxn.above)]
         below = [condition_tex(t) for t in _lines(rxn.below)]
 
@@ -201,7 +202,7 @@ class Scheme:
                     at += PLUS * B + GAP_PLUS * B
                 ox = at - b[0] * B
                 oy = cy + (b[1] + b[3]) / 2 * B  # the box's middle on the arrow's line
-                self.states[side].append(f.state(ox, oy, B, ink, lone_pairs, color))
+                self.states[side].append(f.state(ox, oy, B, ink, _lp(lone_pairs, side, k), color))
                 at += w
 
         place("reactants", wl)
@@ -277,6 +278,14 @@ def _turns(rxn: "Reaction", flats: list, boxes: list) -> list:
                 best = (err, T)
         out.append(best[1])
     return out
+
+
+def _lp(lone_pairs, side: str, k: int):
+    """Which lone pairs molecule k of a side shows: True / False for all, or its atoms named by refs
+    (``rxn.reactant(0).atom(2)``) in a list."""
+    if isinstance(lone_pairs, (list, tuple, set)) and any(isinstance(r, Ref) for r in lone_pairs):
+        return [r.idx[0] for r in lone_pairs if isinstance(r, Ref) and r.mol.side == side and r.mol.index == k]
+    return lone_pairs
 
 
 def _lines(t) -> list:
@@ -379,7 +388,7 @@ class Reaction:
               align: bool | None = None) -> "Reaction":
         """Place the scheme in the box from (x, y), ``width`` wide (at most ``height`` tall), centred in it when
         it is shorter. ``bond``: the bond length in pt (default: from the width, at most width / 15);
-        ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots; ``ink``: the lines'
+        ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots (or a list of atoms, ``[rxn.reactant(0).atom(0)]``: on those); ``ink``: the lines'
         colour; ``color=False``: heteroatoms in ink too; ``align`` (default): each product turned to lie like the
         reactant atoms it is made of (see :attr:`mapping`). Returns the reaction."""
         self._at = (float(x), float(y), float(width), None if height is None else float(height))

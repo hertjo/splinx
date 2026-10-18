@@ -337,3 +337,96 @@ def test_the_product_forms_in_place_then_travels_in_a_lane():
             assert not over.any() or np.abs(P[over, 1] - S.y).min() > 0.6 * S.B, (r, m)
         lanes = {A.rise > 0}
         assert lanes == ({False} if r.below and not r.above else {True}), "the side without conditions"
+
+
+# ---------------------------------------------------------------- curly arrows
+def _sn2():
+    r = chem.reaction(["hydroxide", "bromomethane"], ["methanol", "bromide"]).place(20, 30, 560, lone_pairs=True)
+    me = r.reactant(1)
+    c = int(me.molecule.select("C")[0])
+    br = int(me.molecule.select("Br")[0])
+    return r, r.reactant(0), me, c, br
+
+
+def test_curly_arrow_ends_where_it_is_aimed():
+    r, oh, me, c, br = _sn2()
+    B = r.scheme.B
+    a = chem.curly(oh.lone_pair(0), me.atom(c))
+    Q = a.points()
+    S = oh.state()
+    assert np.linalg.norm(Q[0] - S.P[0]) < 1.0 * B, "the tail at O's lone pair"
+    pair = S.P[0] + 0.6 * S.sz["lt"] * np.array([np.cos(S.lp[0]), np.sin(S.lp[0])]).T
+    assert np.linalg.norm(pair - Q[0], axis=1).min() < 0.3 * B, "… at its dots"
+    assert 0.05 * B < np.linalg.norm(Q[3] - me.xy(c)) < 0.4 * B, "the tip just short of C"
+    b = chem.curly(me.bond(c, br), me.atom(br))
+    Q = b.points()
+    mid = (me.xy(c) + me.xy(br)) / 2
+    assert np.linalg.norm(Q[0] - mid) < 0.2 * B, "from the bond's middle"
+    assert np.linalg.norm(Q[3] - me.xy(br)) < 0.6 * B and np.linalg.norm(Q[3] - me.xy(br)) > 0.2 * B, "to Br"
+    d = chem.reaction("butadiene + ethylene -> cyclohexene").place(20, 30, 560)
+    D, E = d.reactant(0), d.reactant(1)
+    f = chem.curly(D.bond(1, 3), (D.atom(3), E.atom(1)))
+    gap = (D.xy(3) + E.xy(1)) / 2
+    assert np.linalg.norm(f.points()[3] - gap) < 0.3 * d.scheme.B, "to where the new bond forms"
+
+
+def test_curly_arrows_curve_outside_and_clear_letters():
+    from splinx.chem.mechanism import _bezier
+    r, oh, me, c, br = _sn2()
+    B = r.scheme.B
+    for a in (chem.curly(oh.lone_pair(0), me.atom(c)), chem.curly(me.bond(c, br), me.atom(br))):
+        X = _bezier(a.points(), 40)[4:-4]
+        letters = [st.P[i] for st in r.scheme.states["reactants"] for i in np.flatnonzero(st.lab > 0)]
+        own = {tuple(oh.xy(0)), tuple(me.xy(br))}
+        others = [p for p in letters if tuple(p) not in own]
+        if others:
+            assert np.linalg.norm(X[:, None] - np.array(others)[None], axis=-1).min() > 0.5 * B
+        Q = a.points()
+        chord = (Q[0] + Q[3]) / 2
+        atoms = np.concatenate([s.P[s.show > 0] for s in r.scheme.states["reactants"]])
+        bulge = _bezier(Q, 3)[1]
+        assert np.linalg.norm(atoms - bulge, axis=1).min() > 0.3 * B and np.linalg.norm(bulge - chord) > 0.3 * B
+    msgs = []
+
+    def draw():
+        _check.begin(600, 200)
+        r.draw()
+        chem.curly(oh.lone_pair(0), me.atom(c))()
+        chem.curly(me.bond(c, br), me.atom(br))()
+        msgs.extend(_check.report())
+    capture(draw)
+    assert not msgs, msgs
+
+
+def test_curly_heads_and_animation():
+    r, oh, me, c, br = _sn2()
+    pair = capture(chem.curly(oh.lone_pair(0), me.atom(c)))
+    hook = capture(chem.curly(oh.lone_pair(0), me.atom(c), kind="single"))
+    heads = lambda d: [it for it in d.items if it.look.get("fill")]  # noqa: E731
+    assert len(heads(pair)) == 1 and len(heads(hook)) == 1
+    assert len(heads(pair)[0].points()) > len(heads(hook)[0].points()), "a fish-hook has one barb"
+    a = chem.curly(oh.lone_pair(0), me.atom(c))
+    half = capture(lambda: a.draw(0.5))
+    full = capture(a)
+    P = lambda d: np.concatenate([it.points() for it in d.items])  # noqa: E731
+    assert P(half)[:, 0].max() < P(full)[:, 0].max(), "drawn in from the tail"
+    assert capture(lambda: sx.Create(a).draw(0.5)).items, "sx.Create works on it"
+    from splinx.anim.timeline import Sequence
+    q = Sequence().add(r.before).play(a.animate(), duration=1)
+    q.size = (600, 200)
+    assert len(capture(lambda: q.at(1.0)).items) == len(capture(r.before).items) + len(full.items)
+    with pytest.raises(ValueError, match="kind"):
+        chem.curly(oh.lone_pair(0), me.atom(c), kind="triple")
+    with pytest.raises(TypeError):
+        chem.curly((1, 2), me.atom(c))
+    with pytest.raises(ValueError, match="lone pair"):
+        chem.curly(me.lone_pair(c), me.atom(br)).points()
+
+
+def test_lone_pairs_on_chosen_atoms():
+    r = chem.reaction(["hydroxide", "bromomethane"], ["methanol", "bromide"])
+    r.place(0, 0, 500, lone_pairs=[r.reactant(0).atom(0)])
+    S = r.scheme
+    assert len(S.states["reactants"][0].lp[0]) == 3
+    br = int(r.reactants[1].select("Br")[0])
+    assert len(S.states["reactants"][1].lp[br]) == 0 and len(S.states["products"][1].lp[0]) == 0
