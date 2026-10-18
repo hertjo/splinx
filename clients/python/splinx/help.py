@@ -80,7 +80,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
   sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back
   sx.camera(center=None, zoom=None, rotation=None, duration=1)  pan / zoom (geometric) / turn (° clockwise);
-    duration=0 at once; sx.CameraMove(…) runs alongside other animations in one play
+    duration=0 at once; center="canvas": the middle again; sx.CameraMove(…) alongside others, also in Chain
   sx.Camera3D(draw, [(0, sx.Camera(-60, 20)), (1, sx.Camera(30, 40, 1.3))] | lambda u: sx.orbit(u))  a Scene3D
     figure draw(camera) seen from a moving camera, in the same timeline; its last picture stays
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
