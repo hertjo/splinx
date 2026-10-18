@@ -291,6 +291,16 @@ editable afterwards, and all reachable from scripts:
 
 <p align="center"><img src="docs/images/live-equations.webp" alt="A Klein bottle coloured by a heat kernel with LaTeX annotations in Splinx: a label is double-clicked and edited inline, a typo shows a LaTeX error and is fixed, the title&#39;s size and colour change in the Inspector, a macro is added in Equation Settings and used in a label, a font switch re-typesets every equation, and the heat-kernel expansion is written as an aligned equation in the Edit Equation window with its live preview beside the source" width="100%"></p>
 
+### Agent panel
+
+Chat with a coding agent beside the canvas (⌘E or Window › Agent): Claude Code or Codex through their Agent Client
+Protocol adapters, or any ACP command, with their own logins. The agent reads the document and, after you approve
+each change, edits it live through Splinx's own MCP tools. Answers render as Markdown with typeset math and
+coloured code, tool calls show as cards with diffs, `!command` runs a shell command in a terminal block, and past
+chats are kept. Details: [docs/development.md › Agent panel](docs/development.md#agent-panel).
+
+<p align="center"><img src="docs/images/agent-panel.gif" alt="The Agent panel beside the canvas: a request to make the selected star a warm sunset gradient is typed with an @selection chip, Claude Code looks up Splinx's tools, asks to run Set paint with its parameters shown, is allowed once, the star turns into a purple-to-gold gradient and the agent sums up what it did" width="100%"></p>
+
 ### Click to source
 
 <p align="center"><img src="docs/images/click-to-source.webp" alt="A Maurer rose drawn by a script in the Script panel: clicking a dot, the rose, the walk, the label and the backdrop on the canvas highlights the script lines that drew them, then moving the cursor down the code outlines on the canvas the shapes each line drew, with the gutter counting them" width="100%"></p>
