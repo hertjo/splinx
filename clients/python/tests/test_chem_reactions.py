@@ -509,3 +509,18 @@ def test_example_scripts_compile():
     here = os.path.join(os.path.dirname(__file__), "..", "examples", "chem")
     for n in ("sn2.py", "diels_alder.py", "acid_base.py", "sn2_to_3d.py"):
         py_compile.compile(os.path.join(here, n), doraise=True)
+
+
+def test_with_drawing_places_atoms_and_wedges():
+    m = chem.example("ethanol")
+    a, b = [i for i, e in enumerate(m.elements) if e != "H"][:2]
+    d = m.with_drawing({a: (0.0, 0.0), b: (1.0, 0.0)})
+    assert np.allclose(d.coords2d[b] - d.coords2d[a], [1.0, 0.0]), "placed in bond lengths, y up"
+    assert d.elements == m.elements and np.allclose(d.coords, m.coords), "the conformer stays"
+    k, (c, h) = next((k, (i, j)) for k, (i, j) in enumerate(m.bonds.tolist()) if m.elements[j] == "H")
+    assert abs(m.with_drawing(wedges={(c, h): "hashed"}).stereo[k]) == 6
+    assert m.with_drawing(wedges={(h, c): "solid"}).stereo[k] == -1, "narrow end at the bond's second atom"
+    with pytest.raises(ValueError, match="bonded"):
+        m.with_drawing(wedges=[(a, a)])
+    with pytest.raises(IndexError):
+        m.with_drawing({99: (0, 0)})

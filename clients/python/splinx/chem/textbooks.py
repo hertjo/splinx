@@ -35,26 +35,9 @@ def _at(deg: float, r: float = 1.0) -> tuple:
 
 
 def _drawn(name: str, xy: dict, wedges: dict | None = None) -> Molecule:
-    """A bundled molecule drawn by hand: ``xy`` {atom: (x, y)} in bond lengths (the rest keep their places),
-    ``wedges`` {(narrow atom, wide atom): 1 solid | 6 hashed}."""
-    m = example(name)
-    L = m.layout2d()
-    b = float(np.median([np.linalg.norm(L[i] - L[j]) for i, j in m.bonds.tolist()
-                         if m.elements[i] != "H" and m.elements[j] != "H"] or [1.0]))
-    L = L / b
-    for i, p in xy.items():
-        L[i] = p
-    stereo = np.zeros(len(m.bonds), int)
-    for (c, w), kind in (wedges or {}).items():
-        for k, (i, j) in enumerate(m.bonds.tolist()):
-            if (i, j) == (c, w):
-                stereo[k] = kind
-            elif (i, j) == (w, c):
-                stereo[k] = -kind
-    out = Molecule(m.elements, m.coords, m.bonds, m.orders, name=m.name, coords2d=L, charges=m.charges,
-                   stereo=stereo if stereo.any() else None)
-    out._final2d = True  # drawn as given
-    return out
+    """A bundled molecule drawn by hand (:meth:`Molecule.with_drawing`): ``wedges`` {(narrow, wide): 1 solid |
+    6 hashed}."""
+    return example(name).with_drawing(xy, wedges or {})
 
 
 class Mechanism:
