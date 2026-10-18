@@ -133,3 +133,28 @@ def test_morph_caches_the_correspondence():
 def test_capture_refuses_images():
     with pytest.raises(NotImplementedError, match="sx.add"):
         capture(lambda: sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 5, 5))
+
+
+def test_colours_mix_in_oklab():
+    from splinx.morph import lerp_color
+    assert lerp_color("#ff0000", "#0000ff", 0) == "#ff0000" and lerp_color("#ff0000", "#0000ff", 1) == "#0000ff"
+    grey = lerp_color("#000000", "#FFFFFF", 0.5)
+    assert grey[1:3] == grey[3:5] == grey[5:7] and 0x5A <= int(grey[1:3], 16) <= 0x6A, "perceptual mid grey"
+    mid = lerp_color("#0000FF", "#FFFF00", 0.5)
+    r, g, b = (int(mid[i:i + 2], 16) for i in (1, 3, 5))
+    assert max(r, g, b) - min(r, g, b) > 20, "blue to yellow doesn't pass through plain grey"
+    assert lerp_color("#abc", "#AABBCC", 0.5) == "#AABBCC"
+    assert lerp_color("red", "#000000", 0.4) == "red", "names switch half way"
+
+
+def test_looks_interpolate_and_fills_fade_in_apart_from_strokes():
+    a = lambda: sx.circle(10, 10, 5, fill="#FF0000", stroke=None, opacity=40)
+    b = lambda: sx.circle(10, 10, 5, fill=None, stroke="#0000FF", width=3)
+    m = Morph(a, b)
+    fill, stroke = m.items(0.25)
+    assert fill.look["stroke"] is None and fill.look["fill"] == "#FF0000"
+    assert fill.look["opacity"] == pytest.approx(55 * 0.75), "opacity 40 → 100, fill fading out"
+    assert stroke.look["fill"] is None and stroke.look["opacity"] == pytest.approx(55 * 0.25)
+    w = lambda k: (lambda: sx.poly([[0, 0], [10, 0]], stroke="#000000", width=k, fill=None))
+    one, = Morph(w(1), w(3)).items(0.5)
+    assert one.look["width"] == pytest.approx(2) and one.look["fill"] is None
