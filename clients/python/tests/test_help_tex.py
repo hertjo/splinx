@@ -67,3 +67,18 @@ def test_captured_labels_are_one_shape_per_glyph():
     assert [it.meta["group"] for it in d.items] == [1, 1, 1, 2]
     assert [it.meta["index"] for it in d.items] == [0, 1, 2, 0]
     assert all(it.look["fill"] == sx.INK for it in d.items)
+
+
+def test_glyphs_come_out_the_same_in_every_label():
+    import numpy as np
+    from splinx.tex import NUM
+
+    def first_glyph_box(latex):
+        d = render(latex, 10)["paths"][0][0]
+        v = np.array([float(x) for x in NUM.findall(d)]).reshape(-1, 2)
+        return v.max(0) - v.min(0)
+
+    a1, a2 = first_glyph_box(r"$a+b$"), first_glyph_box(r"$a^2+2ab+b^2$")
+    assert np.allclose(a1, a2, atol=0.02), f"{a1} vs {a2}: no hinting to a coarse grid"
+    one, many = render(r"$1$", 10), render(r"$1.52$", 10)
+    assert abs(many["width"] - 17.71) < 0.02 and abs(one["width"] - 4.98) < 0.02
