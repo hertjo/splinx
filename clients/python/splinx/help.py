@@ -54,7 +54,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
   sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back (or a function)
   sx.Transform(a, b, arc=0)  a turns into b (drawing functions): shapes paired in drawing order, outlines resampled
-    by arc length and lined up; unpaired shapes fade. sx.morph(a, b, t): the in-between at t, in any scene
+    by arc length and lined up; colours mixed in OKLab, widths and opacity linearly; unpaired shapes fade.
+    sx.morph(a, b, t): the in-between at t, in any scene   sx.lerp_color(a, b, t): one OKLab mix of two hex colours
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
 
