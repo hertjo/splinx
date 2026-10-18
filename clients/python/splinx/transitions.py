@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = [
-    "EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
+    "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
     "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
@@ -51,6 +51,42 @@ def _there_and_back(u):
     return _smooth(2 * u) if u < 0.5 else _smooth(2 - 2 * u)
 
 
+def _cubic_bezier(p1: float, p2: float):
+    """u ↦ y of the cubic Bézier through 0, p1, p2, 1 (control values, with t = u)."""
+    return lambda u: 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3
+
+
+def _bounce_out(u):
+    # Four falling arcs, each a parabola touching 1, with heights 1, 1/4, 1/16, 1/64.
+    for end, mid, drop in ((1 / 2.75, 0.0, 0.0), (2 / 2.75, 1.5 / 2.75, 0.75), (2.5 / 2.75, 2.25 / 2.75, 0.9375)):
+        if u < end:
+            return 7.5625 * (u - mid) ** 2 + drop
+    return 7.5625 * (u - 2.625 / 2.75) ** 2 + 0.984375
+
+
+def _in_out(f_in):
+    """The in-and-out easing made of an easing that starts slowly (first half), mirrored (second half)."""
+    return lambda u: f_in(2 * u) / 2 if u < 0.5 else 1 - f_in(2 - 2 * u) / 2
+
+
+def _out(f_in):
+    return lambda u: 1 - f_in(1 - u)
+
+
+def squish(f, a: float, b: float):
+    """The easing ``f`` run between progress ``a`` and ``b`` only: 0 before ``a``, 1 after ``b``."""
+    g = ease(f)
+    if b <= a:
+        return lambda u: float(u >= b)
+    return lambda u: g((u - a) / (b - a))
+
+
+def _family(name, f_in):
+    return {f"in_{name}": f_in, f"out_{name}": _out(f_in), f"in_out_{name}": _in_out(f_in)}
+
+
+_ELASTIC_IN = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else -(2 ** (10 * u - 10)) * math.sin((u * 10 - 10.75) * (2 * math.pi / 3))  # noqa: E731
+
 EASINGS = {
     "linear": lambda u: u,
     "smooth": _smooth,                       # ease in and out (smootherstep: zero speed and acceleration at both ends)
@@ -60,6 +96,26 @@ EASINGS = {
     "back": _back,                           # overshoots a little, then settles
     "elastic": _elastic,                     # springs past the end a few times
     "there_and_back": _there_and_back,       # 0 → 1 → 0 (a highlight that comes and goes)
+    "there_and_back_with_pause": lambda u: _smooth(3 * u) if u < 1 / 3 else 1.0 if u < 2 / 3 else _smooth(3 - 3 * u),
+    "rush_into": lambda u: 2 * _smooth(u / 2),             # slow start, arrives at full speed
+    "rush_from": lambda u: 2 * _smooth(u / 2 + 0.5) - 1,   # leaves at full speed, slows down
+    "slow_into": lambda u: math.sqrt(max(0.0, 1 - (1 - u) ** 2)),  # fast, then creeps the last bit
+    "double_smooth": lambda u: _smooth(2 * u) / 2 if u < 0.5 else 0.5 + _smooth(2 * u - 1) / 2,  # two eased halves
+    "running_start": _cubic_bezier(-0.5, 1.0),             # backs up first, then runs to the end
+    "not_quite_there": lambda u: 0.7 * _smooth(u),         # stops at 70 %
+    "wiggle": lambda u: _there_and_back(u) * math.sin(4 * math.pi * u),  # back and forth, ends where it began
+    "lingering": lambda u: min(1.0, u / 0.8),              # arrives at 80 % and stays
+    "exponential_decay": lambda u: 1 - math.exp(-u / 0.1),  # jumps, then settles exponentially
+    **_family("sine", lambda u: 1 - math.cos(u * math.pi / 2)),
+    **_family("quad", lambda u: u ** 2),
+    **_family("cubic", lambda u: u ** 3),
+    **_family("quart", lambda u: u ** 4),
+    **_family("quint", lambda u: u ** 5),
+    **_family("expo", lambda u: 0.0 if u <= 0 else 2 ** (10 * u - 10)),
+    **_family("circ", lambda u: 1 - math.sqrt(max(0.0, 1 - u * u))),
+    **_family("back", lambda u: 2.70158 * u ** 3 - 1.70158 * u ** 2),
+    **_family("elastic", _ELASTIC_IN),
+    **_family("bounce", _out(_bounce_out)),
 }
 
 
