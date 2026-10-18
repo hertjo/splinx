@@ -57,7 +57,8 @@ sx.Anim("squares", W, H).preview()    # records every frame into the Script pane
   animation in the timeline as the script stands. Never rewrite or re-run the script just to export; `a.web()`
   (an HTML player) is the one export written from the script.
 
-Read the API with `python_help` before writing a script: no topic for the core drawing API, "anim" for animations,
+**Before writing a new script, call `find_examples`** with the request: start from the closest example when one
+fits (`get_example` reads it in full) and adapt it instead of writing from scratch. Read the API with `python_help` before writing a script: no topic for the core drawing API, "anim" for animations,
 a name ("Transform", "Sequence", "camera") for its signature. `script_status` and `script_get` read the panel (the
 user may have edited the script). When a run fails, fix the script from the reported line numbers and run it again.
 

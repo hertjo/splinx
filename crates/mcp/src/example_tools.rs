@@ -1,0 +1,405 @@
+//! Example search for agents: `find_examples` ranks the `splinx` package's example scripts
+//! (`clients/python/examples`) for a request, from their docstrings, file names, the pack names
+//! they use and a small hand-written tag map, and shows the best few with their opening lines;
+//! `get_example` reads one in full. Starting from the closest example beats writing from scratch.
+
+use std::path::{Component, Path, PathBuf};
+
+use serde_json::{Map, Value, json};
+
+use crate::backend::Backend;
+use crate::tools::ToolResult;
+
+type Args = Map<String, Value>;
+
+/// Results `find_examples` returns at most, and by default.
+const MAX_RESULTS: usize = 5;
+const DEFAULT_RESULTS: usize = 3;
+/// Lines of each result shown.
+const EXCERPT_LINES: usize = 60;
+/// The longest example read (bytes).
+const MAX_FILE: u64 = 400_000;
+
+/// Words the examples are also found by (beyond their own text), by path.
+const TAGS: &[(&str, &str)] = &[
+    ("chem/sn2.py", "sn2 substitution nucleophilic mechanism reaction curly arrows backside attack walden inversion transition state organic"),
+    ("chem/diels_alder.py", "diels alder cycloaddition pericyclic mechanism reaction curly arrows ring organic"),
+    ("chem/acid_base.py", "acid base proton transfer mechanism reaction curly arrows deprotonation"),
+    ("chem/caffeine_2d_to_3d.py", "unfold 2d 3d skeletal formula molecule structure rotate"),
+    ("chem/caffeine.py", "molecule 3d ball stick rotate orbit highlight atoms"),
+    ("chem/helicene.py", "molecule helix aromatic rings 3d skeletal"),
+    ("anim/create_uncreate.py", "write text reveal draw outlines appear disappear handwriting"),
+    ("anim/easings.py", "easing timing curves motion speed"),
+    ("anim/grow.py", "appear grow arrow spin entrance"),
+    ("anim/highlights.py", "emphasis highlight indicate flash circumscribe focus attention"),
+    ("anim/inset.py", "zoom magnify inset detail"),
+    ("anim/layout.py", "arrange next to layout cards labels follow"),
+    ("anim/rotate_scale.py", "rotate spin scale pulse wheel"),
+    ("anim/swap_type_speed.py", "swap cycle typing caret type speed"),
+    ("anim/z_order.py", "z order layering cards dark background"),
+    ("morph_demo.py", "equation morph transform latex algebra derivation formula"),
+    ("readme_transitions.py", "transform morph transitions shapes equations"),
+    ("fourier_explainer.py", "fourier series epicycles circles drawing curve photo"),
+    ("fourier_portrait.py", "fourier series epicycles portrait drawing"),
+    ("fourier_lines.py", "line drawing photo contour curve"),
+    ("maurer_rose.py", "rose polar curve pattern"),
+    ("klein_heat.py", "3d surface heat kernel diffusion topology mesh"),
+    ("alexander.py", "3d topology wireframe fractal camera"),
+    ("readme_cobordism.py", "3d topology surface heat mesh"),
+    ("three/solids.py", "3d sphere torus cylinder cone cube shaded orbit camera"),
+    ("geo/booleans.py", "union intersection difference exclusion boolean shapes venn"),
+    ("geo/marks.py", "underline strike annotation backdrop complex plane derivation"),
+    ("geo/shapes.py", "polygon star pie chart sector angle triangle geometry arrows"),
+    ("plot/matrix_table.py", "matrix multiplication linear algebra table cells"),
+    ("plot/number_line_polar_implicit.py", "number line polar implicit curve graph plot"),
+    ("cs/code_block.py", "code python syntax typing program"),
+    ("cs/graph_layouts.py", "graph network nodes edges tree layout"),
+    ("physics/phase_flow.py", "vector field stream lines flow oscillator phase portrait differential equation"),
+];
+
+/// Packs an example can belong to.
+const PACKS: &[&str] = &["anim", "plot", "geo", "three", "cs", "physics", "chem"];
+
+fn tool(name: &str, title: &str, desc: &str, props: Value, required: &[&str]) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "description": desc,
+        "inputSchema": {"type": "object", "properties": props, "required": required, "additionalProperties": false},
+        "annotations": {"title": title, "readOnlyHint": true, "openWorldHint": false},
+    })
+}
+
+/// The tools' definitions, in `tools/list` order.
+pub fn definitions() -> Vec<Value> {
+    vec![
+        tool(
+            "find_examples",
+            "Find examples",
+            "Search the `splinx` package's example scripts for the closest ones to a request (\"animate an SN2 mechanism\", \"equation morph\", \"3D surface orbit\"): the best matches with their path, a one-line description, the packs they use and their first lines. Start from the closest example when one fits and adapt it, instead of writing a script from scratch; get_example reads one in full.",
+            json!({
+                "query": {"type": "string", "description": "What the figure or animation should show, in words"},
+                "pack": {"type": "string", "enum": PACKS, "description": "Only examples using this pack"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_RESULTS, "description": "How many results (default 3)"},
+            }),
+            &["query"],
+        ),
+        tool(
+            "get_example",
+            "Get example",
+            "The full text of one of the `splinx` package's example scripts, by the path find_examples gave (e.g. \"chem/sn2.py\").",
+            json!({"path": {"type": "string", "description": "The example's path relative to the examples folder"}}),
+            &["path"],
+        ),
+    ]
+}
+
+/// Run one of these tools; `None` for other tools.
+pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<ToolResult, String>> {
+    Some(match name {
+        "find_examples" => find(b, a).map(ToolResult::text),
+        "get_example" => get(b, a).map(ToolResult::text),
+        _ => return None,
+    })
+}
+
+/// One example script, read for searching.
+#[derive(Debug)]
+pub struct Example {
+    /// Relative to the examples folder, with `/`.
+    pub path: String,
+    pub description: String,
+    /// The docstring, the file name, the tags and the API names it uses, lowercase.
+    words: Vec<(String, u32)>,
+    pub packs: Vec<String>,
+    pub text: String,
+}
+
+/// The examples folder: `$SPLINX_EXAMPLES`, else next to the `splinx` package the app's Python
+/// scripts run with, else this repository's (beside the binary in `target/`, or where it was built).
+pub fn examples_dir(b: &mut dyn Backend) -> Option<PathBuf> {
+    let ok = |p: &Path| p.join("chem").is_dir() || p.join("README.md").is_file();
+    if let Some(d) = std::env::var_os("SPLINX_EXAMPLES").map(PathBuf::from).filter(|p| p.is_dir()) {
+        return Some(d);
+    }
+    if b.has_ui()
+        && let Ok(cmd) = b.call("engine.execute", json!({"command": "script.python", "params": {}}))
+        && let Some(pp) = cmd.pointer("/env").and_then(Value::as_object).and_then(|e| e.get("PYTHONPATH")).and_then(Value::as_str)
+    {
+        for entry in std::env::split_paths(pp) {
+            let d = entry.join("examples");
+            if entry.join("splinx").is_dir() && ok(&d) {
+                return Some(d);
+            }
+        }
+    }
+    let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("../../clients/python/examples")));
+    let built = Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python/examples")));
+    beside.into_iter().chain(built).find(|p| ok(p))
+}
+
+fn docstring(text: &str) -> String {
+    let t = text.trim_start();
+    for q in ["\"\"\"", "'''"] {
+        if let Some(rest) = t.strip_prefix(q)
+            && let Some(end) = rest.find(q)
+        {
+            return rest[..end].trim().to_string();
+        }
+    }
+    String::new()
+}
+
+/// Lowercase words of `s` (letters and digits), each cut to a stem.
+fn words(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| stem(&w.to_lowercase())).collect()
+}
+
+fn stem(w: &str) -> String {
+    for suffix in ["ations", "ation", "ings", "ing", "ies", "es", "ed", "s"] {
+        if let Some(base) = w.strip_suffix(suffix)
+            && base.chars().count() >= 3
+        {
+            return base.to_string();
+        }
+    }
+    w.to_string()
+}
+
+/// Words that say nothing about which example fits.
+const STOP: &[&str] = &[
+    "a",
+    "an",
+    "the",
+    "of",
+    "and",
+    "or",
+    "to",
+    "in",
+    "on",
+    "with",
+    "for",
+    "from",
+    "into",
+    "it",
+    "its",
+    "make",
+    "show",
+    "draw",
+    "animate",
+    "anim",
+    "animation",
+    "figure",
+    "me",
+    "i",
+    "want",
+    "please",
+    "some",
+    "that",
+    "this",
+    "is",
+    "as",
+    "by",
+    "then",
+    "one",
+    "how",
+];
+
+impl Example {
+    pub fn read(root: &Path, path: &Path) -> Option<Example> {
+        if std::fs::metadata(path).ok()?.len() > MAX_FILE {
+            return None;
+        }
+        let text = std::fs::read_to_string(path).ok()?;
+        let rel = path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");
+        let doc = docstring(&text);
+        let description = doc.split("\n\n").next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+        let description = match description.find(". ") {
+            Some(i) if i > 30 => description[..=i].to_string(),
+            _ => description,
+        };
+        let folder = rel.split_once('/').map(|(f, _)| f.to_string());
+        let mut packs: Vec<String> = PACKS
+            .iter()
+            .filter(|p| folder.as_deref() == Some(**p) || text.contains(&format!("from splinx import {p}")) || text.contains(&format!("splinx.{p}")))
+            .map(|p| p.to_string())
+            .collect();
+        // Plays and Anims are the anim pack's, imported through `sx`.
+        if !packs.iter().any(|p| p == "anim") && (text.contains("sx.play(") || text.contains("sx.Anim(")) {
+            packs.push("anim".into());
+        }
+        let tags = TAGS.iter().find(|(p, _)| *p == rel).map_or("", |(_, t)| *t);
+        let mut ws: Vec<(String, u32)> = vec![];
+        let mut add = |text: &str, weight: u32| ws.extend(words(text).into_iter().map(|w| (w, weight)));
+        add(&rel.replace(['_', '/', '.'], " "), 4);
+        add(&doc, 3);
+        add(tags, 3);
+        add(&packs.join(" "), 2);
+        // The API names it calls: sx.Transform, chem.reaction, P.streamlines …
+        let mut api = String::new();
+        for (i, _) in text.match_indices('.') {
+            let name: String = text[i + 1..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            if name.len() > 2 && text[i + 1 + name.len()..].starts_with('(') {
+                api.push_str(&name.replace('_', " "));
+                api.push(' ');
+            }
+        }
+        add(&api, 1);
+        Some(Example { path: rel, description, words: ws, packs, text })
+    }
+
+    /// How well the example fits the query's words.
+    pub fn score(&self, query: &[String]) -> u32 {
+        query
+            .iter()
+            .map(|q| self.words.iter().filter(|(w, _)| w == q || (q.len() >= 4 && w.starts_with(q.as_str()))).map(|(_, k)| *k).max().unwrap_or(0))
+            .sum()
+    }
+
+    /// The opening of the example: its first lines.
+    pub fn excerpt(&self) -> String {
+        let lines: Vec<&str> = self.text.lines().collect();
+        let mut out = lines.iter().take(EXCERPT_LINES).copied().collect::<Vec<_>>().join("\n");
+        if lines.len() > EXCERPT_LINES {
+            out.push_str(&format!("\n# … {} more lines (get_example)", lines.len() - EXCERPT_LINES));
+        }
+        out
+    }
+}
+
+/// Every example under `root`, by path.
+pub fn index(root: &Path) -> Vec<Example> {
+    let mut out = vec![];
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().into_owned();
+            if p.is_dir() {
+                if !name.starts_with(['.', '_']) && name != "figs" {
+                    stack.push(p);
+                }
+            } else if name.ends_with(".py")
+                && let Some(x) = Example::read(root, &p)
+            {
+                out.push(x);
+            }
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out
+}
+
+/// The best `limit` examples for `query` (none score: none).
+pub fn search<'a>(all: &'a [Example], query: &str, pack: Option<&str>, limit: usize) -> Vec<&'a Example> {
+    let q: Vec<String> = words(query).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
+    let mut scored: Vec<(u32, &Example)> =
+        all.iter().filter(|e| pack.is_none_or(|p| e.packs.iter().any(|x| x == p))).map(|e| (e.score(&q), e)).filter(|(s, _)| *s > 0).collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.path.cmp(&b.1.path)));
+    scored.into_iter().take(limit).map(|(_, e)| e).collect()
+}
+
+fn find(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
+    let query = a.get("query").and_then(Value::as_str).map(str::trim).filter(|q| !q.is_empty()).ok_or("missing string argument `query`")?;
+    let pack = a.get("pack").and_then(Value::as_str).filter(|p| !p.is_empty());
+    if let Some(p) = pack
+        && !PACKS.contains(&p)
+    {
+        return Err(format!("pack must be one of {}", PACKS.join(", ")));
+    }
+    let limit = a.get("limit").and_then(Value::as_u64).map_or(DEFAULT_RESULTS, |l| (l as usize).clamp(1, MAX_RESULTS));
+    let root = examples_dir(b).ok_or("the `splinx` package's examples folder wasn't found (set $SPLINX_EXAMPLES)")?;
+    let all = index(&root);
+    let hits = search(&all, query, pack, limit);
+    if hits.is_empty() {
+        let list: Vec<&str> = all.iter().map(|e| e.path.as_str()).collect();
+        return Ok(format!("No example matches \"{query}\". The examples: {}. Write the script from python_help.", list.join(", ")));
+    }
+    let mut out = format!(
+        "{} example(s) for \"{query}\" (adapt the closest one; get_example reads one in full). In the Script panel end the script with `.preview()` on its sx.Anim instead of an example's .mp4() / .gif(), which also write files:\n",
+        hits.len()
+    );
+    for e in hits {
+        out.push_str(&format!("\n## {}\n{}\npacks: {}\n```python\n{}\n```\n", e.path, e.description, e.packs.join(", "), e.excerpt()));
+    }
+    Ok(out)
+}
+
+/// `path` relative and inside the folder: no `..`, no root, a `.py` file.
+fn safe(path: &str) -> Option<PathBuf> {
+    let p = Path::new(path.trim());
+    let ok = p.extension().is_some_and(|e| e == "py") && p.components().all(|c| matches!(c, Component::Normal(_)));
+    ok.then(|| p.to_path_buf())
+}
+
+fn get(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
+    let path = a.get("path").and_then(Value::as_str).ok_or("missing string argument `path`")?;
+    let rel = safe(path.trim_start_matches("examples/"))
+        .ok_or("path: an example's .py path relative to the examples folder (as find_examples gives it)")?;
+    let root = examples_dir(b).ok_or("the `splinx` package's examples folder wasn't found (set $SPLINX_EXAMPLES)")?;
+    let file = root.join(&rel);
+    if std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0) > MAX_FILE {
+        return Err(format!("{path} is too long to read here"));
+    }
+    std::fs::read_to_string(&file)
+        .map(|t| format!("# examples/{}\n{t}", rel.to_string_lossy()))
+        .map_err(|_| format!("no example {path} (find_examples lists them)"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo_examples() -> Vec<Example> {
+        index(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python/examples")))
+    }
+
+    fn top(all: &[Example], q: &str, pack: Option<&str>) -> Vec<String> {
+        search(all, q, pack, 3).iter().map(|e| e.path.clone()).collect()
+    }
+
+    #[test]
+    fn requests_find_their_examples() {
+        let all = repo_examples();
+        assert!(all.len() >= 30, "{}", all.len());
+        assert_eq!(top(&all, "animate an SN2 mechanism", None)[0], "chem/sn2.py");
+        assert_eq!(top(&all, "show caffeine unfolding from 2D into 3D", None)[0], "chem/caffeine_2d_to_3d.py");
+        assert_eq!(top(&all, "Diels-Alder reaction with curly arrows", None)[0], "chem/diels_alder.py");
+        assert_eq!(top(&all, "morph one equation into another", None)[0], "morph_demo.py");
+        assert_eq!(top(&all, "a vector field with stream lines", None)[0], "physics/phase_flow.py");
+        assert_eq!(top(&all, "graph network layouts", Some("cs"))[0], "cs/graph_layouts.py");
+        assert!(top(&all, "rotating molecule", Some("geo")).iter().all(|p| p.starts_with("geo/") || !p.starts_with("chem/")));
+        assert!(search(&all, "zzqx", None, 3).is_empty());
+    }
+
+    #[test]
+    fn examples_have_descriptions_and_every_tag_names_a_file() {
+        let all = repo_examples();
+        for e in &all {
+            assert!(!e.description.is_empty(), "{} has no docstring", e.path);
+        }
+        for (path, _) in TAGS {
+            assert!(all.iter().any(|e| e.path == *path), "tag map names a missing example: {path}");
+        }
+        let sn2 = all.iter().find(|e| e.path == "chem/sn2.py").unwrap();
+        assert_eq!(sn2.packs, ["chem", "anim"], "its folder's pack, and anim for its timeline");
+        assert!(sn2.description.starts_with("SN2: hydroxide attacks bromomethane"), "{}", sn2.description);
+    }
+
+    #[test]
+    fn the_tools_search_and_read_through_a_backend() {
+        let mut h = crate::Headless::with_document();
+        let args = |v: Value| v.as_object().cloned().unwrap();
+        let r = dispatch(&mut h, "find_examples", &args(json!({"query": "SN2 mechanism", "limit": 2}))).unwrap().unwrap();
+        let text = r.content[0]["text"].as_str().unwrap();
+        assert!(text.contains("## chem/sn2.py") && text.contains("chem.textbook(\"sn2\")"), "{text}");
+        let r = dispatch(&mut h, "get_example", &args(json!({"path": "chem/sn2.py"}))).unwrap().unwrap();
+        assert!(r.content[0]["text"].as_str().unwrap().starts_with("# examples/chem/sn2.py\n\"\"\"SN2"));
+        for bad in ["../README.md", "/etc/passwd", "chem/../../x.py", "chem/sn2.txt"] {
+            assert!(dispatch(&mut h, "get_example", &args(json!({"path": bad}))).unwrap().is_err(), "{bad}");
+        }
+        assert!(dispatch(&mut h, "find_examples", &args(json!({"query": "x", "pack": "nope"}))).unwrap().is_err());
+        assert!(dispatch(&mut h, "draw_shape", &Args::new()).is_none());
+    }
+}

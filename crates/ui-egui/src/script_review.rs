@@ -29,7 +29,7 @@ const SAME: f64 = 0.75;
 const HEADER: u32 = 18;
 const GAP: u32 = 6;
 
-/// A 3 × 5 bitmap font for the headers: digits, `.`, `s`, `#` and space.
+/// A 3 × 5 bitmap font for the headers: digits, `.`, `s`, `|` and space.
 fn glyph(c: char) -> Option<[u8; 5]> {
     Some(match c {
         '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -44,7 +44,7 @@ fn glyph(c: char) -> Option<[u8; 5]> {
         '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
         '.' => [0b000, 0b000, 0b000, 0b000, 0b010],
         's' => [0b000, 0b011, 0b110, 0b011, 0b110],
-        '#' => [0b101, 0b111, 0b101, 0b111, 0b101],
+        '|' => [0b010, 0b010, 0b010, 0b010, 0b010],
         ' ' => [0; 5],
         _ => return None,
     })
@@ -165,7 +165,7 @@ pub fn sheet(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     for (i, (&k, tile)) in ks.iter().zip(&tiles).enumerate() {
         let (x, y) = (GAP + (i % cols) as u32 * (tw + GAP), GAP + (i / cols) as u32 * (th + HEADER + GAP));
         let seconds = tl.t(k) * tl.duration;
-        label(&mut img, x + 2, y + 3, &format!("#{}  {seconds:.2}s", k + 1), 2, Rgba([235, 235, 240, 255]));
+        label(&mut img, x + 2, y + 3, &format!("{} | {seconds:.2}s", k + 1), 2, Rgba([235, 235, 240, 255]));
         image::imageops::overlay(&mut img, tile, i64::from(x), i64::from(y + HEADER));
         info.push(json!({"frame": k + 1, "t": tl.t(k), "seconds": seconds, "segment": tl.segment_at(k).and_then(|s| tl.segments.get(s)).map(|s| s.label.clone())}));
     }

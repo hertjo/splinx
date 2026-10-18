@@ -15,7 +15,8 @@ watches. Scripts use the `splinx` Python package (`from splinx import draw as sx
    marked "(Recommended)". Nothing with an obvious default. Then build without asking again.
 2. **Static and simple** (a few shapes, a small diagram): the drawing tools (draw_shape, draw_path, add_text,
    set_paint, run_command). **Everything else** (animations, sliders, data, repetition, chemistry, 3D): a Python
-   script run with `script_run`. It shows in the Script panel, draws into a document named after the figure, and an
+   script run with `script_run`. Before writing one, call `find_examples` with the request and adapt the
+   closest example (`get_example` reads it in full) rather than writing from scratch. It shows in the Script panel, draws into a document named after the figure, and an
    animation records into the panel's timeline and plays in the app (`timeline_control` scrubs it).
 3. **Review** before you say it's done: a static figure with `screenshot`; an animation with
    `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (layout issues per frame, flicker,

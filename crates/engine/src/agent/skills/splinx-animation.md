@@ -12,7 +12,8 @@ the app. Never render frames, GIFs or videos elsewhere; export with `timeline_ex
 
 1. **Storyboard.** Write the beats as a short list (what appears, what changes, what holds), one idea per beat.
    Ask one question card when style, length or content is open; recommend about 6–12 s.
-2. **Build** a sequence: drawing functions per part, then one `sx.play` or `sx.wait` per beat, each `label=`ed
+2. **Call `find_examples`** with the request first and adapt the closest example (`get_example` reads one).
+   **Build** a sequence: drawing functions per part, then one `sx.play` or `sx.wait` per beat, each `label=`ed
    (labels become the timeline's segments).
 
 ```python
