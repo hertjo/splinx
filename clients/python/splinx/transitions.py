@@ -163,6 +163,10 @@ class Transform(Animation):
             self._m = Morph(self._src, self.b, self.arc, self.unmatched, self.match)
 
     def draw(self, u):
+        if u == 0 or u == 1:
+            # at rest: drawn as itself (in the app, labels stay live equations)
+            _draw_obj(self._src if u == 0 else self.b)
+            return
         self.prepare()
         self._m.draw(u)
 
