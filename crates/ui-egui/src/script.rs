@@ -817,7 +817,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if let Some(line) = r.count_clicked {
         crate::script_source::select_line(app, line);
     }
-    crate::script_source::after_panel(app);
+    if crate::script_source::after_panel(app) {
+        ui.ctx().request_repaint();
+    }
     if r.changed {
         app.ui.script.dirty = true;
         app.script.edited_at = Some(crate::now_ms());
