@@ -329,6 +329,22 @@ quarter by default, and `sx.Chain(*anims, weights=None)` runs them one after ano
 previous left (`weights`: their shares of the play). They nest. `sx.FadeIn` and `sx.FadeOut` take `lag=` to go
 shape by shape (a label glyph by glyph), and `sx.Wave(fn, amplitude=6)` sends a ripple across a drawing.
 
+### Layout
+
+```python
+box = lambda: sx.rect(0, 0, 60, 40, fill="#B9C3F7", stroke=None)
+a, b, c = sx.arrange(box, box, box, direction="right", buff=12, at=(150, 80))   # a row centred at (150, 80)
+label = sx.next_to(lambda: sx.tex("area", 0, 0, 9), a, "below", buff=4)          # under the first box
+sx.add(a, b, c, label)
+sx.play(sx.Rotate(b, 45))
+```
+
+`sx.group`, `sx.shift`, `sx.scale`, `sx.rotate`, `sx.move_to`, `sx.next_to`, `sx.align_to`, `sx.to_edge`,
+`sx.arrange` and `sx.grid` take drawing functions and return drawing functions that draw them moved into place, so
+the results are shown, animated and placed again like any drawing. Positions are worked out when they are drawn,
+from the boxes of what they are placed against: a label placed next to a moving point follows it. They are drawn
+as outlines (in the app, a label placed this way is not a live equation).
+
 ### Values that drive drawings
 
 ```python

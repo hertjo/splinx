@@ -45,7 +45,8 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "part", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
 OUT = "figs"
@@ -918,4 +919,5 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           TracedPath, Circumscribe, CrossFade, squish, Create, Uncreate, Unwrite,
                           Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale)
 from .annotate import brace, part, surround  # noqa: E402
+from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
