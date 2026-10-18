@@ -40,7 +40,7 @@ kurbo = { version = "0.13", features = ["serde"] }
 peniko = "0.6"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 log = "0.4"
 proptest = "1"
 # tests: a TCP port bound without listening (connections to it are refused)
