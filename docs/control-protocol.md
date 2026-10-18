@@ -661,6 +661,12 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
   (`ui.equationEdit {id?, place?: canvas|inspector}`); typing typesets ~0.35 s after it pauses and the canvas shows
   each result (the last good one stays while LaTeX works or fails, the error shows under the field). Enter or a click
   elsewhere keeps it as one undo step, Esc puts it back. The Inspector has an Equation section (source, size, anchor, colour).
+  The Edit Equation window (the field's expand button, ⌘⇧↩ in the field, the Inspector's Edit in Window…, Type ›
+  Edit Equation in Window) shows the source on several wrapped lines on the left and the typeset preview on the right,
+  scaled to fit (− / Fit / + zoom). Live preview (on by default, kept with the preferences) typesets as you type;
+  off, only Render or ⌘↩ does. Apply keeps it as one undo step, Cancel, Esc or closing the window puts it back; the
+  inline field and the window edit the same text. `equation.editor {id?, open?, live?, text?, render?, apply?,
+  cancel?}` drives it → `{editor, live}` (`editor.window` says whether it shows).
   `ui.equationInsert {latex?, x?, y?, size?}` adds one and opens its editor; Type › Equation Settings…
   (`ui.equationSettingsDialog`, dialog `equationSettings` with fields `font` and `preamble`) typesets every equation in
   the background with progress in the status bar, then applies `equation.preamble`.
