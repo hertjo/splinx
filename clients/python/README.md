@@ -331,6 +331,11 @@ sx.play(sx.Chain(sx.Write(A), sx.Transform(A, B), sx.Indicate(B), weights=[2, 2,
 sx.play(sx.Together(sx.Chain(sx.FadeIn(x), sx.FadeOut(x)), sx.Wave(title)), duration=2)
 ```
 
+`sx.Swap(a, b, arc=90)` makes two drawings trade places, passing each other on arcs, and `sx.Cycle(*fns)` moves
+each to where the next one is. `sx.Type(fn)` types a label glyph by glyph behind a caret. `sx.ChangeSpeed(anim,
+{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1})` plays an animation at changing relative speeds through its play (here slowing
+down in the middle), still from its start to its end.
+
 Inside one play, `sx.Together(*anims, lag=0)` runs animations side by side (`lag` staggers them: each starts that
 fraction of its own length after the previous, all ending together), `sx.Lagged` is the same with a stagger of a
 quarter by default, and `sx.Chain(*anims, weights=None)` runs them one after another, each starting from what the
