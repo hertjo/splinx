@@ -250,3 +250,36 @@ def test_write_traces_then_fills():
     assert fills and fills[0].look["opacity"] == pytest.approx(50)
     end = drawn(q, 1)
     assert [it.look["fill"] for it in end] == ["#0500b5", None] and len(end) == 2
+
+
+def test_move_along_path_at_even_speed_and_later_animations_start_there():
+    from splinx.transitions import FadeOut, MoveAlongPath
+    dot = lambda: sx.circle(0, 0, 4, fill="#000000", stroke=None)
+    q = Sequence().add(dot)
+    q.play(MoveAlongPath(dot, [[0, 0], [100, 0], [100, 50]]), duration=1, ease="linear")
+    q.play(FadeOut(dot), duration=1, ease="linear")
+    assert np.allclose(drawn(q, 0.5)[0].center(), [75, 0], atol=0.01)
+    assert np.allclose(drawn(q, 0.9)[0].center(), [100, 35], atol=0.01)
+    assert np.allclose(drawn(q, 1.5)[0].center(), [100, 50], atol=0.01), "FadeOut starts where it ended"
+    q2 = Sequence().add(dot).play(MoveAlongPath(dot, lambda u: (10 * u, 5 * u)), duration=1).wait(1)
+    assert np.allclose(drawn(q2, 1.5)[0].center(), [10, 5], atol=0.01)
+    track = lambda: sx.circle(50, 50, 20, fill=None, stroke="#000000")
+    q3 = Sequence().play(MoveAlongPath(dot, track), duration=1, ease="linear")
+    assert np.hypot(*(drawn(q3, 0.3)[0].center() - [50, 50])) == pytest.approx(20, abs=0.2)
+
+
+def test_move_along_path_can_turn_with_it():
+    from splinx.transitions import MoveAlongPath
+    bar = lambda: sx.rect(-10, -2, 20, 4, fill="#000000", stroke=None)
+    q = Sequence().play(MoveAlongPath(bar, [[0, 0], [50, 0], [50, 50]], rotate=True), duration=1, ease="linear")
+    x0, y0, x1, y1 = drawn(q, 0.9)[0].bbox()
+    assert (x1 - x0) == pytest.approx(4, abs=0.01) and (y1 - y0) == pytest.approx(20, abs=0.01), "turned 90°"
+
+
+def test_indicate_swells_tints_and_returns():
+    from splinx.transitions import Indicate
+    dot = lambda: sx.circle(0, 0, 10, fill="#000000", stroke=None)
+    q = Sequence().add(dot).play(Indicate(dot, scale=1.5, color="#FF0000"), duration=1, ease="linear")
+    mid, = drawn(q, 0.5)
+    assert mid.bbox()[2] == pytest.approx(15, abs=0.01) and mid.look["fill"] == "#FF0000"
+    assert drawn(q, 1)[0].look["fill"] == "#000000", "still on screen, as it was"
