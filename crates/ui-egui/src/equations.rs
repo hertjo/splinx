@@ -540,21 +540,20 @@ fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
     // ⌘⇧↩ opens the Edit Equation window (taken before the field sees the Enter).
     let expand_key = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Enter));
     let mut expand = false;
-    let resp = ui
-        .horizontal(|ui| {
-            let r = ui.add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(egui::Id::new(("equation-source", ed.place)))
-                    .font(egui::TextStyle::Monospace)
-                    .desired_width((width - 30.0).max(60.0))
-                    .hint_text(tl!("LaTeX, e.g. $f(x)=\\sin x$")),
-            );
-            if widgets::icon_button(ui, "maximize-2", tl!("Edit in a large window (⌘⇧↩)"), ed.window, 24.0).clicked() {
-                expand = true;
-            }
-            r
-        })
-        .inner;
+    let row = ui.horizontal(|ui| {
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut text)
+                .id(egui::Id::new(("equation-source", ed.place)))
+                .font(egui::TextStyle::Monospace)
+                .desired_width((width - 30.0).max(60.0))
+                .hint_text(tl!("LaTeX, e.g. $f(x)=\\sin x$")),
+        );
+        if widgets::icon_button(ui, "maximize-2", tl!("Edit in a large window (⌘⇧↩)"), ed.window, 24.0).clicked() {
+            expand = true;
+        }
+        r
+    });
+    let (resp, row_rect) = (row.inner, row.response.rect);
     if expand || expand_key && (resp.has_focus() || resp.lost_focus()) {
         open_window(app);
     }
@@ -567,7 +566,8 @@ fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
     let ctx = ui.ctx().clone();
     typed(app, &ctx, text);
     let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-    let mut rect = resp.rect;
+    // The whole row, expand button included: a press on it isn't a click elsewhere.
+    let mut rect = row_rect;
     let status = match (&ed.error, ed.requested.is_some() || ed.text != ed.shown && !ed.text.trim().is_empty()) {
         (Some(e), _) => Some((e.clone(), t.error)),
         (None, true) if !app.ui.equation_live && ed.requested.is_none() => {
@@ -593,7 +593,13 @@ fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
 /// The editor next to its equation on the canvas.
 pub fn show_inline(app: &mut SplinxApp, ctx: &egui::Context) {
     let Some(ed) = app.equations.editor.clone() else { return };
-    if ed.place != Place::Canvas || ed.closing {
+    // The Edit Equation window shows the same text: the field gives way to it until it closes.
+    if ed.place != Place::Canvas || ed.closing || ed.window {
+        if ed.window
+            && let Some(e) = app.equations.editor.as_mut()
+        {
+            e.rect = None;
+        }
         return;
     }
     let (Some(rect), Some(view)) = (app.canvas_rect, app.view().copied()) else { return };
@@ -1324,6 +1330,32 @@ mod tests {
         frame(&mut app, 1300.0, 800.0);
         let c = rect(&app).center();
         assert!((c.x - 550.0).abs() < 2.0, "kept: {:?}", rect(&app));
+    }
+
+    #[test]
+    fn the_inline_expand_button_opens_the_window() {
+        let (mut app, ctx, id) = app();
+        app.equations.ctx = Some(ctx.clone());
+        crate::theme::install_fonts(&ctx);
+        app.canvas_rect = Some(egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(1000.0, 700.0)));
+        // The logic pass (a press elsewhere commits) and the popup, as the app's frame runs them.
+        let draw: fn(&mut SplinxApp, &mut egui::Ui) = |app, ui| {
+            poll(app, ui.ctx());
+            show_inline(app, ui.ctx());
+        };
+        open_editor(&mut app, &ctx, Some(id), Place::Canvas).unwrap();
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        // The button sits at the right end of the row the editor treats as its own.
+        let r = app.equations.editor.as_ref().unwrap().rect.unwrap();
+        let p = egui::pos2(r.right() - 4.0 - 12.0, r.top() + 4.0 + 12.0);
+        crate::tests_synthetic::control(&mut app, &ctx, "ui.click", json!({"x": p.x, "y": p.y}));
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        let e = app.equations.editor.as_ref().expect("still editing");
+        assert!(e.window, "the window opened");
+        // The field gives way to the window (which shows the same text).
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        assert!(app.equations.editor.as_ref().unwrap().rect.is_none());
     }
 
     #[test]

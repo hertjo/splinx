@@ -665,7 +665,7 @@ in the background, then runs; `ui.inspect` reports `equations: {editor, settings
   Edit Equation in Window) shows the source on several wrapped lines on the left and the typeset preview on the right,
   scaled to fit (− / Fit / + zoom). Live preview (on by default, kept with the preferences) typesets as you type;
   off, only Render or ⌘↩ does. Apply keeps it as one undo step, Cancel, Esc or closing the window puts it back; the
-  inline field and the window edit the same text. `equation.editor {id?, open?, live?, text?, render?, apply?,
+  inline field and the window edit the same text (the field steps aside while the window shows). `equation.editor {id?, open?, live?, text?, render?, apply?,
   cancel?}` drives it → `{editor, live}` (`editor.window` says whether it shows).
   `ui.equationInsert {latex?, x?, y?, size?}` adds one and opens its editor; Type › Equation Settings…
   (`ui.equationSettingsDialog`, dialog `equationSettings` with fields `font` and `preamble`) typesets every equation in
