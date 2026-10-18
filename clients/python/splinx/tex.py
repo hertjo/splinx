@@ -1,6 +1,8 @@
 """LaTeX to glyph outlines: tectonic → PDF → pdftocairo SVG → path data in points (origin top-left).
 
-``render(tex, size)`` returns ``{"paths": [(d, fill)], "width", "height", "baseline"}``. Results are cached on
+``render(tex, size)`` returns ``{"paths": [(d, fill)], "glyphs": [{"id", "tag"}], "width", "height", "baseline"}``:
+one path per glyph (or rule), and for each its identity (the same glyph of the same font at the same size has the
+same id) and the name of the ``\\morphid{name}{…}`` around it, if any (transitions pair glyphs by these). Results are cached on
 disk (``$SPLINX_TEX_CACHE``, default ``~/.cache/splinx/tex``) by preamble, size and source. Change the
 preamble with :func:`set_preamble` (fonts, colours, macros).
 """
@@ -13,7 +15,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-__all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM"]
+__all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM", "strip_morphid"]
 
 CACHE = Path(os.environ.get("SPLINX_TEX_CACHE", Path.home() / ".cache" / "splinx" / "tex"))
 PREAMBLE = r"""\documentclass[border=0pt]{standalone}
@@ -54,6 +56,55 @@ def _first_error(log: str) -> str:
             return f"{msg}{f' ({nxt})' if nxt else ''}"
     tail = [l for l in lines if l.strip()]
     return tail[-1] if tail else "unknown error"
+
+
+_MORPHID = "\\morphid{"
+
+
+def _group(s: str, i: int):
+    """The balanced ``{…}`` starting at s[i] == '{': (its contents, the index after it), or None."""
+    if i >= len(s) or s[i] != "{":
+        return None
+    depth = 0
+    for j in range(i, len(s)):
+        ch = s[j]
+        if ch == "\\":
+            continue
+        if ch == "{" and (j == 0 or s[j - 1] != "\\"):
+            depth += 1
+        elif ch == "}" and s[j - 1] != "\\":
+            depth -= 1
+            if depth == 0:
+                return s[i + 1:j], j + 1
+    return None
+
+
+def _morphids(tex: str, wrap) -> str:
+    """Every ``\\morphid{name}{body}`` replaced by ``wrap(name, body)`` (bodies first, so they may nest)."""
+    out, i = [], 0
+    while True:
+        k = tex.find(_MORPHID, i)
+        if k < 0:
+            out.append(tex[i:])
+            return "".join(out)
+        name = _group(tex, k + len(_MORPHID) - 1)
+        body = _group(tex, name[1]) if name else None
+        if not body:
+            out.append(tex[i:k + len(_MORPHID)])
+            i = k + len(_MORPHID)
+            continue
+        out.append(tex[i:k])
+        out.append(wrap(name[0].strip(), _morphids(body[0], wrap)))
+        i = body[1]
+
+
+def strip_morphid(tex: str) -> str:
+    """The LaTeX without its ``\\morphid{name}{…}`` tags (their bodies kept, in braces)."""
+    return _morphids(tex, lambda name, body: "{" + body + "}")
+
+
+def _tag_colour(i: int):
+    return (4 * (i % 60 + 1), 4 * (i // 60), 8)
 
 
 def set_preamble(preamble: str):
@@ -101,12 +152,28 @@ def _color(s):
     return "#" + "".join(f"{round(float(v) * 2.55):02X}" for v in m.groups())
 
 
+def _glyph_id(d: str) -> str:
+    nums = [f"{float(v):.2f}" for v in NUM.findall(d)]
+    return hashlib.sha1((re.sub(NUM, "", d) + "|" + ",".join(nums)).encode()).hexdigest()[:12]
+
+
 def render(tex: str, size: float = 10.0) -> dict:
     tex = escape(tex)
     key = (PREAMBLE, size, tex)
     if key in _MEMO:
         return _MEMO[key]
-    root = ET.parse(_svg(tex, size)).getroot()
+    # \morphid{name}{…}: its glyphs typeset in a colour of their own, so they can be told apart afterwards
+    names: list[str] = []
+
+    def tag(name, body):
+        if name not in names:
+            names.append(name)
+        r, g, b = _tag_colour(names.index(name))
+        return f"{{\\color[RGB]{{{r},{g},{b}}}{body}}}"
+
+    source = _morphids(tex, tag) if _MORPHID in tex else tex
+    colours = {"#" + "".join(f"{v:02X}" for v in _tag_colour(i)): n for i, n in enumerate(names)}
+    root = ET.parse(_svg(source, size)).getroot()
     vb = [float(v) for v in root.get("viewBox").split()]
     glyphs = {}
     for g in root.iter("{%s}g" % NS["svg"]):
@@ -114,7 +181,7 @@ def render(tex: str, size: float = 10.0) -> dict:
         if gid and gid.startswith("glyph"):
             p = g.find("svg:path", NS)
             glyphs[gid] = p.get("d") if p is not None else ""
-    paths, baselines = [], []
+    paths, baselines, info = [], [], []
 
     def walk(node, fill):
         fill = _color(node.get("fill")) or fill
@@ -127,6 +194,7 @@ def render(tex: str, size: float = 10.0) -> dict:
             baselines.append(y)
             if glyphs.get(ref):
                 paths.append((xform(glyphs[ref], 1, 0, 0, 1, x, y), fill))
+                info.append({"id": _glyph_id(glyphs[ref]), "tag": colours.get(fill)})
         elif tag == "path" and node.get("d"):
             m = [float(v) for v in NUM.findall(node.get("transform", "matrix(1,0,0,1,0,0)"))]
             stroke = node.get("stroke")
@@ -137,12 +205,15 @@ def render(tex: str, size: float = 10.0) -> dict:
                 hw = float(node.get("stroke-width", 0.4)) / 2
                 rect = f"M{x1},{y1 - hw} L{x2},{y2 - hw} L{x2},{y2 + hw} L{x1},{y1 + hw} Z"
                 paths.append((xform(rect, *m), _color(stroke) or fill))
+                info.append({"id": f"rule:{abs(x2 - x1) * m[0]:.1f}x{abs(2 * hw * m[3]):.2f}",
+                             "tag": colours.get(_color(stroke) or fill)})
             else:
                 paths.append((xform(node.get("d"), *m), fill))
+                info.append({"id": "path:" + _glyph_id(node.get("d")), "tag": colours.get(fill)})
         for ch in node:
             walk(ch, fill)
 
     walk(root, "#000000")
-    out = {"paths": paths, "width": vb[2], "height": vb[3], "baseline": baselines[0] if baselines else vb[3]}
+    out = {"paths": paths, "glyphs": info, "width": vb[2], "height": vb[3], "baseline": baselines[0] if baselines else vb[3]}
     _MEMO[key] = out
     return out

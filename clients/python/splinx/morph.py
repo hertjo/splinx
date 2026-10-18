@@ -329,6 +329,11 @@ class _Capture:
         self.prelude = None
         self.requests = 0
 
+    def next_group(self) -> int:
+        """A new number for the glyphs of one label."""
+        self.groups = getattr(self, "groups", 0) + 1
+        return self.groups
+
     def queue(self, command, **p):
         from .anim import _ellipse_d, _rect_d
 
