@@ -6,6 +6,12 @@
     a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
     a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
 
+Export mode: when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
+tool run the Script panel's script that way), :meth:`Anim.preview` renders the export instead — ``{"format":
+"mp4"|"gif"|"webp"|"frames", "width" or "scale", "fps", "bg": "document"|"transparent"|"#rrggbb", "path",
+"name", "workers"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
+nothing, so exporting never means editing the script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
+
 ``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
 (``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
 
@@ -28,6 +34,31 @@ import tempfile
 from ..client import Pending, Session, SplinxError
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
+
+# The app's export of the Script panel's animation (see the module docs).
+EXPORT_ENV = "SPLINX_EXPORT"
+# Progress lines the app reads.
+PROGRESS_PREFIX = "@@splinx-export "
+# An export is being rendered (workers report each frame).
+_EXPORTING = False
+
+
+def export_spec() -> dict | None:
+    """The export the app asks for in ``$SPLINX_EXPORT`` (None: not export mode)."""
+    raw = os.environ.get(EXPORT_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        spec = json.loads(raw)
+    except ValueError:
+        raise SplinxError(f"{EXPORT_ENV} must be a JSON object, not {raw[:80]!r}") from None
+    if not isinstance(spec, dict):
+        raise SplinxError(f"{EXPORT_ENV} must be a JSON object, not {raw[:80]!r}")
+    return spec
+
+
+def _progress(**kv):
+    print(PROGRESS_PREFIX + json.dumps(kv), flush=True)
 
 # Frames the app's timeline holds at most (the Script panel's limit).
 MAX_PREVIEW_FRAMES = 1000
@@ -156,6 +187,14 @@ class Anim:
         :meth:`frames`, :meth:`mp4` and :meth:`web` call it first in live mode, so an animation script shows its
         timeline whichever export it makes.
         """
+        spec = export_spec()
+        if spec is not None:
+            # Export mode: the animation shown in the app's timeline (by name) is exported; others do nothing.
+            if not self._previewed and spec.get("name") in (None, "", self.name):
+                self._previewed = True
+                self.export(spec)
+            self._previewed = True
+            return None
         if not draw.live():
             return None
         n = int(n or min(self.n_frames(), MAX_PREVIEW_FRAMES))
@@ -212,12 +251,91 @@ class Anim:
         return n
 
     def _auto_preview(self):
-        if draw.live() and not self._previewed:
+        if (draw.live() or export_spec() is not None) and not self._previewed:
             self.preview()
+
+    def _skip(self) -> bool:
+        """Export mode, outside the export itself: the script's own exports write nothing."""
+        if export_spec() is None or _EXPORTING:
+            return False
+        self._auto_preview()
+        return True
+
+    # ---------------------------------------------------------------- the app's export
+    def export(self, spec: dict) -> str:
+        """Render the export ``spec`` asks for (export mode; see the module docs) and report it on stdout."""
+        global _EXPORTING
+        fmt = str(spec.get("format") or "mp4").lower()
+        if fmt not in ("mp4", "gif", "webp", "frames"):
+            raise SplinxError(f"export format must be mp4, gif, webp or frames, not {fmt!r}")
+        fps = spec.get("fps")
+        fps = self.fps if fps is None else fps
+        if isinstance(fps, bool) or not isinstance(fps, (int, float)) or not 0 < fps <= 240:
+            raise SplinxError(f"export fps must be a number from 1 to 240, not {fps!r}")
+        fps = int(round(fps)) if abs(fps - round(fps)) < 1e-9 else fps
+        if spec.get("width"):
+            scale = float(spec["width"]) / self.W
+        else:
+            scale = spec.get("scale")
+            scale = float((1.0 if fmt == "gif" else 2.0) if scale is None else scale)
+        if not 0 < scale <= 64:
+            raise SplinxError(f"export scale must be above 0 and at most 64, not {scale}")
+        bg = spec.get("bg")
+        transparent = bg == "transparent"
+        if bg in (None, "", "document") or (transparent and fmt in ("mp4", "gif")):
+            bg = "#ffffff"  # the artboard's white (MP4 and GIF have no transparency)
+        elif transparent:
+            bg = None
+        workers = int(spec.get("workers") or min(4, os.cpu_count() or 1))
+        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": ""}[fmt]
+        path = spec.get("path") or os.path.join(self._folder(), self.name + (ext or "-frames"))
+        path = os.path.expanduser(str(path))
+        n = self.n_frames(fps)
+        w, h = int(math.ceil(self.W * scale)), int(math.ceil(self.H * scale))
+        if fmt == "mp4":
+            w, h = w // 2 * 2, h // 2 * 2
+        _progress(total=n, name=self.name, format=fmt, width=w, height=h, fps=fps, path=path)
+        _EXPORTING = True
+        try:
+            if fmt == "mp4":
+                out = self.mp4(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            elif fmt == "gif":
+                out = self.gif(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            elif fmt == "webp":
+                out = self.webp(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            else:
+                out = self._png_frames(path, fps, scale, workers, bg)
+        finally:
+            _EXPORTING = False
+        size = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) if os.path.isdir(out) else os.path.getsize(out)
+        _progress(done={"path": out, "format": fmt, "frames": n, "fps": fps, "width": w, "height": h,
+                        "duration": self.duration, "size": size})
+        return out
+
+    def _png_frames(self, folder: str, fps, scale: float, workers: int, bg) -> str:
+        """Every frame as ``<folder>/<name>-00001.png`` … (transparent unless ``bg``)."""
+        from PIL import Image
+        self._prepare()
+        os.makedirs(folder, exist_ok=True)
+        n = self.n_frames(fps)
+        with tempfile.TemporaryDirectory() as tmp:
+            self._render(n, scale, tmp, workers)
+            for k in range(1, n + 1):
+                src, dst = os.path.join(tmp, f"f-{k:05d}.png"), os.path.join(folder, f"{self.name}-{k:05d}.png")
+                if bg is None:
+                    shutil.move(src, dst)
+                else:
+                    im = Image.open(src).convert("RGBA")
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    back.save(dst)
+        return folder
 
     # ---------------------------------------------------------------- PDFs
     def frames(self, n: int | None = None, workers: int = 1, check=False):
         """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
+        if self._skip():
+            return []
         self._auto_preview()
         self._prepare()
         n = n or self.n_frames()
@@ -241,8 +359,11 @@ class Anim:
     def mp4(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
             workers: int = 1, crf: int = 18) -> str:
         """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
+        if self._skip():
+            return ""
         if not shutil.which("ffmpeg"):
             raise RuntimeError("mp4() needs ffmpeg")
+        bg = bg or "#ffffff"
         self._auto_preview()
         self._prepare()
         fps = fps or self.fps
@@ -280,6 +401,8 @@ class Anim:
             workers: int = 1, colors: int = 128) -> str:
         """Render every frame with the engine and write an animated GIF (Pillow; one palette of ``colors`` for
         all frames, so colours don't flicker); loops when the animation does."""
+        if self._skip():
+            return ""
         self._auto_preview()
         self._prepare()
         fps = fps or self.fps
@@ -304,6 +427,8 @@ class Anim:
              workers: int = 1, quality: int = 80, lossless: bool = False) -> str:
         """Render every frame with the engine and write an animated WebP (Pillow): ``quality`` 0–100 (lossy) or
         ``lossless``. Loops when the animation does."""
+        if self._skip():
+            return ""
         self._auto_preview()
         self._prepare()
         fps = fps or self.fps
@@ -342,6 +467,8 @@ class Anim:
         interpolates the numbers of slots whose path structure stays the same, so even few key frames play
         smoothly. Static shapes are stored once.
         """
+        if self._skip():
+            return ""
         self._auto_preview()
         n = keyframes or self.n_frames()
         frames = self.record(n)
@@ -406,8 +533,10 @@ def _mp4_worker(ks):
             draw._check.begin(anim.W, anim.H)
             anim.scene(anim.t(k, n))
             s.flush()
-            s.call("ui.render", {"path": os.path.join(tmp, f"f-{k:05d}.png"), "scale": scale})
+            s.call("ui.render", {"path": os.path.join(tmp, f"f-{k:05d}.png"), "scale": scale, "transparent": True})
             s.ex("file.close", index=r["index"])
+            if _EXPORTING:
+                _progress(frame=k)
     finally:
         s.close()
         draw._S = saved

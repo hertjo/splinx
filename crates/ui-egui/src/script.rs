@@ -132,6 +132,9 @@ pub struct ScriptJob {
     pub interpreter: Option<Interpreter>,
     /// The Parameters strip's values as a JSON object (`SPLINX_PARAMS`); none: nothing set.
     pub params: Option<String>,
+    /// Export mode ([`crate::script_export`]): the export as JSON (`SPLINX_EXPORT`); the script then
+    /// runs headless (no `SPLINX_PORT` / `SPLINX_LIVE`).
+    pub export: Option<String>,
 }
 
 /// What runs a script.
@@ -296,6 +299,8 @@ pub struct Runtime {
     pub runs: u64,
     /// The editor's link to the selected object's line ([`crate::script_source`]).
     pub source: crate::script_source::SourceLinks,
+    /// Exports of the timeline's animation ([`crate::script_export`]).
+    pub export: crate::script_export::ExportState,
 }
 
 impl Runtime {
@@ -401,6 +406,8 @@ pub fn enabled(app: &SplinxApp, id: &str) -> Option<bool> {
         "script.clearOutput" => !app.script.output.is_empty(),
         "script.compare" => app.script.changes.result.is_some(),
         "script.sourceOf" => crate::script_source::can_show(app),
+        "script.export" | "script.export.dialog" => app.services.run_script.is_some() && app.script.timeline.doc.is_some(),
+        "script.export.cancel" => app.script.export.job.is_some(),
         _ if id.starts_with("script.") => true,
         _ => return None,
     })
@@ -500,6 +507,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         | "script.timeline.play"
         | "script.timeline.loop"
         | "script.timeline.speed" => return crate::script_timeline::command(app, id, p),
+        "script.export" | "script.export.status" | "script.export.cancel" | "script.export.dialog" => {
+            return crate::script_export::command(app, id, p);
+        }
         _ => return None,
     })
 }
@@ -637,7 +647,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
 }
 
 /// The editor's script as the host runs it, against control port `port`.
-fn job(app: &SplinxApp, port: u16) -> ScriptJob {
+pub(crate) fn job(app: &SplinxApp, port: u16) -> ScriptJob {
     let s = &app.ui.script;
     ScriptJob {
         text: s.text.clone(),
@@ -648,6 +658,7 @@ fn job(app: &SplinxApp, port: u16) -> ScriptJob {
         python_path: app.session.prefs.script_python_path.clone(),
         interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
         params: crate::script_params::env_json(app),
+        export: None,
     }
 }
 
@@ -720,6 +731,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "live": app.ui.script.live,
         "port": app.control_port,
         "output": rt.output.iter().map(|l| json!({"text": l.text, "stderr": l.stderr, "lines": l.refs.iter().map(|r| r.1).collect::<Vec<_>>()})).collect::<Vec<_>>(),
+        "export": crate::script_export::status(app, None),
         "markers": rt.markers().iter().map(|m| json!({"line": m.line, "error": m.error})).collect::<Vec<_>>(),
         "python": rt.python.as_ref().map(|p| {
             let (kind, program) = match &p.interpreter {
@@ -745,6 +757,7 @@ fn status_json(app: &SplinxApp) -> Value {
 /// Per frame: look for the Python to run scripts with (once, again when the preference changes),
 /// take the running script's output, and run a Live script once typing pauses.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
+    crate::script_export::poll(app, ctx);
     let prefs_open = app.ui.dialog.as_ref().is_some_and(|d| d.kind == "preferences");
     if python_search_due(app) && (panel_shown(app) || prefs_open || app.script.run_when_found) {
         start_python_search(app);

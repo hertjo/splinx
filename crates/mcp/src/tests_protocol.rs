@@ -268,6 +268,8 @@ fn the_guide_says_to_ask_with_structured_questions() {
         "When blocked, ask",
         "Never render outside Splinx",
         "Pythagorean",
+        "`timeline_export`",
+        "Never rewrite or re-run the script just to export",
     ] {
         assert!(g.contains(needle), "{needle}");
     }
