@@ -208,7 +208,9 @@ start where it is.
 default about a fifth). Each outline is traced along its length, a stroked shape in its stroke, a filled one in its
 fill colour (`width` pt wide, by default from its size); then its fill fades in and the tracing line fades out.
 `sx.FadeIn(fn, shift, scale)` starts `shift` away and at `scale` × its size; `sx.FadeOut` ends there. These
-capture the drawing like a morph does, so they work on shapes and LaTeX but not on placed images.
+capture the drawing like a morph does, so they work on shapes and LaTeX but not on placed images. A captured
+LaTeX label is one shape per glyph (and per rule, such as a fraction bar), so `sx.Write` writes it letter by
+letter.
 
 ### Morphs
 

@@ -37,3 +37,33 @@ def test_latex_errors_are_short_and_name_the_label():
     assert r"\frac{1}{" in msg and len(msg) < 400, msg
     with pytest.raises(LatexError, match="Undefined control sequence"):
         render(r"$\nosuchmacro x$", 10)
+
+
+def test_render_identifies_every_glyph():
+    a = render(r"$a^2+b^2=c^2$", 10)
+    assert len(a["glyphs"]) == len(a["paths"]) == 8
+    ids = [g["id"] for g in a["glyphs"]]
+    assert ids[1] == ids[4] == ids[7], "the three exponents are the same glyph"
+    assert len(set(ids)) == 6
+    b = render(r"$c^2=a^2+b^2$", 10)
+    assert sorted(g["id"] for g in b["glyphs"]) == sorted(ids), "same glyphs, same ids, in another label"
+    frac = render(r"$\frac{1}{2}$", 10)
+    assert any(g["id"].startswith("rule:") for g in frac["glyphs"]), "the fraction bar is a glyph too"
+
+
+def test_morphid_tags_glyphs_and_strips_cleanly():
+    from splinx.tex import strip_morphid
+    r = render(r"$\morphid{lhs}{a^2}+b^2=\morphid{rhs}{c^2}$", 10)
+    assert [g["tag"] for g in r["glyphs"]] == ["lhs", "lhs", None, None, None, None, "rhs", "rhs"]
+    plain = render(r"$a^2+b^2=c^2$", 10)
+    assert [g["id"] for g in r["glyphs"]] == [g["id"] for g in plain["glyphs"]]
+    assert strip_morphid(r"\morphid{x}{\frac{a}{\morphid{y}{b}}}+1") == r"{\frac{a}{{b}}}+1"
+    assert strip_morphid(r"\morphid{broken") == r"\morphid{broken"
+
+
+def test_captured_labels_are_one_shape_per_glyph():
+    d = sx.capture(lambda: (sx.tex(r"$x+1$", 10, 20, 12), sx.tex(r"$y$", 50, 20, 12)))
+    assert len(d.items) == 4
+    assert [it.meta["group"] for it in d.items] == [1, 1, 1, 2]
+    assert [it.meta["index"] for it in d.items] == [0, 1, 2, 0]
+    assert all(it.look["fill"] == sx.INK for it in d.items)
