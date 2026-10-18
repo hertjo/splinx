@@ -108,6 +108,53 @@ impl AgentKind {
     }
 }
 
+/// How an agent signs in: its own login (a subscription, the default) or an API key from the
+/// environment Splinx was started in. Splinx never stores or shows the key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Account {
+    #[default]
+    Subscription,
+    ApiKey,
+}
+
+impl Account {
+    pub fn id(self) -> &'static str {
+        match self {
+            Account::Subscription => "account",
+            Account::ApiKey => "apiKey",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id.trim() {
+            "account" | "subscription" => Some(Account::Subscription),
+            "apiKey" | "api-key" | "api_key" | "key" => Some(Account::ApiKey),
+            _ => None,
+        }
+    }
+}
+
+impl AgentKind {
+    /// The environment variables that would make the agent bill an API key instead of its
+    /// login (removed from its environment with [`Account::Subscription`]).
+    pub fn key_vars(self) -> &'static [&'static str] {
+        match self {
+            AgentKind::Claude => &["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+            AgentKind::Codex => &["OPENAI_API_KEY", "CODEX_API_KEY"],
+            AgentKind::Custom => &[],
+        }
+    }
+
+    /// What the two ways of signing in are called for this agent.
+    pub fn account_labels(self) -> (&'static str, &'static str) {
+        match self {
+            AgentKind::Codex => ("ChatGPT account", "API key"),
+            _ => ("Claude account (subscription)", "API key"),
+        }
+    }
+}
+
 /// What the Agent panel keeps with the UI preferences.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -129,9 +176,24 @@ pub struct AgentPrefs {
     pub models: std::collections::BTreeMap<String, String>,
     /// Don't hand the agent Splinx's canvas tools (the MCP server).
     pub canvas_off: bool,
+    /// How each agent signs in, by agent id (missing: its account).
+    pub accounts: std::collections::BTreeMap<String, Account>,
 }
 
 impl AgentPrefs {
+    /// How the chosen agent signs in.
+    pub fn account(&self) -> Account {
+        self.accounts.get(self.agent.id()).copied().unwrap_or_default()
+    }
+
+    /// The variables to remove from the chosen agent's environment.
+    pub fn removed_vars(&self) -> Vec<String> {
+        match self.account() {
+            Account::Subscription => self.agent.key_vars().iter().map(|v| v.to_string()).collect(),
+            Account::ApiKey => vec![],
+        }
+    }
+
     /// The command that starts the chosen agent.
     pub fn command(&self) -> String {
         match self.agent {
@@ -319,6 +381,34 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             None => Err("mode must be a string".into()),
         },
         "agent.history" | "agent.history.open" | "agent.history.delete" | "agent.history.clear" => return history::command(app, id, p),
+        "agent.account" => {
+            let kind = app.ui.agent.agent;
+            if kind.key_vars().is_empty() {
+                return Some(Err("A custom agent signs in however its command does".into()));
+            }
+            let account = match p.get("mode").and_then(Value::as_str) {
+                Some(m) => match Account::from_id(m) {
+                    Some(a) => a,
+                    None => return Some(Err("mode must be account or apiKey".into())),
+                },
+                None => match app.ui.agent.account() {
+                    Account::Subscription => Account::ApiKey,
+                    Account::ApiKey => Account::Subscription,
+                },
+            };
+            if account != app.ui.agent.account() {
+                app.ui.agent.accounts.insert(kind.id().to_string(), account);
+                if app.agent.connection.is_some() {
+                    // The adapter's environment is fixed when it starts: the next message starts it again.
+                    session::disconnect(app);
+                    let (a, k) = kind.account_labels();
+                    let name = if account == Account::Subscription { a } else { k };
+                    app.agent.push(Entry::Notice { text: format!("{} now signs in with: {name}", kind.label()), error: false });
+                }
+            }
+            let present = kind.key_vars().iter().any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));
+            Ok(json!({"agent": kind.id(), "mode": account.id(), "keyInEnvironment": present}))
+        }
         "agent.attach" => canvas::attach_command(app, p),
         "agent.canvas" => flag(p, !app.ui.agent.canvas_off).map(|on| {
             app.ui.agent.canvas_off = !on;
@@ -394,6 +484,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "open": app.ui.agent.open,
         "floating": app.ui.agent.floating,
         "agent": app.ui.agent.agent.id(),
+        "account": app.ui.agent.account().id(),
         "connected": app.agent.connection.as_ref().is_some_and(|c| c.ready),
         "agentInfo": app.agent.connection.as_ref().and_then(|c| c.agent.clone()).map(|(name, version)| json!({"name": name, "version": version})),
         "busy": app.agent.busy.is_some(),
@@ -601,6 +692,26 @@ mod tests {
     }
 
     #[test]
+    fn the_account_setting_decides_which_variables_the_agent_loses() {
+        let mut app = app();
+        assert_eq!(app.ui.agent.account(), Account::Subscription, "the login is the default");
+        assert_eq!(app.ui.agent.removed_vars(), ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]);
+        let v = app.run("agent.account", json!({"mode": "apiKey"})).unwrap();
+        assert_eq!(v["mode"], "apiKey");
+        assert!(app.ui.agent.removed_vars().is_empty(), "an API key passes through");
+        app.run("agent.account", json!({})).unwrap();
+        assert_eq!(app.ui.agent.account(), Account::Subscription, "toggles");
+        app.run("agent.use", json!({"agent": "codex"})).unwrap();
+        assert_eq!(app.ui.agent.removed_vars(), ["OPENAI_API_KEY", "CODEX_API_KEY"]);
+        assert!(app.run("agent.account", json!({"mode": "nope"})).is_err());
+        app.run("agent.use", json!({"agent": "custom", "command": "x"})).unwrap();
+        assert!(app.run("agent.account", json!({})).is_err());
+        assert!(app.ui.agent.removed_vars().is_empty());
+        let saved = serde_json::to_value(&app.ui.agent).unwrap();
+        assert_eq!(saved["accounts"]["claude"], "subscription");
+    }
+
+    #[test]
     fn history_is_capped() {
         let mut prefs = AgentPrefs::default();
         for i in 0..(MAX_HISTORY + 20) {
@@ -629,6 +740,7 @@ mod tests {
             custom_command: "my-agent --acp".into(),
             models: [("codex".to_string(), "fast".to_string())].into(),
             canvas_off: true,
+            accounts: [("claude".to_string(), Account::ApiKey)].into(),
         };
         let back: AgentPrefs = serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
         assert_eq!(back, prefs);

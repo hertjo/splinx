@@ -96,6 +96,7 @@ fn header(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         picker(app, ui);
+        account_badge(app, ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if header_button(ui, "x", "Close").clicked() {
                 crate::menus::invoke(app, "agent.panel", json!({"on": false}));
@@ -173,6 +174,41 @@ fn history_menu(app: &mut SplinxApp, ui: &mut Ui) {
     }
 }
 
+/// How the agent signs in, as a small badge ("Account" or "API key"); a click switches.
+fn account_badge(app: &mut SplinxApp, ui: &mut Ui) {
+    let kind = app.ui.agent.agent;
+    if kind.key_vars().is_empty() || ui.available_width() < 3.0 * 32.0 + 70.0 {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let account = app.ui.agent.account();
+    let label = if account == super::Account::Subscription { tl!("Account") } else { tl!("API key") };
+    let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(11.0), t.text_dim);
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 14.0, 20.0), Sense::click());
+    ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() { t.hover } else { t.panel_darker });
+    ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, t.divider), StrokeKind::Inside);
+    ui.painter().galley(r.center() - g.size() / 2.0, g, t.text_dim);
+    let (a, _) = kind.account_labels();
+    let present = kind.key_vars().iter().any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));
+    let tip = match account {
+        super::Account::Subscription => {
+            format!("{} {a}. {}", tl!("Signs in with the"), tl!("API keys in the environment are not passed on. Click to use an API key instead."))
+        }
+        super::Account::ApiKey if present => {
+            format!("{} {}. {}", tl!("Uses the API key from the environment"), kind.key_vars().join(" / "), tl!("Click to use the account instead."))
+        }
+        super::Account::ApiKey => format!(
+            "{} {} {}",
+            tl!("Uses an API key, but none is set:"),
+            kind.key_vars().join(" / "),
+            tl!("is not in Splinx's environment, so the agent signs in as usual.")
+        ),
+    };
+    if resp.on_hover_text(tip).clicked() {
+        crate::menus::invoke(app, "agent.account", json!({}));
+    }
+}
+
 /// The model the picker shows: the one chosen for this agent, else the session's first.
 fn model_name(app: &SplinxApp) -> Option<String> {
     let chosen = app.ui.agent.models.get(app.ui.agent.agent.id());
@@ -186,7 +222,8 @@ fn picker(app: &mut SplinxApp, ui: &mut Ui) {
     let kind = app.ui.agent.agent;
     // Room left of the three header buttons; the model gives way first (ellipsized, then left
     // out), the agent's name only when even it doesn't fit.
-    let room = (ui.available_width() - 3.0 * 32.0 - 8.0).max(80.0);
+    let badge = if kind.key_vars().is_empty() { 0.0 } else { 76.0 };
+    let room = (ui.available_width() - 3.0 * 32.0 - 8.0 - badge).max(80.0);
     let fixed = 8.0 + 20.0 + 8.0 + 24.0;
     let name_font = theme::semibold(13.0);
     let model_font = egui::FontId::proportional(12.0);
@@ -310,6 +347,33 @@ fn picker_menu(app: &mut SplinxApp, ui: &mut Ui) {
             };
             if resp.clicked() {
                 crate::menus::invoke(app, "agent.model", json!({"model": o.id}));
+            }
+        }
+    }
+    let kind = app.ui.agent.agent;
+    if !kind.key_vars().is_empty() {
+        ui.add_space(6.0);
+        ui.separator();
+        menu_title(ui, "Sign in with");
+        let (a, k) = kind.account_labels();
+        for (account, label) in [(super::Account::Subscription, a), (super::Account::ApiKey, k)] {
+            let selected = app.ui.agent.account() == account;
+            let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+            }
+            ui.painter().text(
+                row.left_center() + vec2(10.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                tl!(label),
+                egui::FontId::proportional(12.5),
+                t.text_strong,
+            );
+            if selected {
+                icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(16.0, 0.0), vec2(13.0, 13.0)), t.accent);
+            }
+            if resp.clicked() && !selected {
+                crate::menus::invoke(app, "agent.account", json!({"mode": account.id()}));
             }
         }
     }
