@@ -593,6 +593,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{latex?: \"$x^2$\", x?, y?: the view's centre, size?: 24, color?} a new live equation, then its editor",
     ),
     (
+        "equation.editor",
+        "Edit Equation in Window",
+        "",
+        "{id?, open?: true, live?: bool, text?, render?: bool, apply?: bool, cancel?: bool} the Edit Equation window on a live equation (the one being edited, else the selected one): a multi-line source on the left, the typeset preview on the right (scaled to fit). live: typeset as you type (the default, kept with the preferences) or only on render (the Render button, ⌘↩); text replaces the source as typing would; apply keeps it as one undo step, cancel puts it back, open: false hides the window and keeps editing. The inline field's expand button and ⌘⇧↩ open it too → {editor, live}",
+    ),
+    (
         "ui.equationSettingsDialog",
         "Equation Settings Dialog",
         "",
@@ -1315,6 +1321,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         "file.exportAs" => io::export(app, s("format").as_deref(), s("path"), p),
         "ui.fileInfoDialog" => crate::dialogs::file_info::open(app),
         "ui.equationSettingsDialog" => crate::dialogs::equation_settings::open(app),
+        "equation.editor" => crate::equations::editor_command(app, p),
         "ui.equationEdit" | "ui.equationInsert" => {
             let ctx = app.equations.ctx.clone().unwrap_or_default();
             if id == "ui.equationInsert" {
@@ -1852,6 +1859,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "file.export.pdf" | "ui.savePdfDialog" | "ui.fileInfoDialog" | "ui.rasterEffectsSettingsDialog" => app.session.active().is_some(),
         "ui.equationSettingsDialog" | "ui.equationInsert" => app.session.active().is_some(),
         "ui.equationEdit" => crate::equations::selected(app).is_some(),
+        "equation.editor" => app.equations.editor.is_some() || crate::equations::selected(app).is_some(),
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
@@ -2269,6 +2277,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 Sep,
                 c("Insert Equation", "ui.equationInsert"),
                 c("Edit Equation", "ui.equationEdit"),
+                c("Edit Equation in Window", "equation.editor"),
                 c("Equation Settings…", "equation.preamble"),
                 Sep,
                 c("Find Font…", "type.findFont"),

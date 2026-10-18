@@ -255,6 +255,9 @@ pub struct UiState {
     pub toolbar_advanced: bool,
     #[serde(default = "yes")]
     pub task_bar: bool,
+    /// The Edit Equation window typesets as you type (on), or on Render / ⌘↩ only (off).
+    #[serde(default = "yes")]
+    pub equation_live: bool,
     /// Last tool shown in each toolbar slot (keyed by the slot's first tool id).
     #[serde(default)]
     pub slot_tool: std::collections::BTreeMap<String, String>,
@@ -442,6 +445,7 @@ impl Default for UiState {
             toolbar_double: false,
             toolbar_advanced: false,
             task_bar: true,
+            equation_live: true,
             slot_tool: Default::default(),
             status_bar: true,
             dock: true,

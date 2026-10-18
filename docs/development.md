@@ -146,6 +146,10 @@ extra preamble lines) build the preamble new equations get.
   (`equations::park`), the editor typesets ~0.35 s after typing pauses and previews each result in one interaction,
   Equation Settings typesets every equation first and then applies them as one undo step. Headless sessions
   (`splinx-cli`, MCP, tests) typeset inside the command.
+- **The Edit Equation window** (`equations::show_window`) is a second view of the same editor: one text, one
+  interaction, so the inline field and the window stay in step. Its preview renders the typeset outlines of what the
+  canvas shows into a texture with the canvas renderer (a one-path document), cached by source and pixel size.
+  `UiState::equation_live` (Live preview) gates the debounce; Render / ⌘↩ set `Editor::render`.
 - **Tests** use `splinx_testkit::fixtures::BoxTypesetter` (fixture sessions install it): one box per character, `\bad`
   fails like a LaTeX error, `stix2` in the preamble doubles the advance. `tex::tests::tectonic_typesets_when_installed`
   runs the real tools when they are there.

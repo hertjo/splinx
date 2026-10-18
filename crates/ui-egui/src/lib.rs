@@ -920,6 +920,7 @@ impl SplinxApp {
             canvas::show(self, ui);
         });
         equations::show_inline(self, &ctx);
+        equations::show_window(self, &ctx);
         toolbar::show_dock(self, &ctx);
         dock::floating_panel(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
