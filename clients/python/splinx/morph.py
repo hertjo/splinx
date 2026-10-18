@@ -544,6 +544,7 @@ def _mix_looks(la: dict, lb: dict, s: float) -> list:
 # ---------------------------------------------------------------- correspondence
 def _arc_point(a, b, s, arc_deg):
     """The point a fraction s of the way from a to b: a straight line, or an arc turning ``arc_deg`` degrees."""
+    arc_deg = max(-359.0, min(359.0, float(arc_deg)))
     if abs(arc_deg) < 1e-6 or np.allclose(a, b):
         return a + (b - a) * s
     th = math.radians(arc_deg)
@@ -815,7 +816,7 @@ class Morph:
     on the other side when there is one (it is copied out of it, or merges into it).
     """
 
-    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None):
+    def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None):
         if unmatched is not None and unmatched not in UNMATCHED:
             raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
         hints = list((match or {}).items())
@@ -828,8 +829,21 @@ class Morph:
                 buckets.setdefault(it.key, ([], []))[side].append(i)
         self.pairs, self.gone, self.new = [], [], []  # pairs: (b index, a index, _Pair)
 
+        tag_names = {f"match{k}": p for k, (p, _) in enumerate(hints)}
+
+        def arc_for(x: Item, y: Item) -> float:
+            """``arc``: degrees, or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=`` part ("*": the rest)."""
+            if not isinstance(arc, dict):
+                return float(arc or 0.0)
+            for it in (x, y):
+                for name in (it.key, it.meta.get("tag"), tag_names.get(it.meta.get("tag"))):
+                    if name is not None and name in arc:
+                        return float(arc[name])
+            return float(arc.get("*", 0.0))
+
         def pair(i, j):
-            self.pairs.append((j, i, _Pair(self.a.items[i], self.b.items[j], arc)))
+            x, y = self.a.items[i], self.b.items[j]
+            self.pairs.append((j, i, _Pair(x, y, arc_for(x, y))))
 
         def dist(i, j):
             return np.hypot(*(self.b.items[j].center() - self.a.items[i].center()))
@@ -897,7 +911,7 @@ _KEYS: list = []
 _CACHE: dict = {}
 
 
-def morph(a, b, t: float, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None):
+def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None):
     """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
     :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap."""
     A, B = capture(a), capture(b)
@@ -905,11 +919,11 @@ def morph(a, b, t: float, arc: float = 0.0, unmatched: str | None = None, match:
         # the hints change how labels are typeset for matching: capture with them
         A, B = capture(a, [(p, f"match{k}") for k, p in enumerate(match)]), \
             capture(b, [(q, f"match{k}") for k, q in enumerate(match.values())])
-    k = (A.digest(), B.digest(), arc, unmatched)
+    k = (A.digest(), B.digest(), json.dumps(arc, sort_keys=True), unmatched)
     m = _CACHE.get(k)
     if m is None:
         if len(_CACHE) > 256:
             _CACHE.clear()
-        m = _CACHE[k] = Morph(A, B, arc, unmatched)
+        m = _CACHE[k] = Morph(A, B, arc, unmatched, match)
     m.draw(t)
     return m
