@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove",
@@ -525,6 +525,86 @@ class Unwrite(Write):
 
     def draw(self, u):
         super().draw(1 - u)
+
+
+def _anchor_point(d, about):
+    """A point of drawing ``d``: ``"center"``, an edge or corner of its box (``"left"``, ``"top right"``…),
+    ``"start"`` (where its first outline begins) or a point ``(x, y)``."""
+    if not isinstance(about, str):
+        return np.asarray(about, float)
+    if about == "start":
+        for it in d.items:
+            for sg, _ in it.subs:
+                if len(sg):
+                    return np.asarray(sg[0][0], float)
+    x0, y0, x1, y1 = d.bbox()
+    words = about.lower().split()
+    return np.array([x0 if "left" in words else x1 if "right" in words else (x0 + x1) / 2,
+                     y0 if "top" in words else y1 if "bottom" in words else (y0 + y1) / 2])
+
+
+def _about(p, k: float, deg: float = 0.0):
+    """The affine (2×3) scaling by ``k`` and turning by ``deg`` (clockwise on the page) about point ``p``."""
+    a = math.radians(deg)
+    c, s = k * math.cos(a), k * math.sin(a)
+    return [[c, -s, p[0] - (c * p[0] - s * p[1])], [s, c, p[1] - (s * p[0] + c * p[1])]]
+
+
+class Grow(FadeIn):
+    """``obj`` grows out of a point to its full size (opacity stays full): ``about="center"`` (default), an edge
+    or corner of its box (``"left"``, ``"bottom"``, ``"top right"``…), ``"start"`` (where its first outline
+    begins) or a point ``(x, y)``. ``angle``: it also turns, from that many degrees to none. It stays."""
+
+    def __init__(self, obj, about="center", angle: float = 0.0, ease=None):
+        super().__init__(obj)
+        self.about, self.angle, self.ease = about, angle, ease
+
+    def _at(self, k):
+        d = self.drawing()
+        p = _anchor_point(d, self.about)
+        if k <= 0:
+            return []
+        return d.transformed(_about(p, k, self.angle * (1 - k))).items
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._at(u))
+
+
+class GrowArrow(Grow):
+    """An arrow (or any line) grows out of its tail: :class:`Grow` about where its first outline begins."""
+
+    def __init__(self, obj, ease=None):
+        super().__init__(obj, about="start", ease=ease)
+
+
+class SpinIn(Grow):
+    """``obj`` spins in out of nothing: it grows from its centre while turning ``angle`` degrees (default half a
+    turn) into place."""
+
+    def __init__(self, obj, angle: float = 180.0, about="center", ease=None):
+        super().__init__(obj, about=about, angle=angle, ease=ease)
+
+
+class Shrink(Grow):
+    """:class:`Grow` backwards: ``obj`` shrinks into a point (its centre by default, or ``about``), turning by
+    ``angle`` degrees on the way, and is off the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def _at(self, k):
+        d = self.drawing()
+        if k <= 0:
+            return []
+        return d.transformed(_about(_anchor_point(d, self.about), k, -self.angle * (1 - k))).items
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self._at(1 - u))
 
 
 def _track(path, n: int = 400) -> np.ndarray:

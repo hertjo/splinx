@@ -47,3 +47,42 @@ def test_uncreate_and_unwrite_run_backwards_and_leave_nothing():
     q = Sequence().add(two).play(sx.Unwrite(two, lag=1), duration=1, ease="linear")
     left = [it.look["fill"] for it in drawn(q, 0.3) if it.look["fill"] and it.look.get("opacity", 100) == 100]
     assert left == ["#000000"], "the last shape goes first"
+
+
+def box(items):
+    b = np.array([it.bbox() for it in items])
+    return b[:, 0].min(), b[:, 1].min(), b[:, 2].max(), b[:, 3].max()
+
+
+def test_grow_from_centre_edges_points_and_the_start():
+    sq = lambda: sx.rect(0, 0, 40, 20, fill="#0500b5", stroke=None)  # noqa: E731
+    q = Sequence().play(sx.Grow(sq), duration=1, ease="linear").wait(1)
+    half, = drawn(q, 0.5)
+    assert half.look.get("opacity", 100) == 100 and np.allclose(box([half]), (10, 5, 30, 15))
+    assert np.allclose(box(drawn(q, 1.5)), (0, 0, 40, 20)), "full size, and it stays"
+    q = Sequence().play(sx.Grow(sq, about="left"), duration=1, ease="linear")
+    assert np.allclose(box(drawn(q, 0.5)), (0, 5, 20, 15))
+    q = Sequence().play(sx.Grow(sq, about="top right"), duration=1, ease="linear")
+    assert np.allclose(box(drawn(q, 0.5)), (20, 0, 40, 10))
+    q = Sequence().play(sx.Grow(sq, about=(0, 20)), duration=1, ease="linear")
+    assert np.allclose(box(drawn(q, 0.25)), (0, 15, 10, 20))
+    assert drawn(Sequence().play(sx.Grow(sq), duration=1, ease="linear"), 0) == []
+
+
+def test_grow_arrow_from_its_tail():
+    arrow = lambda: sx.arrow((100, 50), (20, 50))  # noqa: E731
+    q = Sequence().play(sx.GrowArrow(arrow), duration=1, ease="linear")
+    x0, _, x1, _ = box(drawn(q, 0.5))
+    assert x1 == pytest.approx(100, abs=0.01) and x0 == pytest.approx(60, abs=0.5), "the tail stays put"
+
+
+def test_spin_in_turns_into_place_and_shrink_leaves():
+    bar = lambda: sx.rect(-20, -2, 40, 4, fill="#000000", stroke=None)  # noqa: E731
+    q = Sequence().play(sx.SpinIn(bar, angle=90), duration=1, ease="linear")
+    x0, y0, x1, y1 = box(drawn(q, 0.1))
+    assert (y1 - y0) > (x1 - x0), "still turned most of a quarter"
+    x0, y0, x1, y1 = box(drawn(q, 1))
+    assert (x1 - x0) == pytest.approx(40) and (y1 - y0) == pytest.approx(4)
+    q = Sequence().add(bar).play(sx.Shrink(bar), duration=1, ease="linear").wait(1)
+    assert np.allclose(box(drawn(q, 0.5)), (-10, -1, 10, 1))
+    assert drawn(q, 1.5) == []
