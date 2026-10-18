@@ -121,8 +121,13 @@ document of its own and updates in place on every run.
   The panel shows a Timeline strip above the output: play / pause, loop, a scrubber, `frame / frames` and the time.
   Showing a frame swaps its kept layers into the document (no undo step, the selection cleared, a document without
   unsaved changes stays so), so scrubbing never re-runs the script; playback steps at the animation's frame rate
-  and wraps when Loop is on (it starts as the animation's `loop`; a frame's time follows `sx.Anim.t`). A re-run
-  records anew and keeps the moment shown and the Loop choice; a clean run that records nothing removes the strip;
+  and wraps when Loop is on (it starts as the animation's `loop`; a frame's time follows `sx.Anim.t`). A re-run of
+  the same animation (an edit, a parameter) records into a second recording while the first stays: the strip, its
+  segments, playback and scrubbing keep working on the old frames and the document keeps showing the frame shown
+  (each new frame is drawn over it and taken off again; the new frame of the moment shown replaces it as soon as it
+  is drawn); the new recording takes over complete, at the same moment, and a run stopped half way leaves the old
+  one (`begin` answers `rerecording: true`, so `sx.Anim.preview` doesn't empty the document first; `script.status`
+  has `timeline.rerecording {recorded, frames}`). A re-run keeps the moment shown and the Loop choice; a clean run that records nothing removes the strip;
   animation runs don't outline what changed. A sequence (`sx.Sequence`) also sends `segments: [{label, start,
   end}]` (its plays and waits, in seconds); they show as labelled spans under the scrubber, lined up with it, the
   one holding the frame shown outlined, and clicking one shows its first frame. `script.timeline.seek {frame? | t? |

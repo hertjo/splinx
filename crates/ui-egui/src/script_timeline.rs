@@ -51,6 +51,11 @@ pub struct Segment {
 }
 
 /// The animation the last run recorded.
+///
+/// A re-run of the same animation (an edit, a parameter) records into [`Timeline::next`] while this
+/// one stays: the strip, playback and scrubbing keep working on the frames recorded before, and the
+/// document keeps showing the frame shown. When the new recording is complete it takes over at the
+/// same moment; a run that stops before then leaves the old one.
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     /// The document the frames were drawn into (its uid); none: no animation.
@@ -74,6 +79,11 @@ pub struct Timeline {
     reported: bool,
     /// The animation's segments, in time order (none: a plain animation).
     pub segments: Vec<Segment>,
+    /// A re-recording under way while this recording stays shown.
+    pub next: Option<Box<Timeline>>,
+    /// While re-recording: the layers last put into the document (a frame shown); what a frame of
+    /// the new recording draws is what the document holds beyond them.
+    base: Option<Vec<Arc<Node>>>,
 }
 
 impl Timeline {
@@ -164,7 +174,7 @@ pub fn run_started(app: &mut SplinxApp) {
 pub fn run_ended(app: &mut SplinxApp, code: Option<i32>) -> bool {
     let tl = &mut app.script.timeline;
     let reported = tl.reported;
-    if tl.recording {
+    if tl.recording || tl.next.is_some() {
         finish(app);
     }
     let tl = &mut app.script.timeline;
@@ -174,9 +184,25 @@ pub fn run_ended(app: &mut SplinxApp, code: Option<i32>) -> bool {
     reported
 }
 
-/// Recording is over: show the frame the timeline showed before (or the last one drawn).
+/// Recording is over: show the frame the timeline showed before (or the last one drawn). A
+/// re-recording takes over when it got every frame, at the moment shown; else the old one stays.
 fn finish(app: &mut SplinxApp) {
     let tl = &mut app.script.timeline;
+    if let Some(mut next) = tl.next.take() {
+        tl.base = None;
+        if next.recorded() == next.len() && !next.is_empty() {
+            next.recording = false;
+            next.current = next.frame_at(tl.t(tl.current));
+            next.looping = tl.looping;
+            next.playing = tl.playing.map(|_| (crate::now_ms(), next.current));
+            next.reported = tl.reported;
+            *tl = *next;
+        }
+        let k = tl.current;
+        // The document shows the frame (the new recording's, or the old one again).
+        let _ = show_frame(app, k);
+        return;
+    }
     tl.recording = false;
     let n = tl.len();
     if n == 0 {
@@ -218,7 +244,11 @@ pub fn show_frame(app: &mut SplinxApp, k: usize) -> Result<usize, String> {
             st.mark_saved();
         }
     }
-    app.script.timeline.current = k;
+    let tl = &mut app.script.timeline;
+    tl.current = k;
+    if tl.next.is_some() {
+        tl.base = tl.frames.get(k).cloned().flatten();
+    }
     Ok(k)
 }
 
@@ -232,7 +262,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "script.timeline.begin" => begin(app, p),
         "script.timeline.frame" => frame(app, p),
         "script.timeline.end" => {
-            if app.script.timeline.recording {
+            if app.script.timeline.recording || app.script.timeline.next.is_some() {
                 finish(app);
             }
             Ok(json!({"frames": app.script.timeline.recorded()}))
@@ -283,6 +313,34 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let name: String = p.get("name").and_then(Value::as_str).unwrap_or("").chars().take(MAX_NAME).collect();
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
     let segments = parse_segments(p.get("segments"), duration)?;
+    // The same animation, recorded before: it stays shown while the new one records.
+    let cur = &app.script.timeline;
+    if cur.doc == Some(uid) && cur.name == name && cur.ready() {
+        let next = Timeline {
+            doc: Some(uid),
+            name,
+            fps,
+            duration,
+            cyclic: looping,
+            looping,
+            frames: vec![None; n],
+            recording: true,
+            reported: true,
+            segments,
+            ..Default::default()
+        };
+        let tl = &mut app.script.timeline;
+        tl.next = Some(Box::new(next));
+        tl.reported = true;
+        let k = tl.current;
+        // The document shows the frame shown (whatever the run left in it), which is the base the
+        // new frames are drawn over.
+        if let Some(st) = app.session.document_mut(uid) {
+            Arc::make_mut(&mut st.doc).layers = Vec::new();
+        }
+        let _ = show_frame(app, k);
+        return Ok(json!({"frames": n, "rerecording": true}));
+    }
     let old = std::mem::take(&mut app.script.timeline);
     // The same animation again: the frame shown (at the same moment), and playing on.
     let again = old.doc == Some(uid) && old.name == name && !old.is_empty();
@@ -335,6 +393,9 @@ fn parse_segments(v: Option<&Value>, duration: f64) -> Result<Vec<Segment>, Stri
 
 fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let k = p.get("frame").and_then(Value::as_u64).ok_or("frame must be a whole number from 1")?;
+    if app.script.timeline.next.is_some() {
+        return frame_next(app, k);
+    }
     let tl = &app.script.timeline;
     if !tl.recording {
         return Err("no animation is being recorded (script.timeline.begin first)".into());
@@ -355,6 +416,80 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         }
     }
     Ok(json!({"frame": k, "recorded": app.script.timeline.recorded()}))
+}
+
+/// A frame of a re-recording: what the document holds beyond the frame shown is kept as frame
+/// `k` of the new recording, and the document goes back to showing the old frame.
+fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
+    let tl = &app.script.timeline;
+    let Some(next) = tl.next.as_ref() else { return Err("no animation is being recorded".into()) };
+    let k = usize::try_from(k).ok().filter(|k| (1..=next.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", next.len()))?;
+    let uid = tl.doc;
+    let base = tl.base.clone().unwrap_or_default();
+    let st = app.session.active().ok_or("no document")?;
+    if Some(st.uid) != uid {
+        return Err("the frames go into the document the animation began in".into());
+    }
+    let drawn = beyond(&st.doc.layers, &base);
+    let moment = tl.t(tl.current);
+    let (recorded, shown) = {
+        let Some(next) = app.script.timeline.next.as_mut() else { return Err("no animation is being recorded".into()) };
+        if let Some(slot) = next.frames.get_mut(k - 1) {
+            *slot = Some(drawn.clone());
+        }
+        // The new frame of the moment shown: shown at once (playback and scrubbing still show the
+        // old frames until the new recording is complete).
+        (next.recorded(), next.frame_at(moment) + 1 == k)
+    };
+    let base = if shown {
+        app.script.timeline.base = Some(drawn.clone());
+        drawn
+    } else {
+        base
+    };
+    // The document shows the frame again (no command, no undo step; a clean document stays so).
+    if let Some(uid) = uid
+        && let Some(st) = app.session.document_mut(uid)
+    {
+        let clean = !st.is_dirty();
+        Arc::make_mut(&mut st.doc).layers = base;
+        st.selection = Default::default();
+        st.revision += 1;
+        if clean {
+            st.mark_saved();
+        }
+    }
+    Ok(json!({"frame": k, "recorded": recorded}))
+}
+
+/// The layers with the objects of `base` left out (objects are shared `Arc`s: a layer drawn into
+/// holds the base's objects and the new ones).
+fn beyond(layers: &[Arc<Node>], base: &[Arc<Node>]) -> Vec<Arc<Node>> {
+    use splinx_doc::NodeKind;
+    layers
+        .iter()
+        .enumerate()
+        .map(|(i, layer)| {
+            let Some(b) = base.get(i) else { return layer.clone() };
+            if Arc::ptr_eq(layer, b) {
+                // Untouched: nothing new in it.
+                let mut empty = (**layer).clone();
+                if let NodeKind::Layer { children, .. } = &mut empty.kind {
+                    children.clear();
+                }
+                return Arc::new(empty);
+            }
+            let old: Vec<&Arc<Node>> = match &b.kind {
+                NodeKind::Layer { children, .. } => children.iter().collect(),
+                _ => Vec::new(),
+            };
+            let mut node = (**layer).clone();
+            if let NodeKind::Layer { children, .. } = &mut node.kind {
+                children.retain(|c| !old.iter().any(|o| Arc::ptr_eq(o, c)));
+            }
+            Arc::new(node)
+        })
+        .collect()
 }
 
 fn seek(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
@@ -391,7 +526,8 @@ pub fn status(app: &SplinxApp) -> Value {
         "name": tl.name,
         "frames": tl.len(),
         "recorded": tl.recorded(),
-        "recording": tl.recording,
+        "recording": tl.recording || tl.next.is_some(),
+        "rerecording": tl.next.as_ref().map(|n| json!({"recorded": n.recorded(), "frames": n.len()})),
         "frame": tl.current + 1,
         "t": tl.t(tl.current),
         "seconds": tl.t(tl.current) * tl.duration,
@@ -462,6 +598,16 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     );
     let counter =
         if tl.recording { format!("{} {} / {}", tl!("Recording"), tl.recorded(), tl.len()) } else { format!("{} / {}", tl.current + 1, tl.len()) };
+    // A re-recording under way: its progress next to the name, the strip otherwise as it was.
+    if let Some(next) = &tl.next {
+        ui.painter().text(
+            egui::pos2(top.center().x, top.center().y),
+            egui::Align2::CENTER_CENTER,
+            format!("{} {} / {}", tl!("Recording"), next.recorded(), next.len()),
+            theme::mono(11.0),
+            t.text_dim,
+        );
+    }
     let time = format!("{:.2} s", tl.t(tl.current) * tl.duration);
     let tg = ui.painter().text(egui::pos2(top.right() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, time, theme::mono(11.5), t.text_dim);
     ui.painter().text(egui::pos2(tg.left() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, counter, theme::mono(11.5), t.text_strong);
@@ -620,6 +766,86 @@ mod tests {
         assert_eq!(a.segment_at(9), Some(0));
         assert_eq!(a.segment_at(10), Some(1));
         assert_eq!(a.segment_at(20), Some(2), "the last frame belongs to the last segment");
+    }
+
+    fn app() -> SplinxApp {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
+        app
+    }
+
+    fn objects(app: &SplinxApp) -> usize {
+        app.session.active().unwrap().doc.layers.iter().map(|l| l.children().map_or(0, |c| c.len())).sum()
+    }
+
+    /// Records frames drawing `counts[k]` rectangles each, as `sx.Anim.preview` does.
+    fn record(app: &mut SplinxApp, counts: &[usize], segments: Value) -> Value {
+        let begun =
+            app.run("script.timeline.begin", json!({"name": "w", "frames": counts.len(), "fps": 10, "loop": false, "segments": segments})).unwrap();
+        for (k, &n) in counts.iter().enumerate() {
+            for i in 0..n {
+                app.run("shape.rectangle", json!({"x": 2 + 10 * i, "y": 10, "width": 5, "height": 5})).unwrap();
+            }
+            app.run("script.timeline.frame", json!({"frame": k + 1, "clear": k + 1 < counts.len()})).unwrap();
+        }
+        begun
+    }
+
+    fn frame_counts(app: &SplinxApp) -> Vec<usize> {
+        app.script.timeline.frames.iter().map(|f| f.as_ref().map_or(0, |l| l.iter().map(|l| l.children().map_or(0, |c| c.len())).sum())).collect()
+    }
+
+    #[test]
+    fn a_rerun_keeps_the_last_recording_until_the_new_one_is_complete() {
+        let mut app = app();
+        let segs = json!([{"label": "a", "start": 0.0, "end": 0.1}, {"label": "b", "start": 0.1, "end": 0.2}]);
+        let first = record(&mut app, &[1, 2, 3], segs.clone());
+        assert!(first.get("rerecording").is_none());
+        app.run("script.timeline.end", json!({})).unwrap();
+        app.run("script.timeline.seek", json!({"frame": 2})).unwrap();
+        assert_eq!(objects(&app), 2);
+        let h = height(&app);
+
+        // A parameter changed: the script runs again and records anew.
+        run_started(&mut app);
+        let r = app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false, "segments": segs})).unwrap();
+        assert_eq!(r["rerecording"], true);
+        let st = status(&app);
+        assert!(!st.is_null() && st["recording"] == true && st["rerecording"]["recorded"] == 0, "{st}");
+        assert_eq!(st["segments"].as_array().map(Vec::len), Some(2), "segment spans stay");
+        assert_eq!(height(&app), h, "the strip keeps its place");
+        assert_eq!(objects(&app), 2, "the document shows the frame shown");
+        app.run("script.timeline.seek", json!({"frame": 3})).expect("scrubbing works while recording");
+        assert_eq!(objects(&app), 3);
+        app.run("script.timeline.seek", json!({"frame": 2})).unwrap();
+        app.run("script.timeline.play", json!({"on": false})).expect("so does playback");
+
+        // New frames: 4, 5, 6 rectangles, drawn over what the document shows.
+        for (k, n) in [4usize, 5, 6].into_iter().enumerate() {
+            for i in 0..n {
+                app.run("shape.rectangle", json!({"x": 2 + 10 * i, "y": 50, "width": 5, "height": 5})).unwrap();
+            }
+            app.run("script.timeline.frame", json!({"frame": k + 1, "clear": k < 2})).unwrap();
+            let shown = if k == 0 { 2 } else { 5 };
+            assert_eq!(objects(&app), shown, "the old frame, until the new one of the moment shown arrives (frame {})", k + 1);
+            assert!(status(&app)["frames"] == 3 && app.script.timeline.ready(), "the old recording stays usable");
+        }
+        assert_eq!(frame_counts(&app), [1, 2, 3], "the old recording until the new one is complete");
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(frame_counts(&app), [4, 5, 6], "then it takes over");
+        assert_eq!(app.script.timeline.current, 1, "at the same moment");
+        assert_eq!(objects(&app), 5);
+        assert!(status(&app)["rerecording"].is_null());
+
+        // A run stopped half way: the recording before it stays.
+        run_started(&mut app);
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false})).unwrap();
+        app.run("shape.rectangle", json!({"x": 2, "y": 80, "width": 5, "height": 5})).unwrap();
+        app.run("script.timeline.frame", json!({"frame": 1, "clear": true})).unwrap();
+        run_ended(&mut app, None);
+        assert_eq!(frame_counts(&app), [4, 5, 6]);
+        assert_eq!(objects(&app), 5);
+        assert_eq!(app.script.timeline.segments.len(), 2);
     }
 
     #[test]
