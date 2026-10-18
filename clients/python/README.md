@@ -293,6 +293,11 @@ the next line of a derivation). `sx.CrossFade(a, b)` fades one out and the other
 morph. `sx.Circumscribe(fn, color, pad)` traces a box around a drawing and lets it fade: a highlight that leaves
 nothing behind.
 
+`sx.Grow(fn, about="center")` grows a drawing out of a point to its full size: its centre, an edge or corner of
+its box (`"left"`, `"bottom"`, `"top right"`…), `"start"` (where its first outline begins) or a point `(x, y)`;
+`angle=` also turns it into place. `sx.GrowArrow(fn)` grows an arrow out of its tail, `sx.SpinIn(fn, angle=180)`
+spins a drawing in out of nothing, and `sx.Shrink(fn)` shrinks one into a point and takes it off the screen.
+
 `sx.Create(fn, lag=0)` draws every outline from its start to its end, filled as it goes (all shapes together, or
 shape after shape with `lag`); `sx.Uncreate(fn)` and `sx.Unwrite(fn)` run `Create` and `Write` backwards, the last
 shape first, and take the drawing off the screen.

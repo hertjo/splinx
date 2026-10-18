@@ -67,6 +67,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.FadeIn(fn, shift=(0, 0), scale=1)  sx.FadeOut(fn, shift, scale)  appear / disappear, moving by shift, scaling
   sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in
   sx.Create(fn, lag=0)  outlines grow from their starts, filled as they go   sx.Uncreate(fn)  sx.Unwrite(fn): backwards, gone after
+  sx.Grow(fn, about="center"|"left"|"top right"|"start"|(x, y), angle=0)  from a point to full size; sx.GrowArrow(fn)
+    from its tail; sx.SpinIn(fn, angle=180) grows turning into place; sx.Shrink(fn, about, angle) into a point, gone
   arc=90: centres travel on arcs (rightward over, leftward under: swapped terms pass); arc={"x": 120, "*": 0}
     by key / \morphid tag / match= part   sx.MoveTo(fn, to=(x, y) | by=(dx, dy), arc=0, anchor="center")
   x = sx.Value(0); sx.play(x.to(3)); a drawing on screen reads x() and redraws from it each frame (points, arrays too)
