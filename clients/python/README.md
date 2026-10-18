@@ -340,6 +340,24 @@ the rectangles of a Riemann sum (left, mid or right points) and returns the sum;
 the first ones from the axis and then splits each rectangle into those of the next n (a morph by key), with
 `value=` following the sum. They leave their final drawing on screen.
 
+### Warping grids and drawings
+
+```python
+P = sx.Plot(20, 20, 260, 260, (-2, 2), (-2, 2))
+grid = lambda: P.plane(0.5, 0.5)                                 # lines of many points: they can bend
+sx.add(grid)
+sx.play(sx.ApplyMatrix(grid, [[1, 1], [0, 1]], P), duration=2)   # a shear, every point on a straight line
+sx.play(sx.ApplyComplex(grid, lambda z: z ** 2 / 2, P), duration=3)
+sx.play(sx.Homotopy(curve, lambda x, y, t: (x, y + 0.3 * np.sin(4 * x + 6 * t)), P), duration=2)
+```
+
+`sx.Warp(fn, map, P=None)` moves every point p of a drawing to `map(p)` (numpy arrays in and out), each on a
+straight line over the play; curves are first split into segments of about 3 pt (`step=`), so straight lines bend
+smoothly. With a `Plot` the map works in its data coordinates (y up), else in pt. `sx.ApplyMatrix(fn, M, P)` (2×2,
+or 2×3 with a shift, about the data origin), `sx.ApplyComplex(fn, f, P)` (`x + iy ↦ f(z)`) and `sx.Homotopy(fn,
+h, P)` (`h(x, y, t)`, t eased from 0 to 1) are the usual cases. The warped drawing stays. `P.plane(dx, dy)` draws a
+coordinate grid whose lines can bend.
+
 ### Morphs
 
 ```python
