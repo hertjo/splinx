@@ -520,12 +520,21 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
     _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
+    ses = session()
+    if getattr(ses, "kind", "") == "capture":
+        # Captured for a transition: one shape per glyph, with what identifies it (see splinx.morph).
+        group = ses.next_group()
+        for i, ((dd, _), g) in enumerate(zip(t["paths"], t["glyphs"])):
+            ses.queue("path.create", d=xform(dd, sc, 0, 0, sc, tx, top), closed=True,
+                      appearance={"fill": color, "stroke": None},
+                      _meta={"glyph": g["id"], "tag": g["tag"], "group": group, "index": i, "size": size})
+        return w
     if live():
         # In the app the label stays editable: a live equation keeping its source (double-click it to edit). The
         # outlines typeset here go along, so the app doesn't typeset them again.
         outlines = {"d": " ".join(dd for dd, _ in t["paths"]), "width": t["width"], "height": t["height"],
                     "baseline": t["baseline"]}
-        session().queue("equation.create", latex=s, x=x, y=y, size=size, color=color, anchor=anchor, valign=valign,
+        session().queue("equation.create", latex=_tex.strip_morphid(s), x=x, y=y, size=size, color=color, anchor=anchor, valign=valign,
                         preamble=_tex.PREAMBLE, outlines=outlines)
         return w
     d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
