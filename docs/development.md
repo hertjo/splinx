@@ -79,7 +79,7 @@ document of its own and updates in place on every run.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers),
-  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below), `script.sourceOf` (Click to source). New
+  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below), `script.sourceOf`, `script.objectsOf` (Click to source). New
   and Open ask before replacing unsaved changes (`discard: true` skips the question).
 - **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
   the first control request it sends with a document active snapshots that document before the request runs (its
@@ -147,6 +147,10 @@ document of its own and updates in place on every run.
   accent bar in the gutter) and scrolls to it without moving the cursor or the keyboard; Show Source Line
   (`script.sourceOf {id?, goto?}`, ⌘⌥L, the canvas context menu, Window › Script) does so for the selection and shows
   the panel. Holding ⌥ over an object with a Selection tool shows `line 9 ← 12` by the pointer.
+  The other way, the line under the pointer in the editor (else the cursor's line while the editor has the keyboard)
+  outlines on the canvas every object of the last run it drew, or that code called from it drew (accent halo, at
+  most 5,000 outlines, worked out again only when the line or the document changes); `script.objectsOf {line?,
+  select?}` lists or selects them.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 

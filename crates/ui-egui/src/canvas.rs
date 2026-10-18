@@ -355,6 +355,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     // What the last script run changed.
     crate::script_changes::paint(app, ui, &painter, &xf);
+    crate::script_source::paint_glow(app, ui, &painter, &xf);
     crate::script_source::paint_hover(app, ui, &painter, &xf);
     ime_output(app, ui.ctx(), &xf);
     crate::place::paint_drop_highlight(app, ui.ctx(), &painter, rect);
