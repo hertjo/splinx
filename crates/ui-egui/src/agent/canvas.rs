@@ -198,7 +198,7 @@ pub fn context_parts(app: &mut SplinxApp, chips: &[Chip]) -> Vec<PromptPart> {
 /// What the first message of a session tells the agent about where it is.
 pub fn intro(canvas: bool) -> PromptPart {
     let tools = if canvas {
-        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; never render frames or GIFs with other tools or open a browser."
+        "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; never render frames or GIFs with other tools or open a browser. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
     } else {
         "Splinx's canvas tools are not connected in this session."
     };
@@ -247,6 +247,12 @@ mod tests {
         assert_eq!(display_title("mcp__splinx__set_paint"), "Splinx: Set paint");
         assert_eq!(display_title("mcp__my-db__run_query"), "My db: Run query");
         assert_eq!(display_title("Edit notes.txt"), "Edit notes.txt");
+    }
+
+    #[test]
+    fn the_first_message_says_to_ask_first() {
+        let PromptPart::Resource { text, .. } = intro(true) else { panic!() };
+        assert!(text.contains("AskUserQuestion") && text.contains("ask_user") && text.contains("when blocked"), "{text}");
     }
 
     #[test]

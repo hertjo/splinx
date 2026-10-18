@@ -248,7 +248,31 @@ fn the_desktop_apps_instructions_carry_the_guide() {
     assert!(!text.contains("script_run"), "{text}");
     // The guide stays short enough to read every session.
     let words = splinx_engine::AGENT_GUIDE.split_whitespace().count();
-    assert!((300..=650).contains(&words), "{words} words");
+    assert!((300..=800).contains(&words), "{words} words");
+}
+
+/// The guide makes asking first a rule: a structured question tool, when to use it, how to
+/// shape the options, and asking when blocked instead of working around it.
+#[test]
+fn the_guide_says_to_ask_with_structured_questions() {
+    let g = splinx_engine::AGENT_GUIDE;
+    for needle in [
+        "Ask before you build",
+        "AskUserQuestion",
+        "`ask_user`",
+        "2–4 options",
+        "(Recommended)",
+        "don't ask in prose",
+        "obvious default",
+        "without asking again",
+        "When blocked, ask",
+        "Never render outside Splinx",
+        "Pythagorean",
+    ] {
+        assert!(g.contains(needle), "{needle}");
+    }
+    // It comes before the drawing advice, so it is read first.
+    assert!(g.find("Ask before you build") < g.find("Simple static drawings"));
 }
 
 #[test]
