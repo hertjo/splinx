@@ -61,6 +61,7 @@ mod recolor;
 pub mod recovery;
 mod select;
 pub(crate) mod slices;
+pub mod source;
 mod splats;
 mod stroke;
 mod style;
@@ -180,6 +181,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
     SPECS.get_or_init(|| {
         let mut v = Vec::new();
         v.extend(edit::specs());
+        v.extend(source::specs());
         v.extend(clipboard::specs());
         v.extend(recolor::specs());
         v.extend(fileio::specs());

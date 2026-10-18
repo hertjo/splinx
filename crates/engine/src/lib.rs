@@ -776,6 +776,8 @@ pub struct Session {
     /// While `command.batch` runs: the documents its steps closed or replaced (Revert), which an
     /// error brings back; `None` otherwise.
     pub(crate) batch_stash: Option<Vec<DocState>>,
+    /// Script sources shared by the objects they drew ([`Session::execute_sourced`]).
+    pub(crate) sources: cmd::source::Interned,
     /// Where Data Recovery keeps its copies ([`cmd::recovery`]).
     pub recovery: cmd::recovery::Recovery,
     /// While the active tool's actions run: their commands aren't "a command from outside the
@@ -834,6 +836,7 @@ impl Session {
             journal_note: Default::default(),
             note_depth: 1,
             batch_stash: None,
+            sources: Default::default(),
             recovery: Default::default(),
             in_tool_actions: false,
             envelope_defaults: None,

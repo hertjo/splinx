@@ -401,13 +401,13 @@ class Write(FadeIn):
             if fill:
                 k = min(1.0, max(0.0, (v - 0.5) / 0.5))
                 if k > 0:
-                    out.append(Item(it.subs, {**look, "stroke": None, "opacity": look.get("opacity", 100) * k}))
+                    out.append(Item(it.subs, {**look, "stroke": None, "opacity": look.get("opacity", 100) * k}, src=it.src))
                 if not stroke:
                     line["opacity"] = look.get("opacity", 100) * (1 - k)
             subs = [(partial(sg, min(1.0, trace)), closed and trace >= 1) for sg, closed in it.subs]
             subs = [(sg, c) for sg, c in subs if len(sg)]
             if subs and line["opacity"] > 0:
-                out.append(Item(subs, line))
+                out.append(Item(subs, line, src=it.src))
         emit(out)
 
 
@@ -546,7 +546,7 @@ class Indicate(_Captured):
             for k in ("fill", "stroke"):
                 if look.get(k):
                     look[k] = lerp_color(look[k], self.color, h)
-            out.append(Item(it.subs, look, it.key, it.meta))
+            out.append(Item(it.subs, look, it.key, it.meta, it.src))
         emit(out)
 
 
@@ -867,7 +867,7 @@ class Warp(_Captured):
                     new.append((tgt, c))
                 else:
                     new.append((sg + (self._target[k][j] - sg) * u, c))
-            out.append(Item(new, it.look, it.key, it.meta))
+            out.append(Item(new, it.look, it.key, it.meta, it.src))
         return out
 
     def bind(self, screen):

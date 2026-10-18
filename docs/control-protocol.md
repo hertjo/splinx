@@ -695,6 +695,28 @@ It applies to the new object only, as one undo step with its creation. The paint
 next object drawn stay as they were (an object drawn without `appearance` still follows them). An unknown key is
 rejected before anything is created; a value that fails (a colour that doesn't parse) takes the new object back
 out and returns the error. `text.create` keeps `style` for the font style.
+## Drawing from scripts: where each object came from
+
+An `engine.execute` request may say which script line made it: `source: {line, lines?, file?}` next to `command`
+and `params`. `line` is the line that drew the object, `lines` the script's lines in the call chain (innermost
+first: the line in a helper, then the line that called it; at most 16), `file` the file when it isn't the script
+that ran. The objects the command creates (its result's `id` and each of its `ids`) keep it as runtime metadata: no
+undo step, never saved or exported. A source that doesn't parse is an error and nothing runs. In the desktop app,
+requests sent while a Script panel run is under way also record that run's number (`run`; 0 otherwise).
+
+```json
+{"command": "path.create", "params": {"d": "M0 0 L10 10"}, "source": {"line": 9, "lines": [9, 12]}}
+```
+
+- `document.sourceOf {id}` → `{id, line, lines, file, run}` or `null`: the object's own source, else that of the
+  first object inside it with one (a group of drawn shapes), else that of the closest container around it with one.
+- `document.objectsOf {line, run?, file?}` → `{ids, count}`: the objects whose call chain holds `line`, outermost
+  first.
+- `document.sourceLines {run?, file?}` → `{lines: [[line, objects]…]}`: how many objects each line drew.
+
+The Python package sends `source` with every create when it draws in the desktop app (`SPLINX_SOURCE=1` turns it
+on for a headless engine too, `0` off).
+
 ## Headless server: `splinx-cli serve`
 
 `splinx-cli serve` speaks this protocol on a headless engine (`splinx_mcp::Headless`): engine commands

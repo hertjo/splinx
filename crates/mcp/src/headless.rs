@@ -127,6 +127,15 @@ impl Headless {
         }
     }
 
+    /// [`Headless::exec`] for a request that says where a script drew it: the objects it makes keep
+    /// `source` (`document.sourceOf`, `document.objectsOf`).
+    fn exec_sourced(&mut self, id: &str, params: &Value, source: &Value) -> Result<Value, String> {
+        let src = splinx_engine::cmd::source::parse_source(source, 0)?;
+        let r = self.exec(id, params)?;
+        self.session.tag_created(&r, src);
+        Ok(r)
+    }
+
     fn commands(&self) -> Value {
         let mut v: Vec<Value> = self.session.commands().into_iter().map(|c| serde_json::to_value(c).unwrap_or_default()).collect();
         for (id, label, params) in HOST_COMMANDS {
@@ -296,7 +305,10 @@ impl Headless {
                     None | Some(Value::Null) => json!({}),
                     Some(v) => v.clone(),
                 };
-                self.exec(&id, &params)
+                match p.get("source").filter(|v| !v.is_null()) {
+                    Some(src) => self.exec_sourced(&id, &params, src),
+                    None => self.exec(&id, &params),
+                }
             }
             "engine.commands" => Ok(self.commands()),
             "document.inspect" => self.exec("document.inspect", &json!({})),
