@@ -139,10 +139,12 @@ class Transform(Animation):
     """``a`` turns into ``b`` (drawing functions or captured drawings): shapes are put in correspondence and
     interpolated (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
     ``arc``: degrees the shapes' centres turn on their way (0: straight). ``unmatched``: what shapes without a
-    partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`)."""
+    partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
+    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts."""
 
-    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, ease=None):
+    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None, ease=None):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
+        self.match = match
         self._m = None
         self._src = a
 
@@ -156,7 +158,7 @@ class Transform(Animation):
     def prepare(self, seq=None):
         if self._m is None:
             from .morph import Morph
-            self._m = Morph(self._src, self.b, self.arc, self.unmatched)
+            self._m = Morph(self._src, self.b, self.arc, self.unmatched, self.match)
 
     def draw(self, u):
         self.prepare()

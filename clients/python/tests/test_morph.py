@@ -283,3 +283,57 @@ def test_indicate_swells_tints_and_returns():
     mid, = drawn(q, 0.5)
     assert mid.bbox()[2] == pytest.approx(15, abs=0.01) and mid.look["fill"] == "#FF0000"
     assert drawn(q, 1)[0].look["fill"] == "#000000", "still on screen, as it was"
+
+
+def eq_morph(a, b, **kw):
+    return Morph(lambda: sx.tex(a, 10, 40, 20), lambda: sx.tex(b, 100, 40, 20), **kw)
+
+
+def pairs_of(m):
+    return sorted((i, j) for j, i, _ in m.pairs)
+
+
+def test_equations_morph_glyph_by_glyph():
+    m = eq_morph(r"$a^2+b^2=c^2$", r"$c^2=a^2+b^2$")
+    assert pairs_of(m) == [(0, 3), (1, 4), (2, 5), (3, 6), (4, 7), (5, 2), (6, 0), (7, 1)], "every glyph moves"
+    assert not m.gone and not m.new
+    for j, i, p in m.pairs:
+        a, b, _ = p.subs[0]
+        assert np.allclose(a, b, atol=0.05), "a glyph keeps its shape while it flies"
+
+    m = eq_morph(r"$e^{i\pi}+1=0$", r"$e^{i\pi}=-1$")
+    assert (0, 0) in pairs_of(m) and (1, 1) in pairs_of(m) and (2, 2) in pairs_of(m)
+    assert (5, 3) in pairs_of(m) and (4, 5) in pairs_of(m), "= and 1 find their new places"
+    assert len(m.gone) == 2 and len(m.new) == 1, "+ and 0 fade out, the minus fades in"
+
+
+def test_expanding_copies_terms_out_of_the_original():
+    m = eq_morph(r"$(a+b)^2$", r"$a^2+2ab+b^2$")
+    got = pairs_of(m)
+    assert {j for _, j in got} == set(range(9)), "every glyph of the expansion comes from somewhere"
+    assert (1, 0) in got and (1, 4) in got, "both a's come out of the one a"
+    assert (5, 3) in got, "the coefficient 2 comes out of the exponent: same shape, another size"
+    assert len(m.gone) == 2, "the parentheses fade"
+    assert len(eq_morph(r"$(a+b)^2$", r"$a^2+2ab+b^2$", unmatched="fade").new) == 5
+
+
+def test_tags_and_match_hints_pair_what_they_name():
+    m = eq_morph(r"$\morphid{s}{x}+y$", r"$y+\morphid{s}{z}$")
+    assert (0, 2) in pairs_of(m), "x turns into z: they carry the same tag"
+    m = eq_morph(r"$x+y$", r"$y+z$", match={"x": "z"})
+    assert (0, 2) in pairs_of(m)
+    plain = eq_morph(r"$x+y$", r"$y+z$")
+    assert (0, 2) not in pairs_of(plain)
+
+
+def test_equation_transform_renders_quickly_and_identically():
+    import time
+    a = lambda: sx.tex(r"$\sum_{k=1}^{n} k = \frac{n(n+1)}{2}$", 20, 60, 24)
+    b = lambda: sx.tex(r"$\frac{n(n+1)}{2} = \sum_{k=1}^{n} k$", 20, 60, 24)
+    q = Sequence().add(a).play(Transform(a, b), duration=4)
+    anim = sx.Anim("eq", 300, 100, q, fps=30)
+    q.prepare()
+    t = time.time()
+    frames = anim.record(120)
+    assert time.time() - t < 3, "120 frames of an equation morph in well under the render time"
+    assert frames == anim.record(120)
