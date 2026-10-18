@@ -18,11 +18,13 @@ The module-level :func:`play`, :func:`wait`, :func:`add` and :func:`remove` buil
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "Sequence", "sequence", "play", "wait", "add", "remove"]
+           "Indicate", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "remove"]
 
 
 # ---------------------------------------------------------------- easing
@@ -378,14 +380,60 @@ class Indicate(_Captured):
         emit(out)
 
 
+_CAM0 = (None, 1.0, 0.0)  # centre (None: the canvas centre), zoom, rotation in degrees
+
+
+class CameraMove(Animation):
+    """The view moves: ``center`` (a point of the drawing, shown at the canvas centre), ``zoom`` (magnification)
+    and ``rotation`` (degrees the picture turns clockwise on screen), each kept as it was when not
+    given. The zoom changes geometrically, so zooming in by 4 takes as long for each doubling."""
+
+    def __init__(self, center=None, zoom: float | None = None, rotation: float | None = None, ease=None):
+        if zoom is not None and not zoom > 0:
+            raise ValueError(f"zoom must be > 0, not {zoom}")
+        self.center = None if center is None else (float(center[0]), float(center[1]))
+        self.zoom, self.rotation, self.ease = zoom, rotation, ease
+
+    @property
+    def label(self) -> str:
+        return "Camera"
+
+    def target(self, cam):
+        c, z, r = cam
+        return (self.center if self.center is not None else c, self.zoom if self.zoom is not None else z,
+                self.rotation if self.rotation is not None else r)
+
+    def draw(self, u):
+        pass  # the sequence moves the view
+
+
+def _cam_lerp(a, b, u, middle):
+    (ca, za, ra), (cb, zb, rb) = a, b
+    pa = np.asarray(ca if ca is not None else middle, float)
+    pb = np.asarray(cb if cb is not None else middle, float)
+    return (tuple(pa + (pb - pa) * u), za * (zb / za) ** u, ra + (rb - ra) * u)
+
+
+def camera_matrix(center, zoom, rotation, W, H):
+    """The 2×3 affine showing ``center`` at the middle of a W×H canvas, magnified ``zoom`` times, turned
+    ``rotation`` degrees clockwise."""
+    cx, cy = center if center is not None else (W / 2, H / 2)
+    r = math.radians(rotation)
+    co, si = math.cos(r) * zoom, math.sin(r) * zoom
+    return [[co, -si, W / 2 - (co * cx - si * cy)], [si, co, H / 2 - (si * cx + co * cy)]]
+
+
 # ---------------------------------------------------------------- sequences
 class _Step:
-    __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after")
+    __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after", "cam0", "cam1",
+                 "cam_i")
 
     def __init__(self, kind, start, end, label, anims=(), ease_fn=None, lag=0.0):
         self.kind, self.start, self.end, self.label = kind, start, end, label
         self.anims, self.ease, self.lag = list(anims), ease_fn, lag
         self.before, self.taken, self.after = [], {}, []
+        self.cam0 = self.cam1 = _CAM0
+        self.cam_i = None
 
 
 class Sequence:
@@ -423,6 +471,11 @@ class Sequence:
             raise ValueError(f"duration must be a finite number ≥ 0, not {duration}")
         return self._push(("play", anims, float(duration), ease, float(lag), label))
 
+    def camera(self, center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0,
+               ease="smooth", label: str | None = None):
+        """Move the view (see :class:`CameraMove`) over ``duration`` seconds; 0 sets it at once."""
+        return self.play(CameraMove(center, zoom, rotation), duration=duration, ease=ease, label=label)
+
     def wait(self, seconds: float = 1.0, label: str | None = None):
         """Hold the picture for ``seconds``."""
         if seconds < 0 or not math.isfinite(seconds):
@@ -435,6 +488,7 @@ class Sequence:
             return self._steps
         screen: list[_Entry] = []
         steps, t = [], 0.0
+        cam = _CAM0
 
         def find(obj):
             for e in screen:
@@ -455,6 +509,7 @@ class Sequence:
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
                 st.before = st.after = list(screen)
+                st.cam0 = st.cam1 = cam
                 steps.append(st)
                 t += op[1]
             else:
@@ -473,10 +528,16 @@ class Sequence:
                         after.append(e)
                 st.after = after
                 screen = after
+                st.cam0 = st.cam1 = cam
+                for i, a in enumerate(anims):
+                    if isinstance(a, CameraMove):
+                        st.cam1, st.cam_i = a.target(cam), i
+                cam = st.cam1
                 steps.append(st)
                 t += dur
         final = _Step("end", t, t, "end")
         final.before = final.after = list(screen)
+        final.cam0 = final.cam1 = cam
         steps.append(final)
         self._steps = steps
         return steps
@@ -490,7 +551,7 @@ class Sequence:
     def segments(self) -> list[dict]:
         """``[{"label", "start", "end"}]`` in seconds, one per play / wait."""
         return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
-                for s in self._compile() if s.kind in ("play", "wait")]
+                for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
 
     def prepare(self, W=None, H=None):
         """Called by Anim before drawing frames: the frame size, and the work every frame shares done once."""
@@ -518,8 +579,34 @@ class Sequence:
                 return st
         return steps[-1]
 
+    def camera_at(self, seconds: float):
+        """``(center, zoom, rotation)`` of the view at that moment (center None: the canvas centre)."""
+        st = self.step_at(seconds)
+        if st.cam_i is None or st.kind != "play":
+            return st.cam0 if st.kind == "play" else st.cam1
+        W, H = self._canvas()
+        return _cam_lerp(st.cam0, st.cam1, self._progress(st, seconds, st.cam_i), (W / 2, H / 2))
+
+    def _canvas(self):
+        if self.size:
+            return self.size
+        from . import check
+        return check._canvas
+
     def at(self, seconds: float):
-        """Draw the moment ``seconds`` into the sequence."""
+        """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved)."""
+        center, zoom, rotation = self.camera_at(seconds)
+        if center is None and zoom == 1 and rotation == 0:
+            return self._moment(seconds)
+        from .morph import capture, emit
+        W, H = self._canvas()
+        try:
+            d = capture(lambda: self._moment(seconds))
+        except NotImplementedError as e:
+            raise NotImplementedError(f"with the camera moved, everything on screen is redrawn through it: {e}") from None
+        emit(d.transformed(camera_matrix(center, zoom, rotation, W, H)).items)
+
+    def _moment(self, seconds: float):
         st = self.step_at(seconds)
         if st.kind != "play":
             for e in st.before:
@@ -571,3 +658,28 @@ def add(*objs) -> Sequence:
 def remove(*objs) -> Sequence:
     """:meth:`Sequence.remove` on the default sequence."""
     return _DEFAULT.remove(*objs)
+
+
+def camera(center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0,
+           ease="smooth", label: str | None = None) -> Sequence:
+    """:meth:`Sequence.camera` on the default sequence."""
+    return _DEFAULT.camera(center, zoom, rotation, duration, ease, label)
+
+
+@contextmanager
+def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
+    """Draw the block through a camera: ``center`` shown at the middle of the canvas, magnified ``zoom`` times,
+    turned ``rotation`` degrees clockwise (for scenes written as a function of t)."""
+    from . import check
+    from .morph import _Capture, emit
+    from . import draw as _draw
+    W, H = check._canvas
+    rec = _Capture()
+    saved = _draw._S
+    _draw._S = rec
+    try:
+        yield
+    finally:
+        _draw._S = saved
+    from .morph import Drawing
+    emit(Drawing(rec.items).transformed(camera_matrix(center, zoom, rotation, W, H)).items)

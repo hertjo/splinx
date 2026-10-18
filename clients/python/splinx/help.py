@@ -65,6 +65,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
   sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back
+  sx.camera(center=None, zoom=None, rotation=None, duration=1)  pan / zoom (geometric) / turn (° clockwise);
+    duration=0 at once; sx.CameraMove(…) runs alongside other animations in one play
+  with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
 
