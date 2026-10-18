@@ -271,7 +271,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                     let Some(choice) = choices.iter().find(|c| c.id == option) else {
                         return Some(Err(format!("{option} is not an option of request {request}")));
                     };
-                    let name = choice.name.clone();
+                    let name = transcript::answered_label(&choice.kind, &choice.name);
                     *answer = Some(name.clone());
                     found = Some(name);
                 }
@@ -282,6 +282,16 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 None => Err(format!("No open permission request {request}")),
             }
         }
+        "agent.mode" => match p.get("mode").and_then(Value::as_str) {
+            Some(mode) => {
+                let known = app.agent.connection.as_ref().is_some_and(|c| c.modes.iter().any(|(id, _)| id == mode));
+                if !known {
+                    return Some(Err(format!("{mode} is not a mode of the running agent")));
+                }
+                session::command(app, splinx_agent::Command::SetMode(mode.to_string())).map(|_| json!(mode))
+            }
+            None => Err("mode must be a string".into()),
+        },
         "agent.stop" => {
             let was = app.agent.busy.is_some();
             if app.agent.connection.is_some() {
@@ -426,6 +436,10 @@ mod tests {
         poll_until(&mut app, |a| a.agent.busy.is_none());
         assert!(matches!(app.agent.entries.last(), Some(Entry::Notice { text, .. }) if text == "Stopped"));
         // A new chat ends the session.
+        // Modes the agent offers can be chosen; others are refused.
+        assert!(app.run("agent.mode", json!({"mode": "nope"})).is_err());
+        app.run("agent.mode", json!({"mode": "plan"})).unwrap();
+        poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.mode.as_deref() == Some("plan")));
         app.run("agent.new", json!({})).unwrap();
         assert!(app.agent.connection.is_none());
     }

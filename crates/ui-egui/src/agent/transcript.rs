@@ -34,6 +34,28 @@ impl Tool {
     }
 }
 
+/// The panel's own words for a way to answer a permission request (the agent's wording shows
+/// on hover): Allow once, Allow for session, Deny.
+pub fn choice_label(kind: &str, agent_name: &str) -> String {
+    match kind {
+        "allow_once" => "Allow once".into(),
+        "allow_always" => "Allow for session".into(),
+        "reject_once" => "Deny".into(),
+        "reject_always" => "Always deny".into(),
+        _ => agent_name.to_string(),
+    }
+}
+
+/// What the card says once answered.
+pub fn answered_label(kind: &str, agent_name: &str) -> String {
+    match kind {
+        "allow_once" => "Allowed once".into(),
+        "allow_always" => "Allowed for this session".into(),
+        "reject_once" | "reject_always" => "Denied".into(),
+        _ => agent_name.to_string(),
+    }
+}
+
 /// A way to answer a permission request.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
@@ -63,10 +85,13 @@ pub enum Entry {
     /// The agent's plan: (step, status: `pending`, `in_progress`, `completed`).
     Plan(Vec<(String, String)>),
     /// The agent asks before running a tool; `answer` is the chosen option's name once answered.
+    /// `tool`: the tool call's id; `detail`: what it will run or change (its input).
     Permission {
         request: u64,
         title: String,
         kind: String,
+        tool: String,
+        detail: Option<String>,
         choices: Vec<Choice>,
         answer: Option<String>,
     },

@@ -251,6 +251,32 @@ fn picker_menu(app: &mut SplinxApp, ui: &mut Ui) {
             }
         }
     }
+    let modes = app.agent.connection.as_ref().map(|c| (c.modes.clone(), c.mode.clone())).filter(|(m, _)| !m.is_empty());
+    if let Some((modes, current)) = modes {
+        ui.add_space(6.0);
+        ui.separator();
+        menu_title(ui, "Mode");
+        for (id, mode_name) in modes {
+            let selected = current.as_deref() == Some(id.as_str());
+            let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+            }
+            ui.painter().text(
+                row.left_center() + vec2(10.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                &mode_name,
+                egui::FontId::proportional(12.5),
+                t.text_strong,
+            );
+            if selected {
+                icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(16.0, 0.0), vec2(13.0, 13.0)), t.accent);
+            }
+            if resp.clicked() && !selected {
+                crate::menus::invoke(app, "agent.mode", json!({"mode": id}));
+            }
+        }
+    }
     ui.add_space(4.0);
 }
 
@@ -271,7 +297,15 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             let mut prev_agentish = false;
             let typesetter = app.session.typesetter.clone();
             let rt = &mut app.agent;
-            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter };
+            let waiting: std::collections::HashSet<String> = rt
+                .entries
+                .iter()
+                .filter_map(|e| match e {
+                    Entry::Permission { tool, answer: None, .. } => Some(tool.clone()),
+                    _ => None,
+                })
+                .collect();
+            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting };
             for (i, e) in rt.entries.iter().enumerate() {
                 view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
                 prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. });
