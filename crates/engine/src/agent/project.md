@@ -44,7 +44,8 @@ All names are `sx.<name>` too; each pack loads when first used.
 Chemistry: `from splinx import chem`; `chem.molecule("caffeine")` (or `cid=`, `smiles=`), `chem.draw(m, x, y, size,
 style=…)`, `chem.Unfold(m, x, y, size)` unfolds the skeletal formula into 3D, `chem.reaction("A + B -> C")`,
 `chem.curly(…)` curly arrows, `chem.textbook("sn2" | "diels-alder" | "acid-base" | "esterification")` a full
-mechanism with `.place(…)` and `.play(…)`.
+mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn.unfold()` / `mech.unfold()` /
+`rxn.product(i).unfold()` goes into 3D from the exact picture, so no cross-dissolve is needed.
 
 ## Skills
 

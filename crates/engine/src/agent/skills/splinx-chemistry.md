@@ -43,6 +43,8 @@ sx.Anim("caffeine_2d_to_3d", 300, 300, fps=30).preview()
   `sx.play(c.animate())` draws one in.
 - Textbook mechanisms: `chem.textbook("sn2" | "diels-alder" | "acid-base" | "esterification")
   .place(x, y, width, ink="#ECE9FF")`, then `.play(arrows=0.8, hold=1.4, react=5.5, end=1.0)`.
+- Into 3D after a scheme or `chem.textbook(...).play()`: `rxn.unfold()` / `mech.unfold()` /
+  `rxn.product(i).unfold()` — it starts from the exact picture, so no cross-dissolve is needed.
 
 ## Conventions
 
