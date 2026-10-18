@@ -644,3 +644,21 @@ def test_traced_paths_follow_a_point_through_time():
     assert x() == pytest.approx(50), "the value is back to the moment shown"
     f = Sequence().play(x.to(100), TracedPath(lambda: (x(), 50.0), fade=0.25), duration=1, ease="linear")
     assert [it for it in drawn(f, 0.75) if it.look["stroke"]][0].bbox()[0] == pytest.approx(50)
+
+
+def test_transform_from_a_copy_crossfade_and_circumscribe():
+    from splinx.transitions import Circumscribe, CrossFade
+    a = lambda: sx.rect(0, 0, 10, 10, fill="#000000", stroke=None)
+    b = lambda: sx.rect(0, 50, 10, 10, fill="#000000", stroke=None)
+    q = Sequence().add(a).play(Transform(a, b, copy=True), duration=1, ease="linear").wait(1)
+    ys = sorted(round(float(sg[:, 0, 1].mean())) for it in drawn(q, 0.5) for sg, _ in it.subs)
+    assert ys[0] < 10 and 20 < ys[-1] < 40, "the original stays, the copy is half way"
+    assert len(drawn(q, 1.5)) == 2, "both afterwards"
+    c = Sequence().add(a).play(CrossFade(a, b), duration=1, ease="linear").wait(1)
+    assert sorted(it.look["opacity"] for it in drawn(c, 0.25)) == pytest.approx([25, 75])
+    assert [it.center()[1] for it in drawn(c, 1.5)] == [55]
+    h = Sequence().add(a).play(Circumscribe(a, pad=2), duration=1, ease="linear").wait(1)
+    box = [it for it in drawn(h, 0.55) if it.look["stroke"]]
+    assert box and np.allclose(box[0].bbox(), (-2, -2, 12, 12), atol=0.01) and box[0].subs[0][1], "traced, closed"
+    assert [it for it in drawn(h, 0.8) if it.look["stroke"]][0].look["opacity"] == pytest.approx(50)
+    assert len(drawn(h, 1.5)) == 1, "nothing left behind"
