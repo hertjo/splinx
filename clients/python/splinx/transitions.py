@@ -1,0 +1,322 @@
+"""Timed sequences: easing functions, and a timeline of animations played one after another.
+
+    s1 = lambda: sx.circle(60, 80, 20, fill="#0500b5", stroke=None)
+    sx.add(s1)                                            # on screen from the start
+    sx.play(sx.Animate(lambda u: sx.circle(60 + 180 * u, 80, 20, fill="#0500b5", stroke=None)), duration=1.5)
+    sx.wait(0.5)
+    sx.Anim("move", 300, 160).mp4()                       # the default sequence, its duration, no loop
+
+A :class:`Sequence` is a scene for :class:`~splinx.anim.Anim`: called with ``t`` in [0, 1] it draws the moment
+``t × duration`` seconds in. It keeps a list of what is on screen (drawing functions, drawn in the order they were
+added); ``play`` runs animations over a span of time with an easing, ``wait`` holds the picture, ``add`` and
+``remove`` change what is shown at once. Each ``play`` / ``wait`` is a *segment* (``Sequence.segments``) with a
+label, which the app's timeline can show.
+
+The module-level :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build the default sequence
+(:func:`sequence`), which ``sx.Anim(name, W, H)`` plays when no scene is given.
+"""
+from __future__ import annotations
+
+import math
+
+__all__ = ["EASINGS", "ease", "Animation", "Animate", "Sequence", "sequence", "play", "wait", "add", "remove"]
+
+
+# ---------------------------------------------------------------- easing
+def _smooth(u):
+    return u * u * u * (u * (6 * u - 15) + 10)
+
+
+def _back(u, s=1.70158):
+    v = u - 1
+    return 1 + (s + 1) * v ** 3 + s * v ** 2
+
+
+def _elastic(u):
+    if u <= 0 or u >= 1:
+        return float(u >= 1)
+    return 2 ** (-10 * u) * math.sin((u * 10 - 0.75) * (2 * math.pi / 3)) + 1
+
+
+def _there_and_back(u):
+    return _smooth(2 * u) if u < 0.5 else _smooth(2 - 2 * u)
+
+
+EASINGS = {
+    "linear": lambda u: u,
+    "smooth": _smooth,                       # ease in and out (smootherstep: zero speed and acceleration at both ends)
+    "in": lambda u: u ** 3,                  # starts slowly
+    "out": lambda u: 1 - (1 - u) ** 3,       # ends slowly
+    "in_out": lambda u: 4 * u ** 3 if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2,
+    "back": _back,                           # overshoots a little, then settles
+    "elastic": _elastic,                     # springs past the end a few times
+    "there_and_back": _there_and_back,       # 0 → 1 → 0 (a highlight that comes and goes)
+}
+
+
+def ease(e="smooth"):
+    """An easing function u ↦ value for u in [0, 1] (u is clamped): a name from :data:`EASINGS` or a function."""
+    if callable(e):
+        f = e
+    else:
+        try:
+            f = EASINGS[e]
+        except KeyError:
+            raise ValueError(f"unknown easing {e!r}; use one of {', '.join(EASINGS)} or a function") from None
+    return lambda u: f(min(1.0, max(0.0, float(u))))
+
+
+# ---------------------------------------------------------------- animations
+class _Entry:
+    """Something on screen: a drawing function (or a captured drawing)."""
+
+    __slots__ = ("obj",)
+
+    def __init__(self, obj):
+        self.obj = obj
+
+
+def _draw_obj(obj):
+    obj()
+
+
+class Animation:
+    """One animation inside :meth:`Sequence.play`. Subclasses set what they take off the screen while they run
+    (:meth:`bind`) and draw themselves at eased progress ``u`` (:meth:`draw`)."""
+
+    ease = None  # its own easing (None: the play's)
+
+    @property
+    def label(self) -> str:
+        return type(self).__name__
+
+    def bind(self, screen: list) -> tuple:
+        """Given what is on screen before the play (a list of entries), return ``(taken, removed, added)``: the
+        entries it draws itself while running, the entries gone after it, and new entries shown after it."""
+        return [], [], []
+
+    def draw(self, u: float):
+        raise NotImplementedError
+
+
+class _Frozen:
+    """``fn(1.0)``: what an :class:`Animate` leaves on screen."""
+
+    def __init__(self, fn):
+        self.fn = fn
+
+    def __call__(self):
+        self.fn(1.0)
+
+
+class Animate(Animation):
+    """Any drawing as a function of progress: ``Animate(lambda u: draw(u))`` draws ``draw(u)`` with u eased from 0
+    to 1 over the play. ``persist`` (default) keeps ``draw(1)`` on screen afterwards."""
+
+    def __init__(self, fn, persist: bool = True, label: str | None = None, ease=None):
+        self.fn, self.persist, self._label, self.ease = fn, persist, label, ease
+
+    @property
+    def label(self) -> str:
+        return self._label or "Animate"
+
+    def bind(self, screen):
+        return [], [], [_Entry(_Frozen(self.fn))] if self.persist else []
+
+    def draw(self, u):
+        self.fn(u)
+
+
+# ---------------------------------------------------------------- sequences
+class _Step:
+    __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after")
+
+    def __init__(self, kind, start, end, label, anims=(), ease_fn=None, lag=0.0):
+        self.kind, self.start, self.end, self.label = kind, start, end, label
+        self.anims, self.ease, self.lag = list(anims), ease_fn, lag
+        self.before, self.taken, self.after = [], {}, []
+
+
+class Sequence:
+    """Animations in time order. Call it with ``t`` in [0, 1] (as :class:`~splinx.anim.Anim` does) to draw the
+    moment ``t × duration``; :meth:`at` takes seconds."""
+
+    def __init__(self):
+        self._ops: list = []
+        self._steps: list | None = None
+        self.size = None  # (W, H) of the frames, set by Anim before drawing
+
+    # ------------------------------------------------------------ building
+    def _push(self, op):
+        self._ops.append(op)
+        self._steps = None
+        return self
+
+    def add(self, *objs):
+        """Show these drawing functions from now on (drawn after what is already on screen)."""
+        return self._push(("add", objs))
+
+    def remove(self, *objs):
+        """Take these off the screen now."""
+        return self._push(("remove", objs))
+
+    def play(self, *anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None):
+        """Run animations together over ``duration`` seconds, eased (a name from :data:`EASINGS` or a function).
+        ``lag`` in [0, 1): each animation starts that fraction of its length after the previous one."""
+        if not anims:
+            raise ValueError("play() needs at least one animation")
+        for a in anims:
+            if not isinstance(a, Animation):
+                raise TypeError(f"play() takes animations (sx.Animate, sx.Transform, …), not {type(a).__name__}")
+        if duration < 0 or not math.isfinite(duration):
+            raise ValueError(f"duration must be a finite number ≥ 0, not {duration}")
+        return self._push(("play", anims, float(duration), ease, float(lag), label))
+
+    def wait(self, seconds: float = 1.0, label: str | None = None):
+        """Hold the picture for ``seconds``."""
+        if seconds < 0 or not math.isfinite(seconds):
+            raise ValueError(f"wait() needs a finite number of seconds ≥ 0, not {seconds}")
+        return self._push(("wait", float(seconds), label))
+
+    # ------------------------------------------------------------ compiling
+    def _compile(self) -> list:
+        if self._steps is not None:
+            return self._steps
+        screen: list[_Entry] = []
+        steps, t = [], 0.0
+
+        def find(obj):
+            for e in screen:
+                if e.obj is obj:
+                    return e
+            return None
+
+        for op in self._ops:
+            if op[0] == "add":
+                for o in op[1]:
+                    if find(o) is None:
+                        screen.append(_Entry(o))
+            elif op[0] == "remove":
+                for o in op[1]:
+                    e = find(o)
+                    if e is not None:
+                        screen.remove(e)
+            elif op[0] == "wait":
+                st = _Step("wait", t, t + op[1], op[2] or "wait")
+                st.before = st.after = list(screen)
+                steps.append(st)
+                t += op[1]
+            else:
+                _, anims, dur, ease_name, lag, label = op
+                st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
+                st.before = list(screen)
+                after = list(screen)
+                for i, a in enumerate(anims):
+                    taken, removed, added = a.bind(st.before)
+                    for e in taken:
+                        st.taken.setdefault(id(e), i)
+                    for e in removed:
+                        if e in after:
+                            after.remove(e)
+                    for e in added:
+                        after.append(e)
+                st.after = after
+                screen = after
+                steps.append(st)
+                t += dur
+        final = _Step("end", t, t, "end")
+        final.before = final.after = list(screen)
+        steps.append(final)
+        self._steps = steps
+        return steps
+
+    @property
+    def duration(self) -> float:
+        """Seconds from the first segment's start to the last one's end."""
+        return self._compile()[-1].start
+
+    @property
+    def segments(self) -> list[dict]:
+        """``[{"label", "start", "end"}]`` in seconds, one per play / wait."""
+        return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
+                for s in self._compile() if s.kind in ("play", "wait")]
+
+    def prepare(self, W=None, H=None):
+        """Called by Anim before drawing frames: the frame size, and the work every frame shares done once."""
+        if W is not None:
+            self.size = (float(W), float(H))
+        for st in self._compile():
+            for a in st.anims:
+                prep = getattr(a, "prepare", None)
+                if prep is not None:
+                    prep(self)
+
+    # ------------------------------------------------------------ drawing
+    def _progress(self, st: _Step, s: float, i: int) -> float:
+        n = len(st.anims)
+        raw = (s - st.start) / (st.end - st.start) if st.end > st.start else 1.0
+        span = 1.0 / (1.0 + st.lag * (n - 1)) if n > 1 else 1.0
+        local = min(1.0, max(0.0, (raw - i * st.lag * span) / span))
+        own = st.anims[i].ease
+        return ease(own)(local) if own is not None else st.ease(local)
+
+    def step_at(self, seconds: float):
+        steps = self._compile()
+        for st in steps[:-1]:
+            if st.start <= seconds < st.end:
+                return st
+        return steps[-1]
+
+    def at(self, seconds: float):
+        """Draw the moment ``seconds`` into the sequence."""
+        st = self.step_at(seconds)
+        if st.kind != "play":
+            for e in st.before:
+                _draw_obj(e.obj)
+            return
+        drawn = set()
+        for e in st.before:
+            i = st.taken.get(id(e))
+            if i is None:
+                _draw_obj(e.obj)
+            elif i not in drawn:
+                drawn.add(i)
+                st.anims[i].draw(self._progress(st, seconds, i))
+        for i in range(len(st.anims)):
+            if i not in drawn:
+                st.anims[i].draw(self._progress(st, seconds, i))
+
+    def __call__(self, t: float):
+        self.at(t * self.duration)
+
+
+_DEFAULT = Sequence()
+
+
+def sequence(reset: bool = False) -> Sequence:
+    """The default sequence that :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build (``reset=True``:
+    start a new one)."""
+    global _DEFAULT
+    if reset:
+        _DEFAULT = Sequence()
+    return _DEFAULT
+
+
+def play(*anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None) -> Sequence:
+    """:meth:`Sequence.play` on the default sequence."""
+    return _DEFAULT.play(*anims, duration=duration, ease=ease, lag=lag, label=label)
+
+
+def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
+    """:meth:`Sequence.wait` on the default sequence."""
+    return _DEFAULT.wait(seconds, label)
+
+
+def add(*objs) -> Sequence:
+    """:meth:`Sequence.add` on the default sequence."""
+    return _DEFAULT.add(*objs)
+
+
+def remove(*objs) -> Sequence:
+    """:meth:`Sequence.remove` on the default sequence."""
+    return _DEFAULT.remove(*objs)
