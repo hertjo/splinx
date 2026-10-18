@@ -293,6 +293,10 @@ the next line of a derivation). `sx.CrossFade(a, b)` fades one out and the other
 morph. `sx.Circumscribe(fn, color, pad)` traces a box around a drawing and lets it fade: a highlight that leaves
 nothing behind.
 
+`sx.Create(fn, lag=0)` draws every outline from its start to its end, filled as it goes (all shapes together, or
+shape after shape with `lag`); `sx.Uncreate(fn)` and `sx.Unwrite(fn)` run `Create` and `Write` backwards, the last
+shape first, and take the drawing off the screen.
+
 `sx.Write` draws shape after shape (`lag`: how far each starts after the previous, a fraction of its own time;
 default about a fifth). Each outline is traced along its length, a stroked shape in its stroke, a filled one in its
 fill colour (`width` pt wide, by default from its size); then its fill fades in and the tracing line fades out.
