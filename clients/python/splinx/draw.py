@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -775,6 +775,16 @@ class Plot:
         if zero and axes:
             multi(zero, stroke=axes, width=w * 1.6, fill=None)
 
+    def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5):
+        """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
+        from .axes import polar
+        return polar(self, rings, spokes, rmax, col, w, labels, size)
+
+    def implicit(self, f, level=0.0, col=INK, w=1.2, n=160, dash=None):
+        """The curve ``f(x, y) = level`` (``f`` takes numpy arrays), by marching squares on an n × n grid."""
+        from .axes import implicit
+        return implicit(self, f, level, col, w, n, dash)
+
     def riemann(self, f, a, b, n, rule="left", col="#0500b5", op=35, edge=None, w=0.5, key=None):
         """The ``n`` rectangles of a Riemann sum of ``f`` over [a, b]: heights at the ``rule`` point of each cell
         (``"left"``, ``"mid"`` or ``"right"``), filled ``col`` at ``op`` % with edges in ``edge`` (default
@@ -926,6 +936,7 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale,
                           PassingFlash, Wiggle, Flash, Broadcast, FocusOn)
 from .annotate import brace, part, surround  # noqa: E402
+from .axes import NumberLine  # noqa: E402
 from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
 from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

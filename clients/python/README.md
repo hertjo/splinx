@@ -88,7 +88,8 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | shapes | `poly(P, closed)`, `multi(paths)`, `circle(x, y, r)`, `rect(x, y, w, h)`, `dots(P, r, col)`, `arrow(a, b, both, bend, tip)`, `image(rgb, x, y, w, h)` |
 | more shapes | `polygon(x, y, r, n)`, `star(x, y, r, n, inner)`, `ellipse(x, y, rx, ry)`, `arc(x, y, r, start, end)`, `sector(x, y, r, start, end, inner)`, `annulus(x, y, r, inner)`, `angle(vertex, a, b, r, label)` (degrees anticlockwise from 3 o'clock; a right angle gets a square) |
 | text | `tex(latex, x, y, size, color, anchor, bg)` (glyph outlines through tectonic; `tex.set_preamble` for fonts and macros; live equations in the app in live mode), `texw(latex, size)` |
-| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`; `legend`; `cmap` |
+| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`, `polar` (a polar grid), `implicit` (the curve f(x, y) = 0, marching squares); `legend`; `cmap` |
+| number lines | `NumberLine(x0, y, length, (a, b), step, numbers, tip, vertical)`: callable (draws itself), `n2p(v)` / `p2n(p)` map numbers to points and back |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 
 ## Checking a layout without looking at it

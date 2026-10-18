@@ -36,6 +36,8 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
+  P.polar(rings=4, spokes=12, labels=False|True|"pi")   P.implicit(lambda x, y: x**2 + y**2 - 1, level=0)
+  L = sx.NumberLine(x0, y, length, (a, b), step=1, numbers=True, tip=False, vertical=False); sx.add(L); L.n2p(v)
   sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
   sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
