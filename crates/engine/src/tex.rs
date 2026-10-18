@@ -403,7 +403,11 @@ impl TexRunner for TectonicRunner {
         let tool = |e: std::io::Error| TexFailure::Tool(e.to_string());
         let name = key.cache_name();
         let svg = self.cache.join(format!("{name}.svg"));
-        if let Ok(s) = std::fs::read_to_string(&svg) {
+        // An entry that isn't a whole page (a writer that crashed, a full disk, a cache from before
+        // entries were published atomically) is typeset again and replaced.
+        if let Ok(s) = std::fs::read_to_string(&svg)
+            && parse_svg(&s).is_ok()
+        {
             return Ok(s);
         }
         let tectonic = crate::search_path::find_tool("tectonic")
@@ -447,8 +451,12 @@ impl TexRunner for TectonicRunner {
             }));
         }
         let s = std::fs::read_to_string(&tmp).map_err(tool);
-        // Keep the SVG for next time (and for the figure package); a failed rename only loses that.
-        let _ = std::fs::rename(&tmp, &svg);
+        // Keep a whole page for next time (and for the figure package), published with one rename in
+        // the cache folder so readers in other processes see all of it or nothing. A failed rename
+        // (Windows, while another process reads the entry) only loses that.
+        if s.as_ref().is_ok_and(|s| parse_svg(s).is_ok()) {
+            let _ = std::fs::rename(&tmp, &svg);
+        }
         cleanup();
         s
     }
@@ -559,6 +567,30 @@ pub(crate) mod tests {
         assert!(ts.typeset(&bad).is_err());
         assert_eq!(fake.runs.lock().unwrap().len(), 2, "both remembered");
         assert!(Typesetter::new(None).typeset(&k).is_err());
+    }
+
+    /// A broken cache entry (cut short, empty) is typeset again and replaced (skipped without the
+    /// tools).
+    #[test]
+    fn a_broken_cache_entry_is_typeset_again() {
+        if find_tool("tectonic").is_none() || find_tool("pdftocairo").is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("splinx-tex-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let runner = TectonicRunner { cache: dir.clone() };
+        let key = TexKey::new(splinx_doc::equation::default_head(), "$x^2$");
+        let good = runner.svg(&key).unwrap();
+        let entry = dir.join(format!("{}.svg", key.cache_name()));
+        for broken in [&good.as_bytes()[..good.len() / 2], b"".as_slice()] {
+            std::fs::write(&entry, broken).unwrap();
+            let again = runner.svg(&key).unwrap();
+            assert!(parse_svg(&again).is_ok());
+            assert!(parse_svg(&std::fs::read_to_string(&entry).unwrap()).is_ok(), "the entry was repaired");
+        }
+        // Only the entry is left: no scratch files.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The real tools, when installed (skipped otherwise).
