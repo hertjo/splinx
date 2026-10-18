@@ -186,6 +186,27 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 - `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
   `sx.sequence(reset=True)` starts the default one afresh.
 
+### Equations
+
+```python
+A = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 80, 28, anchor="center")
+B = lambda: sx.tex(r"$c^2 = a^2 + b^2$", 150, 80, 28, anchor="center")
+sx.add(A)
+sx.play(sx.Transform(A, B, arc=-40), duration=1.5)
+```
+
+Captured LaTeX labels are one shape per glyph, and a morph between labels pairs glyphs, not shapes in drawing
+order: glyphs that keep their order stay together (a longest common subsequence, identical glyphs first, then
+glyphs of the same shape at another size, such as an exponent 2 that becomes a coefficient), glyphs that moved
+fly to their new places, and the rest fade out or in. In an expansion, a term that appears more often than before
+is copied out of the original (`(a+b)^2 → a^2 + 2ab + b^2`: both a's come out of the one a), and terms that
+merge fly into one (`unmatched="fade"` turns this off). Glyphs are told apart by their outlines, so this works
+across labels typeset separately and for any font.
+
+To pair parts that differ, tag them: `\morphid{name}{…}` in both sources (it typesets its contents unchanged,
+in braces) or `sx.Transform(A, B, match={"x": "z"})`, which tags every occurrence of `x` in the first label and
+`z` in the second. Tagged parts pair glyph by glyph; extra glyphs split from or merge into their neighbours.
+
 ### Appearing, disappearing, writing, moving
 
 ```python
