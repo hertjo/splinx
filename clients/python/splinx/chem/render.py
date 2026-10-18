@@ -1,9 +1,13 @@
-"""Molecules in 3D: ball and stick, space filling, sticks or wireframe, seen from a :class:`~splinx.three.Camera`.
+"""Molecules drawn in 3D (ball and stick, space filling, sticks, wireframe) or as 2D structure drawings (skeletal,
+structural), and every state between the two (:class:`~splinx.chem.Unfold`).
 
-The default draws vector shapes back to front (each atom a shaded disc, each half bond a shaded band in its atom's
-colour; double and triple bonds as two or three thinner sticks), so the drawing works in transitions
+Everything is vector shapes drawn back to front: each atom a shaded disc, each half bond a shaded band in its
+atom's colour, double and triple bonds two or three thinner sticks. So drawings work in transitions
 (``sx.FadeIn``) and every export. ``render="image"`` rasterizes true spheres and cylinders into a
 :class:`~splinx.three.Scene3D` z-buffer instead (one placed image).
+
+One renderer draws a frame ``u`` between a 2D drawing (u = 0: lines in ink, carbons as corners, heteroatoms as
+letters, hydrogens on carbon hidden) and the 3D molecule (u = 1): the static styles are its two ends.
 """
 from __future__ import annotations
 
@@ -14,8 +18,10 @@ from .structures import Molecule, _element
 
 __all__ = ["draw"]
 
-STYLES = ("ball-and-stick", "spacefill", "sticks", "wireframe")
+STYLES = ("ball-and-stick", "spacefill", "sticks", "wireframe", "skeletal", "structural")
+FLAT = ("skeletal", "structural")
 HIGHLIGHT = "#F2B33D"
+TOP = (-90.0, 90.0)  # the camera looking straight down at the xy plane, x right and y up: a 2D drawing
 
 
 def _rgb(colors) -> np.ndarray:
@@ -27,8 +33,44 @@ def _hex(rgb) -> list:
     return ["#%02X%02X%02X" % tuple(c) for c in v]
 
 
+def _smooth(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+# OKLab (Björn Ottosson): colours blend through it without going grey or dark halfway
+_M1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566],
+                [0.0883024619, 0.2817188376, 0.6299787005]])
+_M2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099],
+                [0.0259040371, 0.7827717662, -0.8086757660]])
+_M1I, _M2I = np.linalg.inv(_M1), np.linalg.inv(_M2)
+
+
+def _to_lab(rgb):
+    c = np.asarray(rgb, float) / 255
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return np.cbrt(lin @ _M1.T) @ _M2.T
+
+
+def _from_lab(lab):
+    lin = ((lab @ _M2I.T) ** 3) @ _M1I.T
+    c = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * np.clip(lin, 0, None) ** (1 / 2.4) - 0.055)
+    return np.clip(c * 255, 0, 255)
+
+
+def _blend(a, b, t: float):
+    """RGB a → b at t, through OKLab; exactly a at t ≤ 0 and b at t ≥ 1."""
+    b = np.asarray(b, float)
+    if t <= 0:
+        return np.broadcast_to(np.asarray(a, float), b.shape)
+    if t >= 1:
+        return b
+    la = _to_lab(a)
+    return _from_lab(la + (_to_lab(b) - la) * t)
+
+
 def _radii(mol: Molecule, style: str, scale: float):
-    """Atom radii and the bond radius (Å) of a style."""
+    """Atom radii and the bond radius (Å) of a 3D style."""
     tab = [_element(e) for e in mol.elements]
     if style == "spacefill":
         return np.array([t[1] for t in tab]) * scale, 0.0
@@ -58,7 +100,8 @@ def _label_set(mol: Molecule, labels) -> dict:
 
 
 def _sticks(bonds, orders, rb):
-    """Half bonds as sticks: from atom a towards b, radius, and offset across the bond (× the bond radius)."""
+    """Half bonds as sticks: from atom a towards b, radius, offset across the bond (× the radius), bond index and
+    the bond's number of sticks."""
     i, j = bonds[:, 0], bonds[:, 1]
     o = np.where(orders == 4, 2, np.clip(orders, 1, 3))
     a, b, oo = np.r_[i, j], np.r_[j, i], np.r_[o, o]
@@ -67,62 +110,165 @@ def _sticks(bonds, orders, rb):
     on = oo[rep]
     sub = np.select([on == 1, on == 2], [1.0, 0.62], 0.5)
     off = (k - (on - 1) / 2) * 2.4 * sub
-    return a[rep], b[rep], rb * sub, off
+    return a[rep], b[rep], rb * sub, off, rep % max(len(i), 1), on
+
+
+def _ring_through(nb, i, j, heavy, longest=8):
+    """The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None."""
+    prev = {j: None}
+    frontier = [j]
+    for _ in range(longest - 1):
+        nxt = []
+        for v in frontier:
+            for w in nb[v]:
+                if w in prev or not heavy[w] or (v == j and w == i):
+                    continue
+                prev[w] = v
+                if w == i:
+                    path, p = [], i
+                    while p is not None:
+                        path.append(p)
+                        p = prev[p]
+                    return np.array(path)
+                nxt.append(w)
+        frontier = nxt
+    return None
+
+
+class _Geom:
+    """What the frames of one molecule share: positions in 2D (embedded at z = 0) and 3D, radii, colours, which
+    atoms the 2D drawing writes as letters or hides (``start``: "skeletal", "structural", None for 3D only), and the
+    sticks with their 2D offsets."""
+
+    def __init__(self, mol: Molecule, P2, style: str, scale: float, color, start):
+        n = self.n = len(mol)
+        el = mol.elements
+        self.P3 = mol.coords
+        self.P2 = self.P3 if P2 is None else np.asarray(P2, float)
+        self.ra1, rb = _radii(mol, style, scale)
+        self.wire = style == "wireframe"
+        self.base = _colors(mol, color)
+        bonds, orders = mol.bonds, mol.orders
+        isH = np.array([e == "H" for e in el], bool)
+        heavy = ~isH
+        nb = [[] for _ in range(n)]
+        for a, b in bonds.tolist():
+            nb[a].append(b)
+            nb[b].append(a)
+        self.parent = np.array([next((j for j in nb[i] if heavy[j]), -1) if isH[i] else -1 for i in range(n)], int)
+        self.hidden = isH & (self.parent >= 0) if start == "skeletal" else np.zeros(n, bool)
+        nheavy = np.array([sum(heavy[j] for j in nb[i]) for i in range(n)], int)
+        if start == "skeletal":
+            self.labelled = heavy & ((np.array(el) != "C") | (nheavy == 0))
+        else:
+            self.labelled = np.full(n, start == "structural")
+        self.letters = []  # (atom, element, implicit hydrogens, side of the H: +1 right, -1 left)
+        for i in np.flatnonzero(self.labelled):
+            nh = sum(self.hidden[j] for j in nb[i])
+            hv = [j for j in nb[i] if heavy[j]]
+            dx = float(np.mean(self.P2[hv, 0] - self.P2[i, 0])) if hv else 0.0
+            self.letters.append((int(i), el[i], int(nh), -1 if dx > 0.05 else 1))
+        self.ink_letter = np.isin(np.array(el), ["C", "H"])  # written in ink; heteroatoms in their colours
+        if len(bonds) and (rb > 0 or start or self.wire):
+            a, b, r1, off, bi, on = _sticks(bonds, orders, max(rb, 0.1 * scale))
+            if rb == 0 and not self.wire:
+                r1 = np.zeros_like(r1)  # space filling: the 2D drawing's lines thin away
+        else:
+            a = b = bi = on = np.zeros(0, int)
+            r1 = off = np.zeros(0)
+        self.a, self.b, self.r1, self.off, self.on = a, b, r1, off, on
+        # 2D offsets (× the double-bond spacing): centred pairs and triples; a ring's double bond has its second
+        # line inside the ring (chosen each frame), the other on the bond
+        self.lat0 = np.where(on == 3, np.sign(off), np.sign(off) * 0.5)
+        self.ring = [None] * len(a)
+        rings = {}
+        for s in np.flatnonzero(on == 2):
+            q = int(bi[s])
+            if q not in rings:
+                i, j = bonds[q]
+                rings[q] = _ring_through(nb, int(i), int(j), heavy) if heavy[i] and heavy[j] else None
+            self.ring[s] = rings[q]
+        self.ringed = np.array([r is not None for r in self.ring], bool)
+        hb = bonds[heavy[bonds[:, 0]] & heavy[bonds[:, 1]]] if len(bonds) else bonds
+        hb = hb if len(hb) else bonds
+        L = np.linalg.norm(self.P2[hb[:, 0]] - self.P2[hb[:, 1]], axis=1) if len(hb) else np.ones(1)
+        self.spacing = 0.18 * float(np.median(L)) if np.median(L) > 1e-6 else 0.25  # Å
+        if start == "structural" and P2 is not None:  # written-out hydrogens a whole bond out, clear of letters
+            hs = np.flatnonzero(isH & (self.parent >= 0))
+            if len(hs):
+                self.P2 = self.P2.copy()
+                d = self.P2[hs] - self.P2[self.parent[hs]]
+                d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                self.P2[hs] = self.P2[self.parent[hs]] + d * (self.spacing / 0.18)
+
+
+def _scene(x, y, size, camera, c, R, res):
+    from ..three.scene import Scene3D
+
+    h = R / np.sqrt(3)  # fit="sphere" frames the box's bounding sphere: radius √3 h = R
+    S = Scene3D(size, size, camera=camera, box=tuple((c[i] - h, c[i] + h) for i in range(3)), aspect=(1, 1, 1),
+                fit="sphere", ox=x, oy=y, margin=max(2.0, size * 0.03), res=res)
+    return S, S.s / (2 * h)
+
+
+def _line_width(size):
+    return float(np.clip(size / 170, 0.7, 1.8))
 
 
 def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-stick", camera=None,
          highlight=None, labels=None, color="element", scale: float = 1.0, extent: float | None = None,
-         render: str = "vector", highlight_color: str = HIGHLIGHT, label_size: float | None = None,
-         res: float = 3.0):
+         center=None, render: str = "vector", highlight_color: str = HIGHLIGHT, label_size: float | None = None,
+         ink: str | None = None, res: float = 3.0):
     """Draw ``mol`` in the square (x, y, size, size), centred and fitted at every angle.
 
-    ``style``: "ball-and-stick", "spacefill", "sticks" or "wireframe"; ``camera``: an ``sx.Camera`` (e.g.
-    ``sx.orbit(t)``; default az -60°, el 20°); ``highlight``: atom indices (``m.select("N")``) haloed;
-    ``labels``: "heavy", "all", indices or ``{index: text}`` (``label_size`` pt; on a badge where the atom is
-    small); ``color``: "element" (the table's colours), a dict
-    ``{element: "#rrggbb"}`` overriding some, or one colour for every atom; ``scale``: the radii × this;
-    ``extent``: the radius in Å the square shows (fix it for the frames of a trajectory). ``render="image"``: true
-    shaded spheres and cylinders in a z-buffer (``res`` pixels per pt), placed as one image (not for transitions
-    that capture shapes). Returns the :class:`~splinx.three.Scene3D` (``S.proj`` maps Å to the page)."""
-    from ..three.scene import Camera, Scene3D
+    ``style``: "ball-and-stick", "spacefill", "sticks" or "wireframe" (3D, seen from ``camera``: an
+    ``sx.Camera``, e.g. ``sx.orbit(t)``; default az -60°, el 20°), or "skeletal" / "structural" (the 2D drawing,
+    :meth:`Molecule.layout2d`, in ``ink``: carbons as corners and heteroatoms as letters with their hydrogens, or
+    every atom written out). ``highlight``: atom indices (``m.select("N")``) haloed; ``labels`` (3D): "heavy",
+    "all", indices or ``{index: text}`` (``label_size`` pt; on a badge where the atom is small); ``color``:
+    "element", a dict ``{element: "#rrggbb"}`` overriding some, or one colour for every atom; ``scale``: the radii ×
+    this; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
+    trajectory). ``render="image"`` (3D): true shaded spheres and cylinders in a z-buffer (``res`` pixels per pt),
+    placed as one image (not for transitions that capture shapes). Returns the :class:`~splinx.three.Scene3D`."""
+    from ..three.scene import Camera
 
     if style not in STYLES:
         raise ValueError(f"style must be one of {STYLES}, not {style!r}")
     if render not in ("vector", "image"):
         raise ValueError(f'render must be "vector" or "image", not {render!r}')
-    P = mol.coords
-    ra, rb = _radii(mol, style, scale)
+    flat = style in FLAT
+    if flat:
+        L = mol.layout2d()
+        G = _Geom(mol, np.c_[L, np.zeros(len(L))], "ball-and-stick", scale, color, style)
+        P, pad, u, cam = G.P2[~G.hidden], 0.6, 0.0, Camera(*TOP)
+    else:
+        G = _Geom(mol, None, style, scale, color, None)
+        P, pad, u = mol.coords, (max(G.ra1.max(), 0.3) if len(mol) else 0.3), 1.0
+        cam = camera if camera is not None else Camera(-60, 20)
     if len(P):
-        c = (P.min(0) + P.max(0)) / 2
-        R = extent or float(np.linalg.norm(P - c, axis=1).max() + max(ra.max(), 0.3))
+        c = np.asarray(center, float) if center is not None else (P.min(0) + P.max(0)) / 2
+        R = extent or float(np.linalg.norm(P - c, axis=1).max() + pad)
     else:
         c, R = np.zeros(3), extent or 1.0
-    h = R / np.sqrt(3)  # fit="sphere" frames the box's bounding sphere: radius √3 h = R
-    S = Scene3D(size, size, camera=camera if camera is not None else Camera(-60, 20),
-                box=tuple((c[i] - h, c[i] + h) for i in range(3)), aspect=(1, 1, 1), fit="sphere", ox=x, oy=y,
-                margin=max(2.0, size * 0.03), res=res)
-    base = _colors(mol, color)
-    hl = np.zeros(len(P), bool)
+    S, k = _scene(x, y, size, cam, c, R, res)
+    hl = np.zeros(len(mol), bool)
     if highlight is not None:
         hl[np.asarray(highlight, int).reshape(-1)] = True
-    labs = _label_set(mol, labels)
-    lsize = label_size or float(np.clip(size / 30, 5.5, 11))
-    if style == "spacefill" or not len(mol.bonds):
-        sticks = (np.zeros(0, int),) * 2 + (np.zeros(0),) * 2
-    else:
-        sticks = _sticks(mol.bonds, mol.orders, max(rb, 0.1 * scale))
-    if render == "image" and style != "wireframe":
+    opts = dict(ink=_rgb([ink or _d.INK])[0], lsize=label_size or float(np.clip(size / 30, 5.5, 11)),
+                w0=_line_width(size), hl=hl, hcol=highlight_color, labs=_label_set(mol, labels))
+    if render == "image" and not flat and style != "wireframe":
         hb = _rgb([highlight_color])[0]
-        _image(S, P, ra, sticks if rb > 0 else None, np.where(hl[:, None], (base + hb) / 2, base))
+        sticks = (G.a, G.b, G.r1, G.off) if G.r1.any() else None
+        _image(S, G.P3, G.ra1, sticks, np.where(hl[:, None], (G.base + hb) / 2, G.base))
         S.place("molecule")
-        _vector(S, P, ra, None, base, S.s / (2 * h), False, np.zeros(len(P), bool), labs, lsize, highlight_color,
-                balls=False)
+        opts["hl"] = np.zeros(len(mol), bool)
+        _render(S, G, 1.0, k, balls=False, **opts)
     else:
-        _vector(S, P, ra, sticks, base, S.s / (2 * h), style == "wireframe", hl, labs, lsize, highlight_color)
+        _render(S, G, u, k, **opts)
     return S
 
 
-# ---------------------------------------------------------------- vector: shaded discs and bands, back to front
+# ---------------------------------------------------------------- one frame: shaded discs and bands, back to front
 _LIGHT2D = np.array([-0.6, -0.8])  # towards the light on the page (y down: upper left)
 # atom layers: (radius, shift towards the light, both × the atom's radius; shade: 0 dark, 1 the colour, 2 white)
 _LAYERS = np.array([(1.0, 0.0, 0.15), (0.9, 0.05, 0.85), (0.76, 0.12, 1.05), (0.58, 0.2, 1.25), (0.38, 0.29, 1.5),
@@ -136,71 +282,120 @@ def _shade(rgb, k: float):
     return rgb * (0.5 + 0.5 * k) if k <= 1 else rgb + (255.0 - rgb) * (k - 1) * 0.75
 
 
-def _vector(S, P, ra, sticks, base, k, wire, hl, labs, lsize, hcol, balls=True):
-    n = len(P)
+def _state(G: _Geom, u: float, r0: float):
+    """Atom positions and ball radii (Å) at u: atoms move from the plane to the conformer; carbons grow from a 2D
+    line's corner (``r0``), lettered atoms from nothing; hydrogens hidden in 2D grow out of their atoms late."""
+    g = float(_smooth((u - 0.25) / 0.75))
+    P = G.P2 + (G.P3 - G.P2) * u
+    ra = np.where(G.labelled, G.ra1 * u, r0 + (G.ra1 - r0) * u)
+    h = G.hidden
+    if h.any():
+        pa = G.parent[h]
+        P[h] = P[pa] + g * (G.P3[h] - G.P3[pa])
+        ra[h] = G.ra1[h] * g
+    return P, ra
+
+
+def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, balls=True):
+    """The frame u of G (0: the 2D drawing, 1: the 3D molecule) into scene S (k pt per Å)."""
+    n = G.n
     if n == 0:
         return
+    u = float(u)
+    r0 = 0.5 * w0 / k  # a 2D line's half width, Å
+    P, ra = _state(G, u, r0)
+    lt = float(np.clip(0.45 * G.spacing / 0.18 * k, 5.0, 16.0))  # the 2D drawing's letters: ~0.45 of a bond
     ax, ay, ad = S.proj(P[:, 0], P[:, 1], P[:, 2])
-    A = np.stack([ax, ay], 1)
     rpt = ra * k
-    cen = A[:, None, :] + (rpt[:, None, None] * _LAYERS[None, :, 1, None]) * _LIGHT2D
+    cen = np.stack([ax, ay], 1)[:, None, :] + (rpt[:, None, None] * _LAYERS[None, :, 1, None]) * _LIGHT2D
     rad = rpt[:, None] * _LAYERS[None, :, 0]
-    acol = [_hex(_shade(base, lv)) for lv in _LAYERS[:, 2]]
-    flat = _hex(base)
+    nl = 1 if u <= 0 else len(_LAYERS)
+    acol = [_hex(_blend(ink, _shade(G.base, lv), u)) for lv in _LAYERS[:nl, 2]]
+    flat = _hex(G.base)
+    items = [(ad[i], 0, i) for i in range(n)]
     bonded = np.zeros(n, bool)
-    items = []
-    if sticks is not None and len(sticks[0]):
-        a, b, r, off = sticks
+    a = G.a
+    if balls and len(a):
+        b = G.b
         bonded[a] = True
+        r = r0 + (G.r1 - r0) * u
         v = P[b] - P[a]
-        u = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-        start = P[a] + u * np.sqrt(np.maximum(ra[a] ** 2 - r**2, 0))[:, None]
+        dist = np.linalg.norm(v, axis=1, keepdims=True)
+        start = P[a] + v / np.maximum(dist, 1e-9) * np.sqrt(np.maximum(ra[a] ** 2 - r**2, 0))[:, None]
         sx0, sy0, d0 = S.proj(*start.T)
         sx1, sy1, d1 = S.proj(*((P[a] + P[b]) / 2).T)
         p0, p1 = np.stack([sx0, sy0], 1), np.stack([sx1, sy1], 1)
         t = p1 - np.stack([ax[a], ay[a]], 1)
         tl = np.linalg.norm(t, axis=1, keepdims=True)
-        nrm = np.stack([-t[:, 1], t[:, 0]], 1) / np.maximum(tl, 1e-9)
-        nrm *= np.where(nrm @ _LIGHT2D < 0, -1.0, 1.0)[:, None]  # +nrm faces the light
+        tc = np.where((a < b)[:, None], t, -t)  # from the lower atom index to the higher: one side for both halves
+        nrm = np.stack([-tc[:, 1], tc[:, 0]], 1) / np.maximum(tl, 1e-9)
+        lit = nrm * np.where(nrm @ _LIGHT2D < 0, -1.0, 1.0)[:, None]  # facing the light: the bands' highlight
         w = (r * k)[:, None]
-        if wire:
+        if G.wire:
+            lat = G.off * 1.6
             w = np.full_like(w, 1.6)
-        shift = nrm * (off[:, None] * w)
+        else:
+            lat1 = G.off * G.r1 * k
+            lat0 = G.lat0 * G.spacing * k
+            if G.ringed.any() and u < 1:
+                for s in np.flatnonzero(G.ringed):
+                    rg = G.ring[s]
+                    mid = (np.array([ax[a[s]], ay[a[s]]]) + np.array([ax[b[s]], ay[b[s]]])) / 2
+                    side = np.sign(nrm[s] @ (np.array([ax[rg].mean(), ay[rg].mean()]) - mid)) or 1.0
+                    lat0[s] = side * G.spacing * k if np.sign(G.off[s]) == side else 0.0
+            lat = lat0 + (lat1 - lat0) * u
+        if u < 1:  # 2D: lines stop short of letters; a ring's inner line is shorter
+            trim = np.where(G.labelled[a], 0.6 * lt, 0.0)
+            inner = G.ringed & (np.abs(lat0) > 0)
+            trim = np.where(inner, np.maximum(trim, 0.3 * tl[:, 0]), trim)
+            p0 = p0 + t / np.maximum(tl, 1e-9) * ((1 - u) * trim)[:, None]
+        shift = nrm * lat[:, None]
         p0, p1 = p0 + shift, p1 + shift
-        if wire:
+        if G.wire:
             segs = np.stack([p0, p1], 1)
         else:
-            o = _BANDS[None, :, 0, None] * w[:, :, None] * nrm[:, None, :]   # (S, bands, 2)
-            hw = _BANDS[None, :, 1, None] * w[:, :, None] * nrm[:, None, :]
+            nb_ = 1 if u <= 0 else len(_BANDS)
+            o = _BANDS[None, :nb_, 0, None] * w[:, :, None] * lit[:, None, :]
+            hw = _BANDS[None, :nb_, 1, None] * w[:, :, None] * lit[:, None, :]
             q0, q1 = p0[:, None, :] + o, p1[:, None, :] + o
-            quads = np.stack([q0 - hw, q1 - hw, q1 + hw, q0 + hw], 2)      # (S, bands, 4, 2)
-            bcol = [_hex(_shade(base[a], lv)) for lv in _BANDS[:, 2]]
+            quads = np.stack([q0 - hw, q1 - hw, q1 + hw, q0 + hw], 2)
+            bcol = [_hex(_blend(ink, _shade(G.base[a], lv), u)) for lv in _BANDS[:nb_, 2]]
         dep = (d0 + d1) / 2
-        items += [(dep[q], 1, q) for q in np.flatnonzero(tl[:, 0] > 0.05)]
-    items += [(ad[i], 0, i) for i in range(n)]
+        items += [(dep[q], 1, q) for q in np.flatnonzero((tl[:, 0] > 0.05) & (w[:, 0] > 0.02))]
     items.sort(key=lambda it: (it[0], it[1]))
     circle, poly = _d.circle, _d.poly
     for _, kind, q in items:
         if kind == 1:
-            if wire:
+            if G.wire:
                 poly(segs[q], stroke=flat[a[q]], width=1.1, cap="butt")
             else:
-                for m in range(len(_BANDS)):
+                for m in range(len(bcol)):
                     poly(quads[q, m], closed=True, fill=bcol[m][q], stroke=None)
             continue
         if hl[q]:
             rh = max(rpt[q] * 1.4, rpt[q] + 3, 4.5)
             circle(ax[q], ay[q], rh, fill=hcol, stroke=None, opacity=35)
             circle(ax[q], ay[q], rh, fill=None, stroke=hcol, width=1.3)
-        if balls and rpt[q] > 0:
-            for m in range(len(_LAYERS)):
+        if balls and rpt[q] > 0.02:
+            for m in range(nl):
                 circle(cen[q, m, 0], cen[q, m, 1], rad[q, m], fill=acol[m][q], stroke=None)
-        elif wire and not bonded[q]:
+        elif G.wire and not bonded[q]:
             circle(ax[q], ay[q], 1.6, fill=flat[q], stroke=None)
-    for q in sorted(labs, key=lambda i: ad[i]):  # labels over everything, back to front
+    sz = lt * (1 - float(_smooth(u / 0.45)))  # the 2D drawing's letters shrink into the balls
+    if sz > 0.3:
+        inkhex = _hex(ink)[0]
+        for i, el, nh, side in G.letters:
+            col = inkhex if G.ink_letter[i] else flat[i]
+            _d.tex(rf"\textsf{{{el}}}", ax[i], ay[i] + 0.04 * sz, sz, col, anchor="center", valign="middle")
+            if nh:
+                hs = r"\textsf{H}" if nh == 1 else rf"\textsf{{H\textsubscript{{{nh}}}}}"
+                half = 0.5 * _d.texw(rf"\textsf{{{el}}}", sz)
+                _d.tex(hs, ax[i] + side * half, ay[i] + 0.04 * sz, sz, col, anchor="left" if side > 0 else "right",
+                       valign="middle")
+    for q in sorted(labs, key=lambda i: ad[i]):  # 3D labels over everything, back to front
         if rpt[q] < 0.75 * lsize:  # a badge in the atom's colour under the label
             circle(ax[q], ay[q], 0.75 * lsize, fill=flat[q], stroke=None)
-        light = base[q] @ [0.299, 0.587, 0.114] > 150
+        light = G.base[q] @ [0.299, 0.587, 0.114] > 150
         _d.tex(rf"\textsf{{\textbf{{{labs[q]}}}}}", ax[q], ay[q] + 0.04 * lsize, lsize,
                "#1F1F1F" if light else "#FFFFFF", anchor="center", valign="middle")
 

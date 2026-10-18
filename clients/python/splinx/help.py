@@ -191,13 +191,23 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
   m.atoms [Atom(index, element, xyz)]  m.bonds (B, 2)  m.orders (1, 2, 3, 4 aromatic)  m.formula()  m.ring_atoms()
   m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices
-  chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe", camera=sx.orbit(t),
+  chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe"|"skeletal"|"structural",
+    camera=sx.orbit(t),
     highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
     scale=1, extent=None, render="vector"|"image")  → Scene3D;  m.draw(x, y, size, …) the same
     vector (default): shaded discs and bands back to front, works in sx.FadeIn and every export
     image: true spheres and cylinders in a z-buffer (one placed image; Camera3D, not shape transitions)
   sx.play(sx.FadeIn(lambda: chem.draw(m, 20, 20, 200)))
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
+  2D: skeletal (carbons as corners, N / O… letters with their H, H on C hidden, ring double bonds inside) or
+    structural (every atom); m.coords2d is PubChem's depiction (fetched and cached with the 3D), else
+    m.layout2d() projects the conformer onto its best plane; ink="#…" for the lines
+  U = sx.Unfold(m, x, y, size, style="ball-and-stick", camera=sx.Camera(-90, 50), start="skeletal",
+    reverse=False, ink=None)  the 2D drawing unfolds into 3D (chem.to_3d / chem.to_2d); atoms move least
+    (chem.align2d: Kabsch onto the drawing, mirrored drawing if closer), lines → sticks, corners and letters →
+    balls, hydrogens grow out, colours ink → elements (OKLab), camera straight on, then tilting
+  sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
+    U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
 """,
 }
 
