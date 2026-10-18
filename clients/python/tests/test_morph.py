@@ -404,3 +404,30 @@ def test_camera3d_draws_a_real_scene3d(tmp_path):
     finally:
         sx.session().close()
         sx._S = None
+
+
+def test_same_outlines_keep_their_segments_and_paths_format_in_runs():
+    from splinx.morph import path_d
+    small = lambda: sx.circle(10, 10, 3, fill="#000000", stroke=None)
+    big = lambda: sx.circle(80, 40, 9, fill="#000000", stroke=None)
+    a, b, _ = Morph(small, big).pairs[0][2].subs[0]
+    assert len(a) == len(b) == 4, "a circle to a circle needs no more than its own four segments"
+    sq = lambda: sx.rect(0, 0, 10, 10, fill="#000000", stroke=None)
+    assert len(Morph(sq, big).pairs[0][2].subs[0][0]) == 16, "different outlines: spread by arc length"
+    subs = parse_path("M0,0 C1,1 2,2 3,3 Z M5,5 C6,6 7,7 8,8 Z M0,0 L1,0 L1,1")
+    one_by_one = " ".join(path_d([sc]) for sc in subs)
+    assert path_d(subs) == one_by_one
+    assert path_d(subs).startswith("M0.00,0.00 C1.00,1.00 2.00,2.00 3.00,3.00 C")
+
+
+def test_a_big_morph_stays_quick():
+    import time
+    g = np.stack(np.meshgrid(np.linspace(0, 400, 25), np.linspace(0, 300, 20)), -1).reshape(-1, 2)
+    A = lambda: [sx.circle(x, y, 2, fill="#0500b5", stroke=None) for x, y in g]
+    B = lambda: [sx.circle(200 + 100 * np.cos(i), 150 + 100 * np.sin(i), 2, fill="#F2A03D", stroke=None)
+                 for i in range(len(g))]
+    m = Morph(A, B)
+    t = time.time()
+    for k in range(10):
+        capture(lambda: m.draw(0.05 + k / 11))
+    assert (time.time() - t) / 10 < 0.05, "500 shapes per frame in well under 50 ms"
