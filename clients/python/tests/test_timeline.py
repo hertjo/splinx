@@ -119,3 +119,20 @@ def test_outside_the_panel_preview_does_nothing(monkeypatch):
     assert sx.Anim("x", 10, 10, lambda t: math.sin(t)).preview() is None
     assert calls == []
     monkeypatch.setattr(sx, "_S", None)
+
+
+def test_a_sequence_previews_with_its_segments(live):
+    from splinx.transitions import Sequence, Transform
+    app = TimelineApp(live)
+    sq = lambda: sx.rect(10, 10, 20, 20, fill="#0500b5", stroke=None)
+    eq = lambda: sx.tex(r"$x^2$", 60, 30, 12)
+    eq2 = lambda: sx.tex(r"$2x$", 120, 30, 12)
+    q = Sequence().add(sq, eq).play(Transform(eq, eq2), duration=1, label="morph").wait(0.5)
+    a = sx.Anim("seq", 200, 60, q, fps=4)
+    assert a.preview() == 6
+    assert app.begun["loop"] is False and app.begun["duration"] == 1.5
+    assert app.begun["segments"] == [{"label": "morph", "start": 0, "end": 1}, {"label": "wait", "start": 1, "end": 1.5}]
+    kinds = [sorted({k for k, _ in app.frames[i]}) for i in (1, 3, 6)]
+    assert kinds[0] == ["Equation", "Rectangle"], "static labels stay live equations"
+    assert kinds[1] == ["Path", "Rectangle"], "morphing glyphs are paths while they move"
+    assert kinds[2] == ["Equation", "Rectangle"], "the end state is a live equation again"

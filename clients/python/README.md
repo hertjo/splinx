@@ -157,7 +157,9 @@ Run from the app's Script panel, an animation draws every frame into the app's d
 and the panel keeps each one for its Timeline strip: play / pause, loop, a scrubber over the frames and the frame
 counter with the time. Scrubbing shows that frame at once, without running the script again; a re-run (an edit, a
 parameter) records the frames anew and stays on the moment shown. A script that only wants the timeline calls
-`a.preview()` alone; outside the panel it does nothing.
+`a.preview()` alone; outside the panel it does nothing. A sequence (see Transitions) previews the same way and
+also sends its segments (`segments: [{label, start, end}]` in `script.timeline.begin`); while a morph runs its
+glyphs are paths, and at rest its labels are live equations again.
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
