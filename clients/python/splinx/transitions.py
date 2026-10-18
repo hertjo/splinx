@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 
-__all__ = ["EASINGS", "ease", "Animation", "Animate", "Sequence", "sequence", "play", "wait", "add", "remove"]
+__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "Sequence", "sequence", "play", "wait", "add", "remove"]
 
 
 # ---------------------------------------------------------------- easing
@@ -125,6 +125,29 @@ class Animate(Animation):
 
     def draw(self, u):
         self.fn(u)
+
+
+class Transform(Animation):
+    """``a`` turns into ``b`` (drawing functions or captured drawings): shapes are put in correspondence and
+    interpolated (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
+    ``arc``: degrees the shapes' centres turn on their way (0: straight)."""
+
+    def __init__(self, a, b, arc: float = 0.0, ease=None):
+        self.a, self.b, self.arc, self.ease = a, b, arc, ease
+        self._m = None
+
+    def bind(self, screen):
+        e = next((e for e in screen if e.obj is self.a), None)
+        return ([e], [e], [_Entry(self.b)]) if e is not None else ([], [], [_Entry(self.b)])
+
+    def prepare(self, seq=None):
+        if self._m is None:
+            from .morph import Morph
+            self._m = Morph(self.a, self.b, self.arc)
+
+    def draw(self, u):
+        self.prepare()
+        self._m.draw(u)
 
 
 # ---------------------------------------------------------------- sequences
