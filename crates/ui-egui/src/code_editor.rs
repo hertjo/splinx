@@ -588,6 +588,89 @@ pub fn line_start(text: &str, line: usize) -> usize {
     text.chars().count()
 }
 
+// ---------------------------------------------------------------- colour literals
+
+/// A colour literal `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` (in a string or not) at character
+/// `ch` of `text`: its character range and RGBA. Only the line holding `ch` is read. Not a colour:
+/// a `#` that ends a word (`a#fff`), other digit counts, or hex digits running on into a name.
+pub fn color_at(text: &str, ch: usize) -> Option<(Range<usize>, [u8; 4])> {
+    let at = byte_of(text, ch);
+    let start = text.get(..at)?.rfind('\n').map_or(0, |i| i + 1);
+    let end = text.get(at..)?.find('\n').map_or(text.len(), |i| at + i);
+    let line = text.get(start..end)?;
+    let bytes = line.as_bytes();
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    for (i, b) in bytes.iter().enumerate() {
+        if *b != b'#' || (i > 0 && bytes.get(i - 1).is_some_and(|p| word(*p))) {
+            continue;
+        }
+        let digits = bytes.get(i + 1..).map_or(0, |r| r.iter().take_while(|c| c.is_ascii_hexdigit()).count());
+        if !matches!(digits, 3 | 4 | 6 | 8) || bytes.get(i + 1 + digits).is_some_and(|c| word(*c)) {
+            continue;
+        }
+        let (lo, hi) = (start + i, start + i + 1 + digits);
+        if !(lo..hi).contains(&at) {
+            continue;
+        }
+        let rgba = parse_hex(text.get(lo + 1..hi)?)?;
+        return Some((char_of(text, lo)..char_of(text, hi), rgba));
+    }
+    None
+}
+
+/// `rgb`, `rgba`, `rrggbb` or `rrggbbaa` hex digits → RGBA.
+pub fn parse_hex(h: &str) -> Option<[u8; 4]> {
+    let n = |s: &str| u8::from_str_radix(s, 16).ok();
+    let short = |i: usize| h.get(i..i + 1).and_then(n).map(|v| v * 17);
+    let long = |i: usize| h.get(2 * i..2 * i + 2).and_then(n);
+    Some(match h.len() {
+        3 => [short(0)?, short(1)?, short(2)?, 255],
+        4 => [short(0)?, short(1)?, short(2)?, short(3)?],
+        6 => [long(0)?, long(1)?, long(2)?, 255],
+        8 => [long(0)?, long(1)?, long(2)?, long(3)?],
+        _ => return None,
+    })
+}
+
+/// The tooltip of a colour literal: a swatch (a checkerboard behind a translucent one) beside its
+/// hex and rgb values.
+fn color_tooltip(ctx: &egui::Context, id: egui::Id, at: egui::Pos2, rgba: [u8; 4], t: &Tokens) {
+    let [r, g, b, a] = rgba;
+    let hex = if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") };
+    let rgb = if a == 255 { format!("rgb({r}, {g}, {b})") } else { format!("rgba({r}, {g}, {b}, {:.2})", f32::from(a) / 255.0) };
+    let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("color-tooltip")));
+    let font = theme::mono(11.5);
+    let g1 = p.layout_no_wrap(hex, font.clone(), t.text);
+    let g2 = p.layout_no_wrap(rgb, font, t.text_dim);
+    let sw = 30.0;
+    let size = vec2(sw + 10.0 + g1.size().x.max(g2.size().x), sw) + vec2(16.0, 12.0);
+    let mut rect = egui::Rect::from_min_size(at + vec2(12.0, 16.0), size);
+    let screen = ctx.content_rect();
+    if rect.right() > screen.right() {
+        rect = rect.translate(vec2(screen.right() - rect.right(), 0.0));
+    }
+    if rect.bottom() > screen.bottom() {
+        rect = rect.translate(vec2(0.0, at.y - 8.0 - rect.bottom()));
+    }
+    p.rect(rect, egui::CornerRadius::same(6), t.panel, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    let swatch = egui::Rect::from_min_size(rect.min + vec2(8.0, 6.0), vec2(sw, sw));
+    if a < 255 {
+        // The usual transparency checkerboard (content colours, not theme colours).
+        let cell = sw / 4.0;
+        for i in 0..4 {
+            for j in 0..4 {
+                let c = if (i + j) % 2 == 0 { Color32::WHITE } else { Color32::from_gray(0xcc) };
+                p.rect_filled(egui::Rect::from_min_size(swatch.min + vec2(i as f32 * cell, j as f32 * cell), vec2(cell, cell)), 0.0, c);
+            }
+        }
+    }
+    p.rect_filled(swatch, 0.0, Color32::from_rgba_unmultiplied(r, g, b, a));
+    p.rect_stroke(swatch, 0.0, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    let x = swatch.right() + 10.0;
+    p.galley(egui::pos2(x, swatch.top()), g1, t.text);
+    p.galley(egui::pos2(x, swatch.bottom() - g2.size().y), g2, t.text_dim);
+}
+
 // ---------------------------------------------------------------- the widget
 
 /// A mark in the gutter: an error (red) or a warning (amber) on a 1-based line.
@@ -627,6 +710,8 @@ pub struct EditorResponse {
     pub hovered_line: Option<usize>,
     /// The line whose gutter count was clicked.
     pub count_clicked: Option<usize>,
+    /// The colour literal under the pointer (its RGBA), shown in a tooltip.
+    pub hovered_color: Option<[u8; 4]>,
 }
 
 /// A gutter count as shown: `7`, `99+` past 99.
@@ -869,6 +954,15 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
                 let r = row_rect(row);
                 if pos.y >= r.top() && pos.y < r.bottom() {
                     response.hovered_line = Some(line);
+                    // A colour literal under the pointer: only this line is read.
+                    if pos.x >= r.left() && pos.x <= r.right() {
+                        let ch = galley.cursor_from_pos(pos - origin).index.0;
+                        let hit = color_at(text, ch).or_else(|| ch.checked_sub(1).and_then(|c| color_at(text, c)));
+                        if let Some((_, rgba)) = hit {
+                            response.hovered_color = Some(rgba);
+                            color_tooltip(ui.ctx(), id, pos, rgba, &t);
+                        }
+                    }
                     break;
                 }
                 if row.ends_with_newline {
@@ -1052,6 +1146,60 @@ mod tests {
     }
 
     #[test]
+    fn hovering_a_colour_literal_reports_it() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        let mut text = "x = 1\nink = \"#3b5bdb\"".to_string();
+        let mut found = vec![];
+        let mut frame = |pos: egui::Pos2| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(500.0, 300.0))),
+                events: vec![egui::Event::PointerMoved(pos)],
+                ..Default::default()
+            };
+            let mut r = EditorResponse::default();
+            let mut out = ctx.run_ui(raw, |ui| r = show(ui, "t", &mut text, &[], None, &Decor::default()));
+            out.textures_delta.clear();
+            r
+        };
+        // Sweep the second line: the literal (and only it) shows a colour.
+        for x in (0..400).step_by(3) {
+            let r = frame(egui::pos2(x as f32, 8.0 + LINE_HEIGHT * 1.5));
+            if r.hovered_line == Some(2) {
+                found.push(r.hovered_color);
+            }
+        }
+        assert!(found.contains(&Some([0x3b, 0x5b, 0xdb, 255])), "{found:?}");
+        assert!(found.contains(&None), "not over the literal: no colour");
+        let r = frame(egui::pos2(120.0, 8.0 + LINE_HEIGHT * 0.5));
+        assert_eq!(r.hovered_color, None, "line 1 has no colour");
+    }
+
+    #[test]
+    fn colour_literals_are_found_where_the_pointer_is() {
+        let src = "a = \"#3b5bdb\"\nb = sx.color('ink', '#3b5')  # c #3b5bdbcc\nd = '#0f08'";
+        let at = |needle: &str, off: usize| src.find(needle).map(|b| src[..b].chars().count() + off).unwrap();
+        assert_eq!(color_at(src, at("#3b5bdb", 0)).map(|c| c.1), Some([0x3b, 0x5b, 0xdb, 255]));
+        assert_eq!(color_at(src, at("#3b5bdb", 6)).map(|c| c.0), Some(at("#3b5bdb", 0)..at("#3b5bdb", 7)));
+        assert_eq!(color_at(src, at("#3b5'", 2)).map(|c| c.1), Some([0x33, 0xbb, 0x55, 255]));
+        assert_eq!(color_at(src, at("#3b5bdbcc", 3)).map(|c| c.1), Some([0x3b, 0x5b, 0xdb, 0xcc]));
+        assert_eq!(color_at(src, at("#0f08", 1)).map(|c| c.1), Some([0, 0xff, 0, 0x88]));
+        // Not on one, or not one.
+        assert_eq!(color_at(src, at("a = ", 0)), None);
+        assert_eq!(color_at(src, at("# c", 0)), None, "a comment's #");
+        for bad in ["#12", "#12345", "#1234567", "#123456789", "#ggg", "a#fff", "#fffx", "#fff_", "#"] {
+            assert_eq!(color_at(bad, bad.chars().count() - 1), None, "{bad}");
+        }
+        assert_eq!(color_at("x = #fff;", 5).map(|c| c.1), Some([255, 255, 255, 255]), "outside strings too");
+        assert_eq!(color_at("é = '#abc'", 6).map(|c| c.0), Some(5..9), "character offsets past non-ASCII text");
+        assert_eq!(color_at("", 0), None);
+        assert_eq!(color_at("#fff", 99), None);
+        assert_eq!(parse_hex("FFF"), Some([255, 255, 255, 255]));
+        assert_eq!(parse_hex("12345"), None);
+    }
+
+    #[test]
     fn lines_and_their_starts() {
         let s = "a\nbc\n\nd";
         assert_eq!((line_of(s, 0), line_of(s, 2), line_of(s, 5), line_of(s, 6)), (1, 2, 3, 4));
@@ -1059,6 +1207,12 @@ mod tests {
     }
 
     proptest::proptest! {
+        /// Looking for a colour literal anywhere in any text never panics.
+        #[test]
+        fn colour_lookup_never_panics(src in "[ #a-f0-9\\né'x]{0,40}", ch in 0usize..50) {
+            let _ = color_at(&src, ch);
+        }
+
         /// Arbitrary text and selections never panic, the tokens tile the text, and the edits keep
         /// the selection inside it.
         #[test]
