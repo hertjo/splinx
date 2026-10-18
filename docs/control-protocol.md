@@ -246,7 +246,9 @@ with `script.timeline.begin {name, frames, fps?, duration?, loop?, segments?}`, 
 drawing each frame into the active document, and `script.timeline.end`; `script.timeline.seek {frame? | t? | segment?}` shows
 a recorded frame (instant, no re-run; `segment`, 1-based, the first frame of a segment), `script.timeline.play {on?}` and `script.timeline.loop {on?}` drive playback,
 and `script.status` has `timeline {name, frames, recorded, recording, frame, t, seconds, fps, duration, loop, cyclic,
-playing, segments, segment}` (null without one). `segments: [{label, start, end}]` (seconds, as `sx.Sequence` sends its
+playing, segments, segment, rerecording}` (null without one). A re-run of the same animation records anew while the
+last recording stays shown and usable (`begin` answers `rerecording: true`; `rerecording {recorded, frames}` until
+the new one takes over, complete, at the same moment). `segments: [{label, start, end}]` (seconds, as `sx.Sequence` sends its
 plays and waits) show as labelled spans under the scrubber; clicking one shows where it starts. New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 

@@ -90,9 +90,9 @@ def live() -> bool:
     return os.environ.get("SPLINX_LIVE") == "1" and bool(os.environ.get("SPLINX_PORT", "").strip())
 
 
-def _live_document(s: Session, name: str, W: float, H: float):
+def _live_document(s: Session, name: str, W: float, H: float, clear: bool = True):
     """The index of the app's document ``name`` made ready to draw into again (everything on it deleted, its
-    view kept), or a new one. A document of another size is replaced."""
+    view kept; ``clear=False``: only made active), or a new one. A document of another size is replaced."""
     def ex(command, **params):
         r = s._send("engine.execute", {"command": command, "params": params})
         if not r.get("ok"):
@@ -107,6 +107,8 @@ def _live_document(s: Session, name: str, W: float, H: float):
             ex("file.close", index=d["index"])
             break
         ex("document.activate", index=d["index"])
+        if not clear:
+            return d["index"]
         ex("select.all")
         # Nothing selected (an empty document): nothing to delete.
         r = s._send("engine.execute", {"command": "edit.clear", "params": {}})
