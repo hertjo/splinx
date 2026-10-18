@@ -403,7 +403,40 @@ fn picker_menu(app: &mut SplinxApp, ui: &mut Ui) {
             }
         }
     }
+    if app.ui.agent.agent != AgentKind::Custom {
+        node_setting(app, ui);
+    }
     ui.add_space(4.0);
+}
+
+/// The picker's Settings: where npx is, for when Splinx doesn't find Node.js on its own.
+fn node_setting(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    ui.add_space(6.0);
+    ui.separator();
+    menu_title(ui, "Settings");
+    ui.label(RichText::new(tl!("Node.js (npx) path")).size(12.0).color(t.text_strong));
+    let mut path = app.ui.agent.node_path.clone();
+    let r = ui.add(
+        egui::TextEdit::singleline(&mut path)
+            .desired_width(f32::INFINITY)
+            .font(theme::mono(12.0))
+            .hint_text(RichText::new(tl!("Optional, found automatically")).color(t.text_disabled)),
+    );
+    if r.changed() {
+        app.ui.agent.node_path = path.trim().to_string();
+        // The adapter starts through npx: the next message starts it again.
+        super::session::disconnect(app);
+    }
+    let (text, color) = if app.ui.agent.node_path.is_empty() {
+        (tl!("Only needed when Node.js isn't found (nvm, fnm, Volta, asdf, mise, n and Homebrew are looked in)").to_string(), t.text_dim)
+    } else {
+        match splinx_engine::search_path::tool_at(&app.ui.agent.node_path, "npx") {
+            Ok(npx) => (format!("{} {}", tl!("Uses"), npx.display()), t.text_dim),
+            Err(e) => (e, t.error),
+        }
+    };
+    ui.label(RichText::new(text).size(11.0).color(color));
 }
 
 /// The chat, scrolled to its end as messages arrive.

@@ -178,6 +178,9 @@ pub struct AgentPrefs {
     pub canvas_off: bool,
     /// How each agent signs in, by agent id (missing: its account).
     pub accounts: std::collections::BTreeMap<String, Account>,
+    /// Where `npx` is (the file, or the folder holding it), for when it isn't found on its own;
+    /// empty: looked for on the PATH and in the usual Node version managers' folders.
+    pub node_path: String,
 }
 
 impl AgentPrefs {
@@ -409,6 +412,31 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             let present = kind.key_vars().iter().any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));
             Ok(json!({"agent": kind.id(), "mode": account.id(), "keyInEnvironment": present}))
         }
+        "agent.nodePath" => {
+            match p.get("path") {
+                None | Some(Value::Null) => {}
+                Some(Value::String(path)) => {
+                    let path = path.trim();
+                    if !path.is_empty()
+                        && let Err(e) = splinx_engine::search_path::tool_at(path, "npx")
+                    {
+                        return Some(Err(format!("Not a Node.js (npx) path: {e}")));
+                    }
+                    if path != app.ui.agent.node_path {
+                        app.ui.agent.node_path = path.to_string();
+                        // The adapter starts through npx: the next message starts it again.
+                        session::disconnect(app);
+                    }
+                }
+                Some(_) => return Some(Err("path must be a string".into())),
+            }
+            let npx = session::find_node_tool("npx", &app.ui.agent.node_path, &splinx_engine::search_path::child_path());
+            Ok(json!({
+                "path": app.ui.agent.node_path,
+                "npx": npx.as_ref().ok().map(|p| p.to_string_lossy()),
+                "error": npx.err(),
+            }))
+        }
         "agent.attach" => canvas::attach_command(app, p),
         "agent.canvas" => flag(p, !app.ui.agent.canvas_off).map(|on| {
             app.ui.agent.canvas_off = !on;
@@ -490,6 +518,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "busy": app.agent.busy.is_some(),
         "models": app.agent.options.iter().map(|o| json!({"id": o.id, "name": o.name})).collect::<Vec<_>>(),
         "command": app.ui.agent.command(),
+        "nodePath": app.ui.agent.node_path,
         "model": app.ui.agent.models.get(app.ui.agent.agent.id()),
         "workingDir": working_dir(app),
         "input": app.agent.input,
@@ -741,6 +770,7 @@ mod tests {
             models: [("codex".to_string(), "fast".to_string())].into(),
             canvas_off: true,
             accounts: [("claude".to_string(), Account::ApiKey)].into(),
+            node_path: "/opt/node/bin/npx".into(),
         };
         let back: AgentPrefs = serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
         assert_eq!(back, prefs);
