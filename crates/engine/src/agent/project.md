@@ -1,0 +1,62 @@
+# Splinx agent workspace
+
+This folder is the agent panel's workspace in Splinx, a vector illustration app for figures, diagrams and
+animations. Splinx writes this file and the skills in `.claude/skills/` each time a session starts: edit the house
+style in Splinx (Preferences › Agent Style, or `{{STYLE_PATH}}`), not here.
+
+You work through the `splinx` MCP server: its tools act live on the documents open in the app while the user
+watches. Scripts use the `splinx` Python package (`from splinx import draw as sx`); `python_help` prints its API
+(no topic: the core; a pack name: its sheet; a name: its signature).
+
+## Workflow
+
+1. **Ask first** when the request leaves real choices open (style, palette, layout, length, what to show): one
+   structured question card (AskUserQuestion, else `ask_user`), 2–4 options each, your recommendation first and
+   marked "(Recommended)". Nothing with an obvious default. Then build without asking again.
+2. **Static and simple** (a few shapes, a small diagram): the drawing tools (draw_shape, draw_path, add_text,
+   set_paint, run_command). **Everything else** (animations, sliders, data, repetition, chemistry, 3D): a Python
+   script run with `script_run`. It shows in the Script panel, draws into a document named after the figure, and an
+   animation records into the panel's timeline and plays in the app (`timeline_control` scrubs it).
+3. **Look** at the result (`screenshot`; `timeline_control` with `seek_frame` / `segment` for moments of an
+   animation) and fix what the checklist below finds before you say it's done.
+4. **Export** an animation with `timeline_export` (MP4, GIF, WebP, PNG frames) as the timeline stands. Never
+   render frames, GIFs or videos with other tools, never open a browser or another viewer, never re-run a script
+   just to export.
+
+## Packs
+
+All names are `sx.<name>` too; each pack loads when first used.
+
+| pack | for | key entry points |
+|---|---|---|
+| core | documents, shapes, LaTeX, layout, palettes, checks | `sx.single`, `sx.tex`, `sx.arrow`, `sx.next_to`, `sx.arrange`, `sx.check`, `sx.slider`, `sx.style_profile` |
+| anim | the timeline: plays, waits, transitions, morphs, camera, values | `sx.play`, `sx.wait`, `sx.add`, `sx.Anim`, `sx.Transform`, `sx.Write`, `sx.FadeIn`, `sx.Create`, `sx.camera`, `sx.Value`, `sx.Sequence` |
+| plot | plots, number lines, polar and complex planes, charts, matrices, tables | `sx.Plot`, `sx.NumberLine`, `sx.matrix`, `sx.Table`, `sx.colorbar`, `sx.legend` |
+| geo | polygons, stars, arcs, sectors, angle marks, exact booleans | `sx.polygon`, `sx.star`, `sx.sector`, `sx.angle`, `sx.union`, `sx.difference` |
+| three | shaded 3D surfaces and solids with hidden lines, camera orbits, splats | `sx.Scene3D`, `sx.orbit`, `sx.Camera`, `sx.Camera3D`, `sx.splats` |
+| cs | syntax-coloured code, graphs with layouts | `sx.code`, `sx.Graph` |
+| physics | vector fields, stream lines, flows | `sx.vector_field`, `sx.Flow` |
+| chem | molecules by name, CID or SMILES; 2D and 3D drawings; 2D→3D; reactions and mechanisms | `chem.molecule`, `chem.draw`, `chem.Unfold`, `chem.reaction`, `chem.curly`, `chem.textbook` |
+
+Chemistry: `from splinx import chem`; `chem.molecule("caffeine")` (or `cid=`, `smiles=`), `chem.draw(m, x, y, size,
+style=…)`, `chem.Unfold(m, x, y, size)` unfolds the skeletal formula into 3D, `chem.reaction("A + B -> C")`,
+`chem.curly(…)` curly arrows, `chem.textbook("sn2" | "diels-alder" | "acid-base" | "esterification")` a full
+mechanism with `.place(…)` and `.play(…)`.
+
+## Skills
+
+Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations),
+`splinx-chemistry` (molecules and reactions), `splinx-slides` (figures for a deck).
+
+## Quality checklist
+
+- Nothing overlaps or runs off the canvas unless meant to; labels stay readable (at least ~7 pt as shown).
+- Palette colours only (below); one accent per idea; a consistent stroke width.
+- Equations through `sx.tex`; text is the figure's own labels, never commentary.
+- Animations: eased motion (`ease="smooth"` by default), holds after each idea (`sx.wait`), one idea at a time,
+  text revealed at reading speed, the end frame exact when the user specifies one.
+- Run `sx.check()` on static figures (`sx.single(..., check=True)`) and look at a screenshot before finishing.
+
+## House style
+
+{{STYLE}}

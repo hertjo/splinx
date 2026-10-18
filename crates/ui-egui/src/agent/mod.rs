@@ -46,9 +46,13 @@ pub mod shell;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod signin;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod style_prefs;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod transcript;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod view;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod workspace;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use transcript::{Entry, Runtime};
@@ -171,8 +175,7 @@ pub struct AgentPrefs {
     pub floating: bool,
     /// The messages sent, oldest first (↑ in the input walks back through them).
     pub history: Vec<String>,
-    /// The folder the agent and `!` commands work in; none: the active document's folder, else
-    /// the home folder.
+    /// The folder the agent and `!` commands work in; none: the agent workspace.
     pub working_dir: Option<String>,
     /// The agent chosen in the picker.
     pub agent: AgentKind,
@@ -223,12 +226,21 @@ impl AgentPrefs {
     }
 }
 
-/// The folder the agent works in: the one chosen in the panel's header, else the active
-/// document's folder, else the home folder.
+/// The folder the agent works in: the one chosen in the panel's header, else the agent workspace
+/// ([`workspace`]), else the active document's folder, else the home folder.
 pub fn working_dir(app: &SplinxApp) -> String {
     if let Some(dir) = app.ui.agent.working_dir.as_deref().filter(|d| !d.is_empty()) {
         return dir.to_string();
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(dir) = workspace::dir() {
+        return dir.to_string_lossy().into_owned();
+    }
+    fallback_dir(app)
+}
+
+/// The active document's folder, else the home folder.
+pub fn fallback_dir(app: &SplinxApp) -> String {
     let doc_dir = app
         .session
         .active()
@@ -448,6 +460,26 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 "path": app.ui.agent.node_path,
                 "npx": npx.as_ref().ok().map(|p| p.to_string_lossy()),
                 "error": npx.err(),
+            }))
+        }
+        "agent.workingDir" => {
+            let next = match p.get("path") {
+                None => app.ui.agent.working_dir.clone(),
+                Some(Value::Null) => None,
+                Some(Value::String(path)) if path.trim().is_empty() => None,
+                Some(Value::String(path)) if std::path::Path::new(path.trim()).is_dir() => Some(path.trim().to_string()),
+                Some(Value::String(path)) => return Some(Err(format!("{path} isn't a folder"))),
+                Some(_) => return Some(Err("path must be a string or null".into())),
+            };
+            if next != app.ui.agent.working_dir {
+                app.ui.agent.working_dir = next;
+                // The session works in the folder it started in: the next message starts one here.
+                session::disconnect(app);
+            }
+            Ok(json!({
+                "workingDir": working_dir(app),
+                "workspace": workspace::dir().map(|d| d.to_string_lossy().into_owned()),
+                "style": workspace::style_path().map(|d| d.to_string_lossy().into_owned()),
             }))
         }
         "agent.attach" => canvas::attach_command(app, p),

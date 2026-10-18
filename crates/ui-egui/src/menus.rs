@@ -356,6 +356,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?} where npx is for the agents' adapters (the file, the node next to it or its folder; checked), for when it isn't found on the PATH or in the usual Node version managers' folders (nvm, fnm, Volta, asdf, mise, n, Homebrew); \"\" goes back to finding it → {path, npx, error}",
     ),
     (
+        "agent.workingDir",
+        "Agent Working Folder",
+        "",
+        "{path?} the folder agent sessions and ! commands work in; \"\" or null: the agent workspace (Splinx's support folder › Agent Workspace, with its CLAUDE.md, AGENTS.md and skills, written from the house style when a session starts); omitted: unchanged. The next message starts a new session there → {workingDir, workspace, style}",
+    ),
+    (
         "agent.mode",
         "Agent Mode",
         "",

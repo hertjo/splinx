@@ -64,7 +64,7 @@ pub fn run(app: &mut SplinxApp, command: &str) -> Result<Value, String> {
     if command.is_empty() {
         return Err("Type a command after !".into());
     }
-    let cwd = super::working_dir(app);
+    let cwd = super::workspace::prepare(app);
     let id = app.agent.next_shell;
     app.agent.next_shell += 1;
     let waker: splinx_agent::Waker = match app.agent.ctx.clone() {
@@ -93,7 +93,7 @@ pub fn run(app: &mut SplinxApp, command: &str) -> Result<Value, String> {
 /// Run an agent's sign-in (`program` with `args`, no shell) in the panel's terminal; `label` is
 /// what the block shows. Returns the block's id.
 pub fn run_login(app: &mut SplinxApp, label: &str, program: String, args: Vec<String>, mut env: Vec<(String, String)>) -> u64 {
-    let cwd = super::working_dir(app);
+    let cwd = super::workspace::prepare(app);
     let id = app.agent.next_shell;
     app.agent.next_shell += 1;
     if !env.iter().any(|(k, _)| k == "PATH") {

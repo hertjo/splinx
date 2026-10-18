@@ -47,6 +47,8 @@ LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they
 PALETTES
   pal = sx.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
   sx.use_palette(pal); with sx.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
+  sx.style_profile() → .palette .backgrounds .fonts .avoid .rules: the house style (Preferences › Agent Style)
+  sx.Palette.profile() its colours by name (pal.navy, pal.night); $SPLINX_STYLE or $SPLINX_SUPPORT_DIR pick the file
 
 LOOKING WITHOUT RENDERING
   sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]

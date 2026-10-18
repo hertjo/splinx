@@ -1,0 +1,214 @@
+//! The agent panel's workspace: the folder an agent session works in by default
+//! (`<support>/Agent Workspace`), with a generated `CLAUDE.md` (what Splinx is, the packs, the
+//! workflow, the quality checklist and the house style) and Agent Skills in `.claude/skills/`,
+//! which agents that read project instructions load from their working folder. The house style is
+//! `<support>/style.json` (named palette colours, backgrounds, fonts, what to avoid, rules): the
+//! Python package reads it too (`sx.style_profile()`).
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+/// The project instructions, before the house style is filled in.
+const PROJECT: &str = include_str!("agent/project.md");
+/// The house style a new profile starts with.
+pub const DEFAULT_STYLE: &str = include_str!("agent/style.json");
+/// The skills: their folder name and `SKILL.md`.
+pub const SKILLS: &[(&str, &str)] = &[
+    ("splinx-figures", include_str!("agent/skills/splinx-figures.md")),
+    ("splinx-animation", include_str!("agent/skills/splinx-animation.md")),
+    ("splinx-chemistry", include_str!("agent/skills/splinx-chemistry.md")),
+    ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
+];
+/// The workspace's folder name in the support folder.
+pub const WORKSPACE: &str = "Agent Workspace";
+/// The house style's file name in the support folder.
+pub const STYLE_FILE: &str = "style.json";
+
+/// Where Splinx keeps its preferences: `$SPLINX_SUPPORT_DIR` when set, else
+/// `~/Library/Application Support/Splinx` (macOS), `%APPDATA%\Splinx` (Windows),
+/// `$XDG_CONFIG_HOME/splinx` or `~/.config/splinx` (elsewhere).
+pub fn support_dir() -> Option<PathBuf> {
+    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = var("SPLINX_SUPPORT_DIR") {
+        return Some(dir);
+    }
+    if cfg!(target_os = "macos") {
+        var("HOME").map(|h| h.join("Library/Application Support/Splinx"))
+    } else if cfg!(windows) {
+        var("APPDATA").map(|a| a.join("Splinx"))
+    } else {
+        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config"))).map(|c| c.join("splinx"))
+    }
+}
+
+/// The default agent working folder.
+pub fn workspace_dir() -> Option<PathBuf> {
+    support_dir().map(|d| d.join(WORKSPACE))
+}
+
+/// The house style's file.
+pub fn style_path() -> Option<PathBuf> {
+    support_dir().map(|d| d.join(STYLE_FILE))
+}
+
+/// The house style in `path`, written with [`DEFAULT_STYLE`] first when there is none. A file
+/// that can't be read as JSON is left alone and the default is used.
+pub fn load_style(path: &Path) -> Value {
+    let default = || serde_json::from_str(DEFAULT_STYLE).unwrap_or(Value::Null);
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| default()),
+        Err(_) => {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, DEFAULT_STYLE);
+            default()
+        }
+    }
+}
+
+/// `#rrggbb` (any case), nothing else.
+fn is_hex(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn colours(v: Option<&Value>) -> Vec<(String, String)> {
+    v.and_then(Value::as_object)
+        .map(|o| o.iter().filter_map(|(k, v)| v.as_str().filter(|h| is_hex(h)).map(|h| (k.clone(), h.to_uppercase()))).collect())
+        .unwrap_or_default()
+}
+
+fn strings(v: Option<&Value>) -> Vec<String> {
+    match v {
+        Some(Value::String(s)) if !s.trim().is_empty() => vec![s.trim().to_string()],
+        Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect(),
+        _ => vec![],
+    }
+}
+
+/// The house style as Markdown, for the project instructions.
+pub fn style_markdown(style: &Value) -> String {
+    let mut out = String::new();
+    let list = |title: &str, items: &[(String, String)]| -> String {
+        if items.is_empty() {
+            return String::new();
+        }
+        let row: Vec<String> = items.iter().map(|(n, h)| format!("`{n}` {h}")).collect();
+        format!("- **{title}:** {}\n", row.join(", "))
+    };
+    let palette = colours(style.get("palette"));
+    out += &list("Palette", &palette);
+    out += &list("Backgrounds", &colours(style.get("backgrounds")));
+    if let Some(fonts) = style.get("fonts").and_then(Value::as_object).filter(|f| !f.is_empty()) {
+        let row: Vec<String> = fonts.iter().filter_map(|(k, v)| Some(format!("{k}: {}", v.as_str()?))).collect();
+        out += &format!("- **Fonts:** {}\n", row.join("; "));
+    }
+    for a in strings(style.get("avoid")) {
+        out += &format!("- **Avoid:** {a}\n");
+    }
+    for r in strings(style.get("rules")) {
+        out += &format!("- {r}\n");
+    }
+    if out.is_empty() {
+        return "No house style is set: use the user's colours, else a restrained palette of your choice.\n".into();
+    }
+    if !palette.is_empty() {
+        out += "\nUse these colours by name in scripts: `pal = sx.Palette.profile()` then `pal.navy`, or the hex values.\n";
+    }
+    out
+}
+
+/// The project instructions with this house style.
+pub fn project_markdown(style: &Value, style_path: &str) -> String {
+    PROJECT.replace("{{STYLE_PATH}}", style_path).replace("{{STYLE}}", style_markdown(style).trim_end())
+}
+
+/// Every file the workspace holds, relative to it: `CLAUDE.md`, `AGENTS.md` (the same text, for
+/// agents that read that name) and each skill's `.claude/skills/<name>/SKILL.md`.
+pub fn workspace_files(style: &Value, style_path: &str) -> Vec<(PathBuf, String)> {
+    let project = project_markdown(style, style_path);
+    let mut files = vec![(PathBuf::from("CLAUDE.md"), project.clone()), (PathBuf::from("AGENTS.md"), project)];
+    for (name, text) in SKILLS {
+        files.push((Path::new(".claude/skills").join(name).join("SKILL.md"), text.to_string()));
+    }
+    files
+}
+
+/// Create the workspace in `dir` (when missing) and bring its generated files up to date with the
+/// house style in `style_path`; files already up to date aren't written.
+pub fn ensure_workspace(dir: &Path, style_path: &Path) -> Result<(), String> {
+    let style = load_style(style_path);
+    for (rel, text) in workspace_files(&style, &style_path.to_string_lossy()) {
+        let path = dir.join(&rel);
+        if std::fs::read_to_string(&path).is_ok_and(|old| old == text) {
+            continue;
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("can't create {}: {e}", parent.display()))?;
+        }
+        std::fs::write(&path, text).map_err(|e| format!("can't write {}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_style_is_rendered_into_the_project_instructions() {
+        let style: Value = serde_json::from_str(DEFAULT_STYLE).unwrap();
+        let md = project_markdown(&style, "/s/style.json");
+        for needle in ["`navy` #0500B5", "`violet` #6B67EE", "`deep` #2B1A7D", "#0B0A1F", "#08072A", "orange", "AI text slop", "/s/style.json"] {
+            assert!(md.contains(needle), "{needle}");
+        }
+        assert!(!md.contains("{{"), "every placeholder is filled");
+        for pack in ["anim", "plot", "geo", "three", "cs", "physics", "chem"] {
+            assert!(md.contains(&format!("| {pack} |")), "{pack}");
+        }
+        for needle in ["chem.Unfold", "chem.textbook", "script_run", "timeline_export", "ask_user", "(Recommended)"] {
+            assert!(md.contains(needle), "{needle}");
+        }
+    }
+
+    #[test]
+    fn bad_colours_and_empty_styles_are_handled() {
+        let md = style_markdown(&serde_json::json!({"palette": {"ok": "#abcdef", "bad": "orange", "short": "#abc"}}));
+        assert!(md.contains("`ok` #ABCDEF") && !md.contains("bad") && !md.contains("short"), "{md}");
+        assert!(style_markdown(&Value::Null).contains("No house style"));
+    }
+
+    #[test]
+    fn skills_have_frontmatter_and_stay_short() {
+        for (name, text) in SKILLS {
+            let front = text.strip_prefix("---\n").and_then(|t| t.split_once("\n---\n")).map(|(f, _)| f).expect(name);
+            assert!(front.contains(&format!("name: {name}\n")), "{name}");
+            assert!(front.lines().any(|l| l.starts_with("description: ") && l.len() > 60), "{name}");
+            let words = text.split_whitespace().count();
+            assert!(words <= 520, "{name}: {words} words");
+        }
+    }
+
+    #[test]
+    fn the_workspace_is_written_once_and_kept_up_to_date() {
+        let dir = std::env::temp_dir().join(format!("splinx-ws-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let style = dir.join("style.json");
+        let ws = dir.join(WORKSPACE);
+        ensure_workspace(&ws, &style).unwrap();
+        assert_eq!(std::fs::read_to_string(&style).unwrap(), DEFAULT_STYLE, "a missing style starts as the default");
+        let claude = std::fs::read_to_string(ws.join("CLAUDE.md")).unwrap();
+        assert!(claude.contains("#0500B5"));
+        assert_eq!(std::fs::read_to_string(ws.join("AGENTS.md")).unwrap(), claude);
+        for (name, _) in SKILLS {
+            assert!(ws.join(".claude/skills").join(name).join("SKILL.md").is_file(), "{name}");
+        }
+        // A new style shows the next time.
+        std::fs::write(&style, r##"{"palette": {"ink": "#112233"}}"##).unwrap();
+        ensure_workspace(&ws, &style).unwrap();
+        let claude = std::fs::read_to_string(ws.join("CLAUDE.md")).unwrap();
+        assert!(claude.contains("`ink` #112233") && !claude.contains("#0500B5"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
