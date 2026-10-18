@@ -63,6 +63,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     sx.morph(a, b, t): the in-between at t, in any scene   sx.lerp_color(a, b, t): one OKLab mix of two hex colours
   sx.FadeIn(fn, shift=(0, 0), scale=1)  sx.FadeOut(fn, shift, scale)  appear / disappear, moving by shift, scaling
   sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in
+  sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
+  sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
   sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back
   sx.camera(center=None, zoom=None, rotation=None, duration=1)  pan / zoom (geometric) / turn (° clockwise);

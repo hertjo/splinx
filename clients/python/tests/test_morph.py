@@ -431,3 +431,38 @@ def test_a_big_morph_stays_quick():
     for k in range(10):
         capture(lambda: m.draw(0.05 + k / 11))
     assert (time.time() - t) / 10 < 0.05, "500 shapes per frame in well under 50 ms"
+
+
+def test_together_lagged_and_chain_compose():
+    from splinx.transitions import Chain, FadeIn, FadeOut, Lagged, Together
+    dots = [(lambda x=x: sx.circle(x, 10, 3, fill="#000000", stroke=None)) for x in (10, 30, 50)]
+    q = Sequence().play(Lagged(*[FadeIn(d) for d in dots], lag=0.5), duration=1, ease="linear")
+    ops = [it.look["opacity"] for it in drawn(q, 0.5)]
+    assert ops == pytest.approx([100, 50]), "the third hasn't started"
+    assert len(drawn(q, 1)) == 3
+
+    a, b = dots[0], lambda: sx.rect(60, 0, 20, 20, fill="#000000", stroke=None)
+    c = Sequence().add(dots[2]).play(Chain(FadeIn(a), Transform(a, b), FadeOut(dots[2]), weights=[1, 2, 1]),
+                                     duration=4, ease="linear")
+    assert c.segments[0]["label"] == "FadeIn → Transform → FadeOut"
+    at = lambda s: [(round(float(it.center()[0])), round(it.look["opacity"])) for it in drawn(c, s)]
+    assert at(0.5) == [(10, 50), (50, 100)], "fading in; the dot to fade out later is still there"
+    assert at(2) == [(40, 100), (50, 100)], "a morphs half way; nothing doubled"
+    assert at(3.5) == [(70, 100), (50, 50)]
+    assert at(4) == [(70, 100)], "after the chain: b stays, the faded dot is gone"
+    nested = Sequence().play(Together(Chain(FadeIn(dots[0]), FadeOut(dots[0])), FadeIn(dots[1])), duration=2,
+                             ease="linear")
+    assert [round(it.look["opacity"]) for it in drawn(nested, 1.5)] == [50, 75]
+
+
+def test_fade_in_with_lag_and_waves_move_shape_by_shape():
+    from splinx.transitions import FadeIn, Wave
+    row = lambda: [sx.circle(10 + 20 * i, 50, 3, fill="#000000", stroke=None) for i in range(5)]
+    q = Sequence().play(FadeIn(row, shift=(0, 10), lag=1.0), duration=1, ease="linear")
+    ys = [round(float(it.center()[1]), 1) for it in drawn(q, 0.3)]
+    assert ys == [50, 45], "one after another (those not started yet are invisible)"
+    w = Sequence().add(row).play(Wave(row, amplitude=10), duration=1, ease="linear")
+    subs = [sg for it in drawn(w, 0.5) for sg, _ in it.subs]
+    lifts = [50 - float(sg[:, 0, 1].mean()) for sg in subs]
+    assert lifts[2] == pytest.approx(10) and lifts[0] == pytest.approx(0) and lifts[4] == pytest.approx(0), "the hump at the middle"
+    assert all(float(sg[:, 0, 1].mean()) == pytest.approx(50) for it in drawn(w, 1) for sg, _ in it.subs)
