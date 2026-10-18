@@ -66,17 +66,17 @@ pub fn glow_line(app: &SplinxApp) -> Option<usize> {
 }
 
 /// Keep the outlined objects in step with the line and the document (worked out again only when
-/// either changes).
-fn update_glow(app: &mut SplinxApp) {
+/// either changes). True when what the canvas outlines changed.
+fn update_glow(app: &mut SplinxApp) -> bool {
     let line = if app.script.runs > 0 && crate::script::panel_shown(app) { glow_line(app) } else { None };
     let Some((line, st)) = line.zip(app.session.active()) else {
-        app.script.source.glow = None;
-        return;
+        return app.script.source.glow.take().is_some_and(|g| !g.marks.is_empty());
     };
     let key = (st.uid, st.revision, line, app.script.runs);
     if app.script.source.glow.as_ref().is_some_and(|g| g.key == key) {
-        return;
+        return false;
     }
+    let before = app.script.source.glow.as_ref().map(|g| (g.key.0, g.ids.clone()));
     let ids = objects_of(app, line);
     let marks = ids
         .iter()
@@ -88,7 +88,9 @@ fn update_glow(app: &mut SplinxApp) {
             (o, b)
         })
         .collect();
+    let changed = before.is_none_or(|(uid, old)| uid != key.0 || old != ids || !ids.is_empty());
     app.script.source.glow = Some(Glow { key, line, ids, marks });
+    changed
 }
 
 /// The objects in the active document the last run drew at `line` (or code called from it).
@@ -141,9 +143,11 @@ pub fn poll(app: &mut SplinxApp) {
 
 /// Per frame, after the panel: the canvas outlines the objects of the line under the pointer or
 /// the cursor.
-pub fn after_panel(app: &mut SplinxApp) {
-    update_glow(app);
+/// True when the canvas has to be drawn again (the canvas was drawn before the panel this frame).
+pub fn after_panel(app: &mut SplinxApp) -> bool {
+    let glow = update_glow(app);
     update_counts(app);
+    glow
 }
 
 /// Count the objects of each line again when the document or the run changed.
@@ -375,7 +379,8 @@ pub(crate) mod tests {
         let c = draw(&mut app, 110.0, 12, json!([12]));
         end_run(&mut app, &sender);
         app.script.source.cursor = Some(9);
-        after_panel(&mut app);
+        assert!(after_panel(&mut app), "new outlines: the canvas is drawn again");
+        assert!(!after_panel(&mut app), "the same: nothing to redraw");
         let g = app.script.source.glow.as_ref().unwrap();
         assert_eq!((g.line, g.ids.clone(), g.marks.len()), (9, vec![NodeId(a), NodeId(b)], 2));
         // The pointer's line wins over the cursor's; a caller's line outlines what it called.
