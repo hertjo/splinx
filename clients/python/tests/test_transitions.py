@@ -13,7 +13,9 @@ from splinx.transitions import EASINGS, Animate, Sequence, ease
 def test_easings_start_at_zero_and_end_where_they_should(name):
     f = ease(name)
     assert f(0) == pytest.approx(0, abs=1e-9)
-    assert f(1) == pytest.approx(0 if name == "there_and_back" else 1, abs=1e-9)
+    ends = {"there_and_back": 0, "there_and_back_with_pause": 0, "wiggle": 0, "not_quite_there": 0.7,
+            "exponential_decay": 1 - np.exp(-10)}
+    assert f(1) == pytest.approx(ends.get(name, 1), abs=1e-9)
     assert f(-3) == f(0) and f(7) == f(1), "progress is clamped"
 
 
@@ -27,6 +29,33 @@ def test_easing_shapes():
     assert ease(lambda x: x * x)(0.5) == 0.25
     with pytest.raises(ValueError, match="unknown easing 'wobble'"):
         ease("wobble")
+
+
+def test_named_easing_families():
+    u = np.linspace(0, 1, 201)
+    at = lambda name: np.array([ease(name)(x) for x in u])  # noqa: E731
+    for fam in ("sine", "quad", "cubic", "quart", "quint", "expo", "circ"):
+        i, o, io = at(f"in_{fam}"), at(f"out_{fam}"), at(f"in_out_{fam}")
+        assert np.all(np.diff(i) >= -1e-12) and np.all(np.diff(o) >= -1e-12), fam
+        assert i[50] < 0.25 < o[50], f"{fam}: in starts slowly, out quickly"
+        assert io[100] == pytest.approx(0.5) and np.allclose(io, 1 - io[::-1]), f"{fam}: in_out is symmetric"
+    assert at("in_back").min() < -0.05 and at("out_back").max() > 1.05, "back goes past the ends"
+    assert at("out_elastic").max() > 1.05 and at("in_elastic").min() < -0.05
+    b = at("out_bounce")
+    assert b.max() <= 1 + 1e-9 and np.sum(np.diff(np.sign(np.diff(b))) != 0) >= 3, "bounces, never above 1"
+    assert at("running_start").min() < -0.05, "backs up first"
+    assert at("rush_into")[100] < 0.5 < at("rush_from")[100]
+    assert at("lingering")[160] == pytest.approx(1) and at("not_quite_there").max() == pytest.approx(0.7)
+    w = at("wiggle")
+    assert w.min() < -0.3 and w.max() > 0.3
+    assert at("there_and_back_with_pause")[100] == 1
+
+
+def test_squish_runs_an_easing_inside_a_window():
+    f = sx.squish("linear", 0.25, 0.75)
+    assert [f(x) for x in (0, 0.25, 0.5, 0.75, 1)] == [0, 0, 0.5, 1, 1]
+    g = sx.squish("smooth", 0.5, 0.5)
+    assert (g(0.4), g(0.6)) == (0, 1)
 
 
 def log_draw(log, name):

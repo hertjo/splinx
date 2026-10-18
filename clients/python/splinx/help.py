@@ -52,7 +52,10 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.add(draw_fn)  sx.remove(draw_fn)    on screen from now on / not any more (drawn in the order added)
   sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
-  sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back (or a function)
+  sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back(_with_pause) rush_into
+    rush_from slow_into double_smooth running_start not_quite_there wiggle lingering exponential_decay, and
+    in_/out_/in_out_ × sine quad cubic quart quint expo circ back elastic bounce (or a function)
+  sx.squish(ease, a, b): that easing between progress a and b only (0 before, 1 after)
   sx.Transform(a, b, arc=0, unmatched=None)  a turns into b (drawing functions): shapes paired in drawing order or
     by key, outlines resampled by arc length and lined up; colours mixed in OKLab, widths and opacity linearly
   LaTeX morphs glyph by glyph: same glyphs fly to their new places (match={"x": "z"} or \morphid{tag}{…} in the
