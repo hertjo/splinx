@@ -168,6 +168,10 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `create_graph` | `{type?, x, y, width, height, csv? \| series?, categories?, rows?}` | The nine Illustrator graph types: column, stacked column, bar, stacked bar, line, area, scatter, pie and radar. Edit later with `graph.setData` / `graph.setType` via `run_command`. |
 | `text_wrap` | `{ids?, offset?, invert?, release?}` | Area type below the objects (same layer) flows around them. |
 | `undo` / `redo` | `{}` | |
+| `script_run` | `{code, live?, play?, timeout?}` | Desktop app: puts the Python script in the Script panel (the user sees it), runs it and waits for the end → state, the last 40 output lines, error lines, declared parameters, the timeline (an animation recorded into the panel's timeline plays on a loop unless `play: false`). |
+| `script_status` / `script_get` | `{}` | Desktop app: the Script panel's state (summarised `script.status`) / its current script (`script.text`). |
+| `timeline_control` | `{play?, loop?, speed?, seek_frame? \| seek_t? \| segment?}` | Desktop app: drives the Script panel's animation timeline (`script.timeline.*`) → its state. |
+| `python_help` | `{topic?}` | The `splinx` package's help, printed by the Python scripts run with (`script.python`; without the app, `python3`): `sx.help()`, a pack's sheet (`anim`, `plot`, …, `all`) or one name's signature and docstring. Cached per topic. |
 
 Targeting a document: every tool that acts on a document (`run_command`, `invoke_menu`, `inspect_document`,
 `pointer_gesture`, `draw_path`, `draw_shape`, `set_paint`, `screenshot`, `save_file`, `export`, `add_text`,

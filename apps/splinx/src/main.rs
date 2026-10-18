@@ -204,6 +204,7 @@ fn services() -> Services {
         run_script: Some(Box::new(scripts::run)),
         // The Python they run with: one that has numpy and Pillow, looked for off the UI thread.
         find_python: Some(Box::new(python_finder::spawn_find)),
+        python_command: Some(Box::new(scripts::python_command)),
         ..Default::default()
     }
 }
