@@ -42,7 +42,7 @@ __all__ = [
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
-    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate", "MoveTo", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
 OUT = "figs"
@@ -845,5 +845,5 @@ from .charts import Broken, colorbar, nice_ticks  # noqa: E402
 from .splats import splats  # noqa: E402
 from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
-                          camera, ease, play, remove, sequence, view, wait)
+                          camera, ease, play, remove, sequence, view, wait, Value, decimal)
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

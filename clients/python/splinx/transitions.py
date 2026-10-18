@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "MoveTo", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -107,6 +107,64 @@ class Animation:
 
     def draw(self, u: float):
         raise NotImplementedError
+
+    def update(self, u: float):
+        """Before anything of the moment is drawn: set what others read (see :class:`Value`)."""
+
+
+class Value:
+    """A number (or a point, an array) that animations change and drawings read: ``x = sx.Value(0)``;
+    ``sx.play(x.to(3))`` moves it, eased, over the play; a drawing function on screen reads ``x()`` and so is
+    redrawn from it every frame (a point on a curve, a tangent, a label with :func:`decimal`)."""
+
+    def __init__(self, initial=0.0):
+        self.initial = self._now = self._norm(initial)
+
+    @staticmethod
+    def _norm(v):
+        a = np.asarray(v, float)
+        return float(a) if a.ndim == 0 else a
+
+    def __call__(self):
+        return self._now
+
+    @property
+    def value(self):
+        return self._now
+
+    def to(self, target, ease=None) -> "ValueTo":
+        """An animation taking it from whatever it is then to ``target``."""
+        return ValueTo(self, target, ease)
+
+    def __repr__(self):
+        return f"Value({self._now!r})"
+
+
+class ValueTo(Animation):
+    """:meth:`Value.to`: the value goes from what it is when the animation starts to ``target``."""
+
+    def __init__(self, v: Value, target, ease=None):
+        self.v, self.target, self.ease = v, Value._norm(target), ease
+
+    @property
+    def label(self) -> str:
+        return "Value"
+
+    def update(self, u):
+        a = self.v._now
+        self.v._now = Value._norm(np.asarray(a, float) + (np.asarray(self.target, float) - np.asarray(a, float)) * u)
+
+    def draw(self, u):
+        pass
+
+
+def _values(anims) -> list:
+    out = []
+    for a in anims:
+        if isinstance(a, ValueTo) and a.v not in out:
+            out.append(a.v)
+        out += [v for v in _values(getattr(a, "anims", [])) if v not in out]
+    return out
 
 
 class _Frozen:
@@ -586,6 +644,11 @@ class Together(Animation):
         for i, a in enumerate(self.anims):
             a.draw(self._local(a, _window(u, i, n, self.lag)))
 
+    def update(self, u):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            a.update(self._local(a, _window(u, i, n, self.lag)))
+
 
 class Lagged(Together):
     """:class:`Together` with a stagger (``lag`` 0.25 by default): a wave of animations, one after another
@@ -646,6 +709,14 @@ class Chain(Together):
                 for e in self._own[i]:
                     _draw_obj(e.shown)
 
+    def update(self, u):
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if u < lo:
+                break
+            v = (u - lo) / (hi - lo) if hi > lo else 1.0
+            a.update(self._local(a, min(1.0, max(0.0, v))))
+
 
 # ---------------------------------------------------------------- sequences
 class _Step:
@@ -667,12 +738,13 @@ class Sequence:
     def __init__(self):
         self._ops: list = []
         self._steps: list | None = None
+        self._vals: list | None = None
         self.size = None  # (W, H) of the frames, set by Anim before drawing
 
     # ------------------------------------------------------------ building
     def _push(self, op):
         self._ops.append(op)
-        self._steps = None
+        self._steps = self._vals = None
         return self
 
     def add(self, *objs):
@@ -817,8 +889,26 @@ class Sequence:
         from . import check
         return check._canvas
 
+    def _update_values(self, seconds: float):
+        """Every :class:`Value` as it is at that moment: from its start, through each play up to then."""
+        steps = self._compile()
+        if self._vals is None:
+            self._vals = _values([a for st in steps for a in st.anims])
+        if not self._vals:
+            return
+        for v in self._vals:
+            v._now = v.initial
+        for st in steps:
+            if st.start > seconds:
+                break
+            if st.kind != "play":
+                continue
+            for i, a in enumerate(st.anims):
+                a.update(1.0 if seconds >= st.end else self._progress(st, seconds, i))
+
     def at(self, seconds: float):
         """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved)."""
+        self._update_values(seconds)
         center, zoom, rotation = self.camera_at(seconds)
         if center is None and zoom == 1 and rotation == 0:
             return self._moment(seconds)
@@ -907,3 +997,50 @@ def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
         _draw._S = saved
     from .morph import Drawing
     emit(Drawing(rec.items).transformed(camera_matrix(center, zoom, rotation, W, H)).items)
+
+
+# ---------------------------------------------------------------- numbers that count
+_DIGITS = "0123456789.,-+%"
+
+
+def _glyph(ch: str):
+    """One character typeset alone (math mode): its outline at size 10, its advance and the baseline."""
+    from . import tex as _tex
+    src = {"%": r"\%", "-": "-"}.get(ch, ch)
+    return _tex.render(f"${src}$", 10.0)
+
+
+def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: str = "left", prefix: str = "",
+            suffix: str = "", sign: bool = False) -> float:
+    """A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
+    typeset once each and set side by side, and ``prefix`` / ``suffix`` (LaTeX, e.g. ``r"$x = $"``) once per
+    label. ``digits`` after the point; ``sign``: a + for positive numbers. Returns the width."""
+    from . import draw as _draw
+    from .tex import xform
+    text = f"{value:+.{digits}f}" if sign else f"{value:.{digits}f}"
+    text = text.replace("-", "−")
+    sc = size / 10.0
+    parts = []
+    for ch in text:
+        g = _glyph("-" if ch == "−" else ch)
+        parts.append((g, g["width"] * sc))
+    pre = _draw.texw(prefix, size) if prefix else 0.0
+    suf = _draw.texw(suffix, size) if suffix else 0.0
+    # after a relation (x = …) the space TeX puts there; else the parts touch as typeset
+    tail = prefix.replace("$", "").rstrip()
+    gap = 0.278 * size if tail.endswith(("=", "<", ">", "\\approx", "\\le", "\\ge", "\\sim")) else 0.0
+    w = pre + gap + sum(a for _, a in parts) + suf
+    x0 = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
+    if prefix:
+        _draw.tex(prefix, x0, y, size, color)
+    cx = x0 + pre + gap
+    ds = []
+    for g, adv in parts:
+        top = y - g["baseline"] * sc
+        ds += [xform(d, sc, 0, 0, sc, cx, top) for d, _ in g["paths"]]
+        cx += adv
+    if ds:
+        _draw.session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": color, "stroke": None})
+    if suffix:
+        _draw.tex(suffix, cx, y, size, color)
+    return w
