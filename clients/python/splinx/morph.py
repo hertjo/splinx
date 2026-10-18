@@ -27,7 +27,7 @@ from . import check as _check
 from . import draw as _draw
 from .client import Pending
 
-__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph"]
+__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph", "lerp_color"]
 
 _TOK = re.compile(r"[MmLlHhVvCcSsQqTtZzAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
@@ -406,6 +406,85 @@ def emit(items):
     flush()
 
 
+# ---------------------------------------------------------------- colours (OKLab)
+def _rgb(c):
+    """'#rgb' / '#rrggbb' (/ '#rrggbbaa', alpha ignored) → floats in [0, 1]; None for anything else."""
+    if not isinstance(c, str) or not c.startswith("#"):
+        return None
+    h = c[1:]
+    if len(h) in (3, 4):
+        h = "".join(ch * 2 for ch in h[:3])
+    if len(h) not in (6, 8):
+        return None
+    try:
+        return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float) / 255
+    except ValueError:
+        return None
+
+
+def _to_oklab(rgb):
+    c = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    lms = np.array([[0.4122214708, 0.5363325363, 0.0514459929],
+                    [0.2119034982, 0.6806995451, 0.1073969566],
+                    [0.0883024619, 0.2817188376, 0.6299787005]]) @ c
+    return np.array([[0.2104542553, 0.7936177850, -0.0040720468],
+                     [1.9779984951, -2.4285922050, 0.4505937099],
+                     [0.0259040371, 0.7827717662, -0.8086757660]]) @ np.cbrt(lms)
+
+
+def _from_oklab(lab):
+    lms = np.array([[1, 0.3963377774, 0.2158037573],
+                    [1, -0.1055613458, -0.0638541728],
+                    [1, -0.0894841775, -1.2914855480]]) @ lab
+    c = np.array([[4.0767416621, -3.3077115913, 0.2309699292],
+                  [-1.2684380046, 2.6097574011, -0.3413193965],
+                  [-0.0041960863, -0.7034186147, 1.7076147010]]) @ lms ** 3
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def lerp_color(a: str, b: str, t: float) -> str:
+    """The colour a fraction t from a to b, mixed in OKLab (perceptually even: no muddy middle, steady
+    lightness). Hex colours; anything else switches half way."""
+    t = min(1.0, max(0.0, float(t)))
+    ra, rb = _rgb(a), _rgb(b)
+    if ra is None or rb is None:
+        return a if t < 0.5 else b
+    if t == 0:
+        return a
+    if t == 1:
+        return b
+    c = _from_oklab(_to_oklab(ra) + (_to_oklab(rb) - _to_oklab(ra)) * t)
+    return "#" + "".join(f"{round(float(v) * 255):02X}" for v in c)
+
+
+def _mix_looks(la: dict, lb: dict, s: float) -> list:
+    """The look(s) of an in-between: colours mixed in OKLab, widths and opacity linearly. A fill (or stroke) only
+    one end has fades in or out, so then the fill and the stroke come apart: ``[(look, kind)]`` with kind
+    ``both`` | ``fill`` | ``stroke``."""
+    u = min(1.0, max(0.0, s))
+    op = (la.get("opacity", 100) or 0) * (1 - u) + (lb.get("opacity", 100) or 0) * u
+    fa, fb, sa, sb = la.get("fill"), lb.get("fill"), la.get("stroke"), lb.get("stroke")
+    fill = lerp_color(fa, fb, u) if fa and fb else (fa or fb)
+    fk = 1.0 if fa and fb else (1 - u if fa else u)
+    stroke = lerp_color(sa, sb, u) if sa and sb else (sa or sb)
+    sk = 1.0 if sa and sb else (1 - u if sa else u)
+    wa, wb = (la.get("width") or 0) if sa else None, (lb.get("width") or 0) if sb else None
+    width = max(0.0, wa + (wb - wa) * s) if sa and sb else (wa if sa else wb)
+    side = la if u < 0.5 else lb
+    dash = side.get("dash") if side.get("stroke") else (la.get("dash") or lb.get("dash"))
+    cap = (side if side.get("stroke") else (la if sa else lb)).get("cap", "butt")
+    base = {"dash": dash, "cap": cap}
+    if (not fill or fk == 1) and (not stroke or sk == 1):
+        return [({**base, "fill": fill, "stroke": stroke, "width": width or 0.0, "opacity": op}, "both")]
+    out = []
+    if fill:
+        out.append(({**base, "fill": fill, "stroke": None, "width": 0.0, "opacity": op * fk}, "fill"))
+    if stroke:
+        out.append(({**base, "fill": None, "stroke": stroke, "width": width or 0.0, "opacity": op * sk}, "stroke"))
+    return out
+
+
 # ---------------------------------------------------------------- correspondence
 def _arc_point(a, b, s, arc_deg):
     """The point a fraction s of the way from a to b: a straight line, or an arc turning ``arc_deg`` degrees."""
@@ -495,18 +574,17 @@ class _Pair:
                 b = rb
         return a, b, ca and cb
 
-    def look(self, s):
-        return dict(self.a.look if s < 0.5 else self.b.look)
-
-    def at(self, s: float, arc: float | None = None) -> Item:
-        """The in-between at s (0: a, 1: b; beyond them it carries on, for easings that overshoot)."""
+    def at(self, s: float, arc: float | None = None) -> list:
+        """The in-between at s (0: a, 1: b; beyond them the outline carries on, for easings that overshoot): one
+        item, or two (fill and stroke) when only one end has a fill or a stroke."""
         if s == 0:
-            return self.a
+            return [self.a]
         if s == 1:
-            return self.b
+            return [self.b]
         c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
         subs = [((1 - s) * a + s * b + c, closed) for a, b, closed in self.subs]
-        return Item(subs, self.look(s), self.b.key if s >= 0.5 else self.a.key)
+        key = self.b.key if s >= 0.5 else self.a.key
+        return [Item(subs, look, key) for look, _ in _mix_looks(self.a.look, self.b.look, s)]
 
 
 def _faded(it: Item, k: float) -> Item:
@@ -530,7 +608,7 @@ class Morph:
             return list(self.a.items)
         if s == 1:
             return list(self.b.items)
-        out = [p.at(s) for p in self.pairs]
+        out = [it for p in self.pairs for it in p.at(s)]
         out += [_faded(it, 1 - s / 0.6) for it in self.gone]
         out += [_faded(it, (s - 0.4) / 0.6) for it in self.new]
         return out

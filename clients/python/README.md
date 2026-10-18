@@ -207,6 +207,9 @@ shapes are paired in drawing order:
   points line up with the least travel;
 - the in-between blends the outlines about their centres while the centre travels a straight line, or an arc
   turning `arc` degrees; easings that overshoot (`back`, `elastic`) carry the shape past its end and back;
+- fills and strokes change colour in OKLab, a perceptual colour space (blue to yellow stays vivid half way, black
+  to white passes an even mid grey), widths and opacity linearly; a fill or stroke only one end has fades in or
+  out on its own (`sx.lerp_color(a, b, t)` mixes two hex colours the same way);
 - shapes without a partner fade out or in.
 
 `sx.morph(a, b, t)` caches the correspondence by the drawings' content, so it costs little per frame. A captured
