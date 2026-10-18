@@ -377,6 +377,9 @@ pub struct UiState {
     /// The Script panel's script, file, Live flag and console height.
     #[serde(default)]
     pub script: crate::script::ScriptState,
+    /// The Agent panel: open, docked or floating, the sent messages, the working folder.
+    #[serde(default)]
+    pub agent: crate::agent::AgentPrefs,
 }
 
 /// The desktop window's geometry, kept across launches.
@@ -490,6 +493,7 @@ impl Default for UiState {
             layers_expanded: Default::default(),
             window: None,
             script: Default::default(),
+            agent: Default::default(),
         }
     }
 }

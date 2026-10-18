@@ -13,6 +13,7 @@ macro_rules! tl {
     };
 }
 
+pub mod agent;
 pub mod background;
 mod brand;
 pub mod canvas;
@@ -352,6 +353,9 @@ pub struct SplinxApp {
     pub(crate) ime_discard: bool,
     /// Live equations: background typesetting, the editor, Equation Settings ([`equations`]).
     pub equations: equations::Equations,
+    /// The Agent panel's chat and input ([`agent`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub agent: agent::Runtime,
 }
 
 /// Seconds between two looks at the system clipboard for [`SplinxApp::system_paste`].
@@ -419,6 +423,8 @@ impl SplinxApp {
             ime_marked: None,
             ime_discard: false,
             equations: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            agent: Default::default(),
         }
     }
 
@@ -911,6 +917,9 @@ impl SplinxApp {
         if self.ui.toolbar && !self.ui.tool_dock && self.ui.screen_mode < 3 {
             toolbar::show(self, ui);
         }
+        // The Agent panel docks at the window's right edge, outside the dock.
+        #[cfg(not(target_arch = "wasm32"))]
+        agent::panel::show_docked(self, ui);
         if self.ui.dock && self.ui.screen_mode < 3 {
             dock::show(self, ui);
         }
@@ -924,6 +933,8 @@ impl SplinxApp {
         equations::show_window(self, &ctx);
         toolbar::show_dock(self, &ctx);
         dock::floating_panel(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        agent::panel::show_window(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
         dialogs::show(self, &ctx);
         palette::show(self, &ctx);
