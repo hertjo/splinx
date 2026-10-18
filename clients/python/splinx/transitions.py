@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import math
 
-__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "Sequence", "sequence", "play", "wait", "add", "remove"]
+import numpy as np
+
+__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
+           "Indicate", "Sequence", "sequence", "play", "wait", "add", "remove"]
 
 
 # ---------------------------------------------------------------- easing
@@ -68,12 +71,17 @@ def ease(e="smooth"):
 
 # ---------------------------------------------------------------- animations
 class _Entry:
-    """Something on screen: a drawing function (or a captured drawing)."""
+    """Something on screen: the object animations name it by (a drawing function or a captured drawing), and
+    what is drawn for it now (``content``: the same object, or e.g. a moved copy of it)."""
 
-    __slots__ = ("obj",)
+    __slots__ = ("obj", "content")
 
-    def __init__(self, obj):
-        self.obj = obj
+    def __init__(self, obj, content=None):
+        self.obj, self.content = obj, content
+
+    @property
+    def shown(self):
+        return self.obj if self.content is None else self.content
 
 
 def _draw_obj(obj):
@@ -136,15 +144,19 @@ class Transform(Animation):
     def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, ease=None):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
         self._m = None
+        self._src = a
 
     def bind(self, screen):
         e = next((e for e in screen if e.obj is self.a), None)
-        return ([e], [e], [_Entry(self.b)]) if e is not None else ([], [], [_Entry(self.b)])
+        if e is None:
+            return [], [], [_Entry(self.b)]
+        self._src = e.shown  # where a is now (it may have moved)
+        return [e], [e], [_Entry(self.b)]
 
     def prepare(self, seq=None):
         if self._m is None:
             from .morph import Morph
-            self._m = Morph(self.a, self.b, self.arc, self.unmatched)
+            self._m = Morph(self._src, self.b, self.arc, self.unmatched)
 
     def draw(self, u):
         self.prepare()
@@ -160,12 +172,20 @@ class _Captured(Animation):
 
     def __init__(self, obj):
         self.obj = obj
+        self._src = obj
         self._d = None
+
+    def _take(self, screen):
+        """The entry of obj on screen (and what it shows now becomes the source), or None."""
+        e = _find(screen, self.obj)
+        if e is not None:
+            self._src = e.shown
+        return e
 
     def prepare(self, seq=None):
         if self._d is None:
             from .morph import capture
-            self._d = capture(self.obj)
+            self._d = capture(self._src)
 
     def drawing(self):
         self.prepare()
@@ -188,8 +208,8 @@ class FadeIn(_Captured):
         self.shift, self.scale, self.ease = shift, scale, ease
 
     def bind(self, screen):
-        e = _find(screen, self.obj)
-        return ([e], [e], [_Entry(self.obj)]) if e is not None else ([], [], [_Entry(self.obj)])
+        e = self._take(screen)
+        return ([e], [e], [_Entry(self.obj, e.content)]) if e is not None else ([], [], [_Entry(self.obj)])
 
     def draw(self, u):
         from .morph import _faded, emit
@@ -204,7 +224,7 @@ class FadeOut(FadeIn):
     size; it is off the screen afterwards."""
 
     def bind(self, screen):
-        e = _find(screen, self.obj)
+        e = self._take(screen)
         return ([e], [e], []) if e is not None else ([], [], [])
 
     def draw(self, u):
@@ -255,6 +275,104 @@ class Write(FadeIn):
             subs = [(sg, c) for sg, c in subs if len(sg)]
             if subs and line["opacity"] > 0:
                 out.append(Item(subs, line))
+        emit(out)
+
+
+def _track(path, n: int = 400) -> np.ndarray:
+    """A path as a dense polyline: points (n, 2), a function u ↦ (x, y), or a drawing (its first outline)."""
+    if callable(path) and not hasattr(path, "items"):
+        try:
+            P = np.array([path(u) for u in np.linspace(0, 1, n)], float)
+            if P.ndim == 2 and P.shape[1] == 2:
+                return P
+        except TypeError:
+            pass
+    from .morph import capture
+    if callable(path):
+        d = capture(path)
+        if not d.items:
+            raise ValueError("MoveAlongPath: the path draws nothing")
+        segs = d.items[0].subs[0][0]
+        t = np.linspace(0, 1, max(8, n // len(segs)))
+        B = np.stack([(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3], 1)
+        return np.einsum("tk,nkd->ntd", B, segs).reshape(-1, 2)
+    P = np.asarray(path, float)
+    if P.ndim != 2 or P.shape[1] != 2 or len(P) < 2:
+        raise ValueError("MoveAlongPath: a path is points (n, 2), a function of u, or a drawing function")
+    return P
+
+
+class MoveAlongPath(_Captured):
+    """``obj`` travels so that its centre follows ``path`` (points, a function u ↦ (x, y), or a drawing function
+    whose first outline is the track) at even speed along its length, and stays at its end. ``rotate=True`` turns
+    it with the path's direction."""
+
+    def __init__(self, obj, path, rotate: bool = False, ease=None):
+        super().__init__(obj)
+        self.path, self.rotate, self.ease = path, rotate, ease
+        self._P = None
+
+    def prepare(self, seq=None):
+        super().prepare(seq)
+        if self._P is None:
+            P = _track(self.path)
+            L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+            self._P, self._L = P, L
+
+    def _pose(self, u):
+        self.prepare()
+        P, L = self._P, self._L
+        s = min(max(u, 0.0), 1.0) * L[-1]
+        p = np.array([np.interp(s, L, P[:, 0]), np.interp(s, L, P[:, 1])])
+        ang = 0.0
+        if self.rotate and L[-1] > 0:
+            def heading(at):
+                i = int(min(max(np.searchsorted(L, at, side="right") - 1, 0), len(P) - 2))
+                v = P[i + 1] - P[i]
+                return math.atan2(v[1], v[0])
+            ang = heading(s) - heading(0.0)
+        return p, ang
+
+    def _matrix(self, u):
+        p, ang = self._pose(u)
+        c = self.drawing().center()
+        co, si = math.cos(ang), math.sin(ang)
+        return [[co, -si, p[0] - (co * c[0] - si * c[1])], [si, co, p[1] - (si * c[0] + co * c[1])]]
+
+    def bind(self, screen):
+        e = self._take(screen)
+        self.prepare()
+        from .morph import Drawing
+        end = Drawing(self.drawing().transformed(self._matrix(1.0)).items)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morph import emit
+        emit(self.drawing().transformed(self._matrix(u)).items)
+
+
+class Indicate(_Captured):
+    """A brief highlight: ``obj`` swells to ``scale`` × its size and takes on ``color``, then goes back."""
+
+    def __init__(self, obj, scale: float = 1.2, color: str = "#F2A03D", ease=None):
+        super().__init__(obj)
+        self.scale, self.color, self.ease = scale, color, ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import Item, emit, lerp_color
+        d = self.drawing()
+        h = _there_and_back(min(1.0, max(0.0, u)))
+        out = []
+        for it in _moved(d.items, 0, 0, 1 + (self.scale - 1) * h, d.center()):
+            look = dict(it.look)
+            for k in ("fill", "stroke"):
+                if look.get(k):
+                    look[k] = lerp_color(look[k], self.color, h)
+            out.append(Item(it.subs, look, it.key, it.meta))
         emit(out)
 
 
@@ -403,13 +521,13 @@ class Sequence:
         st = self.step_at(seconds)
         if st.kind != "play":
             for e in st.before:
-                _draw_obj(e.obj)
+                _draw_obj(e.shown)
             return
         drawn = set()
         for e in st.before:
             i = st.taken.get(id(e))
             if i is None:
-                _draw_obj(e.obj)
+                _draw_obj(e.shown)
             elif i not in drawn:
                 drawn.add(i)
                 st.anims[i].draw(self._progress(st, seconds, i))
