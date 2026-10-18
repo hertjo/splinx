@@ -136,6 +136,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     app.agent.shells.retain(|(id, _)| !ended.contains(id));
     app.agent.scroll_to_end = true;
+    super::history::save(app);
 }
 
 /// The commands waiting to go with the next message, as prompt parts (and no longer waiting).

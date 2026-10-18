@@ -171,6 +171,8 @@ pub struct Runtime {
     pub math: super::math::Math,
     /// Parsed Markdown of the answers ([`super::md_view::blocks`]).
     pub md: super::md_view::MdCache,
+    /// Past chats and the one on screen ([`super::history`]).
+    pub history: super::history::History,
     /// Context chips the next message takes along ([`super::canvas`]).
     pub chips: Vec<super::canvas::Chip>,
     /// `!commands` running: (block id, process).

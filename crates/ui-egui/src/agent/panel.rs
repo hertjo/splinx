@@ -107,8 +107,70 @@ fn header(app: &mut SplinxApp, ui: &mut Ui) {
             if header_button(ui, "message-square-plus", "New Chat").clicked() {
                 crate::menus::invoke(app, "agent.new", json!({}));
             }
+            let resp = header_button(ui, "history", "Past Chats");
+            egui::Popup::menu(&resp).width(320.0).align(egui::RectAlign::BOTTOM_END).show(|ui| history_menu(app, ui));
         });
     });
+}
+
+/// Past chats: open one, delete one, clear them all.
+fn history_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let list = match app.run("agent.history", json!({})) {
+        Ok(v) => v,
+        Err(e) => {
+            ui.label(RichText::new(e).size(12.0).color(t.error));
+            return;
+        }
+    };
+    menu_title(ui, "Past chats");
+    if list["kept"] != true {
+        ui.label(RichText::new(tl!("Chats aren't kept in this run.")).size(11.5).color(t.text_dim));
+        return;
+    }
+    let chats: Vec<super::history::ChatInfo> = serde_json::from_value(list["chats"].clone()).unwrap_or_default();
+    if chats.is_empty() {
+        ui.label(RichText::new(tl!("No past chats yet.")).size(11.5).color(t.text_dim));
+        return;
+    }
+    let current = list["current"].as_str().map(str::to_string);
+    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+        for c in &chats {
+            let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+            let here = current.as_deref() == Some(c.id.as_str());
+            if resp.hovered() || here {
+                ui.painter().rect_filled(row, CornerRadius::same(6), if here { t.row_selected } else { t.hover });
+            }
+            let kind = AgentKind::from_id(&c.agent).unwrap_or_default();
+            brand::paint_mark(ui, kind, Rect::from_center_size(row.left_center() + vec2(16.0, 0.0), vec2(14.0, 14.0)), 0.9);
+            let trash = Rect::from_center_size(row.right_center() - vec2(16.0, 0.0), vec2(20.0, 20.0));
+            let title = fit(ui, &c.title, egui::FontId::proportional(12.5), t.text_strong, trash.left() - row.left() - 40.0);
+            ui.painter().galley(egui::pos2(row.left() + 32.0, row.center().y - 15.0), title, t.text_strong);
+            let sub =
+                format!("{} · {} {}", super::history::ago(c.updated), c.messages, if c.messages == 1 { tl!("message") } else { tl!("messages") });
+            ui.painter().text(
+                egui::pos2(row.left() + 32.0, row.center().y + 9.0),
+                egui::Align2::LEFT_CENTER,
+                sub,
+                egui::FontId::proportional(11.0),
+                t.text_dim,
+            );
+            let tr = ui.interact(trash, ui.id().with(("del-chat", &c.id)), Sense::click());
+            if resp.hovered() || tr.hovered() {
+                icons::paint(ui, "trash-2", trash.shrink(3.0), if tr.hovered() { t.error } else { t.text_dim });
+            }
+            if tr.on_hover_text(tl!("Delete")).clicked() {
+                crate::menus::invoke(app, "agent.history.delete", json!({"id": c.id}));
+            } else if resp.clicked() && !here {
+                crate::menus::invoke(app, "agent.history.open", json!({"id": c.id}));
+                ui.close();
+            }
+        }
+    });
+    ui.separator();
+    if ui.add(egui::Button::new(RichText::new(tl!("Clear History")).size(12.0).color(t.error)).frame(false)).clicked() {
+        crate::menus::invoke(app, "agent.history.clear", json!({}));
+    }
 }
 
 /// The model the picker shows: the one chosen for this agent, else the session's first.
