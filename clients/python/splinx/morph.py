@@ -706,7 +706,12 @@ def _signature(it: Item):
     c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
     t = np.linspace(0, 1, 9)[:-1]
     B = np.stack([(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3], 1)
-    subs = sorted(it.subs, key=lambda sc: -abs(_area(sc[0])))
+    areas = [abs(_area(sg)) for sg, _ in it.subs]
+    total = max(sum(areas), 1e-9)
+    # largest first; subpaths of about the same size (the bars of =) by position
+    order = sorted(range(len(it.subs)), key=lambda i: (-round(areas[i] / total, 2),
+                                                       *np.round(_centroid(it.subs[i][0]) - c, 1)[::-1]))
+    subs = [it.subs[i] for i in order]
     outl = [resample_points((np.einsum("tk,nkd->ntd", B, sg).reshape(-1, 2) - c) / size, 32) for sg, _ in subs]
     return ((x1 - x0) / size, (y1 - y0) / size), outl
 

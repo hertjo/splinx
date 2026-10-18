@@ -2,7 +2,10 @@
 //!
 //! The pipeline is the figure package's (`clients/python/splinx/tex.py`): tectonic compiles a
 //! standalone document, pdftocairo turns its PDF into SVG, and the SVG's glyphs become one path in
-//! typeset space (points, y down, the box's top-left at the origin, at 10 pt). Results are cached
+//! typeset space (points, y down, the box's top-left at the origin, at 10 pt). The page is scaled
+//! up [`PAGE_SCALE`] times (`\scalebox`) and the outlines scaled back: pdftocairo hints glyphs to
+//! its unit grid, which at 1 unit = 1 pt moved and resized glyphs by up to half a point (a glyph
+//! came out differently in two labels). Results are cached
 //! on disk under the same names in the same folder (`$SPLINX_TEX_CACHE`, default
 //! `~/.cache/splinx/tex`), so a label a script typeset is ready in the app and back.
 //!
@@ -16,6 +19,20 @@ use std::sync::{Arc, Mutex};
 
 use splinx_doc::equation::{EqBox, TYPESET_SIZE};
 use splinx_geom::{Affine, BezPath, Point};
+
+/// How many times larger the page is typeset than the outlines are read (see the module docs).
+pub const PAGE_SCALE: f64 = 10.0;
+
+/// The preamble with `graphicx` (for `\scalebox`) when it doesn't load it.
+fn with_graphicx(head: &str) -> String {
+    if head.contains("graphicx") {
+        return head.to_string();
+    }
+    match head.rfind("\\begin{document}") {
+        Some(i) => format!("{}\\usepackage{{graphicx}}\n{}", &head[..i], &head[i..]),
+        None => head.to_string(),
+    }
+}
 
 /// What to typeset: a preamble (`\documentclass` to `\begin{document}`) and a LaTeX source. Always
 /// at [`TYPESET_SIZE`].
@@ -33,12 +50,17 @@ impl TexKey {
     /// The complete LaTeX document.
     pub fn source(&self) -> String {
         let k = TYPESET_SIZE;
-        format!("{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n{}\n\\end{{document}}\n", self.head, k * 1.2, escape(&self.latex))
+        format!(
+            "{}\\fontsize{{{k:.1}}}{{{:.2}}}\\selectfont\n\\scalebox{{{PAGE_SCALE:.0}}}{{{}}}\n\\end{{document}}\n",
+            with_graphicx(&self.head),
+            k * 1.2,
+            escape(&self.latex)
+        )
     }
 
-    /// The name of its files in the cache: the figure package's (`sha1("head|10.0|latex")[:16]`).
+    /// The name of its files in the cache: the figure package's (`sha1("head|10.0|x10|latex")[:16]`).
     pub fn cache_name(&self) -> String {
-        let s = format!("{}|{:.1}|{}", self.head, TYPESET_SIZE, escape(&self.latex));
+        let s = format!("{}|{:.1}|x{PAGE_SCALE:.0}|{}", self.head, TYPESET_SIZE, escape(&self.latex));
         sha1_hex(s.as_bytes())[..16].to_string()
     }
 }
@@ -48,6 +70,17 @@ impl TexKey {
 pub struct Typeset {
     pub path: BezPath,
     pub bx: EqBox,
+}
+
+impl Typeset {
+    /// Outlines and box scaled by `k` (a page typeset larger, read back at 10 pt).
+    pub fn scaled(self, k: f64) -> Self {
+        if (k - 1.0).abs() < 1e-12 {
+            return self;
+        }
+        let EqBox { width, height, baseline } = self.bx;
+        Self { path: Affine::scale(k) * self.path, bx: EqBox { width: width * k, height: height * k, baseline: baseline * k } }
+    }
 }
 
 /// Why typesetting failed.
@@ -71,6 +104,11 @@ impl TexFailure {
 /// Runs LaTeX (or reads a cache): the SVG pdftocairo makes of `key`'s page. Blocking.
 pub trait TexRunner: Send + Sync {
     fn svg(&self, key: &TexKey) -> Result<String, TexFailure>;
+
+    /// How many times larger than typeset space its SVG is ([`PAGE_SCALE`] for real LaTeX).
+    fn page_scale(&self) -> f64 {
+        1.0
+    }
 }
 
 /// Most results kept in memory; the oldest half goes when it fills up.
@@ -146,7 +184,8 @@ impl Typesetter {
             return r;
         }
         let Some(runner) = &self.runner else { return Err("equations can't be typeset here (LaTeX runs in the desktop app)".into()) };
-        let r = runner.svg(key).and_then(|svg| parse_svg(&svg).map_err(TexFailure::Tool));
+        let scale = runner.page_scale();
+        let r = runner.svg(key).and_then(|svg| parse_svg(&svg).map(|t| t.scaled(1.0 / scale)).map_err(TexFailure::Tool));
         match r {
             Ok(t) => {
                 let t = Arc::new(t);
@@ -363,6 +402,10 @@ pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl TexRunner for TectonicRunner {
+    fn page_scale(&self) -> f64 {
+        PAGE_SCALE
+    }
+
     fn svg(&self, key: &TexKey) -> Result<String, TexFailure> {
         use std::process::Command;
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -462,10 +505,12 @@ pub(crate) mod tests {
 
     #[test]
     fn cache_names_are_the_figure_packages() {
-        // hashlib.sha1(f"{PREAMBLE}|10.0|$x$".encode()).hexdigest()[:16] in clients/python.
+        // hashlib.sha1(f"{PREAMBLE}|10.0|x10|$x$".encode()).hexdigest()[:16] in clients/python.
         let k = TexKey::new(splinx_doc::equation::default_head(), "$x$");
-        assert_eq!(k.cache_name(), sha1_hex(format!("{}|10.0|$x$", k.head).as_bytes())[..16]);
-        assert!(k.source().ends_with("\\fontsize{10.0}{12.00}\\selectfont\n$x$\n\\end{document}\n"));
+        assert_eq!(k.cache_name(), sha1_hex(format!("{}|10.0|x10|$x$", k.head).as_bytes())[..16]);
+        assert!(k.source().ends_with("\\fontsize{10.0}{12.00}\\selectfont\n\\scalebox{10}{$x$}\n\\end{document}\n"));
+        let bare = TexKey::new("\\documentclass{standalone}\n\\begin{document}\n", "$x$");
+        assert!(bare.source().starts_with("\\documentclass{standalone}\n\\usepackage{graphicx}\n\\begin{document}\n"));
     }
 
     #[test]
@@ -533,6 +578,20 @@ pub(crate) mod tests {
         let t = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), "$f(x)=\\sin x$")).unwrap();
         assert!(t.bx.width > 20.0 && t.bx.height > 5.0 && t.bx.baseline > 0.0 && t.bx.baseline <= t.bx.height, "{:?}", t.bx);
         assert!(!t.path.elements().is_empty());
+        // A glyph is the same in every label: the a of (a+b)^2 and of a^2+2ab+b^2 have the same width.
+        let width_of_first = |latex: &str| {
+            let t = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), latex)).unwrap();
+            let mut first = BezPath::new();
+            for (i, el) in t.path.elements().iter().enumerate() {
+                if i > 0 && matches!(el, splinx_geom::PathEl::MoveTo(_)) && first.elements().len() > 4 {
+                    break;
+                }
+                first.push(*el);
+            }
+            splinx_geom::Shape::bounding_box(&first).width()
+        };
+        let (a1, a2) = (width_of_first("$a+b$"), width_of_first("$a^2+2ab+b^2$"));
+        assert!((a1 - a2).abs() < 0.02, "{a1} vs {a2}");
         let e = ts.typeset(&TexKey::new(splinx_doc::equation::default_head(), "$\\frac{1}{$")).unwrap_err();
         assert!(!e.is_empty() && e.len() < 400, "{e}");
     }
