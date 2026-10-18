@@ -42,6 +42,8 @@ pub mod session;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod shell;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod signin;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod transcript;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod view;
@@ -377,6 +379,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         }
         "agent.answer" => question::answer_command(app, p),
         "agent.ask" => question::ask_command(app, p),
+        "agent.signIn" => signin::sign_in_command(app),
+        "agent.retry" => signin::retry_command(app),
         "agent.askStatus" => question::ask_status_command(app, p),
         "agent.mode" => match p.get("mode").and_then(Value::as_str) {
             Some(mode) => {
@@ -490,6 +494,13 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     app.agent.history_pos = None;
     if let Some(command) = text.strip_prefix('!') {
         return shell::run(app, command);
+    }
+    let kind = app.ui.agent.agent;
+    if kind != AgentKind::Custom && signin::is_login_command(&text, app.agent.auth_needed) {
+        // `claude`, `/login`… belong in a terminal: the card opens one.
+        app.agent.push(Entry::User { text, chips: vec![] });
+        signin::show_card(&mut app.agent, kind);
+        return Ok(json!({"entries": app.agent.entries.len(), "signIn": true}));
     }
     let chips = canvas::chips_for(&text, &app.agent.chips);
     app.agent.chips.clear();
@@ -777,6 +788,40 @@ mod tests {
         app.run("agent.new", json!({})).unwrap();
         assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "cancelled");
         assert!(canvas::auto_allowed(Some("mcp__splinx__ask_user"), "Ask the user"), "asking needs no approval");
+    }
+
+    #[test]
+    fn a_missing_login_shows_the_sign_in_card() {
+        let mut app = app();
+        let signin = |a: &SplinxApp| a.agent.entries.iter().filter(|e| matches!(e, Entry::SignIn { .. })).count();
+        app.run("agent.send", json!({"text": "draw while signed-out"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert_eq!(signin(&app), 1, "{:#?}", app.agent.entries);
+        assert!(app.agent.auth_needed);
+        assert!(!app.agent.entries.iter().any(|e| matches!(e, Entry::Notice { error: true, .. })), "a card, not an error line");
+        let status = app.run("agent.status", json!({})).unwrap();
+        assert!(status["entries"].as_array().unwrap().iter().any(|e| e["kind"] == "signIn" && e["agent"] == "claude"));
+        // Typing the terminal's commands in the chat shows the card again instead of sending them.
+        app.run("agent.send", json!({"text": "claude"})).unwrap();
+        app.run("agent.send", json!({"text": "/login"})).unwrap();
+        assert!(app.agent.busy.is_none(), "nothing went to the agent");
+        assert_eq!(signin(&app), 3);
+        // Sign in… gives the agent's own login (tests don't open Terminal).
+        let v = app.run("agent.signIn", json!({})).unwrap();
+        assert!(v["script"].as_str().unwrap().contains("/login"));
+        // Retry starts again and resends the last real message.
+        app.run("agent.send", json!({"text": "hello again"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        let v = app.run("agent.retry", json!({})).unwrap();
+        assert_eq!(v["resent"], true);
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(!app.agent.auth_needed);
+        assert!(app.agent.entries.iter().all(|e| !matches!(e, Entry::SignIn { resolved: false, .. })), "retried cards lose their buttons");
+        assert_eq!(app.agent.entries.iter().filter(|e| matches!(e, Entry::Agent { text } if text == "You said: hello again")).count(), 2);
+        // Once signed in, `claude` is an ordinary message; /login never is.
+        assert!(!signin::is_login_command("claude", app.agent.auth_needed));
+        app.run("agent.use", json!({"agent": "custom", "command": "x"})).unwrap();
+        assert!(app.run("agent.signIn", json!({})).is_err());
     }
 
     #[test]

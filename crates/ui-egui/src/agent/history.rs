@@ -127,6 +127,7 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 },
             },
             Entry::Notice { text, error } => Saved::Notice { text: text.clone(), error: *error },
+            Entry::SignIn { agent, .. } => Saved::Notice { text: format!("{} wasn't signed in", agent.label()), error: true },
         })
         .collect()
 }

@@ -120,6 +120,12 @@ pub enum Entry {
     },
     /// The agent asks the user questions ([`super::question`]).
     Question(Box<super::question::Card>),
+    /// The agent needs a login: Sign in…, Use API key instead, Retry ([`super::signin`]).
+    SignIn {
+        agent: super::AgentKind,
+        /// Retried: the buttons are gone.
+        resolved: bool,
+    },
     /// A `!command` the user ran, with its output.
     Shell(Box<super::shell::ShellBlock>),
     /// A line from the panel itself (connection state, errors).
@@ -146,6 +152,12 @@ impl Entry {
                 "answer": answer,
             }),
             Entry::Question(c) => c.to_json(),
+            Entry::SignIn { agent, resolved } => json!({
+                "kind": "signIn",
+                "agent": agent.id(),
+                "resolved": resolved,
+                "keyInEnvironment": super::signin::key_present(*agent),
+            }),
             Entry::Shell(b) => json!({
                 "kind": "shell",
                 "id": b.id,
@@ -208,6 +220,8 @@ pub struct Runtime {
     pub next_card: u64,
     /// A question card arrived: the composer gives up the keyboard so the card's keys work.
     pub focus_card: bool,
+    /// The agent said it needs a login (until a turn goes through or Retry).
+    pub auth_needed: bool,
     /// Tool calls that asked questions: their card stands for them (no tool card).
     pub question_tools: std::collections::HashSet<String>,
     /// The running agent session ([`super::session`]).

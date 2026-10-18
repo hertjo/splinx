@@ -46,6 +46,8 @@ pub struct Env<'a> {
     pub typesetter: &'a Arc<Typesetter>,
     /// Tool calls waiting for the user's permission (their cards say so).
     pub waiting: &'a std::collections::HashSet<String>,
+    /// How the agent signs in (the sign-in card offers the other way).
+    pub account: super::Account,
 }
 
 /// Body text size.

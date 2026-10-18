@@ -57,6 +57,11 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
     let mut launch = Launch::from_command(&command, &cwd)?;
     // Signing in with the agent's account: no API key from Splinx's environment reaches it.
     launch.env_remove = app.ui.agent.removed_vars();
+    let kind = app.ui.agent.agent;
+    if app.ui.agent.account() == super::Account::ApiKey && !kind.key_vars().is_empty() && !super::signin::key_present(kind) {
+        let text = super::signin::detail(kind, super::Account::ApiKey, false);
+        app.agent.push(Entry::Notice { text, error: true });
+    }
     let mut canvas = false;
     if !app.ui.agent.canvas_off {
         match super::canvas::mcp_server(app) {
@@ -425,6 +430,9 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                     *answer = Some("Not needed any more".into());
                 }
             }
+            if reason == "end_turn" {
+                rt.auth_needed = false;
+            }
             match reason.as_str() {
                 "cancelled" => rt.push(Entry::Notice { text: "Stopped".into(), error: false }),
                 "max_tokens" => rt.push(Entry::Notice { text: "The answer hit the agent's length limit".into(), error: true }),
@@ -433,13 +441,16 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                 _ => {}
             }
         }
+        Event::Error(msg) if super::signin::is_auth_error(&msg) => super::signin::show_card(rt, app.ui.agent.agent),
         Event::Error(msg) => rt.push(Entry::Notice { text: friendly(&msg), error: true }),
         Event::Exited(err) => {
             rt.connection = None;
             rt.busy = None;
             super::question::close_open(&mut rt.entries, super::question::State::Cancelled);
-            if let Some(err) = err {
-                rt.push(Entry::Notice { text: format!("The agent stopped: {}", friendly(&err)), error: true });
+            match err {
+                Some(err) if super::signin::is_auth_error(&err) => super::signin::show_card(rt, app.ui.agent.agent),
+                Some(err) => rt.push(Entry::Notice { text: format!("The agent stopped: {}", friendly(&err)), error: true }),
+                None => {}
             }
         }
     }
@@ -451,7 +462,7 @@ fn friendly(msg: &str) -> String {
     let hint = if lower.contains("no such file") || lower.contains("not found") && lower.contains("npx") {
         " (is Node.js installed? The adapters run through npx)"
     } else if lower.contains("auth") || lower.contains("login") || lower.contains("api key") {
-        " (sign in with the agent's own command line first, e.g. `claude` then /login, or `codex login`; or switch the header's badge to API key. Splinx never handles credentials)"
+        " (sign in from a terminal, not this chat: run `claude` there and type /login, or run `codex login`; or switch the header's badge to API key. Splinx never handles credentials)"
     } else {
         ""
     };
