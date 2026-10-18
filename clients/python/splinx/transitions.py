@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "Wave", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -207,24 +207,44 @@ def _moved(items, dx, dy, k, center):
     return [it.transformed(M) for it in items]
 
 
+def _window(u: float, i: int, n: int, lag: float) -> float:
+    """Progress of the i-th of n staggered parts at overall progress u: each starts ``lag`` of its own length
+    after the previous, and all of them end at u = 1."""
+    span = 1.0 / (1.0 + lag * (n - 1)) if n > 1 else 1.0
+    return min(1.0, max(0.0, (u - i * lag * span) / span))
+
+
 class FadeIn(_Captured):
     """``obj`` appears: its opacity goes 0 → full while it moves in by ``shift`` (it starts ``shift`` away from
-    where it ends) and grows from ``scale`` × its size."""
+    where it ends) and grows from ``scale`` × its size. ``lag`` > 0: shape after shape (each glyph of a label in
+    turn), each moving and growing about its own centre."""
 
-    def __init__(self, obj, shift=(0.0, 0.0), scale: float = 1.0, ease=None):
+    def __init__(self, obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None):
         super().__init__(obj)
-        self.shift, self.scale, self.ease = shift, scale, ease
+        self.shift, self.scale, self.lag, self.ease = shift, scale, lag, ease
 
     def bind(self, screen):
         e = self._take(screen)
         return ([e], [e], [_Entry(self.obj, e.content)]) if e is not None else ([], [], [_Entry(self.obj)])
 
-    def draw(self, u):
-        from .morph import _faded, emit
+    def _pose(self, items, u, center, out: bool):
+        from .morph import _faded
+        v = u if out else 1 - u
+        sh = (self.shift[0] * v, self.shift[1] * v) if out else (-self.shift[0] * v, -self.shift[1] * v)
+        k = 1 + (self.scale - 1) * v
+        return [_faded(it, 1 - u if out else u) for it in _moved(items, sh[0], sh[1], k, center)]
+
+    def _draw(self, u, out):
+        from .morph import emit
         d = self.drawing()
-        v = 1 - u
-        items = _moved(d.items, -self.shift[0] * v, -self.shift[1] * v, self.scale + (1 - self.scale) * u, d.center())
-        emit([_faded(it, u) for it in items])
+        if not self.lag:
+            emit(self._pose(d.items, u, d.center(), out))
+            return
+        n = len(d.items)
+        emit([x for i, it in enumerate(d.items) for x in self._pose([it], _window(u, i, n, self.lag), it.center(), out)])
+
+    def draw(self, u):
+        self._draw(u, False)
 
 
 class FadeOut(FadeIn):
@@ -236,10 +256,7 @@ class FadeOut(FadeIn):
         return ([e], [e], []) if e is not None else ([], [], [])
 
     def draw(self, u):
-        from .morph import _faded, emit
-        d = self.drawing()
-        items = _moved(d.items, self.shift[0] * u, self.shift[1] * u, 1 + (self.scale - 1) * u, d.center())
-        emit([_faded(it, 1 - u) for it in items])
+        self._draw(u, True)
 
 
 class Write(FadeIn):
@@ -455,6 +472,136 @@ def camera_matrix(center, zoom, rotation, W, H):
     r = math.radians(rotation)
     co, si = math.cos(r) * zoom, math.sin(r) * zoom
     return [[co, -si, W / 2 - (co * cx - si * cy)], [si, co, H / 2 - (si * cx + co * cy)]]
+
+
+class Wave(_Captured):
+    """A ripple through ``obj``: a hump travels across it from left to right, lifting each shape by up to
+    ``amplitude`` pt as it passes (``amplitude`` < 0: down); ``width``: the hump's width as a fraction of the
+    drawing's. Nothing changes afterwards."""
+
+    def __init__(self, obj, amplitude: float = 6.0, width: float = 0.35, ease=None):
+        super().__init__(obj)
+        self.amplitude, self.width, self.ease = amplitude, width, ease
+
+    @property
+    def label(self) -> str:
+        return "Wave"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import emit
+        d = self.drawing()
+        x0, _, x1, _ = d.bbox()
+        span = max(x1 - x0, 1e-6)
+        w = max(self.width, 1e-3)
+        head = -w + u * (1 + 2 * w)  # the hump's centre, in drawing widths, from just before to just after
+        out = []
+        for it in d.items:
+            x = (it.center()[0] - x0) / span
+            z = (x - head) / w
+            lift = 0.5 * (1 + math.cos(math.pi * z)) if abs(z) < 1 else 0.0
+            out.append(it.transformed([[1, 0, 0], [0, 1, -self.amplitude * lift]]) if lift else it)
+        emit(out)
+
+
+class Together(Animation):
+    """Animations run side by side inside one play, each over the whole of it, or staggered: ``lag`` (0..1)
+    starts each that fraction of its own length after the previous (all end together). Nestable."""
+
+    def __init__(self, *anims, lag: float = 0.0, ease=None, label: str | None = None):
+        if not anims or not all(isinstance(a, Animation) for a in anims):
+            raise TypeError(f"{type(self).__name__} takes animations")
+        self.anims, self.lag, self.ease, self._label = list(anims), lag, ease, label
+
+    @property
+    def label(self) -> str:
+        return self._label or " + ".join(a.label for a in self.anims)
+
+    def bind(self, screen):
+        taken, removed, added = [], [], []
+        for a in self.anims:
+            t, r, ad = a.bind(screen)
+            taken += [e for e in t if e not in taken]
+            removed += [e for e in r if e not in removed]
+            added += ad
+        return taken, removed, added
+
+    def prepare(self, seq=None):
+        for a in self.anims:
+            prep = getattr(a, "prepare", None)
+            if prep is not None:
+                prep(seq)
+
+    def _local(self, a, v):
+        return ease(a.ease)(v) if a.ease is not None else v
+
+    def draw(self, u):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            a.draw(self._local(a, _window(u, i, n, self.lag)))
+
+
+class Lagged(Together):
+    """:class:`Together` with a stagger (``lag`` 0.25 by default): a wave of animations, one after another
+    overlapping."""
+
+    def __init__(self, *anims, lag: float = 0.25, ease=None, label: str | None = None):
+        super().__init__(*anims, lag=lag, ease=ease, label=label)
+
+
+class Chain(Together):
+    """Animations one after another inside one play (``weights``: their shares of its length, equal by
+    default); each starts from what the previous left. Nestable."""
+
+    def __init__(self, *anims, weights=None, ease=None, label: str | None = None):
+        super().__init__(*anims, ease=ease, label=label)
+        w = [float(x) for x in (weights or [1.0] * len(self.anims))]
+        if len(w) != len(self.anims) or any(x < 0 for x in w) or sum(w) <= 0:
+            raise ValueError("weights: one number ≥ 0 per animation, not all 0")
+        total = sum(w)
+        edges = np.cumsum([0.0] + w) / total
+        self._spans = list(zip(edges[:-1], edges[1:]))
+
+    @property
+    def label(self) -> str:
+        return self._label or " → ".join(a.label for a in self.anims)
+
+    def bind(self, screen):
+        scr = list(screen)
+        self._own, self._added, self._taken = [], [], []
+        claimed: list = []
+        for a in self.anims:
+            t, r, ad = a.bind(scr)
+            # what it takes off the original screen that no earlier one took: drawn as it is until it starts
+            self._own.append([e for e in t if e in screen and e not in claimed])
+            claimed += t
+            self._taken.append(t)
+            self._added.append(ad)
+            scr = [e for e in scr if e not in r] + list(ad)
+        taken = [e for e in screen if e in claimed]
+        removed = [e for e in screen if e not in scr]
+        added = [e for e in scr if e not in screen]
+        return taken, removed, added
+
+    def draw(self, u):
+        n = len(self.anims)
+        active = next((i for i, (a, b) in enumerate(self._spans) if u < b), n - 1)
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if i < active:
+                # finished: its result shows unless a later one that has started took it over
+                later = [e for j in range(i + 1, active + 1) for e in self._taken[j]]
+                if not any(e in later for e in self._added[i]):
+                    a.draw(self._local(a, 1.0))
+            elif i == active:
+                v = (u - lo) / (hi - lo) if hi > lo else 1.0
+                a.draw(self._local(a, min(1.0, max(0.0, v))))
+            else:
+                for e in self._own[i]:
+                    _draw_obj(e.shown)
 
 
 # ---------------------------------------------------------------- sequences

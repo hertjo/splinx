@@ -267,6 +267,21 @@ capture the drawing like a morph does, so they work on shapes and LaTeX but not 
 LaTeX label is one shape per glyph (and per rule, such as a fraction bar), so `sx.Write` writes it letter by
 letter.
 
+### Composing animations
+
+```python
+glyphs_in = sx.FadeIn(title, shift=(0, 10), lag=0.3)          # glyph after glyph, each rising into place
+sx.play(sx.Lagged(*[sx.FadeIn(d, scale=0.5) for d in dots]), duration=2)   # a wave of animations
+sx.play(sx.Chain(sx.Write(A), sx.Transform(A, B), sx.Indicate(B), weights=[2, 2, 1]), duration=4)
+sx.play(sx.Together(sx.Chain(sx.FadeIn(x), sx.FadeOut(x)), sx.Wave(title)), duration=2)
+```
+
+Inside one play, `sx.Together(*anims, lag=0)` runs animations side by side (`lag` staggers them: each starts that
+fraction of its own length after the previous, all ending together), `sx.Lagged` is the same with a stagger of a
+quarter by default, and `sx.Chain(*anims, weights=None)` runs them one after another, each starting from what the
+previous left (`weights`: their shares of the play). They nest. `sx.FadeIn` and `sx.FadeOut` take `lag=` to go
+shape by shape (a label glyph by glyph), and `sx.Wave(fn, amplitude=6)` sends a ripple across a drawing.
+
 ### Morphs
 
 ```python
