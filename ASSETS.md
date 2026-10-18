@@ -313,6 +313,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/fig-charts.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-surface.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-orbit.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` (encoded with img2webp) | MIT |  |
+| `docs/images/fig-transitions.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_transitions.py` (1440 px frames encoded with cwebp and webpmux) | MIT |  |
 | `docs/images/fig-vector.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-splats.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |

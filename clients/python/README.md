@@ -166,6 +166,9 @@ Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(comma
 
 ## Transitions
 
+(Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
+Euler's formula animation.)
+
 A sequence plays animations one after another on a timeline; `sx.Anim(name, W, H)` without a scene plays the
 default one, for as long as it lasts, without looping:
 
