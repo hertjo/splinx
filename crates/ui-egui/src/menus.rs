@@ -272,6 +272,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
     (
+        "agent.ask",
+        "Ask the User",
+        "",
+        "{questions: [{header?, question, options: [{label, description?}], multiSelect?}], timeout?: seconds} show 1–4 structured questions as a card in the Agent panel (the ask_user MCP tool) → {id}; agent.askStatus reads the answers",
+    ),
+    (
+        "agent.askStatus",
+        "Agent Question Status",
+        "",
+        "{id} an agent.ask card → {state: open|answered|skipped|cancelled|expired, answers?: [{header, question, answer, selected, other}], summary?}",
+    ),
+    (
         "agent.answer",
         "Answer Agent Question",
         "",

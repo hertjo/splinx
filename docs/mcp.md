@@ -176,6 +176,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `script_status` / `script_get` | `{}` | Desktop app: the Script panel's state (summarised `script.status`) / its current script (`script.text`). |
 | `timeline_control` | `{play?, loop?, speed?, seek_frame? \| seek_t? \| segment?}` | Desktop app: drives the Script panel's animation timeline (`script.timeline.*`) → its state. |
 | `python_help` | `{topic?}` | The `splinx` package's help, printed by the Python scripts run with (`script.python`; without the app, `python3`): `sx.help()`, a pack's sheet (`anim`, `plot`, …, `all`) or one name's signature and docstring. Cached per topic. |
+| `ask_user` | `{questions: [{header?, question, options: [{label, description?}], multiSelect?}], timeout?, wait_id?}` | Desktop app: shows 1–4 structured questions as a card in the Agent panel (`agent.ask`) and waits for the user → `{state: answered|skipped|cancelled|expired, answers, summary, note}`. Agents whose MCP client cancels slow tools (`SPLINX_AGENT` other than `claude`: Codex) get `state: "waiting"` with an `id` after 50 s and call again with `wait_id`. Read-only: the panel never asks permission for it. |
 
 Targeting a document: every tool that acts on a document (`run_command`, `invoke_menu`, `inspect_document`,
 `pointer_gesture`, `draw_path`, `draw_shape`, `set_paint`, `screenshot`, `save_file`, `export`, `add_text`,

@@ -376,6 +376,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
         }
         "agent.answer" => question::answer_command(app, p),
+        "agent.ask" => question::ask_command(app, p),
+        "agent.askStatus" => question::ask_status_command(app, p),
         "agent.mode" => match p.get("mode").and_then(Value::as_str) {
             Some(mode) => {
                 let known = app.agent.connection.as_ref().is_some_and(|c| c.modes.iter().any(|(id, _)| id == mode));
@@ -727,6 +729,54 @@ mod tests {
         let back = history::load_entries(history::save_entries(&app.agent.entries));
         assert!(back.iter().filter_map(|e| if let Entry::Question(c) = e { Some(c) } else { None }).all(|c| !c.is_open()));
         assert!(history::replay(&app.agent.entries).contains("(asked the user: Which style should the animation have?"));
+    }
+
+    #[test]
+    fn the_ask_user_tool_shows_a_card_and_reads_the_answers() {
+        let mut app = app();
+        assert!(app.run("agent.ask", json!({"questions": []})).is_err());
+        assert!(app.run("agent.ask", json!({"questions": [{"options": ["a"]}]})).is_err(), "no question text");
+        let five: Vec<_> = (0..5).map(|i| json!({"question": format!("Q{i}?"), "options": ["a", "b"]})).collect();
+        assert!(app.run("agent.ask", json!({"questions": five})).is_err(), "at most 4");
+        assert!(app.run("agent.ask", json!({"questions": [{"question": "Q?", "options": ["a", "a"]}]})).is_err(), "no repeats");
+        let id = app
+            .run(
+                "agent.ask",
+                json!({"questions": [
+                    {"header": "Style", "question": "Which style?", "options": [{"label": "Clean (Recommended)", "description": "Flat"}, {"label": "Chalk"}]},
+                    {"header": "Extras", "question": "Add what?", "options": ["Labels", "Proof"], "multiSelect": true},
+                ]}),
+            )
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        assert!(app.ui.agent.open, "the panel opens to show it");
+        assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap(), json!({"state": "open"}));
+        app.run("agent.answer", json!({"id": id, "answers": {"Style": "Clean", "Extras": ["Proof", "a grid"]}})).unwrap();
+        let st = app.run("agent.askStatus", json!({"id": id})).unwrap();
+        assert_eq!(st["state"], "answered");
+        assert_eq!(
+            st["answers"][0],
+            json!({"header": "Style", "question": "Which style?", "answer": "Clean (Recommended)", "selected": ["Clean (Recommended)"], "other": null})
+        );
+        assert_eq!(st["answers"][1]["answer"], "Proof, a grid");
+        assert_eq!(st["summary"], "Style: Clean (Recommended) · Extras: Proof, a grid");
+        // Skipped, stopped, gone and timed out.
+        let one = json!({"questions": [{"question": "Q?", "options": ["a", "b"]}]});
+        let id = app.run("agent.ask", one.clone()).unwrap()["id"].as_u64().unwrap();
+        app.run("agent.answer", json!({"id": id, "skip": true})).unwrap();
+        assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "skipped");
+        let id = app.run("agent.ask", one.clone()).unwrap()["id"].as_u64().unwrap();
+        app.run("agent.stop", json!({})).unwrap();
+        assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "cancelled");
+        let mut quick = one.clone();
+        quick["timeout"] = json!(0.001);
+        let id = app.run("agent.ask", quick).unwrap()["id"].as_u64().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "expired");
+        app.run("agent.new", json!({})).unwrap();
+        assert_eq!(app.run("agent.askStatus", json!({"id": id})).unwrap()["state"], "cancelled");
+        assert!(canvas::auto_allowed(Some("mcp__splinx__ask_user"), "Ask the user"), "asking needs no approval");
     }
 
     #[test]
