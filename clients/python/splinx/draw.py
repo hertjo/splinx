@@ -47,7 +47,7 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
-    "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold",
+    "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold", "reaction", "Reaction",
 ]
 
 OUT = "figs"
@@ -1031,6 +1031,7 @@ _PACK_NAMES = {
     ".physics.flows": ('Flow', 'vector_field',),
     ".chem.sources": ('molecule',),
     ".chem.unfold": ('Unfold',),
+    ".chem.reactions": ('Reaction', 'reaction',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),

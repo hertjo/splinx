@@ -33,7 +33,7 @@ def align2d(mol: Molecule) -> Molecule:
     if st is not None and flip < 0:  # the drawing mirrored: its wedges point the other way
         st = np.sign(st) * np.where(np.abs(st) == 1, 6, np.where(np.abs(st) == 6, 1, 0))
     out = Molecule(mol.elements, Xr, mol.bonds, mol.orders, name=mol.name, comment=mol.comment, coords2d=Y[:, :2],
-                   stereo=st if st is not None and st.any() else None)
+                   stereo=st if st is not None and st.any() else None, charges=mol.charges)
     out._final2d = True  # already the drawing: never redrawn
     out._redrawn = redrawn or mol._redrawn
     return out
