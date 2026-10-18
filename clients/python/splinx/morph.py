@@ -131,20 +131,29 @@ def parse_path(d: str) -> list:
     return subs
 
 
+_FORMATS: dict = {}
+
+
 def path_d(subs, digits: int = 2) -> str:
-    """``[(segments, closed)]`` → path data (absolute M / C / Z)."""
+    """``[(segments, closed)]`` → path data (absolute M / C / Z). One format string per segment count, so a
+    subpath is formatted in one step (this runs for every shape of every frame of a morph)."""
     out = []
-    f = f"{{:.{digits}f}}"
-    for segs, closed in subs:
-        if not len(segs):
-            continue
-        p = segs[0, 0]
-        parts = [f"M{f.format(p[0])},{f.format(p[1])}"]
-        for s in segs:
-            parts.append("C" + " ".join(f"{f.format(x)},{f.format(y)}" for x, y in s[1:]))
-        if closed:
-            parts.append("Z")
-        out.append(" ".join(parts))
+    i, subs = 0, [(sg, c) for sg, c in subs if len(sg)]
+    while i < len(subs):
+        # a run of subpaths with as many segments: one format string, one formatting step
+        m, closed = len(subs[i][0]), bool(subs[i][1])
+        j = i
+        while j < len(subs) and len(subs[j][0]) == m and bool(subs[j][1]) == closed:
+            j += 1
+        key = (m, closed, digits)
+        f = _FORMATS.get(key)
+        if f is None:
+            n = f"%.{digits}f,%.{digits}f"
+            f = _FORMATS[key] = "M" + n + " " + " ".join(["C" + " ".join([n] * 3)] * m) + (" Z" if closed else "")
+        run = np.stack([sg for sg, _ in subs[i:j]])                     # (k, m, 4, 2)
+        vals = np.concatenate([run[:, 0, 0], run[:, :, 1:].reshape(j - i, -1)], 1)
+        out.append(" ".join([f] * (j - i)) % tuple(vals.ravel().tolist()))
+        i = j
     return " ".join(out)
 
 
@@ -425,7 +434,7 @@ def emit(items):
         if run:
             ap = _appearance(run_look)
             closed = all(c for it in run for _, c in it.subs)
-            s.queue("path.create", d=" ".join(it.d() for it in run), closed=closed, appearance=ap)
+            s.queue("path.create", d=path_d([sc for it in run for sc in it.subs]), closed=closed, appearance=ap)
 
     for it in items:
         if not it.subs or (it.look.get("opacity", 100) or 0) <= 0:
@@ -477,10 +486,23 @@ def _from_oklab(lab):
     return np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
+_MIXES: dict = {}
+
+
 def lerp_color(a: str, b: str, t: float) -> str:
     """The colour a fraction t from a to b, mixed in OKLab (perceptually even: no muddy middle, steady
     lightness). Hex colours; anything else switches half way."""
     t = min(1.0, max(0.0, float(t)))
+    key = (a, b, round(t, 5))
+    c = _MIXES.get(key)
+    if c is None:
+        if len(_MIXES) > 65536:
+            _MIXES.clear()
+        c = _MIXES[key] = _lerp_color(a, b, t)
+    return c
+
+
+def _lerp_color(a, b, t):
     ra, rb = _rgb(a), _rgb(b)
     if ra is None or rb is None:
         return a if t < 0.5 else b
@@ -540,6 +562,15 @@ def _sub_cost(a, b, ca, cb, sa, sb):
     return float(np.hypot(*(pa - pb)) + 0.5 * abs(math.log(la / lb)))
 
 
+def _same_outline(a, b, tol: float = 0.02) -> bool:
+    """Do two subpaths with as many segments have the same control points, up to position and size?"""
+    def norm(x):
+        p = x.reshape(-1, 2)
+        p = p - p.mean(0)
+        return p / max(float(np.abs(p).max()), 1e-9)
+    return float(np.abs(norm(a) - norm(b)).max()) < tol
+
+
 class _Pair:
     """Two items put in correspondence: per subpath pair, both outlines about their item's centre with equal
     segment counts; the look of each end."""
@@ -592,7 +623,9 @@ class _Pair:
     @staticmethod
     def _match(sa, sb):
         (a, ca), (b, cb) = sa, sb
-        m = max(len(a), len(b), 16)
+        # The same outline (moved, scaled): its own segments line up already. Otherwise enough segments to
+        # spread by arc length for a good correspondence.
+        m = len(a) if len(a) == len(b) and _same_outline(a, b) else max(len(a), len(b), 16)
         a, b = resample(a, m), resample(b, m)
         if ca and cb:
             # line up the starting points; for an outline drawn the other way round, also try it reversed
