@@ -22,9 +22,12 @@ from contextlib import contextmanager
 
 import numpy as np
 
-__all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp", "ApplyMatrix", "ApplyComplex", "Homotopy", "Together", "Lagged", "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
-           "remove"]
+__all__ = [
+    "EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
+    "Indicate", "MoveTo", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Together", "Lagged", "Chain", "Camera3D", "CameraMove",
+    "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add", "remove",
+]
 
 
 # ---------------------------------------------------------------- easing
@@ -156,6 +159,15 @@ class ValueTo(Animation):
 
     def draw(self, u):
         pass
+
+
+def _all_anims(anims) -> list:
+    """Animations with those inside composites."""
+    out = []
+    for a in anims:
+        out.append(a)
+        out += _all_anims(getattr(a, "anims", []))
+    return out
 
 
 def _values(anims) -> list:
@@ -892,6 +904,48 @@ class Homotopy(Warp):
         return np.asarray(X, float) * np.ones_like(x), np.asarray(Y, float) * np.ones_like(y)
 
 
+class TracedPath(Animation):
+    """A trail behind a moving point: ``point()`` (reading :class:`Value` s, say) is followed from the start of the
+    play to the moment shown, as a line in ``color``; ``fade``: how many seconds of trail stay (None: all). It
+    stays drawn after the play (``persist=False``: it goes)."""
+
+    def __init__(self, point, color: str = "#0500b5", width: float = 1.2, fade: float | None = None,
+                 persist: bool = True, dt: float = 1 / 60, ease=None):
+        self.point, self.color, self.width, self.fade = point, color, width, fade
+        self.persist, self.dt, self.ease = persist, dt, ease
+        self._seq = self._span = None
+
+    @property
+    def label(self) -> str:
+        return "Trace"
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, lambda: self._trail(self._span[1]))] if self.persist else []
+
+    def _trail(self, until):
+        from . import draw as _draw
+        seq, (a, b) = self._seq, self._span
+        if seq is None:
+            return
+        now = seq._now
+        until = min(until, b)
+        start = a if self.fade is None else max(a, until - self.fade)
+        ts = np.r_[np.arange(start, until, self.dt), until]
+        pts = []
+        try:
+            for t in ts:
+                seq._update_values(float(t))
+                pts.append(np.asarray(self.point(), float))
+        finally:
+            seq._update_values(now)
+        if len(pts) > 1:
+            _draw.poly(np.array(pts), stroke=self.color, width=self.width, fill=None)
+
+    def draw(self, u):
+        if self._seq is not None:
+            self._trail(self._seq._now)
+
+
 class Together(Animation):
     """Animations run side by side inside one play, each over the whole of it, or staggered: ``lag`` (0..1)
     starts each that fraction of its own length after the previous (all end together). Nestable."""
@@ -1023,6 +1077,7 @@ class Sequence:
         self._ops: list = []
         self._steps: list | None = None
         self._vals: list | None = None
+        self._now = 0.0
         self.size = None  # (W, H) of the frames, set by Anim before drawing
 
     # ------------------------------------------------------------ building
@@ -1095,6 +1150,8 @@ class Sequence:
             else:
                 _, anims, dur, ease_name, lag, label = op
                 st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
+                for a in _all_anims(anims):
+                    a._seq, a._span = self, (t, t + dur)
                 st.before = list(screen)
                 after = list(screen)
                 for i, a in enumerate(anims):
@@ -1192,6 +1249,7 @@ class Sequence:
 
     def at(self, seconds: float):
         """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved)."""
+        self._now = seconds
         self._update_values(seconds)
         center, zoom, rotation = self.camera_at(seconds)
         if center is None and zoom == 1 and rotation == 0:

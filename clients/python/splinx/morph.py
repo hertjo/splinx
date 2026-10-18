@@ -340,12 +340,11 @@ class _Capture:
 
     hints: list = []
 
-    def hinted(self, latex: str) -> str:
-        """The label with every occurrence of each hinted part wrapped in ``\\morphid`` (longest parts first)."""
-        for part, tag in sorted(self.hints, key=lambda h: -len(h[0])):
-            if part and part in latex and "\\morphid{" + tag not in latex:
-                latex = latex.replace(part, "\\morphid{%s}{%s}" % (tag, part))
-        return latex
+    def hinted(self, latex: str, extra=()) -> str:
+        """The label with every occurrence of each hinted part (and ``extra`` ``(part, tag)``) wrapped in
+        ``\\morphid`` (longest parts first)."""
+        from .tex import tag_parts
+        return tag_parts(latex, list(self.hints) + list(extra))
 
     def next_group(self) -> int:
         """A new number for the glyphs of one label."""

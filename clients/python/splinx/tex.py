@@ -15,7 +15,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-__all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM", "strip_morphid"]
+__all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM", "strip_morphid", "tag_parts"]
 
 CACHE = Path(os.environ.get("SPLINX_TEX_CACHE", Path.home() / ".cache" / "splinx" / "tex"))
 PREAMBLE = r"""\documentclass[border=0pt]{standalone}
@@ -96,6 +96,20 @@ def _morphids(tex: str, wrap) -> str:
         out.append(tex[i:k])
         out.append(wrap(name[0].strip(), _morphids(body[0], wrap)))
         i = body[1]
+
+
+def tag_parts(tex: str, parts) -> str:
+    """Every occurrence of each LaTeX part wrapped in ``\\morphid{tag}{part}``; ``parts``: ``[(part, tag)]``.
+    Longer parts first, and a part inside one already wrapped is left alone."""
+    held: list[str] = []
+    for part, tag in sorted(parts, key=lambda pt: -len(pt[0])):
+        if not part or part not in tex:
+            continue
+        held.append("\\morphid{%s}{%s}" % (tag, part))
+        tex = tex.replace(part, f"\x00{len(held) - 1}\x00")
+    for k in range(len(held) - 1, -1, -1):
+        tex = tex.replace(f"\x00{k}\x00", held[k])
+    return tex
 
 
 def strip_morphid(tex: str) -> str:

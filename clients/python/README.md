@@ -358,6 +358,25 @@ or 2×3 with a shift, about the data origin), `sx.ApplyComplex(fn, f, P)` (`x + 
 h, P)` (`h(x, y, t)`, t eased from 0 to 1) are the usual cases. The warped drawing stays. `P.plane(dx, dy)` draws a
 coordinate grid whose lines can bend.
 
+### Annotations
+
+```python
+eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 70, 28, anchor="center", colors={"c": "#0500b5"})
+sx.add(eq)
+sx.play(sx.Write(lambda: sx.brace(sx.part(eq, "c"), "bottom", r"hypotenuse")))
+sx.play(sx.FadeIn(lambda: sx.surround(eq, pad=5)))
+sx.play(x.to(1), sx.TracedPath(lambda: P.P([x()], [f(x())])[0], "#F2A03D"), duration=3)   # a trail
+```
+
+- `sx.tex(..., colors={"x": "#0500b5"})` colours every occurrence of those LaTeX parts (a part is wrapped in
+  braces, so give whole terms); they are also tags, so morphs pair them and `sx.part(fn, "x")` gives their glyphs
+  (as does a `\morphid` tag). In the app such a label is drawn as outlines rather than a live equation.
+- `sx.brace(target, side, label)` draws a curly brace along a side of a target with a LaTeX label beyond its tip;
+  `sx.surround(target, pad)` a rounded box around it. A target is a box `(x0, y0, x1, y1)`, a `Drawing` or a drawing
+  function (measured without drawing). Animate them like any drawing (`sx.Write`, `sx.FadeIn`).
+- `sx.TracedPath(point, color, fade=None)` leaves a trail behind a moving point (`point()` reads values), from the
+  start of its play to the moment shown, or only the last `fade` seconds of it.
+
 ### Morphs
 
 ```python
