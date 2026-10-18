@@ -203,6 +203,9 @@ runtime is compiled out of the web build, where the commands say so.
   localhost only; `agent.canvas {on?}` turns it off). Splinx's read-only tools run without asking; the
   others ask. Context chips (the composer's @ menu, `@document`, `@selection`, `@script` in a message,
   `agent.attach`) attach `document.inspect`, the selected objects or the Script panel's script.
+  What the agent's tools change shows at once: after handling control requests the app asks for
+  another pass (it never waits for the next input event), and a document they make, make active or
+  change comes out from under the Home screen (a new one is the active tab, fitted to the window).
 - **`!command`** (`agent/shell.rs`, `ansi.rs`, `splinx_agent::shell`): input starting with `!` runs `$SHELL -c`
   in a pseudo-terminal (portable-pty; `TERM=xterm-256color`, pagers off) in the working folder. Its output
   streams into a terminal block (16/256/24-bit colours, `\r` redraws, erase-line, cursor moves; capped),
