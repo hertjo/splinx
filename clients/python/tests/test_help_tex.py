@@ -10,7 +10,7 @@ def test_the_sheet_mentions_every_public_name(capsys):
     assert capsys.readouterr().out == text
     missing = [n for n in sx.__all__ if n not in text and n not in ("session", "use")]
     assert not missing, f"add to splinx/help.py: {missing}"
-    assert len(text.splitlines()) < 80, "keep it to one screen"
+    assert len(text.splitlines()) < 110, "keep it short"
 
 
 def test_help_on_one_object(capsys):

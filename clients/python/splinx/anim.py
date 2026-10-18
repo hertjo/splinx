@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 
-from . import draw
+from . import draw, transitions
 from .client import Pending
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
@@ -108,11 +108,34 @@ def _split(d: str):
 
 
 class Anim:
-    def __init__(self, name: str, W: float, H: float, scene, duration: float = 4.0, fps: int = 30,
-                 out: str | None = None, loop: bool = True):
+    """An animation of ``scene(t)``. ``scene`` may be a :class:`~splinx.transitions.Sequence` (default: the
+    sequence ``sx.play`` / ``sx.wait`` build); then ``duration`` defaults to the sequence's and ``loop`` to False.
+    Otherwise ``duration`` defaults to 4 s and ``loop`` to True."""
+
+    def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
+                 out: str | None = None, loop: bool | None = None):
+        if scene is None:
+            scene = transitions.sequence()
+        seq = isinstance(scene, transitions.Sequence)
         self.name, self.W, self.H, self.scene = name, W, H, scene
-        self.duration, self.fps, self.out, self.loop = duration, fps, out, loop
+        self._duration, self.fps, self.out = duration, fps, out
+        self.loop = (not seq) if loop is None else loop
         self._previewed = False
+
+    @property
+    def duration(self) -> float:
+        if self._duration is not None:
+            return self._duration
+        return self.scene.duration if isinstance(self.scene, transitions.Sequence) else 4.0
+
+    @duration.setter
+    def duration(self, value):
+        self._duration = value
+
+    def _prepare(self):
+        prep = getattr(self.scene, "prepare", None)
+        if prep is not None:
+            prep(self.W, self.H)
 
     def n_frames(self, fps=None) -> int:
         return max(2, int(round(self.duration * (fps or self.fps))))
@@ -139,6 +162,7 @@ class Anim:
         n = int(n or min(self.n_frames(), MAX_PREVIEW_FRAMES))
         if not 1 <= n <= MAX_PREVIEW_FRAMES:
             raise ValueError(f"preview: 1 to {MAX_PREVIEW_FRAMES} frames, not {n}")
+        self._prepare()
         s = draw.session()
         s.flush()
         draw._live_document(s, self.name, self.W, self.H)
@@ -170,6 +194,7 @@ class Anim:
     def frames(self, n: int | None = None, workers: int = 1, check=False):
         """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
         self._auto_preview()
+        self._prepare()
         n = n or self.n_frames()
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 
@@ -180,6 +205,7 @@ class Anim:
         if not shutil.which("ffmpeg"):
             raise RuntimeError("mp4() needs ffmpeg")
         self._auto_preview()
+        self._prepare()
         fps = fps or self.fps
         n = self.n_frames(fps)
         path = path or os.path.join(self._folder(), f"{self.name}.mp4")
@@ -210,6 +236,7 @@ class Anim:
     # ---------------------------------------------------------------- web
     def record(self, n: int) -> list[list[dict]]:
         """The drawing calls of n key frames, as path ops."""
+        self._prepare()
         rec = _Recorder()
         saved = draw._S
         draw._S = rec
