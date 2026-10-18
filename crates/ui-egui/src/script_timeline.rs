@@ -15,6 +15,11 @@
 //! clean run that records no animation removes the strip. `script.timeline.seek {frame? | t?}`,
 //! `script.timeline.play {on?}` and `script.timeline.loop {on?}` drive it from the control
 //! channel; `script.status` has `timeline`.
+//!
+//! A sequence (`sx.Sequence`, `clients/python/splinx/transitions.py`) also sends its segments
+//! with `script.timeline.begin {segments: [{label, start, end}]}` (seconds): its plays and waits.
+//! The strip then shows them as labelled spans under the scrubber; clicking one shows the frame
+//! where it starts (`script.timeline.seek {segment}`, 1-based).
 
 use std::sync::Arc;
 
@@ -31,6 +36,19 @@ pub const MAX_FRAMES: usize = 1000;
 pub const HEIGHT: f32 = 58.0;
 /// The longest name kept.
 const MAX_NAME: usize = 200;
+/// Segments kept at most, and the longest label.
+pub const MAX_SEGMENTS: usize = 500;
+const MAX_LABEL: usize = 80;
+/// The band of segment spans under the scrubber.
+const SEGMENTS_H: f32 = 18.0;
+
+/// A labelled span of an animation (a play or a wait of a sequence), in seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Segment {
+    pub label: String,
+    pub start: f64,
+    pub end: f64,
+}
 
 /// The animation the last run recorded.
 #[derive(Clone, Debug, Default)]
@@ -54,6 +72,8 @@ pub struct Timeline {
     pub recording: bool,
     /// The run under way recorded an animation.
     reported: bool,
+    /// The animation's segments, in time order (none: a plain animation).
+    pub segments: Vec<Segment>,
 }
 
 impl Timeline {
@@ -85,6 +105,28 @@ impl Timeline {
         }
         let k = if self.cyclic { t * n as f64 } else { t * (n.saturating_sub(1)) as f64 };
         (k.round().max(0.0) as usize).min(n - 1)
+    }
+
+    /// The frame where segment `i` (0-based) starts.
+    pub fn segment_frame(&self, i: usize) -> Option<usize> {
+        let s = self.segments.get(i)?;
+        if self.duration.is_nan() || self.duration <= 0.0 {
+            return Some(0);
+        }
+        // The first frame at or after the segment's start.
+        let n = self.len();
+        let k = (0..n).find(|&k| self.t(k) * self.duration >= s.start - 1e-9).unwrap_or(n.saturating_sub(1));
+        Some(k)
+    }
+
+    /// The segment frame `k` (0-based) lies in.
+    pub fn segment_at(&self, k: usize) -> Option<usize> {
+        let sec = self.t(k) * self.duration;
+        let last = self.segments.len().checked_sub(1)?;
+        self.segments.iter().position(|s| s.start - 1e-9 <= sec && sec < s.end - 1e-9).or_else(|| {
+            // The very end belongs to the last segment.
+            self.segments.get(last).filter(|s| sec >= s.end - 1e-9 && sec <= s.end + 1e-9).map(|_| last)
+        })
     }
 
     /// Show the timeline (frames recorded, not recording).
@@ -240,6 +282,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let uid = app.session.active().map(|s| s.uid).ok_or("no document to record the frames of")?;
     let name: String = p.get("name").and_then(Value::as_str).unwrap_or("").chars().take(MAX_NAME).collect();
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
+    let segments = parse_segments(p.get("segments"), duration)?;
     let old = std::mem::take(&mut app.script.timeline);
     // The same animation again: the frame shown (at the same moment), and playing on.
     let again = old.doc == Some(uid) && old.name == name && !old.is_empty();
@@ -253,6 +296,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         frames: vec![None; n],
         recording: true,
         reported: true,
+        segments,
         ..Default::default()
     };
     if again {
@@ -264,6 +308,29 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     app.script.timeline = tl;
     Ok(json!({"frames": n}))
+}
+
+/// `segments: [{label, start, end}]` (seconds): kept in time order, clamped to the animation;
+/// empty or reversed spans are left out.
+fn parse_segments(v: Option<&Value>, duration: f64) -> Result<Vec<Segment>, String> {
+    let Some(v) = v.filter(|v| !v.is_null()) else { return Ok(Vec::new()) };
+    let list = v.as_array().ok_or("segments must be a list of {label, start, end}")?;
+    if list.len() > MAX_SEGMENTS {
+        return Err(format!("at most {MAX_SEGMENTS} segments"));
+    }
+    let mut out = Vec::new();
+    for s in list {
+        let start = num(s, "start").ok_or("each segment needs start and end in seconds")?;
+        let end = num(s, "end").ok_or("each segment needs start and end in seconds")?;
+        let (start, end) = (start.clamp(0.0, duration), end.clamp(0.0, duration));
+        if end <= start {
+            continue;
+        }
+        let label: String = s.get("label").and_then(Value::as_str).unwrap_or("").chars().take(MAX_LABEL).collect();
+        out.push(Segment { label, start, end });
+    }
+    out.sort_by(|a, b| a.start.total_cmp(&b.start));
+    Ok(out)
 }
 
 fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
@@ -299,8 +366,15 @@ fn seek(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         usize::try_from(f).ok().filter(|f| (1..=tl.len()).contains(f)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))? - 1
     } else if let Some(t) = num(p, "t") {
         tl.frame_at(t.clamp(0.0, 1.0))
+    } else if let Some(i) = p.get("segment").and_then(Value::as_u64) {
+        let n = tl.segments.len();
+        let i = usize::try_from(i)
+            .ok()
+            .filter(|i| (1..=n).contains(i))
+            .ok_or_else(|| if n == 0 { "this animation has no segments".to_string() } else { format!("segment must be 1 to {n}") })?;
+        tl.segment_frame(i - 1).unwrap_or(0)
     } else {
-        return Err("give frame (1-based) or t (0..1)".into());
+        return Err("give frame (1-based), t (0..1) or segment (1-based)".into());
     };
     app.script.timeline.playing = None;
     let k = show_frame(app, k)?;
@@ -326,6 +400,8 @@ pub fn status(app: &SplinxApp) -> Value {
         "loop": tl.looping,
         "cyclic": tl.cyclic,
         "playing": tl.playing.is_some(),
+        "segments": tl.segments.iter().map(|s| json!({"label": s.label, "start": s.start, "end": s.end})).collect::<Vec<_>>(),
+        "segment": tl.segment_at(tl.current).map(|i| i + 1),
     })
 }
 
@@ -351,7 +427,11 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
 
 /// The strip's height (none: no animation).
 pub fn height(app: &SplinxApp) -> f32 {
-    if app.script.timeline.doc.is_some() && !app.script.timeline.is_empty() { HEIGHT } else { 0.0 }
+    let tl = &app.script.timeline;
+    if tl.doc.is_none() || tl.is_empty() {
+        return 0.0;
+    }
+    if tl.segments.is_empty() { HEIGHT } else { HEIGHT + SEGMENTS_H }
 }
 
 /// The Timeline strip in `rect`.
@@ -386,7 +466,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let tg = ui.painter().text(egui::pos2(top.right() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, time, theme::mono(11.5), t.text_dim);
     ui.painter().text(egui::pos2(tg.left() - 12.0, top.center().y), egui::Align2::RIGHT_CENTER, counter, theme::mono(11.5), t.text_strong);
     // Bottom row: play / pause, loop, the scrubber.
-    let row = Rect::from_min_max(egui::pos2(rect.left(), top.bottom()), egui::pos2(rect.right(), rect.bottom() - 4.0));
+    let band = if tl.segments.is_empty() { 0.0 } else { SEGMENTS_H };
+    let row = Rect::from_min_max(egui::pos2(rect.left(), top.bottom()), egui::pos2(rect.right(), rect.bottom() - 4.0 - band));
     let play = Rect::from_center_size(egui::pos2(row.left() + 22.0, row.center().y), vec2(24.0, 22.0));
     let pr = ui.interact(play, ui.id().with("script-timeline-play"), if ready { Sense::click() } else { Sense::hover() });
     button_bg(ui, play, pr.hovered() && ready, &t);
@@ -433,6 +514,59 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     if changed && let Err(e) = app.run("script.timeline.seek", json!({"frame": k + 1})) {
         app.status(e);
     }
+    if band > 0.0 {
+        let spans = Rect::from_min_max(egui::pos2(area.left(), row.bottom()), egui::pos2(area.right(), rect.bottom() - 4.0));
+        segments(app, ui, spans, &tl, ready, &t);
+    }
+}
+
+/// The segment spans under the scrubber, lined up with it; clicking one shows where it starts.
+fn segments(app: &mut SplinxApp, ui: &mut Ui, band: Rect, tl: &Timeline, ready: bool, t: &Tokens) {
+    let n = tl.len();
+    if n == 0 || band.height() < 6.0 || tl.duration.is_nan() || tl.duration <= 0.0 {
+        return;
+    }
+    // The slider's handle travels between its ends inset by the handle's radius.
+    let inset = ui.spacing().interact_size.y / 2.5;
+    let (x0, x1) = (band.left() + inset, band.right() - inset);
+    let span_x = |sec: f64| {
+        let k = tl.frame_at((sec / tl.duration).clamp(0.0, 1.0));
+        let f = if n > 1 { k as f32 / (n - 1) as f32 } else { 0.0 };
+        x0 + (x1 - x0) * f
+    };
+    let current = tl.segment_at(tl.current);
+    let mut jump = None;
+    for (i, s) in tl.segments.iter().enumerate() {
+        let (a, b) = (span_x(s.start), span_x(s.end));
+        let r = Rect::from_min_max(egui::pos2(a, band.top() + 2.0), egui::pos2(b.max(a + 2.0), band.bottom()));
+        let resp = ui.interact(r, ui.id().with(("script-timeline-segment", i)), if ready { Sense::click() } else { Sense::hover() });
+        let fill = if resp.hovered() && ready {
+            t.hover
+        } else if i % 2 == 0 {
+            t.button
+        } else {
+            t.panel
+        };
+        ui.painter().rect_filled(r.shrink2(vec2(0.5, 0.0)), CornerRadius::same(3), fill);
+        let stroke = if current == Some(i) { Stroke::new(1.0, t.accent) } else { Stroke::new(1.0, t.button_border) };
+        ui.painter().rect_stroke(r.shrink2(vec2(0.5, 0.0)), CornerRadius::same(3), stroke, egui::StrokeKind::Inside);
+        if r.width() > 14.0 {
+            let font = egui::FontId::proportional(10.5);
+            let color = if current == Some(i) { t.text_strong } else { t.text_dim };
+            let galley = ui.painter().layout(s.label.clone(), font, color, f32::INFINITY);
+            let pos = egui::pos2(r.left() + 4.0, r.center().y - galley.size().y / 2.0);
+            ui.painter().with_clip_rect(r.shrink2(vec2(3.0, 0.0))).galley(pos, galley, color);
+        }
+        let tip = format!("{} · {:.2}–{:.2} s", s.label, s.start, s.end);
+        if resp.on_hover_text(tip).clicked() {
+            jump = Some(i);
+        }
+    }
+    if let Some(i) = jump
+        && let Err(e) = app.run("script.timeline.seek", json!({"segment": i + 1}))
+    {
+        app.status(e);
+    }
 }
 
 fn button_bg(ui: &Ui, rect: Rect, hovered: bool, t: &Tokens) {
@@ -459,6 +593,33 @@ mod tests {
         }
         assert_eq!(b.frame_at(2.0), 4, "clamped");
         assert_eq!(b.frame_at(f64::NAN), 0);
+    }
+
+    #[test]
+    fn segments_are_parsed_clamped_and_found() {
+        let v = json!([
+            {"label": "wait", "start": 1.0, "end": 1.5},
+            {"label": "morph", "start": 0.0, "end": 1.0},
+            {"label": "empty", "start": 1.2, "end": 1.2},
+            {"label": "past the end", "start": 1.5, "end": 9.0},
+        ]);
+        let segs = parse_segments(Some(&v), 2.0).unwrap();
+        assert_eq!(segs.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["morph", "wait", "past the end"]);
+        assert_eq!(segs[2].end, 2.0, "clamped to the animation");
+        assert!(parse_segments(Some(&json!("no")), 2.0).is_err());
+        assert!(parse_segments(Some(&json!([{"label": "x"}])), 2.0).is_err());
+        assert!(parse_segments(None, 2.0).unwrap().is_empty());
+        let mut a = tl(21, false); // t = k / 20
+        a.duration = 2.0;
+        a.segments = segs;
+        assert_eq!(a.segment_frame(0), Some(0));
+        assert_eq!(a.segment_frame(1), Some(10));
+        assert_eq!(a.segment_frame(2), Some(15));
+        assert_eq!(a.segment_frame(3), None);
+        assert_eq!(a.segment_at(0), Some(0));
+        assert_eq!(a.segment_at(9), Some(0));
+        assert_eq!(a.segment_at(10), Some(1));
+        assert_eq!(a.segment_at(20), Some(2), "the last frame belongs to the last segment");
     }
 
     #[test]
