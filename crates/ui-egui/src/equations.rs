@@ -143,6 +143,15 @@ pub struct Editor {
     /// The field's screen rect last frame (a press outside it commits).
     #[serde(skip)]
     pub rect: Option<egui::Rect>,
+    /// The Edit Equation window is open on this editor ([`show_window`]).
+    pub window: bool,
+    /// Typeset the text now, live preview or not (Render, ⌘↩).
+    pub render: bool,
+    /// The window's screen rect last frame, and whether its source takes the focus next frame.
+    #[serde(skip)]
+    pub window_rect: Option<egui::Rect>,
+    #[serde(skip)]
+    pub window_focus: bool,
 }
 
 /// A change of Equation Settings waiting for its typesetting.
@@ -167,6 +176,9 @@ pub struct Equations {
     pub pending_editor: Option<u64>,
     /// The UI's context, for code reached without one (tool requests).
     pub ctx: Option<egui::Context>,
+    /// The Edit Equation window's preview: (what it shows, its texture), and its zoom (1 = fit).
+    pub preview: Option<(u64, egui::TextureHandle)>,
+    pub preview_zoom: f32,
 }
 
 fn now(ctx: &egui::Context) -> f64 {
@@ -299,7 +311,8 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     editor_frame(app, ctx);
     settings_frame(app);
     insert_frame(app);
-    if !app.equations.jobs.inflight.is_empty() || app.equations.editor.as_ref().is_some_and(|e| e.text != e.shown || e.requested.is_some()) {
+    let live = app.ui.equation_live;
+    if !app.equations.jobs.inflight.is_empty() || app.equations.editor.as_ref().is_some_and(|e| live && e.text != e.shown || e.requested.is_some()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
 }
@@ -353,6 +366,10 @@ pub fn open_editor(app: &mut SplinxApp, ctx: &egui::Context, id: Option<u64>, pl
         closing: false,
         focus: true,
         rect: None,
+        window: false,
+        render: false,
+        window_rect: None,
+        window_focus: false,
     });
     Ok(json!({ "id": id }))
 }
@@ -386,8 +403,11 @@ fn editor_frame(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     // A press outside the field keeps what the canvas shows (before the canvas sees the press).
     let pressed = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten());
-    if let (Some(p), Some(r)) = (pressed, ed.rect)
-        && !r.contains(p)
+    let inside = |p: egui::Pos2, r: Option<egui::Rect>| r.is_some_and(|r| r.contains(p));
+    if let Some(p) = pressed
+        && (ed.rect.is_some() || ed.window_rect.is_some())
+        && !inside(p, ed.rect)
+        && !inside(p, ed.window_rect)
         && !ed.closing
     {
         commit(app, ctx);
@@ -404,12 +424,17 @@ fn editor_frame(app: &mut SplinxApp, ctx: &egui::Context) {
     if ed.text != ed.shown
         && !ed.text.trim().is_empty()
         && ed.requested.as_deref() != Some(ed.text.as_str())
-        && (t - ed.edited_at >= DEBOUNCE || ed.closing)
+        && (ed.closing || ed.render || app.ui.equation_live && t - ed.edited_at >= DEBOUNCE)
     {
         app.equations.jobs.submit(&ts, ctx, [TexKey::new(head.clone(), ed.text.clone())]);
         if let Some(e) = app.equations.editor.as_mut() {
             e.requested = Some(e.text.clone());
+            e.render = false;
         }
+    } else if ed.render
+        && let Some(e) = app.equations.editor.as_mut()
+    {
+        e.render = false;
     }
     // A result arrived: show it, or say what LaTeX didn't like.
     let Some(req) = app.equations.editor.as_ref().and_then(|e| e.requested.clone()) else {
@@ -510,13 +535,27 @@ fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
     let Some(ed) = app.equations.editor.clone() else { return };
     let t = Tokens::get(ui.ctx());
     let mut text = ed.text.clone();
-    let resp = ui.add(
-        egui::TextEdit::singleline(&mut text)
-            .id(egui::Id::new(("equation-source", ed.place)))
-            .font(egui::TextStyle::Monospace)
-            .desired_width(width)
-            .hint_text(tl!("LaTeX, e.g. $f(x)=\\sin x$")),
-    );
+    // ⌘⇧↩ opens the Edit Equation window (taken before the field sees the Enter).
+    let expand_key = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Enter));
+    let mut expand = false;
+    let resp = ui
+        .horizontal(|ui| {
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut text)
+                    .id(egui::Id::new(("equation-source", ed.place)))
+                    .font(egui::TextStyle::Monospace)
+                    .desired_width((width - 30.0).max(60.0))
+                    .hint_text(tl!("LaTeX, e.g. $f(x)=\\sin x$")),
+            );
+            if widgets::icon_button(ui, "maximize-2", tl!("Edit in a large window (⌘⇧↩)"), ed.window, 24.0).clicked() {
+                expand = true;
+            }
+            r
+        })
+        .inner;
+    if expand || expand_key && (resp.has_focus() || resp.lost_focus()) {
+        open_window(app);
+    }
     if ed.focus {
         resp.request_focus();
         if let Some(e) = app.equations.editor.as_mut() {
@@ -529,6 +568,9 @@ fn source_field(app: &mut SplinxApp, ui: &mut egui::Ui, width: f32) {
     let mut rect = resp.rect;
     let status = match (&ed.error, ed.requested.is_some() || ed.text != ed.shown && !ed.text.trim().is_empty()) {
         (Some(e), _) => Some((e.clone(), t.error)),
+        (None, true) if !app.ui.equation_live && ed.requested.is_none() => {
+            Some((tl!("Live preview is off: Render in the window, or Enter to apply").to_string(), t.text_dim))
+        }
         (None, true) => Some((tl!("Typesetting…").to_string(), t.text_dim)),
         (None, false) => Some((tl!("Enter to apply · Esc to cancel").to_string(), t.text_dim)),
     };
@@ -630,6 +672,7 @@ pub fn inspector_section(app: &mut SplinxApp, ui: &mut egui::Ui, id: u64) {
         let key = egui::Id::new(("equation-color", id));
         let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| hex.clone());
         let resp = ui.add(egui::TextEdit::singleline(&mut text).id(key.with("field")).font(egui::TextStyle::Monospace).desired_width(84.0));
+        ui.data_mut(|d| d.insert_temp(key.with("rect"), resp.rect));
         if resp.changed() {
             ui.data_mut(|d| d.insert_temp(key, text.clone()));
         }
@@ -661,6 +704,247 @@ pub fn inspector_section(app: &mut SplinxApp, ui: &mut egui::Ui, id: u64) {
             crate::menus::invoke(app, "equation.preamble", json!({}));
         }
     });
+    if widgets::flat_button(ui, tl!("Edit in Window…"), w).clicked() {
+        let ctx = ui.ctx().clone();
+        match open_editor(app, &ctx, Some(id), Place::Inspector) {
+            Ok(_) => open_window(app),
+            Err(e) => app.status(e),
+        }
+    }
+}
+
+// ---------- the Edit Equation window ----------
+
+/// Show the open editor in the Edit Equation window.
+pub fn open_window(app: &mut SplinxApp) {
+    if let Some(e) = app.equations.editor.as_mut() {
+        e.window = true;
+        e.window_focus = true;
+    }
+    app.equations.preview_zoom = 1.0;
+}
+
+/// `equation.editor {id?, open?, live?, text?, render?, apply?, cancel?}`: the Edit Equation window, for
+/// agents and tests → the editor's state (`ui.inspect` `equations.editor`) and `live`.
+pub fn editor_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let ctx = app.equations.ctx.clone().unwrap_or_default();
+    if let Some(live) = p.get("live").and_then(Value::as_bool) {
+        app.ui.equation_live = live;
+    }
+    let b = |k: &str| p.get(k).and_then(Value::as_bool);
+    match b("open") {
+        Some(false) => {
+            if let Some(e) = app.equations.editor.as_mut() {
+                e.window = false;
+            }
+        }
+        _ if b("apply") != Some(true) && b("cancel") != Some(true) => {
+            let id = p.get("id").and_then(Value::as_u64);
+            let current = app.equations.editor.as_ref().filter(|e| id.is_none_or(|i| i == e.id)).map(|e| e.id);
+            if current.is_none() {
+                open_editor(app, &ctx, id, Place::Canvas)?;
+            }
+            if !app.equations.editor.as_ref().is_some_and(|e| e.window) {
+                open_window(app);
+            }
+        }
+        _ => {}
+    }
+    if let Some(t) = p.get("text").and_then(Value::as_str) {
+        typed(app, &ctx, t.to_string());
+    }
+    if b("render") == Some(true)
+        && let Some(e) = app.equations.editor.as_mut()
+    {
+        e.render = true;
+    }
+    if b("apply") == Some(true) {
+        commit(app, &ctx);
+    } else if b("cancel") == Some(true) {
+        cancel(app);
+    }
+    Ok(json!({ "editor": serde_json::to_value(&app.equations.editor).unwrap_or_default(), "live": app.ui.equation_live }))
+}
+
+/// The Edit Equation window: the source on the left (several lines, wrapped), the typeset preview on
+/// the right (scaled to fit, zoomable), Live preview, Render, Cancel and Apply below.
+pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
+    let Some(ed) = app.equations.editor.clone() else { return };
+    if !ed.window || ed.closing {
+        return;
+    }
+    let t = Tokens::get(ctx);
+    let mut open = true;
+    let resp = egui::Window::new(tl!("Edit Equation"))
+        .id(egui::Id::new("equation-window"))
+        .open(&mut open)
+        .resizable(true)
+        .collapsible(false)
+        .default_size([880.0, 460.0])
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(ctx.content_rect().center())
+        .min_size([480.0, 260.0])
+        .frame(egui::Frame::window(&ctx.global_style()).fill(t.panel))
+        .show(ctx, |ui| window_body(app, ui, &ed));
+    if let (Some(r), Some(e)) = (resp, app.equations.editor.as_mut()) {
+        e.window_rect = Some(r.response.rect);
+    }
+    if !open {
+        cancel(app);
+    }
+}
+
+fn window_body(app: &mut SplinxApp, ui: &mut egui::Ui, ed: &Editor) {
+    let t = Tokens::get(ui.ctx());
+    let ctx = ui.ctx().clone();
+    // ⌘↩ renders (taken before the source sees the Enter).
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
+        && let Some(e) = app.equations.editor.as_mut()
+    {
+        e.render = true;
+    }
+    let avail = ui.available_size();
+    let body_h = (avail.y - 44.0).max(140.0);
+    let left_w = (avail.x * 0.46).max(220.0);
+    let mut cancelled = false;
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(egui::vec2(left_w, body_h), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(egui::vec2(left_w, body_h));
+            egui::Frame::NONE
+                .fill(t.code_bg)
+                .stroke(egui::Stroke::new(1.0, t.input_border))
+                .corner_radius(egui::CornerRadius::same(4))
+                .inner_margin(egui::Margin::same(8))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("equation-window-source").auto_shrink([false, false]).show(ui, |ui| {
+                        let mut text = ed.text.clone();
+                        let resp = ui.add(
+                            egui::TextEdit::multiline(&mut text)
+                                .id(egui::Id::new("equation-window-source"))
+                                .frame(egui::Frame::NONE)
+                                .font(egui::FontId::monospace(14.0))
+                                .desired_width(f32::INFINITY)
+                                .desired_rows(((body_h - 16.0) / 18.0).max(4.0) as usize)
+                                .lock_focus(true),
+                        );
+                        if ed.window_focus {
+                            resp.request_focus();
+                            if let Some(e) = app.equations.editor.as_mut() {
+                                e.window_focus = false;
+                            }
+                        }
+                        typed(app, &ctx, text);
+                        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && (resp.has_focus() || resp.lost_focus()) {
+                            cancelled = true;
+                        }
+                    });
+                });
+        });
+        ui.add_space(6.0);
+        let right_w = (ui.available_width()).max(160.0);
+        ui.allocate_ui_with_layout(egui::vec2(right_w, body_h), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(egui::vec2(right_w, body_h));
+            preview_pane(app, ui, ed, egui::vec2(right_w, body_h));
+        });
+    });
+    if cancelled {
+        cancel(app);
+        return;
+    }
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let live = app.ui.equation_live;
+        if widgets::check(ui, tl!("Live preview"), live, true) {
+            app.ui.equation_live = !live;
+        }
+        if widgets::flat_button(ui, tl!("Render"), 80.0).on_hover_text(tl!("Typeset now (⌘↩)")).clicked()
+            && let Some(e) = app.equations.editor.as_mut()
+        {
+            e.render = true;
+        }
+        ui.add_space(10.0);
+        widgets::dim_label(ui, tl!("Preview:"));
+        for (label, tip, z, w) in [("−", tl!("Zoom Out"), 0.8f32, 28.0), ("Fit", tl!("Fit"), 0.0, 40.0), ("+", tl!("Zoom In"), 1.25, 28.0)] {
+            if widgets::flat_button(ui, label, w).on_hover_text(tip).clicked() {
+                app.equations.preview_zoom = if z == 0.0 { 1.0 } else { (app.equations.preview_zoom * z).clamp(0.25, 8.0) };
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::primary_button(ui, tl!("Apply")).clicked() {
+                commit(app, &ctx);
+            }
+            if widgets::flat_button(ui, tl!("Cancel"), 80.0).clicked() {
+                cancel(app);
+            }
+        });
+    });
+}
+
+/// The typeset preview of what the canvas shows, on white, scaled to fit (times the zoom), with
+/// LaTeX's complaint or "Typesetting…" under it.
+fn preview_pane(app: &mut SplinxApp, ui: &mut egui::Ui, ed: &Editor, size: egui::Vec2) {
+    let t = Tokens::get(ui.ctx());
+    let status_h = 34.0;
+    let area = egui::vec2(size.x, (size.y - status_h).max(60.0));
+    let (rect, _) = ui.allocate_exact_size(area, egui::Sense::hover());
+    ui.painter().rect_filled(rect, 4.0, egui::Color32::WHITE);
+    ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(1.0, t.input_border), egui::StrokeKind::Inside);
+    let ts = app.session.typesetter.clone();
+    let typeset = preamble_of(app, ed.id).and_then(|h| ts.cached(&TexKey::new(h, ed.shown.clone()))).and_then(Result::ok);
+    if let Some(ty) = typeset {
+        let ppp = ui.ctx().pixels_per_point();
+        let margin = 16.0;
+        let (w, h) = (ty.bx.width.max(1.0) as f32, ty.bx.height.max(1.0) as f32);
+        let fit = ((rect.width() - 2.0 * margin) / w).min((rect.height() - 2.0 * margin) / h).max(0.05);
+        let scale = (fit * app.equations.preview_zoom).min(60.0);
+        let (pw, ph) = ((w * scale * ppp).min(4096.0), (h * scale * ppp).min(4096.0));
+        let px_scale = f64::from(pw / w);
+        let key = {
+            use std::hash::{Hash, Hasher};
+            let mut hs = std::collections::hash_map::DefaultHasher::new();
+            (ed.id, &ed.shown, pw as u32, ph as u32).hash(&mut hs);
+            hs.finish()
+        };
+        if app.equations.preview.as_ref().is_none_or(|(k, _)| *k != key)
+            && let Some(img) = render_preview(app, &ty, px_scale)
+        {
+            let tex = ui.ctx().load_texture("equation-preview", img, egui::TextureOptions::LINEAR);
+            app.equations.preview = Some((key, tex));
+        }
+        if let Some((_, tex)) = &app.equations.preview {
+            let shown = egui::vec2(w * scale, h * scale);
+            let r = egui::Rect::from_center_size(rect.center(), shown);
+            let painter = ui.painter_at(rect);
+            painter.image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        }
+    }
+    let (msg, color) = match (&ed.error, ed.requested.is_some(), ed.text != ed.shown && !ed.text.trim().is_empty()) {
+        (Some(e), _, _) => (e.clone(), t.error),
+        (None, true, _) => (tl!("Typesetting…").to_string(), t.text_dim),
+        (None, false, true) if !app.ui.equation_live => (tl!("Live preview is off: Render (⌘↩) to see the changes").to_string(), t.text_dim),
+        _ => (String::new(), t.text_dim),
+    };
+    ui.add_space(4.0);
+    ui.add(egui::Label::new(egui::RichText::new(msg).size(11.5).color(color)).wrap());
+}
+
+/// The typeset outlines on white at `scale` pixels per point (a one-path document, rendered).
+fn render_preview(app: &mut SplinxApp, ty: &splinx_engine::tex::Typeset, scale: f64) -> Option<egui::ColorImage> {
+    let (w, h) = (ty.bx.width.max(1.0), ty.bx.height.max(1.0));
+    let mut doc = splinx_doc::Document::new(w, h);
+    let layer = doc.default_layer();
+    let id = doc.alloc_id();
+    let fill = splinx_color::Paint::solid(splinx_color::Color::rgb(0.08, 0.09, 0.13));
+    let node = splinx_doc::Node::path(
+        id,
+        splinx_geom::PathData::from_bezpath(&ty.path),
+        splinx_doc::Appearance::basic(fill, splinx_color::Paint::None, 0.0),
+    );
+    doc.insert(layer, usize::MAX, node).ok()?;
+    let region = splinx_geom::Rect::new(0.0, 0.0, w, h);
+    splinx_render::raster_size(region, scale).ok()?;
+    let img = app.canvas.renderer.render_region(&doc, region, scale, true);
+    Some(egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels))
 }
 
 /// `#rrggbb` as a colour (the swatch beside the hex field).
@@ -942,6 +1226,80 @@ mod tests {
     }
 
     #[test]
+    fn the_inspector_colour_field_takes_a_hex() {
+        let (mut app, ctx, id) = app();
+        app.run("select.set", json!({"ids": [id]})).unwrap();
+        // The whole window, as the app draws it.
+        let draw: fn(&mut SplinxApp, &mut egui::Ui) = |app, ui| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        };
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        let r: egui::Rect = ctx.data(|d| d.get_temp(egui::Id::new(("equation-color", id)).with("rect"))).unwrap();
+        let c = r.center();
+        crate::tests_synthetic::control(&mut app, &ctx, "ui.click", json!({"x": c.x, "y": c.y}));
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        crate::tests_synthetic::control(&mut app, &ctx, "ui.key", json!({"key": "A", "cmd": true}));
+        crate::tests_synthetic::control(&mut app, &ctx, "ui.text", json!({"text": "#5546AE"}));
+        crate::tests_synthetic::control(&mut app, &ctx, "ui.key", json!({"key": "Enter"}));
+        crate::tests_synthetic::run_synthetic(&mut app, &ctx, draw);
+        let info = app.session.execute("equation.inspect", &json!({"id": id})).unwrap();
+        assert_eq!(info["color"].as_str().unwrap().to_lowercase(), "#5546ae", "{info}");
+    }
+
+    #[test]
+    fn the_window_edits_several_lines_and_applies_as_one_step() {
+        let (mut app, ctx, id) = app();
+        app.equations.ctx = Some(ctx.clone());
+        let undo = app.session.active().unwrap().history.undo.len();
+        let r = app.run("equation.editor", json!({"id": id})).unwrap();
+        assert_eq!(r["editor"]["window"], true);
+        assert_eq!(r["live"], true);
+        app.run("equation.editor", json!({"text": "$a$\n$bcd$"})).unwrap();
+        app.equations.editor.as_mut().unwrap().edited_at = -10.0;
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.shown == "$a$\n$bcd$"));
+        // The window draws the source, the preview and its buttons.
+        let text = crate::tests_labels::painted_text(&mut app, |app, ui| show_window(app, ui.ctx()));
+        for l in ["Edit Equation", "Live preview", "Render", "Apply", "Cancel"] {
+            assert!(text.contains(l), "{l} in {text}");
+        }
+        assert!(app.equations.preview.is_some(), "the preview rendered");
+        app.run("equation.editor", json!({"apply": true})).unwrap();
+        assert!(app.equations.editor.is_none());
+        let st = app.session.active().unwrap();
+        assert_eq!(st.history.undo.len(), undo + 1);
+        assert_eq!(latex_of(&app, id).unwrap(), "$a$\n$bcd$");
+    }
+
+    #[test]
+    fn without_live_preview_only_render_typesets() {
+        let (mut app, ctx, id) = app();
+        app.equations.ctx = Some(ctx.clone());
+        app.run("equation.editor", json!({"id": id, "live": false, "text": "$abcd$"})).unwrap();
+        assert!(!app.ui.equation_live, "kept with the preferences");
+        app.equations.editor.as_mut().unwrap().edited_at = -10.0;
+        for _ in 0..20 {
+            poll(&mut app, &ctx);
+        }
+        let e = app.equations.editor.as_ref().unwrap();
+        assert!(e.requested.is_none() && e.shown == "$ab$", "nothing typeset while live preview is off");
+        app.run("equation.editor", json!({"render": true})).unwrap();
+        settle(&mut app, &ctx, |a| a.equations.editor.as_ref().is_some_and(|e| e.shown == "$abcd$"));
+        // Cancel puts it back; the inline field and the window share the text.
+        app.run("equation.editor", json!({"text": "$q$"})).unwrap();
+        assert_eq!(app.equations.editor.as_ref().unwrap().text, "$q$");
+        app.run("equation.editor", json!({"cancel": true})).unwrap();
+        assert_eq!(latex_of(&app, id).unwrap(), "$ab$");
+        // Apply typesets what isn't yet, then keeps it.
+        app.run("equation.editor", json!({"id": id, "text": "$zz$"})).unwrap();
+        app.run("equation.editor", json!({"apply": true})).unwrap();
+        settle(&mut app, &ctx, |a| a.equations.editor.is_none());
+        assert_eq!(latex_of(&app, id).unwrap(), "$zz$");
+    }
+
+    #[test]
     fn the_settings_dialog_and_inspector_section_show() {
         let (mut app, _, id) = app();
         crate::dialogs::equation_settings::open(&mut app).unwrap();
@@ -952,7 +1310,7 @@ mod tests {
         app.ui.dialog = None;
         app.run("select.set", json!({"ids": [id]})).unwrap();
         let text = crate::tests_labels::painted_text(&mut app, crate::panels::properties::show);
-        for l in ["Equation", "$ab$", "Size:", "Color:", "#000000", "Edit on Canvas", "Equation Settings…"] {
+        for l in ["Equation", "$ab$", "Size:", "Color:", "#000000", "Edit on Canvas", "Equation Settings…", "Edit in Window…"] {
             assert!(text.contains(l), "{l} in {text}");
         }
     }
