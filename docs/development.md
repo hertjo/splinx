@@ -197,6 +197,16 @@ runtime is compiled out of the web build, where the commands say so.
   `Typesetter` memo) on worker threads and drawn as textures in the text colour; until then, without LaTeX or
   on an error, their source shows. Tool calls are cards (status, kind, `+n −m`, input, output, unified
   diffs with three lines of context); plans, reasoning and permission requests have their own cards.
+- **Tool activity** (`agent/activity.rs`): tool calls, answered permission requests, reasoning and answered
+  question cards between two agent messages form a group. The group the agent works on stays open; once the
+  agent writes again or the turn ends it folds into one row (`▸ 7 tool calls · 2 edits · 1 approval · 4.2 s`,
+  small icons, the edited files and tool names on hover) that opens it with a 0.16 s clipped animation (the
+  scroll area stays anchored at the newest message). Open permission requests, open question cards and failed
+  calls (`1 failed` in red on the row) stay visible under it; the user's `!command` blocks never join a group
+  and shrink to their header row once the next message goes out. The header's ⋯ menu has Expand All /
+  Collapse All (`agent.expandAll {on?}`); `agent.group {index, open?}` opens or closes one group. Which groups
+  are open is kept with the chat; tool calls keep their start and end times for the row's duration. Folded
+  entries are never laid out (a 1,500-entry chat draws in ~0.2 ms folded or expanded).
 - **Permissions:** each request shows what the tool will run with Allow once / Allow for session / Deny
   (`agent.permission`). Allow for session is kept by the panel for that session only, keyed by the tool's
   name; the agent is answered "once", so no rule persists in its own settings.
@@ -268,7 +278,7 @@ runtime is compiled out of the web build, where the commands say so.
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
   `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`, `agent.answer`,
-  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
+  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.group`, `agent.expandAll`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.
 

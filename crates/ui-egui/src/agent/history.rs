@@ -56,6 +56,11 @@ pub enum Saved {
         output: Option<String>,
         #[serde(default)]
         diffs: Vec<(String, Option<String>, String)>,
+        /// When it started and ended (Unix ms).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        started: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ended: Option<f64>,
     },
     Plan {
         steps: Vec<(String, String)>,
@@ -89,6 +94,9 @@ pub struct Chat {
     #[serde(flatten)]
     pub info: ChatInfo,
     pub entries: Vec<Saved>,
+    /// Which tool activity groups are open.
+    #[serde(default)]
+    pub activity: super::activity::ActivityState,
 }
 
 fn now() -> u64 {
@@ -110,6 +118,8 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 input: t.input.clone(),
                 output: t.output.clone(),
                 diffs: t.diffs.clone(),
+                started: t.started,
+                ended: t.ended,
             },
             Entry::Plan(steps) => Saved::Plan { steps: steps.clone() },
             Entry::Permission { title, answer, .. } => Saved::Permission { title: title.clone(), answer: answer.clone() },
@@ -140,9 +150,9 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
             Saved::User { text, chips } => Entry::User { text, chips },
             Saved::Agent { text } => Entry::Agent { text },
             Saved::Thought { text } => Entry::Thought { text, open: false },
-            Saved::Tool { title, tool, status, input, output, diffs } => {
+            Saved::Tool { title, tool, status, input, output, diffs, started, ended } => {
                 let status = if status == "completed" || status == "failed" { status } else { "failed".into() };
-                let mut t = Tool { id: String::new(), title, kind: tool, status, input, output, open: false, ..Default::default() };
+                let mut t = Tool { id: String::new(), title, kind: tool, status, input, output, open: false, started, ended, ..Default::default() };
                 t.set_diffs(diffs);
                 Entry::Tool(t)
             }
@@ -325,7 +335,7 @@ pub fn save(app: &mut SplinxApp) {
     h.index.retain(|c| c.id != id);
     h.index.insert(0, info.clone());
     let dropped: Vec<String> = h.index.drain(h.index.len().min(MAX_CHATS)..).map(|c| c.id).collect();
-    let chat = Chat { info, entries: save_entries(&app.agent.entries) };
+    let chat = Chat { info, entries: save_entries(&app.agent.entries), activity: app.agent.activity.clone() };
     let index = h.index.clone();
     // A thread that can't start leaves the chat unsaved this time; the next save tries again.
     let _ = std::thread::Builder::new().name("agent-history".into()).spawn(move || {
@@ -365,6 +375,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                     super::session::disconnect(app);
                     app.agent.new_chat();
                     app.agent.entries = load_entries(chat.entries);
+                    app.agent.activity = chat.activity;
                     app.agent.scroll_to_end = true;
                     let h = &mut app.agent.history;
                     h.current = Some(chat.info.id.clone());
@@ -454,11 +465,40 @@ mod tests {
     }
 
     #[test]
+    fn which_groups_are_open_is_kept_with_the_chat() {
+        let dir = std::env::temp_dir().join(format!("splinx-agent-history-{}", new_id()));
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        set_dir(&mut app, Some(dir.clone()));
+        app.agent.push(Entry::User { text: "go".into(), chips: vec![] });
+        let mut t = Tool { id: "a".into(), title: "Run a".into(), kind: "execute".into(), status: "completed".into(), ..Default::default() };
+        t.started = Some(1_000.0);
+        t.ended = Some(3_500.0);
+        app.agent.push(Entry::Tool(t));
+        app.agent.push(Entry::Agent { text: "done".into() });
+        app.run("agent.group", json!({"index": 1, "open": true})).unwrap();
+        let id = app.agent.history.current.clone().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while read_chat(&dir, &id).map(|c| c.activity.toggled.is_empty()).unwrap_or(true) {
+            assert!(std::time::Instant::now() < deadline, "never written");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        app.run("agent.new", json!({})).unwrap();
+        assert!(app.agent.activity.toggled.is_empty(), "a new chat starts folded");
+        app.run("agent.history.open", json!({"id": id})).unwrap();
+        assert_eq!(app.agent.activity.toggled, [1].into(), "reopened as it was left");
+        let status = app.run("agent.status", json!({})).unwrap();
+        assert_eq!(status["activity"]["groups"][0]["open"], true);
+        assert_eq!(status["activity"]["groups"][0]["summary"], "1 tool call · 2.5 s", "the timing survives the save");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn chats_are_written_listed_and_read() {
         let dir = std::env::temp_dir().join(format!("splinx-agent-history-{}", new_id()));
         let chat = Chat {
             info: ChatInfo { id: "abc".into(), title: "t".into(), agent: "claude".into(), created: 1, updated: 2, messages: 1 },
             entries: vec![Saved::User { text: "hi".into(), chips: vec![] }],
+            activity: Default::default(),
         };
         write(&dir, &chat, std::slice::from_ref(&chat.info)).unwrap();
         assert_eq!(read_index(&dir), vec![chat.info.clone()]);
@@ -488,6 +528,7 @@ mod tests {
         assert_eq!(list["chats"][0]["title"], "first chat");
         app.run("agent.history.open", json!({"id": id})).unwrap();
         assert_eq!(app.agent.entries.len(), 2);
+        assert!(!app.agent.activity.expand_all);
         assert!(app.agent.history.replay_pending);
         assert!(app.run("agent.history.open", json!({"id": "nope"})).is_err());
         app.run("agent.history.delete", json!({"id": id})).unwrap();

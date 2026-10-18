@@ -137,3 +137,62 @@ pub fn questions(app: &mut SplinxApp) {
     rt.busy = Some(crate::now_ms());
     app.ui.agent.open = true;
 }
+
+/// A sample chat whose tool activity folded into summary rows (`agent.demo {activity: true}`):
+/// one group with a failed call that stays visible, one the user opened again.
+pub fn activity(app: &mut SplinxApp) {
+    let now = crate::now_ms();
+    let tool = |id: &str, title: &str, kind: &str, status: &str, from: f64, to: f64| {
+        Entry::Tool(Tool {
+            id: id.into(),
+            title: title.into(),
+            kind: kind.into(),
+            status: status.into(),
+            started: Some(now - 60_000.0 + from * 1000.0),
+            ended: Some(now - 60_000.0 + to * 1000.0),
+            ..Default::default()
+        })
+    };
+    let edit = |id: &str, path: &str, from: f64, to: f64| {
+        let mut t = Tool {
+            id: id.into(),
+            title: format!("Edit {path}"),
+            kind: "edit".into(),
+            status: "completed".into(),
+            started: Some(now - 60_000.0 + from * 1000.0),
+            ended: Some(now - 60_000.0 + to * 1000.0),
+            ..Default::default()
+        };
+        t.set_diffs(vec![(path.into(), Some("fill = \"#222222\"\n".into()), "fill = \"#3B5BDB\"\nalign(\"center\")\n".into())]);
+        Entry::Tool(t)
+    };
+    let rt = &mut app.agent;
+    rt.new_chat();
+    rt.push(Entry::User { text: "Tidy the logo: align the shapes, use the brand blue and export an SVG.".into(), chips: vec!["selection".into()] });
+    rt.push(Entry::Thought { text: "Five shapes, slightly off-centre; the brand colour is in palette.py.".into(), open: false });
+    rt.push(tool("a1", "Read the selection", "read", "completed", 0.0, 0.4));
+    rt.push(tool("a2", "Search palette.py for brand colours", "search", "completed", 0.4, 0.9));
+    rt.push(tool("a3", "python3 palette.py --list", "execute", "completed", 0.9, 1.6));
+    rt.push(Entry::Permission {
+        request: u64::MAX,
+        title: "Edit logo.py".into(),
+        kind: "edit".into(),
+        tool: "a4".into(),
+        key: String::new(),
+        detail: None,
+        choices: vec![],
+        answer: Some("Allowed once".into()),
+    });
+    rt.push(edit("a4", "logo.py", 1.6, 2.9));
+    rt.push(edit("a5", "palette.py", 2.9, 3.4));
+    rt.push(tool("a6", "Export logo.svg to /Volumes/Brand", "execute", "failed", 3.4, 4.2));
+    rt.push(Entry::Agent {
+        text: "The five shapes are centred on the artboard and use the brand blue `#3B5BDB` now. The export to the brand drive failed (it is read-only), so I'll write it next to the document instead.".into(),
+    });
+    rt.push(tool("b1", "Export logo.svg", "execute", "completed", 10.0, 11.1));
+    rt.push(tool("b2", "Check logo.svg", "read", "completed", 11.1, 11.5));
+    rt.push(Entry::Agent { text: "Done: **logo.svg** is next to the document.".into() });
+    let start = rt.entries.len() - 3;
+    rt.activity.set(start, true);
+    app.ui.agent.open = true;
+}

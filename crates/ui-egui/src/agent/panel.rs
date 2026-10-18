@@ -110,8 +110,40 @@ fn header(app: &mut SplinxApp, ui: &mut Ui) {
             }
             let resp = header_button(ui, "history", "Past Chats");
             egui::Popup::menu(&resp).width(320.0).align(egui::RectAlign::BOTTOM_END).show(|ui| history_menu(app, ui));
+            let resp = header_button(ui, "ellipsis", "More");
+            egui::Popup::menu(&resp).width(240.0).align(egui::RectAlign::BOTTOM_END).show(|ui| more_menu(app, ui));
         });
     });
+}
+
+/// A row of a header menu: an icon, a label, a check when it is on. Returns whether it was clicked.
+fn menu_row(ui: &mut Ui, icon: &str, label: &str, checked: bool) -> bool {
+    let t = Tokens::get(ui.ctx());
+    let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+    }
+    icons::paint(ui, icon, Rect::from_center_size(row.left_center() + vec2(14.0, 0.0), vec2(13.0, 13.0)), t.icon);
+    ui.painter().text(row.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, tl!(label), egui::FontId::proportional(12.5), t.text_strong);
+    if checked {
+        icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(14.0, 0.0), vec2(13.0, 13.0)), t.accent);
+    }
+    resp.clicked()
+}
+
+/// The header's ⋯ menu: how the chat shows the agent's tool activity.
+fn more_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.y = 2.0;
+    menu_title(ui, "Tool activity");
+    let all = app.agent.activity.expand_all;
+    if menu_row(ui, "chevron-down", "Expand All", all && app.agent.activity.toggled.is_empty()) {
+        crate::menus::invoke(app, "agent.expandAll", json!({"on": true}));
+        ui.close();
+    }
+    if menu_row(ui, "chevron-right", "Collapse All", !all && app.agent.activity.toggled.is_empty()) {
+        crate::menus::invoke(app, "agent.expandAll", json!({"on": false}));
+        ui.close();
+    }
 }
 
 /// Past chats: open one, delete one, clear them all.
@@ -177,7 +209,7 @@ fn history_menu(app: &mut SplinxApp, ui: &mut Ui) {
 /// How the agent signs in, as a small badge ("Account" or "API key"); a click switches.
 fn account_badge(app: &mut SplinxApp, ui: &mut Ui) {
     let kind = app.ui.agent.agent;
-    if kind.key_vars().is_empty() || ui.available_width() < 3.0 * 32.0 + 70.0 {
+    if kind.key_vars().is_empty() || ui.available_width() < 5.0 * 32.0 + 70.0 {
         return;
     }
     let t = Tokens::get(ui.ctx());
@@ -223,7 +255,7 @@ fn picker(app: &mut SplinxApp, ui: &mut Ui) {
     // Room left of the three header buttons; the model gives way first (ellipsized, then left
     // out), the agent's name only when even it doesn't fit.
     let badge = if kind.key_vars().is_empty() { 0.0 } else { 76.0 };
-    let room = (ui.available_width() - 3.0 * 32.0 - 8.0 - badge).max(80.0);
+    let room = (ui.available_width() - 5.0 * 32.0 - 8.0 - badge).max(80.0);
     let fixed = 8.0 + 20.0 + 8.0 + 24.0;
     let name_font = theme::semibold(13.0);
     let model_font = egui::FontId::proportional(12.0);
@@ -455,9 +487,16 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
     let kind = app.ui.agent.agent;
     let name = kind.label();
     let mut actions = vec![];
+    let mut toggled_groups = vec![];
+    let groups = super::activity::groups(&app.agent.entries, app.agent.busy.is_some());
+    let chat = app.agent.chat_gen;
+    let ctx = ui.ctx().clone();
+    let rows = super::activity::rows(&app.agent.entries, &groups, &app.agent.activity, |g, open| {
+        ctx.animate_bool_with_time(egui::Id::new(("agent-group", chat, g.start)), open, super::activity::ANIMATION)
+    });
     egui::ScrollArea::vertical().id_salt("agent-chat").stick_to_bottom(true).auto_shrink([false, false]).show_viewport(ui, |ui, viewport| {
         let origin = ui.max_rect().top();
-        // Entries this far outside the view are skipped (their measured height kept).
+        // Rows this far outside the view are skipped (their measured height kept).
         let near = egui::Rangef::new(viewport.min.y - 600.0, viewport.max.y + 600.0);
         egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 14 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
@@ -477,21 +516,70 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             let width = ui.available_width();
             rt.heights.resize(rt.entries.len(), (0, 0.0));
             let last = rt.entries.len().saturating_sub(1);
-            for (i, e) in rt.entries.iter().enumerate() {
-                // Off screen and measured at this width with this content: only its space.
-                let sig = view::signature(e, prev_agentish, width);
-                let top = ui.cursor().top() - origin;
-                let (known, h) = rt.heights.get(i).copied().unwrap_or((0, 0.0));
-                if known == sig && i != last && h > 0.0 && !near.intersects(egui::Rangef::new(top, top + h)) {
-                    ui.add_space(h);
-                } else {
-                    let y0 = ui.cursor().top();
-                    view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
-                    if let Some(slot) = rt.heights.get_mut(i) {
-                        *slot = (sig, ui.cursor().top() - y0);
+            let spacing = ui.spacing().item_spacing.y;
+            for row in &rows {
+                match *row {
+                    super::activity::Row::Entry(i) => {
+                        let Some(e) = rt.entries.get(i) else { continue };
+                        // Off screen and measured at this width with this content: only its space.
+                        let sig = view::signature(e, prev_agentish, width);
+                        let top = ui.cursor().top() - origin;
+                        let (known, h) = rt.heights.get(i).copied().unwrap_or((0, 0.0));
+                        if known == sig && i != last && h > 0.0 && !near.intersects(egui::Rangef::new(top, top + h)) {
+                            ui.add_space(h);
+                        } else {
+                            let y0 = ui.cursor().top();
+                            view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
+                            if let Some(slot) = rt.heights.get_mut(i) {
+                                *slot = (sig, ui.cursor().top() - y0);
+                            }
+                        }
+                        prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. } | Entry::Shell(_));
+                    }
+                    super::activity::Row::Summary { group, open } => {
+                        let top = ui.cursor().top() - origin;
+                        let h = super::activity::SUMMARY_H + if prev_agentish { 0.0 } else { 24.0 };
+                        if !near.intersects(egui::Rangef::new(top, top + h)) && prev_agentish {
+                            ui.add_space(super::activity::SUMMARY_H);
+                        } else {
+                            if !prev_agentish {
+                                view::agent_label(ui, kind, name);
+                            }
+                            let summary = super::activity::summarize(rt.entries.get(group.start..group.end).unwrap_or_default());
+                            if super::activity::draw_summary(ui, &summary, open) {
+                                toggled_groups.push((group.start, !open));
+                            }
+                        }
+                        prev_agentish = true;
+                    }
+                    super::activity::Row::Animating { group, t: f } => {
+                        // The whole group in a clipped area that grows or shrinks; the scroll area
+                        // keeps the newest message in view.
+                        let members = rt.entries.get(group.start..group.end).unwrap_or_default();
+                        let estimate = rt
+                            .group_heights
+                            .get(&group.start)
+                            .copied()
+                            .unwrap_or_else(|| (group.start..group.end).map(|i| rt.heights.get(i).map_or(0.0, |s| s.1) + spacing).sum::<f32>());
+                        let min = ui.cursor().min;
+                        let shown = (estimate * f).max(0.0);
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(Rect::from_min_size(min, vec2(width, f32::INFINITY)))
+                                .layout(Layout::top_down(Align::Min)),
+                        );
+                        child.spacing_mut().item_spacing.y = spacing;
+                        child.set_clip_rect(child.clip_rect().intersect(Rect::from_min_size(min, vec2(width + 4.0, shown))));
+                        for (k, e) in members.iter().enumerate() {
+                            view::entry(&mut child, group.start + k, e, kind, name, true, &mut rt.md, &mut env);
+                        }
+                        let full = child.min_rect().height() + spacing;
+                        rt.group_heights.insert(group.start, full);
+                        ui.allocate_exact_size(vec2(width, (full * f - spacing).max(0.0)), Sense::hover());
+                        ui.ctx().request_repaint();
+                        prev_agentish = true;
                     }
                 }
-                prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. } | Entry::Shell(_));
             }
             if let Some(since) = app.agent.busy {
                 if !prev_agentish {
@@ -505,6 +593,9 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             ui.scroll_to_cursor(Some(Align::BOTTOM));
         }
     });
+    for (start, open) in toggled_groups {
+        crate::menus::invoke(app, "agent.group", json!({"index": start, "open": open}));
+    }
     for a in actions {
         match a {
             view::Action::Toggle(i) => match app.agent.entries.get_mut(i) {
@@ -928,6 +1019,77 @@ mod tests {
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
     }
 
+    /// A long chat whose tool calls fold into groups: hidden entries are never laid out, the ones
+    /// that need the user (a failed call) are, and Expand All opens the groups with a short
+    /// animation, after which their entries are measured too.
+    #[test]
+    fn activity_groups_fold_and_open_in_the_virtualized_chat() {
+        let ctx = egui::Context::default();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        for i in 0..30 {
+            app.agent.push(Entry::User { text: format!("Step {i}"), chips: vec![] });
+            for k in 0..4 {
+                let status = if i == 29 && k == 1 { "failed" } else { "completed" };
+                app.agent.push(Entry::Tool(crate::agent::transcript::Tool {
+                    id: format!("t{i}-{k}"),
+                    title: format!("Run step {i}.{k}"),
+                    kind: "execute".into(),
+                    status: status.into(),
+                    output: Some("ok\n".repeat(3)),
+                    open: true,
+                    ..Default::default()
+                }));
+            }
+            app.agent.push(Entry::Agent { text: format!("Done with step {i}.") });
+        }
+        let mut time = 0.0;
+        let mut frame = |app: &mut SplinxApp| {
+            time += 0.05;
+            let input = egui::RawInput {
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 800.0))),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+        };
+        for _ in 0..4 {
+            frame(&mut app);
+        }
+        let n = app.agent.entries.len();
+        let last_group = (n - 5)..(n - 1);
+        let measured = |app: &SplinxApp, i: usize| app.agent.heights.get(i).is_some_and(|h| h.1 > 0.0);
+        let status = app.run("agent.status", json!({})).unwrap();
+        assert_eq!(status["activity"]["groups"].as_array().unwrap().len(), 30);
+        assert_eq!(status["activity"]["groups"][29]["summary"], "4 tool calls · 1 failed");
+        assert_eq!(status["activity"]["groups"][29]["open"], false);
+        let failed = last_group.start + 1;
+        assert!(measured(&app, failed), "the failed call stays visible");
+        assert!(last_group.clone().filter(|&i| i != failed).all(|i| !measured(&app, i)), "folded calls are never laid out");
+        assert!(measured(&app, n - 1), "the answer after them is");
+        // Expand All: the groups open over a few frames, then their entries are measured.
+        app.run("agent.expandAll", json!({"on": true})).unwrap();
+        frame(&mut app);
+        assert!(app.agent.group_heights.contains_key(&last_group.start), "animating: the whole group in a clipped area");
+        for _ in 0..8 {
+            frame(&mut app);
+        }
+        assert!(last_group.clone().all(|i| measured(&app, i)), "{:?}", app.agent.heights.get(last_group.clone()));
+        // A click on the row folds one group back (the command the row runs).
+        let v = app.run("agent.group", json!({"index": last_group.start + 2})).unwrap();
+        assert_eq!(v, json!({"start": last_group.start, "open": false}));
+        assert!(app.run("agent.group", json!({"index": 0})).is_err(), "a user message isn't activity");
+        for _ in 0..8 {
+            frame(&mut app);
+        }
+        assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
     /// Previews of the panel at three widths, dark and light, rendered without a window (the
     /// screen may be locked): `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews --
     /// --ignored` writes `agent-<state>-<theme>-<width>.png` there.
@@ -936,7 +1098,10 @@ mod tests {
     fn previews() {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
-        let states: [(&str, Setup); 5] = [
+        let states: [(&str, Setup); 6] = [
+            ("activity", |app| {
+                app.run("agent.demo", json!({"activity": true})).unwrap();
+            }),
             ("signin", |app| {
                 app.agent.push(Entry::User { text: "Make a poster".into(), chips: vec![] });
                 crate::agent::signin::show_card(&mut app.agent, crate::agent::AgentKind::Claude);
@@ -1035,6 +1200,26 @@ mod tests {
         times.sort_by(|a, b| a.total_cmp(b));
         let median = times[times.len() / 2];
         let worst = times[times.len() - 1];
-        println!("long chat (1500 entries): median frame {median:.2} ms, worst {worst:.2} ms");
+        println!("long chat (1500 entries, tool calls folded): median frame {median:.2} ms, worst {worst:.2} ms");
+        app.run("agent.expandAll", json!({"on": true})).unwrap();
+        let mut times = vec![];
+        for frame in 60..120 {
+            let input = egui::RawInput {
+                time: Some(frame as f64 / 60.0),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1440.0, 900.0))),
+                ..Default::default()
+            };
+            let t0 = std::time::Instant::now();
+            ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+            times.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.drain(..20);
+        times.sort_by(|a, b| a.total_cmp(b));
+        println!("long chat (1500 entries, all expanded): median frame {:.2} ms, worst {:.2} ms", times[times.len() / 2], times[times.len() - 1]);
     }
 }

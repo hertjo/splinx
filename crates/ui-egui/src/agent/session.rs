@@ -212,7 +212,16 @@ fn tool_from(c: splinx_agent::ToolCall) -> Tool {
     let mut t = Tool { id: c.id, title: c.title, kind: c.kind, status: c.status, open: false, ..Default::default() };
     t.input = c.raw_input.as_ref().map(show_input);
     set_content(&mut t, c.content, c.raw_output.as_ref());
+    t.started = Some(crate::now_ms());
+    stamp_end(&mut t);
     t
+}
+
+/// A finished call gets its end time (once).
+fn stamp_end(t: &mut Tool) {
+    if t.ended.is_none() && matches!(t.status.as_str(), "completed" | "failed") {
+        t.ended = Some(crate::now_ms());
+    }
 }
 
 /// A tool's input as the card shows it: a command line as it is, else pretty JSON.
@@ -261,6 +270,10 @@ fn update_tool(t: &mut Tool, u: ToolUpdate) {
     } else if let Some(v) = u.raw_output.as_ref().filter(|v| !v.is_null()) {
         t.output = Some(v.as_str().map_or_else(|| serde_json::to_string_pretty(v).unwrap_or_default(), str::to_string));
     }
+    if t.started.is_none() {
+        t.started = Some(crate::now_ms());
+    }
+    stamp_end(t);
 }
 
 /// Append `chunk` to `s`, keeping at most [`MAX_ENTRY_TEXT`] characters.
@@ -349,7 +362,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                 Entry::Tool(t) if t.id == id => Some(t),
                 _ => None,
             }) {
-                Some(t) => *t = Tool { open: t.open, ..tool },
+                Some(t) => *t = Tool { open: t.open, started: t.started.or(tool.started), ..tool },
                 None => rt.push(Entry::Tool(tool)),
             }
         }
@@ -413,8 +426,12 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::Questions { request, tool, message, questions } => {
             if let Some(id) = tool {
                 // The question card stands for the tool call that asks (Claude Code's).
-                rt.entries.retain(|e| !matches!(e, Entry::Tool(t) if t.id == id));
+                while let Some(pos) = rt.entries.iter().position(|e| matches!(e, Entry::Tool(t) if t.id == id)) {
+                    rt.entries.remove(pos);
+                    rt.activity.removed(pos);
+                }
                 rt.heights.clear();
+                rt.group_heights.clear();
                 rt.md.clear();
                 rt.question_tools.insert(id);
             }
