@@ -53,6 +53,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
   sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back (or a function)
+  sx.Transform(a, b, arc=0)  a turns into b (drawing functions): shapes paired in drawing order, outlines resampled
+    by arc length and lined up; unpaired shapes fade. sx.morph(a, b, t): the in-between at t, in any scene
+  sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
 
 3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)

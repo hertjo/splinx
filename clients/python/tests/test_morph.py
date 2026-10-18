@@ -1,0 +1,135 @@
+"""Shape morphs: path parsing, arc-length resampling, correspondence and the in-between shapes."""
+import numpy as np
+import pytest
+
+from splinx import Session
+from splinx import draw as sx
+from splinx.morph import Morph, _arc_point, _area, capture, parse_path, path_d, resample
+from splinx.transitions import Sequence, Transform
+
+
+def bez(segs, t):
+    a, b, c, d = segs[:, 0], segs[:, 1], segs[:, 2], segs[:, 3]
+    return ((1 - t) ** 3)[..., None] * a + (3 * (1 - t) ** 2 * t)[..., None] * b + (3 * (1 - t) * t ** 2)[..., None] * c + (t ** 3)[..., None] * d
+
+
+def outline(segs, n=64):
+    t = np.linspace(0, 1, n)
+    return np.concatenate([bez(s[None].repeat(n, 0), t) for s in segs])
+
+
+def test_parse_path_handles_the_commands_and_closes():
+    (segs, closed), = parse_path("M0,0 L10,0 H10 V10 l-10,0 L0,0 Z")
+    assert closed and len(segs) == 5, "a zero-length H is kept; Z adds no segment when already home"
+    assert np.allclose(segs[3, -1], [0, 10]) and np.allclose(segs[1, 0], [10, 0])
+    (segs, _), = parse_path("M0,0 L10,0 L10,10 Z")
+    assert len(segs) == 3 and np.allclose(segs[-1, -1], [0, 0]), "Z closes with a line"
+    subs = parse_path("M0 0 C 1 2 3 4 5 6 S 9 9 10 10 M20,20 Q25,30 30,20 T40,20 z")
+    assert [len(s) for s, _ in subs] == [2, 3] and [c for _, c in subs] == [False, True]
+    assert np.allclose(subs[0][0][1, 1], [7, 8]), "S reflects the previous control point"
+    assert parse_path("") == [] and parse_path("M1,1") == []
+
+
+def test_path_d_round_trips():
+    subs = parse_path("M0,0 C10,0 10,10 0,10 Z M20,0 L30,0")
+    again = parse_path(path_d(subs))
+    assert len(again) == 2 and all(np.allclose(a[0], b[0], atol=0.01) for a, b in zip(subs, again))
+
+
+def test_resample_keeps_the_curve_and_spreads_segments_by_length():
+    (segs, _), = parse_path("M0,0 L100,0 C130,0 130,40 100,40 L90,40")
+    r = resample(segs, 12)
+    assert len(r) == 12
+    assert np.allclose(r[0, 0], segs[0, 0]) and np.allclose(r[-1, -1], segs[-1, -1])
+    from splinx.morph import _lengths
+    L = _lengths(r)
+    assert L.max() / L.min() < 4, "about equal arc lengths"
+    # every resampled point lies on the original curve
+    dense = outline(segs, 400)
+    pts = outline(r, 9)
+    assert np.sqrt(((pts[:, None] - dense[None]) ** 2).sum(-1)).min(1).max() < 0.5
+
+
+def test_closed_outlines_line_up_their_starting_points():
+    sq = lambda: sx.poly([[0, 0], [10, 0], [10, 10], [0, 10]], True, fill="#000000", stroke=None)
+    # the same square starting at another corner, drawn the other way round
+    sq2 = lambda: sx.poly([[10, 10], [10, 0], [0, 0], [0, 10]], True, fill="#000000", stroke=None)
+    m = Morph(sq, sq2)
+    a, b, closed = m.pairs[0].subs[0]
+    assert closed and np.allclose(a, b), "no twist: the identical shape stays put through the morph"
+    mid = m.items(0.5)[0]
+    assert np.allclose(np.sort(mid.points(), 0)[[0, -1]], [[0, 0], [10, 10]])
+
+
+def test_morph_ends_exactly_on_both_drawings_and_travels_between():
+    sq = lambda: sx.rect(0, 0, 20, 20, fill="#0500b5", stroke=None)
+    ci = lambda: sx.circle(110, 10, 10, fill="#0500b5", stroke=None)
+    m = Morph(sq, ci)
+    assert m.items(0)[0] is m.a.items[0] and m.items(1)[0] is m.b.items[0]
+    assert np.allclose(m.items(0.5)[0].center(), [60, 10], atol=0.5)
+    assert m.items(1.1)[0].center()[0] > 110, "an overshooting easing carries on past the end"
+
+
+def test_arcs_start_and_end_at_the_centres():
+    a, b = np.array([0.0, 0.0]), np.array([10.0, 0.0])
+    for arc in (30, 90, -90, 180):
+        assert np.allclose(_arc_point(a, b, 0, arc), a) and np.allclose(_arc_point(a, b, 1, arc), b)
+    assert _arc_point(a, b, 0.5, 90)[1] < -2 < 2 < _arc_point(a, b, 0.5, -90)[1]
+
+
+def test_subpaths_without_a_partner_grow_from_a_point():
+    disc = lambda: sx.circle(50, 50, 20, fill="#000000", stroke=None)
+    ring = lambda: sx.multi([[[30, 30], [70, 30], [70, 70], [30, 70]], [[40, 40], [40, 60], [60, 60], [60, 40]]],
+                            closed=True, fill="#000000", stroke=None)
+    m = Morph(disc, ring)
+    subs = m.pairs[0].subs
+    assert len(subs) == 2
+    grow = [s for s in subs if np.ptp(s[0].reshape(-1, 2), 0).max() < 1e-9]
+    assert len(grow) == 1, "the hole starts as a point"
+    assert np.sign(_area(subs[0][1])) != np.sign(_area(subs[1][1])), "outer outline and hole keep their windings"
+
+
+def test_unpaired_items_fade():
+    two = lambda: (sx.circle(10, 10, 5, fill="#000000", stroke=None), sx.circle(30, 10, 5, fill="#ff0000", stroke=None))
+    one = lambda: sx.circle(20, 10, 5, fill="#000000", stroke=None)
+    m = Morph(two, one)
+    assert len(m.items(0.3)) == 2 and m.items(0.3)[1].look["opacity"] == pytest.approx(50)
+    assert all(it.look["opacity"] == 0 for it in m.items(0.7)[1:])
+
+
+def test_transform_in_a_sequence_replaces_what_it_starts_from(tmp_path):
+    sx.use(Session())
+    sx.OUT = str(tmp_path)
+    try:
+        a = lambda: sx.rect(10, 10, 20, 20, fill="#0500b5", stroke=None)
+        b = lambda: sx.circle(80, 20, 10, fill="#0500b5", stroke=None)
+        q = Sequence().add(a).play(Transform(a, b), duration=1).wait(0.5)
+        assert q.segments[0]["label"] == "Transform"
+        drawn = []
+        for s in (0, 0.5, 1.2):
+            d = capture(lambda: q.at(s))
+            drawn.append((len(d), round(float(d.center()[0]), 1)))
+        assert drawn == [(1, 20.0), (1, 50.0), (1, 80.0)]
+        anim = sx.Anim("tr", 100, 40, q, fps=10)
+        assert anim.record(4) == anim.record(4), "frames are deterministic"
+        anim.frames()
+        assert len(list(tmp_path.glob("tr-*.pdf"))) == 15
+    finally:
+        sx.session().close()
+        sx._S = None
+
+
+def test_morph_caches_the_correspondence():
+    from splinx import morph as M
+    M._CACHE.clear()
+    a = lambda: sx.rect(0, 0, 10, 10, fill="#000000", stroke=None)
+    b = lambda: sx.circle(30, 5, 5, fill="#000000", stroke=None)
+    for t in (0.2, 0.4):
+        capture(lambda: sx.morph(a, b, t))
+        capture(lambda: sx.morph(lambda: sx.rect(0, 0, 10, 10, fill="#000000", stroke=None), b, t))
+    assert len(M._CACHE) == 1, "same content, one correspondence"
+
+
+def test_capture_refuses_images():
+    with pytest.raises(NotImplementedError, match="sx.add"):
+        capture(lambda: sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 5, 5))

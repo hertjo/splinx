@@ -1,0 +1,556 @@
+"""Shape morphs: drawings captured as cubic Bézier paths, put in correspondence, and interpolated.
+
+    square = lambda: sx.rect(40, 40, 80, 80, fill="#0500b5", stroke=None)
+    circle = lambda: sx.circle(220, 80, 45, fill="#0500b5", stroke=None)
+    sx.morph(square, circle, 0.5)                      # the shape half way, in a scene or a figure
+    sx.play(sx.Transform(square, circle), duration=1.5)
+
+A drawing (a function that draws with :mod:`splinx.draw`, or a :class:`Drawing`) is captured as items: one per
+drawn shape, each a list of subpaths of cubic segments with its look. Two drawings correspond item by item, in
+drawing order. Within a pair of items, subpaths are paired by kind (open / closed, and winding for fills) and
+position; each pair is resampled to the same number of segments, spread by arc length (the curves themselves are
+kept exactly: segments are only split), and a closed pair is rotated (and turned around when the windings differ)
+so its starting points line up with the least travel. A subpath without a partner shrinks into, or grows out of, a
+point. The in-between shape blends the two outlines about their centres while the centre travels a straight line
+(or an arc: ``arc=`` degrees).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+
+import numpy as np
+
+from . import check as _check
+from . import draw as _draw
+from .client import Pending
+
+__all__ = ["Drawing", "Item", "capture", "morph", "parse_path", "path_d", "resample", "Morph"]
+
+_TOK = re.compile(r"[MmLlHhVvCcSsQqTtZzAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+
+
+# ---------------------------------------------------------------- path data
+def _line(p, q):
+    p, q = np.asarray(p, float), np.asarray(q, float)
+    return np.array([p, p + (q - p) / 3, p + 2 * (q - p) / 3, q])
+
+
+def parse_path(d: str) -> list:
+    """SVG path data → ``[(segments, closed)]``, segments an (n, 4, 2) array of cubic Bézier control points.
+    Lines and quadratic curves become cubics; arcs become lines (the drawing API doesn't emit them)."""
+    toks = _TOK.findall(d or "")
+    subs, segs = [], []
+    cur = start = np.zeros(2)
+    last_c = None  # the previous cubic's second control point (for S)
+    last_q = None  # the previous quadratic's control point (for T)
+    cmd, i = None, 0
+
+    def num():
+        nonlocal i
+        v = float(toks[i])
+        i += 1
+        return v
+
+    def finish(closed):
+        nonlocal segs
+        if segs:
+            subs.append((np.array(segs, float), closed))
+        segs = []
+
+    while i < len(toks):
+        t = toks[i]
+        if t.isalpha():
+            cmd = t
+            i += 1
+            if cmd in "Zz":
+                if segs and np.hypot(*(cur - start)) > 1e-9:
+                    segs.append(_line(cur, start))
+                finish(True)
+                cur = start.copy()
+                last_c = last_q = None
+                continue
+        elif cmd is None:
+            i += 1
+            continue
+        rel = cmd.islower()
+        base = cur if rel else np.zeros(2)
+        C = cmd.upper()
+        try:
+            if C == "M":
+                finish(False)
+                cur = base + [num(), num()]
+                start = cur.copy()
+                cmd = "l" if rel else "L"  # following pairs are lines
+                last_c = last_q = None
+            elif C == "L":
+                p = base + [num(), num()]
+                segs.append(_line(cur, p))
+                cur, last_c, last_q = p, None, None
+            elif C == "H":
+                x = num()
+                p = np.array([x + (cur[0] if rel else 0), cur[1]])
+                segs.append(_line(cur, p))
+                cur, last_c, last_q = p, None, None
+            elif C == "V":
+                y = num()
+                p = np.array([cur[0], y + (cur[1] if rel else 0)])
+                segs.append(_line(cur, p))
+                cur, last_c, last_q = p, None, None
+            elif C == "C":
+                c1, c2, p = base + [num(), num()], base + [num(), num()], base + [num(), num()]
+                segs.append(np.array([cur, c1, c2, p]))
+                cur, last_c, last_q = p, c2, None
+            elif C == "S":
+                c1 = 2 * cur - last_c if last_c is not None else cur.copy()
+                c2, p = base + [num(), num()], base + [num(), num()]
+                segs.append(np.array([cur, c1, c2, p]))
+                cur, last_c, last_q = p, c2, None
+            elif C in "QT":
+                if C == "Q":
+                    q = base + [num(), num()]
+                else:
+                    q = 2 * cur - last_q if last_q is not None else cur.copy()
+                p = base + [num(), num()]
+                segs.append(np.array([cur, cur + 2 / 3 * (q - cur), p + 2 / 3 * (q - p), p]))
+                cur, last_c, last_q = p, None, q
+            elif C == "A":
+                for _ in range(5):
+                    num()
+                p = base + [num(), num()]
+                segs.append(_line(cur, p))
+                cur, last_c, last_q = p, None, None
+            else:
+                i += 1
+        except (IndexError, ValueError):
+            break
+    finish(False)
+    return subs
+
+
+def path_d(subs, digits: int = 2) -> str:
+    """``[(segments, closed)]`` → path data (absolute M / C / Z)."""
+    out = []
+    f = f"{{:.{digits}f}}"
+    for segs, closed in subs:
+        if not len(segs):
+            continue
+        p = segs[0, 0]
+        parts = [f"M{f.format(p[0])},{f.format(p[1])}"]
+        for s in segs:
+            parts.append("C" + " ".join(f"{f.format(x)},{f.format(y)}" for x, y in s[1:]))
+        if closed:
+            parts.append("Z")
+        out.append(" ".join(parts))
+    return " ".join(out)
+
+
+# ---------------------------------------------------------------- curves
+_T8 = np.linspace(0, 1, 9)
+_B8 = np.stack([(1 - _T8) ** 3, 3 * (1 - _T8) ** 2 * _T8, 3 * (1 - _T8) * _T8 ** 2, _T8 ** 3], 1)  # (9, 4)
+
+
+def _lengths(segs) -> np.ndarray:
+    pts = np.einsum("tk,nkd->ntd", _B8, segs)
+    return np.hypot(*np.diff(pts, axis=1).transpose(2, 0, 1)).sum(1)
+
+
+def _split(seg, t):
+    a, b, c, d = seg
+    ab, bc, cd = a + (b - a) * t, b + (c - b) * t, c + (d - c) * t
+    abc, bcd = ab + (bc - ab) * t, bc + (cd - bc) * t
+    m = abc + (bcd - abc) * t
+    return np.array([a, ab, abc, m]), np.array([m, bcd, cd, d])
+
+
+def _pieces(seg, k):
+    """The cubic split into k pieces of equal parameter length."""
+    out, rest = [], seg
+    for j in range(k - 1):
+        left, rest = _split(rest, 1.0 / (k - j))
+        out.append(left)
+    out.append(rest)
+    return out
+
+
+def resample(segs, m: int) -> np.ndarray:
+    """The same curve as ``m`` segments (m ≥ the number it has), split so they have about equal arc length."""
+    segs = np.asarray(segs, float)
+    n = len(segs)
+    if m <= n:
+        return segs.copy()
+    L = _lengths(segs)
+    total = L.sum()
+    target = L / total * m if total > 1e-12 else np.full(n, m / n)
+    k = np.maximum(1, np.floor(target)).astype(int)
+    while k.sum() < m:
+        k[np.argmax(target - k)] += 1
+    while k.sum() > m:
+        j = np.argmax(np.where(k > 1, k - target, -np.inf))
+        k[j] -= 1
+    out = []
+    for s, kk in zip(segs, k):
+        out.extend(_pieces(s, int(kk)))
+    return np.array(out)
+
+
+def _reverse(segs):
+    return segs[::-1, ::-1].copy()
+
+
+def _area(segs) -> float:
+    """Signed area of a closed path (shoelace over its sampled outline; positive: clockwise on screen, y down)."""
+    pts = np.einsum("tk,nkd->ntd", _B8[:-1], segs).reshape(-1, 2)
+    x, y = pts[:, 0], pts[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+
+def _centroid(segs):
+    pts = np.einsum("tk,nkd->ntd", _B8[:-1], segs).reshape(-1, 2)
+    return pts.mean(0)
+
+
+def _align_closed(a, b):
+    """b rotated (its starting segment changed) to line up with a: least summed squared anchor distance."""
+    A, B = a[:, 0], b[:, 0]
+    m = len(A)
+    idx = (np.arange(m)[:, None] + np.arange(m)[None, :]) % m  # idx[r, i] = (i + r) % m
+    cost = ((B[idx] - A[None]) ** 2).sum((1, 2))
+    return np.roll(b, -int(np.argmin(cost)), axis=0)
+
+
+# ---------------------------------------------------------------- captured drawings
+class Item:
+    """One drawn shape: subpaths ``[(segments, closed)]`` and its look (fill, stroke, width, dash, cap, opacity)."""
+
+    __slots__ = ("subs", "look", "key", "meta")
+
+    def __init__(self, subs, look, key=None, meta=None):
+        self.subs, self.look, self.key, self.meta = subs, dict(look), key, dict(meta or {})
+
+    def points(self) -> np.ndarray:
+        return np.concatenate([s.reshape(-1, 2) for s, _ in self.subs]) if self.subs else np.zeros((0, 2))
+
+    def bbox(self):
+        P = self.points()
+        if not len(P):
+            return (0.0, 0.0, 0.0, 0.0)
+        return (float(P[:, 0].min()), float(P[:, 1].min()), float(P[:, 0].max()), float(P[:, 1].max()))
+
+    def center(self) -> np.ndarray:
+        x0, y0, x1, y1 = self.bbox()
+        return np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+
+    def transformed(self, M) -> "Item":
+        """This item under the affine ``M`` (2×3: x' = M[:, :2] @ x + M[:, 2]); stroke widths scale along."""
+        M = np.asarray(M, float)
+        subs = [(s @ M[:, :2].T + M[:, 2], c) for s, c in self.subs]
+        look = dict(self.look)
+        k = math.sqrt(abs(np.linalg.det(M[:, :2])))
+        if look.get("width") is not None and look.get("stroke"):
+            look["width"] = look["width"] * k
+        if look.get("dash"):
+            look["dash"] = [v * k for v in look["dash"]]
+        return Item(subs, look, self.key, self.meta)
+
+    def d(self) -> str:
+        return path_d(self.subs)
+
+
+class Drawing:
+    """Captured items; calling it draws them again (so it can stand wherever a drawing function can)."""
+
+    def __init__(self, items=None):
+        self.items: list[Item] = list(items or [])
+
+    def __call__(self):
+        emit(self.items)
+
+    def __len__(self):
+        return len(self.items)
+
+    def bbox(self):
+        boxes = [it.bbox() for it in self.items if it.subs]
+        if not boxes:
+            return (0.0, 0.0, 0.0, 0.0)
+        b = np.array(boxes)
+        return (float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 2].max()), float(b[:, 3].max()))
+
+    def center(self) -> np.ndarray:
+        x0, y0, x1, y1 = self.bbox()
+        return np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+
+    def transformed(self, M) -> "Drawing":
+        return Drawing([it.transformed(M) for it in self.items])
+
+    def shifted(self, dx, dy) -> "Drawing":
+        return self.transformed([[1, 0, dx], [0, 1, dy]])
+
+    def digest(self) -> str:
+        h = hashlib.sha1()
+        for it in self.items:
+            h.update(json.dumps([it.look, it.key, sorted((k, str(v)) for k, v in it.meta.items())], sort_keys=True,
+                                default=str).encode())
+            for s, c in it.subs:
+                h.update(np.round(s, 3).tobytes())
+                h.update(b"Z" if c else b"-")
+        return h.hexdigest()
+
+
+class _Capture:
+    """Stands in for a Session while a drawing function runs: keeps each shape as an :class:`Item`."""
+
+    kind = "capture"
+
+    def __init__(self):
+        self.items: list[Item] = []
+        self._queue: list = []
+        self.prelude = None
+        self.requests = 0
+        self.key = None
+
+    def queue(self, command, **p):
+        from .anim import _ellipse_d, _rect_d
+
+        ap = p.get("appearance") or {}
+        if command == "path.create":
+            d = p.get("d")
+        elif command == "shape.ellipse":
+            d = _ellipse_d(p["x"], p["y"], p["width"], p["height"])
+        elif command == "shape.rectangle":
+            d = _rect_d(p["x"], p["y"], p["width"], p["height"], p.get("radius", 0))
+        elif command == "transparency.set":
+            for i in p.get("ids") or []:
+                if isinstance(i, int) and 1 <= i <= len(self.items):
+                    self.items[i - 1].look["opacity"] = p.get("opacity", 100)
+            d = None
+        else:
+            raise NotImplementedError(f"transitions can't capture `{command}`; draw it with sx.add() instead")
+        if d:
+            look = {"fill": ap.get("fill"), "stroke": ap.get("stroke"),
+                    "width": ap.get("width", 1.0) if ap.get("stroke") else 0.0,
+                    "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "opacity": ap.get("opacity", 100)}
+            subs = parse_path(d)
+            if subs:
+                self.items.append(Item(subs, look, self.key, p.get("_meta")))
+        h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
+        h.done = True
+        h._result = {"id": len(self.items)}
+        return h
+
+    def ex(self, command, **p):
+        raise NotImplementedError(f"transitions can't capture `{command}` (images and read-backs); draw it with "
+                                  "sx.add() instead")
+
+    def call(self, method, params=None):
+        raise NotImplementedError(f"transitions can't capture `{method}`")
+
+    def flush(self):
+        pass
+
+    def _run_prelude(self):
+        pass
+
+
+def capture(obj) -> Drawing:
+    """What a drawing function draws, as a :class:`Drawing` (nothing is sent to the engine). A Drawing is
+    returned as it is."""
+    if isinstance(obj, Drawing):
+        return obj
+    if not callable(obj):
+        raise TypeError(f"expected a drawing function or a Drawing, not {type(obj).__name__}")
+    rec = _Capture()
+    saved, saved_items = _draw._S, _check.items()
+    _draw._S = rec
+    try:
+        obj()
+    finally:
+        _draw._S = saved
+        _check._items[:] = saved_items
+    return Drawing(rec.items)
+
+
+def _appearance(look: dict) -> dict:
+    ap = {"fill": look.get("fill") or None, "stroke": look.get("stroke") or None}
+    if ap["stroke"]:
+        ap.update(width=look.get("width", 1.0), cap=look.get("cap") or "butt", join="round", dash=look.get("dash"))
+    op = look.get("opacity", 100)
+    if op is not None and op < 100:
+        ap["opacity"] = round(max(0.0, float(op)), 2)
+    return ap
+
+
+def emit(items):
+    """Draw items, consecutive ones with the same look as one compound path."""
+    s = _draw.session()
+    run, run_look = [], None
+
+    def flush():
+        if run:
+            ap = _appearance(run_look)
+            closed = all(c for it in run for _, c in it.subs)
+            s.queue("path.create", d=" ".join(it.d() for it in run), closed=closed, appearance=ap)
+
+    for it in items:
+        if not it.subs or (it.look.get("opacity", 100) or 0) <= 0:
+            continue
+        if not (it.look.get("fill") or it.look.get("stroke")):
+            continue
+        if run and it.look == run_look:
+            run.append(it)
+        else:
+            flush()
+            run, run_look = [it], it.look
+    flush()
+
+
+# ---------------------------------------------------------------- correspondence
+def _arc_point(a, b, s, arc_deg):
+    """The point a fraction s of the way from a to b: a straight line, or an arc turning ``arc_deg`` degrees."""
+    if abs(arc_deg) < 1e-6 or np.allclose(a, b):
+        return a + (b - a) * s
+    th = math.radians(arc_deg)
+    v = b - a
+    o = (a + b) / 2 + np.array([-v[1], v[0]]) / (2 * math.tan(th / 2))
+    c, sn = math.cos(th * s), math.sin(th * s)
+    r = a - o
+    return o + np.array([c * r[0] - sn * r[1], sn * r[0] + c * r[1]])
+
+
+def _sub_cost(a, b, ca, cb, sa, sb):
+    """How badly subpath a (of an item centred ca, sized sa) fits b: distance of the normalised centroids plus
+    the difference in size."""
+    pa, pb = (_centroid(a) - ca) / sa, (_centroid(b) - cb) / sb
+    la, lb = max(_lengths(a).sum() / sa, 1e-6), max(_lengths(b).sum() / sb, 1e-6)
+    return float(np.hypot(*(pa - pb)) + 0.5 * abs(math.log(la / lb)))
+
+
+class _Pair:
+    """Two items put in correspondence: per subpath pair, both outlines about their item's centre with equal
+    segment counts; the look of each end."""
+
+    def __init__(self, a: Item, b: Item, arc: float = 0.0):
+        self.a, self.b, self.arc = a, b, arc
+        self.ca, self.cb = a.center(), b.center()
+        ba, bb = a.bbox(), b.bbox()
+        sa = max(ba[2] - ba[0], ba[3] - ba[1], 1e-6)
+        sb = max(bb[2] - bb[0], bb[3] - bb[1], 1e-6)
+        filled = bool(a.look.get("fill") or b.look.get("fill"))
+        A = [(s - self.ca, c) for s, c in a.subs]
+        B = [(s - self.cb, c) for s, c in b.subs]
+        # one winding convention for both: the largest closed subpath of b turns the way a's does
+        def main_sign(subs):
+            closed = [(abs(_area(s)), np.sign(_area(s))) for s, c in subs if c]
+            return max(closed)[1] if closed else 0
+
+        if main_sign(A) and main_sign(B) and main_sign(A) != main_sign(B):
+            B = [(_reverse(s) if c else s, c) for s, c in B]
+
+        def kind(s, c):
+            return (c, np.sign(_area(s)) if c and filled else 0)
+
+        pairs, left_b = [], list(range(len(B)))
+        cand = sorted((_sub_cost(A[i][0], B[j][0], np.zeros(2), np.zeros(2), sa, sb), i, j)
+                      for i in range(len(A)) for j in range(len(B)) if kind(*A[i]) == kind(*B[j]))
+        used_a = set()
+        for _, i, j in cand:
+            if i in used_a or j not in left_b:
+                continue
+            used_a.add(i)
+            left_b.remove(j)
+            pairs.append((i, j))
+        out = []
+        for i, j in sorted(pairs):
+            out.append(self._match(A[i], B[j]))
+        # without a partner: shrink into (grow out of) the point where it sits, mapped into the other item
+        for i in range(len(A)):
+            if i not in used_a:
+                s, c = A[i]
+                p = _centroid(s) * (sb / sa)
+                out.append((s, np.broadcast_to(p, s.shape).copy(), c))
+        for j in left_b:
+            s, c = B[j]
+            p = _centroid(s) * (sa / sb)
+            out.append((np.broadcast_to(p, s.shape).copy(), s, c))
+        self.subs = out
+
+    @staticmethod
+    def _match(sa, sb):
+        (a, ca), (b, cb) = sa, sb
+        m = max(len(a), len(b), 16)
+        a, b = resample(a, m), resample(b, m)
+        if ca and cb:
+            # line up the starting points; for an outline drawn the other way round, also try it reversed
+            b1 = _align_closed(a, b)
+            if np.sign(_area(a)) != np.sign(_area(b)):
+                b2 = _align_closed(a, _reverse(b))
+                if ((b2[:, 0] - a[:, 0]) ** 2).sum() < ((b1[:, 0] - a[:, 0]) ** 2).sum():
+                    b1 = b2
+            b = b1
+        elif not ca and not cb:
+            rb = _reverse(b)
+            if ((rb - a) ** 2).sum() < ((b - a) ** 2).sum():
+                b = rb
+        return a, b, ca and cb
+
+    def look(self, s):
+        return dict(self.a.look if s < 0.5 else self.b.look)
+
+    def at(self, s: float, arc: float | None = None) -> Item:
+        """The in-between at s (0: a, 1: b; beyond them it carries on, for easings that overshoot)."""
+        if s == 0:
+            return self.a
+        if s == 1:
+            return self.b
+        c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
+        subs = [((1 - s) * a + s * b + c, closed) for a, b, closed in self.subs]
+        return Item(subs, self.look(s), self.b.key if s >= 0.5 else self.a.key)
+
+
+def _faded(it: Item, k: float) -> Item:
+    look = dict(it.look)
+    look["opacity"] = (look.get("opacity", 100) or 0) * max(0.0, min(1.0, k))
+    return Item(it.subs, look, it.key, it.meta)
+
+
+class Morph:
+    """The correspondence between two drawings, computed once; :meth:`items` gives the in-between at s."""
+
+    def __init__(self, a, b, arc: float = 0.0):
+        self.a, self.b = capture(a), capture(b)
+        n = min(len(self.a), len(self.b))
+        self.pairs = [_Pair(self.a.items[i], self.b.items[i], arc) for i in range(n)]
+        self.gone = self.a.items[n:]   # only in a: fade out
+        self.new = self.b.items[n:]    # only in b: fade in
+
+    def items(self, s: float) -> list:
+        if s == 0:
+            return list(self.a.items)
+        if s == 1:
+            return list(self.b.items)
+        out = [p.at(s) for p in self.pairs]
+        out += [_faded(it, 1 - s / 0.6) for it in self.gone]
+        out += [_faded(it, (s - 0.4) / 0.6) for it in self.new]
+        return out
+
+    def draw(self, s: float):
+        emit(self.items(s))
+
+
+_CACHE: dict = {}
+
+
+def morph(a, b, t: float, arc: float = 0.0):
+    """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b). The
+    correspondence is cached by the drawings' content, so calling this every frame is cheap."""
+    A, B = capture(a), capture(b)
+    key = (A.digest(), B.digest(), arc)
+    m = _CACHE.get(key)
+    if m is None:
+        if len(_CACHE) > 256:
+            _CACHE.clear()
+        m = _CACHE[key] = Morph(A, B, arc)
+    m.draw(t)
+    return m
