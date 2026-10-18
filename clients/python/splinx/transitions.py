@@ -115,6 +115,14 @@ class Animation:
     def update(self, u: float):
         """Before anything of the moment is drawn: set what others read (see :class:`Value`)."""
 
+    def camera_path(self, u: float, cam, middle):
+        """The view at progress u, from ``cam`` when it starts (only camera moves change it)."""
+        return cam
+
+    def camera_end(self, cam):
+        """The view after it, from ``cam``."""
+        return cam
+
 
 class Value:
     """A number (or a point, an array) that animations change and drawings read: ``x = sx.Value(0)``;
@@ -557,21 +565,32 @@ _CAM0 = (None, 1.0, 0.0)  # centre (None: the canvas centre), zoom, rotation in 
 class CameraMove(Animation):
     """The view moves: ``center`` (a point of the drawing, shown at the canvas centre), ``zoom`` (magnification)
     and ``rotation`` (degrees the picture turns clockwise on screen), each kept as it was when not
-    given. The zoom changes geometrically, so zooming in by 4 takes as long for each doubling."""
+    given; ``center="canvas"``: back to the canvas centre. The zoom changes geometrically, so zooming in by 4 takes
+    as long for each doubling."""
 
     def __init__(self, center=None, zoom: float | None = None, rotation: float | None = None, ease=None):
         if zoom is not None and not zoom > 0:
             raise ValueError(f"zoom must be > 0, not {zoom}")
-        self.center = None if center is None else (float(center[0]), float(center[1]))
+        self.home = isinstance(center, str)
+        if self.home and center != "canvas":
+            raise ValueError(f"center: a point, None (as it is) or \"canvas\", not {center!r}")
+        self.center = None if center is None or self.home else (float(center[0]), float(center[1]))
         self.zoom, self.rotation, self.ease = zoom, rotation, ease
 
     @property
     def label(self) -> str:
         return "Camera"
 
+    def camera_path(self, u, cam, middle):
+        return _cam_lerp(cam, self.target(cam), u, middle) if u > 0 else cam
+
+    def camera_end(self, cam):
+        return self.target(cam)
+
     def target(self, cam):
         c, z, r = cam
-        return (self.center if self.center is not None else c, self.zoom if self.zoom is not None else z,
+        return (None if self.home else self.center if self.center is not None else c,
+                self.zoom if self.zoom is not None else z,
                 self.rotation if self.rotation is not None else r)
 
     def draw(self, u):
@@ -1042,6 +1061,17 @@ class Together(Animation):
         for i, a in enumerate(self.anims):
             a.update(self._local(a, _window(u, i, n, self.lag)))
 
+    def camera_path(self, u, cam, middle):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            cam = a.camera_path(self._local(a, _window(u, i, n, self.lag)), cam, middle)
+        return cam
+
+    def camera_end(self, cam):
+        for a in self.anims:
+            cam = a.camera_end(cam)
+        return cam
+
 
 class Lagged(Together):
     """:class:`Together` with a stagger (``lag`` 0.25 by default): a wave of animations, one after another
@@ -1109,6 +1139,15 @@ class Chain(Together):
                 break
             v = (u - lo) / (hi - lo) if hi > lo else 1.0
             a.update(self._local(a, min(1.0, max(0.0, v))))
+
+    def camera_path(self, u, cam, middle):
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if u < lo:
+                break
+            v = (u - lo) / (hi - lo) if hi > lo else 1.0
+            cam = a.camera_path(self._local(a, min(1.0, max(0.0, v))), cam, middle)
+        return cam
 
 
 # ---------------------------------------------------------------- sequences
@@ -1221,9 +1260,10 @@ class Sequence:
                 st.after = after
                 screen = after
                 st.cam0 = st.cam1 = cam
-                for i, a in enumerate(anims):
-                    if isinstance(a, CameraMove):
-                        st.cam1, st.cam_i = a.target(cam), i
+                if any(isinstance(a, CameraMove) for a in _all_anims(anims)):
+                    st.cam_i = 0
+                    for a in anims:
+                        st.cam1 = a.camera_end(st.cam1)
                 cam = st.cam1
                 steps.append(st)
                 t += dur
@@ -1277,7 +1317,10 @@ class Sequence:
         if st.cam_i is None or st.kind != "play":
             return st.cam0 if st.kind == "play" else st.cam1
         W, H = self._canvas()
-        return _cam_lerp(st.cam0, st.cam1, self._progress(st, seconds, st.cam_i), (W / 2, H / 2))
+        cam = st.cam0
+        for i, a in enumerate(st.anims):
+            cam = a.camera_path(self._progress(st, seconds, i), cam, (W / 2, H / 2))
+        return cam
 
     def _canvas(self):
         if self.size:

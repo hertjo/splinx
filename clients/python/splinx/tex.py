@@ -112,9 +112,19 @@ def tag_parts(tex: str, parts) -> str:
     return tex
 
 
+_OPERATORS = ("+", "-", "=", "<", ">", "\\pm", "\\mp", "\\cdot", "\\times", "\\le", "\\ge", "\\ne",
+              "\\approx", "\\to", "\\equiv", "\\sim")
+
+
+def _operator_first(body: str) -> bool:
+    """Does a tagged part start with a binary operator or a relation (spaced by TeX as one)?"""
+    return body.lstrip().startswith(_OPERATORS)
+
+
 def strip_morphid(tex: str) -> str:
-    """The LaTeX without its ``\\morphid{name}{…}`` tags (their bodies kept, in braces)."""
-    return _morphids(tex, lambda name, body: "{" + body + "}")
+    """The LaTeX without its ``\\morphid{name}{…}`` tags (their bodies kept, in braces unless they start with an
+    operator)."""
+    return _morphids(tex, lambda name, body: body if _operator_first(body) else "{" + body + "}")
 
 
 def _tag_colour(i: int):
@@ -197,6 +207,9 @@ def render(tex: str, size: float = 10.0) -> dict:
         if name not in names:
             names.append(name)
         r, g, b = _tag_colour(names.index(name))
+        if _operator_first(body):
+            # a group would turn a leading + or = into an ordinary symbol (losing its spacing): no group
+            return f"\\begingroup\\color[RGB]{{{r},{g},{b}}}{body}\\endgroup "
         return f"{{\\color[RGB]{{{r},{g},{b}}}{body}}}"
 
     source = _morphids(tex, tag) if _MORPHID in tex else tex

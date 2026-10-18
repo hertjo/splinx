@@ -194,12 +194,12 @@ a.mp4(); a.web(); a.frames()                            # every export, and the 
 ```python
 sx.camera(center=(120, 80), zoom=3, duration=2)            # fly in on a detail
 sx.play(sx.Transform(A, B), sx.CameraMove(zoom=1, rotation=-15), duration=1.5)   # alongside a morph
-sx.camera(center=None, zoom=1, rotation=0, duration=0)     # back to the whole canvas at once
+sx.camera(center="canvas", zoom=1, rotation=0, duration=0) # back to the whole canvas at once
 ```
 
-The view of a sequence has a centre (the point shown in the middle of the canvas; `None`: the canvas centre), a
+The view of a sequence has a centre (the point shown in the middle of the canvas; `"canvas"`: the canvas centre), a
 zoom and a rotation (degrees the picture turns clockwise). `sx.camera(…, duration)`
-moves it, keeping what isn't given; the zoom changes geometrically, so each doubling takes as long. While the
+moves it, keeping what isn't given (`None`); the zoom changes geometrically, so each doubling takes as long. While the
 view isn't the plain one, every frame is captured and redrawn through it, so stroke widths scale with the zoom;
 placed images can't be (`frames()` and `mp4()` say so). In a scene written as a function of t,
 `with sx.view(center, zoom, rotation):` draws a block through a camera.
