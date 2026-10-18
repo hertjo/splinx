@@ -103,3 +103,40 @@ def test_rotate_and_scale_stay_as_they_end():
     # A whole turn comes back.
     q = Sequence().add(bar).play(sx.Rotate(bar, 360, ease="linear"), duration=1)
     assert np.allclose(box(drawn(q, 1)), (0, 0, 40, 4), atol=0.02)
+
+
+def test_passing_flash_runs_along_the_outline_and_leaves_it():
+    q = Sequence().add(square).play(sx.PassingFlash(square, color="#ff0000", length=0.25), duration=1, ease="linear")
+    items = drawn(q, 0.5)
+    flash = [it for it in items if it.look["stroke"] == "#ff0000"]
+    assert flash and length(flash) == pytest.approx(40, abs=0.5), "a quarter of the 160 pt outline"
+    assert [it.look["fill"] for it in drawn(q, 1)] == ["#0500b5"], "only the square afterwards"
+
+
+def test_wiggle_returns_to_where_it_was():
+    q = Sequence().add(square).play(sx.Wiggle(square), duration=1, ease="linear")
+    mid = box(drawn(q, 0.4))
+    assert not np.allclose(mid, (0, 0, 40, 40), atol=0.5), "moving"
+    assert np.allclose(box(drawn(q, 1)), (0, 0, 40, 40), atol=0.01)
+
+
+def test_flash_broadcast_and_focus_draw_around_a_point_then_vanish():
+    for anim in (sx.Flash((50, 50), n=8, radius=20), sx.Broadcast((50, 50), n=3, radius=30), sx.FocusOn(square)):
+        q = Sequence().play(anim, duration=1, ease="linear").wait(1)
+        mid = drawn(q, 0.5)
+        assert mid, type(anim).__name__
+        cx, cy = (np.array(box(mid)[:2]) + box(mid)[2:]) / 2
+        target = (20, 20) if isinstance(anim, sx.FocusOn) else (50, 50)
+        assert (cx, cy) == pytest.approx(target, abs=0.5), type(anim).__name__
+        assert drawn(q, 1.5) == [], f"{type(anim).__name__} leaves nothing"
+    rays = drawn(Sequence().play(sx.Flash((0, 0), n=8, radius=20), duration=1, ease="linear"), 0.5)
+    assert sum(len(it.subs) for it in rays) == 8
+
+
+def test_circumscribe_can_trace_an_ellipse():
+    q = Sequence().add(square).play(sx.Circumscribe(square, shape="circle", pad=0), duration=1, ease="linear")
+    ring = [it for it in drawn(q, 0.56) if it.look["fill"] is None]
+    x0, y0, x1, y1 = box(ring)
+    assert (x1 - x0) == pytest.approx(40 * 2 ** 0.5, abs=0.5)
+    with pytest.raises(ValueError, match="shape"):
+        sx.Circumscribe(square, shape="star")

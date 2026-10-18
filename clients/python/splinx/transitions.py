@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove",
@@ -1224,24 +1224,33 @@ class TracedPath(Animation):
 
 
 class Circumscribe(_Captured):
-    """A box traced around ``obj`` (``pad`` pt out, in ``color``), then fading away: a highlight that leaves
-    nothing behind."""
+    """A box (``shape="circle"``: an ellipse) traced around ``obj`` (``pad`` pt out, in ``color``), then fading
+    away: a highlight that leaves nothing behind."""
 
     def __init__(self, obj, color: str = "#F2A03D", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
-                 ease=None):
+                 shape: str = "box", ease=None):
+        if shape not in ("box", "circle"):
+            raise ValueError(f"Circumscribe: shape is 'box' or 'circle', not {shape!r}")
         super().__init__(obj)
         self.color, self.pad, self.width, self.radius, self.ease = color, pad, width, radius, ease
+        self.shape = shape
 
     def bind(self, screen):
         self._take(screen)
         return [], [], []
 
     def draw(self, u):
-        from .anim import _rect_d
+        from .anim import _ellipse_d, _rect_d
         from .morph import Item, emit, parse_path, partial
         x0, y0, x1, y1 = self.drawing().bbox()
         p = self.pad
-        (segs, _), = parse_path(_rect_d(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p, self.radius))
+        if self.shape == "circle":
+            # The ellipse through the box's corners (its axes √2 × the box's), then the padding.
+            w, h = (x1 - x0) * 2 ** 0.5 + 2 * p, (y1 - y0) * 2 ** 0.5 + 2 * p
+            d = _ellipse_d((x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h)
+        else:
+            d = _rect_d(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p, self.radius)
+        (segs, _), = parse_path(d)
         trace = min(1.0, u / 0.55)
         fade = 1.0 - min(1.0, max(0.0, (u - 0.6) / 0.4))
         part = partial(segs, trace)
@@ -1249,6 +1258,143 @@ class Circumscribe(_Captured):
             look = {"fill": None, "stroke": self.color, "width": self.width, "dash": None, "cap": "round",
                     "opacity": 100 * fade}
             emit([Item([(part, trace >= 1)], look)])
+
+
+def _target_point(target):
+    """A point ``(x, y)``, or the centre of a drawing."""
+    if callable(target) or hasattr(target, "items"):
+        from .morph import capture
+        return capture(target).center()
+    return np.asarray(target, float)
+
+
+def _window_of(segs, a: float, b: float):
+    """The piece of a curve between fractions ``a`` and ``b`` of its length."""
+    from .morph import _reverse, partial
+    a, b = max(0.0, a), min(1.0, b)
+    if b <= a:
+        return segs[:0]
+    head = partial(segs, b)
+    return _reverse(partial(_reverse(head), (b - a) / b)) if b > 0 else head[:0]
+
+
+class PassingFlash(_Captured):
+    """A stretch of light runs along ``obj``'s outlines (``length``: its share of each outline) in ``color``;
+    ``obj`` itself stays as it is."""
+
+    def __init__(self, obj, color: str = "#F2A03D", width: float = 3.0, length: float = 0.25, ease=None):
+        super().__init__(obj)
+        self.color, self.width, self.length, self.ease = color, width, length, ease
+
+    def bind(self, screen):
+        self._take(screen)
+        return [], [], []
+
+    def draw(self, u):
+        from .morph import Item, emit
+        head = u * (1 + self.length)
+        out = []
+        for it in self.drawing().items:
+            subs = [(_window_of(sg, head - self.length, head), False) for sg, _ in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs:
+                out.append(Item(subs, {"fill": None, "stroke": self.color, "width": self.width, "cap": "round",
+                                       "opacity": 100}, src=it.src))
+        emit(out)
+
+
+class Wiggle(_Captured):
+    """``obj`` wiggles in place: it turns back and forth (``angle`` degrees, ``n`` times) while swelling to
+    ``scale`` × its size, then settles as it was."""
+
+    def __init__(self, obj, angle: float = 8.0, scale: float = 1.1, n: int = 4, ease=None):
+        super().__init__(obj)
+        self.angle, self.scale, self.n, self.ease = angle, scale, n, ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import emit
+        d = self.drawing()
+        h = _there_and_back(min(1.0, max(0.0, u)))
+        turn = self.angle * math.sin(2 * math.pi * self.n * u) * h
+        emit(d.transformed(_about(d.center(), 1 + (self.scale - 1) * h, turn)).items)
+
+
+class Flash(Animation):
+    """A burst of ``n`` short rays from ``target`` (a point, or a drawing's centre) out to ``radius``: each ray
+    shoots out and vanishes at its far end; nothing stays."""
+
+    def __init__(self, target, color: str = "#F2A03D", n: int = 12, radius: float = 24.0, width: float = 2.0,
+                 ease=None):
+        self.target, self.color, self.n, self.radius, self.width, self.ease = target, color, n, radius, width, ease
+        if ease is None:
+            self.ease = "out"
+
+    def draw(self, u):
+        from .morph import Item, emit
+        if u <= 0 or u >= 1:
+            return
+        c = _target_point(self.target)
+        r0 = self.radius * 0.3
+        tail = r0 + (self.radius - r0) * max(0.0, (u - 0.35) / 0.65)
+        tip = r0 + (self.radius - r0) * min(1.0, u / 0.6)
+        if tip - tail < 0.05:
+            return
+        out = []
+        for k in range(self.n):
+            a = 2 * math.pi * k / self.n
+            d = np.array([math.cos(a), math.sin(a)])
+            p, q = c + d * tail, c + d * tip
+            seg = np.array([[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]])
+            out.append(Item([(seg, False)], {"fill": None, "stroke": self.color, "width": self.width, "cap": "round",
+                                             "opacity": 100}))
+        emit(out)
+
+
+class Broadcast(Animation):
+    """Rings spread out from ``target`` (a point, or a drawing's centre), ``n`` of them one after another, each
+    growing from nothing to ``radius`` while it fades."""
+
+    def __init__(self, target, color: str = "#3B5BDB", n: int = 4, radius: float = 60.0, width: float = 1.5,
+                 ease=None):
+        self.target, self.color, self.n, self.radius, self.width = target, color, n, radius, width
+        self.ease = "linear" if ease is None else ease
+
+    def draw(self, u):
+        from .anim import _ellipse_d
+        from .morph import Item, emit, parse_path
+        c = _target_point(self.target)
+        out = []
+        for k in range(self.n):
+            v = _window(u, k, self.n, 0.35)
+            if v <= 0 or v >= 1:
+                continue
+            r = self.radius * (1 - (1 - v) ** 2)
+            (segs, _), = parse_path(_ellipse_d(c[0] - r, c[1] - r, 2 * r, 2 * r))
+            out.append(Item([(segs, True)], {"fill": None, "stroke": self.color, "width": self.width,
+                                             "opacity": 100 * (1 - v)}))
+        emit(out)
+
+
+class FocusOn(Animation):
+    """A spotlight closes in on ``target`` (a point, or a drawing's centre): a translucent disc shrinks onto it
+    from ``radius`` and vanishes; nothing stays."""
+
+    def __init__(self, target, color: str = "#6B6878", radius: float = 220.0, opacity: float = 30.0, ease=None):
+        self.target, self.color, self.radius, self.opacity, self.ease = target, color, radius, opacity, ease
+
+    def draw(self, u):
+        from .anim import _ellipse_d
+        from .morph import Item, emit, parse_path
+        if u <= 0 or u >= 1:
+            return
+        c = _target_point(self.target)
+        r = self.radius * (1 - u)
+        (segs, _), = parse_path(_ellipse_d(c[0] - r, c[1] - r, 2 * r, 2 * r))
+        emit([Item([(segs, True)], {"fill": self.color, "stroke": None, "opacity": self.opacity * min(1.0, 4 * u)})])
 
 
 class CrossFade(Animation):
