@@ -217,3 +217,51 @@ fn log_records_go_out_as_notifications_once_asked_for() {
     assert!(lines[last_reply + 1..].iter().all(|l| l.get("id").is_none()), "{lines:?}");
     result(&mut s, 4, "logging/setLevel", json!({"level": null}));
 }
+
+// ---------- the guide for agents ----------
+
+/// A headless session that says it has a window, as the desktop app does.
+struct WithUi(Headless);
+
+impl crate::Backend for WithUi {
+    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        crate::Backend::call(&mut self.0, method, params)
+    }
+    fn has_ui(&self) -> bool {
+        true
+    }
+    fn describe(&self) -> String {
+        "remote test".into()
+    }
+}
+
+#[test]
+fn the_desktop_apps_instructions_carry_the_guide() {
+    let mut s = Server::new(Box::new(WithUi(Headless::with_document())));
+    let text = result(&mut s, 1, "initialize", json!({}))["instructions"].as_str().unwrap_or_default().to_string();
+    for needle in ["script_run", "timeline", "python_help", "never", "from splinx import draw as sx"] {
+        assert!(text.contains(needle), "{needle}: {text}");
+    }
+    // Without the app there is no Script panel: the guide isn't given.
+    let mut s = server();
+    let text = result(&mut s, 1, "initialize", json!({}))["instructions"].as_str().unwrap_or_default().to_string();
+    assert!(!text.contains("script_run"), "{text}");
+    // The guide stays short enough to read every session.
+    let words = splinx_engine::AGENT_GUIDE.split_whitespace().count();
+    assert!((300..=650).contains(&words), "{words} words");
+}
+
+#[test]
+fn searching_for_animation_points_at_scripts() {
+    let mut s = Server::new(Box::new(WithUi(Headless::with_document())));
+    for filter in ["anim", "Animation", "animate", "timeline", "video", "gif"] {
+        let v = tool(&mut s, 1, "list_commands", json!({"filter": filter}));
+        let hint = v["hint"].as_str().unwrap_or_default();
+        assert!(hint.contains("script_run") && hint.contains("script.timeline"), "{filter}: {v}");
+    }
+    let v = tool(&mut s, 2, "list_commands", json!({"filter": "slider"}));
+    assert!(v["hint"].as_str().unwrap_or_default().contains("script_run"), "{v}");
+    // Ordinary searches get no hint.
+    let v = tool(&mut s, 3, "list_commands", json!({"filter": "align"}));
+    assert!(v.get("hint").is_none() && v["count"].as_u64().unwrap_or(0) > 0, "{v}");
+}

@@ -211,6 +211,15 @@ runtime is compiled out of the web build, where the commands say so.
   as a script the user sees in the panel, run it there (its timeline plays in the app) and read
   the package's help from the Python scripts run with (`script.python`); running a script and
   driving the timeline ask first, reading doesn't.
+  Every session gets a short guide to working in Splinx (`crates/engine/src/agent_guide.md`,
+  `splinx_engine::AGENT_GUIDE`): draw simple static things with the tools; animations, sliders,
+  data-driven and iterative figures as `splinx` scripts run with `script_run`, whose timeline plays
+  in the app (never frames rendered elsewhere or a browser). It is the MCP server's instructions
+  with the desktop app, and `session/new` asks to append it to the system prompt
+  (`_meta.systemPrompt.append`, read by adapters that support it, ignored by others); the first
+  message points at it. A `list_commands` search for animation words (`anim`, `timeline`, `gif`,
+  `video`…) or script words (`slider`, `python`…) answers with a hint and the `script.timeline.*`
+  or `script.*` commands.
 - **`!command`** (`agent/shell.rs`, `ansi.rs`, `splinx_agent::shell`): input starting with `!` runs `$SHELL -c`
   in a pseudo-terminal (portable-pty; `TERM=xterm-256color`, pagers off) in the working folder. Its output
   streams into a terminal block (16/256/24-bit colours, `\r` redraws, erase-line, cursor moves; capped),
