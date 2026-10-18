@@ -26,7 +26,9 @@ for i, s in enumerate(seq.segments, 1):
 
 5. **Web and video:** 30 fps. `timeline_export` writes MP4 (1080p or 4K), GIF or WebP from the timeline;
    `sx.Anim(...).web()` writes an HTML player.
-6. **Check** each page with `screenshot` and `sx.check()`; text at least ~14 pt on a 960 pt wide slide.
+6. **Check** each page with `screenshot` and `sx.check()`, the animation with `timeline_contact_sheet` and
+   `check_animation` (`compare_to` the static page's PNG to prove the end frame matches); text at least ~14 pt on
+   a 960 pt wide slide.
 
 ## Checklist
 

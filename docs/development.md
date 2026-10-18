@@ -255,7 +255,15 @@ runtime is compiled out of the web build, where the commands say so.
   `python_help`; `crates/mcp/src/script_tools.rs`) let the agent write a figure or an animation
   as a script the user sees in the panel, run it there (its timeline plays in the app) and read
   the package's help from the Python scripts run with (`script.python`); running a script and
-  driving the timeline ask first, reading doesn't.
+  driving the timeline ask first, reading doesn't. Two read-only tools review an animation without
+  playing it (`crates/ui-egui/src/script_review.rs`): `timeline_contact_sheet` (`script.timeline.sheet`:
+  evenly spaced or listed recorded frames rendered off screen into one image, each under its frame
+  number and time) and `check_animation` (`script.timeline.review`: the layout check's issues per frame
+  range, which `Anim.preview()` collects while recording and sends with `script.timeline.end {check}`,
+  about 0.1 ms a frame; one-frame flicker, a frame whose 8-pixel tiles differ from both neighbours
+  far more than the neighbours differ from each other, on ~128 px renders; and with `compare_to` the last frame against a PNG/JPEG or
+  another frame: max / mean difference, the share of pixels that differ and a difference image). The
+  guide and the skills make a review pass with both a rule before an animation is called done.
   Every session gets a short guide to working in Splinx (`crates/engine/src/agent_guide.md`,
   `splinx_engine::AGENT_GUIDE`): draw simple static things with the tools; animations, sliders,
   data-driven and iterative figures as `splinx` scripts run with `script_run`, whose timeline plays

@@ -50,4 +50,5 @@ sx.Anim("caffeine_2d_to_3d", 300, 300, fps=30).preview()
 - Transition states in brackets with ‡, partial bonds dashed, δ+ / δ− charges.
 - Colours: ink from the palette (light ink on the dark backgrounds); element colours only in 3D; highlights and
   arrows in palette colours, never orange or other off-palette accents.
-- Look at the result (`screenshot`, `timeline_control` at each beat) before finishing.
+- Review before finishing: `screenshot` for a still; for an animation `timeline_contact_sheet` and
+  `check_animation`, then fix and check again.

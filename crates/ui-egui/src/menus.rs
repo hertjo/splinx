@@ -500,7 +500,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{frame: 1-based, clear?} keep the active document's art as that frame of the timeline (shared, no copy); clear: then empty the document for the next frame → {frame, recorded}",
     ),
-    ("script.timeline.end", "End Script Timeline", "", "{} the animation drew its last frame: the timeline shows the frame shown before → {frames}"),
+    (
+        "script.timeline.end",
+        "End Script Timeline",
+        "",
+        "{check?: {issues: [{message, frames}], clean}} the animation drew its last frame: the timeline shows the frame shown before; check is the package's layout report per frame, kept for script.timeline.review → {frames}",
+    ),
+    (
+        "script.timeline.sheet",
+        "Script Timeline Contact Sheet",
+        "",
+        "{frames?: n (default 8, at most 24, evenly spaced, first and last included) | [frame…] (1-based), scale?: pixels a point (default: tiles of about 320 px), cols?} the recorded frames side by side, each under its frame number and time, rendered off screen (the frame shown doesn't change) → {pngBase64, width, height, frames: [{frame, t, seconds, segment}], of}",
+    ),
+    (
+        "script.timeline.review",
+        "Review Script Timeline",
+        "",
+        "{compareTo?: {path} | {frame}, of?: frame} the recorded animation looked at without playing it: the layout check's issues per frame range (from the package), one-frame flicker (a frame whose 8-pixel tiles differ from both neighbours far more than the neighbours differ from each other, on small renders) and, with compareTo, frame `of` (default the last) against a PNG/JPEG or another frame → {name, frames, recorded, fps, duration, check, flicker: [{frame, tiles}], compare?: {max, mean, differingPixels (%), diffPngBase64, reference, of}}",
+    ),
     (
         "script.timeline.seek",
         "Show Script Timeline Frame",

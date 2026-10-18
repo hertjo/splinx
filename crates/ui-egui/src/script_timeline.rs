@@ -92,6 +92,9 @@ pub struct Timeline {
     base: Option<Vec<Arc<Node>>>,
     /// Why the last recording stopped before its end (its document was closed).
     stopped: Option<&'static str>,
+    /// The layout check's report the package sent with the end of the recording
+    /// (`script.timeline.end {check}`): `{issues: [{message, frames}], clean}`.
+    pub check: Option<Value>,
 }
 
 impl Timeline {
@@ -352,6 +355,13 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "script.timeline.begin" => begin(app, p),
         "script.timeline.frame" => frame(app, p),
         "script.timeline.end" => {
+            let check = p.get("check").filter(|c| c.is_object()).cloned();
+            let tl = &mut app.script.timeline;
+            match tl.next.as_mut() {
+                Some(next) => next.check = check,
+                None if tl.recording => tl.check = check,
+                None => {}
+            }
             if app.script.timeline.recording || app.script.timeline.next.is_some() {
                 finish(app);
             }
