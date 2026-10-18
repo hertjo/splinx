@@ -55,7 +55,7 @@ def test_closed_outlines_line_up_their_starting_points():
     # the same square starting at another corner, drawn the other way round
     sq2 = lambda: sx.poly([[10, 10], [10, 0], [0, 0], [0, 10]], True, fill="#000000", stroke=None)
     m = Morph(sq, sq2)
-    a, b, closed = m.pairs[0].subs[0]
+    a, b, closed = m.pairs[0][2].subs[0]
     assert closed and np.allclose(a, b), "no twist: the identical shape stays put through the morph"
     mid = m.items(0.5)[0]
     assert np.allclose(np.sort(mid.points(), 0)[[0, -1]], [[0, 0], [10, 10]])
@@ -82,7 +82,7 @@ def test_subpaths_without_a_partner_grow_from_a_point():
     ring = lambda: sx.multi([[[30, 30], [70, 30], [70, 70], [30, 70]], [[40, 40], [40, 60], [60, 60], [60, 40]]],
                             closed=True, fill="#000000", stroke=None)
     m = Morph(disc, ring)
-    subs = m.pairs[0].subs
+    subs = m.pairs[0][2].subs
     assert len(subs) == 2
     grow = [s for s in subs if np.ptp(s[0].reshape(-1, 2), 0).max() < 1e-9]
     assert len(grow) == 1, "the hole starts as a point"
@@ -93,8 +93,8 @@ def test_unpaired_items_fade():
     two = lambda: (sx.circle(10, 10, 5, fill="#000000", stroke=None), sx.circle(30, 10, 5, fill="#ff0000", stroke=None))
     one = lambda: sx.circle(20, 10, 5, fill="#000000", stroke=None)
     m = Morph(two, one)
-    assert len(m.items(0.3)) == 2 and m.items(0.3)[1].look["opacity"] == pytest.approx(50)
-    assert all(it.look["opacity"] == 0 for it in m.items(0.7)[1:])
+    assert len(m.items(0.3)) == 2 and m.items(0.3)[0].look["opacity"] == pytest.approx(50), "leaving, beneath"
+    assert m.items(0.7)[0].look["opacity"] == 0
 
 
 def test_transform_in_a_sequence_replaces_what_it_starts_from(tmp_path):
@@ -158,3 +158,51 @@ def test_looks_interpolate_and_fills_fade_in_apart_from_strokes():
     w = lambda k: (lambda: sx.poly([[0, 0], [10, 0]], stroke="#000000", width=k, fill=None))
     one, = Morph(w(1), w(3)).items(0.5)
     assert one.look["width"] == pytest.approx(2) and one.look["fill"] is None
+
+
+def test_keys_pair_shapes_wherever_they_are_drawn():
+    def a():
+        with sx.key("left"):
+            sx.circle(10, 10, 5, fill="#FF0000", stroke=None)
+        with sx.key("right"):
+            sx.circle(90, 10, 5, fill="#0000FF", stroke=None)
+
+    def b():  # drawn the other way round
+        with sx.key("right"):
+            sx.rect(80, 0, 20, 20, fill="#0000FF", stroke=None)
+        with sx.key("left"):
+            sx.rect(0, 0, 20, 20, fill="#FF0000", stroke=None)
+
+    m = Morph(a, b)
+    assert [it.key for it in m.a.items] == ["left", "right"]
+    mids = m.items(0.5)
+    assert len(mids) == 2 and all(abs(it.center()[0] - c) < 1 for it, c in zip(mids, (90, 10))), "nothing crosses"
+    with sx.key("x"), sx.key("y"):
+        assert capture(lambda: sx.circle(0, 0, 1)).items[0].key == "x/y", "keys nest"
+    assert capture(lambda: sx.circle(0, 0, 1)).items[0].key is None
+
+
+def test_unmatched_shapes_fade_scale_or_split():
+    def one():
+        with sx.key("bar"):
+            sx.rect(0, 0, 90, 10, fill="#000000", stroke=None)
+
+    def three():
+        with sx.key("bar"):
+            for k in range(3):
+                sx.rect(30 * k, 40, 20, 10, fill="#000000", stroke=None)
+
+    split = Morph(one, three)
+    assert len(split.pairs) == 3 and not split.new, "one bar splits into three"
+    assert all(it.look["opacity"] == 100 for it in split.items(0.5))
+    fade = Morph(one, three, unmatched="fade")
+    assert len(fade.pairs) == 1 and len(fade.new) == 2
+    scale = Morph(one, three, unmatched="scale")
+    grown = scale.items(0.5)[-1]
+    x0, y0, x1, y1 = grown.bbox()
+    assert x1 - x0 == pytest.approx(10) and grown.look["opacity"] == pytest.approx(100 / 6)
+    plain = lambda: sx.circle(0, 0, 3, fill="#000000", stroke=None)
+    m = Morph(plain, three)
+    assert len(m.new) == 3 and len(m.gone) == 1, "no key in common: they fade"
+    with pytest.raises(ValueError, match="unmatched"):
+        Morph(one, three, unmatched="explode")
