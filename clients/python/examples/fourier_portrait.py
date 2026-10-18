@@ -985,12 +985,28 @@ def scene():
     sx.sequence(reset=True)
     sx.add(background)
     # the series term by term, each term lighting up with its vector
+    # the formula is always typeset whole: each new term makes room as it comes in (a morph between the compact
+    # formulas before and after), the line staying centred as it grows
     vecs = [demo_vector(i) for i in range(len(N5))]
-    sx.play(sx.Write(lhs), duration=0.8, label="f(t)")
+    full = lambda: (lhs(), expansion())
+    centre = (sx.capture(full).bbox()[0] + sx.capture(full).bbox()[2]) / 2
+
+    def partial_series(ns, dots=False):
+        parts = [c + (r"\, " + e if e else "") for n, c, e in TERMS if n in ns]
+        latex = r"$f(t) = " + r"\;+\;".join(parts) + (r"\;+\;\cdots" if dots else "") + "$"
+        return tex_at(latex, centre, Y0, SZ, _cols, anchor="center")
+    shown = partial_series(set())
+    sx.play(sx.Write(shown), duration=0.8, label="f(t)")
+    have = set()
     for v, n in zip(vecs, N5):
-        sx.play(sx.FadeIn(v, scale=0.3), sx.Chain(sx.Write(term[n]), sx.Indicate(term[n], color=TEXT)),
-                duration=1.0, label=f"c_{n}")
-    sx.play(sx.Write(ops), duration=0.8, label="+ ...")
+        have.add(n)
+        nxt = partial_series(set(have))
+        key = next(c for m, c, _ in TERMS if m == n)
+        sx.play(sx.FadeIn(v, scale=0.3), sx.Transform(shown, nxt, unmatched="fade"), duration=1.0,
+                label=f"c_{n}")
+        sx.play(sx.Indicate(sx.part(nxt, key), color=TEXT), duration=0.5, label=f"c_{n} lights up")
+        shown = nxt
+    sx.play(sx.Transform(shown, full, unmatched="fade"), duration=0.8, label="+ ...")
     sx.wait(0.6)
     # they turn: five vectors draw a blob
     spin = demo_chain()
@@ -1003,8 +1019,8 @@ def scene():
     sx.add(demo_blob, still)
     # all of them are one summand: the terms slide together and merge into c_n e^{2 pi i n t}
     cs, es, os_ = glyphs(expansion, c_keys), glyphs(expansion, e_keys), glyphs(expansion, OPS)
-    sx.remove(*term.values(), ops)
-    sx.add(cs, es, os_)
+    sx.remove(full)
+    sx.add(lhs, cs, es, os_)
     cs2, es2, os2 = squeezed(c_keys), squeezed(e_keys), squeezed(OPS)
     sx.play(sx.Transform(cs, cs2), sx.Transform(es, es2), sx.Transform(os_, os2), duration=1.1, ease="in_out",
             label="slide together")
