@@ -194,12 +194,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   m.atoms [Atom(index, element, xyz)]  m.bonds (B, 2)  m.orders (1, 2, 3, 4 aromatic)  m.formula()  m.ring_atoms()
   m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices
   chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe"|"skeletal"|"structural",
-    camera=sx.orbit(t),
-    highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
+    camera=sx.orbit(t), highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
     scale=1, extent=None, render="vector"|"image")  → Scene3D;  m.draw(x, y, size, …) the same
-    vector (default): shaded discs and bands back to front, works in sx.FadeIn and every export
+    vector (default): shaded discs and bands back to front, works in sx.FadeIn(lambda: chem.draw(…)), every export
     image: true spheres and cylinders in a z-buffer (one placed image; Camera3D, not shape transitions)
-  sx.play(sx.FadeIn(lambda: chem.draw(m, 20, 20, 200)))
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
   2D: skeletal (carbons as corners, N / O… letters with their H, H on C hidden, ring double bonds inside) or
     structural (every atom); m.coords2d is PubChem's depiction (fetched and cached with the 3D), else
@@ -251,6 +249,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     r.positions(u) (n,3); r.sticks(u) → a, b, radius, off (bonds forming grow in); r.orders(u); r.molecule_at(u)
   w.add_reaction(r, at=p | [p per cycle], turn, phase, period, every, repeat=None, fade, hold, spin=(axis, °/s),
     drift) → loops at staggered times; w.draw(…, eye, t=s) / w.time(t) sets every reaction (it.u, it.cycle, it.vis)
+  tr = chem.trajectory("md.xyz"|multi-model .pdb|.sdf|[mols]|frames (F,n,3), elements=, align=True ("all"), smooth=σ
+    frames, loop=False, interp="cubic") bonds from frame 0; tr.frame(i) → Molecule; tr.positions(u); tr.at(u)
+    tr.place(x, y, size, camera=cam|f(u)); sx.play(tr, duration=8) linear; w.add(tr, period=8, bounce=True, phase)
 """,
 }
 

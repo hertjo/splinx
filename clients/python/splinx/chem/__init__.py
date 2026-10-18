@@ -3,7 +3,8 @@ then PubChem), XYZ / SDF / MOL / PDB files, selections, 3D drawings (ball and st
 wireframe), 2D structure drawings (skeletal, structural; ``drawing``: placed the way reaction schemes draw them,
 with lone pairs and charges), the 2D drawing unfolding into 3D (``Unfold``, ``Unfold.from_drawing``: from exactly
 a drawing on screen), reaction schemes (``reaction``) and many molecules in one 3D space seen through a moving
-eye (``World``, ``Eye``), with reactions happening in 3D atom for atom (``reaction3d``)::
+eye (``World``, ``Eye``), with reactions happening in 3D atom for atom (``reaction3d``), and trajectories
+(``trajectory``: multi-frame XYZ / PDB / SDF, molecular dynamics played smoothly, aligned and smoothed)::
 
     from splinx import chem
     m = chem.molecule("caffeine")
@@ -23,3 +24,4 @@ from .mechanism import *  # noqa: F401,F403
 from .textbooks import *  # noqa: F401,F403
 from .world import *  # noqa: F401,F403
 from .react3d import *  # noqa: F401,F403
+from .trajectories import *  # noqa: F401,F403
