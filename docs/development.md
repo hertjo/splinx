@@ -79,7 +79,7 @@ document of its own and updates in place on every run.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
   `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers),
-  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below). New
+  `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below), `script.sourceOf` (Click to source). New
   and Open ask before replacing unsaved changes (`discard: true` skips the question).
 - **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
   the first control request it sends with a document active snapshots that document before the request runs (its
@@ -140,6 +140,13 @@ document of its own and updates in place on every run.
   one holding the frame shown outlined, and clicking one shows its first frame. `script.timeline.seek {frame? | t? |
   segment?}`, `script.timeline.play {on?}`, `script.timeline.loop {on?}`; `script.status` has `timeline` (with
   `segments` and the current `segment`).
+- **Click to source** (`crates/ui-egui/src/script_source.rs`): every object a run draws keeps the script line that
+  drew it, the script's lines that called that code and the run's number (`source` on its create request, see
+  `docs/control-protocol.md`; runtime only). Only the last run's objects link to the editor (its text is what that
+  run ran). Selecting one, with the panel showing, bands its line in the editor (the lines that called it fainter, an
+  accent bar in the gutter) and scrolls to it without moving the cursor or the keyboard; Show Source Line
+  (`script.sourceOf {id?, goto?}`, ⌘⌥L, the canvas context menu, Window › Script) does so for the selection and shows
+  the panel. Holding ⌥ over an object with a Selection tool shows `line 9 ← 12` by the pointer.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 

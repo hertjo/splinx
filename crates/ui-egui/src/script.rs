@@ -279,6 +279,8 @@ pub struct Runtime {
     /// Runs started so far: the objects a run draws keep its number with their source line
     /// (`splinx_doc::Node::source`), so the panel only links the last run's objects to its lines.
     pub runs: u64,
+    /// The editor's link to the selected object's line ([`crate::script_source`]).
+    pub source: crate::script_source::SourceLinks,
 }
 
 impl Runtime {
@@ -378,6 +380,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> Option<bool> {
         "script.stop" => app.script.running() || app.script.waiting(),
         "script.clearOutput" => !app.script.output.is_empty(),
         "script.compare" => app.script.changes.result.is_some(),
+        "script.sourceOf" => crate::script_source::can_show(app),
         _ if id.starts_with("script.") => true,
         _ => return None,
     })
@@ -461,6 +464,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Ok(Value::Null)
         }
         "script.status" => Ok(status_json(app)),
+        "script.sourceOf" => crate::script_source::command(app, p),
         "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
         "script.params" | "script.param.set" | "script.param.reset" => return crate::script_params::command(app, id, p),
         "script.timeline.begin"
@@ -758,6 +762,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     crate::script_params::poll(app, ctx);
     crate::script_timeline::poll(app, ctx);
+    crate::script_source::poll(app);
 }
 
 // ---------------------------------------------------------------- the panel
@@ -795,7 +800,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     let r = ui
         .scope_builder(egui::UiBuilder::new().max_rect(editor).id_salt("script-editor"), |ui| {
             ui.set_clip_rect(editor.intersect(ui.clip_rect()));
-            code_editor::show(ui, "script", &mut text, &markers, goto)
+            let decor = code_editor::Decor { linked: &app.script.source.linked, reveal: app.script.source.reveal.take() };
+            code_editor::show(ui, "script", &mut text, &markers, goto, &decor)
         })
         .inner;
     app.ui.script.text = text;

@@ -597,6 +597,16 @@ pub struct Marker {
     pub error: bool,
 }
 
+/// Lines the editor marks for the canvas: those of the selected object's source.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Decor<'a> {
+    /// 1-based lines banded as linked to the selection: the first strongly (where it was drawn),
+    /// the rest (the lines that called it) faintly.
+    pub linked: &'a [usize],
+    /// Scroll this line into view (the cursor stays).
+    pub reveal: Option<usize>,
+}
+
 /// What happened in the editor this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EditorResponse {
@@ -696,7 +706,7 @@ fn handle_keys(ui: &Ui, id: egui::Id, text: &mut String) -> (bool, bool, bool) {
 /// The code editor, filling the space `ui` has. `markers` mark lines in the gutter; `goto` puts
 /// the cursor at the start of a 1-based line and scrolls it into view (giving the editor the
 /// keyboard when its flag is set).
-pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], goto: Option<(usize, bool)>) -> EditorResponse {
+pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], goto: Option<(usize, bool)>, decor: &Decor) -> EditorResponse {
     let t = Tokens::get(ui.ctx());
     let id = editor_id(ui, id_salt);
     let (changed_by_keys, run, save) = handle_keys(ui, id, text);
@@ -763,6 +773,9 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
             if let Some(m) = markers.iter().find(|m| m.line == line) {
                 let c = if m.error { t.error } else { t.warning };
                 under_shapes.push(egui::Shape::rect_filled(r, 0.0, c.gamma_multiply(if t.dark { 0.16 } else { 0.09 })));
+            } else if let Some(k) = decor.linked.iter().position(|l| *l == line) {
+                let strength = if k == 0 { 0.22 } else { 0.09 };
+                under_shapes.push(egui::Shape::rect_filled(r, 0.0, t.accent.gamma_multiply(if t.dark { strength * 1.4 } else { strength })));
             } else if line == cursor_line && focused {
                 under_shapes.push(egui::Shape::rect_filled(r, 0.0, t.code_line));
             }
@@ -802,6 +815,9 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
                     if let Some(m) = marker {
                         let bar = egui::Rect::from_min_size(egui::pos2(gutter.left() + 4.0, r.top() + 3.0), vec2(3.0, r.height() - 6.0));
                         painter.rect_filled(bar, egui::CornerRadius::same(2), if m.error { t.error } else { t.warning });
+                    } else if decor.linked.first() == Some(&line) {
+                        let bar = egui::Rect::from_min_size(egui::pos2(gutter.left() + 4.0, r.top() + 3.0), vec2(3.0, r.height() - 6.0));
+                        painter.rect_filled(bar, egui::CornerRadius::same(2), t.accent);
                     }
                 }
             }
@@ -809,7 +825,7 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
                 line += 1;
             }
         }
-        if let Some((line, _)) = goto {
+        if let Some(line) = goto.map(|g| g.0).or(decor.reveal) {
             let row = galley.rows.iter().scan(1usize, |l, r| {
                 let this = *l;
                 if r.ends_with_newline {
@@ -818,7 +834,10 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
                 Some((this, r))
             });
             if let Some((_, r)) = row.filter(|(l, _)| *l == line).last() {
-                ui.scroll_to_rect(row_rect(r).expand(LINE_HEIGHT), Some(egui::Align::Center));
+                // The line's start: a long line doesn't scroll the code sideways.
+                let rr = row_rect(r);
+                let start = egui::Rect::from_min_size(egui::pos2(top_left.x, rr.top()), vec2(1.0, rr.height()));
+                ui.scroll_to_rect(start.expand2(vec2(0.0, LINE_HEIGHT)), Some(egui::Align::Center));
             }
         }
         response.cursor = out.cursor_range.map_or((cursor_line, 1), |r| {

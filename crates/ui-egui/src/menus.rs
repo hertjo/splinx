@@ -271,6 +271,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
     (
+        "script.sourceOf",
+        "Show Source Line",
+        "Cmd+Alt+L",
+        "{id?, goto?: bool} where the script drew an object (default: the selection) → {id, line, lines, file, run, current} or null; `lines` are the script's lines in its call chain, innermost first; `current`: drawn by the Script panel's last run, whose lines the editor shows; with goto (default true) the editor bands and scrolls to them",
+    ),
+    (
         "script.showChanges",
         "Show Changes",
         "",
@@ -2521,6 +2527,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         c("Live Run", "script.live"),
                         c("Show Changes", "script.showChanges"),
                         c("Compare with Previous Run", "script.compare"),
+                        c("Show Source Line", "script.sourceOf"),
                     ],
                 ),
                 panel("Separations Preview", "separations"),
@@ -2653,6 +2660,8 @@ pub fn context_items(app: &SplinxApp) -> Vec<Item> {
             ),
             Sep,
             c("Export Selection…", "file.exportSelection"),
+            Sep,
+            c("Show Source Line", "script.sourceOf"),
         ]);
     }
     prune(app, v)
