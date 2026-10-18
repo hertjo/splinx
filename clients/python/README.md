@@ -161,6 +161,31 @@ parameter) records the frames anew and stays on the moment shown. A script that 
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
+## Transitions
+
+A sequence plays animations one after another on a timeline; `sx.Anim(name, W, H)` without a scene plays the
+default one, for as long as it lasts, without looping:
+
+```python
+dot = lambda: sx.circle(40, 80, 12, fill="#0500b5", stroke=None)
+sx.add(dot)                                             # on screen from the start
+sx.play(sx.Animate(lambda u: sx.rect(80, 68, 24 + 160 * u, 24, fill="#6b67ee", stroke=None)), duration=1.5)
+sx.wait(0.5)                                            # hold the picture
+a = sx.Anim("bar", 300, 160)                            # duration 2 s: the sequence's
+a.mp4(); a.web(); a.frames()                            # every export, and the Script panel's timeline
+```
+
+- `sx.add(fn)` / `sx.remove(fn)` show or hide drawing functions from that moment on, drawn in the order added.
+- `sx.play(*animations, duration=1, ease="smooth", lag=0, label=None)` runs animations together; `lag` starts each
+  a fraction of its length after the previous one. `sx.wait(seconds)` holds. Each play and wait is a labelled
+  segment (`sequence.segments`: `[{label, start, end}]` in seconds).
+- `sx.Animate(lambda u: …)` draws anything as a function of the eased progress `u` (0 → 1), and leaves its last
+  moment on screen (`persist=False`: it disappears).
+- Easings (`ease=`): `linear`, `smooth` (in and out, the default), `in`, `out`, `in_out`, `back` (overshoots),
+  `elastic`, `there_and_back` (0 → 1 → 0), or any function of u; `sx.ease(name)(u)` evaluates one.
+- `q = sx.Sequence()` is a timeline of its own (`q.play`, `q.wait`, …; `sx.Anim(name, W, H, q)`);
+  `sx.sequence(reset=True)` starts the default one afresh.
+
 ## Charts
 
 ```python

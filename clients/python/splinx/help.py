@@ -48,6 +48,13 @@ ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a time
   a.preview(n=None): live mode only, every frame kept for the panel's timeline (the exports call it first)
   web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
 
+TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
+  sx.add(draw_fn)  sx.remove(draw_fn)    on screen from now on / not any more (drawn in the order added)
+  sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
+  sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
+  sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back (or a function)
+  q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
+
 3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
