@@ -242,6 +242,8 @@ One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or 
 
 ### Transitions
 
+<p><img src="docs/images/fig-fourier-portrait.webp" alt="A portrait drawn as one line by 1,601 rotating vectors: a Fourier series is written out term by term as its first vectors appear and turn, the terms slide together into a single sum, the sum is truncated to N terms while the spectrum of the coefficients and a shrinking error counter show the drawing sharpen, the error turns into Parseval's identity, then every vector draws the full portrait with a magnified view of the tip and a camera flight, and the series ends as its limit" width="100%"></p>
+
 <p><img src="docs/images/fig-transitions.webp" alt="Euler's formula built up with transitions: the formula is written with its cosine and sine parts coloured and braced, a point turns around the unit circle while its sine is traced beside it and the view zooms in and out, the formula morphs glyph by glyph to e to the i pi equals minus one and then to e to the i pi plus one equals zero, which is circled, and the complex plane turns" width="100%"></p>
 
 <details>
