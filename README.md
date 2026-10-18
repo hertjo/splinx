@@ -279,7 +279,7 @@ editable afterwards, and all reachable from scripts:
 
 ### Live equations
 
-<p align="center"><img src="docs/images/live-equations.webp" alt="A Klein bottle coloured by a heat kernel with LaTeX annotations in Splinx: a label is double-clicked and edited inline, a typo shows a LaTeX error and is fixed, the title's size and colour change in the Inspector, a macro is added in Equation Settings and used in a label, and a font switch re-typesets every equation" width="100%"></p>
+<p align="center"><img src="docs/images/live-equations.webp" alt="A Klein bottle coloured by a heat kernel with LaTeX annotations in Splinx: a label is double-clicked and edited inline, a typo shows a LaTeX error and is fixed, the title&#39;s size and colour change in the Inspector, a macro is added in Equation Settings and used in a label, a font switch re-typesets every equation, and the heat-kernel expansion is written as an aligned equation in the Edit Equation window with its live preview beside the source" width="100%"></p>
 
 <details>
 <summary>More figures in the editor — six screenshots</summary>
