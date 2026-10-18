@@ -52,7 +52,7 @@ class Flat:
     """One molecule's flat drawing in units of its bond length (``L`` (N, 2), y up): which atoms show, which are
     letters (with how many hydrogens), charges, wedges, lone pairs, and the bonds' lines."""
 
-    def __init__(self, mol: Molecule, style: str = "skeletal", L=None, turn=None):
+    def __init__(self, mol: Molecule, style: str = "skeletal", L=None, turn=None, explicit=()):
         if style not in ("skeletal", "structural"):
             raise ValueError(f'reactions are drawn "skeletal" or "structural", not {style!r}')
         self.mol, self.style = mol, style
@@ -87,10 +87,18 @@ class Flat:
             shown_h[w] |= isH[w]
         parent = np.array([next((j for j in nb[i] if heavy[j]), -1) if isH[i] else -1 for i in range(n)], int)
         if style == "skeletal":
+            shown_h[list(explicit)] = True  # written out on request
             self.hidden = isH & (parent >= 0) & ~shown_h
         else:
             self.hidden = np.zeros(n, bool)
         self.parent = parent
+        L = L.copy()
+        for h in np.flatnonzero(isH & ~self.hidden & (parent >= 0)):  # a hydrogen written out: a whole bond out
+            d = L[h] - L[parent[h]]
+            n_ = float(np.hypot(*d))
+            if 1e-9 < n_ < 0.9 * b:
+                L[h] = L[parent[h]] + d / n_ * b
+        self.L = L / (b if b > 1e-9 else 1.0)
         nheavy = np.array([sum(heavy[j] for j in nb[i]) for i in range(n)], int)
         nshownh = np.array([sum(isH[j] and not self.hidden[j] for j in nb[i]) for i in range(n)], int)
         if style == "skeletal":
@@ -167,7 +175,7 @@ class State:
     bonds (lines across them, wedges, opacities, how much of each is drawn)."""
 
     __slots__ = ("P", "el", "col", "show", "lab", "nh", "side", "chg", "chg_a", "lp", "lp_a", "a", "b",
-                 "lines", "kind", "narrow", "alpha", "grow", "sz", "ink", "keys", "order", "hw", "trim")
+                 "lines", "kind", "narrow", "alpha", "grow", "sz", "ink", "keys", "order", "hw", "trim", "dash")
 
     @classmethod
     def of(cls, F: Flat, P, B, ink=None, lone_pairs=False, color=True) -> "State":
@@ -181,6 +189,7 @@ class State:
         S.show = (~F.hidden).astype(float)
         S.lab = F.labelled.astype(float) * S.show
         S.trim = S.lab.copy()
+        S.dash = np.zeros(len(F.bonds))
         S.hw = np.array([0.5 * _d.texw(_sf(e), S.sz["lt"]) for e in S.el])
         S.nh = F.nh.copy()
         S.side = np.array([_page_side(F, i, S.P) for i in range(n)], int)
@@ -214,7 +223,7 @@ class State:
         S.sz, S.ink = states[0].sz, states[0].ink
         for f in ("el", "col", "lp", "lp_a", "lines"):
             setattr(S, f, [x for s in states for x in getattr(s, f)])
-        for f in ("show", "lab", "trim", "hw", "nh", "side", "chg", "chg_a", "kind", "alpha", "grow", "order"):
+        for f in ("dash", "show", "lab", "trim", "hw", "nh", "side", "chg", "chg_a", "kind", "alpha", "grow", "order"):
             setattr(S, f, np.concatenate([getattr(s, f) for s in states]))
         S.a = np.concatenate([s.a + o for s, o in zip(states, off)]).astype(int)
         S.b = np.concatenate([s.b + o for s, o in zip(states, off)]).astype(int)
@@ -388,10 +397,18 @@ def paint(S: State, opacity: float = 1.0):
                 cut = 0.15 * L * float(inner)
                 p0 = p0 + u * max(0.0, cut - ti) * min(max(deg[i] - wt[q], 0.0), 1.0)
                 p1 = p1 - u * max(0.0, cut - tj) * min(max(deg[j] - wt[q], 0.0), 1.0)
+            dq = float(S.dash[q]) if S.dash is not None else 0.0
             for seg in _grown(p0, p1, g):
-                strokes.setdefault(_q(a2), []).append(seg)
-    for a2, segs in strokes.items():
-        _d.multi(segs, stroke=ink, width=w0, fill=None, cap="round", opacity=None if a2 >= 1 else 100 * a2)
+                if dq < 0.996:
+                    strokes.setdefault((_q(a2 * (1 - dq)), False), []).append(seg)
+                if dq > 0.004:  # a partial bond: dashed
+                    strokes.setdefault((_q(a2 * dq), True), []).append(seg)
+    dash = [0.09 * B, 0.07 * B]
+    for (a2, dashed), segs in strokes.items():
+        if a2 <= 0.004:
+            continue
+        _d.multi(segs, stroke=ink, width=w0, fill=None, cap="butt" if dashed else "round",
+                 opacity=None if a2 >= 1 else 100 * a2, dash=dash if dashed else None)
     # letters, their hydrogens and charges
     for i in np.flatnonzero(S.lab > 0.004):
         x, y = S.P[i]
