@@ -297,6 +297,30 @@ quarter by default, and `sx.Chain(*anims, weights=None)` runs them one after ano
 previous left (`weights`: their shares of the play). They nest. `sx.FadeIn` and `sx.FadeOut` take `lag=` to go
 shape by shape (a label glyph by glyph), and `sx.Wave(fn, amplitude=6)` sends a ripple across a drawing.
 
+### Values that drive drawings
+
+```python
+x = sx.Value(0.5)                                         # a number the animations change
+P = sx.Plot(40, 20, 240, 130, (0, 3), (-1.2, 1.2))
+curve = lambda: P.line(xs, np.sin(2 * xs), "#0500b5", 1.5)
+def tangent():                                            # redrawn from x() every frame
+    a = x(); s = 2 * np.cos(2 * a)
+    P.line([a - 0.4, a + 0.4], [np.sin(2 * a) - 0.4 * s, np.sin(2 * a) + 0.4 * s], "#F2A03D", 1.2)
+    P.dots([a], [np.sin(2 * a)], 2.5)
+    sx.decimal(s, 280, 30, 11, digits=3, prefix=r"$f'(x) = $", anchor="right")
+sx.add(curve, tangent)
+sx.play(x.to(2.6), duration=3)
+```
+
+`sx.Value(v)` holds a number (or a point, an array). `sx.play(x.to(target))` moves it over the play with the
+play's easing (inside `sx.Lagged` or `sx.Chain` too); any drawing function on screen that reads `x()` is drawn
+from it in every frame, so points ride along curves, tangents turn and labels follow. Every frame works the values
+out from the start of the sequence, so frames are independent and scrubbing back works.
+
+`sx.decimal(value, x, y, size, digits=2, prefix="", suffix="", sign=False, anchor="left")` typesets a number fast
+enough to change every frame: its characters are typeset once each (cached) and set side by side, and the LaTeX
+`prefix` and `suffix` once per label.
+
 ### Morphs
 
 ```python
