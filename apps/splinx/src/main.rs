@@ -264,6 +264,8 @@ const CUSTOM_TITLEBAR: bool = !cfg!(target_os = "macos");
 
 fn main() -> eframe::Result {
     splinx_ui_egui::i18n::detect_system_lang_in_background();
+    // The login shell's PATH for scripts and LaTeX, fetched off the UI thread.
+    splinx_engine::search_path::prefetch_login_path();
     let mut control_port: Option<u16> = std::env::var("SPLINX_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);

@@ -9,6 +9,8 @@
 pub mod cmd;
 pub mod guard;
 pub mod inspect;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod search_path;
 pub mod target;
 pub mod tex;
 mod tooling;

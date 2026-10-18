@@ -5,8 +5,9 @@
 //! versions) the first suitable candidate in this order: an active virtualenv
 //! (`$VIRTUAL_ENV/bin/python3`), `~/.cache/splinx-venv/bin/python3`, uv (it provides numpy and
 //! Pillow itself), `python3` on the PATH, then `/opt/homebrew/bin/python3`,
-//! `/usr/local/bin/python3` and `/usr/bin/python3` (an app opened from the Finder has a short
-//! PATH). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within a few seconds.
+//! `/usr/local/bin/python3` and `/usr/bin/python3`. "The PATH" is
+//! `splinx_engine::search_path::child_path`: the inherited one plus Homebrew, TeX and per-user
+//! tool folders and the login shell's PATH (an app opened from the Finder has a short PATH). A Python is suitable when `python -c "import numpy, PIL"` exits 0 within a few seconds.
 //! When none is, the first Python that exists runs scripts all the same (the panel says numpy is
 //! missing, and how to install it).
 //!
@@ -60,7 +61,7 @@ impl Probe {
         Self {
             home,
             virtual_env: std::env::var_os("VIRTUAL_ENV").map(PathBuf::from).filter(|p| !p.as_os_str().is_empty()),
-            path: std::env::var_os("PATH"),
+            path: Some(splinx_engine::search_path::child_path()),
             env_python: std::env::var("SPLINX_PYTHON").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
             fixed,
             uv_fixed,
@@ -144,7 +145,11 @@ pub fn find_uv(p: &Probe) -> Option<PathBuf> {
 /// Whether `program` imports numpy and Pillow (exits 0 within `timeout`; killed after it).
 pub fn has_modules(program: &Path, timeout: Duration) -> bool {
     let mut cmd = Command::new(program);
-    cmd.args(["-c", "import numpy, PIL"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.args(["-c", "import numpy, PIL"])
+        .env("PATH", splinx_engine::search_path::child_path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
