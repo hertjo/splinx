@@ -439,20 +439,23 @@ class Reaction:
         return changes(self.reactants, self.products, self.mapping)
 
     def animate(self, x: float | None = None, y: float | None = None, width: float | None = None,
-                keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None, **look):
-        """``sx.play(rxn.animate(), duration=4)``: the arrow draws in (``arrow=False``: it is there already),
-        then the reactants turn into the products: atoms glide from their places in the reactants to theirs in
-        the products (each reactant on its own arc, ``arc`` × the default bulge), bonds breaking shrink back,
-        bonds forming grow, double bonds split or merge, letters and charges cross-fade, atoms without a partner
-        drift off. ``keep`` (default): the reactants stay and a copy of them moves (the play ends on the whole
-        scheme, ``rxn.after``); ``keep=False``: they move themselves (ending on ``rxn.result``). Placed where the
-        reaction was drawn, or at x, y, width."""
+                keep: bool = True, arrow: bool = True, arc: float = 1.0, lane: str | None = None, ease=None,
+                **look):
+        """``sx.play(rxn.animate(), duration=5)``, the way a lecture animates a reaction. First the reaction
+        happens in place: the reactants slide together where they are drawn (each on a small arc, ``arc`` × the
+        default), the bonds that break shrink back, the bonds that form grow, double bonds split or merge,
+        letters and charges cross-fade, lone pairs used up fade, atoms without a partner drift off. Then the
+        product rises into a lane below the arrow (``lane="above"`` or "below"; default: the side without
+        conditions), glides past the arrow while it draws in (``arrow=False``: it is there already) and settles
+        into its place. ``keep`` (default): the reactants come back in their place once the product has left it,
+        and the play ends on the whole scheme (``rxn.after``); ``keep=False`` ends on ``rxn.result``. Placed
+        where the reaction was drawn, or at x, y, width."""
         from .motion import ReactionMorph
         if x is not None:
             self.place(x, y, width, **look)
         elif look:
             self.place(*self._at[:3], height=self._at[3], **look)
-        return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease)
+        return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease, lane=lane)
 
     def reactant(self, i: int = 0) -> MolRef:
         return MolRef(self, "reactants", i)

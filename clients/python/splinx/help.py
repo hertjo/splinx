@@ -215,8 +215,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     conditions: H2SO4 / H₂SO₄ / Fe³⁺ / Δ as LaTeX; charges from SDF (m.charges, m.charge); lone pairs as dots
   rxn.before / rxn.after  fixed drawings (reactants; whole scheme)   rxn.reactant(i) / rxn.product(i) placed:
     .atom(j) .bond(i, j) .lone_pair(j) .xy(j)
-  sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, arc=1), duration=4)  arrow draws in, atoms glide
-    to the products, bonds break / form / change order, letters and charges cross-fade; ends on rxn.after
+  sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, lane=None), duration=5)  in place: reactants
+    slide together, bonds break / form / change order, letters and charges cross-fade; then the product glides
+    in a lane below (or above) the arrow as it draws in, the reactants return; ends on rxn.after
     (keep=False: rxn.result); rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs);
     rxn.changes() → {"broken", "formed", "order"}
 """,
