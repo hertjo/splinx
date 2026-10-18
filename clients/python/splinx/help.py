@@ -93,6 +93,11 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     figure draw(camera) seen from a moving camera, in the same timeline; its last picture stays
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
+LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)
+  sx.group(*fns)  sx.shift(fn, dx, dy)  sx.scale(fn, k, about)  sx.rotate(fn, deg, about)  sx.move_to(fn, (x, y), anchor)
+  sx.next_to(fn, target, "right"|"left"|"above"|"below", buff=6, align="center"|"top"|…)  sx.align_to(fn, target, "left")
+  sx.to_edge(fn, "top"|"bottom right"…, buff=10)  sx.arrange(*fns, direction="right", buff=8, at=None) → placed fns
+  sx.grid(fns, cols, buff=8, at=None, cell=None) → placed fns
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
 
 3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
