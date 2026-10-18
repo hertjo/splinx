@@ -23,7 +23,7 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = ["EASINGS", "ease", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-           "Indicate", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
+           "Indicate", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait", "add",
            "remove"]
 
 
@@ -378,6 +378,36 @@ class Indicate(_Captured):
                     look[k] = lerp_color(look[k], self.color, h)
             out.append(Item(it.subs, look, it.key, it.meta))
         emit(out)
+
+
+class Camera3D(Animation):
+    """A 3D figure seen from a moving camera: ``draw(camera)`` draws it (a :class:`~splinx.three.Scene3D` built
+    with ``camera=camera``), and ``path`` gives the camera over the play: key cameras ``[(u, sx.Camera(…)), …]``
+    with u in [0, 1] (passed through smoothly, see :func:`~splinx.three.camera_path`) or a function u ↦ Camera
+    (e.g. ``lambda u: sx.orbit(u)``). The last camera's picture stays on screen, and a later Camera3D of the
+    same ``draw`` replaces it. It draws directly (placed images included), unless the 2D view has moved."""
+
+    def __init__(self, draw, path, ease=None, label: str | None = None):
+        self.fn, self.path, self.ease, self._label = draw, path, ease, label
+
+    @property
+    def label(self) -> str:
+        return self._label or "Camera3D"
+
+    def camera(self, u):
+        if callable(self.path):
+            return self.path(u)
+        from .three import camera_path
+        return camera_path(self.path, u)
+
+    def bind(self, screen):
+        e = _find(screen, self.fn)
+        end = self.camera(1.0)
+        entry = _Entry(self.fn, lambda: self.fn(end))
+        return ([e], [e], [entry]) if e is not None else ([], [], [entry])
+
+    def draw(self, u):
+        self.fn(self.camera(u))
 
 
 _CAM0 = (None, 1.0, 0.0)  # centre (None: the canvas centre), zoom, rotation in degrees

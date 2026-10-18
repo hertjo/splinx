@@ -201,6 +201,22 @@ view isn't the plain one, every frame is captured and redrawn through it, so str
 placed images can't be (`frames()` and `mp4()` say so). In a scene written as a function of t,
 `with sx.view(center, zoom, rotation):` draws a block through a camera.
 
+3D figures take part in the same timeline through their own camera:
+
+```python
+def figure(cam):                                   # a Scene3D seen from cam
+    S = sx.Scene3D(300, 220, camera=cam, box=((-2, 2), (-2, 2), (0, 1)), fit="sphere")
+    S.surface(X, Y, Z); S.floor(); S.place(); S.mesh(X, Y, Z)
+
+sx.play(sx.Camera3D(figure, [(0, sx.Camera(-60, 20)), (1, sx.Camera(30, 45, 1.3))]), duration=3)
+sx.play(sx.Camera3D(figure, lambda u: sx.orbit(u, az0=30, el=45, zoom=1.3)), sx.Write(title), duration=4)
+```
+
+`sx.Camera3D(draw, path)` draws `draw(camera)` with the camera on `path`: key cameras with times in [0, 1] of
+the play (passed through smoothly, easing in and out) or a function of u such as `sx.orbit`. Its last picture
+stays on screen, and the next `Camera3D` of the same function takes over from it. It draws directly, so the shaded
+surface image works in `frames()` and `mp4()` (not in `web()`, which can't record images).
+
 ### Equations
 
 ```python
