@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -581,7 +581,13 @@ def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
     return x - gap if labels else x
 
 
-def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None):
+def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle"):
+    """An arrow from ``a`` to ``b``: ``both`` puts a head on each end, ``bend`` curves the shaft into a circular arc
+    turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip`` is
+    ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``."""
+    if both or bend or tip != "triangle":
+        from .shapes import fancy_arrow
+        return fancy_arrow(a, b, col, w, head, both=both, bend=bend, tip=tip, dash=dash)
     a, b = np.asarray(a, float), np.asarray(b, float)
     L = np.linalg.norm(b - a)
     if L < 1e-6:
@@ -920,5 +926,6 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale,
                           PassingFlash, Wiggle, Flash, Broadcast, FocusOn)
 from .annotate import brace, part, surround  # noqa: E402
+from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
 from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
