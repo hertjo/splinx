@@ -563,6 +563,12 @@ def _sub_cost(a, b, ca, cb, sa, sb):
     return float(np.hypot(*(pa - pb)) + 0.5 * abs(math.log(la / lb)))
 
 
+def _straight(segs) -> bool:
+    """Is every segment a straight line (its control points on the chord, a third of the way in)?"""
+    p0, p1, p2, p3 = segs[:, 0], segs[:, 1], segs[:, 2], segs[:, 3]
+    return bool(np.allclose(p1, p0 + (p3 - p0) / 3, atol=1e-6) and np.allclose(p2, p0 + 2 * (p3 - p0) / 3, atol=1e-6))
+
+
 def _same_outline(a, b, tol: float = 0.02) -> bool:
     """Do two subpaths with as many segments have the same control points, up to position and size?"""
     def norm(x):
@@ -626,7 +632,11 @@ class _Pair:
         (a, ca), (b, cb) = sa, sb
         # The same outline (moved, scaled): its own segments line up already. Otherwise enough segments to
         # spread by arc length for a good correspondence.
-        m = len(a) if len(a) == len(b) and _same_outline(a, b) else max(len(a), len(b), 16)
+        # Two polygons with as many sides: corner to corner.
+        if len(a) == len(b) and (_same_outline(a, b) or (_straight(a) and _straight(b))):
+            m = len(a)
+        else:
+            m = max(len(a), len(b), 16)
         a, b = resample(a, m), resample(b, m)
         if ca and cb:
             # line up the starting points; for an outline drawn the other way round, also try it reversed

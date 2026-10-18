@@ -42,7 +42,7 @@ __all__ = [
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "Sequence", "sequence", "play", "wait", "add", "remove",
-    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
+    "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write", "MoveAlongPath", "Indicate", "MoveTo", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
 OUT = "figs"
@@ -730,6 +730,36 @@ class Plot:
     def text(self, s, x, y, size=7, col=INK, anchor="left", dx=0, dy=0, bg=None):
         return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
 
+    def riemann(self, f, a, b, n, rule="left", col="#0500b5", op=35, edge=None, w=0.5, key=None):
+        """The ``n`` rectangles of a Riemann sum of ``f`` over [a, b]: heights at the ``rule`` point of each cell
+        (``"left"``, ``"mid"`` or ``"right"``), filled ``col`` at ``op`` % with edges in ``edge`` (default
+        ``col``). ``key(i)``: a morph key for rectangle i (see :func:`splinx.morph.key`). Returns the sum."""
+        from .morph import key as _key
+        xs = np.linspace(a, b, n + 1)
+        t = {"left": 0.0, "mid": 0.5, "right": 1.0}[rule]
+        total = 0.0
+        for i in range(n):
+            x0, x1 = xs[i], xs[i + 1]
+            h = float(f(x0 + t * (x1 - x0)))
+            total += h * (x1 - x0)
+            lo, hi = sorted((0.0, h))
+            lo, hi = max(lo, min(self.ya, self.yb)), min(hi, max(self.ya, self.yb))
+            left, right = float(self.X(x0)), float(self.X(x1))
+            top, bot = float(self.Y(hi)), float(self.Y(lo))
+            P = [[left, top], [right, top], [right, bot], [left, bot]]
+            if bot - top <= 1e-9:
+                if key is not None:
+                    # an empty cell still has its rectangle (flat, no edge), so a morph can grow it
+                    with _key(key(i)):
+                        poly(P, True, fill=col, stroke=None, opacity=op)
+                continue
+            if key is None:
+                poly(P, True, fill=col, stroke=edge or col, width=w, opacity=op)
+            else:
+                with _key(key(i)):
+                    poly(P, True, fill=col, stroke=edge or col, width=w, opacity=op)
+        return total
+
     def bars(self, xs, ys, width=0.8, col=INK, base=0.0, labels=True, fmt="{:g}", size=6.0, group=(0, 1), opacity=None):
         """Bars from ``base`` to each y at x (data units, ``width`` wide), with value labels above (below for
         negative bars; inside, in white, when there's no room). ``group=(i, n)``: bar i of n side by side per x.
@@ -845,5 +875,6 @@ from .charts import Broken, colorbar, nice_ticks  # noqa: E402
 from .splats import splats  # noqa: E402
 from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
-                          camera, ease, play, remove, sequence, view, wait, Value, decimal)
+                          camera, ease, play, remove, sequence, view, wait, Value, decimal,
+                          PlotLine, PlotArea, Riemann)
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

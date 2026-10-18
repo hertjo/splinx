@@ -537,3 +537,43 @@ def test_decimals_count_without_typesetting_each_number():
     assert widths[0] > widths[-1], "the minus sign takes room"
     d = capture(lambda: decimal(3.5, 100, 20, 12, prefix=r"$t = $", suffix=r"\,s", anchor="right"))
     assert d.bbox()[2] <= 100.01 and len(d.items) > 3
+
+
+def plot():
+    return sx.Plot(0, 0, 100, 100, (0, 1), (0, 1))
+
+
+def test_graphs_draw_left_to_right_and_areas_fill():
+    from splinx.transitions import PlotArea, PlotLine
+    P = plot()
+    xs = np.linspace(0, 1, 11)
+    q = Sequence().play(PlotLine(P, xs, xs ** 2), duration=1, ease="linear").wait(1)
+    line = drawn(q, 0.5)[0]
+    assert line.bbox()[2] == pytest.approx(50) and line.look["fill"] is None
+    assert drawn(q, 1.5)[0].bbox()[2] == pytest.approx(100), "the whole graph stays"
+    a = Sequence().play(PlotArea(P, xs, 0, xs, how="sweep"), duration=1, ease="linear")
+    assert drawn(a, 0.3)[0].bbox()[2] == pytest.approx(30)
+    r = Sequence().play(PlotArea(P, xs, 0, xs, how="rise"), duration=1, ease="linear")
+    x0, y0, x1, y1 = drawn(r, 0.5)[0].bbox()
+    assert (x1, y1, y0) == (pytest.approx(100), pytest.approx(100), pytest.approx(50))
+
+
+def test_riemann_sums_refine_by_splitting_rectangles():
+    from splinx.transitions import Riemann, Value
+    P = plot()
+    total = Value(0)
+    f = lambda x: x
+    exact = {n: sum((i / n) / n for i in range(n)) for n in (2, 4, 8)}
+    q = Sequence().play(Riemann(P, f, 0, 1, ns=(2, 4, 8), value=total), duration=3, ease="linear").wait(1)
+    q.at(0.5)
+    assert total() == pytest.approx(exact[2] / 2), "rising: the sum grows with the rectangles"
+    q.at(1.5)
+    assert total() == pytest.approx((exact[2] + exact[4]) / 2)
+    q.at(3.5)
+    assert total() == pytest.approx(exact[8])
+    rects = lambda s: sum(len(it.subs) for it in drawn(q, s))
+    assert rects(1.0) == 2, "n = 2 with the empty first cell (f(0) = 0) flat but there, to split later"
+    assert rects(3.5) == 7, "at rest the empty cell draws nothing"
+    q.at(0)
+    assert total() == 0, "scrubbing back resets the value"
+    assert Riemann(P, f, 0, 1, ns=(4,), rule="right")._sum(4) == pytest.approx(sum((i + 1) / 4 / 4 for i in range(4)))
