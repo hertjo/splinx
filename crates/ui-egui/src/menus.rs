@@ -279,6 +279,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("agent.shell.stop", "Stop Shell Command", "", "{id?} stop a running shell command of the Agent panel (default: all) → {stopped}"),
     (
+        "agent.attach",
+        "Attach Context",
+        "",
+        "{what: document|selection|script, on?} attach the active document, the selection or the Script panel's script to the Agent panel's next message (a chip; toggles when on is omitted; @document, @selection, @script in the text work too) → {chips}",
+    ),
+    (
+        "agent.canvas",
+        "Agent Canvas Tools",
+        "",
+        "{on?} hand new agent sessions Splinx's own MCP server, so the agent can read and (asking first) change the open document; toggles when omitted",
+    ),
+    (
         "agent.mode",
         "Agent Mode",
         "",

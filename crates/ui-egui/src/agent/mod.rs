@@ -20,6 +20,8 @@ pub mod ansi;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod brand;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod canvas;
+#[cfg(not(target_arch = "wasm32"))]
 mod demo;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod diff;
@@ -123,6 +125,8 @@ pub struct AgentPrefs {
     pub custom_command: String,
     /// The model chosen last, per agent id (a value of the session's model option).
     pub models: std::collections::BTreeMap<String, String>,
+    /// Don't hand the agent Splinx's canvas tools (the MCP server).
+    pub canvas_off: bool,
 }
 
 impl AgentPrefs {
@@ -267,8 +271,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 return Some(Err("request (a number) and option (an option id) are required".into()));
             };
             let mut found = None;
+            let mut send_option = option.to_string();
+            let mut remember = None;
             for e in app.agent.entries.iter_mut() {
-                if let Entry::Permission { request: r, choices, answer, .. } = e
+                if let Entry::Permission { request: r, choices, answer, key, .. } = e
                     && *r == request
                     && answer.is_none()
                 {
@@ -276,13 +282,25 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                         return Some(Err(format!("{option} is not an option of request {request}")));
                     };
                     let name = transcript::answered_label(&choice.kind, &choice.name);
+                    if choice.kind == "allow_always" {
+                        // Allowed for this session: the panel remembers it, and the agent is
+                        // told "once" so nothing outlives the session in its settings.
+                        remember = Some(key.clone());
+                        if let Some(once) = choices.iter().find(|c| c.kind == "allow_once") {
+                            send_option = once.id.clone();
+                        }
+                    }
                     *answer = Some(name.clone());
                     found = Some(name);
                 }
             }
             match found {
-                Some(name) => session::command(app, splinx_agent::Command::Permission { request, option: Some(option.to_string()) })
-                    .map(|_| json!({"answer": name})),
+                Some(name) => {
+                    if let (Some(k), Some(c)) = (remember, app.agent.connection.as_mut()) {
+                        c.session_allowed.insert(k);
+                    }
+                    session::command(app, splinx_agent::Command::Permission { request, option: Some(send_option) }).map(|_| json!({"answer": name}))
+                }
                 None => Err(format!("No open permission request {request}")),
             }
         }
@@ -296,6 +314,12 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             None => Err("mode must be a string".into()),
         },
+        "agent.attach" => canvas::attach_command(app, p),
+        "agent.canvas" => flag(p, !app.ui.agent.canvas_off).map(|on| {
+            app.ui.agent.canvas_off = !on;
+            // The next session (a new chat) gets or loses the canvas tools.
+            json!(on)
+        }),
         "agent.shell" => match p.get("command").and_then(Value::as_str) {
             Some(cmd) => {
                 app.ui.agent.open = true;
@@ -334,8 +358,11 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     if let Some(command) = text.strip_prefix('!') {
         return shell::run(app, command);
     }
-    app.agent.push(Entry::User { text: text.clone() });
+    let chips = canvas::chips_for(&text, &app.agent.chips);
+    app.agent.chips.clear();
+    app.agent.push(Entry::User { text: text.clone(), chips: chips.iter().map(|c| c.id().to_string()).collect() });
     let mut parts = shell::take_context(app);
+    parts.extend(canvas::context_parts(app, &chips));
     parts.push(splinx_agent::PromptPart::Text(text));
     if let Err(e) = session::prompt(app, parts) {
         app.agent.push(Entry::Notice { text: e.clone(), error: true });
@@ -472,7 +499,15 @@ mod tests {
         });
         app.run("agent.permission", json!({"request": request, "option": "always"})).unwrap();
         poll_until(&mut app, |a| a.agent.busy.is_none());
-        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: always."))));
+        // Allow for session: the agent hears "once" (nothing persists in its settings) and the
+        // panel answers the same tool by itself from now on.
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: once."))));
+        let cards = |a: &SplinxApp| a.agent.entries.iter().filter(|e| matches!(e, Entry::Permission { .. })).count();
+        assert_eq!(cards(&app), 1);
+        app.run("agent.send", json!({"text": "permission again"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert_eq!(cards(&app), 1, "no second question for a tool allowed for the session");
+        assert_eq!(app.agent.entries.iter().filter(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: once."))).count(), 2);
         app.run("agent.send", json!({"text": "wait"})).unwrap();
         poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.ready));
         std::thread::sleep(std::time::Duration::from_millis(30));
@@ -508,7 +543,7 @@ mod tests {
         app.run("agent.setInput", json!({"text": "  draw a star  "})).unwrap();
         app.run("agent.send", json!({})).unwrap();
         assert!(app.agent.input.is_empty());
-        assert!(matches!(app.agent.entries.first(), Some(Entry::User { text }) if text == "draw a star"));
+        assert!(matches!(app.agent.entries.first(), Some(Entry::User { text, .. }) if text == "draw a star"));
         assert_eq!(app.ui.agent.history, vec!["draw a star".to_string()]);
         app.run("agent.send", json!({"text": "draw a star"})).unwrap();
         assert_eq!(app.ui.agent.history.len(), 1, "a repeat is kept once");
@@ -576,6 +611,7 @@ mod tests {
             agent: AgentKind::Codex,
             custom_command: "my-agent --acp".into(),
             models: [("codex".to_string(), "fast".to_string())].into(),
+            canvas_off: true,
         };
         let back: AgentPrefs = serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
         assert_eq!(back, prefs);

@@ -647,7 +647,7 @@ fn start_python_search(app: &mut SplinxApp) {
 
 /// The control port scripts connect to: the one the app listens on, else a server started now on
 /// a free localhost port.
-fn ensure_control(app: &mut SplinxApp) -> Result<u16, String> {
+pub(crate) fn ensure_control(app: &mut SplinxApp) -> Result<u16, String> {
     if let Some(port) = app.control_port {
         return Ok(port);
     }

@@ -71,6 +71,8 @@ pub enum Entry {
     /// A message the user sent.
     User {
         text: String,
+        /// The context chips attached to it (`document`, `selection`, `script`).
+        chips: Vec<String>,
     },
     /// What the agent answered (Markdown, streamed in).
     Agent {
@@ -91,6 +93,8 @@ pub enum Entry {
         title: String,
         kind: String,
         tool: String,
+        /// What Allow for session remembers ([`super::canvas::session_key`]).
+        key: String,
         detail: Option<String>,
         choices: Vec<Choice>,
         answer: Option<String>,
@@ -108,7 +112,7 @@ impl Entry {
     /// The entry for `agent.status`.
     pub fn to_json(&self) -> Value {
         match self {
-            Entry::User { text } => json!({"kind": "user", "text": text}),
+            Entry::User { text, chips } => json!({"kind": "user", "text": text, "chips": chips}),
             Entry::Agent { text } => json!({"kind": "agent", "text": text}),
             Entry::Thought { text, .. } => json!({"kind": "thought", "text": text}),
             Entry::Tool(t) => json!({"kind": "tool", "id": t.id, "title": t.title, "tool": t.kind, "status": t.status, "diffs": t.diffs.len()}),
@@ -167,6 +171,8 @@ pub struct Runtime {
     pub math: super::math::Math,
     /// Parsed Markdown of the answers ([`super::md_view::blocks`]).
     pub md: super::md_view::MdCache,
+    /// Context chips the next message takes along ([`super::canvas`]).
+    pub chips: Vec<super::canvas::Chip>,
     /// `!commands` running: (block id, process).
     pub shells: Vec<(u64, splinx_agent::shell::ShellRun)>,
     /// The id the next `!command` gets.
