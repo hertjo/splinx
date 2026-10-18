@@ -82,3 +82,15 @@ def test_glyphs_come_out_the_same_in_every_label():
     assert np.allclose(a1, a2, atol=0.02), f"{a1} vs {a2}: no hinting to a coarse grid"
     one, many = render(r"$1$", 10), render(r"$1.52$", 10)
     assert abs(many["width"] - 17.71) < 0.02 and abs(one["width"] - 4.98) < 0.02
+
+
+def test_labels_typeset_at_once_by_several_workers(tmp_path, monkeypatch):
+    # Frames rendered by parallel workers typeset the same new label at the same moment: each must get it whole.
+    from concurrent.futures import ThreadPoolExecutor
+    from splinx import tex
+    monkeypatch.setattr(tex, "CACHE", tmp_path)
+    label = r"$\int_0^1 x^{7}\,dx$ (parallel)"
+    with ThreadPoolExecutor(6) as pool:
+        widths = list(pool.map(lambda _: tex._svg(label, 10.0).read_text().count("<path"), range(6)))
+    assert len(set(widths)) == 1 and widths[0] > 0, widths
+    assert sorted(p.suffix for p in tmp_path.iterdir()) == [".svg"], "no half-written or scratch files left"

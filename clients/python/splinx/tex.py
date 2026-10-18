@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import subprocess
+import threading
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -156,14 +157,22 @@ def _svg(tex: str, size: float) -> Path:
     key = hashlib.sha1(f"{PREAMBLE}|{size}|x{PAGE_SCALE}|{tex}".encode()).hexdigest()[:16]
     svg = CACHE / f"{key}.svg"
     if not svg.exists():
-        src = CACHE / f"{key}.tex"
+        # Workers typesetting the same label at once (frames, mp4) each compile under names of their own and
+        # move the finished SVG into place, so nobody reads a half-written one.
+        tag = f"{key}-{os.getpid()}-{threading.get_ident()}"
+        src = CACHE / f"{tag}.tex"
         src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
                        f"\\scalebox{{{PAGE_SCALE}}}{{{tex}}}\n\\end{{document}}\n")
-        r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
-        if r.returncode:
-            src.unlink(missing_ok=True)
-            raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
-        subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(svg)], check=True)
+        try:
+            r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
+            if r.returncode:
+                raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
+            part = CACHE / f"{tag}.svg"
+            subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(part)], check=True)
+            os.replace(part, svg)
+        finally:
+            for ext in (".tex", ".pdf", ".svg"):
+                src.with_suffix(ext).unlink(missing_ok=True)
     return svg
 
 
