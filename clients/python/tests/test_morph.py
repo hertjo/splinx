@@ -662,3 +662,24 @@ def test_transform_from_a_copy_crossfade_and_circumscribe():
     assert box and np.allclose(box[0].bbox(), (-2, -2, 12, 12), atol=0.01) and box[0].subs[0][1], "traced, closed"
     assert [it for it in drawn(h, 0.8) if it.look["stroke"]][0].look["opacity"] == pytest.approx(50)
     assert len(drawn(h, 1.5)) == 1, "nothing left behind"
+
+
+def test_camera_moves_inside_composites_and_back_to_the_canvas():
+    from splinx.transitions import CameraMove, Chain
+    dot = lambda: sx.circle(30, 20, 2, fill="#000000", stroke=None)
+    q = Sequence().add(dot)
+    q.play(Chain(CameraMove(center=(30, 20), zoom=2), CameraMove(center="canvas", zoom=1)), duration=2,
+           ease="linear").wait(1)
+    q.prepare(100, 50)
+    c, z, _ = q.camera_at(1.0)
+    assert c == pytest.approx((30, 20)) and z == pytest.approx(2), "the first move done"
+    assert drawn(q, 2.5)[0].center().tolist() == pytest.approx([30, 20]), "back to the plain view"
+    with pytest.raises(ValueError):
+        CameraMove(center="middle")
+
+
+def test_tagged_operators_keep_their_spacing():
+    from splinx.tex import render, strip_morphid
+    plain = render(r"$a + 1 = 0$", 10)["width"]
+    assert render(r"$a \morphid{t}{+ 1} = 0$", 10)["width"] == pytest.approx(plain, abs=0.01)
+    assert strip_morphid(r"a \morphid{t}{+ 1}") == "a + 1" and strip_morphid(r"\morphid{t}{x}") == "{x}"
