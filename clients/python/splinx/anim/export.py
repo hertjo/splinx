@@ -538,8 +538,10 @@ def _mp4_worker(ks):
             if _EXPORTING:
                 _progress(frame=k)
     finally:
-        s.close()
-        draw._S = saved
+        try:
+            s.close()
+        finally:
+            draw._S = saved
 
 
 # A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
