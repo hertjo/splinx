@@ -29,6 +29,7 @@ class Item:
     label: str = ""
     size: float = 0.0
     pieces: list = field(default_factory=list)  # polylines of a stroked line
+    backed: bool = False  # a label on its own backing (``bg``): what was drawn before it is covered
 
 
 _items: list[Item] = []
@@ -123,6 +124,7 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
                 what = f"text {_short(it.label)}" if it.kind == "text" else "image"
                 out.append(f"off-canvas: {what} runs past the {edge} edge by {d:.1f} pt ({it.origin})")
     if lines:
+        order = {id(it): k for k, it in enumerate(_items)}
         strokes = [it for it in _items if it.kind == "line"]
         for t in texts:
             x0, y0, x1, y1 = t.box
@@ -130,6 +132,8 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
             if inner[0] >= inner[2] or inner[1] >= inner[3]:
                 continue
             for ln in strokes:
+                if t.backed and order[id(ln)] < order[id(t)]:
+                    continue  # under the label's backing
                 if any(_seg_hits_box(np.asarray(P, float), inner) for P in ln.pieces):
                     out.append(f"crossed: text {_short(t.label)} is crossed by a line ({t.origin}; line {ln.origin})")
                     break

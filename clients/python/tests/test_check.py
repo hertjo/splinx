@@ -67,6 +67,21 @@ def test_a_curve_through_a_label():
     assert report(draw, lines=False) == []
 
 
+def test_a_label_on_its_backing_covers_lines_drawn_before_it():
+    x = np.linspace(0, 200, 100)
+    curve = lambda: sx.poly(np.c_[x, 30 - 3 * np.sin(x / 10)], stroke="#0500b5", fill=None)  # noqa: E731
+
+    def under():
+        curve()
+        sx.tex(r"$f(x)$", 90, 32, 9, bg="#ffffff")
+    assert report(under) == []
+
+    def over():
+        sx.tex(r"$f(x)$", 90, 32, 9, bg="#ffffff")
+        curve()
+    assert kinds(report(over)) == ["crossed"]
+
+
 def test_small_labels_at_the_shown_size():
     def draw():
         sx.tex(r"small", 20, 30, 6)

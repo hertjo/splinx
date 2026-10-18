@@ -1,0 +1,449 @@
+"""Many molecules in one 3D space, seen through a moving eye: a crowd of molecules at different depths, faded into
+the background with distance (fog), a star field of tiny atoms and a floor grid, drawn back to front across all
+molecules, the eye orthographic or in perspective (a fly-through)::
+
+    w = chem.World()
+    hero = w.add(chem.molecule("caffeine"))                       # at the origin
+    for p in points:
+        w.add(chem.molecule("water"), at=p, turn=chem.turn((0, 0, 1), 40))
+    w.stars(400, radius=120)
+    w.floor(z=-12, extent=80)
+    eye = chem.Eye(target=(0, 0, 0), az=-60, el=25, scale=30, distance=40)
+    w.draw(0, 0, 960, 540, eye)
+
+``chem.eye_path([(0, eye0), (0.5, eye1), (1, eye2)], u)`` passes smoothly through key eyes (a fly-through), from
+an orthographic eye (``distance=None``) into perspective and back. Molecules far away or small on screen are drawn
+with fewer, grouped shapes (level of detail), so a crowd of a hundred molecules stays cheap to draw.
+``World.from_unfold(U)`` continues exactly the last picture of an unfolding (``rxn.unfold()``, ``U.figure()``):
+its molecules become the world's first items and the eye it returns sees them exactly as the unfolding left them.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from .. import check as _check
+from .. import draw as _d
+from .render import _BANDS, _LAYERS, _LIGHT2D, _Geom, _hex, _rgb, _shade
+from .structures import Molecule
+
+__all__ = ["Eye", "World", "eye_path", "turn"]
+
+
+# ---------------------------------------------------------------- the eye
+@dataclass(frozen=True)
+class Eye:
+    """Where a :class:`World` is seen from: looking at ``target`` (Å) from azimuth ``az`` and elevation ``el``
+    (degrees, as :class:`~splinx.Camera`), ``scale`` pt per Å at the target, from ``distance`` Å away (None:
+    orthographic, everything at the target's scale), the picture moved by ``shift`` (pt)."""
+
+    target: tuple = (0.0, 0.0, 0.0)
+    az: float = -90.0
+    el: float = 30.0
+    scale: float = 20.0
+    distance: float | None = None
+    shift: tuple = (0.0, 0.0)
+
+    def _vec(self):
+        p = 0.0 if self.distance is None else 1.0 / float(self.distance)
+        return np.array([*map(float, self.target), self.az, self.el, np.log(self.scale), p, *map(float, self.shift)])
+
+    @staticmethod
+    def _from(v) -> "Eye":
+        p = float(v[6])
+        return Eye(tuple(float(x) for x in v[:3]), float(v[3]), float(v[4]), float(np.exp(v[5])),
+                   None if p <= 1e-9 else 1.0 / p, (float(v[7]), float(v[8])))
+
+    def axes(self):
+        """(R, U, D): unit vectors right, up and towards the eye."""
+        a, e = np.radians(self.az), np.radians(self.el)
+        D = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+        R = np.cross([0.0, 0.0, 1.0], D)
+        if np.linalg.norm(R) < 1e-9:
+            R = np.array([-np.sin(a), np.cos(a), 0.0])
+        R /= np.linalg.norm(R)
+        return R, np.cross(D, R), D
+
+    def position(self) -> np.ndarray | None:
+        """Where the eye is (Å), None when orthographic."""
+        if self.distance is None:
+            return None
+        return np.asarray(self.target, float) + self.axes()[2] * self.distance
+
+
+def eye_path(keys, u: float) -> Eye:
+    """The eye at u on a smooth path through key eyes ``[(u0, Eye), (u1, Eye), …]``: through every key with
+    continuous velocity, easing in at the first and out at the last. The perspective blends through 1 / distance,
+    so an orthographic eye (``distance=None``) turns smoothly into a perspective one."""
+    keys = sorted(keys, key=lambda k: k[0])
+    ts = np.array([k[0] for k in keys], float)
+    P = np.array([k[1]._vec() for k in keys])
+    if len(keys) == 1 or u <= ts[0]:
+        return keys[0][1]  # exactly the key: an eye continuing a picture starts on it
+    if u >= ts[-1]:
+        return keys[-1][1]
+    i = int(np.searchsorted(ts, u, side="right") - 1)
+
+    def tangent(j):
+        if j == 0 or j == len(ts) - 1:
+            return np.zeros(P.shape[1])
+        return (P[j + 1] - P[j - 1]) / (ts[j + 1] - ts[j - 1])
+
+    h = ts[i + 1] - ts[i]
+    s = (u - ts[i]) / h
+    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+    return Eye._from(h00 * P[i] + h10 * h * tangent(i) + h01 * P[i + 1] + h11 * h * tangent(i + 1))
+
+
+def turn(axis=(0.0, 0.0, 1.0), degrees: float = 0.0) -> np.ndarray:
+    """The rotation (3×3) by ``degrees`` about ``axis`` (right-handed)."""
+    a = np.asarray(axis, float)
+    a = a / max(float(np.linalg.norm(a)), 1e-12)
+    t = np.radians(degrees)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+
+
+# ---------------------------------------------------------------- what the world holds
+class Item:
+    """A molecule placed in a :class:`World`. Change its attributes between frames to move it: ``at`` (Å),
+    ``turn`` (3×3 rotation about ``pivot``, its own coordinates), ``scale``, ``opacity`` (0–1) and ``detail``
+    ("auto": fewer shapes when small on screen, "full": always every shade)."""
+
+    def __init__(self, mol: Molecule, geom, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, detail="auto"):
+        self.molecule, self.G = mol, geom
+        self.coords = np.asarray(self.G.P3, float)
+        self.pivot = self.coords.mean(0) if len(self.coords) else np.zeros(3)
+        self.at = np.asarray(at, float)
+        self.turn = np.eye(3) if turn is None else np.asarray(turn, float)
+        self.scale, self.opacity, self.detail = float(scale), float(opacity), detail
+
+    def positions(self) -> np.ndarray:
+        """The atoms where they are in the world now (Å)."""
+        return (self.coords - self.pivot) @ self.turn.T * self.scale + self.pivot * self.scale + self.at
+
+    def center(self) -> np.ndarray:
+        return self.pivot * self.scale + self.at
+
+
+class _Backdrop:
+    def __init__(self, opacity=1.0):
+        self.opacity = float(opacity)
+
+
+class Stars(_Backdrop):
+    """Tiny atoms far around: ``points`` (Å), ``sizes`` (Å), ``colors`` (indices into ``palette``)."""
+
+    def __init__(self, points, sizes, colors, opacity=1.0):
+        super().__init__(opacity)
+        self.points, self.sizes, self.colors = points, sizes, colors
+
+
+class Floor(_Backdrop):
+    """A grid of lines in the plane z = ``z``, ``extent`` Å each way from (cx, cy), every ``step`` Å."""
+
+    def __init__(self, z, extent, step, color, center, opacity=1.0):
+        super().__init__(opacity)
+        self.z, self.extent, self.step, self.color, self.center = z, extent, step, color, center
+
+
+# ---------------------------------------------------------------- drawing helpers
+def _disc_d(x, y, r) -> list:
+    k = 0.5523 * r
+    return [f"M{a + c:.2f},{b:.2f}C{a + c:.2f},{b + q:.2f} {a + q:.2f},{b + c:.2f} {a:.2f},{b + c:.2f}"
+            f"C{a - q:.2f},{b + c:.2f} {a - c:.2f},{b + q:.2f} {a - c:.2f},{b:.2f}"
+            f"C{a - c:.2f},{b - q:.2f} {a - q:.2f},{b - c:.2f} {a:.2f},{b - c:.2f}"
+            f"C{a + q:.2f},{b - c:.2f} {a + c:.2f},{b - q:.2f} {a + c:.2f},{b:.2f}Z"
+            for a, b, c, q in zip(x.tolist(), y.tolist(), r.tolist(), k.tolist())]
+
+
+def _quad_d(Q) -> list:
+    return ["M{:.2f},{:.2f}L{:.2f},{:.2f}L{:.2f},{:.2f}L{:.2f},{:.2f}Z".format(*q) for q in Q.reshape(-1, 8).tolist()]
+
+
+def _path(parts: list, fill: str, opacity: float, box):
+    """One compound shape of ``parts`` (subpaths) in ``fill``; ``box`` (x0, y0, x1, y1) for the layout check."""
+    if not parts:
+        return
+    ap = {"fill": fill, "stroke": None}
+    if opacity < 0.999:
+        ap["opacity"] = round(100 * opacity, 1)
+    _check.add(_check.Item("shape", tuple(float(v) for v in box), _d._origin()))
+    s = _d.session()
+    for i in range(0, len(parts), 600):
+        s.queue("path.create", d="".join(parts[i:i + 600]), closed=True, appearance=ap)
+
+
+def _fogged(rgb, t, bg):
+    """RGB (…, 3) → the background by t (…,) (0: as it is)."""
+    t = np.clip(np.asarray(t, float), 0.0, 1.0)[..., None]
+    return rgb + (bg - rgb) * t
+
+
+# ---------------------------------------------------------------- the world
+class World:
+    """Molecules in one space (see the module). ``background``: what the fog fades to (the page's colour);
+    ``fog``: (start, end) Å behind the eye's target where molecules begin to fade and are faded by ``haze``
+    (0–1); ``near``: Å in front of the eye within which atoms fade out (perspective eyes)."""
+
+    def __init__(self, background: str = "#08072A", fog=(8.0, 70.0), haze: float = 0.85, near: float = 3.0):
+        self.items: list[Item] = []
+        self.backdrops: list[_Backdrop] = []
+        self.bg = _rgb([background])[0]
+        self.fog, self.haze, self.near = fog, float(haze), float(near)
+
+    def add(self, mol: Molecule, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
+            detail: str = "auto", style: str = "ball-and-stick", color="element") -> Item:
+        """Place ``mol`` (its own coordinates moved by ``at``, turned by ``turn`` about its centre); returns the
+        :class:`Item` (change ``at``, ``turn``, ``scale``, ``opacity`` between frames to animate it)."""
+        if style not in ("ball-and-stick", "sticks", "spacefill"):
+            raise ValueError(f'a World draws "ball-and-stick", "sticks" or "spacefill", not {style!r}')
+        it = Item(mol, _Geom(mol, None, style, 1.0, color, None), at, turn, scale, opacity, detail)
+        self.items.append(it)
+        return it
+
+    def stars(self, n: int = 300, radius: float = 150.0, depth: float = 0.5, size=(0.15, 0.5),
+              colors=("#ECE9FF", "#9C9AE8", "#5C5AD6"), seed: int = 1, center=(0.0, 0.0, 0.0),
+              opacity: float = 1.0) -> Stars:
+        """``n`` tiny atoms in a shell from ``radius × (1 - depth)`` to ``radius`` Å around ``center``."""
+        rng = np.random.default_rng(seed)
+        v = rng.normal(size=(n, 3))
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
+        r = radius * (1 - depth * rng.random(n))
+        s = Stars(np.asarray(center, float) + v * r[:, None], rng.uniform(*size, n),
+                  rng.integers(0, len(colors), n), opacity)
+        s.palette = _rgb(list(colors))
+        self.backdrops.append(s)
+        return s
+
+    def floor(self, z: float = -10.0, extent: float = 80.0, step: float = 8.0, color: str = "#5C5AD6",
+              center=(0.0, 0.0), opacity: float = 1.0) -> Floor:
+        """A faint grid in the plane z = ``z``, fading with distance."""
+        f = Floor(float(z), float(extent), float(step), _rgb([color])[0], np.asarray(center, float), opacity)
+        self.backdrops.append(f)
+        return f
+
+    # -------------------------------------------------------- projection
+    def _projector(self, x, y, W, H, eye: Eye):
+        R, U, D = eye.axes()
+        T = np.asarray(eye.target, float)
+        p = 0.0 if eye.distance is None else 1.0 / float(eye.distance)
+        cx, cy = x + W / 2 + eye.shift[0], y + H / 2 + eye.shift[1]
+        k = float(eye.scale)
+
+        def proj(P):
+            Q = np.asarray(P, float) - T
+            u, v, w = Q @ R, Q @ U, Q @ D
+            if p > 0:
+                e = 1.0 / p - w  # distance in front of the eye
+                f = 1.0 / np.maximum(1.0 - w * p, 1e-6)
+            else:
+                e = np.full_like(w, np.inf)
+                f = np.ones_like(w)
+            return cx + k * f * u, cy - k * f * v, w, k * f, e
+
+        return proj
+
+    def _fog(self, w):
+        a, b = self.fog
+        return self.haze * np.clip((-np.asarray(w, float) - a) / max(b - a, 1e-6), 0.0, 1.0)
+
+    def _near(self, e):
+        return np.clip((np.asarray(e, float) - self.near) / max(self.near, 1e-6), 0.0, 1.0)
+
+    # -------------------------------------------------------- drawing
+    def draw(self, x: float, y: float, W: float, H: float, eye: Eye):
+        """Draw the world in the panel (x, y, W, H) as ``eye`` sees it."""
+        proj = self._projector(x, y, W, H, eye)
+        box = (x, y, x + W, y + H)
+        for b in self.backdrops:
+            if b.opacity > 0.004:
+                (self._stars if isinstance(b, Stars) else self._floor)(b, proj, box)
+        entries = []  # (depth, kind, payload): kind 0 an atom, 1 a half bond, 2 a whole small molecule
+        for it in self.items:
+            if it.opacity <= 0.004 or not len(it.coords):
+                continue
+            P = it.positions()
+            ax, ay, w, kf, e = proj(P)
+            vis = e > 0.2 * self.near
+            if not vis.any():
+                continue
+            if not ((ax > x - 50) & (ax < x + W + 50) & (ay > y - 50) & (ay < y + H + 50) & vis).any():
+                continue
+            ra = it.G.ra1 * it.scale
+            rpt = ra * kf
+            heavy = np.median(rpt) if len(rpt) else 0.0
+            full = it.detail == "full" or heavy > 5.0
+            if full:
+                self._full(it, P, ax, ay, w, kf, e, ra, rpt, proj, entries)
+            else:
+                cz = float(np.average(w))
+                entries.append((cz, 2, (it, ax, ay, w, e, rpt, heavy)))
+        entries.sort(key=lambda t: (t[0], t[1]))
+        for _, kind, pay in entries:
+            if kind == 0:
+                self._atom(*pay)
+            elif kind == 1:
+                self._bond(*pay)
+            else:
+                self._small(*pay, box)
+
+    def _full(self, it, P, ax, ay, w, kf, e, ra, rpt, proj, entries):
+        G = it.G
+        fog = self._fog(w)
+        op = it.opacity * self._near(e)
+        n = len(P)
+        for i in range(n):
+            if op[i] > 0.004 and rpt[i] > 0.05:
+                entries.append((w[i], 0, (ax[i], ay[i], rpt[i], G.base[i], fog[i], op[i])))
+        a, b = G.a, G.b
+        if not len(a):
+            return
+        r = G.r1 * it.scale
+        v = P[b] - P[a]
+        dist = np.linalg.norm(v, axis=1, keepdims=True)
+        start = P[a] + v / np.maximum(dist, 1e-9) * np.sqrt(np.maximum(ra[a] ** 2 - r**2, 0))[:, None]
+        sx0, sy0, d0, k0, e0 = proj(start)
+        sx1, sy1, d1, k1, e1 = proj((P[a] + P[b]) / 2)
+        p0, p1 = np.stack([sx0, sy0], 1), np.stack([sx1, sy1], 1)
+        t = p1 - np.stack([ax[a], ay[a]], 1)
+        tl = np.linalg.norm(t, axis=1, keepdims=True)
+        tc = np.where((a < b)[:, None], t, -t)
+        nrm = np.stack([-tc[:, 1], tc[:, 0]], 1) / np.maximum(tl, 1e-9)
+        lit = nrm * np.where(nrm @ _LIGHT2D < 0, -1.0, 1.0)[:, None]
+        wA, wB = r * k0, r * k1
+        lat = G.off * G.r1 * it.scale * (k0 + k1) / 2
+        shift = nrm * lat[:, None]
+        p0, p1 = p0 + shift, p1 + shift
+        dep = (d0 + d1) / 2
+        fog = self._fog(dep)
+        opb = it.opacity * np.minimum(self._near(e0), self._near(e1))
+        for q in np.flatnonzero((tl[:, 0] > 0.05) & (wA > 0.02) & (opb > 0.004)):
+            entries.append((dep[q], 1, (p0[q], p1[q], wA[q], wB[q], lit[q], G.base[a[q]], fog[q], opb[q])))
+
+    def _atom(self, x, y, r, base, fog, op):
+        lay = _LAYERS if r > 2.2 else _LAYERS[[0, 2, 4]] if r > 0.9 else _LAYERS[[0]]
+        cols = _hex(_fogged(np.array([_shade(base, lv) for lv in lay[:, 2]]), fog, self.bg))
+        o = None if op >= 0.999 else 100 * op
+        for m in range(len(lay)):
+            c = np.array([x, y]) + r * lay[m, 1] * _LIGHT2D
+            _d.circle(c[0], c[1], r * lay[m, 0], fill=cols[m], stroke=None, opacity=o)
+
+    def _bond(self, p0, p1, wA, wB, lit, base, fog, op):
+        bands = _BANDS if max(wA, wB) > 1.2 else _BANDS[[0]]
+        cols = _hex(_fogged(np.array([_shade(base, lv) for lv in bands[:, 2]]), fog, self.bg))
+        o = None if op >= 0.999 else 100 * op
+        for m in range(len(bands)):
+            oa, ob = bands[m, 0] * wA * lit, bands[m, 0] * wB * lit
+            ha, hb = bands[m, 1] * wA * lit, bands[m, 1] * wB * lit
+            q0, q1 = p0 + oa, p1 + ob
+            _d.poly(np.array([q0 - ha, q1 - hb, q1 + hb, q0 + ha]), closed=True, fill=cols[m], stroke=None, opacity=o)
+
+    def _small(self, it, ax, ay, w, e, rpt, heavy, box):
+        """A molecule small on screen: its sticks then its atoms, each colour one compound shape (two shades)."""
+        G = it.G
+        fog = float(self._fog(np.average(w)))
+        fog = round(fog * 24) / 24  # neighbours share colours
+        op = it.opacity * float(np.min(self._near(e)))
+        if op <= 0.004:
+            return
+        keys = [tuple(c) for c in G.base.astype(int).tolist()]
+        groups: dict = {}
+        if heavy > 1.0 and len(G.a):
+            a, b = G.a, G.b
+            hw = np.maximum(G.r1 * it.scale * (rpt[a] / np.maximum(G.ra1[a] * it.scale, 1e-9)), 0.25)
+            p0 = np.stack([ax[a], ay[a]], 1)
+            p1 = (p0 + np.stack([ax[b], ay[b]], 1)) / 2
+            t = p1 - p0
+            tl = np.linalg.norm(t, axis=1, keepdims=True)
+            nrm = np.stack([-t[:, 1], t[:, 0]], 1) / np.maximum(tl, 1e-9)
+            lat = (G.off * hw)[:, None] * nrm
+            hwv = nrm * hw[:, None]
+            Q = np.stack([p0 + lat - hwv, p1 + lat - hwv, p1 + lat + hwv, p0 + lat + hwv], 1)
+            for q in np.flatnonzero(tl[:, 0] > 0.05):
+                groups.setdefault(("b", keys[a[q]]), []).append(Q[q])
+            for (_, key), qs in groups.items():
+                col = _hex(_fogged(_shade(np.array(key, float), 0.8)[None], fog, self.bg))[0]
+                Qa = np.array(qs)
+                _path(_quad_d(Qa), col, op, (*Qa.reshape(-1, 2).min(0), *Qa.reshape(-1, 2).max(0)))
+        order = np.argsort(w)
+        lay = [(1.0, 0.0, 0.55), (0.62, 0.18, 1.2)] if heavy > 1.0 else [(1.0, 0.0, 0.9)]
+        for rad, sh, lv in lay:
+            by: dict = {}
+            for i in order:
+                by.setdefault(keys[i], []).append(i)
+            for key, idx in by.items():
+                idx = np.array(idx)
+                r = np.maximum(rpt[idx], 0.35) * rad
+                cx = ax[idx] + rpt[idx] * sh * _LIGHT2D[0]
+                cy = ay[idx] + rpt[idx] * sh * _LIGHT2D[1]
+                col = _hex(_fogged(_shade(np.array(key, float), lv)[None], fog, self.bg))[0]
+                _path(_disc_d(cx, cy, r), col, op, ((cx - r).min(), (cy - r).min(), (cx + r).max(), (cy + r).max()))
+
+    def _stars(self, s: Stars, proj, box):
+        ax, ay, w, kf, e = proj(s.points)
+        ok = (e > self.near) & (ax > box[0] - 5) & (ax < box[2] + 5) & (ay > box[1] - 5) & (ay < box[3] + 5)
+        if not ok.any():
+            return
+        r = np.clip(s.sizes * kf, 0.35, 2.4)
+        fog = np.clip(self._fog(w), 0.0, 0.8)
+        lv = np.round(fog * 4) / 4
+        for c in range(len(s.palette)):
+            for f in np.unique(lv):
+                m = ok & (s.colors == c) & (lv == f)
+                if m.any():
+                    col = _hex(_fogged(s.palette[c][None], f, self.bg))[0]
+                    x_, y_, r_ = ax[m], ay[m], r[m]
+                    _path(_disc_d(x_, y_, r_), col, s.opacity, ((x_ - r_).min(), (y_ - r_).min(), (x_ + r_).max(),
+                                                                (y_ + r_).max()))
+
+    def _floor(self, f: Floor, proj, box):
+        n = int(round(f.extent / f.step))
+        ts = np.linspace(-f.extent, f.extent, 41)
+        segs: dict = {}
+        for j in range(-n, n + 1):
+            c = j * f.step
+            for P in (np.stack([f.center[0] + ts, np.full_like(ts, f.center[1] + c), np.full_like(ts, f.z)], 1),
+                      np.stack([np.full_like(ts, f.center[0] + c), f.center[1] + ts, np.full_like(ts, f.z)], 1)):
+                ax, ay, w, kf, e = proj(P)
+                edge = 1 - np.clip((np.linalg.norm(P[:, :2] - f.center, axis=1) / f.extent - 0.55) / 0.45, 0, 1)
+                a = (1 - self._fog(w) / max(self.haze, 1e-6)) * edge * self._near(e)
+                for i in range(len(ts) - 1):
+                    al = min(a[i], a[i + 1])
+                    if al > 0.03 and e[i] > self.near and e[i + 1] > self.near:
+                        segs.setdefault(round(al * 6) / 6, []).append(np.array([[ax[i], ay[i]], [ax[i + 1], ay[i + 1]]]))
+        col = _hex(f.color[None])[0]
+        for al, ps in segs.items():
+            _d.multi(ps, stroke=col, width=0.5, fill=None, opacity=100 * al * f.opacity * 0.5)
+
+    # -------------------------------------------------------- from an unfolding
+    @classmethod
+    def from_unfold(cls, U, W: float, H: float, x: float = 0.0, y: float = 0.0, **kw) -> tuple:
+        """(world, eye): the molecules of ``U`` (a :meth:`Unfold.from_drawing <splinx.chem.Unfold.from_drawing>`,
+        e.g. ``rxn.unfold()``) as items of a new world (``**kw`` as :class:`World`), and the orthographic eye that
+        sees them in the panel (x, y, W, H) exactly as the unfolding's last frame draws them. ``world.items[i]``
+        is ``U.parts[i]``'s molecule (``detail="full"``); each keeps the scale its drawing had (``item.scale``,
+        relative to the first's)."""
+        w = cls(**kw)
+        cam = U.cam_end
+        parts = getattr(U, "parts", None)
+        if not parts:
+            raise TypeError("from_unfold takes what Unfold.from_drawing / rxn.unfold() returns")
+        ks = [p.scene(cam)[1] for p in parts]
+        k = ks[0]
+        eye = Eye((0.0, 0.0, 0.0), cam.az, cam.el, k, None, (0.0, 0.0))
+        R, Up, _ = eye.axes()
+        cx, cy = x + W / 2, y + H / 2
+        for p, kj in zip(parts, ks):
+            P, _ = p.state(1.0, kj)
+            G = p.G
+            G3 = _Geom(p.molecule, None, "ball-and-stick", 1.0, "element", None)
+            G3.base, G3.ra1 = G.base, G.ra1
+            it = Item(p.molecule, G3, scale=kj / k, detail="full")
+            it.coords = np.asarray(P, float)
+            it.pivot = it.coords.mean(0)
+            sx_, sy_ = p.C[0] + cam.shift[0], p.C[1] + cam.shift[1]
+            it.at = ((sx_ - cx) / k) * R - ((sy_ - cy) / k) * Up
+            w.items.append(it)
+        return w, eye

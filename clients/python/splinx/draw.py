@@ -563,7 +563,8 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     top = {"baseline": y - t["baseline"] * sc, "top": y, "middle": y - h / 2, "bottom": y - h}[valign]
     if bg:
         rect(tx - 1.5, top - 1.0, w + 3, t["height"] * sc + 2.0, fill=bg, stroke=None)
-    _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size))
+    _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * sc), _origin(), label=s, size=size,
+                           backed=bool(bg)))
     if capturing:
         # Captured for a transition: one shape per glyph, with what identifies it (see splinx.morph).
         group = ses.next_group()
@@ -1035,6 +1036,7 @@ _PACK_NAMES = {
     ".chem.reactions": ('Reaction', 'reaction',),
     ".chem.mechanism": ('Curly', 'curly',),
     ".chem.textbooks": ('Mechanism', 'textbook',),
+    ".chem.world": ('Eye', 'World', 'eye_path',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),
