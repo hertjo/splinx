@@ -284,6 +284,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{id} an agent.ask card → {state: open|answered|skipped|cancelled|expired, answers?: [{header, question, answer, selected, other}], summary?}",
     ),
     (
+        "agent.signIn",
+        "Sign In to Agent",
+        "",
+        "{} open Terminal with the chosen agent's own login (Claude Code: `claude`, then /login; Codex: `codex login`); Splinx never reads, stores or shows credentials → {opened}",
+    ),
+    ("agent.retry", "Retry Agent", "", "{} start the agent's session again and resend the last message (after signing in) → {resent}"),
+    (
         "agent.answer",
         "Answer Agent Question",
         "",

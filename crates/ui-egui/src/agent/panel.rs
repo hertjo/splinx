@@ -472,7 +472,8 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                     _ => None,
                 })
                 .collect();
-            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting };
+            let account = app.ui.agent.account();
+            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting, account };
             let width = ui.available_width();
             rt.heights.resize(rt.entries.len(), (0, 0.0));
             let last = rt.entries.len().saturating_sub(1);
@@ -536,6 +537,18 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                     super::question::CardAction::Submit => crate::menus::invoke(app, "agent.answer", json!({"id": id})),
                     super::question::CardAction::Skip => crate::menus::invoke(app, "agent.answer", json!({"id": id, "skip": true})),
                     _ => {}
+                }
+            }
+            view::Action::SignIn(act) => {
+                use super::signin::CardAction;
+                match act {
+                    CardAction::SignIn => crate::menus::invoke(app, "agent.signIn", json!({})),
+                    CardAction::UseKey | CardAction::UseAccount => {
+                        let mode = if act == CardAction::UseKey { "apiKey" } else { "account" };
+                        crate::menus::invoke(app, "agent.account", json!({"mode": mode}));
+                        crate::menus::invoke(app, "agent.retry", json!({}));
+                    }
+                    CardAction::Retry => crate::menus::invoke(app, "agent.retry", json!({})),
                 }
             }
             view::Action::Copy(text) => {
@@ -923,7 +936,11 @@ mod tests {
     fn previews() {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
-        let states: [(&str, Setup); 4] = [
+        let states: [(&str, Setup); 5] = [
+            ("signin", |app| {
+                app.agent.push(Entry::User { text: "Make a poster".into(), chips: vec![] });
+                crate::agent::signin::show_card(&mut app.agent, crate::agent::AgentKind::Claude);
+            }),
             ("questions", |app| {
                 app.run("agent.demo", json!({"questions": true})).unwrap();
             }),
