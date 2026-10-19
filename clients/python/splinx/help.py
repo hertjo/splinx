@@ -24,6 +24,8 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
   sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)
   sx.arc(x, y, r, start, end)  sx.sector(x, y, r, start, end, inner=0)   degrees anticlockwise from 3 o'clock
   sx.angle(vertex, a, b, r=14, label=None, right=None (auto at 90°))  an angle mark with an optional label
+  sx.union(a, b, …, fill=…)  sx.intersection  sx.difference (first minus the rest)  sx.exclusion → drawing functions
+    (exact, by the engine's Pathfinder on a headless engine; cached)
 
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   sx.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
