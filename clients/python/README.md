@@ -153,6 +153,7 @@ a = sx.Anim("wave", 300, 160, scene, duration=4, fps=30)
 a.frames(workers=4)                 # wave-1.pdf … wave-120.pdf for slides
 a.mp4(scale=2, workers=4)           # wave.mp4, rendered by the engine
 a.web(keyframes=24)                 # wave.html + wave.json: a canvas player
+a.gif(); a.webp(quality=80)         # wave.gif (one palette for all frames), wave.webp (lossy or lossless)
 ```
 
 The web player records the drawing calls, not pixels: static shapes are stored once, shapes whose path keeps its
