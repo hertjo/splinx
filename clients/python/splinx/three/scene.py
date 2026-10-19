@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import draw as _d
+from .. import draw as _d
 
 __all__ = ["Camera", "Scene3D", "camera_path", "orbit"]
 
@@ -459,7 +459,7 @@ class Scene3D:
         ``style="soft"`` composites them into a raster on the z-buffer's pixel grid and skips the pixels behind a
         surface drawn so far (a splat's depth is its mean's); call it after :meth:`place`. ``style="contours"``
         stays vector: with ``hidden``, splats whose mean is behind a surface are left out, the rest are not cut."""
-        from . import splats as _sp
+        from . import gaussians as _sp
 
         xy, cov, d = self.project_splats(means3d, covs3d)
         n = len(xy)
