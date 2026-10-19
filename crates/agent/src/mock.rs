@@ -7,7 +7,8 @@
 //!   tool call with a diff. A prompt containing `permission` first asks for permission and says
 //!   which option was chosen; one containing `question` first asks two structured questions the
 //!   way the Claude Code adapter does (a form elicitation) and says what came back
-//!   (`Answers: <response JSON>. `); one containing `wait` runs until `session/cancel`.
+//!   (`Answers: <response JSON>. `); one containing `wait` runs until `session/cancel`; one
+//!   containing `signed-out` fails with `auth_required`, as an adapter without a login does.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -94,6 +95,9 @@ async fn serve(channel: Channel) -> Result<(), agent_client_protocol::Error> {
                 let cx2 = cx.clone();
                 cx.spawn(async move {
                     let say = |update: SessionUpdate| cx2.send_notification(SessionNotification::new(sid.clone(), update));
+                    if said.contains("signed-out") {
+                        return responder.respond_with_error(agent_client_protocol::Error::auth_required());
+                    }
                     if said.contains("wait") {
                         while !cancelled.load(Ordering::SeqCst) {
                             futures_timer_sleep().await;

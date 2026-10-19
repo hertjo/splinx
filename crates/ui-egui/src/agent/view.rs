@@ -26,6 +26,8 @@ pub enum Action {
     ShellStop(u64),
     /// Send entry `i`'s command output with the next message, or not.
     ShellAttach(usize),
+    /// A click on the sign-in card.
+    SignIn(super::signin::CardAction),
     /// A click in question card entry `i`.
     Question(usize, super::question::CardAction),
 }
@@ -213,6 +215,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             super::question::draw(ui, i, c, env.actions);
         }
+        Entry::SignIn { agent, resolved } => super::signin::draw(ui, *agent, env.account, *resolved, env.actions),
         Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {
@@ -251,6 +254,7 @@ pub fn signature(e: &Entry, prev_agentish: bool, width: f32) -> u64 {
         Entry::Permission { answer, title, .. } => (5u8, answer, title.len()).hash(&mut h),
         Entry::Shell(b) => (6u8, b.term.len(), b.running, b.open, b.attach, b.exit.is_some()).hash(&mut h),
         Entry::Notice { text, .. } => (7u8, text.len()).hash(&mut h),
+        Entry::SignIn { resolved, .. } => (9u8, resolved).hash(&mut h),
         Entry::Question(c) => {
             (8u8, c.state, c.focus, c.summary.as_ref().map(String::len), c.message.len()).hash(&mut h);
             for it in &c.items {

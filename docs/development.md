@@ -256,11 +256,19 @@ runtime is compiled out of the web build, where the commands say so.
   `OPENAI_API_KEY`, `CODEX_API_KEY`) are removed from their environment (`env -u` on Unix), so an API key
   exported in a shell profile is never billed by accident. API key mode passes the inherited variable through.
   Splinx never stores or shows a key. Kept per agent with the preferences; switching restarts the session.
+  When the agent reports that it needs a login (ACP `auth_required`, "Invalid API key", "/login"…), the chat
+  shows a sign-in card instead of an error (`agent/signin.rs`): Sign in… (`agent.signIn`: Terminal runs a
+  temporary `.command` script with a hint and `claude`, where the user types /login, or `codex login`; npx
+  when the CLI isn't installed), Use API key instead (disabled, with the reason, when the key variable isn't in
+  Splinx's environment; Use my account instead in API key mode) and Retry (`agent.retry`: a new session, the
+  last message sent again). API key mode without the variable says so when the session starts (apps opened
+  from the Dock don't load `~/.zshrc`). Typing `/login` in the chat, or `claude` / `codex login` while signed
+  out, shows the card instead of sending it.
 - **Marks:** the agents' logos (`assets/brands/`, trademarks used under their owners' guidelines, see
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
   `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`, `agent.answer`,
-  `agent.attach`, `agent.canvas`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
+  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.
 
