@@ -1,0 +1,483 @@
+//! Tools for the desktop app's Script panel: run a Python figure there (the user sees the code,
+//! the figure draws into its document, an animation records into the panel's timeline), read its
+//! state and code, drive the timeline, and read the `splinx` package's API help.
+
+use std::collections::HashMap;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use serde_json::{Map, Value, json};
+
+use crate::backend::Backend;
+use crate::tools::ToolResult;
+
+type Args = Map<String, Value>;
+
+/// Characters of script accepted, at most.
+const MAX_CODE: usize = 1_000_000;
+/// Output lines a summary keeps (the last ones).
+const OUTPUT_LINES: usize = 40;
+/// Characters of help text returned, at most.
+const MAX_HELP: usize = 60_000;
+/// How long `python_help` waits for Python (uv may fetch packages the first time).
+const HELP_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The Python `python_help` runs: `sx.help()`, a pack's sheet, or one name's signature and docstring.
+const HELP_CODE: &str = r#"import importlib, sys
+from splinx import draw as sx
+h = importlib.import_module("splinx.help")
+t = sys.argv[1] if len(sys.argv) > 1 else None
+if t is None or t == "all" or t in h.PACK_SHEETS:
+    sx.help(t)
+else:
+    o = sx
+    for part in t.removeprefix("sx.").split("."):
+        o = getattr(o, part)
+    sx.help(o)
+"#;
+
+fn string(desc: &str) -> Value {
+    json!({"type": "string", "description": desc})
+}
+
+fn tool(name: &str, title: &str, desc: &str, props: Value, required: &[&str], read_only: bool) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "description": desc,
+        "inputSchema": {"type": "object", "properties": props, "required": required, "additionalProperties": false},
+        "annotations": {"title": title, "readOnlyHint": read_only, "openWorldHint": false},
+    })
+}
+
+/// The tools' definitions, in `tools/list` order.
+pub fn definitions() -> Vec<Value> {
+    vec![
+        tool(
+            "script_run",
+            "Run script",
+            "Put a Python script in the desktop app's Script panel (the user sees it there) and run it against the app; waits until it ends. Use it for animations, sliders, data-driven, repetitive or iterative figures: `from splinx import draw as sx`. An animation (sx.Anim(...).preview(), or a sequence of sx.play / sx.wait) records into the panel's timeline, which then plays in the app (scrub, loop, speed, segments): never render frames or GIFs yourself. Returns the run's state, its last output lines, errors with their lines, the parameters it declared and the timeline. See python_help for the API.",
+            json!({
+                "code": string("The whole script (Python 3), e.g. `from splinx import draw as sx` …"),
+                "live": {"type": "boolean", "description": "Turn the panel's Live mode on (re-runs on every edit) or off; default: leave it"},
+                "play": {"type": "boolean", "description": "Play a recorded animation on a loop when the run ends (default true)"},
+                "timeout": {"type": "number", "description": "Seconds to wait for the run to end (default 180, at most 900); a run still going is reported as running"},
+            }),
+            &["code"],
+            false,
+        ),
+        tool(
+            "script_status",
+            "Script status",
+            "The Script panel's state: running, finished or failed, the last output lines, errors with their lines, a missing Python module, declared parameters and the animation timeline (frames, fps, duration, playing, loop, segments).",
+            json!({}),
+            &[],
+            true,
+        ),
+        tool(
+            "script_get",
+            "Get script",
+            "The Script panel's current Python script (the user may have edited it): its text, file name, path and whether it has unsaved changes.",
+            json!({}),
+            &[],
+            true,
+        ),
+        tool(
+            "timeline_control",
+            "Timeline control",
+            "Drive the Script panel's animation timeline (recorded by script_run): play or pause, loop, speed, or show one moment (a frame, a time 0..1 or a segment of a sequence). Returns the timeline's state.",
+            json!({
+                "play": {"type": "boolean", "description": "Play (true) or pause (false)"},
+                "loop": {"type": "boolean", "description": "Wrap around at the end while playing"},
+                "speed": {"type": "number", "description": "Speed × real time, 0.05 to 8 (1: real time)"},
+                "seek_frame": {"type": "integer", "description": "Show this frame (1-based) and pause"},
+                "seek_t": {"type": "number", "description": "Show the moment at this fraction of the animation (0..1) and pause"},
+                "segment": {"type": "integer", "description": "Show where this segment of a sequence starts (1-based) and pause"},
+            }),
+            &[],
+            false,
+        ),
+        tool(
+            "python_help",
+            "Python API help",
+            "Help for the `splinx` Python package scripts use, from the user's Python: no topic → the core drawing API (sx.help()); a pack (\"anim\", \"plot\", \"geo\", \"three\", \"cs\", \"physics\", \"all\") → its sheet; a name (\"Anim\", \"Transform\", \"play\", \"camera\") → its signature and docstring.",
+            json!({"topic": string("A pack name, \"all\", or a name in `sx` (e.g. \"anim\", \"Sequence\", \"Transform\")")}),
+            &[],
+            true,
+        ),
+    ]
+}
+
+fn exec(b: &mut dyn Backend, cmd: &str, params: Value) -> Result<Value, String> {
+    b.call("engine.execute", json!({"command": cmd, "params": params}))
+}
+
+fn need_ui(b: &dyn Backend, tool: &str) -> Result<(), String> {
+    if b.has_ui() {
+        Ok(())
+    } else {
+        Err(format!("`{tool}` needs the desktop app's Script panel: connect to a running app (`splinx-cli mcp --connect 127.0.0.1:<port>`)"))
+    }
+}
+
+/// Run one of these tools; `None` for other tools.
+pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<ToolResult, String>> {
+    let j = |r: Result<Value, String>| r.map(|v| ToolResult::json(&v));
+    Some(match name {
+        "script_run" => j(run(b, a)),
+        "script_status" => j(need_ui(b, name).and_then(|()| Ok(summary(&exec(b, "script.status", json!({}))?)))),
+        "script_get" => j(need_ui(b, name).and_then(|()| exec(b, "script.text", json!({})))),
+        "timeline_control" => j(timeline(b, a)),
+        "python_help" => help(b, a).map(ToolResult::text),
+        _ => return None,
+    })
+}
+
+fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
+    need_ui(b, "script_run")?;
+    let code = a.get("code").and_then(Value::as_str).filter(|c| !c.trim().is_empty()).ok_or("missing string argument `code`")?;
+    if code.len() > MAX_CODE {
+        return Err(format!("the script is too long ({} characters, at most {MAX_CODE})", code.len()));
+    }
+    let timeout = a.get("timeout").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(180.0).clamp(5.0, 900.0);
+    // The user sees the script: the panel shows, holding it.
+    exec(b, "window.panel", json!({"panel": "script"}))?;
+    if let Some(live) = a.get("live").and_then(Value::as_bool) {
+        exec(b, "script.live", json!({"on": live}))?;
+    }
+    exec(b, "script.setText", json!({"text": code}))?;
+    exec(b, "script.run", json!({}))?;
+    let started = Instant::now();
+    let mut status = loop {
+        std::thread::sleep(Duration::from_millis(200));
+        let st = exec(b, "script.status", json!({}))?;
+        let state = st.get("state").and_then(Value::as_str).unwrap_or("");
+        if !matches!(state, "running" | "findingPython") {
+            break st;
+        }
+        if started.elapsed().as_secs_f64() > timeout {
+            let mut s = summary(&st);
+            s["note"] = json!("Still running: check again with script_status (script.stop stops it).");
+            return Ok(s);
+        }
+    };
+    let frames = status.pointer("/timeline/frames").and_then(Value::as_u64).unwrap_or(0);
+    if frames > 1 && a.get("play").and_then(Value::as_bool) != Some(false) {
+        exec(b, "script.timeline.loop", json!({"on": true}))?;
+        exec(b, "script.timeline.play", json!({"on": true}))?;
+        status = exec(b, "script.status", json!({}))?;
+    }
+    let mut s = summary(&status);
+    s["note"] = json!(match status.get("state").and_then(Value::as_str) {
+        Some("finished") if frames > 1 =>
+            "The animation is in the Script panel's timeline and plays in the app (timeline_control drives it). Look at it with screenshot.",
+        Some("finished") => "The figure is drawn in its document in the app. Look at it with screenshot.",
+        _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
+    });
+    Ok(s)
+}
+
+/// The useful part of `script.status`, small enough to read.
+pub fn summary(st: &Value) -> Value {
+    let output: Vec<&Value> = st.get("output").and_then(Value::as_array).map(|o| o.iter().collect()).unwrap_or_default();
+    let skipped = output.len().saturating_sub(OUTPUT_LINES);
+    let mut text: Vec<String> = output
+        .iter()
+        .skip(skipped)
+        .map(|l| {
+            let t = l.get("text").and_then(Value::as_str).unwrap_or("");
+            if l.get("stderr").and_then(Value::as_bool) == Some(true) { format!("! {t}") } else { t.to_string() }
+        })
+        .collect();
+    if skipped > 0 {
+        text.insert(0, format!("({skipped} earlier lines)"));
+    }
+    let errors: Vec<Value> = st
+        .get("markers")
+        .and_then(Value::as_array)
+        .map(|m| m.iter().filter(|m| m.get("error").and_then(Value::as_bool) == Some(true)).filter_map(|m| m.get("line").cloned()).collect())
+        .unwrap_or_default();
+    let params: Vec<Value> = st
+        .get("params")
+        .and_then(Value::as_array)
+        .map(|p| p.iter().map(|p| json!({"name": p["name"], "kind": p["kind"], "value": p["value"], "min": p["min"], "max": p["max"]})).collect())
+        .unwrap_or_default();
+    let mut out = json!({
+        "state": st.get("state"),
+        "seconds": st.get("seconds"),
+        "exitCode": st.get("exitCode"),
+        "output": text.join("\n"),
+    });
+    for (k, v) in [
+        ("error", st.get("error").cloned().unwrap_or(Value::Null)),
+        ("errorLines", if errors.is_empty() { Value::Null } else { Value::Array(errors) }),
+        ("missingModule", st.get("missingModule").cloned().unwrap_or(Value::Null)),
+        ("params", if params.is_empty() { Value::Null } else { Value::Array(params) }),
+        ("timeline", timeline_summary(st.get("timeline"))),
+        ("document", st.pointer("/changes/document").cloned().unwrap_or(Value::Null)),
+        ("python", st.pointer("/python/label").cloned().unwrap_or(Value::Null)),
+    ] {
+        if !v.is_null() {
+            out[k] = v;
+        }
+    }
+    out
+}
+
+fn timeline_summary(t: Option<&Value>) -> Value {
+    let Some(t) = t.filter(|t| t.is_object()) else { return Value::Null };
+    let mut out = Map::new();
+    for k in ["name", "frames", "recorded", "frame", "t", "fps", "duration", "loop", "playing", "speed", "segment"] {
+        if let Some(v) = t.get(k).filter(|v| !v.is_null()) {
+            out.insert(k.into(), v.clone());
+        }
+    }
+    if let Some(segs) = t.get("segments").and_then(Value::as_array).filter(|s| !s.is_empty()) {
+        out.insert("segments".into(), json!(segs.iter().map(|s| s.get("label").cloned().unwrap_or(Value::Null)).collect::<Vec<_>>()));
+    }
+    Value::Object(out)
+}
+
+fn timeline(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
+    need_ui(b, "timeline_control")?;
+    let num = |k: &str| a.get(k).filter(|v| !v.is_null());
+    if let Some(s) = num("segment") {
+        exec(b, "script.timeline.seek", json!({"segment": s}))?;
+    } else if let Some(f) = num("seek_frame") {
+        exec(b, "script.timeline.seek", json!({"frame": f}))?;
+    } else if let Some(t) = num("seek_t") {
+        exec(b, "script.timeline.seek", json!({"t": t}))?;
+    }
+    if let Some(s) = num("speed") {
+        exec(b, "script.timeline.speed", json!({"speed": s}))?;
+    }
+    if let Some(l) = a.get("loop").and_then(Value::as_bool) {
+        exec(b, "script.timeline.loop", json!({"on": l}))?;
+    }
+    if let Some(p) = a.get("play").and_then(Value::as_bool) {
+        exec(b, "script.timeline.play", json!({"on": p}))?;
+    }
+    let st = exec(b, "script.status", json!({}))?;
+    match timeline_summary(st.get("timeline")) {
+        Value::Null => Err("no animation in the Script panel: run one with script_run first".into()),
+        t => Ok(json!({"timeline": t})),
+    }
+}
+
+/// Whether `topic` is a pack or a (dotted) Python name: nothing else reaches Python.
+fn valid_topic(topic: &str) -> bool {
+    topic.len() <= 80 && topic.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+}
+
+fn help_cache() -> &'static Mutex<HashMap<String, String>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
+    let topic = a.get("topic").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty());
+    if let Some(t) = topic
+        && !valid_topic(t)
+    {
+        return Err(format!("`{t}` isn't a pack or a name (letters, digits, `_` and dots)"));
+    }
+    // The app's Python, as it runs scripts; without the app, `python3` with the package installed.
+    let mut cmd = if b.has_ui() { exec(b, "script.python", json!({})).ok() } else { None };
+    // The app is still looking for the Python its scripts run with (the first time): wait for it.
+    let asked = Instant::now();
+    while cmd.as_ref().and_then(|c| c.get("findingPython")).and_then(Value::as_bool) == Some(true) && asked.elapsed() < Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(250));
+        cmd = exec(b, "script.python", json!({})).ok();
+    }
+    let program = cmd.as_ref().and_then(|c| c.get("program")).and_then(Value::as_str).unwrap_or("python3").to_string();
+    let args: Vec<String> = cmd
+        .as_ref()
+        .and_then(|c| c.get("args"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .unwrap_or_default();
+    let env: Vec<(String, String)> = cmd
+        .as_ref()
+        .and_then(|c| c.get("env"))
+        .and_then(Value::as_object)
+        .map(|e| e.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect())
+        .unwrap_or_default();
+    let key = format!("{program}\u{0}{args:?}\u{0}{env:?}\u{0}{}", topic.unwrap_or(""));
+    if let Some(text) = help_cache().lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return Ok(text);
+    }
+    let mut c = Command::new(&program);
+    c.args(&args).arg("-c").arg(HELP_CODE).args(topic).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let (code, out, err) = run_captured(c, HELP_TIMEOUT).map_err(|e| format!("can't run {program}: {e}"))?;
+    if code != Some(0) {
+        let last: Vec<&str> = err.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!("{program} couldn't print the help: {}", last.join("\n")));
+    }
+    let mut text = out;
+    if text.chars().count() > MAX_HELP {
+        text = text.chars().take(MAX_HELP).collect::<String>() + "\n… (cut)";
+    }
+    if let Ok(mut c) = help_cache().lock() {
+        c.insert(key, text.clone());
+    }
+    Ok(text)
+}
+
+/// Run `c` to its end (killed after `timeout`): its exit code, stdout and stderr.
+fn run_captured(mut c: Command, timeout: Duration) -> Result<(Option<i32>, String, String), String> {
+    let mut child = c.spawn().map_err(|e| e.to_string())?;
+    // Both pipes are read while it runs: a long sheet must not fill a pipe and stall it.
+    let read = |s: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = vec![];
+            if let Some(mut s) = s {
+                // What was read before an error is all there is.
+                let _ = s.by_ref().take(4 << 20).read_to_end(&mut buf);
+            }
+            String::from_utf8_lossy(&buf).into_owned()
+        })
+    };
+    let out = read(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let err = read(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let started = Instant::now();
+    let code = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s.code(),
+            Ok(None) if started.elapsed() > timeout => {
+                // Already ended (a race with the timeout): nothing to kill.
+                let _ = child.kill();
+                return Err(format!("timed out after {} s", timeout.as_secs()));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    let out = out.join().unwrap_or_default();
+    let err = err.join().unwrap_or_default();
+    Ok((code, out, err))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A desktop app whose Script panel finishes every run with a recorded animation.
+    #[derive(Default)]
+    struct FakeApp {
+        calls: Vec<(String, Value)>,
+        text: String,
+        playing: bool,
+    }
+
+    impl Backend for FakeApp {
+        fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+            assert_eq!(method, "engine.execute");
+            let cmd = params["command"].as_str().unwrap_or("").to_string();
+            self.calls.push((cmd.clone(), params["params"].clone()));
+            match cmd.as_str() {
+                "script.setText" => {
+                    self.text = params["params"]["text"].as_str().unwrap_or("").to_string();
+                    Ok(json!({"lines": 1}))
+                }
+                "script.text" => Ok(json!({"text": self.text})),
+                "script.timeline.play" => {
+                    self.playing = params["params"]["on"].as_bool().unwrap_or(false);
+                    Ok(json!({"playing": self.playing}))
+                }
+                "script.status" => Ok(json!({
+                    "state": "finished", "seconds": 1.5, "exitCode": 0,
+                    "output": (0..50).map(|i| json!({"text": format!("line {i}"), "stderr": false, "lines": []})).collect::<Vec<_>>(),
+                    "markers": [],
+                    "params": [],
+                    "timeline": {"name": "sunflower", "frames": 120, "recorded": 120, "fps": 30, "duration": 4, "loop": true, "playing": self.playing,
+                                 "segments": [{"label": "grow", "start": 0, "end": 3}, {"label": "wait", "start": 3, "end": 4}]},
+                    "changes": {"document": "sunflower"},
+                    "python": {"label": "uv"},
+                })),
+                _ => Ok(Value::Null),
+            }
+        }
+        fn has_ui(&self) -> bool {
+            true
+        }
+        fn describe(&self) -> String {
+            "fake".into()
+        }
+    }
+
+    fn args(v: Value) -> Args {
+        v.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn script_run_shows_the_code_runs_it_and_plays_the_timeline() {
+        let mut app = FakeApp::default();
+        let r = dispatch(&mut app, "script_run", &args(json!({"code": "from splinx import draw as sx\n"}))).unwrap().unwrap();
+        let cmds: Vec<&str> = app.calls.iter().map(|(c, _)| c.as_str()).collect();
+        assert_eq!(&cmds[..3], ["window.panel", "script.setText", "script.run"]);
+        assert_eq!(app.calls[0].1, json!({"panel": "script"}));
+        assert!(cmds.contains(&"script.timeline.play") && app.playing, "{cmds:?}");
+        let v: Value = serde_json::from_str(r.content[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(v["state"], "finished");
+        assert_eq!(v["timeline"]["frames"], 120);
+        assert_eq!(v["timeline"]["segments"], json!(["grow", "wait"]));
+        let out = v["output"].as_str().unwrap();
+        assert!(out.starts_with("(10 earlier lines)") && out.ends_with("line 49"), "{out}");
+        assert!(v["note"].as_str().unwrap().contains("timeline"));
+        // Not asked to play: it doesn't.
+        let mut app = FakeApp::default();
+        dispatch(&mut app, "script_run", &args(json!({"code": "x = 1", "play": false, "live": true}))).unwrap().unwrap();
+        assert!(app.calls.iter().any(|(c, p)| c == "script.live" && p["on"] == true));
+        assert!(!app.playing);
+    }
+
+    #[test]
+    fn script_get_and_timeline_control() {
+        let mut app = FakeApp::default();
+        dispatch(&mut app, "script_run", &args(json!({"code": "print(1)", "play": false}))).unwrap().unwrap();
+        let r = dispatch(&mut app, "script_get", &Args::new()).unwrap().unwrap();
+        assert!(r.content[0]["text"].as_str().unwrap().contains("print(1)"));
+        app.calls.clear();
+        let r = dispatch(&mut app, "timeline_control", &args(json!({"segment": 2, "speed": 0.5, "play": true}))).unwrap().unwrap();
+        let cmds: Vec<(&str, &Value)> = app.calls.iter().map(|(c, p)| (c.as_str(), p)).collect();
+        assert_eq!(cmds[0], ("script.timeline.seek", &json!({"segment": 2})));
+        assert_eq!(cmds[1], ("script.timeline.speed", &json!({"speed": 0.5})));
+        assert_eq!(cmds[2], ("script.timeline.play", &json!({"on": true})));
+        assert!(r.content[0]["text"].as_str().unwrap().contains("\"playing\": true"));
+    }
+
+    #[test]
+    fn script_tools_need_the_desktop_app() {
+        let mut h = crate::Headless::with_document();
+        for name in ["script_run", "script_status", "script_get", "timeline_control"] {
+            let r = dispatch(&mut h, name, &args(json!({"code": "x = 1"}))).unwrap();
+            assert!(r.unwrap_err().contains("desktop app"), "{name}");
+        }
+        assert!(dispatch(&mut h, "draw_shape", &Args::new()).is_none());
+    }
+
+    #[test]
+    fn help_topics_are_names_only() {
+        assert!(valid_topic("anim") && valid_topic("Transform") && valid_topic("sx.Anim.preview"));
+        assert!(!valid_topic("x; import os") && !valid_topic("a..b") && !valid_topic("") && !valid_topic(&"a".repeat(81)));
+        let mut h = crate::Headless::with_document();
+        let r = help(&mut h, &args(json!({"topic": "__import__('os')"})));
+        assert!(r.unwrap_err().contains("isn't a pack"));
+    }
+
+    /// The real package's help, through the Python on the PATH (skipped without one).
+    #[test]
+    fn python_help_prints_the_packages_sheets() {
+        let package = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
+        let mut c = Command::new("python3");
+        c.args(["-c", HELP_CODE, "anim"]).env("PYTHONPATH", package).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
+        let Ok((code, out, err)) = run_captured(c, HELP_TIMEOUT) else { return };
+        if code != Some(0) && err.contains("No module named") {
+            return; // numpy missing for this Python: nothing to check here.
+        }
+        assert_eq!(code, Some(0), "{err}");
+        assert!(out.to_lowercase().contains("anim"), "{out}");
+    }
+}

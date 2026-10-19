@@ -83,7 +83,7 @@ document of its own and updates in place on every run.
   and proptests.
 - **Commands** (`UI_COMMANDS`): `script.new`, `script.open {path?}`, `script.save {path?}`, `script.run` (⌘↩, only
   while the panel shows or its editor has the keyboard), `script.stop`, `script.live {on?}`, `script.goto {line}`,
-  `script.setText {text}`, `script.clearOutput`, `script.status` (state, exit code, output, markers),
+  `script.setText {text}`, `script.text` (the script), `script.python` (how scripts' Python runs), `script.clearOutput`, `script.status` (state, exit code, output, markers),
   `script.params`, `script.param.set {name, value}`, `script.param.reset {name?}`, `script.timeline.*` (below), `script.sourceOf`, `script.objectsOf` (Click to source). New
   and Open ask before replacing unsaved changes (`discard: true` skips the question).
 - **What changed between runs** (`crates/ui-egui/src/script_diff.rs`, `script_changes.rs`): while a script runs,
@@ -206,6 +206,11 @@ runtime is compiled out of the web build, where the commands say so.
   What the agent's tools change shows at once: after handling control requests the app asks for
   another pass (it never waits for the next input event), and a document they make, make active or
   change comes out from under the Home screen (a new one is the active tab, fitted to the window).
+  The Script panel's MCP tools (`script_run`, `script_status`, `script_get`, `timeline_control`,
+  `python_help`; `crates/mcp/src/script_tools.rs`) let the agent write a figure or an animation
+  as a script the user sees in the panel, run it there (its timeline plays in the app) and read
+  the package's help from the Python scripts run with (`script.python`); running a script and
+  driving the timeline ask first, reading doesn't.
 - **`!command`** (`agent/shell.rs`, `ansi.rs`, `splinx_agent::shell`): input starting with `!` runs `$SHELL -c`
   in a pseudo-terminal (portable-pty; `TERM=xterm-256color`, pagers off) in the working folder. Its output
   streams into a terminal block (16/256/24-bit colours, `\r` redraws, erase-line, cursor moves; capped),
