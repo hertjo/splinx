@@ -359,8 +359,9 @@ pub(crate) fn leaf_targets(s: &Session, ids: &[NodeId]) -> Result<Vec<NodeId>> {
     use splinx_doc::NodeKind;
     let d = &s.doc()?.doc;
     let mut out = vec![];
+    // Between edits ids are unique: search from the top, where what was just drawn is.
     for id in ids {
-        let Some(n) = d.node(*id) else { continue };
+        let Some(n) = d.node_recent(*id) else { continue };
         match &n.kind {
             NodeKind::Group { .. } | NodeKind::Layer { .. } => n.walk(&mut |c| {
                 if !c.is_container() || matches!(c.kind, NodeKind::Compound { .. }) {
@@ -370,8 +371,11 @@ pub(crate) fn leaf_targets(s: &Session, ids: &[NodeId]) -> Result<Vec<NodeId>> {
             _ => out.push(*id),
         }
     }
-    let comp: Vec<NodeId> = out.iter().filter(|id| matches!(d.node(**id).map(|n| &n.kind), Some(NodeKind::Compound { .. }))).copied().collect();
-    out.retain(|id| !comp.iter().any(|c| d.parent_of(*id) == Some(*c)));
+    let comp: Vec<NodeId> =
+        out.iter().filter(|id| matches!(d.node_recent(**id).map(|n| &n.kind), Some(NodeKind::Compound { .. }))).copied().collect();
+    if !comp.is_empty() {
+        out.retain(|id| !comp.iter().any(|c| d.parent_of(*id) == Some(*c)));
+    }
     Ok(out)
 }
 

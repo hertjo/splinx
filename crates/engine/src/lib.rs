@@ -315,7 +315,7 @@ impl DocState {
             // Text Wrap: re-wrap area type after each edit when the document has wrap objects, or
             // an edit just made some (they are selected); else once when the transaction ends.
             let wrap = *t.wrap.get_or_insert_with(|| cmd::textwrap::needs_refresh(doc));
-            if wrap || self.selection.objects.iter().any(|id| doc.node(*id).is_some_and(cmd::textwrap::has_wrap_state)) {
+            if wrap || self.selection.objects.iter().any(|id| doc.node_recent(*id).is_some_and(cmd::textwrap::has_wrap_state)) {
                 t.wrap = Some(true);
                 cmd::textwrap::refresh(doc);
             }
@@ -470,7 +470,7 @@ fn strip_replay_only(id: &str, p: &mut Value) {
 /// have finite, in-range geometry, so saved files always reload and renderers never see NaN/∞.
 fn doc_sane(d: &Document, sel: &Selection) -> bool {
     let ok = |r: splinx_geom::Rect| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite() && v.abs() <= MAX_COORD);
-    d.artboards.iter().all(|a| ok(a.rect)) && sel.objects.iter().all(|id| d.node(*id).and_then(|n| n.geometric_bounds()).is_none_or(ok))
+    d.artboards.iter().all(|a| ok(a.rect)) && sel.objects.iter().all(|id| d.node_recent(*id).and_then(|n| n.geometric_bounds()).is_none_or(ok))
 }
 
 /// Where new art goes (Illustrator's drawing modes, Shift+D cycles).
