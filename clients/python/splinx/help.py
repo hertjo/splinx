@@ -63,7 +63,8 @@ ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a time
   web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
-  sx.add(draw_fn)  sx.remove(draw_fn)    on screen from now on / not any more (drawn in the order added)
+  sx.add(draw_fn, z=0)  sx.remove(draw_fn)  on screen from now on / not any more (by z, then in the order added)
+  sx.background("#0b1020")  a backdrop under everything
   sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
   sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back(_with_pause) rush_into

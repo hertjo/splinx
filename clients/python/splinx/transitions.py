@@ -27,7 +27,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove",
+    "add", "remove", "background",
 ]
 
 
@@ -136,10 +136,10 @@ class _Entry:
     """Something on screen: the object animations name it by (a drawing function or a captured drawing), and
     what is drawn for it now (``content``: the same object, or e.g. a moved copy of it)."""
 
-    __slots__ = ("obj", "content")
+    __slots__ = ("obj", "content", "z")
 
     def __init__(self, obj, content=None):
-        self.obj, self.content = obj, content
+        self.obj, self.content, self.z = obj, content, None
 
     @property
     def shown(self):
@@ -1686,12 +1686,13 @@ class Type(FadeIn):
 # ---------------------------------------------------------------- sequences
 class _Step:
     __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after", "cam0", "cam1",
-                 "cam_i")
+                 "cam_i", "anim_z")
 
     def __init__(self, kind, start, end, label, anims=(), ease_fn=None, lag=0.0):
         self.kind, self.start, self.end, self.label = kind, start, end, label
         self.anims, self.ease, self.lag = list(anims), ease_fn, lag
         self.before, self.taken, self.after = [], {}, []
+        self.anim_z: dict = {}  # each animation's z (what it draws is drawn among the drawings by z)
         self.cam0 = self.cam1 = _CAM0
         self.cam_i = None
 
@@ -1714,9 +1715,20 @@ class Sequence:
         self.__dict__.pop("_edge_cache", None)
         return self
 
-    def add(self, *objs):
-        """Show these drawing functions from now on (drawn after what is already on screen)."""
-        return self._push(("add", objs))
+    def add(self, *objs, z: float = 0.0):
+        """Show these drawing functions from now on, drawn after what is already on screen at the same ``z`` (a
+        drawing with a higher ``z`` is drawn over those with lower ones, whenever it was added; animations of it
+        keep its ``z``). Adding a drawing that is on screen again moves it to that ``z`` from then on."""
+        return self._push(("add", objs, float(z)))
+
+    def background(self, color: str):
+        """A backdrop of ``color`` over the whole canvas, under everything (from now on)."""
+        def backdrop():
+            from . import draw as _draw
+            W, H = self._canvas()
+            _draw.rect(0, 0, W, H, fill=color, stroke=None)
+        backdrop.__name__ = "background"
+        return self.add(backdrop, z=-1e9)
 
     def remove(self, *objs):
         """Take these off the screen now."""
@@ -1766,11 +1778,28 @@ class Sequence:
                     return e
             return None
 
+        zs: dict = {}  # each drawing's z as of now
+
+        def put(scr, e):
+            """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
+            if e.z is None:
+                e.z = zs.get(id(e.obj), 0.0)
+            i = len(scr)
+            while i > 0 and scr[i - 1].z > e.z:
+                i -= 1
+            scr.insert(i, e)
+
         for op in self._ops:
             if op[0] == "add":
                 for o in op[1]:
-                    if find(o) is None:
-                        screen.append(_Entry(o))
+                    zs[id(o)] = op[2]
+                    old = find(o)
+                    if old is None:
+                        put(screen, _Entry(o))
+                    elif old.z != op[2]:
+                        screen.remove(old)
+                        old.z = op[2]
+                        put(screen, old)
             elif op[0] == "remove":
                 for o in op[1]:
                     e = find(o)
@@ -1797,7 +1826,10 @@ class Sequence:
                         if e in after:
                             after.remove(e)
                     for e in added:
-                        after.append(e)
+                        put(after, e)
+                    first = added[0] if added else (taken[0] if taken else None)
+                    obj = getattr(a, "obj", None)
+                    st.anim_z[i] = first.z if first is not None and first.z is not None else zs.get(id(obj), 0.0)
                 st.after = after
                 screen = after
                 st.cam0 = st.cam1 = cam
@@ -1962,17 +1994,20 @@ class Sequence:
             for e in st.before:
                 _draw_obj(e.shown)
             return
-        drawn = set()
+        drawn, todo = set(), []
         for e in st.before:
             i = st.taken.get(id(e))
             if i is None:
-                _draw_obj(e.shown)
+                todo.append((e.z or 0.0, lambda e=e: _draw_obj(e.shown)))
             elif i not in drawn:
                 drawn.add(i)
-                st.anims[i].draw(self._progress(st, seconds, i))
+                todo.append((e.z or 0.0, lambda i=i: st.anims[i].draw(self._progress(st, seconds, i))))
         for i in range(len(st.anims)):
             if i not in drawn:
-                st.anims[i].draw(self._progress(st, seconds, i))
+                todo.append((st.anim_z.get(i, 0.0), lambda i=i: st.anims[i].draw(self._progress(st, seconds, i))))
+        # by z, in order within a z (sorted is stable)
+        for _, fn in sorted(todo, key=lambda x: x[0]):
+            fn()
 
     def __call__(self, t: float):
         self.at(t * self.duration)
@@ -2000,9 +2035,14 @@ def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
     return _DEFAULT.wait(seconds, label)
 
 
-def add(*objs) -> Sequence:
+def background(color: str) -> Sequence:
+    """A backdrop of ``color`` under everything in the default sequence (see :meth:`Sequence.background`)."""
+    return _DEFAULT.background(color)
+
+
+def add(*objs, z: float = 0.0) -> Sequence:
     """:meth:`Sequence.add` on the default sequence."""
-    return _DEFAULT.add(*objs)
+    return _DEFAULT.add(*objs, z=z)
 
 
 def remove(*objs) -> Sequence:
