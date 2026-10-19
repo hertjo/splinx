@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -949,6 +949,7 @@ from .codeblock import code  # noqa: E402
 from .graphs import Graph  # noqa: E402
 from .flows import Flow  # noqa: E402
 from .boolean import difference, exclusion, intersection, union  # noqa: E402
+from .svgin import svg  # noqa: E402
 from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
 from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402

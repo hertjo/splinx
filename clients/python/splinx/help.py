@@ -19,7 +19,7 @@ LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0
 
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
-  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h)
+  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)
   sx.arc(x, y, r, start, end)  sx.sector(x, y, r, start, end, inner=0)   degrees anticlockwise from 3 o'clock
