@@ -622,10 +622,30 @@ class Explainer:
         b_ = self.BOX
         ok = (sp_[:, 0] > b_[0] + 4) & (sp_[:, 0] < b_[2] - 4) & (sp_[:, 1] > b_[1] + 4) & (sp_[:, 1] < b_[3] - 4)
         ys, xs = ys[ok], xs[ok]
-        pick = rng.choice(len(xs), min(220, len(xs)), replace=False)
+        # the person's parts (as their model is sampled: stratified, each part at least 8 %), top to bottom, each
+        # with a tint
+        all_fg = Lc[sure]
+        parts = st.get("person_parts")
+        pc = np.asarray(parts[0] if parts else FL.kmeans(all_fg, FL.PARTS), float)
+        part_of = lambda lab: np.argmin(((lab[:, None] - pc[None]) ** 2).sum(-1), 1)
+        lbl = part_of(Lc[ys, xs])
+        order = sorted(range(len(pc)), key=lambda j: ys[lbl == j].mean() if np.any(lbl == j) else S)
+        rank = np.empty(len(pc), int)
+        rank[order] = np.arange(len(pc))
+        F = self.F
+        tints = [F.NN, F.CN, F.LINE, F.FRAME, F.ARROW, F.MUTED, F.TEXT]
+        picks = []
+        for j in order:
+            idx = np.nonzero(lbl == j)[0]
+            if not len(idx):
+                continue
+            want = int(max(0.08 * 240, round(240 * len(idx) / len(lbl))))
+            picks.append(rng.choice(idx, min(want, len(idx)), replace=False))
+        pick = np.concatenate(picks) if picks else np.zeros(0, int)
         ys, xs = ys[pick], xs[pick]
         fg_lab = Lc[ys, xs]
         fg_col = ["#%02X%02X%02X" % tuple(c) for c in img[ys, xs]]
+        fg_ring = [tints[rank[j] % len(tints)] for j in lbl[pick]]
         fg_pos = np.c_[xs, ys].astype(float)
         fg_cent = np.asarray(st["person_centres"][0] if st["person_centres"] else FL.kmeans(fg_lab, 8), float)
         bg_cent = np.asarray(st["bg_centres"], float)
@@ -671,14 +691,13 @@ class Explainer:
             H2 = np.apply_along_axis(lambda r: np.convolve(r, g, "same"), 1, H2)
             H2 = H2 / max(1e-9, H2.max())
             return np.sqrt(H2)
-        all_fg = Lc[sure]
         all_fg = all_fg[:: max(1, len(all_fg) // 60000)]
 
         def marginals(lab):
             P = to_plot(lab[:, ax])
             return [np.histogram(P[:, 0], 40, (x0, x0 + w))[0], np.histogram(P[:, 1], 30, (y0, y0 + h))[0]]
 
-        def ellipses(lab, cents):
+        def ellipses(lab, cents, cols=None):
             out = []
             lbl = np.argmin(((lab[:, None] - cents[None]) ** 2).sum(-1), 1)
             for j, c in enumerate(cents):
@@ -687,14 +706,17 @@ class Explainer:
                     continue
                 cov = np.cov(sel.T)
                 vals, vecs = np.linalg.eigh(cov)
-                out.append((c[ax], np.sqrt(np.maximum(vals, 1e-6)), vecs))
+                out.append((sel.mean(0) if cols else c[ax], np.sqrt(np.maximum(vals, 1e-6)), vecs,
+                            cols[j] if cols else None))
             return out
         return {"bg_lab": bg_lab, "bg_col": bg_col, "bg_pos": bg_pos, "fg_lab": fg_lab, "fg_col": fg_col,
-                "fg_pos": fg_pos, "hist": hist, "bg_cent": bg_cent, "fg_cent": fg_cent, "ax": ax,
+                "fg_pos": fg_pos, "fg_ring": fg_ring, "n_parts": len(pc),
+                "hist": hist, "bg_cent": bg_cent, "fg_cent": fg_cent, "ax": ax,
                 "third": names[third], "third_i": third, "names": [names[k] for k in ax], "rect": (x0, y0, w, h),
                 "sc": sc, "mid": mid, "to_plot": to_plot, "at": at,
                 "probe_db": lambda u: dist(at(u)[1], bg_cent), "probe_df": lambda u: dist(at(u)[1], fg_cent),
-                "ell_b": ellipses(rim, bg_cent), "ell_p": ellipses(all_fg, fg_cent),
+                "ell_b": ellipses(rim, bg_cent),
+                "ell_p": ellipses(all_fg, pc, [tints[rank[j] % len(tints)] for j in range(len(pc))]),
                 "dens_b": density(rim), "dens_p": density(all_fg),
                 "marg_b": marginals(rim), "marg_p": marginals(all_fg)}
 
@@ -762,11 +784,11 @@ class Explainer:
             g = float(V[key]())
             if g < 0.004:
                 continue
-            for c, sd, vecs in ells:
+            for c, sd, vecs, tint in ells:
                 for kk, dash in ((1, None), (2, [3, 3])):
                     pts = c + (np.c_[np.cos(th) * sd[0] * kk, np.sin(th) * sd[1] * kk] @ vecs.T)
-                    sx.poly(tp(pts), closed=True, stroke=col, width=0.9, fill=None, opacity=op(g) * 0.8,
-                            **({"dash": dash} if dash else {}))
+                    sx.poly(tp(pts), closed=True, stroke=tint or col, width=1.1 if tint else 0.9, fill=None,
+                            opacity=op(g) * 0.8, **({"dash": dash} if dash else {}))
         # the balls d_b <= r around the background's centres
         r = float(V["rad"]())
         if r > 0.05:
@@ -774,8 +796,10 @@ class Explainer:
                 sx.circle(c[0], c[1], r * sc, fill=F.CN, stroke=None, opacity=op(1) * 0.07)
                 sx.circle(c[0], c[1], r * sc, fill=None, stroke=F.CN, width=0.9, dash=[4, 3], opacity=op(1) * 0.8)
         # the samples: on the photo, then flying into the plot
-        for pk, fk, lab, cols, pos, ring in (("pop_b", "fly_b", cs["bg_lab"], cs["bg_col"], cs["bg_pos"], F.EV),
-                                             ("pop_p", "fly_p", cs["fg_lab"], cs["fg_col"], cs["fg_pos"], F.LINE)):
+        for pk, fk, lab, cols, pos, ring in (("pop_b", "fly_b", cs["bg_lab"], cs["bg_col"], cs["bg_pos"],
+                                              [F.EV] * len(cs["bg_lab"])),
+                                             ("pop_p", "fly_p", cs["fg_lab"], cs["fg_col"], cs["fg_pos"],
+                                              cs["fg_ring"])):
             pop, fly = float(V[pk]()), float(V[fk]())
             if pop < 0.004:
                 continue
@@ -787,7 +811,8 @@ class Explainer:
                 u = ease(float(np.clip((fly - 0.5 * i / n) / 0.5, 0, 1)))
                 p = a[i] * (1 - u) + b[i] * u
                 rr = 2.6 if u < 1 else 2.2
-                sx.circle(p[0], p[1], rr, fill=cols[i], stroke=ring, width=0.6, opacity=op(1))
+                sx.circle(p[0], p[1], rr, fill=cols[i], stroke=ring[i], width=0.6 if ring[i] == F.EV else 1.1,
+                          opacity=op(1))
         # the centres
         hist = cs["hist"]
         k = float(V["step"]())
@@ -1079,7 +1104,8 @@ class Explainer:
         sp = self.math(r"$s(p) = d_b(p) - \min_j\, \| c(p) - \nu_j \|$", R[2] - 6, 19,
                        {"s(p)": TEXT, "d_b(p)": CN, r"\nu_j": LINE})
         fs = self.math(r"$F = \{\, p : s(p) > 0 \,\}$", R[0], 20, {"F": LINE})
-        sure_note = self.note(r"$F^{\circ}\textrm{: the surest pixels (}F\textrm{ shrunk)}$", 468)
+        sure_note = self.note(rf"$F^{{\circ}}\textrm{{: the surest pixels, in {cs['n_parts']} tinted parts, each}}"
+                              r"\ge 8\,\%\textrm{ of the sample}$", 468)
         field_note = self.note(rf"$\textrm{{shaded: }} s \textrm{{ at the probe's }} {cs['third']}"
                                r"\textrm{; white: } s = 0$",
                                468)
