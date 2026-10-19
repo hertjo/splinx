@@ -102,6 +102,21 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | number lines | `NumberLine(x0, y, length, (a, b), step, numbers, tip, vertical)`: callable (draws itself), `n2p(v)` / `p2n(p)` map numbers to points and back |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 
+## Packs
+
+The core (`splinx.draw`: documents, look, shapes, LaTeX, layout, annotations, the layout check, palettes,
+parameters, SVG art) is extended by packs, subpackages whose names are all `sx.<name>` too and which load only when
+one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
+
+| pack | what | sections |
+|---|---|---|
+| `splinx.anim` | the timeline, transitions, morphs, camera moves, values that drive drawings; exports (PDF frames, MP4, GIF, WebP, a web player, the app's timeline) | [Animations](#animations-one-scene-three-exports), [Transitions](#transitions) and its subsections |
+| `splinx.plot` | number lines, polar and complex planes, implicit curves, cut axes, colour bars, nice ticks, matrices and tables | [Charts](#charts), the drawing API table (plots, number lines, matrices and tables) |
+| `splinx.geo` | regular polygons, stars, ellipses, arcs, sectors, rings, angle marks, exact booleans | the drawing API table (more shapes, booleans) |
+| `splinx.three` | `Scene3D`: shaded surfaces and solids, hidden lines, camera paths and orbits; Gaussian splats | [3D surfaces](#3d-surfaces-with-hidden-lines), [Gaussian splats](#gaussian-splats) |
+| `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
+| `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
+
 ## Checking a layout without looking at it
 
 `sx.check(scale=1.0, min_pt=4.5, lines=True)` (inside a draw function), `single(..., check=True)` and
@@ -132,9 +147,10 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 
 ## Help on one screen, and LaTeX that fails clearly
 
-- `sx.help()` prints the whole drawing API, its conventions and its gotchas in under 80 lines (about 1500 tokens,
-  against ~8000 for reading `draw.py`); `sx.help(obj)` prints one signature and docstring. A test keeps the sheet
-  in step with `draw.__all__`.
+- `sx.help()` prints the core of the drawing API, its conventions, its gotchas and the list of packs in under 100
+  lines; `sx.help("anim")` (or `"plot"`, `"geo"`, `"three"`, `"cs"`, `"physics"`) prints one pack's sheet,
+  `sx.help("all")` everything, `sx.help(obj)` one signature and docstring. A test keeps the sheets in step with
+  `draw.__all__`.
 - Labels escape `%` and `#` for you (a bare `%` used to cut the rest of a label off), and a label LaTeX can't
   typeset raises `LatexError: LaTeX can't typeset '$x^{2$': Missing } inserted` instead of a page of log.
 
