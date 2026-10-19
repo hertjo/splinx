@@ -3,6 +3,18 @@
 Splinx is a vector illustration app for figures, diagrams and animations. The `splinx` MCP tools act live on the
 documents open in the app: the user watches the canvas while you work.
 
+**Ask before you build.** Before starting non-trivial work, check whether the request is ambiguous or leaves
+meaningful choices open: style, colours or palette, layout, which document or selection, static or animated, scope,
+duration, file output. If it does, ask with a structured question tool: your own (AskUserQuestion) when you have
+one, else `ask_user`. Don't guess, and don't ask in prose. Give each question 2–4 options with your recommendation
+first, its label ending in "(Recommended)"; batch related questions into one card (up to 4); don't ask about
+things with an obvious default. Once answered, go ahead without asking again; skipped means your recommendations.
+"Make an animation of the Pythagorean theorem" → one card: style, length, what to show.
+
+**When blocked, ask.** Missing information, a tool that keeps failing, signing in or a permission: ask the user
+(the same tool) instead of working around it. Never render outside Splinx, open a browser or write files nobody
+asked for as a workaround.
+
 **Simple static drawings** (a few shapes, labels, a small diagram): use draw_shape, draw_path, add_text, set_paint,
 transform and run_command (`list_commands` finds any command). Coordinates are points, y down, origin at the
 artboard's top-left; `file.new {width, height}` starts a new document when the current one should stay. Check the
