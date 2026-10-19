@@ -24,8 +24,11 @@ from splinx.physics.flows import Flow
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images")
 W, H, FPS, SCALE, DURATION = 720, 420, 24, 2.0, 10.0
-BG, TILE, EDGE, TEXT, MUTED = "#0B1020", "#151C36", "#26305A", "#F2F4FF", "#8A90B0"
-BLUE, ORANGE, LILAC, GREEN = "#5B7CFF", "#F2A03D", "#B9C3F7", "#4FD1A5"
+# One family: the navy / violet / lavender palette, and nothing else.
+NAVY, VIOLET, DEEP, INDIGO = "#0500B5", "#6B67EE", "#2B1A7D", "#2A22C8"
+SKY, CORNFLOWER = "#1EAAF3", "#5D9CEC"
+LAV, PERI, PALE, MIST, HAZE, FROST, ICE = "#9A93F5", "#9C9AE8", "#C9C6FF", "#C9C1F5", "#D9D5F3", "#ECE9FF", "#BFDCEA"
+BG, TILE, EDGE, TEXT, MUTED = "#08072A", "#13114A", "#2E2A7A", FROST, PERI
 
 
 # ---------------------------------------------------------------- the tiles' animations
@@ -37,11 +40,11 @@ def core(t, x, y, w, h):
     c2 = b + [-70 + 20 * math.sin(0.9 * t), 22]
     s = np.linspace(0, 1, 80)[:, None]
     P = (1 - s) ** 3 * a + 3 * (1 - s) ** 2 * s * c1 + 3 * (1 - s) * s ** 2 * c2 + s ** 3 * b
-    sx.poly(P, stroke=BLUE, width=2.2)
+    sx.poly(P, stroke=SKY, width=2.2)
     for p, q in ((a, c1), (b, c2)):
         sx.poly([p, q], stroke=MUTED, width=0.8)
-        sx.circle(*q, 3, fill=TILE, stroke=LILAC, width=1.2)
-        sx.rect(p[0] - 3.5, p[1] - 3.5, 7, 7, fill=LILAC, stroke=None)
+        sx.circle(*q, 3, fill=TILE, stroke=LAV, width=1.2)
+        sx.rect(p[0] - 3.5, p[1] - 3.5, 7, 7, fill=PALE, stroke=None)
     sx.tex(r"$\int_0^1 f(x)\,dx$", x + w - 12, y + h - 12, 12, TEXT, anchor="right")
 
 
@@ -53,8 +56,9 @@ def animation(t, x, y, w, h):
     if k > 2 * hold + move:
         u = 1 - sx.ease("in_out_cubic")(min(1.0, (k - 2 * hold - move) / move))
     cx, cy = x + w / 2, y + h / 2 + 6
-    A = lambda: sx.tex(r"$(a+b)^2$", cx, cy, 20, TEXT, anchor="center")  # noqa: E731
-    B = lambda: sx.tex(r"$a^2 + 2ab + b^2$", cx, cy, 20, TEXT, anchor="center")  # noqa: E731
+    parts = {"a": SKY, "b": LAV}
+    A = lambda: sx.tex(r"$(a+b)^2$", cx, cy, 20, TEXT, anchor="center", colors=parts)  # noqa: E731
+    B = lambda: sx.tex(r"$a^2 + 2ab + b^2$", cx, cy, 20, TEXT, anchor="center", colors=parts)  # noqa: E731
     if u <= 0:
         A()
     elif u >= 1:
@@ -80,11 +84,11 @@ def plots(t, x, y, w, h):
     n0, n1 = ROSES[step], ROSES[step + 1]
     rad = lambda th: (1 - s) * np.sin(n0 * th) + s * np.sin(n1 * th)  # noqa: E731
     th = np.linspace(0, 2 * np.pi, 720)
-    P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), sx.lerp_color(TILE, ORANGE, 0.6), 0.9, clip=False)
+    P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), sx.lerp_color(TILE, HAZE, 0.4), 0.9, clip=False)
     u = sx.ease("in_out_sine")(min(1.0, t / draw_in))
     if u > 0:
         th = np.radians(STEP * np.arange(int(CHORDS * u) + 1))
-        P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), LILAC, 0.7, clip=False)
+        P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), LAV, 0.7, clip=False)
     sx.tex(rf"$r = \sin {n0 if s < 0.5 else n1}\theta$", x + w - 2, y + h - 12, 7.5, MUTED, anchor="right")
     sx.tex(rf"$d = {STEP}^\circ$", x + w - 2, y + h - 2, 7.5, MUTED, anchor="right")
 
@@ -116,8 +120,8 @@ def geometry(t, x, y, w, h):
     G, H = (A + B + C) / 3, A + B + C - 2 * O
     stage = lambda a0, a1: sx.ease("smooth")(min(1.0, max(0.0, (t - a0) / (a1 - a0))))  # noqa: E731
 
-    circum = lambda: sx.circle(*O, R, fill=None, stroke=LILAC, width=0.9)  # noqa: E731
-    incirc = lambda: sx.circle(*I, r_in, fill=None, stroke=GREEN, width=1.2)  # noqa: E731
+    circum = lambda: sx.circle(*O, R, fill=None, stroke=VIOLET, width=1.0)  # noqa: E731
+    incirc = lambda: sx.circle(*I, r_in, fill=None, stroke=SKY, width=1.2)  # noqa: E731
     for fn, (a0, a1) in ((circum, (0.9, 2.0)), (incirc, (1.8, 2.7))):
         k = stage(a0, a1)
         if k >= 1:
@@ -126,24 +130,24 @@ def geometry(t, x, y, w, h):
             sx.Create(fn).draw(k)
     k = stage(0.0, 1.1)
     if k >= 1:
-        sx.poly([A, B, C], closed=True, fill=BLUE, stroke=None, opacity=14)
+        sx.poly([A, B, C], closed=True, fill=CORNFLOWER, stroke=None, opacity=18)
         sx.poly([A, B, C], closed=True, fill=None, stroke=TEXT, width=1.2)
     elif k > 0:
         sx.Create(lambda: sx.poly([A, B, C], closed=True, fill=None, stroke=TEXT, width=1.2)).draw(k)
     k = stage(2.5, 3.1)
     if k > 0:
         for p, q, r in ((A, B, C), (B, C, A), (C, A, B)):
-            sx.angle(p, q, r, r=7, col=sx.lerp_color(TILE, ORANGE, k), w=0.9)
+            sx.angle(p, q, r, r=7, col=sx.lerp_color(TILE, MIST, k), w=0.9)
     k = stage(3.0, 3.8)
     if k > 0:
         v = (H - O) / (np.linalg.norm(H - O) + 1e-9)
         p0, p1 = _ray_box(O, v, (x, y, x + w, y + h))
-        sx.poly([O + (p0 - O) * k, O + (p1 - O) * k], stroke=ORANGE, width=0.9, dash=[3, 2], opacity=90)
-        for p, col in ((O, LILAC), (G, ORANGE), (H, ORANGE)):
+        sx.poly([O + (p0 - O) * k, O + (p1 - O) * k], stroke=PALE, width=0.9, dash=[3, 2], opacity=90)
+        for p, col in ((O, VIOLET), (G, PALE), (H, PALE)):
             sx.circle(*p, 1.9 * k, fill=col, stroke=None)
     k = stage(1.8, 2.7)
     if k > 0:
-        sx.circle(*I, 1.6 * k, fill=GREEN, stroke=None)
+        sx.circle(*I, 1.6 * k, fill=SKY, stroke=None)
     for p in (A, B, C):
         sx.circle(*p, 2.2, fill=TEXT, stroke=None)
 
@@ -164,7 +168,7 @@ def three(t, x, y, w, h):
     cam = sx.orbit(t / 10.0, az0=-50, el=28, zoom=2.0)
     S = sx.Scene3D(w, h, camera=cam, box=((-3, 3), (-3, 3), (-1.4, 1.4)), aspect=(1, 1, 0.5), fit="sphere", ox=x,
                    oy=y, margin=2, res=2.0)
-    S.surface(KX, KY, KZ, colors=None, stops=[(0, "#22306E"), (0.5, BLUE), (1, LILAC)], zlim=(-1.4, 1.4))
+    S.surface(KX, KY, KZ, colors=None, stops=[(0, DEEP), (0.5, VIOLET), (1, PALE)], zlim=(-1.4, 1.4))
     S.place()
 
 
@@ -178,18 +182,29 @@ WALK_SRC = """v = start
 for _ in range(steps):
     v = random.choice(G[v])
     visits[v] += 1"""
-DARK_CODE = {"keyword": "#8FA6FF", "builtin": "#C3A6FF", "string": GREEN, "comment": MUTED, "number": ORANGE,
-             "definition": BLUE, "call": GREEN, "decorator": ORANGE, "text": "#DCE0F5", "lineno": MUTED,
-             "panel": "#0E1430"}
-PINK = "#F07AB8"
+DARK_CODE = {"keyword": LAV, "builtin": MIST, "string": ICE, "comment": MUTED, "number": SKY,
+             "definition": CORNFLOWER, "call": ICE, "decorator": PERI, "text": HAZE, "lineno": MUTED,
+             "panel": "#0D0B33"}
+
+
+HEAT = 1.5  # visits that warm a vertex about two thirds of the way
+
+
+def visit_tint(visits):
+    """A vertex's colour by how often it was visited (a smooth count): from a dim deep tone through violet to bright
+    blue, easing in as 1 - exp(-visits / HEAT), mixed in OKLab."""
+    u = 1 - math.exp(-max(0.0, visits) / HEAT)
+    if u < 0.5:
+        return sx.lerp_color(DEEP, VIOLET, 2 * u)
+    return sx.lerp_color(VIOLET, SKY, 2 * u - 1)
 
 
 def computer_science(t, x, y, w, h):
     """A random walk on a graph that is laid out by forces, then as a circle, and back: the walker hops along
     edges (a fading trail, vertices tinted by how often they were visited) while the code doing it is typed."""
     code_w, hop, start = 96, 0.62, 1.2
-    G = sx.Graph(V10, E10, x + 2, y + 2, w - code_w - 8, h - 4, layout="spring", r=5.5, fill=BLUE,
-                 edge_color=LILAC, width=1.0, labels=False)
+    G = sx.Graph(V10, E10, x + 2, y + 2, w - code_w - 8, h - 4, layout="spring", r=5.5, fill=CORNFLOWER,
+                 edge_color=PERI, width=1.0, labels=False)
     C = G.relayout("circular")
     u = 0.5 - 0.5 * math.cos(2 * math.pi * t / 5.0)
     m = sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2)))
@@ -199,19 +214,21 @@ def computer_science(t, x, y, w, h):
     # the walk: hop i goes from WALK[i] to WALK[i + 1] during the first part of its slot
     k = max(0.0, t - start) / hop
     i, f = int(k), k - int(k)
-    visits = np.bincount(WALK[:i + 1], minlength=len(V10))
+    g = sx.ease("in_out_cubic")(min(1.0, f / 0.45)) if t >= start else 0.0
+    # visits so far, the one under way counted as it arrives: the colours change smoothly
+    visits = np.bincount(WALK[1:i + 1], minlength=len(V10)).astype(float)
+    if t >= start:
+        visits[WALK[i + 1]] += g
     for v in V10:
-        if visits[v]:
-            tint = sx.lerp_color(BLUE, PINK, min(1.0, visits[v] / max(visits.max(), 1)))
-            sx.circle(*pos(v), 5.5, fill=tint, stroke=None)
+        sx.circle(*pos(v), 5.5, fill=visit_tint(visits[v]), stroke=None)
     for j in range(max(0, i - 4), i + 1):  # the trail: the last hops, fading
         age = (k - j) / 5.0
         if t >= start and age < 1:
-            sx.poly([pos(WALK[j]), pos(WALK[j + 1])], stroke=ORANGE, width=1.8, opacity=90 * (1 - age),
+            sx.poly([pos(WALK[j]), pos(WALK[j + 1])], stroke=PALE, width=2.2, opacity=95 * (1 - age),
                     cap="round")
-    g = sx.ease("in_out_cubic")(min(1.0, f / 0.45)) if t >= start else 0.0
     p = (1 - g) * pos(WALK[i]) + g * pos(WALK[i + 1])
-    sx.circle(*p, 3.2, fill=ORANGE, stroke=TEXT, width=0.8)
+    sx.circle(*p, 7.5, fill=FROST, stroke=None, opacity=18)
+    sx.circle(*p, 3.4, fill=FROST, stroke=TILE, width=0.8)
 
     # the code, typed, then its line running now lit as the walker hops
     size, pad = 5.4, 4
@@ -225,7 +242,7 @@ def computer_science(t, x, y, w, h):
     sx.rect(cx, cy, bw, bh, radius=pad, fill=DARK_CODE["panel"], stroke=None)
     line, glow = (2, 1 - f / 0.45) if f < 0.45 else (3, 1 - (f - 0.45) / 0.55)
     lead = (bh - 2 * pad) / 4
-    sx.rect(cx + 1.5, cy + pad + line * lead - 0.6, bw - 3, lead + 0.6, radius=1.5, fill=ORANGE, stroke=None,
+    sx.rect(cx + 1.5, cy + pad + line * lead - 0.6, bw - 3, lead + 0.6, radius=1.5, fill=LAV, stroke=None,
             opacity=8 + 20 * max(0.0, glow))
     sx.code(WALK_SRC, cx + pad, cy + pad, size, numbers=False, panel=False, theme=DARK_CODE)
 
@@ -245,10 +262,10 @@ def physics(t, x, y, w, h):
     if key not in _FLOWS:
         P = sx.Plot(x + 4, y + 4, w - 8, h - 8, (-3.2, 3.2), (-2, 2))
         f = lambda X, Y: (Y, -np.sin(X) - 0.2 * Y)  # noqa: E731
-        _FLOWS[key] = (P, Flow(P, f, density=1.0, color=GREEN, width=1.4, length=0.3, cycles=1.0))
+        _FLOWS[key] = (P, Flow(P, f, density=1.0, color=SKY, width=1.4, length=0.3, cycles=1.0))
     P, flow = _FLOWS[key]
     flow.prepare()
-    sx.multi([L for L, _ in flow._lines], stroke=EDGE, width=0.6)
+    sx.multi([L for L, _ in flow._lines], stroke=sx.lerp_color(TILE, PERI, 0.35), width=0.6)
     flow.draw((t / 6.0) % 1.0)
 
 
@@ -318,7 +335,7 @@ def caffeine():
 
 
 ATOMS, BONDS = caffeine()
-ELEMENT = {"C": ("#B8C0E6", 0.36), "N": ("#7090FF", 0.36), "O": ("#FF7F98", 0.36), "H": ("#F2F4FF", 0.21)}
+ELEMENT = {"C": (PERI, 0.36), "N": (SKY, 0.36), "O": (VIOLET, 0.36), "H": (FROST, 0.21)}
 SOON_ALPHA = 0.62  # how strongly the art of packs still to come shows
 
 
@@ -382,7 +399,7 @@ def backbone():
 
 
 FOLD = backbone()
-FOLD_COL = sx.cmap(np.linspace(0, 1, len(FOLD)), 0, 1, [(0, BLUE), (0.5, "#9D7CF0"), (1, PINK)]).astype(float)
+FOLD_COL = sx.cmap(np.linspace(0, 1, len(FOLD)), 0, 1, [(0, SKY), (0.5, VIOLET), (1, PALE)]).astype(float)
 
 
 def proteins(t, x, y, w, h):
