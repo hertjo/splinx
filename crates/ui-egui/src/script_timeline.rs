@@ -812,7 +812,33 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     {
         app.status(e);
     }
-    let area = Rect::from_min_max(egui::pos2(sp.right() + 10.0, row.top()), egui::pos2(row.right() - 12.0, row.bottom()));
+    // Export…: the animation as a file (a progress readout while one runs; a click there cancels it).
+    let exporting = app.script.export.job.as_ref().map(|j| (j.frames, j.total));
+    let ex_w = if exporting.is_some() { 96.0 } else { 70.0 };
+    let ex = Rect::from_min_size(egui::pos2(row.right() - 12.0 - ex_w, row.center().y - 11.0), vec2(ex_w, 22.0));
+    let can_export = ready && app.services.run_script.is_some();
+    let er = ui.interact(ex, ui.id().with("script-timeline-export"), if can_export || exporting.is_some() { Sense::click() } else { Sense::hover() });
+    button_bg(ui, ex, er.hovered() && (can_export || exporting.is_some()), &t);
+    let (label, tip) = match exporting {
+        Some((k, n)) if n > 0 => (format!("{} {}%", tl!("Export"), k * 100 / n), tl!("Exporting: click to cancel")),
+        Some(_) => (tl!("Exporting…").to_string(), tl!("Exporting: click to cancel")),
+        None => (tl!("Export…").to_string(), tl!("Export the animation: MP4 1080p or 4K, GIF, WebP, PNG frames")),
+    };
+    let color = if exporting.is_some() {
+        t.accent
+    } else if can_export {
+        t.text_strong
+    } else {
+        t.text_disabled
+    };
+    ui.painter().text(ex.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.5), color);
+    if er.on_hover_text(tip).clicked() {
+        let id = if exporting.is_some() { "script.export.cancel" } else { "script.export.dialog" };
+        if let Err(e) = app.run(id, json!({})) {
+            app.status(e);
+        }
+    }
+    let area = Rect::from_min_max(egui::pos2(sp.right() + 10.0, row.top()), egui::pos2(ex.left() - 10.0, row.bottom()));
     if area.width() < 30.0 || tl.is_empty() {
         return;
     }

@@ -41,6 +41,7 @@ pub mod render_worker;
 pub mod script;
 pub mod script_changes;
 pub mod script_diff;
+pub mod script_export;
 pub mod script_output;
 pub mod script_params;
 pub mod script_source;
@@ -972,6 +973,7 @@ impl SplinxApp {
         #[cfg(not(target_arch = "wasm32"))]
         agent::panel::show_window(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
+        script_export::show_dialog(self, &ctx);
         dialogs::show(self, &ctx);
         palette::show(self, &ctx);
         if self.custom_titlebar {

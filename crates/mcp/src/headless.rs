@@ -237,7 +237,9 @@ impl Headless {
         let r = doc.artboards.get(idx).map(|a| a.rect).ok_or("no such artboard")?;
         let scale = p.get("scale").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.01, 16.0);
         splinx_render::raster_size(r, scale)?;
-        let img = self.renderer.render_region(&doc, r, scale, true);
+        // `transparent`: no white page under the art (animation frames composited later).
+        let white = p.get("transparent").and_then(Value::as_bool) != Some(true);
+        let img = self.renderer.render_region(&doc, r, scale, white);
         let png = img.to_png()?;
         match s(p, "path") {
             Some(path) => {
