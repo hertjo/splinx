@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 
-from ..client import Pending, Session
+from ..client import Pending, Session, SplinxError
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 
@@ -164,35 +164,51 @@ class Anim:
         self._prepare()
         s = draw.session()
         s.flush()
-        draw._live_document(s, self.name, self.W, self.H, clear=False)
+        # The recording is bound to this document: every request of it names the document (``doc``), so the user
+        # switching tabs, or another script opening a document, doesn't send frames elsewhere.
+        doc = draw._live_target(s, self.name, self.W, self.H)
+        with s.target(doc if doc is not None else s.doc):
+            return self._record(s, n, doc)
+
+    def _record(self, s, n: int, doc) -> int | None:
+        def ex(command, **params):
+            return s._send("engine.execute", s._targeted({"command": command, "params": params}))
+
         fps = n / self.duration if self.duration > 0 else self.fps
         params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
         if isinstance(self.scene, transitions.Sequence):
             # the sequence's plays and waits, for the timeline to show as labelled spans
             params["segments"] = self.scene.segments
-        r = s._send("engine.execute", {"command": "script.timeline.begin", "params": params})
+        r = ex("script.timeline.begin", **params)
         self._previewed = True
         if not (r.get("ok") and (r.get("result") or {}).get("rerecording")):
             # A first recording (or an app that doesn't keep showing the last one while recording again): the
             # document is emptied to draw into.
-            draw._live_document(s, self.name, self.W, self.H)
+            if ex("select.all").get("ok"):
+                ex("edit.clear")
         if not r.get("ok"):
             # An app without the timeline (or a headless engine): the script runs on all the same.
             return None
         # The frames go into one document: an image drawn again is placed by its key, not sent again.
         draw._IMAGES = {}
+        k = 0
         try:
             for k in range(1, n + 1):
                 draw._check.begin(self.W, self.H)
                 self.scene(self.t(k, n))
                 s.queue("script.timeline.frame", frame=k, clear=k < n)
                 s.flush()
+        except SplinxError as e:
+            if doc is not None and not draw._document_open(s, doc):
+                raise SplinxError(f"preview of {self.name!r} stopped at frame {k} of {n}: its document was closed "
+                                  "during recording") from e
+            raise
         finally:
             draw._IMAGES = None
             s._queue.clear()
-            s._send("engine.execute", {"command": "script.timeline.end", "params": {}})
-            s._send("engine.execute", {"command": "select.none", "params": {}})
-            s._send("engine.execute", {"command": "document.markSaved", "params": {}})
+            ex("script.timeline.end")
+            ex("select.none")
+            ex("document.markSaved")
         return n
 
     def _auto_preview(self):

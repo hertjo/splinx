@@ -122,6 +122,23 @@ def _live_document(s: Session, name: str, W: float, H: float, clear: bool = True
     return ex("file.new", name=name, width=W, height=H, units="Points", backgroundContents="transparent")["index"]
 
 
+def _live_target(s: Session, name: str, W: float, H: float) -> int | None:
+    """The id of the app's document ``name`` (made active, as by :func:`_live_document` with ``clear=False``), for
+    requests to name it with ``doc``: an animation recording into it keeps to it whichever tab is active."""
+    index = _live_document(s, name, W, H, clear=False)
+    r = s._send("engine.execute", {"command": "document.list", "params": {}})
+    for d in (r.get("result") or []) if r.get("ok") else []:
+        if d.get("index") == index:
+            return d.get("doc")
+    return None
+
+
+def _document_open(s: Session, doc) -> bool:
+    """Document ``doc`` (an id) is still open in the app."""
+    r = s._send("engine.execute", {"command": "document.list", "params": {}})
+    return any(d.get("doc") == doc for d in (r.get("result") or []) if r.get("ok"))
+
+
 def use(s: Session):
     """Draw with ``s`` from now on (e.g. ``use(Session.connect(7980))`` to watch in the desktop app)."""
     global _S

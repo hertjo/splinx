@@ -243,7 +243,10 @@ each, `script.param.set {name, value}` sets one (kept per script; the script run
 `SPLINX_PARAMS`, at most ~10 runs a second) and `script.param.reset {name?}` goes back to the defaults;
 `script.status` has `params`. An animation (`sx.Anim` in live mode) records its frames for the panel's timeline
 with `script.timeline.begin {name, frames, fps?, duration?, loop?, segments?}`, `script.timeline.frame {frame, clear?}` after
-drawing each frame into the active document, and `script.timeline.end`; `script.timeline.seek {frame? | t? | segment?}` shows
+drawing each frame, and `script.timeline.end`. A recording is bound to the document active at `begin` (name it with `doc`):
+each `frame` keeps that document's layers whichever tab is active, so switching tabs doesn't disturb it, and closing that
+document stops the recording (`frame` then fails saying so). `sx.Anim` names the document with `doc` on every request of
+the recording. `script.timeline.seek {frame? | t? | segment?}` shows
 a recorded frame (instant, no re-run; `segment`, 1-based, the first frame of a segment), `script.timeline.play {on?}` and `script.timeline.loop {on?}` drive playback,
 and `script.status` has `timeline {name, frames, recorded, recording, frame, t, seconds, fps, duration, loop, cyclic,
 playing, segments, segment, rerecording}` (null without one). A re-run of the same animation records anew while the
