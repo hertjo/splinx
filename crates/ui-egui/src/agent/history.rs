@@ -65,6 +65,12 @@ pub enum Saved {
         #[serde(default)]
         answer: Option<String>,
     },
+    Question {
+        /// `(header, question)` per question.
+        questions: Vec<(Option<String>, String)>,
+        #[serde(default)]
+        answer: Option<String>,
+    },
     Shell {
         command: String,
         cwd: String,
@@ -107,6 +113,10 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
             },
             Entry::Plan(steps) => Saved::Plan { steps: steps.clone() },
             Entry::Permission { title, answer, .. } => Saved::Permission { title: title.clone(), answer: answer.clone() },
+            Entry::Question(c) => Saved::Question {
+                questions: c.items.iter().map(|i| (i.question.header.clone(), i.question.text.clone())).collect(),
+                answer: c.summary.clone(),
+            },
             Entry::Shell(b) => Saved::Shell {
                 command: b.command.clone(),
                 cwd: b.cwd.clone(),
@@ -146,6 +156,27 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
                 choices: Vec::<Choice>::new(),
                 answer: Some(answer.unwrap_or_else(|| "Not answered".into())),
             },
+            Saved::Question { questions, answer } => {
+                let qs = questions
+                    .into_iter()
+                    .map(|(header, text)| splinx_agent::Question {
+                        key: String::new(),
+                        header,
+                        text,
+                        options: vec![],
+                        multi: false,
+                        other_key: None,
+                        text_kind: "string".into(),
+                    })
+                    .collect();
+                let mut card = super::question::Card::new(u64::MAX, super::question::Source::Saved, String::new(), qs);
+                let answered = answer.as_deref().is_some_and(|a| !matches!(a, "Skipped" | "Cancelled" | "Not needed any more"));
+                card.finish(if answered { super::question::State::Answered } else { super::question::State::Expired });
+                if let Some(a) = answer {
+                    card.summary = Some(a);
+                }
+                Entry::Question(Box::new(card))
+            }
             Saved::Shell { command, cwd, output, exit } => {
                 let mut term = super::ansi::Term::default();
                 term.feed(output.as_bytes());
@@ -174,6 +205,10 @@ pub fn replay(entries: &[Entry]) -> String {
             Entry::Agent { text } => format!("Assistant: {text}\n"),
             Entry::Tool(t) => format!("(tool: {} — {})\n", t.title, t.status),
             Entry::Shell(b) => format!("(shell: $ {})\n{}\n", b.command, b.term.plain()),
+            Entry::Question(c) => {
+                let asked: Vec<&str> = c.items.iter().map(|i| i.question.text.as_str()).collect();
+                format!("(asked the user: {} — {})\n", asked.join(" / "), c.summary.as_deref().unwrap_or("no answer"))
+            }
             _ => continue,
         };
         out.push_str(&line);

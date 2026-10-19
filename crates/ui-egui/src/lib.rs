@@ -842,6 +842,8 @@ impl SplinxApp {
         }
         self.drain_inbox();
         if self.fonts_ready {
+            #[cfg(not(target_arch = "wasm32"))]
+            agent::question::take_keys(self, ctx);
             shortcuts::handle(self, ctx);
         }
         // Native only: the web host reads dropped files asynchronously and feeds the inboxes.

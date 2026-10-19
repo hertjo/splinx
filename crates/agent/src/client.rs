@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::schema::v1::{
-    CancelNotification, ClientCapabilities, ContentBlock, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
+    CancelNotification, ClientCapabilities, ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationCapabilities,
+    ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
     McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
     RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId, SessionNotification, SetSessionConfigOptionRequest,
     SetSessionModeRequest, TextContent, TextResourceContents,
@@ -16,10 +17,16 @@ use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 
 use crate::convert;
-use crate::{Command, Emitter, Event, Launch, PromptPart};
+use crate::{Answer, Command, Emitter, Event, Launch, PromptPart};
 
-/// Permission requests waiting for the user, by the id the UI answers with.
-type Pending = Arc<Mutex<HashMap<u64, Responder<RequestPermissionResponse>>>>;
+/// Requests waiting for the user, by the id the UI answers with.
+type Pending = Arc<Mutex<HashMap<u64, Waiting>>>;
+
+/// A request the user answers: a permission or questions.
+enum Waiting {
+    Permission(Responder<RequestPermissionResponse>),
+    Questions(Responder<CreateElicitationResponse>),
+}
 
 /// Spawn `launch`'s process and run the session over its stdio.
 pub(crate) async fn run_process(launch: Launch, commands: UnboundedReceiver<Command>, emit: Emitter) -> Result<(), String> {
@@ -43,8 +50,11 @@ pub(crate) async fn run_with(
     let pending: Pending = Arc::default();
     let on_update = emit.clone();
     let on_permission = emit.clone();
+    let on_questions = emit.clone();
     let waiting = pending.clone();
+    let asking = pending.clone();
     let next_request = Arc::new(std::sync::atomic::AtomicU64::new(1));
+    let next_question = next_request.clone();
     Client
         .builder()
         .name("splinx")
@@ -64,7 +74,7 @@ pub(crate) async fn run_with(
                 let tool = convert::tool_update(req.tool_call);
                 match waiting.lock() {
                     Ok(mut w) => {
-                        w.insert(id, responder);
+                        w.insert(id, Waiting::Permission(responder));
                     }
                     // A poisoned map: answer at once rather than leave the agent waiting.
                     Err(_) => return responder.respond(RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled)),
@@ -74,11 +84,29 @@ pub(crate) async fn run_with(
             },
             agent_client_protocol::on_receive_request!(),
         )
+        .on_receive_request(
+            async move |req: CreateElicitationRequest, responder: Responder<CreateElicitationResponse>, _cx| {
+                // A form the card can't show (or a URL elicitation, which isn't advertised) is declined.
+                let Some((tool, message, questions)) = convert::questions(&req) else {
+                    return responder.respond(convert::answer(Answer::Decline));
+                };
+                let id = next_question.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                match asking.lock() {
+                    Ok(mut w) => {
+                        w.insert(id, Waiting::Questions(responder));
+                    }
+                    Err(_) => return responder.respond(convert::answer(Answer::Cancel)),
+                }
+                on_questions.send(Event::Questions { request: id, tool, message, questions });
+                Ok(())
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
             let init = cx
                 .send_request(
                     InitializeRequest::new(ProtocolVersion::V1)
-                        .client_capabilities(ClientCapabilities::new())
+                        .client_capabilities(capabilities())
                         .client_info(Implementation::new("splinx", env!("CARGO_PKG_VERSION")).title("Splinx")),
                 )
                 .block_task()
@@ -115,13 +143,19 @@ pub(crate) async fn run_with(
                         cx.send_notification(CancelNotification::new(sid.clone()))?;
                     }
                     Command::Permission { request, option } => {
-                        let responder = pending.lock().ok().and_then(|mut p| p.remove(&request));
-                        if let Some(responder) = responder {
+                        let waiting = pending.lock().ok().and_then(|mut p| p.remove(&request));
+                        if let Some(Waiting::Permission(responder)) = waiting {
                             let outcome = match option {
                                 Some(id) => RequestPermissionOutcome::Selected(SelectedPermissionOutcome::new(id)),
                                 None => RequestPermissionOutcome::Cancelled,
                             };
                             responder.respond(RequestPermissionResponse::new(outcome))?;
+                        }
+                    }
+                    Command::Answer { request, answer } => {
+                        let waiting = pending.lock().ok().and_then(|mut p| p.remove(&request));
+                        if let Some(Waiting::Questions(responder)) = waiting {
+                            responder.respond(convert::answer(answer))?;
                         }
                     }
                     Command::SetMode(mode) => {
@@ -156,16 +190,24 @@ pub(crate) async fn run_with(
         .map_err(|e| e.to_string())
 }
 
-/// Answer every open permission request with "cancelled".
+/// Answer every open request with "cancelled".
 fn cancel_pending(pending: &Pending) {
     let open: Vec<_> = match pending.lock() {
         Ok(mut p) => p.drain().map(|(_, r)| r).collect(),
         Err(_) => vec![],
     };
-    for responder in open {
+    for waiting in open {
         // The agent may have gone; nothing to answer then.
-        let _ = responder.respond(RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled));
+        let _ = match waiting {
+            Waiting::Permission(r) => r.respond(RequestPermissionResponse::new(RequestPermissionOutcome::Cancelled)),
+            Waiting::Questions(r) => r.respond(convert::answer(Answer::Cancel)),
+        };
     }
+}
+
+/// What the client can do: show forms (so Claude Code's structured questions reach the panel).
+fn capabilities() -> ClientCapabilities {
+    ClientCapabilities::new().elicitation(ElicitationCapabilities::new().form(ElicitationFormCapabilities::new()))
 }
 
 /// `session/new`: the folder, the MCP servers and the system prompt addition.
@@ -211,5 +253,12 @@ mod tests {
         let v = serde_json::to_value(new_session(&launch, vec![])).unwrap();
         assert_eq!(v["_meta"]["systemPrompt"]["append"], "Draw with care.", "{v}");
         assert_eq!(v["cwd"], "/tmp");
+    }
+
+    #[test]
+    fn the_client_says_it_shows_forms() {
+        let v = serde_json::to_value(capabilities()).unwrap();
+        assert!(v["elicitation"]["form"].is_object(), "{v}");
+        assert!(v["elicitation"].get("url").is_none_or(serde_json::Value::is_null), "{v}");
     }
 }

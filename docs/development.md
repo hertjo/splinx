@@ -182,6 +182,8 @@ runtime is compiled out of the web build, where the commands say so.
   folder the composer's chip shows (`workingDir`: chosen, else the active document's folder, else home).
 - **Protocol:** initialize, `session/new` (cwd, MCP servers), `session/prompt`, streamed `session/update`
   (answers, reasoning, tool calls and updates, plans, modes, options), `session/request_permission`,
+  `elicitation/create` (form mode; the client advertises `elicitation.form`, which is what makes the Claude Code
+  adapter offer its structured question tool and forward it),
   `session/cancel` (Stop), `session/set_mode` (`agent.mode`) and `session/set_config_option` for the model
   option (`agent.model`, remembered per agent). The crate exposes plain types (`Event`, `Command`, `ToolCall`…)
   and caps the agent's text. An in-process mock agent (`splinx_agent::mock`) drives the tests.
@@ -198,6 +200,15 @@ runtime is compiled out of the web build, where the commands say so.
 - **Permissions:** each request shows what the tool will run with Allow once / Allow for session / Deny
   (`agent.permission`). Allow for session is kept by the panel for that session only, keyed by the tool's
   name; the agent is answered "once", so no rule persists in its own settings.
+- **Questions** (`agent/question.rs`): a form elicitation becomes a question card: per question a header chip,
+  the text, its options as rows with descriptions (radio buttons for one choice, checkboxes for several) and an
+  "Other…" field when the form has one (the adapter's `question_<n>_custom` fields, or a field titled Other);
+  boolean fields are Yes / No, number fields free text. Submit (⌘↵, also from an empty composer) answers
+  `accept` with the fields, Skip `decline` (the agent goes on without), Stop `cancel`; a turn that ends first
+  voids the card. Answered cards collapse to "You chose: …". Keys while a card is open and no field has the
+  keyboard (taken before the canvas shortcuts): ↑ / ↓ rows, Space / Return pick (or type in Other…), 1–9 pick
+  an option of the focused question. The tool call that asked (Claude Code's) shows only as its card.
+  `agent.answer {id?, answers?, skip?}` answers from the control channel; `agent.status` lists the cards.
 - **Canvas** (`agent/canvas.rs`): every session gets Splinx's MCP server, `splinx-cli mcp --connect
   127.0.0.1:<port>` (the CLI next to the app binary, else on the PATH; the control server starts on demand,
   localhost only; `agent.canvas {on?}` turns it off). Splinx's read-only tools run without asking; the
@@ -237,7 +248,7 @@ runtime is compiled out of the web build, where the commands say so.
 - **Marks:** the agents' logos (`assets/brands/`, trademarks used under their owners' guidelines, see
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
-  `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`,
+  `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`, `agent.answer`,
   `agent.attach`, `agent.canvas`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.

@@ -272,6 +272,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
     (
+        "agent.answer",
+        "Answer Agent Question",
+        "",
+        "{id?, answers?: {question: label | [labels] | text}, skip?: bool} submit the Agent panel's open question card (default: the newest); answers set it first, a question named by its index, header or text, text that isn't a label being the Other… answer; skip goes on without answering → {id, answer}",
+    ),
+    (
         "agent.shell",
         "Run Shell Command",
         "",

@@ -119,3 +119,37 @@ fn a_command_that_does_not_exist_reports_an_error() {
     let events = until(&s, |e| matches!(e, Event::Exited(_)));
     assert!(matches!(events.last(), Some(Event::Exited(Some(msg))) if !msg.is_empty()), "{events:?}");
 }
+
+#[test]
+fn questions_reach_the_ui_and_the_answer_reaches_the_agent() {
+    let s = session();
+    until(&s, |e| matches!(e, Event::SessionReady { .. }));
+    s.send(Command::Prompt(vec![PromptPart::Text("a question".into())])).unwrap();
+    let asked = until(&s, |e| matches!(e, Event::Questions { .. }));
+    let Some(Event::Questions { request, tool, message, questions }) = asked.last() else { panic!() };
+    assert_eq!(tool.as_deref(), Some("ask-1"));
+    assert_eq!(message, "Please answer the following questions.");
+    assert_eq!(questions.len(), 2);
+    assert_eq!(questions[0].header.as_deref(), Some("Style"));
+    assert_eq!(questions[0].other_key.as_deref(), Some("question_0_custom"));
+    assert!(questions[1].multi);
+    let mut fields = serde_json::Map::new();
+    fields.insert("question_0".into(), serde_json::json!("Chalkboard"));
+    fields.insert("question_1".into(), serde_json::json!(["Labels", "Formula"]));
+    fields.insert("question_1_custom".into(), serde_json::json!("a right angle mark"));
+    s.send(Command::Answer { request: *request, answer: splinx_agent::Answer::Accept(fields) }).unwrap();
+    let turn = until(&s, |e| matches!(e, Event::TurnEnded(_)));
+    let said = text(&turn);
+    assert!(said.starts_with(r#"Answers: {"action":"accept","content":{"question_0":"Chalkboard","question_1":["Labels","Formula"],"question_1_custom":"a right angle mark"}}. "#), "{said}");
+
+    // Skip declines; Stop cancels.
+    s.send(Command::Prompt(vec![PromptPart::Text("question".into())])).unwrap();
+    let asked = until(&s, |e| matches!(e, Event::Questions { .. }));
+    let Some(Event::Questions { request, .. }) = asked.last() else { panic!() };
+    s.send(Command::Answer { request: *request, answer: splinx_agent::Answer::Decline }).unwrap();
+    assert!(text(&until(&s, |e| matches!(e, Event::TurnEnded(_)))).starts_with(r#"Answers: {"action":"decline"}"#));
+    s.send(Command::Prompt(vec![PromptPart::Text("question".into())])).unwrap();
+    until(&s, |e| matches!(e, Event::Questions { .. }));
+    s.send(Command::Cancel).unwrap();
+    assert!(text(&until(&s, |e| matches!(e, Event::TurnEnded(_)))).starts_with(r#"Answers: {"action":"cancel"}"#));
+}
