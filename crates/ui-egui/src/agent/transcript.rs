@@ -124,6 +124,8 @@ pub struct Runtime {
     pub options: Vec<ModelChoice>,
     /// The agent is working on a turn (since this app time, ms).
     pub busy: Option<f64>,
+    /// Parsed Markdown of the answers ([`super::md_view::blocks`]).
+    pub md: super::md_view::MdCache,
     /// The running agent session ([`super::session`]).
     pub connection: Option<super::session::Connection>,
     /// The UI's context, for the session to wake it when events arrive.
@@ -143,6 +145,7 @@ impl Runtime {
     /// Start over with an empty chat.
     pub fn new_chat(&mut self) {
         self.entries.clear();
+        self.md.clear();
         self.history_pos = None;
         self.busy = None;
         self.scroll_to_end = true;
