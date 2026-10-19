@@ -1,0 +1,57 @@
+# Examples
+
+Runnable scripts, by pack (see the Packs section of `clients/python/README.md`). The short ones in the pack
+folders are the demos of each feature: run them from the app's Script panel to watch them on its timeline, or
+with `python examples/<pack>/<name>.py` to write an MP4 into `figs/`. Scripts at the top level are the larger
+figures and showcases (several make the README's images).
+
+## core and showcases
+
+- [`maurer_rose.py`](maurer_rose.py): A Maurer rose: the rose r = sin 6θ walked in steps of 71° (the README's click-to-source recording).
+- [`readme_figures.py`](readme_figures.py): The README's figures, drawn with Splinx: python examples/readme_figures.py [out_dir] (default docs/images).
+- [`readme_hero.py`](readme_hero.py): The README's hero figure: four panels on one artboard (two plots, two 3D figures), drawn with Splinx.
+- [`readme_banner.py`](readme_banner.py): README banner drawn in Splinx: Hopf fibers, a heat-colored cobordism, an Enneper surface, and a trefoil.
+
+## anim
+
+- [`anim/create_uncreate.py`](anim/create_uncreate.py): Create, Uncreate, Write and Unwrite.
+- [`anim/easings.py`](anim/easings.py): Easings: each dot runs the same 2 s with a different easing.
+- [`anim/grow.py`](anim/grow.py): Grow, GrowArrow, SpinIn and Shrink.
+- [`anim/highlights.py`](anim/highlights.py): Highlights: a passing flash, a wiggle, a burst, broadcast rings, a spotlight and a circled formula.
+- [`anim/inset.py`](anim/inset.py): A magnifying inset: a point traces a curve with fine detail; the inset shows the detail enlarged.
+- [`anim/layout.py`](anim/layout.py): Layout: a row of cards arranged around the centre, labels placed under them, a tag that follows a moving dot.
+- [`anim/rotate_scale.py`](anim/rotate_scale.py): Rotate and Scale: a wheel spins at even speed, a square turns about its corner, a disc pulses.
+- [`anim/swap_type_speed.py`](anim/swap_type_speed.py): Swap and Cycle trade places on arcs, Type writes a line behind a caret, ChangeSpeed slows a dot mid-way.
+- [`anim/z_order.py`](anim/z_order.py): z-order on a dark background: the back card slides out, is raised over the others and slides back on top.
+- [`morph_demo.py`](morph_demo.py): Equation morphs, the classic three: python examples/morph_demo.py [out_dir] (default figs).
+- [`readme_transitions.py`](readme_transitions.py): The README's transitions animation: python examples/readme_transitions.py [out_dir] [mp4_path]
+- [`fourier_portrait.py`](fourier_portrait.py): A portrait drawn by a Fourier series: python examples/fourier_portrait.py photo.png [out_dir] [mp4_path]
+- [`fourier_lines.py`](fourier_lines.py): A photo of a person as one closed curve: the line drawing behind examples/fourier_portrait.py.
+- [`fourier_explainer.py`](fourier_explainer.py): From a photo to one closed curve to its Fourier series, every step animated:
+
+## plot
+
+- [`plot/matrix_table.py`](plot/matrix_table.py): A matrix product, entry by entry, and a table filled cell by cell.
+- [`plot/number_line_polar_implicit.py`](plot/number_line_polar_implicit.py): A number line with a riding dot, a polar grid with a rose, and an implicit curve that changes shape.
+
+## geo
+
+- [`geo/booleans.py`](geo/booleans.py): Booleans: two discs and their union, intersection, difference and exclusion, morphing one into the next.
+- [`geo/marks.py`](geo/marks.py): Marks on a derivation: underline, strike out, a backdrop, a blink, on a labelled complex plane.
+- [`geo/shapes.py`](geo/shapes.py): Shapes: polygons, a star, a pie of sectors, a ring, arrows with options and angle marks on a triangle.
+
+## three
+
+- [`three/solids.py`](three/solids.py): Shaded solids seen from an orbiting camera: a sphere, a torus, a cylinder, a cone and a cube.
+- [`klein_heat.py`](klein_heat.py): Heat flow on a Klein bottle: a shaded, meshed bottle coloured by the heat kernel from a point source, with a
+- [`alexander.py`](alexander.py): The Alexander horned sphere, grown level by level: a wireframe that fills in as the camera dives into the clasps.
+- [`readme_cobordism.py`](readme_cobordism.py): A meshed one-to-three cobordism with a finite-element heat field.
+
+## cs
+
+- [`cs/code_block.py`](cs/code_block.py): A code block typed character by character, then its result drawn beside it.
+- [`cs/graph_layouts.py`](cs/graph_layouts.py): A graph drawn vertex by vertex, then laid out as a circle, a tree and back to its springs.
+
+## physics
+
+- [`physics/phase_flow.py`](physics/phase_flow.py): Stream lines of a damped oscillator's phase plane, and a flow running along them.
