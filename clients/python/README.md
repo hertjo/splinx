@@ -540,6 +540,7 @@ S.floor(); S.place()                # back faces of the box, then the shaded ima
 S.mesh(X, Y, Z, every=(4, 4))       # grid lines, hidden parts left out
 S.lines([(xs, ys, zs)], "#0500b5", 1.4)
 S.axes_labels("$x$", "$y$", "$u$")  # pushed clear of their edges; none for an axis seen end-on
+S.sphere((0, 0, 0.5), 0.4)          # shaded solids: sphere, torus, cylinder (top_r: a frustum), cone, cuboid
 ```
 
 Camera moves: `Scene3D(..., camera=sx.orbit(t, turns=1, bob=8), fit="sphere")` turns around the z axis and loops
