@@ -6,6 +6,10 @@
 //! reduce to commands, so every gesture is journaled and replayable.
 #![forbid(unsafe_code)]
 
+/// How an agent works in Splinx (static drawings with the tools; animations, sliders and data-driven
+/// figures as Script panel scripts): the MCP server's instructions and the agent panel's system
+/// prompt.
+pub const AGENT_GUIDE: &str = include_str!("agent_guide.md");
 pub mod cmd;
 pub mod guard;
 pub mod inspect;

@@ -34,6 +34,9 @@ pub struct Launch {
     pub cwd: String,
     /// MCP servers the agent gets for this session (stdio ones).
     pub mcp_servers: Vec<McpServer>,
+    /// Text appended to the agent's system prompt (`session/new` `_meta.systemPrompt.append`, which
+    /// adapters that support it read; others ignore it).
+    pub system_prompt: Option<String>,
 }
 
 impl Launch {
