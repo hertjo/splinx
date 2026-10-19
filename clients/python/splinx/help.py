@@ -194,8 +194,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     "chem": r"""CHEMISTRY  (from splinx import chem; coordinates in Å)
   m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
   chem.molecule("aspirin")  chem.molecule(cid=2244)  chem.molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")
-    PubChem's 3D conformer with bond orders (2D with a warning if none), kept in ~/.cache/splinx/chem
-    ($SPLINX_CHEM_CACHE); offline and not cached: ConnectionError; refresh=True fetches again
+    PubChem's 3D conformer with bond orders, cached in ~/.cache/splinx/chem ($SPLINX_CHEM_CACHE); refresh=True
   chem.molecule("ligand.sdf")   files: sx.read_xyz (multi-frame → list), sx.read_sdf (V2000, orders), sx.read_pdb
   chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS {el: (r_cov, r_vdw, col)}
   sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
@@ -208,8 +207,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     image: true spheres and cylinders in a z-buffer (one placed image; Camera3D, not shape transitions)
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
   2D: skeletal (carbons as corners, N / O… letters with their H, H on C hidden, ring double bonds inside) or
-    structural (every atom); m.coords2d is PubChem's depiction (fetched and cached with the 3D), else
-    m.layout2d() projects the conformer onto its best plane; ink="#…" for the lines
+    structural (every atom); 2D: m.coords2d (PubChem's depiction), else m.layout2d() (best plane); ink="#…"
   U = sx.Unfold(m, x, y, size, style="ball-and-stick", camera=sx.Camera(-90, 50), start="skeletal",
     reverse=False, ink=None)  the 2D drawing unfolds into 3D (chem.to_3d / chem.to_2d); atoms move least
     (chem.align2d: Kabsch onto the drawing, mirrored drawing if closer), lines → sticks, corners and letters →
@@ -234,12 +232,11 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     show="all"|"reactants"|"products"|("reactants", "arrow"))  one line, one bond length, centred → Scheme (.box)
     conditions: H2SO4 / H₂SO₄ / Fe³⁺ / Δ as LaTeX; charges from SDF (m.charges, m.charge); lone pairs as dots
   rxn.before / rxn.after  fixed drawings (reactants; whole scheme)   rxn.reactant(i) / rxn.product(i) placed:
-    .atom(j) .bond(i, j) .lone_pair(j) .xy(j)
+    .atom(j) .bond(i, j) .lone_pair(j) .xy(j);  rxn.changes() → {"broken", "formed", "order"}
   sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, lane=None), duration=5)  in place: reactants
     slide together, bonds break / form / change order, letters and charges cross-fade; then the product glides
     in a lane below (or above) the arrow as it draws in, the reactants return; ends on rxn.after
-    (keep=False: rxn.result); rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs);
-    rxn.changes() → {"broken", "formed", "order"}
+    (keep=False: rxn.result); rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs)
   c = chem.curly(m.lone_pair(i) | m.bond(i, j) | m.atom(i), m.atom(j) | m.bond(i, j) | (a, b), kind="pair"|"single",
     side=None, bend=1, color=None)  → Curly, m = rxn.reactant(k); Bézier outside the molecules, clear of letters;
     callable (sx.Create(c), sx.FadeOut(c)); sx.play(c.animate()) draws it in; lone_pairs=[m.atom(i)] on chosen atoms
@@ -260,6 +257,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   tr = chem.trajectory("md.xyz"|multi-model .pdb|.sdf|[mols]|frames (F,n,3), elements=, align=True|"all"|[i…], smooth=σ
     frames, loop=False, interp="cubic") bonds from frame 0; tr.frame(i) → Molecule; tr.positions(u); tr.at(u)
     tr.place(x, y, size, camera=cam|f(u)); sx.play(tr, duration=8) linear; w.add(tr, period=8, bounce=True, phase)
+  s = chem.surface(m, "vdw"|"sas"|"density", probe=1.4, level=None, resolution=0.3) → Surface (.parts: .mesh, .sign)
+    v = chem.cube("f.cube") → Volume (.grid Å, .molecule); v.isosurface(level) ± lobes; v.enclosing(0.9) the level
 """,
 }
 

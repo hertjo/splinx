@@ -116,7 +116,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.three` | `Scene3D`: shaded surfaces and solids, hidden lines, camera paths and orbits; Gaussian splats | [3D surfaces](#3d-surfaces-with-hidden-lines), [Gaussian splats](#gaussian-splats) |
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
-| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe | [Chemistry](#chemistry) |
+| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces and .cube files | [Chemistry](#chemistry) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -773,6 +773,27 @@ jumps; linear in time), and `world.add(tr, period=8, bounce=True)` plays it over
 `examples/chem/butane_md.py`: n-butane hopping between anti and gauche, from a short Langevin dynamics run of a
 small classical force field computed in the script (550 K, 9 ps at a third of a picosecond per second), next to the
 torsion energy curve and the histogram of the angles visited.
+
+### Surfaces and volumetric data
+
+```python
+vdw = chem.surface(caffeine, "vdw")                         # smooth union of van der Waals spheres
+sas = chem.surface(caffeine, "sas", probe=1.4)              # solvent accessible
+rho = chem.surface(caffeine, "density", level=0.002)        # promolecular density, e/bohr³
+orb = chem.cube("homo.cube")                                # a Gaussian .cube file → Volume
+lobes = orb.isosurface(orb.enclosing(0.9))                  # + and − lobes enclosing 90 % of ψ²
+```
+
+`chem.surface` returns a `Surface`: closed meshes (`s.parts`, each a `Mesh` and a sign: ±1 for an orbital's lobes, 0
+for a molecular surface), with `s.area()` and `s.volume()`. The meshes come from `sx.isosurface` (marching
+tetrahedra in numpy, smoothed, normals from the field's gradient). The van der Waals surface is the level 1 of a sum
+of Gaussian blobs, each exactly 1 at its atom's van der Waals radius, so a lone atom is its sphere and the crevices
+between atoms fill smoothly instead of meeting in creases; the solvent-accessible surface grows every radius by the
+probe's. The promolecular density sums free atoms' densities, each occupied shell a Slater-type orbital with
+Slater's-rules exponents: no bonding or polarisation, a picture of where the electrons are rather than a computed
+density; its 0.002 e/bohr³ surface sits close to the van der Waals one. `chem.cube(path)` reads a Gaussian cube file
+(the grid in Å, its atoms as `v.molecule`); `v.isosurface(level)` gives the + lobes at +level and the − lobes at
+−level, `v.enclosing(0.9)` the level enclosing 90 % of ψ², and `chem.write_cube` writes one.
 
 ### Reactions
 
