@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -775,6 +775,12 @@ class Plot:
         if zero and axes:
             multi(zero, stroke=axes, width=w * 1.6, fill=None)
 
+    def streamlines(self, f, density=1.0, col="#3B5BDB", w=0.8, opacity=None):
+        """Evenly spaced stream lines of the field ``f(x, y) → (u, v)`` (numpy arrays in and out): see
+        :func:`splinx.flows.streamlines`."""
+        from .flows import streamlines
+        return multi(streamlines(self, f, density), stroke=col, width=w, opacity=opacity)
+
     def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5):
         """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
         from .axes import polar
@@ -941,6 +947,7 @@ from .axes import NumberLine  # noqa: E402
 from .tables import Table, entry, matrix  # noqa: E402
 from .codeblock import code  # noqa: E402
 from .graphs import Graph  # noqa: E402
+from .flows import Flow  # noqa: E402
 from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
 from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
 from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
