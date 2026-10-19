@@ -182,3 +182,26 @@ def test_type_shows_glyphs_one_at_a_time_with_a_caret():
     mid = drawn(q, 0.5)
     assert sum(len(it.subs) for it in mid) == 3, "two glyphs and the caret"
     assert sum(len(it.subs) for it in drawn(q, 1.5)) == 4, "all of it, no caret"
+
+
+def test_type_keeps_a_panel_and_puts_a_line_high_caret_on_the_line_typed():
+    from splinx.codeblock import THEME
+    src = "x = 1\ny = 22\nz = 333\n"
+    block = lambda: sx.code(src, 0, 0, 10)  # noqa: E731
+    q = Sequence().play(sx.Type(block), duration=1).wait(1)
+    first = drawn(q, 0.01)
+    assert first and first[0].look["fill"] == THEME["panel"], "the panel is there from the start"
+    mid = drawn(q, 0.6)
+    panel = mid[0].bbox()
+    caret = [it for it in mid if it.look.get("opacity", 100) == 100 and it.look["fill"] != THEME["panel"]][-1]
+    cx0, cy0, cx1, cy1 = caret.bbox()
+    assert (cy1 - cy0) < 0.4 * (panel[3] - panel[1]), "a caret one line high, not the whole block"
+    assert caret.look["fill"] != THEME["panel"]
+    band = [it for it in mid if it.look.get("opacity") == 7]
+    assert len(band) == 1 and band[0].bbox()[2] - band[0].bbox()[0] == pytest.approx(panel[2] - panel[0], abs=0.01), \
+        "a faint full-width band on the line"
+    end = drawn(q, 1.5)
+    assert not [it for it in end if it.look.get("opacity") == 7], "no band or caret afterwards"
+    # the band moves down line by line
+    ys = [[it for it in drawn(q, s) if it.look.get("opacity") == 7][0].bbox()[1] for s in (0.2, 0.5, 0.9)]
+    assert ys[0] < ys[1] < ys[2]
