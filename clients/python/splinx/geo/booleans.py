@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from .. import draw as _draw
+from ..client import SplinxError
 from ..anim.morphs import Drawing, capture, path_d
 
 __all__ = ["union", "intersection", "difference", "exclusion", "boolean"]
@@ -77,7 +78,12 @@ def boolean(op: str, *objs) -> str:
                 ids.append(s.ex("path.create", d=d, closed=True)["id"])
         # (Minus Front takes the front ones away from the back one: created first, the first drawing is at the back.)
         s.ex("select.set", ids=ids)
-        res = s.ex(_OPS[op]) if len(ids) >= 2 else {"ids": ids}
+        try:
+            res = s.ex(_OPS[op]) if len(ids) >= 2 else {"ids": ids}
+        except SplinxError as e:
+            if "empty result" not in str(e):
+                raise
+            res = {"ids": []}  # nothing in common (or nothing left): an empty drawing
         out = " ".join(_node_d(s.ex("document.node", id=i)) for i in (res or {}).get("ids", []))
     finally:
         s.ex("file.close", index=r["index"])
