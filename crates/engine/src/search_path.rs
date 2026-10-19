@@ -1,12 +1,14 @@
 //! The `PATH` child processes get, and finding command-line tools on it (desktop).
 //!
 //! An app opened from the Finder, the Dock or `open` inherits a short PATH
-//! (`/usr/bin:/bin:/usr/sbin:/sbin`) that misses Homebrew, TeX and per-user tool folders, so
-//! scripts (and the tools they run, like `tectonic`) fail to start. [`child_path`] keeps the
-//! inherited PATH and appends, when they exist and aren't on it yet, the usual tool folders
-//! ([`common_dirs`]) and then the user's login-shell PATH (on Unix: `$SHELL -l -c` run once on a
-//! thread of its own with a short timeout and remembered; until it answers it is left out, so
-//! nothing ever waits for it). Windows keeps its PATH and adds only `%USERPROFILE%\.cargo\bin`.
+//! (`/usr/bin:/bin:/usr/sbin:/sbin`) that misses Homebrew, TeX, Node version managers and per-user
+//! tool folders, so scripts (and the tools they run, like `tectonic` or `npx`) fail to start.
+//! [`child_path`] keeps the inherited PATH and appends, when they exist and aren't on it yet, the
+//! active Node of the usual version managers ([`node_dirs`]: nvm, fnm, Volta, asdf, mise, n), the
+//! usual tool folders ([`common_dirs`]) and then the user's shell PATH (on Unix: `$SHELL -i -l -c`,
+//! so setups in `.zshrc`/`.bashrc` count, else `$SHELL -l -c`; run once on a thread of its own with a
+//! short timeout and remembered; until it answers it is left out, so nothing ever waits for it).
+//! Windows keeps its PATH and adds only `%USERPROFILE%\.cargo\bin`.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -36,6 +38,120 @@ pub fn common_dirs(home: Option<&Path>) -> Vec<PathBuf> {
         dirs.extend(["/home/linuxbrew/.linuxbrew/bin", "/usr/local/texlive/bin"].map(PathBuf::from));
     }
     dirs
+}
+
+/// The `bin` folders of the Node installs the usual version managers make active, those that exist,
+/// in order: nvm (its default alias, else the newest version), fnm (its default alias), Volta,
+/// asdf, mise (their shims), then n (`$N_PREFIX/bin`, else its newest cached version). `var` reads
+/// an environment variable (`NVM_DIR`, `FNM_DIR`, `VOLTA_HOME`, `ASDF_DATA_DIR`, `MISE_DATA_DIR`,
+/// `XDG_DATA_HOME`, `N_PREFIX`); empty values count as unset. None on Windows.
+pub fn node_dirs(home: Option<&Path>, var: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return vec![];
+    }
+    let var = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let under = |rel: &str| home.map(|h| h.join(rel));
+    let data_home = var("XDG_DATA_HOME").or_else(|| under(".local/share"));
+    let mut dirs: Vec<PathBuf> = vec![];
+    if let Some(nvm) = var("NVM_DIR").or_else(|| under(".nvm")) {
+        dirs.extend(nvm_bin(&nvm));
+    }
+    let mut fnm: Vec<PathBuf> = vec![];
+    fnm.extend(var("FNM_DIR"));
+    fnm.extend(data_home.as_ref().map(|d| d.join("fnm")));
+    if cfg!(target_os = "macos") {
+        fnm.extend(under("Library/Application Support/fnm"));
+    }
+    fnm.extend(under(".fnm"));
+    dirs.extend(fnm.into_iter().map(|d| d.join("aliases").join("default").join("bin")));
+    dirs.extend(var("VOLTA_HOME").or_else(|| under(".volta")).map(|d| d.join("bin")));
+    dirs.extend(var("ASDF_DATA_DIR").or_else(|| under(".asdf")).map(|d| d.join("shims")));
+    dirs.extend(var("MISE_DATA_DIR").or_else(|| data_home.as_ref().map(|d| d.join("mise"))).map(|d| d.join("shims")));
+    let n_prefix = var("N_PREFIX");
+    dirs.extend(n_prefix.as_ref().map(|p| p.join("bin")));
+    let n_versions = n_prefix.unwrap_or_else(|| PathBuf::from("/usr/local")).join("n/versions/node");
+    dirs.extend(node_versions(&n_versions).pop().map(|(_, d)| d.join("bin")));
+    let mut out: Vec<PathBuf> = vec![];
+    for d in dirs {
+        if d.is_dir() && !out.contains(&d) {
+            out.push(d);
+        }
+    }
+    out
+}
+
+/// The Node versions installed in `dir` (folders named `v1.2.3` or `1.2.3` with a `bin` inside),
+/// oldest first.
+fn node_versions(dir: &Path) -> Vec<(Vec<u64>, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut out: Vec<(Vec<u64>, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let version = parse_version(&name)?;
+            let path = e.path();
+            path.join("bin").is_dir().then_some((version, path))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// `v24.14.1` or `24.14` as numbers (`None`: not a version).
+fn parse_version(s: &str) -> Option<Vec<u64>> {
+    let s = s.trim();
+    let s = s.strip_prefix('v').unwrap_or(s);
+    if s.is_empty() {
+        return None;
+    }
+    s.split('.').map(|p| p.parse::<u64>().ok()).collect()
+}
+
+/// The `bin` folder of nvm's default Node (`$NVM_DIR/alias/default`, followed through other
+/// aliases such as `lts/*`; a version prefix like `24` takes the newest matching install); when
+/// there is no default or nothing installed matches it, the newest install. `None` when nothing
+/// is installed or the default is `system`.
+pub fn nvm_bin(nvm_dir: &Path) -> Option<PathBuf> {
+    let versions = node_versions(&nvm_dir.join("versions").join("node"));
+    let newest = versions.last().map(|(_, d)| d.join("bin"));
+    let wanted = match nvm_alias(nvm_dir, "default") {
+        Some(w) => w,
+        None => return newest,
+    };
+    match wanted.as_str() {
+        "system" => None,
+        "node" | "stable" | "latest" | "current" => newest,
+        w => match parse_version(w) {
+            Some(prefix) => versions.iter().rev().find(|(v, _)| v.starts_with(&prefix)).map(|(_, d)| d.join("bin")).or(newest),
+            None => newest,
+        },
+    }
+}
+
+/// What nvm alias `name` stands for, followed through aliases (a few levels at most).
+fn nvm_alias(nvm_dir: &Path, name: &str) -> Option<String> {
+    let alias = nvm_dir.join("alias");
+    let mut value = name.to_string();
+    let mut followed = false;
+    for _ in 0..8 {
+        // Aliases are plain names (`lts/*` included); nothing that climbs out of the folder.
+        if value.is_empty() || value.contains("..") || value.starts_with('/') {
+            break;
+        }
+        match std::fs::read_to_string(alias.join(&value)) {
+            Ok(next) => {
+                value = next.lines().next().unwrap_or_default().trim().to_string();
+                followed = true;
+            }
+            Err(_) => break,
+        }
+    }
+    (followed && !value.is_empty()).then_some(value)
+}
+
+/// An environment variable, unless unset or empty.
+fn env_var(k: &str) -> Option<OsString> {
+    std::env::var_os(k).filter(|v| !v.is_empty())
 }
 
 /// `inherited` (in its order, each folder once), then the folders of `extra` and of `login` that
@@ -70,34 +186,60 @@ fn home() -> Option<PathBuf> {
 static LOGIN_PATH: OnceLock<Option<OsString>> = OnceLock::new();
 static LOGIN_STARTED: OnceLock<()> = OnceLock::new();
 
-/// Ask the login shell for its PATH on a thread of its own (once per process; Unix only).
+/// Ask the user's shell for its PATH on a thread of its own (once per process; Unix only): an
+/// interactive login shell first (Node version managers such as nvm are set up in `.zshrc` or
+/// `.bashrc`, which only interactive shells read), else a login shell.
 pub fn prefetch_login_path() {
-    if cfg!(windows) || std::env::var_os("SPLINX_NO_LOGIN_PATH").is_some_and(|v| !v.is_empty()) {
+    if cfg!(windows) || env_var("SPLINX_NO_LOGIN_PATH").is_some() {
         return;
     }
     if LOGIN_STARTED.set(()).is_err() {
         return;
     }
-    // A thread that can't start only loses the login shell's folders.
+    // A thread that can't start only loses the shell's folders.
     let _ = std::thread::Builder::new().name("login-path".into()).spawn(|| {
-        let _ = LOGIN_PATH.set(login_shell_path(LOGIN_SHELL_TIMEOUT));
+        let path = login_shell_path(&["-i", "-l", "-c"], LOGIN_SHELL_TIMEOUT).or_else(|| login_shell_path(&["-l", "-c"], LOGIN_SHELL_TIMEOUT));
+        let _ = LOGIN_PATH.set(path);
     });
 }
 
-/// The login shell's PATH, if it prints it within `timeout` (killed after it).
-fn login_shell_path(timeout: Duration) -> Option<OsString> {
+/// Marks around the PATH the shell prints: whatever its startup files print is skipped.
+const MARK: &str = "__SPLINX_PATH__";
+const MARK_END: &str = "__SPLINX_PATH_END__";
+
+/// The PATH in what the shell printed (the last marked one).
+fn marked_path(out: &str) -> Option<&str> {
+    let rest = out.rsplit_once(MARK)?.1;
+    let path = rest.split_once(MARK_END).map_or(rest, |(p, _)| p).trim();
+    (!path.is_empty()).then_some(path)
+}
+
+/// The PATH `$SHELL <flags> 'printf …'` prints, if it does within `timeout` (killed after it).
+fn login_shell_path(flags: &[&str], timeout: Duration) -> Option<OsString> {
     use std::io::Read as _;
     use std::process::{Command, Stdio};
-    const MARK: &str = "__SPLINX_PATH__";
-    let shell = std::env::var_os("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| OsString::from("/bin/sh"));
-    // The mark skips whatever the shell's startup files print first.
-    let mut child = Command::new(shell)
-        .args(["-l", "-c", &format!("printf '{MARK}%s' \"$PATH\"")])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+    let shell = env_var("SHELL").unwrap_or_else(|| OsString::from("/bin/sh"));
+    let mut cmd = Command::new(shell);
+    cmd.args(flags).arg(format!("printf '{MARK}%s{MARK_END}' \"$PATH\"")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // A group of its own: an interactive shell never takes over the terminal Splinx may have been
+    // started from (it stops instead, and the timeout ends it).
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    let mut child = cmd.spawn().ok()?;
+    // Read while it runs: a chatty startup file never fills the pipe and stalls it.
+    let mut stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let reader = std::thread::Builder::new().name("login-path-read".into()).spawn(move || {
+        let mut out = String::new();
+        let _ = stdout.read_to_string(&mut out);
+        // The caller may have given up already.
+        let _ = tx.send(out);
+    });
+    if reader.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    }
     let end = std::time::Instant::now() + timeout;
     loop {
         match child.try_wait() {
@@ -111,10 +253,9 @@ fn login_shell_path(timeout: Duration) -> Option<OsString> {
             }
         }
     }
-    let mut out = String::new();
-    child.stdout.take()?.read_to_string(&mut out).ok()?;
-    let path = out.rsplit_once(MARK)?.1.trim();
-    (!path.is_empty()).then(|| OsString::from(path))
+    // Something it started in the background may keep the pipe open: wait only a little longer.
+    let out = rx.recv_timeout(end.saturating_duration_since(std::time::Instant::now()) + Duration::from_millis(200)).ok()?;
+    marked_path(&out).map(OsString::from)
 }
 
 /// The login shell's PATH, when it has answered already (never waits).
@@ -125,7 +266,10 @@ pub fn login_path() -> Option<OsString> {
 
 /// The PATH for child processes: the inherited one, the usual tool folders, the login shell's.
 pub fn child_path() -> OsString {
-    compose(std::env::var_os("PATH").as_deref(), &common_dirs(home().as_deref()), login_path().as_deref())
+    let home = home();
+    let mut extra = node_dirs(home.as_deref(), &env_var);
+    extra.extend(common_dirs(home.as_deref()));
+    compose(std::env::var_os("PATH").as_deref(), &extra, login_path().as_deref())
 }
 
 /// `name` with the platform's executable suffix.
@@ -142,15 +286,44 @@ pub fn find_in(name: &str, path: &OsStr) -> Option<PathBuf> {
 /// A command-line tool: `$SPLINX_<NAME>`, else on [`child_path`]. Missing: an error naming the
 /// tool and every folder looked in.
 pub fn find_tool(name: &str) -> Result<PathBuf, String> {
+    find_tool_in(name, &child_path())
+}
+
+/// [`find_tool`] on `path`.
+pub fn find_tool_in(name: &str, path: &OsStr) -> Result<PathBuf, String> {
     let var = format!("SPLINX_{}", name.to_ascii_uppercase());
-    if let Some(p) = std::env::var_os(&var).filter(|v| !v.is_empty()) {
+    if let Some(p) = env_var(&var) {
         return Ok(PathBuf::from(p));
     }
-    let path = child_path();
-    find_in(name, &path).ok_or_else(|| {
-        let looked: Vec<String> = std::env::split_paths(&path).map(|d| d.display().to_string()).collect();
+    find_in(name, path).ok_or_else(|| {
+        let looked: Vec<String> = std::env::split_paths(path).map(|d| d.display().to_string()).collect();
         format!("`{name}` wasn't found (looked in {}; set ${var} to its path)", looked.join(", "))
     })
+}
+
+/// The tool `name` (e.g. `npx`) a user-given path means: the tool itself, another file in its
+/// folder (`node` for `npx`), or a folder holding it (or a `bin` folder in it). `~/` is the home
+/// folder. The error says what is wrong with the path.
+pub fn tool_at(path: &str, name: &str) -> Result<PathBuf, String> {
+    let given = path.trim();
+    if given.is_empty() {
+        return Err("No path given".into());
+    }
+    let p = match (given.strip_prefix("~/"), home()) {
+        (Some(rest), Some(h)) => h.join(rest),
+        _ => PathBuf::from(given),
+    };
+    let exe = exe(name);
+    if p.is_dir() {
+        return [p.join(&exe), p.join("bin").join(&exe)].into_iter().find(|t| t.is_file()).ok_or_else(|| format!("{given} has no {exe} in it"));
+    }
+    if !p.is_file() {
+        return Err(format!("{given} doesn't exist"));
+    }
+    if p.file_name().is_some_and(|f| f == OsStr::new(&exe)) {
+        return Ok(p);
+    }
+    p.parent().map(|d| d.join(&exe)).filter(|t| t.is_file()).ok_or_else(|| format!("there is no {exe} next to {given}"))
 }
 
 #[cfg(test)]
@@ -244,6 +417,150 @@ mod tests {
     #[test]
     fn the_login_shell_prints_its_path() {
         // A shell that can't run gives nothing (and never hangs).
-        assert!(login_shell_path(Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
+        assert!(login_shell_path(&["-l", "-c"], Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
+        assert!(login_shell_path(&["-i", "-l", "-c"], Duration::from_secs(10)).is_none_or(|p| !p.is_empty()));
+    }
+
+    #[test]
+    fn the_marked_path_skips_what_startup_files_print() {
+        assert_eq!(marked_path("Welcome!\n__SPLINX_PATH__/a:/b__SPLINX_PATH_END__\x1b]0;bye\x07"), Some("/a:/b"));
+        assert_eq!(marked_path("__SPLINX_PATH__/old__SPLINX_PATH_END__ __SPLINX_PATH__/new"), Some("/new"));
+        assert_eq!(marked_path("no mark"), None);
+        assert_eq!(marked_path("__SPLINX_PATH____SPLINX_PATH_END__"), None);
+    }
+
+    /// `rel` under `root` as an installed Node (a `bin` folder with `node` and `npx`).
+    fn install(root: &Path, rel: &str) -> PathBuf {
+        let bin = root.join(rel).join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for t in ["node", "npx"] {
+            std::fs::write(bin.join(t), "#!/bin/sh\n").unwrap();
+        }
+        bin
+    }
+
+    fn no_vars(_: &str) -> Option<OsString> {
+        None
+    }
+
+    #[test]
+    fn nvm_follows_its_default_alias() {
+        let d = dir("nvm");
+        let nvm = d.0.join(".nvm");
+        assert_eq!(nvm_bin(&nvm), None, "nothing installed");
+        let old = install(&nvm, "versions/node/v22.11.0");
+        let mid = install(&nvm, "versions/node/v24.9.0");
+        let want = install(&nvm, "versions/node/v24.14.1");
+        let newest = install(&nvm, "versions/node/v25.0.0");
+        std::fs::create_dir_all(nvm.join("versions/node/v26.0.0")).unwrap(); // no bin: not an install
+        std::fs::create_dir_all(nvm.join("versions/node/notes")).unwrap();
+        // No default: the newest install.
+        assert_eq!(nvm_bin(&nvm), Some(newest.clone()));
+        std::fs::create_dir_all(nvm.join("alias/lts")).unwrap();
+        let set = |v: &str| std::fs::write(nvm.join("alias/default"), format!("{v}\n")).unwrap();
+        set("24");
+        assert_eq!(nvm_bin(&nvm), Some(want.clone()), "a major version: its newest install");
+        set("v24.9");
+        assert_eq!(nvm_bin(&nvm), Some(mid), "a minor version");
+        set("v22.11.0");
+        assert_eq!(nvm_bin(&nvm), Some(old.clone()), "an exact version");
+        set("2");
+        assert_eq!(nvm_bin(&nvm), Some(newest.clone()), "24 doesn't match 2: the newest install");
+        set("node");
+        assert_eq!(nvm_bin(&nvm), Some(newest.clone()));
+        // Aliases lead to other aliases.
+        std::fs::write(nvm.join("alias/lts/jod"), "v22.11.0").unwrap();
+        std::fs::write(nvm.join("alias/lts/*"), "lts/jod").unwrap();
+        set("lts/*");
+        assert_eq!(nvm_bin(&nvm), Some(old));
+        std::fs::write(nvm.join("alias/work"), "24").unwrap();
+        set("work");
+        assert_eq!(nvm_bin(&nvm), Some(want.clone()));
+        set("system");
+        assert_eq!(nvm_bin(&nvm), None, "the system's Node: nothing from nvm");
+        set("../../etc/passwd");
+        assert_eq!(nvm_bin(&nvm), Some(newest));
+        // NVM_DIR wins over ~/.nvm.
+        set("24");
+        let home = d.0.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let nvm_dir = nvm.clone().into_os_string();
+        let var = move |k: &str| (k == "NVM_DIR").then(|| nvm_dir.clone());
+        assert_eq!(node_dirs(Some(&home), &var), [want]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_other_version_managers_are_found_and_missing_ones_skipped() {
+        let d = dir("managers");
+        let home = d.0.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        assert!(node_dirs(Some(&home), &no_vars).iter().all(|p| !p.starts_with(&home)), "an empty home has none");
+        assert!(node_dirs(None, &no_vars).iter().all(|p| p.starts_with("/usr/local/n")));
+        let nvm = install(&home, ".nvm/versions/node/v24.14.1");
+        let fnm = install(&home, ".local/share/fnm/aliases/default");
+        let volta = home.join(".volta/bin");
+        let asdf = home.join(".asdf/shims");
+        let mise = home.join(".local/share/mise/shims");
+        for p in [&volta, &asdf, &mise] {
+            std::fs::create_dir_all(p).unwrap();
+        }
+        let found: Vec<PathBuf> = node_dirs(Some(&home), &no_vars).into_iter().filter(|p| p.starts_with(&home)).collect();
+        assert_eq!(found, [nvm, fnm, volta, asdf.clone(), mise]);
+        // Variables move them; n's prefix and its newest cached version count.
+        let elsewhere = d.0.join("elsewhere");
+        let asdf2 = elsewhere.join("asdf/shims");
+        std::fs::create_dir_all(&asdf2).unwrap();
+        let n_bin = elsewhere.join("n-prefix/bin");
+        std::fs::create_dir_all(&n_bin).unwrap();
+        install(&elsewhere, "n-prefix/n/versions/node/20.1.0");
+        let n_newest = install(&elsewhere, "n-prefix/n/versions/node/22.3.0");
+        let e = elsewhere.clone();
+        let var = move |k: &str| match k {
+            "ASDF_DATA_DIR" => Some(e.join("asdf").into_os_string()),
+            "N_PREFIX" => Some(e.join("n-prefix").into_os_string()),
+            "VOLTA_HOME" => Some(OsString::new()),
+            _ => None,
+        };
+        let found = node_dirs(Some(&home), &var);
+        assert!(found.contains(&asdf2) && !found.contains(&asdf), "{found:?}");
+        assert!(found.contains(&home.join(".volta/bin")), "an empty variable counts as unset");
+        assert!(found.ends_with(&[n_bin, n_newest]), "{found:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn node_manager_folders_come_after_the_inherited_path_once() {
+        let d = dir("compose-node");
+        let home = d.0.join("home");
+        let nvm = install(&home, ".nvm/versions/node/v24.14.1");
+        let volta = home.join(".volta/bin");
+        std::fs::create_dir_all(&volta).unwrap();
+        let mut extra = node_dirs(Some(&home), &no_vars);
+        extra.extend(common_dirs(Some(&home)));
+        let inherited = std::env::join_paths([PathBuf::from("/usr/bin"), volta.clone(), PathBuf::from("/bin")]).unwrap();
+        let login = std::env::join_paths([nvm.clone(), PathBuf::from("/usr/bin")]).unwrap();
+        let p = parts(&compose(Some(&inherited), &extra, Some(&login)));
+        assert_eq!(p[..4], [PathBuf::from("/usr/bin"), volta.clone(), PathBuf::from("/bin"), nvm.clone()]);
+        assert_eq!(p.iter().filter(|x| **x == nvm || **x == volta || x.as_path() == Path::new("/usr/bin")).count(), 3, "{p:?}");
+        assert_eq!(find_in("npx", &compose(Some(&inherited), &extra, None)), Some(nvm.join("npx")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_given_tool_path_is_checked() {
+        let d = dir("tool-at");
+        let bin = install(&d.0, "node");
+        let npx = bin.join("npx");
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        assert_eq!(tool_at(&s(&npx), "npx"), Ok(npx.clone()));
+        assert_eq!(tool_at(&format!("  {}  ", s(&bin.join("node"))), "npx"), Ok(npx.clone()), "node: the npx next to it");
+        assert_eq!(tool_at(&s(&bin), "npx"), Ok(npx.clone()), "its folder");
+        assert_eq!(tool_at(&s(&d.0.join("node")), "npx"), Ok(npx.clone()), "the install's folder");
+        assert!(tool_at("", "npx").is_err());
+        assert!(tool_at(&s(&d.0.join("nope")), "npx").unwrap_err().contains("doesn't exist"));
+        assert!(tool_at(&s(&d.0), "npx").unwrap_err().contains("no npx"));
+        std::fs::write(d.0.join("readme"), "").unwrap();
+        assert!(tool_at(&s(&d.0.join("readme")), "npx").unwrap_err().contains("no npx next to"));
     }
 }
