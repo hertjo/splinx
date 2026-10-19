@@ -149,3 +149,24 @@ def test_outside_live_mode_labels_stay_paths(fresh):
         sx.tex(r"$x^2$", 10, 30, 10)
         kinds = [k["kind"] for k in objects(s)]
     assert kinds == ["Path"], kinds
+
+
+def test_video_frames_render_headless_even_in_live_mode(fresh, monkeypatch):
+    # In the app's Script panel session() is the app; the frames of mp4()/gif()/webp() must not be drawn there.
+    from splinx import anim as _anim
+    from splinx import Session
+    made = []
+    real = Session.__init__
+
+    def spy(self, *a, **k):
+        made.append("headless")
+        real(self, *a, **k)
+    monkeypatch.setattr(Session, "__init__", spy)
+    sentinel = object()
+    sx._S = sentinel  # stands for the app's session: rendering must not touch it
+    a = sx.Anim("w", 40, 30, lambda t: sx.circle(20, 15, 5), duration=0.2, fps=10)
+    with __import__("tempfile").TemporaryDirectory() as tmp:
+        a._render(2, 1.0, tmp, 1)
+        assert sorted(__import__("os").listdir(tmp)) == ["f-00001.png", "f-00002.png"]
+    assert made == ["headless"] and sx._S is sentinel, "a headless engine of its own; the app's session is back"
+    sx._S = None

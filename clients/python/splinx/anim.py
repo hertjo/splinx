@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .client import Pending
+from .client import Pending, Session
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 
@@ -377,8 +377,10 @@ _MP4_JOB = None
 
 def _mp4_worker(ks):
     anim, n, scale, tmp = _MP4_JOB
-    draw._S = None
-    s = draw.session()
+    # Frames are rendered by a headless engine of their own, also when the script draws in the app: the app's
+    # documents are never used (or flooded) for them, and parallel workers can't close each other's.
+    saved = draw._S
+    s = draw._S = Session()
     try:
         for k in ks:
             r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
@@ -389,7 +391,7 @@ def _mp4_worker(ks):
             s.ex("file.close", index=r["index"])
     finally:
         s.close()
-        draw._S = None
+        draw._S = saved
 
 
 # A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
