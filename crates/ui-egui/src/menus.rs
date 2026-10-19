@@ -271,6 +271,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)",
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
+    (
+        "agent.mode",
+        "Agent Mode",
+        "",
+        "{mode} switch the running agent's session mode (one of the modes it offers, e.g. ask before edits or plan only)",
+    ),
     ("agent.demo", "Agent Panel Sample", "", "{} fill the Agent panel with a sample conversation (every kind of entry), for previews"),
     (
         "script.new",
