@@ -138,7 +138,9 @@ document of its own and updates in place on every run.
   animation runs don't outline what changed. A sequence (`sx.Sequence`) also sends `segments: [{label, start,
   end}]` (its plays and waits, in seconds); they show as labelled spans under the scrubber, lined up with it, the
   one holding the frame shown outlined, and clicking one shows its first frame. `script.timeline.seek {frame? | t? |
-  segment?}`, `script.timeline.play {on?}`, `script.timeline.loop {on?}`; `script.status` has `timeline` (with
+  segment?}`, `script.timeline.play {on?}`, `script.timeline.loop {on?}`, `script.timeline.speed {speed}` (0.05–8 × real
+  time, the strip's speed menu: 0.1× to 4×; faster skips frames to keep time, slower holds them, a change goes on
+  from the moment shown; kept with the preferences); `script.status` has `timeline` (with
   `segments` and the current `segment`).
 - **Click to source** (`crates/ui-egui/src/script_source.rs`): every object a run draws keeps the script line that
   drew it, the script's lines that called that code and the run's number (`source` on its create request, see
