@@ -205,3 +205,21 @@ def test_type_keeps_a_panel_and_puts_a_line_high_caret_on_the_line_typed():
     # the band moves down line by line
     ys = [[it for it in drawn(q, s) if it.look.get("opacity") == 7][0].bbox()[1] for s in (0.2, 0.5, 0.9)]
     assert ys[0] < ys[1] < ys[2]
+
+
+def test_inset_magnifies_and_cuts_the_region():
+    from splinx.inset import clip_polygon
+    sq = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float)
+    assert np.allclose(sorted(map(tuple, clip_polygon(sq, 5, -5, 20, 5))), sorted([(5, 0), (10, 0), (10, 5), (5, 5)]))
+    assert len(clip_polygon(sq, 20, 20, 30, 30)) == 0
+    q = Sequence()
+    q.add(lambda: sx.circle(50, 50, 10, fill="#ff0000", stroke=None))
+    ins = q.inset((40, 40, 60, 60), (100, 0, 80, 80), lines=False)
+    q.wait(1)
+    items = drawn(q, 0.5)
+    red = [it for it in items if it.look["fill"] == "#ff0000"]
+    assert len(red) == 2, "the dot, and its enlarged copy"
+    x0, y0, x1, y1 = red[1].bbox()
+    assert (x1 - x0) == pytest.approx(80, abs=1) and x0 == pytest.approx(100, abs=1), "4× into the window"
+    q.remove(ins).wait(1)
+    assert len([it for it in drawn(q, 1.5) if it.look["fill"] == "#ff0000"]) == 1, "removed"
