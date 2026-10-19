@@ -125,6 +125,7 @@ LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
+  S.sphere(c, r)  S.torus(c, R, r)  S.cylinder(c, r, h, top_r)  S.cone(c, r, h)  S.cuboid(c, size)   shaded solids
   sx.orbit(t, az0, turns=1, el, bob=0) / sx.camera_path([(t, sx.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
 
 SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)

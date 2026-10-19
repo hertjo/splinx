@@ -175,6 +175,57 @@ class Scene3D:
         for p, z, c in self._grid_tris(sx, sy, d, col):
             self._tri(p, z, c, alpha)
 
+    # ------------------------------------------------------------ solids
+    def _solid(self, X, Y, Z, color, alpha=255, shade=0.55, smooth=(1, 1)):
+        rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], float)
+        self.surface(X, Y, Z, colors=np.broadcast_to(rgb, X.shape + (3,)), alpha=alpha, shade=shade, smooth=smooth)
+
+    def sphere(self, center=(0, 0, 0), r=1.0, color="#3B5BDB", n=40, **kw):
+        """A shaded sphere (data units; the box's aspect may make it an ellipsoid)."""
+        u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 2 * n), np.linspace(0, np.pi, n))
+        cx, cy, cz = center
+        self._solid(cx + r * np.cos(u) * np.sin(v), cy + r * np.sin(u) * np.sin(v), cz + r * np.cos(v), color, **kw)
+
+    def torus(self, center=(0, 0, 0), R=1.0, r=0.35, color="#E8862A", n=48, **kw):
+        """A shaded torus about the z axis through ``center``: tube radius ``r`` around a circle of radius ``R``."""
+        u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 2 * n), np.linspace(0, 2 * np.pi, n))
+        cx, cy, cz = center
+        self._solid(cx + (R + r * np.cos(v)) * np.cos(u), cy + (R + r * np.cos(v)) * np.sin(u), cz + r * np.sin(v),
+                    color, **kw)
+
+    def cylinder(self, center=(0, 0, 0), r=0.5, h=1.0, color="#0500B5", n=48, caps=True, top_r=None, **kw):
+        """A shaded upright cylinder (``top_r``: another top radius, 0 for a cone) standing on ``center``, ``h``
+        high, closed by its caps."""
+        top_r = r if top_r is None else top_r
+        u, t = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, 1, 8))
+        rr = r + (top_r - r) * t
+        cx, cy, cz = center
+        self._solid(cx + rr * np.cos(u), cy + rr * np.sin(u), cz + h * t, color, **kw)
+        if caps:
+            for z, rad in ((cz, r), (cz + h, top_r)):
+                if rad > 0:
+                    k = np.linspace(0, 1, 6)[:, None]
+                    self._solid(cx + rad * k * np.cos(u[:6]), cy + rad * k * np.sin(u[:6]), np.full((6, n), z), color, **kw)
+
+    def cone(self, center=(0, 0, 0), r=0.5, h=1.0, color="#7A3EB1", n=48, **kw):
+        """A shaded upright cone standing on ``center``."""
+        self.cylinder(center, r, h, color, n, top_r=0.0, **kw)
+
+    def cuboid(self, center=(0, 0, 0), size=(1, 1, 1), color="#2E7D32", **kw):
+        """A shaded box centred at ``center`` with sides ``size`` (a number: a cube)."""
+        sz = np.broadcast_to(np.asarray(size, float), (3,)) / 2
+        c = np.asarray(center, float)
+        g = np.linspace(-1, 1, 2)
+        A, B = np.meshgrid(g, g)
+        one = np.ones_like(A)
+        for axis in range(3):
+            for side in (-1, 1):
+                pts = [None, None, None]
+                others = [k for k in range(3) if k != axis]
+                pts[axis] = side * one
+                pts[others[0]], pts[others[1]] = A, B
+                self._solid(*(c[k] + sz[k] * pts[k] for k in range(3)), color, **kw)
+
     def translucent(self, patches, alpha=0.78, light=(0.3, -0.4, 0.9), shade=0.45):
         """Several surfaces drawn as one translucent object: all triangles sorted back to front and alpha-blended,
         both sides shaded. ``patches = [(X, Y, Z, colors[, alpha])]``. Doesn't write the z-buffer."""
