@@ -157,7 +157,7 @@ fn step(s: &mut Session, dir: i64) -> Result<Value> {
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = ids_param(p, "ids").ok_or_else(|| bad("select.set", "missing ids"))?;
-    s.select(|d, sel| sel.set(ids.iter().copied().filter(|i| d.node(*i).is_some())))?;
+    s.select(|d, sel| sel.set(ids.iter().copied().filter(|i| d.node_recent(*i).is_some())))?;
     ok()
 }
 

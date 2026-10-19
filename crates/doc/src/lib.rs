@@ -727,11 +727,19 @@ impl Document {
 
     /// Ids from the top-level layer down to `id` inclusive.
     pub fn ancestry(&self, id: NodeId) -> Option<Vec<NodeId>> {
-        let path = self.index_path(id)?;
+        self.ancestry_along(&self.index_path(id)?)
+    }
+
+    /// [`Document::ancestry`] searched from the top down, as [`Document::node_recent`] is.
+    pub fn ancestry_recent(&self, id: NodeId) -> Option<Vec<NodeId>> {
+        self.ancestry_along(&self.index_path_recent(id)?)
+    }
+
+    fn ancestry_along(&self, path: &[usize]) -> Option<Vec<NodeId>> {
         let mut out = Vec::with_capacity(path.len());
         let mut nodes = &self.layers;
-        for &i in &path {
-            let n = &nodes[i];
+        for &i in path {
+            let n = nodes.get(i)?;
             out.push(n.id);
             if let Some(ch) = n.children() {
                 nodes = ch;
@@ -848,6 +856,34 @@ impl Document {
             return Err(DocError::NoNode(id));
         }
         Ok(ch.remove(idx))
+    }
+
+    /// Remove every object in `ids` (layers and sublayers excepted) in one pass over the tree, and
+    /// return how many went. The same as removing them one by one, but each removal doesn't look
+    /// its object up and shift its siblings again: clearing a frame's thousand objects costs one
+    /// walk, not a thousand. Containers holding none of them are left shared (not copied).
+    pub fn remove_many(&mut self, ids: &[NodeId]) -> usize {
+        fn holds(nodes: &[Arc<Node>], set: &std::collections::HashSet<NodeId>) -> bool {
+            nodes.iter().any(|n| set.contains(&n.id) || n.children().is_some_and(|c| holds(c, set)))
+        }
+        fn prune(nodes: &mut Vec<Arc<Node>>, set: &std::collections::HashSet<NodeId>) -> usize {
+            let before = nodes.len();
+            nodes.retain(|n| n.is_layer() || !set.contains(&n.id));
+            let mut removed = before - nodes.len();
+            for n in nodes.iter_mut() {
+                if n.children().is_some_and(|c| holds(c, set))
+                    && let Some(ch) = Arc::make_mut(n).children_mut()
+                {
+                    removed += prune(ch, set);
+                }
+            }
+            removed
+        }
+        let set: std::collections::HashSet<NodeId> = ids.iter().copied().collect();
+        if set.is_empty() {
+            return 0;
+        }
+        prune(&mut self.layers, &set)
     }
 
     /// Move a node to `parent` at `index` (index measured after removal).
@@ -1080,6 +1116,37 @@ mod tests {
         let b = d.alloc_id();
         d.insert(Some(layer), usize::MAX, Node::path(b, shapes::rectangle(Rect::new(20.0, 0.0, 30.0, 10.0)), Appearance::default_art())).unwrap();
         (d, a, b)
+    }
+
+    #[test]
+    fn remove_many_is_removing_one_by_one_in_one_pass() {
+        let (mut d, a, b) = doc_with_rects();
+        let layer = d.layers[0].id;
+        // A group holding c and e, a sublayer holding f.
+        let (c, e, g) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
+        let rect = |id| Arc::new(Node::path(id, shapes::rectangle(Rect::new(0.0, 0.0, 1.0, 1.0)), Appearance::default_art()));
+        d.insert(Some(layer), usize::MAX, Node::group(g, vec![rect(c), rect(e)])).unwrap();
+        let sub = d.alloc_id();
+        d.insert(Some(layer), usize::MAX, Node::layer(sub, "Sub", LayerColor::Preset(1))).unwrap();
+        let f = d.alloc_id();
+        d.insert(Some(sub), 0, Node::path(f, shapes::rectangle(Rect::new(0.0, 0.0, 1.0, 1.0)), Appearance::default_art())).unwrap();
+        let mut one_by_one = d.clone();
+        let ids = [b, e, f, sub, layer, NodeId(9999)];
+        for id in ids {
+            if one_by_one.node(id).is_some_and(|n| !n.is_layer()) {
+                one_by_one.remove(id).unwrap();
+            }
+        }
+        // Untouched containers stay shared.
+        let shared = d.clone();
+        assert_eq!(d.remove_many(&ids), 3);
+        assert_eq!(d, one_by_one);
+        assert!(d.node(a).is_some() && d.node(c).is_some() && d.node(sub).is_some());
+        assert_eq!(d.remove_many(&[]), 0);
+        let mut again = shared.clone();
+        again.remove_many(&[a]);
+        let (Some(x), Some(y)) = (again.node(g), shared.node(g)) else { panic!() };
+        assert!(std::ptr::eq(x, y), "the group held nothing removed: not copied");
     }
 
     #[test]
