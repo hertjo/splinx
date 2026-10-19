@@ -86,7 +86,7 @@ pub(crate) async fn run_with(
             let (agent, version) = init.agent_info.map(|i| (i.title.unwrap_or(i.name), i.version)).unwrap_or_default();
             emit.send(Event::Started { agent, version });
             let servers = launch.mcp_servers.iter().map(mcp_server).collect();
-            let session = cx.send_request(NewSessionRequest::new(PathBuf::from(&launch.cwd)).mcp_servers(servers)).block_task().await?;
+            let session = cx.send_request(new_session(&launch, servers)).block_task().await?;
             let sid = session.session_id.clone();
             let (modes, mode) = match session.modes {
                 Some(m) => (m.available_modes.iter().map(convert::mode).collect(), Some(m.current_mode_id.to_string())),
@@ -168,6 +168,19 @@ fn cancel_pending(pending: &Pending) {
     }
 }
 
+/// `session/new`: the folder, the MCP servers and the system prompt addition.
+fn new_session(launch: &Launch, servers: Vec<AcpMcpServer>) -> NewSessionRequest {
+    let request = NewSessionRequest::new(PathBuf::from(&launch.cwd)).mcp_servers(servers);
+    match launch.system_prompt.as_deref().filter(|t| !t.trim().is_empty()) {
+        Some(text) => {
+            let mut meta = serde_json::Map::new();
+            meta.insert("systemPrompt".into(), serde_json::json!({"append": text}));
+            request.meta(meta)
+        }
+        None => request,
+    }
+}
+
 fn mcp_server(s: &crate::McpServer) -> AcpMcpServer {
     AcpMcpServer::Stdio(
         McpServerStdio::new(s.name.clone(), PathBuf::from(&s.command))
@@ -182,5 +195,21 @@ fn prompt_block(part: PromptPart) -> ContentBlock {
         PromptPart::Resource { uri, mime, text } => ContentBlock::Resource(EmbeddedResource::new(EmbeddedResourceResource::TextResourceContents(
             TextResourceContents::new(text, uri).mime_type(mime),
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_system_prompt_goes_in_session_new_meta() {
+        let mut launch = Launch { cwd: "/tmp".into(), ..Default::default() };
+        let plain = serde_json::to_value(new_session(&launch, vec![])).unwrap();
+        assert!(plain.get("_meta").is_none(), "{plain}");
+        launch.system_prompt = Some("Draw with care.".into());
+        let v = serde_json::to_value(new_session(&launch, vec![])).unwrap();
+        assert_eq!(v["_meta"]["systemPrompt"]["append"], "Draw with care.", "{v}");
+        assert_eq!(v["cwd"], "/tmp");
     }
 }

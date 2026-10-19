@@ -121,7 +121,7 @@ fn all_tools() -> Vec<Value> {
         tool(
             "list_commands",
             "List commands",
-            "List Splinx commands (id, label, menu path, shortcut, parameter description, enabled state). Every editing action is a command; run any of them with run_command. Coordinates are points in document space, y down, origin at the first artboard's top-left.",
+            "List Splinx commands (id, label, menu path, shortcut, parameter description, enabled state). Every editing action is a command; run any of them with run_command. Animations and scripted figures aren't commands: they are Python scripts run with script_run (a search for them answers with a hint). Coordinates are points in document space, y down, origin at the first artboard's top-left.",
             obj(
                 json!({"filter": string("Case-insensitive substring matched against id, label and menu path (e.g. \"align\", \"Object\")"), "enabledOnly": {"type": "boolean", "description": "Only commands that can run right now"}}),
                 &[],
@@ -709,6 +709,47 @@ fn filter_commands(all: Value, a: &Args) -> Value {
     Value::Array(list.into_iter().filter(hit).collect())
 }
 
+/// Words for animation: Splinx animates with Python scripts, not commands named after it.
+const ANIMATION_WORDS: &[&str] = &[
+    "anim",
+    "animate",
+    "animation",
+    "timeline",
+    "video",
+    "movie",
+    "gif",
+    "mp4",
+    "webp",
+    "frame",
+    "keyframe",
+    "motion",
+    "tween",
+    "morph",
+    "transition",
+    "playback",
+];
+/// Words for figures a script draws best.
+const SCRIPT_WORDS: &[&str] = &["script", "python", "code", "slider", "parameter", "procedural", "generative", "iterate", "loop"];
+
+const ANIMATION_HINT: &str = "Animations are Python scripts in the Script panel, not commands: write one with `from splinx import draw as sx` (sx.play / sx.wait with sx.Animate, sx.Transform, sx.Write, sx.FadeIn…, or sx.Anim(name, W, H, scene)) ending in `.preview()`, and run it with the script_run tool. It records into the Script panel's timeline, which plays in the app (script.timeline.* commands, the timeline_control tool). python_help {topic: \"anim\"} lists the API. Exports (MP4, GIF, WebP, a web player) come from the script too (a.mp4(), a.gif()…); never render frames with other tools.";
+const SCRIPT_HINT: &str = "Figures with sliders, data, repetition or iteration are Python scripts in the Script panel: write one with `from splinx import draw as sx` and run it with the script_run tool (script.* commands; python_help lists the API).";
+
+/// The commands and the advice for a search about animation or scripting: (id prefix, hint).
+fn search_hint(filter: &str) -> Option<(&'static str, &'static str)> {
+    let needle = filter.trim().to_lowercase();
+    if needle.len() < 3 {
+        return None;
+    }
+    let hits = |words: &[&str]| words.iter().any(|w| needle.starts_with(w) || w.starts_with(needle.as_str()));
+    if hits(ANIMATION_WORDS) {
+        Some(("script.timeline.", ANIMATION_HINT))
+    } else if hits(SCRIPT_WORDS) {
+        Some(("script.", SCRIPT_HINT))
+    } else {
+        None
+    }
+}
+
 fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, String> {
     let j = |v: Value| Ok(ToolResult::json(&v));
     if let Some(r) = crate::script_tools::dispatch(b, name, a) {
@@ -717,8 +758,20 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, Str
     match name {
         "list_commands" => {
             let all = b.call("engine.commands", json!({}))?;
-            let list = filter_commands(all, a);
-            j(json!({"count": list.as_array().map_or(0, Vec::len), "commands": list}))
+            let topic = a.get("filter").and_then(Value::as_str).and_then(search_hint);
+            let mut list = filter_commands(all.clone(), a);
+            // A topic no command is named after ("anim", "gif"…): the commands it lives in.
+            if let (Some((prefix, _)), Value::Array(found)) = (topic, &mut list)
+                && found.is_empty()
+                && let Value::Array(every) = all
+            {
+                found.extend(every.into_iter().filter(|c| c.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(prefix))));
+            }
+            let mut out = json!({"count": list.as_array().map_or(0, Vec::len), "commands": list});
+            if let Some((_, hint)) = topic {
+                out["hint"] = json!(hint);
+            }
+            j(out)
         }
         "run_command" | "invoke_menu" => {
             let cmd = req_str(a, "command")?;

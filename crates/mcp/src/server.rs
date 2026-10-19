@@ -29,6 +29,13 @@ workflows, completion/complete finishes a command id, a format, an effect or a s
 splinx://object/{id}, splinx://command/{id}, splinx://effect/{id} and \
 splinx://swatch/{name} read one thing at a time instead of the whole document.";
 
+/// The server's instructions: with the desktop app, the guide to working in it too (its Script panel
+/// tools exist there only).
+fn instructions(backend: &dyn Backend) -> String {
+    let base = format!("{INSTRUCTIONS} Backend: {}.", backend.describe());
+    if backend.has_ui() { format!("{base}\n\n{}", splinx_engine::AGENT_GUIDE) } else { base }
+}
+
 /// An MCP server bound to one backend.
 pub struct Server {
     backend: Box<dyn Backend>,
@@ -164,7 +171,7 @@ impl Server {
                         "logging": {},
                     },
                     "serverInfo": {"name": "splinx", "title": "Splinx", "version": env!("CARGO_PKG_VERSION")},
-                    "instructions": format!("{INSTRUCTIONS} Backend: {}.", self.backend.describe()),
+                    "instructions": instructions(self.backend.as_ref()),
                 }))
             }
             "ping" => Ok(json!({})),

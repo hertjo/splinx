@@ -130,6 +130,10 @@ the transport — a design change rather than a feature, so it is not in this cr
 
 ## Tools
 
+Connected to the desktop app, `initialize`'s instructions also carry the guide to working in Splinx
+(`crates/engine/src/agent_guide.md`): simple static drawings with the tools, animations and scripted figures as
+Script panel scripts (`script_run`), never frames rendered with other tools.
+
 Coordinates are points in document space: y points down, the origin is the first artboard's top-left, and a new
 document is 612 × 792 (US Letter). New objects become the selection. Most commands act on the selection or on
 explicit `ids`.
@@ -144,7 +148,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 
 | Tool | Arguments | Notes |
 |---|---|---|
-| `list_commands` | `{filter?, enabledOnly?}` | The command catalogue: id, label, menu, shortcut, params doc, enablement. |
+| `list_commands` | `{filter?, enabledOnly?}` | The command catalogue: id, label, menu, shortcut, params doc, enablement. A search for animation or script words (`anim`, `timeline`, `gif`, `slider`…) adds a `hint` (animations are scripts run with `script_run`) and, when nothing matched, the `script.timeline.*` / `script.*` commands. |
 | `run_command` | `{command, params?}` | Runs any command. Use it for everything without a dedicated tool. |
 | `inspect_document` | `{}` | Artboards, layer tree (ids, kinds, bounds, paint), selection, history, tool. A type node's `fill`, `stroke` and `strokeWidth` are the paint its characters show (its first run's); fills and strokes of the type object itself come as `objectFill`, `objectStroke` and `objectStrokeWidth`. Paint comes as a label (`"#ff0000"`, `"None"`, `"G1 40% (#ff9999)"` for a swatch at a tint); `paint.proxies` gives it as an object. |
 | `inspect_ui` | `{}` | UI state. Remote mode only. |

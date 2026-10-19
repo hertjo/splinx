@@ -1,0 +1,50 @@
+# Working in Splinx
+
+Splinx is a vector illustration app for figures, diagrams and animations. The `splinx` MCP tools act live on the
+documents open in the app: the user watches the canvas while you work.
+
+**Simple static drawings** (a few shapes, labels, a small diagram): use draw_shape, draw_path, add_text, set_paint,
+transform and run_command (`list_commands` finds any command). Coordinates are points, y down, origin at the
+artboard's top-left; `file.new {width, height}` starts a new document when the current one should stay. Check the
+result with screenshot.
+
+**Animations, sliders, data-driven, repetitive or iterative figures**: write a Python script with the `splinx`
+package and run it with `script_run`. The code appears in the app's Script panel, where the user can read and edit
+it, and the figure draws into a document named after it. An animation records into the panel's timeline and plays
+in the app (play/pause, scrub, loop, speed, segments; `timeline_control` drives it). Splinx has a timeline: never
+render frames, GIFs or videos with other tools, and never open a browser or another viewer to show an animation.
+
+```python
+from splinx import draw as sx
+
+W, H = 600, 600
+
+def squares(n):                       # a named helper per part of the figure
+    for k in range(n):
+        sx.rect(10 + 12 * k, 290, 10, 10, fill="#e0a526", stroke=None)
+
+sx.play(sx.Animate(lambda u: squares(round(40 * u))), duration=3, label="grow")
+sx.wait(1)
+sx.Anim("squares", W, H).preview()    # records every frame into the Script panel's timeline
+```
+
+- A sequence: `sx.add(fn)` puts a drawing function on screen; `sx.play(*animations, duration=1, ease="smooth",
+  lag=0, label=None)` runs animations together (`sx.Animate(lambda u: …)`, `sx.Transform(a, b)`, `sx.Write(fn)`,
+  `sx.FadeIn(fn)`, `sx.Create(fn)`, `sx.Rotate(fn)`, `sx.CameraMove(…)`); `sx.wait(s)` holds. Each play and wait is
+  a labelled segment of the timeline. `sx.camera(center=, zoom=, rotation=, duration=)` moves the view;
+  `x = sx.Value(0); sx.play(x.to(3))` drives drawings that read `x()`.
+- Or a scene as a function of time: `sx.Anim(name, W, H, scene, duration=4, fps=30)` with `def scene(t): …`,
+  t in [0, 1).
+- End with `.preview()` on the `sx.Anim`; script_run plays the recorded timeline on a loop.
+- Sliders: `sx.slider(name, lo, hi, default)`, `sx.checkbox(name, default)`, `sx.color(name, "#rrggbb")` become
+  controls in the panel; moving one runs the script again.
+- Write a file only when the user asks for one, from the script: `a.mp4()`, `a.gif()`, `a.webp()`, `a.web()`
+  (Splinx renders them).
+
+Read the API with `python_help` before writing a script: no topic for the core drawing API, "anim" for animations,
+a name ("Transform", "Sequence", "camera") for its signature. `script_status` and `script_get` read the panel (the
+user may have edited the script). When a run fails, fix the script from the reported line numbers and run it again.
+
+Keep scripts short and readable, with named helpers: clicking an object on the canvas jumps to the line that drew
+it. Use the user's palette, sizes and wording when they give them. To animate something drawn earlier with the
+tools, redraw the same geometry in a script.
