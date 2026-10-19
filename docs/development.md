@@ -158,6 +158,60 @@ document of its own and updates in place on every run.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 
+## Agent panel
+
+A chat with a coding agent, docked at the window's right edge (resizable, 280–900 pt) or floating
+(`agent.float`); ⌘E, Window › Agent or the command palette open it (`agent.panel`). Desktop only: the
+runtime is compiled out of the web build, where the commands say so.
+
+- **Agents** (`crates/agent`, `splinx-agent`, L6; ui-egui depends on it off wasm only): an Agent Client
+  Protocol client built on the official `agent-client-protocol` crate (protocol v1, `process` feature, a
+  futures executor on a thread of its own). The header's picker chooses Claude Code
+  (`npx -y @agentclientprotocol/claude-agent-acp@latest`), Codex (`npx -y @agentclientprotocol/codex-acp@latest`)
+  or a custom command (`agent.use {agent, command?}`). The adapters are fetched by npx on first use and are never
+  vendored; they use the agents' own logins, and Splinx never sees or stores credentials. The program is resolved on
+  the extended PATH (Script panel › PATH) so an app opened from the Finder finds `npx`. The session works in the
+  folder the composer's chip shows (`workingDir`: chosen, else the active document's folder, else home).
+- **Protocol:** initialize, `session/new` (cwd, MCP servers), `session/prompt`, streamed `session/update`
+  (answers, reasoning, tool calls and updates, plans, modes, options), `session/request_permission`,
+  `session/cancel` (Stop), `session/set_mode` (`agent.mode`) and `session/set_config_option` for the model
+  option (`agent.model`, remembered per agent). The crate exposes plain types (`Event`, `Command`, `ToolCall`…)
+  and caps the agent's text. An in-process mock agent (`splinx_agent::mock`) drives the tests.
+- **Speed:** the UI only drains events (at most 2,000 a frame) and is woken by the session thread. The chat is
+  virtualized: entries far from the view only take their measured height (a 1,500-entry chat draws in
+  ~0.15 ms; `long_chat_frame_time`, ignored, measures it). Markdown is parsed once per change (at most every
+  60 ms while an answer streams), diffs once per tool update, formulas once per size and colour.
+- **Rendering** (`agent/markdown.rs`, `md_view.rs`, `view.rs`): pulldown-cmark → blocks: headings, lists and
+  task lists, quotes, tables, rules, fenced code (Python coloured with the Script panel's tokenizer, Copy),
+  inline styles and links. `$…$` and `$$…$$` are typeset by the Live equations pipeline (`TexJobs`, the
+  `Typesetter` memo) on worker threads and drawn as textures in the text colour; until then, without LaTeX or
+  on an error, their source shows. Tool calls are cards (status, kind, `+n −m`, input, output, unified
+  diffs with three lines of context); plans, reasoning and permission requests have their own cards.
+- **Permissions:** each request shows what the tool will run with Allow once / Allow for session / Deny
+  (`agent.permission`). Allow for session is kept by the panel for that session only, keyed by the tool's
+  name; the agent is answered "once", so no rule persists in its own settings.
+- **Canvas** (`agent/canvas.rs`): every session gets Splinx's MCP server, `splinx-cli mcp --connect
+  127.0.0.1:<port>` (the CLI next to the app binary, else on the PATH; the control server starts on demand,
+  localhost only; `agent.canvas {on?}` turns it off). Splinx's read-only tools run without asking; the
+  others ask. Context chips (the composer's @ menu, `@document`, `@selection`, `@script` in a message,
+  `agent.attach`) attach `document.inspect`, the selected objects or the Script panel's script.
+- **`!command`** (`agent/shell.rs`, `ansi.rs`, `splinx_agent::shell`): input starting with `!` runs `$SHELL -c`
+  in a pseudo-terminal (portable-pty; `TERM=xterm-256color`, pagers off) in the working folder. Its output
+  streams into a terminal block (16/256/24-bit colours, `\r` redraws, erase-line, cursor moves; capped),
+  Stop kills it, and the command with its output goes with the next message as context (the block's chip
+  toggles that). `agent.shell {command}`, `agent.shell.stop {id?}`.
+- **History** (`agent/history.rs`): chats are saved next to the preferences in `Agent Chats/` (one JSON file
+  per chat and an index; `SPLINX_AGENT_CHATS` puts them elsewhere, runs without preferences keep none) on a
+  background thread after each turn. The header's History menu reopens, deletes or clears them; the first
+  message in a reopened chat starts a new session with the earlier conversation attached.
+- **Marks:** the agents' logos (`assets/brands/`, trademarks used under their owners' guidelines, see
+  ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
+- **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
+  `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`,
+  `agent.attach`, `agent.canvas`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
+  conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
+  renders the panel at three widths in both themes without a window.
+
 ## Writing a pack (Python package)
 
 The drawing package (`clients/python/splinx`) is a core plus packs. A pack is a subpackage for one domain
