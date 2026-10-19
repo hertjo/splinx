@@ -23,6 +23,13 @@ Rust dependencies (vello_cpu, kurbo, peniko, skrifa, harfrust, usvg, linesweeper
 fetched through crates.io under their own permissive licenses (mostly MIT and/or Apache-2.0; also
 BSD, ISC, Zlib, BSL-1.0 and Unicode-3.0).
 
+The Agent panel (desktop) speaks the Agent Client Protocol through the agent-client-protocol and
+agent-client-protocol-schema crates (Apache License 2.0, https://github.com/agentclientprotocol/rust-sdk
+and https://github.com/agentclientprotocol/agent-client-protocol), with futures, async-process and
+their dependencies (MIT OR Apache-2.0). The ACP adapters it starts for Claude Code and Codex
+(@agentclientprotocol/claude-agent-acp and @agentclientprotocol/codex-acp, Apache License 2.0) are
+not bundled: npx fetches them on first use, and they use the agents' own logins.
+
 JPEG export uses the jpeg-encoder crate (MIT OR Apache-2.0, and the IJG License): this software is
 based in part on the work of the Independent JPEG Group.
 
