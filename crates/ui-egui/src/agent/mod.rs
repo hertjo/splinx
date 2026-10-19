@@ -381,7 +381,9 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         }
         "agent.answer" => question::answer_command(app, p),
         "agent.ask" => question::ask_command(app, p),
-        "agent.signIn" => signin::sign_in_command(app),
+        "agent.signIn" => signin::sign_in_command(app, p),
+        "agent.signOut" => signin::sign_out_command(app),
+        "agent.authStatus" => signin::status_command(app, p),
         "agent.retry" => signin::retry_command(app),
         "agent.askStatus" => question::ask_status_command(app, p),
         "agent.mode" => match p.get("mode").and_then(Value::as_str) {
@@ -516,16 +518,25 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     if text.is_empty() {
         return Err("Nothing to send".into());
     }
-    app.ui.agent.remember(&text);
     app.agent.history_pos = None;
+    if !text.starts_with('!')
+        && let Some(id) = signin::login_input(app)
+    {
+        // A code for the sign-in running in the panel's terminal: it goes there, nowhere else.
+        return signin::forward(app, id, &text);
+    }
+    app.ui.agent.remember(&text);
     if let Some(command) = text.strip_prefix('!') {
         return shell::run(app, command);
     }
     let kind = app.ui.agent.agent;
     if kind != AgentKind::Custom && signin::is_login_command(&text, app.agent.auth_needed) {
-        // `claude`, `/login`… belong in a terminal: the card opens one.
+        // `claude`, `/login`… can't work in the chat: the agent's own sign-in starts instead.
         app.agent.push(Entry::User { text, chips: vec![] });
         signin::show_card(&mut app.agent, kind);
+        if let Err(e) = signin::sign_in(app, None) {
+            app.agent.push(Entry::Notice { text: e, error: true });
+        }
         return Ok(json!({"entries": app.agent.entries.len(), "signIn": true}));
     }
     // The user's earlier commands shrink to their header row: their output goes along as context.
@@ -578,6 +589,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "workingDir": working_dir(app),
         "input": app.agent.input,
         "entries": app.agent.entries.iter().map(Entry::to_json).collect::<Vec<_>>(),
+        "auth": signin::status_json(app),
         "activity": activity::to_json(&app.agent.entries, app.agent.busy.is_some(), &app.agent.activity),
     })
 }
@@ -836,15 +848,17 @@ mod tests {
         assert!(!app.agent.entries.iter().any(|e| matches!(e, Entry::Notice { error: true, .. })), "a card, not an error line");
         let status = app.run("agent.status", json!({})).unwrap();
         assert!(status["entries"].as_array().unwrap().iter().any(|e| e["kind"] == "signIn" && e["agent"] == "claude"));
-        // Typing the terminal's commands in the chat shows the card again instead of sending them.
+        assert_eq!(status["auth"]["state"], "signedOut");
+        // Typing the terminal's commands in the chat doesn't send them: the card shows (once).
         app.run("agent.send", json!({"text": "claude"})).unwrap();
-        app.run("agent.send", json!({"text": "/login"})).unwrap();
         assert!(app.agent.busy.is_none(), "nothing went to the agent");
-        assert_eq!(signin(&app), 3);
-        // Sign in… gives the agent's own login (tests don't open Terminal).
-        let v = app.run("agent.signIn", json!({})).unwrap();
-        assert!(v["script"].as_str().unwrap().contains("/login"));
+        assert_eq!(signin(&app), 2);
+        // The last resort: Terminal with the agent's own login (tests don't open it).
+        let v = app.run("agent.signIn", json!({"terminal": true})).unwrap();
+        assert!(v["script"].as_str().unwrap().contains("auth login"));
         // Retry starts again and resends the last real message.
+        app.agent.auth.sign_in_after_probe = false;
+        app.agent.auth.signing = None;
         app.run("agent.send", json!({"text": "hello again"})).unwrap();
         poll_until(&mut app, |a| a.agent.busy.is_none());
         let v = app.run("agent.retry", json!({})).unwrap();
@@ -856,7 +870,117 @@ mod tests {
         // Once signed in, `claude` is an ordinary message; /login never is.
         assert!(!signin::is_login_command("claude", app.agent.auth_needed));
         app.run("agent.use", json!({"agent": "custom", "command": "x"})).unwrap();
-        assert!(app.run("agent.signIn", json!({})).is_err());
+        assert!(app.run("agent.signIn", json!({"terminal": true})).is_err());
+    }
+
+    /// Polls the session, the sign-in and the panel's terminals until `done` holds.
+    fn poll_all(app: &mut SplinxApp, done: impl Fn(&SplinxApp) -> bool) {
+        let ctx = egui::Context::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !done(app) {
+            assert!(std::time::Instant::now() < deadline, "timed out: {:#?}\n{}", app.agent.entries, signin::status_json(app));
+            session::poll(app, &ctx);
+            shell::poll(app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn signing_in_through_the_agent_sends_the_message_again() {
+        let mut app = app();
+        let login = splinx_agent::mock::MockAuth::new(false);
+        app.agent.mock_auth = Some(login.clone());
+        // The panel opens: the agent is asked who is signed in before anything is sent.
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        poll_all(&mut app, |a| a.agent.auth.probed && a.agent.auth.run.is_none());
+        let st = app.run("agent.authStatus", json!({})).unwrap();
+        assert_eq!(st["state"], "signedOut", "{st}");
+        assert_eq!(st["methods"][0], json!({"id": "mock-login", "name": "Mock account", "type": "agent"}));
+        assert_eq!(st["logout"], true);
+        // A message hits the missing login…
+        app.run("agent.send", json!({"text": "hello"})).unwrap();
+        poll_all(&mut app, |a| a.agent.busy.is_none());
+        assert!(app.agent.auth_needed);
+        // …Sign in runs the agent's own sign-in (ACP authenticate), then the message goes again.
+        let v = app.run("agent.signIn", json!({})).unwrap();
+        assert_eq!(v, json!({"method": "mock-login", "kind": "agent"}));
+        assert!(app.agent.auth.signing.is_some(), "the card says it waits for the browser");
+        poll_all(&mut app, |a| a.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text == "You said: hello")));
+        poll_all(&mut app, |a| a.agent.busy.is_none() && a.agent.auth.run.is_none());
+        assert_eq!(login.authenticated.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(!app.agent.auth_needed && app.agent.auth.signing.is_none());
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Notice { text, .. } if text == "Signed in to Claude Code")));
+        let st = app.run("agent.authStatus", json!({})).unwrap();
+        assert_eq!((st["state"].as_str(), st["email"].as_str()), (Some("signedIn"), Some("user@example.org")), "{st}");
+        // Sign out runs the agent's logout.
+        app.run("agent.signOut", json!({})).unwrap();
+        poll_all(&mut app, |a| a.agent.auth.run.is_none() && a.agent.auth.status.as_ref().is_some_and(|s| s.signed_out()));
+        assert_eq!(login.logged_out.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(app.run("agent.authStatus", json!({})).unwrap()["state"], "signedOut");
+        // Another sign-in mode is asked about again.
+        app.run("agent.account", json!({"mode": "apiKey"})).unwrap();
+        poll_all(&mut app, |a| a.agent.auth.key.as_deref().is_some_and(|k| k.contains("apiKey")) && a.agent.auth.run.is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_terminal_sign_in_runs_in_the_panel_and_takes_the_pasted_code() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("sx-fake-login-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cli = dir.join("fake-cli");
+        std::fs::write(
+            &cli,
+            "#!/bin/sh\n[ \"$1\" = login ] || exit 9\necho 'Visit https://example.org/oauth/authorize?code=1 to sign in.'\nprintf 'Paste code here if prompted > '\nread code\nif [ \"$code\" = abc123 ]; then echo 'Login successful'; exit 0; fi\necho 'Bad code'; exit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut app = app();
+        let login = splinx_agent::mock::MockAuth::new(false);
+        *login.terminal_args.lock().unwrap() = Some(vec!["login".into()]);
+        app.agent.mock_auth = Some(login.clone());
+        app.run("agent.use", json!({"agent": "custom", "command": cli.to_string_lossy()})).unwrap();
+        poll_all(&mut app, |a| a.agent.auth.probed && a.agent.auth.run.is_none());
+        app.run("agent.send", json!({"text": "draw a star"})).unwrap();
+        poll_all(&mut app, |a| a.agent.busy.is_none());
+        let v = app.run("agent.signIn", json!({"method": "mock-terminal"})).unwrap();
+        assert_eq!(v["kind"], "terminal");
+        let block = |a: &SplinxApp| {
+            a.agent.entries.iter().rev().find_map(|e| match e {
+                Entry::Shell(b) if b.login => Some(b.as_ref().clone()),
+                _ => None,
+            })
+        };
+        poll_all(&mut app, |a| block(a).is_some_and(|b| b.term.plain().contains("Paste code")));
+        let b = block(&app).unwrap();
+        assert_eq!(b.urls, ["https://example.org/oauth/authorize?code=1"]);
+        assert!(!b.attach, "a sign-in never goes to the agent as context");
+        assert_eq!(app.pending_url.as_deref(), Some("https://example.org/oauth/authorize?code=1"), "its sign-in page opened in the browser");
+        let status = app.run("agent.status", json!({})).unwrap();
+        assert!(status["auth"]["terminal"].is_u64());
+        // The code typed into the panel's input goes to the sign-in, and nowhere else.
+        login.signed_in.store(true, std::sync::atomic::Ordering::SeqCst);
+        let history = app.ui.agent.history.len();
+        assert_eq!(app.run("agent.send", json!({"text": " abc123 "})).unwrap(), json!({"forwarded": true}));
+        assert_eq!(app.ui.agent.history.len(), history, "not kept for ↑");
+        poll_all(&mut app, |a| a.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text == "You said: draw a star")));
+        let b = block(&app).unwrap();
+        assert_eq!(b.exit, Some(Ok(Some(0))));
+        assert!(b.term.plain().is_empty(), "what the sign-in printed is gone");
+        assert!(!serde_json::to_string(&history::save_entries(&app.agent.entries)).unwrap().contains("abc123"), "nor in the saved chat");
+        assert!(app.agent.entries.iter().all(|e| !matches!(e, Entry::User { text, .. } if text.contains("abc123"))));
+        // A wrong code: the sign-in says it didn't finish.
+        poll_all(&mut app, |a| a.agent.busy.is_none() && a.agent.auth.run.is_none());
+        app.run("agent.signIn", json!({"method": "mock-terminal"})).unwrap();
+        poll_all(&mut app, |a| block(a).is_some_and(|b| b.running && b.term.plain().contains("Paste code")));
+        app.run("agent.send", json!({"text": "nope"})).unwrap();
+        poll_all(&mut app, |a| a.agent.auth.login_shell.is_none());
+        assert!(
+            matches!(app.agent.entries.last(), Some(Entry::Notice { text, error: true }) if text.contains("didn't finish")),
+            "{:?}",
+            app.agent.entries.last()
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

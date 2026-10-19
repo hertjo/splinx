@@ -287,7 +287,14 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "agent.signIn",
         "Sign In to Agent",
         "",
-        "{} open Terminal with the chosen agent's own login (Claude Code: `claude`, then /login; Codex: `codex login`); Splinx never reads, stores or shows credentials → {opened}",
+        "{method?, terminal?: bool, cancel?: bool} sign the chosen agent in its own way: a method the agent runs itself goes through ACP authenticate (Codex: the browser opens), a terminal one (Claude Code: claude auth login) runs in the panel's terminal, where a pasted code goes from the input; the session then starts again and the message that needed the login is sent again. terminal: open Terminal with the agent's login instead; cancel: stop a sign-in under way. Splinx never reads, stores or shows credentials → {method, kind}",
+    ),
+    ("agent.signOut", "Sign Out of Agent", "", "{} run the chosen agent's own logout (ACP logout) → {started}"),
+    (
+        "agent.authStatus",
+        "Agent Sign-In Status",
+        "",
+        "{refresh?: bool} who the chosen agent says is signed in (refresh asks it again in the background) → {state: checking|signedIn|apiKey|signedOut|unknown, label, email, methods, logout, signingIn, terminal}",
     ),
     ("agent.retry", "Retry Agent", "", "{} start the agent's session again and resend the last message (after signing in) → {resent}"),
     (

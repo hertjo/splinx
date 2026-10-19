@@ -95,8 +95,13 @@ fn header_button(ui: &mut Ui, icon: &str, tip: &str) -> egui::Response {
 fn header(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        picker(app, ui);
-        account_badge(app, ui);
+        // The badge gets what's left beside the five buttons and a short picker (an email is cut).
+        let badge_max = (ui.available_width() - 5.0 * 32.0 - 8.0 - 80.0).min(BADGE_MAX);
+        let badge = badge_width(app, ui, badge_max);
+        picker(app, ui, badge);
+        if badge > 0.0 {
+            account_badge(app, ui, badge_max);
+        }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if header_button(ui, "x", "Close").clicked() {
                 crate::menus::invoke(app, "agent.panel", json!({"on": false}));
@@ -206,38 +211,118 @@ fn history_menu(app: &mut SplinxApp, ui: &mut Ui) {
     }
 }
 
-/// How the agent signs in, as a small badge ("Account" or "API key"); a click switches.
-fn account_badge(app: &mut SplinxApp, ui: &mut Ui) {
+/// The badge's text, colour and how wide it is drawn (at most [`BADGE_MAX`]).
+fn badge_label(app: &SplinxApp, t: &Tokens) -> (String, Color32) {
+    use super::signin::Badge;
     let kind = app.ui.agent.agent;
-    if kind.key_vars().is_empty() || ui.available_width() < 5.0 * 32.0 + 70.0 {
+    match app.agent.auth.badge(app.agent.auth_needed) {
+        Badge::SignedIn { email: Some(e), .. } => (e, t.text_dim),
+        Badge::SignedIn { .. } => (tl!("Signed in").to_string(), t.text_dim),
+        Badge::ApiKey(_) => (tl!("API key").to_string(), t.text_dim),
+        Badge::SignedOut => (tl!("Not signed in").to_string(), t.warning),
+        Badge::Checking => (tl!("Checking…").to_string(), t.text_disabled),
+        Badge::Unknown if kind.key_vars().is_empty() => (String::new(), t.text_dim),
+        Badge::Unknown if app.ui.agent.account() == super::Account::ApiKey => (tl!("API key").to_string(), t.text_dim),
+        Badge::Unknown => (tl!("Account").to_string(), t.text_dim),
+    }
+}
+
+/// The widest the badge gets (an email is cut short).
+const BADGE_MAX: f32 = 130.0;
+
+/// The badge's width (none: no badge).
+fn badge_width(app: &SplinxApp, ui: &Ui, max: f32) -> f32 {
+    let t = Tokens::get(ui.ctx());
+    let (label, _) = badge_label(app, &t);
+    if label.is_empty() {
+        return 0.0;
+    }
+    if max < 56.0 {
+        return 0.0;
+    }
+    let g = fit(ui, &label, egui::FontId::proportional(11.0), t.text_dim, max - 14.0);
+    g.size().x + 14.0 + 4.0
+}
+
+/// Who the agent is signed in as, as a small badge ("me@example.org", "API key", "Not signed
+/// in"); a click opens Sign in / Sign out / Use API key / Use my account.
+fn account_badge(app: &mut SplinxApp, ui: &mut Ui, max: f32) {
+    let kind = app.ui.agent.agent;
+    let t = Tokens::get(ui.ctx());
+    let (label, color) = badge_label(app, &t);
+    if label.is_empty() {
         return;
     }
-    let t = Tokens::get(ui.ctx());
-    let account = app.ui.agent.account();
-    let label = if account == super::Account::Subscription { tl!("Account") } else { tl!("API key") };
-    let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(11.0), t.text_dim);
+    let g = fit(ui, &label, egui::FontId::proportional(11.0), color, max - 14.0);
     let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 14.0, 20.0), Sense::click());
-    ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() { t.hover } else { t.panel_darker });
-    ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, t.divider), StrokeKind::Inside);
-    ui.painter().galley(r.center() - g.size() / 2.0, g, t.text_dim);
-    let (a, _) = kind.account_labels();
-    let present = kind.key_vars().iter().any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));
-    let tip = match account {
-        super::Account::Subscription => {
-            format!("{} {a}. {}", tl!("Signs in with the"), tl!("API keys in the environment are not passed on. Click to use an API key instead."))
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+    ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() || open { t.hover } else { t.panel_darker });
+    let border = if color == t.warning { t.warning } else { t.divider };
+    ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, border), StrokeKind::Inside);
+    ui.painter().galley(r.center() - g.size() / 2.0, g, color);
+    let status = app.agent.auth.status.clone();
+    let tip = match &status {
+        Some(s) => {
+            let mut lines = vec![s.label.clone()];
+            lines.extend(s.email.clone());
+            lines.extend(s.detail.clone());
+            lines.join("\n")
         }
-        super::Account::ApiKey if present => {
-            format!("{} {}. {}", tl!("Uses the API key from the environment"), kind.key_vars().join(" / "), tl!("Click to use the account instead."))
-        }
-        super::Account::ApiKey => format!(
-            "{} {} {}",
-            tl!("Uses an API key, but none is set:"),
-            kind.key_vars().join(" / "),
-            tl!("is not in Splinx's environment, so the agent signs in as usual.")
-        ),
+        None => format!("{}: {}", kind.label(), tl!("how it signs in")),
     };
-    if resp.on_hover_text(tip).clicked() {
-        crate::menus::invoke(app, "agent.account", json!({}));
+    let resp = resp.on_hover_text(tip);
+    egui::Popup::menu(&resp).width(250.0).show(|ui| account_menu(app, ui));
+}
+
+/// The badge's menu.
+fn account_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    use super::signin::Badge;
+    let t = Tokens::get(ui.ctx());
+    ui.spacing_mut().item_spacing.y = 2.0;
+    let kind = app.ui.agent.agent;
+    menu_title(ui, kind.label());
+    let badge = app.agent.auth.badge(app.agent.auth_needed);
+    let line = match &badge {
+        Badge::SignedIn { label, email } => format!("{label}{}", email.as_ref().map(|e| format!(" · {e}")).unwrap_or_default()),
+        Badge::ApiKey(d) => format!("{}{}", tl!("API key"), d.as_ref().map(|d| format!(" · {d}")).unwrap_or_default()),
+        Badge::SignedOut => tl!("Not signed in").to_string(),
+        Badge::Checking => tl!("Checking…").to_string(),
+        Badge::Unknown => tl!("The agent doesn't say who is signed in").to_string(),
+    };
+    ui.add(egui::Label::new(RichText::new(line).size(11.5).color(t.text_dim)).wrap());
+    ui.add_space(4.0);
+    let signed_in = matches!(badge, Badge::SignedIn { .. });
+    let label = if signed_in { tl!("Sign in again") } else { tl!(super::signin::sign_in_label(kind)) };
+    if menu_row(ui, "lock-open", label, false) {
+        crate::menus::invoke(app, "agent.signIn", json!({}));
+        ui.close();
+    }
+    if (signed_in || app.agent.auth.logout) && menu_row(ui, "x", "Sign out", false) {
+        crate::menus::invoke(app, "agent.signOut", json!({}));
+        ui.close();
+    }
+    if !kind.key_vars().is_empty() {
+        ui.separator();
+        let account = app.ui.agent.account();
+        let (a, k) = kind.account_labels();
+        if menu_row(ui, "lock", "Use my account", account == super::Account::Subscription) {
+            crate::menus::invoke(app, "agent.account", json!({"mode": "account"}));
+            ui.close();
+        }
+        let resp_key = menu_row(ui, "settings", "Use API key", account == super::Account::ApiKey);
+        if resp_key {
+            crate::menus::invoke(app, "agent.account", json!({"mode": "apiKey"}));
+            ui.close();
+        }
+        let present = super::signin::key_present(kind);
+        let note = if account == super::Account::ApiKey && !present {
+            format!("{} {}", kind.key_vars().join(" / "), tl!("isn't set in Splinx's environment"))
+        } else if account == super::Account::ApiKey {
+            format!("{} {}", tl!("Uses the key in"), kind.key_vars().join(" / "))
+        } else {
+            format!("{} {a}; {k}: {}", tl!("Signs in with the"), kind.key_vars().join(" / "))
+        };
+        ui.add(egui::Label::new(RichText::new(note).size(10.5).color(t.text_disabled)).wrap());
     }
 }
 
@@ -249,12 +334,11 @@ fn model_name(app: &SplinxApp) -> Option<String> {
 }
 
 /// The agent and model picker: the agent's mark and name, the model, a chevron.
-fn picker(app: &mut SplinxApp, ui: &mut Ui) {
+fn picker(app: &mut SplinxApp, ui: &mut Ui, badge: f32) {
     let t = Tokens::get(ui.ctx());
     let kind = app.ui.agent.agent;
     // Room left of the three header buttons; the model gives way first (ellipsized, then left
     // out), the agent's name only when even it doesn't fit.
-    let badge = if kind.key_vars().is_empty() { 0.0 } else { 76.0 };
     let room = (ui.available_width() - 5.0 * 32.0 - 8.0 - badge).max(80.0);
     let fixed = 8.0 + 20.0 + 8.0 + 24.0;
     let name_font = theme::semibold(13.0);
@@ -512,7 +596,14 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 })
                 .collect();
             let account = app.ui.agent.account();
-            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting, account };
+            let mut env = md_view::Env {
+                actions: &mut actions,
+                math: &mut rt.math,
+                typesetter: &typesetter,
+                waiting: &waiting,
+                account,
+                signing: rt.auth.signing.as_deref(),
+            };
             let width = ui.available_width();
             rt.heights.resize(rt.entries.len(), (0, 0.0));
             let last = rt.entries.len().saturating_sub(1);
@@ -640,6 +731,8 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                         crate::menus::invoke(app, "agent.retry", json!({}));
                     }
                     CardAction::Retry => crate::menus::invoke(app, "agent.retry", json!({})),
+                    CardAction::Terminal => crate::menus::invoke(app, "agent.signIn", json!({"terminal": true})),
+                    CardAction::Cancel => crate::menus::invoke(app, "agent.signIn", json!({"cancel": true})),
                 }
             }
             view::Action::Copy(text) => {
@@ -704,6 +797,53 @@ fn empty_state(app: &SplinxApp, ui: &mut Ui) {
     });
 }
 
+/// Over the input, before anything is sent: "Not signed in · Sign in" when the agent says nobody
+/// is, or what a sign-in under way waits for (with Cancel).
+fn sign_in_banner(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let signing = app.agent.auth.signing.clone();
+    let signed_out = app.agent.auth.badge(app.agent.auth_needed) == super::signin::Badge::SignedOut;
+    // The chat's sign-in card already says it.
+    let card = matches!(app.agent.entries.last(), Some(Entry::SignIn { resolved: false, .. }));
+    if signing.is_none() && (!signed_out || card) {
+        return;
+    }
+    let kind = app.ui.agent.agent;
+    let mut action = None;
+    egui::Frame::NONE
+        .fill(t.panel_darker)
+        .stroke(Stroke::new(1.0, if signing.is_some() { t.divider } else { t.warning }))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::symmetric(10, 5))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.allocate_ui_with_layout(vec2(ui.available_width(), 18.0), Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let (label, act) = if signing.is_some() { (tl!("Cancel"), "cancel") } else { (tl!("Sign in"), "signIn") };
+                let link = ui.add(egui::Label::new(RichText::new(label).size(11.5).color(t.accent).strong()).sense(Sense::click()));
+                if link.clicked() {
+                    action = Some(act);
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(13.0, 13.0), Sense::hover());
+                    match &signing {
+                        Some(_) => view::spinner(ui, r.center(), 4.5, t.accent),
+                        None => icons::paint(ui, "lock", r, t.warning),
+                    }
+                    let text = signing.clone().unwrap_or_else(|| format!("{} {}", kind.label(), tl!("isn't signed in")));
+                    let resp = ui.add(egui::Label::new(RichText::new(&text).size(11.5).color(t.text)).truncate());
+                    resp.on_hover_text(text);
+                });
+            });
+        });
+    ui.add_space(6.0);
+    match action {
+        Some("cancel") => crate::menus::invoke(app, "agent.signIn", json!({"cancel": true})),
+        Some(_) => crate::menus::invoke(app, "agent.signIn", json!({})),
+        None => {}
+    }
+}
+
 /// The input box: multiline, ⌘↩ sends, ↑ / ↓ walk the sent messages, Esc leaves it.
 fn composer(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
@@ -733,6 +873,8 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     let focused = had_focus || app.agent.focus_input;
+    sign_in_banner(app, ui);
+    let code_mode = super::signin::login_input(app).is_some() && !app.agent.input.trim_start().starts_with('!');
     let shell_mode = app.agent.input.trim_start().starts_with('!');
     let attached = super::shell::attached(app);
     if attached > 0 || shell_mode {
@@ -752,6 +894,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         ui.add_space(4.0);
     }
     let border = match (shell_mode, focused) {
+        _ if code_mode => t.accent,
         (true, _) => t.warning,
         (false, true) => t.accent,
         _ => t.input_border,
@@ -772,7 +915,14 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                 .desired_width(f32::INFINITY)
                 .font(egui::FontId::proportional(TEXT))
                 .text_color(t.text_strong)
-                .hint_text(RichText::new(tl!("Ask the agent…  @ context · ! shell")).color(t.text_disabled));
+                .hint_text(
+                    RichText::new(if code_mode {
+                        tl!("Paste the code from the sign-in page, then ⌘ Enter")
+                    } else {
+                        tl!("Ask the agent…  @ context · ! shell")
+                    })
+                    .color(t.text_disabled),
+                );
             let resp = ui.add(edit);
             if resp.changed() {
                 app.agent.history_pos = None;
@@ -1098,13 +1248,46 @@ mod tests {
     fn previews() {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
-        let states: [(&str, Setup); 6] = [
+        let states: [(&str, Setup); 8] = [
             ("activity", |app| {
                 app.run("agent.demo", json!({"activity": true})).unwrap();
             }),
             ("signin", |app| {
+                app.agent.auth.status =
+                    Some(splinx_agent::AuthStatus { kind: "none".into(), label: "Not logged in".into(), email: None, detail: None });
                 app.agent.push(Entry::User { text: "Make a poster".into(), chips: vec![] });
                 crate::agent::signin::show_card(&mut app.agent, crate::agent::AgentKind::Claude);
+            }),
+            ("signing", |app| {
+                app.agent.push(Entry::User { text: "Make a poster".into(), chips: vec![] });
+                crate::agent::signin::show_card(&mut app.agent, crate::agent::AgentKind::Claude);
+                let mut term = crate::agent::ansi::Term::default();
+                term.feed(b"Opening browser to sign in\xe2\x80\xa6\r\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&client_id=example\r\nPaste code here if prompted > ");
+                app.agent.push(Entry::Shell(Box::new(crate::agent::shell::ShellBlock {
+                    id: 1,
+                    command: "Sign in with Claude — Claude Subscription".into(),
+                    cwd: "~".into(),
+                    term,
+                    running: true,
+                    exit: None,
+                    open: true,
+                    attach: false,
+                    login: true,
+                    urls: vec!["https://claude.com/cai/oauth/authorize?code=true&client_id=example".into()],
+                })));
+                app.agent.auth.signing = Some("Finish signing in in your browser; paste a code here if it asks for one".into());
+            }),
+            ("signedin", |app| {
+                app.agent.auth.status = Some(splinx_agent::AuthStatus {
+                    kind: "account".into(),
+                    label: "Claude Max".into(),
+                    email: Some("you@example.org".into()),
+                    detail: None,
+                });
+                app.agent.push(Entry::User { text: "Make a poster".into(), chips: vec![] });
+                app.agent.push(Entry::Notice { text: "Signed in to Claude Code".into(), error: false });
+                app.agent.push(Entry::Notice { text: "Sending your message again…".into(), error: false });
+                app.agent.push(Entry::Agent { text: "Here is a first layout for the poster.".into() });
             }),
             ("questions", |app| {
                 app.run("agent.demo", json!({"questions": true})).unwrap();

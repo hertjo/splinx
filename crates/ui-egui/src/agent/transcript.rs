@@ -164,6 +164,8 @@ impl Entry {
             Entry::Shell(b) => json!({
                 "kind": "shell",
                 "id": b.id,
+                "login": b.login,
+                "urls": b.urls,
                 "command": b.command,
                 "running": b.running,
                 "exit": b.exit.as_ref().map(|r| match r {
@@ -237,6 +239,11 @@ pub struct Runtime {
     pub chat_gen: u64,
     /// The full height of groups opening or closing, measured while they animate.
     pub group_heights: std::collections::HashMap<usize, f32>,
+    /// Who the agent is signed in as, and sign-ins under way ([`super::signin`]).
+    pub auth: super::signin::AuthState,
+    /// Tests: the mock agent's login, shared by its connections.
+    #[cfg(test)]
+    pub mock_auth: Option<std::sync::Arc<splinx_agent::mock::MockAuth>>,
     /// Tests: sessions talk to the in-process mock agent instead of starting a process.
     #[cfg(test)]
     pub mock: bool,

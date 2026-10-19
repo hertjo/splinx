@@ -6,13 +6,13 @@ use std::sync::{Arc, Mutex};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::schema::v1::{
-    CancelNotification, ClientCapabilities, ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationCapabilities,
-    ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
-    McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId, SessionNotification, SetSessionConfigOptionRequest,
-    SetSessionModeRequest, TextContent, TextResourceContents,
+    AuthCapabilities, CancelNotification, ClientCapabilities, ContentBlock, CreateElicitationRequest, CreateElicitationResponse,
+    ElicitationCapabilities, ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
+    InitializeResponse, McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome,
+    RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId, SessionNotification,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, TextResourceContents,
 };
-use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectTo, ConnectionTo, Responder};
+use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectTo, ConnectionTo, Responder, UntypedMessage};
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 
@@ -55,6 +55,7 @@ pub(crate) async fn run_with(
     let asking = pending.clone();
     let next_request = Arc::new(std::sync::atomic::AtomicU64::new(1));
     let next_question = next_request.clone();
+    let on_status = emit.clone();
     Client
         .builder()
         .name("splinx")
@@ -102,17 +103,21 @@ pub(crate) async fn run_with(
             },
             agent_client_protocol::on_receive_request!(),
         )
+        .on_receive_notification(
+            async move |n: UntypedMessage, _cx| {
+                if n.method == crate::AUTH_STATUS_METHOD
+                    && let Some(status) = convert::auth_status(&n.params)
+                {
+                    on_status.send(Event::AuthStatus(status));
+                }
+                Ok(())
+            },
+            agent_client_protocol::on_receive_notification!(),
+        )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
-            let init = cx
-                .send_request(
-                    InitializeRequest::new(ProtocolVersion::V1)
-                        .client_capabilities(capabilities())
-                        .client_info(Implementation::new("splinx", env!("CARGO_PKG_VERSION")).title("Splinx")),
-                )
-                .block_task()
-                .await?;
-            let (agent, version) = init.agent_info.map(|i| (i.title.unwrap_or(i.name), i.version)).unwrap_or_default();
-            emit.send(Event::Started { agent, version });
+            let init = cx.send_request(initialize_request()).block_task().await?;
+            let info = Info::of(&init);
+            emit.send(Event::Started { agent: info.agent, version: info.version, auth_methods: info.methods, logout: info.logout });
             let servers = launch.mcp_servers.iter().map(mcp_server).collect();
             let session = cx.send_request(new_session(&launch, servers)).block_task().await?;
             let sid = session.session_id.clone();
@@ -205,9 +210,44 @@ fn cancel_pending(pending: &Pending) {
     }
 }
 
-/// What the client can do: show forms (so Claude Code's structured questions reach the panel).
+/// What the client can do: show forms (so Claude Code's structured questions reach the panel) and
+/// run an agent's terminal sign-in (in the panel's own terminal).
 fn capabilities() -> ClientCapabilities {
-    ClientCapabilities::new().elicitation(ElicitationCapabilities::new().form(ElicitationFormCapabilities::new()))
+    ClientCapabilities::new()
+        .elicitation(ElicitationCapabilities::new().form(ElicitationFormCapabilities::new()))
+        .auth(AuthCapabilities::new().terminal(true))
+}
+
+/// `initialize` as Splinx sends it.
+pub(crate) fn initialize_request() -> InitializeRequest {
+    InitializeRequest::new(ProtocolVersion::V1)
+        .client_capabilities(capabilities())
+        .client_info(Implementation::new("splinx", env!("CARGO_PKG_VERSION")).title("Splinx"))
+}
+
+/// What the agent said about itself in its `initialize` answer.
+pub(crate) struct Info {
+    pub agent: String,
+    pub version: String,
+    pub methods: Vec<crate::AuthMethod>,
+    pub logout: bool,
+    /// It pushes `_auth/status_update` (`agentCapabilities._meta.authStatus`).
+    pub reports_status: bool,
+}
+
+impl Info {
+    pub fn of(init: &InitializeResponse) -> Self {
+        let (agent, version) =
+            init.agent_info.as_ref().map(|i| (i.title.clone().unwrap_or_else(|| i.name.clone()), i.version.clone())).unwrap_or_default();
+        let caps = &init.agent_capabilities;
+        Info {
+            agent,
+            version,
+            methods: init.auth_methods.iter().take(convert::MAX_ITEMS).map(convert::auth_method).collect(),
+            logout: caps.auth.logout.is_some(),
+            reports_status: caps.meta.as_ref().is_some_and(|m| m.contains_key("authStatus")),
+        }
+    }
 }
 
 /// `session/new`: the folder, the MCP servers and the system prompt addition.
@@ -258,6 +298,7 @@ mod tests {
     #[test]
     fn the_client_says_it_shows_forms() {
         let v = serde_json::to_value(capabilities()).unwrap();
+        assert_eq!(v["auth"]["terminal"], true, "terminal sign-ins run in the panel: {v}");
         assert!(v["elicitation"]["form"].is_object(), "{v}");
         assert!(v["elicitation"].get("url").is_none_or(serde_json::Value::is_null), "{v}");
     }
