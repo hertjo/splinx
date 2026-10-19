@@ -16,6 +16,8 @@ use serde_json::json;
 use crate::SplinxApp;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod activity;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod brand;
@@ -471,9 +473,33 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 Ok(json!({"stopped": was}))
             }
         }
+        "agent.group" => {
+            let Some(index) = p.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()) else {
+                return Some(Err("index must be a chat entry index".into()));
+            };
+            let groups = activity::groups(&app.agent.entries, app.agent.busy.is_some());
+            let Some(group) = activity::group_of(&groups, index) else {
+                return Some(Err(format!("Entry {index} isn't in a group of tool activity")));
+            };
+            let open = match p.get("open") {
+                None | Some(Value::Null) => !group.open(&app.agent.activity),
+                Some(Value::Bool(b)) => *b,
+                Some(_) => return Some(Err("open must be true or false".into())),
+            };
+            app.agent.activity.set(group.start, open);
+            history::save(app);
+            Ok(json!({"start": group.start, "open": open}))
+        }
+        "agent.expandAll" => flag(p, app.agent.activity.expand_all).map(|on| {
+            app.agent.activity.set_all(on);
+            history::save(app);
+            json!({"on": on})
+        }),
         "agent.demo" => {
             if p.get("questions").and_then(Value::as_bool) == Some(true) {
                 demo::questions(app);
+            } else if p.get("activity").and_then(Value::as_bool) == Some(true) {
+                demo::activity(app);
             } else {
                 demo::fill(app);
             }
@@ -501,6 +527,14 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
         app.agent.push(Entry::User { text, chips: vec![] });
         signin::show_card(&mut app.agent, kind);
         return Ok(json!({"entries": app.agent.entries.len(), "signIn": true}));
+    }
+    // The user's earlier commands shrink to their header row: their output goes along as context.
+    for e in app.agent.entries.iter_mut() {
+        if let Entry::Shell(b) = e
+            && !b.running
+        {
+            b.open = false;
+        }
     }
     let chips = canvas::chips_for(&text, &app.agent.chips);
     app.agent.chips.clear();
@@ -544,6 +578,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "workingDir": working_dir(app),
         "input": app.agent.input,
         "entries": app.agent.entries.iter().map(Entry::to_json).collect::<Vec<_>>(),
+        "activity": activity::to_json(&app.agent.entries, app.agent.busy.is_some(), &app.agent.activity),
     })
 }
 
@@ -822,6 +857,54 @@ mod tests {
         assert!(!signin::is_login_command("claude", app.agent.auth_needed));
         app.run("agent.use", json!({"agent": "custom", "command": "x"})).unwrap();
         assert!(app.run("agent.signIn", json!({})).is_err());
+    }
+
+    #[test]
+    fn tool_activity_folds_when_the_turn_ends() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "hello"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        // user, plan, agent, tool: the edit after the answer folds once the turn is over.
+        let status = app.run("agent.status", json!({})).unwrap();
+        let groups = status["activity"]["groups"].as_array().unwrap().clone();
+        assert_eq!(groups.len(), 1, "{status}");
+        assert_eq!(groups[0]["start"], 3);
+        assert_eq!((groups[0]["live"].as_bool(), groups[0]["open"].as_bool()), (Some(false), Some(false)));
+        assert_eq!(groups[0]["summary"].as_str().unwrap().split(" · ").take(2).collect::<Vec<_>>(), ["1 tool call", "1 edit"]);
+        // While the agent still works, the group it works on stays open; text after it folds it.
+        app.agent.busy = Some(crate::now_ms());
+        let g = activity::groups(&app.agent.entries, true);
+        assert!(g[0].live && g[0].open(&app.agent.activity));
+        app.agent.push(Entry::Agent { text: "And more.".into() });
+        let g = activity::groups(&app.agent.entries, true);
+        assert!(!g[0].live && !g[0].open(&app.agent.activity), "the agent wrote again");
+        app.agent.busy = None;
+        // Expand All and one group's toggle are kept with the chat.
+        app.run("agent.expandAll", json!({})).unwrap();
+        assert!(app.agent.activity.expand_all);
+        app.run("agent.group", json!({"index": 3, "open": false})).unwrap();
+        assert_eq!(app.agent.activity.toggled, [3].into());
+        assert!(app.run("agent.group", json!({"index": 3, "open": 2})).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn earlier_commands_shrink_once_a_message_goes_out() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        app.ui.agent.working_dir = Some("/tmp".into());
+        app.run("agent.send", json!({"text": "!echo hi"})).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while app.agent.entries.iter().any(|e| matches!(e, Entry::Shell(b) if b.running)) {
+            assert!(std::time::Instant::now() < deadline);
+            shell::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(matches!(app.agent.entries.last(), Some(Entry::Shell(b)) if b.open));
+        app.run("agent.send", json!({"text": "what did it say?"})).unwrap();
+        assert!(matches!(&app.agent.entries[0], Entry::Shell(b) if !b.open), "the user's command stays, as its header row");
+        assert!(activity::groups(&app.agent.entries, false).is_empty(), "a user's command is never folded away");
+        poll_until(&mut app, |a| a.agent.busy.is_none());
     }
 
     #[test]

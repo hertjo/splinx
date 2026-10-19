@@ -24,6 +24,9 @@ pub struct Tool {
     /// Each diff as the card draws it, worked out once: (sign: `+`, `-`, ` `, or `.` for a gap,
     /// text) with three lines of context around the changes, at most 400 lines.
     pub hunks: Vec<Vec<(char, String)>>,
+    /// When it started and ended (Unix ms; the activity row adds them up).
+    pub started: Option<f64>,
+    pub ended: Option<f64>,
 }
 
 impl Tool {
@@ -228,6 +231,12 @@ pub struct Runtime {
     pub connection: Option<super::session::Connection>,
     /// The UI's context, for the session to wake it when events arrive.
     pub ctx: Option<egui::Context>,
+    /// Which tool activity groups are open ([`super::activity`]); kept with the chat.
+    pub activity: super::activity::ActivityState,
+    /// Counts the chats shown (a group's animation belongs to its chat).
+    pub chat_gen: u64,
+    /// The full height of groups opening or closing, measured while they animate.
+    pub group_heights: std::collections::HashMap<usize, f32>,
     /// Tests: sessions talk to the in-process mock agent instead of starting a process.
     #[cfg(test)]
     pub mock: bool,
@@ -257,6 +266,9 @@ impl Runtime {
         self.history_pos = None;
         self.busy = None;
         self.scroll_to_end = true;
+        self.activity = Default::default();
+        self.group_heights.clear();
+        self.chat_gen += 1;
     }
 
     /// ↑ (`back`) or ↓ through the sent messages: the text the input shows, or `None` to leave it.

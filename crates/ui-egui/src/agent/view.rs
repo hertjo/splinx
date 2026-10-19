@@ -47,7 +47,7 @@ pub fn spinner(ui: &Ui, center: egui::Pos2, radius: f32, color: Color32) {
 }
 
 /// The agent's avatar and name over its answer.
-fn agent_label(ui: &mut Ui, kind: AgentKind, name: &str) {
+pub fn agent_label(ui: &mut Ui, kind: AgentKind, name: &str) {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
