@@ -36,8 +36,13 @@ fn run_sequence(ops: &[Op], full_checks_every: usize) -> Result<(), TestCaseErro
     Ok(())
 }
 
+/// 96 cases per test, or `PROPTEST_CASES` when set (for longer stress runs).
+fn cases() -> u32 {
+    std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(96)
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 96, failure_persistence: None, max_shrink_iters: 2000, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(), failure_persistence: None, max_shrink_iters: 2000, ..ProptestConfig::default() })]
 
     /// ~60 random commands; cheap invariants every step, round trips every 10 steps.
     #[test]
@@ -53,7 +58,7 @@ proptest! {
 
     /// Replaying the journal of a random session into a fresh session reproduces the document.
     #[test]
-        fn journal_replay_reproduces_document(ops in arb_ops(10..40)) {
+    fn journal_replay_reproduces_document(ops in arb_ops(10..40)) {
         let mut s = fixtures::session();
         for op in &ops {
             let _ = op.apply(&mut s);
@@ -162,4 +167,63 @@ fn serialize_all_formats_on_rich_doc() {
     let back = splinx_svg::import(&text).unwrap();
     invariants::check_document(&back).unwrap();
     assert!(back.node_count() >= 5);
+}
+
+/// Replay `s`'s journal into a fresh session and compare the documents.
+fn assert_journal_replays(s: &splinx_engine::Session) {
+    let want = doc_json(&s.doc().unwrap().doc);
+    let mut r = splinx_engine::Session::new();
+    for (id, p) in &s.journal {
+        let _ = r.execute(id, p);
+    }
+    let got = doc_json(&r.doc().unwrap().doc);
+    assert!(got == want, "replay differs: {}", first_diff(&want, &got, "$"));
+}
+
+#[test]
+fn failed_batch_restores_highlighted_layer_rows() {
+    let mut s = fixtures::session();
+    // `layer.new` highlights the new layer's row, then the failing step rolls the batch back.
+    let r = s.execute(
+        "command.batch",
+        &json!({"commands": [
+            {"command": "layer.new", "params": {}},
+            {"command": "object.move", "params": {"dx": 1, "dy": 0}},
+        ]}),
+    );
+    assert!(r.is_err());
+    assert!(s.doc().unwrap().layer_rows.is_empty(), "rows {:?}", s.doc().unwrap().layer_rows);
+    // The rolled-back layer's id is reused by the next object: a stale highlighted row would make
+    // Collect in New Layer act on it instead of the selection.
+    fixtures::rect(&mut s, 0.0, 0.0, 10.0, 10.0);
+    exec(&mut s, "object.rotate", json!({"angle": 0, "copy": true}));
+    exec(&mut s, "layer.collectInNew", json!({}));
+    assert_journal_replays(&s);
+}
+
+#[test]
+fn failed_batch_restores_the_reselect_command() {
+    let mut s = fixtures::session();
+    let a = fixtures::rect(&mut s, 0.0, 0.0, 10.0, 10.0);
+    exec(&mut s, "paint.setFill", json!({"color": "#ff0000"}));
+    exec(&mut s, "stroke.set", json!({"weight": 1}));
+    fixtures::rect(&mut s, 20.0, 0.0, 10.0, 10.0);
+    exec(&mut s, "paint.setFill", json!({"color": "#ff0000"}));
+    exec(&mut s, "stroke.set", json!({"weight": 5}));
+    fixtures::select(&mut s, &[a]);
+    exec(&mut s, "select.same.strokeWeight", json!({}));
+    // The failing batch must leave Reselect repeating Same Stroke Weight, not Same Fill Color.
+    let r = s.execute(
+        "command.batch",
+        &json!({"commands": [
+            {"command": "select.same.fillColor", "params": {}},
+            {"command": "no.such.command", "params": {}},
+        ]}),
+    );
+    assert!(r.is_err());
+    fixtures::select(&mut s, &[a]);
+    exec(&mut s, "select.reselect", json!({}));
+    assert_eq!(s.doc().unwrap().selection.objects.len(), 1);
+    exec(&mut s, "edit.clear", json!({}));
+    assert_journal_replays(&s);
 }

@@ -112,9 +112,13 @@ pub struct Interaction {
     pub doc: Arc<Document>,
     pub selection: Selection,
     pub preview: Option<(String, Value)>,
-    /// Per-document state restored on cancel (current layer, isolation).
+    /// Per-document state restored on cancel (current layer, isolation, the highlighted Layers
+    /// panel rows, Select › Reselect's command): a failed batch step must not leave a later
+    /// command acting on what it changed, since the journal doesn't record the failed batch.
     pub active_layer: Option<NodeId>,
     pub isolation: Option<NodeId>,
+    pub layer_rows: Vec<NodeId>,
+    pub last_selection_cmd: Option<(String, Value)>,
     /// The perspective transform the previews make (`perspective.transform` params): Transform
     /// Again repeats it once the drag is committed.
     pub perspective_again: Option<Value>,
@@ -240,6 +244,8 @@ impl DocState {
             self.selection = it.selection;
             self.active_layer = it.active_layer;
             self.isolation = it.isolation;
+            self.layer_rows = it.layer_rows;
+            self.last_selection_cmd = it.last_selection_cmd;
             self.revision += 1;
         }
     }
@@ -1278,6 +1284,8 @@ impl Session {
             preview: None,
             active_layer: st.active_layer,
             isolation: st.isolation,
+            layer_rows: st.layer_rows.clone(),
+            last_selection_cmd: st.last_selection_cmd.clone(),
             perspective_again: None,
         });
         Ok(())
