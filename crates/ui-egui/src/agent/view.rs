@@ -51,7 +51,7 @@ fn agent_label(ui: &mut Ui, kind: AgentKind, name: &str) {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev_agentish: bool, md: &mut MdCache, actions: &mut Vec<Action>) {
+pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev_agentish: bool, md: &mut MdCache, env: &mut md_view::Env) {
     let t = Tokens::get(ui.ctx());
     let width = ui.available_width();
     match e {
@@ -81,7 +81,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 .inner_margin(Margin::symmetric(12, 10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    message(ui, i, text, md, actions);
+                    message(ui, i, text, md, env);
                 });
         }
         Entry::Thought { text, open } => {
@@ -90,7 +90,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             let resp = disclosure(ui, if *open { "chevron-down" } else { "chevron-right" }, tl!("Thought"), t.text_dim);
             if resp.clicked() {
-                actions.push(Action::Toggle(i));
+                env.actions.push(Action::Toggle(i));
             }
             if *open {
                 egui::Frame::NONE.inner_margin(Margin { left: 20, right: 4, top: 0, bottom: 2 }).show(ui, |ui| {
@@ -102,7 +102,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
-            tool_card(ui, i, tool, actions);
+            tool_card(ui, i, tool, env.actions);
         }
         Entry::Plan(steps) => {
             if !prev_agentish {
@@ -166,7 +166,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                                 let primary = c.kind == "allow_once";
                                 let danger = c.kind.starts_with("reject");
                                 if pill(ui, &c.name, primary, danger).clicked() {
-                                    actions.push(Action::Answer { request: *request, option: c.id.clone(), name: c.name.clone() });
+                                    env.actions.push(Action::Answer { request: *request, option: c.id.clone(), name: c.name.clone() });
                                 }
                             }
                         });
@@ -368,7 +368,7 @@ pub fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry
 }
 
 /// An answer: its Markdown, parsed once per change.
-fn message(ui: &mut Ui, entry: usize, text: &str, md: &mut MdCache, actions: &mut Vec<Action>) {
+fn message(ui: &mut Ui, entry: usize, text: &str, md: &mut MdCache, env: &mut md_view::Env) {
     let blocks = md_view::blocks(md, entry, text);
-    md_view::show(ui, &blocks, entry, actions, 0);
+    md_view::show(ui, &blocks, entry, env, 0);
 }

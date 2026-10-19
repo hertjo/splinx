@@ -124,6 +124,8 @@ pub struct Runtime {
     pub options: Vec<ModelChoice>,
     /// The agent is working on a turn (since this app time, ms).
     pub busy: Option<f64>,
+    /// Typesetting of the answers' formulas ([`super::math`]).
+    pub math: super::math::Math,
     /// Parsed Markdown of the answers ([`super::md_view::blocks`]).
     pub md: super::md_view::MdCache,
     /// The running agent session ([`super::session`]).
