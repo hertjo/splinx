@@ -39,7 +39,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -1013,6 +1013,7 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
 # .chem); ``sx.chem`` etc. is the pack itself.
 _PACK_NAMES = {
     ".anim.export": ('Anim',),
+    ".anim.profiler": ('Profile', 'profile',),
     ".three.scene": ('Camera', 'Scene3D', 'camera_path', 'orbit',),
     ".plot.charts": ('Broken', 'colorbar', 'nice_ticks',),
     ".three.gaussians": ('splats',),

@@ -142,3 +142,39 @@ def test_render_command_runs_a_script_without_the_app(tmp_path):
     r = subprocess.run([__import__("sys").executable, "-m", "splinx", "render", str(script)], capture_output=True,
                        text=True, env=env, cwd=tmp_path)
     assert r.returncode != 0 and "rendered nothing" in r.stderr
+
+
+def test_profile_splits_each_frame_and_lists_the_worst(engine):
+    def busy(t):
+        for i in range(1 + int(40 * t)):
+            sx.circle(5 + i, 25, 3, fill="#6b67ee", stroke=None)
+    p = sx.Anim("p", 100, 50, busy, duration=1, fps=10, loop=False).profile(frames="1,10")
+    assert [f["frame"] for f in p.frames] == [1, 10]
+    f1, f10 = p.frames
+    assert (f1["shapes"], f10["shapes"]) == (1, 41), "the objects each frame leaves"
+    for f in p.frames:
+        assert f["total"] > 0 and f["engine"] > 0 and f["raster"] > 0 and f["python"] >= 0
+        assert abs(f["python"] + f["engine"] + f["raster"] - f["total"]) < 1e-6
+    assert p.worst(1)[0]["frame"] in (1, 10)
+    text = str(p)
+    assert "profile of p: 2 of 10 frames" in text and "worst frames" in text and "p95" in text
+    q = sx.Anim("q", 100, 50, scene, duration=1, fps=4).profile(raster=False)
+    assert len(q.frames) == 4 and all(f["raster"] == 0 for f in q.frames), "every frame by default"
+    assert sx.session().kind == "headless" and not sx.session().closed, "the script's own session is kept"
+
+
+def test_profile_command_and_sx_profile_of_a_script(tmp_path):
+    import sys
+    script = tmp_path / "clip.py"
+    script.write_text("from splinx import draw as sx\n"
+                      "def scene(t):\n    sx.circle(10 + 80 * t, 25, 8, fill='#6b67ee', stroke=None)\n"
+                      "sx.Anim('clip', 100, 50, scene, duration=2, fps=10).mp4()\n")
+    env = dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    r = subprocess.run([sys.executable, "-m", "splinx", "profile", str(script), "--count", "3", "--json",
+                        str(tmp_path / "t.json")], capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "profile of clip: 3 of 20 frames" in r.stdout and "worst frames" in r.stdout
+    assert [f["frame"] for f in json.load(open(tmp_path / "t.json"))["frames"]] == [1, 11, 20]
+    assert not (tmp_path / "figs").exists(), "no mp4 written"
+    p = sx.profile(str(script), frames=[2, 4])
+    assert [f["frame"] for f in p.frames] == [2, 4] and p.name == "clip"

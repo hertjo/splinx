@@ -221,6 +221,19 @@ the `sx.Anim` when a script has several; `--args …` passes arguments on. The s
 `gif()`, `frames()` and `web()` call first) renders the frames through the export mode above, so its own exports
 write nothing. `SPLINX_HEADLESS=1 python script.py` does the same with defaults: `<OUT>/<name>-sheet.png`.
 
+`python -m splinx profile` times the frames the same way, one after another on one headless engine, and prints
+where the time goes: **python** (the scene building its drawing), **engine** (the requests carrying it and the
+engine running them), **raster** (rendering pixels and the PNG), the objects each frame leaves (**shapes**) and its
+round trips, as mean / p50 / p95 / max and the slowest frames:
+
+```sh
+python -m splinx profile script.py --count 60          # 60 frames spread evenly (default: every frame)
+python -m splinx profile script.py --frames 600-720 --json timings.json --no-raster
+```
+
+In Python: `p = a.profile(count=60)` for an `sx.Anim`, or `p = sx.profile("script.py", count=60)`; `print(p)` is
+the table and `p.frames` the per-frame numbers. Nothing is timed unless asked for: exports aren't slowed down.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Transitions

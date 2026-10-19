@@ -1,4 +1,4 @@
-"""``python -m splinx render script.py …`` (see :mod:`splinx.headless`)."""
+"""``python -m splinx render | profile script.py …`` (see :mod:`splinx.headless`)."""
 from .headless import main
 
 main()
