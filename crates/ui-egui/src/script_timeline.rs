@@ -144,14 +144,15 @@ impl Timeline {
         self.doc.is_some() && !self.recording && self.recorded() > 0
     }
 
-    /// The frame `playing` shows at `now` (ms), and whether playback ended (no loop).
-    pub fn play_frame(&self, now: f64) -> Option<(usize, bool)> {
-        let (since, from) = self.playing?;
+    /// The frame `playing` shows at `now` (ms) at `speed` × real time, and whether playback ended
+    /// (no loop). Faster than the frame rate it skips frames to keep time; slower, it holds them.
+    pub fn play_frame(&self, now: f64, speed: f64) -> Option<(usize, bool)> {
+        let (_, from) = self.playing?;
         let n = self.len();
         if n == 0 || !(self.fps.is_finite() && self.fps > 0.0) {
             return None;
         }
-        let steps = (((now - since).max(0.0) / 1000.0) * self.fps).floor();
+        let steps = (self.position(now, speed)? - from as f64).floor();
         let steps = if steps.is_finite() { steps.min(1.0e9) as usize } else { 0 };
         let k = from + steps;
         if self.looping {
@@ -162,6 +163,54 @@ impl Timeline {
             Some((k, false))
         }
     }
+}
+
+impl Timeline {
+    /// Where playback is at `now` (ms): the frame as a fractional count from where it started (not
+    /// wrapped).
+    fn position(&self, now: f64, speed: f64) -> Option<f64> {
+        let (since, from) = self.playing?;
+        let speed = if speed.is_finite() && speed > 0.0 { speed } else { 1.0 };
+        let p = from as f64 + ((now - since).max(0.0) / 1000.0) * self.fps * speed;
+        p.is_finite().then_some(p)
+    }
+
+    /// The speed changes from `old` to `new` at `now`: playback goes on from the same moment (the
+    /// frame shown and the part of it already shown), only faster or slower from there.
+    pub fn change_speed(&mut self, now: f64, old: f64, new: f64) {
+        let Some(p) = self.position(now, old) else { return };
+        let n = self.len().max(1);
+        let whole = p.floor();
+        let frac = p - whole;
+        let k = if (0.0..1.0e9).contains(&whole) { whole as usize } else { 0 };
+        let k = if self.looping { k % n } else { k.min(n - 1) };
+        let rate = self.fps * if new.is_finite() && new > 0.0 { new } else { 1.0 };
+        self.playing = Some((now - frac * 1000.0 / rate, k));
+    }
+}
+
+/// Playback speeds the strip's menu offers.
+pub const SPEEDS: [f64; 7] = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 4.0];
+/// The range `script.timeline.speed` takes.
+pub const MIN_SPEED: f64 = 0.05;
+pub const MAX_SPEED: f64 = 8.0;
+
+/// `0.25×`, `1×`, `1.5×`.
+pub fn speed_label(s: f64) -> String {
+    format!("{}\u{00d7}", (s * 1000.0).round() / 1000.0)
+}
+
+/// Set the playback speed (validated), going on from the moment shown.
+pub fn set_speed(app: &mut SplinxApp, speed: f64) -> Result<f64, String> {
+    if !(speed.is_finite() && (MIN_SPEED..=MAX_SPEED).contains(&speed)) {
+        return Err(format!("speed must be from {MIN_SPEED} to {MAX_SPEED} (1: real time)"));
+    }
+    let old = app.ui.script.timeline_speed;
+    if app.script.timeline.playing.is_some() {
+        app.script.timeline.change_speed(crate::now_ms(), old, speed);
+    }
+    app.ui.script.timeline_speed = speed;
+    Ok(speed)
 }
 
 /// A run starts.
@@ -282,6 +331,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             Ok(json!({"playing": on}))
         }
+        "script.timeline.speed" => match num(p, "speed") {
+            Some(s) => set_speed(app, s).map(|s| json!({"speed": s})),
+            None => Err(format!("speed must be a number from {MIN_SPEED} to {MAX_SPEED} (1: real time)")),
+        },
         "script.timeline.loop" => {
             let tl = &mut app.script.timeline;
             let on = p.get("on").and_then(Value::as_bool).unwrap_or(!tl.looping);
@@ -536,6 +589,7 @@ pub fn status(app: &SplinxApp) -> Value {
         "loop": tl.looping,
         "cyclic": tl.cyclic,
         "playing": tl.playing.is_some(),
+        "speed": app.ui.script.timeline_speed,
         "segments": tl.segments.iter().map(|s| json!({"label": s.label, "start": s.start, "end": s.end})).collect::<Vec<_>>(),
         "segment": tl.segment_at(tl.current).map(|i| i + 1),
     })
@@ -547,15 +601,17 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     if tl.recording || !tl.ready() {
         return;
     }
-    let Some((k, ended)) = tl.play_frame(crate::now_ms()) else { return };
+    let speed = app.ui.script.timeline_speed;
+    let Some((k, ended)) = tl.play_frame(crate::now_ms(), speed) else { return };
     if k != tl.current && show_frame(app, k).is_err() {
         return;
     }
     if ended {
         app.script.timeline.playing = None;
     } else {
-        let fps = app.script.timeline.fps.clamp(1.0, 240.0);
-        ctx.request_repaint_after(std::time::Duration::from_secs_f64(1.0 / fps));
+        // The next frame's time (frames skipped past 120 a second, held longer when slow).
+        let rate = (app.script.timeline.fps * if speed > 0.0 { speed } else { 1.0 }).clamp(0.1, 120.0);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(1.0 / rate));
     }
 }
 
@@ -644,7 +700,28 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     {
         app.status(e);
     }
-    let area = Rect::from_min_max(egui::pos2(lp.right() + 10.0, row.top()), egui::pos2(row.right() - 12.0, row.bottom()));
+    // The playback speed: a compact menu.
+    let sp = Rect::from_min_size(egui::pos2(lp.right() + 6.0, row.center().y - 11.0), vec2(44.0, 22.0));
+    let sr = ui.interact(sp, ui.id().with("script-timeline-speed"), Sense::click());
+    button_bg(ui, sp, sr.hovered(), &t);
+    let speed = app.ui.script.timeline_speed;
+    let off = (speed - 1.0).abs() > 1e-9;
+    ui.painter().text(sp.center(), egui::Align2::CENTER_CENTER, speed_label(speed), theme::mono(11.0), if off { t.accent } else { t.text_dim });
+    let sr = sr.on_hover_text(tl!("Playback speed"));
+    let mut pick = None;
+    egui::Popup::menu(&sr).show(|ui| {
+        for s in SPEEDS {
+            if ui.selectable_label((s - speed).abs() < 1e-9, speed_label(s)).clicked() {
+                pick = Some(s);
+            }
+        }
+    });
+    if let Some(s) = pick
+        && let Err(e) = app.run("script.timeline.speed", json!({"speed": s}))
+    {
+        app.status(e);
+    }
+    let area = Rect::from_min_max(egui::pos2(sp.right() + 10.0, row.top()), egui::pos2(row.right() - 12.0, row.bottom()));
     if area.width() < 30.0 || tl.is_empty() {
         return;
     }
@@ -852,12 +929,88 @@ mod tests {
     fn playback_wraps_when_looping_and_stops_otherwise() {
         let mut a = tl(4, true);
         a.playing = Some((0.0, 2));
-        assert_eq!(a.play_frame(0.0), Some((2, false)));
-        assert_eq!(a.play_frame(150.0), Some((3, false)));
-        assert_eq!(a.play_frame(250.0), Some((0, false)), "wraps");
+        assert_eq!(a.play_frame(0.0, 1.0), Some((2, false)));
+        assert_eq!(a.play_frame(150.0, 1.0), Some((3, false)));
+        assert_eq!(a.play_frame(250.0, 1.0), Some((0, false)), "wraps");
         a.looping = false;
-        assert_eq!(a.play_frame(250.0), Some((3, true)), "holds the last frame");
+        assert_eq!(a.play_frame(250.0, 1.0), Some((3, true)), "holds the last frame");
         a.playing = None;
-        assert_eq!(a.play_frame(250.0), None);
+        assert_eq!(a.play_frame(250.0, 1.0), None);
+    }
+
+    /// A fake clock: frames at each speed, the loop wrapping, the end holding.
+    #[test]
+    fn playback_keeps_time_at_every_speed() {
+        let mut a = tl(10, true); // 10 fps: a frame every 100 ms at 1×
+        a.playing = Some((0.0, 0));
+        assert_eq!(a.play_frame(1000.0, 4.0), Some((0, false)), "40 frames: four times round");
+        assert_eq!(a.play_frame(250.0, 4.0), Some((0, false)), "10 frames in 250 ms: once round");
+        assert_eq!(a.play_frame(260.0, 4.0), Some((0, false)));
+        assert_eq!(a.play_frame(275.0, 4.0), Some((1, false)), "frames skipped to keep time");
+        assert_eq!(a.play_frame(399.0, 0.25), Some((0, false)), "held four times as long");
+        assert_eq!(a.play_frame(400.0, 0.25), Some((1, false)));
+        assert_eq!(a.play_frame(3900.0, 0.25), Some((9, false)));
+        assert_eq!(a.play_frame(4000.0, 0.25), Some((0, false)), "wraps at a quarter speed too");
+        a.looping = false;
+        assert_eq!(a.play_frame(1000.0, 2.0), Some((9, true)), "holds the last frame");
+    }
+
+    #[test]
+    fn changing_speed_goes_on_from_the_same_moment() {
+        let mut a = tl(10, true);
+        a.playing = Some((0.0, 0));
+        // 1× for 350 ms: frame 3 and half of it shown; then 2×.
+        a.change_speed(350.0, 1.0, 2.0);
+        assert_eq!(a.play_frame(350.0, 2.0), Some((3, false)), "no jump");
+        assert_eq!(a.play_frame(374.0, 2.0), Some((3, false)));
+        assert_eq!(a.play_frame(376.0, 2.0), Some((4, false)), "the rest of frame 3 at double speed");
+        // Past the end while looping: the position wraps.
+        a.change_speed(1000.0, 2.0, 0.5);
+        assert_eq!(a.play_frame(1000.0, 0.5), Some((6, false)), "3.5 + 6.5 × 2 / 2 = frame 16 → 6");
+        a.playing = None;
+        a.change_speed(0.0, 1.0, 2.0);
+        assert_eq!(a.playing, None, "not playing: nothing to rebase");
+    }
+
+    #[test]
+    fn the_speed_command_is_checked_and_reported() {
+        let mut app = app();
+        record(&mut app, &[1, 2, 3, 4], json!(null));
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(app.run("script.timeline.speed", json!({"speed": 4})).unwrap(), json!({"speed": 4.0}));
+        assert_eq!(status(&app)["speed"], 4.0);
+        for bad in [json!({"speed": 0}), json!({"speed": 9}), json!({"speed": -1}), json!({"speed": "fast"}), json!({})] {
+            assert!(app.run("script.timeline.speed", bad.clone()).is_err(), "{bad}");
+        }
+        assert_eq!(app.ui.script.timeline_speed, 4.0, "a refused speed changes nothing");
+        // Playing fast, scrubbing and segment jumps still work; play again goes on at the speed.
+        app.run("script.timeline.play", json!({"on": true})).unwrap();
+        app.run("script.timeline.speed", json!({"speed": 0.25})).unwrap();
+        assert!(app.script.timeline.playing.is_some(), "still playing");
+        app.run("script.timeline.seek", json!({"frame": 3})).unwrap();
+        assert_eq!(app.script.timeline.current, 2);
+        assert_eq!(speed_label(0.25), "0.25\u{00d7}");
+        assert_eq!(speed_label(1.0), "1\u{00d7}");
+    }
+
+    #[test]
+    fn a_rerecording_during_fast_playback_takes_over_playing() {
+        let mut app = app();
+        record(&mut app, &[1, 2, 3], json!(null));
+        app.run("script.timeline.end", json!({})).unwrap();
+        app.run("script.timeline.speed", json!({"speed": 4})).unwrap();
+        app.run("script.timeline.play", json!({"on": true})).unwrap();
+        run_started(&mut app);
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false})).unwrap();
+        for (k, n) in [4usize, 5, 6].iter().enumerate() {
+            for i in 0..*n {
+                app.run("shape.rectangle", json!({"x": i, "y": 0, "width": 5, "height": 5})).unwrap();
+            }
+            app.run("script.timeline.frame", json!({"frame": k + 1, "clear": k < 2})).unwrap();
+        }
+        run_ended(&mut app, Some(0));
+        assert_eq!(frame_counts(&app), [4, 5, 6]);
+        assert!(app.script.timeline.playing.is_some(), "still playing, at the same speed");
+        assert_eq!(status(&app)["speed"], 4.0);
     }
 }
