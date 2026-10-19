@@ -482,7 +482,9 @@ fn text_effect_pathfinder_transform_graph_and_wrap_tools() {
     let d = doc_json(&mut s);
     let ds = d.to_string();
     // The wrap object carries the options and the area type resolved its shape.
-    assert!(ds.contains("\"wrap\":{\"invert\":false,\"offset\":8.0}") && ds.contains("\"wrap\":[{\"invert\":false,\"offset\":8.0"), "{area}");
+    let wrap = json!({"invert": false, "offset": 8.0});
+    let wraps = find_values(&d, "wrap");
+    assert!(wraps.contains(&&wrap) && wraps.iter().any(|w| w[0]["invert"] == false && w[0]["offset"] == 8.0), "{area}: {ds}");
     call(&mut s, 15, "text_wrap", json!({"ids": [c], "release": true}));
     assert!(!doc_json(&mut s).to_string().contains("\"offset\":8.0"));
 }
@@ -516,4 +518,22 @@ fn headless_sessions_keep_no_recovery_copies() {
     assert!(e.contains("headless"), "{e}");
     assert!(splinx_engine::cmd::recovery::store(&h.session).is_none());
     assert!(!dir.exists());
+}
+
+/// Every value under key `key` anywhere in `v`.
+fn find_values<'a>(v: &'a Value, key: &str) -> Vec<&'a Value> {
+    let mut out = vec![];
+    match v {
+        Value::Object(o) => {
+            for (k, x) in o {
+                if k == key {
+                    out.push(x);
+                }
+                out.extend(find_values(x, key));
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| out.extend(find_values(x, key))),
+        _ => {}
+    }
+    out
 }

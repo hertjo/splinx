@@ -361,11 +361,14 @@ fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
     write_or_return(str_param(p, "path"), &bytes, json!({ "warnings": warnings }))
 }
 
-/// `(path, value)` for every leaf of `v` that differs from `default` (`compression.color.ppi`).
+/// `(path, value)` for every leaf of `v` that differs from `default` (`compression.color.ppi`), in
+/// the order of the paths (JSON objects keep their keys in insertion order, the list is sorted).
 pub fn changed(prefix: &str, v: &Value, default: &Value, out: &mut Vec<Value>) {
     match (v, default) {
         (Value::Object(o), Value::Object(d)) => {
-            for (k, x) in o {
+            let mut keys: Vec<(&String, &Value)> = o.iter().collect();
+            keys.sort_by(|a, b| a.0.cmp(b.0));
+            for (k, x) in keys {
                 let path = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
                 changed(&path, x, d.get(k).unwrap_or(&Value::Null), out);
             }

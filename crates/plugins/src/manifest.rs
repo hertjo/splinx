@@ -223,7 +223,7 @@ impl Manifest {
     }
 }
 
-/// Reads the `params` object keeping its key order (serde_json's `Map` would sort it).
+/// Reads the `params` object in its key order, refusing duplicates and capping the count.
 fn ordered_params<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Vec<(String, ParamSpec)>, D::Error> {
     struct V;
     impl<'de> serde::de::Visitor<'de> for V {
