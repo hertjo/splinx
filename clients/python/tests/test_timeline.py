@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from splinx import Session
+from splinx import Session, SplinxError
 from splinx import anim as A
 from splinx import draw as sx
 
@@ -20,14 +20,18 @@ class TimelineApp:
         self.begun = None
         self.frames = {}
         self.ended = 0
+        # Run after frame k is kept (k, the frame's params): a user switching tabs, closing one.
+        self.after_frame = None
         s._send = self.send
 
-    def objects(self):
-        r = self.raw("document.inspect", {})
+    def objects(self, doc=None):
+        r = self.raw("document.inspect", {} if doc is None else {"doc": doc})
         return [(c.get("kind"), round(c["bounds"]["x"], 1)) for c in r["result"]["layers"][0]["children"]]
 
     def timeline(self, params):
         cmd, p = params["command"], params.get("params") or {}
+        doc = params.get("doc")
+        target = {} if doc is None else {"doc": doc}
         if not cmd.startswith("script.timeline."):
             return None
         if not self.supported:
@@ -35,10 +39,12 @@ class TimelineApp:
         if cmd == "script.timeline.begin":
             self.begun = p
         elif cmd == "script.timeline.frame":
-            self.frames[p["frame"]] = self.objects()
+            self.frames[p["frame"]] = self.objects(doc)
             if p.get("clear"):
-                self.raw("engine.execute", {"command": "select.all", "params": {}})
-                self.raw("engine.execute", {"command": "edit.clear", "params": {}})
+                self.raw("engine.execute", {"command": "select.all", "params": {}, **target})
+                self.raw("engine.execute", {"command": "edit.clear", "params": {}, **target})
+            if self.after_frame:
+                self.after_frame(p["frame"])
         elif cmd == "script.timeline.end":
             self.ended += 1
         return {"ok": True, "result": {}}
@@ -55,6 +61,8 @@ class TimelineApp:
                 if r is None:
                     r = self.raw("batch", {"calls": [c]})["result"]["results"][0]
                 results.append(r)
+                if not r.get("ok"):
+                    break  # stopOnError, as the app does
             return {"ok": True, "result": {"results": results, "completed": len(results)}}
         return self.raw(method, params)
 
@@ -171,3 +179,59 @@ def test_images_record_in_one_request_per_frame_and_are_sent_once(live):
     singles = [p["command"] for m, p in sent if m == "engine.execute"]
     assert not {"select.set", "object.setBounds"} & set(singles), "no selection involved"
     assert sx._IMAGES is None, "the cache lasts one recording"
+
+
+def test_a_recording_keeps_to_its_document_when_the_active_one_changes(live):
+    app = TimelineApp(live)
+    sent = []
+    send = live._send
+
+    def spy(method, params):
+        sent.append((method, params))
+        return send(method, params)
+
+    live._send = spy
+
+    def switch(k):
+        # The user opens another tab, then clicks back and forth between the two.
+        if k == 1:
+            app.raw("engine.execute", {"command": "file.new", "params": {"name": "elsewhere", "width": 50, "height": 50}})
+        else:
+            docs = app.raw("engine.execute", {"command": "document.list", "params": {}})["result"]
+            index = next(d["index"] for d in docs if d["name"] == ("elsewhere" if k % 2 else "dot"))
+            app.raw("engine.execute", {"command": "document.activate", "params": {"index": index}})
+
+    app.after_frame = switch
+    a = sx.Anim("dot", 200, 100, scene, duration=2, fps=4)
+    assert a.preview() == 8
+    recorded = list(sent)
+    docs = {d["name"]: d for d in live.ex("document.list")}
+    dot = docs["dot"]["doc"]
+    xs = [next(x for kind, x in app.frames[k] if kind == "Ellipse") for k in range(1, 9)]
+    assert xs == [pytest.approx(15 + 100 * a.t(k, 8), abs=0.2) for k in range(1, 9)], "every frame, in its document"
+    assert all(len(f) == 2 for f in app.frames.values())
+    assert app.objects(docs["elsewhere"]["doc"]) == [], "nothing drawn into the tab the user switched to"
+    # Every request of the recording names the animation's document.
+    begin = next(i for i, (m, p) in enumerate(recorded) if m == "engine.execute" and p["command"] == "script.timeline.begin")
+    calls = [p for m, p in recorded[begin:] if m == "engine.execute"]
+    calls += [c["params"] for m, p in recorded[begin:] if m == "batch" for c in p["calls"]]
+    assert len(calls) > 16
+    assert all(c.get("doc") == dot for c in calls), [c for c in calls if c.get("doc") != dot][:3]
+    assert {"script.timeline.frame", "script.timeline.end", "document.markSaved"} <= {c["command"] for c in calls}
+    assert live.doc is None, "the session's own target is back as it was"
+
+
+def test_closing_the_document_mid_recording_stops_with_a_clear_error(live):
+    app = TimelineApp(live)
+
+    def close(k):
+        if k == 3:
+            docs = app.raw("engine.execute", {"command": "document.list", "params": {}})["result"]
+            index = next(d["index"] for d in docs if d["name"] == "dot")
+            app.raw("engine.execute", {"command": "file.close", "params": {"index": index}})
+
+    app.after_frame = close
+    with pytest.raises(SplinxError, match="stopped at frame 4 of 8: its document was closed during recording"):
+        sx.Anim("dot", 200, 100, scene, duration=2, fps=4).preview()
+    assert sorted(app.frames) == [1, 2, 3] and app.ended == 1, "the recording was ended"
+    assert sx._IMAGES is None
