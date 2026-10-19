@@ -115,3 +115,18 @@ def test_an_axis_seen_end_on_gets_no_label(engine):
         assert [it.label for it in sx._check.items() if it.kind == "text"] == ["$y$", "$z$"]
 
     sx.single("endon", 200, 160, draw)
+
+
+def test_solids_fill_the_z_buffer_where_they_are():
+    B = ((-1, 1), (-1, 1), (-1, 1))
+    for draw in (lambda S: S.sphere((0, 0, 0), 0.6), lambda S: S.torus((0, 0, 0), 0.6, 0.25),
+                 lambda S: S.cylinder((0, 0, -0.5), 0.5, 1.0), lambda S: S.cone((0, 0, -0.5), 0.5, 1.0),
+                 lambda S: S.cuboid((0, 0, 0), 0.8)):
+        S = sx.Scene3D(200, 160, -60, 25, B, aspect=(1, 1, 1))
+        draw(S)
+        covered = np.isfinite(S.zb).mean()
+        assert 0.02 < covered < 0.9
+    S = sx.Scene3D(200, 160, -60, 25, B, aspect=(1, 1, 1))
+    S.sphere((0, 0, 0), 0.6, color="#ff0000")
+    assert not S.visible([0], [0], [0.0]).any(), "the centre is hidden inside the sphere"
+    assert S.visible([0], [0], [0.95]).all(), "a point above it shows"
