@@ -352,6 +352,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
+    ("script.text", "Script Text", "", "{} the Script panel's script → {text, name, path, dirty, live, lines}"),
+    (
+        "script.python",
+        "Script Python",
+        "",
+        "{} how the Script panel's scripts run Python (desktop): {program, args (before the script or `-c code`), env (added to the environment: PYTHONPATH with the splinx package, PATH), python (which one), findingPython}",
+    ),
     (
         "script.sourceOf",
         "Show Source Line",

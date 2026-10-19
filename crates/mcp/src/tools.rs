@@ -441,6 +441,9 @@ fn all_tools() -> Vec<Value> {
         tool("undo", "Undo", "Undo the last change (Edit → Undo).", empty(), false),
         tool("redo", "Redo", "Redo the last undone change (Edit → Redo).", empty(), false),
     ]
+    .into_iter()
+    .chain(crate::script_tools::definitions())
+    .collect()
 }
 
 // ---------- implementation ----------
@@ -708,6 +711,9 @@ fn filter_commands(all: Value, a: &Args) -> Value {
 
 fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, String> {
     let j = |v: Value| Ok(ToolResult::json(&v));
+    if let Some(r) = crate::script_tools::dispatch(b, name, a) {
+        return r;
+    }
     match name {
         "list_commands" => {
             let all = b.call("engine.commands", json!({}))?;

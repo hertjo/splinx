@@ -20,6 +20,7 @@ mod headless;
 pub mod logging;
 mod prompts;
 mod resources;
+mod script_tools;
 mod server;
 mod tools;
 

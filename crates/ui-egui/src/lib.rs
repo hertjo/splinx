@@ -142,7 +142,9 @@ use splinx_engine::cmd::fileio;
 use splinx_engine::{Session, ViewInfo};
 
 pub use control::{ControlRequest, ControlResponse};
-pub use script::{FindPythonFn, Interpreter, PythonInfo, RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn};
+pub use script::{
+    FindPythonFn, Interpreter, PythonCommand, PythonCommandFn, PythonInfo, RunScriptFn, ScriptEvent, ScriptJob, ScriptRun, StartControlFn,
+};
 pub use state::{UiState, View};
 pub use sysclip::SystemClipboard;
 
@@ -232,6 +234,9 @@ pub struct Services {
     /// Find the Python scripts run with (desktop): one that imports numpy and Pillow, for the
     /// `scriptPython` preference; the Script panel shows it and runs scripts with it.
     pub find_python: Option<FindPythonFn>,
+    /// How scripts' Python runs (desktop): `script.python`, so tools can run Python code of their
+    /// own the same way.
+    pub python_command: Option<PythonCommandFn>,
 }
 
 /// Cached canvas raster.

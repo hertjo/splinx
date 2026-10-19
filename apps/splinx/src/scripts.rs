@@ -15,7 +15,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use splinx_ui_egui::{Interpreter, ScriptEvent, ScriptJob, ScriptRun};
+use splinx_ui_egui::{Interpreter, PythonCommand, ScriptEvent, ScriptJob, ScriptRun};
 
 /// Bytes of one output line kept (the rest of a longer line is dropped).
 const MAX_LINE: u64 = 64 * 1024;
@@ -78,6 +78,25 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         }
     };
     Ok(ScriptRun { path: path.to_string_lossy().to_string(), events: rx, stop: Box::new(stop) })
+}
+
+/// How `job`'s Python runs code of another kind (`-c …`): the program, the arguments before the
+/// code and the environment a run adds (the package on `PYTHONPATH`, the extended `PATH`). No
+/// script folder is on the `PYTHONPATH`: the code isn't the script.
+pub fn python_command(job: &ScriptJob) -> PythonCommand {
+    let interpreter = job.interpreter.clone().unwrap_or_else(|| python(&job.python, std::env::var("SPLINX_PYTHON").ok()));
+    let package = package_dir(&job.python_path, std::env::current_exe().ok().as_deref());
+    let (program, mut args) = command_line(&interpreter, Path::new(""));
+    // The empty script path command_line put last.
+    args.pop();
+    let mut env = vec![
+        ("PATH".to_string(), splinx_engine::search_path::child_path().to_string_lossy().into_owned()),
+        ("PYTHONIOENCODING".to_string(), "utf-8".to_string()),
+    ];
+    if let Some(pp) = python_path(package.as_deref(), None, std::env::var_os("PYTHONPATH")) {
+        env.push(("PYTHONPATH".to_string(), pp.to_string_lossy().into_owned()));
+    }
+    PythonCommand { program, args: args.into_iter().map(|a| a.to_string_lossy().into_owned()).collect(), env }
 }
 
 /// Poll the child until it ends (polling keeps the lock free for Stop). Its exit code; none when a
@@ -227,6 +246,22 @@ mod tests {
         assert_eq!(python("python3", Some("/venv/bin/python".into())), py("/venv/bin/python"));
         assert_eq!(python("", Some("  ".into())), py("python3"));
         assert_eq!(python(" uv ", None), Interpreter::Uv("uv".into()));
+    }
+
+    #[test]
+    fn python_code_runs_like_scripts() {
+        let mut j = job("", None, false);
+        j.interpreter = Some(Interpreter::Uv("/opt/homebrew/bin/uv".into()));
+        j.python_path = "/pkg".into();
+        let c = python_command(&j);
+        assert_eq!(c.program, "/opt/homebrew/bin/uv");
+        assert_eq!(c.args, ["run", "--no-project", "--with", "numpy", "--with", "pillow", "python"]);
+        let pp = c.env.iter().find(|(k, _)| k == "PYTHONPATH").map(|(_, v)| v.clone()).unwrap();
+        assert!(pp.starts_with("/pkg"), "{pp}");
+        assert!(c.env.iter().any(|(k, _)| k == "PATH"));
+        j.interpreter = Some(Interpreter::Python("/venv/bin/python3".into()));
+        let c = python_command(&j);
+        assert_eq!((c.program.as_str(), c.args.len()), ("/venv/bin/python3", 0));
     }
 
     #[test]

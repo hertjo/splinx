@@ -206,6 +206,18 @@ pub type RunScriptFn = Box<dyn FnMut(&ScriptJob) -> Result<ScriptRun, String>>;
 /// Finds the Python for a `scriptPython` preference off the UI thread (the desktop host): the
 /// answer arrives on the receiver.
 pub type FindPythonFn = Box<dyn FnMut(&str) -> Receiver<PythonInfo>>;
+/// How the host runs Python code the way it runs scripts ([`crate::Services::python_command`]):
+/// the program, the arguments before the code (`uv run … python` in uv mode) and the environment
+/// it adds (the package on `PYTHONPATH`, the extended `PATH`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PythonCommand {
+    pub program: String,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+
+/// Says how a script's Python runs (the desktop host).
+pub type PythonCommandFn = Box<dyn Fn(&ScriptJob) -> PythonCommand>;
 /// Starts the control server on a free localhost port: the port and the requests it receives.
 pub type StartControlFn = Box<dyn FnMut() -> Result<(u16, Receiver<ControlRequest>), String>>;
 
@@ -472,6 +484,11 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Ok(Value::Null)
         }
         "script.status" => Ok(status_json(app)),
+        "script.text" => {
+            let s = &app.ui.script;
+            Ok(json!({"text": s.text, "name": s.name(), "path": s.path, "dirty": s.dirty, "live": s.live, "lines": s.text.split('\n').count()}))
+        }
+        "script.python" => python_command_json(app),
         "script.sourceOf" => crate::script_source::command(app, p),
         "script.objectsOf" => crate::script_source::objects_command(app, p),
         "script.showChanges" | "script.compare" => return crate::script_changes::command(app, id, p),
@@ -593,17 +610,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
         }
     };
     app.script.stop();
-    let s = &app.ui.script;
-    let job = ScriptJob {
-        text: s.text.clone(),
-        path: s.path.clone(),
-        saved: s.path.is_some() && !s.dirty,
-        port,
-        python: app.session.prefs.script_python.clone(),
-        python_path: app.session.prefs.script_python_path.clone(),
-        interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
-        params: crate::script_params::env_json(app),
-    };
+    let job = job(app, port);
     let Some(start) = app.services.run_script.as_mut() else { return Err("no script runner".into()) };
     match start(&job) {
         Ok(run) => {
@@ -627,6 +634,40 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
             Err(e)
         }
     }
+}
+
+/// The editor's script as the host runs it, against control port `port`.
+fn job(app: &SplinxApp, port: u16) -> ScriptJob {
+    let s = &app.ui.script;
+    ScriptJob {
+        text: s.text.clone(),
+        path: s.path.clone(),
+        saved: s.path.is_some() && !s.dirty,
+        port,
+        python: app.session.prefs.script_python.clone(),
+        python_path: app.session.prefs.script_python_path.clone(),
+        interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
+        params: crate::script_params::env_json(app),
+    }
+}
+
+/// `script.python`: how this app's scripts run Python, for tools that run Python code of their own
+/// the same way (the agent's API help).
+fn python_command_json(app: &mut SplinxApp) -> Result<Value, String> {
+    if python_search_due(app) {
+        start_python_search(app);
+    }
+    let job = job(app, app.control_port.unwrap_or(0));
+    let Some(command) = app.services.python_command.as_ref() else { return Err(tl!("Scripts run in the desktop app.").to_string()) };
+    let c = command(&job);
+    let env: serde_json::Map<String, Value> = c.env.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
+    Ok(json!({
+        "program": c.program,
+        "args": c.args,
+        "env": env,
+        "python": app.script.python.as_ref().map(PythonInfo::describe),
+        "findingPython": app.script.finding.is_some(),
+    }))
 }
 
 /// Whether the Python for the current `scriptPython` preference still has to be looked for.
