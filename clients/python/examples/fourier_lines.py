@@ -39,6 +39,7 @@ GRABCUT = True    # settle the doubtful pixels with OpenCV's graph cut, when Ope
 DARK, FINE = 9.0, 5.5   # line thresholds (grey levels): body and hair, face
 HAIRLINE = False  # trace the boundary between hair and skin as a contour of its own
 HINT_LEAN = 0.0   # inside a hint's polygon the score leans this much to the person
+PARTS = 5         # the person's surest pixels in this many parts, each sampled for the person's model
 HAIR_QUIET = 0.0  # > 0: inside the hair (this far from its edge, px of a 768 px view) only long strands are kept
 
 
@@ -105,6 +106,27 @@ def nearest(L, centres):
     return np.sqrt(np.min(((L[..., None, :] - centres) ** 2).sum(-1), -1))
 
 
+def person_model(x, k=8, parts=None, n=20000, least=0.08):
+    """The person's colours (rows of x, Lab): split into ``parts`` (k-means), sampled stratified (each part in
+    proportion to its size, but at least ``least`` of the sample, so a small part such as hair is not drowned by a
+    large one such as a coat), then the k centres of that sample. Returns (centres, the parts' centres)."""
+    parts = PARTS if parts is None else parts
+    x = x[:: max(1, len(x) // 60000)]
+    if parts < 2 or len(x) < 4 * parts:
+        return kmeans(x, k), kmeans(x, 1)
+    pc = kmeans(x, parts)
+    lbl = np.argmin(((x[:, None] - pc[None]) ** 2).sum(-1), 1)
+    sample = []
+    for j in range(parts):
+        xj = x[lbl == j]
+        if not len(xj):
+            continue
+        want = max(least * n, n * len(xj) / len(x))
+        idx = np.linspace(0, len(xj) - 1, int(min(len(xj) * 4, want))).round().astype(int)   # repeated if few
+        sample.append(xj[idx])
+    return kmeans(np.concatenate(sample), k), pc
+
+
 def background_colours(im, stages=None):
     """The background's colours: k-means centres of those along the picture's top edge and the upper half of its
     sides (lower down they are often the person's clothes). ``stages`` (a dict) gets the strips sampled (as boxes
@@ -144,8 +166,9 @@ def diffuse(u, L, steps=400, alpha=0.04, sigma=3.0):
 def regions(im, z, bg, stages=None, marked=None):
     """Skin and the whole person of an RGB image. Each pixel is scored by how much nearer its colour is to a
     model of the person than to the background colours ``bg`` (Lab centres; the person's model is refined a few
-    times from the pixels surely theirs, as GrabCut does), the score is smoothed along the image but not across
-    its edges (:func:`diffuse`, at a quarter of the size), and what scores above zero is the person.
+    times from the pixels surely theirs, as GrabCut does, sampled across their parts: :func:`person_model`), the
+    score is smoothed along the image but not across its edges (:func:`diffuse`, at a quarter of the size), and what
+    scores above zero is the person.
     z: pixels per pixel of a 768 px view; ``marked``: a mask of pixels a hint marks as background.
     ``stages`` (a dict) gets the maps along the way."""
     st = stages if stages is not None else {}
@@ -160,11 +183,12 @@ def regions(im, z, bg, stages=None, marked=None):
         sure = shrink(fg, 9 * z)
         if not sure.any():
             break
-        centres = kmeans(L[sure], 8)
+        centres, parts = person_model(L[sure])
         score = d_bg - nearest(L, centres)       # > 0: closer to the person's colours
         fg = (score > 0) & ~no
         st["sures"].append(sure)
         st["person_centres"].append(centres)
+        st.setdefault("person_parts", []).append(parts)
         st["scores"].append(score)
     # inside the outline around what is surely the person, colours near the background lean to the person
     ys, xs = np.nonzero(shrink(fg, 9 * z))
