@@ -355,6 +355,25 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{mode} switch the running agent's session mode (one of the modes it offers, e.g. ask before edits or plan only)",
     ),
     (
+        "script.export",
+        "Export Animation",
+        "",
+        "{format?: mp4|gif|webp|frames, preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames, width?: px, fps?, bg?: document|transparent|#rrggbb, path?} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
+    ),
+    (
+        "script.export.status",
+        "Animation Export Status",
+        "",
+        "{id?} the export under way or the last one → {state: running|done|failed|cancelled|idle, frames, total, path, size, width, height, fps, duration, seconds, error?}",
+    ),
+    ("script.export.cancel", "Cancel Animation Export", "", "{} stop the export under way → {cancelled}"),
+    (
+        "script.export.dialog",
+        "Export Animation…",
+        "",
+        "{} open the Export Animation dialog (MP4 1080p / 4K, GIF, WebP, PNG frames; frame rate, background, file) for the timeline's animation",
+    ),
+    (
         "agent.group",
         "Show Agent Activity",
         "",
@@ -2115,6 +2134,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                     ],
                 ),
                 c("Export Selection…", "file.exportSelection"),
+                c("Export Animation…", "script.export.dialog"),
                 Sep,
                 c("Package…", "ui.packageDialog"),
                 sub("Scripts", vec![todos("Other Script…", "Cmd+F12")]),

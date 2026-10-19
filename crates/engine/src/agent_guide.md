@@ -50,8 +50,9 @@ sx.Anim("squares", W, H).preview()    # records every frame into the Script pane
 - End with `.preview()` on the `sx.Anim`; script_run plays the recorded timeline on a loop.
 - Sliders: `sx.slider(name, lo, hi, default)`, `sx.checkbox(name, default)`, `sx.color(name, "#rrggbb")` become
   controls in the panel; moving one runs the script again.
-- Write a file only when the user asks for one, from the script: `a.mp4()`, `a.gif()`, `a.webp()`, `a.web()`
-  (Splinx renders them).
+- To export an animation use `timeline_export` (MP4 1080p or 4K, GIF, WebP, PNG frames): it renders the
+  animation in the timeline as the script stands. Never rewrite or re-run the script just to export; `a.web()`
+  (an HTML player) is the one export written from the script.
 
 Read the API with `python_help` before writing a script: no topic for the core drawing API, "anim" for animations,
 a name ("Transform", "Sequence", "camera") for its signature. `script_status` and `script_get` read the panel (the

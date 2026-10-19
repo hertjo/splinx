@@ -17,6 +17,7 @@
 mod ask_tool;
 mod backend;
 pub mod control_lines;
+mod export_tool;
 mod headless;
 pub mod logging;
 mod prompts;

@@ -147,6 +147,19 @@ document of its own and updates in place on every run.
   time, the strip's speed menu: 0.1× to 4×; faster skips frames to keep time, slower holds them, a change goes on
   from the moment shown; kept with the preferences); `script.status` has `timeline` (with
   `segments` and the current `segment`).
+- **Export** (`crates/ui-egui/src/script_export.rs`, `Anim.export` in `clients/python/splinx/anim/export.py`, the
+  `timeline_export` MCP tool in `crates/mcp/src/export_tool.rs`): the strip's Export… and File › Export Animation…
+  open a dialog (MP4 1080p / 4K = 3840 px wide, GIF, WebP 1080p, PNG frames; the frame rate, default the
+  animation's; background document / transparent (WebP, PNG frames) / a colour; the file, default
+  `~/Desktop/<name>.<ext>`). Nothing edits the script: the panel's current script runs again in the background
+  with `SPLINX_EXPORT={format, width, fps, bg, path, name}` and without `SPLINX_PORT` / `SPLINX_LIVE`, and
+  `Anim.preview()` of the animation named `name` renders the export headless at full frame rate and resolution
+  (scale = width / the animation's width, parallel workers, the existing mp4 / gif / webp code) while the
+  script's own `mp4()` / `gif()` / `webp()` / `frames()` / `web()` write nothing. It reports `@@splinx-export
+  {total | frame | done}` lines on stdout; the status bar and the strip show the progress, a click on the strip's
+  button cancels. `script.export {format?, preset?, width?, fps?, bg?, path?}`, `script.export.status {id?}`,
+  `script.export.cancel`, `script.export.dialog`; the agents' `timeline_export` tool starts one and waits for the
+  file (an id to keep waiting on for clients that cancel slow tools), asking first like every tool that writes.
 - **Click to source** (`crates/ui-egui/src/script_source.rs`): every object a run draws keeps the script line that
   drew it, the script's lines that called that code and the run's number (`source` on its create request, see
   `docs/control-protocol.md`; runtime only). Only the last run's objects link to the editor (its text is what that

@@ -444,6 +444,7 @@ fn all_tools() -> Vec<Value> {
     .into_iter()
     .chain(crate::script_tools::definitions())
     .chain(crate::ask_tool::definitions())
+    .chain(crate::export_tool::definitions())
     .collect()
 }
 
@@ -757,6 +758,9 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, Str
         return r;
     }
     if let Some(r) = crate::ask_tool::dispatch(b, name, a) {
+        return r;
+    }
+    if let Some(r) = crate::export_tool::dispatch(b, name, a) {
         return r;
     }
     match name {

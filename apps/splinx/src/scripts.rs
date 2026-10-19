@@ -43,6 +43,21 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     if let Some(pp) = pythonpath {
         cmd.env("PYTHONPATH", pp);
     }
+    // Export mode: the script runs headless and renders the export (`SPLINX_EXPORT`); an inherited
+    // export never reaches an ordinary run.
+    match &job.export {
+        Some(spec) => {
+            cmd.env("SPLINX_EXPORT", spec).env_remove("SPLINX_LIVE").env_remove("SPLINX_PORT");
+            // The frames render in a headless engine: the one next to the app when there is one.
+            let cli = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("splinx-cli"))).filter(|c| c.is_file());
+            if let (Some(cli), None) = (cli, std::env::var_os("SPLINX_CLI")) {
+                cmd.env("SPLINX_CLI", cli);
+            }
+        }
+        None => {
+            cmd.env_remove("SPLINX_EXPORT");
+        }
+    }
     // The Parameters strip's values; never ones inherited from the app's own environment.
     match &job.params {
         Some(p) => cmd.env("SPLINX_PARAMS", p),
@@ -235,6 +250,7 @@ mod tests {
             python_path: String::new(),
             interpreter: None,
             params: None,
+            export: None,
         }
     }
 
@@ -380,6 +396,25 @@ mod tests {
         assert!(events.contains(&ScriptEvent::Stdout("port 4321 1".into())), "{events:?}");
         assert!(events.contains(&ScriptEvent::Stderr("oops".into())), "{events:?}");
         assert_eq!(events.last(), Some(&ScriptEvent::Exit(Some(3))));
+    }
+
+    /// Export mode: `SPLINX_EXPORT` set, the live-mode variables gone.
+    #[cfg(unix)]
+    #[test]
+    fn an_export_runs_headless_with_its_spec() {
+        let text = "import os\nprint('export', os.environ.get('SPLINX_EXPORT', '-'), os.environ.get('SPLINX_LIVE', '-'), os.environ.get('SPLINX_PORT', '-'))\n";
+        let mut j = job(text, None, false);
+        j.export = Some(r#"{"format":"mp4"}"#.into());
+        let run = run(&j).unwrap();
+        let mut out = String::new();
+        while let Ok(e) = run.events.recv_timeout(std::time::Duration::from_secs(20)) {
+            match e {
+                ScriptEvent::Stdout(l) => out.push_str(&l),
+                ScriptEvent::Exit(_) => break,
+                ScriptEvent::Stderr(_) => {}
+            }
+        }
+        assert_eq!(out.trim(), r#"export {"format":"mp4"} - -"#);
     }
 
     /// The Parameters strip's values reach the script; an inherited `SPLINX_PARAMS` never does.
