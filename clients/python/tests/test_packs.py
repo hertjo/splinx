@@ -42,3 +42,20 @@ def test_every_pack_name_is_also_on_sx():
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__
+
+
+def test_packs_load_only_when_used():
+    import subprocess
+    import sys
+    code = ("import sys; from splinx import draw as sx; "
+            "before = sorted(m for m in sys.modules if m.startswith('splinx.') and m.count('.') >= 1); "
+            "sx.Transform; sx.NumberLine; "
+            "after = sorted(m for m in sys.modules if m.startswith('splinx.')); print(before); print(after)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.splitlines()
+    before, after = eval(out[0]), eval(out[1])
+    packs = ("splinx.anim", "splinx.plot", "splinx.geo", "splinx.three", "splinx.cs", "splinx.physics")
+    assert not [m for m in before if m.startswith(packs)], f"no pack on import: {before}"
+    assert "splinx.anim.timeline" in after and "splinx.plot.axes" in after
+    assert "splinx.cs" not in after, "an unused pack stays unloaded"
+    import splinx
+    assert splinx.plot.NumberLine is sx.NumberLine
