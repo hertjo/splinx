@@ -1,16 +1,80 @@
-//! The chat the Agent panel shows: what was said, in order.
+//! The chat the Agent panel shows: what was said and done, in order.
 
 use serde_json::{Value, json};
+
+/// A tool call the agent made: what it is, how far it got, what it changed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tool {
+    pub id: String,
+    pub title: String,
+    /// `read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `other`.
+    pub kind: String,
+    /// `pending`, `in_progress`, `completed`, `failed`.
+    pub status: String,
+    /// Its input, as the card shows it (pretty JSON or a command line).
+    pub input: Option<String>,
+    /// Text it returned.
+    pub output: Option<String>,
+    /// File edits: path, old text (none: a new file), new text.
+    pub diffs: Vec<(String, Option<String>, String)>,
+    /// The card is open.
+    pub open: bool,
+    /// Lines added and removed by `diffs` ([`Tool::set_diffs`]).
+    pub changes: (usize, usize),
+}
+
+impl Tool {
+    /// Set the file edits and count their changed lines once (the card shows `+n −m`).
+    pub fn set_diffs(&mut self, diffs: Vec<(String, Option<String>, String)>) {
+        self.changes = diffs.iter().fold((0, 0), |(a, r), (_, old, new)| {
+            let (da, dr) = super::diff::counts(&super::diff::lines(old.as_deref().unwrap_or(""), new));
+            (a + da, r + dr)
+        });
+        self.diffs = diffs;
+    }
+}
+
+/// A way to answer a permission request.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub id: String,
+    pub name: String,
+    /// `allow_once`, `allow_always`, `reject_once`, `reject_always`.
+    pub kind: String,
+}
 
 /// One item of the chat.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Entry {
     /// A message the user sent.
-    User { text: String },
+    User {
+        text: String,
+    },
     /// What the agent answered (Markdown, streamed in).
-    Agent { text: String },
+    Agent {
+        text: String,
+    },
+    /// The agent's reasoning (collapsed once the answer starts).
+    Thought {
+        text: String,
+        open: bool,
+    },
+    Tool(Tool),
+    /// The agent's plan: (step, status: `pending`, `in_progress`, `completed`).
+    Plan(Vec<(String, String)>),
+    /// The agent asks before running a tool; `answer` is the chosen option's name once answered.
+    Permission {
+        request: u64,
+        title: String,
+        kind: String,
+        choices: Vec<Choice>,
+        answer: Option<String>,
+    },
     /// A line from the panel itself (connection state, errors).
-    Notice { text: String, error: bool },
+    Notice {
+        text: String,
+        error: bool,
+    },
 }
 
 impl Entry {
@@ -19,9 +83,27 @@ impl Entry {
         match self {
             Entry::User { text } => json!({"kind": "user", "text": text}),
             Entry::Agent { text } => json!({"kind": "agent", "text": text}),
+            Entry::Thought { text, .. } => json!({"kind": "thought", "text": text}),
+            Entry::Tool(t) => json!({"kind": "tool", "id": t.id, "title": t.title, "tool": t.kind, "status": t.status, "diffs": t.diffs.len()}),
+            Entry::Plan(steps) => json!({"kind": "plan", "steps": steps.iter().map(|(s, st)| json!({"step": s, "status": st})).collect::<Vec<_>>()}),
+            Entry::Permission { request, title, choices, answer, .. } => json!({
+                "kind": "permission",
+                "request": request,
+                "title": title,
+                "options": choices.iter().map(|c| json!({"id": c.id, "name": c.name, "kind": c.kind})).collect::<Vec<_>>(),
+                "answer": answer,
+            }),
             Entry::Notice { text, error } => json!({"kind": "notice", "text": text, "error": error}),
         }
     }
+}
+
+/// A value of the session's model option, as the picker lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModelChoice {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
 }
 
 /// The panel's live state (not saved): the chat, the input and where ↑ is in the history.
@@ -38,6 +120,10 @@ pub struct Runtime {
     pub focused: bool,
     /// Scroll the chat to its end next frame.
     pub scroll_to_end: bool,
+    /// The models the session offers (empty until an agent says).
+    pub options: Vec<ModelChoice>,
+    /// The agent is working on a turn (since this app time, ms).
+    pub busy: Option<f64>,
 }
 
 impl Runtime {
@@ -51,6 +137,7 @@ impl Runtime {
     pub fn new_chat(&mut self) {
         self.entries.clear();
         self.history_pos = None;
+        self.busy = None;
         self.scroll_to_end = true;
     }
 

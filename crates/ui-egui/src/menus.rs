@@ -246,7 +246,32 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
     ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
-    ("agent.status", "Agent Status", "", "{} the Agent panel: {open, floating, workingDir, input, entries: [{kind, text, …}]}"),
+    (
+        "agent.status",
+        "Agent Status",
+        "",
+        "{} the Agent panel: {open, floating, agent, command, model, workingDir, input, entries: [{kind, text, …}]}",
+    ),
+    (
+        "agent.use",
+        "Choose Agent",
+        "",
+        "{agent: claude|codex|custom, command?} the agent the Agent panel talks to (Claude Code or Codex through their ACP adapters, or a command that speaks ACP; command sets the custom one) → {agent, command}",
+    ),
+    (
+        "agent.model",
+        "Choose Agent Model",
+        "",
+        "{model} the model the Agent panel asks the current agent for (a value of its model option), remembered per agent",
+    ),
+    (
+        "agent.permission",
+        "Answer Agent Permission",
+        "",
+        "{request, option} answer the agent's permission request with one of its options (an option id: allow once, allow for the session, deny…)",
+    ),
+    ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
+    ("agent.demo", "Agent Panel Sample", "", "{} fill the Agent panel with a sample conversation (every kind of entry), for previews"),
     (
         "script.new",
         "New Script",

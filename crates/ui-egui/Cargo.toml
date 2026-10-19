@@ -31,6 +31,8 @@ serde_json = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
+# Renders panels to PNG previews without a window (`agent::panel::tests::previews`).
+egui_kittest = { workspace = true, features = ["wgpu"] }
 splinx-testkit = { workspace = true }
 wat = { workspace = true }
 proptest = { workspace = true }

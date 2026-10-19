@@ -16,15 +16,81 @@ use serde_json::json;
 use crate::SplinxApp;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod brand;
+#[cfg(not(target_arch = "wasm32"))]
+mod demo;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod diff;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod transcript;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod view;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use transcript::{Entry, Runtime};
 
 /// Input lines kept for ↑ (the oldest go first).
 pub const MAX_HISTORY: usize = 100;
+
+/// Which agent the panel talks to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentKind {
+    /// Claude Code, through its ACP adapter.
+    #[default]
+    Claude,
+    /// Codex, through its ACP adapter.
+    Codex,
+    /// Any command that speaks ACP on stdio (Preferences or the picker set it).
+    Custom,
+}
+
+impl AgentKind {
+    pub const ALL: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Custom];
+
+    /// The id `agent.use` takes.
+    pub fn id(self) -> &'static str {
+        match self {
+            AgentKind::Claude => "claude",
+            AgentKind::Codex => "codex",
+            AgentKind::Custom => "custom",
+        }
+    }
+
+    /// The name the panel shows.
+    pub fn label(self) -> &'static str {
+        match self {
+            AgentKind::Claude => "Claude Code",
+            AgentKind::Codex => "Codex",
+            AgentKind::Custom => "Custom Agent",
+        }
+    }
+
+    /// What it is, under its name in the picker.
+    pub fn blurb(self) -> &'static str {
+        match self {
+            AgentKind::Claude => "Anthropic, through its ACP adapter",
+            AgentKind::Codex => "OpenAI, through its ACP adapter",
+            AgentKind::Custom => "Any command that speaks ACP",
+        }
+    }
+
+    /// The command that starts the adapter (fetched by npx on first use; the agent's own login
+    /// is used, Splinx never sees credentials).
+    pub fn default_command(self) -> &'static str {
+        match self {
+            AgentKind::Claude => "npx -y @agentclientprotocol/claude-agent-acp@latest",
+            AgentKind::Codex => "npx -y @agentclientprotocol/codex-acp@latest",
+            AgentKind::Custom => "",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.id().eq_ignore_ascii_case(id.trim()))
+    }
+}
 
 /// What the Agent panel keeps with the UI preferences.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -39,9 +105,23 @@ pub struct AgentPrefs {
     /// The folder the agent and `!` commands work in; none: the active document's folder, else
     /// the home folder.
     pub working_dir: Option<String>,
+    /// The agent chosen in the picker.
+    pub agent: AgentKind,
+    /// The command a custom agent runs.
+    pub custom_command: String,
+    /// The model chosen last, per agent id (a value of the session's model option).
+    pub models: std::collections::BTreeMap<String, String>,
 }
 
 impl AgentPrefs {
+    /// The command that starts the chosen agent.
+    pub fn command(&self) -> String {
+        match self.agent {
+            AgentKind::Custom => self.custom_command.trim().to_string(),
+            k => k.default_command().to_string(),
+        }
+    }
+
     /// Remember a sent message for ↑ (a repeat of the last one is kept once).
     pub fn remember(&mut self, text: &str) {
         let text = text.trim();
@@ -144,6 +224,62 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             send(app, text)
         }
         "agent.status" => Ok(status_json(app)),
+        "agent.use" => {
+            let Some(kind) = p.get("agent").and_then(Value::as_str).and_then(AgentKind::from_id) else {
+                return Some(Err("agent must be claude, codex or custom".into()));
+            };
+            if let Some(cmd) = p.get("command").and_then(Value::as_str) {
+                app.ui.agent.custom_command = cmd.trim().to_string();
+            }
+            if kind == AgentKind::Custom && app.ui.agent.custom_command.is_empty() {
+                return Some(Err("A custom agent needs a command (command: \"…\")".into()));
+            }
+            if kind != app.ui.agent.agent {
+                app.ui.agent.agent = kind;
+                app.agent.options.clear();
+            }
+            app.ui.agent.open = true;
+            Ok(json!({"agent": kind.id(), "command": app.ui.agent.command()}))
+        }
+        "agent.model" => match p.get("model").and_then(Value::as_str) {
+            Some(model) => {
+                let key = app.ui.agent.agent.id().to_string();
+                app.ui.agent.models.insert(key, model.to_string());
+                Ok(json!(model))
+            }
+            None => Err("model must be a string".into()),
+        },
+        "agent.permission" => {
+            let (Some(request), Some(option)) = (p.get("request").and_then(Value::as_u64), p.get("option").and_then(Value::as_str)) else {
+                return Some(Err("request (a number) and option (an option id) are required".into()));
+            };
+            let mut found = None;
+            for e in app.agent.entries.iter_mut() {
+                if let Entry::Permission { request: r, choices, answer, .. } = e
+                    && *r == request
+                    && answer.is_none()
+                {
+                    let Some(choice) = choices.iter().find(|c| c.id == option) else {
+                        return Some(Err(format!("{option} is not an option of request {request}")));
+                    };
+                    let name = choice.name.clone();
+                    *answer = Some(name.clone());
+                    found = Some(name);
+                }
+            }
+            match found {
+                Some(name) => Ok(json!({"answer": name})),
+                None => Err(format!("No open permission request {request}")),
+            }
+        }
+        "agent.stop" => {
+            let was = app.agent.busy.take().is_some();
+            Ok(json!({"stopped": was}))
+        }
+        "agent.demo" => {
+            demo::fill(app);
+            Ok(json!({"entries": app.agent.entries.len()}))
+        }
         _ => return None,
     })
 }
@@ -167,6 +303,9 @@ fn status_json(app: &SplinxApp) -> Value {
     json!({
         "open": app.ui.agent.open,
         "floating": app.ui.agent.floating,
+        "agent": app.ui.agent.agent.id(),
+        "command": app.ui.agent.command(),
+        "model": app.ui.agent.models.get(app.ui.agent.agent.id()),
         "workingDir": working_dir(app),
         "input": app.agent.input,
         "entries": app.agent.entries.iter().map(Entry::to_json).collect::<Vec<_>>(),
@@ -240,6 +379,36 @@ mod tests {
     }
 
     #[test]
+    fn the_agent_and_model_choices_are_kept() {
+        let mut app = app();
+        assert_eq!(app.ui.agent.command(), AgentKind::Claude.default_command());
+        app.run("agent.use", json!({"agent": "codex"})).unwrap();
+        assert_eq!(app.ui.agent.agent, AgentKind::Codex);
+        assert!(app.run("agent.use", json!({"agent": "custom"})).is_err(), "no command yet");
+        let v = app.run("agent.use", json!({"agent": "Custom", "command": " my-agent --acp "})).unwrap();
+        assert_eq!(v["command"], "my-agent --acp");
+        assert!(app.run("agent.use", json!({"agent": "other"})).is_err());
+        app.run("agent.model", json!({"model": "smart"})).unwrap();
+        assert_eq!(app.ui.agent.models.get("custom").map(String::as_str), Some("smart"));
+        assert_eq!(serde_json::to_value(AgentKind::Codex).unwrap(), json!("codex"));
+    }
+
+    #[test]
+    fn the_demo_fills_every_kind_of_entry() {
+        let mut app = app();
+        app.run("agent.demo", json!({})).unwrap();
+        let kinds: Vec<String> = app.run("agent.status", json!({})).unwrap()["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["kind"].as_str().unwrap().to_string())
+            .collect();
+        for k in ["user", "agent", "thought", "tool", "plan", "permission"] {
+            assert!(kinds.iter().any(|x| x == k), "{k} in {kinds:?}");
+        }
+    }
+
+    #[test]
     fn history_is_capped() {
         let mut prefs = AgentPrefs::default();
         for i in 0..(MAX_HISTORY + 20) {
@@ -259,7 +428,15 @@ mod tests {
 
     #[test]
     fn the_prefs_survive_a_round_trip_and_old_files() {
-        let prefs = AgentPrefs { open: true, floating: true, history: vec!["a".into()], working_dir: Some("/tmp".into()) };
+        let prefs = AgentPrefs {
+            open: true,
+            floating: true,
+            history: vec!["a".into()],
+            working_dir: Some("/tmp".into()),
+            agent: AgentKind::Codex,
+            custom_command: "my-agent --acp".into(),
+            models: [("codex".to_string(), "fast".to_string())].into(),
+        };
         let back: AgentPrefs = serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
         assert_eq!(back, prefs);
         let old: AgentPrefs = serde_json::from_value(json!({})).unwrap();
