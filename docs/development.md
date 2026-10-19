@@ -204,6 +204,11 @@ runtime is compiled out of the web build, where the commands say so.
   per chat and an index; `SPLINX_AGENT_CHATS` puts them elsewhere, runs without preferences keep none) on a
   background thread after each turn. The header's History menu reopens, deletes or clears them; the first
   message in a reopened chat starts a new session with the earlier conversation attached.
+- **Sign-in** (`agent.account {mode?}`, the header's Account / API key badge, the picker's *Sign in with*):
+  by default the adapters use the agents' own logins: `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` (Codex:
+  `OPENAI_API_KEY`, `CODEX_API_KEY`) are removed from their environment (`env -u` on Unix), so an API key
+  exported in a shell profile is never billed by accident. API key mode passes the inherited variable through.
+  Splinx never stores or shows a key. Kept per agent with the preferences; switching restarts the session.
 - **Marks:** the agents' logos (`assets/brands/`, trademarks used under their owners' guidelines, see
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,

@@ -55,6 +55,8 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
         return Ok(());
     }
     let mut launch = Launch::from_command(&command, &cwd)?;
+    // Signing in with the agent's account: no API key from Splinx's environment reaches it.
+    launch.env_remove = app.ui.agent.removed_vars();
     let mut canvas = false;
     if !app.ui.agent.canvas_off {
         match super::canvas::mcp_server(app) {
@@ -395,7 +397,7 @@ fn friendly(msg: &str) -> String {
     let hint = if lower.contains("no such file") || lower.contains("not found") && lower.contains("npx") {
         " (is Node.js installed? The adapters run through npx)"
     } else if lower.contains("auth") || lower.contains("login") || lower.contains("api key") {
-        " (log in with the agent's own command line first; Splinx never handles credentials)"
+        " (sign in with the agent's own command line first, e.g. `claude` then /login, or `codex login`; or switch the header's badge to API key. Splinx never handles credentials)"
     } else {
         ""
     };

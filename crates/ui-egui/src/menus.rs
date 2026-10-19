@@ -293,6 +293,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.history.delete", "Delete Agent Chat", "", "{id} delete a past chat"),
     ("agent.history.clear", "Clear Agent Chat History", "", "{} delete every past chat"),
     (
+        "agent.account",
+        "Agent Sign-In",
+        "",
+        "{mode?: account|apiKey} how the chosen agent signs in: its own login (account, the default: ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN, or OPENAI_API_KEY / CODEX_API_KEY for Codex, are removed from its environment) or the API key in the environment Splinx was started in (passed through; never stored or shown); toggles when omitted → {agent, mode, keyInEnvironment}",
+    ),
+    (
         "agent.attach",
         "Attach Context",
         "",

@@ -28,6 +28,8 @@ pub struct Launch {
     pub args: Vec<String>,
     /// Extra environment variables (e.g. the `PATH` an app opened from the Finder lacks).
     pub env: Vec<(String, String)>,
+    /// Environment variables the agent must not inherit (e.g. an API key, so it uses its login).
+    pub env_remove: Vec<String>,
     /// The folder the session works in.
     pub cwd: String,
     /// MCP servers the agent gets for this session (stdio ones).
@@ -35,6 +37,29 @@ pub struct Launch {
 }
 
 impl Launch {
+    /// The process to start for this launch: `(program, args, env)`. Variables to remove are
+    /// dropped by running the program through `env -u NAME…` (Unix), since a child otherwise
+    /// inherits every variable; on Windows they are set empty.
+    pub fn process(&self) -> (String, Vec<String>, Vec<(String, String)>) {
+        let mut env = self.env.clone();
+        let remove: Vec<&String> = self.env_remove.iter().filter(|n| !n.is_empty() && !n.contains('=')).collect();
+        if remove.is_empty() {
+            return (self.program.clone(), self.args.clone(), env);
+        }
+        if cfg!(windows) {
+            env.extend(remove.iter().map(|n| (n.to_string(), String::new())));
+            return (self.program.clone(), self.args.clone(), env);
+        }
+        let mut args = vec![];
+        for n in remove {
+            args.push("-u".to_string());
+            args.push(n.clone());
+        }
+        args.push(self.program.clone());
+        args.extend(self.args.iter().cloned());
+        ("/usr/bin/env".into(), args, env)
+    }
+
     /// A launch of `command`, split like a shell would (quotes kept together).
     pub fn from_command(command: &str, cwd: &str) -> Result<Self, String> {
         let mut words = split_command(command)?.into_iter();
@@ -395,6 +420,27 @@ mod tests {
         assert!(split_command("\"open").is_err());
         assert!(split_command("end\\").is_err());
         assert!(Launch::from_command("   ", "/").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removed_variables_go_through_env() {
+        let mut l = Launch::from_command("npx -y pkg", "/w").unwrap();
+        assert_eq!(l.process().0, "npx", "nothing to remove: started as it is");
+        l.env_remove = vec!["ANTHROPIC_API_KEY".into(), "ANTHROPIC_AUTH_TOKEN".into(), "BAD=X".into()];
+        let (program, args, _) = l.process();
+        assert_eq!(program, "/usr/bin/env");
+        assert_eq!(args, ["-u", "ANTHROPIC_API_KEY", "-u", "ANTHROPIC_AUTH_TOKEN", "npx", "-y", "pkg"]);
+        // And it really is gone for the child.
+        let out = std::process::Command::new(&program)
+            .args(&args[..4])
+            .arg("sh")
+            .arg("-c")
+            .arg("echo ${ANTHROPIC_API_KEY:-unset}")
+            .env("ANTHROPIC_API_KEY", "secret")
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "unset");
     }
 
     #[test]
