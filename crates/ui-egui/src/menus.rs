@@ -339,6 +339,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("script.timeline.play", "Play Script Timeline", "", "{on?} play or pause the animation at its frame rate (default: toggle) → {playing}"),
     ("script.timeline.loop", "Loop Script Timeline", "", "{on?} wrap around at the end when playing (default: toggle) → {loop}"),
+    (
+        "script.timeline.speed",
+        "Script Timeline Speed",
+        "",
+        "{speed} play the animation at speed × real time (0.05 to 8; 1: real time; faster skips frames, slower holds them), going on from the moment shown → {speed}",
+    ),
     ("tool.select", "Select Tool", "", "{tool: id} (see tools)"),
     (
         "tool.setOption",

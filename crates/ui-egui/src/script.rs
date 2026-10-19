@@ -85,6 +85,8 @@ pub struct ScriptState {
     pub params: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>>,
     /// The Parameters strip is open.
     pub params_open: bool,
+    /// The Timeline strip's playback speed (1: real time).
+    pub timeline_speed: f64,
 }
 
 impl Default for ScriptState {
@@ -99,6 +101,7 @@ impl Default for ScriptState {
             show_changes: false,
             params: Default::default(),
             params_open: true,
+            timeline_speed: 1.0,
         }
     }
 }
@@ -473,7 +476,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         | "script.timeline.end"
         | "script.timeline.seek"
         | "script.timeline.play"
-        | "script.timeline.loop" => return crate::script_timeline::command(app, id, p),
+        | "script.timeline.loop"
+        | "script.timeline.speed" => return crate::script_timeline::command(app, id, p),
         _ => return None,
     })
 }
