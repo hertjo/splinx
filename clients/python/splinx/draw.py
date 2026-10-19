@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -781,6 +781,33 @@ class Plot:
         from .flows import streamlines
         return multi(streamlines(self, f, density), stroke=col, width=w, opacity=opacity)
 
+    def complex_plane(self, dx=1.0, dy=1.0, labels=True, size=6.5, **kw):
+        """:meth:`plane` with the axes labelled as the complex plane: 1, 2, … along the real axis and i, 2i, …
+        along the imaginary one (``labels=False``: no labels)."""
+        self.plane(dx, dy, **kw)
+        if not labels:
+            return
+        def lab(v, imag):
+            k = round(v / (dy if imag else dx))
+            if k == 0:
+                return None
+            n = f"{v:g}"
+            if imag:
+                n = {"1": "", "-1": "-"}.get(n, n) + "i"
+            return f"${n}$"
+        xs = np.arange(np.ceil(self.xa / dx) * dx, self.xb + 1e-9, dx)
+        ys = np.arange(np.ceil(self.ya / dy) * dy, self.yb + 1e-9, dy)
+        if self.ya <= 0 <= self.yb:
+            for x in xs:
+                s = lab(x, False)
+                if s:
+                    tex(s, float(self.X(x)), float(self.Y(0)) + size + 2, size, MUTED, anchor="center")
+        if self.xa <= 0 <= self.xb:
+            for y in ys:
+                s = lab(y, True)
+                if s:
+                    tex(s, float(self.X(0)) - 3, float(self.Y(y)) + size * 0.35, size, MUTED, anchor="right")
+
     def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5):
         """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
         from .axes import polar
@@ -941,8 +968,8 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           TracedPath, Circumscribe, CrossFade, squish, background, inset, Create, Uncreate, Unwrite,
                           Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale,
                           PassingFlash, Wiggle, Flash, Broadcast, FocusOn,
-                          Cycle, Swap, ChangeSpeed, Type)
-from .annotate import brace, part, surround  # noqa: E402
+                          Cycle, Swap, ChangeSpeed, Type, Blink)
+from .annotate import backdrop, brace, cross, part, surround, underline  # noqa: E402
 from .axes import NumberLine  # noqa: E402
 from .tables import Table, entry, matrix  # noqa: E402
 from .codeblock import code  # noqa: E402

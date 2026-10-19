@@ -46,6 +46,7 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
   P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
     streaks running along them (play with ease="linear")
+  P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
   P.polar(rings=4, spokes=12, labels=False|True|"pi")   P.implicit(lambda x, y: x**2 + y**2 - 1, level=0)
   L = sx.NumberLine(x0, y, length, (a, b), step=1, numbers=True, tip=False, vertical=False); sx.add(L); L.n2p(v)
   sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
@@ -99,6 +100,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Warp(fn, lambda x, y: (x2, y2), P=None)  sx.Homotopy(fn, lambda x, y, t: (x2, y2), P)   numpy arrays in/out
   sx.tex(..., colors={"x": "#0500b5"}): parts coloured (and tagged)   sx.part(fn, "x") → Drawing of those glyphs
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
+  sx.underline(target, gap=2)  sx.cross(target)  sx.backdrop(target, pad=3, color="#fff")   sx.Blink(fn, n=2)
     target: (x0, y0, x1, y1), a Drawing or a drawing function     sx.TracedPath(lambda: (x(), y()), color, fade=None)
   sx.Transform(a, b, copy=True): a stays, a copy turns into b   sx.CrossFade(a, b)   sx.Circumscribe(fn, color, pad)
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play

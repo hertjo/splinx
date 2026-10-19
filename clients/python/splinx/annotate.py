@@ -14,7 +14,7 @@ import numpy as np
 from . import draw as _draw
 from .morph import Drawing, capture
 
-__all__ = ["brace", "surround", "part", "bbox"]
+__all__ = ["brace", "surround", "part", "bbox", "underline", "cross", "backdrop"]
 
 
 def bbox(target) -> tuple:
@@ -87,3 +87,23 @@ def surround(target, pad: float = 3.0, color: str = "#F2A03D", width: float = 1.
     x0, y0, x1, y1 = bbox(target)
     return _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=fill,
                       stroke=color, width=width, opacity=opacity)
+
+
+def underline(target, gap: float = 2.0, color: str = "#F2A03D", width: float = 1.4, over: float = 1.0):
+    """A line ``gap`` pt under a target, reaching ``over`` pt past its ends."""
+    x0, y0, x1, y1 = bbox(target)
+    return _draw.poly([(x0 - over, y1 + gap), (x1 + over, y1 + gap)], stroke=color, width=width, cap="round")
+
+
+def cross(target, color: str = "#D64545", width: float = 1.8, pad: float = 2.0):
+    """A cross over a target (struck out)."""
+    x0, y0, x1, y1 = bbox(target)
+    x0, y0, x1, y1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
+    return _draw.multi([[(x0, y0), (x1, y1)], [(x0, y1), (x1, y0)]], stroke=color, width=width, cap="round")
+
+
+def backdrop(target, pad: float = 3.0, color: str = "#FFFFFF", opacity: float = 85.0, radius: float = 2.0):
+    """A filled box behind a target (draw it first), so it reads over busy art."""
+    x0, y0, x1, y1 = bbox(target)
+    return _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=color,
+                      stroke=None, opacity=opacity)
