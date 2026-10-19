@@ -68,13 +68,48 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
         }
     }
     // An app opened from the Finder has a short PATH: the adapters' npx and node live elsewhere.
-    let path = splinx_engine::search_path::child_path();
-    if let Some(found) = splinx_engine::search_path::find_in(&launch.program, &path) {
+    resolve_program(&mut launch, &app.ui.agent.node_path, &splinx_engine::search_path::child_path())?;
+    let session = Session::start(launch, waker)?;
+    start(app, session, command, canvas);
+    Ok(())
+}
+
+/// Node's tools: started by their absolute path, with their folder first on the PATH.
+const NODE_TOOLS: [&str; 2] = ["npx", "node"];
+
+/// `name` (`npx` or `node`): in the Node.js path set in the agent settings when there is one,
+/// else `$SPLINX_<NAME>`, else on `path`. Missing: what to do about it and where it looked.
+pub fn find_node_tool(name: &str, node_path: &str, path: &std::ffi::OsStr) -> Result<std::path::PathBuf, String> {
+    use splinx_engine::search_path::{find_tool_in, tool_at};
+    if !node_path.trim().is_empty() {
+        return tool_at(node_path, name).map_err(|e| {
+            format!("The Node.js (npx) path set in the agent settings doesn't work: {e}. Fix it or clear it in the agent picker's Settings")
+        });
+    }
+    find_tool_in(name, path).map_err(|e| {
+        format!(
+            "Node.js wasn't found, and the agent's adapter runs through {name}: {e}. Install Node.js (nodejs.org, Homebrew, nvm, fnm, Volta…) or set the Node.js (npx) path in the agent picker's Settings"
+        )
+    })
+}
+
+/// Point `launch` at its program's absolute path and give it `path` as its PATH. Node's tools
+/// ([`find_node_tool`]) must be found, and their folder goes first so the `node` their script
+/// runs is the one installed with them; any other program is looked up on `path` (a program
+/// that isn't found starts as it is and fails with the system's message).
+pub fn resolve_program(launch: &mut Launch, node_path: &str, path: &std::ffi::OsStr) -> Result<(), String> {
+    use splinx_engine::search_path::{compose, find_in};
+    let mut path = path.to_os_string();
+    if NODE_TOOLS.contains(&launch.program.as_str()) {
+        let found = find_node_tool(&launch.program, node_path, &path)?;
+        if let Some(dir) = found.parent() {
+            path = compose(None, &[dir.to_path_buf()], Some(&path));
+        }
+        launch.program = found.to_string_lossy().into_owned();
+    } else if let Some(found) = find_in(&launch.program, &path) {
         launch.program = found.to_string_lossy().into_owned();
     }
     launch.env.push(("PATH".into(), path.to_string_lossy().into_owned()));
-    let session = Session::start(launch, waker)?;
-    start(app, session, command, canvas);
     Ok(())
 }
 
@@ -403,4 +438,93 @@ fn friendly(msg: &str) -> String {
     };
     let short: String = msg.chars().take(600).collect();
     format!("{short}{hint}")
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::{Path, PathBuf};
+
+    use super::*;
+
+    /// A temporary folder that goes away with the test.
+    struct Dir(PathBuf);
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn dir(name: &str) -> Dir {
+        let d = std::env::temp_dir().join(format!("sx-agent-node-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Dir(d)
+    }
+
+    /// A Node install in `root/bin` whose `npx` is a script that runs `node` (found on the PATH,
+    /// like the real one's `#!/usr/bin/env node`), and `node` prints what it was given.
+    fn fake_node(root: &Path) -> PathBuf {
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for (name, body) in [("npx", "#!/bin/sh\nexec node npx-cli \"$@\"\n"), ("node", "#!/bin/sh\necho \"node $*\"\n")] {
+            let p = bin.join(name);
+            std::fs::write(&p, body).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        bin
+    }
+
+    fn path_of(l: &Launch) -> String {
+        l.env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn npx_starts_by_its_absolute_path_with_its_node_first() {
+        let d = dir("spawn");
+        let bin = fake_node(&d.0.join("nvm/versions/node/v24.14.1"));
+        let path = std::env::join_paths([PathBuf::from("/usr/bin"), PathBuf::from("/bin"), bin.clone()]).unwrap();
+        let mut launch = Launch::from_command("npx -y @agentclientprotocol/claude-agent-acp@latest", "/tmp").unwrap();
+        launch.env_remove = vec!["ANTHROPIC_API_KEY".into()];
+        resolve_program(&mut launch, "", &path).unwrap();
+        let npx = bin.join("npx").to_string_lossy().into_owned();
+        assert_eq!(launch.program, npx);
+        assert!(path_of(&launch).starts_with(&format!("{}:", bin.display())), "{}", path_of(&launch));
+        // Through `env -u`: the absolute path, never a bare `npx` for env to look up.
+        let (program, args, env) = launch.process();
+        assert_eq!(program, "/usr/bin/env");
+        assert_eq!(args, ["-u", "ANTHROPIC_API_KEY", npx.as_str(), "-y", "@agentclientprotocol/claude-agent-acp@latest"]);
+        // And it runs from an environment as bare as the Dock's.
+        let out = std::process::Command::new(&program).args(&args).env_clear().envs(env).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "node npx-cli -y @agentclientprotocol/claude-agent-acp@latest");
+    }
+
+    #[test]
+    fn the_node_path_setting_wins_and_is_checked() {
+        let d = dir("setting");
+        let bin = fake_node(&d.0.join("custom"));
+        let path = std::ffi::OsString::from("/usr/bin:/bin");
+        let mut launch = Launch::from_command("npx -y pkg", "/tmp").unwrap();
+        resolve_program(&mut launch, &bin.join("node").to_string_lossy(), &path).unwrap();
+        assert_eq!(launch.program, bin.join("npx").to_string_lossy());
+        assert!(path_of(&launch).starts_with(&bin.to_string_lossy().into_owned()));
+        let mut launch = Launch::from_command("npx -y pkg", "/tmp").unwrap();
+        let e = resolve_program(&mut launch, &d.0.join("missing").to_string_lossy(), &path).unwrap_err();
+        assert!(e.contains("doesn't exist") && e.contains("Settings"), "{e}");
+    }
+
+    #[test]
+    fn a_missing_npx_says_where_it_looked_and_what_to_do() {
+        let d = dir("missing");
+        let path = std::env::join_paths([d.0.clone()]).unwrap();
+        let mut launch = Launch::from_command("npx -y pkg", "/tmp").unwrap();
+        let e = resolve_program(&mut launch, "", &path).unwrap_err();
+        assert!(e.contains("Install Node.js") && e.contains("Node.js (npx) path") && e.contains(&d.0.to_string_lossy().into_owned()), "{e}");
+        // Other programs start as they are when they aren't found.
+        let mut launch = Launch::from_command("my-agent --acp", "/tmp").unwrap();
+        resolve_program(&mut launch, "", &path).unwrap();
+        assert_eq!(launch.program, "my-agent");
+    }
 }

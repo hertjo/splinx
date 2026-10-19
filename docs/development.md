@@ -60,10 +60,15 @@ document of its own and updates in place on every run.
 - **PATH** (`crates/engine/src/search_path.rs`): an app opened from the Finder, the Dock or `open` inherits
   `/usr/bin:/bin:/usr/sbin:/sbin`, so a script calling `sx.tex(...)` couldn't find Homebrew's `tectonic`. Scripts,
   the Python search and the app's own tectonic/pdftocairo runs get `search_path::child_path()`: the inherited PATH
-  (order kept, each folder once), then whichever of `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/usr/local/bin`,
+  (order kept, each folder once), then the active Node of the usual version managers (`search_path::node_dirs`:
+  nvm's default alias resolved to `~/.nvm/versions/node/<newest match>/bin`, else its newest install; fnm's
+  `aliases/default/bin`; `~/.volta/bin`; `~/.asdf/shims`; `~/.local/share/mise/shims`; `$N_PREFIX/bin` and n's
+  newest cached version; their `*_DIR`/`*_HOME` variables count), then whichever of `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/usr/local/bin`,
   `~/.cargo/bin`, `~/.local/bin` and `/Library/TeX/texbin` exist (Linux: `/usr/local/bin`, `~/.cargo/bin`,
   `~/.local/bin`, Linuxbrew, `/usr/local/texlive/bin`; Windows: only `%USERPROFILE%\.cargo\bin`), then the folders
-  of the login shell's PATH. The app asks `$SHELL -l -c` for it once at startup on a thread of its own (3 s timeout,
+  of the user's shell PATH. The app asks `$SHELL -i -l -c` for it once at startup on a thread of its own (interactive,
+  so setups in `.zshrc`/`.bashrc` count; its own process group, so it never takes over a terminal; marked output, so
+  startup noise is skipped), falling back to `$SHELL -l -c` (3 s timeout each,
   remembered; `SPLINX_NO_LOGIN_PATH=1` skips it, Windows never asks); until it answers it is simply left out.
   **Live** runs on save and ~0.8 s after typing pauses. On the web the panel says scripts run in the desktop app.
 - **Errors** (`crates/ui-egui/src/script_output.rs`): traceback frames (`File "…", line N`), the package's errors
@@ -170,7 +175,10 @@ runtime is compiled out of the web build, where the commands say so.
   (`npx -y @agentclientprotocol/claude-agent-acp@latest`), Codex (`npx -y @agentclientprotocol/codex-acp@latest`)
   or a custom command (`agent.use {agent, command?}`). The adapters are fetched by npx on first use and are never
   vendored; they use the agents' own logins, and Splinx never sees or stores credentials. The program is resolved on
-  the extended PATH (Script panel › PATH) so an app opened from the Finder finds `npx`. The session works in the
+  the extended PATH (Script panel › PATH) so an app opened from the Finder finds `npx`; `npx` and `node` must be
+  found (the picker's Settings › *Node.js (npx) path*, `agent.nodePath {path?}`, checked; else `$SPLINX_NPX`; else the
+  extended PATH), start by their absolute path and put their folder first on the agent's PATH, so the `node` npx runs
+  is its own. When Node.js isn't found the chat says where it looked and to install it or set the path. The session works in the
   folder the composer's chip shows (`workingDir`: chosen, else the active document's folder, else home).
 - **Protocol:** initialize, `session/new` (cwd, MCP servers), `session/prompt`, streamed `session/update`
   (answers, reasoning, tool calls and updates, plans, modes, options), `session/request_permission`,
@@ -213,7 +221,7 @@ runtime is compiled out of the web build, where the commands say so.
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
   `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`,
-  `agent.attach`, `agent.canvas`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
+  `agent.attach`, `agent.canvas`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.
 

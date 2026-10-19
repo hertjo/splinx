@@ -311,6 +311,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{on?} hand new agent sessions Splinx's own MCP server, so the agent can read and (asking first) change the open document; toggles when omitted",
     ),
     (
+        "agent.nodePath",
+        "Agent Node.js Path",
+        "",
+        "{path?} where npx is for the agents' adapters (the file, the node next to it or its folder; checked), for when it isn't found on the PATH or in the usual Node version managers' folders (nvm, fnm, Volta, asdf, mise, n, Homebrew); \"\" goes back to finding it → {path, npx, error}",
+    ),
+    (
         "agent.mode",
         "Agent Mode",
         "",
