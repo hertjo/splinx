@@ -128,3 +128,39 @@ def test_module_level_functions_build_the_default_sequence(tmp_path):
         sx.session().close()
         sx._S = None
         sx.sequence(reset=True)
+
+
+def test_z_orders_drawings_and_their_animations():
+    log = []
+    a, b, c = log_draw(log, "a"), log_draw(log, "b"), log_draw(log, "c")
+    q = Sequence()
+    q.add(a, z=2).add(b).add(c, z=-1)
+    q.wait(1)
+    log.clear()
+    q.at(0.5)
+    assert log == ["c", "b", "a"], "by z, whenever added"
+    from splinx.morph import capture
+    top = lambda: sx.rect(0, 0, 10, 10, fill="#ff0000", stroke=None)  # noqa: E731
+    low = lambda: sx.rect(0, 0, 10, 10, fill="#0000ff", stroke=None)  # noqa: E731
+    q2 = Sequence().add(top, z=5).play(sx.FadeIn(low), duration=1)
+    fills = [it.look["fill"] for it in capture(lambda: q2.at(0.5)).items]
+    assert fills == ["#0000ff", "#ff0000"], "fading in below the drawing with the higher z"
+    fills = [it.look["fill"] for it in capture(lambda: q2.at(1.5)).items]
+    assert fills == ["#0000ff", "#ff0000"], "and staying there"
+    q2.add(low, z=9).wait(1)
+    fills = [it.look["fill"] for it in capture(lambda: q2.at(2.5)).items]
+    assert fills == ["#ff0000", "#0000ff"], "added again with a higher z: raised from then on"
+    fills = [it.look["fill"] for it in capture(lambda: q2.at(0.5)).items]
+    assert fills == ["#0000ff", "#ff0000"], "but not before"
+
+
+def test_background_is_under_everything(tmp_path):
+    from splinx.morph import capture
+    q = Sequence()
+    q.add(lambda: sx.circle(10, 10, 5, fill="#ff0000", stroke=None))
+    q.background("#000000")
+    q.size = (100, 50)
+    q.wait(1)
+    items = capture(lambda: q.at(0.5)).items
+    assert items[0].look["fill"] == "#000000" and items[0].bbox() == (0, 0, 100, 50)
+    assert items[1].look["fill"] == "#ff0000"
