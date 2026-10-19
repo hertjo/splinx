@@ -68,6 +68,8 @@ mod tests_clipboard;
 #[cfg(test)]
 mod tests_contextmenu;
 #[cfg(test)]
+mod tests_controlpaint;
+#[cfg(test)]
 mod tests_cut;
 #[cfg(test)]
 mod tests_distortkeys;
@@ -592,7 +594,10 @@ impl SplinxApp {
 
     fn drain_control(&mut self, ctx: &egui::Context) {
         let Some(rx) = self.control_rx.take() else { return };
+        let before = self.shown_state();
+        let mut handled = false;
         while let Ok(req) = rx.try_recv() {
+            handled = true;
             // Requests waiting for LaTeX (and those behind them) run later, in order.
             let Some(req) = equations::park(self, ctx, req) else { continue };
             let reply = req.reply.clone();
@@ -607,6 +612,26 @@ impl SplinxApp {
             }
         }
         self.control_rx = Some(rx);
+        if handled {
+            self.after_control(ctx, before);
+        }
+    }
+
+    /// The active document and its revision: what the canvas shows.
+    fn shown_state(&self) -> (Option<u64>, u64, usize) {
+        let active = self.session.active();
+        (active.map(|d| d.uid), active.map_or(0, |d| d.revision), self.session.documents().len())
+    }
+
+    /// Control requests (an agent's MCP tools, a script, tests) ran: what they changed shows at
+    /// once. Another pass is asked for, so the canvas never waits for the next input event to
+    /// catch up with them, and a document they changed, made or made active comes out from under
+    /// the Home screen (a new one is fitted to the window when it first shows).
+    fn after_control(&mut self, ctx: &egui::Context, before: (Option<u64>, u64, usize)) {
+        if self.shown_state() != before && self.session.active().is_some() {
+            self.ui.home = None;
+        }
+        ctx.request_repaint();
     }
 
     /// Take a screenshot for a control request once the window has settled.
