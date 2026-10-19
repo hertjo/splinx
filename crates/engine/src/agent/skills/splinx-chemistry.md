@@ -46,6 +46,17 @@ sx.Anim("caffeine_2d_to_3d", 300, 300, fps=30).preview()
 - Into 3D after a scheme or `chem.textbook(...).play()`: `rxn.unfold()` / `mech.unfold()` /
   `rxn.product(i).unfold()` — it starts from the exact picture, so no cross-dissolve is needed.
 
+## In 3D: reactions, worlds, trajectories
+
+- `r = chem.reaction3d(rxn)`: the reaction atom for atom in 3D (`r.positions(u)`, `r.molecule_at(u)`).
+- `w = chem.World(background="#08072A")`, `w.add(m, at=(x, y, z))`, `w.draw(0, 0, W, H, eye, t=t)` with
+  `chem.Eye` / `chem.eye_path` for a moving eye. `w.add_reaction(r, at=…, period=6, every=…)` repeats a reaction
+  at staggered times; `w.add_trajectory(tr, period=8, bounce=True)` plays a trajectory there.
+- `tr = chem.trajectory("md.xyz", align=[0, 1, 2], smooth=1.5)` (multi-frame XYZ / PDB / SDF or arrays):
+  `tr.place(x, y, size, camera=…)`, then `tr.show(u)` per frame or `sx.play(tr, duration=8)`.
+- Examples: `diels_alder_world_reactions.py`, `butane_md.py`. Worlds draw many shapes per frame: if recording
+  feels slow, `python -m splinx profile script.py --count 60` shows the slowest frames and what dominates.
+
 ## Conventions
 
 - Skeletal formulas: carbons as corners, heteroatoms as letters with their H, wedges and hashes for stereo.

@@ -6,7 +6,7 @@ description: Animations in Splinx (explainers, equation morphs, geometry in moti
 # Animations in Splinx
 
 An animation is a Python script run with `script_run`: it records into the Script panel's timeline and plays in
-the app. Never render frames, GIFs or videos elsewhere; export with `timeline_export`.
+the app. Never export frames, GIFs or videos elsewhere; export with `timeline_export`.
 
 ## Workflow: storyboard → build → review → refine
 
@@ -38,6 +38,8 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 3. **Review** (required before you finish): `timeline_contact_sheet` shows 8–12 frames side by side;
    `check_animation` reports overlaps, off-canvas or tiny labels per frame range and one-frame flicker, and with
    `compare_to` the last frame against a reference image. Keep frame counts modest: every image costs context.
+   Over 1000 frames (the timeline's limit): `python -m splinx render script.py --frames 1,900,last --sheet
+   /tmp/sheet.png` (headless). Slow frames: `python -m splinx profile script.py`.
 4. **Refine** timing and layout, run again, review again until both are clean; the timeline keeps showing the
    moment you were on. For one moment in detail: `timeline_control` (`segment`, `seek_frame`) and `screenshot`.
 
