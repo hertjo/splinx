@@ -876,8 +876,8 @@ class Explainer:
                       duration=1.6)
             self.wait(1.0)
             whole = self.fit(self.look_box)
-            self.play(sx.FadeOut(cap2, shift=(0, 8)), sx.FadeOut(box_line), self.VIEW.to(whole),
-                      self.CLIP.to(np.array(self.BOX, float)), duration=1.8)
+            self.play(sx.FadeOut(cap2, shift=(0, 8)), sx.FadeOut(box_line), duration=0.6)   # (a fade is still)
+            self.play(self.VIEW.to(whole), self.CLIP.to(np.array(self.BOX, float)), duration=1.8)
         else:
             self.play(sx.FadeOut(cap, shift=(0, 8)), self.VIEW.to(whole), self.CLIP.to(np.array(self.BOX, float)),
                       duration=1.8)
