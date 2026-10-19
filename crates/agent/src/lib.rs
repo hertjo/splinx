@@ -13,6 +13,7 @@
 mod client;
 mod convert;
 pub mod mock;
+pub mod shell;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};

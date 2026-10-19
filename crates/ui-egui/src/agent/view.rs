@@ -23,6 +23,10 @@ pub enum Action {
     Copy(String),
     /// Open a link from an answer.
     OpenUrl(String),
+    /// Stop `!command` block `id`.
+    ShellStop(u64),
+    /// Send entry `i`'s command output with the next message, or not.
+    ShellAttach(usize),
 }
 
 /// A spinning arc (work under way); asks for a frame soon, not every frame.
@@ -193,6 +197,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 }
             });
         }
+        Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {
                 ui.add(egui::Label::new(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim })).wrap());

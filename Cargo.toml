@@ -47,6 +47,7 @@ log = "0.4"
 agent-client-protocol = { version = "3.4", features = ["process"] }
 futures = { version = "0.3", default-features = false, features = ["std", "executor"] }
 pulldown-cmark = { version = "0.13", default-features = false }
+portable-pty = "0.9"
 proptest = "1"
 # tests: a TCP port bound without listening (connections to it are refused)
 socket2 = "0.6"

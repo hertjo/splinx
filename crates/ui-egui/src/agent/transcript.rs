@@ -95,6 +95,8 @@ pub enum Entry {
         choices: Vec<Choice>,
         answer: Option<String>,
     },
+    /// A `!command` the user ran, with its output.
+    Shell(Box<super::shell::ShellBlock>),
     /// A line from the panel itself (connection state, errors).
     Notice {
         text: String,
@@ -117,6 +119,18 @@ impl Entry {
                 "title": title,
                 "options": choices.iter().map(|c| json!({"id": c.id, "name": c.name, "kind": c.kind})).collect::<Vec<_>>(),
                 "answer": answer,
+            }),
+            Entry::Shell(b) => json!({
+                "kind": "shell",
+                "id": b.id,
+                "command": b.command,
+                "running": b.running,
+                "exit": b.exit.as_ref().map(|r| match r {
+                    Ok(code) => json!(code),
+                    Err(e) => json!({"error": e}),
+                }),
+                "output": b.term.plain(),
+                "attach": b.attach,
             }),
             Entry::Notice { text, error } => json!({"kind": "notice", "text": text, "error": error}),
         }
@@ -153,6 +167,10 @@ pub struct Runtime {
     pub math: super::math::Math,
     /// Parsed Markdown of the answers ([`super::md_view::blocks`]).
     pub md: super::md_view::MdCache,
+    /// `!commands` running: (block id, process).
+    pub shells: Vec<(u64, splinx_agent::shell::ShellRun)>,
+    /// The id the next `!command` gets.
+    pub next_shell: u64,
     /// The running agent session ([`super::session`]).
     pub connection: Option<super::session::Connection>,
     /// The UI's context, for the session to wake it when events arrive.
