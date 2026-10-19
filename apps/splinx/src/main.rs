@@ -320,6 +320,13 @@ fn main() -> eframe::Result {
             if std::env::var_os("SPLINX_NO_PREFS").is_none() {
                 let recovery = prefs_path().and_then(|p| Some(p.parent()?.join("Data Recovery").to_string_lossy().to_string()));
                 app.session.recovery.set_default_folder(recovery);
+                // The Agent panel's past chats too.
+                let chats = prefs_path().and_then(|p| Some(p.parent()?.join("Agent Chats")));
+                splinx_ui_egui::agent::history::set_dir(&mut app, chats);
+            }
+            // `SPLINX_AGENT_CHATS` keeps them elsewhere (also in runs without preferences).
+            if let Some(dir) = std::env::var_os("SPLINX_AGENT_CHATS").filter(|d| !d.is_empty()) {
+                splinx_ui_egui::agent::history::set_dir(&mut app, Some(dir.into()));
             }
             if let Some(rs) = &cc.wgpu_render_state {
                 let summary = adapter_summary(&rs.adapter.get_info());

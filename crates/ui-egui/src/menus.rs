@@ -279,6 +279,20 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("agent.shell.stop", "Stop Shell Command", "", "{id?} stop a running shell command of the Agent panel (default: all) → {stopped}"),
     (
+        "agent.history",
+        "Agent Chat History",
+        "",
+        "{} past Agent panel chats, newest first → {chats: [{id, title, agent, created, updated, messages}], current, kept}",
+    ),
+    (
+        "agent.history.open",
+        "Open Agent Chat",
+        "",
+        "{id} show a past chat again; the next message starts a new agent session with the earlier conversation attached",
+    ),
+    ("agent.history.delete", "Delete Agent Chat", "", "{id} delete a past chat"),
+    ("agent.history.clear", "Clear Agent Chat History", "", "{} delete every past chat"),
+    (
         "agent.attach",
         "Attach Context",
         "",

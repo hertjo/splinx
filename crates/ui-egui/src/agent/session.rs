@@ -233,6 +233,14 @@ fn append(s: &mut String, chunk: &str) {
 }
 
 fn apply(app: &mut SplinxApp, e: Event) {
+    let mut save = false;
+    apply_event(app, e, &mut save);
+    if save {
+        super::history::save(app);
+    }
+}
+
+fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
     let rt = &mut app.agent;
     match e {
         Event::Started { agent, version } => {
@@ -355,6 +363,7 @@ fn apply(app: &mut SplinxApp, e: Event) {
         }
         Event::TurnEnded(reason) => {
             rt.busy = None;
+            *save = true;
             // Requests the agent left open are void.
             for e in rt.entries.iter_mut() {
                 if let Entry::Permission { answer: answer @ None, .. } = e {
