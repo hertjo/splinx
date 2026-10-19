@@ -191,7 +191,9 @@ a = sx.Anim("bar", 300, 160)                            # duration 2 s: the sequ
 a.mp4(); a.web(); a.frames()                            # every export, and the Script panel's timeline
 ```
 
-- `sx.add(fn)` / `sx.remove(fn)` show or hide drawing functions from that moment on, drawn in the order added.
+- `sx.add(fn, z=0)` / `sx.remove(fn)` show or hide drawing functions from that moment on, drawn by `z` (higher
+  over lower, whenever added; animations of a drawing keep its `z`), then in the order added. `sx.background(color)`
+  puts a backdrop under everything.
 - `sx.play(*animations, duration=1, ease="smooth", lag=0, label=None)` runs animations together; `lag` starts each
   a fraction of its length after the previous one. `sx.wait(seconds)` holds. Each play and wait is a labelled
   segment (`sequence.segments`: `[{label, start, end}]` in seconds).
