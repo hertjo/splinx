@@ -70,6 +70,17 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `assets/icons/cloud.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/combine.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
 | `assets/icons/copy.svg` | Lucide Icons and Contributors | https://lucide.dev (lucide-static v1.49.0; header kept in file) | ISC (`assets/icons/LICENSE-lucide.txt`) |  |
+| `assets/icons/arrow-up.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/at-sign.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/check.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/chevron-up.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/code.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/file-text.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/message-square-plus.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/mouse-pointer-2.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/panel-right.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/picture-in-picture-2.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
+| `assets/icons/square-terminal.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-actions.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-al-bottom.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |
 | `assets/icons/sx-al-hcenter.svg` | Splinx contributors | Original work, drawn for Splinx | MIT |  |

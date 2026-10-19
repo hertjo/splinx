@@ -373,6 +373,11 @@ pub fn panel_shown(app: &SplinxApp) -> bool {
 
 /// ⌘↩ runs the script only where the script is: its panel is showing or the editor has focus.
 pub fn shortcut_active(app: &SplinxApp) -> bool {
+    // ⌘↩ in the Agent panel's input sends the message instead.
+    #[cfg(not(target_arch = "wasm32"))]
+    if app.agent.focused {
+        return false;
+    }
     app.script.focused || panel_shown(app)
 }
 
