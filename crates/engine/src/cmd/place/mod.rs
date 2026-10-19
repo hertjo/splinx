@@ -53,7 +53,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place…",
             ["File"],
             Some("Cmd+Shift+P"),
-            "{path | name+dataBase64, link?: true (a raster image keeps its file's path; other files are embedded), text?: {characterSet?: \"unicode\" (UTF-8, or UTF-16 with a byte-order mark; other bytes as the platform's 8-bit set) | \"ansi\" (the platform's 8-bit set), platform?: \"windows\" (Windows-1252) | \"mac\" (Mac Roman), removeLineReturns?: false (each block of lines becomes one paragraph; blank lines end paragraphs), removeParagraphReturns?: false (drop blank lines), replaceSpaces?: n (runs of n ≥ 2 spaces become a tab)} (a .txt file, placed as area type filling rect, the replaced object's bounds, or else the artboard less a 36 pt margin), template?: false (onto a new locked template layer below the current layer), replace?: false (swap the one selected object, keeping its stacking place and transform; no at/rect), at?: [x, y] centre (default: the first artboard's centre), rect?: [x, y, width, height] fit inside, aspect kept (wins over at), page?: 1 (PDF/.ai page, or a native document's artboard), crop?: \"crop\" (clipped to that page or artboard, default) | \"bounding\" (the art's bounds) | \"art\" | \"trim\" | \"bleed\" | \"media\" (a PDF page's boxes), password? (an encrypted PDF), dxf?: {…the DXF options of document.open} (a .dxf drawing: fit fills the artboard under at, else the first; fitted or uncentred art lands with its drawing's artboard on that artboard, else it is centred on at)} → {ids, name, format, linked, width, height, warnings}. Raster images come in at 100% of their physical size (the file's ppi, else 72); SVG, DXF, PDF/.ai, EMF/WMF (clipped to the picture's frame), EPS (clipped to its bounding box; as document.open reads it) and native documents as one group, with the images, symbols, patterns and swatches they use. One undo step; selects what it placed (unless on a template layer); never touches the clipboard",
+            "{path | name+dataBase64, link?: true (a raster image keeps its file's path; other files are embedded), text?: {characterSet?: \"unicode\" (UTF-8, or UTF-16 with a byte-order mark; other bytes as the platform's 8-bit set) | \"ansi\" (the platform's 8-bit set), platform?: \"windows\" (Windows-1252) | \"mac\" (Mac Roman), removeLineReturns?: false (each block of lines becomes one paragraph; blank lines end paragraphs), removeParagraphReturns?: false (drop blank lines), replaceSpaces?: n (runs of n ≥ 2 spaces become a tab)} (a .txt file, placed as area type filling rect, the replaced object's bounds, or else the artboard less a 36 pt margin), template?: false (onto a new locked template layer below the current layer), replace?: false (swap the one selected object, keeping its stacking place and transform; no at/rect), at?: [x, y] centre (default: the first artboard's centre), rect?: [x, y, width, height] fit inside, aspect kept (wins over at), stretch?: false (with rect: fill it exactly, aspect not kept), image?: key (an image the document holds, as an earlier file.place's result `image` names: placed again without sending its data; name? its name), page?: 1 (PDF/.ai page, or a native document's artboard), crop?: \"crop\" (clipped to that page or artboard, default) | \"bounding\" (the art's bounds) | \"art\" | \"trim\" | \"bleed\" | \"media\" (a PDF page's boxes), password? (an encrypted PDF), dxf?: {…the DXF options of document.open} (a .dxf drawing: fit fills the artboard under at, else the first; fitted or uncentred art lands with its drawing's artboard on that artboard, else it is centred on at)} → {ids, name, format, linked, width, height, warnings, image? (a raster image's key)}. Raster images come in at 100% of their physical size (the file's ppi, else 72); SVG, DXF, PDF/.ai, EMF/WMF (clipped to the picture's frame), EPS (clipped to its bounding box; as document.open reads it) and native documents as one group, with the images, symbols, patterns and swatches they use. One undo step; selects what it placed (unless on a template layer); never touches the clipboard",
             has_doc,
             place
         ),
@@ -295,6 +295,14 @@ fn replace_xf(d: &Document, old: &Node, natural: Rect, image_xf: bool) -> Affine
     Affine::translate(c - natural.center())
 }
 
+/// `natural` stretched to fill `r` exactly.
+fn fill(natural: Rect, r: Rect) -> Affine {
+    let ratio = |a: f64, b: f64| if b > 1e-9 { a / b } else { 1.0 };
+    Affine::translate(r.origin().to_vec2())
+        * Affine::scale_non_uniform(ratio(r.width(), natural.width()), ratio(r.height(), natural.height()))
+        * Affine::translate(-natural.origin().to_vec2())
+}
+
 /// `rect` fitted with `natural`'s aspect, centred.
 fn fit(natural: Rect, r: Rect) -> Affine {
     let ratio = |a: f64, b: f64| (b > 1e-9).then(|| a / b);
@@ -302,11 +310,30 @@ fn fit(natural: Rect, r: Rect) -> Affine {
     Affine::translate(r.center().to_vec2()) * Affine::scale(k) * Affine::translate(-natural.center().to_vec2())
 }
 
+/// An image the document holds (its key), to place again without its data.
+fn load_stored(d: &Document, p: &Value, key: &str) -> Result<Loaded> {
+    let blob = d.images.get(key).ok_or_else(|| bad(PLACE, format!("image `{key}`: the document holds no such image")))?;
+    let img = fileio::raster_image(&blob.bytes)?;
+    let (sx, sy) = pt_per_px(img.ppi);
+    let natural = Rect::new(0.0, 0.0, img.width as f64 * sx, img.height as f64 * sy);
+    let name = str_param(p, "name").map_or_else(|| key.to_string(), fileio::file_name);
+    let format = fileio::detect(key, &blob.bytes).filter(|f| f.raster).ok_or_else(|| bad(PLACE, format!("image `{key}` is not a raster image")))?;
+    Ok(Loaded { name, format, art: Art::Image(img), natural, warnings: vec![], link: None, board: None })
+}
+
 fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let replace = bool_or(p, "replace", false);
     let template = bool_or(p, "template", false);
     let at = point_param(p, "at");
     let rect = rect_param(p)?;
+    let stretch = bool_or(p, "stretch", false);
+    if stretch && rect.is_none() {
+        return Err(bad(PLACE, "stretch fills rect: give rect [x, y, width, height]"));
+    }
+    let stored = match p.get("image") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_str().ok_or_else(|| bad(PLACE, "image must be an image key (a file.place result's `image`)"))?),
+    };
     if replace && (template || at.is_some() || rect.is_some()) {
         return Err(bad(PLACE, "replace keeps the replaced object's place and transform: drop template, at and rect"));
     }
@@ -321,7 +348,10 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
         (true, _) => return Err(bad(PLACE, "replace: select the one object to replace")),
     };
     let target = board_at(&st.doc, at);
-    let mut loaded = load(p, PLACE, target)?;
+    let mut loaded = match stored {
+        Some(key) => load_stored(&st.doc, p, key)?,
+        None => load(p, PLACE, target)?,
+    };
     let old_node = old.and_then(|id| st.doc.node(id));
     // Type reflows rather than scales: its frame takes the size it is placed at.
     let is_text = matches!(loaded.art, Art::Text(_));
@@ -336,6 +366,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let natural = loaded.natural;
     let m = match (old_node, rect) {
         (Some(o), _) => replace_xf(&st.doc, o, natural, !is_text),
+        (None, Some(r)) if stretch => fill(natural, r),
         (None, Some(r)) => fit(natural, r),
         // Its artboard's bottom-left corner on the target's.
         (None, None) if let (Some(src), Some(to)) = (loaded.board, target) => Affine::translate((to.x0 - src.x0, to.y1 - src.y1)),
@@ -349,6 +380,10 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let link = loaded.link.take().filter(|_| bool_or(p, "link", true));
     let linked = link.is_some();
     let (name, format, warnings) = (loaded.name.clone(), loaded.format.id, std::mem::take(&mut loaded.warnings));
+    let image = match &loaded.art {
+        Art::Image(img) => Some(img.key.clone()),
+        _ => None,
+    };
     let (id, size) = s.edit("Place", |d, sel| {
         let node = transformed(build(d, loaded, link), m);
         let size = node.geometric_bounds().unwrap_or_default();
@@ -370,9 +405,11 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok((id, size))
     })?;
-    Ok(
-        json!({ "ids": [id.0], "name": name, "format": format, "linked": linked, "width": size.width(), "height": size.height(), "warnings": warnings }),
-    )
+    let mut out = json!({ "ids": [id.0], "name": name, "format": format, "linked": linked, "width": size.width(), "height": size.height(), "warnings": warnings });
+    if let Some(key) = image {
+        out["image"] = json!(key);
+    }
+    Ok(out)
 }
 
 /// The artboard under `at`, else the first.

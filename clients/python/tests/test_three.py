@@ -130,3 +130,22 @@ def test_solids_fill_the_z_buffer_where_they_are():
     S.sphere((0, 0, 0), 0.6, color="#ff0000")
     assert not S.visible([0], [0], [0.0]).any(), "the centre is hidden inside the sphere"
     assert S.visible([0], [0], [0.95]).all(), "a point above it shows"
+
+
+@pytest.mark.parametrize("chunk", [None, 37])
+def test_opaque_surfaces_rasterize_at_once_as_one_by_one(chunk):
+    def build(one_by_one):
+        S = sx.Scene3D(160, 110, az=-50, el=30, box=((-3, 3), (-3, 3), (-1.5, 1.5)))
+        if chunk:
+            S._CHUNK = chunk
+        if one_by_one:
+            S._opaque = lambda X, Y, Z, C: [S._tri(list(zip(X[i], Y[i])), Z[i], C[i], 255) for i in range(len(X))]
+        u, v = np.meshgrid(np.linspace(-3, 3, 24), np.linspace(-3, 3, 18))
+        S.surface(u, v, np.sin(u) * np.cos(v))
+        S.sphere((0.5, 0.2, 0.3), 1.2, n=16)
+        S.cuboid((-1.5, -1.5, 0), 0.8)
+        return S
+
+    a, b = build(True), build(False)
+    assert np.array_equal(a.zb, b.zb) and np.array_equal(a.img, b.img), "the same pixels, nearest first"
+    assert (b.img[..., 3] == 255).sum() > 1000

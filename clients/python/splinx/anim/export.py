@@ -179,6 +179,8 @@ class Anim:
         if not r.get("ok"):
             # An app without the timeline (or a headless engine): the script runs on all the same.
             return None
+        # The frames go into one document: an image drawn again is placed by its key, not sent again.
+        draw._IMAGES = {}
         try:
             for k in range(1, n + 1):
                 draw._check.begin(self.W, self.H)
@@ -186,6 +188,7 @@ class Anim:
                 s.queue("script.timeline.frame", frame=k, clear=k < n)
                 s.flush()
         finally:
+            draw._IMAGES = None
             s._queue.clear()
             s._send("engine.execute", {"command": "script.timeline.end", "params": {}})
             s._send("engine.execute", {"command": "select.none", "params": {}})

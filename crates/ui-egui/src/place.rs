@@ -67,12 +67,17 @@ fn engine(app: &mut SplinxApp, id: &str, p: &Value) -> Result<Value, String> {
 // ---------- File → Place… ----------
 
 /// File → Place… (`file.place`): with a file (`path` or `name` + `dataBase64`), place it, centred
-/// in the view unless `at`, `rect` or `replace` say otherwise (a text file without `text` options
+/// in the view unless `at`, `rect` or `replace` say otherwise (`image`: an image the document
+/// holds, placed as the engine places it) (a text file without `text` options
 /// asks for them first); with `paths`, the Place dialog for them; with neither, pick the files
 /// first.
 pub fn run(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     if p.get("text").is_none() && crate::dialogs::text_import::is_text(p) {
         return Ok(crate::dialogs::text_import::open(app, p));
+    }
+    // `image`: an image the document holds, placed again (no file).
+    if p.get("image").is_some_and(|v| !v.is_null()) {
+        return engine(app, "file.place", p);
     }
     if p.get("path").is_none() && p.get("dataBase64").is_none() {
         let files: Vec<Value> = match p.get("paths").and_then(Value::as_array) {
