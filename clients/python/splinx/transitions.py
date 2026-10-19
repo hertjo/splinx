@@ -1630,28 +1630,56 @@ class ChangeSpeed(Animation):
 
 
 class Type(FadeIn):
-    """``obj`` is typed: its shapes (a label's glyphs) appear one at a time in drawing order, a caret after the
-    last one (``cursor=False``: none) that goes away at the end. It stays."""
+    """``obj`` is typed: its shapes (a label's glyphs, a code block's characters) appear one at a time in drawing
+    order behind a caret on the line being typed (``cursor=False``: none), which goes away at the end. Shapes far
+    bigger than a glyph (a code block's panel) are there from the start, with a faint band on the line being
+    typed (``line=False``: none). It stays."""
 
-    def __init__(self, obj, cursor: bool = True, color: str | None = None, ease=None):
+    def __init__(self, obj, cursor: bool = True, color: str | None = None, line: bool = True, ease=None):
         super().__init__(obj)
-        self.cursor, self.color = cursor, color
+        self.cursor, self.color, self.line = cursor, color, line
         self.ease = "linear" if ease is None else ease
+
+    def _split(self):
+        """(backdrops, glyphs): shapes covering a quarter of the drawing's box or more are backdrops."""
+        d = self.drawing()
+        x0, y0, x1, y1 = d.bbox()
+        whole = max((x1 - x0) * (y1 - y0), 1e-9)
+        back, glyphs = [], []
+        for it in d.items:
+            a, b, c, e = it.bbox()
+            (back if (c - a) * (e - b) >= 0.25 * whole and len(d.items) > 1 else glyphs).append(it)
+        return back, glyphs
 
     def draw(self, u):
         from .morph import Item, emit, parse_path
         from .anim import _rect_d
-        items = self.drawing().items
-        k = len(items) if u >= 1 else int(min(1.0, max(0.0, u)) * len(items) + 1e-9)
-        shown = items[:k]
-        out = list(shown)
-        if self.cursor and u < 1 and items:
-            _, y0, _, y1 = self.drawing().bbox()
-            x = shown[-1].bbox()[2] + 1.0 if shown else items[0].bbox()[0]
-            h = y1 - y0
-            col = self.color or items[0].look.get("fill") or items[0].look.get("stroke") or "#1F1F1F"
-            (segs, _), = parse_path(_rect_d(x, y0 - 0.1 * h, max(0.8, 0.06 * h), 1.2 * h, 0))
-            out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 100}))
+        back, glyphs = self._split()
+        k = len(glyphs) if u >= 1 else int(min(1.0, max(0.0, u)) * len(glyphs) + 1e-9)
+        out = list(back)
+        if u < 1 and glyphs:
+            ref = glyphs[k - 1] if k else glyphs[0]
+            boxes = np.array([g.bbox() for g in glyphs])
+            hs = boxes[:, 3] - boxes[:, 1]
+            hm = float(np.median(hs[hs > 0])) if np.any(hs > 0) else 1.0
+            cy = (boxes[:, 1] + boxes[:, 3]) / 2
+            r = ref.bbox()
+            on_line = np.abs(cy - (r[1] + r[3]) / 2) < 0.6 * hm
+            ly0, ly1 = float(boxes[on_line, 1].min()), float(boxes[on_line, 3].max())
+            col = self.color or ref.look.get("fill") or ref.look.get("stroke") or "#1F1F1F"
+            if self.line and back:
+                bx = back[0].bbox()
+                pad = 0.25 * hm
+                (segs, _), = parse_path(_rect_d(bx[0], ly0 - pad, bx[2] - bx[0], ly1 - ly0 + 2 * pad, 0))
+                out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 7}))
+            out += glyphs[:k]
+            if self.cursor:
+                x = r[2] + 0.12 * hm if k else r[0] - 0.12 * hm
+                h = ly1 - ly0
+                (segs, _), = parse_path(_rect_d(x, ly0 - 0.08 * h, max(0.6, 0.08 * hm), 1.16 * h, 0))
+                out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 100}))
+        else:
+            out += glyphs[:k]
         emit(out)
 
 
