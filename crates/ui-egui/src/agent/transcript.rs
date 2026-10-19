@@ -124,6 +124,13 @@ pub struct Runtime {
     pub options: Vec<ModelChoice>,
     /// The agent is working on a turn (since this app time, ms).
     pub busy: Option<f64>,
+    /// The running agent session ([`super::session`]).
+    pub connection: Option<super::session::Connection>,
+    /// The UI's context, for the session to wake it when events arrive.
+    pub ctx: Option<egui::Context>,
+    /// Tests: sessions talk to the in-process mock agent instead of starting a process.
+    #[cfg(test)]
+    pub mock: bool,
 }
 
 impl Runtime {

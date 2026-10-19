@@ -24,6 +24,8 @@ pub mod diff;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod session;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod transcript;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod view;
@@ -201,6 +203,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             json!(on)
         }),
         "agent.new" => {
+            session::disconnect(app);
             app.agent.new_chat();
             app.ui.agent.open = true;
             app.agent.focus_input = true;
@@ -236,7 +239,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             if kind != app.ui.agent.agent {
                 app.ui.agent.agent = kind;
-                app.agent.options.clear();
+                session::disconnect(app);
             }
             app.ui.agent.open = true;
             Ok(json!({"agent": kind.id(), "command": app.ui.agent.command()}))
@@ -245,7 +248,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Some(model) => {
                 let key = app.ui.agent.agent.id().to_string();
                 app.ui.agent.models.insert(key, model.to_string());
-                Ok(json!(model))
+                session::set_model(app, model).map(|_| json!(model))
             }
             None => Err("model must be a string".into()),
         },
@@ -268,13 +271,20 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 }
             }
             match found {
-                Some(name) => Ok(json!({"answer": name})),
+                Some(name) => session::command(app, splinx_agent::Command::Permission { request, option: Some(option.to_string()) })
+                    .map(|_| json!({"answer": name})),
                 None => Err(format!("No open permission request {request}")),
             }
         }
         "agent.stop" => {
-            let was = app.agent.busy.take().is_some();
-            Ok(json!({"stopped": was}))
+            let was = app.agent.busy.is_some();
+            if app.agent.connection.is_some() {
+                // The turn ends when the agent says so (TurnEnded "cancelled").
+                session::command(app, splinx_agent::Command::Cancel).map(|_| json!({"stopped": was}))
+            } else {
+                app.agent.busy = None;
+                Ok(json!({"stopped": was}))
+            }
         }
         "agent.demo" => {
             demo::fill(app);
@@ -293,8 +303,11 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     }
     app.ui.agent.remember(&text);
     app.agent.history_pos = None;
-    app.agent.push(Entry::User { text });
-    app.agent.push(Entry::Notice { text: "No agent is connected yet.".into(), error: false });
+    app.agent.push(Entry::User { text: text.clone() });
+    if let Err(e) = session::prompt(app, vec![splinx_agent::PromptPart::Text(text)]) {
+        app.agent.push(Entry::Notice { text: e.clone(), error: true });
+        return Err(e);
+    }
     Ok(json!({"entries": app.agent.entries.len()}))
 }
 
@@ -304,6 +317,10 @@ fn status_json(app: &SplinxApp) -> Value {
         "open": app.ui.agent.open,
         "floating": app.ui.agent.floating,
         "agent": app.ui.agent.agent.id(),
+        "connected": app.agent.connection.as_ref().is_some_and(|c| c.ready),
+        "agentInfo": app.agent.connection.as_ref().and_then(|c| c.agent.clone()).map(|(name, version)| json!({"name": name, "version": version})),
+        "busy": app.agent.busy.is_some(),
+        "models": app.agent.options.iter().map(|o| json!({"id": o.id, "name": o.name})).collect::<Vec<_>>(),
         "command": app.ui.agent.command(),
         "model": app.ui.agent.models.get(app.ui.agent.agent.id()),
         "workingDir": working_dir(app),
@@ -345,7 +362,66 @@ mod tests {
     use super::*;
 
     fn app() -> SplinxApp {
-        SplinxApp::new(Session::new(), Default::default())
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.agent.mock = true;
+        app
+    }
+
+    /// Poll the session until `done` holds (the mock agent answers within milliseconds).
+    fn poll_until(app: &mut SplinxApp, done: impl Fn(&SplinxApp) -> bool) {
+        let ctx = egui::Context::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !done(app) {
+            assert!(std::time::Instant::now() < deadline, "timed out: {:#?}", app.agent.entries);
+            session::poll(app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_message_reaches_the_agent_and_its_answer_streams_in() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "hello"})).unwrap();
+        assert!(app.agent.busy.is_some());
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        let kinds: Vec<_> = app.agent.entries.iter().map(|e| e.to_json()["kind"].as_str().unwrap_or("").to_string()).collect();
+        assert_eq!(kinds, ["user", "plan", "agent", "tool"], "{:#?}", app.agent.entries);
+        assert!(matches!(&app.agent.entries[2], Entry::Agent { text } if text == "You said: hello"));
+        let Entry::Tool(tool) = &app.agent.entries[3] else { panic!() };
+        assert_eq!((tool.status.as_str(), tool.changes), ("completed", (1, 1)));
+        let status = app.run("agent.status", json!({})).unwrap();
+        assert_eq!(status["connected"], true);
+        assert_eq!(status["agentInfo"]["name"], "Mock Agent");
+        assert_eq!(status["models"].as_array().unwrap().len(), 2);
+        // A second message goes to the same session.
+        app.run("agent.send", json!({"text": "again"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(
+            matches!(app.agent.entries.iter().rev().find(|e| matches!(e, Entry::Agent { .. })), Some(Entry::Agent { text }) if text == "You said: again")
+        );
+    }
+
+    #[test]
+    fn permission_answers_and_stop_reach_the_agent() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "permission"})).unwrap();
+        poll_until(&mut app, |a| a.agent.entries.iter().any(|e| matches!(e, Entry::Permission { .. })));
+        let request = app.agent.entries.iter().find_map(|e| match e {
+            Entry::Permission { request, .. } => Some(*request),
+            _ => None,
+        });
+        app.run("agent.permission", json!({"request": request, "option": "always"})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with("Permission: always."))));
+        app.run("agent.send", json!({"text": "wait"})).unwrap();
+        poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.ready));
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        app.run("agent.stop", json!({})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(matches!(app.agent.entries.last(), Some(Entry::Notice { text, .. }) if text == "Stopped"));
+        // A new chat ends the session.
+        app.run("agent.new", json!({})).unwrap();
+        assert!(app.agent.connection.is_none());
     }
 
     #[test]

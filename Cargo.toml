@@ -34,6 +34,7 @@ splinx-eps = { path = "crates/eps" }
 splinx-metafile = { path = "crates/metafile" }
 splinx-plugins = { path = "crates/plugins" }
 splinx-splat = { path = "crates/splat" }
+splinx-agent = { path = "crates/agent" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
@@ -42,6 +43,9 @@ thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 log = "0.4"
+# Agent panel (desktop): the Agent Client Protocol and the executor its client runs on.
+agent-client-protocol = { version = "3.4", features = ["process"] }
+futures = { version = "0.3", default-features = false, features = ["std", "executor"] }
 proptest = "1"
 # tests: a TCP port bound without listening (connections to it are refused)
 socket2 = "0.6"

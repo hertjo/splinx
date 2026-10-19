@@ -795,6 +795,8 @@ impl SplinxApp {
         equations::poll(self, ctx);
         self.drain_control(ctx);
         script::poll(self, ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        agent::session::poll(self, ctx);
         if !self.synthetic.is_empty() {
             ctx.request_repaint();
         }
