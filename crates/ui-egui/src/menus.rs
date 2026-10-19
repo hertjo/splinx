@@ -241,6 +241,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("window.workspace.rename", "Rename Workspace", "", "{name, to}"),
     ("window.workspace.list", "List Workspaces", "", "{}"),
     ("window.newWindow", "New Window", "", "{}"),
+    ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
+    ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
+    ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
+    ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
+    ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
+    ("agent.status", "Agent Status", "", "{} the Agent panel: {open, floating, workingDir, input, entries: [{kind, text, …}]}"),
     (
         "script.new",
         "New Script",
@@ -932,7 +938,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         };
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
     }
-    if let Some(r) = crate::script::command(app, id, p) {
+    if let Some(r) = crate::script::command(app, id, p).or_else(|| crate::agent::command(app, id, p)) {
         return Some(r);
     }
     if let Some(r) = crate::panels::character::intercept_text_command(app, id) {
@@ -1453,6 +1459,9 @@ fn go_to_artboard(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
 
 /// Checked state for toggle items.
 pub fn checked(app: &SplinxApp, id: &str, p: &Value) -> Option<bool> {
+    if let Some(c) = crate::agent::checked(app, id) {
+        return Some(c);
+    }
     if id == "app.language" {
         let lang = p.get("lang").and_then(Value::as_str).unwrap_or("");
         let pref = app.session.prefs.interface_language.as_str();
@@ -1841,7 +1850,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
     if waits_for_ime(app, id) {
         return false;
     }
-    if let Some(e) = crate::script::enabled(app, id) {
+    if let Some(e) = crate::script::enabled(app, id).or_else(|| crate::agent::enabled(app, id)) {
         return e;
     }
     if let Some(c) = splinx_engine::find_command(id) {
@@ -2500,6 +2509,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Quiet Status Bar", "window.quietChrome"),
                 Sep,
                 panel("Actions", "actions"),
+                c("Agent", "agent.panel"),
                 panel("Align", "align"),
                 panel("Appearance", "appearance"),
                 panel("Artboards", "artboards"),
