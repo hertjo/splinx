@@ -12,6 +12,12 @@ lines; a pair of round lenses is found with a Hough transform and drawn as circl
 closed walk: the pieces are linked by their shortest connections and the walk goes over each line, retracing ink
 rather than jumping wherever it can (a Chinese-postman tour).
 
+A ``hint`` can help with a busy photo: the part of it to look in (a box) and a polygon the person lies within;
+everything outside the polygon counts as background (the graph cut keeps it out), and inside it the score leans to
+the person by ``HINT_LEAN``. With ``HAIRLINE``, the boundary between hair and skin is traced as a contour of its own
+(the head's colours in three clusters: skin the reddest, hair the darkest of the other two), and ``HAIR_QUIET``
+drops the short strands inside the hair.
+
 Pass ``stages={}`` to :func:`line_drawing` and :func:`one_walk` to get the intermediate results too (the upscaled
 crop, the background colours, the score maps, the mask, the line maps, the traced paths, the centre lines, the
 pieces and how the walk joins them), e.g. to show how the curve came about.
@@ -31,6 +37,9 @@ from splinx.client import Session
 S = 1024          # working size (px) of the square around the person
 GRABCUT = True    # settle the doubtful pixels with OpenCV's graph cut, when OpenCV is installed
 DARK, FINE = 9.0, 5.5   # line thresholds (grey levels): body and hair, face
+HAIRLINE = False  # trace the boundary between hair and skin as a contour of its own
+HINT_LEAN = 0.0   # inside a hint's polygon the score leans this much to the person
+HAIR_QUIET = 0.0  # > 0: inside the hair (this far from its edge, px of a 768 px view) only long strands are kept
 
 
 def _odd(k):
@@ -132,17 +141,19 @@ def diffuse(u, L, steps=400, alpha=0.04, sigma=3.0):
     return s
 
 
-def regions(im, z, bg, stages=None):
+def regions(im, z, bg, stages=None, marked=None):
     """Skin and the whole person of an RGB image. Each pixel is scored by how much nearer its colour is to a
     model of the person than to the background colours ``bg`` (Lab centres; the person's model is refined a few
     times from the pixels surely theirs, as GrabCut does), the score is smoothed along the image but not across
     its edges (:func:`diffuse`, at a quarter of the size), and what scores above zero is the person.
-    z: pixels per pixel of a 768 px view. ``stages`` (a dict) gets the maps along the way."""
+    z: pixels per pixel of a 768 px view; ``marked``: a mask of pixels a hint marks as background.
+    ``stages`` (a dict) gets the maps along the way."""
     st = stages if stages is not None else {}
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(2 * z)), float) / 255
     L = lab(a)
     d_bg = nearest(L, bg)
-    fg = d_bg > 12
+    no = marked if marked is not None else np.zeros(d_bg.shape, bool)
+    fg = (d_bg > 12) & ~no
     score = d_bg - 12
     st.update(d_bg=d_bg, scores=[score], sures=[], person_centres=[])
     for _ in range(3):
@@ -151,7 +162,7 @@ def regions(im, z, bg, stages=None):
             break
         centres = kmeans(L[sure], 8)
         score = d_bg - nearest(L, centres)       # > 0: closer to the person's colours
-        fg = score > 0
+        fg = (score > 0) & ~no
         st["sures"].append(sure)
         st["person_centres"].append(centres)
         st["scores"].append(score)
@@ -172,6 +183,8 @@ def regions(im, z, bg, stages=None):
         ImageDraw.Draw(mask).polygon(hull, fill=255)
         score = score + 8.0 * (np.asarray(mask) > 0)
         st["hull"] = np.array(hull, float)
+    if marked is not None:                # a hint: outside its polygon background, inside it leaning to the person
+        score = np.where(no, -25.0, score + HINT_LEAN)
     k = max(1, int(round(3 * z)))
     small = lambda x: x[:x.shape[0] // k * k, :x.shape[1] // k * k].reshape(x.shape[0] // k, k, x.shape[1] // k, k,
                                                                            *x.shape[2:]).mean((1, 3))
@@ -189,6 +202,7 @@ def regions(im, z, bg, stages=None):
         e, h = max(2, int(4 * z)), m.shape[0] // 2   # the top edge and the upper half of the sides
         m[:e], m[:h, :e], m[:h, -e:] = cv2.GC_BGD, cv2.GC_BGD, cv2.GC_BGD
         m[shrink(fg, 41 * z) & (s > 8)] = cv2.GC_FGD
+        m[no] = cv2.GC_BGD
         if (m == cv2.GC_BGD).any() and (m == cv2.GC_FGD).any():
             rgb = np.ascontiguousarray(np.asarray(im)[..., ::-1])
             st["trimap"] = m.copy()                   # 0 sure background, 1 sure person, 2 / 3 probably
@@ -197,7 +211,7 @@ def regions(im, z, bg, stages=None):
             st["fg_cut"] = fg
     except ImportError:
         pass
-    person = soften(fill_holes(grow(shrink(grow(shrink(fg, 5 * z), 5 * z), 7 * z), 7 * z)), 2.5 * z)
+    person = soften(fill_holes(grow(shrink(grow(shrink(fg & ~no, 5 * z), 5 * z), 7 * z), 7 * z)), 2.5 * z) & ~no
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     v = a.max(-1)
     sat = (v - a.min(-1)) / (v + 1e-6)
@@ -205,6 +219,74 @@ def regions(im, z, bg, stages=None):
     skin = (r > g) & (g > b) & (sat > 0.18) & (lum > 0.33) & (r - b > 0.12) & person
     st.update(person=person, skin=skin)
     return skin, person
+
+
+def hair_and_skin(im, z, person, face, stages=None):
+    """Hair and skin on the head: its colours (Lab, redness weighted three times) in three k-means clusters, skin the
+    reddest and hair the darkest of the other two, each pixel scored by how much nearer it is to that cluster than to
+    the others and the scores smoothed along the image (:func:`diffuse`). The head is the person above the face's
+    lowest row. Returns the masks (hair, skin)."""
+    st = stages if stages is not None else {}
+    S = person.shape[0]
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.5 * z)), float) / 255
+    L = lab(a) * np.array([1.0, 3.0, 1.0])
+    head = person.copy()
+    rows = np.nonzero(face.any(1))[0]
+    if len(rows):
+        head[rows[-1]:] = False
+    if head.sum() < 100:
+        return np.zeros_like(person), np.zeros_like(person)
+    c = kmeans(L[head], 3)
+    i_skin = int(np.argmax(c[:, 1]))
+    others = [i for i in range(3) if i != i_skin]
+    i_hair = min(others, key=lambda i: c[i, 0])
+    D = np.stack([np.sqrt(((L - ci) ** 2).sum(-1)) for ci in c])
+    k = max(1, int(round(2 * z)))
+    small = lambda x: x[:S // k * k, :S // k * k].reshape(S // k, k, S // k, k, *x.shape[2:]).mean((1, 3))
+    big = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((S, S), Image.BILINEAR))
+
+    def score(i):
+        u = np.clip(np.min(np.delete(D, i, 0), 0) - D[i], -25, 25)
+        return big(diffuse(small(u), small(L), steps=200, alpha=0.08, sigma=4.0))
+    s_skin, s_hair = score(i_skin), score(i_hair)
+    skin = (s_skin > 0) & head
+    skin = shrink(grow(grow(shrink(skin, 7 * z), 7 * z), 9 * z), 9 * z) & head
+    skin = soften(fill_holes(_large(skin, 1500 * z * z)), 3 * z)
+    hair = (s_hair > 0) & person
+    st.update(head=head, head_centres=c / np.array([1.0, 3.0, 1.0]), skin_score=s_skin, hair_score=s_hair,
+              hair=hair, head_skin=skin)
+    return hair, skin
+
+
+def _components(m):
+    """The 8-connected components of a mask, as lists of (y, x)."""
+    left = set(zip(*np.nonzero(m)))
+    out = []
+    while left:
+        stack = [left.pop()]
+        comp = []
+        while stack:
+            y, x = stack.pop()
+            comp.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    q = (y + dy, x + dx)
+                    if q in left:
+                        left.remove(q)
+                        stack.append(q)
+        out.append(comp)
+    return out
+
+
+def _large(m, area):
+    """The mask's parts of at least ``area`` pixels (counted at a quarter of the size)."""
+    sm = m[::4, ::4]
+    keep = np.zeros_like(sm)
+    for comp in _components(sm):
+        if len(comp) * 16 >= area:
+            ys, xs = zip(*comp)
+            keep[list(ys), list(xs)] = True
+    return np.repeat(np.repeat(keep, 4, 0), 4, 1)[:m.shape[0], :m.shape[1]] & m
 
 
 def svg_polylines(svg):
@@ -316,20 +398,48 @@ def round_frames(sk, region, count, rmin, rmax):
     return found
 
 
-def line_drawing(path, stages=None):
-    """The photo's lines: (silhouette pieces, circles, extra polylines, line-pixel mask, face), in a S x S frame.
-    ``stages`` (a dict) gets the intermediate results: ``crop`` (x0, y0, x1, y1: the square around the person in the
-    photo's pixels, which becomes the S x S frame), ``image`` (that square, upscaled), the background model, the
-    maps of :func:`regions`, the line maps, the traced paths and the centre lines before and after their cleanup."""
-    st = stages if stages is not None else {}
-    src = Image.open(path).convert("RGB")
+def square(src, hint=None):
+    """The square of the photo (a PIL image) that is looked in: the hint's box, if any, then its centred top square;
+    returns it, where its corner lies in the photo (x, y) and a mask of it (True: marked as background by the hint's
+    polygon), or None."""
+    ox = oy = 0
+    if hint and hint.get("box"):
+        ox, oy, x1, y1 = [int(round(v)) for v in hint["box"]]
+        src = src.crop((ox, oy, x1, y1))
     side = min(src.size)
     x_sq = (src.width - side) // 2
     sq = src.crop((x_sq, 0, x_sq + side, side))
+    ox += x_sq
+    marked = None
+    if hint and hint.get("person"):
+        m = Image.new("L", sq.size, 0)
+        ImageDraw.Draw(m).polygon([(x - ox, y - oy) for x, y in hint["person"]], fill=255)
+        marked = np.asarray(m) == 0
+    return sq, (ox, oy), marked
+
+
+def _resized(mask, size):
+    return np.asarray(Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).resize(size, Image.BILINEAR)) > 127
+
+
+def line_drawing(path, stages=None, hint=None):
+    """The photo's lines: (silhouette pieces, circles, extra polylines, line-pixel mask, face), in a S x S frame.
+    ``hint`` (optional): ``{"box": [x0, y0, x1, y1], "person": [[x, y], ...]}`` in the photo's pixels, the part of
+    the photo to look in (its edges count as the picture's) and a polygon the person lies within (outside it is
+    background). ``stages`` (a dict) gets the intermediate results: ``crop`` (x0, y0, x1, y1: the square around the
+    person in the photo's pixels, which becomes the S x S frame), ``image`` (that square, upscaled), the background
+    model, the maps of :func:`regions`, the line maps, the traced paths and the centre lines before and after their
+    cleanup."""
+    st = stages if stages is not None else {}
+    src = Image.open(path).convert("RGB")
+    sq, (x_sq, y_sq), marked = square(src, hint)
+    side = sq.width
+    m768 = _resized(marked, (768, 768)) if marked is not None else None
     bg = background_colours(sq.resize((768, 768), Image.LANCZOS), st)
-    st["rim_boxes"] = [tuple(v * side / 768 + (x_sq if i % 2 == 0 else 0) for i, v in enumerate(b))
+    st["rim_boxes"] = [tuple(v * side / 768 + (x_sq if i % 2 == 0 else y_sq) for i, v in enumerate(b))
                        for b in st["rim_boxes"]]           # in the photo's pixels
-    _, p0 = regions(sq.resize((768, 768), Image.LANCZOS), 1.0, bg)
+    st["hint"] = hint
+    _, p0 = regions(sq.resize((768, 768), Image.LANCZOS), 1.0, bg, marked=m768)
     ys, xs = np.nonzero(p0)
     if not len(ys):
         sys.exit("no person found in the photo (nothing stands out from the colours along its top and sides)")
@@ -340,8 +450,14 @@ def line_drawing(path, stages=None):
     padded = Image.fromarray(np.pad(np.asarray(sq), ((pad, pad), (pad, pad), (0, 0)), mode="edge"))
     im = padded.crop([c + pad for c in box]).resize((S, S), Image.LANCZOS)
     z = float(S / (2 * half))
-    st.update(photo_size=src.size, crop=(box[0] + x_sq, box[1], box[2] + x_sq, box[3]), image=np.asarray(im), z=z)
-    skin, person = regions(im, z, bg, st)
+    st.update(photo_size=src.size, crop=(box[0] + x_sq, box[1] + y_sq, box[2] + x_sq, box[3] + y_sq),
+              image=np.asarray(im), z=z)
+    mk = None
+    if marked is not None:
+        mp = np.pad(marked, pad, mode="edge")[box[1] + pad:box[3] + pad, box[0] + pad:box[2] + pad]
+        mk = _resized(mp, (S, S))
+        st["marked"] = mk
+    skin, person = regions(im, z, bg, st, marked=mk)
     k = S / (box[2] - box[0])             # the part of the crop that is photo (not padding)
     inside = np.zeros((S, S), bool)
     inside[int(max(0, -box[1]) * k) + 2:int(S - max(0, box[3] - side) * k) - 2,
@@ -367,6 +483,9 @@ def line_drawing(path, stages=None):
     spots = grow((dog(1.0, 3.0) < -18) & shrink(core, 5 * z), 20 * z) & core
     detail = (dog(1.0, 4.0) < -10) & spots & shrink(inside, 9)
     st.update(lines=lines, spots=spots, detail=detail, inside=inside)
+    hair = head_skin = None
+    if HAIRLINE or HAIR_QUIET > 0:
+        hair, head_skin = hair_and_skin(im, z, person, face, st)
 
     s = Session()
 
@@ -383,6 +502,8 @@ def line_drawing(path, stages=None):
         outline = max(trace(person, "Silhouettes", {"noise": int(40 * z * z), "corners": 20, "paths": 70}), key=area)
         strokes = [trace(lines & ~spots, "Line Art", {"noise": int(16 * z * z), "corners": 20, "paths": 80})]
         fine = trace(detail, "Line Art", {"noise": int(4 * z * z), "corners": 20, "paths": 90}) if detail.any() else []
+        skin_paths = (trace(head_skin, "Silhouettes", {"noise": int(40 * z * z), "corners": 20, "paths": 70})
+                      if HAIRLINE and head_skin is not None and head_skin.any() else [])
     finally:
         s.close()
     # the outline without its stretches along the picture's edge
@@ -400,6 +521,23 @@ def line_drawing(path, stages=None):
     if len(pieces) > 1 and on[0] and on[-1]:
         pieces[0] = np.vstack([pieces.pop(), pieces[0]])
     pieces = [p for p in pieces if len(p) > 1]
+    hairline = []
+    if skin_paths:                        # the skin's boundary where it meets the hair, inside the person
+        near = grow(hair, 8 * z) & shrink(person, 10 * z)
+        for path in skin_paths:
+            on = np.array([near[min(S - 1, max(0, int(y))), min(S - 1, max(0, int(x)))] for x, y in path])
+            cur = []
+            for p, ok in zip(path, on):
+                if ok:
+                    cur.append(p)
+                elif cur:
+                    hairline.append(np.array(cur))
+                    cur = []
+            if cur:
+                hairline.append(np.array(cur))
+        hairline = [p for p in hairline if np.hypot(*np.diff(p, axis=0).T).sum() > 40 * z]
+        st["hairline"] = hairline
+        pieces = pieces + hairline
     # traced strokes, filled back (even-odd) and thinned to centre lines
     def fill(traced):
         out = np.zeros((S, S), bool)
@@ -419,6 +557,12 @@ def line_drawing(path, stages=None):
     for p in pieces:
         ImageDraw.Draw(band).line([tuple(q) for q in p], fill=255, width=int(14 * z))
     sk &= np.asarray(band) == 0           # no second line along the outline
+    if HAIR_QUIET > 0 and hair is not None:   # inside the hair only its long strands
+        inner = shrink(hair & ~grow(head_skin, 10 * z), HAIR_QUIET * z) & sk
+        for comp in _components(inner):
+            if len(comp) < 45 * z:
+                ys, xs = zip(*comp)
+                sk[list(ys), list(xs)] = False
     extra = []
     if len(circles) == 2:                 # a bridge between two round frames, arching up
         (ax, ay, ar), (bx, by, br) = sorted(circles)

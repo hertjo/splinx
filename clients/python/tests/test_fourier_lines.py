@@ -39,3 +39,15 @@ def test_one_walk_without_stages_is_unchanged():
     a = FL.one_walk(*drawing())
     b = FL.one_walk(*drawing(), stages={})
     assert np.array_equal(a, b)
+
+
+def test_square_follows_the_hint():
+    from PIL import Image
+    src = Image.new("RGB", (300, 400))
+    sq, (x, y), marked = FL.square(src)
+    assert sq.size == (300, 300) and (x, y) == (0, 0) and marked is None
+    hint = {"box": [40, 100, 240, 300], "person": [[90, 150], [190, 150], [190, 250], [90, 250]]}
+    sq, (x, y), marked = FL.square(src, hint)
+    assert sq.size == (200, 200) and (x, y) == (40, 100)
+    assert marked.shape == (200, 200)
+    assert not marked[100, 100] and marked[5, 5] and marked[190, 190]     # inside the polygon: not marked
