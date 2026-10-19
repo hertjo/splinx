@@ -26,6 +26,11 @@ sx.frames("wave", 24, 300, 160, frame, workers=4)   # figs/wave-1.pdf … wave-2
 - `frames(..., workers=N)` renders frames in N forked processes, each with its own engine.
 - A failing call raises `SplinxError` with the command, its params and the line of your script that drew it.
 
+The package is a core (`splinx.draw`: documents, shapes, look, LaTeX, layout) and packs — `splinx.anim`,
+`splinx.plot`, `splinx.geo`, `splinx.three`, `splinx.cs`, `splinx.physics` — whose names are all `sx.<name>` as well
+but whose code is imported only when one of them is first used: `from splinx import draw as sx` takes about 3 ms of
+its own (numpy, about 22 ms, comes first).
+
 On a test figure (a curve, 300 dots, 12 circles, two LaTeX labels, 3 frames) the old helpers took 3.3 s through
 the desktop app; this package takes 0.05 s headless, with pixel-identical PDFs.
 

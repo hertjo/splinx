@@ -682,8 +682,10 @@ class Plot:
         """Axes on the left and bottom; ticks given as (value, label), or "auto" for :func:`nice_ticks`. ``grid``:
         True, "x" or "y" (lines at those ticks only), or False."""
         if isinstance(xt, str):
+            from .plot.charts import nice_ticks
             xt = nice_ticks(self.xa, self.xb)
         if isinstance(yt, str):
+            from .plot.charts import nice_ticks
             yt = nice_ticks(self.ya, self.yb)
         x0, y0, w, h = self.x0, self.y0, self.w, self.h
         gx, gy = (xt if grid in (True, "x") else []), (yt if grid in (True, "y") else [])
@@ -957,26 +959,46 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
     return width, height
 
 
-from .anim.export import Anim  # noqa: E402 (anim uses this module)
-from .three.scene import Camera, Scene3D, camera_path, orbit  # noqa: E402
-from .plot.charts import Broken, colorbar, nice_ticks  # noqa: E402
-from .three.gaussians import splats  # noqa: E402
-from .anim.timeline import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
-                          Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
-                          camera, ease, play, remove, sequence, view, wait, Value, decimal,
-                          PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy,
-                          TracedPath, Circumscribe, CrossFade, squish, background, inset, Create, Uncreate, Unwrite,
-                          Grow, GrowArrow, SpinIn, Shrink, Rotate, Scale,
-                          PassingFlash, Wiggle, Flash, Broadcast, FocusOn,
-                          Cycle, Swap, ChangeSpeed, Type, Blink)
-from .annotate import backdrop, brace, cross, part, surround, underline  # noqa: E402
-from .plot.axes import NumberLine  # noqa: E402
-from .plot.tables import Table, entry, matrix  # noqa: E402
-from .cs.codeblock import code  # noqa: E402
-from .cs.graphs import Graph  # noqa: E402
-from .physics.flows import Flow, vector_field  # noqa: E402
-from .geo.booleans import difference, exclusion, intersection, union  # noqa: E402
-from .svgin import svg  # noqa: E402
-from .geo.shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
-from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
-from .anim.morphs import Drawing, capture, key, lerp_color, morph  # noqa: E402
+# ---------------------------------------------------------------- the packs, loaded when first used
+# Every pack's names are sx.<name> too, but its module is imported only when one of them is first used, so
+# ``from splinx import draw as sx`` stays quick (the packs: splinx.anim, .plot, .geo, .three, .cs, .physics).
+_PACK_NAMES = {
+    ".anim.export": ('Anim',),
+    ".three.scene": ('Camera', 'Scene3D', 'camera_path', 'orbit',),
+    ".plot.charts": ('Broken', 'colorbar', 'nice_ticks',),
+    ".three.gaussians": ('splats',),
+    ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
+                       'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',
+                       'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'Value', 'decimal',
+                       'PlotLine', 'PlotArea', 'Riemann', 'Warp', 'ApplyMatrix', 'ApplyComplex', 'Homotopy',
+                       'TracedPath', 'Circumscribe', 'CrossFade', 'squish', 'background', 'inset', 'Create',
+                       'Uncreate', 'Unwrite', 'Grow', 'GrowArrow', 'SpinIn', 'Shrink', 'Rotate', 'Scale',
+                       'PassingFlash', 'Wiggle', 'Flash', 'Broadcast', 'FocusOn', 'Cycle', 'Swap', 'ChangeSpeed',
+                       'Type', 'Blink',),
+    ".annotate": ('backdrop', 'brace', 'cross', 'part', 'surround', 'underline',),
+    ".plot.axes": ('NumberLine',),
+    ".plot.tables": ('Table', 'entry', 'matrix',),
+    ".cs.codeblock": ('code',),
+    ".cs.graphs": ('Graph',),
+    ".physics.flows": ('Flow', 'vector_field',),
+    ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
+    ".svgin": ('svg',),
+    ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
+    ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
+    ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
+}
+_LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
+
+
+def __getattr__(name):
+    module = _LAZY.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib
+    value = getattr(importlib.import_module(module, __package__), name)
+    globals()[name] = value  # found directly from now on
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(_LAZY))

@@ -9,3 +9,13 @@ from .client import SplinxError, Pending, Session, find_cli
 
 __all__ = ["SplinxError", "Pending", "Session", "find_cli"]
 __version__ = "0.1.0"
+
+# The packs (subpackages), imported when first used: ``splinx.plot.NumberLine`` works after ``import splinx``.
+PACKS = ("anim", "plot", "geo", "three", "cs", "physics")
+
+
+def __getattr__(name):
+    if name in PACKS or name == "draw":
+        import importlib
+        return importlib.import_module(f"{__name__}.{name}")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
