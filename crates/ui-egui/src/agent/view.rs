@@ -59,9 +59,18 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
     let t = Tokens::get(ui.ctx());
     let width = ui.available_width();
     match e {
-        Entry::User { text } => {
+        Entry::User { text, chips } => {
             ui.add_space(4.0);
             ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                if !chips.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            for c in chips.iter().rev() {
+                                chip_label(ui, c);
+                            }
+                        });
+                    });
+                }
                 egui::Frame::NONE
                     .fill(t.tool_active)
                     .corner_radius(CornerRadius { nw: 14, ne: 14, sw: 14, se: 4 })
@@ -164,7 +173,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                     ui.label(RichText::new(q).font(theme::semibold(12.5)).color(t.text_strong));
                 });
                 ui.add_space(4.0);
-                ui.add(egui::Label::new(RichText::new(title).size(12.5).color(t.text)).wrap());
+                ui.add(egui::Label::new(RichText::new(super::canvas::display_title(title)).size(12.5).color(t.text)).wrap());
                 if let Some(d) = detail {
                     ui.add_space(4.0);
                     let shown: String = d.lines().take(8).collect::<Vec<_>>().join("\n");
@@ -204,6 +213,18 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             });
         }
     }
+}
+
+/// A small `@chip` tag (the context a message took along).
+pub fn chip_label(ui: &mut Ui, id: &str) {
+    let t = Tokens::get(ui.ctx());
+    let icon = super::canvas::Chip::from_id(id).map_or("at-sign", |c| c.icon());
+    let g = ui.painter().layout_no_wrap(format!("@{id}"), egui::FontId::proportional(11.0), t.text_dim);
+    let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 26.0, 20.0), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(6), t.panel_darker);
+    ui.painter().rect_stroke(r, CornerRadius::same(6), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    icons::paint(ui, icon, Rect::from_center_size(r.left_center() + vec2(10.0, 0.0), vec2(11.0, 11.0)), t.icon);
+    ui.painter().galley(egui::pos2(r.left() + 19.0, r.center().y - g.size().y / 2.0), g, t.text_dim);
 }
 
 /// A bordered card filling the width.
@@ -277,7 +298,8 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, waiting: bool, actions: &mut Ve
             _ if waiting => icons::paint(ui, "lock", Rect::from_center_size(status, vec2(12.0, 12.0)), t.warning),
             _ => spinner(ui, status, 5.0, t.accent),
         }
-        icons::paint(ui, tool_icon(&tool.kind), Rect::from_center_size(row.left_center() + vec2(36.0, 0.0), vec2(14.0, 14.0)), t.icon);
+        let icon = if super::canvas::splinx_tool(&tool.title).is_some() { "pen-tool" } else { tool_icon(&tool.kind) };
+        icons::paint(ui, icon, Rect::from_center_size(row.left_center() + vec2(36.0, 0.0), vec2(14.0, 14.0)), t.icon);
         let chev = Rect::from_center_size(row.right_center() - vec2(14.0, 0.0), vec2(12.0, 12.0));
         icons::paint(ui, if tool.open { "chevron-down" } else { "chevron-right" }, chev, t.text_dim);
         let mut x_right = chev.left() - 8.0;
@@ -298,7 +320,12 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, waiting: bool, actions: &mut Ve
             x_right -= 8.0;
         }
         let title_left = row.left() + 50.0;
-        let galley = ui.painter().layout(tool.title.clone(), egui::FontId::proportional(12.5), t.text_strong, (x_right - title_left).max(20.0));
+        let galley = ui.painter().layout(
+            super::canvas::display_title(&tool.title),
+            egui::FontId::proportional(12.5),
+            t.text_strong,
+            (x_right - title_left).max(20.0),
+        );
         let clip = Rect::from_min_max(egui::pos2(title_left, row.top()), egui::pos2(x_right.max(title_left), row.bottom()));
         ui.painter().with_clip_rect(clip).galley(egui::pos2(title_left, row.center().y - 8.0), galley, t.text_strong);
         if resp.clicked() {

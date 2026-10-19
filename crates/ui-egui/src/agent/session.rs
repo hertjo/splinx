@@ -27,6 +27,11 @@ pub struct Connection {
     pub queued: Vec<Vec<PromptPart>>,
     /// The id of the session's model option.
     pub model_option: Option<String>,
+    /// Tools the user allowed for this session ([`super::canvas::session_key`]): asked no more.
+    pub session_allowed: std::collections::HashSet<String>,
+    /// The session has Splinx's canvas tools; its first prompt said where it is.
+    pub canvas: bool,
+    pub intro_sent: bool,
     /// The session's modes and the current one.
     pub modes: Vec<(String, String)>,
     pub mode: Option<String>,
@@ -46,10 +51,20 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
     #[cfg(test)]
     if app.agent.mock {
         let session = Session::with_transport(splinx_agent::mock::start(), cwd, waker);
-        start(app, session, command);
+        start(app, session, command, false);
         return Ok(());
     }
     let mut launch = Launch::from_command(&command, &cwd)?;
+    let mut canvas = false;
+    if !app.ui.agent.canvas_off {
+        match super::canvas::mcp_server(app) {
+            Ok(server) => {
+                launch.mcp_servers.push(server);
+                canvas = true;
+            }
+            Err(e) => app.agent.push(Entry::Notice { text: format!("The agent can't reach the canvas: {e}"), error: true }),
+        }
+    }
     // An app opened from the Finder has a short PATH: the adapters' npx and node live elsewhere.
     let path = splinx_engine::search_path::child_path();
     if let Some(found) = splinx_engine::search_path::find_in(&launch.program, &path) {
@@ -57,12 +72,12 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
     }
     launch.env.push(("PATH".into(), path.to_string_lossy().into_owned()));
     let session = Session::start(launch, waker)?;
-    start(app, session, command);
+    start(app, session, command, canvas);
     Ok(())
 }
 
 /// Keep `session` as the panel's connection.
-fn start(app: &mut SplinxApp, session: Session, command: String) {
+fn start(app: &mut SplinxApp, session: Session, command: String, canvas: bool) {
     app.agent.connection = Some(Connection {
         session,
         kind: app.ui.agent.agent,
@@ -71,6 +86,9 @@ fn start(app: &mut SplinxApp, session: Session, command: String) {
         ready: false,
         queued: vec![],
         model_option: None,
+        session_allowed: Default::default(),
+        canvas,
+        intro_sent: false,
         modes: vec![],
         mode: None,
     });
@@ -95,6 +113,11 @@ pub fn prompt(app: &mut SplinxApp, parts: Vec<PromptPart>) -> Result<(), String>
         connect(app, None)?;
     }
     let Some(c) = app.agent.connection.as_mut() else { return Err("The agent did not start".into()) };
+    let mut parts = parts;
+    if !c.intro_sent {
+        c.intro_sent = true;
+        parts.insert(0, super::canvas::intro(c.canvas));
+    }
     if c.ready {
         c.session.send(Command::Prompt(parts))?;
     } else {
@@ -259,8 +282,8 @@ fn apply(app: &mut SplinxApp, e: Event) {
             _ => rt.push(Entry::Thought { text: chunk, open: false }),
         },
         Event::UserText(chunk) => match rt.entries.last_mut() {
-            Some(Entry::User { text }) => append(text, &chunk),
-            _ => rt.push(Entry::User { text: chunk }),
+            Some(Entry::User { text, .. }) => append(text, &chunk),
+            _ => rt.push(Entry::User { text: chunk, chips: vec![] }),
         },
         Event::ToolCall(c) => {
             let id = c.id.clone();
@@ -313,10 +336,22 @@ fn apply(app: &mut SplinxApp, e: Event) {
         Event::Commands(_) | Event::Usage { .. } => {}
         Event::Permission { request, tool, options } => {
             let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
+            let key = super::canvas::session_key(tool.name.as_deref(), &title);
+            let allowed = rt.connection.as_ref().is_some_and(|c| c.session_allowed.contains(&key));
+            if super::canvas::auto_allowed(tool.name.as_deref(), &title) || allowed {
+                // Reading the canvas, or a tool allowed for this session: no question.
+                let pick = options.iter().find(|o| o.kind == "allow_once").or_else(|| options.iter().find(|o| o.kind == "allow_always"));
+                if let (Some(o), Some(c)) = (pick, rt.connection.as_ref()) {
+                    if let Err(e) = c.session.send(Command::Permission { request, option: Some(o.id.clone()) }) {
+                        rt.push(Entry::Notice { text: e, error: true });
+                    }
+                    return;
+                }
+            }
             let kind = tool.kind.clone().unwrap_or_default();
             let detail = tool.raw_input.as_ref().map(show_input).filter(|d| !d.trim().is_empty() && *d != title);
             let choices = options.into_iter().map(|o| Choice { id: o.id, name: o.name, kind: o.kind }).collect();
-            rt.push(Entry::Permission { request, title, kind, tool: tool.id, detail, choices, answer: None });
+            rt.push(Entry::Permission { request, title, kind, tool: tool.id, key, detail, choices, answer: None });
         }
         Event::TurnEnded(reason) => {
             rt.busy = None;

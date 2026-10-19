@@ -478,6 +478,13 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             working_dir_chip(app, ui);
+            context_button(app, ui);
+            let held = app.agent.chips.clone();
+            for c in held {
+                if held_chip(ui, c).clicked() {
+                    crate::menus::invoke(app, "agent.attach", json!({"what": c.id(), "on": false}));
+                }
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let can_send = !app.agent.input.trim().is_empty();
                 if app.agent.busy.is_some() {
@@ -520,6 +527,59 @@ fn send_button(ui: &mut Ui, enabled: bool) -> egui::Response {
     }
     icons::paint(ui, "arrow-up", Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), if enabled { Color32::WHITE } else { t.text_disabled });
     resp.on_hover_text(tl!("Send (⌘ Enter)"))
+}
+
+/// The @ button: a menu of context to attach to the next message.
+fn context_button(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, CornerRadius::same(6), t.hover);
+    }
+    icons::paint(ui, "at-sign", rect.shrink(4.0), t.icon);
+    let resp = resp.on_hover_text(tl!("Attach context: the document, the selection or the script"));
+    egui::Popup::menu(&resp).width(260.0).show(|ui| {
+        for c in super::canvas::Chip::ALL {
+            let held = app.agent.chips.contains(&c);
+            let (row, r) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+            if r.hovered() {
+                ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+            }
+            icons::paint(ui, c.icon(), Rect::from_center_size(row.left_center() + vec2(16.0, 0.0), vec2(14.0, 14.0)), t.icon);
+            ui.painter().text(
+                egui::pos2(row.left() + 32.0, row.center().y - 8.0),
+                egui::Align2::LEFT_CENTER,
+                format!("@{}", c.id()),
+                theme::semibold(12.5),
+                t.text_strong,
+            );
+            ui.painter().text(
+                egui::pos2(row.left() + 32.0, row.center().y + 8.0),
+                egui::Align2::LEFT_CENTER,
+                tl!(c.blurb()),
+                egui::FontId::proportional(11.0),
+                t.text_dim,
+            );
+            if held {
+                icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(14.0, 0.0), vec2(13.0, 13.0)), t.accent);
+            }
+            if r.clicked() {
+                crate::menus::invoke(app, "agent.attach", json!({"what": c.id()}));
+            }
+        }
+    });
+}
+
+/// A chip the next message takes along; a click removes it.
+fn held_chip(ui: &mut Ui, c: super::canvas::Chip) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let g = ui.painter().layout_no_wrap(format!("@{}", c.id()), egui::FontId::proportional(11.5), t.accent);
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 40.0, 22.0), Sense::click());
+    ui.painter().rect_filled(r, CornerRadius::same(6), if resp.hovered() { t.hover } else { t.tool_active });
+    icons::paint(ui, c.icon(), Rect::from_center_size(r.left_center() + vec2(11.0, 0.0), vec2(12.0, 12.0)), t.accent);
+    ui.painter().galley(egui::pos2(r.left() + 20.0, r.center().y - g.size().y / 2.0), g, t.accent);
+    icons::paint(ui, "x", Rect::from_center_size(r.right_center() - vec2(10.0, 0.0), vec2(10.0, 10.0)), t.text_dim);
+    resp.on_hover_text(tl!(c.blurb()))
 }
 
 /// The round stop button while the agent works.

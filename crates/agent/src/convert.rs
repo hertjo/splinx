@@ -133,6 +133,7 @@ pub fn tool_call(c: AcpToolCall) -> ToolCall {
     ToolCall {
         id: c.tool_call_id.to_string(),
         title: cap(c.title),
+        name: c.name.map(cap),
         kind: kind(&c.kind).into(),
         status: status(&c.status).into(),
         content: content(c.content),
@@ -147,6 +148,7 @@ pub fn tool_update(u: ToolCallUpdate) -> ToolUpdate {
     ToolUpdate {
         id: u.tool_call_id.to_string(),
         title: f.title.map(cap),
+        name: f.name.map(cap),
         kind: f.kind.as_ref().map(|k| kind(k).to_string()),
         status: f.status.as_ref().map(|s| status(s).to_string()),
         content: f.content.map(content),
