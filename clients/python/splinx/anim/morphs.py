@@ -928,9 +928,20 @@ _KEYS: list = []
 _CACHE: dict = {}
 
 
+def _same_graph(a, b) -> bool:
+    """``a`` and ``b`` are one graph laid out two ways (they morph vertex by vertex)."""
+    same = getattr(a, "same_graph", None)
+    return callable(same) and bool(same(b))
+
+
 def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None):
     """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
-    :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap."""
+    :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap.
+    Two layouts of one graph (:class:`splinx.cs.Graph`) morph by their vertices: each edge stays on its two."""
+    if _same_graph(a, b):
+        g = a.between(b, t)
+        g()
+        return g
     A, B = capture(a), capture(b)
     if match:
         # the hints change how labels are typeset for matching: capture with them

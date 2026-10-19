@@ -2,7 +2,8 @@
 
     G = sx.Graph([1, 2, 3, 4], [(1, 2), (2, 3), (3, 1), (3, 4)], 20, 20, 200, 160, layout="spring")
     sx.add(G)                                              # all of it
-    sx.play(sx.Transform(G, G.relayout("circular")))       # the same graph, laid out anew
+    sx.play(sx.Transform(G, G.relayout("circular")))       # the same graph, laid out anew (its vertices glide;
+                                                           # each edge stays on its two vertices)
     sx.play(sx.Indicate(G.vertex(3)))                      # one vertex (G.edge(1, 2): one edge)
 """
 from __future__ import annotations
@@ -117,7 +118,9 @@ class Graph:
     ``layout`` (see :func:`layout`), dots of radius ``r`` filled ``fill`` with LaTeX labels (``labels=False``:
     none; a dict: its own label per vertex), edges as lines (``directed=True``: arrows stopping at the dots).
     Callable (draws all of it); :meth:`vertex` and :meth:`edge` give drawing functions of one part, ``pos`` the
-    vertices' points, :meth:`relayout` the same graph laid out anew (morph between them with ``sx.Transform``)."""
+    vertices' points, :meth:`relayout` the same graph laid out anew (morph between them with ``sx.Transform`` or
+    ``sx.morph``: the vertices glide, every edge drawn between them, see :meth:`between`). Edges are always drawn
+    under the vertices, labels over them (see :meth:`draw`)."""
 
     def __init__(self, vertices, edges, x, y, w, h, layout="spring", r=7.0, fill="#3B5BDB", edge_color=_draw.INK,
                  width=1.2, labels=True, label_color="#FFFFFF", size=None, directed=False, margin=None, **kw):
@@ -140,6 +143,21 @@ class Graph:
         g.pos = _fit(_layout(self.vertices, self.edges, kind, **kw), x, y, w, h, self.margin)
         return g
 
+    def same_graph(self, other) -> bool:
+        """``other`` is this graph (the same vertices and edges), however laid out."""
+        return isinstance(other, Graph) and other.vertices == self.vertices and other.edges == self.edges
+
+    def between(self, other: "Graph", t: float) -> "Graph":
+        """The graph part way (``t``: 0 here, 1 at ``other``, the same graph laid out otherwise) to ``other``'s
+        layout: every vertex on the straight way between its two places, every edge between its two vertices."""
+        if not self.same_graph(other):
+            raise ValueError("between: the same graph (vertices and edges), laid out otherwise")
+        g = Graph.__new__(Graph)
+        g.__dict__.update(self.__dict__)
+        g.pos = {v: (1 - t) * np.asarray(self.pos[v], float) + t * np.asarray(other.pos[v], float)
+                 for v in self.vertices}
+        return g
+
     def _label(self, v):
         if self.labels is False or self.labels is None:
             return None
@@ -158,12 +176,19 @@ class Graph:
         else:
             _draw.poly([p + d * self.r * 0.5, q - d * self.r * 0.5], stroke=self.edge_color, width=self.width)
 
-    def _draw_vertex(self, v):
+    def _draw_dot(self, v, fill=None):
         p = self.pos[v]
-        _draw.circle(p[0], p[1], self.r, fill=self.fill, stroke=None)
+        _draw.circle(p[0], p[1], self.r, fill=fill or self.fill, stroke=None)
+
+    def _draw_label(self, v):
         s = self._label(v)
         if s:
+            p = self.pos[v]
             _draw.tex(s, p[0], p[1], self.size, self.label_color, anchor="center", valign="middle")
+
+    def _draw_vertex(self, v):
+        self._draw_dot(v)
+        self._draw_label(v)
 
     def vertex(self, v):
         """A drawing function of vertex ``v`` (its dot and label)."""
@@ -173,8 +198,20 @@ class Graph:
         """A drawing function of the edge from ``a`` to ``b``."""
         return lambda: self._draw_edge(a, b)
 
-    def __call__(self):
+    def draw(self, fills: dict | None = None, over_edges=None, on_top=None):
+        """All of it, bottom to top: the edges, ``over_edges()`` (a trail along them), the vertices (``fills``: a
+        colour per vertex), their labels, then ``on_top()`` (a marker)."""
         for a, b in self.edges:
             self._draw_edge(a, b)
+        if over_edges is not None:
+            over_edges()
+        fills = fills or {}
         for v in self.vertices:
-            self._draw_vertex(v)
+            self._draw_dot(v, fills.get(v))
+        for v in self.vertices:
+            self._draw_label(v)
+        if on_top is not None:
+            on_top()
+
+    def __call__(self):
+        self.draw()
