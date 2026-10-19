@@ -27,7 +27,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background",
+    "add", "remove", "background", "inset",
 ]
 
 
@@ -1974,8 +1974,28 @@ class Sequence:
             for i, a in enumerate(st.anims):
                 a.update(1.0 if seconds >= st.end else self._progress(st, seconds, i))
 
+    def inset(self, region, window, **kw):
+        """A magnifying inset from now on (see :class:`splinx.inset.Inset`); returns it (``remove`` takes it off)."""
+        from .inset import Inset
+        i = Inset(region, window, **kw)
+        self.add(i, z=1e9)
+        return i
+
     def at(self, seconds: float):
-        """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved)."""
+        """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved), and the
+        insets on screen then (each drawing what the moment shows, enlarged)."""
+        from .inset import Inset
+        insets = [e.obj for e in self.step_at(seconds).before if isinstance(e.obj, Inset)]
+        if insets:
+            from .morph import capture
+            d = capture(lambda: self._at(seconds))
+            d()
+            for i in insets:
+                i.draw(d.items)
+            return None
+        return self._at(seconds)
+
+    def _at(self, seconds: float):
         self._now = seconds
         self._update_values(seconds)
         center, zoom, rotation = self.camera_at(seconds)
@@ -2033,6 +2053,11 @@ def play(*anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: 
 def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
     """:meth:`Sequence.wait` on the default sequence."""
     return _DEFAULT.wait(seconds, label)
+
+
+def inset(region, window, **kw):
+    """A magnifying inset in the default sequence (see :meth:`Sequence.inset`)."""
+    return _DEFAULT.inset(region, window, **kw)
 
 
 def background(color: str) -> Sequence:

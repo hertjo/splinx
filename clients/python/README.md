@@ -225,6 +225,11 @@ placed images can't be (`frames()` and `mp4()` say so). In a scene written as a 
 `with sx.view(center, zoom, rotation):` draws a block through a camera. The layout check sees labels where the
 camera shows them, so `frames(check=True)` reports a label that a zoom pushes past an edge.
 
+`sx.inset(region, window)` shows part of the picture enlarged in a window of its own (picture in picture) from
+that moment on: every frame draws the region `(x0, y0, x1, y1)` again, scaled into the window `(x, y, w, h)` and
+cut to it, with a frame, the region outlined and lines joining their corners (`color`, `fill`, `lines=False`);
+`sx.remove(it)` takes it off.
+
 3D figures take part in the same timeline through their own camera:
 
 ```python
