@@ -101,6 +101,8 @@ pub enum ToolContent {
 pub struct ToolCall {
     pub id: String,
     pub title: String,
+    /// The tool's own name when the agent reports it (e.g. `mcp__splinx__draw_shape`).
+    pub name: Option<String>,
     /// `read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`.
     pub kind: String,
     /// `pending`, `in_progress`, `completed`, `failed`.
@@ -117,6 +119,7 @@ pub struct ToolCall {
 pub struct ToolUpdate {
     pub id: String,
     pub title: Option<String>,
+    pub name: Option<String>,
     pub kind: Option<String>,
     pub status: Option<String>,
     pub content: Option<Vec<ToolContent>>,
@@ -130,6 +133,9 @@ impl ToolCall {
     pub fn apply(&mut self, u: &ToolUpdate) {
         if let Some(v) = &u.title {
             self.title = v.clone();
+        }
+        if u.name.is_some() {
+            self.name = u.name.clone();
         }
         if let Some(v) = &u.kind {
             self.kind = v.clone();

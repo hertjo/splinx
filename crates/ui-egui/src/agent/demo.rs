@@ -32,7 +32,7 @@ See the [Script panel docs](https://github.com/hertjo/splinx) for more.";
 pub fn fill(app: &mut SplinxApp) {
     let rt = &mut app.agent;
     rt.new_chat();
-    rt.push(Entry::User { text: "Make the circle blue and add a soft shadow. Keep the stroke as it is.".into() });
+    rt.push(Entry::User { text: "Make the circle blue and add a soft shadow. Keep the stroke as it is.".into(), chips: vec!["selection".into()] });
     rt.push(Entry::Thought {
         text: "The selection is one ellipse with a white fill and a 1 pt black stroke. A drop shadow effect keeps it editable.".into(),
         open: false,
@@ -65,6 +65,7 @@ pub fn fill(app: &mut SplinxApp) {
         title: "Run circle.py on the document".into(),
         kind: "execute".into(),
         tool: "t3".into(),
+        key: "python3 circle.py".into(),
         detail: Some("python3 circle.py".into()),
         choices: vec![
             Choice { id: "once".into(), name: "Allow once".into(), kind: "allow_once".into() },
