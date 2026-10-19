@@ -33,6 +33,11 @@ Tunables (a JSON file passed with --config; any subset):
     {"terms": 800, "samples": 8192, "draw_seconds": 25, "slow": 0.1, "slow_at": [0.18, 0.26], "grabcut": true,
      "pace": 0.95, "fps": 30, "scale": 2.0, "colors": {"BG": "#0B0A1F", "LINE": "#6CC4F4", …}}
 ``pace`` stretches (> 1) or shortens the first part; ``colors`` take the names of fourier_portrait.py's palette.
+For a busy photo: ``"hint": {"box": [x0, y0, x1, y1], "person": [[x, y], …]}`` (the photo's pixels: the part to look
+in, and a polygon the person lies within; outside it is background), ``"hint_lean"`` (how far the score inside the
+polygon leans to the person), ``"dark"`` / ``"fine"`` (the line thresholds), ``"hairline": true`` (the boundary of
+hair and skin as a contour of its own) and ``"hair_quiet"`` (inside the hair, only long strands); see
+fourier_lines.py. The hint is shown where it acts.
 
 In the app's Script panel (or with --live-port), ``--preview 3`` (or ``3-5``) plays those chapters of the first part
 in the panel's timeline (``--preview fourier``: the second part), at most 1000 frames (``--preview-fps``).
@@ -61,7 +66,8 @@ from splinx import draw as sx  # noqa: E402
 from splinx import check as _check  # noqa: E402
 
 DEFAULTS = {"terms": 800, "samples": 8192, "draw_seconds": 25.0, "slow": 0.1, "slow_at": [0.18, 0.26],
-            "grabcut": True, "pace": 0.95, "fps": 30, "scale": 2.0, "colors": {}}
+            "grabcut": True, "pace": 0.95, "fps": 30, "scale": 2.0, "colors": {}, "hint": None, "hint_lean": 0.0,
+            "dark": None, "fine": None, "hairline": False, "hair_quiet": 0.0}
 
 
 def parse():
@@ -83,6 +89,9 @@ def parse():
     if a.config:
         with open(a.config) as fh:
             cfg.update(json.load(fh))
+        if isinstance(cfg["hint"], str):           # a hint in a file of its own, next to the config
+            with open(os.path.join(os.path.dirname(os.path.abspath(a.config)), cfg["hint"])) as fh:
+                cfg["hint"] = json.load(fh)
     return a, cfg
 
 
@@ -135,11 +144,16 @@ def stages(photo, out, cfg):
     with open(FL.__file__, "rb") as fh:
         code = fh.read()
     FL.GRABCUT = bool(cfg["grabcut"])
-    k_lines = _sha(img, code, [FL.S, FL.DARK, FL.FINE, FL.GRABCUT])
+    FL.DARK = FL.DARK if cfg["dark"] is None else float(cfg["dark"])
+    FL.FINE = FL.FINE if cfg["fine"] is None else float(cfg["fine"])
+    FL.HAIRLINE, FL.HAIR_QUIET = bool(cfg["hairline"]), float(cfg["hair_quiet"])
+    FL.HINT_LEAN = float(cfg["hint_lean"])
+    k_lines = _sha(img, code, [FL.S, FL.DARK, FL.FINE, FL.GRABCUT, FL.HAIRLINE, FL.HAIR_QUIET, FL.HINT_LEAN,
+                               cfg["hint"]])
 
     def lines():
         st = {}
-        res = FL.line_drawing(photo, st)
+        res = FL.line_drawing(photo, st, hint=cfg["hint"])
         return {k: _slim(v) for k, v in st.items()}, res
     st, res = cached(folder, "lines", k_lines, lines)
     k_walk = _sha(k_lines, "walk")
@@ -297,6 +311,15 @@ class Explainer:
         self.crop0 = np.array([x0, y0], float)
         ph, pw = self.photo.shape[:2]
         self.photo_box = np.array([-x0 * self.f, -y0 * self.f, (pw - x0) * self.f, (ph - y0) * self.f])
+        # the square of the photo looked in (the hint's box, if any, then its centred top square), in the S frame
+        hint = st.get("hint") or {}
+        bx0, by0, bx1, by1 = hint.get("box") or (0, 0, pw, ph)
+        side = min(bx1 - bx0, by1 - by0)
+        bx0 += (bx1 - bx0 - side) // 2
+        self.look_box = self.to_frame(np.array([[bx0, by0], [bx0 + side, by0 + side]], float)).ravel()
+        self.hint_box = (self.to_frame(np.array(hint["box"], float).reshape(2, 2)).ravel() if hint.get("box")
+                         else None)
+        self.hint_poly = self.to_frame(np.array(hint["person"], float)) if hint.get("person") else None
         # the views: S-frame point p shows at (p - centre) * scale + anchor
         self.base = self.view((F.lo + F.hi) / 2, F.k)
         self.VIEW = sx.Value(self.base)
@@ -478,6 +501,10 @@ class Explainer:
         color = color or self.F.TEXT
         return lambda: sx.tex(latex, x, y, size, color, anchor, colors=colors, maxw=maxw)
 
+    def to_frame(self, P):
+        """Photo pixels → the S frame."""
+        return (np.asarray(P, float) - self.crop0) * self.f
+
     def title(self, k, name):
         return self.tex(rf"$\textrm{{{k}}}\;\cdot\;\textrm{{{name}}}$", 30, 42, 16, color=self.F.MUTED)
 
@@ -563,9 +590,9 @@ class Explainer:
         from PIL import ImageFilter
         st, S = self.st, self.S
         rng = np.random.default_rng(0)
-        side = min(self.photo.shape[:2])
-        x_sq = (self.photo.shape[1] - side) // 2
-        sq = Image.fromarray(self.photo[:side, x_sq:x_sq + side]).resize((768, 768), Image.LANCZOS)
+        sq, (x_sq, y_sq), _ = FL.square(Image.fromarray(self.photo), st.get("hint"))
+        side = sq.width
+        sq = sq.resize((768, 768), Image.LANCZOS)
         L768 = FL.lab(np.asarray(sq.filter(ImageFilter.GaussianBlur(2)), float) / 255)
         rgb768 = np.asarray(sq)
         e, h = max(2, int(0.04 * 768)), int(0.5 * 768)
@@ -582,7 +609,7 @@ class Explainer:
         ys, xs = ys[pick], xs[pick]
         bg_lab = L768[ys, xs]
         bg_col = ["#%02X%02X%02X" % tuple(c) for c in rgb768[ys, xs]]
-        q = np.c_[xs * side / 768 + x_sq, ys * side / 768]
+        q = np.c_[xs * side / 768 + x_sq, ys * side / 768 + y_sq]
         bg_pos = (q - self.crop0) * self.f
         # the crop's colours as regions() sees them
         img = np.asarray(st["image"], np.uint8)
@@ -814,8 +841,21 @@ class Explainer:
         self.play(sx.Write(cap), duration=1.4)
         self.wait(1.2)
         whole = self.fit(self.photo_box)
-        self.play(sx.FadeOut(cap, shift=(0, 8)), self.VIEW.to(whole), self.CLIP.to(np.array(self.BOX, float)),
-                  duration=1.8)
+        if self.hint_box is not None:           # a hint: first, the part of the photo to look in
+            hb = self.hint_box
+            box_line = self.line(np.array([[hb[0], hb[1]], [hb[2], hb[1]], [hb[2], hb[3]], [hb[0], hb[3]]]), FRAME,
+                                 2.0, closed=True)
+            cap2 = self.tex(r"$\textrm{a hint: the part of the photo to look in}$", 480, 512, 18, anchor="center",
+                            color=MUTED)
+            self.play(sx.FadeOut(cap, shift=(0, 8)), sx.Write(box_line), sx.FadeIn(cap2, shift=(0, 8)),
+                      duration=1.6)
+            self.wait(1.0)
+            whole = self.fit(self.look_box)
+            self.play(sx.FadeOut(cap2, shift=(0, 8)), sx.FadeOut(box_line), self.VIEW.to(whole),
+                      self.CLIP.to(np.array(self.BOX, float)), duration=1.8)
+        else:
+            self.play(sx.FadeOut(cap, shift=(0, 8)), self.VIEW.to(whole), self.CLIP.to(np.array(self.BOX, float)),
+                      duration=1.8)
         self.end_chapter()
 
         # ---------------------------------------------------------------- 1 · crop and upscale
@@ -897,10 +937,10 @@ class Explainer:
             sx.poly([p[0], p[-1]], stroke=CN, width=0.9, fill=None, dash=[3, 3])
             sx.dots(p, 2.4, CN)
         # the crop upscaled with each kernel (the 2-D effect)
-        side = min(self.photo.shape[:2])
-        x_sq = (self.photo.shape[1] - side) // 2
-        sqa = self.photo[:side, x_sq:x_sq + side]
-        b = [int(st["crop"][0]) - x_sq, int(st["crop"][1]), int(st["crop"][2]) - x_sq, int(st["crop"][3])]
+        sqi, (x_sq, y_sq), _ = FL.square(Image.fromarray(self.photo), st.get("hint"))
+        side = sqi.width
+        sqa = np.asarray(sqi)
+        b = [int(st["crop"][0]) - x_sq, int(st["crop"][1]) - y_sq, int(st["crop"][2]) - x_sq, int(st["crop"][3]) - y_sq]
         pad = max(0, -b[0], -b[1], b[2] - side, b[3] - side)
         padded = Image.fromarray(np.pad(sqa, ((pad, pad), (pad, pad), (0, 0)), mode="edge"))
         cropped = padded.crop([c + pad for c in b])
@@ -976,12 +1016,31 @@ class Explainer:
                                      prefix=r"$d_b(p) = $")
         bar = self.colourbar(52, 492, 280, 9, 0, 40, self.SEQ, r"$d_b$", [(0, "$0$"), (20, "$20$"), (40, "$40$")])
         self.play(sx.Transform(T, T2), *[sx.FadeOut(g) for g in gone1], duration=1.0)
-        self.raster(self.photo_stage, 1.4, "mix", (self.VIEW.to(self.fit(self.photo_box)),))
+        self.raster(self.photo_stage, 1.4, "mix", (self.VIEW.to(self.fit(self.look_box)),))
         self.play(sx.FadeIn(rim_draw), sx.Write(m1), sx.FadeIn(m3, shift=(0, 6)), duration=1.4)
         self.add(rim_draw)
         for _ in range(2):                    # the strips pulse: this is where the background is sampled
             self.play(PULSE.to(1.0), duration=0.35)
             self.play(PULSE.to(0.0), duration=0.35)
+        if self.hint_poly is not None:        # a hint: outside its polygon is background
+            lb, poly = self.look_box, self.hint_poly
+
+            def hint_draw():
+                b0, b1 = self.to_screen(lb[:2]), self.to_screen(lb[2:])
+                x0, y0 = max(b0[0], self.BOX[0]), max(b0[1], self.BOX[1])
+                x1, y1 = min(b1[0], self.BOX[2]), min(b1[1], self.BOX[3])
+                q = self.to_screen(poly)
+                q = np.c_[np.clip(q[:, 0], x0, x1), np.clip(q[:, 1], y0, y1)]
+                area = np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1]) + q[-1, 0] * q[0, 1] - q[0, 0] * q[-1, 1]
+                q = q if area < 0 else q[::-1]         # wound against the rectangle: a hole in it
+                sx.multi([np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), q], closed=True, fill=CN,
+                         stroke=None, opacity=38)
+                sx.poly(q, closed=True, stroke=TEXT, width=1.6, fill=None, dash=[5, 4])
+            hn2 = self.note(r"$\textrm{a hint: outside the dashed line is background, inside leans to the person}$",
+                            R[2] + 14, color=CN)
+            self.play(sx.FadeIn(hint_draw), sx.FadeIn(hn2, shift=(0, 6)), duration=1.2)
+            self.wait(1.6)
+            self.play(sx.FadeOut(hint_draw), sx.FadeOut(hn2), duration=0.8)
         self.play(CSV["pop_b"].to(1.0), duration=1.4, ease="linear")
         self.play(CSV["fly_b"].to(1.0), sx.FadeOut(rim_draw), duration=2.6, ease="linear")
         hd = self.note(r"$\textrm{the distribution of all strip colours: density and marginals}$", 468)
@@ -1139,7 +1198,8 @@ class Explainer:
         self.chapter(6, "Outline")
         T6 = self.title(6, "Outline")
         outline = np.asarray(st["outline"], float)
-        pieces = [np.asarray(p, float) for p in st["pieces"]]
+        hairline = [np.asarray(p, float) for p in st.get("hairline", [])]
+        pieces = [np.asarray(p, float) for p in st["pieces"]][:len(st["pieces"]) - len(hairline)]
         oline = self.line(outline, LINE, 2.0, closed=True)
         keep = FL.shrink(np.asarray(st["inside"], bool), 9)
         oq = np.clip(outline.round().astype(int), 0, S - 1)
@@ -1163,8 +1223,33 @@ class Explainer:
         self.remove(oline)
         self.add(kept_line, edge_dim)
         self.play(sx.FadeIn(b5), duration=0.8)
-        self.play(sx.FadeOut(edge_dim), self.DIM.to(1.0), duration=1.2)
-        self.raster(self.image, 1.0)
+        if hairline:                          # the boundary of hair and skin, a contour of its own
+            grey = np.asarray(st["image"], float).mean(-1, keepdims=True) * np.ones(3)
+            hs = np.clip(grey * 0.45, 0, 255).astype(np.uint8)
+            hs[np.asarray(st["hair"], bool)] = rgb(CN).astype(np.uint8)
+            hs[np.asarray(st["head_skin"], bool)] = rgb(NN).astype(np.uint8)
+            hs_stage = Stage(hs)
+            h_line = self.segs(np.concatenate([polyline_segments(p) for p in hairline]), TEXT, 2.2)
+            h1 = self.math(r"$\textrm{hair} \mid \textrm{skin}:\ 3 \textrm{ k-means clusters of } (L^*, 3a^*, b^*)$",
+                           R[4] + 52, 17, {r"\textrm{hair}": CN, r"\textrm{skin}": NN})
+            h2 = self.note(r"$\textrm{skin: the reddest; hair: the darker of the rest; both smoothed as in 4}$",
+                           R[4] + 74)
+            h3 = self.note(r"$\textrm{their boundary inside the person: the hairline}$", R[4] + 94, color=TEXT)
+            self.play(sx.FadeOut(edge_dim), duration=0.6)
+            self.raster(hs_stage, 1.2, "mix", (sx.Write(h1),))
+            self.play(sx.FadeIn(h2, shift=(0, 6)), duration=0.8)
+            self.play(sx.Write(h_line), sx.FadeIn(h3, shift=(0, 6)), duration=1.6)
+            self.wait(1.0)
+            self.remove(h_line)
+            h_kept = self.segs(np.concatenate([polyline_segments(p) for p in hairline]), LINE, 2.0)
+            self.add(h_kept)
+            gone_h = [sx.FadeOut(h_kept)]
+            self.raster(self.image, 1.0, "mix", (self.DIM.to(1.0),))
+            gone6 = [h1, h2, h3]
+        else:
+            self.play(sx.FadeOut(edge_dim), self.DIM.to(1.0), duration=1.2)
+            self.raster(self.image, 1.0)
+            gone6, gone_h = [], []
         self.end_chapter()
 
         # ---------------------------------------------------------------- 7 · inner lines
@@ -1186,7 +1271,7 @@ class Explainer:
         stroke_segs = np.concatenate([polyline_segments(p) for p in strokes]) if strokes else np.zeros((0, 2, 2))
         traced = self.segs(stroke_segs, EV, 0.7, 95)
         self.play(sx.Transform(T6, T7), sx.FadeOut(b1), sx.FadeOut(b2), sx.FadeOut(b3), sx.FadeOut(b4),
-                  sx.FadeOut(b5), duration=1.0)
+                  sx.FadeOut(b5), *[sx.FadeOut(g) for g in gone6], duration=1.0)
         self.raster(self.grey, 1.0, "mix", (self.DIM.to(0.0), sx.Write(g1)))
         self.raster(self.dog, 1.4, "mix", (sx.Write(g2),))
         self.raster(self.lines, 1.6, "wipe", (sx.Write(g3),), ease="in_out")
@@ -1210,7 +1295,7 @@ class Explainer:
         zt = self.zoom_on(self.focus, 1.5 * self.focus_r)
         self.play(sx.Transform(T7, T8), sx.FadeOut(g1), sx.FadeOut(g2), sx.FadeOut(g3), sx.FadeOut(g4),
                   sx.FadeOut(g5), sx.FadeOut(face_line), sx.FadeOut(face_key), duration=1.0)
-        self.raster(self.filled, 1.2, "mix", (sx.FadeOut(traced), sx.FadeOut(kept_line), self.DIM.to(0.0),
+        self.raster(self.filled, 1.2, "mix", (sx.FadeOut(traced), sx.FadeOut(kept_line), *gone_h, self.DIM.to(0.0),
                                                 sx.Write(z1)))
         self.play(sx.Write(z2), self.VIEW.to(zt), duration=1.8)
         self.play(sx.Write(z3), sx.FadeIn(z4, shift=(0, 6)), duration=1.3)
