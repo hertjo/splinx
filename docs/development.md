@@ -214,6 +214,12 @@ runtime is compiled out of the web build, where the commands say so.
   question with Other…, a timeout, default 10 min) and polls `agent.askStatus` until it is answered, skipped,
   stopped (Stop) or expired. The session's MCP server gets `SPLINX_AGENT=<agent id>`; for agents other than
   Claude Code one call waits at most 50 s (Codex cancels MCP calls after 60 s) and hands back a `wait_id`.
+  The guide makes asking a rule: before non-trivial work with real choices open (style, palette, layout, which
+  document, static or animated, scope, duration, file output), ask with a structured question tool (2–4 options,
+  the recommendation first and marked "(Recommended)", related questions batched, nothing with an obvious
+  default), then go on without asking again; when blocked, ask instead of working around it. The first message
+  repeats it, and `ask_user`'s description says the same. While a card is open the chat says "Waiting for your
+  answer" instead of "Thinking".
 - **Canvas** (`agent/canvas.rs`): every session gets Splinx's MCP server, `splinx-cli mcp --connect
   127.0.0.1:<port>` (the CLI next to the app binary, else on the PATH; the control server starts on demand,
   localhost only; `agent.canvas {on?}` turns it off). Splinx's read-only tools run without asking; the

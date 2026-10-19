@@ -496,7 +496,8 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 if !prev_agentish {
                     ui.add_space(2.0);
                 }
-                thinking(ui, since, &t);
+                let asking = app.agent.entries.iter().any(|e| matches!(e, Entry::Question(c) if c.is_open()));
+                thinking(ui, since, asking, &t);
             }
         });
         if scroll_to_end {
@@ -546,7 +547,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
 }
 
 /// "Thinking" with three pulsing dots while the agent works.
-fn thinking(ui: &mut Ui, since: f64, t: &Tokens) {
+fn thinking(ui: &mut Ui, since: f64, asking: bool, t: &Tokens) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let time = ui.input(|i| i.time);
@@ -557,7 +558,13 @@ fn thinking(ui: &mut Ui, since: f64, t: &Tokens) {
             ui.painter().circle_filled(c, 2.6, t.text_dim.gamma_multiply(0.35 + 0.65 * phase as f32));
         }
         let secs = ((crate::now_ms() - since) / 1000.0).max(0.0);
-        let label = if secs >= 5.0 { format!("{} · {secs:.0} s", tl!("Thinking")) } else { tl!("Thinking").to_string() };
+        let label = if asking {
+            tl!("Waiting for your answer").to_string()
+        } else if secs >= 5.0 {
+            format!("{} · {secs:.0} s", tl!("Thinking"))
+        } else {
+            tl!("Thinking").to_string()
+        };
         ui.label(RichText::new(label).size(12.0).color(t.text_dim));
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
     });
