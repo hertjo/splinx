@@ -30,6 +30,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   sx.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
   sx.texw(s, size) → width   sx.texbox(s, size) → {w, h, ascent, descent}   measure, then place
   sx.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
+  sx.code(src, x, y, size=9, language="python"|"plain", numbers=True, panel=True) → box  syntax-coloured, monospace
   sx.matrix(rows, x, y, size=12, brackets="["|"("|"|"|"{"|"") → width; sx.entry(fn, i, j) → that entry's glyphs
   T = sx.Table(rows, x, y, size=9, col_labels, row_labels, pad=6, lines="inner"|"all"|"header"|"none")
     T() all; T.grid lines; T.cell(i, j) / T.cells() entries as drawing functions; T.box(i, j) → (x0, y0, x1, y1)
