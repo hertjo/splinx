@@ -16,7 +16,8 @@ use crate::SplinxApp;
 pub const SERVER: &str = "splinx";
 
 /// Splinx MCP tools that only read: they never need the user's approval.
-pub const READ_ONLY_TOOLS: &[&str] = &["list_commands", "inspect_document", "inspect_ui", "screenshot", "script_status", "script_get", "python_help"];
+pub const READ_ONLY_TOOLS: &[&str] =
+    &["list_commands", "inspect_document", "inspect_ui", "screenshot", "script_status", "script_get", "python_help", "ask_user"];
 
 /// Characters of one attached context, at most.
 const MAX_CONTEXT: usize = 60_000;
@@ -75,13 +76,15 @@ pub fn splinx_cli() -> Option<PathBuf> {
 /// Splinx's MCP server for a session, connected to this app (its control server is started on
 /// demand, localhost only).
 pub fn mcp_server(app: &mut SplinxApp) -> Result<McpServer, String> {
+    // Which agent runs it: `ask_user` waits less per call for clients that cancel slow tools.
+    let agent = app.ui.agent.agent.id().to_string();
     let cli = splinx_cli().ok_or("splinx-cli wasn't found next to the app or on the PATH")?;
     let port = crate::script::ensure_control(app)?;
     Ok(McpServer {
         name: SERVER.into(),
         command: cli.to_string_lossy().into_owned(),
         args: vec!["mcp".into(), "--connect".into(), format!("127.0.0.1:{port}")],
-        env: vec![],
+        env: vec![("SPLINX_AGENT".into(), agent)],
     })
 }
 

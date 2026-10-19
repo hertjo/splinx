@@ -209,6 +209,11 @@ runtime is compiled out of the web build, where the commands say so.
   keyboard (taken before the canvas shortcuts): ↑ / ↓ rows, Space / Return pick (or type in Other…), 1–9 pick
   an option of the focused question. The tool call that asked (Claude Code's) shows only as its card.
   `agent.answer {id?, answers?, skip?}` answers from the control channel; `agent.status` lists the cards.
+  Agents whose adapter doesn't forward a question tool (Codex drops its own) get Splinx's `ask_user` MCP tool
+  (`crates/mcp/src/ask_tool.rs`): it shows the same card through `agent.ask` (1–4 questions, 2–6 options, every
+  question with Other…, a timeout, default 10 min) and polls `agent.askStatus` until it is answered, skipped,
+  stopped (Stop) or expired. The session's MCP server gets `SPLINX_AGENT=<agent id>`; for agents other than
+  Claude Code one call waits at most 50 s (Codex cancels MCP calls after 60 s) and hands back a `wait_id`.
 - **Canvas** (`agent/canvas.rs`): every session gets Splinx's MCP server, `splinx-cli mcp --connect
   127.0.0.1:<port>` (the CLI next to the app binary, else on the PATH; the control server starts on demand,
   localhost only; `agent.canvas {on?}` turns it off). Splinx's read-only tools run without asking; the
