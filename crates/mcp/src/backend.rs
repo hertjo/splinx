@@ -15,6 +15,18 @@ pub trait Backend {
     fn has_ui(&self) -> bool;
     /// Short human description ("headless", "remote 127.0.0.1:7979").
     fn describe(&self) -> String;
+    /// A `batch` starts: until [`Backend::end_batch`] its edits make one undo step in each
+    /// document ([`splinx_engine::Session::begin_transaction`]). `false` when the backend doesn't
+    /// group them (the default: each call stands alone).
+    fn begin_batch(&mut self, _label: &str) -> bool {
+        false
+    }
+    /// The batch is over: each document it changed gets its one undo step.
+    fn end_batch(&mut self) {}
+    /// A call of the batch failed while changing a document: the batch was taken back and stops.
+    fn batch_broken(&self) -> bool {
+        false
+    }
 }
 
 /// A running Splinx app, reached through its loopback control port.

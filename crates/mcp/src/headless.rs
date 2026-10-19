@@ -294,6 +294,18 @@ impl Backend for Headless {
     fn describe(&self) -> String {
         "headless".into()
     }
+
+    fn begin_batch(&mut self, label: &str) -> bool {
+        self.session.begin_transaction(label)
+    }
+
+    fn end_batch(&mut self) {
+        self.session.end_transaction();
+    }
+
+    fn batch_broken(&self) -> bool {
+        self.session.transaction_broken()
+    }
 }
 
 impl Headless {
