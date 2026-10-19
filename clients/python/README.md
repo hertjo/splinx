@@ -91,7 +91,7 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | graphs | `Graph(vertices, edges, x, y, w, h, layout, directed, labels)`: laid out `circular`, `spring` (forces), `tree` (levels from a root), `grid`, `shell`, `random` or by hand; callable, with `vertex(v)`, `edge(a, b)`, `pos` and `relayout(kind)` (morph between layouts with `Transform`) |
 | code | `code(src, x, y, size, language="python", numbers=True, panel=True)`: source with syntax colours (one monospace LaTeX block; `THEME` colours by token kind), one shape per glyph when animated (`Type`, `Write`) |
 | matrices and tables | `matrix(rows, x, y, size, brackets)` (entries tagged: `entry(fn, i, j)` gives one, morphs pair them by position), `Table(rows, x, y, size, col_labels, row_labels, lines)` (callable; `grid`, `cell(i, j)`, `cells()`, `box(i, j)` to draw or animate its parts) |
-| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`, `polar` (a polar grid), `implicit` (the curve f(x, y) = 0, marching squares); `legend`; `cmap` |
+| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`, `streamlines` (evenly spaced stream lines of a vector field), `polar` (a polar grid), `implicit` (the curve f(x, y) = 0, marching squares); `legend`; `cmap` |
 | number lines | `NumberLine(x0, y, length, (a, b), step, numbers, tip, vertical)`: callable (draws itself), `n2p(v)` / `p2n(p)` map numbers to points and back |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 
@@ -405,6 +405,19 @@ area, sweeping from the left (`how="sweep"`) or rising from `lo` (`"rise"`). `P.
 the rectangles of a Riemann sum (left, mid or right points) and returns the sum; `sx.Riemann(P, f, a, b, ns)` raises
 the first ones from the axis and then splits each rectangle into those of the next n (a morph by key), with
 `value=` following the sum. They leave their final drawing on screen.
+
+### Flow along a vector field
+
+```python
+P = sx.Plot(20, 20, 260, 260, (-2, 2), (-2, 2))
+f = lambda x, y: (y, -x - 0.3 * y)                     # a damped oscillator's phase plane
+sx.add(lambda: P.streamlines(f, density=1.2, col="#B9C3F7"))
+sx.play(sx.Flow(P, f, cycles=3), duration=6, ease="linear")
+```
+
+`P.streamlines(f, density)` traces evenly spaced stream lines of `f(x, y) → (u, v)` (seeded on a grid, each
+stopping where it meets another); `sx.Flow(P, f, length, cycles)` runs fading streaks along them, every line at
+its own phase.
 
 ### Warping grids and drawings
 
