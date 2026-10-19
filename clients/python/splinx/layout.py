@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 
 from .annotate import bbox
-from .morph import Drawing, capture
+from .anim.morphs import Drawing, capture
 
 __all__ = ["group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid"]
 
@@ -83,7 +83,7 @@ def scale(obj, k: float, about: str | tuple = "center"):
 
 def rotate(obj, angle: float, about: str | tuple = "center"):
     """``obj`` turned ``angle`` degrees (clockwise on the page) about its centre, a point of its box or a point."""
-    from .transitions import _about
+    from .anim.timeline import _about
 
     def where():
         p = _point(_box(obj), about) if isinstance(about, str) else np.asarray(about, float)

@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 
-from .client import Pending, Session
+from ..client import Pending, Session
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 
@@ -444,4 +444,5 @@ requestAnimationFrame(frame);
 
 
 # Last: draw imports this module at its end, so either can be imported first.
-from . import draw, transitions  # noqa: E402
+from .. import draw  # noqa: E402
+from . import timeline as transitions  # noqa: E402

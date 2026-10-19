@@ -45,7 +45,7 @@ __all__ = [
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
     "MoveAlongPath", "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "decimal", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
-    "part", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
+    "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
 ]
 
@@ -586,7 +586,7 @@ def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="
     turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip`` is
     ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``."""
     if both or bend or tip != "triangle":
-        from .shapes import fancy_arrow
+        from .geo.shapes import fancy_arrow
         return fancy_arrow(a, b, col, w, head, both=both, bend=bend, tip=tip, dash=dash)
     a, b = np.asarray(a, float), np.asarray(b, float)
     L = np.linalg.norm(b - a)
@@ -778,7 +778,7 @@ class Plot:
     def streamlines(self, f, density=1.0, col="#3B5BDB", w=0.8, opacity=None):
         """Evenly spaced stream lines of the field ``f(x, y) → (u, v)`` (numpy arrays in and out): see
         :func:`splinx.flows.streamlines`."""
-        from .flows import streamlines
+        from .physics.flows import streamlines
         return multi(streamlines(self, f, density), stroke=col, width=w, opacity=opacity)
 
     def complex_plane(self, dx=1.0, dy=1.0, labels=True, size=6.5, **kw):
@@ -810,19 +810,19 @@ class Plot:
 
     def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5):
         """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
-        from .axes import polar
+        from .plot.axes import polar
         return polar(self, rings, spokes, rmax, col, w, labels, size)
 
     def implicit(self, f, level=0.0, col=INK, w=1.2, n=160, dash=None):
         """The curve ``f(x, y) = level`` (``f`` takes numpy arrays), by marching squares on an n × n grid."""
-        from .axes import implicit
+        from .plot.axes import implicit
         return implicit(self, f, level, col, w, n, dash)
 
     def riemann(self, f, a, b, n, rule="left", col="#0500b5", op=35, edge=None, w=0.5, key=None):
         """The ``n`` rectangles of a Riemann sum of ``f`` over [a, b]: heights at the ``rule`` point of each cell
         (``"left"``, ``"mid"`` or ``"right"``), filled ``col`` at ``op`` % with edges in ``edge`` (default
         ``col``). ``key(i)``: a morph key for rectangle i (see :func:`splinx.morph.key`). Returns the sum."""
-        from .morph import key as _key
+        from .anim.morphs import key as _key
         xs = np.linspace(a, b, n + 1)
         t = {"left": 0.0, "mid": 0.5, "right": 1.0}[rule]
         total = 0.0
@@ -957,11 +957,11 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
     return width, height
 
 
-from .anim import Anim  # noqa: E402 (anim uses this module)
-from .three import Camera, Scene3D, camera_path, orbit  # noqa: E402
-from .charts import Broken, colorbar, nice_ticks  # noqa: E402
-from .splats import splats  # noqa: E402
-from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
+from .anim.export import Anim  # noqa: E402 (anim uses this module)
+from .three.scene import Camera, Scene3D, camera_path, orbit  # noqa: E402
+from .plot.charts import Broken, colorbar, nice_ticks  # noqa: E402
+from .three.gaussians import splats  # noqa: E402
+from .anim.timeline import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn, FadeOut,  # noqa: E402
                           Indicate, Lagged, MoveAlongPath, MoveTo, Sequence, Together, Transform, Wave, Write, add,
                           camera, ease, play, remove, sequence, view, wait, Value, decimal,
                           PlotLine, PlotArea, Riemann, Warp, ApplyMatrix, ApplyComplex, Homotopy,
@@ -970,13 +970,13 @@ from .transitions import (EASINGS, Animate, Camera3D, CameraMove, Chain, FadeIn,
                           PassingFlash, Wiggle, Flash, Broadcast, FocusOn,
                           Cycle, Swap, ChangeSpeed, Type, Blink)
 from .annotate import backdrop, brace, cross, part, surround, underline  # noqa: E402
-from .axes import NumberLine  # noqa: E402
-from .tables import Table, entry, matrix  # noqa: E402
-from .codeblock import code  # noqa: E402
-from .graphs import Graph  # noqa: E402
-from .flows import Flow  # noqa: E402
-from .boolean import difference, exclusion, intersection, union  # noqa: E402
+from .plot.axes import NumberLine  # noqa: E402
+from .plot.tables import Table, entry, matrix  # noqa: E402
+from .cs.codeblock import code  # noqa: E402
+from .cs.graphs import Graph  # noqa: E402
+from .physics.flows import Flow, vector_field  # noqa: E402
+from .geo.booleans import difference, exclusion, intersection, union  # noqa: E402
 from .svgin import svg  # noqa: E402
-from .shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
+from .geo.shapes import angle, annulus, arc, ellipse, polygon, sector, star  # noqa: E402
 from .layout import align_to, arrange, grid, group, move_to, next_to, rotate, scale, shift, to_edge  # noqa: E402
-from .morph import Drawing, capture, key, lerp_color, morph  # noqa: E402
+from .anim.morphs import Drawing, capture, key, lerp_color, morph  # noqa: E402
