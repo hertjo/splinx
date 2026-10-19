@@ -26,7 +26,8 @@ pub(crate) async fn run_process(launch: Launch, commands: UnboundedReceiver<Comm
     if launch.program.trim().is_empty() {
         return Err("No agent command is set".into());
     }
-    let config = AcpAgentConfig::new(PathBuf::from(&launch.program)).args(launch.args.clone()).envs(launch.env.clone());
+    let (program, args, env) = launch.process();
+    let config = AcpAgentConfig::new(PathBuf::from(program)).args(args).envs(env);
     let agent = AcpAgent::new(config);
     run_with(agent, launch, commands, emit).await
 }
