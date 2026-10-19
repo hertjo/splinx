@@ -116,7 +116,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.three` | `Scene3D`: shaded surfaces and solids, hidden lines, camera paths and orbits; Gaussian splats | [3D surfaces](#3d-surfaces-with-hidden-lines), [Gaussian splats](#gaussian-splats) |
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
-| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces and .cube files | [Chemistry](#chemistry) |
+| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel) | [Chemistry](#chemistry) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -811,6 +811,30 @@ depth order where the fewest atoms and bonds it overlaps end up on the wrong sid
 show through it, atoms in front of it cover it). Parts small on screen use a decimated mesh (triangles about 8 pt
 across), so the cost stays flat as a surface recedes. Lobes are `#1EAAF3` (+) and `#9C9AE8` (−) unless `colors=`
 says otherwise; `opacity`, `alpha` (the body), `bands` and `rim` set the look.
+
+### Orbitals
+
+```python
+o = chem.orbital("3d_xy")                                  # hydrogen-like; or chem.orbital(3, 2, -2), Z=1
+lobes = o.surface()                                        # ± lobes enclosing 90 % of ψ²
+h = chem.huckel(chem.molecule("butadiene"))                 # Hückel π orbitals
+h.homo.energy, h.lumo.energy                               # 'α + 0.618β', 'α − 0.618β'
+world.add_surface(h.homo.surface(), follow=world.add(h.molecule))
+```
+
+`chem.orbital` is an exact hydrogen-like orbital (real spherical harmonics, radial functions with generalized
+Laguerre polynomials; names like `"2p_z"`, `"3d_x2-y2"`, `"3d_z2"` or `(n, l, m)`), sampled on a box holding 99.95 %
+of it; `o.surface()` is its lobes at the |ψ| enclosing 90 % of ψ² (`fraction=`), `o.nodes()` its radial and angular
+node counts. `chem.huckel(m)` is the simplest model of a planar conjugated π system: one p orbital per π atom
+(found from the bond orders: atoms in double or aromatic bonds, plus O / N / S lone pairs next to them), no overlap
+between them, α on each atom and β between bonded neighbours only. `h.mos` (lowest energy first) have energies
+α + xβ (`mo.x`: ethene ±1, butadiene ±1.618 and ±0.618, benzene 2, 1, 1, −1, −1, −2; β < 0), orthonormal
+`coefficients`, an occupation from the π electron count, and `nodes` (π bonds whose coefficients change sign);
+`h.homo` and `h.lumo`. Heteroatoms use the textbook parameters α + hβ and kβ (carbonyl O h = 1, k = 1; ring or ether O
+h = 2, k = 0.8; pyridine N h = 0.5; pyrrole N h = 1.5, k = 0.8). For maleic anhydride that is the C=C, both C=O and
+the ring O between them — a reasonable picture of its LUMO (opposite signs on the C=C carbons, nothing on the ring
+O), not a calculation. `mo.surface()` adds a Slater 2p orbital per π atom along the local normal of the π system
+with the Hückel coefficients and returns its lobes (`mo.flipped()` changes the overall sign, a convention).
 
 ### Reactions
 
