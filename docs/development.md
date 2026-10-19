@@ -158,6 +158,33 @@ document of its own and updates in place on every run.
 - The script, its file, Live, the console's height and the parameter values are kept with the UI preferences; the
   first Script panel shows a starter figure.
 
+## Writing a pack (Python package)
+
+The drawing package (`clients/python/splinx`) is a core plus packs. A pack is a subpackage for one domain
+(`splinx.anim`, `.plot`, `.geo`, `.three`, `.cs`, `.physics`; later e.g. chemistry or protein structures). Make one
+when a domain has three features or more.
+
+- **Code:** `splinx/<pack>/` with an `__init__.py` whose docstring says what the pack is for and that re-exports its
+  public names (`from .module import *`, each module with an `__all__`). Name modules so that no exported name
+  equals a module's name (`anim.morphs`, not `anim.morph`, since `morph` is a function), or the name hides the
+  module. Import the core relatively (`from .. import draw as _draw`); draw through the core's primitives or
+  `session().queue(...)` so captures, the layout check and click-to-source keep working.
+- **sx names:** add the pack's names to `draw.__all__` and to `_PACK_NAMES` at the end of `draw.py` (name → module):
+  they become `sx.<name>` and the pack is imported only when one is first used. Add the pack to
+  `splinx.PACKS`. Keep `import splinx.draw` free of pack imports (a test checks a fresh interpreter).
+- **Heavy dependencies** (beyond numpy and Pillow) are allowed per pack: import them inside the functions that need
+  them, and raise an `ImportError` that names the package to install (`pip install <name>`).
+- **Help:** a sheet in `PACK_SHEETS` in `splinx/help.py` (under 70 lines) and a line in the core sheet's `PACKS`
+  list; the help test requires every `draw.__all__` name to appear in some sheet.
+- **Tests:** `clients/python/tests/test_<pack or feature>.py`, against a headless engine or captured drawings
+  (`splinx.anim.morphs.capture`); `tests/test_packs.py` checks the pack's names are on `sx` and its modules are
+  reachable.
+- **Docs and examples:** a row in the Packs table of `clients/python/README.md` and a section with a short example;
+  runnable examples in `clients/python/examples/<pack>/` (images they make for the README get an `ASSETS.md`
+  row).
+- Moving code between modules keeps old import paths working: leave a module at the old path that replaces itself
+  with the moved one (`sys.modules[__name__] = …`, see `splinx/transitions.py`).
+
 ## Live equations
 
 Equations (`crates/doc/src/equation.rs`, `crates/engine/src/tex.rs`, `crates/engine/src/cmd/equation.rs`,

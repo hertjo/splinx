@@ -5,12 +5,20 @@ from splinx import draw as sx
 from splinx.tex import LatexError, escape, render
 
 
-def test_the_sheet_mentions_every_public_name(capsys):
+def test_the_sheets_mention_every_public_name(capsys):
+    from splinx.help import PACK_SHEETS
     text = sx.help()
     assert capsys.readouterr().out == text
-    missing = [n for n in sx.__all__ if n not in text and n not in ("session", "use")]
+    every = sx.help("all")
+    capsys.readouterr()
+    missing = [n for n in sx.__all__ if n not in every and n not in ("session", "use")]
     assert not missing, f"add to splinx/help.py: {missing}"
-    assert len(text.splitlines()) < 170, "keep it short"
+    assert len(text.splitlines()) < 100, "keep the core sheet short"
+    for name in ("anim", "plot", "geo", "three", "cs", "physics"):
+        assert name in text, f"the core sheet lists the pack {name}"
+        sheet = sx.help(name)
+        capsys.readouterr()
+        assert sheet == PACK_SHEETS[name] and len(sheet.splitlines()) < 70
 
 
 def test_help_on_one_object(capsys):

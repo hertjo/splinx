@@ -21,46 +21,65 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
   sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
-  sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)
-  sx.arc(x, y, r, start, end)  sx.sector(x, y, r, start, end, inner=0)   degrees anticlockwise from 3 o'clock
-  sx.angle(vertex, a, b, r=14, label=None, right=None (auto at 90°))  an angle mark with an optional label
-  sx.union(a, b, …, fill=…)  sx.intersection  sx.difference (first minus the rest)  sx.exclusion → drawing functions
-    (exact, by the engine's Pathfinder on a headless engine; cached)
-
+  sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
+  sx.underline(target, gap=2)  sx.cross(target)  sx.backdrop(target, pad=3, color="#fff")
+    target: (x0, y0, x1, y1), a Drawing or a drawing function   sx.tex(..., colors={"x": "#0500b5"}); sx.part(fn, "x")
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   sx.tex(s, x, y, size, color, anchor="left"|"center"|"right", bg=None) → width; y is the BASELINE
   sx.tex(..., valign="baseline"|"top"|"middle"|"bottom", maxw=None, min_size=None)   maxw shrinks to fit
   sx.texw(s, size) → width   sx.texbox(s, size) → {w, h, ascent, descent}   measure, then place
   sx.tex_row([labels], x, y, size, gap=6) → x after the last; never touching
-  G = sx.Graph(vertices, edges, x, y, w, h, layout="spring"|"circular"|"tree"|"grid"|"shell"|"random"|{v: (x, y)},
-    r=7, directed=False, labels=True)  callable; G.vertex(v), G.edge(a, b), G.pos[v], G.relayout(kind) to morph to
-  sx.code(src, x, y, size=9, language="python"|"plain", numbers=True, panel=True) → box  syntax-coloured, monospace
-  sx.matrix(rows, x, y, size=12, brackets="["|"("|"|"|"{"|"") → width; sx.entry(fn, i, j) → that entry's glyphs
-  T = sx.Table(rows, x, y, size=9, col_labels, row_labels, pad=6, lines="inner"|"all"|"header"|"none")
-    T() all; T.grid lines; T.cell(i, j) / T.cells() entries as drawing functions; T.box(i, j) → (x0, y0, x1, y1)
+  splinx.tex.set_preamble(r"\documentclass…\begin{document}")
   splinx.tex.set_preamble(r"\documentclass…\begin{document}")
 
 PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
-  sx.vector_field(P, f, n=15) → scale  arrows of a field
-  P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
-    streaks running along them (play with ease="linear")
-  P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
-  P.polar(rings=4, spokes=12, labels=False|True|"pi")   P.implicit(lambda x, y: x**2 + y**2 - 1, level=0)
-  L = sx.NumberLine(x0, y, length, (a, b), step=1, numbers=True, tip=False, vertical=False); sx.add(L); L.n2p(v)
   sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
   sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
+LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)
+  sx.group(*fns)  sx.shift(fn, dx, dy)  sx.scale(fn, k, about)  sx.rotate(fn, deg, about)  sx.move_to(fn, (x, y), anchor)
+  sx.next_to(fn, target, "right"|"left"|"above"|"below", buff=6, align="center"|"top"|…)  sx.align_to(fn, target, "left")
+  sx.to_edge(fn, "top"|"bottom right"…, buff=10)  sx.arrange(*fns, direction="right", buff=8, at=None) → placed fns
+  sx.grid(fns, cols, buff=8, at=None, cell=None) → placed fns
+PALETTES
+  pal = sx.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
+  sx.use_palette(pal); with sx.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
 
-CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
-  P.bars(xs, ys, width=0.8, col, base=0, labels=True, fmt="{:g}", group=(i, n))   value labels placed for you
-  P.quiver(X, Y, U, V, col, scale=None) → scale   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
-  sx.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
-  B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
+LOOKING WITHOUT RENDERING
+  sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
+  sx.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
 
-ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
+PARAMETERS  (Script panel: a control each, moving it re-runs; else the default or $SPLINX_PARAMS {name: value})
+  sx.slider(name, lo, hi, default=lo, step=None) → float (int slider when step is an int)   sx.checkbox(name, False)
+  sx.param(name, default, lo, hi, step): kind from default (slider, bool, [options] dropdown)   sx.color(name, hex)
+
+ENGINE
+  sx.session() → Session (headless splinx-cli serve; one per process)   sx.use(Session.connect(7980))
+  $SPLINX_PORT: session() is that app; with $SPLINX_LIVE=1 (the app's Script panel) sx.live() is True and
+    single()/doc() redraw the app's document of that name in place
+  s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
+
+GOTCHAS
+  P.heat(arr): arr[0] is the BOTTOM row (y up); don't flip it yourself.
+  legend() stacks items DOWNWARD by gap (row=True: left to right, measured); gap=0 stacks them on one spot.
+  tex() places the baseline at y, not the top; texw() measures before placing.
+  A failing call raises SplinxError naming the command and your script line; LaTeX errors raise LatexError.
+  workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.
+
+PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("anim") etc. lists one)
+  anim     timeline, transitions, morphs, camera, values; exports (frames, mp4, gif, webp, web, the app's timeline)
+  plot     charts, number lines, polar / complex planes, implicit curves, matrices and tables
+  geo      polygons, stars, arcs, sectors, rings, angle marks, exact booleans
+  three    Scene3D: shaded surfaces and solids, hidden lines, cameras and orbits; Gaussian splats
+  cs       syntax-coloured code blocks, graphs with layouts
+  physics  vector fields, stream lines, flows
+"""
+
+PACK_SHEETS = {
+    "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
   a.gif(scale=1, colors=128, workers=4)   a.webp(scale=2, quality=80, lossless=False)   (Pillow)
@@ -99,10 +118,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.PlotArea(P, xs, lo, hi, col, op, how="sweep"|"rise")   sx.Riemann(P, f, a, b, ns=(2, 4, 8), value=x): splitting
   P.plane(dx=1, dy=1): bendable grid   sx.ApplyMatrix(fn, [[a, b], [c, d]], P)  sx.ApplyComplex(fn, lambda z: z**2, P)
   sx.Warp(fn, lambda x, y: (x2, y2), P=None)  sx.Homotopy(fn, lambda x, y, t: (x2, y2), P)   numpy arrays in/out
-  sx.tex(..., colors={"x": "#0500b5"}): parts coloured (and tagged)   sx.part(fn, "x") → Drawing of those glyphs
-  sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
-  sx.underline(target, gap=2)  sx.cross(target)  sx.backdrop(target, pad=3, color="#fff")   sx.Blink(fn, n=2)
-    target: (x0, y0, x1, y1), a Drawing or a drawing function     sx.TracedPath(lambda: (x(), y()), color, fade=None)
+  sx.Blink(fn, n=2)   sx.TracedPath(lambda: (x(), y()), color, fade=None)
   sx.Transform(a, b, copy=True): a stays, a copy turns into b   sx.CrossFade(a, b)   sx.Circumscribe(fn, color, pad)
   sx.Together(*anims, lag=0)  sx.Lagged(*anims, lag=0.25)  sx.Chain(*anims, weights=None)   nest freely in one play
   sx.Swap(a, b, arc=90)  sx.Cycle(*fns, arc=90): trade places on arcs   sx.Type(fn, cursor=True): glyph by glyph
@@ -119,14 +135,30 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     figure draw(camera) seen from a moving camera, in the same timeline; its last picture stays
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
-LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)
-  sx.group(*fns)  sx.shift(fn, dx, dy)  sx.scale(fn, k, about)  sx.rotate(fn, deg, about)  sx.move_to(fn, (x, y), anchor)
-  sx.next_to(fn, target, "right"|"left"|"above"|"below", buff=6, align="center"|"top"|…)  sx.align_to(fn, target, "left")
-  sx.to_edge(fn, "top"|"bottom right"…, buff=10)  sx.arrange(*fns, direction="right", buff=8, at=None) → placed fns
-  sx.grid(fns, cols, buff=8, at=None, cell=None) → placed fns
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
-
-3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
+""",
+    "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
+  P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
+  P.polar(rings=4, spokes=12, labels=False|True|"pi")   P.implicit(lambda x, y: x**2 + y**2 - 1, level=0)
+  L = sx.NumberLine(x0, y, length, (a, b), step=1, numbers=True, tip=False, vertical=False); sx.add(L); L.n2p(v)
+CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
+  P.bars(xs, ys, width=0.8, col, base=0, labels=True, fmt="{:g}", group=(i, n))   value labels placed for you
+  P.quiver(X, Y, U, V, col, scale=None) → scale   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
+  sx.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
+  B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
+  sx.matrix(rows, x, y, size=12, brackets="["|"("|"|"|"{"|"") → width; sx.entry(fn, i, j) → that entry's glyphs
+  T = sx.Table(rows, x, y, size=9, col_labels, row_labels, pad=6, lines="inner"|"all"|"header"|"none")
+    T() all; T.grid lines; T.cell(i, j) / T.cells() entries as drawing functions; T.box(i, j) → (x0, y0, x1, y1)
+""",
+    "geo": r"""GEO  (degrees anticlockwise from 3 o'clock, as seen on the page)
+  sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)
+  sx.arc(x, y, r, start, end)  sx.sector(x, y, r, start, end, inner=0)   degrees anticlockwise from 3 o'clock
+  sx.angle(vertex, a, b, r=14, label=None, right=None (auto at 90°))  an angle mark with an optional label
+  sx.union(a, b, …, fill=…)  sx.intersection  sx.difference (first minus the rest)  sx.exclusion → drawing functions
+    (exact, by the engine's Pathfinder on a headless engine; cached)
+  Warps of drawings are animations: sx.Warp, sx.ApplyMatrix, sx.ApplyComplex, sx.Homotopy (anim)
+""",
+    "three": r"""3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
@@ -136,38 +168,29 @@ LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they
 SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)
   sx.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
   S.splats(means3d, covs3d, colors, style=…) after S.place(); splinx.splats.svg_splat / levels for web SVG
-
-PALETTES
-  pal = sx.Palette.load("design/palette.json")   pal.navy, pal.ink, pal.dark(), pal.names()
-  sx.use_palette(pal); with sx.doc(name, W, H, svg=True)   SVG colours → var(--c-name), ink → currentColor
-
-LOOKING WITHOUT RENDERING
-  sx.check(scale=1, min_pt=4.5, lines=True) → ["overlap: …", "off-canvas: …", "crossed: …", "tiny: …"]
-  sx.sheet(name, frames=None, dpi=60) → one PNG of first/middle/last frame
-
-PARAMETERS  (Script panel: a control each, moving it re-runs; else the default or $SPLINX_PARAMS {name: value})
-  sx.slider(name, lo, hi, default=lo, step=None) → float (int slider when step is an int)   sx.checkbox(name, False)
-  sx.param(name, default, lo, hi, step): kind from default (slider, bool, [options] dropdown)   sx.color(name, hex)
-
-ENGINE
-  sx.session() → Session (headless splinx-cli serve; one per process)   sx.use(Session.connect(7980))
-  $SPLINX_PORT: session() is that app; with $SPLINX_LIVE=1 (the app's Script panel) sx.live() is True and
-    single()/doc() redraw the app's document of that name in place
-  s.queue(command, **params) / s.flush() / s.ex(command, **params) / s.call(method, params)
-
-GOTCHAS
-  P.heat(arr): arr[0] is the BOTTOM row (y up); don't flip it yourself.
-  legend() stacks items DOWNWARD by gap (row=True: left to right, measured); gap=0 stacks them on one spot.
-  tex() places the baseline at y, not the top; texw() measures before placing.
-  A failing call raises SplinxError naming the command and your script line; LaTeX errors raise LatexError.
-  workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.
-"""
+""",
+    "cs": r"""CS
+  G = sx.Graph(vertices, edges, x, y, w, h, layout="spring"|"circular"|"tree"|"grid"|"shell"|"random"|{v: (x, y)},
+    r=7, directed=False, labels=True)  callable; G.vertex(v), G.edge(a, b), G.pos[v], G.relayout(kind) to morph to
+  sx.code(src, x, y, size=9, language="python"|"plain", numbers=True, panel=True) → box  syntax-coloured, monospace
+""",
+    "physics": r"""PHYSICS  (f(x, y) → (u, v), numpy arrays in and out)
+  sx.vector_field(P, f, n=15) → scale  arrows of a field
+  P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
+    streaks running along them (play with ease="linear")
+""",
+}
 
 
 def help(obj=None) -> str:  # noqa: A001 - sx.help, not the builtin
-    """Print the API sheet, or one object's signature and docstring; return the text."""
+    """Print the core API sheet (with the list of packs), a pack's sheet (``sx.help("anim")``; ``"all"``: every
+    sheet), or one object's signature and docstring; return the text."""
     if obj is None:
         text = SHEET
+    elif isinstance(obj, str) and obj in PACK_SHEETS:
+        text = PACK_SHEETS[obj]
+    elif obj == "all":
+        text = SHEET + "".join("\n" + t for t in PACK_SHEETS.values())
     else:
         try:
             sig = str(inspect.signature(obj))
