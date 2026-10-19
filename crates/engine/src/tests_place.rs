@@ -89,6 +89,37 @@ fn rect_fits_the_art_inside_keeping_its_aspect() {
 }
 
 #[test]
+fn stretch_fills_the_rect_exactly() {
+    let mut s = session();
+    let r = place(&mut s, "wide.png", &png(40, 20, [0, 0, 0, 255], None), json!({"rect": [10, 20, 100, 100], "stretch": true}));
+    let b = node(&s, &r["ids"][0]).geometric_bounds().unwrap();
+    assert!(close(b.x0, 10.0) && close(b.y0, 20.0) && close(b.width(), 100.0) && close(b.height(), 100.0), "{b:?}");
+    assert!(s.execute("file.place", &json!({"name": "x.png", "dataBase64": "", "stretch": true})).is_err(), "stretch needs rect");
+}
+
+#[test]
+fn an_image_the_document_holds_is_placed_again_by_its_key() {
+    let mut s = session();
+    let r = place(&mut s, "dot.png", &png(4, 2, [255, 0, 0, 255], None), json!({"rect": [0, 0, 8, 4], "stretch": true}));
+    let key = r["image"].as_str().unwrap().to_string();
+    assert!(key.starts_with("img"), "{r}");
+    // No data: the stored image again, where asked, as one more undo step; nothing selected needed.
+    s.execute("select.none", &json!({})).unwrap();
+    let again = s.execute("file.place", &json!({"image": key, "name": "dot.png", "rect": [50, 60, 30, 10], "stretch": true})).unwrap();
+    assert_eq!(again["image"], json!(key));
+    assert_eq!(again["name"], "dot.png");
+    let n = node(&s, &again["ids"][0]);
+    let NodeKind::Image(im) = &n.kind else { panic!("an image: {:?}", n.kind) };
+    assert_eq!((im.key.as_str(), im.width, im.height), (key.as_str(), 4, 2));
+    let b = n.geometric_bounds().unwrap();
+    assert!(close(b.x0, 50.0) && close(b.y0, 60.0) && close(b.width(), 30.0) && close(b.height(), 10.0), "{b:?}");
+    assert_eq!(s.doc().unwrap().doc.images.len(), 1, "one stored image");
+    assert_eq!(top_children(&s).len(), 2);
+    assert!(s.execute("file.place", &json!({"image": "img0000000000000000"})).is_err(), "an image the document lacks");
+    assert!(s.execute("file.place", &json!({"image": 5})).is_err());
+}
+
+#[test]
 fn svg_with_a_data_png_renders_and_leaves_the_clipboard_alone() {
     let mut s = session();
     let rect = s.execute("shape.rectangle", &json!({"x": 300, "y": 10, "width": 20, "height": 20})).unwrap()["id"].clone();
