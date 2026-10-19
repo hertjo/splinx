@@ -24,6 +24,8 @@ pub mod diff;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod markdown;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod math;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod md_view;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod panel;

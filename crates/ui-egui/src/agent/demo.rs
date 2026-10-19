@@ -15,6 +15,10 @@ const ANSWER: &str = "I'll recolour the circle and add the shadow with a **short
 | Fill | white | blue |
 | Shadow | none | 12 pt |
 
+The shadow fades like a Gaussian, $a(r) = e^{-r^2/2\\sigma^2}$, with
+
+$$\\sigma = \\frac{\\text{blur}}{2} = 6\\,\\text{pt}$$
+
 ```python
 from splinx import draw as sx
 

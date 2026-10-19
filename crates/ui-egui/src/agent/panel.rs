@@ -4,7 +4,7 @@
 use egui::{Align, Color32, CornerRadius, Key, Layout, Margin, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 use serde_json::json;
 
-use super::{AgentKind, Entry, brand, view};
+use super::{AgentKind, Entry, brand, md_view, view};
 use crate::theme::{self, Tokens};
 use crate::{SplinxApp, icons};
 
@@ -269,9 +269,11 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
         egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 14 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             let mut prev_agentish = false;
+            let typesetter = app.session.typesetter.clone();
             let rt = &mut app.agent;
+            let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter };
             for (i, e) in rt.entries.iter().enumerate() {
-                view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut actions);
+                view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
                 prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. });
             }
             if let Some(since) = app.agent.busy {
@@ -581,6 +583,11 @@ mod tests {
                             app,
                         );
                     harness.run_steps(6);
+                    // Formulas typeset on worker threads: give them a moment.
+                    for _ in 0..40 {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        harness.run_steps(1);
+                    }
                     let image = harness.render().unwrap();
                     let theme = if dark { "dark" } else { "light" };
                     image.save(format!("{dir}/agent-{name}-{theme}-{width}.png")).unwrap();
