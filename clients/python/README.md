@@ -117,6 +117,9 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
 
+Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
+examples by pack.
+
 ## Checking a layout without looking at it
 
 `sx.check(scale=1.0, min_pt=4.5, lines=True)` (inside a draw function), `single(..., check=True)` and
