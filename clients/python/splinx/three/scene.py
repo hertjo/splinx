@@ -172,6 +172,9 @@ class Scene3D:
         spec = _box_blur(np.clip(N @ ((L + self.D) / np.linalg.norm(L + self.D)), 0, 1) ** 24, smooth)
         col = np.clip(colors * ((1 - shade) + shade * lam)[..., None] + 255 * 0.18 * spec[..., None], 0, 255)
         sx, sy, d = self.proj_local(X, Y, Z)
+        if alpha >= 255:
+            self._opaque(*self._grid_arrays(sx, sy, d, col))
+            return
         for p, z, c in self._grid_tris(sx, sy, d, col):
             self._tri(p, z, c, alpha)
 
@@ -256,6 +259,73 @@ class Scene3D:
             for j in range(m - 1):
                 for tri in (((i, j), (i + 1, j), (i + 1, j + 1)), ((i, j), (i + 1, j + 1), (i, j + 1))):
                     yield [(sx[a] * r, sy[a] * r) for a in tri], [d[a] for a in tri], [col[a] for a in tri]
+
+    def _grid_arrays(self, sx, sy, d, col):
+        """The grid's triangles, in :meth:`_grid_tris`'s order, as arrays: pixel x and y (T, 3), depths (T, 3) and
+        colours (T, 3, 3)."""
+        n, m = sx.shape
+        f = (np.arange(n - 1)[:, None] * m + np.arange(m - 1)[None, :]).ravel()
+        a, b, c, e = f, f + m, f + m + 1, f + 1
+        tris = np.stack([np.stack([a, b, c], -1), np.stack([a, c, e], -1)], 1).reshape(-1, 3)
+        r = self.res
+        return (np.ravel(sx)[tris] * r, np.ravel(sy)[tris] * r, np.ravel(d)[tris],
+                np.asarray(col, float).reshape(-1, 3)[tris])
+
+    # candidate pixels rasterized at once (bounds the memory a frame takes)
+    _CHUNK = 1 << 20
+
+    def _opaque(self, X, Y, Z, C):
+        """Opaque triangles into the z-buffer, all at once: the same pixels and colours as :meth:`_tri` one by one
+        (the nearest wins; on a tie, the first drawn)."""
+        h, w = self.zb.shape
+        lo_x, hi_x = np.floor(X.min(1)), np.ceil(X.max(1))
+        lo_y, hi_y = np.floor(Y.min(1)), np.ceil(Y.max(1))
+        x0, x1, x2 = X.T
+        y0, y1, y2 = Y.T
+        den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        ok = np.isfinite(den) & np.isfinite(Z).all(1) & (np.abs(den) >= 1e-9)
+        ok &= (hi_x >= 0) & (lo_x <= w - 1) & (hi_y >= 0) & (lo_y <= h - 1)
+        ids = np.flatnonzero(ok)
+        if not len(ids):
+            return
+        xmin = np.maximum(0, lo_x[ids]).astype(np.int64)
+        xmax = np.minimum(w - 1, hi_x[ids]).astype(np.int64)
+        ymin = np.maximum(0, lo_y[ids]).astype(np.int64)
+        ymax = np.minimum(h - 1, hi_y[ids]).astype(np.int64)
+        bw = xmax - xmin + 1
+        cnt = bw * (ymax - ymin + 1)
+        zb, img = self.zb.reshape(-1), self.img.reshape(-1, 4)
+        ends = np.cumsum(cnt)
+        offs = ends - cnt
+        start = 0
+        while start < len(ids):
+            stop = max(start + 1, int(np.searchsorted(ends, offs[start] + self._CHUNK, "right")))
+            k = np.arange(start, stop)
+            t = np.repeat(k, cnt[k])
+            local = np.arange(len(t)) - np.repeat(offs[k] - offs[start], cnt[k])
+            px = xmin[t] + local % bw[t]
+            py = ymin[t] + local // bw[t]
+            tt = ids[t]
+            xs, ys = px + 0.5, py + 0.5
+            dd = den[tt]
+            w0 = ((y1 - y2)[tt] * (xs - x2[tt]) + (x2 - x1)[tt] * (ys - y2[tt])) / dd
+            w1 = ((y2 - y0)[tt] * (xs - x2[tt]) + (x0 - x2)[tt] * (ys - y2[tt])) / dd
+            w2 = 1 - w0 - w1
+            inside = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+            tt, px, py, w0, w1, w2 = tt[inside], px[inside], py[inside], w0[inside], w1[inside], w2[inside]
+            zz = w0 * Z[tt, 0] + w1 * Z[tt, 1] + w2 * Z[tt, 2]
+            pix = py * w + px
+            # per pixel: the nearest, the first drawn among equals
+            order = np.lexsort((tt, -zz, pix))
+            ps = pix[order]
+            first = order[np.r_[True, ps[1:] != ps[:-1]]] if len(ps) else order
+            sel = first[zz[first] > zb[pix[first]]]
+            zb[pix[sel]] = zz[sel]
+            ts = tt[sel]
+            cc = w0[sel, None] * C[ts, 0] + w1[sel, None] * C[ts, 1] + w2[sel, None] * C[ts, 2]
+            img[pix[sel], :3] = cc.astype(np.uint8)
+            img[pix[sel], 3] = 255
+            start = stop
 
     def _cover(self, p):
         """Pixels inside triangle p (z-buffer pixel coords): (slices, inside mask, barycentric weights) or None."""

@@ -285,9 +285,18 @@ pub fn show_frame(app: &mut SplinxApp, k: usize) -> Result<usize, String> {
     let same = st.doc.layers.len() == layers.len() && st.doc.layers.iter().zip(&layers).all(|(a, b)| Arc::ptr_eq(a, b));
     if !same {
         let clean = !st.is_dirty();
-        Arc::make_mut(&mut st.doc).layers = layers;
-        // The selection names objects of the frame shown before.
-        st.selection = Default::default();
+        // While re-recording, the run may be part way through drawing its next frame (between two
+        // requests): what it drew so far stays, over the frame now shown, and so does its selection.
+        let drawn = tl.next.as_ref().and(tl.base.as_ref()).map(|base| beyond(&st.doc.layers, base));
+        let keep = drawn.as_ref().is_some_and(|d| st.selection.objects.iter().all(|&id| holds(d, id)));
+        Arc::make_mut(&mut st.doc).layers = match &drawn {
+            Some(d) => over(&layers, d),
+            None => layers,
+        };
+        if !keep {
+            // The selection names objects of the frame shown before.
+            st.selection = Default::default();
+        }
         st.revision += 1;
         if clean {
             st.mark_saved();
@@ -299,6 +308,30 @@ pub fn show_frame(app: &mut SplinxApp, k: usize) -> Result<usize, String> {
         tl.base = tl.frames.get(k).cloned().flatten();
     }
     Ok(k)
+}
+
+/// `layers` with `drawn`'s objects (see [`beyond`]) added on top, layer by layer.
+fn over(layers: &[Arc<Node>], drawn: &[Arc<Node>]) -> Vec<Arc<Node>> {
+    use splinx_doc::NodeKind;
+    let mut out: Vec<Arc<Node>> = layers.to_vec();
+    for (i, d) in drawn.iter().enumerate() {
+        let new = d.children().map_or(&[][..], Vec::as_slice);
+        match out.get_mut(i) {
+            Some(layer) if !new.is_empty() => {
+                if let NodeKind::Layer { children, .. } = &mut Arc::make_mut(layer).kind {
+                    children.extend(new.iter().cloned());
+                }
+            }
+            Some(_) => {}
+            None => out.push(d.clone()),
+        }
+    }
+    out
+}
+
+/// `id` is one of the objects in `layers` (at any depth).
+fn holds(layers: &[Arc<Node>], id: splinx_doc::NodeId) -> bool {
+    layers.iter().any(|n| n.id == id || n.children().is_some_and(|c| holds(c, id)))
 }
 
 fn num(p: &Value, key: &str) -> Option<f64> {
@@ -991,6 +1024,65 @@ mod tests {
         assert_eq!(app.script.timeline.current, 2);
         assert_eq!(speed_label(0.25), "0.25\u{00d7}");
         assert_eq!(speed_label(1.0), "1\u{00d7}");
+    }
+
+    fn png_base64(w: u32, h: u32) -> String {
+        let mut out = vec![];
+        image::RgbaImage::from_pixel(w, h, image::Rgba([200, 0, 90, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+            .unwrap();
+        splinx_format::base64_encode(&out)
+    }
+
+    /// The bounds of the image of frame `k` (0-based) of the recording.
+    fn image_in(app: &SplinxApp, k: usize) -> Option<splinx_geom::Rect> {
+        fn find(nodes: &[Arc<Node>]) -> Option<splinx_geom::Rect> {
+            nodes.iter().find_map(|n| match &n.kind {
+                splinx_doc::NodeKind::Image(_) => n.geometric_bounds(),
+                _ => n.children().and_then(|c| find(c)),
+            })
+        }
+        find(app.script.timeline.frames.get(k)?.as_ref()?)
+    }
+
+    #[test]
+    fn playback_during_a_rerecording_keeps_what_the_run_is_drawing() {
+        // A script placing an image re-records while the timeline plays: frames are shown between
+        // its requests, which used to drop what the frame had drawn so far and its selection
+        // ("object.setBounds: nothing selected").
+        let mut app = app();
+        record(&mut app, &[1, 2, 3], json!(null));
+        app.run("script.timeline.end", json!({})).unwrap();
+        app.run("script.timeline.play", json!({"on": true})).unwrap();
+        run_started(&mut app);
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false})).unwrap();
+        let png = png_base64(4, 4);
+        for k in 0..3 {
+            app.run("shape.rectangle", json!({"x": 2, "y": 50, "width": 5, "height": 5})).unwrap();
+            show_frame(&mut app, (k + 1) % 3).unwrap();
+            // As sx.image places it: one request, no selection needed.
+            let r =
+                app.run("file.place", json!({"name": "a.png", "dataBase64": png, "rect": [10.0 + k as f64, 20, 30, 10], "stretch": true})).unwrap();
+            show_frame(&mut app, (k + 2) % 3).unwrap();
+            // As scripts placing an image did before: select it, then size the selection.
+            let id = r["ids"][0].clone();
+            app.run("select.set", json!({"ids": [id]})).unwrap();
+            show_frame(&mut app, k).unwrap();
+            app.run("object.setBounds", json!({"x": 10.0 + k as f64, "y": 20, "width": 30, "height": 10, "proportional": false, "reference": 0}))
+                .expect("the run's selection survives a frame shown");
+            app.run("script.timeline.frame", json!({"frame": k + 1, "clear": k < 2})).unwrap();
+        }
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(frame_counts(&app), [2, 2, 2], "each new frame holds its rectangle and its image, nothing of the old frames");
+        for k in 0..3 {
+            let b = image_in(&app, k).expect("the image is recorded");
+            assert!((b.x0 - (10.0 + k as f64)).abs() < 1e-6 && (b.width() - 30.0).abs() < 1e-6 && (b.height() - 10.0).abs() < 1e-6, "{b:?}");
+        }
+        // Scrubbing shows each frame with its image.
+        for k in 1..=3 {
+            app.run("script.timeline.seek", json!({"frame": k})).unwrap();
+            assert_eq!(objects(&app), 2);
+        }
     }
 
     #[test]

@@ -380,8 +380,8 @@ class Explainer:
         Image.fromarray(arr).save(buf, "PNG", compress_level=1)
         _check.add(_check.Item("image", (x, y, x + w, y + h), "raster"))
         s = sx.session()
-        s.queue("file.place", name="stage.png", dataBase64=base64.b64encode(buf.getvalue()).decode(), link=False)
-        s.queue("object.setBounds", x=x, y=y, width=w, height=h, proportional=False, reference=0)
+        s.queue("file.place", name="stage.png", dataBase64=base64.b64encode(buf.getvalue()).decode(), link=False,
+                rect=[x, y, w, h], stretch=True)
         s.queue("select.none")
 
     def sample(self, stage, rect, size, ss=3):

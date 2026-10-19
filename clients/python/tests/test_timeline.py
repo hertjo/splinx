@@ -136,3 +136,38 @@ def test_a_sequence_previews_with_its_segments(live):
     assert kinds[0] == ["Equation", "Rectangle"], "static labels stay live equations"
     assert kinds[1] == ["Path", "Rectangle"], "morphing glyphs are paths while they move"
     assert kinds[2] == ["Equation", "Rectangle"], "the end state is a live equation again"
+
+
+def test_images_record_in_one_request_per_frame_and_are_sent_once(live):
+    import numpy as np
+
+    app = TimelineApp(live)
+    sent = []
+    send = live._send
+
+    def spy(method, params):
+        sent.append((method, params))
+        return send(method, params)
+
+    live._send = spy
+    still = np.full((4, 4, 3), 200, np.uint8)
+
+    def pictures(t):
+        sx.image(still, 10, 10, 30, 20, "still")
+        moving = np.zeros((3, 3, 3), np.uint8)
+        moving[..., 0] = int(250 * t)
+        sx.image(moving, 50 + 40 * t, 10, 20, 20, "moving")
+
+    assert sx.Anim("pics", 200, 100, pictures, duration=1, fps=4).preview() == 4
+    assert all(sorted(k for k, _ in f) == ["Image", "Image"] for f in app.frames.values()), app.frames
+    xs = [sorted(x for _, x in app.frames[k]) for k in range(1, 5)]
+    assert xs == [[10, pytest.approx(50 + 40 * (k - 1) / 4, abs=0.1)] for k in range(1, 5)], "each image filling its box"
+    places = [c["params"] for m, p in sent if m == "batch" for c in p["calls"] if c["params"]["command"] == "file.place"]
+    places = [p["params"] for p in places]
+    assert len(places) == 8 and all(p["stretch"] and "rect" in p for p in places)
+    still_data = [p for p in places if p["name"] == "still.png" and "dataBase64" in p]
+    assert len(still_data) == 1, "the same picture again: placed by its key"
+    assert sum(p["name"] == "moving.png" and "dataBase64" in p for p in places) == 4
+    singles = [p["command"] for m, p in sent if m == "engine.execute"]
+    assert not {"select.set", "object.setBounds"} & set(singles), "no selection involved"
+    assert sx._IMAGES is None, "the cache lasts one recording"

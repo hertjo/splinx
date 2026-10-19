@@ -598,22 +598,43 @@ def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="
     poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None)
 
 
-def image(arr, x, y, w, h, name="img"):
-    """Place an RGB(A) uint8 array as a raster, nearest-neighbour upsampled so it stays crisp."""
-    from PIL import Image
+# While an animation records into the app's timeline: the images placed so far (a digest of their pixels → the
+# file.place that sent them), so an image drawn again in a later frame is placed by its key, its data not sent again.
+_IMAGES: dict | None = None
 
-    arr = np.asarray(arr)
-    k = max(1, int(np.ceil(1200 / max(arr.shape[:2]))))
-    im = Image.fromarray(arr).resize((arr.shape[1] * k, arr.shape[0] * k), Image.NEAREST)
-    buf = io.BytesIO()
-    im.save(buf, "PNG")
+
+def image(arr, x, y, w, h, name="img"):
+    """Place an RGB(A) uint8 array as a raster, nearest-neighbour upsampled so it stays crisp, stretched to fill the
+    box (x, y, w, h). One queued request (no selection involved); returns its :class:`Pending`."""
+    arr = np.ascontiguousarray(arr)
     _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
-    r = s.ex("file.place", name=f"{name}.png", dataBase64=base64.b64encode(buf.getvalue()).decode(), link=False)
-    ids = r.get("ids") or [r.get("id")]
-    s.ex("select.set", ids=ids)
-    s.ex("object.setBounds", x=x, y=y, width=w, height=h, proportional=False, reference=0)
-    s.ex("select.none")
+    params = {"name": f"{name}.png", "rect": [x, y, w, h], "stretch": True, "link": False}
+    keys, digest = _IMAGES, None
+    if keys is not None:
+        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}".encode(), digest_size=16)
+        hb.update(memoryview(arr).cast("B"))
+        digest = hb.digest()
+        prev = keys.get(digest)
+        key = prev.result.get("image") if prev is not None and prev.done and isinstance(prev.result, dict) else None
+        if key:
+            return s.queue("file.place", image=key, **params)
+    p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr)).decode(), **params)
+    if keys is not None:
+        keys[digest] = p
+    return p
+
+
+def _png(arr) -> bytes:
+    from PIL import Image
+
+    k = max(1, int(np.ceil(1200 / max(arr.shape[:2]))))
+    im = Image.fromarray(arr)
+    if k > 1:
+        im = im.resize((arr.shape[1] * k, arr.shape[0] * k), Image.NEAREST)
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
 
 
 def cmap(vals, lo, hi, stops):
