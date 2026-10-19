@@ -447,6 +447,11 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
     }
     let t = Tokens::get(ui.ctx());
     let scroll_to_end = std::mem::take(&mut app.agent.scroll_to_end);
+    if std::mem::take(&mut app.agent.focus_card) {
+        // A question card arrived: its keys work at once.
+        ui.memory_mut(|m| m.surrender_focus(egui::Id::new("agent-input")));
+    }
+
     let kind = app.ui.agent.agent;
     let name = kind.label();
     let mut actions = vec![];
@@ -516,6 +521,20 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             view::Action::ShellAttach(i) => {
                 if let Some(Entry::Shell(b)) = app.agent.entries.get_mut(i) {
                     b.attach = !b.attach;
+                }
+            }
+            view::Action::Question(i, act) => {
+                let id = match app.agent.entries.get_mut(i) {
+                    Some(Entry::Question(c)) => {
+                        c.apply(&act);
+                        c.id
+                    }
+                    _ => continue,
+                };
+                match act {
+                    super::question::CardAction::Submit => crate::menus::invoke(app, "agent.answer", json!({"id": id})),
+                    super::question::CardAction::Skip => crate::menus::invoke(app, "agent.answer", json!({"id": id, "skip": true})),
+                    _ => {}
                 }
             }
             view::Action::Copy(text) => {
@@ -678,6 +697,10 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
     if send && !app.agent.input.trim().is_empty() {
         crate::menus::invoke(app, "agent.send", json!({}));
         app.agent.focus_input = true;
+    } else if send && let Some(card) = super::question::open_card(&mut app.agent.entries).filter(|c| c.can_submit()) {
+        // ⌘↵ in an empty input answers the open question card.
+        let id = card.id;
+        crate::menus::invoke(app, "agent.answer", json!({"id": id}));
     }
 }
 
@@ -842,6 +865,49 @@ mod tests {
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
     }
 
+    /// The card in a real frame: its keys move, pick and submit (the canvas never sees them).
+    #[test]
+    fn a_question_card_takes_its_keys() {
+        let ctx = egui::Context::default();
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("agent.demo", json!({"questions": true})).unwrap();
+        app.agent.busy = None;
+        let frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
+            let input =
+                egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), events, ..Default::default() };
+            ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+        };
+        let key = |key: Key, modifiers: Modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        for _ in 0..3 {
+            frame(&mut app, vec![]);
+        }
+        let card = |app: &SplinxApp| match app.agent.entries.last() {
+            Some(Entry::Question(c)) => c.as_ref().clone(),
+            _ => panic!("no card"),
+        };
+        assert_eq!(card(&app).focus, 1);
+        // ↓ ↓ moves to "Other…" of the first question… ↑ back to Blueprint, Space picks it.
+        frame(&mut app, vec![key(Key::ArrowDown, Modifiers::NONE), key(Key::ArrowUp, Modifiers::NONE)]);
+        frame(&mut app, vec![key(Key::ArrowDown, Modifiers::NONE), key(Key::Space, Modifiers::NONE)]);
+        assert_eq!(card(&app).items[0].picked, [false, false, true]);
+        // 2 picks the second option of the focused question.
+        frame(&mut app, vec![key(Key::Num1, Modifiers::NONE)]);
+        assert_eq!(card(&app).items[0].picked, [true, false, false]);
+        frame(&mut app, vec![key(Key::Enter, Modifiers::COMMAND)]);
+        let c = card(&app);
+        assert_eq!(c.state, crate::agent::question::State::Answered, "{c:?}");
+        assert_eq!(c.summary.as_deref(), Some("Style: Clean geometric (Recommended) · Extras: The formula a² + b² = c², Area labels"));
+        for _ in 0..2 {
+            frame(&mut app, vec![]);
+        }
+        assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
     /// Previews of the panel at three widths, dark and light, rendered without a window (the
     /// screen may be locked): `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews --
     /// --ignored` writes `agent-<state>-<theme>-<width>.png` there.
@@ -850,7 +916,10 @@ mod tests {
     fn previews() {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
-        let states: [(&str, Setup); 3] = [
+        let states: [(&str, Setup); 4] = [
+            ("questions", |app| {
+                app.run("agent.demo", json!({"questions": true})).unwrap();
+            }),
             ("demo", |app| {
                 app.run("agent.demo", json!({})).unwrap();
             }),

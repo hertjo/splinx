@@ -5,7 +5,9 @@
 //! - `session/new`: modes `default` and `plan`, a `model` option (`fast`, `smart`).
 //! - `session/prompt`: streams `You said: <text>` in pieces, reports a plan and a finished edit
 //!   tool call with a diff. A prompt containing `permission` first asks for permission and says
-//!   which option was chosen; one containing `wait` runs until `session/cancel`.
+//!   which option was chosen; one containing `question` first asks two structured questions the
+//!   way the Claude Code adapter does (a form elicitation) and says what came back
+//!   (`Answers: <response JSON>. `); one containing `wait` runs until `session/cancel`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -98,6 +100,12 @@ async fn serve(channel: Channel) -> Result<(), agent_client_protocol::Error> {
                         }
                         return responder.respond(PromptResponse::new(StopReason::Cancelled));
                     }
+                    if said.contains("question") {
+                        say(SessionUpdate::ToolCall(ToolCall::new("ask-1", "Which style?").kind(ToolKind::Other).status(ToolCallStatus::Pending)))?;
+                        let answer = cx2.send_request(question_form(&sid)).block_task().await?;
+                        let shown = serde_json::to_string(&answer).unwrap_or_default();
+                        say(SessionUpdate::AgentMessageChunk(ContentChunk::new(text(&format!("Answers: {shown}. ")))))?;
+                    }
                     if said.contains("permission") {
                         let tool = ToolCallUpdate::new("perm-1", ToolCallUpdateFields::new().title("Delete everything").kind(ToolKind::Delete));
                         let options = vec![
@@ -133,6 +141,37 @@ async fn serve(channel: Channel) -> Result<(), agent_client_protocol::Error> {
         )
         .connect_to(channel)
         .await
+}
+
+/// Two questions as the Claude Code adapter sends them: a single choice and a multiple one, each
+/// with its "Other" box.
+fn question_form(sid: &agent_client_protocol::schema::v1::SessionId) -> agent_client_protocol::schema::v1::CreateElicitationRequest {
+    let v = serde_json::json!({
+        "mode": "form",
+        "sessionId": sid.to_string(),
+        "toolCallId": "ask-1",
+        "message": "Please answer the following questions.",
+        "requestedSchema": {"type": "object", "properties": {
+            "question_0": {"type": "string", "title": "Style", "description": "Which style should the animation have?", "oneOf": [
+                {"const": "Clean geometric (Recommended)", "title": "Clean geometric (Recommended)", "description": "Flat shapes, a calm palette"},
+                {"const": "Chalkboard", "title": "Chalkboard", "description": "Hand-drawn lines on a dark board"}]},
+            "question_0_custom": {"type": "string", "title": "Other", "description": "Type your own answer, or add a note to the option you chose above (optional)."},
+            "question_1": {"type": "array", "title": "Extras", "description": "What should it show?", "items": {"anyOf": [
+                {"const": "Labels", "title": "Labels"}, {"const": "Proof steps", "title": "Proof steps"}, {"const": "Formula", "title": "Formula"}]}},
+            "question_1_custom": {"type": "string", "title": "Other", "description": "Type your own answer to add to your selection above (optional)."},
+        }},
+    });
+    // The literal above always parses; a session without it would only miss the questions.
+    serde_json::from_value(v).unwrap_or_else(|_| {
+        agent_client_protocol::schema::v1::CreateElicitationRequest::new(
+            agent_client_protocol::schema::v1::ElicitationUrlMode::new(
+                agent_client_protocol::schema::v1::ElicitationSessionScope::new(sid.clone()),
+                "mock",
+                "https://example.org",
+            ),
+            "unavailable",
+        )
+    })
 }
 
 /// Wait a little without a timer crate.

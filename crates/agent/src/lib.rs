@@ -102,6 +102,8 @@ pub enum Command {
     Cancel,
     /// Answer permission request `request` with one of its options (`None`: cancelled).
     Permission { request: u64, option: Option<String> },
+    /// Answer the questions of request `request` ([`Event::Questions`]).
+    Answer { request: u64, answer: Answer },
     /// Switch the session's mode.
     SetMode(String),
     /// Set a session option (model, reasoning level…) to one of its values.
@@ -212,6 +214,45 @@ pub struct PermissionOption {
     pub kind: String,
 }
 
+/// One choice of a [`Question`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct QuestionOption {
+    /// What is sent back when it is chosen (the option's label for the Claude Code adapter).
+    pub value: Value,
+    pub label: String,
+    pub description: Option<String>,
+}
+
+/// A question the agent asks the user (a field of an ACP form elicitation, e.g. Claude Code's
+/// structured questions): pick one or several options, or type an answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question {
+    /// The form field the answer goes in.
+    pub key: String,
+    /// A short label over the question ("Style", "Length").
+    pub header: Option<String>,
+    pub text: String,
+    /// The choices; none: a free-text question.
+    pub options: Vec<QuestionOption>,
+    /// Several options may be chosen.
+    pub multi: bool,
+    /// The form field a typed answer ("Other…") goes in, when the form has one.
+    pub other_key: Option<String>,
+    /// What a typed answer must be: `string`, `number` or `integer`.
+    pub text_kind: String,
+}
+
+/// The user's answer to [`Event::Questions`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    /// Submitted: the form's fields (a question's key → its value, its other key → the typed text).
+    Accept(serde_json::Map<String, Value>),
+    /// Skipped: the agent goes on without the answers.
+    Decline,
+    /// Dismissed (Stop): the agent drops what asked.
+    Cancel,
+}
+
 /// A session mode the agent offers (e.g. ask before edits, plan only).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mode {
@@ -272,6 +313,15 @@ pub enum Event {
         request: u64,
         tool: ToolUpdate,
         options: Vec<PermissionOption>,
+    },
+    /// The agent asks the user questions (an ACP form elicitation): answer with
+    /// [`Command::Answer`]. `tool`: the tool call asking, if any; `message`: what the form is about
+    /// (empty when the only question says it).
+    Questions {
+        request: u64,
+        tool: Option<String>,
+        message: String,
+        questions: Vec<Question>,
     },
     /// The turn ended: `end_turn`, `max_tokens`, `max_turn_requests`, `refusal`, `cancelled`.
     TurnEnded(String),

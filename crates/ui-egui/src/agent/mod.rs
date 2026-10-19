@@ -36,6 +36,8 @@ pub mod md_view;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod panel;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod question;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod session;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod shell;
@@ -373,6 +375,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 None => Err(format!("No open permission request {request}")),
             }
         }
+        "agent.answer" => question::answer_command(app, p),
         "agent.mode" => match p.get("mode").and_then(Value::as_str) {
             Some(mode) => {
                 let known = app.agent.connection.as_ref().is_some_and(|c| c.modes.iter().any(|(id, _)| id == mode));
@@ -453,6 +456,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "agent.shell.stop" => Ok(json!({"stopped": shell::stop(app, p.get("id").and_then(Value::as_u64))})),
         "agent.stop" => {
             let was = app.agent.busy.is_some();
+            question::close_open(&mut app.agent.entries, question::State::Cancelled);
             if app.agent.connection.is_some() {
                 // The turn ends when the agent says so (TurnEnded "cancelled").
                 session::command(app, splinx_agent::Command::Cancel).map(|_| json!({"stopped": was}))
@@ -462,7 +466,11 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
         }
         "agent.demo" => {
-            demo::fill(app);
+            if p.get("questions").and_then(Value::as_bool) == Some(true) {
+                demo::questions(app);
+            } else {
+                demo::fill(app);
+            }
             Ok(json!({"entries": app.agent.entries.len()}))
         }
         _ => return None,
@@ -658,6 +666,67 @@ mod tests {
         poll_until(&mut app, |a| a.agent.connection.as_ref().is_some_and(|c| c.mode.as_deref() == Some("plan")));
         app.run("agent.new", json!({})).unwrap();
         assert!(app.agent.connection.is_none());
+    }
+
+    fn open_card(app: &SplinxApp) -> Option<&question::Card> {
+        app.agent.entries.iter().rev().find_map(|e| match e {
+            Entry::Question(c) if c.is_open() => Some(c.as_ref()),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn questions_show_as_a_card_and_the_answer_reaches_the_agent() {
+        let mut app = app();
+        app.run("agent.send", json!({"text": "ask me a question"})).unwrap();
+        poll_until(&mut app, |a| open_card(a).is_some());
+        let card = open_card(&app).unwrap();
+        assert_eq!(card.items.len(), 2);
+        assert_eq!(card.items[0].question.header.as_deref(), Some("Style"));
+        assert!(card.items[0].other_allowed && card.items[1].question.multi);
+        assert!(app.agent.focus_card, "the card takes the keyboard");
+        assert!(!app.agent.entries.iter().any(|e| matches!(e, Entry::Tool(t) if t.id == "ask-1")), "the card stands for the tool call asking");
+        let status = app.run("agent.status", json!({})).unwrap();
+        let q = status["entries"].as_array().unwrap().iter().find(|e| e["kind"] == "question").unwrap().clone();
+        assert_eq!(q["state"], "open");
+        assert_eq!(q["questions"][1]["options"][2]["label"], "Formula");
+        assert!(app.run("agent.answer", json!({})).is_err(), "nothing chosen yet");
+        let v = app.run("agent.answer", json!({"answers": {"Style": "Chalkboard", "Extras": ["Labels", "a right angle mark"]}})).unwrap();
+        assert_eq!(v["answer"], "Style: Chalkboard · Extras: Labels, a right angle mark");
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        let said = app.agent.entries.iter().find_map(|e| match e {
+            Entry::Agent { text } if text.starts_with("Answers:") => Some(text.clone()),
+            _ => None,
+        });
+        assert!(
+            said.as_deref().unwrap_or("").starts_with(r#"Answers: {"action":"accept","content":{"question_0":"Chalkboard","question_1":["Labels"],"question_1_custom":"a right angle mark"}}"#),
+            "{said:?}"
+        );
+        assert!(open_card(&app).is_none());
+
+        // Skip declines.
+        app.run("agent.send", json!({"text": "question"})).unwrap();
+        poll_until(&mut app, |a| open_card(a).is_some());
+        app.run("agent.answer", json!({"skip": true})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with(r#"Answers: {"action":"decline"}"#))));
+
+        // Stop cancels the open card.
+        app.run("agent.send", json!({"text": "question"})).unwrap();
+        poll_until(&mut app, |a| open_card(a).is_some());
+        let id = open_card(&app).unwrap().id;
+        app.run("agent.stop", json!({})).unwrap();
+        poll_until(&mut app, |a| a.agent.busy.is_none());
+        let state = app.agent.entries.iter().find_map(|e| match e {
+            Entry::Question(c) if c.id == id => Some(c.state),
+            _ => None,
+        });
+        assert_eq!(state, Some(question::State::Cancelled));
+        assert!(app.agent.entries.iter().any(|e| matches!(e, Entry::Agent { text } if text.starts_with(r#"Answers: {"action":"cancel"}"#))));
+        // Saved and opened again, answered cards stay collapsed.
+        let back = history::load_entries(history::save_entries(&app.agent.entries));
+        assert!(back.iter().filter_map(|e| if let Entry::Question(c) = e { Some(c) } else { None }).all(|c| !c.is_open()));
+        assert!(history::replay(&app.agent.entries).contains("(asked the user: Which style should the animation have?"));
     }
 
     #[test]

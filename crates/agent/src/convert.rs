@@ -6,7 +6,7 @@ use agent_client_protocol::schema::v1::{
     ToolCallContent, ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolKind,
 };
 
-use crate::{Event, Mode, PermissionOption, PlanEntry, SessionOption, ToolCall, ToolContent, ToolUpdate};
+use crate::{Answer, Event, Mode, PermissionOption, PlanEntry, Question, QuestionOption, SessionOption, ToolCall, ToolContent, ToolUpdate};
 
 /// Characters kept of one text (a chunk, a tool's output, a file in a diff).
 pub const MAX_TEXT: usize = 1_000_000;
@@ -208,4 +208,203 @@ pub fn stop_reason(r: StopReason) -> String {
         _ => "end_turn",
     }
     .into()
+}
+
+/// Questions on one form, at most (Claude Code asks up to four).
+pub const MAX_QUESTIONS: usize = 12;
+/// Options of one question, at most.
+pub const MAX_OPTIONS: usize = 24;
+
+/// A form elicitation as questions: `(tool call, message, questions)`. `None` when it can't be
+/// shown as one (a URL elicitation, a field of a type the card has no control for, too many fields):
+/// the caller declines it.
+pub fn questions(req: &agent_client_protocol::schema::v1::CreateElicitationRequest) -> Option<(Option<String>, String, Vec<Question>)> {
+    use agent_client_protocol::schema::v1::{ElicitationMode, ElicitationScope};
+    let ElicitationMode::Form(form) = &req.mode else { return None };
+    let tool = match &form.scope {
+        ElicitationScope::Session(s) => s.tool_call_id.as_ref().map(|t| t.to_string()),
+        _ => None,
+    };
+    let schema = serde_json::to_value(&form.requested_schema).ok()?;
+    let (message, questions) = questions_from_schema(&req.message, &schema)?;
+    Some((tool, message, questions))
+}
+
+/// The questions a form's JSON Schema asks. A string field `<key>_custom` (the Claude Code
+/// adapter's "Other" box) or titled "Other" right after a choice is that choice's typed answer;
+/// other fields are questions of their own. With one question and no text of its own, the form's
+/// message is its text (and the message is left empty).
+pub fn questions_from_schema(message: &str, schema: &serde_json::Value) -> Option<(String, Vec<Question>)> {
+    let props = schema.get("properties")?.as_object()?;
+    if props.len() > 2 * MAX_QUESTIONS {
+        return None;
+    }
+    let mut keys: Vec<&String> = props.keys().collect();
+    keys.sort_by_key(|k| natural(k));
+    let text_of =
+        |v: &serde_json::Value, k: &str| v.get(k).and_then(serde_json::Value::as_str).map(|s| cap(s.to_string())).filter(|s| !s.trim().is_empty());
+    let mut out: Vec<Question> = vec![];
+    for key in keys {
+        let p = &props[key];
+        let kind = p.get("type").and_then(serde_json::Value::as_str).unwrap_or("string");
+        let header = text_of(p, "title");
+        let text = text_of(p, "description").unwrap_or_default();
+        let enum_options = |v: &serde_json::Value| -> Option<Vec<QuestionOption>> {
+            if let Some(one_of) = v.get("oneOf").or_else(|| v.get("anyOf")).and_then(serde_json::Value::as_array) {
+                return Some(
+                    one_of
+                        .iter()
+                        .take(MAX_OPTIONS)
+                        .filter_map(|o| {
+                            let value = o.get("const")?.clone();
+                            let label = text_of(o, "title").or_else(|| value.as_str().map(str::to_string))?;
+                            Some(QuestionOption { value, label, description: text_of(o, "description") })
+                        })
+                        .collect(),
+                );
+            }
+            v.get("enum").and_then(serde_json::Value::as_array).map(|e| {
+                e.iter()
+                    .take(MAX_OPTIONS)
+                    .filter_map(|x| x.as_str().map(|s| QuestionOption { value: x.clone(), label: cap(s.to_string()), description: None }))
+                    .collect()
+            })
+        };
+        let (options, multi) = match kind {
+            "array" => (enum_options(p.get("items")?)?, true),
+            "boolean" => (
+                vec![
+                    QuestionOption { value: serde_json::Value::Bool(true), label: "Yes".into(), description: None },
+                    QuestionOption { value: serde_json::Value::Bool(false), label: "No".into(), description: None },
+                ],
+                false,
+            ),
+            "string" => (enum_options(p).unwrap_or_default(), false),
+            "number" | "integer" => (vec![], false),
+            _ => return None,
+        };
+        // A plain string field after a choice, named `<key>_custom` or titled "Other": its typed answer.
+        if kind == "string"
+            && options.is_empty()
+            && let Some(prev) = out.last_mut()
+            && !prev.options.is_empty()
+            && prev.other_key.is_none()
+            && (key.strip_suffix("_custom") == Some(prev.key.as_str()) || header.as_deref().is_some_and(|h| h.eq_ignore_ascii_case("other")))
+        {
+            prev.other_key = Some(key.clone());
+            continue;
+        }
+        let text_kind = if matches!(kind, "number" | "integer") { kind } else { "string" };
+        out.push(Question { key: key.clone(), header, text, options, multi, other_key: None, text_kind: text_kind.into() });
+    }
+    if out.is_empty() || out.len() > MAX_QUESTIONS {
+        return None;
+    }
+    let mut message = cap(message.to_string());
+    if let [only] = out.as_mut_slice()
+        && only.text.is_empty()
+    {
+        only.text = std::mem::take(&mut message);
+    }
+    Some((message, out))
+}
+
+/// A key split so that `question_10` sorts after `question_2`.
+fn natural(s: &str) -> (String, u64, String) {
+    let digits_at = s.find(|c: char| c.is_ascii_digit()).unwrap_or(s.len());
+    let (head, rest) = s.split_at(digits_at);
+    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let (num, tail) = rest.split_at(end);
+    (head.to_string(), num.parse().unwrap_or(0), tail.to_string())
+}
+
+/// An answer as the elicitation's response.
+pub fn answer(a: Answer) -> agent_client_protocol::schema::v1::CreateElicitationResponse {
+    use agent_client_protocol::schema::v1::{CreateElicitationResponse, ElicitationAcceptAction, ElicitationAction, ElicitationContentValue};
+    let action = match a {
+        Answer::Decline => ElicitationAction::Decline,
+        Answer::Cancel => ElicitationAction::Cancel,
+        Answer::Accept(fields) => {
+            let content: std::collections::BTreeMap<String, ElicitationContentValue> = fields
+                .into_iter()
+                .filter_map(|(k, v)| {
+                    let v = match v {
+                        serde_json::Value::String(s) => ElicitationContentValue::String(s),
+                        serde_json::Value::Bool(b) => ElicitationContentValue::Boolean(b),
+                        serde_json::Value::Number(n) => match n.as_i64() {
+                            Some(i) => ElicitationContentValue::Integer(i),
+                            None => ElicitationContentValue::Number(n.as_f64()?),
+                        },
+                        serde_json::Value::Array(a) => {
+                            ElicitationContentValue::StringArray(a.into_iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                        }
+                        _ => return None,
+                    };
+                    Some((k, v))
+                })
+                .collect();
+            ElicitationAction::Accept(ElicitationAcceptAction::new().content(content))
+        }
+    };
+    CreateElicitationResponse::new(action)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A form like the Claude Code adapter's for two structured questions.
+    fn adapter_form() -> serde_json::Value {
+        json!({"type": "object", "properties": {
+            "question_0": {"type": "string", "title": "Style", "description": "Which style?", "oneOf": [
+                {"const": "Clean", "title": "Clean", "description": "Flat shapes"},
+                {"const": "Chalk", "title": "Chalk"}]},
+            "question_0_custom": {"type": "string", "title": "Other", "description": "Type your own answer"},
+            "question_1": {"type": "array", "title": "Extras", "description": "Add what?", "items": {"anyOf": [
+                {"const": "Labels", "title": "Labels"}, {"const": "Proof", "title": "Proof"}]}},
+            "question_1_custom": {"type": "string", "title": "Other"},
+        }})
+    }
+
+    #[test]
+    fn the_adapters_questions_become_questions_with_other_boxes() {
+        let (message, qs) = questions_from_schema("Please answer the following questions.", &adapter_form()).unwrap();
+        assert_eq!(message, "Please answer the following questions.");
+        assert_eq!(qs.len(), 2);
+        assert_eq!((qs[0].header.as_deref(), qs[0].text.as_str(), qs[0].multi), (Some("Style"), "Which style?", false));
+        assert_eq!(qs[0].options[0].description.as_deref(), Some("Flat shapes"));
+        assert_eq!(qs[0].other_key.as_deref(), Some("question_0_custom"));
+        assert!(qs[1].multi);
+        assert_eq!(qs[1].options.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(), ["Labels", "Proof"]);
+        assert_eq!(qs[1].other_key.as_deref(), Some("question_1_custom"));
+    }
+
+    #[test]
+    fn one_question_takes_the_message_and_odd_forms_are_refused() {
+        let form = json!({"type": "object", "properties": {"question_0": {"type": "string", "title": "Length", "oneOf": [{"const": "10 s", "title": "10 s"}]}}});
+        let (message, qs) = questions_from_schema("How long?", &form).unwrap();
+        assert_eq!((message.as_str(), qs[0].text.as_str()), ("", "How long?"));
+        let free = json!({"type": "object", "properties": {"name": {"type": "string", "title": "Name"}, "n": {"type": "integer"}, "ok": {"type": "boolean"}}});
+        let (_, qs) = questions_from_schema("Tell me", &free).unwrap();
+        assert_eq!(qs.iter().map(|q| q.key.as_str()).collect::<Vec<_>>(), ["n", "name", "ok"]);
+        assert!(qs[0].options.is_empty() && qs[0].text_kind == "integer");
+        assert_eq!(qs[2].options.len(), 2, "a boolean is Yes / No");
+        assert!(questions_from_schema("x", &json!({"type": "object", "properties": {"o": {"type": "object"}}})).is_none());
+        assert!(questions_from_schema("x", &json!({"type": "object", "properties": {}})).is_none());
+        assert!(natural("question_10") > natural("question_2"));
+    }
+
+    #[test]
+    fn answers_become_the_response_content() {
+        let mut fields = serde_json::Map::new();
+        fields.insert("question_0".into(), json!("Clean"));
+        fields.insert("question_1".into(), json!(["Labels", "Proof"]));
+        fields.insert("n".into(), json!(3));
+        let v = serde_json::to_value(answer(Answer::Accept(fields))).unwrap();
+        assert_eq!(v, json!({"action": "accept", "content": {"question_0": "Clean", "question_1": ["Labels", "Proof"], "n": 3}}));
+        assert_eq!(serde_json::to_value(answer(Answer::Decline)).unwrap(), json!({"action": "decline"}));
+        assert_eq!(serde_json::to_value(answer(Answer::Cancel)).unwrap(), json!({"action": "cancel"}));
+    }
 }
