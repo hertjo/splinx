@@ -1,11 +1,11 @@
 """The README's grid of packs: one tile per pack of the Python package, each with a small animation drawn by Splinx,
-popping in one by one, and greyed tiles for packs to come.
+popping in one by one, and softer tiles (box and art partly transparent) for packs to come.
 
     python examples/readme_packs.py [out_dir]          (default docs/images; writes readme-packs.webp)
 
 Run from the app's Script panel it plays on the timeline instead. To add a tile, add one entry to TILES: a title,
-the module, and a function drawing its animation into a box at time t (seconds since the tile appeared); None for
-a pack still to come.
+the module, a function drawing its animation into a box at time t (seconds since the tile appeared), and whether
+the pack is still to come.
 """
 import math
 import multiprocessing as mp
@@ -46,34 +46,106 @@ def core(t, x, y, w, h):
 
 
 def animation(t, x, y, w, h):
-    """A morphing equation, back and forth."""
-    u = 0.5 - 0.5 * math.cos(2 * math.pi * t / 4.0)
+    """A morphing equation, back and forth: each side held, glyphs flying to their places on arcs."""
+    hold, move = 1.7, 0.8
+    k = t % (2 * (hold + move))
+    u = sx.ease("in_out_cubic")(min(1.0, max(0.0, (k - hold) / move)))
+    if k > 2 * hold + move:
+        u = 1 - sx.ease("in_out_cubic")(min(1.0, (k - 2 * hold - move) / move))
     cx, cy = x + w / 2, y + h / 2 + 6
     A = lambda: sx.tex(r"$(a+b)^2$", cx, cy, 20, TEXT, anchor="center")  # noqa: E731
     B = lambda: sx.tex(r"$a^2 + 2ab + b^2$", cx, cy, 20, TEXT, anchor="center")  # noqa: E731
-    sx.morph(A, B, sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2))))
+    if u <= 0:
+        A()
+    elif u >= 1:
+        B()
+    else:
+        sx.morph(A, B, u, arc=70, unmatched="fade")
+
+
+ROSES, STEP = (5, 7, 4, 5), 99   # the petal numbers the Maurer rose passes through, its step in degrees
+CHORDS = 360 // math.gcd(STEP, 360)   # after these the walk is back where it began
 
 
 def plots(t, x, y, w, h):
-    """A rose drawn on a polar grid."""
-    r = min(w, h) / 2 - 6
-    P = sx.Plot(x + w / 2 - r, y + h / 2 - r, 2 * r, 2 * r, (-1.1, 1.1), (-1.1, 1.1))
+    """A Maurer rose on a polar grid: the rose r = sin nθ walked in steps of 99°, its chords drawing themselves over
+    the faint rose; then n changes and every chord slides to the next pattern."""
+    r = min(w, h) / 2 - 2
+    P = sx.Plot(x + w / 2 - r, y + h / 2 - r, 2 * r, 2 * r, (-1.05, 1.05), (-1.05, 1.05))
     P.polar(rings=3, spokes=12, col=EDGE, w=0.6)
-    u = min(1.0, (t % 6.0) / 3.5)
-    th = np.linspace(0, 2 * np.pi * u, max(2, int(400 * u)))
+    draw_in, hold, move = 2.6, 1.3, 0.9
+    k = max(0.0, t - draw_in - hold)
+    step = min(int(k // (hold + move)), len(ROSES) - 2)
+    s = sx.ease("in_out_cubic")(min(1.0, max(0.0, (k - step * (hold + move)) / move)))
+    n0, n1 = ROSES[step], ROSES[step + 1]
+    rad = lambda th: (1 - s) * np.sin(n0 * th) + s * np.sin(n1 * th)  # noqa: E731
+    th = np.linspace(0, 2 * np.pi, 720)
+    P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), sx.lerp_color(TILE, ORANGE, 0.6), 0.9, clip=False)
+    u = sx.ease("in_out_sine")(min(1.0, t / draw_in))
     if u > 0:
-        P.line(np.cos(4 * th) * np.cos(th), np.cos(4 * th) * np.sin(th), ORANGE, 1.6, clip=False)
+        th = np.radians(STEP * np.arange(int(CHORDS * u) + 1))
+        P.line(rad(th) * np.cos(th), rad(th) * np.sin(th), LILAC, 0.7, clip=False)
+    sx.tex(rf"$r = \sin {n0 if s < 0.5 else n1}\theta$", x + w - 2, y + h - 12, 7.5, MUTED, anchor="right")
+    sx.tex(rf"$d = {STEP}^\circ$", x + w - 2, y + h - 2, 7.5, MUTED, anchor="right")
+
+
+def _ray_box(p, v, box):
+    """The stretch of the line p + s v inside the box (x0, y0, x1, y1)."""
+    lo, hi = -1e9, 1e9
+    for k in range(2):
+        if abs(v[k]) < 1e-12:
+            continue
+        a, b = (box[k] - p[k]) / v[k], (box[k + 2] - p[k]) / v[k]
+        lo, hi = max(lo, min(a, b)), min(hi, max(a, b))
+    return p + lo * v, p + hi * v
 
 
 def geometry(t, x, y, w, h):
-    """Two discs gliding over each other, their exact intersection filled."""
-    d = 16 + 10 * math.sin(1.1 * t)
-    cy, r = y + h / 2, h / 2 - 8
-    a = lambda: sx.circle(x + w / 2 - d, cy, r)  # noqa: E731
-    b = lambda: sx.circle(x + w / 2 + d, cy, r)  # noqa: E731
-    sx.circle(x + w / 2 - d, cy, r, fill=None, stroke=LILAC, width=1.2)
-    sx.circle(x + w / 2 + d, cy, r, fill=None, stroke=LILAC, width=1.2)
-    sx.intersection(a, b, fill=GREEN, stroke=None, opacity=85)()
+    """A triangle constructed: its circumcircle and incircle drawn, angle marks and the Euler line through the
+    circumcentre, centroid and orthocentre; then a vertex glides along the circle and everything follows."""
+    R = h / 2 - 3
+    O = np.array([x + w / 2, y + h / 2])
+    on = lambda deg: O + R * np.array([math.cos(math.radians(deg)), -math.sin(math.radians(deg))])  # noqa: E731
+    glide = 3.8
+    c_deg = 115 - 36 * math.sin(2 * math.pi * max(0.0, t - glide) / 6.0)
+    A, B, C = on(205), on(340), on(c_deg)
+    a, b, c = np.linalg.norm(B - C), np.linalg.norm(C - A), np.linalg.norm(A - B)
+    I = (a * A + b * B + c * C) / (a + b + c)
+    s = (a + b + c) / 2
+    r_in = math.sqrt(max(s * (s - a) * (s - b) * (s - c), 0)) / s
+    G, H = (A + B + C) / 3, A + B + C - 2 * O
+    stage = lambda a0, a1: sx.ease("smooth")(min(1.0, max(0.0, (t - a0) / (a1 - a0))))  # noqa: E731
+
+    circum = lambda: sx.circle(*O, R, fill=None, stroke=LILAC, width=0.9)  # noqa: E731
+    incirc = lambda: sx.circle(*I, r_in, fill=None, stroke=GREEN, width=1.2)  # noqa: E731
+    for fn, (a0, a1) in ((circum, (0.9, 2.0)), (incirc, (1.8, 2.7))):
+        k = stage(a0, a1)
+        if k >= 1:
+            fn()
+        elif k > 0:
+            sx.Create(fn).draw(k)
+    k = stage(0.0, 1.1)
+    if k >= 1:
+        sx.poly([A, B, C], closed=True, fill=BLUE, stroke=None, opacity=14)
+        sx.poly([A, B, C], closed=True, fill=None, stroke=TEXT, width=1.2)
+    elif k > 0:
+        sx.Create(lambda: sx.poly([A, B, C], closed=True, fill=None, stroke=TEXT, width=1.2)).draw(k)
+    k = stage(2.5, 3.1)
+    if k > 0:
+        for p, q, r in ((A, B, C), (B, C, A), (C, A, B)):
+            sx.angle(p, q, r, r=7, col=sx.lerp_color(TILE, ORANGE, k), w=0.9)
+    k = stage(3.0, 3.8)
+    if k > 0:
+        v = (H - O) / (np.linalg.norm(H - O) + 1e-9)
+        p0, p1 = _ray_box(O, v, (x, y, x + w, y + h))
+        sx.poly([O + (p0 - O) * k, O + (p1 - O) * k], stroke=ORANGE, width=0.9, dash=[3, 2], opacity=90)
+        for p, col in ((O, LILAC), (G, ORANGE), (H, ORANGE)):
+            sx.circle(*p, 1.9 * k, fill=col, stroke=None)
+    k = stage(1.8, 2.7)
+    if k > 0:
+        sx.circle(*I, 1.6 * k, fill=GREEN, stroke=None)
+    for p in (A, B, C):
+        sx.circle(*p, 2.2, fill=TEXT, stroke=None)
 
 
 def klein(u, v):
@@ -98,15 +170,70 @@ def three(t, x, y, w, h):
 
 V10 = list(range(8))
 E10 = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (4, 5), (4, 6), (5, 7), (6, 7), (2, 5)]
+ADJ = {v: sorted({b for a, b in E10 if a == v} | {a for a, b in E10 if b == v}) for v in V10}
+WALK = [0]
+for _ in range(200):  # a random walk, fixed once so every frame agrees
+    WALK.append(ADJ[WALK[-1]][np.random.default_rng(len(WALK) * 7919).integers(len(ADJ[WALK[-1]]))])
+WALK_SRC = """v = start
+for _ in range(steps):
+    v = random.choice(G[v])
+    visits[v] += 1"""
+DARK_CODE = {"keyword": "#8FA6FF", "builtin": "#C3A6FF", "string": GREEN, "comment": MUTED, "number": ORANGE,
+             "definition": BLUE, "call": GREEN, "decorator": ORANGE, "text": "#DCE0F5", "lineno": MUTED,
+             "panel": "#0E1430"}
+PINK = "#F07AB8"
 
 
 def computer_science(t, x, y, w, h):
-    """A graph laid out by forces, then as a circle, and back."""
-    G = sx.Graph(V10, E10, x + 6, y + 4, w - 12, h - 8, layout="spring", r=5.5, fill=BLUE, edge_color=LILAC,
-                 width=1.0, labels=False)
+    """A random walk on a graph that is laid out by forces, then as a circle, and back: the walker hops along
+    edges (a fading trail, vertices tinted by how often they were visited) while the code doing it is typed."""
+    code_w, hop, start = 96, 0.62, 1.2
+    G = sx.Graph(V10, E10, x + 2, y + 2, w - code_w - 8, h - 4, layout="spring", r=5.5, fill=BLUE,
+                 edge_color=LILAC, width=1.0, labels=False)
     C = G.relayout("circular")
     u = 0.5 - 0.5 * math.cos(2 * math.pi * t / 5.0)
-    sx.morph(G, C, sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2))))
+    m = sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2)))
+    sx.morph(G, C, m)
+    pos = lambda v: (1 - m) * np.asarray(G.pos[v], float) + m * np.asarray(C.pos[v], float)  # noqa: E731
+
+    # the walk: hop i goes from WALK[i] to WALK[i + 1] during the first part of its slot
+    k = max(0.0, t - start) / hop
+    i, f = int(k), k - int(k)
+    visits = np.bincount(WALK[:i + 1], minlength=len(V10))
+    for v in V10:
+        if visits[v]:
+            tint = sx.lerp_color(BLUE, PINK, min(1.0, visits[v] / max(visits.max(), 1)))
+            sx.circle(*pos(v), 5.5, fill=tint, stroke=None)
+    for j in range(max(0, i - 4), i + 1):  # the trail: the last hops, fading
+        age = (k - j) / 5.0
+        if t >= start and age < 1:
+            sx.poly([pos(WALK[j]), pos(WALK[j + 1])], stroke=ORANGE, width=1.8, opacity=90 * (1 - age),
+                    cap="round")
+    g = sx.ease("in_out_cubic")(min(1.0, f / 0.45)) if t >= start else 0.0
+    p = (1 - g) * pos(WALK[i]) + g * pos(WALK[i + 1])
+    sx.circle(*p, 3.2, fill=ORANGE, stroke=TEXT, width=0.8)
+
+    # the code, typed, then its line running now lit as the walker hops
+    size, pad = 5.4, 4
+    cx, cy = x + w - _code_box(size, pad)[2], y
+    block = lambda: sx.code(WALK_SRC, cx, cy, size, numbers=False, pad=pad, theme=DARK_CODE)  # noqa: E731
+    typed = min(1.0, t / 2.6)
+    if typed < 1:
+        sx.Type(block).draw(typed)
+        return
+    bw, bh = _code_box(size, pad)[2:]
+    sx.rect(cx, cy, bw, bh, radius=pad, fill=DARK_CODE["panel"], stroke=None)
+    line, glow = (2, 1 - f / 0.45) if f < 0.45 else (3, 1 - (f - 0.45) / 0.55)
+    lead = (bh - 2 * pad) / 4
+    sx.rect(cx + 1.5, cy + pad + line * lead - 0.6, bw - 3, lead + 0.6, radius=1.5, fill=ORANGE, stroke=None,
+            opacity=8 + 20 * max(0.0, glow))
+    sx.code(WALK_SRC, cx + pad, cy + pad, size, numbers=False, panel=False, theme=DARK_CODE)
+
+
+def _code_box(size, pad):
+    """(0, 0, w, h) of the walk's code block with its panel."""
+    _, _, x1, y1 = sx.capture(lambda: sx.code(WALK_SRC, 0, 0, size, numbers=False, pad=pad, theme=DARK_CODE)).bbox()
+    return 0, 0, x1, y1
 
 
 _FLOWS: dict = {}
@@ -125,29 +252,152 @@ def physics(t, x, y, w, h):
     flow.draw((t / 6.0) % 1.0)
 
 
-def chemistry(x, y, w, h):
-    """Benzene, greyed: a pack still to come."""
-    cx, cy, r = x + w / 2, y + h / 2, h / 2 - 8
-    a = np.radians(90 + 60 * np.arange(6))
-    P = np.c_[cx + r * np.cos(a), cy - r * np.sin(a)]
-    sx.poly(P, closed=True, stroke=MUTED, width=1.4)
-    for i in (0, 2, 4):
-        p, q = P[i], P[(i + 1) % 6]
-        m = (p + q) / 2
-        inward = (np.array([cx, cy]) - m) * 0.18
-        sx.poly([p + (q - p) * 0.18 + inward, q - (q - p) * 0.18 + inward], stroke=MUTED, width=1.2)
+def tube(P, r, m=12):
+    """Points (n, m, 3) of a tube of radius r around the curve P (n, 3), framed by parallel transport."""
+    T = np.gradient(P, axis=0)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    N = np.cross(T[0], [0.3, 0.5, 0.8])
+    N /= np.linalg.norm(N)
+    Ns = []
+    for tk in T:
+        N = N - (N @ tk) * tk
+        N /= np.linalg.norm(N)
+        Ns.append(N)
+    Ns = np.array(Ns)
+    B = np.cross(T, Ns)
+    a = np.linspace(0, 2 * np.pi, m)
+    return P[:, None, :] + r * (np.cos(a)[None, :, None] * Ns[:, None, :] + np.sin(a)[None, :, None] * B[:, None, :])
 
 
-def proteins(x, y, w, h):
-    """An alpha helix as a ribbon, greyed: a pack still to come."""
-    s = np.linspace(0, 1, 200)
-    X = x + 14 + (w - 28) * s
-    for k, op in ((0, 55), (np.pi, 100)):
-        sx.poly(np.c_[X, y + h / 2 + (h / 2 - 10) * np.sin(6 * np.pi * s + k)], stroke=MUTED, width=2.2, opacity=op)
+def turn(P, yaw, pitch, roll=0.0):
+    """P (…, 3) turned about z by yaw, then x by pitch, then y by roll (radians)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    P = P @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+    c, s = math.cos(pitch), math.sin(pitch)
+    P = P @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+    c, s = math.cos(roll), math.sin(roll)
+    return P @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+
+def rgb(hexcol):
+    return np.array([int(hexcol[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+def caffeine():
+    """Caffeine's atoms {name: (element, xyz)} and bonds [(a, b, order)]: the flat purine rings in the xz plane,
+    the methyl hydrogens off it."""
+    at = {}
+    hexa = {"C5": 30, "C6": 90, "N1": 150, "C2": 210, "N3": 270, "C4": 330}
+    for nm, deg in hexa.items():
+        at[nm] = np.array([1.4 * math.cos(math.radians(deg)), 1.4 * math.sin(math.radians(deg))])
+    c5 = np.array([1.4 * math.cos(math.radians(30)) + 0.963, 0.0])
+    for nm, deg in (("N7", 72), ("C8", 0), ("N9", -72)):
+        at[nm] = c5 + 1.191 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
+    out = lambda nm, c: (at[nm] - c) / np.linalg.norm(at[nm] - c)  # noqa: E731
+    z = np.zeros(2)
+    at["O2"], at["O6"] = at["C2"] + 1.23 * out("C2", z), at["C6"] + 1.23 * out("C6", z)
+    at["H8"] = at["C8"] + 1.08 * out("C8", c5)
+    atoms = {nm: ("C" if nm[0] == "C" else nm[0], np.array([p[0], 0.0, p[1]])) for nm, p in at.items()}
+    bonds = [("N1", "C2", 1), ("C2", "N3", 1), ("N3", "C4", 1), ("C4", "C5", 2), ("C5", "C6", 1), ("C6", "N1", 1),
+             ("C5", "N7", 1), ("N7", "C8", 1), ("C8", "N9", 2), ("N9", "C4", 1), ("C2", "O2", 2), ("C6", "O6", 2),
+             ("C8", "H8", 1)]
+    for n_at, ref in (("N1", z), ("N3", z), ("N7", c5)):
+        d = out(n_at, ref)
+        o = np.array([d[0], 0.0, d[1]])
+        cm = atoms[n_at][1] + 1.47 * o
+        atoms["M" + n_at] = ("C", cm)
+        bonds.append((n_at, "M" + n_at, 1))
+        side = np.array([-o[2], 0.0, o[0]])
+        for q, phi in enumerate((90, 210, 330)):
+            a = math.radians(phi)
+            hp = cm + 1.09 * (0.334 * o + 0.943 * (math.cos(a) * side + math.sin(a) * np.array([0, 1.0, 0])))
+            atoms[f"H{n_at}{q}"] = ("H", hp)
+            bonds.append(("M" + n_at, f"H{n_at}{q}", 1))
+    centre = np.mean([p for _, p in atoms.values()], axis=0)
+    return {k: (e, p - centre) for k, (e, p) in atoms.items()}, bonds
+
+
+ATOMS, BONDS = caffeine()
+ELEMENT = {"C": ("#B8C0E6", 0.36), "N": ("#7090FF", 0.36), "O": ("#FF7F98", 0.36), "H": ("#F2F4FF", 0.21)}
+SOON_ALPHA = 0.62  # how strongly the art of packs still to come shows
+
+
+def _scene(x, y, w, h, L, zoom):
+    """A 3D panel on the box seen from the front (x right, z up), the cube (-L, L)³ at a fixed scale."""
+    return sx.Scene3D(w, h, camera=sx.Camera(-90, 0, zoom), box=((-L, L),) * 3, aspect=(1, 1, 1), fit="sphere",
+                      ox=x, oy=y, margin=0, res=2.0)
+
+
+def _place_soft(S):
+    """Place a 3D panel's image, partly transparent (a pack still to come)."""
+    S.img[..., 3] = (S.img[..., 3] * SOON_ALPHA).astype(np.uint8)
+    S.place()
+
+
+def chemistry(t, x, y, w, h):
+    """Caffeine, ball and stick, turning slowly: a pack still to come."""
+    S = _scene(x, y, w, h, 4.0, 1.72)
+    yaw, pitch, roll = math.radians(48 * math.sin(t / 1.8)), math.radians(16 + 8 * math.sin(t / 2.9)), t / 2.6
+    pos = {k: turn(p, yaw, pitch, roll) for k, (_, p) in ATOMS.items()}
+    normal = turn(np.array([0, 1.0, 0]), yaw, pitch, roll)
+    for k, (e, _) in ATOMS.items():
+        col, r = ELEMENT[e]
+        S.sphere(tuple(pos[k]), r, col, n=14, shade=0.6)
+    for a, b, order in BONDS:
+        p, q = pos[a], pos[b]
+        d = (q - p) / np.linalg.norm(q - p)
+        side = np.cross(d, normal)
+        offs = [0.0] if order == 1 else [-0.11, 0.11]
+        for o in offs:
+            for (s0, s1), end in (((0.0, 0.5), a), ((0.5, 1.0), b)):
+                seg = p + side * o + np.outer(np.linspace(s0, s1, 3), q - p)
+                X = tube(seg, 0.09 if order == 1 else 0.065, m=10)
+                col = np.broadcast_to(rgb(ELEMENT[ATOMS[end][0]][0]), X.shape[:2] + (3,))
+                S.surface(X[..., 0], X[..., 1], X[..., 2], colors=col, smooth=(1, 1), shade=0.5)
+    _place_soft(S)
+
+
+def backbone():
+    """A small fold's backbone: an alpha helix, a loop, then a beta hairpin (two strands and a tight turn)."""
+    pts = []
+    for a in np.radians(np.arange(0, 2.5 * 360 + 1, 25)):
+        pts.append([-13 + 13 * a / np.radians(900), 2.3 * math.cos(a), 2.3 * math.sin(a)])
+    pts += [[1.2, 2.6, 1.6], [2.4, 2.9, 0.4]]
+    xs = np.arange(3.4, 12.6, 1.7)
+    pts += [[v, 2.3, 0.3 * (-1) ** i] for i, v in enumerate(xs)]
+    for a in np.radians(np.arange(60, -61, -30)):
+        pts.append([12.9 + 2.0 * math.cos(a), 2.3 * math.sin(a), 0.0])
+    pts += [[v, -2.3, 0.3 * (-1) ** i] for i, v in enumerate(xs[::-1])]
+    pts += [[2.4, -2.9, 0.8], [1.6, -3.2, 2.0]]
+    C = np.array(pts, float)
+    out = []
+    for i in range(len(C) - 1):  # Catmull-Rom through the control points
+        p0, p1, p2, p3 = C[max(i - 1, 0)], C[i], C[i + 1], C[min(i + 2, len(C) - 1)]
+        for s in np.linspace(0, 1, 5, endpoint=False):
+            out.append(0.5 * (2 * p1 + (p2 - p0) * s + (2 * p0 - 5 * p1 + 4 * p2 - p3) * s ** 2
+                              + (3 * p1 - p0 - 3 * p2 + p3) * s ** 3))
+    out.append(C[-1])
+    P = np.array(out)
+    return P - [(P[:, 0].max() + P[:, 0].min()) / 2, 0, 0]
+
+
+FOLD = backbone()
+FOLD_COL = sx.cmap(np.linspace(0, 1, len(FOLD)), 0, 1, [(0, BLUE), (0.5, "#9D7CF0"), (1, PINK)]).astype(float)
+
+
+def proteins(t, x, y, w, h):
+    """A small fold (an alpha helix into a beta hairpin) as a tube coloured from N to C, turning about its long
+    axis: a pack still to come."""
+    S = _scene(x, y, w, h, 15.0, 3.3)
+    P = turn(FOLD, math.radians(8 * math.sin(t / 3.0)), 2 * math.pi * t / 12.0)
+    X = tube(P, 0.6, m=12)
+    S.surface(X[..., 0], X[..., 1], X[..., 2], colors=np.repeat(FOLD_COL[:, None, :], X.shape[1], 1),
+              smooth=(1, 1), shade=0.55)
+    _place_soft(S)
 
 
 # ---------------------------------------------------------------- the grid
-# (title, module, animation(t, x, y, w, h) or a still for a pack to come, still to come)
+# (title, module, animation(t, x, y, w, h), still to come)
 TILES = [
     ("Core", "splinx.draw", core, False),
     ("Animation", "splinx.anim", animation, False),
@@ -171,11 +421,15 @@ def boxes():
 
 
 def frame_of(i, box, soon):
+    """A tile's box and labels; packs still to come are softer: their box, border and labels fade into the
+    background."""
     x, y, w, h = box
     title, module, _, _ = TILES[i]
-    sx.rect(x, y, w, h, radius=12, fill=TILE, stroke=EDGE, width=1, dash=[4, 3] if soon else None)
-    sx.tex(rf"\textsf{{\textbf{{{title}}}}}", x + 14, y + h - 12, 11, MUTED if soon else TEXT)
-    sx.tex(rf"\texttt{{{module}}}", x + w - 14, y + h - 12, 8, MUTED, anchor="right")
+    soft = (lambda c, k: sx.lerp_color(BG, c, k)) if soon else (lambda c, k: c)  # noqa: E731
+    sx.rect(x, y, w, h, radius=12, fill=soft(TILE, 0.55), stroke=soft(EDGE, 0.8), width=1,
+            dash=[4, 3] if soon else None)
+    sx.tex(rf"\textsf{{\textbf{{{title}}}}}", x + 14, y + h - 12, 11, soft(MUTED, 0.75) if soon else TEXT)
+    sx.tex(rf"\texttt{{{module}}}", x + w - 14, y + h - 12, 8, soft(MUTED, 0.65), anchor="right")
 
 
 def scene(t):
@@ -195,10 +449,7 @@ def scene(t):
             continue
         frame_of(i, box, soon)
         art = (x + 8, y + 8, w - 16, h - TITLE_H - 10)
-        if soon:
-            draw(*art)
-        else:
-            draw(T - START - i * STAGGER - POP, *art)
+        draw(T - START - i * STAGGER - POP, *art)
 
 
 ANIM = sx.Anim("readme-packs", W, H, scene, duration=DURATION, fps=FPS)

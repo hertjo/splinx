@@ -37,7 +37,7 @@ It runs on macOS, Windows and Linux.
 
 ## Packs
 
-<p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), a morphing equation (Animation), a rose on a polar grid (Plots), two discs and their exact intersection (Geometry), a turning Klein bottle (3D), a graph laid out anew (Computer science) and a flow along stream lines (Physics), with greyed tiles for Chemistry and Protein structures, coming soon" width="100%"></p>
+<p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), an equation whose glyphs fly into its expansion (Animation), a Maurer rose drawing its chords on a polar grid (Plots), a triangle constructed with its circumcircle, incircle, angle marks and Euler line while a vertex glides (Geometry), a turning Klein bottle (3D), a random walk on a graph laid out anew beside the code typing it (Computer science) and a flow along stream lines (Physics), with softer tiles for packs coming soon: a turning caffeine molecule (Chemistry) and a protein backbone, a helix into a hairpin (Protein structures)" width="100%"></p>
 
 ## Made in Splinx
 
