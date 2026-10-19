@@ -7,6 +7,12 @@
 //! document's layers (shared `Arc`s: no copy of the art) and, with `clear`, empties the document
 //! for the next frame, and `script.timeline.end` after the last.
 //!
+//! A recording is bound to the document it began in: frames keep that document's layers whichever
+//! tab is active (the client names it with `doc` on every request of the recording), so switching
+//! tabs or another script opening a document doesn't disturb it; the recording goes on in the
+//! background. Closing the document stops the recording, saying so. Playing or scrubbing from the
+//! strip brings the document to the front.
+//!
 //! The panel then shows a Timeline strip above the output: play / pause, loop, a scrubber over
 //! the frames and the frame counter. Showing a frame puts its kept layers back into the document
 //! (no undo step; a document without unsaved changes stays so), so scrubbing is instant: no re-run.
@@ -84,6 +90,8 @@ pub struct Timeline {
     /// While re-recording: the layers last put into the document (a frame shown); what a frame of
     /// the new recording draws is what the document holds beyond them.
     base: Option<Vec<Arc<Node>>>,
+    /// Why the last recording stopped before its end (its document was closed).
+    stopped: Option<&'static str>,
 }
 
 impl Timeline {
@@ -484,24 +492,74 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     let tl = &app.script.timeline;
     if !tl.recording {
-        return Err("no animation is being recorded (script.timeline.begin first)".into());
+        return Err(tl.stopped.unwrap_or("no animation is being recorded (script.timeline.begin first)").into());
     }
     let k = usize::try_from(k).ok().filter(|k| (1..=tl.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))?;
-    let st = app.session.active().ok_or("no document")?;
-    if Some(st.uid) != tl.doc {
-        return Err("the frames go into the document the animation began in".into());
-    }
-    let layers = st.doc.layers.clone();
+    // The recording's own document, whichever is active (the user may have switched tabs).
+    let layers = recording_doc(app)?.doc.layers.clone();
     if let Some(slot) = app.script.timeline.frames.get_mut(k - 1) {
         *slot = Some(layers);
     }
     if p.get("clear").and_then(Value::as_bool).unwrap_or(false) {
         // Empty the document for the next frame (nothing to select on an empty frame: fine).
-        if app.run("select.all", json!({})).is_ok() {
-            let _ = app.run("edit.clear", json!({}));
-        }
+        in_recording_doc(app, |app| {
+            if app.run("select.all", json!({})).is_ok() {
+                let _ = app.run("edit.clear", json!({}));
+            }
+        });
     }
     Ok(json!({"frame": k, "recorded": app.script.timeline.recorded()}))
+}
+
+/// Why a recording stops when its document is closed.
+pub const CLOSED: &str = "recording stopped: the animation's document was closed";
+
+/// The document the recording draws into (bound at `script.timeline.begin`). Closed: the
+/// recording stops (nothing is kept) and this says so.
+fn recording_doc(app: &mut SplinxApp) -> Result<&splinx_engine::DocState, String> {
+    let uid = app.script.timeline.doc;
+    match uid.and_then(|uid| app.session.documents().iter().position(|d| d.uid == uid)) {
+        Some(i) => app.session.documents().get(i).ok_or_else(|| CLOSED.to_string()),
+        None => {
+            app.script.timeline = Timeline { stopped: Some(CLOSED), ..Default::default() };
+            Err(CLOSED.into())
+        }
+    }
+}
+
+/// Run `f` with the recording's document active for the moment (as a request naming it with
+/// `doc` runs), then make the document active before active again.
+fn in_recording_doc(app: &mut SplinxApp, f: impl FnOnce(&mut SplinxApp)) {
+    let Some(uid) = app.script.timeline.doc else { return };
+    let Ok(entered) = app.session.enter_document(&json!(uid)) else { return };
+    f(app);
+    app.session.leave_document(entered);
+}
+
+/// Per frame: a recording whose document was closed stops, saying why; a finished one goes.
+fn check_recording(app: &mut SplinxApp) {
+    let tl = &app.script.timeline;
+    let Some(uid) = tl.doc else { return };
+    if app.session.documents().iter().any(|d| d.uid == uid) {
+        return;
+    }
+    let recording = tl.recording || tl.next.is_some();
+    let _ = recording_doc(app);
+    if recording {
+        app.status(CLOSED);
+    }
+}
+
+/// The strip was used (play, scrub, a segment): the animation's document comes to the front, so
+/// what it shows can be seen.
+fn bring_forward(app: &mut SplinxApp) {
+    let Some(uid) = app.script.timeline.doc else { return };
+    if app.session.active().is_some_and(|d| d.uid == uid) {
+        return;
+    }
+    if let Some(i) = app.session.documents().iter().position(|d| d.uid == uid) {
+        let _ = app.run("document.activate", json!({"index": i}));
+    }
 }
 
 /// A frame of a re-recording: what the document holds beyond the frame shown is kept as frame
@@ -512,12 +570,9 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
     let k = usize::try_from(k).ok().filter(|k| (1..=next.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", next.len()))?;
     let uid = tl.doc;
     let base = tl.base.clone().unwrap_or_default();
-    let st = app.session.active().ok_or("no document")?;
-    if Some(st.uid) != uid {
-        return Err("the frames go into the document the animation began in".into());
-    }
-    let drawn = beyond(&st.doc.layers, &base);
     let moment = tl.t(tl.current);
+    // The recording's own document, whichever is active.
+    let drawn = beyond(&recording_doc(app)?.doc.layers, &base);
     let (recorded, shown) = {
         let Some(next) = app.script.timeline.next.as_mut() else { return Err("no animation is being recorded".into()) };
         if let Some(slot) = next.frames.get_mut(k - 1) {
@@ -630,6 +685,7 @@ pub fn status(app: &SplinxApp) -> Value {
 
 /// Per frame: playback.
 pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
+    check_recording(app);
     let tl = &app.script.timeline;
     if tl.recording || !tl.ready() {
         return;
@@ -716,9 +772,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-3.5, -5.5), c + vec2(5.5, 0.0), c + vec2(-3.5, 5.5)], fg, Stroke::NONE));
     }
     let play_tip = if tl.playing.is_some() { tl!("Pause") } else { tl!("Play") };
-    if pr.on_hover_text(play_tip).clicked()
-        && let Err(e) = app.run("script.timeline.play", json!({}))
-    {
+    let play_clicked = pr.on_hover_text(play_tip).clicked();
+    if play_clicked {
+        bring_forward(app);
+    }
+    if play_clicked && let Err(e) = app.run("script.timeline.play", json!({})) {
         app.status(e);
     }
     let lp = Rect::from_center_size(egui::pos2(play.right() + 18.0, row.center().y), vec2(24.0, 22.0));
@@ -767,6 +825,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             changed = ui.add(s).on_hover_text(tl!("Drag to scrub through the frames")).changed();
         });
     });
+    if changed {
+        bring_forward(app);
+    }
     if changed && let Err(e) = app.run("script.timeline.seek", json!({"frame": k + 1})) {
         app.status(e);
     }
@@ -817,6 +878,9 @@ fn segments(app: &mut SplinxApp, ui: &mut Ui, band: Rect, tl: &Timeline, ready: 
         if resp.on_hover_text(tip).clicked() {
             jump = Some(i);
         }
+    }
+    if jump.is_some() {
+        bring_forward(app);
     }
     if let Some(i) = jump
         && let Err(e) = app.run("script.timeline.seek", json!({"segment": i + 1}))
@@ -1104,5 +1168,108 @@ mod tests {
         assert_eq!(frame_counts(&app), [4, 5, 6]);
         assert!(app.script.timeline.playing.is_some(), "still playing, at the same speed");
         assert_eq!(status(&app)["speed"], 4.0);
+    }
+
+    /// One control request, as a script sends it.
+    fn send(app: &mut SplinxApp, method: &str, params: Value) -> Value {
+        let (req, _rx) = crate::control::ControlRequest::new(method, params);
+        let crate::control::Outcome::Done(r) = crate::control::handle(app, &egui::Context::default(), &req) else { panic!("not done") };
+        r
+    }
+
+    fn exec(app: &mut SplinxApp, command: &str, params: Value, doc: Option<u64>) -> Value {
+        send(app, "engine.execute", json!({"command": command, "params": params, "doc": doc}))
+    }
+
+    fn objects_in(app: &SplinxApp, uid: u64) -> usize {
+        let d = app.session.documents().iter().find(|d| d.uid == uid).unwrap();
+        d.doc.layers.iter().map(|l| l.children().map_or(0, |c| c.len())).sum()
+    }
+
+    fn activate(app: &mut SplinxApp, uid: u64) {
+        let i = app.session.documents().iter().position(|d| d.uid == uid).unwrap();
+        app.run("document.activate", json!({"index": i})).unwrap();
+    }
+
+    #[test]
+    fn a_recording_stays_in_its_document_when_the_active_one_changes() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        let anim = app.run("file.new", json!({"name": "w", "width": 100, "height": 100})).unwrap()["doc"].as_u64().unwrap();
+        let other = app.run("file.new", json!({"name": "other", "width": 100, "height": 100})).unwrap()["doc"].as_u64().unwrap();
+        activate(&mut app, anim);
+        let n = 6;
+        let r = exec(&mut app, "script.timeline.begin", json!({"name": "w", "frames": n, "fps": 10, "loop": false}), Some(anim));
+        assert_eq!(r["ok"], true, "{r}");
+        for k in 1..=n {
+            // The user clicks the other tab (and back, and away again) while the frames are drawn.
+            activate(&mut app, if k % 2 == 0 { other } else { anim });
+            for i in 0..k {
+                let r = exec(&mut app, "shape.rectangle", json!({"x": 2 + 10 * i, "y": 10, "width": 5, "height": 5}), Some(anim));
+                assert_eq!(r["ok"], true, "{r}");
+            }
+            // The last frame comes untargeted (an older client): it still keeps the animation's document.
+            let doc = (k < n).then_some(anim);
+            let r = exec(&mut app, "script.timeline.frame", json!({"frame": k, "clear": k < n}), doc);
+            assert_eq!(r["ok"], true, "frame {k}: {r}");
+        }
+        assert_eq!(app.session.active().unwrap().uid, other, "the tab the user chose stays active");
+        assert_eq!(objects_in(&app, other), 0, "nothing was drawn into the other document");
+        assert_eq!(exec(&mut app, "script.timeline.end", json!({}), Some(anim))["ok"], true);
+        assert_eq!(frame_counts(&app), (1..=n).collect::<Vec<_>>(), "every frame, from the animation's document");
+        assert_eq!(app.script.timeline.doc, Some(anim));
+        assert!(app.script.timeline.ready());
+        // Scrubbing shows the animation's frames in its document, never in the active one.
+        app.run("script.timeline.seek", json!({"frame": 3})).unwrap();
+        assert_eq!((objects_in(&app, anim), objects_in(&app, other)), (3, 0));
+        // The strip brings the animation's document to the front.
+        bring_forward(&mut app);
+        assert_eq!(app.session.active().unwrap().uid, anim);
+    }
+
+    #[test]
+    fn closing_the_document_mid_recording_stops_cleanly() {
+        let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
+        let anim = app.run("file.new", json!({"name": "w", "width": 100, "height": 100})).unwrap()["doc"].as_u64().unwrap();
+        app.run("file.new", json!({"name": "other", "width": 100, "height": 100})).unwrap();
+        exec(&mut app, "script.timeline.begin", json!({"name": "w", "frames": 5, "fps": 10}), Some(anim));
+        exec(&mut app, "shape.rectangle", json!({"x": 2, "y": 10, "width": 5, "height": 5}), Some(anim));
+        assert_eq!(exec(&mut app, "script.timeline.frame", json!({"frame": 1, "clear": true}), Some(anim))["ok"], true);
+        // The user closes the animation's tab.
+        exec(&mut app, "document.markSaved", json!({}), Some(anim));
+        let i = app.session.documents().iter().position(|d| d.uid == anim).unwrap();
+        app.run("file.close", json!({"index": i})).unwrap();
+        assert!(app.session.documents().iter().all(|d| d.uid != anim), "closed");
+        // The next frame (untargeted: a targeted one fails before it, naming no open document).
+        let r = exec(&mut app, "script.timeline.frame", json!({"frame": 2, "clear": true}), None);
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("document was closed"), "{r}");
+        assert!(status(&app).is_null(), "no timeline left");
+        assert_eq!(height(&app), 0.0);
+        let r = exec(&mut app, "script.timeline.frame", json!({"frame": 3}), None);
+        assert!(r["error"].as_str().unwrap().contains("document was closed"), "it keeps saying why: {r}");
+        assert_eq!(exec(&mut app, "script.timeline.end", json!({}), None)["ok"], true);
+        run_ended(&mut app, Some(1));
+        assert!(app.script.timeline.doc.is_none());
+
+        // Closed between two frames, the panel notices by itself.
+        let anim = app.run("file.new", json!({"name": "w2", "width": 100, "height": 100})).unwrap()["doc"].as_u64().unwrap();
+        exec(&mut app, "script.timeline.begin", json!({"name": "w2", "frames": 5, "fps": 10}), Some(anim));
+        exec(&mut app, "document.markSaved", json!({}), Some(anim));
+        let i = app.session.documents().iter().position(|d| d.uid == anim).unwrap();
+        app.run("file.close", json!({"index": i})).unwrap();
+        poll(&mut app, &egui::Context::default());
+        assert!(!app.script.timeline.recording && app.script.timeline.doc.is_none());
+
+        // A finished recording whose document is closed goes too.
+        let anim = app.run("file.new", json!({"name": "w3", "width": 100, "height": 100})).unwrap()["doc"].as_u64().unwrap();
+        exec(&mut app, "script.timeline.begin", json!({"name": "w3", "frames": 1, "fps": 10}), Some(anim));
+        exec(&mut app, "script.timeline.frame", json!({"frame": 1}), Some(anim));
+        exec(&mut app, "script.timeline.end", json!({}), Some(anim));
+        assert!(app.script.timeline.ready());
+        exec(&mut app, "document.markSaved", json!({}), Some(anim));
+        let i = app.session.documents().iter().position(|d| d.uid == anim).unwrap();
+        app.run("file.close", json!({"index": i})).unwrap();
+        poll(&mut app, &egui::Context::default());
+        assert!(status(&app).is_null());
     }
 }
