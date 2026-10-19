@@ -1,11 +1,13 @@
 """Pack ``splinx.three``: 3D figures — ``Scene3D`` (shaded surfaces in a z-buffer with vector lines cut where
-hidden, solids, a floor and axis labels), cameras and orbits, and Gaussian splats (2D and projected from 3D).
+hidden, solids, a floor and axis labels), cameras and orbits, Gaussian splats (2D and projected from 3D), and
+isosurfaces of fields sampled on grids (``Grid``, ``isosurface`` → ``Mesh``).
 
 Everything here is also ``sx.<name>``; ``sx.help("three")`` lists it.
 """
 from . import scene as _scene
 from .scene import *  # noqa: F401,F403
 from .gaussians import splats  # noqa: F401
+from .iso import Grid, Mesh, isosurface  # noqa: F401
 
 # Earlier versions had the scene in the module splinx.three: its private helpers stay here.
 globals().update({k: v for k, v in vars(_scene).items() if k.startswith("_") and not k.startswith("__")})

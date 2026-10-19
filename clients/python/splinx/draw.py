@@ -1017,6 +1017,7 @@ _PACK_NAMES = {
     ".three.scene": ('Camera', 'Scene3D', 'camera_path', 'orbit',),
     ".plot.charts": ('Broken', 'colorbar', 'nice_ticks',),
     ".three.gaussians": ('splats',),
+    ".three.iso": ('Grid', 'Mesh', 'isosurface',),
     ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
                        'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',
                        'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'Value', 'decimal',

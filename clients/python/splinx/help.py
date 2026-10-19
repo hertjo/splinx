@@ -172,6 +172,10 @@ CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")];
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
   S.sphere(c, r)  S.torus(c, R, r)  S.cylinder(c, r, h, top_r)  S.cone(c, r, h)  S.cuboid(c, size)   shaded solids
   sx.orbit(t, az0, turns=1, el, bob=0) / sx.camera_path([(t, sx.Camera(az, el, zoom))], t) → Camera; use fit="sphere"
+  sx.isosurface(values | sx.Grid, level, inside="above"|"below", smooth=4, closed=True) → Mesh (marching tetrahedra,
+    numpy): m.V m.F m.N (field-gradient normals) m.area() m.volume() m.is_watertight() m.decimate(n_tris)
+    m.components() m.smooth(k);  g = sx.Grid.of(f(X,Y,Z), lo, hi, spacing) | sx.Grid.around(points, f, pad=3)
+    g(P) trilinear  g.gradient(P)  g.isosurface(level)
 
 SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alpha 0..1; back to front)
   sx.splats(means, covs, colors, opacity=0.8, style="contours"|"soft", levels=7, extent=3, outline=None|True|σ)
