@@ -12,7 +12,7 @@ import os
 import tempfile
 
 from . import draw as _draw
-from .boolean import _engine, _node_d
+from .geo.booleans import _engine, _node_d
 
 __all__ = ["svg"]
 

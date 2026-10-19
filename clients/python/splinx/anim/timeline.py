@@ -1,0 +1,2180 @@
+"""Timed sequences: easing functions, and a timeline of animations played one after another.
+
+    s1 = lambda: sx.circle(60, 80, 20, fill="#0500b5", stroke=None)
+    sx.add(s1)                                            # on screen from the start
+    sx.play(sx.Animate(lambda u: sx.circle(60 + 180 * u, 80, 20, fill="#0500b5", stroke=None)), duration=1.5)
+    sx.wait(0.5)
+    sx.Anim("move", 300, 160).mp4()                       # the default sequence, its duration, no loop
+
+A :class:`Sequence` is a scene for :class:`~splinx.anim.Anim`: called with ``t`` in [0, 1] it draws the moment
+``t × duration`` seconds in. It keeps a list of what is on screen (drawing functions, drawn in the order they were
+added); ``play`` runs animations over a span of time with an easing, ``wait`` holds the picture, ``add`` and
+``remove`` change what is shown at once. Each ``play`` / ``wait`` is a *segment* (``Sequence.segments``) with a
+label, which the app's timeline can show.
+
+The module-level :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build the default sequence
+(:func:`sequence`), which ``sx.Anim(name, W, H)`` plays when no scene is given.
+"""
+from __future__ import annotations
+
+import math
+from contextlib import contextmanager
+
+import numpy as np
+
+__all__ = [
+    "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
+    "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
+    "add", "remove", "background", "inset",
+]
+
+
+# ---------------------------------------------------------------- easing
+def _smooth(u):
+    return u * u * u * (u * (6 * u - 15) + 10)
+
+
+def _back(u, s=1.70158):
+    v = u - 1
+    return 1 + (s + 1) * v ** 3 + s * v ** 2
+
+
+def _elastic(u):
+    if u <= 0 or u >= 1:
+        return float(u >= 1)
+    return 2 ** (-10 * u) * math.sin((u * 10 - 0.75) * (2 * math.pi / 3)) + 1
+
+
+def _there_and_back(u):
+    return _smooth(2 * u) if u < 0.5 else _smooth(2 - 2 * u)
+
+
+def _cubic_bezier(p1: float, p2: float):
+    """u ↦ y of the cubic Bézier through 0, p1, p2, 1 (control values, with t = u)."""
+    return lambda u: 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3
+
+
+def _bounce_out(u):
+    # Four falling arcs, each a parabola touching 1, with heights 1, 1/4, 1/16, 1/64.
+    for end, mid, drop in ((1 / 2.75, 0.0, 0.0), (2 / 2.75, 1.5 / 2.75, 0.75), (2.5 / 2.75, 2.25 / 2.75, 0.9375)):
+        if u < end:
+            return 7.5625 * (u - mid) ** 2 + drop
+    return 7.5625 * (u - 2.625 / 2.75) ** 2 + 0.984375
+
+
+def _in_out(f_in):
+    """The in-and-out easing made of an easing that starts slowly (first half), mirrored (second half)."""
+    return lambda u: f_in(2 * u) / 2 if u < 0.5 else 1 - f_in(2 - 2 * u) / 2
+
+
+def _out(f_in):
+    return lambda u: 1 - f_in(1 - u)
+
+
+def squish(f, a: float, b: float):
+    """The easing ``f`` run between progress ``a`` and ``b`` only: 0 before ``a``, 1 after ``b``."""
+    g = ease(f)
+    if b <= a:
+        return lambda u: float(u >= b)
+    return lambda u: g((u - a) / (b - a))
+
+
+def _family(name, f_in):
+    return {f"in_{name}": f_in, f"out_{name}": _out(f_in), f"in_out_{name}": _in_out(f_in)}
+
+
+_ELASTIC_IN = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else -(2 ** (10 * u - 10)) * math.sin((u * 10 - 10.75) * (2 * math.pi / 3))  # noqa: E731
+
+EASINGS = {
+    "linear": lambda u: u,
+    "smooth": _smooth,                       # ease in and out (smootherstep: zero speed and acceleration at both ends)
+    "in": lambda u: u ** 3,                  # starts slowly
+    "out": lambda u: 1 - (1 - u) ** 3,       # ends slowly
+    "in_out": lambda u: 4 * u ** 3 if u < 0.5 else 1 - (-2 * u + 2) ** 3 / 2,
+    "back": _back,                           # overshoots a little, then settles
+    "elastic": _elastic,                     # springs past the end a few times
+    "there_and_back": _there_and_back,       # 0 → 1 → 0 (a highlight that comes and goes)
+    "there_and_back_with_pause": lambda u: _smooth(3 * u) if u < 1 / 3 else 1.0 if u < 2 / 3 else _smooth(3 - 3 * u),
+    "rush_into": lambda u: 2 * _smooth(u / 2),             # slow start, arrives at full speed
+    "rush_from": lambda u: 2 * _smooth(u / 2 + 0.5) - 1,   # leaves at full speed, slows down
+    "slow_into": lambda u: math.sqrt(max(0.0, 1 - (1 - u) ** 2)),  # fast, then creeps the last bit
+    "double_smooth": lambda u: _smooth(2 * u) / 2 if u < 0.5 else 0.5 + _smooth(2 * u - 1) / 2,  # two eased halves
+    "running_start": _cubic_bezier(-0.5, 1.0),             # backs up first, then runs to the end
+    "not_quite_there": lambda u: 0.7 * _smooth(u),         # stops at 70 %
+    "wiggle": lambda u: _there_and_back(u) * math.sin(4 * math.pi * u),  # back and forth, ends where it began
+    "lingering": lambda u: min(1.0, u / 0.8),              # arrives at 80 % and stays
+    "exponential_decay": lambda u: 1 - math.exp(-u / 0.1),  # jumps, then settles exponentially
+    **_family("sine", lambda u: 1 - math.cos(u * math.pi / 2)),
+    **_family("quad", lambda u: u ** 2),
+    **_family("cubic", lambda u: u ** 3),
+    **_family("quart", lambda u: u ** 4),
+    **_family("quint", lambda u: u ** 5),
+    **_family("expo", lambda u: 0.0 if u <= 0 else 2 ** (10 * u - 10)),
+    **_family("circ", lambda u: 1 - math.sqrt(max(0.0, 1 - u * u))),
+    **_family("back", lambda u: 2.70158 * u ** 3 - 1.70158 * u ** 2),
+    **_family("elastic", _ELASTIC_IN),
+    **_family("bounce", _out(_bounce_out)),
+}
+
+
+def ease(e="smooth"):
+    """An easing function u ↦ value for u in [0, 1] (u is clamped): a name from :data:`EASINGS` or a function."""
+    if callable(e):
+        f = e
+    else:
+        try:
+            f = EASINGS[e]
+        except KeyError:
+            raise ValueError(f"unknown easing {e!r}; use one of {', '.join(EASINGS)} or a function") from None
+    return lambda u: f(min(1.0, max(0.0, float(u))))
+
+
+# ---------------------------------------------------------------- animations
+class _Entry:
+    """Something on screen: the object animations name it by (a drawing function or a captured drawing), and
+    what is drawn for it now (``content``: the same object, or e.g. a moved copy of it)."""
+
+    __slots__ = ("obj", "content", "z")
+
+    def __init__(self, obj, content=None):
+        self.obj, self.content, self.z = obj, content, None
+
+    @property
+    def shown(self):
+        return self.obj if self.content is None else self.content
+
+
+def _draw_obj(obj):
+    obj()
+
+
+class Animation:
+    """One animation inside :meth:`Sequence.play`. Subclasses set what they take off the screen while they run
+    (:meth:`bind`) and draw themselves at eased progress ``u`` (:meth:`draw`)."""
+
+    ease = None  # its own easing (None: the play's)
+
+    @property
+    def label(self) -> str:
+        return type(self).__name__
+
+    def bind(self, screen: list) -> tuple:
+        """Given what is on screen before the play (a list of entries), return ``(taken, removed, added)``: the
+        entries it draws itself while running, the entries gone after it, and new entries shown after it."""
+        return [], [], []
+
+    def draw(self, u: float):
+        raise NotImplementedError
+
+    def update(self, u: float):
+        """Before anything of the moment is drawn: set what others read (see :class:`Value`)."""
+
+    def camera_path(self, u: float, cam, middle):
+        """The view at progress u, from ``cam`` when it starts (only camera moves change it)."""
+        return cam
+
+    def camera_end(self, cam):
+        """The view after it, from ``cam``."""
+        return cam
+
+
+class Value:
+    """A number (or a point, an array) that animations change and drawings read: ``x = sx.Value(0)``;
+    ``sx.play(x.to(3))`` moves it, eased, over the play; a drawing function on screen reads ``x()`` and so is
+    redrawn from it every frame (a point on a curve, a tangent, a label with :func:`decimal`)."""
+
+    def __init__(self, initial=0.0):
+        self.initial = self._now = self._norm(initial)
+
+    @staticmethod
+    def _norm(v):
+        a = np.asarray(v, float)
+        return float(a) if a.ndim == 0 else a
+
+    def __call__(self):
+        return self._now
+
+    @property
+    def value(self):
+        return self._now
+
+    def to(self, target, ease=None) -> "ValueTo":
+        """An animation taking it from whatever it is then to ``target``."""
+        return ValueTo(self, target, ease)
+
+    def __repr__(self):
+        return f"Value({self._now!r})"
+
+
+class ValueTo(Animation):
+    """:meth:`Value.to`: the value goes from what it is when the animation starts to ``target``."""
+
+    def __init__(self, v: Value, target, ease=None):
+        self.v, self.target, self.ease = v, Value._norm(target), ease
+
+    @property
+    def label(self) -> str:
+        return "Value"
+
+    def update(self, u):
+        a = self.v._now
+        self.v._now = Value._norm(np.asarray(a, float) + (np.asarray(self.target, float) - np.asarray(a, float)) * u)
+
+    def draw(self, u):
+        pass
+
+
+def _all_anims(anims) -> list:
+    """Animations with those inside composites."""
+    out = []
+    for a in anims:
+        out.append(a)
+        out += _all_anims(getattr(a, "anims", []))
+    return out
+
+
+def _values(anims) -> list:
+    out = []
+    for a in anims:
+        for v in (getattr(a, "v", None), getattr(a, "value", None)):
+            if isinstance(v, Value) and v not in out:
+                out.append(v)
+        out += [v for v in _values(getattr(a, "anims", [])) if v not in out]
+    return out
+
+
+class _Frozen:
+    """``fn(1.0)``: what an :class:`Animate` leaves on screen."""
+
+    def __init__(self, fn):
+        self.fn = fn
+
+    def __call__(self):
+        self.fn(1.0)
+
+
+class Animate(Animation):
+    """Any drawing as a function of progress: ``Animate(lambda u: draw(u))`` draws ``draw(u)`` with u eased from 0
+    to 1 over the play. ``persist`` (default) keeps ``draw(1)`` on screen afterwards."""
+
+    def __init__(self, fn, persist: bool = True, label: str | None = None, ease=None):
+        self.fn, self.persist, self._label, self.ease = fn, persist, label, ease
+
+    @property
+    def label(self) -> str:
+        return self._label or "Animate"
+
+    def bind(self, screen):
+        return [], [], [_Entry(_Frozen(self.fn))] if self.persist else []
+
+    def draw(self, u):
+        self.fn(u)
+
+
+class Transform(Animation):
+    """``a`` turns into ``b`` (drawing functions or captured drawings): shapes are put in correspondence and
+    interpolated (see :mod:`splinx.morph`). When ``a`` is on screen it is replaced; ``b`` stays afterwards.
+    ``arc``: degrees the shapes' centres turn on their way (0: straight; one way moving right, the other moving
+    left, so terms trading places pass each other), or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=``
+    part, ``"*"`` for the rest. ``unmatched``: what shapes without a
+    partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
+    glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts. ``copy=True``: ``a``
+    stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation)."""
+
+    def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None,
+                 copy: bool = False, ease=None):
+        self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
+        self.match, self.copy = match, copy
+        self._m = None
+        self._src = a
+
+    def bind(self, screen):
+        e = next((e for e in screen if e.obj is self.a), None)
+        if e is None:
+            return [], [], [_Entry(self.b)]
+        self._src = e.shown  # where a is now (it may have moved)
+        if self.copy:
+            return [], [], [_Entry(self.b)]
+        return [e], [e], [_Entry(self.b)]
+
+    def prepare(self, seq=None):
+        if self._m is None:
+            from .morphs import Morph
+            self._m = Morph(_pinned(self, self._src, "start"), _pinned(self, self.b, "end"), self.arc,
+                            self.unmatched, self.match)
+
+    def draw(self, u):
+        if u == 0 or u == 1:
+            # at rest: drawn as itself (in the app, labels stay live equations); a copy at 0 is under a
+            if u == 1 or not self.copy:
+                _draw_obj(self._src if u == 0 else self.b)
+            return
+        self.prepare()
+        self._m.draw(u)
+
+
+def _find(screen, obj):
+    return next((e for e in screen if e.obj is obj), None)
+
+
+def _pinned(anim, obj, edge):
+    """``obj`` drawn with every :class:`Value` as it is when ``anim`` starts (``edge="start"``) or ends
+    (``"end"``) in its sequence, whenever it is captured; obj itself outside a sequence or for a Drawing."""
+    from .morphs import Drawing
+    seq = getattr(anim, "_seq", None)
+    if seq is None or isinstance(obj, Drawing) or not callable(obj):
+        return obj
+
+    def draw():
+        with seq._values_at(anim, edge):
+            obj()
+    return draw
+
+
+class _Captured(Animation):
+    """An animation of one drawing's captured shapes (as the drawing is when it starts: ``_edge``)."""
+
+    _edge = "start"
+
+    def __init__(self, obj):
+        self.obj = obj
+        self._src = obj
+        self._d = None
+
+    def _take(self, screen):
+        """The entry of obj on screen (and what it shows now becomes the source), or None."""
+        e = _find(screen, self.obj)
+        if e is not None:
+            self._src = e.shown
+        return e
+
+    def prepare(self, seq=None):
+        if self._d is None:
+            from .morphs import capture
+            self._d = capture(_pinned(self, self._src, self._edge))
+
+    def drawing(self):
+        self.prepare()
+        return self._d
+
+
+def _moved(items, dx, dy, k, center):
+    """Items scaled by k about center, then shifted."""
+    cx, cy = center
+    M = [[k, 0, cx * (1 - k) + dx], [0, k, cy * (1 - k) + dy]]
+    return [it.transformed(M) for it in items]
+
+
+def _window(u: float, i: int, n: int, lag: float) -> float:
+    """Progress of the i-th of n staggered parts at overall progress u: each starts ``lag`` of its own length
+    after the previous, and all of them end at u = 1."""
+    span = 1.0 / (1.0 + lag * (n - 1)) if n > 1 else 1.0
+    return min(1.0, max(0.0, (u - i * lag * span) / span))
+
+
+class FadeIn(_Captured):
+    """``obj`` appears: its opacity goes 0 → full while it moves in by ``shift`` (it starts ``shift`` away from
+    where it ends) and grows from ``scale`` × its size. ``lag`` > 0: shape after shape (each glyph of a label in
+    turn), each moving and growing about its own centre."""
+
+    _edge = "end"   # what stays on screen after it
+
+    def __init__(self, obj, shift=(0.0, 0.0), scale: float = 1.0, lag: float = 0.0, ease=None):
+        super().__init__(obj)
+        self.shift, self.scale, self.lag, self.ease = shift, scale, lag, ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], [_Entry(self.obj, e.content)]) if e is not None else ([], [], [_Entry(self.obj)])
+
+    def _pose(self, items, u, center, out: bool):
+        from .morphs import _faded
+        v = u if out else 1 - u
+        sh = (self.shift[0] * v, self.shift[1] * v) if out else (-self.shift[0] * v, -self.shift[1] * v)
+        k = 1 + (self.scale - 1) * v
+        return [_faded(it, 1 - u if out else u) for it in _moved(items, sh[0], sh[1], k, center)]
+
+    def _draw(self, u, out):
+        from .morphs import emit
+        d = self.drawing()
+        if not self.lag:
+            emit(self._pose(d.items, u, d.center(), out))
+            return
+        n = len(d.items)
+        emit([x for i, it in enumerate(d.items) for x in self._pose([it], _window(u, i, n, self.lag), it.center(), out)])
+
+    def draw(self, u):
+        self._draw(u, False)
+
+
+class FadeOut(FadeIn):
+    """``obj`` disappears: its opacity goes to 0 while it moves by ``shift`` and shrinks to ``scale`` × its
+    size; it is off the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        self._draw(u, True)
+
+
+class Write(FadeIn):
+    """``obj`` is drawn as if by hand, shape after shape: each outline is traced along its length (in its stroke,
+    or for a filled shape in its fill colour, ``width`` pt wide: default from its size), then its fill fades in
+    and the tracing line fades out. ``lag``: how far each shape starts after the previous, as a fraction of its
+    own time (default: about a fifth, less for many shapes)."""
+
+    def __init__(self, obj, lag: float | None = None, width: float | None = None, ease=None):
+        super().__init__(obj)
+        self.lag, self.width, self.ease = lag, width, ease
+
+    def draw(self, u):
+        from .morphs import Item, emit, partial
+        items = self.drawing().items
+        n = len(items)
+        lag = self.lag if self.lag is not None else min(0.2, 4.0 / max(n, 1))
+        span = 1.0 / (1.0 + lag * (n - 1)) if n > 1 else 1.0
+        out = []
+        for i, it in enumerate(items):
+            v = min(1.0, max(0.0, (u - i * lag * span) / span))
+            if v <= 0:
+                continue
+            if v >= 1:
+                out.append(it)
+                continue
+            look = it.look
+            fill, stroke = look.get("fill"), look.get("stroke")
+            x0, y0, x1, y1 = it.bbox()
+            width = self.width or min(1.5, max(0.25, 0.035 * min(x1 - x0, y1 - y0)))
+            trace = v / 0.6 if fill else v
+            line = {**look, "fill": None, "stroke": stroke or fill, "width": look.get("width") if stroke else width,
+                    "cap": "round"}
+            if fill:
+                k = min(1.0, max(0.0, (v - 0.5) / 0.5))
+                if k > 0:
+                    out.append(Item(it.subs, {**look, "stroke": None, "opacity": look.get("opacity", 100) * k}, src=it.src))
+                if not stroke:
+                    line["opacity"] = look.get("opacity", 100) * (1 - k)
+            subs = [(partial(sg, min(1.0, trace)), closed and trace >= 1) for sg, closed in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs and line["opacity"] > 0:
+                out.append(Item(subs, line, src=it.src))
+        emit(out)
+
+
+class Create(FadeIn):
+    """``obj`` is drawn along its outlines: every outline grows from its start to its end, filled as it goes,
+    all shapes together (``lag`` > 0: shape after shape, each starting that fraction of its own time after the
+    previous). It stays afterwards."""
+
+    def __init__(self, obj, lag: float = 0.0, ease=None):
+        super().__init__(obj)
+        self.lag, self.ease = lag, ease
+
+    def _at(self, u):
+        from .morphs import Item, partial
+        items = self.drawing().items
+        n, out = len(items), []
+        for i, it in enumerate(items):
+            v = _window(u, i, n, self.lag) if self.lag else min(1.0, max(0.0, u))
+            if v <= 0:
+                continue
+            if v >= 1:
+                out.append(it)
+                continue
+            subs = [(partial(sg, v), False) for sg, _ in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs:
+                out.append(Item(subs, it.look, it.key, it.meta, it.src))
+        return out
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._at(u))
+
+
+class Uncreate(Create):
+    """:class:`Create` backwards: every outline shrinks back to its start (``lag``: the last shape first); ``obj`` is
+    off the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._at(1 - u))
+
+
+class Unwrite(Write):
+    """:class:`Write` backwards, the last shape first: the fills fade, the outlines are untraced; ``obj`` is off
+    the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        super().draw(1 - u)
+
+
+def _anchor_point(d, about):
+    """A point of drawing ``d``: ``"center"``, an edge or corner of its box (``"left"``, ``"top right"``…),
+    ``"start"`` (where its first outline begins) or a point ``(x, y)``."""
+    if not isinstance(about, str):
+        return np.asarray(about, float)
+    if about == "start":
+        for it in d.items:
+            for sg, _ in it.subs:
+                if len(sg):
+                    return np.asarray(sg[0][0], float)
+    x0, y0, x1, y1 = d.bbox()
+    words = about.lower().split()
+    return np.array([x0 if "left" in words else x1 if "right" in words else (x0 + x1) / 2,
+                     y0 if "top" in words else y1 if "bottom" in words else (y0 + y1) / 2])
+
+
+def _about(p, k: float, deg: float = 0.0):
+    """The affine (2×3) scaling by ``k`` and turning by ``deg`` (clockwise on the page) about point ``p``."""
+    a = math.radians(deg)
+    c, s = k * math.cos(a), k * math.sin(a)
+    return [[c, -s, p[0] - (c * p[0] - s * p[1])], [s, c, p[1] - (s * p[0] + c * p[1])]]
+
+
+class Grow(FadeIn):
+    """``obj`` grows out of a point to its full size (opacity stays full): ``about="center"`` (default), an edge
+    or corner of its box (``"left"``, ``"bottom"``, ``"top right"``…), ``"start"`` (where its first outline
+    begins) or a point ``(x, y)``. ``angle``: it also turns, from that many degrees to none. It stays."""
+
+    def __init__(self, obj, about="center", angle: float = 0.0, ease=None):
+        super().__init__(obj)
+        self.about, self.angle, self.ease = about, angle, ease
+
+    def _at(self, k):
+        d = self.drawing()
+        p = _anchor_point(d, self.about)
+        if k <= 0:
+            return []
+        return d.transformed(_about(p, k, self.angle * (1 - k))).items
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._at(u))
+
+
+class GrowArrow(Grow):
+    """An arrow (or any line) grows out of its tail: :class:`Grow` about where its first outline begins."""
+
+    def __init__(self, obj, ease=None):
+        super().__init__(obj, about="start", ease=ease)
+
+
+class SpinIn(Grow):
+    """``obj`` spins in out of nothing: it grows from its centre while turning ``angle`` degrees (default half a
+    turn) into place."""
+
+    def __init__(self, obj, angle: float = 180.0, about="center", ease=None):
+        super().__init__(obj, about=about, angle=angle, ease=ease)
+
+
+class Shrink(Grow):
+    """:class:`Grow` backwards: ``obj`` shrinks into a point (its centre by default, or ``about``), turning by
+    ``angle`` degrees on the way, and is off the screen afterwards."""
+
+    _edge = "start"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [e], []) if e is not None else ([], [], [])
+
+    def _at(self, k):
+        d = self.drawing()
+        if k <= 0:
+            return []
+        return d.transformed(_about(_anchor_point(d, self.about), k, -self.angle * (1 - k))).items
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._at(1 - u))
+
+
+class Rotate(_Captured):
+    """``obj`` turns by ``angle`` degrees (clockwise on the page; negative: anticlockwise) about its centre, a
+    point of its box (``"left"``, ``"top right"``…) or a point ``(x, y)``, and stays turned. Several turns
+    (``angle=720``) with ``ease="linear"`` spin it at an even speed."""
+
+    def __init__(self, obj, angle: float = 90.0, about="center", ease=None):
+        super().__init__(obj)
+        self.angle, self.about, self.ease = angle, about, ease
+
+    def _matrix(self, u):
+        return _about(_anchor_point(self.drawing(), self.about), 1.0, self.angle * u)
+
+    def bind(self, screen):
+        from .morphs import Drawing
+        e = self._take(screen)
+        end = Drawing(self.drawing().transformed(self._matrix(1.0)).items)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self.drawing().transformed(self._matrix(u)).items)
+
+
+class Scale(Rotate):
+    """``obj`` grows or shrinks to ``k`` × its size about its centre (or ``about``) and stays so (stroke widths
+    scale along)."""
+
+    def __init__(self, obj, k: float = 1.5, about="center", ease=None):
+        super().__init__(obj, 0.0, about, ease)
+        self.k = k
+
+    def _matrix(self, u):
+        return _about(_anchor_point(self.drawing(), self.about), 1 + (self.k - 1) * u)
+
+
+def _track(path, n: int = 400) -> np.ndarray:
+    """A path as a dense polyline: points (n, 2), a function u ↦ (x, y), or a drawing (its first outline)."""
+    if callable(path) and not hasattr(path, "items"):
+        try:
+            P = np.array([path(u) for u in np.linspace(0, 1, n)], float)
+            if P.ndim == 2 and P.shape[1] == 2:
+                return P
+        except TypeError:
+            pass
+    from .morphs import capture
+    if callable(path):
+        d = capture(path)
+        if not d.items:
+            raise ValueError("MoveAlongPath: the path draws nothing")
+        segs = d.items[0].subs[0][0]
+        t = np.linspace(0, 1, max(8, n // len(segs)))
+        B = np.stack([(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3], 1)
+        return np.einsum("tk,nkd->ntd", B, segs).reshape(-1, 2)
+    P = np.asarray(path, float)
+    if P.ndim != 2 or P.shape[1] != 2 or len(P) < 2:
+        raise ValueError("MoveAlongPath: a path is points (n, 2), a function of u, or a drawing function")
+    return P
+
+
+class MoveAlongPath(_Captured):
+    """``obj`` travels so that its centre follows ``path`` (points, a function u ↦ (x, y), or a drawing function
+    whose first outline is the track) at even speed along its length, and stays at its end. ``rotate=True`` turns
+    it with the path's direction."""
+
+    def __init__(self, obj, path, rotate: bool = False, ease=None):
+        super().__init__(obj)
+        self.path, self.rotate, self.ease = path, rotate, ease
+        self._P = None
+
+    def prepare(self, seq=None):
+        super().prepare(seq)
+        if self._P is None:
+            P = _track(self.path)
+            L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+            self._P, self._L = P, L
+
+    def _pose(self, u):
+        self.prepare()
+        P, L = self._P, self._L
+        s = min(max(u, 0.0), 1.0) * L[-1]
+        p = np.array([np.interp(s, L, P[:, 0]), np.interp(s, L, P[:, 1])])
+        ang = 0.0
+        if self.rotate and L[-1] > 0:
+            def heading(at):
+                i = int(min(max(np.searchsorted(L, at, side="right") - 1, 0), len(P) - 2))
+                v = P[i + 1] - P[i]
+                return math.atan2(v[1], v[0])
+            ang = heading(s) - heading(0.0)
+        return p, ang
+
+    def _matrix(self, u):
+        p, ang = self._pose(u)
+        c = self.drawing().center()
+        co, si = math.cos(ang), math.sin(ang)
+        return [[co, -si, p[0] - (co * c[0] - si * c[1])], [si, co, p[1] - (si * c[0] + co * c[1])]]
+
+    def bind(self, screen):
+        e = self._take(screen)
+        self.prepare()
+        from .morphs import Drawing
+        end = Drawing(self.drawing().transformed(self._matrix(1.0)).items)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self.drawing().transformed(self._matrix(u)).items)
+
+
+class MoveTo(_Captured):
+    """``obj`` moves so that its centre (or the point ``anchor`` of its box: ``"center"``, ``"left"``, ``"top
+    left"``…) lands on ``to``, along a straight line or an arc turning ``arc`` degrees; it stays there.
+    ``by=(dx, dy)`` instead of ``to`` moves it by that much."""
+
+    def __init__(self, obj, to=None, by=None, arc: float = 0.0, anchor: str = "center", ease=None):
+        if (to is None) == (by is None):
+            raise ValueError("MoveTo: give to=(x, y) or by=(dx, dy)")
+        super().__init__(obj)
+        self.to, self.by, self.arc, self.anchor, self.ease = to, by, arc, anchor, ease
+
+    @property
+    def label(self) -> str:
+        return "Move"
+
+    def _ends(self):
+        d = self.drawing()
+        x0, y0, x1, y1 = d.bbox()
+        words = self.anchor.lower().split()
+        ax = x0 if "left" in words else x1 if "right" in words else (x0 + x1) / 2
+        ay = y0 if "top" in words else y1 if "bottom" in words else (y0 + y1) / 2
+        a = np.array([ax, ay])
+        b = a + np.asarray(self.by, float) if self.by is not None else np.asarray(self.to, float)
+        return a, b
+
+    def _shifted(self, u):
+        from .morphs import _arc_point
+        a, b = self._ends()
+        p = _arc_point(a, b, u, self.arc)
+        return self.drawing().shifted(*(p - a))
+
+    def bind(self, screen):
+        e = self._take(screen)
+        end = self._shifted(1.0)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._shifted(u).items)
+
+
+class Indicate(_Captured):
+    """A brief highlight: ``obj`` swells to ``scale`` × its size and takes on ``color``, then goes back."""
+
+    def __init__(self, obj, scale: float = 1.2, color: str = "#F2A03D", ease=None):
+        super().__init__(obj)
+        self.scale, self.color, self.ease = scale, color, ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morphs import Item, emit, lerp_color
+        d = self.drawing()
+        h = _there_and_back(min(1.0, max(0.0, u)))
+        out = []
+        for it in _moved(d.items, 0, 0, 1 + (self.scale - 1) * h, d.center()):
+            look = dict(it.look)
+            for k in ("fill", "stroke"):
+                if look.get(k):
+                    look[k] = lerp_color(look[k], self.color, h)
+            out.append(Item(it.subs, look, it.key, it.meta, it.src))
+        emit(out)
+
+
+class Camera3D(Animation):
+    """A 3D figure seen from a moving camera: ``draw(camera)`` draws it (a :class:`~splinx.three.Scene3D` built
+    with ``camera=camera``), and ``path`` gives the camera over the play: key cameras ``[(u, sx.Camera(…)), …]``
+    with u in [0, 1] (passed through smoothly, see :func:`~splinx.three.camera_path`) or a function u ↦ Camera
+    (e.g. ``lambda u: sx.orbit(u)``). The last camera's picture stays on screen, and a later Camera3D of the
+    same ``draw`` replaces it. It draws directly (placed images included), unless the 2D view has moved."""
+
+    def __init__(self, draw, path, ease=None, label: str | None = None):
+        self.fn, self.path, self.ease, self._label = draw, path, ease, label
+
+    @property
+    def label(self) -> str:
+        return self._label or "Camera3D"
+
+    def camera(self, u):
+        if callable(self.path):
+            return self.path(u)
+        from ..three.scene import camera_path
+        return camera_path(self.path, u)
+
+    def bind(self, screen):
+        e = _find(screen, self.fn)
+        end = self.camera(1.0)
+        entry = _Entry(self.fn, lambda: self.fn(end))
+        return ([e], [e], [entry]) if e is not None else ([], [], [entry])
+
+    def draw(self, u):
+        self.fn(self.camera(u))
+
+
+_CAM0 = (None, 1.0, 0.0)  # centre (None: the canvas centre), zoom, rotation in degrees
+
+
+class CameraMove(Animation):
+    """The view moves: ``center`` (a point of the drawing, shown at the canvas centre), ``zoom`` (magnification)
+    and ``rotation`` (degrees the picture turns clockwise on screen), each kept as it was when not
+    given; ``center="canvas"``: back to the canvas centre. The zoom changes geometrically, so zooming in by 4 takes
+    as long for each doubling."""
+
+    def __init__(self, center=None, zoom: float | None = None, rotation: float | None = None, ease=None):
+        if zoom is not None and not zoom > 0:
+            raise ValueError(f"zoom must be > 0, not {zoom}")
+        self.home = isinstance(center, str)
+        if self.home and center != "canvas":
+            raise ValueError(f"center: a point, None (as it is) or \"canvas\", not {center!r}")
+        self.center = None if center is None or self.home else (float(center[0]), float(center[1]))
+        self.zoom, self.rotation, self.ease = zoom, rotation, ease
+
+    @property
+    def label(self) -> str:
+        return "Camera"
+
+    def camera_path(self, u, cam, middle):
+        return _cam_lerp(cam, self.target(cam), u, middle) if u > 0 else cam
+
+    def camera_end(self, cam):
+        return self.target(cam)
+
+    def target(self, cam):
+        c, z, r = cam
+        return (None if self.home else self.center if self.center is not None else c,
+                self.zoom if self.zoom is not None else z,
+                self.rotation if self.rotation is not None else r)
+
+    def draw(self, u):
+        pass  # the sequence moves the view
+
+
+def _cam_lerp(a, b, u, middle):
+    (ca, za, ra), (cb, zb, rb) = a, b
+    pa = np.asarray(ca if ca is not None else middle, float)
+    pb = np.asarray(cb if cb is not None else middle, float)
+    return (tuple(pa + (pb - pa) * u), za * (zb / za) ** u, ra + (rb - ra) * u)
+
+
+def camera_matrix(center, zoom, rotation, W, H):
+    """The 2×3 affine showing ``center`` at the middle of a W×H canvas, magnified ``zoom`` times, turned
+    ``rotation`` degrees clockwise."""
+    cx, cy = center if center is not None else (W / 2, H / 2)
+    r = math.radians(rotation)
+    co, si = math.cos(r) * zoom, math.sin(r) * zoom
+    return [[co, -si, W / 2 - (co * cx - si * cy)], [si, co, H / 2 - (si * cx + co * cy)]]
+
+
+class Wave(_Captured):
+    """A ripple through ``obj``: a hump travels across it from left to right, lifting each shape by up to
+    ``amplitude`` pt as it passes (``amplitude`` < 0: down); ``width``: the hump's width as a fraction of the
+    drawing's. Nothing changes afterwards."""
+
+    def __init__(self, obj, amplitude: float = 6.0, width: float = 0.35, ease=None):
+        super().__init__(obj)
+        self.amplitude, self.width, self.ease = amplitude, width, ease
+
+    @property
+    def label(self) -> str:
+        return "Wave"
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morphs import emit
+        d = self.drawing()
+        x0, _, x1, _ = d.bbox()
+        span = max(x1 - x0, 1e-6)
+        w = max(self.width, 1e-3)
+        head = -w + u * (1 + 2 * w)  # the hump's centre, in drawing widths, from just before to just after
+        out = []
+        for it in d.items:
+            x = (it.center()[0] - x0) / span
+            z = (x - head) / w
+            lift = 0.5 * (1 + math.cos(math.pi * z)) if abs(z) < 1 else 0.0
+            out.append(it.transformed([[1, 0, 0], [0, 1, -self.amplitude * lift]]) if lift else it)
+        emit(out)
+
+
+class PlotLine(Animation):
+    """A graph drawn from left to right: ``P.line(xs, ys, col, w, dash)`` of a :class:`~splinx.draw.Plot`
+    revealed up to x = xs[0] + u (xs[-1] − xs[0]); it stays drawn."""
+
+    def __init__(self, P, xs, ys, col="#1F1F1F", w: float = 1.0, dash=None, ease=None):
+        self.P, self.xs, self.ys = P, np.asarray(xs, float), np.asarray(ys, float)
+        self.col, self.w, self.dash, self.ease = col, w, dash, ease
+
+    @property
+    def label(self) -> str:
+        return "Graph"
+
+    def _full(self):
+        self.P.line(self.xs, self.ys, self.col, self.w, self.dash)
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, self._full)]
+
+    def _cut(self, u):
+        xs, ys = self.xs, self.ys
+        x = xs[0] + min(1.0, max(0.0, u)) * (xs[-1] - xs[0])
+        k = int(np.searchsorted(xs, x, side="right"))
+        if k <= 0:
+            return xs[:1], ys[:1]
+        if k >= len(xs):
+            return xs, ys
+        y = np.interp(x, xs[k - 1:k + 1], ys[k - 1:k + 1])
+        return np.r_[xs[:k], x], np.r_[ys[:k], y]
+
+    def draw(self, u):
+        xs, ys = self._cut(u)
+        if len(xs) > 1:
+            self.P.line(xs, ys, self.col, self.w, self.dash)
+
+
+class PlotArea(PlotLine):
+    """The area between ``lo`` and ``hi`` over ``xs`` (``P.area``) filling in: ``how="sweep"`` from left to
+    right, ``"rise"`` up from ``lo``."""
+
+    def __init__(self, P, xs, lo, hi, col="#0500b5", op=35, how: str = "sweep", ease=None):
+        if how not in ("sweep", "rise"):
+            raise ValueError(f"how must be sweep or rise, not {how!r}")
+        xs = np.asarray(xs, float)
+        self.P, self.xs, self.ease = P, xs, ease
+        self.lo = np.broadcast_to(np.asarray(lo, float), xs.shape)
+        self.hi = np.broadcast_to(np.asarray(hi, float), xs.shape)
+        self.col, self.op, self.how = col, op, how
+
+    @property
+    def label(self) -> str:
+        return "Area"
+
+    def _full(self):
+        self.P.area(self.xs, self.lo, self.hi, self.col, self.op)
+
+    def draw(self, u):
+        if self.how == "rise":
+            v = min(1.0, max(0.0, u))
+            if v > 0:
+                self.P.area(self.xs, self.lo, self.lo + (self.hi - self.lo) * v, self.col, self.op)
+            return
+        xs, hi = self._cut_of(self.hi, u)
+        _, lo = self._cut_of(self.lo, u)
+        if len(xs) > 1:
+            self.P.area(xs, lo, hi, self.col, self.op)
+
+    def _cut_of(self, ys, u):
+        self.ys = ys
+        return self._cut(u)
+
+
+class Riemann(Animation):
+    """Riemann sums refining: the rectangles of ``P.riemann(f, a, b, n)`` rise from the axis for ``ns[0]``, then
+    each splits into the rectangles of the next ``n`` in ``ns`` (one morph per step, equal shares of the play).
+    The last ones stay. ``value``: an :class:`Value` set to the sum shown (for a label that counts along)."""
+
+    def __init__(self, P, f, a, b, ns=(2, 4, 8, 16), rule: str = "left", col="#0500b5", op=35, value=None,
+                 ease=None):
+        if not ns:
+            raise ValueError("Riemann needs at least one n")
+        self.P, self.f, self.a, self.b, self.ns = P, f, a, b, [int(n) for n in ns]
+        self.rule, self.col, self.op, self.value, self.ease = rule, col, op, value, ease
+        self._stages = None
+
+    def _rects(self, n, key=None):
+        return lambda: self.P.riemann(self.f, self.a, self.b, n, self.rule, self.col, self.op, key=key)
+
+    def _sum(self, n):
+        from .morphs import _Capture
+        from .. import draw as _draw
+        saved, _draw._S = _draw._S, _Capture()
+        try:
+            return self.P.riemann(self.f, self.a, self.b, n, self.rule)
+        finally:
+            _draw._S = saved
+
+    def prepare(self, seq=None):
+        if self._stages is None:
+            from .morphs import Morph
+            stages = []
+            for n0, n1 in zip(self.ns, self.ns[1:]):
+                parent = lambda j, n0=n0, n1=n1: str(min(n0 - 1, int(j * n0 / n1)))
+                stages.append(Morph(self._rects(n0, key=str), self._rects(n1, key=parent)))
+            self._stages = stages
+            self._sums = [self._sum(n) for n in self.ns]
+
+    @property
+    def label(self) -> str:
+        return "Riemann"
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, self._rects(self.ns[-1]))]
+
+    def update(self, u):
+        if self.value is None:
+            return
+        self.prepare()
+        k, v = self._where(u)
+        sums = self._sums
+        self.value._now = sums[0] * v if k < 0 else sums[k] + (sums[k + 1] - sums[k]) * v
+
+    def _where(self, u):
+        """(-1, v): the first rectangles rising; (k, v): step k of the refinement at v."""
+        parts = len(self.ns)
+        x = min(1.0, max(0.0, u)) * parts
+        i = min(int(x), parts - 1)
+        v = x - i
+        return (-1, v) if i == 0 else (i - 1, v)
+
+    def draw(self, u):
+        from .morphs import emit, capture
+        self.prepare()
+        k, v = self._where(u)
+        if k < 0:
+            d = capture(self._rects(self.ns[0]))
+            base = float(self.P.Y(min(max(0.0, min(self.P.ya, self.P.yb)), max(self.P.ya, self.P.yb))))
+            emit([it.transformed([[1, 0, 0], [0, v, base * (1 - v)]]) for it in d.items] if v > 0 else [])
+        else:
+            self._stages[k].draw(v)
+
+
+class Warp(_Captured):
+    """``obj`` bent by a point map: every point p goes to ``fn(p)``, each moving on a straight line as the play runs
+    (curves are first split into short segments so they bend smoothly). ``fn(x, y) → (x', y')`` takes numpy arrays.
+    With ``P`` (a :class:`~splinx.draw.Plot`) the map works in its data coordinates (y up), else in pt. The bent
+    drawing stays. See also :class:`ApplyMatrix`, :class:`ApplyComplex` and :class:`Homotopy`."""
+
+    def __init__(self, obj, fn, P=None, step: float = 3.0, ease=None):
+        super().__init__(obj)
+        self.fn, self.P, self.step, self.ease = fn, P, step, ease
+        self._dense = None
+
+    @property
+    def label(self) -> str:
+        return type(self).__name__
+
+    def _to_data(self, pts):
+        if self.P is None:
+            return pts[..., 0], pts[..., 1]
+        P = self.P
+        return (P.xa + (pts[..., 0] - P.x0) / P.w * (P.xb - P.xa),
+                P.ya + (P.y0 + P.h - pts[..., 1]) / P.h * (P.yb - P.ya))
+
+    def _to_pt(self, x, y):
+        if self.P is None:
+            return np.stack([x, y], -1)
+        return np.stack([self.P.X(x), self.P.Y(y)], -1)
+
+    def _map(self, x, y, u):
+        X, Y = self.fn(x, y)
+        return np.asarray(X, float), np.asarray(Y, float)
+
+    def prepare(self, seq=None):
+        super().prepare(seq)
+        if self._dense is None:
+            from .morphs import _lengths, resample
+            dense = []
+            for it in self._d.items:
+                subs = []
+                for sg, c in it.subs:
+                    L = float(_lengths(sg).sum())
+                    m = max(len(sg), int(np.ceil(L / max(self.step, 0.1))))
+                    subs.append((resample(sg, min(m, 4000)), c))
+                dense.append((it, subs))
+            self._dense = dense
+            self._target = None if isinstance(self, Homotopy) else [
+                [self._to_pt(*self._map(*self._to_data(sg), 1.0)) for sg, _ in subs] for _, subs in dense]
+
+    def _items(self, u):
+        from .morphs import Item
+        self.prepare()
+        out = []
+        for k, (it, subs) in enumerate(self._dense):
+            new = []
+            for j, (sg, c) in enumerate(subs):
+                if self._target is None:
+                    tgt = self._to_pt(*self._map(*self._to_data(sg), u))
+                    new.append((tgt, c))
+                else:
+                    new.append((sg + (self._target[k][j] - sg) * u, c))
+            out.append(Item(new, it.look, it.key, it.meta, it.src))
+        return out
+
+    def bind(self, screen):
+        from .morphs import Drawing
+        e = self._take(screen)
+        end = _WarpEnd(self)
+        return ([e], [e], [_Entry(self.obj, end)]) if e is not None else ([], [], [_Entry(self.obj, end)])
+
+    def draw(self, u):
+        from .morphs import emit
+        emit(self._items(u))
+
+
+class _WarpEnd:
+    """What a warp leaves on screen (worked out when first drawn)."""
+
+    def __init__(self, warp):
+        self.warp, self._d = warp, None
+
+    def __call__(self):
+        from .morphs import Drawing
+        if self._d is None:
+            self._d = Drawing(self.warp._items(1.0))
+        self._d()
+
+    @property
+    def items(self):
+        from .morphs import Drawing
+        if self._d is None:
+            self._d = Drawing(self.warp._items(1.0))
+        return self._d.items
+
+
+class ApplyMatrix(Warp):
+    """``obj`` under the 2×2 (or 2×3, with a shift) matrix ``M``, about ``origin`` (default (0, 0) of ``P``'s data,
+    else the drawing's centre): every point slides from where it is to where the matrix takes it."""
+
+    def __init__(self, obj, M, P=None, origin=None, step: float = 3.0, ease=None):
+        M = np.asarray(M, float)
+        if M.shape not in ((2, 2), (2, 3)):
+            raise ValueError("M must be 2×2 or 2×3")
+        self.M, self.origin = M, origin
+        super().__init__(obj, self._apply, P, step, ease)
+
+    def _apply(self, x, y):
+        if self.origin is not None:
+            ox, oy = self.origin
+        elif self.P is not None:
+            ox, oy = 0.0, 0.0
+        else:
+            ox, oy = self._d.center()
+        dx, dy = x - ox, y - oy
+        t = self.M[:, 2] if self.M.shape == (2, 3) else (0.0, 0.0)
+        return ox + self.M[0, 0] * dx + self.M[0, 1] * dy + t[0], oy + self.M[1, 0] * dx + self.M[1, 1] * dy + t[1]
+
+
+class ApplyComplex(Warp):
+    """``obj`` under a complex function: the point x + iy goes to ``f(z)`` (numpy arrays of complex numbers), in
+    ``P``'s data coordinates."""
+
+    def __init__(self, obj, f, P, step: float = 3.0, ease=None):
+        self.f = f
+        super().__init__(obj, self._apply, P, step, ease)
+
+    def _apply(self, x, y):
+        w = np.asarray(self.f(np.asarray(x) + 1j * np.asarray(y)), complex)
+        return w.real, w.imag
+
+
+class Homotopy(Warp):
+    """``obj`` moved by a homotopy ``h(x, y, t) → (x', y')`` (numpy arrays; t from 0 to 1 over the play, eased;
+    ``h(x, y, 0)`` should be the identity), in ``P``'s data coordinates or pt. Its last state stays."""
+
+    def __init__(self, obj, h, P=None, step: float = 3.0, ease=None):
+        self.h = h
+        super().__init__(obj, None, P, step, ease)
+
+    def _map(self, x, y, u):
+        X, Y = self.h(x, y, u)
+        return np.asarray(X, float) * np.ones_like(x), np.asarray(Y, float) * np.ones_like(y)
+
+
+class TracedPath(Animation):
+    """A trail behind a moving point: ``point()`` (reading :class:`Value` s, say) is followed from the start of the
+    play to the moment shown, as a line in ``color``; ``fade``: how many seconds of trail stay (None: all). It
+    stays drawn after the play (``persist=False``: it goes)."""
+
+    def __init__(self, point, color: str = "#0500b5", width: float = 1.2, fade: float | None = None,
+                 persist: bool = True, dt: float = 1 / 60, ease=None):
+        self.point, self.color, self.width, self.fade = point, color, width, fade
+        self.persist, self.dt, self.ease = persist, dt, ease
+        self._seq = self._span = None
+
+    @property
+    def label(self) -> str:
+        return "Trace"
+
+    def bind(self, screen):
+        return [], [], [_Entry(self, lambda: self._trail(self._span[1]))] if self.persist else []
+
+    def _trail(self, until):
+        from .. import draw as _draw
+        seq, (a, b) = self._seq, self._span
+        if seq is None:
+            return
+        now = seq._now
+        until = min(until, b)
+        start = a if self.fade is None else max(a, until - self.fade)
+        ts = np.r_[np.arange(start, until, self.dt), until]
+        pts = []
+        try:
+            for t in ts:
+                seq._update_values(float(t))
+                pts.append(np.asarray(self.point(), float))
+        finally:
+            seq._update_values(now)
+        if len(pts) > 1:
+            _draw.poly(np.array(pts), stroke=self.color, width=self.width, fill=None)
+
+    def draw(self, u):
+        if self._seq is not None:
+            self._trail(self._seq._now)
+
+
+class Circumscribe(_Captured):
+    """A box (``shape="circle"``: an ellipse) traced around ``obj`` (``pad`` pt out, in ``color``), then fading
+    away: a highlight that leaves nothing behind."""
+
+    def __init__(self, obj, color: str = "#F2A03D", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
+                 shape: str = "box", ease=None):
+        if shape not in ("box", "circle"):
+            raise ValueError(f"Circumscribe: shape is 'box' or 'circle', not {shape!r}")
+        super().__init__(obj)
+        self.color, self.pad, self.width, self.radius, self.ease = color, pad, width, radius, ease
+        self.shape = shape
+
+    def bind(self, screen):
+        self._take(screen)
+        return [], [], []
+
+    def draw(self, u):
+        from .export import _ellipse_d, _rect_d
+        from .morphs import Item, emit, parse_path, partial
+        x0, y0, x1, y1 = self.drawing().bbox()
+        p = self.pad
+        if self.shape == "circle":
+            # The ellipse through the box's corners (its axes √2 × the box's), then the padding.
+            w, h = (x1 - x0) * 2 ** 0.5 + 2 * p, (y1 - y0) * 2 ** 0.5 + 2 * p
+            d = _ellipse_d((x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h)
+        else:
+            d = _rect_d(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p, self.radius)
+        (segs, _), = parse_path(d)
+        trace = min(1.0, u / 0.55)
+        fade = 1.0 - min(1.0, max(0.0, (u - 0.6) / 0.4))
+        part = partial(segs, trace)
+        if len(part) and fade > 0:
+            look = {"fill": None, "stroke": self.color, "width": self.width, "dash": None, "cap": "round",
+                    "opacity": 100 * fade}
+            emit([Item([(part, trace >= 1)], look)])
+
+
+class Blink(_Captured):
+    """``obj`` blinks ``n`` times: it fades out and back in, and is as it was afterwards."""
+
+    def __init__(self, obj, n: int = 2, ease=None):
+        super().__init__(obj)
+        self.n = max(1, int(n))
+        self.ease = "linear" if ease is None else ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morphs import _faded, emit
+        k = 0.5 + 0.5 * math.cos(2 * math.pi * self.n * min(1.0, max(0.0, u)))
+        emit([_faded(it, k) for it in self.drawing().items])
+
+
+def _target_point(target):
+    """A point ``(x, y)``, or the centre of a drawing."""
+    if callable(target) or hasattr(target, "items"):
+        from .morphs import capture
+        return capture(target).center()
+    return np.asarray(target, float)
+
+
+def _window_of(segs, a: float, b: float):
+    """The piece of a curve between fractions ``a`` and ``b`` of its length."""
+    from .morphs import _reverse, partial
+    a, b = max(0.0, a), min(1.0, b)
+    if b <= a:
+        return segs[:0]
+    head = partial(segs, b)
+    return _reverse(partial(_reverse(head), (b - a) / b)) if b > 0 else head[:0]
+
+
+class PassingFlash(_Captured):
+    """A stretch of light runs along ``obj``'s outlines (``length``: its share of each outline) in ``color``;
+    ``obj`` itself stays as it is."""
+
+    def __init__(self, obj, color: str = "#F2A03D", width: float = 3.0, length: float = 0.25, ease=None):
+        super().__init__(obj)
+        self.color, self.width, self.length, self.ease = color, width, length, ease
+
+    def bind(self, screen):
+        self._take(screen)
+        return [], [], []
+
+    def draw(self, u):
+        from .morphs import Item, emit
+        head = u * (1 + self.length)
+        out = []
+        for it in self.drawing().items:
+            subs = [(_window_of(sg, head - self.length, head), False) for sg, _ in it.subs]
+            subs = [(sg, c) for sg, c in subs if len(sg)]
+            if subs:
+                out.append(Item(subs, {"fill": None, "stroke": self.color, "width": self.width, "cap": "round",
+                                       "opacity": 100}, src=it.src))
+        emit(out)
+
+
+class Wiggle(_Captured):
+    """``obj`` wiggles in place: it turns back and forth (``angle`` degrees, ``n`` times) while swelling to
+    ``scale`` × its size, then settles as it was."""
+
+    def __init__(self, obj, angle: float = 8.0, scale: float = 1.1, n: int = 4, ease=None):
+        super().__init__(obj)
+        self.angle, self.scale, self.n, self.ease = angle, scale, n, ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morphs import emit
+        d = self.drawing()
+        h = _there_and_back(min(1.0, max(0.0, u)))
+        turn = self.angle * math.sin(2 * math.pi * self.n * u) * h
+        emit(d.transformed(_about(d.center(), 1 + (self.scale - 1) * h, turn)).items)
+
+
+class Flash(Animation):
+    """A burst of ``n`` short rays from ``target`` (a point, or a drawing's centre) out to ``radius``: each ray
+    shoots out and vanishes at its far end; nothing stays."""
+
+    def __init__(self, target, color: str = "#F2A03D", n: int = 12, radius: float = 24.0, width: float = 2.0,
+                 ease=None):
+        self.target, self.color, self.n, self.radius, self.width, self.ease = target, color, n, radius, width, ease
+        if ease is None:
+            self.ease = "out"
+
+    def draw(self, u):
+        from .morphs import Item, emit
+        if u <= 0 or u >= 1:
+            return
+        c = _target_point(self.target)
+        r0 = self.radius * 0.3
+        tail = r0 + (self.radius - r0) * max(0.0, (u - 0.35) / 0.65)
+        tip = r0 + (self.radius - r0) * min(1.0, u / 0.6)
+        if tip - tail < 0.05:
+            return
+        out = []
+        for k in range(self.n):
+            a = 2 * math.pi * k / self.n
+            d = np.array([math.cos(a), math.sin(a)])
+            p, q = c + d * tail, c + d * tip
+            seg = np.array([[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]])
+            out.append(Item([(seg, False)], {"fill": None, "stroke": self.color, "width": self.width, "cap": "round",
+                                             "opacity": 100}))
+        emit(out)
+
+
+class Broadcast(Animation):
+    """Rings spread out from ``target`` (a point, or a drawing's centre), ``n`` of them one after another, each
+    growing from nothing to ``radius`` while it fades."""
+
+    def __init__(self, target, color: str = "#3B5BDB", n: int = 4, radius: float = 60.0, width: float = 1.5,
+                 ease=None):
+        self.target, self.color, self.n, self.radius, self.width = target, color, n, radius, width
+        self.ease = "linear" if ease is None else ease
+
+    def draw(self, u):
+        from .export import _ellipse_d
+        from .morphs import Item, emit, parse_path
+        c = _target_point(self.target)
+        out = []
+        for k in range(self.n):
+            v = _window(u, k, self.n, 0.35)
+            if v <= 0 or v >= 1:
+                continue
+            r = self.radius * (1 - (1 - v) ** 2)
+            (segs, _), = parse_path(_ellipse_d(c[0] - r, c[1] - r, 2 * r, 2 * r))
+            out.append(Item([(segs, True)], {"fill": None, "stroke": self.color, "width": self.width,
+                                             "opacity": 100 * (1 - v)}))
+        emit(out)
+
+
+class FocusOn(Animation):
+    """A spotlight closes in on ``target`` (a point, or a drawing's centre): a translucent disc shrinks onto it
+    from ``radius`` and vanishes; nothing stays."""
+
+    def __init__(self, target, color: str = "#6B6878", radius: float = 220.0, opacity: float = 30.0, ease=None):
+        self.target, self.color, self.radius, self.opacity, self.ease = target, color, radius, opacity, ease
+
+    def draw(self, u):
+        from .export import _ellipse_d
+        from .morphs import Item, emit, parse_path
+        if u <= 0 or u >= 1:
+            return
+        c = _target_point(self.target)
+        r = self.radius * (1 - u)
+        (segs, _), = parse_path(_ellipse_d(c[0] - r, c[1] - r, 2 * r, 2 * r))
+        emit([Item([(segs, True)], {"fill": self.color, "stroke": None, "opacity": self.opacity * min(1.0, 4 * u)})])
+
+
+class CrossFade(Animation):
+    """``a`` fades out while ``b`` fades in (no morph): for drawings too different to morph well."""
+
+    def __init__(self, a, b, ease=None):
+        self.out, self.into, self.ease = FadeOut(a), FadeIn(b), ease
+        self.anims = [self.out, self.into]
+
+    def bind(self, screen):
+        t1, r1, a1 = self.out.bind(screen)
+        t2, r2, a2 = self.into.bind(screen)
+        return t1 + [e for e in t2 if e not in t1], r1 + [e for e in r2 if e not in r1], a1 + a2
+
+    def prepare(self, seq=None):
+        self.out.prepare(seq)
+        self.into.prepare(seq)
+
+    def draw(self, u):
+        self.out.draw(u)
+        self.into.draw(u)
+
+
+class Together(Animation):
+    """Animations run side by side inside one play, each over the whole of it, or staggered: ``lag`` (0..1)
+    starts each that fraction of its own length after the previous (all end together). Nestable."""
+
+    def __init__(self, *anims, lag: float = 0.0, ease=None, label: str | None = None):
+        if not anims or not all(isinstance(a, Animation) for a in anims):
+            raise TypeError(f"{type(self).__name__} takes animations")
+        self.anims, self.lag, self.ease, self._label = list(anims), lag, ease, label
+
+    @property
+    def label(self) -> str:
+        return self._label or " + ".join(a.label for a in self.anims)
+
+    def bind(self, screen):
+        taken, removed, added = [], [], []
+        for a in self.anims:
+            t, r, ad = a.bind(screen)
+            taken += [e for e in t if e not in taken]
+            removed += [e for e in r if e not in removed]
+            added += ad
+        return taken, removed, added
+
+    def prepare(self, seq=None):
+        for a in self.anims:
+            prep = getattr(a, "prepare", None)
+            if prep is not None:
+                prep(seq)
+
+    def _local(self, a, v):
+        return ease(a.ease)(v) if a.ease is not None else v
+
+    def draw(self, u):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            a.draw(self._local(a, _window(u, i, n, self.lag)))
+
+    def update(self, u):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            a.update(self._local(a, _window(u, i, n, self.lag)))
+
+    def camera_path(self, u, cam, middle):
+        n = len(self.anims)
+        for i, a in enumerate(self.anims):
+            cam = a.camera_path(self._local(a, _window(u, i, n, self.lag)), cam, middle)
+        return cam
+
+    def camera_end(self, cam):
+        for a in self.anims:
+            cam = a.camera_end(cam)
+        return cam
+
+
+class Lagged(Together):
+    """:class:`Together` with a stagger (``lag`` 0.25 by default): a wave of animations, one after another
+    overlapping."""
+
+    def __init__(self, *anims, lag: float = 0.25, ease=None, label: str | None = None):
+        super().__init__(*anims, lag=lag, ease=ease, label=label)
+
+
+class Chain(Together):
+    """Animations one after another inside one play (``weights``: their shares of its length, equal by
+    default); each starts from what the previous left. Nestable."""
+
+    def __init__(self, *anims, weights=None, ease=None, label: str | None = None):
+        super().__init__(*anims, ease=ease, label=label)
+        w = [float(x) for x in (weights or [1.0] * len(self.anims))]
+        if len(w) != len(self.anims) or any(x < 0 for x in w) or sum(w) <= 0:
+            raise ValueError("weights: one number ≥ 0 per animation, not all 0")
+        total = sum(w)
+        edges = np.cumsum([0.0] + w) / total
+        self._spans = list(zip(edges[:-1], edges[1:]))
+
+    @property
+    def label(self) -> str:
+        return self._label or " → ".join(a.label for a in self.anims)
+
+    def bind(self, screen):
+        scr = list(screen)
+        self._own, self._added, self._taken = [], [], []
+        claimed: list = []
+        for a in self.anims:
+            t, r, ad = a.bind(scr)
+            # what it takes off the original screen that no earlier one took: drawn as it is until it starts
+            self._own.append([e for e in t if e in screen and e not in claimed])
+            claimed += t
+            self._taken.append(t)
+            self._added.append(ad)
+            scr = [e for e in scr if e not in r] + list(ad)
+        taken = [e for e in screen if e in claimed]
+        removed = [e for e in screen if e not in scr]
+        added = [e for e in scr if e not in screen]
+        return taken, removed, added
+
+    def draw(self, u):
+        n = len(self.anims)
+        active = next((i for i, (a, b) in enumerate(self._spans) if u < b), n - 1)
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if i < active:
+                # finished: its result shows unless a later one that has started took it over
+                later = [e for j in range(i + 1, active + 1) for e in self._taken[j]]
+                if not any(e in later for e in self._added[i]):
+                    a.draw(self._local(a, 1.0))
+            elif i == active:
+                v = (u - lo) / (hi - lo) if hi > lo else 1.0
+                a.draw(self._local(a, min(1.0, max(0.0, v))))
+            else:
+                for e in self._own[i]:
+                    _draw_obj(e.shown)
+
+    def update(self, u):
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if u < lo:
+                break
+            v = (u - lo) / (hi - lo) if hi > lo else 1.0
+            a.update(self._local(a, min(1.0, max(0.0, v))))
+
+    def camera_path(self, u, cam, middle):
+        for i, a in enumerate(self.anims):
+            lo, hi = self._spans[i]
+            if u < lo:
+                break
+            v = (u - lo) / (hi - lo) if hi > lo else 1.0
+            cam = a.camera_path(self._local(a, min(1.0, max(0.0, v))), cam, middle)
+        return cam
+
+
+class Cycle(Together):
+    """Each drawing moves to where the next one is (the last to where the first is), their centres travelling
+    on arcs turning ``arc`` degrees, so they pass each other; they stay in their new places. ``sx.Swap(a, b)`` is
+    the case of two."""
+
+    def __init__(self, *objs, arc: float = 90.0, ease=None, label: str | None = None):
+        if len(objs) < 2:
+            raise ValueError(f"{type(self).__name__} needs at least two drawings")
+        super().__init__(*[MoveTo(o, by=(0, 0), arc=arc) for o in objs], ease=ease, label=label)
+
+    @property
+    def label(self) -> str:
+        return self._label or type(self).__name__
+
+    def bind(self, screen):
+        for m in self.anims:
+            m._take(screen)
+        centres = [m.drawing().center() for m in self.anims]
+        for i, m in enumerate(self.anims):
+            m.by, m.to = None, centres[(i + 1) % len(centres)]
+        return super().bind(screen)
+
+
+class Swap(Cycle):
+    """``a`` and ``b`` trade places, passing each other on arcs (``arc`` degrees)."""
+
+    def __init__(self, a, b, arc: float = 90.0, ease=None, label: str | None = None):
+        super().__init__(a, b, arc=arc, ease=ease, label=label)
+
+
+class ChangeSpeed(Animation):
+    """``anim`` played at changing speed within its play: ``speeds`` maps points of the play (0..1) to relative
+    speeds, joined linearly (``{0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}`` slows down through the middle). The animation
+    still runs from its start to its end over the play."""
+
+    def __init__(self, anim, speeds: dict, ease=None):
+        if not isinstance(anim, Animation):
+            raise TypeError("ChangeSpeed takes an animation")
+        pts = sorted((float(k), float(v)) for k, v in speeds.items())
+        if not pts or any(v < 0 for _, v in pts) or any(not 0 <= k <= 1 for k, _ in pts):
+            raise ValueError("speeds: {point in 0..1: speed ≥ 0}")
+        if pts[0][0] > 0:
+            pts.insert(0, (0.0, pts[0][1]))
+        if pts[-1][0] < 1:
+            pts.append((1.0, pts[-1][1]))
+        u = np.linspace(0, 1, 513)
+        v = np.interp(u, [k for k, _ in pts], [s for _, s in pts])
+        cum = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(u))]
+        if cum[-1] <= 0:
+            raise ValueError("speeds: not all 0")
+        self._u, self._p = u, cum / cum[-1]
+        self.anim, self.anims, self.ease = anim, [anim], ease
+
+    @property
+    def label(self) -> str:
+        return self.anim.label
+
+    def _map(self, u):
+        return float(np.interp(min(1.0, max(0.0, u)), self._u, self._p))
+
+    def bind(self, screen):
+        return self.anim.bind(screen)
+
+    def prepare(self, seq=None):
+        prep = getattr(self.anim, "prepare", None)
+        if prep is not None:
+            prep(seq)
+
+    def draw(self, u):
+        self.anim.draw(self._map(u))
+
+    def update(self, u):
+        self.anim.update(self._map(u))
+
+    def camera_path(self, u, cam, middle):
+        return self.anim.camera_path(self._map(u), cam, middle)
+
+    def camera_end(self, cam):
+        return self.anim.camera_end(cam)
+
+
+class Type(FadeIn):
+    """``obj`` is typed: its shapes (a label's glyphs, a code block's characters) appear one at a time in drawing
+    order behind a caret on the line being typed (``cursor=False``: none), which goes away at the end. Shapes far
+    bigger than a glyph (a code block's panel) are there from the start, with a faint band on the line being
+    typed (``line=False``: none). It stays."""
+
+    def __init__(self, obj, cursor: bool = True, color: str | None = None, line: bool = True, ease=None):
+        super().__init__(obj)
+        self.cursor, self.color, self.line = cursor, color, line
+        self.ease = "linear" if ease is None else ease
+
+    def _split(self):
+        """(backdrops, glyphs): shapes covering a quarter of the drawing's box or more are backdrops."""
+        d = self.drawing()
+        x0, y0, x1, y1 = d.bbox()
+        whole = max((x1 - x0) * (y1 - y0), 1e-9)
+        back, glyphs = [], []
+        for it in d.items:
+            a, b, c, e = it.bbox()
+            (back if (c - a) * (e - b) >= 0.25 * whole and len(d.items) > 1 else glyphs).append(it)
+        return back, glyphs
+
+    def draw(self, u):
+        from .morphs import Item, emit, parse_path
+        from .export import _rect_d
+        back, glyphs = self._split()
+        k = len(glyphs) if u >= 1 else int(min(1.0, max(0.0, u)) * len(glyphs) + 1e-9)
+        out = list(back)
+        if u < 1 and glyphs:
+            ref = glyphs[k - 1] if k else glyphs[0]
+            boxes = np.array([g.bbox() for g in glyphs])
+            hs = boxes[:, 3] - boxes[:, 1]
+            hm = float(np.median(hs[hs > 0])) if np.any(hs > 0) else 1.0
+            cy = (boxes[:, 1] + boxes[:, 3]) / 2
+            r = ref.bbox()
+            on_line = np.abs(cy - (r[1] + r[3]) / 2) < 0.6 * hm
+            ly0, ly1 = float(boxes[on_line, 1].min()), float(boxes[on_line, 3].max())
+            col = self.color or ref.look.get("fill") or ref.look.get("stroke") or "#1F1F1F"
+            if self.line and back:
+                bx = back[0].bbox()
+                pad = 0.25 * hm
+                (segs, _), = parse_path(_rect_d(bx[0], ly0 - pad, bx[2] - bx[0], ly1 - ly0 + 2 * pad, 0))
+                out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 7}))
+            out += glyphs[:k]
+            if self.cursor:
+                x = r[2] + 0.12 * hm if k else r[0] - 0.12 * hm
+                h = ly1 - ly0
+                (segs, _), = parse_path(_rect_d(x, ly0 - 0.08 * h, max(0.6, 0.08 * hm), 1.16 * h, 0))
+                out.append(Item([(segs, True)], {"fill": col, "stroke": None, "opacity": 100}))
+        else:
+            out += glyphs[:k]
+        emit(out)
+
+
+# ---------------------------------------------------------------- sequences
+class _Step:
+    __slots__ = ("kind", "start", "end", "label", "anims", "ease", "lag", "before", "taken", "after", "cam0", "cam1",
+                 "cam_i", "anim_z")
+
+    def __init__(self, kind, start, end, label, anims=(), ease_fn=None, lag=0.0):
+        self.kind, self.start, self.end, self.label = kind, start, end, label
+        self.anims, self.ease, self.lag = list(anims), ease_fn, lag
+        self.before, self.taken, self.after = [], {}, []
+        self.anim_z: dict = {}  # each animation's z (what it draws is drawn among the drawings by z)
+        self.cam0 = self.cam1 = _CAM0
+        self.cam_i = None
+
+
+class Sequence:
+    """Animations in time order. Call it with ``t`` in [0, 1] (as :class:`~splinx.anim.Anim` does) to draw the
+    moment ``t × duration``; :meth:`at` takes seconds."""
+
+    def __init__(self):
+        self._ops: list = []
+        self._steps: list | None = None
+        self._vals: list | None = None
+        self._now = 0.0
+        self.size = None  # (W, H) of the frames, set by Anim before drawing
+
+    # ------------------------------------------------------------ building
+    def _push(self, op):
+        self._ops.append(op)
+        self._steps = self._vals = None
+        self.__dict__.pop("_edge_cache", None)
+        return self
+
+    def add(self, *objs, z: float = 0.0):
+        """Show these drawing functions from now on, drawn after what is already on screen at the same ``z`` (a
+        drawing with a higher ``z`` is drawn over those with lower ones, whenever it was added; animations of it
+        keep its ``z``). Adding a drawing that is on screen again moves it to that ``z`` from then on."""
+        return self._push(("add", objs, float(z)))
+
+    def background(self, color: str):
+        """A backdrop of ``color`` over the whole canvas, under everything (from now on)."""
+        def backdrop():
+            from .. import draw as _draw
+            W, H = self._canvas()
+            _draw.rect(0, 0, W, H, fill=color, stroke=None)
+        backdrop.__name__ = "background"
+        return self.add(backdrop, z=-1e9)
+
+    def remove(self, *objs):
+        """Take these off the screen now."""
+        return self._push(("remove", objs))
+
+    def play(self, *anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None):
+        """Run animations together over ``duration`` seconds, eased (a name from :data:`EASINGS` or a function).
+        ``lag`` in [0, 1): each animation starts that fraction of its length after the previous one."""
+        if not anims:
+            raise ValueError("play() needs at least one animation")
+        for a in anims:
+            if not isinstance(a, Animation):
+                raise TypeError(f"play() takes animations (sx.Animate, sx.Transform, …), not {type(a).__name__}")
+        if duration < 0 or not math.isfinite(duration):
+            raise ValueError(f"duration must be a finite number ≥ 0, not {duration}")
+        return self._push(("play", anims, float(duration), ease, float(lag), label))
+
+    def camera(self, center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0,
+               ease="smooth", label: str | None = None):
+        """Move the view (see :class:`CameraMove`) over ``duration`` seconds; 0 sets it at once."""
+        return self.play(CameraMove(center, zoom, rotation), duration=duration, ease=ease, label=label)
+
+    def wait(self, seconds: float = 1.0, label: str | None = None):
+        """Hold the picture for ``seconds``."""
+        if seconds < 0 or not math.isfinite(seconds):
+            raise ValueError(f"wait() needs a finite number of seconds ≥ 0, not {seconds}")
+        return self._push(("wait", float(seconds), label))
+
+    # ------------------------------------------------------------ compiling
+    def _compile(self) -> list:
+        if self._steps is not None:
+            return self._steps
+        self._compiling = True
+        try:
+            return self._compile_steps()
+        finally:
+            self._compiling = False
+
+    def _compile_steps(self) -> list:
+        screen: list[_Entry] = []
+        steps, t = [], 0.0
+        cam = _CAM0
+
+        def find(obj):
+            for e in screen:
+                if e.obj is obj:
+                    return e
+            return None
+
+        zs: dict = {}  # each drawing's z as of now
+
+        def put(scr, e):
+            """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
+            if e.z is None:
+                e.z = zs.get(id(e.obj), 0.0)
+            i = len(scr)
+            while i > 0 and scr[i - 1].z > e.z:
+                i -= 1
+            scr.insert(i, e)
+
+        for op in self._ops:
+            if op[0] == "add":
+                for o in op[1]:
+                    zs[id(o)] = op[2]
+                    old = find(o)
+                    if old is None:
+                        put(screen, _Entry(o))
+                    elif old.z != op[2]:
+                        screen.remove(old)
+                        old.z = op[2]
+                        put(screen, old)
+            elif op[0] == "remove":
+                for o in op[1]:
+                    e = find(o)
+                    if e is not None:
+                        screen.remove(e)
+            elif op[0] == "wait":
+                st = _Step("wait", t, t + op[1], op[2] or "wait")
+                st.before = st.after = list(screen)
+                st.cam0 = st.cam1 = cam
+                steps.append(st)
+                t += op[1]
+            else:
+                _, anims, dur, ease_name, lag, label = op
+                st = _Step("play", t, t + dur, label or " + ".join(a.label for a in anims), anims, ease(ease_name), lag)
+                for a in _all_anims(anims):
+                    a._seq, a._span = self, (t, t + dur)
+                st.before = list(screen)
+                after = list(screen)
+                for i, a in enumerate(anims):
+                    taken, removed, added = a.bind(st.before)
+                    for e in taken:
+                        st.taken.setdefault(id(e), i)
+                    for e in removed:
+                        if e in after:
+                            after.remove(e)
+                    for e in added:
+                        put(after, e)
+                    first = added[0] if added else (taken[0] if taken else None)
+                    obj = getattr(a, "obj", None)
+                    st.anim_z[i] = first.z if first is not None and first.z is not None else zs.get(id(obj), 0.0)
+                st.after = after
+                screen = after
+                st.cam0 = st.cam1 = cam
+                if any(isinstance(a, CameraMove) for a in _all_anims(anims)):
+                    st.cam_i = 0
+                    for a in anims:
+                        st.cam1 = a.camera_end(st.cam1)
+                cam = st.cam1
+                steps.append(st)
+                t += dur
+        final = _Step("end", t, t, "end")
+        final.before = final.after = list(screen)
+        final.cam0 = final.cam1 = cam
+        steps.append(final)
+        self._steps = steps
+        return steps
+
+    @property
+    def duration(self) -> float:
+        """Seconds from the first segment's start to the last one's end."""
+        return self._compile()[-1].start
+
+    @property
+    def segments(self) -> list[dict]:
+        """``[{"label", "start", "end"}]`` in seconds, one per play / wait."""
+        return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
+                for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
+
+    def prepare(self, W=None, H=None):
+        """Called by Anim before drawing frames: the frame size, and the work every frame shares done once."""
+        if W is not None:
+            self.size = (float(W), float(H))
+        for st in self._compile():
+            for a in st.anims:
+                prep = getattr(a, "prepare", None)
+                if prep is not None:
+                    prep(self)
+
+    # ------------------------------------------------------------ drawing
+    def _progress(self, st: _Step, s: float, i: int) -> float:
+        n = len(st.anims)
+        raw = (s - st.start) / (st.end - st.start) if st.end > st.start else 1.0
+        span = 1.0 / (1.0 + st.lag * (n - 1)) if n > 1 else 1.0
+        local = min(1.0, max(0.0, (raw - i * st.lag * span) / span))
+        own = st.anims[i].ease
+        return ease(own)(local) if own is not None else st.ease(local)
+
+    def step_at(self, seconds: float):
+        steps = self._compile()
+        for st in steps[:-1]:
+            if st.start <= seconds < st.end:
+                return st
+        return steps[-1]
+
+    def camera_at(self, seconds: float):
+        """``(center, zoom, rotation)`` of the view at that moment (center None: the canvas centre)."""
+        st = self.step_at(seconds)
+        if st.cam_i is None or st.kind != "play":
+            return st.cam0 if st.kind == "play" else st.cam1
+        W, H = self._canvas()
+        cam = st.cam0
+        for i, a in enumerate(st.anims):
+            cam = a.camera_path(self._progress(st, seconds, i), cam, (W / 2, H / 2))
+        return cam
+
+    def _canvas(self):
+        if self.size:
+            return self.size
+        from .. import check
+        return check._canvas
+
+    def _edges(self, st: _Step) -> dict:
+        """When each animation of a play (nested ones too) starts and ends, in seconds: the last moment its
+        progress is still 0 and the first it reaches 1, sampled over the play."""
+        cache = self.__dict__.setdefault("_edge_cache", {})
+        if id(st) in cache:
+            return cache[id(st)]
+        anims = _all_anims(st.anims)
+        ts = np.linspace(st.start, st.end, 401) if st.end > st.start else np.array([st.start])
+        seen = {id(a): [0.0] * len(ts) for a in anims}
+        k = 0
+        for a in anims:
+            def rec(u, a=a, orig=a.update):
+                seen[id(a)][k] = u
+                orig(u)
+            a.update = rec
+        saved = [v._now for v in self._vals]
+        try:
+            for k, t in enumerate(ts):
+                self._update_values(float(t))
+        finally:
+            for a in anims:
+                del a.update
+            for v, x in zip(self._vals, saved):
+                v._now = x
+        out = {}
+        for a in anims:
+            us = seen[id(a)]
+            started = next((i for i, u in enumerate(us) if u > 1e-9), len(ts) - 1)
+            done = next((i for i, u in enumerate(us) if u >= 1 - 1e-9), len(ts) - 1)
+            out[id(a)] = (float(ts[max(0, started - 1)]), float(ts[done]))
+        cache[id(st)] = out
+        return out
+
+    @contextmanager
+    def _values_at(self, anim, edge: str):
+        """Every :class:`Value` as it is when ``anim`` starts or ends (``edge``), restored afterwards. While the
+        sequence is being compiled (a move measuring what it moves) the values stay as they are."""
+        if self.__dict__.get("_compiling"):
+            yield
+            return
+        steps = self._compile()
+        if self._vals is None:
+            self._vals = _values([a for st in steps for a in st.anims])
+        st = next((st for st in steps if st.kind == "play" and any(a is anim for a in _all_anims(st.anims))), None)
+        if not self._vals or st is None:
+            yield
+            return
+        t = self._edges(st)[id(anim)][0 if edge == "start" else 1]
+        saved = [v._now for v in self._vals]
+        self._update_values(t)
+        try:
+            yield
+        finally:
+            for v, x in zip(self._vals, saved):
+                v._now = x
+
+    def _update_values(self, seconds: float):
+        """Every :class:`Value` as it is at that moment: from its start, through each play up to then."""
+        steps = self._compile()
+        if self._vals is None:
+            self._vals = _values([a for st in steps for a in st.anims])
+        if not self._vals:
+            return
+        for v in self._vals:
+            v._now = v.initial
+        for st in steps:
+            if st.start > seconds:
+                break
+            if st.kind != "play":
+                continue
+            for i, a in enumerate(st.anims):
+                a.update(1.0 if seconds >= st.end else self._progress(st, seconds, i))
+
+    def inset(self, region, window, **kw):
+        """A magnifying inset from now on (see :class:`splinx.inset.Inset`); returns it (``remove`` takes it off)."""
+        from .insets import Inset
+        i = Inset(region, window, **kw)
+        self.add(i, z=1e9)
+        return i
+
+    def at(self, seconds: float):
+        """Draw the moment ``seconds`` into the sequence (through the camera, when it has moved), and the
+        insets on screen then (each drawing what the moment shows, enlarged)."""
+        from .insets import Inset
+        insets = [e.obj for e in self.step_at(seconds).before if isinstance(e.obj, Inset)]
+        if insets:
+            from .morphs import capture
+            d = capture(lambda: self._at(seconds))
+            d()
+            for i in insets:
+                i.draw(d.items)
+            return None
+        return self._at(seconds)
+
+    def _at(self, seconds: float):
+        self._now = seconds
+        self._update_values(seconds)
+        center, zoom, rotation = self.camera_at(seconds)
+        if center is None and zoom == 1 and rotation == 0:
+            return self._moment(seconds)
+        W, H = self._canvas()
+        try:
+            with _camera(camera_matrix(center, zoom, rotation, W, H)):
+                self._moment(seconds)
+        except NotImplementedError as e:
+            raise NotImplementedError(f"with the camera moved, everything on screen is redrawn through it: {e}") from None
+
+    def _moment(self, seconds: float):
+        st = self.step_at(seconds)
+        if st.kind != "play":
+            for e in st.before:
+                _draw_obj(e.shown)
+            return
+        drawn, todo = set(), []
+        for e in st.before:
+            i = st.taken.get(id(e))
+            if i is None:
+                todo.append((e.z or 0.0, lambda e=e: _draw_obj(e.shown)))
+            elif i not in drawn:
+                drawn.add(i)
+                todo.append((e.z or 0.0, lambda i=i: st.anims[i].draw(self._progress(st, seconds, i))))
+        for i in range(len(st.anims)):
+            if i not in drawn:
+                todo.append((st.anim_z.get(i, 0.0), lambda i=i: st.anims[i].draw(self._progress(st, seconds, i))))
+        # by z, in order within a z (sorted is stable)
+        for _, fn in sorted(todo, key=lambda x: x[0]):
+            fn()
+
+    def __call__(self, t: float):
+        self.at(t * self.duration)
+
+
+_DEFAULT = Sequence()
+
+
+def sequence(reset: bool = False) -> Sequence:
+    """The default sequence that :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build (``reset=True``:
+    start a new one)."""
+    global _DEFAULT
+    if reset:
+        _DEFAULT = Sequence()
+    return _DEFAULT
+
+
+def play(*anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: str | None = None) -> Sequence:
+    """:meth:`Sequence.play` on the default sequence."""
+    return _DEFAULT.play(*anims, duration=duration, ease=ease, lag=lag, label=label)
+
+
+def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
+    """:meth:`Sequence.wait` on the default sequence."""
+    return _DEFAULT.wait(seconds, label)
+
+
+def inset(region, window, **kw):
+    """A magnifying inset in the default sequence (see :meth:`Sequence.inset`)."""
+    return _DEFAULT.inset(region, window, **kw)
+
+
+def background(color: str) -> Sequence:
+    """A backdrop of ``color`` under everything in the default sequence (see :meth:`Sequence.background`)."""
+    return _DEFAULT.background(color)
+
+
+def add(*objs, z: float = 0.0) -> Sequence:
+    """:meth:`Sequence.add` on the default sequence."""
+    return _DEFAULT.add(*objs, z=z)
+
+
+def remove(*objs) -> Sequence:
+    """:meth:`Sequence.remove` on the default sequence."""
+    return _DEFAULT.remove(*objs)
+
+
+def camera(center=None, zoom: float | None = None, rotation: float | None = None, duration: float = 1.0,
+           ease="smooth", label: str | None = None) -> Sequence:
+    """:meth:`Sequence.camera` on the default sequence."""
+    return _DEFAULT.camera(center, zoom, rotation, duration, ease, label)
+
+
+@contextmanager
+def view(center=None, zoom: float = 1.0, rotation: float = 0.0):
+    """Draw the block through a camera: ``center`` shown at the middle of the canvas, magnified ``zoom`` times,
+    turned ``rotation`` degrees clockwise (for scenes written as a function of t)."""
+    from .. import check
+    W, H = check._canvas
+    with _camera(camera_matrix(center, zoom, rotation, W, H)):
+        yield
+
+
+@contextmanager
+def _camera(M):
+    """What the block draws, drawn moved by the 2×3 affine ``M``; the layout check (:mod:`splinx.check`) records
+    it where it shows."""
+    from .. import check as _check
+    from .. import draw as _draw
+    from .morphs import Drawing, _Capture, emit
+    rec = _Capture()
+    saved, start = _draw._S, len(_check._items)
+    _draw._S = rec
+    try:
+        yield
+    finally:
+        _draw._S = saved
+    _check.transform(start, M)
+    emit(Drawing(rec.items).transformed(M).items)
+
+
+# ---------------------------------------------------------------- numbers that count
+_DIGITS = "0123456789.,-+%"
+
+
+def _glyph(ch: str):
+    """One character typeset alone (math mode): its outline at size 10, its advance and the baseline."""
+    from .. import tex as _tex
+    src = {"%": r"\%", "-": "-"}.get(ch, ch)
+    return _tex.render(f"${src}$", 10.0)
+
+
+def decimal(value, x, y, size, digits: int = 2, color: str = "#1F1F1F", anchor: str = "left", prefix: str = "",
+            suffix: str = "", sign: bool = False) -> float:
+    """A number typeset as LaTeX math at baseline (x, y), quick enough to change every frame: its characters are
+    typeset once each and set side by side, and ``prefix`` / ``suffix`` (LaTeX, e.g. ``r"$x = $"``) once per
+    label. ``digits`` after the point; ``sign``: a + for positive numbers. Returns the width."""
+    from .. import check as _check
+    from .. import draw as _draw
+    from ..tex import xform
+    text = f"{value:+.{digits}f}" if sign else f"{value:.{digits}f}"
+    text = text.replace("-", "−")
+    sc = size / 10.0
+    parts = []
+    for ch in text:
+        g = _glyph("-" if ch == "−" else ch)
+        parts.append((g, g["width"] * sc))
+    pre = _draw.texw(prefix, size) if prefix else 0.0
+    suf = _draw.texw(suffix, size) if suffix else 0.0
+    # after a relation (x = …) the space TeX puts there; else the parts touch as typeset
+    tail = prefix.replace("$", "").rstrip()
+    gap = 0.278 * size if tail.endswith(("=", "<", ">", "\\approx", "\\le", "\\ge", "\\sim")) else 0.0
+    w = pre + gap + sum(a for _, a in parts) + suf
+    x0 = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
+    if prefix:
+        _draw.tex(prefix, x0, y, size, color)
+    cx = x0 + pre + gap
+    ds = []
+    for g, adv in parts:
+        top = y - g["baseline"] * sc
+        ds += [xform(d, sc, 0, 0, sc, cx, top) for d, _ in g["paths"]]
+        cx += adv
+    if ds:
+        # the number is a label to the layout check too (the prefix and suffix record themselves)
+        tops = [y - g["baseline"] * sc for g, _ in parts]
+        bottoms = [t + g["height"] * sc for t, (g, _) in zip(tops, parts)]
+        _check.add(_check.Item("text", (x0 + pre + gap, min(tops), cx, max(bottoms)), _draw._origin(), label=text,
+                               size=size))
+        _draw.session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": color, "stroke": None})
+    if suffix:
+        _draw.tex(suffix, cx, y, size, color)
+    return w

@@ -1,0 +1,44 @@
+"""The package's packs: each importable, the old module names still the same modules, every name also sx.<name>."""
+import importlib
+import pkgutil
+
+import splinx
+from splinx import draw as sx
+
+PACKS = ["anim", "plot", "geo", "three", "cs", "physics"]
+MOVED = {"anim": "anim.export", "transitions": "anim.timeline", "morph": "anim.morphs", "inset": "anim.insets",
+         "axes": "plot.axes", "charts": "plot.charts", "tables": "plot.tables", "shapes": "geo.shapes",
+         "boolean": "geo.booleans", "splats": "three.gaussians", "codeblock": "cs.codeblock",
+         "graphs": "cs.graphs", "flows": "physics.flows"}
+
+
+def test_old_module_names_are_the_moved_modules():
+    for old, new in MOVED.items():
+        a = importlib.import_module(f"splinx.{old}")
+        b = importlib.import_module(f"splinx.{new}")
+        if old == "anim":
+            assert a.Anim is b.Anim and a._rect_d is b._rect_d, "the pack keeps the old module's names"
+        else:
+            assert a is b, old
+
+
+def test_pack_attributes_never_hide_their_modules():
+    for p in PACKS:
+        pack = importlib.import_module(f"splinx.{p}")
+        for m in pkgutil.iter_modules(pack.__path__):
+            attr = getattr(pack, m.name, None)
+            assert attr is None or getattr(attr, "__name__", "") == f"splinx.{p}.{m.name}", f"splinx.{p}.{m.name}"
+
+
+def test_every_pack_name_is_also_on_sx():
+    for p in PACKS:
+        pack = importlib.import_module(f"splinx.{p}")
+        mods = [importlib.import_module(f"splinx.{p}.{m.name}") for m in pkgutil.iter_modules(pack.__path__)]
+        public = {n for m in mods for n in getattr(m, "__all__", [])}
+        skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
+                "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",
+                "layout", "levels", "rasterize", "svg_splat", "covariances", "ellipse_path", "polar", "implicit",
+                "streamlines"}
+        missing = sorted(n for n in public - skip if not hasattr(sx, n))
+        assert not missing, f"{p}: {missing}"
+    assert splinx.__version__

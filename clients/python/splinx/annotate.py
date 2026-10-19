@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import draw as _draw
-from .morph import Drawing, capture
+from .anim.morphs import Drawing, capture
 
 __all__ = ["brace", "surround", "part", "bbox", "underline", "cross", "backdrop"]
 

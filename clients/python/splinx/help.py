@@ -44,6 +44,7 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
+  sx.vector_field(P, f, n=15) → scale  arrows of a field
   P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
     streaks running along them (play with ease="linear")
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes

@@ -119,7 +119,7 @@ document of its own and updates in place on every run.
   `script.param.reset {name?}` forgets the values and runs again. A clean run that declares nothing removes the strip;
   a failed run keeps it. The report is untrusted input: validated and capped (64 parameters, 100 options, names of
   64 characters), unit tests and proptests. `script.status` has `params` (each with the value its control shows).
-- **Timeline** (`crates/ui-egui/src/script_timeline.rs`, `Anim.preview` in `clients/python/splinx/anim.py`): in live
+- **Timeline** (`crates/ui-egui/src/script_timeline.rs`, `Anim.preview` in `clients/python/splinx/anim/export.py`): in live
   mode an `sx.Anim` draws every frame (default `duration × fps`, at most 1000) into the app's document named after
   it, one batch per frame: the scene's commands, then `script.timeline.frame {frame, clear}`, which keeps the
   document's layers as that frame (shared `Arc`s, no copy of the art) and empties the document for the next one;

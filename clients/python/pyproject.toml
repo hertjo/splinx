@@ -13,5 +13,5 @@ dependencies = ["numpy", "pillow"]
 [project.optional-dependencies]
 test = ["pytest"]
 
-[tool.setuptools]
-packages = ["splinx"]
+[tool.setuptools.packages.find]
+include = ["splinx*"]
