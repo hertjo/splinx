@@ -26,6 +26,8 @@ pub enum ShellEvent {
 pub struct ShellRun {
     pub events: Receiver<ShellEvent>,
     killer: Arc<Mutex<Option<Box<dyn ChildKiller + Send + Sync>>>>,
+    /// What the user types goes here (the terminal's input).
+    writer: Arc<Mutex<Option<Box<dyn std::io::Write + Send>>>>,
 }
 
 /// The shell commands run in: `$SHELL`, else `/bin/sh` (`cmd.exe` on Windows).
@@ -40,15 +42,23 @@ fn shell() -> (String, Vec<String>) {
 impl ShellRun {
     /// Run `command` in `cwd` with `env` added, in a terminal `cols` wide.
     pub fn start(command: &str, cwd: &str, env: &[(String, String)], cols: u16, waker: Waker) -> ShellRun {
+        let (sh, mut args) = shell();
+        args.push(command.to_string());
+        Self::spawn(sh, args, cwd, env, cols, waker)
+    }
+
+    /// Run `program` with `args` itself (no shell) in `cwd` with `env` added, in a terminal `cols`
+    /// wide (an agent's terminal sign-in).
+    pub fn spawn(program: String, args: Vec<String>, cwd: &str, env: &[(String, String)], cols: u16, waker: Waker) -> ShellRun {
         let (tx, events) = std::sync::mpsc::channel();
         let killer: Arc<Mutex<Option<Box<dyn ChildKiller + Send + Sync>>>> = Arc::default();
-        let run = ShellRun { events, killer: killer.clone() };
+        let writer: Arc<Mutex<Option<Box<dyn std::io::Write + Send>>>> = Arc::default();
+        let run = ShellRun { events, killer: killer.clone(), writer: writer.clone() };
         let send = move |tx: &Sender<ShellEvent>, e: ShellEvent| {
             if tx.send(e).is_ok() {
                 waker();
             }
         };
-        let command = command.to_string();
         let cwd = cwd.to_string();
         let env = env.to_vec();
         let spawned = std::thread::Builder::new().name("agent-shell".into()).spawn(move || {
@@ -56,10 +66,8 @@ impl ShellRun {
                 let pty = NativePtySystem::default();
                 let pair =
                     pty.openpty(PtySize { rows: 40, cols: cols.clamp(20, 400), pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string())?;
-                let (sh, args) = shell();
-                let mut cmd = CommandBuilder::new(sh);
+                let mut cmd = CommandBuilder::new(program);
                 cmd.args(args);
-                cmd.arg(&command);
                 cmd.cwd(&cwd);
                 cmd.env("TERM", "xterm-256color");
                 cmd.env("CLICOLOR_FORCE", "1");
@@ -73,6 +81,9 @@ impl ShellRun {
                 drop(pair.slave);
                 if let Ok(mut k) = killer.lock() {
                     *k = Some(child.clone_killer());
+                }
+                if let (Ok(w), Ok(mut slot)) = (pair.master.take_writer(), writer.lock()) {
+                    *slot = Some(w);
                 }
                 let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
                 let mut buf = vec![0u8; CHUNK];
@@ -91,9 +102,16 @@ impl ShellRun {
             // No thread: report it through a channel of its own.
             let (tx, events) = std::sync::mpsc::channel();
             let _ = tx.send(ShellEvent::Exit(Err(format!("Could not start a thread: {e}"))));
-            return ShellRun { events, killer: Arc::default() };
+            return ShellRun { events, killer: Arc::default(), writer: Arc::default() };
         }
         run
+    }
+
+    /// Type `bytes` into the terminal (a code the user pastes, Enter as `\r`).
+    pub fn write(&self, bytes: &[u8]) -> Result<(), String> {
+        let mut slot = self.writer.lock().map_err(|_| "The terminal is gone".to_string())?;
+        let w = slot.as_mut().ok_or("The command hasn't started yet")?;
+        w.write_all(bytes).and_then(|_| w.flush()).map_err(|e| format!("Couldn't type into the command: {e}"))
     }
 
     /// Stop the command (kills its process).
@@ -135,6 +153,21 @@ mod tests {
         let (out, exit) = collect(&run);
         assert!(out.contains("hi") && out.contains("tty"), "{out:?}");
         assert_eq!(exit, Ok(Some(3)));
+    }
+
+    #[test]
+    fn a_program_runs_without_a_shell_and_reads_what_is_typed() {
+        let run =
+            ShellRun::spawn("/bin/sh".into(), vec!["-c".into(), "printf 'code> '; read c; echo \"got $c\"".into()], "/tmp", &[], 80, Arc::new(|| {}));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while run.write(b"").is_err() {
+            assert!(std::time::Instant::now() < deadline, "never started");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        run.write(b"abc123\r").unwrap();
+        let (out, exit) = collect(&run);
+        assert!(out.contains("got abc123"), "{out:?}");
+        assert_eq!(exit, Ok(Some(0)));
     }
 
     #[test]

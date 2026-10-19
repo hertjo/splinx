@@ -48,6 +48,8 @@ pub struct Env<'a> {
     pub waiting: &'a std::collections::HashSet<String>,
     /// How the agent signs in (the sign-in card offers the other way).
     pub account: super::Account,
+    /// A sign-in under way: what the sign-in card says instead of its buttons.
+    pub signing: Option<&'a str>,
 }
 
 /// Body text size.

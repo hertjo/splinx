@@ -40,7 +40,11 @@ fn text(events: &[Event]) -> String {
 fn a_prompt_streams_the_answer_a_plan_and_a_tool_call() {
     let s = session();
     let start = until(&s, |e| matches!(e, Event::SessionReady { .. }));
-    assert!(matches!(&start[0], Event::Started { agent, version } if agent == "Mock Agent" && version == "1.0"), "{start:?}");
+    assert!(
+        start.iter().any(|e| matches!(e, Event::Started { agent, version, auth_methods, logout: true } if agent == "Mock Agent" && version == "1.0" && auth_methods[0].id == "mock-login")),
+        "{start:?}"
+    );
+    assert!(start.iter().any(|e| matches!(e, Event::AuthStatus(s) if s.email.as_deref() == Some("user@example.org"))), "{start:?}");
     let Some(Event::SessionReady { id, modes, mode, options }) = start.last() else { panic!() };
     assert_eq!(id, "mock-1");
     assert_eq!(modes.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["default", "plan"]);
@@ -152,4 +156,64 @@ fn questions_reach_the_ui_and_the_answer_reaches_the_agent() {
     until(&s, |e| matches!(e, Event::Questions { .. }));
     s.send(Command::Cancel).unwrap();
     assert!(text(&until(&s, |e| matches!(e, Event::TurnEnded(_)))).starts_with(r#"Answers: {"action":"cancel"}"#));
+}
+
+/// Events of a sign-in run until it is done.
+fn auth_events(run: &splinx_agent::auth::AuthRun) -> Vec<splinx_agent::auth::AuthEvent> {
+    let mut out = vec![];
+    loop {
+        let e = run.events.recv_timeout(Duration::from_secs(10)).unwrap_or_else(|_| panic!("timed out; got {out:#?}"));
+        let done = matches!(e, splinx_agent::auth::AuthEvent::Done(_));
+        out.push(e);
+        if done {
+            return out;
+        }
+    }
+}
+
+#[test]
+fn sign_in_probe_authenticate_and_logout_round_trip() {
+    use splinx_agent::auth::{AuthAction, AuthEvent, AuthRun};
+    let login = mock::MockAuth::new(false);
+    *login.terminal_args.lock().unwrap() = Some(vec!["login".into()]);
+    let run = |action| AuthRun::with_transport(mock::start_with(login.clone()), action, Arc::new(|| {})).unwrap();
+    // The probe lists the methods and reports the signed-out state.
+    let probe = auth_events(&run(AuthAction::Probe));
+    let Some(AuthEvent::Info { methods, logout, reports_status, .. }) = probe.iter().find(|e| matches!(e, AuthEvent::Info { .. })) else {
+        panic!("{probe:?}")
+    };
+    assert!(*logout && *reports_status);
+    assert_eq!(methods.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["mock-login", "mock-terminal"]);
+    assert_eq!(methods[1].kind, splinx_agent::AuthKind::Terminal { args: vec!["login".into()], env: vec![] });
+    assert!(probe.iter().any(|e| matches!(e, AuthEvent::Status(s) if s.signed_out())), "{probe:?}");
+    assert_eq!(probe.last(), Some(&AuthEvent::Done(Ok(()))));
+    // A prompt fails while signed out.
+    let s = Session::with_transport(mock::start_with(login.clone()), "/tmp".into(), Arc::new(|| {}));
+    until(&s, |e| matches!(e, Event::SessionReady { .. }));
+    s.send(Command::Prompt(vec![PromptPart::Text("hello".into())])).unwrap();
+    let turn = until(&s, |e| matches!(e, Event::TurnEnded(_)));
+    assert!(turn.iter().any(|e| matches!(e, Event::Error(m) if m.to_ascii_lowercase().contains("auth"))), "{turn:?}");
+    // authenticate signs in; the new state follows.
+    let auth = auth_events(&run(AuthAction::Authenticate("mock-login".into())));
+    assert_eq!(auth.last(), Some(&AuthEvent::Done(Ok(()))), "{auth:?}");
+    assert!(auth.iter().any(|e| matches!(e, AuthEvent::Status(s) if s.kind == "account")), "{auth:?}");
+    assert_eq!(login.authenticated.load(std::sync::atomic::Ordering::SeqCst), 1);
+    s.send(Command::Prompt(vec![PromptPart::Text("hello".into())])).unwrap();
+    assert_eq!(text(&until(&s, |e| matches!(e, Event::TurnEnded(_)))), "You said: hello");
+    // An unknown method fails; logout signs out.
+    let bad = auth_events(&run(AuthAction::Authenticate("nope".into())));
+    assert!(matches!(bad.last(), Some(AuthEvent::Done(Err(_)))), "{bad:?}");
+    let out = auth_events(&run(AuthAction::Logout));
+    assert_eq!(out.last(), Some(&AuthEvent::Done(Ok(()))));
+    assert!(out.iter().any(|e| matches!(e, AuthEvent::Status(s) if s.signed_out())), "{out:?}");
+    assert_eq!(login.logged_out.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_cancelled_sign_in_stops() {
+    use splinx_agent::auth::{AuthAction, AuthEvent, AuthRun};
+    let launch = splinx_agent::Launch { program: "/nonexistent/agent-binary".into(), cwd: "/tmp".into(), ..Default::default() };
+    let run = AuthRun::start(launch, AuthAction::Probe, Arc::new(|| {})).unwrap();
+    assert!(matches!(auth_events(&run).last(), Some(AuthEvent::Done(Err(_)))));
+    assert!(AuthRun::start(splinx_agent::Launch::default(), AuthAction::Probe, Arc::new(|| {})).is_err());
 }

@@ -10,6 +10,7 @@
 //! Untrusted input: the agent's messages are capped before they reach the UI.
 #![forbid(unsafe_code)]
 
+pub mod auth;
 mod client;
 mod convert;
 pub mod mock;
@@ -273,14 +274,63 @@ pub struct SessionOption {
     pub values: Vec<(String, String, Option<String>)>,
 }
 
+/// How an agent can be signed in (an `authMethods` entry of its `initialize` answer).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AuthMethod {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub kind: AuthKind,
+}
+
+/// Who runs a sign-in.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AuthKind {
+    /// The agent itself, when asked with `authenticate` (it opens the browser, waits for the
+    /// approval and stores the login).
+    Agent,
+    /// The client, in an interactive terminal: the agent's own command with `args` appended and
+    /// `env` set (a zero exit status means signed in).
+    Terminal { args: Vec<String>, env: Vec<(String, String)> },
+}
+
+/// Who the agent says it is signed in as (the `_auth/status_update` notification the Claude Code
+/// and Codex adapters push). Only what the agent reports: never a credential.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AuthStatus {
+    /// `account` (a subscription login), `api_key`, `none` (signed out), `gateway`, `external`.
+    pub kind: String,
+    /// What to call it ("Claude Max", "ChatGPT Business", "Anthropic API key", "Not logged in").
+    pub label: String,
+    /// The account's email, when the agent reports one.
+    pub email: Option<String>,
+    /// More about it (where an API key comes from, a gateway's host).
+    pub detail: Option<String>,
+}
+
+impl AuthStatus {
+    /// The agent reports that nobody is signed in.
+    pub fn signed_out(&self) -> bool {
+        self.kind == "none"
+    }
+}
+
+/// The notification the adapters push their sign-in state with.
+pub const AUTH_STATUS_METHOD: &str = "_auth/status_update";
+
 /// What the agent tells the UI.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
-    /// The process answered `initialize`: its name and version.
+    /// The process answered `initialize`: its name and version, how it can be signed in and
+    /// whether it can sign out.
     Started {
         agent: String,
         version: String,
+        auth_methods: Vec<AuthMethod>,
+        logout: bool,
     },
+    /// The agent reported who it is signed in as.
+    AuthStatus(AuthStatus),
     /// The session is open.
     SessionReady {
         id: String,

@@ -127,6 +127,8 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 questions: c.items.iter().map(|i| (i.question.header.clone(), i.question.text.clone())).collect(),
                 answer: c.summary.clone(),
             },
+            // A sign-in's output stays out of the history (it may show a pasted code).
+            Entry::Shell(b) if b.login => Saved::Notice { text: format!("Sign-in in the panel's terminal: {}", b.command), error: false },
             Entry::Shell(b) => Saved::Shell {
                 command: b.command.clone(),
                 cwd: b.cwd.clone(),
@@ -200,6 +202,8 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
                     exit: Some(Ok(exit)),
                     open: false,
                     attach: false,
+                    login: false,
+                    urls: vec![],
                 }))
             }
             Saved::Notice { text, error } => Entry::Notice { text, error },
@@ -215,6 +219,7 @@ pub fn replay(entries: &[Entry]) -> String {
             Entry::User { text, .. } => format!("User: {text}\n"),
             Entry::Agent { text } => format!("Assistant: {text}\n"),
             Entry::Tool(t) => format!("(tool: {} — {})\n", t.title, t.status),
+            Entry::Shell(b) if b.login => continue,
             Entry::Shell(b) => format!("(shell: $ {})\n{}\n", b.command, b.term.plain()),
             Entry::Question(c) => {
                 let asked: Vec<&str> = c.items.iter().map(|i| i.question.text.as_str()).collect();

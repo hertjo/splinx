@@ -35,6 +35,11 @@ pub struct ShellBlock {
     pub open: bool,
     /// Goes with the next message to the agent.
     pub attach: bool,
+    /// An agent's sign-in ([`super::signin`]): what the user types goes to it, its output is
+    /// never saved or sent anywhere.
+    pub login: bool,
+    /// Links it printed (a sign-in page).
+    pub urls: Vec<String>,
 }
 
 impl ShellBlock {
@@ -69,9 +74,68 @@ pub fn run(app: &mut SplinxApp, command: &str) -> Result<Value, String> {
     let path = splinx_engine::search_path::child_path().to_string_lossy().into_owned();
     let run = ShellRun::start(command, &cwd, &[("PATH".into(), path)], COLUMNS, waker);
     app.agent.shells.push((id, run));
-    let block = ShellBlock { id, command: command.to_string(), cwd, term: Term::default(), running: true, exit: None, open: true, attach: true };
+    let block = ShellBlock {
+        id,
+        command: command.to_string(),
+        cwd,
+        term: Term::default(),
+        running: true,
+        exit: None,
+        open: true,
+        attach: true,
+        login: false,
+        urls: vec![],
+    };
     app.agent.push(Entry::Shell(Box::new(block)));
     Ok(json!({"id": id}))
+}
+
+/// Run an agent's sign-in (`program` with `args`, no shell) in the panel's terminal; `label` is
+/// what the block shows. Returns the block's id.
+pub fn run_login(app: &mut SplinxApp, label: &str, program: String, args: Vec<String>, mut env: Vec<(String, String)>) -> u64 {
+    let cwd = super::working_dir(app);
+    let id = app.agent.next_shell;
+    app.agent.next_shell += 1;
+    if !env.iter().any(|(k, _)| k == "PATH") {
+        env.push(("PATH".into(), splinx_engine::search_path::child_path().to_string_lossy().into_owned()));
+    }
+    let run = ShellRun::spawn(program, args, &cwd, &env, COLUMNS, super::session::waker(app));
+    app.agent.shells.push((id, run));
+    let block = ShellBlock {
+        id,
+        command: label.to_string(),
+        cwd,
+        term: Term::default(),
+        running: true,
+        exit: None,
+        open: true,
+        attach: false,
+        login: true,
+        urls: vec![],
+    };
+    app.agent.push(Entry::Shell(Box::new(block)));
+    id
+}
+
+/// Type `text` into running command `id`.
+pub fn write(app: &SplinxApp, id: u64, text: &[u8]) -> Result<(), String> {
+    match app.agent.shells.iter().find(|(sid, _)| *sid == id) {
+        Some((_, run)) => run.write(text),
+        None => Err("The sign-in has ended".into()),
+    }
+}
+
+/// The links in `text` (`https://…` up to a space, without trailing punctuation), in order.
+pub fn links(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for word in text.split(|c: char| c.is_whitespace() || c == '<' || c == '>' || c == '"' || c == '\'') {
+        let Some(at) = word.find("https://") else { continue };
+        let url = word.get(at..).unwrap_or_default().trim_end_matches(['.', ',', ')', ']', ';', ':']);
+        if url.len() > "https://".len() && url.len() <= 4000 && !out.iter().any(|u| u == url) {
+            out.push(url.to_string());
+        }
+    }
+    out
 }
 
 /// Stop command `id` (none: every running one).
@@ -117,19 +181,39 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
         ctx.request_repaint();
     }
     let mut ended = vec![];
+    let mut logins_ended = vec![];
+    let mut links_seen = vec![];
     for (id, e) in got {
         let Some(b) = block_mut(app, id) else {
             ended.push(id);
             continue;
         };
         match e {
-            ShellEvent::Output(bytes) => b.term.feed(&bytes),
+            ShellEvent::Output(bytes) => {
+                b.term.feed(&bytes);
+                if b.login {
+                    let found = links(&b.term.plain());
+                    if found.len() > b.urls.len() {
+                        b.urls = found;
+                        links_seen.push((id, b.term.plain()));
+                    }
+                }
+            }
             ShellEvent::Exit(r) => {
                 b.running = false;
+                if b.login {
+                    logins_ended.push((id, r.clone()));
+                }
                 b.exit = Some(r);
                 ended.push(id);
             }
         }
+    }
+    for (id, text) in links_seen {
+        super::signin::links_found(app, id, &text);
+    }
+    for (id, r) in logins_ended {
+        super::signin::login_finished(app, id, r);
     }
     if ended.is_empty() {
         return;
@@ -283,7 +367,22 @@ pub fn draw(ui: &mut Ui, i: usize, b: &ShellBlock, actions: &mut Vec<Action>) {
                 );
             });
         }
-        if !b.running || b.attach {
+        if b.login && !b.urls.is_empty() && b.running {
+            egui::Frame::NONE.inner_margin(Margin { left: 10, right: 10, top: 0, bottom: 8 }).show(ui, |ui| {
+                let label = tl!("Open the sign-in page");
+                let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(11.5), t.accent);
+                let (r, cr) = ui.allocate_exact_size(g.size() + vec2(30.0, 8.0), Sense::click());
+                ui.painter().rect_filled(r, CornerRadius::same(5), if cr.hovered() { t.hover } else { t.panel_darker });
+                icons::paint(ui, "external-link", Rect::from_center_size(r.left_center() + vec2(11.0, 0.0), vec2(11.0, 11.0)), t.accent);
+                ui.painter().galley(r.min + vec2(21.0, 4.0), g, t.accent);
+                if let Some(url) = b.urls.first()
+                    && cr.on_hover_text(url.as_str()).clicked()
+                {
+                    actions.push(Action::OpenUrl(url.clone()));
+                }
+            });
+        }
+        if !b.login && (!b.running || b.attach) {
             egui::Frame::NONE.inner_margin(Margin { left: 10, right: 10, top: 0, bottom: 8 }).show(ui, |ui| {
                 let label = if b.attach { tl!("Goes with your next message  ✕") } else { tl!("Attach to the next message") };
                 let g = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(11.0), t.text_dim);
@@ -308,10 +407,28 @@ mod tests {
         let line = format!("{}\n", "x".repeat(99));
         term.feed(line.repeat(MAX_CONTEXT / 50).as_bytes());
         term.feed(b"LAST");
-        let b =
-            ShellBlock { id: 1, command: "make".into(), cwd: "/w".into(), term, running: false, exit: Some(Ok(Some(2))), open: true, attach: true };
+        let b = ShellBlock {
+            id: 1,
+            command: "make".into(),
+            cwd: "/w".into(),
+            term,
+            running: false,
+            exit: Some(Ok(Some(2))),
+            open: true,
+            attach: true,
+            login: false,
+            urls: vec![],
+        };
         let c = b.context();
         assert!(c.contains("$ make") && c.contains("exit code 2") && c.ends_with("LAST") && c.contains("in /w"));
         assert!(c.chars().count() < MAX_CONTEXT + 200);
+    }
+
+    #[test]
+    fn links_are_found_in_a_sign_ins_output() {
+        let out = "Opening browser to sign in…\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&x=1\nPaste code here if prompted > ";
+        assert_eq!(links(out), ["https://claude.com/cai/oauth/authorize?code=true&x=1"]);
+        assert_eq!(links("go to <https://a.example/x>, then https://a.example/x."), ["https://a.example/x"]);
+        assert!(links("http://insecure.example and https:// alone").is_empty());
     }
 }

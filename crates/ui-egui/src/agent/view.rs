@@ -215,7 +215,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             super::question::draw(ui, i, c, env.actions);
         }
-        Entry::SignIn { agent, resolved } => super::signin::draw(ui, *agent, env.account, *resolved, env.actions),
+        Entry::SignIn { agent, resolved } => super::signin::draw(ui, *agent, env.account, *resolved, env.signing, env.actions),
         Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {

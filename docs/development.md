@@ -266,19 +266,31 @@ runtime is compiled out of the web build, where the commands say so.
   `OPENAI_API_KEY`, `CODEX_API_KEY`) are removed from their environment (`env -u` on Unix), so an API key
   exported in a shell profile is never billed by accident. API key mode passes the inherited variable through.
   Splinx never stores or shows a key. Kept per agent with the preferences; switching restarts the session.
-  When the agent reports that it needs a login (ACP `auth_required`, "Invalid API key", "/login"…), the chat
-  shows a sign-in card instead of an error (`agent/signin.rs`): Sign in… (`agent.signIn`: Terminal runs a
-  temporary `.command` script with a hint and `claude`, where the user types /login, or `codex login`; npx
-  when the CLI isn't installed), Use API key instead (disabled, with the reason, when the key variable isn't in
-  Splinx's environment; Use my account instead in API key mode) and Retry (`agent.retry`: a new session, the
-  last message sent again). API key mode without the variable says so when the session starts (apps opened
-  from the Dock don't load `~/.zshrc`). Typing `/login` in the chat, or `claude` / `codex login` while signed
-  out, shows the card instead of sending it.
+  Signing in (`agent/signin.rs`, `splinx_agent::auth`): when the panel shows, or the agent, its sign-in mode or
+  command changes, the agent is started in the background and initialized (Splinx advertises
+  `clientCapabilities.auth.terminal`): its `authMethods` are kept and the Claude Code and Codex adapters push
+  who is signed in (`_auth/status_update`: a kind, a label and an email at most). The header's badge shows it
+  (the email, API key, Not signed in, Checking…) with Sign in / Sign out / Use my account / Use API key; signed
+  out, a banner over the input offers Sign in before anything is sent (`agent.authStatus {refresh?}`). Sign in
+  (`agent.signIn {method?}`) uses the agent's own way: an `agent` method goes through ACP `authenticate` (Codex
+  `chat-gpt`: the adapter opens the browser and waits); a `terminal` method (Claude Code `claude-ai-login`: the
+  adapter's command with `--cli auth login --claudeai`) runs in a terminal block of the panel, whose first link
+  opens in the browser unless the program says it opened it, and while it runs the input sends what is typed
+  (a code from the sign-in page) to it, never to the chat, the history or the ↑ list; its output is cleared
+  when it ends and never saved. Without a usable method the CLI login runs there (`claude auth login`, `codex
+  login`, through npx when not installed). Once signed in (authenticate answered, or the terminal exited 0)
+  the badge asks again and the message that hit the missing login is sent again on a new session.
+  `agent.signIn {terminal: true}` opens Terminal with the login as a last resort; `{cancel: true}` stops a
+  sign-in. `agent.signOut` runs the agent's ACP `logout`. When a turn fails for a missing login (ACP
+  `auth_required`, "Invalid API key", "/login"…) the chat shows a sign-in card instead of an error: Sign in with
+  Claude / ChatGPT, Use API key instead (disabled with the reason when the variable isn't in Splinx's
+  environment; Use my account instead in API key mode), Retry (`agent.retry`) and the Terminal link. Typing
+  `/login` in the chat, or `claude` / `codex login` while signed out, starts the sign-in instead of sending it.
 - **Marks:** the agents' logos (`assets/brands/`, trademarks used under their owners' guidelines, see
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
   `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`, `agent.answer`,
-  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.group`, `agent.expandAll`, `agent.demo` (a sample
+  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.signOut`, `agent.authStatus`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.group`, `agent.expandAll`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.
 

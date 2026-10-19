@@ -43,20 +43,17 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
     if command.is_empty() {
         return Err("Choose an agent command first (the agent picker, Custom Agent)".into());
     }
-    let cwd = working_dir(app);
     let waker: splinx_agent::Waker = match ctx.cloned().or_else(|| app.agent.ctx.clone()) {
         Some(ctx) => std::sync::Arc::new(move || ctx.request_repaint()),
         None => std::sync::Arc::new(|| {}),
     };
     #[cfg(test)]
     if app.agent.mock {
-        let session = Session::with_transport(splinx_agent::mock::start(), cwd, waker);
+        let session = Session::with_transport(splinx_agent::mock::start_with(mock_auth(app)), working_dir(app), waker);
         start(app, session, command, false);
         return Ok(());
     }
-    let mut launch = Launch::from_command(&command, &cwd)?;
-    // Signing in with the agent's account: no API key from Splinx's environment reaches it.
-    launch.env_remove = app.ui.agent.removed_vars();
+    let mut launch = launch_for(app)?;
     let kind = app.ui.agent.agent;
     if app.ui.agent.account() == super::Account::ApiKey && !kind.key_vars().is_empty() && !super::signin::key_present(kind) {
         let text = super::signin::detail(kind, super::Account::ApiKey, false);
@@ -73,11 +70,38 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
             Err(e) => app.agent.push(Entry::Notice { text: format!("The agent can't reach the canvas: {e}"), error: true }),
         }
     }
-    // An app opened from the Finder has a short PATH: the adapters' npx and node live elsewhere.
-    resolve_program(&mut launch, &app.ui.agent.node_path, &splinx_engine::search_path::child_path())?;
     let session = Session::start(launch, waker)?;
     start(app, session, command, canvas);
     Ok(())
+}
+
+/// The mock agent's login in tests (one per app, made on first use).
+#[cfg(test)]
+pub fn mock_auth(app: &mut SplinxApp) -> std::sync::Arc<splinx_agent::mock::MockAuth> {
+    app.agent.mock_auth.get_or_insert_with(|| splinx_agent::mock::MockAuth::new(true)).clone()
+}
+
+/// The chosen agent's process as it starts: its command in the working folder, without the API
+/// key variables when it signs in with its account, found by its absolute path (an app opened
+/// from the Finder has a short PATH: the adapters' npx and node live elsewhere).
+pub fn launch_for(app: &SplinxApp) -> Result<Launch, String> {
+    let command = app.ui.agent.command();
+    if command.is_empty() {
+        return Err("Choose an agent command first (the agent picker, Custom Agent)".into());
+    }
+    let mut launch = Launch::from_command(&command, &working_dir(app))?;
+    // Signing in with the agent's account: no API key from Splinx's environment reaches it.
+    launch.env_remove = app.ui.agent.removed_vars();
+    resolve_program(&mut launch, &app.ui.agent.node_path, &splinx_engine::search_path::child_path())?;
+    Ok(launch)
+}
+
+/// A waker that asks the UI for a frame.
+pub fn waker(app: &SplinxApp) -> splinx_agent::Waker {
+    match app.agent.ctx.clone() {
+        Some(ctx) => std::sync::Arc::new(move || ctx.request_repaint()),
+        None => std::sync::Arc::new(|| {}),
+    }
 }
 
 /// Node's tools: started by their absolute path, with their folder first on the PATH.
@@ -192,6 +216,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     if app.agent.ctx.is_none() {
         app.agent.ctx = Some(ctx.clone());
     }
+    super::signin::poll(app);
     let Some(c) = app.agent.connection.as_ref() else { return };
     let mut events = vec![];
     while events.len() < MAX_EVENTS {
@@ -299,11 +324,16 @@ fn apply(app: &mut SplinxApp, e: Event) {
 fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
     let rt = &mut app.agent;
     match e {
-        Event::Started { agent, version } => {
+        Event::Started { agent, version, auth_methods, logout } => {
             if let Some(c) = rt.connection.as_mut() {
                 c.agent = Some((agent, version));
             }
+            if !auth_methods.is_empty() {
+                rt.auth.methods = auth_methods;
+            }
+            rt.auth.logout |= logout;
         }
+        Event::AuthStatus(status) => rt.auth.status = Some(status),
         Event::SessionReady { modes, mode, options, .. } => {
             // The "Starting…" note has done its job.
             if let Some(Entry::Notice { text, error: false }) = rt.entries.last()
@@ -479,7 +509,7 @@ fn friendly(msg: &str) -> String {
     let hint = if lower.contains("no such file") || lower.contains("not found") && lower.contains("npx") {
         " (is Node.js installed? The adapters run through npx)"
     } else if lower.contains("auth") || lower.contains("login") || lower.contains("api key") {
-        " (sign in from a terminal, not this chat: run `claude` there and type /login, or run `codex login`; or switch the header's badge to API key. Splinx never handles credentials)"
+        " (use Sign in in the header's badge menu, or switch it to API key. Splinx never handles credentials)"
     } else {
         ""
     };

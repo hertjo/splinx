@@ -6,7 +6,10 @@ use agent_client_protocol::schema::v1::{
     ToolCallContent, ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolKind,
 };
 
-use crate::{Answer, Event, Mode, PermissionOption, PlanEntry, Question, QuestionOption, SessionOption, ToolCall, ToolContent, ToolUpdate};
+use crate::{
+    Answer, AuthKind, AuthMethod, AuthStatus, Event, Mode, PermissionOption, PlanEntry, Question, QuestionOption, SessionOption, ToolCall,
+    ToolContent, ToolUpdate,
+};
 
 /// Characters kept of one text (a chunk, a tool's output, a file in a diff).
 pub const MAX_TEXT: usize = 1_000_000;
@@ -35,6 +38,37 @@ pub fn text_of(block: ContentBlock) -> String {
         ContentBlock::Audio(_) => "[audio]".into(),
         _ => String::new(),
     }
+}
+
+/// A short string from the agent (labels, emails): capped.
+fn short(s: &str) -> String {
+    s.chars().take(200).collect()
+}
+
+/// An `authMethods` entry.
+pub fn auth_method(m: &agent_client_protocol::schema::v1::AuthMethod) -> AuthMethod {
+    use agent_client_protocol::schema::v1::AuthMethod as Acp;
+    let kind = match m {
+        Acp::Terminal(t) => AuthKind::Terminal {
+            args: t.args.iter().take(MAX_ITEMS).cloned().collect(),
+            env: t.env.iter().take(MAX_ITEMS).map(|(k, v)| (k.clone(), v.clone())).collect(),
+        },
+        _ => AuthKind::Agent,
+    };
+    AuthMethod { id: short(&m.id().0), name: short(m.name()), description: m.description().map(short), kind }
+}
+
+/// The payload of `_auth/status_update` (`{authStatus: {kind, label, detail?, account?: {email?}}}`).
+pub fn auth_status(params: &serde_json::Value) -> Option<AuthStatus> {
+    let s = params.get("authStatus")?;
+    let kind = s.get("kind")?.as_str()?;
+    let text = |v: Option<&serde_json::Value>| v.and_then(serde_json::Value::as_str).filter(|t| !t.trim().is_empty()).map(short);
+    Some(AuthStatus {
+        kind: short(kind),
+        label: text(s.get("label")).unwrap_or_default(),
+        email: text(s.get("account").and_then(|a| a.get("email"))),
+        detail: text(s.get("detail")),
+    })
 }
 
 pub fn update(u: SessionUpdate) -> Vec<Event> {
@@ -351,6 +385,35 @@ pub fn answer(a: Answer) -> agent_client_protocol::schema::v1::CreateElicitation
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sign_in_methods_and_states_are_read() {
+        // What the Claude Code adapter (0.94) and the Codex one (2.2) answer, abridged.
+        let methods: Vec<agent_client_protocol::schema::v1::AuthMethod> = serde_json::from_value(serde_json::json!([
+            {"description": "Use Claude subscription ", "name": "Claude Subscription", "id": "claude-ai-login", "type": "terminal",
+             "args": ["--cli", "auth", "login", "--claudeai"],
+             "_meta": {"terminal-auth": {"command": "/usr/local/bin/node", "args": ["x", "--cli"], "label": "Claude Login"}}},
+            {"id": "api-key", "name": "API Key", "description": "Use an API key to authenticate", "_meta": {"api-key": {"provider": "openai"}}},
+            {"id": "chat-gpt", "name": "ChatGPT", "description": "Use ChatGPT to authenticate"},
+        ]))
+        .unwrap();
+        let m: Vec<AuthMethod> = methods.iter().map(auth_method).collect();
+        assert_eq!(m[0].id, "claude-ai-login");
+        assert_eq!(m[0].kind, AuthKind::Terminal { args: vec!["--cli".into(), "auth".into(), "login".into(), "--claudeai".into()], env: vec![] });
+        assert_eq!((m[1].kind.clone(), m[2].kind.clone()), (AuthKind::Agent, AuthKind::Agent), "no type: the agent signs in itself");
+        assert_eq!(m[2].name, "ChatGPT");
+        let s = auth_status(
+            &serde_json::json!({"authStatus": {"kind": "account", "label": "ChatGPT Business", "account": {"email": "a@b.c", "plan": "business"}}}),
+        )
+        .unwrap();
+        assert_eq!((s.kind.as_str(), s.label.as_str(), s.email.as_deref()), ("account", "ChatGPT Business", Some("a@b.c")));
+        let k = auth_status(&serde_json::json!({"authStatus": {"kind": "api_key", "label": "Anthropic API key", "detail": "ANTHROPIC_API_KEY"}}))
+            .unwrap();
+        assert_eq!((k.detail.as_deref(), k.email), (Some("ANTHROPIC_API_KEY"), None));
+        assert!(auth_status(&serde_json::json!({"authStatus": {"kind": "none", "label": "Not logged in"}})).unwrap().signed_out());
+        assert_eq!(auth_status(&serde_json::json!({"other": 1})), None);
+        assert_eq!(auth_status(&serde_json::json!({"authStatus": {"label": "x"}})), None, "a state needs its kind");
+    }
+
     use serde_json::json;
 
     use super::*;
