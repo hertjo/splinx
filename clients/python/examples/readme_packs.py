@@ -207,9 +207,8 @@ def computer_science(t, x, y, w, h):
                  edge_color=PERI, width=1.0, labels=False)
     C = G.relayout("circular")
     u = 0.5 - 0.5 * math.cos(2 * math.pi * t / 5.0)
-    m = sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2)))
-    sx.morph(G, C, m)
-    pos = lambda v: (1 - m) * np.asarray(G.pos[v], float) + m * np.asarray(C.pos[v], float)  # noqa: E731
+    M = G.between(C, sx.ease("smooth")(min(1.0, max(0.0, 1.4 * u - 0.2))))
+    pos = lambda v: M.pos[v]  # noqa: E731
 
     # the walk: hop i goes from WALK[i] to WALK[i + 1] during the first part of its slot
     k = max(0.0, t - start) / hop
@@ -219,16 +218,21 @@ def computer_science(t, x, y, w, h):
     visits = np.bincount(WALK[1:i + 1], minlength=len(V10)).astype(float)
     if t >= start:
         visits[WALK[i + 1]] += g
-    for v in V10:
-        sx.circle(*pos(v), 5.5, fill=visit_tint(visits[v]), stroke=None)
-    for j in range(max(0, i - 4), i + 1):  # the trail: the last hops, fading
-        age = (k - j) / 5.0
-        if t >= start and age < 1:
-            sx.poly([pos(WALK[j]), pos(WALK[j + 1])], stroke=PALE, width=2.2, opacity=95 * (1 - age),
-                    cap="round")
-    p = (1 - g) * pos(WALK[i]) + g * pos(WALK[i + 1])
-    sx.circle(*p, 7.5, fill=FROST, stroke=None, opacity=18)
-    sx.circle(*p, 3.4, fill=FROST, stroke=TILE, width=0.8)
+
+    def trail():  # the last hops, fading, along the edges
+        for j in range(max(0, i - 4), i + 1):
+            age = (k - j) / 5.0
+            if t >= start and age < 1:
+                sx.poly([pos(WALK[j]), pos(WALK[j + 1])], stroke=PALE, width=2.2, opacity=95 * (1 - age),
+                        cap="round")
+
+    def walker():
+        p = (1 - g) * pos(WALK[i]) + g * pos(WALK[i + 1])
+        sx.circle(*p, 7.5, fill=FROST, stroke=None, opacity=18)
+        sx.circle(*p, 3.4, fill=FROST, stroke=TILE, width=0.8)
+
+    # edges, the trail, the vertices tinted by their visits, the walker on top
+    M.draw({v: visit_tint(visits[v]) for v in V10}, over_edges=trail, on_top=walker)
 
     # the code, typed, then its line running now lit as the walker hops
     size, pad = 5.4, 4

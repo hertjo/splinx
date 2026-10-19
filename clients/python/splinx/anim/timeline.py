@@ -311,6 +311,11 @@ class Transform(Animation):
             if u == 1 or not self.copy:
                 _draw_obj(self._src if u == 0 else self.b)
             return
+        from .morphs import _same_graph
+        if _same_graph(self._src, self.b):
+            # one graph laid out anew: the vertices glide, each edge between its two
+            self._src.between(self.b, u)()
+            return
         self.prepare()
         self._m.draw(u)
 
