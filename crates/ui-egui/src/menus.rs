@@ -272,6 +272,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("agent.stop", "Stop Agent", "", "{} stop the agent's turn under way"),
     (
+        "agent.shell",
+        "Run Shell Command",
+        "",
+        "{command} run a shell command in the Agent panel's working folder (like typing !command): its output streams into the chat (ANSI colours) and goes with the next message to the agent → {id}",
+    ),
+    ("agent.shell.stop", "Stop Shell Command", "", "{id?} stop a running shell command of the Agent panel (default: all) → {stopped}"),
+    (
         "agent.mode",
         "Agent Mode",
         "",

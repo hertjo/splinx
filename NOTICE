@@ -26,7 +26,8 @@ BSD, ISC, Zlib, BSL-1.0 and Unicode-3.0).
 The Agent panel (desktop) speaks the Agent Client Protocol through the agent-client-protocol and
 agent-client-protocol-schema crates (Apache License 2.0, https://github.com/agentclientprotocol/rust-sdk
 and https://github.com/agentclientprotocol/agent-client-protocol), with futures, async-process and
-their dependencies (MIT OR Apache-2.0). The ACP adapters it starts for Claude Code and Codex
+their dependencies (MIT OR Apache-2.0); its !commands run in a pseudo-terminal through portable-pty (MIT,
+https://github.com/wezterm/wezterm); Markdown is parsed by pulldown-cmark (MIT). The ACP adapters it starts for Claude Code and Codex
 (@agentclientprotocol/claude-agent-acp and @agentclientprotocol/codex-acp, Apache License 2.0) are
 not bundled: npx fetches them on first use, and they use the agents' own logins.
 
