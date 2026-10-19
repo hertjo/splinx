@@ -1,0 +1,441 @@
+//! Drawing the chat's entries: bubbles, the agent's answers with code blocks, reasoning, tool-call
+//! cards with diffs, plans and permission requests.
+
+use egui::{Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
+
+use super::diff::{self, Line};
+use super::transcript::{Entry, Tool};
+use super::{AgentKind, brand};
+use crate::theme::{self, Tokens};
+use crate::{code_editor, icons};
+
+/// Body text size of the chat.
+pub const TEXT: f32 = 13.0;
+
+/// What a click in an entry asks for.
+pub enum Action {
+    /// Open or close entry `i` (a tool card, the reasoning).
+    Toggle(usize),
+    /// Answer permission request `request` with option `option` (its name for the record).
+    Answer { request: u64, option: String, name: String },
+    /// Copy text to the clipboard.
+    Copy(String),
+}
+
+/// A spinning arc (work under way); asks for a frame soon, not every frame.
+pub fn spinner(ui: &Ui, center: egui::Pos2, radius: f32, color: Color32) {
+    let time = ui.input(|i| i.time);
+    let start = (time * 5.0) % std::f64::consts::TAU;
+    let points: Vec<egui::Pos2> = (0..=16)
+        .map(|k| {
+            let a = start + f64::from(k) / 16.0 * 4.5;
+            center + radius * vec2(a.cos() as f32, a.sin() as f32)
+        })
+        .collect();
+    ui.painter().add(egui::Shape::line(points, Stroke::new(1.6, color)));
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+}
+
+/// The agent's avatar and name over its answer.
+fn agent_label(ui: &mut Ui, kind: AgentKind, name: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+        brand::paint_mark(ui, kind, r, 1.0);
+        ui.label(RichText::new(name).font(theme::semibold(11.5)).color(t.text_dim));
+    });
+}
+
+pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev_agentish: bool, actions: &mut Vec<Action>) {
+    let t = Tokens::get(ui.ctx());
+    let width = ui.available_width();
+    match e {
+        Entry::User { text } => {
+            ui.add_space(4.0);
+            ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                egui::Frame::NONE
+                    .fill(t.tool_active)
+                    .corner_radius(CornerRadius { nw: 14, ne: 14, sw: 14, se: 4 })
+                    .inner_margin(Margin::symmetric(12, 8))
+                    .show(ui, |ui| {
+                        ui.set_max_width((width * 0.85).max(120.0));
+                        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                            ui.add(egui::Label::new(RichText::new(text).size(TEXT).color(t.text_strong)).wrap());
+                        });
+                    });
+            });
+        }
+        Entry::Agent { text } => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            egui::Frame::NONE
+                .fill(t.panel_darker)
+                .stroke(Stroke::new(1.0, t.divider))
+                .corner_radius(CornerRadius { nw: 4, ne: 14, sw: 14, se: 14 })
+                .inner_margin(Margin::symmetric(12, 10))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    message(ui, i, text, actions);
+                });
+        }
+        Entry::Thought { text, open } => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            let resp = disclosure(ui, if *open { "chevron-down" } else { "chevron-right" }, tl!("Thought"), t.text_dim);
+            if resp.clicked() {
+                actions.push(Action::Toggle(i));
+            }
+            if *open {
+                egui::Frame::NONE.inner_margin(Margin { left: 20, right: 4, top: 0, bottom: 2 }).show(ui, |ui| {
+                    ui.add(egui::Label::new(RichText::new(text).size(12.0).italics().color(t.text_dim)).wrap());
+                });
+            }
+        }
+        Entry::Tool(tool) => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            tool_card(ui, i, tool, actions);
+        }
+        Entry::Plan(steps) => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            card(ui, t.divider, |ui| {
+                ui.label(RichText::new(tl!("Plan")).font(theme::semibold(12.0)).color(t.text_strong));
+                ui.add_space(4.0);
+                for (step, status) in steps {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let (r, _) = ui.allocate_exact_size(vec2(14.0, 16.0), Sense::hover());
+                        let c = r.center();
+                        match status.as_str() {
+                            "completed" => {
+                                ui.painter().circle_filled(c, 6.0, t.diff_added);
+                                icons::paint(ui, "check", Rect::from_center_size(c, vec2(9.0, 9.0)), Color32::WHITE);
+                            }
+                            "in_progress" => {
+                                ui.painter().circle_stroke(c, 5.5, Stroke::new(1.5, t.accent));
+                                ui.painter().circle_filled(c, 2.5, t.accent);
+                            }
+                            _ => {
+                                ui.painter().circle_stroke(c, 5.5, Stroke::new(1.2, t.text_disabled));
+                            }
+                        }
+                        let mut rt = RichText::new(step).size(12.5);
+                        rt = match status.as_str() {
+                            "completed" => rt.color(t.text_dim).strikethrough(),
+                            "in_progress" => rt.color(t.text_strong),
+                            _ => rt.color(t.text),
+                        };
+                        ui.add(egui::Label::new(rt).wrap());
+                    });
+                }
+            });
+        }
+        Entry::Permission { request, title, kind: tool_kind, choices, answer } => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            let border = if answer.is_some() { t.divider } else { t.accent };
+            card(ui, border, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                    icons::paint(ui, tool_icon(tool_kind), r, if answer.is_some() { t.text_dim } else { t.warning });
+                    ui.label(RichText::new(tl!("Allow the agent to do this?")).font(theme::semibold(12.5)).color(t.text_strong));
+                });
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(RichText::new(title).font(theme::mono(12.0)).color(t.text)).wrap());
+                ui.add_space(8.0);
+                match answer {
+                    Some(a) => {
+                        ui.label(RichText::new(a).size(12.0).color(t.text_dim));
+                    }
+                    None => {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                            for c in choices {
+                                let primary = c.kind == "allow_once";
+                                let danger = c.kind.starts_with("reject");
+                                if pill(ui, &c.name, primary, danger).clicked() {
+                                    actions.push(Action::Answer { request: *request, option: c.id.clone(), name: c.name.clone() });
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        }
+        Entry::Notice { text, error } => {
+            ui.vertical_centered(|ui| {
+                ui.add(egui::Label::new(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim })).wrap());
+            });
+        }
+    }
+}
+
+/// A bordered card filling the width.
+fn card(ui: &mut Ui, border: Color32, add: impl FnOnce(&mut Ui)) {
+    let t = Tokens::get(ui.ctx());
+    egui::Frame::NONE
+        .fill(t.panel)
+        .stroke(Stroke::new(1.0, border))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+}
+
+/// A small chevron and a label that opens or closes something.
+fn disclosure(ui: &mut Ui, chevron: &str, label: &str, color: Color32) -> egui::Response {
+    let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.0), color);
+    let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, 20.0), Sense::click());
+    icons::paint(ui, chevron, Rect::from_center_size(r.left_center() + vec2(7.0, 0.0), vec2(12.0, 12.0)), color);
+    ui.painter().galley(egui::pos2(r.left() + 18.0, r.center().y - galley.size().y / 2.0), galley, color);
+    resp
+}
+
+/// A rounded button of the permission card.
+fn pill(ui: &mut Ui, label: &str, primary: bool, danger: bool) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let galley = ui.painter().layout_no_wrap(label.to_string(), theme::semibold(12.0), Color32::PLACEHOLDER);
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 24.0, 26.0), Sense::click());
+    let (fill, fg) = if primary {
+        (if resp.hovered() { t.accent } else { t.accent_strong }, Color32::WHITE)
+    } else {
+        (if resp.hovered() { t.hover } else { t.button }, if danger { t.error } else { t.text_strong })
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(13), fill);
+    if !primary {
+        ui.painter().rect_stroke(rect, CornerRadius::same(13), Stroke::new(1.0, t.button_border), StrokeKind::Inside);
+    }
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, fg);
+    resp
+}
+
+/// The icon of a tool's kind.
+pub fn tool_icon(kind: &str) -> &'static str {
+    match kind {
+        "read" => "file-text",
+        "edit" => "pencil",
+        "delete" => "trash-2",
+        "move" => "move",
+        "search" => "search",
+        "execute" => "square-terminal",
+        "think" => "sparkles",
+        "fetch" => "globe",
+        _ => "settings",
+    }
+}
+
+fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, actions: &mut Vec<Action>) {
+    let t = Tokens::get(ui.ctx());
+    egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(10)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(row.shrink(1.0), CornerRadius::same(9), t.hover);
+        }
+        let status = row.left_center() + vec2(16.0, 0.0);
+        match tool.status.as_str() {
+            "completed" => icons::paint(ui, "check", Rect::from_center_size(status, vec2(13.0, 13.0)), t.diff_added),
+            "failed" => icons::paint(ui, "x", Rect::from_center_size(status, vec2(13.0, 13.0)), t.error),
+            _ => spinner(ui, status, 5.0, t.accent),
+        }
+        icons::paint(ui, tool_icon(&tool.kind), Rect::from_center_size(row.left_center() + vec2(36.0, 0.0), vec2(14.0, 14.0)), t.icon);
+        let chev = Rect::from_center_size(row.right_center() - vec2(14.0, 0.0), vec2(12.0, 12.0));
+        icons::paint(ui, if tool.open { "chevron-down" } else { "chevron-right" }, chev, t.text_dim);
+        let mut x_right = chev.left() - 8.0;
+        // +n −m for edits.
+        if !tool.diffs.is_empty() {
+            let (add, rem) = tool.changes;
+            for (txt, color) in [(format!("−{rem}"), t.diff_removed), (format!("+{add}"), t.diff_added)] {
+                let g = ui.painter().layout_no_wrap(txt, theme::mono(11.5), color);
+                x_right -= g.size().x;
+                ui.painter().galley(egui::pos2(x_right, row.center().y - g.size().y / 2.0), g, color);
+                x_right -= 6.0;
+            }
+        }
+        let title_left = row.left() + 50.0;
+        let galley = ui.painter().layout(tool.title.clone(), egui::FontId::proportional(12.5), t.text_strong, (x_right - title_left).max(20.0));
+        let clip = Rect::from_min_max(egui::pos2(title_left, row.top()), egui::pos2(x_right.max(title_left), row.bottom()));
+        ui.painter().with_clip_rect(clip).galley(egui::pos2(title_left, row.center().y - 8.0), galley, t.text_strong);
+        if resp.clicked() {
+            actions.push(Action::Toggle(i));
+        }
+        if !tool.open {
+            return;
+        }
+        egui::Frame::NONE.inner_margin(Margin { left: 12, right: 12, top: 0, bottom: 10 }).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            if let Some(input) = &tool.input {
+                code_box(ui, None, input, false, i, actions);
+            }
+            for (path, old, new) in &tool.diffs {
+                diff_view(ui, path, old.as_deref().unwrap_or(""), new);
+            }
+            if let Some(out) = &tool.output {
+                code_box(ui, None, out, false, i, actions);
+            }
+        });
+    });
+}
+
+/// A file edit as a unified diff: removed lines on red, added ones on green, three lines of
+/// context around each change.
+fn diff_view(ui: &mut Ui, path: &str, old: &str, new: &str) {
+    let t = Tokens::get(ui.ctx());
+    let lines = diff::lines(old, new);
+    let hunks = diff::hunks(&lines, 3);
+    egui::Frame::NONE.fill(t.code_bg).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::Frame::NONE.inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
+            ui.label(RichText::new(path).font(theme::mono(11.5)).color(t.text_dim));
+        });
+        let line_h = 17.0;
+        egui::ScrollArea::horizontal().id_salt(("agent-diff", path, old.len(), new.len())).show(ui, |ui| {
+            for l in hunks.iter().take(400) {
+                let (sign, text, bg, fg) = match l {
+                    Some(Line::Added(s)) => ("+", *s, t.diff_added.gamma_multiply(0.16), t.text_strong),
+                    Some(Line::Removed(s)) => ("−", *s, t.diff_removed.gamma_multiply(0.16), t.text_strong),
+                    Some(Line::Same(s)) => (" ", *s, Color32::TRANSPARENT, t.text_dim),
+                    None => ("", "⋯", Color32::TRANSPARENT, t.text_disabled),
+                };
+                let galley = ui.painter().layout_no_wrap(format!("{sign} {text}"), theme::mono(12.0), fg);
+                let w = (galley.size().x + 20.0).max(ui.available_width());
+                let (r, _) = ui.allocate_exact_size(vec2(w, line_h), Sense::hover());
+                ui.painter().rect_filled(r, 0.0, bg);
+                ui.painter().galley(egui::pos2(r.left() + 10.0, r.center().y - galley.size().y / 2.0), galley, fg);
+            }
+        });
+        ui.add_space(4.0);
+    });
+}
+
+/// A block of code (or a tool's input/output): monospace on the code background with its
+/// language and a copy button; Python is coloured like the Script panel.
+fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry: usize, actions: &mut Vec<Action>) {
+    let t = Tokens::get(ui.ctx());
+    egui::Frame::NONE.fill(t.code_bg).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        if header {
+            let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
+            ui.painter().text(
+                strip.left_center() + vec2(10.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                lang.unwrap_or("text"),
+                theme::mono(11.0),
+                t.text_dim,
+            );
+            let copy = Rect::from_center_size(strip.right_center() - vec2(16.0, 0.0), vec2(22.0, 22.0));
+            let resp = ui.interact(copy, ui.id().with(("agent-copy", entry, code.len(), code.get(..32).unwrap_or(code))), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(copy, CornerRadius::same(5), t.hover);
+            }
+            icons::paint(ui, "copy", copy.shrink(5.0), if resp.hovered() { t.text_strong } else { t.text_dim });
+            if resp.on_hover_text(tl!("Copy")).clicked() {
+                actions.push(Action::Copy(code.to_string()));
+            }
+            ui.painter().line_segment([strip.left_bottom(), strip.right_bottom()], Stroke::new(1.0, t.divider));
+        }
+        let code = code.strip_suffix('\n').unwrap_or(code);
+        egui::Frame::NONE.inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
+            egui::ScrollArea::horizontal().id_salt(("agent-code", entry, code.len())).show(ui, |ui| {
+                let python = matches!(lang.map(str::to_ascii_lowercase).as_deref(), Some("python" | "py"));
+                let job = if python {
+                    let mut job = code_editor::layout_job(code, &t);
+                    for s in &mut job.sections {
+                        s.format.font_id = theme::mono(12.0);
+                    }
+                    job
+                } else {
+                    egui::text::LayoutJob::simple(code.to_string(), theme::mono(12.0), t.text, f32::INFINITY)
+                };
+                ui.add(egui::Label::new(job).extend());
+            });
+        });
+    });
+}
+
+/// An answer: its text, with fenced code blocks drawn as code.
+fn message(ui: &mut Ui, entry: usize, text: &str, actions: &mut Vec<Action>) {
+    let t = Tokens::get(ui.ctx());
+    ui.spacing_mut().item_spacing.y = 8.0;
+    for part in split_fences(text) {
+        match part {
+            Part::Text(s) => {
+                let s = s.trim_matches('\n');
+                if !s.is_empty() {
+                    ui.add(egui::Label::new(RichText::new(s).size(TEXT).color(t.text)).wrap());
+                }
+            }
+            Part::Code { lang, code } => code_box(ui, lang, code, true, entry, actions),
+        }
+    }
+}
+
+/// A piece of an answer.
+#[derive(Debug, PartialEq)]
+pub enum Part<'a> {
+    Text(&'a str),
+    Code { lang: Option<&'a str>, code: &'a str },
+}
+
+/// `text` split at its ``` fences (an unclosed fence runs to the end, as while streaming).
+pub fn split_fences(text: &str) -> Vec<Part<'_>> {
+    let mut out = vec![];
+    let mut rest = text;
+    while let Some(start) = find_fence(rest) {
+        out.push(Part::Text(&rest[..start]));
+        let after = &rest[start + 3..];
+        let (info, body) = after.split_once('\n').unwrap_or((after, ""));
+        let lang = Some(info.trim()).filter(|l| !l.is_empty());
+        match find_fence(body) {
+            Some(end) => {
+                out.push(Part::Code { lang, code: &body[..end] });
+                let tail = &body[end + 3..];
+                rest = tail.split_once('\n').map_or("", |(_, r)| r);
+            }
+            None => {
+                out.push(Part::Code { lang, code: body });
+                rest = "";
+            }
+        }
+    }
+    out.push(Part::Text(rest));
+    out.retain(|p| !matches!(p, Part::Text(s) if s.trim().is_empty()));
+    out
+}
+
+/// Where a line starting with ``` begins in `s`.
+fn find_fence(s: &str) -> Option<usize> {
+    let mut at = 0;
+    for line in s.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            return Some(at + (line.len() - line.trim_start().len()));
+        }
+        at += line.len();
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fences_split_an_answer() {
+        let p = split_fences("Here:\n```python\nx = 1\n```\nDone.");
+        assert_eq!(p, [Part::Text("Here:\n"), Part::Code { lang: Some("python"), code: "x = 1\n" }, Part::Text("Done.")]);
+        let streaming = split_fences("Look\n```\nhalf");
+        assert_eq!(streaming, [Part::Text("Look\n"), Part::Code { lang: None, code: "half" }]);
+        assert_eq!(split_fences("plain"), [Part::Text("plain")]);
+        assert_eq!(split_fences("```"), [Part::Code { lang: None, code: "" }]);
+    }
+}

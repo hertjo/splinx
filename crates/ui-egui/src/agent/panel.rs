@@ -4,7 +4,7 @@
 use egui::{Align, Color32, CornerRadius, Key, Layout, Margin, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 use serde_json::json;
 
-use super::Entry;
+use super::{AgentKind, Entry, brand, view};
 use crate::theme::{self, Tokens};
 use crate::{SplinxApp, icons};
 
@@ -12,8 +12,7 @@ use crate::{SplinxApp, icons};
 const DOCK_WIDTH: f32 = 400.0;
 /// Height of the header strip.
 const HEADER: f32 = 44.0;
-/// Body text size of the chat.
-const TEXT: f32 = 13.0;
+use view::TEXT;
 /// The input box grows with its text up to this height, then scrolls.
 const INPUT_MAX: f32 = 200.0;
 
@@ -26,7 +25,7 @@ pub fn show_docked(app: &mut SplinxApp, ui: &mut Ui) {
     egui::Panel::right("agent-panel")
         .resizable(true)
         .default_size(DOCK_WIDTH)
-        .size_range(300.0..=900.0)
+        .size_range(280.0..=900.0)
         .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border)))
         .show(ui, |ui| contents(app, ui));
 }
@@ -45,7 +44,7 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
         .collapsible(false)
         .default_size(vec2(420.0, (screen.height() - 160.0).clamp(320.0, 680.0)))
         .default_pos(egui::pos2(screen.right() - 460.0, screen.top() + 90.0))
-        .min_size(vec2(300.0, 280.0))
+        .min_size(vec2(280.0, 280.0))
         .frame(
             egui::Frame::window(&ctx.global_style())
                 .fill(t.panel)
@@ -94,15 +93,9 @@ fn header_button(ui: &mut Ui, icon: &str, tip: &str) -> egui::Response {
 }
 
 fn header(app: &mut SplinxApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        // The mark: a soft accent tile with the sparkles glyph.
-        let (tile, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
-        ui.painter().rect_filled(tile, CornerRadius::same(6), t.tool_active);
-        icons::paint(ui, "sparkles", tile.shrink(5.0), t.accent);
-        ui.add_space(4.0);
-        ui.label(RichText::new(tl!("Agent")).font(theme::semibold(13.5)).color(t.text_strong));
+        picker(app, ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if header_button(ui, "x", "Close").clicked() {
                 crate::menus::invoke(app, "agent.panel", json!({"on": false}));
@@ -118,71 +111,225 @@ fn header(app: &mut SplinxApp, ui: &mut Ui) {
     });
 }
 
+/// The model the picker shows: the one chosen for this agent, else the session's first.
+fn model_name(app: &SplinxApp) -> Option<String> {
+    let chosen = app.ui.agent.models.get(app.ui.agent.agent.id());
+    let opts = &app.agent.options;
+    chosen.and_then(|c| opts.iter().find(|o| &o.id == c)).or(opts.first()).map(|o| o.name.clone())
+}
+
+/// The agent and model picker: the agent's mark and name, the model, a chevron.
+fn picker(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let kind = app.ui.agent.agent;
+    // Room left of the three header buttons; the model gives way first (ellipsized, then left
+    // out), the agent's name only when even it doesn't fit.
+    let room = (ui.available_width() - 3.0 * 32.0 - 8.0).max(80.0);
+    let fixed = 8.0 + 20.0 + 8.0 + 24.0;
+    let name_font = theme::semibold(13.0);
+    let model_font = egui::FontId::proportional(12.0);
+    let name = fit(ui, kind.label(), name_font, t.text_strong, room - fixed);
+    let left = room - fixed - name.size().x - 8.0;
+    let model = model_name(app).filter(|_| left >= 48.0).map(|m| fit(ui, &m, model_font, t.text_dim, left));
+    let model_w = model.as_ref().map_or(0.0, |g| g.size().x + 8.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(fixed + name.size().x + model_w, 30.0), Sense::click());
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+    if resp.hovered() || open {
+        ui.painter().rect_filled(rect, CornerRadius::same(8), t.hover);
+    }
+    let mark = Rect::from_center_size(rect.left_center() + vec2(18.0, 0.0), vec2(18.0, 18.0));
+    brand::paint_mark(ui, kind, mark, 1.0);
+    let mut x = mark.right() + 9.0;
+    let name_w = name.size().x;
+    ui.painter().galley(egui::pos2(x, rect.center().y - name.size().y / 2.0), name, t.text_strong);
+    x += name_w + 8.0;
+    if let Some(m) = model {
+        ui.painter().galley(egui::pos2(x, rect.center().y - m.size().y / 2.0), m, t.text_dim);
+    }
+    icons::paint(ui, "chevron-down", Rect::from_center_size(rect.right_center() - vec2(12.0, 0.0), vec2(12.0, 12.0)), t.text_dim);
+    let resp = resp.on_hover_text(tl!("Choose the agent and its model"));
+    egui::Popup::menu(&resp).width(290.0).show(|ui| picker_menu(app, ui));
+}
+
+/// `text` laid out on one line, ellipsized to at most `width` points.
+fn fit(ui: &Ui, text: &str, font: egui::FontId, color: Color32, width: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(10.0));
+    ui.fonts_mut(|f| f.layout_job(job))
+}
+
+/// A dim, spaced-out section title of the picker.
+fn menu_title(ui: &mut Ui, text: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.add_space(4.0);
+    ui.label(RichText::new(tl!(text).to_uppercase()).size(10.5).color(t.text_dim));
+    ui.add_space(2.0);
+}
+
+fn picker_menu(app: &mut SplinxApp, ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    ui.spacing_mut().item_spacing.y = 2.0;
+    menu_title(ui, "Agent");
+    for kind in AgentKind::ALL {
+        let selected = app.ui.agent.agent == kind;
+        let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+        if resp.hovered() || selected {
+            ui.painter().rect_filled(row, CornerRadius::same(8), if selected { t.row_selected } else { t.hover });
+        }
+        let mark = Rect::from_center_size(row.left_center() + vec2(20.0, 0.0), vec2(22.0, 22.0));
+        brand::paint_mark(ui, kind, mark, if selected || resp.hovered() { 1.0 } else { 0.85 });
+        ui.painter().text(
+            egui::pos2(mark.right() + 10.0, row.center().y - 8.0),
+            egui::Align2::LEFT_CENTER,
+            kind.label(),
+            theme::semibold(13.0),
+            t.text_strong,
+        );
+        ui.painter().text(
+            egui::pos2(mark.right() + 10.0, row.center().y + 9.0),
+            egui::Align2::LEFT_CENTER,
+            tl!(kind.blurb()),
+            egui::FontId::proportional(11.5),
+            t.text_dim,
+        );
+        if selected {
+            icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(16.0, 0.0), vec2(14.0, 14.0)), t.accent);
+        }
+        if resp.clicked() && !selected {
+            if kind == AgentKind::Custom && app.ui.agent.custom_command.is_empty() {
+                // Choose it; the command field below asks for the command.
+                app.ui.agent.agent = kind;
+                app.agent.options.clear();
+            } else {
+                crate::menus::invoke(app, "agent.use", json!({"agent": kind.id()}));
+            }
+        }
+    }
+    if app.ui.agent.agent == AgentKind::Custom {
+        ui.add_space(4.0);
+        let mut cmd = app.ui.agent.custom_command.clone();
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut cmd)
+                .desired_width(f32::INFINITY)
+                .font(theme::mono(12.0))
+                .hint_text(RichText::new(tl!("Command, e.g. my-agent --acp")).color(t.text_disabled)),
+        );
+        if r.changed() {
+            app.ui.agent.custom_command = cmd;
+        }
+    }
+    ui.add_space(6.0);
+    ui.separator();
+    menu_title(ui, "Model");
+    if app.agent.options.is_empty() {
+        ui.label(RichText::new(tl!("The agent lists its models once it has started.")).size(11.5).color(t.text_dim));
+    } else {
+        let current = app.ui.agent.models.get(app.ui.agent.agent.id()).cloned().or_else(|| app.agent.options.first().map(|o| o.id.clone()));
+        let options = app.agent.options.clone();
+        for o in options {
+            let selected = current.as_deref() == Some(o.id.as_str());
+            let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+            }
+            ui.painter().text(
+                row.left_center() + vec2(10.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                &o.name,
+                egui::FontId::proportional(12.5),
+                t.text_strong,
+            );
+            if selected {
+                icons::paint(ui, "check", Rect::from_center_size(row.right_center() - vec2(16.0, 0.0), vec2(13.0, 13.0)), t.accent);
+            }
+            let resp = match &o.description {
+                Some(d) => resp.on_hover_text(d),
+                None => resp,
+            };
+            if resp.clicked() {
+                crate::menus::invoke(app, "agent.model", json!({"model": o.id}));
+            }
+        }
+    }
+    ui.add_space(4.0);
+}
+
 /// The chat, scrolled to its end as messages arrive.
 fn chat(app: &mut SplinxApp, ui: &mut Ui) {
     if app.agent.entries.is_empty() {
-        empty_state(ui);
+        empty_state(app, ui);
         return;
     }
+    let t = Tokens::get(ui.ctx());
     let scroll_to_end = std::mem::take(&mut app.agent.scroll_to_end);
+    let kind = app.ui.agent.agent;
+    let name = kind.label();
+    let mut actions = vec![];
     egui::ScrollArea::vertical().id_salt("agent-chat").stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
-        egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 12 }).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 10.0;
-            for entry in &app.agent.entries {
-                entry_ui(ui, entry);
+        egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 14 }).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            let mut prev_agentish = false;
+            for (i, e) in app.agent.entries.iter().enumerate() {
+                view::entry(ui, i, e, kind, name, prev_agentish, &mut actions);
+                prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. });
+            }
+            if let Some(since) = app.agent.busy {
+                if !prev_agentish {
+                    ui.add_space(2.0);
+                }
+                thinking(ui, since, &t);
             }
         });
         if scroll_to_end {
             ui.scroll_to_cursor(Some(Align::BOTTOM));
         }
     });
-}
-
-fn entry_ui(ui: &mut Ui, entry: &Entry) {
-    let t = Tokens::get(ui.ctx());
-    let width = ui.available_width();
-    match entry {
-        Entry::User { text } => {
-            ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                egui::Frame::NONE.fill(t.tool_active).corner_radius(CornerRadius::same(12)).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
-                    ui.set_max_width((width * 0.85).max(120.0));
-                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                        ui.add(egui::Label::new(RichText::new(text).size(TEXT).color(t.text_strong)).wrap());
-                    });
-                });
-            });
-        }
-        Entry::Agent { text } => {
-            egui::Frame::NONE
-                .fill(t.panel_darker)
-                .stroke(Stroke::new(1.0, t.divider))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::symmetric(12, 10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.add(egui::Label::new(RichText::new(text).size(TEXT).color(t.text)).wrap());
-                });
-        }
-        Entry::Notice { text, error } => {
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim }));
-            });
+    for a in actions {
+        match a {
+            view::Action::Toggle(i) => match app.agent.entries.get_mut(i) {
+                Some(Entry::Tool(tool)) => tool.open = !tool.open,
+                Some(Entry::Thought { open, .. }) => *open = !*open,
+                _ => {}
+            },
+            view::Action::Answer { request, option, name } => {
+                crate::menus::invoke(app, "agent.permission", json!({"request": request, "option": option, "name": name}));
+            }
+            view::Action::Copy(text) => {
+                ui.ctx().copy_text(text);
+                app.ui.status = tl!("Copied").to_string();
+            }
         }
     }
 }
 
-/// What an empty chat shows: what the panel is for and its keys.
-fn empty_state(ui: &mut Ui) {
+/// "Thinking" with three pulsing dots while the agent works.
+fn thinking(ui: &mut Ui, since: f64, t: &Tokens) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let time = ui.input(|i| i.time);
+        let (r, _) = ui.allocate_exact_size(vec2(26.0, 16.0), Sense::hover());
+        for k in 0..3 {
+            let phase = (time * 3.0 - f64::from(k) * 0.5).sin() * 0.5 + 0.5;
+            let c = egui::pos2(r.left() + 5.0 + k as f32 * 8.0, r.center().y);
+            ui.painter().circle_filled(c, 2.6, t.text_dim.gamma_multiply(0.35 + 0.65 * phase as f32));
+        }
+        let secs = ((crate::now_ms() - since) / 1000.0).max(0.0);
+        let label = if secs >= 5.0 { format!("{} · {secs:.0} s", tl!("Thinking")) } else { tl!("Thinking").to_string() };
+        ui.label(RichText::new(label).size(12.0).color(t.text_dim));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    });
+}
+
+/// What an empty chat shows: the agent's logo, what the panel is for and its keys.
+fn empty_state(app: &SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let area = ui.available_rect_before_wrap();
-    let top = area.top() + (area.height() * 0.28).max(24.0);
+    let top = area.top() + (area.height() * 0.26).max(24.0);
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(egui::pos2(area.left() + 24.0, top), area.max - vec2(24.0, 0.0))));
     child.vertical_centered(|ui| {
-        let (disc, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
-        ui.painter().circle_filled(disc.center(), 22.0, t.tool_active);
-        icons::paint(ui, "sparkles", Rect::from_center_size(disc.center(), vec2(22.0, 22.0)), t.accent);
-        ui.add_space(12.0);
+        brand::hero(ui, app.ui.agent.agent);
+        ui.add_space(16.0);
         ui.label(RichText::new(tl!("Ask about your artwork")).font(theme::semibold(14.0)).color(t.text_strong));
         ui.add_space(4.0);
         ui.add(
@@ -192,7 +339,6 @@ fn empty_state(ui: &mut Ui) {
         ui.add_space(14.0);
         for (key, what) in [("@", "attaches the document, selection or script"), ("!", "runs a shell command"), ("⌘ Enter", "sends")] {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
                 let label = format!("{key}  {}", tl!(what));
                 let galley = ui.painter().layout_no_wrap(label, egui::FontId::proportional(11.5), t.text_dim);
                 let pad = ((ui.available_width() - galley.size().x) / 2.0).max(0.0);
@@ -248,7 +394,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                 .desired_width(f32::INFINITY)
                 .font(egui::FontId::proportional(TEXT))
                 .text_color(t.text_strong)
-                .hint_text(RichText::new(tl!("Ask the agent… @ for context, ! for a shell command")).color(t.text_disabled));
+                .hint_text(RichText::new(tl!("Ask the agent…  @ context · ! shell")).color(t.text_disabled));
             let resp = ui.add(edit);
             if resp.changed() {
                 app.agent.history_pos = None;
@@ -263,7 +409,11 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
             working_dir_chip(app, ui);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let can_send = !app.agent.input.trim().is_empty();
-                if send_button(ui, can_send).clicked() && can_send {
+                if app.agent.busy.is_some() {
+                    if stop_button(ui).clicked() {
+                        crate::menus::invoke(app, "agent.stop", json!({}));
+                    }
+                } else if send_button(ui, can_send).clicked() && can_send {
                     send = true;
                 }
             });
@@ -299,6 +449,16 @@ fn send_button(ui: &mut Ui, enabled: bool) -> egui::Response {
     }
     icons::paint(ui, "arrow-up", Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), if enabled { Color32::WHITE } else { t.text_disabled });
     resp.on_hover_text(tl!("Send (⌘ Enter)"))
+}
+
+/// The round stop button while the agent works.
+fn stop_button(ui: &mut Ui) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+    ui.painter().circle_filled(rect.center(), 14.0, if resp.hovered() { t.hover } else { t.button });
+    ui.painter().circle_stroke(rect.center(), 13.5, Stroke::new(1.0, t.button_border));
+    ui.painter().rect_filled(Rect::from_center_size(rect.center(), vec2(9.0, 9.0)), CornerRadius::same(2), t.text_strong);
+    resp.on_hover_text(tl!("Stop"))
 }
 
 /// The working folder as a chip; clicking it picks another one.
@@ -372,5 +532,58 @@ mod tests {
             }
         }
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
+    /// Previews of the panel at three widths, dark and light, rendered without a window (the
+    /// screen may be locked): `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews --
+    /// --ignored` writes `agent-<state>-<theme>-<width>.png` there.
+    #[test]
+    #[ignore = "writes preview images; needs a GPU adapter"]
+    fn previews() {
+        let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
+        type Setup = fn(&mut SplinxApp);
+        let states: [(&str, Setup); 3] = [
+            ("demo", |app| {
+                app.run("agent.demo", json!({})).unwrap();
+            }),
+            ("empty", |app| {
+                app.run("agent.use", json!({"agent": "claude"})).unwrap();
+            }),
+            ("codex", |app| {
+                app.run("agent.use", json!({"agent": "codex"})).unwrap();
+            }),
+        ];
+        for (name, setup) in states {
+            for dark in [true, false] {
+                for width in [280.0, 360.0, 520.0] {
+                    let mut app = SplinxApp::new(Session::new(), Default::default());
+                    app.run("agent.panel", json!({"on": true})).unwrap();
+                    setup(&mut app);
+                    app.agent.busy = app.agent.busy.map(|_| crate::now_ms() - 12_000.0);
+                    let mut styled = false;
+                    let mut harness =
+                        egui_kittest::Harness::builder().with_size(vec2(width, 900.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
+                            move |ui, app: &mut SplinxApp| {
+                                let ctx = ui.ctx().clone();
+                                if !styled {
+                                    crate::theme::install_fonts(&ctx);
+                                    egui_extras::install_image_loaders(&ctx);
+                                    styled = true;
+                                    // The fonts take effect from the next frame.
+                                    return;
+                                }
+                                crate::theme::apply(&ctx, dark);
+                                let t = Tokens::get(&ctx);
+                                egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.panel)).show(ui, |ui| contents(app, ui));
+                            },
+                            app,
+                        );
+                    harness.run_steps(6);
+                    let image = harness.render().unwrap();
+                    let theme = if dark { "dark" } else { "light" };
+                    image.save(format!("{dir}/agent-{name}-{theme}-{width}.png")).unwrap();
+                }
+            }
+        }
     }
 }
