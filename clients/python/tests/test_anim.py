@@ -71,3 +71,17 @@ def test_mp4_has_every_frame_at_the_requested_size(engine):
                             "-of", "json", path], capture_output=True, text=True, check=True)
     st = json.loads(probe.stdout)["streams"][0]
     assert (st["width"], st["height"], int(st["nb_read_frames"])) == (400, 200, 10)
+
+
+def test_gif_and_webp_have_every_frame():
+    from PIL import Image
+    a = sx.Anim("wave", 200, 100, scene, duration=0.4, fps=10)
+    g = Image.open(a.gif(colors=32))
+    assert g.size == (200, 100) and g.n_frames == 4 and g.info.get("loop") == 0, "loops forever like the animation"
+    assert g.info["duration"] == 100
+    w = Image.open(a.webp(scale=1, quality=60))
+    assert w.size == (200, 100) and w.n_frames == 4
+    once = sx.Anim("once", 200, 100, scene, duration=0.4, fps=10, loop=False)
+    assert "loop" not in Image.open(once.gif()).info or Image.open(once.gif()).info.get("loop") != 0
+    exact = Image.open(a.webp(path=str(sx.OUT) + "/exact.webp", scale=1, lossless=True))
+    assert exact.convert("RGB").getpixel((15, 85)) == (0x2F, 0xBF, 0x8F), "lossless keeps colours exactly"

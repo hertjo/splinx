@@ -205,6 +205,20 @@ class Anim:
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 
     # ---------------------------------------------------------------- video
+    def _render(self, n: int, scale: float, tmp: str, workers: int):
+        """Render frames 1..n with the engine into ``tmp/f-00001.png`` … (transparent background)."""
+        global _MP4_JOB
+        _MP4_JOB = (self, n, scale, tmp)
+        try:
+            if workers <= 1:
+                _mp4_worker(list(range(1, n + 1)))
+            else:
+                chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
+                with mp.get_context("fork").Pool(workers) as pool:
+                    pool.map(_mp4_worker, chunks)
+        finally:
+            _MP4_JOB = None
+
     def mp4(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
             workers: int = 1, crf: int = 18) -> str:
         """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
@@ -217,17 +231,7 @@ class Anim:
         path = path or os.path.join(self._folder(), f"{self.name}.mp4")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with tempfile.TemporaryDirectory() as tmp:
-            global _MP4_JOB
-            _MP4_JOB = (self, n, scale, tmp)
-            try:
-                if workers <= 1:
-                    _mp4_worker(list(range(1, n + 1)))
-                else:
-                    chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
-                    with mp.get_context("fork").Pool(workers) as pool:
-                        pool.map(_mp4_worker, chunks)
-            finally:
-                _MP4_JOB = None
+            self._render(n, scale, tmp, workers)
             w = int(math.ceil(self.W * scale)) // 2 * 2
             h = int(math.ceil(self.H * scale)) // 2 * 2
             cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}",
@@ -237,6 +241,60 @@ class Anim:
             subprocess.run(cmd, check=True)
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
+        return path
+
+    def _frames_rgba(self, fps, scale, workers, bg):
+        """Render the frames and yield them as Pillow images over ``bg``."""
+        from PIL import Image
+        n = self.n_frames(fps)
+        with tempfile.TemporaryDirectory() as tmp:
+            self._render(n, scale, tmp, workers)
+            for k in range(1, n + 1):
+                im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
+                if bg is not None:
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    im = back
+                yield im
+
+    def gif(self, path: str | None = None, fps: int | None = None, scale: float = 1.0, bg: str = "#ffffff",
+            workers: int = 1, colors: int = 128) -> str:
+        """Render every frame with the engine and write an animated GIF (Pillow; one palette of ``colors`` for
+        all frames, so colours don't flicker); loops when the animation does."""
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        path = path or os.path.join(self._folder(), f"{self.name}.gif")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        frames = [im.convert("RGB") for im in self._frames_rgba(fps, scale, workers, bg)]
+        # one palette from frames spread over the animation
+        from PIL import Image
+        picks = frames[:: max(1, len(frames) // 8)]
+        strip = Image.new("RGB", (picks[0].width, picks[0].height * len(picks)))
+        for i, im in enumerate(picks):
+            strip.paste(im, (0, i * im.height))
+        pal = strip.quantize(colors=max(2, min(256, colors)), method=Image.Quantize.MEDIANCUT)
+        q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in frames]
+        extra = {"loop": 0} if self.loop else {}  # no loop key: played once
+        q[0].save(path, save_all=True, append_images=q[1:], duration=round(1000 / fps), optimize=True, disposal=1, **extra)
+        if not draw.QUIET:
+            print(f"wrote {path} ({len(q)} frames, {fps} fps)", flush=True)
+        return path
+
+    def webp(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
+             workers: int = 1, quality: int = 80, lossless: bool = False) -> str:
+        """Render every frame with the engine and write an animated WebP (Pillow): ``quality`` 0–100 (lossy) or
+        ``lossless``. Loops when the animation does."""
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        path = path or os.path.join(self._folder(), f"{self.name}.webp")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        frames = list(self._frames_rgba(fps, scale, workers, bg))
+        frames[0].save(path, save_all=True, append_images=frames[1:], duration=round(1000 / fps),
+                       loop=0 if self.loop else 1, quality=quality, lossless=lossless, method=4)
+        if not draw.QUIET:
+            print(f"wrote {path} ({len(frames)} frames, {fps} fps)", flush=True)
         return path
 
     # ---------------------------------------------------------------- web
