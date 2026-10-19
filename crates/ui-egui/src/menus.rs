@@ -250,7 +250,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "agent.status",
         "Agent Status",
         "",
-        "{} the Agent panel: {open, floating, agent, command, model, workingDir, input, entries: [{kind, text, …}]}",
+        "{} the Agent panel: {open, floating, agent, command, model, workingDir, input, entries: [{kind, text, …}], activity: {expandAll, groups: [{start, end, live, open, summary, failed}]}}",
     ),
     (
         "agent.use",
@@ -347,7 +347,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{mode} switch the running agent's session mode (one of the modes it offers, e.g. ask before edits or plan only)",
     ),
-    ("agent.demo", "Agent Panel Sample", "", "{} fill the Agent panel with a sample conversation (every kind of entry), for previews"),
+    (
+        "agent.group",
+        "Show Agent Activity",
+        "",
+        "{index, open?} open or close the Agent panel's folded group of tool activity (tool calls, approvals, reasoning) holding chat entry index; toggles when open is omitted; kept with the chat → {start, open}",
+    ),
+    (
+        "agent.expandAll",
+        "Expand All Agent Activity",
+        "",
+        "{on?} show every group of tool activity in the Agent panel's chat (on) or fold them all to their summary rows; toggles when omitted; kept with the chat → {on}",
+    ),
+    (
+        "agent.demo",
+        "Agent Panel Sample",
+        "",
+        "{questions?: bool, activity?: bool} fill the Agent panel with a sample conversation (every kind of entry; questions: ending in a question card; activity: tool calls folded into summary rows), for previews",
+    ),
     (
         "script.new",
         "New Script",
