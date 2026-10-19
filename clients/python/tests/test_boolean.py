@@ -28,3 +28,9 @@ def test_union_intersection_difference_exclusion():
     assert (x0, y0, x1, y1) == pytest.approx((-10, -10, 10, 0), abs=0.2), "curves are kept exact"
     with pytest.raises(ValueError):
         sx.union(A)()
+
+
+def test_nothing_in_common_is_an_empty_drawing():
+    far = lambda: sx.rect(100, 100, 10, 10)  # noqa: E731
+    assert capture(sx.intersection(A, far)).items == []
+    assert capture(sx.difference(A, lambda: sx.rect(-10, -10, 80, 80))).items == []
