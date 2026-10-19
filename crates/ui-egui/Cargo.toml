@@ -33,6 +33,7 @@ log = { workspace = true }
 # The Agent panel's agent sessions (desktop only).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 splinx-agent = { workspace = true }
+pulldown-cmark = { workspace = true }
 
 [dev-dependencies]
 # Renders panels to PNG previews without a window (`agent::panel::tests::previews`).

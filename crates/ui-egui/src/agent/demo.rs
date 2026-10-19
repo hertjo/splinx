@@ -3,7 +3,17 @@
 use super::transcript::{Choice, Entry, ModelChoice, Tool};
 use crate::SplinxApp;
 
-const ANSWER: &str = "I'll recolour the circle and add the shadow with a short script, so you can tweak it later.
+const ANSWER: &str = "I'll recolour the circle and add the shadow with a **short script**, so you can tweak it later.
+
+### What changes
+- Fill: `#FFFFFF` → `#3B5BDB`
+- A *drop shadow*: blur 12, opacity 35 %
+- [x] The stroke stays as it is
+
+| Property | Before | After |
+|:--|:--|--:|
+| Fill | white | blue |
+| Shadow | none | 12 pt |
 
 ```python
 from splinx import draw as sx
@@ -13,7 +23,7 @@ circle.fill = \"#3B5BDB\"
 circle.effect(\"dropShadow\", blur=12, opacity=0.35)
 ```
 
-The stroke stays as it is.";
+See the [Script panel docs](https://github.com/hertjo/splinx) for more.";
 
 pub fn fill(app: &mut SplinxApp) {
     let rt = &mut app.agent;

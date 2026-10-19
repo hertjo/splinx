@@ -269,8 +269,9 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
         egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 14 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             let mut prev_agentish = false;
-            for (i, e) in app.agent.entries.iter().enumerate() {
-                view::entry(ui, i, e, kind, name, prev_agentish, &mut actions);
+            let rt = &mut app.agent;
+            for (i, e) in rt.entries.iter().enumerate() {
+                view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut actions);
                 prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. });
             }
             if let Some(since) = app.agent.busy {
@@ -294,6 +295,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             view::Action::Answer { request, option, name } => {
                 crate::menus::invoke(app, "agent.permission", json!({"request": request, "option": option, "name": name}));
             }
+            view::Action::OpenUrl(url) => app.open_url(&url),
             view::Action::Copy(text) => {
                 ui.ctx().copy_text(text);
                 app.ui.status = tl!("Copied").to_string();

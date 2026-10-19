@@ -4,6 +4,7 @@
 use egui::{Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 
 use super::diff::{self, Line};
+use super::md_view::{self, MdCache};
 use super::transcript::{Entry, Tool};
 use super::{AgentKind, brand};
 use crate::theme::{self, Tokens};
@@ -20,6 +21,8 @@ pub enum Action {
     Answer { request: u64, option: String, name: String },
     /// Copy text to the clipboard.
     Copy(String),
+    /// Open a link from an answer.
+    OpenUrl(String),
 }
 
 /// A spinning arc (work under way); asks for a frame soon, not every frame.
@@ -47,7 +50,8 @@ fn agent_label(ui: &mut Ui, kind: AgentKind, name: &str) {
     });
 }
 
-pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev_agentish: bool, actions: &mut Vec<Action>) {
+#[allow(clippy::too_many_arguments)]
+pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev_agentish: bool, md: &mut MdCache, actions: &mut Vec<Action>) {
     let t = Tokens::get(ui.ctx());
     let width = ui.available_width();
     match e {
@@ -77,7 +81,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 .inner_margin(Margin::symmetric(12, 10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    message(ui, i, text, actions);
+                    message(ui, i, text, md, actions);
                 });
         }
         Entry::Thought { text, open } => {
@@ -320,7 +324,7 @@ fn diff_view(ui: &mut Ui, path: &str, old: &str, new: &str) {
 
 /// A block of code (or a tool's input/output): monospace on the code background with its
 /// language and a copy button; Python is coloured like the Script panel.
-fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry: usize, actions: &mut Vec<Action>) {
+pub fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry: usize, actions: &mut Vec<Action>) {
     let t = Tokens::get(ui.ctx());
     egui::Frame::NONE.fill(t.code_bg).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -363,79 +367,8 @@ fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry: us
     });
 }
 
-/// An answer: its text, with fenced code blocks drawn as code.
-fn message(ui: &mut Ui, entry: usize, text: &str, actions: &mut Vec<Action>) {
-    let t = Tokens::get(ui.ctx());
-    ui.spacing_mut().item_spacing.y = 8.0;
-    for part in split_fences(text) {
-        match part {
-            Part::Text(s) => {
-                let s = s.trim_matches('\n');
-                if !s.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(s).size(TEXT).color(t.text)).wrap());
-                }
-            }
-            Part::Code { lang, code } => code_box(ui, lang, code, true, entry, actions),
-        }
-    }
-}
-
-/// A piece of an answer.
-#[derive(Debug, PartialEq)]
-pub enum Part<'a> {
-    Text(&'a str),
-    Code { lang: Option<&'a str>, code: &'a str },
-}
-
-/// `text` split at its ``` fences (an unclosed fence runs to the end, as while streaming).
-pub fn split_fences(text: &str) -> Vec<Part<'_>> {
-    let mut out = vec![];
-    let mut rest = text;
-    while let Some(start) = find_fence(rest) {
-        out.push(Part::Text(&rest[..start]));
-        let after = &rest[start + 3..];
-        let (info, body) = after.split_once('\n').unwrap_or((after, ""));
-        let lang = Some(info.trim()).filter(|l| !l.is_empty());
-        match find_fence(body) {
-            Some(end) => {
-                out.push(Part::Code { lang, code: &body[..end] });
-                let tail = &body[end + 3..];
-                rest = tail.split_once('\n').map_or("", |(_, r)| r);
-            }
-            None => {
-                out.push(Part::Code { lang, code: body });
-                rest = "";
-            }
-        }
-    }
-    out.push(Part::Text(rest));
-    out.retain(|p| !matches!(p, Part::Text(s) if s.trim().is_empty()));
-    out
-}
-
-/// Where a line starting with ``` begins in `s`.
-fn find_fence(s: &str) -> Option<usize> {
-    let mut at = 0;
-    for line in s.split_inclusive('\n') {
-        if line.trim_start().starts_with("```") {
-            return Some(at + (line.len() - line.trim_start().len()));
-        }
-        at += line.len();
-    }
-    None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fences_split_an_answer() {
-        let p = split_fences("Here:\n```python\nx = 1\n```\nDone.");
-        assert_eq!(p, [Part::Text("Here:\n"), Part::Code { lang: Some("python"), code: "x = 1\n" }, Part::Text("Done.")]);
-        let streaming = split_fences("Look\n```\nhalf");
-        assert_eq!(streaming, [Part::Text("Look\n"), Part::Code { lang: None, code: "half" }]);
-        assert_eq!(split_fences("plain"), [Part::Text("plain")]);
-        assert_eq!(split_fences("```"), [Part::Code { lang: None, code: "" }]);
-    }
+/// An answer: its Markdown, parsed once per change.
+fn message(ui: &mut Ui, entry: usize, text: &str, md: &mut MdCache, actions: &mut Vec<Action>) {
+    let blocks = md_view::blocks(md, entry, text);
+    md_view::show(ui, &blocks, entry, actions, 0);
 }
