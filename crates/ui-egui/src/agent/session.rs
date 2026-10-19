@@ -332,6 +332,10 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             _ => rt.push(Entry::User { text: chunk, chips: vec![] }),
         },
         Event::ToolCall(c) if rt.question_tools.contains(&c.id) => {}
+        Event::ToolCall(c) if super::canvas::splinx_tool(c.name.as_deref().unwrap_or(&c.title)) == Some("ask_user") => {
+            // Its question card stands for it.
+            rt.question_tools.insert(c.id);
+        }
         Event::ToolUpdate(u) if rt.question_tools.contains(&u.id) => {}
         Event::ToolCall(c) => {
             let id = c.id.clone();

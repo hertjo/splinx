@@ -443,6 +443,7 @@ fn all_tools() -> Vec<Value> {
     ]
     .into_iter()
     .chain(crate::script_tools::definitions())
+    .chain(crate::ask_tool::definitions())
     .collect()
 }
 
@@ -753,6 +754,9 @@ fn search_hint(filter: &str) -> Option<(&'static str, &'static str)> {
 fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, String> {
     let j = |v: Value| Ok(ToolResult::json(&v));
     if let Some(r) = crate::script_tools::dispatch(b, name, a) {
+        return r;
+    }
+    if let Some(r) = crate::ask_tool::dispatch(b, name, a) {
         return r;
     }
     match name {

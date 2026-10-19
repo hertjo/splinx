@@ -11,7 +11,7 @@
 
 use egui::{Color32, CornerRadius, Margin, Rect, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 use serde_json::{Map, Value, json};
-use splinx_agent::{Answer, Question};
+use splinx_agent::{Answer, Question, QuestionOption};
 
 use super::transcript::Entry;
 use super::view::Action;
@@ -24,6 +24,8 @@ use crate::theme::{self, Tokens};
 pub enum Source {
     /// An ACP form elicitation (its request id in the session).
     Acp(u64),
+    /// The `ask_user` MCP tool (`agent.ask`), which polls `agent.askStatus` until this app time (ms).
+    Tool { deadline: f64 },
     /// A card from a saved chat: nothing waits for it.
     Saved,
 }
@@ -476,6 +478,98 @@ pub fn answer_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     Ok(json!({"id": id, "answer": summary}))
 }
 
+/// Questions an `ask_user` card holds, at most (like Claude Code).
+pub const MAX_ASKED: usize = 4;
+/// Options of one asked question, at most.
+const MAX_ASKED_OPTIONS: usize = 6;
+
+/// `agent.ask {questions: [{header?, question, options: [{label, description?}], multiSelect?}], timeout?}`:
+/// show a card for the `ask_user` MCP tool → `{id}`; `agent.askStatus {id}` reads it.
+pub fn ask_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let list = p
+        .get("questions")
+        .and_then(Value::as_array)
+        .ok_or("questions must be a list of {header, question, options: [{label, description}], multiSelect}")?;
+    if list.is_empty() || list.len() > MAX_ASKED {
+        return Err(format!("ask 1 to {MAX_ASKED} questions at a time ({} given)", list.len()));
+    }
+    let text = |v: &Value, k: &str, max: usize| -> Option<String> {
+        v.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(max).collect())
+    };
+    let mut questions = vec![];
+    for (n, q) in list.iter().enumerate() {
+        let question = text(q, "question", 600).ok_or_else(|| format!("question {} has no `question` text", n + 1))?;
+        let opts = q.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        if opts.len() > MAX_ASKED_OPTIONS {
+            return Err(format!("question {} has {} options: give 2–4", n + 1, opts.len()));
+        }
+        let mut options: Vec<QuestionOption> = vec![];
+        for o in opts {
+            let label = match o {
+                Value::String(s) if !s.trim().is_empty() => s.trim().chars().take(160).collect(),
+                _ => text(o, "label", 160).ok_or_else(|| format!("an option of question {} has no label", n + 1))?,
+            };
+            if options.iter().any(|x| x.label == label) {
+                return Err(format!("question {} lists {label} twice", n + 1));
+            }
+            options.push(QuestionOption { value: Value::String(label.clone()), label, description: text(o, "description", 400) });
+        }
+        questions.push(Question {
+            key: format!("question_{n}"),
+            header: text(q, "header", 40),
+            text: question,
+            options,
+            multi: q.get("multiSelect").and_then(Value::as_bool).unwrap_or(false),
+            other_key: None,
+            text_kind: "string".into(),
+        });
+    }
+    let timeout = p.get("timeout").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0).unwrap_or(600.0).min(3600.0);
+    let deadline = crate::now_ms() + timeout * 1000.0;
+    app.ui.agent.open = true;
+    let id = app.agent.ask(Source::Tool { deadline }, String::new(), questions);
+    Ok(json!({"id": id}))
+}
+
+/// `agent.askStatus {id}` → `{state: open|answered|skipped|cancelled|expired, answers?, summary?}`
+/// (a card that is gone, e.g. after New Chat, is cancelled; one past its time expires).
+pub fn ask_status_command(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
+    let id = p.get("id").and_then(Value::as_u64).ok_or("id must be a number")?;
+    let now = crate::now_ms();
+    let Some(card) = find_card(&mut app.agent.entries, id) else { return Ok(json!({"state": "cancelled"})) };
+    if let Source::Tool { deadline } = card.source
+        && card.is_open()
+        && now > deadline
+    {
+        card.finish(State::Expired);
+    }
+    let mut out = json!({"state": state_id(card.state)});
+    if card.state == State::Answered {
+        out["answers"] = json!(
+            card.items
+                .iter()
+                .filter(|i| i.answered())
+                .map(|i| json!({
+                    "header": i.question.header,
+                    "question": i.question.text,
+                    "answer": i.chosen().join(", "),
+                    "selected": i.question.options.iter().zip(&i.picked).filter(|(_, p)| **p).map(|(o, _)| o.label.clone()).collect::<Vec<_>>(),
+                    "other": i.typed(),
+                }))
+                .collect::<Vec<_>>()
+        );
+        out["summary"] = json!(card.summary);
+    }
+    Ok(out)
+}
+
+fn find_card(entries: &mut [Entry], id: u64) -> Option<&mut Card> {
+    entries.iter_mut().find_map(|e| match e {
+        Entry::Question(c) if c.id == id => Some(c.as_mut()),
+        _ => None,
+    })
+}
+
 /// Give the open card its keys (before the canvas's shortcuts see them: the arrows would nudge
 /// the selection, the digits switch tools). Nothing while a text field has the keyboard.
 pub fn take_keys(app: &mut SplinxApp, ctx: &egui::Context) {
@@ -759,8 +853,6 @@ fn button(ui: &mut Ui, label: &str, primary: bool, enabled: bool) -> egui::Respo
 
 #[cfg(test)]
 mod tests {
-    use splinx_agent::QuestionOption;
-
     use super::*;
 
     fn q(key: &str, header: &str, labels: &[&str], multi: bool, other: bool) -> Question {
@@ -853,6 +945,12 @@ mod tests {
         c.finish(State::Answered);
         assert_eq!(c.summary.as_deref(), Some("Style: Chalk · Extras: Labels, Proof"));
         assert_eq!(c.key(CardKey::Down), None, "an answered card takes no keys");
+    }
+
+    #[test]
+    fn tool_cards_always_offer_other() {
+        let c = Card::new(1, Source::Tool { deadline: 0.0 }, String::new(), vec![q("question_0", "K", &["a", "b"], false, false)]);
+        assert!(c.items[0].other_allowed);
     }
 
     #[test]
