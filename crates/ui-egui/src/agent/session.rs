@@ -314,8 +314,9 @@ fn apply(app: &mut SplinxApp, e: Event) {
         Event::Permission { request, tool, options } => {
             let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
             let kind = tool.kind.clone().unwrap_or_default();
+            let detail = tool.raw_input.as_ref().map(show_input).filter(|d| !d.trim().is_empty() && *d != title);
             let choices = options.into_iter().map(|o| Choice { id: o.id, name: o.name, kind: o.kind }).collect();
-            rt.push(Entry::Permission { request, title, kind, choices, answer: None });
+            rt.push(Entry::Permission { request, title, kind, tool: tool.id, detail, choices, answer: None });
         }
         Event::TurnEnded(reason) => {
             rt.busy = None;

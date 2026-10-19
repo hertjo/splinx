@@ -102,7 +102,8 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
-            tool_card(ui, i, tool, env.actions);
+            let waiting = env.waiting.contains(&tool.id);
+            tool_card(ui, i, tool, waiting, env.actions);
         }
         Entry::Plan(steps) => {
             if !prev_agentish {
@@ -140,7 +141,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 }
             });
         }
-        Entry::Permission { request, title, kind: tool_kind, choices, answer } => {
+        Entry::Permission { request, title, kind: tool_kind, detail, choices, answer, .. } => {
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
@@ -149,15 +150,32 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-                    icons::paint(ui, tool_icon(tool_kind), r, if answer.is_some() { t.text_dim } else { t.warning });
-                    ui.label(RichText::new(tl!("Allow the agent to do this?")).font(theme::semibold(12.5)).color(t.text_strong));
+                    icons::paint(
+                        ui,
+                        if answer.is_some() { tool_icon(tool_kind) } else { "lock" },
+                        r,
+                        if answer.is_some() { t.text_dim } else { t.warning },
+                    );
+                    let q = if answer.is_some() { tl!("Permission") } else { tl!("Allow the agent to do this?") };
+                    ui.label(RichText::new(q).font(theme::semibold(12.5)).color(t.text_strong));
                 });
                 ui.add_space(4.0);
-                ui.add(egui::Label::new(RichText::new(title).font(theme::mono(12.0)).color(t.text)).wrap());
+                ui.add(egui::Label::new(RichText::new(title).size(12.5).color(t.text)).wrap());
+                if let Some(d) = detail {
+                    ui.add_space(4.0);
+                    let shown: String = d.lines().take(8).collect::<Vec<_>>().join("\n");
+                    code_box(ui, None, &shown, false, i, env.actions);
+                }
                 ui.add_space(8.0);
                 match answer {
                     Some(a) => {
-                        ui.label(RichText::new(a).size(12.0).color(t.text_dim));
+                        let denied = a.starts_with("Denied");
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            let (r, _) = ui.allocate_exact_size(vec2(13.0, 13.0), Sense::hover());
+                            icons::paint(ui, if denied { "x" } else { "check" }, r, if denied { t.error } else { t.diff_added });
+                            ui.label(RichText::new(a).size(12.0).color(t.text_dim));
+                        });
                     }
                     None => {
                         ui.horizontal_wrapped(|ui| {
@@ -165,7 +183,8 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                             for c in choices {
                                 let primary = c.kind == "allow_once";
                                 let danger = c.kind.starts_with("reject");
-                                if pill(ui, &c.name, primary, danger).clicked() {
+                                let label = super::transcript::choice_label(&c.kind, &c.name);
+                                if pill(ui, &label, primary, danger).on_hover_text(&c.name).clicked() {
                                     env.actions.push(Action::Answer { request: *request, option: c.id.clone(), name: c.name.clone() });
                                 }
                             }
@@ -238,7 +257,7 @@ pub fn tool_icon(kind: &str) -> &'static str {
     }
 }
 
-fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, actions: &mut Vec<Action>) {
+fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, waiting: bool, actions: &mut Vec<Action>) {
     let t = Tokens::get(ui.ctx());
     egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(10)).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -250,6 +269,7 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, actions: &mut Vec<Action>) {
         match tool.status.as_str() {
             "completed" => icons::paint(ui, "check", Rect::from_center_size(status, vec2(13.0, 13.0)), t.diff_added),
             "failed" => icons::paint(ui, "x", Rect::from_center_size(status, vec2(13.0, 13.0)), t.error),
+            _ if waiting => icons::paint(ui, "lock", Rect::from_center_size(status, vec2(12.0, 12.0)), t.warning),
             _ => spinner(ui, status, 5.0, t.accent),
         }
         icons::paint(ui, tool_icon(&tool.kind), Rect::from_center_size(row.left_center() + vec2(36.0, 0.0), vec2(14.0, 14.0)), t.icon);
@@ -265,6 +285,12 @@ fn tool_card(ui: &mut Ui, i: usize, tool: &Tool, actions: &mut Vec<Action>) {
                 ui.painter().galley(egui::pos2(x_right, row.center().y - g.size().y / 2.0), g, color);
                 x_right -= 6.0;
             }
+        }
+        if waiting {
+            let g = ui.painter().layout_no_wrap(tl!("Waiting for approval").to_string(), egui::FontId::proportional(11.5), t.warning);
+            x_right -= g.size().x;
+            ui.painter().galley(egui::pos2(x_right, row.center().y - g.size().y / 2.0), g, t.warning);
+            x_right -= 8.0;
         }
         let title_left = row.left() + 50.0;
         let galley = ui.painter().layout(tool.title.clone(), egui::FontId::proportional(12.5), t.text_strong, (x_right - title_left).max(20.0));

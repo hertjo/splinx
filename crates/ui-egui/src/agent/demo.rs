@@ -64,6 +64,8 @@ pub fn fill(app: &mut SplinxApp) {
         request: 0,
         title: "Run circle.py on the document".into(),
         kind: "execute".into(),
+        tool: "t3".into(),
+        detail: Some("python3 circle.py".into()),
         choices: vec![
             Choice { id: "once".into(), name: "Allow once".into(), kind: "allow_once".into() },
             Choice { id: "always".into(), name: "Allow for session".into(), kind: "allow_always".into() },

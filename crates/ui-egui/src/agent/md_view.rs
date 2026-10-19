@@ -35,6 +35,8 @@ pub struct Env<'a> {
     pub actions: &'a mut Vec<Action>,
     pub math: &'a mut Math,
     pub typesetter: &'a Arc<Typesetter>,
+    /// Tool calls waiting for the user's permission (their cards say so).
+    pub waiting: &'a std::collections::HashSet<String>,
 }
 
 /// Body text size.
