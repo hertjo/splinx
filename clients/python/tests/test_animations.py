@@ -223,3 +223,23 @@ def test_inset_magnifies_and_cuts_the_region():
     assert (x1 - x0) == pytest.approx(80, abs=1) and x0 == pytest.approx(100, abs=1), "4× into the window"
     q.remove(ins).wait(1)
     assert len([it for it in drawn(q, 1.5) if it.look["fill"] == "#ff0000"]) == 1, "removed"
+
+
+def test_underline_cross_backdrop_and_blink():
+    t = (10, 10, 50, 20)
+    line, = capture(lambda: sx.underline(t, gap=2, over=0)).items
+    assert np.allclose(line.bbox(), (10, 22, 50, 22))
+    x, = capture(lambda: sx.cross(t, pad=0)).items
+    assert len(x.subs) == 2 and np.allclose(x.bbox(), t)
+    b, = capture(lambda: sx.backdrop(t, pad=1)).items
+    assert np.allclose(b.bbox(), (9, 9, 51, 21)) and b.look["opacity"] == 85
+    q = Sequence().add(square).play(sx.Blink(square, n=1), duration=1, ease="linear").wait(1)
+    assert drawn(q, 0.5) == [], "fully faded at the middle"
+    assert drawn(q, 0.25)[0].look["opacity"] == pytest.approx(50)
+    assert drawn(q, 1.5)[0].look.get("opacity", 100) == 100
+
+
+def test_complex_plane_labels_its_axes():
+    P = sx.Plot(0, 0, 200, 200, (-2, 2), (-2, 2))
+    items = capture(lambda: P.complex_plane()).items
+    assert len(items) > 2, "grid, axes and labels"

@@ -24,7 +24,7 @@ import numpy as np
 
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove", "background", "inset",
@@ -1258,6 +1258,24 @@ class Circumscribe(_Captured):
             look = {"fill": None, "stroke": self.color, "width": self.width, "dash": None, "cap": "round",
                     "opacity": 100 * fade}
             emit([Item([(part, trace >= 1)], look)])
+
+
+class Blink(_Captured):
+    """``obj`` blinks ``n`` times: it fades out and back in, and is as it was afterwards."""
+
+    def __init__(self, obj, n: int = 2, ease=None):
+        super().__init__(obj)
+        self.n = max(1, int(n))
+        self.ease = "linear" if ease is None else ease
+
+    def bind(self, screen):
+        e = self._take(screen)
+        return ([e], [], []) if e is not None else ([], [], [])
+
+    def draw(self, u):
+        from .morph import _faded, emit
+        k = 0.5 + 0.5 * math.cos(2 * math.pi * self.n * min(1.0, max(0.0, u)))
+        emit([_faded(it, k) for it in self.drawing().items])
 
 
 def _target_point(target):

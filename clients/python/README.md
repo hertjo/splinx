@@ -93,7 +93,7 @@ The names match the figure helpers it replaces, so a script ports by changing it
 | SVG art | `svg(path or text, x, y, w, h)`: a drawing function of an SVG's shapes (read by the engine's SVG import on its headless engine; fill, stroke, width, opacity kept; scaled into place), animatable like any drawing |
 | booleans | `union(a, b, …)`, `intersection`, `difference` (the first minus the rest), `exclusion`: drawing functions of the exact result (the engine's Pathfinder on a headless engine of its own, cached by content), with the usual look keywords |
 | matrices and tables | `matrix(rows, x, y, size, brackets)` (entries tagged: `entry(fn, i, j)` gives one, morphs pair them by position), `Table(rows, x, y, size, col_labels, row_labels, lines)` (callable; `grid`, `cell(i, j)`, `cells()`, `box(i, j)` to draw or animate its parts) |
-| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`, `streamlines` (evenly spaced stream lines of a vector field), `polar` (a polar grid), `implicit` (the curve f(x, y) = 0, marching squares); `legend`; `cmap` |
+| plots | `Plot(x0, y0, w, h, xlim, ylim)` with `frame`, `line`, `lines`, `steps`, `area`, `dots`, `heat`, `text`, `streamlines` (evenly spaced stream lines of a vector field), `complex_plane` (the plane with 1, 2 … and i, 2i … on its axes), `polar` (a polar grid), `implicit` (the curve f(x, y) = 0, marching squares); `legend`; `cmap` |
 | number lines | `NumberLine(x0, y, length, (a, b), step, numbers, tip, vertical)`: callable (draws itself), `n2p(v)` / `p2n(p)` map numbers to points and back |
 | handles | primitives return a `Pending`; `opacity(handle, pct)` changes a queued shape for free; `handle.id` sends the queue and returns the new object's id |
 
@@ -463,6 +463,8 @@ sx.play(x.to(1), sx.TracedPath(lambda: P.P([x()], [f(x())])[0], "#F2A03D"), dura
 - `sx.brace(target, side, label)` draws a curly brace along a side of a target with a LaTeX label beyond its tip;
   `sx.surround(target, pad)` a rounded box around it. A target is a box `(x0, y0, x1, y1)`, a `Drawing` or a drawing
   function (measured without drawing). Animate them like any drawing (`sx.Write`, `sx.FadeIn`).
+- `sx.underline(target)`, `sx.cross(target)` (struck out) and `sx.backdrop(target)` (a filled box to put behind a
+  label over busy art) mark targets the same way; `sx.Blink(fn, n=2)` makes a drawing blink.
 - `sx.TracedPath(point, color, fade=None)` leaves a trail behind a moving point (`point()` reads values), from the
   start of its play to the moment shown, or only the last `fade` seconds of it.
 
