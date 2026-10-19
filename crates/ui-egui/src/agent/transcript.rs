@@ -21,15 +21,34 @@ pub struct Tool {
     pub open: bool,
     /// Lines added and removed by `diffs` ([`Tool::set_diffs`]).
     pub changes: (usize, usize),
+    /// Each diff as the card draws it, worked out once: (sign: `+`, `-`, ` `, or `.` for a gap,
+    /// text) with three lines of context around the changes, at most 400 lines.
+    pub hunks: Vec<Vec<(char, String)>>,
 }
 
 impl Tool {
     /// Set the file edits and count their changed lines once (the card shows `+n −m`).
     pub fn set_diffs(&mut self, diffs: Vec<(String, Option<String>, String)>) {
-        self.changes = diffs.iter().fold((0, 0), |(a, r), (_, old, new)| {
-            let (da, dr) = super::diff::counts(&super::diff::lines(old.as_deref().unwrap_or(""), new));
-            (a + da, r + dr)
-        });
+        let mut changes = (0, 0);
+        self.hunks = diffs
+            .iter()
+            .map(|(_, old, new)| {
+                let lines = super::diff::lines(old.as_deref().unwrap_or(""), new);
+                let (da, dr) = super::diff::counts(&lines);
+                changes = (changes.0 + da, changes.1 + dr);
+                super::diff::hunks(&lines, 3)
+                    .into_iter()
+                    .take(400)
+                    .map(|l| match l {
+                        Some(super::diff::Line::Added(s)) => ('+', s.to_string()),
+                        Some(super::diff::Line::Removed(s)) => ('-', s.to_string()),
+                        Some(super::diff::Line::Same(s)) => (' ', s.to_string()),
+                        None => ('.', String::new()),
+                    })
+                    .collect()
+            })
+            .collect();
+        self.changes = changes;
         self.diffs = diffs;
     }
 }
@@ -173,6 +192,9 @@ pub struct Runtime {
     pub md: super::md_view::MdCache,
     /// Past chats and the one on screen ([`super::history`]).
     pub history: super::history::History,
+    /// Each entry's measured height in the chat with the signature it was measured for
+    /// ([`super::view::signature`]): entries far off screen only take their space.
+    pub heights: Vec<(u64, f32)>,
     /// Context chips the next message takes along ([`super::canvas`]).
     pub chips: Vec<super::canvas::Chip>,
     /// `!commands` running: (block id, process).
@@ -199,6 +221,7 @@ impl Runtime {
     pub fn new_chat(&mut self) {
         self.entries.clear();
         self.md.clear();
+        self.heights.clear();
         self.history_pos = None;
         self.busy = None;
         self.scroll_to_end = true;

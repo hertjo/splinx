@@ -353,7 +353,10 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
     let kind = app.ui.agent.agent;
     let name = kind.label();
     let mut actions = vec![];
-    egui::ScrollArea::vertical().id_salt("agent-chat").stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("agent-chat").stick_to_bottom(true).auto_shrink([false, false]).show_viewport(ui, |ui, viewport| {
+        let origin = ui.max_rect().top();
+        // Entries this far outside the view are skipped (their measured height kept).
+        let near = egui::Rangef::new(viewport.min.y - 600.0, viewport.max.y + 600.0);
         egui::Frame::NONE.inner_margin(Margin { left: 14, right: 14, top: 12, bottom: 14 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             let mut prev_agentish = false;
@@ -368,8 +371,23 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 })
                 .collect();
             let mut env = md_view::Env { actions: &mut actions, math: &mut rt.math, typesetter: &typesetter, waiting: &waiting };
+            let width = ui.available_width();
+            rt.heights.resize(rt.entries.len(), (0, 0.0));
+            let last = rt.entries.len().saturating_sub(1);
             for (i, e) in rt.entries.iter().enumerate() {
-                view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
+                // Off screen and measured at this width with this content: only its space.
+                let sig = view::signature(e, prev_agentish, width);
+                let top = ui.cursor().top() - origin;
+                let (known, h) = rt.heights.get(i).copied().unwrap_or((0, 0.0));
+                if known == sig && i != last && h > 0.0 && !near.intersects(egui::Rangef::new(top, top + h)) {
+                    ui.add_space(h);
+                } else {
+                    let y0 = ui.cursor().top();
+                    view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
+                    if let Some(slot) = rt.heights.get_mut(i) {
+                        *slot = (sig, ui.cursor().top() - y0);
+                    }
+                }
                 prev_agentish = !matches!(e, Entry::User { .. } | Entry::Notice { .. } | Entry::Shell(_));
             }
             if let Some(since) = app.agent.busy {
@@ -783,5 +801,50 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Frame time with a long chat (500 rounds: messages, Markdown answers with code, tool
+    /// cards): `cargo test -p splinx-ui-egui --release long_chat_frame_time -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement; run it in release"]
+    fn long_chat_frame_time() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        for i in 0..500 {
+            app.agent.push(Entry::User { text: format!("Question {i}: make the {i}th circle blue and explain"), chips: vec![] });
+            app.agent.push(Entry::Agent { text: format!("## Step {i}\n\nSome **bold** text, a [link](https://example.org) and `code`.\n\n- one\n- two\n\n```python\nx = {i}\nprint(x * 2)\n```\n") });
+            let mut tool = crate::agent::transcript::Tool {
+                id: format!("t{i}"),
+                title: format!("Edit file {i}"),
+                kind: "edit".into(),
+                status: "completed".into(),
+                ..Default::default()
+            };
+            tool.set_diffs(vec![(format!("f{i}.py"), Some("a\nb\n".into()), "a\nc\n".into())]);
+            app.agent.push(Entry::Tool(tool));
+        }
+        let mut times = vec![];
+        for frame in 0..60 {
+            let input = egui::RawInput {
+                time: Some(frame as f64 / 60.0),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1440.0, 900.0))),
+                ..Default::default()
+            };
+            let t0 = std::time::Instant::now();
+            ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+            times.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.drain(..10);
+        times.sort_by(|a, b| a.total_cmp(b));
+        let median = times[times.len() / 2];
+        let worst = times[times.len() - 1];
+        println!("long chat (1500 entries): median frame {median:.2} ms, worst {worst:.2} ms");
     }
 }
