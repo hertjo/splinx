@@ -26,6 +26,8 @@ mod demo;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod diff;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod history;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod markdown;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod math;
@@ -217,6 +219,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             json!(on)
         }),
         "agent.new" => {
+            history::save(app);
+            history::detach(app);
             session::disconnect(app);
             app.agent.new_chat();
             app.ui.agent.open = true;
@@ -314,6 +318,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             }
             None => Err("mode must be a string".into()),
         },
+        "agent.history" | "agent.history.open" | "agent.history.delete" | "agent.history.clear" => return history::command(app, id, p),
         "agent.attach" => canvas::attach_command(app, p),
         "agent.canvas" => flag(p, !app.ui.agent.canvas_off).map(|on| {
             app.ui.agent.canvas_off = !on;
@@ -362,6 +367,18 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     app.agent.chips.clear();
     app.agent.push(Entry::User { text: text.clone(), chips: chips.iter().map(|c| c.id().to_string()).collect() });
     let mut parts = shell::take_context(app);
+    if std::mem::take(&mut app.agent.history.replay_pending) && app.agent.connection.is_none() {
+        // A chat opened from the history: the new session gets the earlier conversation.
+        let earlier = app.agent.entries.len().saturating_sub(1);
+        let text = history::replay(app.agent.entries.get(..earlier).unwrap_or_default());
+        if !text.is_empty() {
+            parts.push(splinx_agent::PromptPart::Resource {
+                uri: "splinx://context/earlier-conversation".into(),
+                mime: Some("text/plain".into()),
+                text: format!("This chat continues an earlier conversation with the user:\n{text}"),
+            });
+        }
+    }
     parts.extend(canvas::context_parts(app, &chips));
     parts.push(splinx_agent::PromptPart::Text(text));
     if let Err(e) = session::prompt(app, parts) {
