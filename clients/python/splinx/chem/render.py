@@ -14,6 +14,8 @@ from __future__ import annotations
 import numpy as np
 
 from .. import draw as _d
+from .layout import crossings as _crossings
+from .layout import ring_through as _ring_through
 from .structures import Molecule, _element
 
 __all__ = ["draw"]
@@ -113,34 +115,16 @@ def _sticks(bonds, orders, rb):
     return a[rep], b[rep], rb * sub, off, rep % max(len(i), 1), on
 
 
-def _ring_through(nb, i, j, heavy, longest=8):
-    """The atoms of the smallest ring through bond i–j (a shortest path j → i avoiding that bond), or None."""
-    prev = {j: None}
-    frontier = [j]
-    for _ in range(longest - 1):
-        nxt = []
-        for v in frontier:
-            for w in nb[v]:
-                if w in prev or not heavy[w] or (v == j and w == i):
-                    continue
-                prev[w] = v
-                if w == i:
-                    path, p = [], i
-                    while p is not None:
-                        path.append(p)
-                        p = prev[p]
-                    return np.array(path)
-                nxt.append(w)
-        frontier = nxt
-    return None
-
-
 class _Geom:
     """What the frames of one molecule share: positions in 2D (embedded at z = 0) and 3D, radii, colours, which
-    atoms the 2D drawing writes as letters or hides (``start``: "skeletal", "structural", None for 3D only), and the
-    sticks with their 2D offsets."""
+    atoms the 2D drawing writes as letters or hides (``start``: "skeletal", "structural", None for 3D only), the
+    sticks with their 2D offsets, and the 2D drawing's textbook marks: ``wedges`` [(bond, narrow-end atom, 1 solid |
+    6 hashed)], the crossing bonds (the one behind by ``depth``, the conformer's z after the alignment, drawn
+    broken) and, when bonds cross or the drawing was redrawn from the conformer (``deep``), depth cues (bonds
+    further back a little thinner and dimmer)."""
 
-    def __init__(self, mol: Molecule, P2, style: str, scale: float, color, start):
+    def __init__(self, mol: Molecule, P2, style: str, scale: float, color, start, depth=None, wedges=(),
+                 deep: bool = False):
         n = self.n = len(mol)
         el = mol.elements
         self.P3 = mol.coords
@@ -156,10 +140,17 @@ class _Geom:
             nb[a].append(b)
             nb[b].append(a)
         self.parent = np.array([next((j for j in nb[i] if heavy[j]), -1) if isH[i] else -1 for i in range(n)], int)
-        self.hidden = isH & (self.parent >= 0) if start == "skeletal" else np.zeros(n, bool)
+        wedges = list(wedges) if start else []
+        wedged = {}  # bond: (narrow-end atom, kind)
+        shown_h = np.zeros(n, bool)  # a hydrogen at a wedge's wide end is written out, as textbooks do
+        for k, c, kind in wedges:
+            wedged[int(k)] = (int(c), int(kind))
+            w = int(bonds[k, 1] if bonds[k, 0] == c else bonds[k, 0])
+            shown_h[w] |= isH[w]
+        self.hidden = isH & (self.parent >= 0) & ~shown_h if start == "skeletal" else np.zeros(n, bool)
         nheavy = np.array([sum(heavy[j] for j in nb[i]) for i in range(n)], int)
         if start == "skeletal":
-            self.labelled = heavy & ((np.array(el) != "C") | (nheavy == 0))
+            self.labelled = (heavy & ((np.array(el) != "C") | (nheavy == 0))) | shown_h
         else:
             self.labelled = np.full(n, start == "structural")
         self.letters = []  # (atom, element, implicit hydrogens, side of the H: +1 right, -1 left)
@@ -176,7 +167,7 @@ class _Geom:
         else:
             a = b = bi = on = np.zeros(0, int)
             r1 = off = np.zeros(0)
-        self.a, self.b, self.r1, self.off, self.on = a, b, r1, off, on
+        self.a, self.b, self.r1, self.off, self.on, self.bi = a, b, r1, off, on, bi
         # 2D offsets (× the double-bond spacing): centred pairs and triples; a ring's double bond has its second
         # line inside the ring (chosen each frame), the other on the bond
         self.lat0 = np.where(on == 3, np.sign(off), np.sign(off) * 0.5)
@@ -193,6 +184,32 @@ class _Geom:
         hb = hb if len(hb) else bonds
         L = np.linalg.norm(self.P2[hb[:, 0]] - self.P2[hb[:, 1]], axis=1) if len(hb) else np.ones(1)
         self.spacing = 0.18 * float(np.median(L)) if np.median(L) > 1e-6 else 0.25  # Å
+        # wedges: per stick its kind (0 plain, 1 solid, 6 hashed) and whether its own atom is the narrow end
+        self.wk = np.zeros(len(a), int)
+        self.wn = np.zeros(len(a), bool)
+        for s in range(len(a)):
+            q = int(bi[s])
+            if q in wedged and on[s] == 1:
+                self.wk[s] = wedged[q][1]
+                self.wn[s] = a[s] == wedged[q][0]
+        # crossings: (bond behind, bond in front), from the conformer's depth there, else the drawing order
+        self.cross, self.cue, self.back = [], False, np.zeros(n)
+        self.sticks_of = {}
+        if start and len(bonds) and len(a):
+            z = np.zeros(n) if depth is None else np.asarray(depth, float)
+            pairs, T = _crossings(self.P2, bonds, skip=self.hidden, near=1.3 * self.spacing)
+            real, _ = _crossings(self.P2, bonds, skip=self.hidden)
+            for (p, q), (tp, tq) in zip(pairs.tolist(), T.tolist()):
+                zp = z[bonds[p, 0]] + tp * (z[bonds[p, 1]] - z[bonds[p, 0]])
+                zq = z[bonds[q, 0]] + tq * (z[bonds[q, 1]] - z[bonds[q, 0]])
+                behind = (p, q) if (zp < zq if abs(zp - zq) > 0.1 else p < q) else (q, p)
+                self.cross.append(behind)
+            for s in range(len(a)):
+                self.sticks_of.setdefault(int(bi[s]), []).append(s)
+            shown = ~self.hidden
+            if (len(real) or deep) and shown.any() and np.ptp(z[shown]) > 0.3:  # can't be drawn flat: cue the depth
+                self.cue = True
+                self.back = np.clip((z[shown].max() - z) / np.ptp(z[shown]), 0.0, 1.0)
         if start == "structural" and P2 is not None:  # written-out hydrogens a whole bond out, clear of letters
             hs = np.flatnonzero(isH & (self.parent >= 0))
             if len(hs):
@@ -238,8 +255,9 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
         raise ValueError(f'render must be "vector" or "image", not {render!r}')
     flat = style in FLAT
     if flat:
-        L = mol.layout2d()
-        G = _Geom(mol, np.c_[L, np.zeros(len(L))], "ball-and-stick", scale, color, style)
+        L, redrawn = mol._layout()
+        G = _Geom(mol, np.c_[L, np.zeros(len(L))], "ball-and-stick", scale, color, style, depth=_depth(mol, L),
+                  wedges=_wedges(mol, L, not redrawn), deep=redrawn or mol._redrawn)
         P, pad, u, cam = G.P2[~G.hidden], 0.6, 0.0, Camera(*TOP)
     else:
         G = _Geom(mol, None, style, scale, color, None)
@@ -266,6 +284,58 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     else:
         _render(S, G, u, k, **opts)
     return S
+
+
+def _depth(mol: Molecule, L):
+    """Each atom's depth (Å, larger nearer) under the 2D drawing L: the conformer turned onto the drawing as the
+    unfolding turns it (zeros for a flat record)."""
+    if not mol.is_3d():
+        return np.zeros(len(mol))
+    from .layout import fit_to_drawing
+
+    heavy = np.array([e != "H" for e in mol.elements], bool)
+    use = heavy if heavy.sum() >= 3 else np.ones(len(mol), bool)
+    return fit_to_drawing(mol.coords, L, use)[0][:, 2]
+
+
+def _wedges(mol: Molecule, L, flags: bool) -> list:
+    """The drawing L's wedges: the record's (``flags``: L is its depiction), else from the conformer's chirality."""
+    from .layout import stereo_bonds
+
+    return stereo_bonds(mol.elements, mol.bonds, mol.orders, L, mol.coords if mol.is_3d() else None,
+                        mol.stereo if flags else None)
+
+
+def _dim(ink, back):
+    """Ink further back (back in [0, 1]): its lightness eased towards the middle, so it recedes on light and dark
+    pages alike."""
+    lab = np.broadcast_to(_to_lab(np.asarray(ink, float)), (len(back), 3)).copy()
+    lab[:, 0] += (0.6 - lab[:, 0]) * 0.5 * np.asarray(back)
+    return _from_lab(lab)
+
+
+def _keep(gaps, sliver):
+    """[0, 1] without the gaps (s0, s1), pieces shorter than sliver dropped."""
+    out, at = [], 0.0
+    for g0, g1 in sorted(gaps):
+        if g0 > at + sliver:
+            out.append((at, min(g0, 1.0)))
+        at = max(at, g1)
+        if at >= 1:
+            break
+    if at < 1 - sliver:
+        out.append((at, 1.0))
+    return out
+
+
+def _clip(pieces, keep):
+    out = []
+    for a0, a1 in pieces:
+        for b0, b1 in keep:
+            lo, hi = max(a0, b0), min(a1, b1)
+            if hi > lo:
+                out.append((lo, hi))
+    return out
 
 
 # ---------------------------------------------------------------- one frame: shaded discs and bands, back to front
@@ -296,6 +366,61 @@ def _state(G: _Geom, u: float, r0: float):
     return P, ra
 
 
+_HASHES = 6  # stripes of a hashed wedge
+
+
+def _pieces(G: _Geom, u: float, p0, p1, wA, wB, tl, w0) -> dict:
+    """{stick: [(s0, s1), …]}: the parts of a stick drawn (s along it, 0 at its atom) where it isn't whole — broken
+    around the bonds crossing in front of it (the gap fading as the molecule rises), or a hashed wedge's stripes
+    (widening into a stick)."""
+    out = {}
+    if u >= 1:
+        return out
+    fade = 1 - float(_smooth(u / 0.4))
+    if fade > 0 and G.cross:
+        clear = 1.4 * w0
+        gaps: dict = {}
+        for back, front in G.cross:
+            for sb in G.sticks_of.get(back, ()):
+                A0, r = p0[sb], p1[sb] - p0[sb]
+                la = float(np.hypot(*r))
+                if la < 1e-6:
+                    continue
+                for sf in G.sticks_of.get(front, ()):
+                    B0, sv = p0[sf], p1[sf] - p0[sf]
+                    lb = float(np.hypot(*sv))
+                    den = r[0] * sv[1] - r[1] * sv[0]
+                    if lb < 1e-6 or abs(den) < 1e-9:
+                        continue
+                    d = B0 - A0
+                    t = (d[0] * sv[1] - d[1] * sv[0]) / den
+                    v = (d[0] * r[1] - d[1] * r[0]) / den
+                    if not -0.02 <= v <= 1.02:
+                        continue
+                    sin = abs(den) / (la * lb)
+                    half = fade * (wA[sf] + (wB[sf] - wA[sf]) * min(max(v, 0), 1) + clear) / max(sin, 0.35) / la
+                    if t + half > 0 and t - half < 1:
+                        gaps.setdefault(sb, []).append((t - half, t + half))
+        for sb, g in gaps.items():
+            out[sb] = _keep(g, 0.5 * w0 / max(float(np.hypot(*(p1[sb] - p0[sb]))), 1e-6))
+    fill = float(_smooth(u / 0.5))
+    if fill < 1:
+        for s in np.flatnonzero(G.wk == 6):
+            Lpt = 2 * max(float(tl[s]), 1e-6)  # the whole bond, pt
+            th = w0 / Lpt + (1.0 / _HASHES - w0 / Lpt) * fill  # a stripe's thickness, fraction of the bond
+            stripes = []
+            for h in range(_HASHES):
+                f0, f1 = (h + 0.5) / _HASHES - th / 2, (h + 0.5) / _HASHES + th / 2  # from the narrow end
+                if G.wn[s]:
+                    lo, hi = 2 * f0, 2 * min(f1, 0.5)
+                else:
+                    lo, hi = 2 * (1 - f1), 2 * (1 - max(f0, 0.5))
+                if hi > lo:
+                    stripes.append((max(lo, 0.0), min(hi, 1.0)))
+            out[s] = _clip(stripes, out.get(s, [(0.0, 1.0)]))
+    return out
+
+
 def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, balls=True):
     """The frame u of G (0: the 2D drawing, 1: the 3D molecule) into scene S (k pt per Å)."""
     n = G.n
@@ -306,6 +431,11 @@ def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, bal
     P, ra = _state(G, u, r0)
     lt = float(np.clip(0.45 * G.spacing / 0.18 * k, 5.0, 16.0))  # the 2D drawing's letters: ~0.45 of a bond
     ax, ay, ad = S.proj(P[:, 0], P[:, 1], P[:, 2])
+    cue = G.cue and u < 1
+    if cue:  # further back: thinner and dimmer, fading as the molecule rises
+        thin = 1 - 0.35 * G.back * (1 - u)
+        ra = np.where(G.labelled, ra, ra * thin)
+        ink = _dim(ink, G.back * (1 - u))
     rpt = ra * k
     cen = np.stack([ax, ay], 1)[:, None, :] + (rpt[:, None, None] * _LAYERS[None, :, 1, None]) * _LIGHT2D
     rad = rpt[:, None] * _LAYERS[None, :, 0]
@@ -331,6 +461,19 @@ def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, bal
         nrm = np.stack([-tc[:, 1], tc[:, 0]], 1) / np.maximum(tl, 1e-9)
         lit = nrm * np.where(nrm @ _LIGHT2D < 0, -1.0, 1.0)[:, None]  # facing the light: the bands' highlight
         w = (r * k)[:, None]
+        wA = wB = w
+        if not G.wire and u < 1 and (cue or G.wk.any()):  # 2D widths at each end: depth cues, wedges
+            n2d = r0 * k * (thin[a] if cue else np.ones(len(a)))
+            m2d = r0 * k * ((thin[a] + thin[b]) / 2 if cue else np.ones(len(a)))
+            e0, e1 = n2d.copy(), m2d.copy()
+            wd = G.wk > 0
+            if wd.any():
+                wide = 0.45 * G.spacing * k
+                e0[wd] = np.where(G.wn[wd], r0 * k, wide)
+                e1[wd] = (r0 * k + wide) / 2
+            w3 = G.r1 * k
+            wA = (e0 + (w3 - e0) * u)[:, None]
+            wB = (e1 + (w3 - e1) * u)[:, None]
         if G.wire:
             lat = G.off * 1.6
             w = np.full_like(w, 1.6)
@@ -355,11 +498,15 @@ def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, bal
             segs = np.stack([p0, p1], 1)
         else:
             nb_ = 1 if u <= 0 else len(_BANDS)
-            o = _BANDS[None, :nb_, 0, None] * w[:, :, None] * lit[:, None, :]
-            hw = _BANDS[None, :nb_, 1, None] * w[:, :, None] * lit[:, None, :]
-            q0, q1 = p0[:, None, :] + o, p1[:, None, :] + o
-            quads = np.stack([q0 - hw, q1 - hw, q1 + hw, q0 + hw], 2)
-            bcol = [_hex(_blend(ink, _shade(G.base[a], lv), u)) for lv in _BANDS[:nb_, 2]]
+            o0 = _BANDS[None, :nb_, 0, None] * wA[:, :, None] * lit[:, None, :]
+            hw0 = _BANDS[None, :nb_, 1, None] * wA[:, :, None] * lit[:, None, :]
+            o1 = _BANDS[None, :nb_, 0, None] * wB[:, :, None] * lit[:, None, :]
+            hw1 = _BANDS[None, :nb_, 1, None] * wB[:, :, None] * lit[:, None, :]
+            q0, q1 = p0[:, None, :] + o0, p1[:, None, :] + o1
+            quads = np.stack([q0 - hw0, q1 - hw1, q1 + hw1, q0 + hw0], 2)
+            ink_b = ink[a] if cue else ink
+            bcol = [_hex(_blend(ink_b, _shade(G.base[a], lv), u)) for lv in _BANDS[:nb_, 2]]
+            pieces = _pieces(G, u, p0, p1, wA[:, 0], wB[:, 0], tl[:, 0], w0)
         dep = (d0 + d1) / 2
         items += [(dep[q], 1, q) for q in np.flatnonzero((tl[:, 0] > 0.05) & (w[:, 0] > 0.02))]
     items.sort(key=lambda it: (it[0], it[1]))
@@ -368,6 +515,15 @@ def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, bal
         if kind == 1:
             if G.wire:
                 poly(segs[q], stroke=flat[a[q]], width=1.1, cap="butt")
+            elif q in pieces:  # broken around a bond in front, or a hashed wedge's stripes
+                for s0, s1 in pieces[q]:
+                    c0, c1 = p0[q] + (p1[q] - p0[q]) * s0, p0[q] + (p1[q] - p0[q]) * s1
+                    wa, wb = wA[q, 0] + (wB[q, 0] - wA[q, 0]) * s0, wA[q, 0] + (wB[q, 0] - wA[q, 0]) * s1
+                    for m in range(len(bcol)):
+                        oa, ob = _BANDS[m, 0] * wa * lit[q], _BANDS[m, 0] * wb * lit[q]
+                        ha, hb = _BANDS[m, 1] * wa * lit[q], _BANDS[m, 1] * wb * lit[q]
+                        poly(np.array([c0 + oa - ha, c1 + ob - hb, c1 + ob + hb, c0 + oa + ha]), closed=True,
+                             fill=bcol[m][q], stroke=None)
             else:
                 for m in range(len(bcol)):
                     poly(quads[q, m], closed=True, fill=bcol[m][q], stroke=None)
@@ -383,9 +539,9 @@ def _render(S, G: _Geom, u: float, k: float, ink, lsize, w0, hl, hcol, labs, bal
             circle(ax[q], ay[q], 1.6, fill=flat[q], stroke=None)
     sz = lt * (1 - float(_smooth(u / 0.45)))  # the 2D drawing's letters shrink into the balls
     if sz > 0.3:
-        inkhex = _hex(ink)[0]
+        inkhex = _hex(ink)
         for i, el, nh, side in G.letters:
-            col = inkhex if G.ink_letter[i] else flat[i]
+            col = (inkhex[i] if cue else inkhex[0]) if G.ink_letter[i] else flat[i]
             _d.tex(rf"\textsf{{{el}}}", ax[i], ay[i] + 0.04 * sz, sz, col, anchor="center", valign="middle")
             if nh:
                 hs = r"\textsf{H}" if nh == 1 else rf"\textsf{{H\textsubscript{{{nh}}}}}"

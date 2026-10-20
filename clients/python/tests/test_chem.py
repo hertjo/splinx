@@ -310,3 +310,167 @@ def test_reverse_and_the_timeline():
     _same(capture(lambda: q.at(0.5)), capture(U.flat))
     _same(capture(lambda: q.at(3.0)), capture(lambda: U.figure(U.cam_end)))
     _same(capture(lambda: q.at(5.0)), capture(lambda: U.figure(U.cam_end)))
+
+
+# ---------------------------------------------------------------- textbook 2D: crossings, redrawn layouts, wedges
+DATA = os.path.join(os.path.dirname(__file__), "data")
+
+
+def _helicene():
+    m = chem.read_sdf(os.path.join(DATA, "hexahelicene.sdf"))
+    return sources._with_2d(m, chem.read_sdf(os.path.join(DATA, "hexahelicene-2d.sdf")))
+
+
+def _cross(z_first=-0.6):
+    """Two bonds crossing at 30 % along the first, 40 % along the second: atoms 0–1 at depth z_first, 2–3 at
+    -z_first."""
+    xy = np.array([[-0.6, 0.0], [1.4, 0.0], [0.0, -1.0], [0.0, 1.5]])
+    z = np.array([z_first, z_first, -z_first, -z_first])
+    return sx.Molecule(["C"] * 4, np.c_[xy, z], [[0, 1], [2, 3]], coords2d=xy)
+
+
+def test_crossings_found_where_they_are():
+    from splinx.chem.layout import crossings
+    m = _cross()
+    pairs, T = crossings(m.coords2d, m.bonds)
+    assert pairs.tolist() == [[0, 1]] and np.allclose(T, [[0.3, 0.4]])
+    pairs, _ = crossings(m.coords2d + [[0, 0], [0, 0], [5, 0], [5, 0]], m.bonds)
+    assert len(pairs) == 0, "apart: no crossing"
+    ring = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
+    assert len(crossings(ring, [[0, 1], [1, 2], [2, 3], [3, 0]])[0]) == 0, "bonds sharing an atom don't cross"
+
+
+def _bands(d):
+    """The elongated shapes of a drawing (bond lines, wedges): (points, axis, widths at its two ends)."""
+    out = []
+    for it in d.items:
+        Q = it.points()
+        c = Q.mean(0)
+        _, sv, Vt = np.linalg.svd(Q - c)
+        if sv[0] < 2.5 * sv[1]:
+            continue  # a disc
+        x, y = (Q - c) @ Vt[0], (Q - c) @ Vt[1]
+        ends = [np.ptp(y[x <= x.min() + 0.02 * np.ptp(x)]), np.ptp(y[x >= x.max() - 0.02 * np.ptp(x)])]
+        out.append((Q, Vt[0], ends))
+    return out
+
+
+def test_the_bond_behind_is_broken_around_the_one_in_front():
+    from splinx.chem.render import _line_width
+    w0 = _line_width(200)
+    for z_first, broken in ((-0.6, (1, 0)), (0.6, (0, 1))):  # bond 0 (horizontal) behind, then in front
+        m = _cross(z_first)
+        out = {}
+        d = capture(lambda: out.setdefault("S", chem.draw(m, 0, 0, 200, style="skeletal")))
+        L = m.layout2d()
+        x, y, _ = out["S"].proj(*np.array([[L[2, 0]], [L[0, 1]], [0.0]]))
+        X = np.array([x[0], y[0]])  # the crossing
+        bands = _bands(d)
+        assert len(bands) == 5, "four half bonds, the one through the crossing in two pieces"
+        back = [Q for Q, ax, _ in bands if (abs(ax[0]) > abs(ax[1])) == bool(broken[0])]
+        front = [Q for Q, ax, _ in bands if (abs(ax[0]) > abs(ax[1])) != bool(broken[0])]
+        assert len(back) == 3 and len(front) == 2
+        gap = min(np.linalg.norm(Q - X, axis=1).min() for Q in back)
+        assert gap == pytest.approx(0.5 * w0 + 1.4 * w0, rel=0.08), "the front line's half width and a clearance"
+        assert any(np.all((Q.min(0) - 0.1 <= X) & (X <= Q.max(0) + 0.1)) for Q in front), "the front runs through"
+        assert len(_bands(capture(lambda: chem.draw(m, 0, 0, 200, style="ball-and-stick")))) > 5, "3D: no gaps"
+
+
+def test_overlapping_depiction_is_redrawn_from_the_conformer():
+    from splinx.chem.layout import is_bad, layout_problems
+    h = _helicene()
+    heavy = np.array([e != "H" for e in h.elements])
+    flat = h._depiction()
+    bad = layout_problems(flat, h.bonds, heavy)
+    assert is_bad(bad) and bad["inside"] > 0, "PubChem's hexahelicene: terminal rings over the first ones"
+    L, redrawn = h._layout()
+    good = layout_problems(L, h.bonds, heavy)
+    assert redrawn and good == {"close": 0, "inside": 0, "crossings": 0}
+    hb = h.bonds[heavy[h.bonds[:, 0]] & heavy[h.bonds[:, 1]]]
+    lengths = np.linalg.norm(L[hb[:, 0]] - L[hb[:, 1]], axis=1)
+    assert lengths.std() / lengths.mean() < 0.06, "textbook rings: one bond length"
+    c = chem.example("caffeine")
+    assert not c._layout()[1] and np.allclose(c.layout2d(), c._depiction()), "a good depiction stays"
+    U = chem.Unfold(h, 0, 0, 200)
+    assert U.G.cue and U.G.back.max() == pytest.approx(1.0), "a helix: further back drawn thinner, dimmer"
+
+
+def test_unfold_starts_from_the_textbook_drawing():
+    for m in (_helicene(), _cross(), _chiral()):
+        U = chem.Unfold(m, 5, 5, 200)
+        kw = dict(extent=U.extent, center=U.center)
+        _same(capture(lambda: U.frame(0)), capture(lambda: chem.draw(U.molecule, 5, 5, 200, style="skeletal", **kw)))
+        _same(capture(lambda: U.frame(1)), capture(lambda: chem.draw(U.molecule, 5, 5, 200, camera=U.cam_end, **kw)))
+        for v in np.linspace(0, 1, 16):
+            assert capture(lambda: U.frame(v)).items
+
+
+def _chiral(mirror=1.0):
+    """CHFClBr: a tetrahedral stereocentre, H pointing at -z (or +z mirrored)."""
+    s = 1 / np.sqrt(3)
+    dirs = np.array([[0, 0, 0], [s, s, s * mirror], [-s, -s, s * mirror], [-s, s, -s * mirror], [s, -s, -s * mirror]])
+    d = np.array([0, 1.35, 1.76, 1.93, 1.09])
+    return sx.Molecule(["C", "F", "Cl", "Br", "H"], dirs * d[:, None], [[0, 1], [0, 2], [0, 3], [0, 4]])
+
+
+def _section(d, origin, v, f):
+    """The widest cut across the drawing's shapes perpendicular to v at origin + f v (pt), only near the line."""
+    u = v / np.linalg.norm(v)
+    n = np.array([-u[1], u[0]])
+    a0 = f * np.linalg.norm(v)
+    best = 0.0
+    for it in d.items:
+        Q = it.points() - origin
+        al, ac = Q @ u, Q @ n
+        cuts = []
+        for i in range(len(Q)):
+            j = (i + 1) % len(Q)
+            if (al[i] - a0) * (al[j] - a0) < 0:
+                t = (a0 - al[i]) / (al[j] - al[i])
+                cuts.append(ac[i] + t * (ac[j] - ac[i]))
+        if len(cuts) >= 2 and abs(np.mean(cuts)) < 3:
+            best = max(best, float(np.ptp(cuts)))
+    return best
+
+
+def test_wedges_at_a_stereocentre():
+    from splinx.chem.layout import stereo_bonds, stereocentres
+    m, mm = _chiral(), _chiral(-1.0)
+    assert stereocentres(m.elements, m.bonds, m.orders) == [0]
+    w = stereo_bonds(m.elements, m.bonds, m.orders, m.layout2d(), m.coords)
+    wm = stereo_bonds(mm.elements, mm.bonds, mm.orders, m.layout2d(), mm.coords)
+    assert len(w) == 1 and w[0][1] == 0, "narrow end at the stereocentre"
+    assert m.elements[m.bonds[w[0][0]].max()] != "H", "the wide end at a substituent, not the hydrogen"
+    assert {w[0][2], wm[0][2]} == {1, 6}, "the mirror image: a wedge becomes a hash"
+    # drawn: the solid wedge widens from the centre to the substituent
+    k = w[0][0] if w[0][2] == 1 else wm[0][0]
+    mol = m if w[0][2] == 1 else mm
+    out = {}
+    d = capture(lambda: out.setdefault("S", chem.draw(mol, 0, 0, 200, style="skeletal")))
+    L = mol.layout2d()
+    px, py, _ = out["S"].proj(L[:, 0], L[:, 1], np.zeros(5))
+    centre, sub = np.array([px[0], py[0]]), int(mol.bonds[k].max())
+    v = np.array([px[sub], py[sub]]) - centre
+    widths = [_section(d, centre, v, f) for f in (0.1, 0.3, 0.45)]
+    assert widths[0] < widths[1] < widths[2], "a wedge: narrow at the stereocentre, widening to the substituent"
+    plain = int(mol.bonds[next(q for q in range(4) if q != k and mol.elements[mol.bonds[q].max()] != "H")].max())
+    vp = np.array([px[plain], py[plain]]) - centre
+    assert _section(d, centre, vp, 0.1) == pytest.approx(_section(d, centre, vp, 0.45), rel=0.03), "others plain"
+    no = sx.Molecule(["C", "H", "H", "H", "Cl"], m.coords, m.bonds)
+    assert stereo_bonds(no.elements, no.bonds, no.orders, no.layout2d(), no.coords) == [], "no stereocentre"
+
+
+def test_record_wedges_kept_and_flipped_with_the_drawing():
+    m = _chiral()
+    flat = m.layout2d()
+    rec = sx.Molecule(m.elements, m.coords, m.bonds, coords2d=flat, stereo=[0, 0, 0, 6])  # hash to the H
+    G = chem.Unfold(rec, 0, 0, 200).G
+    s = np.flatnonzero(G.wk)
+    assert len(s) == 2 and set(G.bi[s]) == {3}, "the record's bond (to the hydrogen), both halves"
+    assert not G.hidden[4] and G.labelled[4], "a wedged hydrogen is written out"
+    stripes = len(capture(lambda: chem.draw(rec, 0, 0, 200, style="skeletal")).items)
+    solid = len(capture(lambda: chem.draw(m, 0, 0, 200, style="skeletal")).items)
+    assert stripes >= solid + 4, "a hashed wedge: a row of stripes where a solid one is two shapes"
+    U = chem.Unfold(rec, 0, 0, 200)
+    counts = [len(capture(lambda v=v: U.frame(v)).items) for v in (0, 0.3, 0.6)]
+    assert counts[2] < counts[1], "the stripes widen into one stick"
