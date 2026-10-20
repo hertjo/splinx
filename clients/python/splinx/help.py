@@ -247,12 +247,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     chem.Eye(target=(x, y, z), az, el, scale=pt per Å, distance=None (orthographic) | Å (perspective), shift)
     chem.eye_path([(u0, eye0), (u1, eye1), …], u) smooth fly-through; far / small molecules: few grouped shapes
     sx.remove(U.figure); sx.play(sx.Animate(lambda u: w.draw(0, 0, W, H, chem.eye_path(keys, u))), duration=20)
-  r = chem.reaction3d(rxn | [reactants], [products], apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) → Reaction3D
-    atom for atom in 3D (rxn.mapping; each reactant turned onto the product: endo stays endo): r.positions(u) (n,3)
-    r.sticks(u) → a, b, radius, off (bonds forming grow in, C=C slide); r.orders(u); r.molecule_at(u); r.changes
-  it = w.add_reaction(r, at=p | [p0, p1, …] (one per cycle), turn, phase=s, period=s, every=s, repeat=None (forever),
-    fade=0.08, hold=False, spin=(axis, °/s), drift=(vx, vy, vz)) → happening over and over; w.draw(…, eye, t=s) or
-    w.time(t) sets every reaction to t (it.u, it.cycle, it.vis); far ones: a few grouped shapes, like molecules
+  r = chem.reaction3d(rxn, apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) atom for atom in 3D (endo stays endo)
+    r.positions(u) (n,3); r.sticks(u) → a, b, radius, off (bonds forming grow in); r.orders(u); r.molecule_at(u)
+  w.add_reaction(r, at=p | [p per cycle], turn, phase, period, every, repeat=None, fade, hold, spin=(axis, °/s),
+    drift) → loops at staggered times; w.draw(…, eye, t=s) / w.time(t) sets every reaction (it.u, it.cycle, it.vis)
 """,
 }
 
