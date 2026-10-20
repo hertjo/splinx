@@ -60,3 +60,4 @@ figures and showcases (several make the README's images).
 ## chem
 
 - [`chem/caffeine.py`](chem/caffeine.py): Caffeine, ball and stick, turning once in six seconds (a seamless loop); its nitrogens haloed.
+- [`chem/caffeine_2d_to_3d.py`](chem/caffeine_2d_to_3d.py): Caffeine's skeletal formula unfolds into the 3D molecule, which then turns once.

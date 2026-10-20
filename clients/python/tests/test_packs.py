@@ -38,7 +38,8 @@ def test_every_pack_name_is_also_on_sx():
         skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
                 "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",
                 "layout", "levels", "rasterize", "svg_splat", "covariances", "ellipse_path", "polar", "implicit",
-                "streamlines", "ELEMENTS", "Atom", "infer_bonds", "example", "from_smiles", "draw"}
+                "streamlines", "ELEMENTS", "Atom", "infer_bonds", "example", "from_smiles", "draw", "align2d",
+                "to_2d", "to_3d"}
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__
