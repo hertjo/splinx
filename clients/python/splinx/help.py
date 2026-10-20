@@ -76,6 +76,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   three    Scene3D: shaded surfaces and solids, hidden lines, cameras and orbits; Gaussian splats
   cs       syntax-coloured code blocks, graphs with layouts
   physics  vector fields, stream lines, flows
+  chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
 """
 
 PACK_SHEETS = {
@@ -179,6 +180,24 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   sx.vector_field(P, f, n=15) → scale  arrows of a field
   P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
     streaks running along them (play with ease="linear")
+""",
+    "chem": r"""CHEMISTRY  (from splinx import chem; coordinates in Å)
+  m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
+  chem.molecule("aspirin")  chem.molecule(cid=2244)  chem.molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")
+    PubChem's 3D conformer with bond orders (2D with a warning if none), kept in ~/.cache/splinx/chem
+    ($SPLINX_CHEM_CACHE); offline and not cached: ConnectionError; refresh=True fetches again
+  chem.molecule("ligand.sdf")   files: sx.read_xyz (multi-frame → list), sx.read_sdf (V2000, orders), sx.read_pdb
+  chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS {el: (r_cov, r_vdw, col)}
+  sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
+  m.atoms [Atom(index, element, xyz)]  m.bonds (B, 2)  m.orders (1, 2, 3, 4 aromatic)  m.formula()  m.ring_atoms()
+  m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices
+  chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe", camera=sx.orbit(t),
+    highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
+    scale=1, extent=None, render="vector"|"image")  → Scene3D;  m.draw(x, y, size, …) the same
+    vector (default): shaded discs and bands back to front, works in sx.FadeIn and every export
+    image: true spheres and cylinders in a z-buffer (one placed image; Camera3D, not shape transitions)
+  sx.play(sx.FadeIn(lambda: chem.draw(m, 20, 20, 200)))
+  sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
 """,
 }
 
