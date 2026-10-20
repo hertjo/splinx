@@ -11,7 +11,7 @@ description: Static figures and diagrams in Splinx (plots, geometry, labelled di
 2. **Choose the route.** A few shapes or a small diagram: the drawing tools (draw_shape, draw_path, add_text,
    set_paint, transform; `list_commands` finds any command). Anything with data, repetition, LaTeX, plots, 3D or
    chemistry: a script run with `script_run`.
-3. **Build** in named helpers, one per part of the figure (clicking an object in the app jumps to its line):
+3. **Call `find_examples`** first and adapt the closest example when one fits. **Build** in named helpers, one per part of the figure (clicking an object in the app jumps to its line):
 
 ```python
 import numpy as np

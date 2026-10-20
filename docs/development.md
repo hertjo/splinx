@@ -264,6 +264,13 @@ runtime is compiled out of the web build, where the commands say so.
   far more than the neighbours differ from each other, on ~128 px renders; and with `compare_to` the last frame against a PNG/JPEG or
   another frame: max / mean difference, the share of pixels that differ and a difference image). The
   guide and the skills make a review pass with both a rule before an animation is called done.
+  Example search (`crates/mcp/src/example_tools.rs`, read-only, with or without the app):
+  `find_examples {query, pack?, limit?}` ranks the package's example scripts (`clients/python/examples`,
+  found next to the package the app's scripts run with, `$SPLINX_EXAMPLES`, or this repository's) by
+  the query's words in their file names, docstrings, a small hand-written tag map (`TAGS`) and the pack
+  and API names they use, and returns the best (default 3, at most 5) with their path, a one-line
+  description, their packs and their first 60 lines; `get_example {path}` returns one in full (paths
+  inside the folder only). The guide and the skills say to start from the closest example.
   Every session gets a short guide to working in Splinx (`crates/engine/src/agent_guide.md`,
   `splinx_engine::AGENT_GUIDE`): draw simple static things with the tools; animations, sliders,
   data-driven and iterative figures as `splinx` scripts run with `script_run`, whose timeline plays

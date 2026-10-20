@@ -58,7 +58,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "script_run",
             "Run script",
-            "Put a Python script in the desktop app's Script panel (the user sees it there) and run it against the app; waits until it ends. Use it for animations, sliders, data-driven, repetitive or iterative figures: `from splinx import draw as sx`. An animation (sx.Anim(...).preview(), or a sequence of sx.play / sx.wait) records into the panel's timeline, which then plays in the app (scrub, loop, speed, segments): never render frames or GIFs yourself. Returns the run's state, its last output lines, errors with their lines, the parameters it declared and the timeline. See python_help for the API.",
+            "Put a Python script in the desktop app's Script panel (the user sees it there) and run it against the app; waits until it ends. Use it for animations, sliders, data-driven, repetitive or iterative figures: `from splinx import draw as sx`. An animation (sx.Anim(...).preview(), or a sequence of sx.play / sx.wait) records into the panel's timeline, which then plays in the app (scrub, loop, speed, segments): never render frames or GIFs yourself. Returns the run's state, its last output lines, errors with their lines, the parameters it declared and the timeline. Before writing a new script, call find_examples and adapt the closest example; python_help has the API.",
             json!({
                 "code": string("The whole script (Python 3), e.g. `from splinx import draw as sx` …"),
                 "live": {"type": "boolean", "description": "Turn the panel's Live mode on (re-runs on every edit) or off; default: leave it"},
@@ -303,8 +303,12 @@ fn contact_sheet(b: &mut dyn Backend, a: &Args) -> Result<ToolResult, String> {
     let mut p = json!({});
     for k in ["frames", "scale"] {
         if let Some(v) = a.get(k).filter(|v| !v.is_null()) {
-            p[k] = v.clone();
+            // A count sent as text ("8") is read as the number.
+            p[k] = v.as_str().and_then(|s| s.trim().parse::<f64>().ok()).map_or_else(|| v.clone(), |n| json!(n));
         }
+    }
+    if let Some(n) = p["frames"].as_f64().filter(|n| n.fract() == 0.0 && *n >= 0.0) {
+        p["frames"] = json!(n as u64);
     }
     let r = exec(b, "script.timeline.sheet", p)?;
     let png = r.get("pngBase64").and_then(Value::as_str).ok_or("the app returned no image")?;
@@ -600,6 +604,8 @@ mod tests {
         assert_eq!(app.calls.last().unwrap(), &("script.timeline.sheet".to_string(), json!({"frames": [1, 60], "scale": 0.5})));
         assert_eq!(r.content[0]["type"], "image");
         assert!(r.content[1]["text"].as_str().unwrap().contains("\"segment\":\"grow\""));
+        dispatch(&mut app, "timeline_contact_sheet", &args(json!({"frames": "6"}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap().1, json!({"frames": 6}), "a count as text is a count");
         let r = dispatch(&mut app, "check_animation", &Args::new()).unwrap().unwrap();
         let text = r.content[0]["text"].as_str().unwrap();
         assert!(text.contains("[frames 3-5] overlap") && text.contains("Flicker: frame(s) 17") && text.contains("Fix these"), "{text}");

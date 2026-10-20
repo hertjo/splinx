@@ -239,7 +239,16 @@ impl crate::Backend for WithUi {
 fn the_desktop_apps_instructions_carry_the_guide() {
     let mut s = Server::new(Box::new(WithUi(Headless::with_document())));
     let text = result(&mut s, 1, "initialize", json!({}))["instructions"].as_str().unwrap_or_default().to_string();
-    for needle in ["script_run", "timeline", "python_help", "never", "from splinx import draw as sx"] {
+    for needle in [
+        "script_run",
+        "timeline",
+        "python_help",
+        "never",
+        "from splinx import draw as sx",
+        "find_examples",
+        "timeline_contact_sheet",
+        "check_animation",
+    ] {
         assert!(text.contains(needle), "{needle}: {text}");
     }
     // Without the app there is no Script panel: the guide isn't given.

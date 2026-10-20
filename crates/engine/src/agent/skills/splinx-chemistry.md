@@ -6,7 +6,8 @@ description: Chemistry figures and animations in Splinx (molecules by name, 2D s
 # Chemistry in Splinx
 
 `from splinx import chem` (also `sx.molecule`, `sx.Unfold`). Coordinates of molecules are in Å; drawings take a
-page position and size in points. Run scripts with `script_run`; animations play on the timeline.
+page position and size in points. Run scripts with `script_run`; animations play on the timeline. Call
+`find_examples` first (e.g. "SN2 mechanism", "molecule unfolding into 3D") and adapt the closest example.
 
 ## Molecules
 
