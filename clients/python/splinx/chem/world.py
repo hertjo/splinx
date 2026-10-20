@@ -28,7 +28,7 @@ from .. import draw as _d
 from .render import _BANDS, _LAYERS, _LIGHT2D, _Geom, _hex, _rgb, _shade
 from .structures import Molecule
 
-__all__ = ["Eye", "World", "eye_path", "turn"]  # World.add_reaction → ReactionItem
+__all__ = ["Eye", "World", "eye_path", "turn"]  # World.add_reaction → ReactionItem, add_trajectory → TrajectoryItem
 
 _RB = 0.11  # ball-and-stick's stick radius (Å)
 
@@ -196,6 +196,50 @@ class ReactionItem(Item):
             self.turn = turn(axis, rate * t) @ self.base_turn
 
 
+class TrajectoryItem(Item):
+    """A :func:`~splinx.chem.trajectory` playing in a :class:`World`: ``item.show(u)`` sets it to u, or with a
+    ``period`` (s) ``world.time(t)`` plays it from ``phase`` s on, once per period (``bounce=True``: forwards then
+    backwards, for a trajectory that doesn't loop; ``repeat`` periods, then it holds its last picture; before
+    ``phase`` it holds its first). The framing centre stays put: the item doesn't jitter as its atoms move.
+    ``at`` / ``turn`` / ``scale`` / ``opacity`` as :class:`Item`; ``spin`` (axis, °/s) turns it with time."""
+
+    def __init__(self, traj, geom, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, detail="auto",
+                 period=None, phase=0.0, repeat=None, bounce=False, spin=None):
+        super().__init__(traj.molecule, geom, at, turn, scale, opacity, detail)
+        self.trajectory = traj
+        self.pivot = np.asarray(traj.center, float)
+        self.base_turn = self.turn.copy()
+        self.period = None if period is None else float(period)
+        self.phase, self.repeat, self.bounce, self.spin = float(phase), repeat, bool(bounce), spin
+        self.u = 0.0
+        self.show(0.0)
+
+    def show(self, u: float):
+        """Its atoms at u (0: the first frame, 1: the last)."""
+        self.u = float(u)
+        self.coords = self.G.P3 = self.G.P2 = self.trajectory.positions(self.u)
+
+    def time(self, t: float):
+        """Set it to time t (s) (only with a ``period``; a ``spin`` turns it either way)."""
+        t = float(t)
+        if self.spin is not None:
+            axis, rate = self.spin
+            self.turn = turn(axis, rate * t) @ self.base_turn
+        if self.period is None:
+            return
+        c = (t - self.phase) / self.period
+        if c <= 0:
+            u = 0.0
+        elif self.repeat is not None and c >= float(self.repeat):
+            u = (0.0 if self.bounce else 1.0) if float(self.repeat).is_integer() else c % 1.0
+        elif self.bounce:
+            v = c % 2.0
+            u = v if v <= 1.0 else 2.0 - v
+        else:
+            u = c % 1.0
+        self.show(u)
+
+
 def _smooth01(x) -> float:
     x = min(max(float(x), 0.0), 1.0)
     return x * x * (3 - 2 * x)
@@ -268,9 +312,15 @@ class World:
         self.fog, self.haze, self.near = fog, float(haze), float(near)
 
     def add(self, mol: Molecule, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
-            detail: str = "auto", style: str = "ball-and-stick", color="element") -> Item:
+            detail: str = "auto", style: str = "ball-and-stick", color="element", **kw) -> Item:
         """Place ``mol`` (its own coordinates moved by ``at``, turned by ``turn`` about its centre); returns the
-        :class:`Item` (change ``at``, ``turn``, ``scale``, ``opacity`` between frames to animate it)."""
+        :class:`Item` (change ``at``, ``turn``, ``scale``, ``opacity`` between frames to animate it). A
+        :func:`~splinx.chem.trajectory` is :meth:`add_trajectory` (``**kw``: its ``period``, ``phase``, …)."""
+        from .trajectories import Trajectory
+        if isinstance(mol, Trajectory):
+            return self.add_trajectory(mol, at, turn, scale, opacity, detail, style, color, **kw)
+        if kw:
+            raise TypeError(f"World.add got unexpected arguments {sorted(kw)}")
         if style not in ("ball-and-stick", "sticks", "spacefill"):
             raise ValueError(f'a World draws "ball-and-stick", "sticks" or "spacefill", not {style!r}')
         it = Item(mol, _Geom(mol, None, style, 1.0, color, None), at, turn, scale, opacity, detail)
@@ -293,10 +343,26 @@ class World:
         self.items.append(it)
         return it
 
+    def add_trajectory(self, traj, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
+                       detail: str = "auto", style: str = "ball-and-stick", color="element",
+                       period: float | None = None, phase: float = 0.0, repeat: int | None = None,
+                       bounce: bool = False, spin=None) -> TrajectoryItem:
+        """Place a :func:`~splinx.chem.trajectory` (its coordinates moved by ``at``, as :meth:`add`); returns the
+        :class:`TrajectoryItem` (``item.show(u)`` per frame, or ``period`` s: ``world.time(t)`` / ``draw(…, t=)``
+        plays it, see the item for ``phase``, ``repeat``, ``bounce``, ``spin``). Many items can share one
+        trajectory: it is only read."""
+        if style not in ("ball-and-stick", "sticks", "spacefill"):
+            raise ValueError(f'a World draws "ball-and-stick", "sticks" or "spacefill", not {style!r}')
+        G = _Geom(traj.molecule, None, style, 1.0, color, None)
+        it = TrajectoryItem(traj, G, at, turn, scale, opacity, detail, period, phase, repeat, bounce, spin)
+        it.time(0.0)
+        self.items.append(it)
+        return it
+
     def time(self, t: float):
-        """Set every reaction in the world to time t (s)."""
+        """Set every reaction and timed trajectory in the world to time t (s)."""
         for it in self.items:
-            if isinstance(it, ReactionItem):
+            if isinstance(it, (ReactionItem, TrajectoryItem)):
                 it.time(t)
 
     def stars(self, n: int = 300, radius: float = 150.0, depth: float = 0.5, size=(0.15, 0.5),
