@@ -662,6 +662,32 @@ has them (a wedged hydrogen is then written out), else one per stereocentre from
 unfolding starts from exactly this drawing; gaps close, wedges and hashes widen into sticks as the molecule rises.
 `chem.layout` has the pieces (`layout_problems`, `relaxed_layout`, `crossings`, `stereo_bonds`).
 
+### Reactions
+
+```python
+rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above="Δ")
+rxn.draw(20, 40, 560)                                      # reactants + … → products, one bond length
+sn2 = chem.reaction(["hydroxide", "bromomethane"], ["methanol", "bromide"], above="H₂O")
+sn2.draw(20, 160, 560, lone_pairs=True)                    # charges from the records, lone pairs as dots
+chem.reaction("acetic acid + ethanol <=> ethyl acetate + water", above="H₂SO₄", below="Δ, 2 h")
+```
+
+`chem.reaction` takes lists of molecules (or names), or one string `"A + B -> C + D"` whose names
+`chem.molecule` resolves. The arrow is `->` (→), `<=>` (⇌, two half-headed arrows) or `=>` (⇒, a
+retrosynthetic step); `above` / `below` are its conditions, with unicode sub- and superscripts, Greek letters and
+formula digits set as LaTeX (`"H2SO4"` and `"H₂SO₄"` both give H₂SO₄; anything with `$` or `\` is kept as LaTeX).
+`rxn.draw(x, y, width)` lays the scheme out on one line in the textbook way: every molecule skeletal at one bond
+length (`bond=` pt, else from the width, at most width / 15, the scheme centred), centred on the arrow's line,
+plus signs and the arrow spaced in bond lengths, the arrow long enough for its conditions. Heteroatoms are letters
+in their colours with their hydrogens (H₂O and HO⁻ written H first), formal charges come from the SDF records
+(`m.charges`, `m.charge`), `lone_pairs=True` draws each heteroatom's lone pairs as dots on the free sides of its
+letter. Double bonds follow the journal style: a ring's second line inside the ring, a chain's on the side of its
+neighbours, centred when they balance (C=O). `show="reactants"` (or `"products"`, or some of
+`("reactants", "arrow", "products")`) draws parts; `rxn.before` and `rxn.after` are fixed drawing functions of the
+reactants and of the whole scheme, for `sx.add` and transitions. Bundled for offline use: hydroxide,
+bromomethane, methanol, bromide, butadiene (drawn s-cis), ethylene, cyclohexene, acetic acid, ethanol and ethyl
+acetate.
+
 ## Tests
 
 ```sh

@@ -12,7 +12,7 @@ import warnings
 
 import numpy as np
 
-from .bundled import MOLS, MOLS2D
+from .bundled import ALIASES, MOLS, MOLS2D
 from .structures import Molecule, read_pdb, read_sdf, read_xyz
 
 __all__ = ["example", "from_smiles", "molecule"]
@@ -26,13 +26,23 @@ def cache_dir() -> str:
     return os.environ.get("SPLINX_CHEM_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "splinx", "chem")
 
 
+def _bundled(name: str) -> str | None:
+    key = name.strip().lower()
+    key = ALIASES.get(key, key)
+    return key if key in MOLS else None
+
+
 def example(name: str) -> Molecule:
-    """A bundled molecule: ``"water"``, ``"benzene"`` or ``"caffeine"`` (PubChem 3D conformers, bond orders)."""
-    try:
-        m = read_sdf(MOLS[name.lower()])
-    except KeyError:
-        raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})") from None
-    return _with_2d(m, read_sdf(MOLS2D[name.lower()]))
+    """A bundled molecule (PubChem 3D conformers, bond orders, charges): ``"water"``, ``"benzene"``,
+    ``"caffeine"`` and the molecules of the bundled reactions (``"hydroxide"``, ``"bromomethane"``,
+    ``"methanol"``, ``"bromide"``, ``"butadiene"``, ``"ethylene"``, ``"cyclohexene"``, ``"acetic acid"``,
+    ``"ethanol"``, ``"ethyl acetate"``)."""
+    key = _bundled(name)
+    if key is None:
+        raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})")
+    m = _with_2d(read_sdf(MOLS[key]), read_sdf(MOLS2D[key]))
+    m.name = key
+    return m
 
 
 def _with_2d(m, flat):
@@ -108,7 +118,7 @@ def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | N
         raise TypeError("give one of: a name (or file path), cid=… or smiles=…")
     if name is not None and os.path.isfile(name):
         return _read_file(name)
-    if name is not None and name.lower() in MOLS and not refresh:
+    if name is not None and _bundled(name) and not refresh:
         return example(name)
     if cid is not None:
         what, query, label, key = "cid", str(int(cid)), f"CID {int(cid)}", f"cid-{int(cid)}"

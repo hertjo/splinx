@@ -208,6 +208,13 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     balls, hydrogens grow out, colours ink → elements (OKLab), camera straight on, then tilting
   sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
     U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
+  rxn = chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h", arrow="->"|"<=>"|"=>") → Reaction; names ok
+    chem.reaction("butadiene + ethylene -> cyclohexene") parses names (chem.molecule) and the arrow (→ ⇌ ⇒)
+  rxn.draw(x, y, width, height=None, bond=None, style="skeletal"|"structural", lone_pairs=False, ink=None,
+    show="all"|"reactants"|"products"|("reactants", "arrow"))  one line, one bond length, centred → Scheme (.box)
+    conditions: H2SO4 / H₂SO₄ / Fe³⁺ / Δ as LaTeX; charges from SDF (m.charges, m.charge); lone pairs as dots
+  rxn.before / rxn.after  fixed drawings (reactants; whole scheme)   rxn.reactant(i) / rxn.product(i) placed:
+    .atom(j) .bond(i, j) .lone_pair(j) .xy(j)
 """,
 }
 
