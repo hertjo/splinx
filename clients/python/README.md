@@ -688,6 +688,28 @@ reactants and of the whole scheme, for `sx.add` and transitions. Bundled for off
 bromomethane, methanol, bromide, butadiene (drawn s-cis), ethylene, cyclohexene, acetic acid, ethanol and ethyl
 acetate.
 
+```python
+rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above="Δ").place(20, 40, 560)
+sx.add(rxn.before)                                         # the reactants
+sx.play(rxn.animate(), duration=4)                         # arrow draws in, atoms glide, the ring closes
+rxn.mapping, rxn.changes()                                 # which atom becomes which; bonds broken / formed
+```
+
+`rxn.animate()` morphs the reactants into the products. Atoms are paired by `rxn.mapping`
+(`{(reactant, atom): (product, atom)}`): by element along the bond graphs, a greedy common-substructure growth
+from every seed pair, keeping the pairing that changes the fewest bonds and improving it by swapping atoms of one
+element; hydrogens follow their heavy atoms; `chem.reaction(…, mapping={(0, 0): (1, 0)})` fixes pairs by hand (an
+isotope label, say). `rxn.changes()` lists the bonds broken, formed and changed in order. Each product is turned
+(in 30° steps, mirrored when that fits better and it has no wedges) to lie like the reactant atoms it is made of,
+so atoms travel the least. In the play the arrow draws in and its conditions fade in; then each reactant glides
+along its own gentle arc (`arc=`) to its place in the products while the bonds that break shrink back to their
+atoms, the bonds that form grow out of theirs, a double bond's second line slides into the first (or out of it),
+hydrogens on one atom swing about it, letters whose hydrogens or charge change cross-fade, lone pairs used up
+fade, and atoms without a partner drift off. The reactants stay, dimmed while a copy of them moves, and the play
+ends on the whole scheme (`rxn.after`); `keep=False` moves the reactants themselves (ending on `rxn.result`), and
+`arrow=False` starts with the arrow drawn. The first and last frames are exactly the still drawings; a frame takes a
+few milliseconds.
+
 ## Tests
 
 ```sh
