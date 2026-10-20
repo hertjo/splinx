@@ -76,6 +76,19 @@ def test_align_removes_the_tumbling_and_matches_kabsch():
         assert np.allclose(D(tr.frames[f]), D(raw.frames[f])), "rigid: the shape of every frame is kept"
     with pytest.raises(ValueError):
         chem.trajectory(XYZ, align="mass")
+    with pytest.raises(ValueError):
+        chem.trajectory(XYZ, align=[0, 1])
+
+
+def test_align_on_chosen_atoms_holds_them_still():
+    raw = chem.trajectory(XYZ)
+    held = [0, 1, 2, 3, 4]  # one methyl group and the C–C bond: the other methyl turns about the bond
+    tr = chem.trajectory(XYZ, align=held)
+    for f in range(len(tr)):
+        assert np.allclose(tr.frames[f][held], raw.frames[0][held], atol=1e-3)
+    d0 = _dihedral(tr.frames[0], 2, 0, 1, 5)
+    d8 = _dihedral(tr.frames[8], 2, 0, 1, 5)
+    assert abs((d8 - d0) % 360 - 120) < 1e-3, "the far methyl group has turned 120°"
 
 
 def test_smoothing_keeps_a_steady_motion_and_damps_jitter():

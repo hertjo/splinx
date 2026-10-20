@@ -249,7 +249,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     r.positions(u) (n,3); r.sticks(u) → a, b, radius, off (bonds forming grow in); r.orders(u); r.molecule_at(u)
   w.add_reaction(r, at=p | [p per cycle], turn, phase, period, every, repeat=None, fade, hold, spin=(axis, °/s),
     drift) → loops at staggered times; w.draw(…, eye, t=s) / w.time(t) sets every reaction (it.u, it.cycle, it.vis)
-  tr = chem.trajectory("md.xyz"|multi-model .pdb|.sdf|[mols]|frames (F,n,3), elements=, align=True ("all"), smooth=σ
+  tr = chem.trajectory("md.xyz"|multi-model .pdb|.sdf|[mols]|frames (F,n,3), elements=, align=True|"all"|[i…], smooth=σ
     frames, loop=False, interp="cubic") bonds from frame 0; tr.frame(i) → Molecule; tr.positions(u); tr.at(u)
     tr.place(x, y, size, camera=cam|f(u)); sx.play(tr, duration=8) linear; w.add(tr, period=8, bounce=True, phase)
 """,
