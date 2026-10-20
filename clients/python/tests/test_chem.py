@@ -86,6 +86,7 @@ def test_selections():
 
 # ---------------------------------------------------------------- PubChem, mocked
 SDF = sources.MOLS["water"] + "$$$$\n"
+SDF2D = sources.MOLS2D["water"] + "$$$$\n"
 
 
 @pytest.fixture
@@ -96,7 +97,7 @@ def pubchem(tmp_path, monkeypatch):
     def fake(url, data=None):
         calls.append((url, data))
         return fake.answer(url)
-    fake.answer = lambda url: SDF
+    fake.answer = lambda url: SDF2D if url.endswith("2d") else SDF
     monkeypatch.setattr(sources, "_get", fake)
     return fake, calls
 
@@ -110,16 +111,22 @@ def test_fetched_once_then_cached(pubchem, tmp_path):
     _, calls = pubchem
     m = chem.molecule("aspirin")
     assert len(m) == 3 and m.name == "aspirin"
-    assert calls[0][0].endswith("/compound/name/aspirin/SDF?record_type=3d")
+    assert [c[0].rsplit("/compound/", 1)[1] for c in calls] == ["name/aspirin/SDF?record_type=3d",
+                                                                "name/aspirin/SDF?record_type=2d"]
+    assert m.coords2d is not None and m.coords2d[0].tolist() == [2.5369, -0.155], "the 2D depiction comes along"
     assert os.path.exists(tmp_path / "cache" / "name-aspirin.sdf")
-    chem.molecule("aspirin")
-    assert len(calls) == 1, "the second time comes from the cache"
+    assert os.path.exists(tmp_path / "cache" / "name-aspirin-2d.sdf")
+    again = chem.molecule("aspirin")
+    assert len(calls) == 2 and again.coords2d is not None, "the second time comes from the cache"
     chem.molecule(cid=2244)
-    assert calls[-1][0].endswith("/compound/cid/2244/SDF?record_type=3d")
+    assert calls[-2][0].endswith("/compound/cid/2244/SDF?record_type=3d")
     chem.molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")
-    assert calls[-1][0].endswith("/compound/smiles/SDF?record_type=3d") and b"smiles=" in calls[-1][1]
+    assert calls[-2][0].endswith("/compound/smiles/SDF?record_type=3d") and b"smiles=" in calls[-2][1]
     chem.molecule("aspirin", refresh=True)
-    assert len(calls) == 4
+    assert len(calls) == 8
+    os.remove(tmp_path / "cache" / "name-aspirin-2d.sdf")  # cached by an older version: only the 2D is fetched
+    assert chem.molecule("aspirin").coords2d is not None and calls[-1][0].endswith("record_type=2d")
+    assert len(calls) == 9
 
 
 def test_2d_fallback_warns(pubchem):
@@ -198,3 +205,108 @@ def test_drawn_headless_vector_and_image(engine):
 
     sx.single("caffeine", 320, 160, draw)
     assert os.path.getsize(engine / "caffeine.pdf") > 5000
+
+
+# ---------------------------------------------------------------- 2D drawings and the unfolding
+def _same(d1, d2):
+    assert len(d1.items) == len(d2.items)
+    for a, b in zip(d1.items, d2.items):
+        assert a.look.get("fill") == b.look.get("fill") and a.look.get("stroke") == b.look.get("stroke")
+        assert np.allclose(a.points(), b.points(), atol=1e-6)
+
+
+def test_layout2d_from_the_depiction_or_the_best_plane():
+    c = chem.example("caffeine")
+    assert c.coords2d is not None and c.coords2d.shape == (24, 2)
+    L = c.layout2d()
+    heavy = c.select("heavy")
+    hb = [p for p in c.bonds.tolist() if p[0] in heavy and p[1] in heavy]
+    l2 = np.median([np.linalg.norm(L[i] - L[j]) for i, j in hb])
+    l3 = np.median([np.linalg.norm(c.coords[i] - c.coords[j]) for i, j in hb])
+    assert l2 == pytest.approx(l3), "the depiction is scaled to the conformer's bond lengths"
+    assert np.allclose(L[heavy].mean(0), 0)
+    b = chem.example("benzene")
+    flat = sx.Molecule(b.elements, b.coords, b.bonds)  # no depiction: projected onto its plane
+    P = flat.layout2d()
+    d2 = np.linalg.norm(P[:, None] - P[None], axis=-1)
+    d3 = np.linalg.norm(b.coords[:, None] - b.coords[None], axis=-1)
+    assert np.allclose(d2, d3, atol=1e-3), "a planar molecule keeps its distances"
+
+
+def test_alignment_moves_the_atoms_least_and_keeps_chirality():
+    c = chem.example("caffeine")
+    a = chem.align2d(c)
+    heavy = a.select("heavy")
+    target = np.c_[a.coords2d, np.zeros(len(a))][heavy]
+    best = np.sum((a.coords[heavy] - target) ** 2)
+    rng = np.random.default_rng(1)
+    for _ in range(200):
+        q = rng.normal(size=4)
+        q /= np.linalg.norm(q)
+        w, x, y, z = q
+        R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                      [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        assert np.sum((a.coords[heavy] @ R.T - target) ** 2) >= best - 1e-9
+    vol = lambda P: np.linalg.det(P[[16, 17, 15]] - P[11])  # noqa: E731  a methyl group's handedness
+    assert np.sign(vol(a.coords)) == np.sign(vol(c.coords)), "turned, never mirrored"
+    assert np.allclose(np.linalg.norm(a.coords[:, None] - a.coords[None], axis=-1),
+                       np.linalg.norm(c.coords[:, None] - c.coords[None], axis=-1)), "rigid"
+    mirrored = sx.Molecule(c.elements, c.coords, c.bonds, c.orders, coords2d=c.coords2d * [1, -1])
+    m = chem.align2d(mirrored)
+    assert np.sum((m.coords[heavy] - np.c_[m.coords2d, np.zeros(24)][heavy]) ** 2) == pytest.approx(best, rel=1e-6), \
+        "a mirrored drawing is flipped back"
+
+
+def test_skeletal_and_structural():
+    c = chem.example("caffeine")
+    skel = capture(lambda: chem.draw(c, 0, 0, 200, style="skeletal"))
+    full = capture(lambda: chem.draw(c, 0, 0, 200, style="structural"))
+    assert skel.items and len(full.items) > len(skel.items), "structural writes every atom out"
+    fills = {it.look.get("fill") for it in skel.items}
+    assert chem.ELEMENTS["N"][2] in fills and chem.ELEMENTS["O"][2] in fills, "heteroatoms in their colours"
+    assert sx.INK.upper() in {f.upper() for f in fills if f}, "lines in ink"
+    assert chem.ELEMENTS["H"][2] not in fills, "hydrogens on carbon hidden"
+
+
+def test_unfold_ends_are_the_static_drawings():
+    c = chem.example("caffeine")
+    U = chem.Unfold(c, 5, 5, 200)
+    kw = dict(extent=U.extent, center=U.center)
+    _same(capture(lambda: U.frame(0)), capture(lambda: chem.draw(U.molecule, 5, 5, 200, style="skeletal", **kw)))
+    _same(capture(lambda: U.frame(1)), capture(lambda: chem.draw(U.molecule, 5, 5, 200, camera=U.cam_end, **kw)))
+    near0 = capture(lambda: U.frame(1e-4))
+    assert len(near0.items) > 0
+
+
+def test_hydrogens_grow_out_of_their_atoms():
+    c = chem.example("caffeine")
+    U = chem.Unfold(c, 0, 0, 200)
+    hs = U.molecule.select("H")
+    parent = U.G.parent[hs]
+    P0, r0 = U.state(0)
+    assert np.allclose(P0[hs], P0[parent]) and np.all(r0[hs] == 0)
+    P1, r1 = U.state(1)
+    assert np.allclose(P1, U.molecule.coords) and np.allclose(r1, U.G.ra1)
+    Pm, rm = U.state(0.6)
+    out = np.linalg.norm(Pm[hs] - Pm[parent], axis=1)
+    full = np.linalg.norm(P1[hs] - P1[parent], axis=1)
+    assert np.all((0 < out) & (out < full)) and np.all((0 < rm[hs]) & (rm[hs] < r1[hs]))
+    carbons = U.molecule.select("C")
+    assert np.all(r0[carbons] > 0) and np.all(r0[U.molecule.select("N", "O")] == 0), "corners, then letters"
+    steps = np.array([U.state(v)[0] for v in np.linspace(0, 1, 31)])
+    assert np.abs(np.diff(steps, axis=0)).max() < 0.25, "no jumps between frames at 30 fps"
+
+
+def test_reverse_and_the_timeline():
+    c = chem.example("caffeine")
+    U = chem.Unfold(c, 0, 0, 200)
+    R = chem.to_2d(c, 0, 0, 200)
+    _same(capture(lambda: R.draw(0)), capture(lambda: U.frame(1)))
+    _same(capture(lambda: R.draw(1)), capture(lambda: U.frame(0)))
+    from splinx.anim.timeline import Sequence
+    q = Sequence().add(U.flat).wait(1).play(U, duration=2).play(U.orbit(turns=1), duration=2, ease="linear")
+    q.size = (200, 200)
+    _same(capture(lambda: q.at(0.5)), capture(U.flat))
+    _same(capture(lambda: q.at(3.0)), capture(lambda: U.figure(U.cam_end)))
+    _same(capture(lambda: q.at(5.0)), capture(lambda: U.figure(U.cam_end)))

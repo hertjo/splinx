@@ -631,6 +631,21 @@ vector shapes sorted back to front, so `sx.FadeIn(lambda: caffeine.draw(…))` w
 `sx.Camera3D(lambda cam: caffeine.draw(…, camera=cam), lambda u: sx.orbit(u))` turns it;
 `render="image"` draws true shaded spheres and cylinders into a `Scene3D` z-buffer instead.
 
+```python
+caffeine.draw(20, 20, 200, style="skeletal")               # the textbook drawing: corners, N and O letters
+U = chem.Unfold(caffeine, 240, 20, 200)                    # ... unfolding into the 3D molecule
+sx.add(U.flat); sx.wait(1); sx.play(U, duration=3)
+sx.play(U.orbit(turns=1), duration=4, ease="linear")
+```
+
+`style="skeletal"` draws the 2D structure as in a textbook (carbons as corners, heteroatoms as letters with their
+hydrogens, hydrogens on carbon left out, a ring's double bonds with their second line inside the ring);
+`"structural"` writes every atom out. The 2D coordinates are PubChem's depiction, fetched and cached with the 3D
+conformer, or the conformer projected onto its best plane. `chem.Unfold` first turns the conformer (rigidly) to lie
+as close as possible to the drawing, so atoms move as little as they can; then the drawing inflates: atoms rise out
+of the plane, lines thicken into sticks, corners and letters become balls, hydrogens grow out of their atoms and
+ink turns into the element colours, while the camera tilts back. `reverse=True` (or `chem.to_2d`) folds it flat.
+
 ## Tests
 
 ```sh

@@ -87,10 +87,12 @@ class Molecule:
     1, 2, 3, or 4 for aromatic). Bonds not given are inferred from distances (all single) when first used.
 
     ``m.atoms`` lists :class:`Atom` (index, element, xyz); ``m.select("N")``, ``m.select(ring=True)`` pick atoms;
-    ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`.
+    ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`. ``coords2d`` (N, 2): a 2D depiction (PubChem's, or a
+    flat file's), else :meth:`layout2d` projects the 3D coordinates onto their best plane.
     """
 
-    def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = ""):
+    def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = "",
+                 coords2d=None):
         self.elements = [str(e) for e in elements]
         self.coords = np.asarray(coords, float).reshape(-1, 3)
         if len(self.elements) != len(self.coords):
@@ -98,6 +100,9 @@ class Molecule:
         self.name, self.comment = name, comment
         self._bonds = None if bonds is None else np.asarray(bonds, int).reshape(-1, 2)
         self._orders = None if orders is None else np.asarray(orders, int).reshape(-1)
+        self.coords2d = None if coords2d is None else np.asarray(coords2d, float).reshape(-1, 2)
+        if self.coords2d is not None and len(self.coords2d) != len(self.coords):
+            raise ValueError(f"{len(self.coords2d)} 2D coordinates for {len(self.coords)} atoms")
 
     def __len__(self):
         return len(self.elements)
@@ -125,6 +130,27 @@ class Molecule:
         if self._orders is None or len(self._orders) != len(self.bonds):
             self._orders = np.ones(len(self.bonds), int)
         return self._orders
+
+    def layout2d(self) -> np.ndarray:
+        """A 2D drawing's coordinates (N, 2) in Å: ``coords2d`` scaled to the 3D bond lengths, else the 3D
+        coordinates projected onto their best plane (principal axes of the heavy atoms)."""
+        heavy = np.array([e != "H" for e in self.elements]) if len(self) else np.zeros(0, bool)
+        if self.coords2d is not None:
+            Q = self.coords2d
+            b = self.bonds
+            hb = b[heavy[b[:, 0]] & heavy[b[:, 1]]] if len(b) else b
+            b = hb if len(hb) else b
+            if len(b):
+                l3 = np.linalg.norm(self.coords[b[:, 0]] - self.coords[b[:, 1]], axis=1)
+                l2 = np.linalg.norm(Q[b[:, 0]] - Q[b[:, 1]], axis=1)
+                if np.all(l3 > 1e-6) and np.median(l2) > 1e-9:
+                    Q = Q * (np.median(l3) / np.median(l2))
+            return Q - (Q[heavy].mean(0) if heavy.any() else Q.mean(0))
+        P = self.coords - (self.coords[heavy].mean(0) if heavy.any() else self.coords.mean(0) if len(self) else 0)
+        if len(self) < 2:
+            return P[:, :2].copy()
+        _, _, Vt = np.linalg.svd(P[heavy] if heavy.sum() >= 3 else P, full_matrices=True)
+        return P @ Vt[:2].T
 
     def formula(self) -> str:
         """The Hill formula: C first, then H, then the rest alphabetically (``C8H10N4O2``)."""
@@ -251,7 +277,8 @@ def _mol_block(lines: list, start: int) -> Molecule:
         ln = lines[start + 4 + n + k]
         bonds[k] = [int(ln[0:3]) - 1, int(ln[3:6]) - 1]
         orders[k] = int(ln[6:9])
-    return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip())
+    flat = xyz[:, :2] if n and np.all(xyz[:, 2] == 0) else None  # a 2D depiction
+    return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip(), coords2d=flat)
 
 
 def read_sdf(source) -> Molecule | list:

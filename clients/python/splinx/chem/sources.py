@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import warnings
 
-from .bundled import MOLS
+from .bundled import MOLS, MOLS2D
 from .structures import Molecule, read_pdb, read_sdf, read_xyz
 
 __all__ = ["example", "from_smiles", "molecule"]
@@ -27,9 +27,18 @@ def cache_dir() -> str:
 def example(name: str) -> Molecule:
     """A bundled molecule: ``"water"``, ``"benzene"`` or ``"caffeine"`` (PubChem 3D conformers, bond orders)."""
     try:
-        return read_sdf(MOLS[name.lower()])
+        m = read_sdf(MOLS[name.lower()])
     except KeyError:
         raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})") from None
+    return _with_2d(m, read_sdf(MOLS2D[name.lower()]))
+
+
+def _with_2d(m, flat):
+    """m with the 2D depiction of the same compound (when its atoms match)."""
+    flat = flat[0] if isinstance(flat, list) else flat
+    if flat is not None and flat.elements == m.elements:
+        m.coords2d = flat.coords[:, :2].copy()
+    return m
 
 
 def _read_file(path: str):
@@ -57,18 +66,22 @@ def _get(url: str, data: bytes | None = None) -> str | None:
         raise ConnectionError(str(getattr(e, "reason", e))) from None
 
 
-def _fetch(what: str, query: str, label: str) -> str | None:
-    """SDF text of a compound from PubChem: the 3D conformer, else the 2D structure (with a warning)."""
+def _url(what: str, query: str) -> tuple:
     if what == "smiles":
-        url, body = f"{PUBCHEM}/smiles/SDF", urllib.parse.urlencode({"smiles": query}).encode()
-    else:
-        url, body = f"{PUBCHEM}/{what}/{urllib.parse.quote(query, safe='')}/SDF", None
+        return f"{PUBCHEM}/smiles/SDF", urllib.parse.urlencode({"smiles": query}).encode()
+    return f"{PUBCHEM}/{what}/{urllib.parse.quote(query, safe='')}/SDF", None
+
+
+def _fetch(what: str, query: str, label: str) -> tuple:
+    """SDF texts of a compound from PubChem: (the 3D conformer, else the 2D structure with a warning; the 2D
+    depiction)."""
+    url, body = _url(what, query)
     text = _get(url + "?record_type=3d", body)
-    if text is None:
-        text = _get(url + "?record_type=2d", body)
-        if text is not None:
-            warnings.warn(f"PubChem has no 3D conformer for {label}; using its flat 2D structure", stacklevel=3)
-    return text
+    flat = _get(url + "?record_type=2d", body)
+    if text is None and flat is not None:
+        warnings.warn(f"PubChem has no 3D conformer for {label}; using its flat 2D structure", stacklevel=3)
+        text = flat
+    return text, flat
 
 
 def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | None = None,
@@ -94,10 +107,21 @@ def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | N
         what, query, label = "name", name.strip(), repr(name.strip())
         key = "name-" + re.sub(r"[^a-z0-9]+", "-", query.lower()).strip("-")
     path = os.path.join(cache_dir(), key + ".sdf")
+    path2 = os.path.join(cache_dir(), key + "-2d.sdf")
     if os.path.exists(path) and not refresh:
-        return _named(read_sdf(path), name)
+        if not os.path.exists(path2):  # cached before 2D depictions were kept: add it when online
+            try:
+                url, body = _url(what, query)
+                flat = _get(url + "?record_type=2d", body)
+            except ConnectionError:
+                flat = None
+            if flat is not None:
+                with open(path2 + ".part", "w", encoding="utf-8") as f:
+                    f.write(flat)
+                os.replace(path2 + ".part", path2)
+        return _named(read_sdf(path), name, path2)
     try:
-        text = _fetch(what, query, label)
+        text, flat = _fetch(what, query, label)
     except ConnectionError as e:
         if smiles is not None:
             try:
@@ -109,17 +133,20 @@ def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | N
     if text is None:
         raise LookupError(f"PubChem has no compound for {label}")
     os.makedirs(cache_dir(), exist_ok=True)
-    tmp = path + ".part"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
-    return _named(read_sdf(text), name)
+    for p, t in ((path2, flat), (path, text)):  # the 3D file last: its presence means both are cached
+        if t is not None:
+            with open(p + ".part", "w", encoding="utf-8") as f:
+                f.write(t)
+            os.replace(p + ".part", p)
+    return _named(read_sdf(text), name, path2)
 
 
-def _named(m, name):
+def _named(m, name, path2=None):
     m = m[0] if isinstance(m, list) else m
     if name:
         m.name = name
+    if path2 and m.coords2d is None and os.path.exists(path2):
+        _with_2d(m, read_sdf(path2))
     return m
 
 
