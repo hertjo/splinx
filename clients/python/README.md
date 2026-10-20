@@ -729,7 +729,9 @@ Diels–Alder endo adduct: the anhydride's C=O groups under the diene). `r.posit
 happening over and over: cycle k starts at `phase + k × every` s, runs u from 0 to 1 in `period` s and fades in and
 out at its ends (`at` may list one place per cycle, so it fires somewhere else each time). Many items can share one
 `r`; `world.draw(x, y, W, H, eye, t=t)` sets them all to time t. Far reactions are a few grouped shapes, like far
-molecules.
+molecules. `examples/chem/diels_alder_world_reactions.py`: after the unfold, the Diels–Alder fires all
+through the world at staggered times (64 pairs, three places each) and the camera passes close to one pair as it
+reacts, endo, before settling on the product's cage.
 
 ### Reactions
 
