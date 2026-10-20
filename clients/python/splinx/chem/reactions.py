@@ -1,0 +1,380 @@
+"""Reactions: schemes drawn the textbook way — reactants, plus signs, the reaction arrow with its conditions above
+and below, products — in one bond length and one ink::
+
+    from splinx import chem
+    rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above=r"$\\Delta$")
+    rxn.draw(20, 40, 560)
+
+``chem.reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` takes molecules (or names); a string
+``"A + B -> C"`` resolves its names with :func:`~splinx.chem.molecule`. Arrows: ``"->"`` (→), ``"<=>"`` (⇌,
+an equilibrium) and ``"=>"`` (⇒, a retrosynthetic step).
+"""
+from __future__ import annotations
+
+import re
+
+import numpy as np
+
+from .. import draw as _d
+from .flat import Flat, State, paint, sizes, text
+from .structures import Molecule
+
+__all__ = ["Reaction", "reaction"]
+
+ARROWS = {"->": "->", "→": "->", "-->": "->", "<=>": "<=>", "⇌": "<=>", "<->": "<=>", "=>": "=>", "⇒": "=>"}
+PARTS = ("reactants", "arrow", "products")
+# spacing in bond lengths: around a plus sign, between the molecules and the arrow, the arrow's least length
+GAP_PLUS, PLUS, GAP_ARROW, ARROW_MIN = 0.45, 0.42, 0.55, 2.4
+
+_SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+_SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
+_GREEK = {"Δ": r"$\Delta$", "δ": r"$\delta$", "α": r"$\alpha$", "β": r"$\beta$", "ν": r"$\nu$", "λ": r"$\lambda$",
+          "°": r"$^\circ$", "→": r"$\rightarrow$", "·": r"$\cdot$", "×": r"$\times$"}
+
+
+def condition_tex(s: str) -> str:
+    """Reaction conditions as LaTeX: unicode sub- and superscripts (H₂SO₄, Fe³⁺), Greek letters (Δ, hν), and
+    digits after a formula's letters (H2SO4) set as subscripts. LaTeX (with ``$`` or ``\\``) is kept as given."""
+    if "$" in s or "\\" in s:
+        return s
+    out = []
+    for tok in re.split(r"(\s+|,)", s):
+        tok = re.sub(r"[%&#_{}]", lambda m: "\\" + m.group(0), tok)
+        if tok[:1].isupper() or tok[:1] == "(":
+            tok = re.sub(r"(?<=[A-Za-z)\]])(\d+)", r"\\textsubscript{\1}", tok)
+        tok = re.sub("[₀-₉]+", lambda m: r"\textsubscript{%s}" % m.group(0).translate(_SUB), tok)
+        tok = re.sub("[⁰¹²³⁴-⁹⁺⁻]+", lambda m: r"\textsuperscript{%s}" % m.group(0).translate(_SUP), tok)
+        out.append("".join(_GREEK.get(c, c) for c in tok))
+    return r"\textsf{" + "".join(out) + "}"
+
+
+def _resolve(item) -> Molecule:
+    if isinstance(item, Molecule):
+        return item
+    if isinstance(item, str):
+        from .sources import molecule
+        return molecule(item.strip())
+    raise TypeError(f"a reaction takes molecules or their names, not {type(item).__name__}")
+
+
+def _side(items) -> list:
+    if isinstance(items, (Molecule, str)):
+        items = [items]
+    return [_resolve(m) for m in items]
+
+
+def parse(s: str) -> tuple:
+    """``"A + B -> C + D"`` → ([names], [names], arrow)."""
+    keys = sorted(ARROWS, key=len, reverse=True)
+    m = re.search("|".join(re.escape(k) for k in keys), s)
+    if m is None:
+        raise ValueError(f"no reaction arrow in {s!r}: write it like 'A + B -> C' (or <=>, =>)")
+    left, right = s[:m.start()], s[m.end():]
+    split = lambda t: [p.strip() for p in re.split(r"\s\+\s", f" {t} ") if p.strip()]  # noqa: E731
+    return split(left), split(right), ARROWS[m.group(0)]
+
+
+def reaction(reactants, products=None, above: str | None = None, below: str | None = None, arrow: str = "->",
+             mapping: dict | None = None, name: str = "") -> "Reaction":
+    """A reaction: ``reaction([A, B], [C, D], above="H₂SO₄", below="Δ, 2 h")`` with molecules or names, or
+    ``reaction("butadiene + ethylene -> cyclohexene")``. ``arrow``: "->", "<=>" (equilibrium) or "=>"
+    (retrosynthetic); in a string the arrow written decides. ``mapping``: atoms paired by hand for the animation
+    (see :meth:`Reaction.animate`)."""
+    if isinstance(reactants, str) and products is None:
+        left, right, arrow = parse(reactants)
+        name = name or reactants
+        reactants, products = left, right
+    if products is None:
+        raise TypeError("give the products too: reaction([A, B], [C]) or reaction('A + B -> C')")
+    return Reaction(_side(reactants), _side(products), above, below, arrow, mapping, name)
+
+
+class MolRef:
+    """One molecule of a placed reaction: its atoms, bonds and lone pairs as places on the page (for curly arrows
+    and labels). ``side``: "reactants" or "products"."""
+
+    def __init__(self, rxn: "Reaction", side: str, index: int):
+        self.rxn, self.side, self.index = rxn, side, index
+
+    @property
+    def molecule(self) -> Molecule:
+        return (self.rxn.reactants if self.side == "reactants" else self.rxn.products)[self.index]
+
+    def state(self) -> State:
+        return self.rxn._placed().states[self.side][self.index]
+
+    def xy(self, i: int) -> np.ndarray:
+        """Atom i's place on the page (pt)."""
+        return self.state().P[int(i)].copy()
+
+    def atom(self, i: int) -> "Ref":
+        return Ref(self, "atom", (int(i),))
+
+    def bond(self, i: int, j: int) -> "Ref":
+        """The bond i–j (its middle), or the place between two atoms not (yet) bonded."""
+        return Ref(self, "bond", (int(i), int(j)))
+
+    def lone_pair(self, i: int, k: int | None = None) -> "Ref":
+        """Atom i's lone pair k (as drawn; None: the one facing where an arrow from it goes)."""
+        return Ref(self, "pair", (int(i), k))
+
+    def __repr__(self):
+        return f"<{self.side[:-1]} {self.index}: {self.molecule.name or self.molecule.formula()}>"
+
+
+class Ref:
+    """A place in a placed molecule: an atom, a bond, a lone pair."""
+
+    def __init__(self, mol: MolRef, kind: str, idx: tuple):
+        self.mol, self.kind, self.idx = mol, kind, idx
+
+    def __repr__(self):
+        return f"<{self.kind} {self.idx} of {self.mol!r}>"
+
+
+class Scheme:
+    """A reaction placed on the page: the bond length ``B`` (pt), each molecule's :class:`State` (``states``
+    by side), the arrow from ``x0`` to ``x1`` at height ``y``, the plus signs, and the ``box`` (x, y, w, h)."""
+
+    def __init__(self, rxn: "Reaction", x, y, width, height, style, lone_pairs, ink, color, bond=None):
+        self.rxn = rxn
+        flats = {s: [Flat(m, style) for m in ms] for s, ms in (("reactants", rxn.reactants),
+                                                               ("products", rxn.products))}
+        self.flats = flats
+        boxes = {s: [f.box(lone_pairs) for f in fs] for s, fs in flats.items()}
+        above = [condition_tex(t) for t in _lines(rxn.above)]
+        below = [condition_tex(t) for t in _lines(rxn.below)]
+
+        def widths(B):
+            sz = sizes(B)
+            cs = _cond_size(B)
+            tw = max([_d.texw(t, cs) for t in above + below] or [0.0])
+            arrow = max(ARROW_MIN * B, tw + 0.9 * B)
+            out = []
+            for s in ("reactants", "products"):
+                ws = [(b[2] - b[0]) * B for b in boxes[s]]
+                out.append(ws)
+            del sz
+            return out, arrow
+
+        def total(B):
+            (wl, wr), arrow = widths(B)
+            n_plus = max(len(wl) - 1, 0) + max(len(wr) - 1, 0)
+            return sum(wl) + sum(wr) + n_plus * (2 * GAP_PLUS + PLUS) * B + 2 * GAP_ARROW * B + arrow
+
+        B = width / 10.0
+        for _ in range(6):
+            B *= width / max(total(B), 1e-9)
+        B = min(B, max(28.0, width / 15.0))  # a short scheme isn't blown up: it is centred instead
+        hmax = max([b[3] - b[1] for bs in boxes.values() for b in bs] or [1.0])
+        if height is not None:
+            B = min(B, height / max(hmax, 1e-9))
+        if bond is not None:
+            B = float(bond)
+        self.B, self.sz = B, sizes(B)
+        (wl, wr), arrow = widths(B)
+        cs = _cond_size(B)
+        lift = 0.14 * B  # conditions clear of the arrow
+        th_above = sum(_d.texbox(t, cs)["h"] for t in above) + (lift if above else 0)
+        th_below = sum(_d.texbox(t, cs)["h"] for t in below) + (lift if below else 0)
+        H = max(hmax * B, 2 * max(th_above, th_below) + 0.3 * B)
+        if height is not None:
+            H = max(H, height)
+        cy = y + H / 2
+        x += max(0.0, (width - total(B)) / 2)
+        self.box = (x, y, total(B), H)
+        self.y = cy
+        self.states = {"reactants": [], "products": []}
+        self.plus = []
+        at = x
+
+        def place(side, ws):
+            nonlocal at
+            for k, (f, b, w) in enumerate(zip(flats[side], boxes[side], ws)):
+                if k:
+                    at += GAP_PLUS * B
+                    self.plus.append((side, at + PLUS * B / 2))
+                    at += PLUS * B + GAP_PLUS * B
+                ox = at - b[0] * B
+                oy = cy + (b[1] + b[3]) / 2 * B  # the box's middle on the arrow's line
+                self.states[side].append(f.state(ox, oy, B, ink, lone_pairs, color))
+                at += w
+
+        place("reactants", wl)
+        at += GAP_ARROW * B
+        self.x0, self.x1 = at, at + arrow
+        at += arrow + GAP_ARROW * B
+        place("products", wr)
+        self.above, self.below, self.cs, self.lift = above, below, cs, lift
+        self.ink = ink or _d.INK
+
+    def paint_side(self, side: str, alpha: float = 1.0):
+        for S in self.states[side]:
+            paint(S)
+        for s, px in self.plus:
+            if s == side:
+                _plus(px, self.y, self.sz, self.ink, alpha)
+
+    def paint_arrow(self, kind: str, grow: float = 1.0, text_alpha: float = 1.0):
+        _arrow(self.x0, self.x1, self.y, kind, self.sz, self.ink, grow)
+        mid = (self.x0 + self.x1) / 2
+        gap = self.lift + (0.1 * self.B if kind != "->" else 0.0)
+        yb = self.y - gap
+        for t in reversed(self.above):
+            text(t, mid, yb, self.cs, self.ink, valign="bottom", alpha=text_alpha)
+            yb -= _d.texbox(t, self.cs)["h"]
+        yt = self.y + gap
+        for t in self.below:
+            text(t, mid, yt, self.cs, self.ink, valign="top", alpha=text_alpha)
+            yt += _d.texbox(t, self.cs)["h"]
+
+    def paint(self, show=PARTS):
+        if "reactants" in show:
+            self.paint_side("reactants")
+        if "arrow" in show:
+            self.paint_arrow(self.rxn.arrow)
+        if "products" in show:
+            self.paint_side("products")
+
+
+def _lines(t) -> list:
+    if t is None or t == "":
+        return []
+    if isinstance(t, (list, tuple)):
+        return [str(s) for s in t]
+    return str(t).split("\n")
+
+
+def _cond_size(B: float) -> float:
+    return float(np.clip(0.42 * B, 5.0, 14.0))
+
+
+def _plus(px, y, sz, ink, alpha=1.0):
+    h = PLUS * sz["B"] / 2
+    _d.multi([np.array([[px - h, y], [px + h, y]]), np.array([[px, y - h], [px, y + h]])], stroke=ink,
+             width=1.15 * sz["w0"], fill=None, cap="butt", opacity=None if alpha >= 1 else 100 * alpha)
+
+
+def _head(tip, u, hl, ink, half=None, w0=1.0):
+    """A textbook arrowhead at tip pointing along u: filled, its back swept in. ``half``: +1 / -1 only the barb on
+    that side (a harpoon)."""
+    n = np.array([-u[1], u[0]])
+    back = tip - u * hl
+    wing = 0.36 * hl
+    notch = tip - u * 0.72 * hl
+    if half is None:
+        P = [tip, back + n * wing, notch, back - n * wing]
+    else:
+        P = [tip, back + n * wing * half, notch]
+    _d.poly(np.array(P), closed=True, fill=ink, stroke=ink, width=0.4 * w0)
+
+
+def _arrow(x0, x1, y, kind, sz, ink, grow=1.0):
+    """The reaction arrow from x0 to x1 at y (``grow``: the part drawn, from the left; an equilibrium's lower
+    arrow from the right)."""
+    if grow <= 0.002:
+        return
+    w0, B = sz["w0"], sz["B"]
+    hl = float(np.clip(0.26 * B, 4.0, 14.0))
+    L = (x1 - x0) * min(grow, 1.0)
+    ex = x0 + L
+    if kind == "->":
+        _d.poly(np.array([[x0, y], [ex - 0.6 * hl, y]]) if L > 0.6 * hl else np.array([[x0, y], [ex, y]]),
+                stroke=ink, width=w0, fill=None, cap="butt")
+        if L > 0.6 * hl:
+            _head(np.array([ex, y]), np.array([1.0, 0.0]), hl, ink, w0=w0)
+    elif kind == "<=>":
+        g = 0.09 * B
+        sx = x1 - L
+        _d.multi([np.array([[x0, y - g], [ex, y - g]]), np.array([[x1, y + g], [sx, y + g]])], stroke=ink,
+                 width=w0, fill=None, cap="butt")
+        if L > 0.6 * hl:
+            _head(np.array([ex, y - g]), np.array([1.0, 0.0]), hl, ink, half=-1, w0=w0)
+            _head(np.array([sx, y + g]), np.array([-1.0, 0.0]), hl, ink, half=-1, w0=w0)
+    elif kind == "=>":
+        g = 0.1 * B
+        back = 0.55 * hl
+        tip = ex
+        _d.multi([np.array([[x0, y - g], [max(x0, tip - back - g * 0.4), y - g]]),
+                  np.array([[x0, y + g], [max(x0, tip - back - g * 0.4), y + g]])], stroke=ink, width=w0,
+                 fill=None, cap="butt")
+        if L > back:
+            _d.poly(np.array([[tip - back - 0.6 * g, y - g - 0.75 * hl * 0.5], [tip, y],
+                              [tip - back - 0.6 * g, y + g + 0.75 * hl * 0.5]]), stroke=ink, width=w0,
+                    fill=None, cap="round")
+    else:
+        raise ValueError(f'arrow must be "->", "<=>" or "=>", not {kind!r}')
+
+
+class Reaction:
+    """Reactants turning into products. ``rxn.draw(x, y, width)`` draws the scheme; ``rxn.reactant(i)`` /
+    ``rxn.product(i)`` are its molecules as placed (for curly arrows); ``rxn.before`` / ``rxn.after`` draw the
+    reactants alone and the whole scheme (fixed functions, for ``sx.add``)."""
+
+    def __init__(self, reactants, products, above=None, below=None, arrow="->", mapping=None, name=""):
+        if arrow not in ARROWS:
+            raise ValueError(f'arrow must be "->", "<=>" or "=>", not {arrow!r}')
+        if not reactants or not products:
+            raise ValueError("a reaction needs at least one reactant and one product")
+        self.reactants, self.products = list(reactants), list(products)
+        self.above, self.below, self.arrow = above, below, ARROWS[arrow]
+        self.user_mapping, self.name = mapping, name
+        self._at = None      # (x, y, width, height) of the last placement
+        self._look = dict(style="skeletal", lone_pairs=False, ink=None, color=True, bond=None)
+        self._scheme = None
+        self.before = lambda: self.draw(show=("reactants",))
+        self.after = lambda: self.draw()
+
+    def __repr__(self):
+        nm = lambda m: m.name or m.formula()  # noqa: E731
+        return (f"Reaction({' + '.join(map(nm, self.reactants))} {self.arrow} "
+                f"{' + '.join(map(nm, self.products))})")
+
+    def place(self, x: float, y: float, width: float, height: float | None = None, style: str | None = None,
+              lone_pairs=None, ink: str | None = None, color=None, bond: float | None = None) -> "Reaction":
+        """Place the scheme in the box from (x, y), ``width`` wide (at most ``height`` tall), centred in it when
+        it is shorter. ``bond``: the bond length in pt (default: from the width, at most width / 15);
+        ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots; ``ink``: the lines'
+        colour; ``color=False``: heteroatoms in ink too. Returns the reaction."""
+        self._at = (float(x), float(y), float(width), None if height is None else float(height))
+        for k, v in (("style", style), ("lone_pairs", lone_pairs), ("ink", ink), ("color", color), ("bond", bond)):
+            if v is not None:
+                self._look[k] = v
+        self._scheme = None
+        return self
+
+    def _placed(self) -> Scheme:
+        if self._at is None:
+            raise RuntimeError("place the reaction first: rxn.draw(x, y, width) or rxn.place(x, y, width)")
+        if self._scheme is None:
+            x, y, w, h = self._at
+            lk = self._look
+            self._scheme = Scheme(self, x, y, w, h, lk["style"], lk["lone_pairs"], lk["ink"], lk["color"], lk["bond"])
+        return self._scheme
+
+    @property
+    def scheme(self) -> Scheme:
+        return self._placed()
+
+    def draw(self, x: float | None = None, y: float | None = None, width: float | None = None, show="all",
+             **look) -> Scheme:
+        """Draw the scheme (placing it first when x, y, width are given; see :meth:`place`). ``show``: "all",
+        "reactants", "products", or some of ("reactants", "arrow", "products"). Returns the placed
+        :class:`Scheme` (``.box``: x, y, w, h)."""
+        if x is not None:
+            if y is None or width is None:
+                raise TypeError("draw(x, y, width): give all three, or none to draw where it was placed")
+            self.place(x, y, width, **look)
+        elif look:
+            if self._at is None:
+                raise RuntimeError("place the reaction first: rxn.draw(x, y, width, …)")
+            self.place(*self._at[:3], height=self._at[3], **look)
+        S = self._placed()
+        S.paint(PARTS if show == "all" else (show,) if isinstance(show, str) else tuple(show))
+        return S
+
+    def reactant(self, i: int = 0) -> MolRef:
+        return MolRef(self, "reactants", i)
+
+    def product(self, i: int = 0) -> MolRef:
+        return MolRef(self, "products", i)

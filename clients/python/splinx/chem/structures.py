@@ -126,11 +126,12 @@ class Molecule:
     ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`. ``coords2d`` (N, 2): a 2D depiction (PubChem's, or a
     flat file's), else :meth:`layout2d` projects the 3D coordinates onto their best plane. ``stereo`` (B,): the
     depiction's wedge flags (an SDF's bond stereo field: 1 solid wedge, 6 hashed, narrow end at the bond's first
-    atom; negative: at its second; 0 plain).
+    atom; negative: at its second; 0 plain). ``charges`` (N,): formal charges (an SDF's ``M  CHG`` lines or its
+    atom block's charge field); ``m.charge`` is their sum.
     """
 
     def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = "",
-                 coords2d=None, stereo=None):
+                 coords2d=None, stereo=None, charges=None):
         self.elements = [str(e) for e in elements]
         self.coords = np.asarray(coords, float).reshape(-1, 3)
         if len(self.elements) != len(self.coords):
@@ -142,6 +143,7 @@ class Molecule:
         if self.coords2d is not None and len(self.coords2d) != len(self.coords):
             raise ValueError(f"{len(self.coords2d)} 2D coordinates for {len(self.coords)} atoms")
         self._stereo = None if stereo is None else np.asarray(stereo, int).reshape(-1)
+        self.charges = charges
         self._final2d = False  # coords2d is a finished drawing (align2d's): never redrawn
         self._redrawn = False  # ... and it was redrawn from the conformer (a molecule that isn't flat)
         self._cache2d = None
@@ -183,6 +185,22 @@ class Molecule:
     @stereo.setter
     def stereo(self, value):
         self._stereo = None if value is None else np.asarray(value, int).reshape(-1)
+
+    @property
+    def charges(self) -> np.ndarray:
+        return self._charges
+
+    @charges.setter
+    def charges(self, value):
+        c = np.zeros(len(self), int) if value is None else np.asarray(value, int).reshape(-1)
+        if len(c) != len(self):
+            raise ValueError(f"{len(c)} charges for {len(self)} atoms")
+        self._charges = c
+
+    @property
+    def charge(self) -> int:
+        """The molecule's net charge (the sum of its atoms' formal charges)."""
+        return int(self._charges.sum())
 
     def is_3d(self) -> bool:
         """Whether ``coords`` is a 3D conformer (not a flat drawing at z = 0)."""
@@ -323,11 +341,14 @@ def _mol_block(lines: list, start: int) -> Molecule:
     if "V3000" in counts:
         raise ValueError("SDF / MOL V3000 isn't read yet; save the file as V2000")
     n, b = int(counts[0:3]), int(counts[3:6])
-    els, xyz = [], np.empty((n, 3))
+    els, xyz, chg = [], np.empty((n, 3)), np.zeros(n, int)
     for i in range(n):
         ln = lines[start + 4 + i]
         xyz[i] = [float(ln[0:10]), float(ln[10:20]), float(ln[20:30])]
         els.append(_symbol(ln[31:34]))
+        code = ln[36:39].strip()
+        if code.isdigit() and 1 <= int(code) <= 7 and int(code) != 4:  # 1: +3 … 3: +1, 5: -1 … 7: -3
+            chg[i] = 4 - int(code)
     bonds, orders, stereo = np.empty((b, 2), int), np.empty(b, int), np.zeros(b, int)
     for k in range(b):
         ln = lines[start + 4 + n + k]
@@ -335,9 +356,20 @@ def _mol_block(lines: list, start: int) -> Molecule:
         orders[k] = int(ln[6:9])
         st = ln[9:12].strip()
         stereo[k] = int(st) if st.isdigit() and int(st) in (1, 6) else 0  # wedge / hash, narrow end first
+    props, k = [], start + 4 + n + b
+    while k < len(lines) and not lines[k].startswith("M  END") and lines[k].strip() != "$$$$":
+        props.append(lines[k])
+        k += 1
+    if any(p.startswith("M  CHG") for p in props):  # the properties block's charges replace the atom block's
+        chg[:] = 0
+        for p in props:
+            if p.startswith("M  CHG"):
+                f = p[6:].split()
+                for j in range(int(f[0])):
+                    chg[int(f[1 + 2 * j]) - 1] = int(f[2 + 2 * j])
     flat = xyz[:, :2] if n and np.all(xyz[:, 2] == 0) else None  # a 2D depiction
     return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip(), coords2d=flat,
-                    stereo=stereo if stereo.any() else None)
+                    stereo=stereo if stereo.any() else None, charges=chg)
 
 
 def read_sdf(source) -> Molecule | list:
