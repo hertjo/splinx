@@ -725,6 +725,12 @@ Diels–Alder endo adduct: the anhydride's C=O groups under the diene). `r.posit
 `done`); `r.sticks(u)` grows the bonds that form and slides double bonds into single ones (a fractional order),
 `r.molecule_at(u)` is the picture at u as a molecule.
 
+`world.add_reaction(r, at=, phase=, period=, every=, repeat=, spin=, drift=)` puts the reaction into a world,
+happening over and over: cycle k starts at `phase + k × every` s, runs u from 0 to 1 in `period` s and fades in and
+out at its ends (`at` may list one place per cycle, so it fires somewhere else each time). Many items can share one
+`r`; `world.draw(x, y, W, H, eye, t=t)` sets them all to time t. Far reactions are a few grouped shapes, like far
+molecules.
+
 ### Reactions
 
 ```python
