@@ -310,7 +310,7 @@ runtime is compiled out of the web build, where the commands say so.
 ## Writing a pack (Python package)
 
 The drawing package (`clients/python/splinx`) is a core plus packs. A pack is a subpackage for one domain
-(`splinx.anim`, `.plot`, `.geo`, `.three`, `.cs`, `.physics`; later e.g. chemistry or protein structures). Make one
+(`splinx.anim`, `.plot`, `.geo`, `.three`, `.cs`, `.physics`, `.chem`; later e.g. protein structures). Make one
 when a domain has three features or more.
 
 - **Code:** `splinx/<pack>/` with an `__init__.py` whose docstring says what the pack is for and that re-exports its

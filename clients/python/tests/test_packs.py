@@ -5,7 +5,7 @@ import pkgutil
 import splinx
 from splinx import draw as sx
 
-PACKS = ["anim", "plot", "geo", "three", "cs", "physics"]
+PACKS = ["anim", "plot", "geo", "three", "cs", "physics", "chem"]
 MOVED = {"anim": "anim.export", "transitions": "anim.timeline", "morph": "anim.morphs", "inset": "anim.insets",
          "axes": "plot.axes", "charts": "plot.charts", "tables": "plot.tables", "shapes": "geo.shapes",
          "boolean": "geo.booleans", "splats": "three.gaussians", "codeblock": "cs.codeblock",
@@ -38,7 +38,7 @@ def test_every_pack_name_is_also_on_sx():
         skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
                 "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",
                 "layout", "levels", "rasterize", "svg_splat", "covariances", "ellipse_path", "polar", "implicit",
-                "streamlines"}
+                "streamlines", "ELEMENTS", "Atom", "infer_bonds", "example", "from_smiles", "draw"}
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__
@@ -53,7 +53,8 @@ def test_packs_load_only_when_used():
             "after = sorted(m for m in sys.modules if m.startswith('splinx.')); print(before); print(after)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.splitlines()
     before, after = eval(out[0]), eval(out[1])
-    packs = ("splinx.anim", "splinx.plot", "splinx.geo", "splinx.three", "splinx.cs", "splinx.physics")
+    packs = ("splinx.anim", "splinx.plot", "splinx.geo", "splinx.three", "splinx.cs", "splinx.physics",
+             "splinx.chem")
     assert not [m for m in before if m.startswith(packs)], f"no pack on import: {before}"
     assert "splinx.anim.timeline" in after and "splinx.plot.axes" in after
     assert "splinx.cs" not in after, "an unused pack stays unloaded"

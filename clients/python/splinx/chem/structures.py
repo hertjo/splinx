@@ -1,0 +1,295 @@
+"""Molecules: atoms (element symbols, coordinates in Å), bonds with their orders, selections; readers for XYZ,
+SDF / MOL (V2000) and PDB files; a small table of elements."""
+from __future__ import annotations
+
+import os
+from typing import NamedTuple
+
+import numpy as np
+
+__all__ = ["ELEMENTS", "Atom", "Molecule", "infer_bonds", "read_pdb", "read_sdf", "read_xyz"]
+
+# symbol: (covalent radius Å, van der Waals radius Å, colour). Radii: Cordero et al. 2008 (covalent) and Bondi 1964 /
+# Alvarez 2013 (van der Waals). Colours follow the package's palette (navy, violet, blue, lavender) and keep the
+# usual elements apart; the few warm and green tints are for S, P and the halogens.
+ELEMENTS: dict[str, tuple[float, float, str]] = {
+    "H": (0.31, 1.20, "#ECE9FF"),
+    "He": (0.28, 1.40, "#D9D5F3"),
+    "Li": (1.28, 1.82, "#9A93F5"),
+    "B": (0.84, 1.92, "#E3A7C0"),
+    "C": (0.76, 1.70, "#4F4A86"),
+    "N": (0.71, 1.55, "#1EAAF3"),
+    "O": (0.66, 1.52, "#6B67EE"),
+    "F": (0.57, 1.47, "#7FD1C7"),
+    "Ne": (0.58, 1.54, "#C9C6FF"),
+    "Na": (1.66, 2.27, "#7A3EB1"),
+    "Mg": (1.41, 1.73, "#5D9CEC"),
+    "Al": (1.21, 1.84, "#BFDCEA"),
+    "Si": (1.11, 2.10, "#C9C1F5"),
+    "P": (1.07, 1.80, "#E8862A"),
+    "S": (1.05, 1.80, "#E9B949"),
+    "Cl": (1.02, 1.75, "#4FC08D"),
+    "Ar": (1.06, 1.88, "#C9C6FF"),
+    "K": (2.03, 2.75, "#7A3EB1"),
+    "Ca": (1.76, 2.31, "#5D9CEC"),
+    "Fe": (1.32, 2.04, "#D0703C"),
+    "Cu": (1.32, 1.40, "#C98A5A"),
+    "Zn": (1.22, 1.39, "#9C9AE8"),
+    "Se": (1.20, 1.90, "#E3A04A"),
+    "Br": (1.20, 1.85, "#B0564F"),
+    "I": (1.39, 1.98, "#8E44AD"),
+}
+_UNKNOWN = (0.75, 1.80, "#9C9AE8")
+_BY_Z = {1: "H", 2: "He", 3: "Li", 5: "B", 6: "C", 7: "N", 8: "O", 9: "F", 10: "Ne", 11: "Na", 12: "Mg", 13: "Al",
+         14: "Si", 15: "P", 16: "S", 17: "Cl", 18: "Ar", 19: "K", 20: "Ca", 26: "Fe", 29: "Cu", 30: "Zn", 34: "Se",
+         35: "Br", 53: "I"}
+
+
+def _element(sym: str) -> tuple[float, float, str]:
+    return ELEMENTS.get(sym, _UNKNOWN)
+
+
+def _symbol(tok: str) -> str:
+    tok = tok.strip()
+    if tok.isdigit():  # some files give atomic numbers
+        return _BY_Z.get(int(tok), "X")
+    return tok[:1].upper() + tok[1:].lower()
+
+
+def infer_bonds(elements, coords, tolerance: float = 0.4) -> np.ndarray:
+    """Bonds (B, 2) of atom indices, i < j: atoms closer than their covalent radii plus ``tolerance`` Å."""
+    P = np.asarray(coords, float).reshape(-1, 3)
+    n = len(P)
+    if n < 2:
+        return np.zeros((0, 2), int)
+    r = np.array([_element(e)[0] for e in elements])
+    out = []
+    step = max(1, 4_000_000 // n)  # rows of the distance matrix at a time
+    for a in range(0, n, step):
+        b = min(n, a + step)
+        d2 = ((P[a:b, None, :] - P[None, :, :]) ** 2).sum(-1)
+        lim = r[a:b, None] + r[None, :] + tolerance
+        i, j = np.nonzero((d2 < lim**2) & (d2 > 0.01))
+        i = i + a
+        keep = i < j
+        out.append(np.stack([i[keep], j[keep]], 1))
+    return np.concatenate(out).astype(int)
+
+
+class Atom(NamedTuple):
+    index: int
+    element: str
+    xyz: tuple
+
+
+class Molecule:
+    """Atoms (``elements``, ``coords`` (N, 3) in Å) and bonds (``bonds`` (B, 2) of atom indices, ``orders`` (B,):
+    1, 2, 3, or 4 for aromatic). Bonds not given are inferred from distances (all single) when first used.
+
+    ``m.atoms`` lists :class:`Atom` (index, element, xyz); ``m.select("N")``, ``m.select(ring=True)`` pick atoms;
+    ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`.
+    """
+
+    def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = ""):
+        self.elements = [str(e) for e in elements]
+        self.coords = np.asarray(coords, float).reshape(-1, 3)
+        if len(self.elements) != len(self.coords):
+            raise ValueError(f"{len(self.elements)} elements but {len(self.coords)} coordinates")
+        self.name, self.comment = name, comment
+        self._bonds = None if bonds is None else np.asarray(bonds, int).reshape(-1, 2)
+        self._orders = None if orders is None else np.asarray(orders, int).reshape(-1)
+
+    def __len__(self):
+        return len(self.elements)
+
+    def __repr__(self):
+        return f"Molecule({self.name or self.formula()!r}, {len(self)} atoms, {len(self.bonds)} bonds)"
+
+    @property
+    def atoms(self) -> list:
+        return [Atom(i, e, tuple(p)) for i, (e, p) in enumerate(zip(self.elements, self.coords.tolist()))]
+
+    @property
+    def bonds(self) -> np.ndarray:
+        if self._bonds is None:
+            self._bonds = infer_bonds(self.elements, self.coords)
+        return self._bonds
+
+    @bonds.setter
+    def bonds(self, value):
+        self._bonds = np.asarray(value, int).reshape(-1, 2)
+        self._orders = None
+
+    @property
+    def orders(self) -> np.ndarray:
+        if self._orders is None or len(self._orders) != len(self.bonds):
+            self._orders = np.ones(len(self.bonds), int)
+        return self._orders
+
+    def formula(self) -> str:
+        """The Hill formula: C first, then H, then the rest alphabetically (``C8H10N4O2``)."""
+        counts: dict[str, int] = {}
+        for e in self.elements:
+            counts[e] = counts.get(e, 0) + 1
+        first = ["C", "H"] if "C" in counts else []
+        order = [k for k in first if k in counts] + sorted(k for k in counts if k not in first)
+        return "".join(f"{k}{counts[k] if counts[k] > 1 else ''}" for k in order)
+
+    def ring_atoms(self) -> np.ndarray:
+        """Indices of the atoms on a ring (on a bond that isn't a bridge of the bond graph)."""
+        n = len(self)
+        adj = [[] for _ in range(n)]
+        for k, (a, b) in enumerate(self.bonds.tolist()):
+            adj[a].append((b, k))
+            adj[b].append((a, k))
+        disc, low = [-1] * n, [0] * n
+        bridge = set()
+        t = 0
+        for root in range(n):
+            if disc[root] >= 0:
+                continue
+            disc[root] = low[root] = t
+            t += 1
+            stack = [(root, -1, iter(adj[root]))]
+            while stack:
+                v, via, it = stack[-1]
+                for w, k in it:
+                    if k == via:
+                        continue
+                    if disc[w] < 0:
+                        disc[w] = low[w] = t
+                        t += 1
+                        stack.append((w, k, iter(adj[w])))
+                        break
+                    low[v] = min(low[v], disc[w])
+                else:
+                    stack.pop()
+                    if stack:
+                        p = stack[-1][0]
+                        low[p] = min(low[p], low[v])
+                        if low[v] > disc[p]:
+                            bridge.add(via)
+        on = np.zeros(n, bool)
+        for k, (a, b) in enumerate(self.bonds.tolist()):
+            if k not in bridge:
+                on[a] = on[b] = True
+        return np.flatnonzero(on)
+
+    def select(self, *what, ring: bool | None = None) -> np.ndarray:
+        """Atom indices: elements (``"N"``, ``"C", "O"``), ``"heavy"`` (all but H), indices or lists of them;
+        ``ring=True`` / ``False``: only atoms on / off a ring. No arguments: every atom (filtered by ``ring``)."""
+        keep = np.zeros(len(self), bool) if what else np.ones(len(self), bool)
+        els = np.array(self.elements)
+        for w in what:
+            if isinstance(w, str):
+                keep |= (els != "H") if w == "heavy" else (els == _symbol(w))
+            else:
+                keep[np.asarray(w, int).reshape(-1)] = True
+        if ring is not None:
+            on = np.zeros(len(self), bool)
+            on[self.ring_atoms()] = True
+            keep &= on if ring else ~on
+        return np.flatnonzero(keep)
+
+    def draw(self, x: float, y: float, size: float, **kw):
+        """Draw it: :func:`splinx.chem.draw` (``style``, ``camera``, ``highlight``, ``labels``, ``color``)."""
+        from .render import draw
+        return draw(self, x, y, size, **kw)
+
+
+def _text(source) -> str:
+    text = str(source)
+    if "\n" not in text and os.path.exists(text):
+        with open(text, encoding="utf-8") as f:
+            return f.read()
+    return text
+
+
+def read_xyz(source) -> Molecule | list:
+    """A molecule from XYZ text or a file path (atom count, comment line, then ``element x y z`` per atom, Å);
+    bonds are inferred. A file of several frames gives a list of molecules, one per frame (a trajectory)."""
+    lines = _text(source).splitlines()
+    frames, k = [], 0
+    while k < len(lines):
+        if not lines[k].strip():
+            k += 1
+            continue
+        try:
+            n = int(lines[k].split()[0])
+        except ValueError:
+            raise ValueError(f"XYZ line {k + 1}: expected an atom count, got {lines[k]!r}") from None
+        if k + 2 + n > len(lines) + (1 if n == 0 else 0):
+            raise ValueError(f"XYZ frame at line {k + 1}: {n} atoms announced, the file ends early")
+        comment = lines[k + 1].strip() if k + 1 < len(lines) else ""
+        els, xyz = [], np.empty((n, 3))
+        for i in range(n):
+            parts = lines[k + 2 + i].split()
+            if len(parts) < 4:
+                raise ValueError(f"XYZ line {k + 3 + i}: expected 'element x y z', got {lines[k + 2 + i]!r}")
+            els.append(_symbol(parts[0]))
+            xyz[i] = [float(v) for v in parts[1:4]]
+        frames.append(Molecule(els, xyz, comment=comment))
+        k += 2 + n
+    if not frames:
+        raise ValueError("no XYZ frames found")
+    return frames[0] if len(frames) == 1 else frames
+
+
+def _mol_block(lines: list, start: int) -> Molecule:
+    name = lines[start].strip()
+    counts = lines[start + 3]
+    if "V3000" in counts:
+        raise ValueError("SDF / MOL V3000 isn't read yet; save the file as V2000")
+    n, b = int(counts[0:3]), int(counts[3:6])
+    els, xyz = [], np.empty((n, 3))
+    for i in range(n):
+        ln = lines[start + 4 + i]
+        xyz[i] = [float(ln[0:10]), float(ln[10:20]), float(ln[20:30])]
+        els.append(_symbol(ln[31:34]))
+    bonds, orders = np.empty((b, 2), int), np.empty(b, int)
+    for k in range(b):
+        ln = lines[start + 4 + n + k]
+        bonds[k] = [int(ln[0:3]) - 1, int(ln[3:6]) - 1]
+        orders[k] = int(ln[6:9])
+    return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip())
+
+
+def read_sdf(source) -> Molecule | list:
+    """A molecule from SDF / MOL (V2000) text or a file path, with the file's bonds and bond orders. A file of
+    several records gives a list of molecules."""
+    lines = _text(source).splitlines()
+    out, start = [], 0
+    while start < len(lines):
+        if not any(s.strip() for s in lines[start:start + 4]):
+            break
+        out.append(_mol_block(lines, start))
+        end = start
+        while end < len(lines) and lines[end].strip() != "$$$$":
+            end += 1
+        start = end + 1
+    if not out:
+        raise ValueError("no SDF / MOL records found")
+    return out[0] if len(out) == 1 else out
+
+
+def read_pdb(source) -> Molecule:
+    """A small molecule from PDB text or a file path: ATOM / HETATM records, bonds from CONECT records (inferred
+    from distances when there are none)."""
+    els, xyz, serial, pairs = [], [], {}, set()
+    for ln in _text(source).splitlines():
+        rec = ln[:6].strip()
+        if rec in ("ATOM", "HETATM"):
+            sym = ln[76:78].strip() or "".join(c for c in ln[12:16] if c.isalpha())[:1]
+            serial[int(ln[6:11])] = len(els)
+            els.append(_symbol(sym))
+            xyz.append([float(ln[30:38]), float(ln[38:46]), float(ln[46:54])])
+        elif rec == "CONECT":
+            nums = [int(ln[i:i + 5]) for i in range(6, len(ln.rstrip()), 5) if ln[i:i + 5].strip()]
+            for o in nums[1:]:
+                pairs.add(tuple(sorted((nums[0], o))))
+        elif rec in ("END", "ENDMDL"):
+            break
+    if not els:
+        raise ValueError("no ATOM / HETATM records found")
+    bonds = [(serial[a], serial[b]) for a, b in sorted(pairs) if a in serial and b in serial] if pairs else None
+    return Molecule(els, xyz, bonds)

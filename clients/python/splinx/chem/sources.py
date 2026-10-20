@@ -1,0 +1,142 @@
+"""Molecules by name, PubChem CID or SMILES: the bundled examples first, then the disk cache, then PubChem's public
+REST API (3D conformers; no key needed). Files: XYZ, SDF / MOL, PDB."""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+import warnings
+
+from .bundled import MOLS
+from .structures import Molecule, read_pdb, read_sdf, read_xyz
+
+__all__ = ["example", "from_smiles", "molecule"]
+
+PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound"
+TIMEOUT = 15.0
+
+
+def cache_dir() -> str:
+    """Where fetched molecules are kept: ``$SPLINX_CHEM_CACHE``, default ``~/.cache/splinx/chem``."""
+    return os.environ.get("SPLINX_CHEM_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "splinx", "chem")
+
+
+def example(name: str) -> Molecule:
+    """A bundled molecule: ``"water"``, ``"benzene"`` or ``"caffeine"`` (PubChem 3D conformers, bond orders)."""
+    try:
+        return read_sdf(MOLS[name.lower()])
+    except KeyError:
+        raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})") from None
+
+
+def _read_file(path: str):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".xyz":
+        return read_xyz(path)
+    if ext == ".pdb":
+        return read_pdb(path)
+    if ext in (".sdf", ".mol", ".sd"):
+        return read_sdf(path)
+    raise ValueError(f"don't know how to read {path!r}: expected .xyz, .sdf / .mol or .pdb")
+
+
+def _get(url: str, data: bytes | None = None) -> str | None:
+    """The response text, None when PubChem has no such compound (404); raises ConnectionError when offline."""
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "splinx-chem"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404):
+            return None
+        raise ConnectionError(f"PubChem answered {e.code} {e.reason}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ConnectionError(str(getattr(e, "reason", e))) from None
+
+
+def _fetch(what: str, query: str, label: str) -> str | None:
+    """SDF text of a compound from PubChem: the 3D conformer, else the 2D structure (with a warning)."""
+    if what == "smiles":
+        url, body = f"{PUBCHEM}/smiles/SDF", urllib.parse.urlencode({"smiles": query}).encode()
+    else:
+        url, body = f"{PUBCHEM}/{what}/{urllib.parse.quote(query, safe='')}/SDF", None
+    text = _get(url + "?record_type=3d", body)
+    if text is None:
+        text = _get(url + "?record_type=2d", body)
+        if text is not None:
+            warnings.warn(f"PubChem has no 3D conformer for {label}; using its flat 2D structure", stacklevel=3)
+    return text
+
+
+def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | None = None,
+             refresh: bool = False) -> Molecule:
+    """Any molecule: ``molecule("caffeine")``, ``molecule("aspirin")``, ``molecule(cid=2244)``,
+    ``molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")``, or a file (``"ligand.sdf"``, ``.mol``, ``.xyz``, ``.pdb``).
+
+    Names are looked up in the bundled examples, then the cache (``cache_dir()``), then PubChem (3D conformer with
+    bond orders; a 2D structure with a warning when there is none), and kept in the cache. ``refresh``: fetch
+    again. Offline and not cached, a SMILES is embedded in 3D locally when RDKit is installed."""
+    if sum(v is not None for v in (name, cid, smiles)) != 1:
+        raise TypeError("give one of: a name (or file path), cid=… or smiles=…")
+    if name is not None and os.path.isfile(name):
+        return _read_file(name)
+    if name is not None and name.lower() in MOLS and not refresh:
+        return example(name)
+    if cid is not None:
+        what, query, label, key = "cid", str(int(cid)), f"CID {int(cid)}", f"cid-{int(cid)}"
+    elif smiles is not None:
+        what, query, label = "smiles", smiles.strip(), f"SMILES {smiles.strip()!r}"
+        key = "smiles-" + hashlib.sha1(query.encode()).hexdigest()[:16]
+    else:
+        what, query, label = "name", name.strip(), repr(name.strip())
+        key = "name-" + re.sub(r"[^a-z0-9]+", "-", query.lower()).strip("-")
+    path = os.path.join(cache_dir(), key + ".sdf")
+    if os.path.exists(path) and not refresh:
+        return _named(read_sdf(path), name)
+    try:
+        text = _fetch(what, query, label)
+    except ConnectionError as e:
+        if smiles is not None:
+            try:
+                return from_smiles(smiles)
+            except ImportError:
+                pass
+        raise ConnectionError(f"couldn't reach PubChem for {label} ({e}) and it isn't cached in {cache_dir()}; "
+                              "connect once to cache it, or read a file with chem.molecule('file.sdf')") from None
+    if text is None:
+        raise LookupError(f"PubChem has no compound for {label}")
+    os.makedirs(cache_dir(), exist_ok=True)
+    tmp = path + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    return _named(read_sdf(text), name)
+
+
+def _named(m, name):
+    m = m[0] if isinstance(m, list) else m
+    if name:
+        m.name = name
+    return m
+
+
+def from_smiles(smiles: str, seed: int = 7) -> Molecule:
+    """A SMILES embedded in 3D locally with RDKit (hydrogens added, force-field relaxed). Needs ``pip install
+    rdkit``; :func:`molecule` (``smiles=``) asks PubChem instead and needs nothing."""
+    try:
+        from rdkit import Chem
+        from rdkit.Chem import AllChem
+    except ImportError:
+        raise ImportError("from_smiles needs RDKit: pip install rdkit (or use chem.molecule(smiles=…), which asks "
+                          "PubChem)") from None
+    m = Chem.MolFromSmiles(smiles)
+    if m is None:
+        raise ValueError(f"RDKit can't parse the SMILES {smiles!r}")
+    m = Chem.AddHs(m)
+    if AllChem.EmbedMolecule(m, randomSeed=seed) != 0:
+        raise ValueError(f"RDKit couldn't embed {smiles!r} in 3D")
+    AllChem.MMFFOptimizeMolecule(m)
+    return read_sdf(Chem.MolToMolBlock(m))
