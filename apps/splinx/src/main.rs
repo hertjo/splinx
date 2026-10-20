@@ -66,19 +66,10 @@ fn discard_marked_text() {
 }
 
 /// Where UI preferences live: ~/Library/Application Support/Splinx (macOS),
-/// %APPDATA%\Splinx (Windows), $XDG_CONFIG_HOME or ~/.config/splinx (Linux).
+/// %APPDATA%\Splinx (Windows), $XDG_CONFIG_HOME or ~/.config/splinx (Linux); `$SPLINX_SUPPORT_DIR`
+/// when set.
 fn prefs_path() -> Option<std::path::PathBuf> {
-    let base = if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Library/Application Support/Splinx"))
-    } else if cfg!(windows) {
-        std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("Splinx"))
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
-            .map(|c| c.join("splinx"))
-    };
-    base.map(|b| b.join("ui.json"))
+    splinx_engine::agent_workspace::support_dir().map(|b| b.join("ui.json"))
 }
 
 /// Runs without preferences (`SPLINX_NO_PREFS`, agents' test runs) neither read nor write them.

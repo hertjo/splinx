@@ -30,7 +30,7 @@ import numpy as np
 
 from . import check as _check
 from .help import help  # noqa: A004 - sx.help()
-from .palette import Palette
+from .palette import Palette, style_profile
 from .client import SplinxError, Pending, Session, _origin, find_cli
 from .params import checkbox, color, param, slider
 from . import tex as _tex
@@ -39,7 +39,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "Anim",
+    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",

@@ -195,8 +195,9 @@ pub fn context_parts(app: &mut SplinxApp, chips: &[Chip]) -> Vec<PromptPart> {
         .collect()
 }
 
-/// What the first message of a session tells the agent about where it is.
-pub fn intro(canvas: bool) -> PromptPart {
+/// What the first message of a session tells the agent about where it is; `workspace` says where
+/// its project instructions and skills are ([`super::workspace::note`]).
+pub fn intro(canvas: bool, workspace: Option<&str>) -> PromptPart {
     let tools = if canvas {
         "The `splinx` MCP server's tools act on the open document live (inspect_document, screenshot, draw_shape, run_command, …). Reading is free; every change asks the user first. Follow the guide in the server's instructions: animations, sliders and data-driven figures are Python scripts (`from splinx import draw as sx`) run with script_run, so they play in the Script panel's timeline; never render frames or GIFs with other tools or open a browser; export an animation with timeline_export, never by rewriting or re-running the script. Before non-trivial work whose request leaves real choices open (style, palette, layout, length, scope…), ask with a structured question tool (AskUserQuestion, else the server's ask_user) with 2–4 options and your recommendation first; when blocked, ask rather than work around it."
     } else {
@@ -206,7 +207,8 @@ pub fn intro(canvas: bool) -> PromptPart {
         uri: "splinx://context/app".into(),
         mime: Some("text/plain".into()),
         text: format!(
-            "You are chatting in the Agent panel of Splinx, a vector illustration app. {tools} Attached context (the document, the selection, the Script panel's Python script) comes as resources. The Script panel runs Python figures with the `splinx` package against the app."
+            "You are chatting in the Agent panel of Splinx, a vector illustration app. {tools} Attached context (the document, the selection, the Script panel's Python script) comes as resources. The Script panel runs Python figures with the `splinx` package against the app.{}",
+            workspace.map(|w| format!(" {w}")).unwrap_or_default()
         ),
     }
 }
@@ -251,8 +253,10 @@ mod tests {
 
     #[test]
     fn the_first_message_says_to_ask_first() {
-        let PromptPart::Resource { text, .. } = intro(true) else { panic!() };
+        let PromptPart::Resource { text, .. } = intro(true, None) else { panic!() };
         assert!(text.contains("AskUserQuestion") && text.contains("ask_user") && text.contains("when blocked"), "{text}");
+        let PromptPart::Resource { text, .. } = intro(true, Some("Read CLAUDE.md.")) else { panic!() };
+        assert!(text.ends_with(" Read CLAUDE.md."), "{text}");
     }
 
     #[test]

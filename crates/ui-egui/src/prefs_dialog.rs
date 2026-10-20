@@ -19,6 +19,14 @@ pub const UI_FIELDS: &[(&str, &str, &str)] = &[
     ("__taskBar", "General", "Enable Contextual Task Bar"),
 ];
 
+/// The dialog's categories: the engine's, then (desktop) the agents' house style.
+fn categories() -> Vec<&'static str> {
+    let mut c = PREF_CATEGORIES.to_vec();
+    #[cfg(not(target_arch = "wasm32"))]
+    c.push(crate::agent::style_prefs::CATEGORY);
+    c
+}
+
 pub fn open(app: &mut SplinxApp, category: Option<&str>) {
     // One field per preference key or group (the flattener presets have commands of their own).
     let mut fields: Map<String, Value> = app.session.prefs.to_json().as_object().cloned().unwrap_or_default();
@@ -27,8 +35,10 @@ pub fn open(app: &mut SplinxApp, category: Option<&str>) {
     if let Some(st) = app.session.active() {
         fields.insert("unitsGeneral".into(), json!(st.doc.units.key()));
     }
-    let cat = category.and_then(|c| PREF_CATEGORIES.iter().find(|x| x.eq_ignore_ascii_case(c))).copied().unwrap_or(PREF_CATEGORIES[0]);
+    let cat = category.and_then(|c| categories().into_iter().find(|x| x.eq_ignore_ascii_case(c))).unwrap_or(PREF_CATEGORIES[0]);
     fields.insert("__category".into(), json!(cat));
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::agent::style_prefs::open(&mut fields);
     fields.insert("__smartGuides".into(), json!(app.ui.view.smart_guides));
     fields.insert("__snapToGrid".into(), json!(app.ui.view.snap_to_grid));
     fields.insert("__taskBar".into(), json!(app.ui.task_bar));
@@ -40,6 +50,8 @@ pub fn confirm(app: &mut SplinxApp) -> Result<Value, String> {
     let Some(d) = app.ui.dialog.clone() else { return Err("no dialog open".into()) };
     let values: Map<String, Value> = d.fields.iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
     app.run("prefs.set", json!({ "values": values }))?;
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::agent::style_prefs::confirm(&d.fields)?;
     app.ui.view.smart_guides = d.fields.get("__smartGuides").and_then(Value::as_bool).unwrap_or(app.ui.view.smart_guides);
     app.ui.view.snap_to_grid = d.fields.get("__snapToGrid").and_then(Value::as_bool).unwrap_or(app.ui.view.snap_to_grid);
     app.ui.task_bar = d.fields.get("__taskBar").and_then(Value::as_bool).unwrap_or(app.ui.task_bar);
@@ -124,8 +136,9 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     egui::Area::new(egui::Id::new("modal-dim")).order(egui::Order::Middle).fixed_pos(egui::pos2(0.0, 0.0)).show(ctx, |ui| {
         ui.allocate_rect(ctx.content_rect(), egui::Sense::click());
     });
+    let cats = categories();
     let cat = d.str("__category");
-    let cat = PREF_CATEGORIES.iter().find(|c| **c == cat).copied().unwrap_or(PREF_CATEGORIES[0]);
+    let cat = cats.iter().find(|c| **c == cat).copied().unwrap_or(PREF_CATEGORIES[0]);
     let notes = Notes { script_python: script_python_note(app) };
     egui::Window::new(tl!("Preferences"))
         .id(egui::Id::new("dialog-preferences"))
@@ -148,7 +161,7 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                         ui.set_min_height(430.0);
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 1.0;
-                            for c in PREF_CATEGORIES {
+                            for c in &cats {
                                 let sel = *c == cat;
                                 let text = egui::RichText::new(tl!(*c)).size(12.5).color(if sel { t.text_strong } else { t.text });
                                 let b = egui::Button::selectable(sel, text).frame_when_inactive(false).min_size(egui::vec2(184.0, 24.0));
@@ -187,12 +200,12 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                         cancel = true;
                     }
                     ui.add_space(16.0);
-                    let i = PREF_CATEGORIES.iter().position(|c| *c == cat).unwrap_or(0);
-                    if ui.add_enabled(i + 1 < PREF_CATEGORIES.len(), egui::Button::new(tl!("Next"))).clicked() {
-                        d.fields.insert("__category".into(), json!(PREF_CATEGORIES[i + 1]));
+                    let i = cats.iter().position(|c| *c == cat).unwrap_or(0);
+                    if ui.add_enabled(i + 1 < cats.len(), egui::Button::new(tl!("Next"))).clicked() {
+                        d.fields.insert("__category".into(), json!(cats[i + 1]));
                     }
                     if ui.add_enabled(i > 0, egui::Button::new(tl!("Previous"))).clicked() {
-                        d.fields.insert("__category".into(), json!(PREF_CATEGORIES[i - 1]));
+                        d.fields.insert("__category".into(), json!(cats[i - 1]));
                     }
                 });
             });
@@ -236,6 +249,10 @@ fn script_python_note(app: &SplinxApp) -> String {
 }
 
 fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if cat == crate::agent::style_prefs::CATEGORY {
+        return crate::agent::style_prefs::show(ui, d);
+    }
     let t = Tokens::get(ui.ctx());
     let mut section = "";
     let mut first = true;

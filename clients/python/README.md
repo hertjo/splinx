@@ -170,6 +170,11 @@ with sx.doc("banner", 1500, 205, svg=True):    # banner.pdf and banner.svg
 In the SVG, palette colours become `style="fill:var(--c-navy)"` and the ink becomes `currentColor`, so a drawing
 placed in a web page follows its light / dark theme. `pal.dark()` gives the dark values.
 
+The house style agents work with (Preferences › Agent Style in the app, `style.json` in Splinx's support folder)
+is readable too: `sx.style_profile()` has its `palette`, `backgrounds`, `fonts`, `avoid` and `rules`, and
+`sx.Palette.profile()` its colours by name (`pal.navy`, `pal.night`). `$SPLINX_STYLE` (a file) or
+`$SPLINX_SUPPORT_DIR` (a folder) picks another one.
+
 ## Animations: one scene, three exports
 
 ```python
