@@ -13,7 +13,7 @@ Bonds are perceived once, from frame 0 (atoms closer than their covalent radii +
 from the file (an SDF's bonds and orders, a PDB's CONECT records): the bond graph is the same in every frame, so a
 trajectory shows motion, not chemistry (no bonds break or form). The framing (centre and extent) is fixed over all
 frames, so the picture neither jumps nor breathes. ``align`` turns every frame rigidly onto frame 0 (Kabsch, over
-the heavy atoms; "all": every atom), removing the tumbling and drift of a free molecule; ``smooth`` (frames, a
+the heavy atoms; "all": every atom; a list of atom indices: those held still), removing the tumbling and drift of a free molecule; ``smooth`` (frames, a
 Gaussian's σ, after the alignment) removes the fastest jitter, e.g. bond vibrations that a coarsely saved MD
 trajectory aliases. ``loop=True``: the last frame runs back into the first (a vibration, a periodic scan).
 """
@@ -203,15 +203,23 @@ class Trajectory(Animation):
             raise ValueError(f"frames must be (F, {len(self.elements)}, 3), got {X.shape}")
         if interp not in ("cubic", "linear"):
             raise ValueError(f'interp is "cubic" or "linear", not {interp!r}')
-        if align not in (False, True, "heavy", "all", None):
-            raise ValueError(f'align is False, True ("heavy") or "all", not {align!r}')
+        heavy = np.array([e != "H" for e in self.elements], bool)
+        if isinstance(align, str) or align is None or isinstance(align, (bool, np.bool_)):
+            if align not in (False, True, "heavy", "all", None):
+                raise ValueError(f'align is False, True ("heavy"), "all" or atom indices, not {align!r}')
+            use = None if not align else \
+                heavy if (align != "all" and heavy.sum() >= 3) else np.ones(len(heavy), bool)
+        else:  # the atoms to superimpose: a part held still while the rest moves (a torsion about a fixed bond)
+            idx = np.asarray(align, int).reshape(-1)
+            if len(idx) < 3 or idx.min() < 0 or idx.max() >= len(heavy):
+                raise ValueError(f"align on atom indices needs at least 3 atoms of the {len(heavy)}, got {align!r}")
+            use = np.zeros(len(heavy), bool)
+            use[idx] = True
         self.raw = X.copy()
         self.name, self.loop, self.interp, self.ease = name, bool(loop), interp, ease
-        self.align, self.smooth = align or False, float(smooth)
+        self.align, self.smooth = (align if align is not None else False), float(smooth)
         self.comments = list(comments) if comments is not None else [""] * len(X)
-        heavy = np.array([e != "H" for e in self.elements], bool)
-        if align and len(X) > 1 and len(self.elements) >= 3:
-            use = heavy if (align != "all" and heavy.sum() >= 3) else np.ones(len(heavy), bool)
+        if use is not None and len(X) > 1 and len(self.elements) >= 3:
             X = _align(X, use)
         X = _gauss(X, self.smooth, self.loop)
         self.frames = np.ascontiguousarray(X)
@@ -335,7 +343,8 @@ def trajectory(source, elements=None, bonds=None, orders=None, align=False, smoo
     """A :class:`Trajectory` (see the module) from ``source``: a path or the text of a multi-frame XYZ, a
     multi-model PDB (MODEL / ENDMDL; CONECT bonds) or a multi-record SDF (its bonds and orders), a list of
     Molecules with the same atoms, or an array (F, n, 3) of frames with ``elements``. ``bonds`` / ``orders``
-    replace the perceived ones; ``align`` (True / "heavy" or "all"): every frame turned onto frame 0 (Kabsch);
+    replace the perceived ones; ``align`` (True / "heavy", "all" or atom indices, at least 3): every frame turned
+    onto frame 0 (Kabsch) over those atoms;
     ``smooth``: Gaussian σ in frames; ``loop``: the last frame runs back into the first; ``interp``: "cubic" or
     "linear"."""
     if isinstance(source, Trajectory):
