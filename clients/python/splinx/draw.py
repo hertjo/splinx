@@ -579,7 +579,9 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         for col, ds in by.items():
             session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None})
         return w
-    if live():
+    # The app's live equations accept 0.5–2000 pt; a label animated outside that range (e.g. shrinking away) is drawn as
+    # plain outlines instead, so a transition never fails on a momentarily tiny label.
+    if live() and 0.5 <= size <= 2000:
         # In the app the label stays editable: a live equation keeping its source (double-click it to edit). The
         # outlines typeset here go along, so the app doesn't typeset them again.
         outlines = {"d": " ".join(dd for dd, _ in t["paths"]), "width": t["width"], "height": t["height"],
