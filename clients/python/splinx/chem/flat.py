@@ -52,7 +52,7 @@ class Flat:
     """One molecule's flat drawing in units of its bond length (``L`` (N, 2), y up): which atoms show, which are
     letters (with how many hydrogens), charges, wedges, lone pairs, and the bonds' lines."""
 
-    def __init__(self, mol: Molecule, style: str = "skeletal", L=None):
+    def __init__(self, mol: Molecule, style: str = "skeletal", L=None, turn=None):
         if style not in ("skeletal", "structural"):
             raise ValueError(f'reactions are drawn "skeletal" or "structural", not {style!r}')
         self.mol, self.style = mol, style
@@ -62,6 +62,8 @@ class Flat:
             L, redrawn = mol._layout()
         else:
             L, redrawn = np.asarray(L, float), True
+        if turn is not None:  # turned (a rotation keeps its wedges' meaning)
+            L = L @ np.asarray(turn, float).T
         bonds, orders = mol.bonds, mol.orders
         isH = np.array([e == "H" for e in el], bool)
         heavy = ~isH
@@ -165,7 +167,7 @@ class State:
     bonds (lines across them, wedges, opacities, how much of each is drawn)."""
 
     __slots__ = ("P", "el", "col", "show", "lab", "nh", "side", "chg", "chg_a", "lp", "lp_a", "a", "b",
-                 "lines", "kind", "narrow", "alpha", "grow", "sz", "ink", "keys", "order", "hw")
+                 "lines", "kind", "narrow", "alpha", "grow", "sz", "ink", "keys", "order", "hw", "trim")
 
     @classmethod
     def of(cls, F: Flat, P, B, ink=None, lone_pairs=False, color=True) -> "State":
@@ -178,6 +180,7 @@ class State:
         S.col = [S.ink if (F.ink_letter[i] or not color) else F.color[i] for i in range(n)]
         S.show = (~F.hidden).astype(float)
         S.lab = F.labelled.astype(float) * S.show
+        S.trim = S.lab.copy()
         S.hw = np.array([0.5 * _d.texw(_sf(e), S.sz["lt"]) for e in S.el])
         S.nh = F.nh.copy()
         S.side = np.array([_page_side(F, i, S.P) for i in range(n)], int)
@@ -211,7 +214,7 @@ class State:
         S.sz, S.ink = states[0].sz, states[0].ink
         for f in ("el", "col", "lp", "lp_a", "lines"):
             setattr(S, f, [x for s in states for x in getattr(s, f)])
-        for f in ("show", "lab", "hw", "nh", "side", "chg", "chg_a", "kind", "alpha", "grow", "order"):
+        for f in ("show", "lab", "trim", "hw", "nh", "side", "chg", "chg_a", "kind", "alpha", "grow", "order"):
             setattr(S, f, np.concatenate([getattr(s, f) for s in states]))
         S.a = np.concatenate([s.a + o for s, o in zip(states, off)]).astype(int)
         S.b = np.concatenate([s.b + o for s, o in zip(states, off)]).astype(int)
@@ -320,12 +323,12 @@ def _q(a: float) -> float:
 
 def trim(S: State, i: int, u) -> float:
     """How far (pt) a line leaving atom i along u stops short of it: clear of its letter's box by a margin."""
-    if S.lab[i] <= 0.004:
+    if S.trim[i] <= 0.004:
         return 0.0
     hh = 0.36 * S.sz["lt"]
     ux, uy = abs(float(u[0])), abs(float(u[1]))
     t = min(S.hw[i] / ux if ux > 1e-9 else np.inf, hh / uy if uy > 1e-9 else np.inf)
-    return float(min(S.lab[i], 1.0)) * (t + 0.12 * S.sz["lt"])
+    return float(min(S.trim[i], 1.0)) * (t + 0.12 * S.sz["lt"])
 
 
 def segment(S: State, q: int):
@@ -342,17 +345,19 @@ def segment(S: State, q: int):
     return A + u * ti, Bp - u * tj, u, np.array([-u[1], u[0]]), L, ti, tj
 
 
-def paint(S: State):
+def paint(S: State, opacity: float = 1.0):
     """Draw a state: bonds (lines grouped by opacity into few paths), wedges and hashes, letters with their
-    hydrogens, charges, lone pairs."""
+    hydrogens, charges, lone pairs; all at ``opacity`` (0–1)."""
+    k = float(opacity)
     sz = S.sz
     w0, lt, sp, B = sz["w0"], sz["lt"], sz["sp"], sz["B"]
     ink = S.ink
     on = (S.alpha > 0.004) & (S.grow > 0.004)
-    deg = np.bincount(np.r_[S.a[on], S.b[on]], minlength=len(S.P))
+    wt = np.where(on, np.clip(S.alpha, 0, 1) * np.clip(S.grow, 0, 1), 0.0)
+    deg = np.bincount(np.r_[S.a, S.b], weights=np.r_[wt, wt], minlength=len(S.P))
     strokes: dict = {}
     for q in range(len(S.a)):
-        al = S.alpha[q]
+        al = S.alpha[q] * k
         g = S.grow[q]
         if al <= 0.004 or g <= 0.004:
             continue
@@ -371,10 +376,10 @@ def paint(S: State):
                 continue
             off = nrm * lat * sp
             p0, p1 = A + off, Bp + off
-            if inner:
-                cut = 0.15 * L
-                p0 = p0 + u * max(0.0, cut - ti) * (1.0 if deg[i] > 1 else 0.0)
-                p1 = p1 - u * max(0.0, cut - tj) * (1.0 if deg[j] > 1 else 0.0)
+            if inner:  # shortened where the atom has other lines (0–1: on its way in or out)
+                cut = 0.15 * L * float(inner)
+                p0 = p0 + u * max(0.0, cut - ti) * min(max(deg[i] - wt[q], 0.0), 1.0)
+                p1 = p1 - u * max(0.0, cut - tj) * min(max(deg[j] - wt[q], 0.0), 1.0)
             for seg in _grown(p0, p1, g):
                 strokes.setdefault(_q(a2), []).append(seg)
     for a2, segs in strokes.items():
@@ -382,7 +387,7 @@ def paint(S: State):
     # letters, their hydrogens and charges
     for i in np.flatnonzero(S.lab > 0.004):
         x, y = S.P[i]
-        al = float(min(S.lab[i], 1.0))
+        al = float(min(S.lab[i], 1.0)) * k
         col = S.col[i]
         text(_sf(S.el[i]), x, y + 0.04 * lt, lt, col, alpha=al)
         half = 0.5 * _d.texw(_sf(S.el[i]), lt)
@@ -397,12 +402,12 @@ def paint(S: State):
         if S.chg[i] and S.chg_a[i] > 0.004:
             beyond = _pairs_right(S, i) * 0.36 * lt  # past the dots of a lone pair on the right
             text(_charge_tex(int(S.chg[i])), x + right + 0.02 * lt + beyond, y - 0.42 * lt, 0.62 * lt, col,
-                 anchor="left", alpha=float(min(S.chg_a[i], 1.0)))
+                 anchor="left", alpha=float(min(S.chg_a[i], 1.0)) * k)
     for i in np.flatnonzero((S.lab <= 0.004) & (S.chg != 0) & (S.chg_a > 0.004)):  # a charged corner
         x, y = S.P[i]
         d = _free_dir(S, i)
         text(_charge_tex(int(S.chg[i])), x + d[0] * 0.42 * B, y + d[1] * 0.42 * B, 0.62 * lt, ink,
-             alpha=float(min(S.chg_a[i], 1.0)))
+             alpha=float(min(S.chg_a[i], 1.0)) * k)
     # lone pairs: two dots on each free side of the letter
     dots: dict = {}
     r = max(0.07 * lt, 0.55)
@@ -411,7 +416,7 @@ def paint(S: State):
             continue
         x, y = S.P[i]
         for ang, al in zip(S.lp[i], S.lp_a[i]):
-            al = al * min(S.show[i], 1.0)
+            al = al * min(S.show[i], 1.0) * k
             if al <= 0.004:
                 continue
             c, s = np.cos(ang), np.sin(ang)
