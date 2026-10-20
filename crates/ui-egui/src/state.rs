@@ -370,6 +370,9 @@ pub struct UiState {
     /// The Layers panel's open rows, per open document (`DocState::uid` → node ids).
     #[serde(skip)]
     pub layers_expanded: std::collections::HashMap<u64, std::collections::HashSet<u64>>,
+    /// The document tab strip's scroll position.
+    #[serde(skip)]
+    pub tab_strip: crate::tab_strip::TabStrip,
     /// The desktop window's size, position and maximized state, saved when the app quits and
     /// restored at the next launch (the desktop host reads and writes it; none on the web).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -491,6 +494,7 @@ impl Default for UiState {
             home: None,
             layers_panel: Default::default(),
             layers_expanded: Default::default(),
+            tab_strip: Default::default(),
             window: None,
             script: Default::default(),
             agent: Default::default(),
