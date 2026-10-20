@@ -134,6 +134,8 @@ mod tests_sysclip_emf;
 #[cfg(test)]
 mod tests_tabstrip;
 #[cfg(test)]
+mod tests_textkeys;
+#[cfg(test)]
 mod tests_transparencygrid;
 #[cfg(test)]
 mod tests_widthtool;
@@ -881,10 +883,13 @@ impl SplinxApp {
     /// egui holds (`i.modifiers`), so a synthetic key or button holds its own for the frames it
     /// spans (a drag's moves included); the keyboard's come back after.
     pub fn raw_input_hook(&mut self, raw: &mut egui::RawInput) {
-        for e in &raw.events {
+        for e in &mut raw.events {
             match e {
                 egui::Event::ModifiersChanged(m) => self.host_modifiers = *m,
                 egui::Event::WindowFocused(false) => self.host_modifiers = egui::Modifiers::NONE,
+                // Text pasted from Windows apps (or old Mac ones) breaks lines with `\r`: text
+                // fields keep `\n` only.
+                egui::Event::Paste(t) if t.contains('\r') => *t = shortcuts::normalize_line_breaks(t).into_owned(),
                 _ => {}
             }
         }
