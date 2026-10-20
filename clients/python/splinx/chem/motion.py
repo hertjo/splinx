@@ -1,26 +1,37 @@
-"""A reaction scheme animated: the arrow draws in, then the reactants turn into the products.
+"""A reaction scheme animated the way a lecture animates it: the reaction happens in place, then the product
+moves to its side of the arrow.
 
-Atoms are paired by the reaction's atom mapping (:mod:`splinx.chem.atommap`). Each paired atom glides from its
-place in the reactants to its place in the products (eased, each reactant along its own gentle arc so they don't
-run into each other); a hydrogen on the same atom at both ends swings about it (an umbrella flipping, a wedge
-turning). Bonds that break shrink back to their atoms, bonds that form grow out of theirs, a double bond's second
-line slides into the first (or out of it), letters whose hydrogens or charge change cross-fade, lone pairs
-consumed fade, atoms with no partner drift off fading (or drift in). Every frame is a :class:`~splinx.chem.flat.
-State` painted like the still schemes, so the first frame is the reactants' drawing and the last the products'.
+1. **In place.** The reactants slide together where they are drawn (each along a small arc) while the bonds that
+   break shrink back to their atoms, the bonds that form grow out of theirs, a double bond's second line slides
+   into the first (or out of it), hydrogens on one atom swing about it, letters whose hydrogens or charge change
+   cross-fade and lone pairs used up fade: the transformation itself is what the eye sees, and it ends in the
+   product drawn where the reactants were (left of the arrow).
+2. **Across.** The product rises into a lane below the arrow (or above it: whichever side has no conditions),
+   glides along it past the arrow — never crossing the arrow, its conditions or the reactants — and settles into
+   its place. The arrow draws in as it passes and its conditions fade in; the reactants (``keep``) come back in
+   their place once the product has left it, so no letter is ever drawn twice at one spot.
+
+Atoms are paired by the reaction's atom mapping (:mod:`splinx.chem.atommap`); atoms with no partner drift off
+fading (or drift in). Every frame is a :class:`~splinx.chem.flat.State` painted like the still schemes, so the
+first frame is the reactants' drawing and the last the whole scheme.
 """
 from __future__ import annotations
 
 import numpy as np
 
+from .. import draw as _d
 from ..anim.timeline import Animation, _Entry, _find
 from .flat import State, paint
 from .reactions import _plus
 
 __all__: list = []  # Reaction.animate builds these
 
-# windows of the morph (0–1): bonds breaking, atoms travelling, orders changing, letters swapping, bonds forming
-BREAK, TRAVEL, ORDER, LABEL, FORM = (0.04, 0.42), (0.1, 0.9), (0.38, 0.72), (0.4, 0.62), (0.56, 0.96)
-ARROW = 0.2   # the part of the play the arrow takes to draw in
+# windows of the play (0–1). In place: bonds breaking, atoms moving, orders changing, letters swapping, bonds
+# forming, lone pairs going and coming. Across: the product rising into its lane, gliding, settling.
+BREAK, TRAVEL, ORDER, LABEL, FORM = (0.04, 0.28), (0.0, 0.48), (0.16, 0.4), (0.2, 0.38), (0.22, 0.46)
+PAIRS_OUT, PAIRS_IN = (0.14, 0.32), (0.3, 0.46)
+RISE, GLIDE, SETTLE = (0.5, 0.64), (0.58, 0.9), (0.86, 1.0)
+ARROW, CONDITIONS, BACK = (0.6, 0.92), (0.84, 1.0), (0.64, 1.0)
 
 
 def _win(m: float, w) -> float:
@@ -60,7 +71,7 @@ class ReactionMorph(Animation):
     """``sx.play(rxn.animate())``: see :meth:`splinx.chem.Reaction.animate`."""
 
     def __init__(self, rxn, keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None,
-                 label: str | None = None):
+                 label: str | None = None, lane: str | None = None):
         self.rxn, self.keep, self.arrow, self.arc = rxn, keep, arrow, arc
         self.ease = "linear" if ease is None else ease
         self._label = label
@@ -99,6 +110,19 @@ class ReactionMorph(Animation):
                 P0[k] = S0.P[r]
             if p >= 0:
                 P1[k] = S1.P[p]
+        # the product first forms in place: the products' drawing moved left by D, onto the reactants (and left
+        # of the arrow), then carried by D along a lane to its place
+        both = (r_of >= 0) & (p_of >= 0)
+        heavy = np.array([e != "H" for e in (S0.el[r] if r >= 0 else S1.el[p] for r, p in zip(r_of, p_of))])
+        use = both & heavy if (both & heavy).any() else both
+        Dx = float(P1[use, 0].mean() - P0[use, 0].mean()) if use.any() else 0.0
+        prod = p_of >= 0
+        shown1 = np.array([S1.show[p] > 0 if p >= 0 else False for p in p_of])
+        bx1 = float(P1[shown1, 0].max()) + 0.6 * B if shown1.any() else 0.0
+        Dx = max(Dx, bx1 - sc.x0 + 0.4 * B)  # formed clear of the arrow
+        self.D = np.array([Dx, 0.0])
+        self.Pslot = P1.copy()
+        P1[prod] -= self.D
         for k in range(U):
             r, p = r_of[k], p_of[k]
             if p < 0:
@@ -110,7 +134,7 @@ class ReactionMorph(Animation):
                 c = S1.P[frag1 == frag1[p]].mean(0)
                 d = S1.P[p] - c
                 d = d / np.hypot(*d) if np.hypot(*d) > 1e-6 else np.array([0.0, -1.0])
-                P0[k] = S1.P[p] + (d - np.array([0.0, 0.6])) * 0.9 * B
+                P0[k] = P1[k] + (d - np.array([0.0, 0.6])) * 0.9 * B
         show0 = np.array([S0.show[r] if r >= 0 else 0.0 for r in r_of])
         show1 = np.array([S1.show[p] if p >= 0 else 0.0 for p in p_of])
         # parents (the one neighbour) of hydrogens, as union atoms; hidden ones sit on their parent
@@ -129,22 +153,24 @@ class ReactionMorph(Animation):
                 P0[k] = P0[par0[k]]
             if el[k] == "H" and show1[k] == 0 and par1[k] >= 0:
                 P1[k] = P1[par1[k]]
-        self.rel = (par0 >= 0) & (par0 == par1)  # swings about the same atom
-        self.par = par0
-        self.R0 = np.where(self.rel[:, None], P0 - P0[np.maximum(par0, 0)], 0.0)
-        self.R1 = np.where(self.rel[:, None], P1 - P1[np.maximum(par0, 0)], 0.0)
         self.P0, self.P1, self.show0, self.show1, self.el = P0, P1, show0, show1, el
-        # each reactant along its own arc: the first over, the next under, …
-        frag = np.array([frag0[r] if r >= 0 else -1 for r in r_of])
-        self.lift = np.zeros(U)
-        for f in range(len(off0) - 1):
-            on = frag == f
-            if on.any():
-                travel = float(np.hypot(*(P1[on].mean(0) - P0[on].mean(0))))
-                self.lift[on] = (1 if f % 2 == 0 else -1) * min(0.08 * travel, 0.8 * B) * arc
+        # the lane: below the arrow unless conditions are written there (and not above)
+        if lane is None:
+            lane = "above" if sc.below and not sc.above else "below"
+        if lane not in ("above", "below"):
+            raise ValueError(f'lane must be "above" or "below", not {lane!r}')
+        sgn = 1.0 if lane == "below" else -1.0
+        text_h = sum(_d.texbox(t, sc.cs)["h"] for t in (sc.below if sgn > 0 else sc.above))
+        y = sc.y
+        prod_y = (self.Pslot[shown1, 1] - y) * sgn if shown1.any() else np.zeros(1)
+        shown0 = S0.show > 0
+        reac_y = (S0.P[shown0, 1] - y) * sgn if shown0.any() else np.zeros(1)
+        pad = 0.55 * B   # letters and dots around the atoms
+        clear = max(float(reac_y.max()) + pad, sc.lift + text_h + 0.1 * B)  # below the reactants and the text
+        self.rise = sgn * (clear + 0.3 * B - (float(prod_y.min()) - pad))
         # letters: the same at both ends, or cross-faded (ghost atoms carry the old and the new letter)
         def key(S, i):
-            return (S.lab[i] > 0, S.el[i], int(S.nh[i]), int(S.side[i]))
+            return (S.lab[i] > 0, S.el[i], int(S.nh[i]), int(S.side[i]) if S.nh[i] else 0)
         self.ghosts = []   # (union atom, which end 0 | 1)
         self.lab_mode = np.zeros(U, int)  # 0 steady, 1 cross-fade (via ghosts)
         self.chg = np.zeros(U, int)
@@ -212,8 +238,71 @@ class ReactionMorph(Animation):
                                    (u_of_p[int(S1.narrow[q1])],) * 2, True))
         self.hw = np.array([S0.hw[r] if r >= 0 else S1.hw[p] for r, p in zip(r_of, p_of)])
         self.col = [S0.col[r] if r >= 0 else S1.col[p] for r, p in zip(r_of, p_of)]
+        self._rigid(arc, B)
         self.start = rxn.before if arrow else (lambda: rxn.draw(show=("reactants", "arrow")))
         self.end = rxn.after if keep else rxn.result
+
+    def _rigid(self, arc: float, B: float):
+        """Pieces whose bonds all stay (an ethyl group, a methyl's hydrogens and their carbon) move as one: turned
+        and carried rigidly, only what doesn't fit a rigid move (an umbrella flipping) bending on the way. Pieces
+        whose paths would run into each other arc apart, one over, the other under."""
+        U, P0, P1 = self.U, self.P0, self.P1
+        root = list(range(U))
+
+        def find(x):
+            while root[x] != x:
+                root[x] = root[root[x]]
+                x = root[x]
+            return x
+        for typ, u, v, *_ in self.bonds:
+            if typ == "keep":
+                root[find(u)] = find(v)
+        blk = np.array([find(k) for k in range(U)])
+        self.blk = np.unique(blk, return_inverse=True)[1]
+        nb = self.blk.max() + 1 if U else 0
+        self.c0, self.c1 = np.zeros((U, 2)), np.zeros((U, 2))
+        self.theta, self.res = np.zeros(U), np.zeros((U, 2))
+        for b in range(nb):
+            on = self.blk == b
+            c0, c1 = P0[on].mean(0), P1[on].mean(0)
+            X, Y = P0[on] - c0, P1[on] - c1
+            th = float(np.arctan2((X[:, 0] * Y[:, 1] - X[:, 1] * Y[:, 0]).sum(), (X * Y).sum())) if on.sum() > 1 \
+                else 0.0
+            R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+            self.c0[on], self.c1[on], self.theta[on] = c0, c1, th
+            self.res[on] = Y - X @ R.T
+        self.lift = np.zeros(U)
+        on = np.flatnonzero((self.show0 > 0) | (self.show1 > 0))
+        if len(on) < 2:
+            return
+        ss = np.linspace(0, 1, 25)
+        for _ in range(4):
+            X = np.stack([self.path(t)[on] for t in ss])
+            d = np.linalg.norm(X[:, :, None] - X[:, None, :], axis=-1)  # (time, i, j)
+            ends = np.minimum(d[0], d[-1])
+            other = self.blk[on][:, None] != self.blk[on][None, :]
+            close = other & (d.min(0) < 0.75 * B) & (d.min(0) < 0.6 * ends)
+            if not close.any():
+                return
+            moved = set()
+            for i, j in zip(*np.nonzero(np.triu(close))):
+                a, b = self.blk[on[i]], self.blk[on[j]]
+                if (a, b) in moved:
+                    continue
+                moved.add((a, b))
+                up, dn = (a, b) if self.c0[on[i], 1] <= self.c0[on[j], 1] else (b, a)  # the higher one goes over
+                self.lift[self.blk == up] += 0.55 * B * arc
+                self.lift[self.blk == dn] -= 0.55 * B * arc
+
+    def path(self, s: float) -> np.ndarray:
+        """Atom positions (pt) at travel s (0–1) of the in-place part, before the product is carried away."""
+        th = self.theta * s
+        c, sn = np.cos(th), np.sin(th)
+        X = self.P0 - self.c0
+        P = np.stack([c * X[:, 0] - sn * X[:, 1], sn * X[:, 0] + c * X[:, 1]], 1)
+        P += self.c0 + (self.c1 - self.c0) * s + self.res * s
+        P[:, 1] -= self.lift * np.sin(np.pi * s)
+        return P
 
     @property
     def label(self) -> str:
@@ -221,15 +310,13 @@ class ReactionMorph(Animation):
 
     # ---------------------------------------------------------------- frames
     def state(self, m: float) -> State:
-        """The moving molecules at morph progress m (0: the reactants, 1: the products) as one State."""
+        """The moving molecules at progress m (0: the reactants, ~0.5: the product formed in their place, 1: the
+        product in its place) as one State."""
         S0, S1 = self.S0, self.S1
         s = _win(m, TRAVEL)
         U = self.U
-        P = self.P0 + (self.P1 - self.P0) * s
-        P[:, 1] -= self.lift * np.sin(np.pi * s)
-        if self.rel.any():
-            k = np.flatnonzero(self.rel)
-            P[k] = P[self.par[k]] + self.R0[k] + (self.R1[k] - self.R0[k]) * s
+        P = self.path(s)
+        P[self.p_of >= 0] += self.carry(m)
         fade_out = _win(m, BREAK)
         fade_in = _win(m, FORM)
         show = np.empty(U)
@@ -281,7 +368,7 @@ class ReactionMorph(Animation):
             ang, al = [], []
             for x0, x1, a0, a1 in self.lps[k]:
                 ang.append(_turn(x0, x1, s))
-                al.append(a0 if a0 == a1 else (1 - _win(m, (0.3, 0.6)) if a0 > a1 else _win(m, (0.62, 0.92))))
+                al.append(a0 if a0 == a1 else (1 - _win(m, PAIRS_OUT) if a0 > a1 else _win(m, PAIRS_IN)))
             S.lp.append(np.array(ang))
             S.lp_a.append(np.array(al))
         S.lp += [np.zeros(0)] * G
@@ -305,31 +392,37 @@ class ReactionMorph(Animation):
         S.keys = None
         return S
 
+    def carry(self, m: float) -> np.ndarray:
+        """How far the formed product has been carried at m (pt): up (or down) into its lane, along it, down."""
+        return np.array([self.D[0] * _win(m, GLIDE), self.rise * (_win(m, RISE) - _win(m, SETTLE))])
+
     def frame(self, u: float):
         """Draw the play at u (0–1)."""
-        u = float(u)
-        if u <= 0:
+        m = float(u)
+        if m <= 0:
             self.start()
             return
-        if u >= 1:
+        if m >= 1:
             self.end()
             return
         sc = self.scheme
         if self.arrow:
-            sc.paint_arrow(self.rxn.arrow, grow=_win(u, (0.0, ARROW)), text_alpha=_win(u, (0.6 * ARROW, 1.4 * ARROW)))
-            m = min(max((u - 0.9 * ARROW) / (1 - 0.9 * ARROW), 0.0), 1.0)
+            sc.paint_arrow(self.rxn.arrow, grow=_win(m, ARROW), text_alpha=_win(m, CONDITIONS))
         else:
             sc.paint_arrow(self.rxn.arrow)
-            m = u
-        if self.keep:  # the reactants stay, dimmed while their copy moves
-            sc.paint_side("reactants", 1 - 0.6 * _win(m, (0.0, 0.15)) * (1 - _win(m, (0.85, 1.0))))
-        for side, px in sc.plus:  # the products' plus signs come in last (the reactants' go first)
-            if side == "products" or not self.keep:
-                al = _win(m, (0.75, 1.0)) if side == "products" else 1 - _win(m, (0.0, 0.3))
+        back = _win(m, BACK) if self.keep else 0.0  # the reactants return once the product has left their place
+        if back > 0.004:
+            sc.paint_side("reactants", back)
+        c = self.carry(m)
+        for side, px in sc.plus:
+            if side == "reactants":  # the molecules close in over it
+                al = (1 - _win(m, (0.0, 0.14))) if back <= 0.004 else 0.0
                 if al > 0.004:
                     _plus(px, sc.y, sc.sz, sc.ink, al)
-        if m <= 0 and self.keep:
-            return
+            else:  # the products' plus signs come with them
+                al = _win(m, (0.34, 0.48))
+                if al > 0.004:
+                    _plus(px - self.D[0] + c[0], sc.y + c[1], sc.sz, sc.ink, al)
         paint(self.state(m))
 
     def bind(self, screen):
