@@ -241,6 +241,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("window.workspace.rename", "Rename Workspace", "", "{name, to}"),
     ("window.workspace.list", "List Workspaces", "", "{}"),
     ("window.newWindow", "New Window", "", "{}"),
+    ("window.nextDocument", "Next Document", "Cmd+Alt+Right", "{} make the next open document (tab) the current one, wrapping around → {index}"),
+    (
+        "window.previousDocument",
+        "Previous Document",
+        "Cmd+Alt+Left",
+        "{} make the previous open document (tab) the current one, wrapping around → {index}",
+    ),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
@@ -1370,6 +1377,18 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             None => Err("brightness must be system|light|dark".into()),
         },
         "window.newWindow" => Err("multiple windows land with M11.5".into()),
+        "window.nextDocument" | "window.previousDocument" => {
+            let n = app.session.documents().len();
+            if n == 0 {
+                return Some(Err("no document is open".into()));
+            }
+            // From the Home screen the current document's tab is the starting point too.
+            let cur = app.session.active_index().unwrap_or(0).min(n - 1);
+            let i = if id == "window.nextDocument" { (cur + 1) % n } else { (cur + n - 1) % n };
+            app.ui.home = None;
+            app.session.set_active(i);
+            Ok(json!({ "index": i }))
+        }
         "tool.select" => match s("tool") {
             Some(t) if splinx_tools::tool_info(&t).is_some() => {
                 app.select_tool(&t);
@@ -2023,6 +2042,7 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         | "view.fitArtboard"
         | "view.fitAll"
         | "view.actualSize" => app.session.active().is_some(),
+        "window.nextDocument" | "window.previousDocument" => app.session.documents().len() > 1,
         id if id.starts_with("file.openRecent") => recent_slot(app, id).is_some(),
         "file.clearRecent" => !app.ui.recent_files.is_empty(),
         id if id.starts_with("type.recentFont") => {
@@ -2648,6 +2668,8 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
             "Window",
             vec![
                 c("New Window", "window.newWindow"),
+                c("Next Document", "window.nextDocument"),
+                c("Previous Document", "window.previousDocument"),
                 sub("Arrange", vec![todo("Cascade"), todo("Tile"), todo("Float in Window"), todo("Consolidate All Windows")]),
                 sub("Workspace", crate::workspaces::menu_items()),
                 Sep,
