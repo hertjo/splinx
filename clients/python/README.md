@@ -691,7 +691,7 @@ acetate.
 ```python
 rxn = chem.reaction("butadiene + ethylene -> cyclohexene", above="Δ").place(20, 40, 560)
 sx.add(rxn.before)                                         # the reactants
-sx.play(rxn.animate(), duration=4)                         # arrow draws in, atoms glide, the ring closes
+sx.play(rxn.animate(), duration=5)                         # the ring closes in place, then moves across
 rxn.mapping, rxn.changes()                                 # which atom becomes which; bonds broken / formed
 ```
 
@@ -701,14 +701,18 @@ from every seed pair, keeping the pairing that changes the fewest bonds and impr
 element; hydrogens follow their heavy atoms; `chem.reaction(…, mapping={(0, 0): (1, 0)})` fixes pairs by hand (an
 isotope label, say). `rxn.changes()` lists the bonds broken, formed and changed in order. Each product is turned
 (in 30° steps, mirrored when that fits better and it has no wedges) to lie like the reactant atoms it is made of,
-so atoms travel the least. In the play the arrow draws in and its conditions fade in; then each reactant glides
-along its own gentle arc (`arc=`) to its place in the products while the bonds that break shrink back to their
-atoms, the bonds that form grow out of theirs, a double bond's second line slides into the first (or out of it),
-hydrogens on one atom swing about it, letters whose hydrogens or charge change cross-fade, lone pairs used up
-fade, and atoms without a partner drift off. The reactants stay, dimmed while a copy of them moves, and the play
-ends on the whole scheme (`rxn.after`); `keep=False` moves the reactants themselves (ending on `rxn.result`), and
-`arrow=False` starts with the arrow drawn. The first and last frames are exactly the still drawings; a frame takes a
-few milliseconds.
+so atoms travel the least. The play is choreographed the way a lecture animates a reaction. First the reaction
+happens in place, left of the arrow: the reactants slide together (pieces whose bonds all stay move rigidly,
+turning as one; pieces that would run into each other arc apart, one over, the other under) while the bonds that
+break shrink back to their atoms, the bonds that form grow out of theirs, a double bond's second line slides into
+the first (or out of it), letters whose hydrogens or charge change cross-fade, lone pairs used up fade and atoms
+without a partner drift off: the transformation itself is what the eye sees. Then the product rises into a lane
+below the arrow (above it when the conditions are written below; `lane=` chooses), glides past the arrow while it
+draws in and its conditions fade in, and settles into its place; the reactants come back in theirs once it has
+left (`keep=False`: they don't, and the play ends on `rxn.result`), so no letter is ever drawn twice at one spot
+and no frame has a label overlapping another or a line through one (every frame is tested with `sx.check`).
+`arrow=False` starts with the arrow drawn. The first and last frames are exactly the still drawings; a frame takes
+a few milliseconds.
 
 ## Tests
 

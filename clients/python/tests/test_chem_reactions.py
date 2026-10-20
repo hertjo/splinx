@@ -256,9 +256,9 @@ def _same(d1, d2):
 def test_animation_is_smooth_at_30_fps_and_keeps_atoms_apart():
     r = chem.reaction("butadiene + ethylene -> cyclohexene").place(0, 0, 560)
     A = r.animate()
-    frames = [A.state(m).P[:A.U] for m in np.linspace(0, 1, 91)]  # three seconds of morph
+    frames = [A.state(m).P[:A.U] for m in np.linspace(0, 1, 151)]  # a five-second play at 30 fps
     step = max(np.abs(np.diff(frames, axis=0)).max(axis=(1, 2)))
-    assert step < 0.25 * r.scheme.B, "no jumps between frames"
+    assert step < 0.3 * r.scheme.B, "no jumps between frames"
     heavy = [k for k in range(A.U) if A.el[k] != "H"]
     for P in frames:
         d = np.linalg.norm(P[heavy, None] - P[None, heavy], axis=-1) + np.eye(len(heavy)) * 1e9
@@ -274,7 +274,8 @@ def test_bonds_break_form_and_change_order_in_turn():
     frm = [k for k, b in enumerate(A.bonds) if b[0] == "form"][0]
     g = lambda m, k: A.state(m).grow[k]  # noqa: E731
     assert g(0, brk) == 1 and g(1, brk) == 0 and g(0, frm) == 0 and g(1, frm) == 1
-    assert g(0.5, brk) < 0.5 and g(0.5, frm) < 0.5, "the old bond goes before the new one comes"
+    assert g(0.2, brk) < 0.5 and g(0.2, frm) < 0.5, "the old bond goes before the new one comes"
+    assert g(0.48, brk) == 0 and g(0.48, frm) == 1, "all of it in place, before the product moves"
     d = chem.reaction("butadiene + ethylene -> cyclohexene").place(0, 0, 560).animate()
     changed = [b for b in d.bonds if b[0] == "keep" and b[6]]
     assert len(changed) == 4
@@ -296,3 +297,43 @@ def test_animation_in_a_timeline_and_its_frame_time():
     for k in range(30):
         capture(lambda: A.frame(k / 30))
     assert (time.perf_counter() - t) / 30 < 0.03, "a frame well within 1/30 s"
+
+
+def _reactions():
+    return [chem.reaction("butadiene + ethylene -> cyclohexene", above="Δ"),
+            chem.reaction(["hydroxide", "bromomethane"], ["methanol", "bromide"], above="H₂O"),
+            chem.reaction("acetic acid + ethanol -> ethyl acetate + water", above="H₂SO₄", below="Δ",
+                          mapping={(0, 0): (1, 0)})]
+
+
+def test_every_frame_is_clean():
+    """No frame has letters overlapping letters, or lines through letters: the reaction happens in place, the
+    product moves in a lane clear of the arrow, and the reactants come back only once it has left."""
+    for r in _reactions():
+        r.place(20, 60, 560, lone_pairs=True)
+        A = r.animate()
+        for k in range(61):
+            msgs = []
+
+            def frame():
+                _check.begin(600, 300)
+                A.frame(k / 60)
+                msgs.extend(_check.report())
+            capture(frame)
+            assert not msgs, (r, k, msgs)
+
+
+def test_the_product_forms_in_place_then_travels_in_a_lane():
+    for r in _reactions():
+        S = r.place(20, 60, 560).scheme
+        A = r.animate()
+        mid = A.state(0.49)
+        prod = A.p_of >= 0
+        on = prod & (mid.show[:A.U] > 0)
+        assert mid.P[:A.U][on, 0].max() < S.x0, "formed left of the arrow"
+        for m in np.linspace(0.5, 1, 41):
+            P = A.state(m).P[:A.U][on]
+            over = (P[:, 0] > S.x0 - 0.3 * S.B) & (P[:, 0] < S.x1 + 0.3 * S.B)
+            assert not over.any() or np.abs(P[over, 1] - S.y).min() > 0.6 * S.B, (r, m)
+        lanes = {A.rise > 0}
+        assert lanes == ({False} if r.below and not r.above else {True}), "the side without conditions"

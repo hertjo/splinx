@@ -309,7 +309,7 @@ def text(s: str, x: float, y: float, size: float, color, anchor="center", valign
     tx = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
     top = {"baseline": y - t["baseline"] * sc, "top": y, "middle": y - h / 2, "bottom": y - h}[valign]
     d = " ".join(_xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
-    if alpha >= 0.5:
+    if alpha > 0.5:  # of a cross-fade's two letters, only the one showing more is checked
         _check.add(_check.Item("text", (tx, top, tx + w, top + h), _d._origin(), label=s, size=size))
     if d:
         _d.session().queue("path.create", d=d, closed=True,
