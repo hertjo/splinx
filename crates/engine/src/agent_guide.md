@@ -48,6 +48,9 @@ sx.Anim("squares", W, H).preview()    # records every frame into the Script pane
 - Or a scene as a function of time: `sx.Anim(name, W, H, scene, duration=4, fps=30)` with `def scene(t): …`,
   t in [0, 1).
 - End with `.preview()` on the `sx.Anim`; script_run plays the recorded timeline on a loop.
+- **Review before you finish an animation:** `timeline_contact_sheet` (its frames side by side) and
+  `check_animation` (layout issues per frame, one-frame flicker, the last frame against a reference); fix what
+  they find, run again and check again. Each image costs context: 8–12 frames are enough.
 - Sliders: `sx.slider(name, lo, hi, default)`, `sx.checkbox(name, default)`, `sx.color(name, "#rrggbb")` become
   controls in the panel; moving one runs the script again.
 - To export an animation use `timeline_export` (MP4 1080p or 4K, GIF, WebP, PNG frames): it renders the

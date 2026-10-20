@@ -17,8 +17,10 @@ watches. Scripts use the `splinx` Python package (`from splinx import draw as sx
    set_paint, run_command). **Everything else** (animations, sliders, data, repetition, chemistry, 3D): a Python
    script run with `script_run`. It shows in the Script panel, draws into a document named after the figure, and an
    animation records into the panel's timeline and plays in the app (`timeline_control` scrubs it).
-3. **Look** at the result (`screenshot`; `timeline_control` with `seek_frame` / `segment` for moments of an
-   animation) and fix what the checklist below finds before you say it's done.
+3. **Review** before you say it's done: a static figure with `screenshot`; an animation with
+   `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (layout issues per frame, flicker,
+   the last frame against a reference with `compare_to`). Fix what they and the checklist below find, run again,
+   check again.
 4. **Export** an animation with `timeline_export` (MP4, GIF, WebP, PNG frames) as the timeline stands. Never
    render frames, GIFs or videos with other tools, never open a browser or another viewer, never re-run a script
    just to export.

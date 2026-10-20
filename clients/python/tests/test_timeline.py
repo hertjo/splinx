@@ -47,6 +47,7 @@ class TimelineApp:
                 self.after_frame(p["frame"])
         elif cmd == "script.timeline.end":
             self.ended += 1
+            self.check = p.get("check")
         return {"ok": True, "result": {}}
 
     def send(self, method, params):
@@ -96,6 +97,22 @@ def test_preview_keeps_every_frame_for_the_timeline(live):
     assert all(len(f) == 2 for f in app.frames.values()), "the document emptied between frames"
     docs = live.ex("document.list")
     assert [d["name"] for d in docs].count("dot") == 1, "drawn into the document named after the animation"
+
+
+def test_the_recording_ends_with_the_layout_check_per_frame(live):
+    app = TimelineApp(live)
+
+    def labels(t):
+        sx.tex("$a$", 20, 50, 12)
+        if t > 0.4:  # the second label lands on the first from the middle on
+            sx.tex("$b$", 21, 50, 12)
+
+    sx.Anim("clash", 200, 100, labels, duration=1, fps=5, loop=False).preview()
+    issues = app.check["issues"]
+    assert not app.check["clean"] and len(issues) == 1, app.check
+    assert issues[0]["message"].startswith("overlap:") and issues[0]["frames"] == "3-5", issues
+    sx.Anim("calm", 200, 100, scene, duration=1, fps=4).preview()
+    assert app.check == {"issues": [], "more": 0, "clean": True}
 
 
 def test_the_exports_preview_first_in_live_mode(live):
