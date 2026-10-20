@@ -227,6 +227,8 @@ class Session:
 
     # ---------------------------------------------------------------- wire
     def _send(self, method: str, params: dict) -> dict:
+        if self.closed:
+            raise SplinxError(f"this session was closed ({self.kind}): make a new one, or draw with splinx.draw.session()")
         self._next += 1
         line = json.dumps({"id": self._next, "method": method, "params": params}, separators=(",", ":"))
         self._w.write(line.encode() + b"\n")
@@ -313,6 +315,11 @@ class Session:
                 raise SplinxError(f"{cmd} {_short(p.params.get('params'))} failed at {p.origin}: {reply.get('error')}")
 
     # ---------------------------------------------------------------- lifetime
+    @property
+    def closed(self) -> bool:
+        """The session was closed (:meth:`close`): it can't send anything any more."""
+        return self._proc is None and self._sock is None
+
     def close(self):
         try:
             self.flush()
