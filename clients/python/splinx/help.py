@@ -220,6 +220,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     in a lane below (or above) the arrow as it draws in, the reactants return; ends on rxn.after
     (keep=False: rxn.result); rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs);
     rxn.changes() → {"broken", "formed", "order"}
+  c = chem.curly(m.lone_pair(i) | m.bond(i, j) | m.atom(i), m.atom(j) | m.bond(i, j) | (a, b), kind="pair"|"single",
+    side=None, bend=1, color=None)  → Curly, m = rxn.reactant(k); Bézier outside the molecules, clear of letters;
+    callable (sx.Create(c), sx.FadeOut(c)); sx.play(c.animate()) draws it in; lone_pairs=[m.atom(i)] on chosen atoms
 """,
 }
 

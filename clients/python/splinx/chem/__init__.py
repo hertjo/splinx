@@ -16,3 +16,4 @@ from .sources import *  # noqa: F401,F403
 from .render import *  # noqa: F401,F403
 from .unfold import *  # noqa: F401,F403
 from .reactions import *  # noqa: F401,F403
+from .mechanism import *  # noqa: F401,F403
