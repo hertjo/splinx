@@ -741,6 +741,9 @@ CONECT bonds) or a multi-record SDF (its bonds and orders), a list of molecules 
 tumbling, `smooth=σ` (frames) takes out the fastest jitter and `loop=True` runs the last frame back into the first.
 `tr.place(x, y, size, camera=…)` then `sx.play(tr, duration=8)` plays it at a fixed framing (no breathing, no
 jumps; linear in time), and `world.add(tr, period=8, bounce=True)` plays it over and over in a `chem.World`.
+`examples/chem/butane_md.py`: n-butane hopping between anti and gauche, from a short Langevin dynamics run of a
+small classical force field computed in the script (550 K, 9 ps at a third of a picosecond per second), next to the
+torsion energy curve and the histogram of the angles visited.
 
 ### Reactions
 
