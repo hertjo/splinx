@@ -81,3 +81,25 @@ def test_a_failed_label_leaves_no_entry(cache):
     with pytest.raises(tex.LatexError):
         tex.render(r"$\frac{1}{$", 10)
     assert list(cache.iterdir()) == []
+
+
+def test_live_labels_outside_the_equation_size_range_fall_back_to_outlines(monkeypatch):
+    """A label animated below 0.5 pt (or above 2000 pt) must not become a live equation, which the app rejects."""
+    from splinx import draw as sx
+
+    sent = []
+
+    class FakeSession:
+        kind = "app"
+
+        def queue(self, cmd, **params):
+            sent.append(cmd)
+
+    monkeypatch.setattr(sx, "session", lambda: FakeSession())
+    monkeypatch.setattr(sx, "live", lambda: True)
+    monkeypatch.setattr(sx, "render", lambda s, size: {"width": 10.0, "height": 8.0, "baseline": 6.0,
+                                                       "paths": [("M0 0 L1 0 L1 1 Z", None)], "glyphs": [{"tag": None, "id": 0}]})
+    sx.tex("O", 0, 0, 0.37)
+    sx.tex("O", 0, 0, 12)
+    sx.tex("O", 0, 0, 2500)
+    assert sent == ["path.create", "equation.create", "path.create"]
