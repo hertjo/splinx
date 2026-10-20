@@ -231,12 +231,16 @@ class Anim:
         # The frames go into one document: an image drawn again is placed by its key, not sent again.
         draw._IMAGES = {}
         k = 0
+        issues: dict = {}
+        report = None
         try:
             for k in range(1, n + 1):
                 draw._check.begin(self.W, self.H)
                 self.scene(self.t(k, n))
+                issues[k] = _frame_check()
                 s.queue("script.timeline.frame", frame=k, clear=k < n)
                 s.flush()
+            report = _check_report(issues)
         except SplinxError as e:
             if doc is not None and not draw._document_open(s, doc):
                 raise SplinxError(f"preview of {self.name!r} stopped at frame {k} of {n}: its document was closed "
@@ -245,7 +249,10 @@ class Anim:
         finally:
             draw._IMAGES = None
             s._queue.clear()
-            ex("script.timeline.end")
+            if report is None:
+                ex("script.timeline.end")
+            else:
+                ex("script.timeline.end", check=report)
             ex("select.none")
             ex("document.markSaved")
         return n
@@ -519,6 +526,25 @@ class Anim:
 
 
 _MP4_JOB = None
+
+
+def _frame_check() -> list:
+    """The layout check's messages for the frame just drawn (none when the check can't run)."""
+    try:
+        return draw._check.report()
+    except Exception:  # the check is advice: it never stops a recording
+        return []
+
+
+def _check_report(issues: dict) -> dict:
+    """``{frame: [messages]}`` → ``{"issues": [{"message", "frames": "3-5,9"}], "clean"}`` for the app's timeline
+    (``check_animation`` reads it): each distinct message once, with the frames it occurs in."""
+    msgs: dict = {}
+    for k, ms in sorted(issues.items()):
+        for m in ms:
+            msgs.setdefault(m, []).append(k)
+    out = [{"message": m, "frames": draw._ranges(ks)} for m, ks in msgs.items()]
+    return {"issues": out[:200], "more": max(0, len(out) - 200), "clean": not out}
 
 
 def _mp4_worker(ks):

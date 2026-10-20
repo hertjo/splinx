@@ -100,6 +100,33 @@ pub fn definitions() -> Vec<Value> {
             false,
         ),
         tool(
+            "timeline_contact_sheet",
+            "Timeline contact sheet",
+            "One image of the Script panel's recorded animation: evenly spaced frames side by side (default 8, first and last included; or the frames you list), each under its frame number and time. Rendered from the recorded frames without playing or re-running anything. Use it to review an animation before you finish: does every beat read, is the end right, does anything overlap or jump? Keep frames modest (8–12): every image costs context.",
+            json!({
+                "frames": {"description": "How many evenly spaced frames (1–24, default 8), or a list of frame numbers (1-based)", "anyOf": [{"type": "integer", "minimum": 1, "maximum": 24}, {"type": "array", "items": {"type": "integer", "minimum": 1}, "maxItems": 24}]},
+                "scale": {"type": "number", "description": "Pixels per point of each frame (default: tiles of about 320 px)"},
+            }),
+            &[],
+            true,
+        ),
+        tool(
+            "check_animation",
+            "Check animation",
+            "A text report on the Script panel's recorded animation: the layout check's issues (overlapping labels, labels off the canvas, lines crossing labels, tiny text) with the frames they occur in, frames that flicker (a frame that differs from both neighbours far more than they differ from each other), and optionally the last frame against a reference image or another frame (max / mean pixel difference and a small difference image). Run it with timeline_contact_sheet before you finish an animation, fix what it finds and check again.",
+            json!({
+                "compare_to": {
+                    "type": "object",
+                    "description": "Compare the last frame (or `of`) with a reference: a PNG/JPEG file or another frame",
+                    "properties": {"image_path": string("A PNG or JPEG of the expected picture"), "frame": {"type": "integer", "minimum": 1, "description": "Another frame (1-based)"}},
+                    "additionalProperties": false,
+                },
+                "of": {"type": "integer", "minimum": 1, "description": "The frame compared (default the last)"},
+            }),
+            &[],
+            true,
+        ),
+        tool(
             "python_help",
             "Python API help",
             "Help for the `splinx` Python package scripts use, from the user's Python: no topic → the core drawing API (sx.help()); a pack (\"anim\", \"plot\", \"geo\", \"three\", \"cs\", \"physics\", \"all\") → its sheet; a name (\"Anim\", \"Transform\", \"play\", \"camera\") → its signature and docstring.",
@@ -130,6 +157,8 @@ pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<Tool
         "script_status" => j(need_ui(b, name).and_then(|()| Ok(summary(&exec(b, "script.status", json!({}))?)))),
         "script_get" => j(need_ui(b, name).and_then(|()| exec(b, "script.text", json!({})))),
         "timeline_control" => j(timeline(b, a)),
+        "timeline_contact_sheet" => need_ui(b, name).and_then(|()| contact_sheet(b, a)),
+        "check_animation" => need_ui(b, name).and_then(|()| check_animation(b, a)),
         "python_help" => help(b, a).map(ToolResult::text),
         _ => return None,
     })
@@ -172,7 +201,7 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
     let mut s = summary(&status);
     s["note"] = json!(match status.get("state").and_then(Value::as_str) {
         Some("finished") if frames > 1 =>
-            "The animation is in the Script panel's timeline and plays in the app (timeline_control drives it). Look at it with screenshot.",
+            "The animation is in the Script panel's timeline and plays in the app (timeline_control drives it). Before you finish, review it: timeline_contact_sheet (the frames side by side) and check_animation (layout issues, flicker); fix what they show and check again.",
         Some("finished") => "The figure is drawn in its document in the app. Look at it with screenshot.",
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
@@ -264,6 +293,112 @@ fn timeline(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         Value::Null => Err("no animation in the Script panel: run one with script_run first".into()),
         t => Ok(json!({"timeline": t})),
     }
+}
+
+fn image(b64: &str) -> Value {
+    json!({"type": "image", "data": b64, "mimeType": "image/png"})
+}
+
+fn contact_sheet(b: &mut dyn Backend, a: &Args) -> Result<ToolResult, String> {
+    let mut p = json!({});
+    for k in ["frames", "scale"] {
+        if let Some(v) = a.get(k).filter(|v| !v.is_null()) {
+            p[k] = v.clone();
+        }
+    }
+    let r = exec(b, "script.timeline.sheet", p)?;
+    let png = r.get("pngBase64").and_then(Value::as_str).ok_or("the app returned no image")?;
+    let info = json!({"frames": r.get("frames"), "of": r.get("of"), "width": r.get("width"), "height": r.get("height")});
+    Ok(ToolResult { content: vec![image(png), json!({"type": "text", "text": info.to_string()})], is_error: false })
+}
+
+fn check_animation(b: &mut dyn Backend, a: &Args) -> Result<ToolResult, String> {
+    let mut p = json!({});
+    if let Some(c) = a.get("compare_to").and_then(Value::as_object) {
+        p["compareTo"] = match (c.get("image_path").and_then(Value::as_str), c.get("frame").and_then(Value::as_u64)) {
+            (Some(path), _) => json!({"path": path}),
+            (None, Some(f)) => json!({"frame": f}),
+            _ => return Err("compare_to: give image_path or frame".into()),
+        };
+    }
+    if let Some(of) = a.get("of").filter(|v| !v.is_null()) {
+        p["of"] = of.clone();
+    }
+    let r = exec(b, "script.timeline.review", p)?;
+    let (text, diff) = review_text(&r);
+    let mut content = vec![json!({"type": "text", "text": text})];
+    if let Some(d) = diff {
+        content.push(image(&d));
+    }
+    Ok(ToolResult { content, is_error: false })
+}
+
+/// `script.timeline.review`'s result as a short report, and the difference image when there is one.
+pub fn review_text(r: &Value) -> (String, Option<String>) {
+    let mut out = format!(
+        "Animation \"{}\": {} frames at {} fps ({:.2} s), {} recorded.\n",
+        r["name"].as_str().unwrap_or(""),
+        r["frames"],
+        r["fps"].as_f64().map_or("?".into(), |f| format!("{f:.0}")),
+        r["duration"].as_f64().unwrap_or(0.0),
+        r["recorded"],
+    );
+    let mut problems = 0;
+    match r.get("check").filter(|c| c.is_object()) {
+        None => out.push_str("Layout: no report (the package didn't send one: an older package, or a scene not drawn with sx).\n"),
+        Some(c) => {
+            let issues = c["issues"].as_array().cloned().unwrap_or_default();
+            if issues.is_empty() {
+                out.push_str("Layout: clean (no overlaps, nothing off the canvas, no crossed or tiny labels).\n");
+            } else {
+                problems += issues.len();
+                out.push_str(&format!("Layout: {} issue(s):\n", issues.len()));
+                for i in issues.iter().take(40) {
+                    out.push_str(&format!("  [frames {}] {}\n", i["frames"].as_str().unwrap_or("?"), i["message"].as_str().unwrap_or("")));
+                }
+                let more = issues.len().saturating_sub(40) as u64 + c["more"].as_u64().unwrap_or(0);
+                if more > 0 {
+                    out.push_str(&format!("  … {more} more\n"));
+                }
+            }
+        }
+    }
+    let flicker = r["flicker"].as_array().cloned().unwrap_or_default();
+    if flicker.is_empty() {
+        out.push_str("Flicker: none (no frame shows something for one frame only).\n");
+    } else {
+        problems += flicker.len();
+        let frames: Vec<String> = flicker.iter().map(|f| f["frame"].to_string()).collect();
+        out.push_str(&format!(
+            "Flicker: frame(s) {} differ from both neighbours far more than those differ from each other: something shows for one frame only (look at them with timeline_contact_sheet {{frames: [...]}}).\n",
+            frames.join(", ")
+        ));
+    }
+    let mut diff = None;
+    if let Some(c) = r.get("compare").filter(|c| c.is_object()) {
+        let against = match (c["reference"]["path"].as_str(), c["reference"]["frame"].as_u64()) {
+            (Some(p), _) => p.to_string(),
+            (_, Some(f)) => format!("frame {f}"),
+            _ => "the reference".into(),
+        };
+        let pct = c["differingPixels"].as_f64().unwrap_or(0.0);
+        out.push_str(&format!(
+            "Compare: frame {} against {against}: max difference {} / 255, mean {}, {pct}% of pixels differ visibly{}.\n",
+            c["of"],
+            c["max"],
+            c["mean"],
+            if pct > 0.0 { " (difference image attached: red where they differ)" } else { "" }
+        ));
+        if pct > 0.0 {
+            diff = c["diffPngBase64"].as_str().map(str::to_string);
+        }
+    }
+    out.push_str(if problems == 0 {
+        "Nothing to fix from the checks; look at the contact sheet too."
+    } else {
+        "Fix these in the script, run it again with script_run, then check again."
+    });
+    (out, diff)
 }
 
 /// Whether `topic` is a pack or a (dotted) Python name: nothing else reaches Python.
@@ -382,6 +517,16 @@ mod tests {
                     Ok(json!({"lines": 1}))
                 }
                 "script.text" => Ok(json!({"text": self.text})),
+                "script.timeline.sheet" => Ok(json!({"pngBase64": "iVBORw0KGgo=", "width": 10, "height": 10, "of": 120,
+                                                    "frames": [{"frame": 1, "t": 0.0, "seconds": 0.0, "segment": "grow"}]})),
+                "script.timeline.review" => Ok(json!({
+                    "name": "sunflower", "frames": 120, "recorded": 120, "fps": 30.0, "duration": 4.0,
+                    "check": {"issues": [{"message": "overlap: text 'a' and 'b' overlap by 2 pt (s.py:4)", "frames": "3-5"}], "clean": false},
+                    "flicker": [{"frame": 17, "tiles": 12}],
+                    "compare": if params["params"].get("compareTo").is_some() {
+                        json!({"max": 200, "mean": 1.5, "differingPixels": 2.5, "diffPngBase64": "AAAA", "reference": {"frame": 1}, "of": 120})
+                    } else { Value::Null },
+                })),
                 "script.timeline.play" => {
                     self.playing = params["params"]["on"].as_bool().unwrap_or(false);
                     Ok(json!({"playing": self.playing}))
@@ -449,9 +594,36 @@ mod tests {
     }
 
     #[test]
+    fn contact_sheet_and_check_report_what_the_app_found() {
+        let mut app = FakeApp::default();
+        let r = dispatch(&mut app, "timeline_contact_sheet", &args(json!({"frames": [1, 60], "scale": 0.5}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap(), &("script.timeline.sheet".to_string(), json!({"frames": [1, 60], "scale": 0.5})));
+        assert_eq!(r.content[0]["type"], "image");
+        assert!(r.content[1]["text"].as_str().unwrap().contains("\"segment\":\"grow\""));
+        let r = dispatch(&mut app, "check_animation", &Args::new()).unwrap().unwrap();
+        let text = r.content[0]["text"].as_str().unwrap();
+        assert!(text.contains("[frames 3-5] overlap") && text.contains("Flicker: frame(s) 17") && text.contains("Fix these"), "{text}");
+        assert_eq!(r.content.len(), 1, "no comparison asked: no image");
+        let r = dispatch(&mut app, "check_animation", &args(json!({"compare_to": {"frame": 1}}))).unwrap().unwrap();
+        assert_eq!(app.calls.last().unwrap().1, json!({"compareTo": {"frame": 1}}));
+        assert!(r.content[0]["text"].as_str().unwrap().contains("frame 120 against frame 1: max difference 200"));
+        assert_eq!(r.content[1]["type"], "image");
+        assert!(dispatch(&mut app, "check_animation", &args(json!({"compare_to": {}}))).unwrap().is_err());
+        // A clean report says so.
+        let (text, diff) =
+            review_text(&json!({"name": "x", "frames": 2, "recorded": 2, "fps": 30, "duration": 1, "check": {"issues": []}, "flicker": []}));
+        assert!(text.contains("Layout: clean") && text.contains("Nothing to fix") && diff.is_none(), "{text}");
+        // Both are read-only tools.
+        for name in ["timeline_contact_sheet", "check_animation"] {
+            let d = definitions().into_iter().find(|t| t["name"] == name).unwrap();
+            assert_eq!(d["annotations"]["readOnlyHint"], true, "{name}");
+        }
+    }
+
+    #[test]
     fn script_tools_need_the_desktop_app() {
         let mut h = crate::Headless::with_document();
-        for name in ["script_run", "script_status", "script_get", "timeline_control"] {
+        for name in ["script_run", "script_status", "script_get", "timeline_control", "timeline_contact_sheet", "check_animation"] {
             let r = dispatch(&mut h, name, &args(json!({"code": "x = 1"}))).unwrap();
             assert!(r.unwrap_err().contains("desktop app"), "{name}");
         }

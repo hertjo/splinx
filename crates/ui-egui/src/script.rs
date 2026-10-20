@@ -507,6 +507,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         | "script.timeline.play"
         | "script.timeline.loop"
         | "script.timeline.speed" => return crate::script_timeline::command(app, id, p),
+        "script.timeline.sheet" => crate::script_review::sheet(app, p),
+        "script.timeline.review" => crate::script_review::review(app, p),
         "script.export" | "script.export.status" | "script.export.cancel" | "script.export.dialog" => {
             return crate::script_export::command(app, id, p);
         }

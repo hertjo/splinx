@@ -16,8 +16,18 @@ use crate::SplinxApp;
 pub const SERVER: &str = "splinx";
 
 /// Splinx MCP tools that only read: they never need the user's approval.
-pub const READ_ONLY_TOOLS: &[&str] =
-    &["list_commands", "inspect_document", "inspect_ui", "screenshot", "script_status", "script_get", "python_help", "ask_user"];
+pub const READ_ONLY_TOOLS: &[&str] = &[
+    "list_commands",
+    "inspect_document",
+    "inspect_ui",
+    "screenshot",
+    "script_status",
+    "script_get",
+    "python_help",
+    "ask_user",
+    "timeline_contact_sheet",
+    "check_animation",
+];
 
 /// Characters of one attached context, at most.
 const MAX_CONTEXT: usize = 60_000;
@@ -242,6 +252,8 @@ mod tests {
         assert!(auto_allowed(None, "mcp__splinx__inspect_document"));
         assert!(!auto_allowed(Some("mcp__splinx__draw_shape"), "Draw"));
         assert!(auto_allowed(Some("mcp__splinx__python_help"), "Python API help"));
+        assert!(auto_allowed(Some("mcp__splinx__timeline_contact_sheet"), "Timeline contact sheet"));
+        assert!(auto_allowed(Some("mcp__splinx__check_animation"), "Check animation"));
         assert!(!auto_allowed(Some("mcp__splinx__script_run"), "Run script"), "running a script changes the canvas: it asks");
         assert!(!auto_allowed(Some("Bash"), "ls"));
         assert_eq!(session_key(Some("mcp__splinx__draw_shape"), "Draw a star"), "mcp__splinx__draw_shape");
