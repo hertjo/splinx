@@ -213,6 +213,43 @@ class Molecule:
         again from the 3D conformer the way textbooks draw it (:func:`splinx.chem.layout.relaxed_layout`)."""
         return self._layout()[0]
 
+    def with_drawing(self, xy: dict | None = None, wedges=()) -> "Molecule":
+        """A copy drawn the way you place it, for schemes, :func:`~splinx.chem.drawing` and unfolding (never
+        redrawn): ``xy`` {atom: (x, y)} in bond lengths, y up (atoms not given keep their place in
+        :meth:`layout2d`, scaled to bond lengths); ``wedges`` the bonds drawn as wedges, ``[(narrow atom, wide
+        atom), …]`` (solid or hashed as the conformer's chirality says; a hydrogen at a wide end is written out)
+        or ``{(narrow, wide): "solid" | "hashed"}`` (kept as given where there is no conformer)::
+
+            cpd = chem.molecule("cyclopentadiene").with_drawing({1: (0, 1), 3: (-0.87, 0.5), 4: (-0.87, -0.5),
+                                                                 2: (0, -1), 0: (0.5, 0)})
+        """
+        L = self.layout2d()
+        heavy = [(i, j) for i, j in self.bonds.tolist() if self.elements[i] != "H" and self.elements[j] != "H"]
+        lens = [float(np.linalg.norm(L[i] - L[j])) for i, j in heavy or self.bonds.tolist()]
+        b = float(np.median(lens)) if lens and np.median(lens) > 1e-9 else 1.0
+        L = L / b
+        for i, p in (xy or {}).items():
+            if not 0 <= int(i) < len(self):
+                raise IndexError(f"with_drawing: no atom {i} (the molecule has {len(self)})")
+            L[int(i)] = np.asarray(p, float)[:2]
+        kinds = {"solid": 1, "wedge": 1, "hashed": 6, "hash": 6, 1: 1, 6: 6}
+        items = wedges.items() if isinstance(wedges, dict) else [(w, 1) for w in wedges]
+        index = {(i, j): k for k, (i, j) in enumerate(self.bonds.tolist())}
+        stereo = np.zeros(len(self.bonds), int)
+        for (c, w), kind in items:
+            if kind not in kinds:
+                raise ValueError(f'with_drawing: a wedge is "solid" or "hashed", not {kind!r}')
+            if (c, w) in index:
+                stereo[index[(c, w)]] = kinds[kind]
+            elif (w, c) in index:
+                stereo[index[(w, c)]] = -kinds[kind]
+            else:
+                raise ValueError(f"with_drawing: atoms {c} and {w} aren't bonded")
+        out = Molecule(self.elements, self.coords, self.bonds, self.orders, name=self.name, comment=self.comment,
+                       coords2d=L, stereo=stereo if stereo.any() else None, charges=self.charges)
+        out._final2d = True  # drawn as given
+        return out
+
     def _layout(self) -> tuple:
         """(the 2D drawing, whether it was redrawn from the conformer), cached until the atoms change."""
         key = (self.coords.tobytes(), None if self.coords2d is None else self.coords2d.tobytes(),
