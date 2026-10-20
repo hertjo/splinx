@@ -93,6 +93,11 @@ class Mechanism:
         kw.setdefault("ts", self.ts)
         return self.reaction.animate(**kw)
 
+    def unfold(self, which="products", keep_scheme: bool = False, **kw):
+        """The reaction's molecules unfolding into 3D in place, from exactly the scheme its play ends on
+        (:meth:`~splinx.chem.Reaction.unfold`): ``sn2.play(); sx.play(sn2.unfold(), duration=3)``."""
+        return self.reaction.unfold(which, keep_scheme=keep_scheme, **kw)
+
     def play(self, arrows: float = 0.8, hold: float = 1.6, react: float = 5.0, end: float = 1.0):
         """Add the story to the animation (``sx.play``): the reactants, each curly arrow drawn in (``arrows``
         s), a ``hold`` to read them, the arrows fading as the reaction plays (``react`` s), a last hold."""

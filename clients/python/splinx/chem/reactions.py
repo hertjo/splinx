@@ -17,6 +17,7 @@ import numpy as np
 
 from .. import draw as _d
 from .flat import Flat, State, paint, sizes, text
+from .placed import Drawing2D
 from .structures import Molecule
 
 __all__ = ["Reaction", "reaction"]
@@ -107,6 +108,15 @@ class MolRef:
 
     def state(self) -> State:
         return self.rxn._placed().states[self.side][self.index]
+
+    def drawing(self):
+        """The molecule as drawn in the scheme: a :class:`~splinx.chem.Drawing2D` (the same picture, call it to
+        draw it alone; ``.unfold()`` turns it into 3D in place)."""
+        return self.rxn._placed().drawings[self.side][self.index]
+
+    def unfold(self, **kw):
+        """This molecule of the scheme unfolding into 3D where it is drawn (:meth:`Drawing2D.unfold`)."""
+        return self.drawing().unfold(**kw)
 
     def xy(self, i: int) -> np.ndarray:
         """Atom i's place on the page (pt)."""
@@ -199,6 +209,7 @@ class Scheme:
         self.box = (x, y, total(B), H)
         self.y = cy
         self.states = {"reactants": [], "products": []}
+        self.drawings = {"reactants": [], "products": []}
         self.plus = []
         at = x
 
@@ -213,7 +224,9 @@ class Scheme:
                     at += TOGETHER * B
                 ox = at - b[0] * B
                 oy = cy + (b[1] + b[3]) / 2 * B  # the box's middle on the arrow's line
-                self.states[side].append(f.state(ox, oy, B, ink, _lp(lone_pairs, side, k), color))
+                st = f.state(ox, oy, B, ink, _lp(lone_pairs, side, k), color)
+                self.states[side].append(st)
+                self.drawings[side].append(Drawing2D(f.mol, f, st, (ox, oy), owner=(rxn, side, k)))
                 at += w
 
         place("reactants", wl)
@@ -231,8 +244,9 @@ class Scheme:
             if s == side:
                 _plus(px, self.y, self.sz, self.ink, alpha)
 
-    def paint_arrow(self, kind: str, grow: float = 1.0, text_alpha: float = 1.0):
-        _arrow(self.x0, self.x1, self.y, kind, self.sz, self.ink, grow)
+    def paint_arrow(self, kind: str, grow: float = 1.0, text_alpha: float = 1.0, alpha: float = 1.0):
+        _arrow(self.x0, self.x1, self.y, kind, self.sz, self.ink, grow, alpha)
+        text_alpha = text_alpha * alpha
         mid = (self.x0 + self.x1) / 2
         gap = self.lift + (0.1 * self.B if kind != "->" else 0.0)
         yb = self.y - gap
@@ -317,7 +331,7 @@ def _plus(px, y, sz, ink, alpha=1.0):
              width=1.15 * sz["w0"], fill=None, cap="butt", opacity=None if alpha >= 1 else 100 * alpha)
 
 
-def _head(tip, u, hl, ink, half=None, w0=1.0):
+def _head(tip, u, hl, ink, half=None, w0=1.0, op=None):
     """A textbook arrowhead at tip pointing along u: filled, its back swept in. ``half``: +1 / -1 only the barb on
     that side (a harpoon)."""
     n = np.array([-u[1], u[0]])
@@ -328,42 +342,43 @@ def _head(tip, u, hl, ink, half=None, w0=1.0):
         P = [tip, back + n * wing, notch, back - n * wing]
     else:
         P = [tip, back + n * wing * half, notch]
-    _d.poly(np.array(P), closed=True, fill=ink, stroke=ink, width=0.4 * w0)
+    _d.poly(np.array(P), closed=True, fill=ink, stroke=ink, width=0.4 * w0, opacity=op)
 
 
-def _arrow(x0, x1, y, kind, sz, ink, grow=1.0):
+def _arrow(x0, x1, y, kind, sz, ink, grow=1.0, alpha=1.0):
     """The reaction arrow from x0 to x1 at y (``grow``: the part drawn, from the left; an equilibrium's lower
-    arrow from the right)."""
-    if grow <= 0.002:
+    arrow from the right; ``alpha``: its opacity, 0–1)."""
+    if grow <= 0.002 or alpha <= 0.004:
         return
+    op = None if alpha >= 1 else 100 * alpha
     w0, B = sz["w0"], sz["B"]
     hl = float(np.clip(0.26 * B, 4.0, 14.0))
     L = (x1 - x0) * min(grow, 1.0)
     ex = x0 + L
     if kind == "->":
         _d.poly(np.array([[x0, y], [ex - 0.6 * hl, y]]) if L > 0.6 * hl else np.array([[x0, y], [ex, y]]),
-                stroke=ink, width=w0, fill=None, cap="butt")
+                stroke=ink, width=w0, fill=None, cap="butt", opacity=op)
         if L > 0.6 * hl:
-            _head(np.array([ex, y]), np.array([1.0, 0.0]), hl, ink, w0=w0)
+            _head(np.array([ex, y]), np.array([1.0, 0.0]), hl, ink, w0=w0, op=op)
     elif kind == "<=>":
         g = 0.09 * B
         sx = x1 - L
         _d.multi([np.array([[x0, y - g], [ex, y - g]]), np.array([[x1, y + g], [sx, y + g]])], stroke=ink,
-                 width=w0, fill=None, cap="butt")
+                 width=w0, fill=None, cap="butt", opacity=op)
         if L > 0.6 * hl:
-            _head(np.array([ex, y - g]), np.array([1.0, 0.0]), hl, ink, half=-1, w0=w0)
-            _head(np.array([sx, y + g]), np.array([-1.0, 0.0]), hl, ink, half=-1, w0=w0)
+            _head(np.array([ex, y - g]), np.array([1.0, 0.0]), hl, ink, half=-1, w0=w0, op=op)
+            _head(np.array([sx, y + g]), np.array([-1.0, 0.0]), hl, ink, half=-1, w0=w0, op=op)
     elif kind == "=>":
         g = 0.1 * B
         back = 0.55 * hl
         tip = ex
         _d.multi([np.array([[x0, y - g], [max(x0, tip - back - g * 0.4), y - g]]),
                   np.array([[x0, y + g], [max(x0, tip - back - g * 0.4), y + g]])], stroke=ink, width=w0,
-                 fill=None, cap="butt")
+                 fill=None, cap="butt", opacity=op)
         if L > back:
             _d.poly(np.array([[tip - back - 0.6 * g, y - g - 0.75 * hl * 0.5], [tip, y],
                               [tip - back - 0.6 * g, y + g + 0.75 * hl * 0.5]]), stroke=ink, width=w0,
-                    fill=None, cap="round")
+                    fill=None, cap="round", opacity=op)
     else:
         raise ValueError(f'arrow must be "->", "<=>" or "=>", not {kind!r}')
 
@@ -482,6 +497,30 @@ class Reaction:
         elif look:
             self.place(*self._at[:3], height=self._at[3], **look)
         return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease, lane=lane, ts=ts)
+
+    def unfold(self, which="products", keep_scheme: bool = False, **kw):
+        """``sx.play(rxn.unfold(), duration=3)``: molecules of the placed scheme unfolding into 3D where they are
+        drawn, starting from exactly the scheme on screen (``rxn.after``, or ``rxn.result`` after
+        ``animate(keep=False)``). ``which``: "products" (default), "reactants", "all", or a list of
+        ``rxn.product(i)`` / ``rxn.reactant(i)``. The rest of the scheme (other molecules, plus signs, the arrow
+        and its conditions) fades out, or stays with ``keep_scheme=True``. Other keywords as
+        :meth:`Unfold.from_drawing <splinx.chem.Unfold.from_drawing>` (``camera``, ``size``, ``style``,
+        ``charges``, ``reverse``)."""
+        from .unfold import Unfold
+        sc = self._placed()
+        if which in ("products", "reactants"):
+            keys = [(which, k) for k in range(len(sc.drawings[which]))]
+        elif which in ("all", "both", None):
+            keys = [(s, k) for s in ("reactants", "products") for k in range(len(sc.drawings[s]))]
+        else:
+            items = which if isinstance(which, (list, tuple)) else [which]
+            keys = []
+            for r in items:
+                if not isinstance(r, MolRef) or r.rxn is not self:
+                    raise TypeError('which: "products", "reactants", "all" or molecules of this reaction '
+                                    '(rxn.product(0), rxn.reactant(1))')
+                keys.append((r.side, r.index))
+        return Unfold.from_drawing([sc.drawings[s][k] for s, k in keys], keep_scheme=keep_scheme, scheme=True, **kw)
 
     def reactant(self, i: int = 0) -> MolRef:
         return MolRef(self, "reactants", i)

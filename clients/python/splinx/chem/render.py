@@ -246,7 +246,10 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     "element", a dict ``{element: "#rrggbb"}`` overriding some, or one colour for every atom; ``scale``: the radii ×
     this; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
     trajectory). ``render="image"`` (3D): true shaded spheres and cylinders in a z-buffer (``res`` pixels per pt),
-    placed as one image (not for transitions that capture shapes). Returns the :class:`~splinx.three.Scene3D`."""
+    placed as one image (not for transitions that capture shapes). Returns the :class:`~splinx.three.Scene3D`; for
+    "skeletal" / "structural" its ``.unfold(**kw)`` unfolds exactly this picture into 3D
+    (:meth:`Unfold.from_drawing <splinx.chem.Unfold.from_drawing>`). Lone pairs, charges and written-out hydrogens
+    the way reaction schemes draw them: :func:`~splinx.chem.drawing`."""
     from ..three.scene import Camera
 
     if style not in STYLES:
@@ -256,7 +259,8 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     flat = style in FLAT
     if flat:
         L, redrawn = mol._layout()
-        G = _Geom(mol, np.c_[L, np.zeros(len(L))], "ball-and-stick", scale, color, style, depth=_depth(mol, L),
+        dep = _depth(mol, L)
+        G = _Geom(mol, np.c_[L, np.zeros(len(L))], "ball-and-stick", scale, color, style, depth=dep,
                   wedges=_wedges(mol, L, not redrawn), deep=redrawn or mol._redrawn)
         P, pad, u, cam = G.P2[~G.hidden], 0.6, 0.0, Camera(*TOP)
     else:
@@ -274,6 +278,11 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
         hl[np.asarray(highlight, int).reshape(-1)] = True
     opts = dict(ink=_rgb([ink or _d.INK])[0], lsize=label_size or float(np.clip(size / 30, 5.5, 11)),
                 w0=_line_width(size), hl=hl, hcol=highlight_color, labs=_label_set(mol, labels))
+    if flat:  # what unfolding from exactly this picture needs (Unfold.from_drawing(S), S.unfold())
+        S.drawn = dict(mol=mol, x=x, y=y, size=size, style=style, extent=R, center=c, depth=dep,
+                       wedges=_wedges(mol, L, not redrawn), ink=ink, color=color, scale=scale, highlight=highlight,
+                       highlight_color=highlight_color, label_size=label_size, res=res)
+        S.unfold = lambda **kw: _unfold_from(S, **kw)
     if render == "image" and not flat and style != "wireframe":
         hb = _rgb([highlight_color])[0]
         sticks = (G.a, G.b, G.r1, G.off) if G.r1.any() else None
@@ -284,6 +293,11 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     else:
         _render(S, G, u, k, **opts)
     return S
+
+
+def _unfold_from(S, **kw):
+    from .unfold import Unfold
+    return Unfold.from_drawing(S, **kw)
 
 
 def _depth(mol: Molecule, L):

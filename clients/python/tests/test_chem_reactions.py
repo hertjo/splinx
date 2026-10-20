@@ -507,5 +507,5 @@ def test_example_scripts_compile():
     import os
     import py_compile
     here = os.path.join(os.path.dirname(__file__), "..", "examples", "chem")
-    for n in ("sn2.py", "diels_alder.py", "acid_base.py"):
+    for n in ("sn2.py", "diels_alder.py", "acid_base.py", "sn2_to_3d.py"):
         py_compile.compile(os.path.join(here, n), doraise=True)
