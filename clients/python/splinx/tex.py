@@ -152,28 +152,71 @@ def _with_graphicx(head: str) -> str:
     return head if i < 0 else head[:i] + "\\usepackage{graphicx}\n" + head[i:]
 
 
-def _svg(tex: str, size: float) -> Path:
+def _cache_key(tex: str, size: float) -> str:
+    return hashlib.sha1(f"{PREAMBLE}|{size}|x{PAGE_SCALE}|{tex}".encode()).hexdigest()[:16]
+
+
+def _page(path: Path):
+    """The SVG page at ``path`` parsed, or None when it is missing or isn't a whole page (cut short or garbled: a
+    writer that crashed, a full disk, a cache written before entries were published atomically)."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    vb = root.get("viewBox", "").split()
+    if len(vb) != 4 or not all(NUM.fullmatch(v) for v in vb):
+        return None
+    return root
+
+
+def _publish(part: Path, entry: Path):
+    """Move the finished ``part`` into the cache as ``entry`` in one step (same folder: an atomic rename), so a
+    reader in another thread or process sees the whole page or none. On Windows the rename fails while someone has
+    the entry open; it was typeset from the same source, so theirs is as good as ours."""
+    try:
+        os.replace(part, entry)
+    except OSError:
+        if _page(entry) is None:
+            raise
+
+
+def _typeset(tex: str, size: float, key: str, entry: Path):
+    """Typeset ``tex`` into the cache entry ``entry``; → its parsed page. Workers typesetting the same label at once
+    (frames, mp4, several scripts) each compile under names of their own and publish the finished SVG atomically."""
+    tag = f"{key}-{os.getpid()}-{threading.get_ident()}-{os.urandom(4).hex()}"
+    src = CACHE / f"{tag}.tex"
+    src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
+                   f"\\scalebox{{{PAGE_SCALE}}}{{{tex}}}\n\\end{{document}}\n")
+    try:
+        r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
+        if r.returncode:
+            raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
+        part = CACHE / f"{tag}.svg"
+        subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(part)], check=True)
+        root = _page(part)
+        if root is None:
+            raise RuntimeError(f"pdftocairo wrote no readable SVG for {tex!r}")
+        _publish(part, entry)
+        return root
+    finally:
+        for ext in (".tex", ".pdf", ".svg"):
+            src.with_suffix(ext).unlink(missing_ok=True)
+
+
+def _svg_root(tex: str, size: float):
+    """The typeset page of ``tex`` at ``size`` (an SVG root element), from the disk cache when it holds a whole
+    page; a broken entry is typeset again and replaced."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1(f"{PREAMBLE}|{size}|x{PAGE_SCALE}|{tex}".encode()).hexdigest()[:16]
-    svg = CACHE / f"{key}.svg"
-    if not svg.exists():
-        # Workers typesetting the same label at once (frames, mp4) each compile under names of their own and
-        # move the finished SVG into place, so nobody reads a half-written one.
-        tag = f"{key}-{os.getpid()}-{threading.get_ident()}"
-        src = CACHE / f"{tag}.tex"
-        src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
-                       f"\\scalebox{{{PAGE_SCALE}}}{{{tex}}}\n\\end{{document}}\n")
-        try:
-            r = subprocess.run(["tectonic", "-X", "compile", str(src)], cwd=CACHE, capture_output=True, text=True)
-            if r.returncode:
-                raise LatexError(f"LaTeX can't typeset {tex!r}: {_first_error(r.stderr + chr(10) + r.stdout)}")
-            part = CACHE / f"{tag}.svg"
-            subprocess.run(["pdftocairo", "-svg", str(src.with_suffix(".pdf")), str(part)], check=True)
-            os.replace(part, svg)
-        finally:
-            for ext in (".tex", ".pdf", ".svg"):
-                src.with_suffix(ext).unlink(missing_ok=True)
-    return svg
+    key = _cache_key(tex, size)
+    entry = CACHE / f"{key}.svg"
+    root = _page(entry)
+    return root if root is not None else _typeset(tex, size, key, entry)
+
+
+def _svg(tex: str, size: float) -> Path:
+    """The cache entry (an SVG file) of ``tex`` at ``size``, typeset first when missing or broken."""
+    _svg_root(tex, size)
+    return CACHE / f"{_cache_key(tex, size)}.svg"
 
 
 def xform(d: str, a, b, c, dd, e, f) -> str:
@@ -223,7 +266,7 @@ def render(tex: str, size: float = 10.0) -> dict:
 
     source = _morphids(tex, tag) if _MORPHID in tex else tex
     colours = {"#" + "".join(f"{v:02X}" for v in _tag_colour(i)): n for i, n in enumerate(names)}
-    root = ET.parse(_svg(source, size)).getroot()
+    root = _svg_root(source, size)
     vb = [float(v) for v in root.get("viewBox").split()]
     glyphs = {}
     for g in root.iter("{%s}g" % NS["svg"]):
