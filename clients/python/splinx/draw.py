@@ -47,7 +47,7 @@ __all__ = [
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "brace", "surround",
     "part", "vector_field", "underline", "cross", "backdrop", "Blink", "svg", "union", "intersection", "difference", "exclusion", "Flow", "Graph", "code", "matrix", "entry", "Table", "NumberLine", "polygon", "star", "ellipse", "arc", "sector", "annulus", "angle", "group", "shift", "scale", "rotate", "move_to", "next_to", "align_to", "to_edge", "arrange", "grid",
     "Wave", "Together", "Lagged", "Chain", "CameraMove", "camera", "view", "Camera3D",
-    "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold", "reaction", "Reaction", "curly", "Curly",
+    "molecule", "Molecule", "read_xyz", "read_sdf", "read_pdb", "Unfold", "reaction", "Reaction", "curly", "Curly", "textbook", "Mechanism",
 ]
 
 OUT = "figs"
@@ -1033,6 +1033,7 @@ _PACK_NAMES = {
     ".chem.unfold": ('Unfold',),
     ".chem.reactions": ('Reaction', 'reaction',),
     ".chem.mechanism": ('Curly', 'curly',),
+    ".chem.textbooks": ('Mechanism', 'textbook',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),

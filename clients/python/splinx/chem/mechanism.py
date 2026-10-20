@@ -97,7 +97,7 @@ class Curly:
                 if n == 0:
                     raise ValueError(f"atom {i} ({F.el[i]}) has no lone pair")
                 ang = list(_pair_angles(S, F.nb[i], i, n))
-            if k is None:
+            if k is None or k == "facing":
                 d = toward - S.P[i]
                 k = int(np.argmax([np.cos(a - np.arctan2(d[1], d[0])) for a in ang]))
             if not 0 <= k < len(ang):
@@ -119,7 +119,7 @@ class Curly:
         """The cubic Bézier (4, 2) as drawn now: tail, two control points, tip. From a lone pair not named, the
         pair that gives the cleanest arrow (facing the target, clear of letters and charges)."""
         r = self.src
-        if r.kind == "pair" and r.idx[1] is None:
+        if r.kind == "pair" and r.idx[1] is None:  # ("facing": the pair facing the target, whatever it crosses)
             S = r.mol.state()
             i = r.idx[0]
             n = len(S.lp[i]) or int(self._scheme().flats[r.mol.side][r.mol.index].pairs[i])
@@ -152,9 +152,14 @@ class Curly:
         if self.side is not None:
             sgn = float(np.sign(self.side)) or 1.0
         else:
-            w = (pts - mid) @ nrm
-            near = np.exp(-(np.linalg.norm(pts - mid, axis=1) / (1.5 * B)) ** 2)
-            score = float((np.sign(w) * near).sum())
+            # away from the middle of the molecules involved (outside a ring forming between them), else from
+            # the atoms nearest the chord
+            w = float((pts.mean(0) - mid) @ nrm)
+            if abs(w) > 0.15 * B:
+                score = w
+            else:
+                near = np.exp(-(np.linalg.norm(pts - mid, axis=1) / (1.5 * B)) ** 2)
+                score = float((np.sign((pts - mid) @ nrm) * near).sum())
             if out0 is not None and abs(out0 @ nrm) > 0.3:  # from a lone pair: leave the way the dots face
                 score = -float(out0 @ nrm)
             sgn = -1.0 if score > 1e-6 else 1.0 if score < -1e-6 else (-1.0 if nrm[1] > 0 else 1.0)  # else above

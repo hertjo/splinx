@@ -430,3 +430,82 @@ def test_lone_pairs_on_chosen_atoms():
     assert len(S.states["reactants"][0].lp[0]) == 3
     br = int(r.reactants[1].select("Br")[0])
     assert len(S.states["reactants"][1].lp[br]) == 0 and len(S.states["products"][1].lp[0]) == 0
+
+
+# ---------------------------------------------------------------- textbook reactions
+def test_textbook_reactions_are_bundled_and_mapped():
+    for name in ("sn2", "diels-alder", "acid-base", "esterification"):
+        m = chem.textbook(name)
+        assert m.reaction.mapping and name in repr(m)
+    with pytest.raises(KeyError, match="have"):
+        chem.textbook("wittig")
+    sn2 = chem.textbook("SN2").reaction
+    ch = sn2.changes()
+    assert ch["broken"] == [((1, 0), (1, 1))] and ch["formed"] == [((0, 0), (0, 1))]
+    ab = chem.textbook("acid-base").reaction
+    ch = ab.changes()
+    assert ch["broken"] == [((0, 0), (0, 7))] and ch["formed"] == [((1, 0), (1, 1))] or \
+        ch["formed"] == [((1, 0), (1, 2))], "the acid's O–H breaks, water's new O–H forms"
+    assert chem.textbook("esterification").reaction.mapping[(0, 0)] == (1, 0), "the hydroxyl leaves as water"
+
+
+def test_sn2_walden_inversion():
+    mech = chem.textbook("sn2").place(20, 60, 560)
+    S = mech.reaction.scheme
+    before, after = S.states["reactants"][1], S.states["products"][0]
+    c0, c1 = before.P[1], after.P[1]
+    hs = [2, 3, 4]
+    assert all(before.P[h, 0] < c0[0] + 0.5 for h in hs[1:]), "the umbrella opens away from Br (left)"
+    assert all(after.P[h, 0] > c1[0] - 0.5 for h in hs[1:]), "… and after the attack to the right"
+    kinds = lambda st: sorted(int(k) for k in st.kind if k)  # noqa: E731
+    assert kinds(before) == kinds(after) == [1, 6], "one wedge and one hash at both ends"
+    br = before.P[0]
+    o = S.states["reactants"][0].P[0]
+    assert o[0] < c0[0] < br[0] and abs(o[1] - c0[1]) < 1 and abs(br[1] - c0[1]) < 1, "O, C, Br in a line"
+    attack = mech.arrows[0].points()
+    assert attack[0][0] < c0[0] and np.linalg.norm(attack[3] - c0) < 0.5 * S.B, "from the back, onto carbon"
+
+
+def test_transition_state_held_with_partial_bonds_and_brackets():
+    mech = chem.textbook("sn2").place(20, 60, 560)
+    A = mech.animate()
+    assert A.ts
+    St = A.state(0.3)
+    dashed = [k for k, b in enumerate(A.bonds) if b[0] in ("break", "form")]
+    assert all(St.dash[k] == 1 for k in dashed) and all(St.grow[k] == 1 for k in dashed), "both half bonds"
+    P = St.P[:A.U]
+    assert np.allclose(A.state(0.22).P[:A.U], P) and np.allclose(A.state(0.38).P[:A.U], P), "held still"
+    o, c, br = A.r_of.tolist().index(0), A.r_of.tolist().index(3), A.r_of.tolist().index(2)
+    assert abs(P[o, 1] - P[c, 1]) < 1 and abs(P[br, 1] - P[c, 1]) < 1, "O–C–Br in a line"
+    marks = capture(lambda: A.frame(0.3))
+    plain = capture(lambda: paint_only(A, 0.3))
+    assert len(marks.items) > len(plain.items) + 3, "brackets, ‡ and two δ−"
+    assert [s for k, s in A.delta] == [-1, -1], "δ− on O and Br"
+
+
+def paint_only(A, m):
+    from splinx.chem.flat import paint
+    paint(A.state(m))
+
+
+def test_textbook_frames_and_drawings_are_clean():
+    for name in ("sn2", "diels-alder", "acid-base", "esterification"):
+        mech = chem.textbook(name).place(20, 80, 560)
+        A = mech.animate()
+        for k in [None] + list(range(41)):
+            msgs = []
+
+            def frame():
+                _check.begin(600, 360)
+                mech.draw() if k is None else A.frame(k / 40)
+                msgs.extend(_check.report())
+            capture(frame)
+            assert not msgs, (name, k, msgs)
+
+
+def test_example_scripts_compile():
+    import os
+    import py_compile
+    here = os.path.join(os.path.dirname(__file__), "..", "examples", "chem")
+    for n in ("sn2.py", "diels_alder.py", "acid_base.py"):
+        py_compile.compile(os.path.join(here, n), doraise=True)

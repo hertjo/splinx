@@ -223,6 +223,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   c = chem.curly(m.lone_pair(i) | m.bond(i, j) | m.atom(i), m.atom(j) | m.bond(i, j) | (a, b), kind="pair"|"single",
     side=None, bend=1, color=None)  → Curly, m = rxn.reactant(k); Bézier outside the molecules, clear of letters;
     callable (sx.Create(c), sx.FadeOut(c)); sx.play(c.animate()) draws it in; lone_pairs=[m.atom(i)] on chosen atoms
+  mech = chem.textbook("sn2"|"diels-alder"|"acid-base"|"esterification") → Mechanism (.reaction, .arrows); bundled
+    mech.place(x, y, width); mech.draw(); mech.play(arrows=0.8, hold=1.6, react=5)  arrows, hold, reaction
+  rxn.animate(ts=True)  holds the transition state: [ ]‡, dashed partial bonds, δ±; place(plus=False, hydrogens=[…])
 """,
 }
 

@@ -733,6 +733,24 @@ side when it would cross a letter, a charge or a plus sign. `kind="pair"` (defau
 `sx.Write` and `sx.FadeOut` take it; `arrow.animate()` draws it in from the tail with its head riding at the tip.
 `rxn.place(…, lone_pairs=[oh.atom(0)])` shows lone pairs only on the atoms named.
 
+```python
+sn2 = chem.textbook("sn2").place(20, 40, 560)               # bundled, with its curly arrows
+sn2.play()                                                 # arrows, a hold, then the reaction
+```
+
+`chem.textbook(name)` gives a bundled textbook reaction with its mechanism (no network): `"sn2"` (hydroxide comes
+in from the back of bromomethane's carbon, opposite the bromine; the transition state is held in brackets with ‡,
+its breaking and forming bonds dashed and δ− on O and Br; the C–H bonds flip like an umbrella, the Walden
+inversion, a wedge and a hash changing sides), `"diels-alder"` (three arrows round the forming ring: ethylene's
+π bond to C1, C1=C2's π bond into C2–C3, C3=C4's π bond to the far ethylene carbon), `"acid-base"` (hydroxide
+takes acetic acid's proton) and `"esterification"` (the Fischer scheme, mapped as the labelling experiments
+found: the ester's oxygen is the alcohol's). A `Mechanism` has `.reaction`, `.arrows`, `place` / `draw` (the
+arrows on the reactants) and `play(arrows=0.8, hold=1.6, react=5)`, which adds the reactants, each arrow drawn
+in, a hold to read them, and the reaction to the animation. `rxn.animate(ts=True)` holds any reaction's
+transition state this way. `place(…, plus=False)` draws the reactants side by side without a plus sign
+(partners in a mechanism) and `hydrogens=[m.atom(i)]` writes hydrogens out with their bonds (the proton an acid
+gives up). `examples/chem/sn2.py`, `diels_alder.py` and `acid_base.py` play them.
+
 ## Tests
 
 ```sh
