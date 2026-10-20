@@ -733,6 +733,15 @@ molecules. `examples/chem/diels_alder_world_reactions.py`: after the unfold, the
 through the world at staggered times (64 pairs, three places each) and the camera passes close to one pair as it
 reacts, endo, before settling on the product's cage.
 
+`chem.trajectory(path)` reads many frames of one molecule: a multi-frame XYZ, a multi-model PDB (MODEL / ENDMDL,
+CONECT bonds) or a multi-record SDF (its bonds and orders), a list of molecules or an array of frames with
+`elements=`; numpy only. Bonds are perceived once from frame 0, so the bond graph stays the same in every frame.
+`tr.frame(i)` is a frame as a Molecule, `tr.positions(u)` the atoms at any u (a cubic through every frame, or
+`interp="linear"`), `align=True` turns every frame onto frame 0 (Kabsch over the heavy atoms) to take out the
+tumbling, `smooth=σ` (frames) takes out the fastest jitter and `loop=True` runs the last frame back into the first.
+`tr.place(x, y, size, camera=…)` then `sx.play(tr, duration=8)` plays it at a fixed framing (no breathing, no
+jumps; linear in time), and `world.add(tr, period=8, bounce=True)` plays it over and over in a `chem.World`.
+
 ### Reactions
 
 ```python
