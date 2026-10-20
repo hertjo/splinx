@@ -240,6 +240,13 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   mech = chem.textbook("sn2"|"diels-alder"|"acid-base"|"esterification") → Mechanism (.reaction, .arrows); bundled
     mech.place(x, y, width); mech.draw(); mech.play(arrows=0.8, hold=1.6, react=5)  arrows, hold, reaction
   rxn.animate(ts=True)  holds the transition state: [ ]‡, dashed partial bonds, δ±; place(plus=False, hydrogens=[…])
+  w, eye = chem.World.from_unfold(U, W, H)  an unfolding's last picture exactly, as a world of molecules (w.items)
+    w = chem.World(background="#08072A", fog=(8, 70), haze=0.85, near=3)  w.draw(x, y, W, H, eye)
+    w.add(m, at=(x, y, z), turn=chem.turn(axis, deg), scale=1, opacity=1, detail="auto"|"full") → item (.at .turn
+    .scale .opacity: change them per frame); w.stars(n, radius) tiny atoms around; w.floor(z, extent, step) a grid
+    chem.Eye(target=(x, y, z), az, el, scale=pt per Å, distance=None (orthographic) | Å (perspective), shift)
+    chem.eye_path([(u0, eye0), (u1, eye1), …], u) smooth fly-through; far / small molecules: few grouped shapes
+    sx.remove(U.figure); sx.play(sx.Animate(lambda u: w.draw(0, 0, W, H, chem.eye_path(keys, u))), duration=20)
 """,
 }
 
