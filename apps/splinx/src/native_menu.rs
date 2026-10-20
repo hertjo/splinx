@@ -72,12 +72,13 @@ impl NativeMenu {
         }
     }
 
-    /// Dispatch clicked items and refresh state.
-    pub fn poll(&mut self, app: &mut SplinxApp) {
+    /// Dispatch clicked items (and key equivalents) and refresh state.
+    pub fn poll(&mut self, app: &mut SplinxApp, ctx: &egui::Context) {
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             if let Some((cmd, params, _, _)) = self.items.get(ev.id.as_ref()) {
                 let p = if params.is_null() { serde_json::json!({}) } else { params.clone() };
-                menus::invoke(app, cmd, p);
+                // A text field with the keyboard gets its own chords (⌘A, ⌘V, ⌘Z…).
+                splinx_ui_egui::shortcuts::menu_command(app, ctx, cmd, p);
             }
         }
         let now = splinx_ui_egui::now_ms();

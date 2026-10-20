@@ -93,6 +93,77 @@ fn shifted(k: Key) -> Option<Key> {
     })
 }
 
+/// Chords a focused text field owns: Select All, the clipboard, its own undo and redo, moving and
+/// deleting by word or line (⌥ / ⌘ with the arrows, Backspace and Delete, with or without ⇧), and
+/// what fields do with ⌘/ (toggle a comment) and ⌘↩ (run, send, apply). A command bound to one of
+/// them waits while a field has the keyboard; the others (⌘S, ⌘E…) still fire.
+pub fn is_text_chord(sc: &KeyboardShortcut) -> bool {
+    let m = sc.modifiers;
+    if m.ctrl && !m.command {
+        return false;
+    }
+    let cmd = m.command && !m.alt;
+    let word_or_line = m.command != m.alt;
+    match sc.logical_key {
+        Key::A | Key::C | Key::X => cmd && !m.shift,
+        Key::V | Key::Z | Key::Enter => cmd,
+        Key::Slash => cmd && !m.shift,
+        Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End => word_or_line,
+        Key::Backspace | Key::Delete => word_or_line || !(m.command || m.alt),
+        _ => false,
+    }
+}
+
+/// Line breaks as text fields keep them: `\r\n` (Windows) and a lone `\r` (classic Mac) as `\n`.
+pub(crate) fn normalize_line_breaks(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n").into() } else { text.into() }
+}
+
+/// A command from the system menu bar (its key equivalent or a click). The menu bar sees its keys
+/// before the window does, so while a text field has the keyboard a command bound to a text chord
+/// ([`is_text_chord`]) goes to the field as that chord instead: ⌘A selects the field's text, ⌘V
+/// pastes the clipboard's text into it, ⌘Z undoes typing, not the document.
+pub fn menu_command(app: &mut SplinxApp, ctx: &egui::Context, id: &str, p: serde_json::Value) {
+    let plain = p.as_object().is_none_or(|o| o.is_empty());
+    if plain
+        && ctx.text_edit_focused()
+        && let Some(sc) = crate::menus::shortcut_of(id).and_then(parse)
+        && is_text_chord(&sc)
+    {
+        forward_to_text_field(app, ctx, &sc);
+        return;
+    }
+    crate::menus::invoke(app, id, p);
+}
+
+/// Give the focused text field `sc` as it would have come from the keyboard (next frame).
+fn forward_to_text_field(app: &mut SplinxApp, ctx: &egui::Context, sc: &KeyboardShortcut) {
+    let events = match sc.logical_key {
+        Key::C => vec![egui::Event::Copy],
+        Key::X => vec![egui::Event::Cut],
+        Key::V => {
+            let text = app
+                .services
+                .system_clipboard
+                .as_mut()
+                .and_then(|c| c.read(&[splinx_engine::cmd::clipboard::TEXT]))
+                .map(|f| String::from_utf8_lossy(&f.data).into_owned());
+            match text {
+                Some(t) if !t.is_empty() => vec![egui::Event::Paste(normalize_line_breaks(&t).into_owned())],
+                _ => vec![],
+            }
+        }
+        key => {
+            let ev = |pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: sc.modifiers };
+            vec![ev(true), ev(false)]
+        }
+    };
+    if !events.is_empty() {
+        app.synthetic.extend(events);
+        ctx.request_repaint();
+    }
+}
+
 /// Keys that paste with Cmd, or alone. (Shift+Insert is left out: Ctrl+Insert copies.)
 const PASTE_KEYS: [Key; 2] = [Key::V, Key::Paste];
 
@@ -226,6 +297,15 @@ pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
         }
     }
     if typing {
+        // A text field has the keyboard: its chords are its own (see `is_text_chord`); other
+        // command shortcuts (⌘S, ⌘E…) still fire.
+        let fire = all_shortcuts()
+            .into_iter()
+            .filter(|(sc, id, _)| (sc.modifiers.command || sc.modifiers.ctrl) && !is_text_chord(sc) && !app.native_shortcuts.contains(*id))
+            .find(|(sc, ..)| ctx.input_mut(|i| consume(i, sc, false)));
+        if let Some((_, id, p)) = fire {
+            crate::menus::invoke(app, id, p);
+        }
         return;
     }
     // Type tool editing: text, IME composition and editing keys go to the tool.
