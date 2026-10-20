@@ -25,6 +25,11 @@ ARROWS = {"->": "->", "→": "->", "-->": "->", "<=>": "<=>", "⇌": "<=>", "<->
 PARTS = ("reactants", "arrow", "products")
 # spacing in bond lengths: around a plus sign, between the molecules and the arrow, the arrow's least length
 GAP_PLUS, PLUS, GAP_ARROW, ARROW_MIN = 0.45, 0.42, 0.55, 2.4
+TOGETHER = 1.1  # between reactants drawn without a plus sign (a mechanism's partners side by side)
+
+
+def _sep(plus: bool) -> float:
+    return 2 * GAP_PLUS + PLUS if plus else TOGETHER
 
 _SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
@@ -114,9 +119,10 @@ class MolRef:
         """The bond i–j (its middle), or the place between two atoms not (yet) bonded."""
         return Ref(self, "bond", (int(i), int(j)))
 
-    def lone_pair(self, i: int, k: int | None = None) -> "Ref":
-        """Atom i's lone pair k (as drawn; None: the one facing where an arrow from it goes)."""
-        return Ref(self, "pair", (int(i), k))
+    def lone_pair(self, i: int, k=None) -> "Ref":
+        """Atom i's lone pair k (as drawn; None: the one giving the cleanest arrow; "facing": the one facing
+        where the arrow goes)."""
+        return Ref(self, "pair", (int(i), k if k in (None, "facing") else int(k)))
 
     def __repr__(self):
         return f"<{self.side[:-1]} {self.index}: {self.molecule.name or self.molecule.formula()}>"
@@ -137,14 +143,17 @@ class Scheme:
     by side), the arrow from ``x0`` to ``x1`` at height ``y``, the plus signs, and the ``box`` (x, y, w, h)."""
 
     def __init__(self, rxn: "Reaction", x, y, width, height, style, lone_pairs, ink, color, bond=None,
-                 align=True):
+                 align=True, hydrogens=(), plus=True):
         self.rxn = rxn
-        flats = {s: [Flat(m, style) for m in ms] for s, ms in (("reactants", rxn.reactants),
+        hs = lambda side, k: _lp(list(hydrogens or ()) + [None], side, k) if hydrogens else ()  # noqa: E731
+        flats = {s: [Flat(m, style, explicit=hs(s, k)) for k, m in enumerate(ms)] for s, ms in (("reactants",
+                                                                                                    rxn.reactants),
                                                                ("products", rxn.products))}
         if align:
             turns = _turns(rxn, flats["reactants"], [f.box(_lp(lone_pairs, "reactants", k)) for k, f in
-                                                     enumerate(flats["reactants"])])
-            flats["products"] = [Flat(m, style, turn=t) for m, t in zip(rxn.products, turns)]
+                                                     enumerate(flats["reactants"])], plus)
+            flats["products"] = [Flat(m, style, turn=t, explicit=hs("products", k)) for k, (m, t) in
+                                 enumerate(zip(rxn.products, turns))]
         self.flats = flats
         boxes = {s: [f.box(_lp(lone_pairs, s, k)) for k, f in enumerate(fs)] for s, fs in flats.items()}
         above = [condition_tex(t) for t in _lines(rxn.above)]
@@ -164,8 +173,8 @@ class Scheme:
 
         def total(B):
             (wl, wr), arrow = widths(B)
-            n_plus = max(len(wl) - 1, 0) + max(len(wr) - 1, 0)
-            return sum(wl) + sum(wr) + n_plus * (2 * GAP_PLUS + PLUS) * B + 2 * GAP_ARROW * B + arrow
+            return (sum(wl) + sum(wr) + max(len(wl) - 1, 0) * _sep(plus) * B + max(len(wr) - 1, 0) * _sep(True) * B
+                    + 2 * GAP_ARROW * B + arrow)
 
         B = width / 10.0
         for _ in range(6):
@@ -196,10 +205,12 @@ class Scheme:
         def place(side, ws):
             nonlocal at
             for k, (f, b, w) in enumerate(zip(flats[side], boxes[side], ws)):
-                if k:
+                if k and (plus or side == "products"):
                     at += GAP_PLUS * B
                     self.plus.append((side, at + PLUS * B / 2))
                     at += PLUS * B + GAP_PLUS * B
+                elif k:
+                    at += TOGETHER * B
                 ox = at - b[0] * B
                 oy = cy + (b[1] + b[3]) / 2 * B  # the box's middle on the arrow's line
                 self.states[side].append(f.state(ox, oy, B, ink, _lp(lone_pairs, side, k), color))
@@ -242,13 +253,13 @@ class Scheme:
             self.paint_side("products")
 
 
-def _turns(rxn: "Reaction", flats: list, boxes: list) -> list:
+def _turns(rxn: "Reaction", flats: list, boxes: list, plus: bool = True) -> list:
     """Per product, the rotation (2×2) that turns its drawing to lie like the reactant atoms it is made of
     (mirrored too when that fits better and it has no wedges): atoms then travel the least."""
     Q, at = {}, 0.0
     for k, (f, b) in enumerate(zip(flats, boxes)):
         if k:
-            at += 2 * GAP_PLUS + PLUS
+            at += _sep(plus)
         off = np.array([at - b[0], -(b[1] + b[3]) / 2])
         for i in range(f.n):
             Q[(k, i)] = f.L[i] + off
@@ -371,7 +382,8 @@ class Reaction:
         self.above, self.below, self.arrow = above, below, ARROWS[arrow]
         self.user_mapping, self.name = mapping, name
         self._at = None      # (x, y, width, height) of the last placement
-        self._look = dict(style="skeletal", lone_pairs=False, ink=None, color=True, bond=None, align=True)
+        self._look = dict(style="skeletal", lone_pairs=False, ink=None, color=True, bond=None, align=True,
+                          hydrogens=(), plus=True)
         self._scheme = None
         self.before = lambda: self.draw(show=("reactants",))
         self.after = lambda: self.draw()
@@ -385,15 +397,18 @@ class Reaction:
 
     def place(self, x: float, y: float, width: float, height: float | None = None, style: str | None = None,
               lone_pairs=None, ink: str | None = None, color=None, bond: float | None = None,
-              align: bool | None = None) -> "Reaction":
+              align: bool | None = None, hydrogens=None, plus: bool | None = None) -> "Reaction":
         """Place the scheme in the box from (x, y), ``width`` wide (at most ``height`` tall), centred in it when
         it is shorter. ``bond``: the bond length in pt (default: from the width, at most width / 15);
-        ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots (or a list of atoms, ``[rxn.reactant(0).atom(0)]``: on those); ``ink``: the lines'
-        colour; ``color=False``: heteroatoms in ink too; ``align`` (default): each product turned to lie like the
-        reactant atoms it is made of (see :attr:`mapping`). Returns the reaction."""
+        ``style``: "skeletal" or "structural"; ``lone_pairs=True``: lone pairs as dots (or a list of atoms,
+        ``[rxn.reactant(0).atom(0)]``: on those); ``hydrogens``: hydrogens written out with their bond (a list
+        of atoms: the proton an acid gives up); ``plus=False``: the reactants side by side without a plus sign
+        (partners in a mechanism); ``ink``: the lines' colour; ``color=False``: heteroatoms in ink
+        too; ``align`` (default): each product turned to lie like the reactant atoms it is made of (see
+        :attr:`mapping`). Returns the reaction."""
         self._at = (float(x), float(y), float(width), None if height is None else float(height))
         for k, v in (("style", style), ("lone_pairs", lone_pairs), ("ink", ink), ("color", color), ("bond", bond),
-                     ("align", align)):
+                     ("align", align), ("hydrogens", hydrogens), ("plus", plus)):
             if v is not None:
                 self._look[k] = v
         self._scheme = None
@@ -406,7 +421,8 @@ class Reaction:
             x, y, w, h = self._at
             lk = self._look
             self._scheme = Scheme(self, x, y, w, h, lk["style"], lk["lone_pairs"], lk["ink"], lk["color"], lk["bond"],
-                                  lk["align"])
+                                  lk["align"], lk["hydrogens"],
+                                  lk["plus"])
         return self._scheme
 
     @property
@@ -448,8 +464,8 @@ class Reaction:
         return changes(self.reactants, self.products, self.mapping)
 
     def animate(self, x: float | None = None, y: float | None = None, width: float | None = None,
-                keep: bool = True, arrow: bool = True, arc: float = 1.0, lane: str | None = None, ease=None,
-                **look):
+                keep: bool = True, arrow: bool = True, arc: float = 1.0, lane: str | None = None,
+                ts: bool = False, ease=None, **look):
         """``sx.play(rxn.animate(), duration=5)``, the way a lecture animates a reaction. First the reaction
         happens in place: the reactants slide together where they are drawn (each on a small arc, ``arc`` × the
         default), the bonds that break shrink back, the bonds that form grow, double bonds split or merge,
@@ -457,14 +473,15 @@ class Reaction:
         product rises into a lane below the arrow (``lane="above"`` or "below"; default: the side without
         conditions), glides past the arrow while it draws in (``arrow=False``: it is there already) and settles
         into its place. ``keep`` (default): the reactants come back in their place once the product has left it,
-        and the play ends on the whole scheme (``rxn.after``); ``keep=False`` ends on ``rxn.result``. Placed
-        where the reaction was drawn, or at x, y, width."""
+        and the play ends on the whole scheme (``rxn.after``); ``keep=False`` ends on ``rxn.result``. ``ts=True``
+        stops half way at the transition state: the bonds breaking and forming dashed, δ− / δ+ where charges
+        come and go, brackets with ‡ round it. Placed where the reaction was drawn, or at x, y, width."""
         from .motion import ReactionMorph
         if x is not None:
             self.place(x, y, width, **look)
         elif look:
             self.place(*self._at[:3], height=self._at[3], **look)
-        return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease, lane=lane)
+        return ReactionMorph(self, keep=keep, arrow=arrow, arc=arc, ease=ease, lane=lane, ts=ts)
 
     def reactant(self, i: int = 0) -> MolRef:
         return MolRef(self, "reactants", i)

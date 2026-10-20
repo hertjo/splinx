@@ -307,6 +307,26 @@ M  END
   6 14  1  0  0  0  0
 M  END
 """,
+    "acetate": """acetate
+  PubChem CID 175
+
+  7  6  0     0  0  0  0  0  0999 V2000
+   -0.6906   -1.1195    0.0000 O   0  5  0  0  0  0  0  0  0  0  0  0
+   -0.6023    1.1668    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4054   -0.0498    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.1125    0.0025    0.0001 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7934    0.4532   -0.8908 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7688   -1.0820    0.0004 H   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7937    0.4539    0.8902 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  4  1  0  0  0  0
+  2  4  2  0  0  0  0
+  3  4  1  0  0  0  0
+  3  5  1  0  0  0  0
+  3  6  1  0  0  0  0
+  3  7  1  0  0  0  0
+M  CHG  1   1  -1
+M  END
+""",
 }
 
 # PubChem 2D depictions of the same compounds (same atom order): the drawings chem.Unfold starts from. Butadiene is
@@ -615,10 +635,30 @@ M  END
   6 14  1  0  0  0  0
 M  END
 """,
+    "acetate": """acetate
+  PubChem CID 175 (2D depiction)
+
+  7  6  0     0  0  0  0  0  0999 V2000
+    2.0000    0.7500    0.0000 O   0  5  0  0  0  0  0  0  0  0  0  0
+    3.7321    0.7500    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    2.8660   -0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.8660    0.2500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.2460   -0.7500    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+    2.8660   -1.3700    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+    3.4860   -0.7500    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  4  1  0  0  0  0
+  2  4  2  0  0  0  0
+  3  4  1  0  0  0  0
+  3  5  1  0  0  0  0
+  3  6  1  0  0  0  0
+  3  7  1  0  0  0  0
+M  CHG  1   1  -1
+M  END
+""",
 }
 
 # other names of the bundled molecules
 ALIASES = {"ethene": "ethylene", "1,3-butadiene": "butadiene", "buta-1,3-diene": "butadiene",
            "methyl bromide": "bromomethane", "ethanoic acid": "acetic acid", "ethyl ethanoate": "ethyl acetate",
            "oh-": "hydroxide", "br-": "bromide", "cyclohex-1-ene": "cyclohexene", "methyl alcohol": "methanol",
-           "ethyl alcohol": "ethanol"}
+           "ethyl alcohol": "ethanol", "ethanoate": "acetate"}

@@ -21,7 +21,7 @@ import numpy as np
 
 from .. import draw as _d
 from ..anim.timeline import Animation, _Entry, _find
-from .flat import State, paint
+from .flat import State, paint, text
 from .reactions import _plus
 
 __all__: list = []  # Reaction.animate builds these
@@ -32,6 +32,15 @@ BREAK, TRAVEL, ORDER, LABEL, FORM = (0.04, 0.28), (0.0, 0.48), (0.16, 0.4), (0.2
 PAIRS_OUT, PAIRS_IN = (0.14, 0.32), (0.3, 0.46)
 RISE, GLIDE, SETTLE = (0.5, 0.64), (0.58, 0.9), (0.86, 1.0)
 ARROW, CONDITIONS, BACK = (0.6, 0.92), (0.84, 1.0), (0.64, 1.0)
+PLAIN = dict(BREAK=BREAK, FORM=FORM, ORDER=ORDER, LABEL=LABEL, CHG_OUT=(0.0, 0.1), CHG_IN=(0.34, 0.48), PAIRS_OUT=PAIRS_OUT,
+             PAIRS_IN=PAIRS_IN, RISE=RISE, GLIDE=GLIDE, SETTLE=SETTLE, ARROW=ARROW, CONDITIONS=CONDITIONS,
+             BACK=BACK, PLUS_IN=(0.34, 0.48), PLUS_OUT=(0.0, 0.14))
+# with the transition state held in place: bonds half made and half broken (dashed), partial charges, brackets
+TS = dict(BREAK=(0.36, 0.44), FORM=(0.11, 0.19), ORDER=(0.12, 0.44), LABEL=(0.36, 0.46), CHG_OUT=(0.08, 0.18),
+          CHG_IN=(0.4, 0.5), PAIRS_OUT=(0.08, 0.18), PAIRS_IN=(0.38, 0.5), RISE=(0.56, 0.68), GLIDE=(0.62, 0.9),
+          SETTLE=(0.86, 1.0), ARROW=(0.64, 0.92), CONDITIONS=(0.84, 1.0), BACK=(0.68, 1.0), PLUS_IN=(0.42, 0.54),
+          PLUS_OUT=(0.0, 0.1), DASH_IN=(0.1, 0.18), DASH_OUT=(0.36, 0.46), HOLD=(0.18, 0.4), MARKS=(0.17, 0.23),
+          MARKS_OUT=(0.34, 0.4))
 
 
 def _win(m: float, w) -> float:
@@ -71,8 +80,9 @@ class ReactionMorph(Animation):
     """``sx.play(rxn.animate())``: see :meth:`splinx.chem.Reaction.animate`."""
 
     def __init__(self, rxn, keep: bool = True, arrow: bool = True, arc: float = 1.0, ease=None,
-                 label: str | None = None, lane: str | None = None):
+                 label: str | None = None, lane: str | None = None, ts: bool = False):
         self.rxn, self.keep, self.arrow, self.arc = rxn, keep, arrow, arc
+        self.ts, self.W = ts, (TS if ts else PLAIN)
         self.ease = "linear" if ease is None else ease
         self._label = label
         self.scheme = sc = rxn._placed()
@@ -171,6 +181,9 @@ class ReactionMorph(Animation):
         # letters: the same at both ends, or cross-faded (ghost atoms carry the old and the new letter)
         def key(S, i):
             return (S.lab[i] > 0, S.el[i], int(S.nh[i]), int(S.side[i]) if S.nh[i] else 0)
+        # partial charges at the transition state: where a charge comes or goes
+        self.delta = [(k, int(np.sign(S0.chg[r] if S0.chg[r] else S1.chg[p]))) for k, (r, p) in
+                      enumerate(zip(r_of, p_of)) if r >= 0 and p >= 0 and S0.chg[r] != S1.chg[p]]
         self.ghosts = []   # (union atom, which end 0 | 1)
         self.lab_mode = np.zeros(U, int)  # 0 steady, 1 cross-fade (via ghosts)
         self.chg = np.zeros(U, int)
@@ -269,6 +282,8 @@ class ReactionMorph(Animation):
             th = float(np.arctan2((X[:, 0] * Y[:, 1] - X[:, 1] * Y[:, 0]).sum(), (X * Y).sum())) if on.sum() > 1 \
                 else 0.0
             R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+            if ((Y - X @ R.T) ** 2).sum() > 0.35 * ((Y - X) ** 2).sum():  # not a turn (an umbrella flipping)
+                th, R = 0.0, np.eye(2)
             self.c0[on], self.c1[on], self.theta[on] = c0, c1, th
             self.res[on] = Y - X @ R.T
         self.lift = np.zeros(U)
@@ -312,13 +327,13 @@ class ReactionMorph(Animation):
     def state(self, m: float) -> State:
         """The moving molecules at progress m (0: the reactants, ~0.5: the product formed in their place, 1: the
         product in its place) as one State."""
-        S0, S1 = self.S0, self.S1
-        s = _win(m, TRAVEL)
+        S0, S1, W = self.S0, self.S1, self.W
+        s = self.travel(m)
         U = self.U
         P = self.path(s)
         P[self.p_of >= 0] += self.carry(m)
-        fade_out = _win(m, BREAK)
-        fade_in = _win(m, FORM)
+        fade_out = _win(m, W["BREAK"])
+        fade_in = _win(m, W["FORM"])
         show = np.empty(U)
         for k in range(U):
             a, b = self.show0[k], self.show1[k]
@@ -327,8 +342,8 @@ class ReactionMorph(Animation):
             elif self.r_of[k] < 0 or self.p_of[k] < 0:
                 show[k] = (1 - fade_out) if a > b else fade_in
             else:  # a hydrogen written out at one end only
-                show[k] = a + (b - a) * _win(m, LABEL)
-        c = _win(m, LABEL)
+                show[k] = a + (b - a) * _win(m, W["LABEL"])
+        c = _win(m, W["LABEL"])
         S = State()
         S.sz, S.ink = S0.sz, S0.ink
         G = len(self.ghosts)
@@ -347,10 +362,11 @@ class ReactionMorph(Animation):
             if self.lab_mode[k] == 0:
                 lab[k] = trim[k] = src.lab[i] * (show[k] if (r < 0 or p < 0) else 1.0)
                 if r >= 0 and p >= 0 and S0.show[r] != S1.show[p]:
-                    lab[k] = trim[k] = S0.lab[r] + (S1.lab[p] - S0.lab[r]) * _win(m, LABEL)
+                    lab[k] = trim[k] = S0.lab[r] + (S1.lab[p] - S0.lab[r]) * c
                 nh[k], side[k], chg[k] = src.nh[i], src.side[i], self.chg[k]
                 f = self.chg_fade[k]
-                chg_a[k] = (1.0 if f == 0 else (c if f > 0 else 1 - c)) * (1.0 if chg[k] else 0.0)
+                chg_a[k] = (1.0 if f == 0 else (_win(m, W["CHG_IN"]) if f > 0 else 1 - _win(m, W["CHG_OUT"]))) * \
+                    (1.0 if chg[k] else 0.0)
                 if r < 0 or p < 0:
                     chg_a[k] *= show[k]
             else:
@@ -361,20 +377,22 @@ class ReactionMorph(Animation):
             j = U + g
             lab[j] = S_.lab[i] * w
             nh[j], side[j], chg[j] = S_.nh[i], S_.side[i], S_.chg[i]
-            chg_a[j] = w if S_.chg[i] else 0.0
+            cw = (1 - _win(m, W["CHG_OUT"])) if end == 0 else _win(m, W["CHG_IN"])
+            chg_a[j] = min(w, cw) if S_.chg[i] else 0.0
         S.lab, S.trim, S.nh, S.side, S.chg, S.chg_a = lab, trim, nh, side, chg, chg_a
         S.lp, S.lp_a = [], []
         for k in range(U):
             ang, al = [], []
             for x0, x1, a0, a1 in self.lps[k]:
                 ang.append(_turn(x0, x1, s))
-                al.append(a0 if a0 == a1 else (1 - _win(m, PAIRS_OUT) if a0 > a1 else _win(m, PAIRS_IN)))
+                al.append(a0 if a0 == a1 else (1 - _win(m, W["PAIRS_OUT"]) if a0 > a1 else _win(m, W["PAIRS_IN"])))
             S.lp.append(np.array(ang))
             S.lp_a.append(np.array(al))
         S.lp += [np.zeros(0)] * G
         S.lp_a += [np.zeros(0)] * G
-        a, b, lines, kind, narrow, alpha, grow, order = [], [], [], [], [], [], [], []
-        o = _win(m, ORDER)
+        a, b, lines, kind, narrow, alpha, grow, order, dash = [], [], [], [], [], [], [], [], []
+        o = _win(m, W["ORDER"])
+        d_in, d_out = (_win(m, W["DASH_IN"]), _win(m, W["DASH_OUT"])) if self.ts else (0.0, 0.0)
         for typ, u, v, ln, kd, nar, changed in self.bonds:
             t = (o if changed else s) if typ == "keep" else s
             a.append(u)
@@ -386,15 +404,52 @@ class ReactionMorph(Animation):
             alpha.append(min(show[u], show[v]))
             grow.append(1.0 - fade_out if typ == "break" else fade_in if typ == "form" else 1.0)
             order.append(1)
+            dash.append(d_in if typ == "break" else (1 - d_out) if typ == "form" and self.ts else 0.0)
         S.a, S.b = np.array(a, int), np.array(b, int)
         S.lines, S.kind, S.narrow = lines, np.array(kind, int), np.array(narrow, int)
         S.alpha, S.grow, S.order = np.array(alpha), np.array(grow), np.array(order, int)
+        S.dash = np.array(dash)
         S.keys = None
         return S
 
+    def travel(self, m: float) -> float:
+        """How far (0–1) the atoms are on their way in place; with the transition state, half way while it holds."""
+        if not self.ts:
+            return _win(m, TRAVEL)
+        h = self.W["HOLD"]
+        return 0.5 * _win(m, (0.0, h[0])) + 0.5 * _win(m, (h[1], h[1] + 0.12))
+
+    def marks(self, m: float, S: State):
+        """The transition state's marks: brackets with ‡ round it, δ− / δ+ where charges come and go."""
+        W = self.W
+        al = _win(m, W["MARKS"]) * (1 - _win(m, W["MARKS_OUT"]))
+        if al <= 0.004:
+            return
+        sz = S.sz
+        lt, B = sz["lt"], sz["B"]
+        on = np.flatnonzero(S.show[:self.U] > 0)
+        P = S.P[on]
+        x0, y0 = P.min(0) - 0.75 * B
+        x1, y1 = P.max(0) + 0.75 * B
+        serif = 0.22 * B
+        op = None if al >= 0.999 else 100 * al
+        ink = S.ink
+        _d.multi([np.array([[x0 + serif, y0], [x0, y0], [x0, y1], [x0 + serif, y1]]),
+                  np.array([[x1 - serif, y0], [x1, y0], [x1, y1], [x1 - serif, y1]])], stroke=ink,
+                 width=sz["w0"], fill=None, cap="butt", opacity=op)
+        text(r"$\ddagger$", x1 + 0.08 * B, y0, 0.8 * lt, ink, anchor="left", valign="middle", alpha=al)
+        for k, sg in self.delta:
+            x, y = S.P[k]
+            dx = S.hw[k] if S.lab[k] > 0 else 0.25 * B
+            if S.nh[k] and S.side[k] > 0 and S.lab[k] > 0:
+                dx += _d.texw(r"\textsf{H}", lt)
+            text(r"$\delta%s$" % ("-" if sg < 0 else "+"), x + dx, y - 0.78 * lt, 0.6 * lt, S.col[k], anchor="left",
+                 alpha=al)
+
     def carry(self, m: float) -> np.ndarray:
         """How far the formed product has been carried at m (pt): up (or down) into its lane, along it, down."""
-        return np.array([self.D[0] * _win(m, GLIDE), self.rise * (_win(m, RISE) - _win(m, SETTLE))])
+        W = self.W
+        return np.array([self.D[0] * _win(m, W["GLIDE"]), self.rise * (_win(m, W["RISE"]) - _win(m, W["SETTLE"]))])
 
     def frame(self, u: float):
         """Draw the play at u (0–1)."""
@@ -407,23 +462,26 @@ class ReactionMorph(Animation):
             return
         sc = self.scheme
         if self.arrow:
-            sc.paint_arrow(self.rxn.arrow, grow=_win(m, ARROW), text_alpha=_win(m, CONDITIONS))
+            sc.paint_arrow(self.rxn.arrow, grow=_win(m, self.W["ARROW"]), text_alpha=_win(m, self.W["CONDITIONS"]))
         else:
             sc.paint_arrow(self.rxn.arrow)
-        back = _win(m, BACK) if self.keep else 0.0  # the reactants return once the product has left their place
+        back = _win(m, self.W["BACK"]) if self.keep else 0.0  # the reactants return once the product has left their place
         if back > 0.004:
             sc.paint_side("reactants", back)
         c = self.carry(m)
         for side, px in sc.plus:
             if side == "reactants":  # the molecules close in over it
-                al = (1 - _win(m, (0.0, 0.14))) if back <= 0.004 else 0.0
+                al = (1 - _win(m, self.W["PLUS_OUT"])) if back <= 0.004 else 0.0
                 if al > 0.004:
                     _plus(px, sc.y, sc.sz, sc.ink, al)
             else:  # the products' plus signs come with them
-                al = _win(m, (0.34, 0.48))
+                al = _win(m, self.W["PLUS_IN"])
                 if al > 0.004:
                     _plus(px - self.D[0] + c[0], sc.y + c[1], sc.sz, sc.ink, al)
-        paint(self.state(m))
+        S = self.state(m)
+        paint(S)
+        if self.ts:
+            self.marks(m, S)
 
     def bind(self, screen):
         on = [e for e in (_find(screen, self.rxn.before), _find(screen, self.rxn.after),

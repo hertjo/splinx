@@ -36,7 +36,7 @@ def example(name: str) -> Molecule:
     """A bundled molecule (PubChem 3D conformers, bond orders, charges): ``"water"``, ``"benzene"``,
     ``"caffeine"`` and the molecules of the bundled reactions (``"hydroxide"``, ``"bromomethane"``,
     ``"methanol"``, ``"bromide"``, ``"butadiene"``, ``"ethylene"``, ``"cyclohexene"``, ``"acetic acid"``,
-    ``"ethanol"``, ``"ethyl acetate"``)."""
+    ``"ethanol"``, ``"ethyl acetate"``, ``"acetate"``)."""
     key = _bundled(name)
     if key is None:
         raise KeyError(f"no bundled molecule {name!r} (have: {', '.join(MOLS)})")
