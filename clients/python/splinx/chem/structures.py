@@ -76,6 +76,42 @@ def infer_bonds(elements, coords, tolerance: float = 0.4) -> np.ndarray:
     return np.concatenate(out).astype(int)
 
 
+def bridges(n: int, bonds) -> set:
+    """Indices of the bonds on no ring (the bridges of the bond graph; Tarjan, iteratively)."""
+    adj = [[] for _ in range(n)]
+    for k, (a, b) in enumerate(np.asarray(bonds, int).reshape(-1, 2).tolist()):
+        adj[a].append((b, k))
+        adj[b].append((a, k))
+    disc, low = [-1] * n, [0] * n
+    bridge = set()
+    t = 0
+    for root in range(n):
+        if disc[root] >= 0:
+            continue
+        disc[root] = low[root] = t
+        t += 1
+        stack = [(root, -1, iter(adj[root]))]
+        while stack:
+            v, via, it = stack[-1]
+            for w, k in it:
+                if k == via:
+                    continue
+                if disc[w] < 0:
+                    disc[w] = low[w] = t
+                    t += 1
+                    stack.append((w, k, iter(adj[w])))
+                    break
+                low[v] = min(low[v], disc[w])
+            else:
+                stack.pop()
+                if stack:
+                    p = stack[-1][0]
+                    low[p] = min(low[p], low[v])
+                    if low[v] > disc[p]:
+                        bridge.add(via)
+    return bridge
+
+
 class Atom(NamedTuple):
     index: int
     element: str
@@ -88,11 +124,13 @@ class Molecule:
 
     ``m.atoms`` lists :class:`Atom` (index, element, xyz); ``m.select("N")``, ``m.select(ring=True)`` pick atoms;
     ``m.draw(x, y, size, …)`` is :func:`splinx.chem.draw`. ``coords2d`` (N, 2): a 2D depiction (PubChem's, or a
-    flat file's), else :meth:`layout2d` projects the 3D coordinates onto their best plane.
+    flat file's), else :meth:`layout2d` projects the 3D coordinates onto their best plane. ``stereo`` (B,): the
+    depiction's wedge flags (an SDF's bond stereo field: 1 solid wedge, 6 hashed, narrow end at the bond's first
+    atom; negative: at its second; 0 plain).
     """
 
     def __init__(self, elements, coords, bonds=None, orders=None, name: str = "", comment: str = "",
-                 coords2d=None):
+                 coords2d=None, stereo=None):
         self.elements = [str(e) for e in elements]
         self.coords = np.asarray(coords, float).reshape(-1, 3)
         if len(self.elements) != len(self.coords):
@@ -103,6 +141,10 @@ class Molecule:
         self.coords2d = None if coords2d is None else np.asarray(coords2d, float).reshape(-1, 2)
         if self.coords2d is not None and len(self.coords2d) != len(self.coords):
             raise ValueError(f"{len(self.coords2d)} 2D coordinates for {len(self.coords)} atoms")
+        self._stereo = None if stereo is None else np.asarray(stereo, int).reshape(-1)
+        self._final2d = False  # coords2d is a finished drawing (align2d's): never redrawn
+        self._redrawn = False  # ... and it was redrawn from the conformer (a molecule that isn't flat)
+        self._cache2d = None
 
     def __len__(self):
         return len(self.elements)
@@ -124,6 +166,7 @@ class Molecule:
     def bonds(self, value):
         self._bonds = np.asarray(value, int).reshape(-1, 2)
         self._orders = None
+        self._stereo = None
 
     @property
     def orders(self) -> np.ndarray:
@@ -131,26 +174,69 @@ class Molecule:
             self._orders = np.ones(len(self.bonds), int)
         return self._orders
 
+    @property
+    def stereo(self) -> np.ndarray:
+        if self._stereo is None or len(self._stereo) != len(self.bonds):
+            return np.zeros(len(self.bonds), int)
+        return self._stereo
+
+    @stereo.setter
+    def stereo(self, value):
+        self._stereo = None if value is None else np.asarray(value, int).reshape(-1)
+
+    def is_3d(self) -> bool:
+        """Whether ``coords`` is a 3D conformer (not a flat drawing at z = 0)."""
+        return len(self) > 1 and float(np.ptp(self.coords[:, 2])) > 1e-3
+
     def layout2d(self) -> np.ndarray:
         """A 2D drawing's coordinates (N, 2) in Å: ``coords2d`` scaled to the 3D bond lengths, else the 3D
-        coordinates projected onto their best plane (principal axes of the heavy atoms)."""
+        coordinates projected onto their best plane (principal axes of the heavy atoms). A drawing with atoms on
+        top of each other, overlapping rings or many crossing bonds (a helicene, a cyclophane, a cage) is drawn
+        again from the 3D conformer the way textbooks draw it (:func:`splinx.chem.layout.relaxed_layout`)."""
+        return self._layout()[0]
+
+    def _layout(self) -> tuple:
+        """(the 2D drawing, whether it was redrawn from the conformer), cached until the atoms change."""
+        key = (self.coords.tobytes(), None if self.coords2d is None else self.coords2d.tobytes(),
+               self.bonds.tobytes(), self._final2d)
+        if self._cache2d is not None and self._cache2d[0] == key:
+            return self._cache2d[1][0].copy(), self._cache2d[1][1]
+        Q = self._depiction()
+        redrawn = False
+        if not self._final2d and self.is_3d() and len(self.bonds):
+            from .layout import better, is_bad, layout_problems, relaxed_layout
+
+            heavy = np.array([e != "H" for e in self.elements], bool)
+            was = layout_problems(Q, self.bonds, heavy)
+            if is_bad(was):
+                R = relaxed_layout(self.coords, self.bonds, heavy)
+                if better(layout_problems(R, self.bonds, heavy), was):
+                    Q, redrawn = self._scaled(R), True
+        self._cache2d = (key, (Q, redrawn))
+        return Q.copy(), redrawn
+
+    def _depiction(self) -> np.ndarray:
         heavy = np.array([e != "H" for e in self.elements]) if len(self) else np.zeros(0, bool)
         if self.coords2d is not None:
-            Q = self.coords2d
-            b = self.bonds
-            hb = b[heavy[b[:, 0]] & heavy[b[:, 1]]] if len(b) else b
-            b = hb if len(hb) else b
-            if len(b):
-                l3 = np.linalg.norm(self.coords[b[:, 0]] - self.coords[b[:, 1]], axis=1)
-                l2 = np.linalg.norm(Q[b[:, 0]] - Q[b[:, 1]], axis=1)
-                if np.all(l3 > 1e-6) and np.median(l2) > 1e-9:
-                    Q = Q * (np.median(l3) / np.median(l2))
-            return Q - (Q[heavy].mean(0) if heavy.any() else Q.mean(0))
+            return self._scaled(self.coords2d)
         P = self.coords - (self.coords[heavy].mean(0) if heavy.any() else self.coords.mean(0) if len(self) else 0)
         if len(self) < 2:
             return P[:, :2].copy()
         _, _, Vt = np.linalg.svd(P[heavy] if heavy.sum() >= 3 else P, full_matrices=True)
-        return P @ Vt[:2].T
+        return self._scaled(P @ Vt[:2].T)
+
+    def _scaled(self, Q) -> np.ndarray:
+        """A drawing Q scaled to the conformer's bond lengths (medians over heavy bonds), centred on heavy atoms."""
+        heavy = np.array([e != "H" for e in self.elements]) if len(self) else np.zeros(0, bool)
+        b = self.bonds
+        hb = b[heavy[b[:, 0]] & heavy[b[:, 1]]] if len(b) else b
+        b = hb if len(hb) else b
+        if len(b):
+            l3 = np.linalg.norm(self.coords[b[:, 0]] - self.coords[b[:, 1]], axis=1)
+            l2 = np.linalg.norm(Q[b[:, 0]] - Q[b[:, 1]], axis=1)
+            if np.all(l3 > 1e-6) and np.median(l2) > 1e-9:
+                Q = Q * (np.median(l3) / np.median(l2))
+        return Q - (Q[heavy].mean(0) if heavy.any() else Q.mean(0))
 
     def formula(self) -> str:
         """The Hill formula: C first, then H, then the rest alphabetically (``C8H10N4O2``)."""
@@ -164,38 +250,8 @@ class Molecule:
     def ring_atoms(self) -> np.ndarray:
         """Indices of the atoms on a ring (on a bond that isn't a bridge of the bond graph)."""
         n = len(self)
-        adj = [[] for _ in range(n)]
-        for k, (a, b) in enumerate(self.bonds.tolist()):
-            adj[a].append((b, k))
-            adj[b].append((a, k))
-        disc, low = [-1] * n, [0] * n
-        bridge = set()
-        t = 0
-        for root in range(n):
-            if disc[root] >= 0:
-                continue
-            disc[root] = low[root] = t
-            t += 1
-            stack = [(root, -1, iter(adj[root]))]
-            while stack:
-                v, via, it = stack[-1]
-                for w, k in it:
-                    if k == via:
-                        continue
-                    if disc[w] < 0:
-                        disc[w] = low[w] = t
-                        t += 1
-                        stack.append((w, k, iter(adj[w])))
-                        break
-                    low[v] = min(low[v], disc[w])
-                else:
-                    stack.pop()
-                    if stack:
-                        p = stack[-1][0]
-                        low[p] = min(low[p], low[v])
-                        if low[v] > disc[p]:
-                            bridge.add(via)
         on = np.zeros(n, bool)
+        bridge = bridges(n, self.bonds)
         for k, (a, b) in enumerate(self.bonds.tolist()):
             if k not in bridge:
                 on[a] = on[b] = True
@@ -272,13 +328,16 @@ def _mol_block(lines: list, start: int) -> Molecule:
         ln = lines[start + 4 + i]
         xyz[i] = [float(ln[0:10]), float(ln[10:20]), float(ln[20:30])]
         els.append(_symbol(ln[31:34]))
-    bonds, orders = np.empty((b, 2), int), np.empty(b, int)
+    bonds, orders, stereo = np.empty((b, 2), int), np.empty(b, int), np.zeros(b, int)
     for k in range(b):
         ln = lines[start + 4 + n + k]
         bonds[k] = [int(ln[0:3]) - 1, int(ln[3:6]) - 1]
         orders[k] = int(ln[6:9])
+        st = ln[9:12].strip()
+        stereo[k] = int(st) if st.isdigit() and int(st) in (1, 6) else 0  # wedge / hash, narrow end first
     flat = xyz[:, :2] if n and np.all(xyz[:, 2] == 0) else None  # a 2D depiction
-    return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip(), coords2d=flat)
+    return Molecule(els, xyz, bonds, orders, name=name, comment=lines[start + 2].strip(), coords2d=flat,
+                    stereo=stereo if stereo.any() else None)
 
 
 def read_sdf(source) -> Molecule | list:

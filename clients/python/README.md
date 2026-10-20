@@ -646,6 +646,22 @@ as close as possible to the drawing, so atoms move as little as they can; then t
 of the plane, lines thicken into sticks, corners and letters become balls, hydrogens grow out of their atoms and
 ink turns into the element colours, while the camera tilts back. `reverse=True` (or `chem.to_2d`) folds it flat.
 
+```python
+helicene = chem.molecule("hexahelicene")                   # can't be drawn flat: redrawn from its 3D shape
+helicene.draw(20, 20, 200, style="skeletal")
+chem.molecule("strychnine").draw(240, 20, 200, style="skeletal")   # wedges and hashes at its stereocentres
+```
+
+Molecules that can't be drawn flat get what textbooks do. A depiction with atoms on top of each other, rings
+overlapping or many crossing bonds (PubChem draws hexahelicene's end rings over its first ones) is drawn again from
+the conformer: projected onto its best plane, then relaxed so rings are regular and bonds one length, keeping which
+part lies over which. Where two bonds cross, the one further back (by the conformer's depth) is broken around the
+one in front, as in a knot diagram; in a helix, cage or bridged ring the bonds further back are drawn a little
+thinner and dimmer. Stereocentres get solid and hashed wedges, narrow at the stereocentre: the record's own when it
+has them (a wedged hydrogen is then written out), else one per stereocentre from the conformer's handedness. The
+unfolding starts from exactly this drawing; gaps close, wedges and hashes widen into sticks as the molecule rises.
+`chem.layout` has the pieces (`layout_problems`, `relaxed_layout`, `crossings`, `stereo_bonds`).
+
 ## Tests
 
 ```sh

@@ -10,6 +10,8 @@ import urllib.parse
 import urllib.request
 import warnings
 
+import numpy as np
+
 from .bundled import MOLS, MOLS2D
 from .structures import Molecule, read_pdb, read_sdf, read_xyz
 
@@ -38,6 +40,16 @@ def _with_2d(m, flat):
     flat = flat[0] if isinstance(flat, list) else flat
     if flat is not None and flat.elements == m.elements:
         m.coords2d = flat.coords[:, :2].copy()
+        st = flat.stereo
+        if st.any():  # the depiction's wedges, onto the conformer's bond list (narrow end kept)
+            index = {(a, b): k for k, (a, b) in enumerate(m.bonds.tolist())}
+            out = np.zeros(len(m.bonds), int)
+            for (a, b), f in zip(flat.bonds.tolist(), st.tolist()):
+                if f and (a, b) in index:
+                    out[index[(a, b)]] = f
+                elif f and (b, a) in index:
+                    out[index[(b, a)]] = -f
+            m.stereo = out if out.any() else None
     return m
 
 
