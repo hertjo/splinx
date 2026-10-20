@@ -210,6 +210,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     balls, hydrogens grow out, colours ink → elements (OKLab), camera straight on, then tilting
   sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
     U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
+  m.with_drawing({atom: (x, y)}, wedges=[(narrow, wide)])  a copy drawn as placed (bond lengths, y up; the rest
+    keep their place), never redrawn: hand-drawn schemes; wedges solid / hashed from the conformer's chirality
   d = chem.drawing(m, x, y, size, style="skeletal", lone_pairs=False, hydrogens=(), ink=None)  → Drawing2D: the
     placed 2D drawing schemes use (positions pt, letters, written-out H, charges, lone pairs; d() draws it);
     rxn.product(i).drawing() / rxn.reactant(i).drawing() the scheme's own (same picture, one renderer)
