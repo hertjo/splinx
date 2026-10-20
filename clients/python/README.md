@@ -714,6 +714,25 @@ and no frame has a label overlapping another or a line through one (every frame 
 `arrow=False` starts with the arrow drawn. The first and last frames are exactly the still drawings; a frame takes
 a few milliseconds.
 
+```python
+sn2 = chem.reaction(["hydroxide", "bromomethane"], ["methanol", "bromide"]).place(20, 60, 560, lone_pairs=True)
+oh, mebr = sn2.reactant(0), sn2.reactant(1)
+attack = chem.curly(oh.lone_pair(0), mebr.atom(1))          # O's lone pair → C
+leave = chem.curly(mebr.bond(1, 0), mebr.atom(0))           # the C–Br bond's pair → Br
+sx.add(sn2.before); sx.play(attack.animate(), leave.animate())
+```
+
+`chem.curly(from_, to)` draws an electron-pushing arrow on a placed reaction: from a lone pair
+(`m.lone_pair(i)`, or `m.lone_pair(i, k)` for the k-th as drawn; without k the pair giving the cleanest arrow), a
+bond (`m.bond(i, j)`, from its middle) or an atom, to an atom (stopping just short of its letter or corner), a
+bond's middle, or a pair of atoms `(a, b)`: the place between them where a bond forms (the Diels–Alder arrows
+point there). It is a smooth cubic Bézier bulging away from the molecules, made rounder or flipped to the other
+side when it would cross a letter, a charge or a plus sign. `kind="pair"` (default) has a full head,
+`kind="single"` a one-barbed fish-hook for one electron; `side=±1` forces the side, `bend` scales the bulge,
+`color` and `width` (default the bond width) change the look. The arrow is a drawing function, so `sx.Create`,
+`sx.Write` and `sx.FadeOut` take it; `arrow.animate()` draws it in from the tail with its head riding at the tip.
+`rxn.place(…, lone_pairs=[oh.atom(0)])` shows lone pairs only on the atoms named.
+
 ## Tests
 
 ```sh

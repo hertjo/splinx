@@ -141,8 +141,8 @@ class Flat:
                 else:
                     left += hw
             if self.charges[i]:
-                right += 0.45 * lt + (0.36 * lt if lone_pairs and self.pairs[i] else 0.0)
-            r = 0.62 * lt + 0.1 if lone_pairs and self.pairs[i] else 0.0
+                right += 0.45 * lt + (0.36 * lt if _shows(lone_pairs, i) and self.pairs[i] else 0.0)
+            r = 0.62 * lt + 0.1 if _shows(lone_pairs, i) and self.pairs[i] else 0.0
             x0, x1 = min(x0, x - max(left, r) - pad), max(x1, x + max(right, r) + pad)
             y0, y1 = min(y0, y - max(0.38 * lt, r) - pad), max(y1, y + max(0.38 * lt, r, 0.5 * lt if
                                                                          self.charges[i] else 0) + pad)
@@ -221,6 +221,14 @@ class State:
         S.narrow = np.concatenate([s.narrow + o for s, o in zip(states, off)]).astype(int)
         S.keys = None
         return S
+
+
+def _shows(lone_pairs, i: int) -> bool:
+    if lone_pairs is True:
+        return True
+    if not lone_pairs:
+        return False
+    return i in set(np.asarray(list(lone_pairs), int).reshape(-1).tolist())
 
 
 def _which(lone_pairs, F: Flat) -> np.ndarray:
