@@ -27,7 +27,7 @@ from .reactions import Ref
 
 __all__ = ["Curly", "curly"]
 
-CURLY = "#E8590C"   # the arrows' default colour: apart from the ink and the elements' colours
+CURLY = "#1EAAF3"   # the arrows' default colour: the palette's bright blue
 
 
 def curly(from_, to, kind: str = "pair", bend: float = 1.0, side: int | None = None, color: str | None = None,
