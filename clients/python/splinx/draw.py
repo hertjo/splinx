@@ -74,7 +74,8 @@ def session() -> Session:
     """This process's engine, made on first use: the desktop app when ``$SPLINX_PORT`` names its control port
     (the app's Script panel sets it), else a headless ``splinx-cli serve`` of its own."""
     global _S
-    if _S is None:
+    if _S is None or getattr(_S, "closed", False):
+        # (A session closed by hand is replaced too: drawing into it would fail.)
         port = os.environ.get("SPLINX_PORT", "").strip()
         if port:
             try:
@@ -304,13 +305,18 @@ _JOB = None  # (name, W, H, draw, out) of the running frames(): forked workers i
 
 
 def _frames_worker(ks):
+    """Draw frames ``ks`` with an engine of their own, closed afterwards. The session drawn with before comes back:
+    none in the main process (the next figure starts a fresh engine), the parent's in a forked worker."""
     global _S
-    _S = None  # a fresh engine in this process
+    saved, _S = _S, None  # a fresh engine in this process
     try:
         return _frames_inline(ks)
     finally:
-        if _S is not None:
-            _S.close()
+        try:
+            if _S is not None:
+                _S.close()
+        finally:
+            _S = saved
 
 
 def _frames_inline(ks):
