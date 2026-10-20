@@ -690,6 +690,34 @@ is no cut. A skeletal `chem.draw` returns a scene whose `.unfold()` starts from 
 `size=` zooms the 3D molecules to fill that many pt. `examples/chem/sn2_to_3d.py` plays SN2, unfolds the products
 and turns them.
 
+### A world of molecules
+
+```python
+U = rxn.unfold(which="all", size=170)                       # a scheme into 3D, as above
+sx.play(U, duration=3)
+world, eye0 = chem.World.from_unfold(U, W, H)               # its last picture exactly, as a world
+for p in places:                                            # a crowd, fading in
+    world.add(chem.molecule("caffeine"), at=p, turn=chem.turn((0, 0, 1), 30), opacity=0)
+world.stars(600, radius=400); world.floor(z=-30, extent=180)
+keys = [(0, eye0), (0.3, chem.Eye((0, 60, 0), -60, 25, 5, 200)), (1, chem.Eye((8, 3, 2), 60, 20, 45, 30))]
+sx.remove(U.figure)
+sx.play(sx.Animate(lambda u: world.draw(0, 0, W, H, chem.eye_path(keys, u))), duration=20, ease="linear")
+```
+
+`chem.World` holds many molecules in one space (`world.add(m, at=, turn=, scale=, opacity=)` returns an item whose
+`at`, `turn`, `scale` and `opacity` can change every frame) with a field of tiny atoms (`stars`) and a faint floor
+grid (`floor`), drawn back to front across all molecules. `chem.Eye(target, az, el, scale, distance)` sees it:
+`scale` pt per Å at the target, `distance=None` orthographic, else in perspective from that many Å, so a camera can
+fly through the crowd and pass close to one molecule; `chem.eye_path(keys, u)` passes smoothly through key eyes,
+blending the perspective through 1 / distance (orthographic into perspective without a jump). Molecules further
+behind the target fade into the background (`fog=(start, end)` Å, `haze`), atoms right in front of the eye fade out
+(`near`), and molecules small on screen are drawn as a few compound shapes, one per colour and shade (level of
+detail): 170 molecules with stars and floor stay around a thousand shapes a frame. `World.from_unfold(U, W, H)`
+turns an unfolding's molecules into the world's first items and returns the orthographic eye that draws exactly
+its last frame, so the world starts with no cut. `examples/chem/diels_alder_world.py`: cyclopentadiene and maleic
+anhydride, drawn by hand (`m.with_drawing`), react to the endo adduct; the scheme unfolds and the camera flies
+through a crowd of the three molecules, past the product's cage.
+
 ### Reactions
 
 ```python
