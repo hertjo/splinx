@@ -718,6 +718,13 @@ its last frame, so the world starts with no cut. `examples/chem/diels_alder_worl
 anhydride, drawn by hand (`m.with_drawing`), react to the endo adduct; the scheme unfolds and the camera flies
 through a crowd of the three molecules, past the product's cage.
 
+`chem.reaction3d(rxn)` is the reaction in 3D, atom for atom (by `rxn.mapping`): each reactant's conformer is turned
+onto the atoms it becomes in the product, so the reactants meet in the orientation the product implies (the
+Diels–Alder endo adduct: the anhydride's C=O groups under the diene). `r.positions(u)` drifts them together from
+`apart` Å until the forming bonds are `contact` Å long (u = `meet`), then moves the atoms into the product (u =
+`done`); `r.sticks(u)` grows the bonds that form and slides double bonds into single ones (a fractional order),
+`r.molecule_at(u)` is the picture at u as a molecule.
+
 ### Reactions
 
 ```python
