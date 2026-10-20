@@ -1,0 +1,31 @@
+{
+  "palette": {
+    "navy": "#0500B5",
+    "violet": "#6B67EE",
+    "deep": "#2B1A7D",
+    "blue": "#1EAAF3",
+    "sky": "#5D9CEC",
+    "indigo": "#2A22C8",
+    "lavender": "#9A93F5",
+    "periwinkle": "#9C9AE8",
+    "lilac": "#C9C6FF",
+    "wisteria": "#C9C1F5",
+    "haze": "#D9D5F3",
+    "pale": "#ECE9FF",
+    "ice": "#BFDCEA"
+  },
+  "backgrounds": {
+    "night": "#0B0A1F",
+    "midnight": "#08072A"
+  },
+  "fonts": {
+    "labels": "LaTeX (Computer Modern) through sx.tex",
+    "code": "the monospace of sx.code"
+  },
+  "avoid": [
+    "orange, and any other accent outside the palette, unless the user asks for it"
+  ],
+  "rules": [
+    "No AI text slop: only the animation, equations and the figure's own labels; no titles, captions, taglines or explanations drawn into the figure unless asked"
+  ]
+}

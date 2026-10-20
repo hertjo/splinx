@@ -4,16 +4,83 @@
 paper and ``accents: {name: {light, dark}}`` (like a site's ``design/palette.json``). Colours are attributes:
 ``pal.navy``, ``pal.ink``; ``pal.dark()`` is the same palette with the dark values.
 
+``style_profile()`` reads the house style agents work with (``style.json`` in Splinx's support folder: named palette
+colours, backgrounds, fonts, what to avoid, rules; Preferences › Agent Style edits it); ``Palette.profile()`` is its
+palette and backgrounds as a :class:`Palette`.
+
 ``pal.themed_svg(svg)`` rewrites an SVG so its accent colours become ``var(--c-<name>)`` and its ink becomes
 ``currentColor``: placed in a web page, the drawing follows the page's theme.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
-__all__ = ["Palette"]
+__all__ = ["Palette", "StyleProfile", "style_profile", "profile_path"]
+
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+
+
+def profile_path() -> Path | None:
+    """Where the house style lives: ``$SPLINX_STYLE``, else ``style.json`` in ``$SPLINX_SUPPORT_DIR``, else in
+    Splinx's support folder (``~/Library/Application Support/Splinx`` on macOS, ``%APPDATA%\\Splinx`` on Windows,
+    ``$XDG_CONFIG_HOME/splinx`` or ``~/.config/splinx`` elsewhere)."""
+    if os.environ.get("SPLINX_STYLE"):
+        return Path(os.environ["SPLINX_STYLE"]).expanduser()
+    if os.environ.get("SPLINX_SUPPORT_DIR"):
+        return Path(os.environ["SPLINX_SUPPORT_DIR"]).expanduser() / "style.json"
+    home = Path.home()
+    if sys.platform == "darwin":
+        base = home / "Library" / "Application Support" / "Splinx"
+    elif sys.platform.startswith("win"):
+        base = Path(os.environ["APPDATA"]) / "Splinx" if os.environ.get("APPDATA") else None
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "splinx"
+    return base / "style.json" if base else None
+
+
+@dataclass
+class StyleProfile:
+    """The house style: ``palette`` and ``backgrounds`` ({name: "#RRGGBB"}), ``fonts`` ({role: font}), ``avoid`` and
+    ``rules`` (lists of sentences), and the file it came from (None: no file, everything empty)."""
+    palette: dict = field(default_factory=dict)
+    backgrounds: dict = field(default_factory=dict)
+    fonts: dict = field(default_factory=dict)
+    avoid: list = field(default_factory=list)
+    rules: list = field(default_factory=list)
+    path: Path | None = None
+
+    def colors(self) -> "Palette":
+        """The palette and the backgrounds as one :class:`Palette` (``pal.navy``, ``pal.night``)."""
+        return Palette({**self.palette, **self.backgrounds})
+
+
+def style_profile(path: str | Path | None = None) -> StyleProfile:
+    """The house style in ``path`` (default :func:`profile_path`); a missing or unreadable file gives an empty one."""
+    p = Path(path) if path is not None else profile_path()
+    try:
+        data = json.loads(p.read_text()) if p is not None else {}
+    except (OSError, ValueError):
+        return StyleProfile()
+    if not isinstance(data, dict):
+        return StyleProfile()
+
+    def colours(v):
+        return {k: c.upper() for k, c in (v or {}).items() if isinstance(c, str) and _HEX.fullmatch(c)} if isinstance(v, dict) else {}
+
+    def strings(v):
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return [s for s in v if isinstance(s, str) and s.strip()] if isinstance(v, list) else []
+
+    fonts = data.get("fonts") if isinstance(data.get("fonts"), dict) else {}
+    return StyleProfile(colours(data.get("palette")), colours(data.get("backgrounds")),
+                        {k: v for k, v in fonts.items() if isinstance(v, str)}, strings(data.get("avoid")),
+                        strings(data.get("rules")), p)
 
 
 class Palette:
@@ -34,6 +101,11 @@ class Palette:
             return cls(light, dark, data.get("ink"))
         flat = {k: v for k, v in data.items() if isinstance(v, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", v)}
         return cls(flat, ink=flat.get("ink"))
+
+    @classmethod
+    def profile(cls, path: str | Path | None = None) -> "Palette":
+        """The house style's palette and backgrounds (:func:`style_profile`) by name: ``Palette.profile().navy``."""
+        return style_profile(path).colors()
 
     def __getattr__(self, name):
         try:

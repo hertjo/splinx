@@ -61,3 +61,7 @@ user may have edited the script). When a run fails, fix the script from the repo
 Keep scripts short and readable, with named helpers: clicking an object on the canvas jumps to the line that drew
 it. Use the user's palette, sizes and wording when they give them. To animate something drawn earlier with the
 tools, redraw the same geometry in a script.
+
+**House style and skills.** The agent workspace (the session's default folder) holds CLAUDE.md with the packs, a
+quality checklist and the user's house style (palette by name, `sx.Palette.profile()` in scripts; what to avoid),
+and skills for figures, animations, chemistry and slides: follow them.

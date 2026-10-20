@@ -1069,7 +1069,16 @@ fn working_dir_chip(app: &mut SplinxApp, ui: &mut Ui) {
     ui.painter().galley(egui::pos2(rect.left() + 20.0, rect.center().y - galley.size().y / 2.0), galley, t.text_dim);
     let can_pick = app.services.pick_folder.is_some();
     let tip = if can_pick { format!("{dir}\n{}", tl!("Click to choose the working folder")) } else { dir.clone() };
-    if resp.on_hover_text(tip).clicked()
+    let resp = resp.on_hover_text(tip);
+    if app.ui.agent.working_dir.is_some() {
+        resp.context_menu(|ui| {
+            if ui.button(tl!("Use the Agent Workspace")).clicked() {
+                app.ui.agent.working_dir = None;
+                ui.close();
+            }
+        });
+    }
+    if resp.clicked()
         && let Some(pick) = app.services.pick_folder.as_mut()
         && let Some(folder) = pick()
     {

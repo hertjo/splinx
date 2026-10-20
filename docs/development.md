@@ -265,6 +265,20 @@ runtime is compiled out of the web build, where the commands say so.
   message points at it. A `list_commands` search for animation words (`anim`, `timeline`, `gif`,
   `video`…) or script words (`slider`, `python`…) answers with a hint and the `script.timeline.*`
   or `script.*` commands.
+- **Workspace, skills and house style** (`crates/engine/src/agent_workspace.rs`, `agent/workspace.rs`,
+  `agent/style_prefs.rs`): unless the user picks a folder (the composer's chip; right-click › Use the Agent
+  Workspace or `agent.workingDir {path: null}` goes back), sessions and `!` commands work in the agent workspace,
+  `Agent Workspace/` in the support folder (`~/Library/Application Support/Splinx` on macOS;
+  `$SPLINX_SUPPORT_DIR` puts the support folder elsewhere, for test runs). When a session starts the folder is
+  created and its generated files are rewritten when they changed: `CLAUDE.md` and `AGENTS.md` (what Splinx is,
+  the workflow, the packs with their entry points, the quality checklist and the house style) and four Agent
+  Skills, `.claude/skills/{splinx-figures,splinx-animation,splinx-chemistry,splinx-slides}/SKILL.md`
+  (`crates/engine/src/agent/`), which the Claude Code adapter loads from its working folder. Other agents, or
+  another folder, get the files' paths in the first message. The house style is `style.json` in the support folder
+  (named palette colours and backgrounds, fonts, what to avoid, rules; written with the default on first use),
+  edited in Preferences › Agent Style (OK writes it when it changed; the next session's `CLAUDE.md` shows it) and
+  read by scripts with `sx.style_profile()` / `sx.Palette.profile()`. `clients/python/tests/test_agent_docs.py`
+  checks that every `sx.<name>` and `chem.<name>` the files and the guide mention exists, so they can't rot.
 - **`!command`** (`agent/shell.rs`, `ansi.rs`, `splinx_agent::shell`): input starting with `!` runs `$SHELL -c`
   in a pseudo-terminal (portable-pty; `TERM=xterm-256color`, pagers off) in the working folder. Its output
   streams into a terminal block (16/256/24-bit colours, `\r` redraws, erase-line, cursor moves; capped),
@@ -303,7 +317,7 @@ runtime is compiled out of the web build, where the commands say so.
   ASSETS.md) are drawn as one-colour glyphs in the text colour, the same optical size.
 - **Commands:** `agent.panel`, `agent.float`, `agent.new`, `agent.setInput`, `agent.send`, `agent.stop`,
   `agent.status` (the whole chat as JSON), `agent.use`, `agent.model`, `agent.mode`, `agent.permission`, `agent.answer`,
-  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.signOut`, `agent.authStatus`, `agent.retry`, `agent.nodePath`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.group`, `agent.expandAll`, `agent.demo` (a sample
+  `agent.attach`, `agent.canvas`, `agent.ask`, `agent.askStatus`, `agent.signIn`, `agent.signOut`, `agent.authStatus`, `agent.retry`, `agent.nodePath`, `agent.workingDir`, `agent.shell`, `agent.shell.stop`, `agent.history*`, `agent.group`, `agent.expandAll`, `agent.demo` (a sample
   conversation for previews). `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews -- --ignored`
   renders the panel at three widths in both themes without a window.
 

@@ -5,8 +5,8 @@
 use serde_json::Value;
 use splinx_agent::{Command, Event, Launch, PromptPart, Session, ToolContent, ToolUpdate};
 
+use super::AgentKind;
 use super::transcript::{Choice, Entry, ModelChoice, Tool};
-use super::{AgentKind, working_dir};
 use crate::SplinxApp;
 
 /// Events applied per frame; the rest wait for the next one (which is asked for at once).
@@ -31,6 +31,8 @@ pub struct Connection {
     pub session_allowed: std::collections::HashSet<String>,
     /// The session has Splinx's canvas tools; its first prompt said where it is.
     pub canvas: bool,
+    /// What the first prompt says about the workspace's instructions and skills.
+    pub workspace_note: Option<String>,
     pub intro_sent: bool,
     /// The session's modes and the current one.
     pub modes: Vec<(String, String)>,
@@ -49,8 +51,8 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
     };
     #[cfg(test)]
     if app.agent.mock {
-        let session = Session::with_transport(splinx_agent::mock::start_with(mock_auth(app)), working_dir(app), waker);
-        start(app, session, command, false);
+        let session = Session::with_transport(splinx_agent::mock::start_with(mock_auth(app)), super::workspace::prepare(app), waker);
+        start(app, session, command, false, None);
         return Ok(());
     }
     let mut launch = launch_for(app)?;
@@ -70,8 +72,9 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
             Err(e) => app.agent.push(Entry::Notice { text: format!("The agent can't reach the canvas: {e}"), error: true }),
         }
     }
+    let note = super::workspace::note(kind, &launch.cwd);
     let session = Session::start(launch, waker)?;
-    start(app, session, command, canvas);
+    start(app, session, command, canvas, note);
     Ok(())
 }
 
@@ -89,7 +92,7 @@ pub fn launch_for(app: &SplinxApp) -> Result<Launch, String> {
     if command.is_empty() {
         return Err("Choose an agent command first (the agent picker, Custom Agent)".into());
     }
-    let mut launch = Launch::from_command(&command, &working_dir(app))?;
+    let mut launch = Launch::from_command(&command, &super::workspace::prepare(app))?;
     // Signing in with the agent's account: no API key from Splinx's environment reaches it.
     launch.env_remove = app.ui.agent.removed_vars();
     resolve_program(&mut launch, &app.ui.agent.node_path, &splinx_engine::search_path::child_path())?;
@@ -144,7 +147,7 @@ pub fn resolve_program(launch: &mut Launch, node_path: &str, path: &std::ffi::Os
 }
 
 /// Keep `session` as the panel's connection.
-fn start(app: &mut SplinxApp, session: Session, command: String, canvas: bool) {
+fn start(app: &mut SplinxApp, session: Session, command: String, canvas: bool, workspace_note: Option<String>) {
     app.agent.connection = Some(Connection {
         session,
         kind: app.ui.agent.agent,
@@ -155,6 +158,7 @@ fn start(app: &mut SplinxApp, session: Session, command: String, canvas: bool) {
         model_option: None,
         session_allowed: Default::default(),
         canvas,
+        workspace_note,
         intro_sent: false,
         modes: vec![],
         mode: None,
@@ -183,7 +187,7 @@ pub fn prompt(app: &mut SplinxApp, parts: Vec<PromptPart>) -> Result<(), String>
     let mut parts = parts;
     if !c.intro_sent {
         c.intro_sent = true;
-        parts.insert(0, super::canvas::intro(c.canvas));
+        parts.insert(0, super::canvas::intro(c.canvas, c.workspace_note.as_deref()));
     }
     if c.ready {
         c.session.send(Command::Prompt(parts))?;
