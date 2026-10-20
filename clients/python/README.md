@@ -667,6 +667,29 @@ has them (a wedged hydrogen is then written out), else one per stereocentre from
 unfolding starts from exactly this drawing; gaps close, wedges and hashes widen into sticks as the molecule rises.
 `chem.layout` has the pieces (`layout_problems`, `relaxed_layout`, `crossings`, `stereo_bonds`).
 
+```python
+sn2 = chem.textbook("sn2").place(20, 40, 560)
+sn2.play()                                                  # ends on the whole scheme
+U = sn2.unfold(size=130)                                    # its products unfold from exactly that picture
+sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=6, ease="linear")
+d = chem.drawing(caffeine, 20, 20, 200, lone_pairs=True)    # a placed 2D drawing, as schemes draw molecules
+sx.add(d); sx.play(d.unfold(), duration=3)
+```
+
+Every textbook-style 2D drawing — `chem.drawing(m, x, y, size)`, a scheme's molecules (`rxn.product(i).drawing()`,
+`rxn.reactant(i).drawing()`) and the textbook reactions — is one `chem.Drawing2D`: atom positions on the page,
+bonds with their orders, wedges and hashes, letters with written-out hydrogens, charges, lone pairs, colours and
+line widths, drawn by one renderer. `chem.Unfold.from_drawing(d)` (or `d.unfold()`, `rxn.product(i).unfold()`)
+unfolds a drawing already on screen: its first frame is exactly that drawing, at its scale. The conformer is turned
+rigidly onto the drawing as it lies (never mirrored), the drawing's lines thicken into sticks while its letters,
+lone pairs and lines fade, written-out hydrogens move to their places in 3D, charges become small signs by their
+atoms (`charges="fade"`: gone), and an ion alone becomes one ball. `rxn.unfold(which="products")` (`"reactants"`,
+`"all"`) turns every chosen molecule in place while the plus signs, the arrow and its conditions fade
+(`keep_scheme=True`: they stay); a textbook reaction's `unfold` starts from the scheme its `play` ends on, so there
+is no cut. A skeletal `chem.draw` returns a scene whose `.unfold()` starts from exactly that picture as well;
+`size=` zooms the 3D molecules to fill that many pt. `examples/chem/sn2_to_3d.py` plays SN2, unfolds the products
+and turns them.
+
 ### Reactions
 
 ```python
@@ -754,7 +777,8 @@ arrows on the reactants) and `play(arrows=0.8, hold=1.6, react=5)`, which adds t
 in, a hold to read them, and the reaction to the animation. `rxn.animate(ts=True)` holds any reaction's
 transition state this way. `place(…, plus=False)` draws the reactants side by side without a plus sign
 (partners in a mechanism) and `hydrogens=[m.atom(i)]` writes hydrogens out with their bonds (the proton an acid
-gives up). `examples/chem/sn2.py`, `diels_alder.py` and `acid_base.py` play them.
+gives up). `examples/chem/sn2.py`, `diels_alder.py` and `acid_base.py` play them; `mech.unfold()` turns the
+scheme they end on into 3D (`sn2_to_3d.py`).
 
 ## Tests
 

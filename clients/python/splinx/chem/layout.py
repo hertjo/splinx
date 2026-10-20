@@ -317,14 +317,14 @@ def relaxed_layout(coords, bonds, heavy, iters: int = 300, anchor: float = 0.02,
     return P
 
 
-def fit_to_drawing(coords, L, use):
+def fit_to_drawing(coords, L, use, mirror: bool = True):
     """The conformer turned (a rotation: its chirality stays) to lie as close as possible to the drawing L laid in
-    the plane, the drawing mirrored (y → -y) if that fits better: (turned coords, the drawing as (N, 3) at z = 0,
-    -1 if mirrored else 1). Kabsch."""
+    the plane, the drawing mirrored (y → -y) if that fits better (``mirror=False``: never, the drawing stays as
+    drawn): (turned coords, the drawing as (N, 3) at z = 0, -1 if mirrored else 1). Kabsch."""
     X = np.asarray(coords, float)
     X = X - X[use].mean(0)
     best = None
-    for flip in (1.0, -1.0):
+    for flip in ((1.0, -1.0) if mirror else (1.0,)):
         Y = np.c_[L[:, 0], flip * L[:, 1], np.zeros(len(L))]
         U, _, Vt = np.linalg.svd(X[use].T @ Y[use])
         d = np.sign(np.linalg.det(Vt.T @ U.T)) or 1.0
