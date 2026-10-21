@@ -270,8 +270,7 @@ mod tests {
 
     #[test]
     fn import_and_export_go_through_files() {
-        let dir = std::env::temp_dir().join(format!("sx-flattener-ui-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("flattener-ui");
         let file = dir.join("mine.sxflattener").to_string_lossy().to_string();
         let picked = file.clone();
         let services = crate::Services {

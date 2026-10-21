@@ -3891,8 +3891,7 @@ mod tests {
 
     #[test]
     fn recent_files_track_opens_and_saves() {
-        let dir = std::env::temp_dir().join(format!("sx-recent-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("recent");
         let mut app = SplinxApp::new(
             splinx_engine::Session::new(),
             crate::Services {

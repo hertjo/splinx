@@ -4,7 +4,7 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use splinx_doc::{Document, ImageObject, LinkInfo, Node, NodeKind};
 use splinx_geom::Rect;
@@ -54,9 +54,8 @@ fn png(w: u32, h: u32) -> Vec<u8> {
 }
 
 /// A fresh folder for one test's files.
-fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("splinx-svg-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn folder(name: &str) -> splinx_testkit::TempDir {
+    let dir = splinx_testkit::temp_dir(&format!("svg-{name}"));
     std::fs::create_dir_all(dir.join("img")).unwrap();
     dir
 }

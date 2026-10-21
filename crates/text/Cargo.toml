@@ -28,3 +28,4 @@ test-fonts = ["dep:write-fonts"]
 
 [dev-dependencies]
 write-fonts = "0.48"
+tempfile = { workspace = true }

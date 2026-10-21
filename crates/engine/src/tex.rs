@@ -615,8 +615,8 @@ pub(crate) mod tests {
         if find_tool("tectonic").is_none() || find_tool("pdftocairo").is_none() {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("splinx-tex-cache-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = splinx_testkit::temp_dir("tex-cache");
+        let dir = tmp.join("cache");
         let runner = TectonicRunner { cache: dir.clone() };
         let key = TexKey::new(splinx_doc::equation::default_head(), "$x^2$");
         let good = runner.svg(&key).unwrap();

@@ -45,8 +45,7 @@ fn text_export_writes_the_stories_in_stacking_order() {
         assert!(s.execute("document.export", &merge(json!({"format": "txt"}), bad.clone())).is_err(), "{bad}");
     }
     // A .txt path picks the format.
-    let dir = std::env::temp_dir().join(format!("sx-text-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("text");
     let path = dir.join("story.txt");
     assert_eq!(s.execute("document.export", &json!({"path": path.to_string_lossy()})).unwrap()["format"], "txt");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), utf8);

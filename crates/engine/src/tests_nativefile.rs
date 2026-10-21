@@ -1,8 +1,6 @@
 //! Native files: `document.save {compress, version, preview}`, the Use Compression preference,
 //! atomic writes, unused images left out, keys from newer versions and colour profiles kept.
 
-use std::path::PathBuf;
-
 use serde_json::{Value, json};
 use splinx_format::{is_compressed, sniff};
 
@@ -15,11 +13,8 @@ fn session() -> Session {
     s
 }
 
-fn tmp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-native-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn tmp_dir(tag: &str) -> splinx_testkit::TempDir {
+    splinx_testkit::temp_dir(&format!("native-{tag}"))
 }
 
 fn bytes_of(r: &Value) -> Vec<u8> {

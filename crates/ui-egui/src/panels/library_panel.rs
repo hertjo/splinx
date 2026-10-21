@@ -540,8 +540,8 @@ mod tests {
 
     #[test]
     fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
-        let dir = std::env::temp_dir().join(format!("sx-library-panel-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = splinx_testkit::temp_dir("library-panel");
+        let dir = tmp.join("library-panel");
         let mut app = app();
         app.session.swatch_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
         let user_items = |app: &SplinxApp| -> Vec<(String, String)> {

@@ -23,8 +23,8 @@ fn records(dir: &std::path::Path) -> Vec<Value> {
 
 #[test]
 fn calls_are_logged_and_cost_the_caller_almost_nothing() {
-    let dir = std::env::temp_dir().join(format!("splinx-agent-log-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("agent-log-test");
+    let dir = tmp.join("log");
     agent_log::start(dir.clone());
     assert!(agent_log::enabled());
 

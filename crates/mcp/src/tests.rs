@@ -27,9 +27,8 @@ fn text_of(result: &Value) -> String {
     result["content"].as_array().unwrap().iter().filter(|c| c["type"] == "text").map(|c| c["text"].as_str().unwrap().to_string()).collect()
 }
 
-fn tmp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("splinx-mcp-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+/// `name` in `dir` (a test's temporary folder).
+fn tmp(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     dir.join(name)
 }
 
@@ -144,6 +143,7 @@ fn tool_schemas_are_valid() {
 
 #[test]
 fn headless_end_to_end() {
+    let tmpdir = splinx_testkit::temp_dir("mcp-test");
     let mut s = server();
     rpc(&mut s, 1, "initialize", json!({"protocolVersion": PROTOCOL_VERSION}));
     s.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
@@ -176,7 +176,7 @@ fn headless_end_to_end() {
     assert_eq!(rect["stroke"], "None");
 
     // Screenshot returns image content (base64 PNG) and text.
-    let shot_path = tmp("shot.png");
+    let shot_path = tmp(&tmpdir, "shot.png");
     let r = call(&mut s, 5, "screenshot", json!({"path": shot_path.to_str().unwrap()}));
     assert_eq!(r["isError"], false, "{r}");
     let img = r["content"].as_array().unwrap().iter().find(|c| c["type"] == "image").expect("image content");
@@ -186,14 +186,14 @@ fn headless_end_to_end() {
     assert_eq!(std::fs::read(&shot_path).unwrap(), png);
 
     // Export SVG.
-    let svg_path = tmp("out.svg");
+    let svg_path = tmp(&tmpdir, "out.svg");
     let r = call(&mut s, 6, "export", json!({"path": svg_path.to_str().unwrap()}));
     assert_eq!(r["isError"], false, "{r}");
     let svg = std::fs::read_to_string(&svg_path).unwrap();
     assert!(svg.contains("<svg") && (svg.contains("<rect") || svg.contains("<path")), "{svg}");
 
     // Save native, open it back.
-    let native_path = tmp("out.splinx");
+    let native_path = tmp(&tmpdir, "out.splinx");
     assert_eq!(call(&mut s, 7, "save_file", json!({"path": native_path.to_str().unwrap()}))["isError"], false);
     let r = call(&mut s, 8, "open_file", json!({"path": native_path.to_str().unwrap()}));
     assert_eq!(r["isError"], false, "{r}");
@@ -201,9 +201,9 @@ fn headless_end_to_end() {
     assert_eq!(r["isError"], false, "{r}");
 
     // PDF and PDF-compatible .ai open headless too.
-    let pdf_path = tmp("out.pdf");
+    let pdf_path = tmp(&tmpdir, "out.pdf");
     assert_eq!(call(&mut s, 20, "export", json!({"path": pdf_path.to_str().unwrap()}))["isError"], false);
-    let ai_path = tmp("out.ai");
+    let ai_path = tmp(&tmpdir, "out.ai");
     std::fs::copy(&pdf_path, &ai_path).unwrap();
     for (id, p) in [(21, &pdf_path), (22, &ai_path)] {
         let r = call(&mut s, id, "open_file", json!({"path": p.to_str().unwrap()}));
@@ -226,6 +226,7 @@ fn headless_end_to_end() {
 
 #[test]
 fn headless_path_gesture_undo() {
+    let tmpdir = splinx_testkit::temp_dir("mcp-test");
     let mut s = server();
     let count = |s: &mut Server| -> u64 {
         let r = call(s, 90, "inspect_document", json!({}));
@@ -279,9 +280,9 @@ fn headless_path_gesture_undo() {
     assert_eq!(r["isError"], false, "{r}");
     let r = call(&mut s, 11, "select_tool", json!({"tool": "pen"}));
     assert_eq!(r["isError"], false, "{r}");
-    let r = call(&mut s, 12, "export", json!({"path": tmp("x.png").to_str().unwrap(), "scale": 0.5}));
+    let r = call(&mut s, 12, "export", json!({"path": tmp(&tmpdir, "x.png").to_str().unwrap(), "scale": 0.5}));
     assert_eq!(r["isError"], false, "{r}");
-    assert_eq!(&std::fs::read(tmp("x.png")).unwrap()[..4], b"\x89PNG");
+    assert_eq!(&std::fs::read(tmp(&tmpdir, "x.png")).unwrap()[..4], b"\x89PNG");
 }
 
 /// inspect_document reads back the paint type's characters show, as add_text and set_paint give it.
@@ -522,6 +523,7 @@ fn text_effect_pathfinder_transform_graph_and_wrap_tools() {
 
 #[test]
 fn oversized_screenshot_and_png_export_are_errors() {
+    let tmpdir = splinx_testkit::temp_dir("mcp-test");
     // 16383 pt at the maximum scale (16) is 262 128 px a side: an error result, not a crashed server.
     let mut s = server();
     let r = call(&mut s, 1, "run_command", json!({"command": "file.new", "params": {"width": 16383, "height": 16383}}));
@@ -529,7 +531,7 @@ fn oversized_screenshot_and_png_export_are_errors() {
     let r = call(&mut s, 2, "screenshot", json!({"scale": 16}));
     assert_eq!(r["isError"], true, "{r}");
     assert!(text_of(&r).contains("pixels"), "{r}");
-    let path = tmp("huge.png");
+    let path = tmp(&tmpdir, "huge.png");
     let r = call(&mut s, 3, "export", json!({"path": path.to_str().unwrap(), "scale": 16}));
     assert_eq!(r["isError"], true, "{r}");
     assert!(!path.exists());
@@ -540,7 +542,8 @@ fn oversized_screenshot_and_png_export_are_errors() {
 
 #[test]
 fn headless_sessions_keep_no_recovery_copies() {
-    let dir = tmp("recovery-off");
+    let tmpdir = splinx_testkit::temp_dir("mcp-test");
+    let dir = tmp(&tmpdir, "recovery-off");
     let _ = std::fs::remove_dir_all(&dir);
     let mut h = Headless::with_document();
     h.session.prefs.recovery_folder = dir.to_string_lossy().to_string();

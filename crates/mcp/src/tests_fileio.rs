@@ -7,9 +7,8 @@ use serde_json::{Value, json};
 
 use crate::{Backend, Headless, Remote, call_tool, tool_definitions};
 
-fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("splinx-mcp-fileio-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+/// `name` in `dir` (a test's temporary folder).
+fn tmp(dir: &std::path::Path, name: &str) -> String {
     dir.join(name).to_string_lossy().to_string()
 }
 
@@ -29,21 +28,22 @@ fn two_boards() -> Headless {
 
 #[test]
 fn headless_opens_pdf_ai_and_templates() {
+    let tmpdir = splinx_testkit::temp_dir("mcp-fileio");
     let mut h = two_boards();
     let pdf = h.call("engine.execute", json!({"command": "document.serialize", "params": {"format": "pdf"}})).unwrap();
     let pdf = splinx_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
     for name in ["x.pdf", "x.ai"] {
-        let path = tmp(name);
+        let path = tmp(&tmpdir, name);
         std::fs::write(&path, &pdf).unwrap();
         let r = text(&call_tool(&mut h, "open_file", &json!({"path": path})));
         assert_eq!(r["title"], name);
         assert_eq!(h.session.doc().unwrap().doc.artboards.len(), 2, "one artboard per page");
     }
-    let ait = tmp("x.ait");
+    let ait = tmp(&tmpdir, "x.ait");
     std::fs::write(&ait, &pdf).unwrap();
     let r = text(&call_tool(&mut h, "open_file", &json!({"path": ait})));
     assert!(r["title"].as_str().unwrap().starts_with("Untitled-"), "{r}");
-    let tpl = tmp("t.splinx");
+    let tpl = tmp(&tmpdir, "t.splinx");
     h.call("engine.execute", json!({"command": "file.saveAsTemplate", "params": {"path": tpl}})).unwrap();
     let r = text(&call_tool(&mut h, "open_file", &json!({"path": tpl})));
     assert!(r["title"].as_str().unwrap().starts_with("Untitled-"), "{r}");
@@ -109,10 +109,11 @@ fn export_is_the_same_call_in_the_app_and_headless() {
 
 #[test]
 fn exporting_native_keeps_the_document_path() {
+    let tmpdir = splinx_testkit::temp_dir("mcp-fileio");
     let mut h = two_boards();
-    let doc = tmp("keep.splinx");
+    let doc = tmp(&tmpdir, "keep.splinx");
     h.call("app.save", json!({"path": doc})).unwrap();
-    let copy = tmp("copy.splinx");
+    let copy = tmp(&tmpdir, "copy.splinx");
     let r = text(&call_tool(&mut h, "export", &json!({"path": copy})));
     assert_eq!(r["format"], "splinx");
     assert_eq!(h.session.doc().unwrap().path.as_deref(), Some(doc.as_str()));

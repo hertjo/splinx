@@ -77,8 +77,7 @@ fn image_maps_list_the_objects_with_a_url() {
     assert!(map.lines().any(|l| l.starts_with("poly https://example.com/round ")), "{map}");
 
     // Written next to the image, named after it.
-    let dir = std::env::temp_dir().join(format!("sx-imagemap-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("imagemap");
     let path = dir.join("pic.jpeg");
     let r = s.execute("document.export", &json!({"path": path.to_string_lossy(), "imageMap": "client"})).unwrap();
     assert_eq!(r["linked"][0], dir.join("pic.html").to_string_lossy().as_ref());

@@ -19,10 +19,8 @@ fn rgba(bytes: &[u8]) -> image::RgbaImage {
     image::load_from_memory(bytes).unwrap().to_rgba8()
 }
 
-fn tmp_dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-exportas-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn tmp_dir(tag: &str) -> splinx_testkit::TempDir {
+    splinx_testkit::temp_dir(&format!("exportas-{tag}"))
 }
 
 #[test]

@@ -53,16 +53,16 @@ fn collection(faces: &[Vec<u8>]) -> Vec<u8> {
 }
 
 /// A font folder (with a subfolder, a damaged font and a file that isn't a font) holding
-/// [`FAMILY`] Regular and Bold.
-fn font_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sx-sysfonts-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+/// [`FAMILY`] Regular and Bold, and the guard that removes it when the test ends.
+fn font_dir(name: &str) -> (tempfile::TempDir, PathBuf) {
+    let tmp = tempfile::Builder::new().prefix(&format!("sx-sysfonts-{name}-")).tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     std::fs::create_dir_all(dir.join("Sub")).unwrap();
     std::fs::write(dir.join("Sysfont-Regular.ttf"), renamed("SourceSans3-Regular.ttf")).unwrap();
     std::fs::write(dir.join("Sub/Sysfont-Bold.TTF"), renamed("SourceSans3-Bold.ttf")).unwrap();
     std::fs::write(dir.join("damaged.ttf"), b"ttcf\0\x01\0\0\xff\xff\xff\xff").unwrap();
     std::fs::write(dir.join("readme.txt"), FAMILY).unwrap();
-    dir
+    (tmp, dir)
 }
 
 fn has(list: &[String], family: &str) -> bool {
@@ -71,7 +71,7 @@ fn has(list: &[String], family: &str) -> bool {
 
 #[test]
 fn every_lookup_by_name_finds_installed_fonts_in_a_fresh_database() {
-    let dir = font_dir("fresh");
+    let (_tmp, dir) = font_dir("fresh");
     // Each lookup is the first thing a new database is asked. A folder listed twice is read once.
     let db = || FontDb::with_font_dirs(vec![dir.clone(), dir.join("Sub/..")]);
     let f = db().face("sysfont sans3", "Bold").unwrap();
@@ -90,7 +90,7 @@ fn every_lookup_by_name_finds_installed_fonts_in_a_fresh_database() {
 
 #[test]
 fn the_scan_reads_collections_and_loads_fonts_only_when_used() {
-    let dir = font_dir("collection");
+    let (_tmp, dir) = font_dir("collection");
     std::fs::remove_file(dir.join("Sysfont-Regular.ttf")).unwrap();
     std::fs::remove_file(dir.join("Sub/Sysfont-Bold.TTF")).unwrap();
     std::fs::write(dir.join("Sysfont.ttc"), collection(&[renamed("SourceSans3-Regular.ttf"), renamed("SourceSans3-Bold.ttf")])).unwrap();
@@ -105,7 +105,7 @@ fn the_scan_reads_collections_and_loads_fonts_only_when_used() {
 
 #[test]
 fn rescanning_finds_fonts_installed_since() {
-    let dir = font_dir("rescan");
+    let (_tmp, dir) = font_dir("rescan");
     let later = dir.join("Later");
     let db = FontDb::with_font_dirs(vec![later.clone()]);
     assert!(!db.has_family(FAMILY));
@@ -120,7 +120,7 @@ fn rescanning_finds_fonts_installed_since() {
 
 #[test]
 fn a_background_scan_serves_the_first_lookup() {
-    let dir = font_dir("background");
+    let (_tmp, dir) = font_dir("background");
     let db: &'static FontDb = Box::leak(Box::new(FontDb::with_font_dirs(vec![dir])));
     db.scan_in_background();
     // Waits for the scan when it is still running.
@@ -143,7 +143,7 @@ fn font_lists_leave_out_hidden_system_families_which_still_resolve() {
     // macOS names the faces it keeps for its own interface with a leading "." (".SF NS").
     const HIDDEN: &str = ".Sysfont Sans";
     const DOTTED: &str = "Sysfont.Sans3";
-    let dir = font_dir("hidden");
+    let (_tmp, dir) = font_dir("hidden");
     std::fs::write(dir.join("Hidden.ttf"), renamed_to("SourceSans3-Regular.ttf", HIDDEN)).unwrap();
     std::fs::write(dir.join("Dotted.ttf"), renamed_to("SourceSans3-Regular.ttf", DOTTED)).unwrap();
     let db = FontDb::with_font_dirs(vec![dir]);
@@ -164,7 +164,7 @@ fn font_lists_leave_out_hidden_system_families_which_still_resolve() {
 
 #[test]
 fn installed_styles_of_a_loaded_family_load_when_asked_for() {
-    let dir = font_dir("styles");
+    let (_tmp, dir) = font_dir("styles");
     let db = FontDb::with_font_dirs(vec![dir]);
     // The family is loaded with only its Regular face (as when a bundled family is also installed).
     assert_eq!(db.add_font(renamed("SourceSans3-Regular.ttf")), 1);
@@ -177,7 +177,7 @@ fn installed_styles_of_a_loaded_family_load_when_asked_for() {
 /// that exact name gives the family and style, however the name splits.
 #[test]
 fn installed_faces_are_found_by_postscript_name() {
-    let dir = font_dir("postscript");
+    let (_tmp, dir) = font_dir("postscript");
     let db = FontDb::with_font_dirs(vec![dir]);
     // The renamed Source Sans 3 files keep their PostScript names.
     assert_eq!(db.by_postscript_name("SourceSans3-Bold"), Some((FAMILY.to_string(), "Bold".to_string())));

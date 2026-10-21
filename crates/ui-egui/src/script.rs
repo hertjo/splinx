@@ -1706,8 +1706,7 @@ mod tests {
 
     #[test]
     fn open_save_new_and_unsaved_changes() {
-        let dir = std::env::temp_dir().join(format!("sx-script-cmds-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("script-cmds");
         let file = dir.join("fig.py");
         std::fs::write(&file, "print('hi')\r\n").unwrap();
         let mut app = SplinxApp::new(
