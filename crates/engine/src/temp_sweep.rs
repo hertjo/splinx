@@ -36,7 +36,7 @@ pub struct Swept {
 }
 
 /// The process id after `prefix` in `name` (`splinx-scripts-123`, `splinx-export-123-x`,
-/// `splinx-window-123.png`, `splinx-sign-in-claude-123.command`), if there is one.
+/// `splinx-window-123.png`, `splinx-sign-in-<agent>-123.command`), if there is one.
 pub fn pid_in(name: &str, prefix: &str) -> Option<u32> {
     let rest = name.strip_prefix(prefix)?;
     let rest = rest.split('.').next().unwrap_or(rest);
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(pid_in("splinx-scripts-123", "splinx-scripts-"), Some(123));
         assert_eq!(pid_in("splinx-export-77-abc_d", "splinx-export-"), Some(77));
         assert_eq!(pid_in("splinx-window-9.png", "splinx-window-"), Some(9));
-        assert_eq!(pid_in("splinx-sign-in-claude-4521.command", "splinx-sign-in-"), Some(4521));
+        assert_eq!(pid_in("splinx-sign-in-codex-4521.command", "splinx-sign-in-"), Some(4521));
         assert_eq!(pid_in("splinx-agent-history-1a2b3c", "splinx-agent-history-"), None);
         assert_eq!(pid_in("splinx-scripts-", "splinx-scripts-"), None);
     }
