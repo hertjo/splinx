@@ -240,6 +240,8 @@ class Ribbon:
         self.seg = np.zeros(len(res), int)
         for j, (a, b) in enumerate(p.segments):
             self.seg[(self.res >= a) & (self.res < b)] = j
+        # where each piece's vertices begin (they come piece after piece)
+        self.starts = np.minimum(np.searchsorted(self.vp, np.arange(len(res))), max(len(self.vp) - 1, 0))
 
 
 def _drop(F, B, keep, n):
@@ -251,9 +253,81 @@ def _drop(F, B, keep, n):
     hk = h[:, 0] * nn + h[:, 1]
     rk = h[:, 1] * nn + h[:, 0]
     bk = B[:, 0] * nn + B[:, 1]
-    was_b = np.isin(hk, bk)
-    add = h[~was_b & ~np.isin(rk, hk)][:, ::-1]
-    return F[keep], np.concatenate([B[~np.isin(bk, hk)], add])
+    was_b = _member(hk, bk)
+    add = h[~was_b & ~_member(rk, hk)][:, ::-1]
+    return F[keep], np.concatenate([B[~_member(bk, hk)], add])
+
+
+def _member(a, b):
+    """np.isin(a, b) for int64 keys by a sorted lookup (np.isin compares element by element when b is short,
+    slow for a long a)."""
+    if not len(a) or not len(b):
+        return np.zeros(len(a), bool)
+    s = np.sort(b)
+    return s[np.minimum(np.searchsorted(s, a), len(s) - 1)] == a
+
+
+def _compact(A, F, B):
+    """(A, F, B) with only the rows of A that F uses, renumbered."""
+    used = np.zeros(len(A), bool)
+    used[F.ravel()] = True
+    if used.all():
+        return A, F, B
+    idx = np.flatnonzero(used)
+    new = np.zeros(len(A), np.int64)
+    new[idx] = np.arange(len(idx))
+    return A[idx], new[F], new[B]
+
+
+def _off_panel(x, y, starts, box, margin: float = 8.0):
+    """Per group of points (``starts``: where each group begins in x, y) whether it lies wholly beyond one side of
+    the panel ``box`` (x0, y0, x1, y1) by more than ``margin`` pt; None when no group does (or no box)."""
+    if box is None or not len(starts):
+        return None
+    off = ((np.maximum.reduceat(x, starts) < box[0] - margin) | (np.minimum.reduceat(x, starts) > box[2] + margin)
+           | (np.maximum.reduceat(y, starts) < box[1] - margin) | (np.minimum.reduceat(y, starts) > box[3] + margin))
+    return off if off.any() else None
+
+
+class _Patches:
+    """A closed or open triangle mesh cut once into patches (triangles by the cell of their centre), so the patches
+    wholly off the panel can be left out per frame with their boundary found by a mask, not a search: ``F`` the
+    triangles sorted by patch, ``starts`` where each patch begins, ``E`` the half edges that can become boundary
+    (the mesh's own boundary and the edges between patches) with their patch ``ep`` and the patch across ``et``
+    (−1: none)."""
+
+    def __init__(self, V, F, cell: float = 6.0):
+        F = np.asarray(F, np.int64)
+        c = V[F].mean(1)
+        key = np.floor((c - c.min(0)) / cell).astype(np.int64)
+        key = (key[:, 0] * 4096 + key[:, 1]) * 4096 + key[:, 2]
+        o = np.argsort(key, kind="stable")
+        self.F = F[o]
+        key = key[o]
+        self.starts = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
+        tp = np.repeat(np.arange(len(self.starts)), np.diff(np.r_[self.starts, len(F)]))
+        h = self.F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        hp = np.repeat(tp, 3)
+        n = np.int64(len(V))
+        fwd = h[:, 0] * n + h[:, 1]
+        rev = h[:, 1] * n + h[:, 0]
+        so = np.argsort(fwd)
+        i = np.minimum(np.searchsorted(fwd[so], rev), len(fwd) - 1)
+        twin = np.where(fwd[so][i] == rev, so[i], -1)
+        tw = np.where(twin >= 0, hp[np.maximum(twin, 0)], -1)
+        cand = tw != hp
+        self.E, self.ep, self.et = h[cand], hp[cand], tw[cand]
+        self.vstarts = self.starts * 3  # in F.ravel(): where each patch's corners begin
+
+    def visible(self, x, y, box):
+        """(F, B): the triangles of the patches not wholly off the panel and their boundary; None: all of them."""
+        fx, fy = x[self.F.ravel()], y[self.F.ravel()]
+        off = _off_panel(fx, fy, self.vstarts, box)
+        if off is None:
+            return None
+        keep = np.r_[~off, False]  # [-1]: no patch across
+        cnt = np.diff(np.r_[self.starts, len(self.F)])
+        return self.F[np.repeat(keep[:-1], cnt)], self.E[keep[self.ep] & ~keep[self.et]]
 
 
 def _chunks(R: int, chunk: int, arrows, colors):
@@ -365,6 +439,7 @@ class ProteinItem:
         self.upto = None
         self.ligand_items, self.stick_items = [], []
         self._lod: dict = {}
+        self._geo = None  # (what the outlines depend on, the outlines) from the last frame
         self.last_pieces = 0
 
     def followers(self):
@@ -397,19 +472,9 @@ class ProteinItem:
             rb = self._lod[key] = Ribbon(self.protein, S, K, self.helix, n, self.colors)
         return rb
 
-    def pieces(self, world, proj, eye) -> list:
-        """The entries (depth, 4, piece) of the cartoon this frame."""
-        op = self.opacity * self.vis
-        if op <= 0.004 or not len(self.protein):
-            return []
-        R, t, sc = self.transform()
-        c = self.pivot * sc + self.at
-        _, _, _, kc, ec = proj(c[None])
-        if ec[0] <= 0.2 * world.near:
-            return []
-        rb = self.ribbon(float(kc[0]) * sc)
-        if not len(rb.F):
-            return []
+    def _geometry(self, world, proj, eye, box, rb, R, t, sc, kc):
+        """(pieces, their depths, boxes' corners, outlines of the base, bands, shade and rim) for this eye; None:
+        nothing to draw."""
         V = rb.V @ R.T * sc + t
         N = rb.N @ R.T
         ax, ay, w, kf, e = proj(V)
@@ -427,10 +492,21 @@ class ProteinItem:
             A = np.c_[A, self.upto - rb.vt]
             A, F, B = clip(F, A, 9, 0.0, B)
             if not len(F):
-                return []
+                return None
+        off = _off_panel(ax, ay, rb.starts, box)  # the pieces wholly off the panel are left out
+        ghosts = None
+        if off is not None:  # (pieces share no vertices: what stays keeps its own boundary)
+            # they stay in the order as pieces with no shapes, so the pieces drawn group exactly as before
+            g = off & (np.maximum.reduceat(f, rb.starts) >= 0)
+            if self.upto is not None:
+                g &= np.minimum.reduceat(rb.vt, rb.starts) <= self.upto
+            ghosts = np.flatnonzero(g)
+            keep = ~off
+            F = F[keep[np.rint(A[F[:, 0], 5]).astype(np.int64)]]
+            B = B[keep[np.rint(A[B[:, 0], 5]).astype(np.int64)]]
         A1, F1, B1 = clip(F, A, 3, 0.0, B)
         if not len(F1):
-            return []
+            return None
         a, b, cc = A1[F1[:, 0], :2], A1[F1[:, 1], :2], A1[F1[:, 2], :2]
         ar = (b[:, 0] - a[:, 0]) * (cc[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (cc[:, 0] - a[:, 0])
         ok = ar * np.sign(ar.sum()) >= 0
@@ -439,6 +515,12 @@ class ProteinItem:
             ok &= near[F1].all(1)
         if not ok.all():  # folds turned over on screen would cancel their neighbours' cover
             F1, B1 = _drop(F1, B1, ok, len(A1))
+        mn = np.full((len(rb.res), 2), np.inf)  # each piece's box on screen
+        mx = np.full((len(rb.res), 2), -np.inf)
+        vp = A1[:, 5].round().astype(int)
+        np.minimum.at(mn, vp, A1[:, :2])
+        np.maximum.at(mx, vp, A1[:, :2])
+        A1, F1, B1 = _compact(A1, F1, B1)  # only the vertices still used: the clips below copy less
         base = _loops(A1, B1)
         bands = []
         Ak, Fk, Bk = A1, F1, B1
@@ -455,13 +537,35 @@ class ProteinItem:
         # per piece: depth, box, colour
         pid = np.array(sorted(base), int)
         if not len(pid):
-            return []
+            return None
+        if ghosts is not None and len(ghosts):
+            pid = np.union1d(pid, ghosts)
         pw_ = proj(rb.centre[pid] @ R.T * sc + t)[2]
-        mn = np.full((len(rb.res), 2), np.inf)
-        mx = np.full((len(rb.res), 2), -np.inf)
-        vp = A1[:, 5].round().astype(int)
-        np.minimum.at(mn, vp, A1[:, :2])
-        np.maximum.at(mx, vp, A1[:, :2])
+        return pid, pw_, mn, mx, base, bands, shade, rim
+
+    def pieces(self, world, proj, eye, box=None) -> list:
+        """The entries (depth, 4, piece) of the cartoon this frame (``box``: the panel; what lies wholly outside it
+        is left out)."""
+        op = self.opacity * self.vis
+        if op <= 0.004 or not len(self.protein):
+            return []
+        R, t, sc = self.transform()
+        c = self.pivot * sc + self.at
+        _, _, _, kc, ec = proj(c[None])
+        if ec[0] <= 0.2 * world.near:
+            return []
+        rb = self.ribbon(float(kc[0]) * sc)
+        if not len(rb.F):
+            return []
+        # the outlines are kept while nothing they depend on moves (a still eye: only colours are worked out again)
+        key = (eye._vec().tobytes(), R.tobytes(), t.tobytes(), sc, self.upto, None if box is None else tuple(box),
+               world.near, id(rb))
+        if self._geo is None or self._geo[0] != key:
+            self._geo = (key, self._geometry(world, proj, eye, box, rb, R, t, sc, kc))
+        geo = self._geo[1]
+        if geo is None:
+            return []
+        pid, pw_, mn, mx, base, bands, shade, rim = geo
         fog = world._fog(pw_)
         from .world import _fogged
         cols = _hex(_fogged(self.colors[rb.res[pid]], fog, world.bg))
@@ -469,7 +573,7 @@ class ProteinItem:
         for j, q in enumerate(pid.tolist()):
             out.append((float(pw_[j]), 4, dict(
                 item=self, pid=q, seg=int(rb.seg[q]), box=(*mn[q], *mx[q]), color=cols[j], op=op,
-                base=base[q], bands=[bd.get(q, []) for bd in bands], shade=shade.get(q, []), rim=rim.get(q, []))))
+                base=base.get(q, []), bands=[bd.get(q, []) for bd in bands], shade=shade.get(q, []), rim=rim.get(q, []))))
         self.last_pieces = len(out)
         return out
 
