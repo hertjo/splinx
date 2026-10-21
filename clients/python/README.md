@@ -836,6 +836,11 @@ the ring O between them — a reasonable picture of its LUMO (opposite signs on 
 O), not a calculation. `mo.surface()` adds a Slater 2p orbital per π atom along the local normal of the π system
 with the Hückel coefficients and returns its lobes (`mo.flipped()` changes the overall sign, a convention).
 
+`examples/chem/diels_alder_orbitals.py`: cyclopentadiene's HOMO above maleic anhydride's LUMO, drifting together
+in the endo orientation along `chem.reaction3d`'s approach; at both termini the facing lobes share a colour and the
+region where ψ_HOMO · ψ_LUMO > 0 lights up between them (in-phase overlap at both ends: the [4 + 2] cycloaddition is
+symmetry-allowed), then the lobes fade as the σ bonds form. No text, palette colours only.
+
 ### Reactions
 
 ```python
