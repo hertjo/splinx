@@ -205,6 +205,22 @@ also sends its segments (`segments: [{label, start, end}]` in `script.timeline.b
 labelled spans under the scrubber (click one to see where it starts); while a morph runs its
 glyphs are paths, and at rest its labels are live equations again.
 
+### Checking an animation without the app
+
+`python -m splinx render` runs an animation script as it is on a headless engine (it never connects to a running
+app) and writes chosen frames as PNGs and/or one contact sheet of them, labelled with frame and time:
+
+```sh
+python -m splinx render script.py --frames 1,120,240 --out stills/   # stills/<name>-00120.png …
+python -m splinx render script.py --sheet sheet.png                  # 12 frames spread evenly, in a grid
+python -m splinx render script.py --frames 1-240:20,last --sheet s.png --scale 0.5 --cols 4
+```
+
+Frames are 1-based (`last`, `-1` and ranges with a step work); `--count N` spreads N frames evenly; `--name` picks
+the `sx.Anim` when a script has several; `--args …` passes arguments on. The script's `preview()` (which `mp4()`,
+`gif()`, `frames()` and `web()` call first) renders the frames through the export mode above, so its own exports
+write nothing. `SPLINX_HEADLESS=1 python script.py` does the same with defaults: `<OUT>/<name>-sheet.png`.
+
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
 ## Transitions

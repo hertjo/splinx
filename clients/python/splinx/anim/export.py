@@ -12,6 +12,11 @@ tool run the Script panel's script that way), :meth:`Anim.preview` renders the e
 "name", "workers"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
 nothing, so exporting never means editing the script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
 
+Headless stills: ``{"format": "stills", "frames": [1, 120, 240] (or "count": 12, spread evenly), "path": folder,
+"sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only the chosen frames as PNGs (into ``path``) and/or
+one contact sheet of them (``sheet``), without the app; ``python -m splinx render script.py …`` runs a script that
+way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet ``<OUT>/<name>-sheet.png``.
+
 ``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
 (``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
 
@@ -37,6 +42,9 @@ __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 
 # The app's export of the Script panel's animation (see the module docs).
 EXPORT_ENV = "SPLINX_EXPORT"
+# Without $SPLINX_EXPORT: render a contact sheet of the animation instead of previewing it (no app needed).
+HEADLESS_ENV = "SPLINX_HEADLESS"
+FORMATS = ("mp4", "gif", "webp", "frames", "stills")
 # Progress lines the app reads.
 PROGRESS_PREFIX = "@@splinx-export "
 # An export is being rendered (workers report each frame).
@@ -47,6 +55,8 @@ def export_spec() -> dict | None:
     """The export the app asks for in ``$SPLINX_EXPORT`` (None: not export mode)."""
     raw = os.environ.get(EXPORT_ENV, "").strip()
     if not raw:
+        if os.environ.get(HEADLESS_ENV, "").strip() not in ("", "0"):
+            return {"format": "stills", "count": 12, "sheet": True}
         return None
     try:
         spec = json.loads(raw)
@@ -273,8 +283,8 @@ class Anim:
         """Render the export ``spec`` asks for (export mode; see the module docs) and report it on stdout."""
         global _EXPORTING
         fmt = str(spec.get("format") or "mp4").lower()
-        if fmt not in ("mp4", "gif", "webp", "frames"):
-            raise SplinxError(f"export format must be mp4, gif, webp or frames, not {fmt!r}")
+        if fmt not in FORMATS:
+            raise SplinxError(f"export format must be {', '.join(FORMATS[:-1])} or {FORMATS[-1]}, not {fmt!r}")
         fps = spec.get("fps")
         fps = self.fps if fps is None else fps
         if isinstance(fps, bool) or not isinstance(fps, (int, float)) or not 0 < fps <= 240:
@@ -284,7 +294,7 @@ class Anim:
             scale = float(spec["width"]) / self.W
         else:
             scale = spec.get("scale")
-            scale = float((1.0 if fmt == "gif" else 2.0) if scale is None else scale)
+            scale = float((1.0 if fmt in ("gif", "stills") else 2.0) if scale is None else scale)
         if not 0 < scale <= 64:
             raise SplinxError(f"export scale must be above 0 and at most 64, not {scale}")
         bg = spec.get("bg")
@@ -294,16 +304,23 @@ class Anim:
         elif transparent:
             bg = None
         workers = int(spec.get("workers") or min(4, os.cpu_count() or 1))
-        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": ""}[fmt]
-        path = spec.get("path") or os.path.join(self._folder(), self.name + (ext or "-frames"))
-        path = os.path.expanduser(str(path))
+        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": "-frames", "stills": "-stills"}[fmt]
+        path = spec.get("path")
+        if fmt != "stills" or path or not spec.get("sheet"):
+            path = os.path.expanduser(str(path or os.path.join(self._folder(), self.name + ext)))
         n = self.n_frames(fps)
+        ks = _pick_frames(spec, n) if fmt == "stills" else None
         w, h = int(math.ceil(self.W * scale)), int(math.ceil(self.H * scale))
         if fmt == "mp4":
             w, h = w // 2 * 2, h // 2 * 2
-        _progress(total=n, name=self.name, format=fmt, width=w, height=h, fps=fps, path=path)
+        _progress(total=len(ks) if ks else n, name=self.name, format=fmt, width=w, height=h, fps=fps, path=path)
         _EXPORTING = True
         try:
+            if fmt == "stills":
+                files, sheet = self._stills(ks, n, path, spec.get("sheet"), scale, workers, bg, spec.get("cols"))
+                _progress(done={"path": path, "format": fmt, "frames": ks, "of": n, "fps": fps, "width": w,
+                                "height": h, "duration": self.duration, "files": files, "sheet": sheet})
+                return sheet or path
             if fmt == "mp4":
                 out = self.mp4(path, fps=fps, scale=scale, bg=bg, workers=workers)
             elif fmt == "gif":
@@ -318,6 +335,31 @@ class Anim:
         _progress(done={"path": out, "format": fmt, "frames": n, "fps": fps, "width": w, "height": h,
                         "duration": self.duration, "size": size})
         return out
+
+    def _stills(self, ks: list, n: int, folder: str | None, sheet, scale: float, workers: int, bg, cols=None):
+        """Frames ``ks`` of n as ``<folder>/<name>-00120.png`` … (when ``folder``) and/or one contact sheet of
+        them (``sheet``: a path, or True for ``<OUT>/<name>-sheet.png``). Returns (files, sheet path or None)."""
+        from PIL import Image
+        self._prepare()
+        files, ims = [], []
+        with tempfile.TemporaryDirectory() as tmp:
+            self._render(n, scale, tmp, workers, ks)
+            for k in ks:
+                im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
+                if bg is not None:
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    im = back
+                ims.append(im)
+                if folder:
+                    os.makedirs(folder, exist_ok=True)
+                    files.append(os.path.join(folder, f"{self.name}-{k:05d}.png"))
+                    im.save(files[-1])
+        if sheet:
+            sheet = os.path.join(self._folder(), f"{self.name}-sheet.png") if sheet is True else os.path.expanduser(str(sheet))
+            labels = [f"{k}  {self.duration * self.t(k, n):.2f} s" for k in ks]
+            contact_sheet(ims, labels, cols).save(sheet)
+        return files, (sheet or None)
 
     def _png_frames(self, folder: str, fps, scale: float, workers: int, bg) -> str:
         """Every frame as ``<folder>/<name>-00001.png`` … (transparent unless ``bg``)."""
@@ -349,15 +391,17 @@ class Anim:
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 
     # ---------------------------------------------------------------- video
-    def _render(self, n: int, scale: float, tmp: str, workers: int):
-        """Render frames 1..n with the engine into ``tmp/f-00001.png`` … (transparent background)."""
+    def _render(self, n: int, scale: float, tmp: str, workers: int, ks: list | None = None):
+        """Render frames ``ks`` (default 1..n) of n with the engine into ``tmp/f-00001.png`` … (transparent)."""
         global _MP4_JOB
         _MP4_JOB = (self, n, scale, tmp)
+        ks = list(range(1, n + 1)) if ks is None else list(ks)
+        workers = max(1, min(workers, len(ks)))
         try:
             if workers <= 1:
-                _mp4_worker(list(range(1, n + 1)))
+                _mp4_worker(ks)
             else:
-                chunks = [list(range(1 + i, n + 1, workers)) for i in range(workers)]
+                chunks = [ks[i::workers] for i in range(workers)]
                 with mp.get_context("fork").Pool(workers) as pool:
                     pool.map(_mp4_worker, chunks)
         finally:
@@ -526,6 +570,71 @@ class Anim:
 
 
 _MP4_JOB = None
+
+
+def _pick_frames(spec: dict, n: int) -> list:
+    """The frames (1-based, of n) a stills spec asks for: ``frames`` (a list, or text such as "1,60-90:10,last"),
+    else ``count`` frames spread evenly from the first to the last (default 12)."""
+    raw = spec.get("frames")
+    if raw is None:
+        count = spec.get("count") or 12
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise SplinxError(f"stills count must be a positive whole number, not {count!r}")
+        count = min(count, n)
+        return sorted({1 + round(i * (n - 1) / max(1, count - 1)) for i in range(count)})
+    ks = parse_frames(raw, n) if isinstance(raw, str) else list(raw)
+    bad = [k for k in ks if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= n]
+    if bad or not ks:
+        raise SplinxError(f"stills frames must be whole numbers from 1 to {n} (the animation's frames), not {bad or raw!r}")
+    return list(dict.fromkeys(ks))
+
+
+def parse_frames(text: str, n: int) -> list:
+    """"1,120,240", "1-240:30" (every 30th), "last", "-1" (the last) → frame numbers (1-based, of n)."""
+    out = []
+    for part in str(text).replace(" ", "").split(","):
+        if not part:
+            continue
+        try:
+            if part == "last":
+                out.append(n)
+            elif part.lstrip("-").isdigit() and part.startswith("-"):
+                out.append(n + 1 + int(part))
+            elif "-" in part:
+                rng, _, step = part.partition(":")
+                a, _, b = rng.partition("-")
+                a, b = int(a), (n if b == "last" else int(b))
+                out.extend(range(a, b + 1, int(step or 1)))
+            else:
+                out.append(int(part))
+        except ValueError:
+            raise SplinxError(f"frames: {part!r} isn't a frame number, a range a-b[:step] or 'last'") from None
+    return out
+
+
+def contact_sheet(images: list, labels: list | None = None, cols: int | None = None, pad: int = 12,
+                  bg: str = "#F7F5F2", ink: str = "#6B6878"):
+    """Images in a grid (``cols``, default about square), each with its label under it, as one Pillow image."""
+    from PIL import Image, ImageDraw, ImageFont
+    if not images:
+        raise ValueError("contact_sheet: no images")
+    cols = int(cols or math.ceil(math.sqrt(len(images) * images[0].height / images[0].width)))
+    cols = max(1, min(cols, len(images)))
+    rows = math.ceil(len(images) / cols)
+    cw, ch = max(im.width for im in images), max(im.height for im in images)
+    try:
+        font = ImageFont.load_default(size=max(11, min(28, ch // 18)))
+    except TypeError:  # Pillow < 10.1
+        font = ImageFont.load_default()
+    lh = (font.getbbox("0123456789 s")[3] + 8) if labels else 0
+    sheet = Image.new("RGB", (pad + cols * (cw + pad), pad + rows * (ch + lh + pad)), bg)
+    pen = ImageDraw.Draw(sheet)
+    for i, im in enumerate(images):
+        x, y = pad + (i % cols) * (cw + pad), pad + (i // cols) * (ch + lh + pad)
+        sheet.paste(im, (x, y), im if im.mode == "RGBA" else None)
+        if labels:
+            pen.text((x, y + ch + 4), str(labels[i]), fill=ink, font=font)
+    return sheet
 
 
 def _frame_check() -> list:
