@@ -148,3 +148,39 @@ def test_eye_axes_is_a_property_and_project_matches_the_drawing():
     assert np.allclose(xs, ax) and np.allclose(ys, ay) and np.allclose(ds, -ww)
     behind = eye.project(np.asarray(eye.target) - 10 * D)[2]
     assert behind == pytest.approx(10.0), "depth: Å behind the target's plane"
+
+
+def test_palette_element_colours_stay_cool_and_apart():
+    import colorsys
+    from splinx.chem.render import _colors, _rgb
+    for el, col in chem.PALETTE_ELEMENTS.items():
+        r, g, b = (int(col[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        assert s < 0.12 or 0.5 <= h <= 0.84, f"{el} {col}: no orange, red, yellow or green"
+    main = _rgb([chem.PALETTE_ELEMENTS[e] for e in "CHNOSP"])
+    gaps = np.linalg.norm(main[:, None] - main[None], axis=2)[np.triu_indices(6, 1)]
+    assert gaps.min() > 30, "carbon, hydrogen, nitrogen, oxygen, sulfur and phosphorus apart"
+    m = chem.molecule("caffeine")
+    assert np.allclose(_colors(m, "palette"), _rgb([chem.PALETTE_ELEMENTS[e] for e in m.elements]))
+    assert np.allclose(_colors(m, {"*": "#9C9AE8"}), _rgb(["#9C9AE8"] * len(m))), "'*': every other element"
+    w = chem.World()
+    it = w.add(m, color="palette")
+    assert np.allclose(it.G.base, _colors(m, "palette"))
+    assert not np.allclose(w.add(m).G.base, it.G.base), "the default stays the element colours"
+
+
+def test_protein_ligands_and_side_chains_in_the_palette():
+    import os
+    from splinx.chem.render import _rgb
+    p = chem.protein(os.path.join(os.path.dirname(__file__), "data", "1hsg.cif.gz"))
+    w = chem.World()
+    it = w.add(p, sticks=p.pocket(), atom_color="palette")
+    lig = it.ligand_items[0]
+    els = np.array(lig.molecule.elements)
+    assert np.allclose(lig.G.base[els == "C"], _rgb(["#ECE9FF"])), "ligand carbons in ink"
+    assert np.allclose(lig.G.base[els == "O"], _rgb([chem.PALETTE_ELEMENTS["O"]]))
+    side = it.stick_items[0]
+    sel = np.array(side.molecule.elements) == "C"
+    assert np.allclose(side.G.base[sel], _rgb(["#9C9AE8"])), "side-chain carbons soft"
+    with pytest.raises(ValueError):
+        w.add(p, atom_color="cpk")

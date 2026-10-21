@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-__all__ = ["ELEMENTS", "Atom", "Molecule", "infer_bonds", "read_pdb", "read_sdf", "read_xyz"]
+__all__ = ["ELEMENTS", "PALETTE_ELEMENTS", "COLOR_SCHEMES", "Atom", "Molecule", "infer_bonds", "read_pdb", "read_sdf", "read_xyz"]
 
 # symbol: (covalent radius Å, van der Waals radius Å, colour). Radii: Cordero et al. 2008 (covalent) and Bondi 1964 /
 # Alvarez 2013 (van der Waals). Colours follow the package's palette (navy, violet, blue, lavender) and keep the
@@ -40,6 +40,17 @@ ELEMENTS: dict[str, tuple[float, float, str]] = {
     "I": (1.39, 1.98, "#8E44AD"),
 }
 _UNKNOWN = (0.75, 1.80, "#9C9AE8")
+# color="palette": every element in the house palette's blues, violets and lilacs (no warm tints), for a dark
+# background: carbon in ink, hydrogen lilac, nitrogen sky blue, oxygen violet, sulfur ice blue, phosphorus lavender,
+# the halogens from cornflower to purple. {**PALETTE_ELEMENTS, "C": "#9C9AE8"}: soft carbons (as color=dict).
+PALETTE_ELEMENTS: dict[str, str] = {
+    "H": "#C9C6FF", "C": "#ECE9FF", "N": "#1EAAF3", "O": "#6B67EE", "S": "#BFDCEA", "P": "#9A93F5",
+    "F": "#5D9CEC", "Cl": "#5C5AD6", "Br": "#7A3EB1", "I": "#8E44AD", "B": "#C9C1F5", "Si": "#D9D5F3",
+    "Se": "#BFDCEA", "Li": "#9A93F5", "Na": "#7A3EB1", "K": "#7A3EB1", "Mg": "#5D9CEC", "Ca": "#5D9CEC",
+    "Al": "#BFDCEA", "Fe": "#5C5AD6", "Cu": "#9C9AE8", "Zn": "#9C9AE8", "He": "#D9D5F3", "Ne": "#D9D5F3",
+    "Ar": "#D9D5F3", "*": "#9C9AE8",
+}
+COLOR_SCHEMES: dict[str, dict] = {"palette": PALETTE_ELEMENTS}  # color="<name>" anywhere a molecule takes color=
 _BY_Z = {1: "H", 2: "He", 3: "Li", 5: "B", 6: "C", 7: "N", 8: "O", 9: "F", 10: "Ne", 11: "Na", 12: "Mg", 13: "Al",
          14: "Si", 15: "P", 16: "S", 17: "Cl", 18: "Ar", 19: "K", 20: "Ca", 26: "Fe", 29: "Cu", 30: "Zn", 34: "Se",
          35: "Br", 53: "I"}
