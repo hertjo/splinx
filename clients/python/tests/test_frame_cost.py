@@ -1,7 +1,12 @@
 """What a frame costs in Python, counted rather than timed: work the client must not repeat per shape."""
 import json
+import re
+
+import numpy as np
 
 from splinx import client
+from splinx import draw
+from splinx.tex import NUM, xform
 from splinx.client import Session, _approx_size, _site
 
 
@@ -34,3 +39,64 @@ def test_the_size_estimate_is_close():
                    {"ids": list(range(100)), "opacity": 50}):
         exact = len(json.dumps(params))
         assert 0.5 * exact <= _approx_size(params) <= 2 * exact
+
+
+# ---------------------------------------------------------------- path text: the same as one format per number
+def _ref_d(P, closed=False):
+    return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in np.asarray(P, float)) + (" Z" if closed else "")
+
+
+def _ref_xform(d, a, b, c, dd, e, f):
+    out, toks = [], re.findall(r"[MLCZ]|" + NUM.pattern, d)
+    i = 0
+    while i < len(toks):
+        if toks[i] in "MLCZ":
+            out.append(toks[i])
+            i += 1
+            continue
+        x, y = float(toks[i]), float(toks[i + 1])
+        out.append(f"{a * x + c * y + e:.3f},{b * x + dd * y + f:.3f}")
+        i += 2
+    return " ".join(out)
+
+
+def test_path_text_is_unchanged():
+    rng = np.random.default_rng(7)
+    for n in (2, 5, 300):
+        P = rng.normal(size=(n, 2)) * 10 ** rng.uniform(-3, 4)
+        P[0] = (-0.001, 0.004)  # rounds to -0.00
+        for closed in (False, True):
+            assert draw._d(P, closed) == _ref_d(P, closed)
+    d = "M 1.5 2 L -3.25,4e-1 C 1 2 3 4 5 6 Z M.5-.5L7 8Z"
+    for m in ((1, 0, 0, 1, 0, 0), (0.37, 0, 0, 0.37, 101.25, -7.5), (2, 0.5, -0.25, 1.5, 3, 4)):
+        assert xform(d, *m) == _ref_xform(d, *m)
+    assert xform("", 1, 0, 0, 1, 0, 0) == ""
+
+
+def test_outline_text_is_unchanged():
+    from splinx.three.iso import outline_d
+    rng = np.random.default_rng(3)
+    xy = rng.uniform(0, 300, size=(40, 2))
+    order, starts = np.arange(40), np.array([0, 12, 30])
+    got = outline_d(xy, order, starts, tol=0, min_area=0)
+    xs, ys = np.round(xy[:, 0], 2).tolist(), np.round(xy[:, 1], 2).tolist()
+    want = "".join("M" + "L".join(f"{xs[k]:g},{ys[k]:g}" for k in range(s, e)) + "Z"
+                   for s, e in ((0, 12), (12, 30), (30, 40)))
+    assert got == want
+
+
+def test_dots_text_is_unchanged(monkeypatch):
+    got = []
+
+    class Fake:
+        def queue(self, command, **params):
+            got.append(params["d"])
+    monkeypatch.setattr(draw, "session", lambda: Fake())
+    P = np.random.default_rng(5).uniform(-50, 500, size=(450, 2))
+    draw.dots(P, r=2.3)
+    r, k = 2.3, 0.5523 * 2.3
+    segs = [f"M{x + r:.2f},{y:.2f} C{x + r:.2f},{y + k:.2f} {x + k:.2f},{y + r:.2f} {x:.2f},{y + r:.2f} "
+            f"C{x - k:.2f},{y + r:.2f} {x - r:.2f},{y + k:.2f} {x - r:.2f},{y:.2f} "
+            f"C{x - r:.2f},{y - k:.2f} {x - k:.2f},{y - r:.2f} {x:.2f},{y - r:.2f} "
+            f"C{x + k:.2f},{y - r:.2f} {x + r:.2f},{y - k:.2f} {x + r:.2f},{y:.2f} Z" for x, y in P]
+    assert got == [" ".join(segs[:400]), " ".join(segs[400:])]

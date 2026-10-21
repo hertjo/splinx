@@ -16,6 +16,8 @@ import threading
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
+
 __all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM", "strip_morphid", "tag_parts"]
 
 CACHE = Path(os.environ.get("SPLINX_TEX_CACHE", Path.home() / ".cache" / "splinx" / "tex"))
@@ -219,8 +221,7 @@ def _svg(tex: str, size: float) -> Path:
     return CACHE / f"{_cache_key(tex, size)}.svg"
 
 
-def xform(d: str, a, b, c, dd, e, f) -> str:
-    """Apply the affine [a c e; b d f] to absolute M/L/C/Z path data."""
+def _xform_slow(d: str, a, b, c, dd, e, f) -> str:
     out, toks = [], re.findall(r"[MLCZ]|" + NUM.pattern, d)
     i = 0
     while i < len(toks):
@@ -233,6 +234,49 @@ def xform(d: str, a, b, c, dd, e, f) -> str:
         out.append(f"{a * x + c * y + e:.3f},{b * x + dd * y + f:.3f}")
         i += 2
     return " ".join(out)
+
+
+_PARSED: dict = {}  # path data → (template, x, y): glyph outlines are parsed once, not per label per frame
+_TOKEN = re.compile(r"[MLCZ]|" + NUM.pattern)
+
+
+def _parse(d: str):
+    hit = _PARSED.get(d)
+    if hit is None:
+        parts, nums = [], []
+        toks = _TOKEN.findall(d)
+        i = 0
+        while i < len(toks):
+            t = toks[i]
+            if t in "MLCZ":
+                parts.append(t)
+                i += 1
+                continue
+            if i + 1 >= len(toks) or toks[i + 1] in "MLCZ":
+                return None  # an odd number: the slow path says what's wrong
+            nums += (float(t), float(toks[i + 1]))
+            parts.append("%.3f,%.3f")
+            i += 2
+        P = np.array(nums, float).reshape(-1, 2)
+        hit = (" ".join(parts), P[:, 0].copy(), P[:, 1].copy())
+        if len(_PARSED) > 50_000:
+            _PARSED.clear()
+        _PARSED[d] = hit
+    return hit
+
+
+def xform(d: str, a, b, c, dd, e, f) -> str:
+    """Apply the affine [a c e; b d f] to absolute M/L/C/Z path data."""
+    hit = _parse(d)
+    if hit is None:
+        return _xform_slow(d, a, b, c, dd, e, f)
+    tpl, x, y = hit
+    if not len(x):
+        return tpl
+    xy = np.empty((len(x), 2))
+    xy[:, 0] = a * x + c * y + e
+    xy[:, 1] = b * x + dd * y + f
+    return tpl % tuple(xy.ravel().tolist())
 
 
 def _color(s):
