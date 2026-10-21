@@ -265,7 +265,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     translucent, banded Lambert + rim, back faces culled, depth-sorted with atoms;  s.draw(x, y, size, camera=cam)
   o = chem.orbital("2p_z"|"3d_xy"|"3d_z2"|(n, l, m), Z=1) hydrogen-like on a grid; o.surface() ± lobes, 90 % of ψ²
   h = chem.huckel(m) Hückel π MOs: h.mos (lowest first; .x: E = α + xβ; .nodes) h.homo h.lumo; mo.surface(level)
-  p = chem.protein("1UBQ"|"x.cif"|"x.pdb", model=1) RCSB mmCIF (else PDB) once, then ~/.cache/splinx/chem/pdb → Protein
+  p = chem.protein("1UBQ"|"x.cif"|"x.pdb", model=1) RCSB mmCIF (else PDB) once, then the cache (chem/pdb) → Protein
     p.chains  len(p)  p.sequence()  p.ss (H, G 3₁₀, E, C: the file's records, else p.assign_ss(): DSSP-like H-bonds)
     p.ligands [Ligand(name, chain, number, atoms, molecule)]  p.waters  p.label(k) "Lys48"  p.ca  p.elements_ss()
     p.select("chain A and resi 10-20"|"resn HIS"|"byres (protein and within 4.5 of ligand)") → atoms; p.pocket()

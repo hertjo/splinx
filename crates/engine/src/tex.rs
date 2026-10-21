@@ -6,8 +6,8 @@
 //! up [`PAGE_SCALE`] times (`\scalebox`) and the outlines scaled back: pdftocairo hints glyphs to
 //! its unit grid, which at 1 unit = 1 pt moved and resized glyphs by up to half a point (a glyph
 //! came out differently in two labels). Results are cached
-//! on disk under the same names in the same folder (`$SPLINX_TEX_CACHE`, default
-//! `~/.cache/splinx/tex`), so a label a script typeset is ready in the app and back.
+//! on disk under the same names in the same folder (`$SPLINX_TEX_CACHE`, default `tex` in the
+//! cache folder, [`crate::storage`]), so a label a script typeset is ready in the app and back.
 //!
 //! [`Typesetter`] memoizes results in memory and is shared (`Arc`) with the threads that typeset
 //! in the background: the desktop app never runs LaTeX on its UI thread. Commands look results up
@@ -374,10 +374,8 @@ pub struct TectonicRunner {
 #[cfg(not(target_arch = "wasm32"))]
 impl Default for TectonicRunner {
     fn default() -> Self {
-        let cache = std::env::var_os("SPLINX_TEX_CACHE").filter(|v| !v.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| {
-            let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default();
-            std::path::PathBuf::from(home).join(".cache").join("splinx").join("tex")
-        });
+        // No home folder at all: the temporary folder (still a cache shared with scripts).
+        let cache = crate::storage::cache_dir(crate::storage::TEX).unwrap_or_else(|| std::env::temp_dir().join("splinx-tex"));
         Self { cache }
     }
 }

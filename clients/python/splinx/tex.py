@@ -3,7 +3,7 @@
 ``render(tex, size)`` returns ``{"paths": [(d, fill)], "glyphs": [{"id", "tag"}], "width", "height", "baseline"}``:
 one path per glyph (or rule), and for each its identity (the same glyph of the same font at the same size has the
 same id) and the name of the ``\\morphid{name}{…}`` around it, if any (transitions pair glyphs by these). Results are cached on
-disk (``$SPLINX_TEX_CACHE``, default ``~/.cache/splinx/tex``) by preamble, size and source. Change the
+disk (``$SPLINX_TEX_CACHE``, default ``tex`` in the cache folder, see :mod:`splinx.storage`) by preamble, size and source. Change the
 preamble with :func:`set_preamble` (fonts, colours, macros).
 """
 from __future__ import annotations
@@ -18,9 +18,11 @@ from pathlib import Path
 
 import numpy as np
 
+from . import storage
+
 __all__ = ["LatexError", "escape", "render", "set_preamble", "xform", "NUM", "strip_morphid", "tag_parts"]
 
-CACHE = Path(os.environ.get("SPLINX_TEX_CACHE", Path.home() / ".cache" / "splinx" / "tex"))
+CACHE = Path(storage.cache_dir(storage.TEX))
 PREAMBLE = r"""\documentclass[border=0pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}\usepackage{amsmath,amssymb,graphicx}

@@ -12,6 +12,7 @@ import warnings
 
 import numpy as np
 
+from .. import storage
 from .bundled import ALIASES, MOLS, MOLS2D
 from .structures import Molecule, read_pdb, read_sdf, read_xyz
 
@@ -22,8 +23,10 @@ TIMEOUT = 15.0
 
 
 def cache_dir() -> str:
-    """Where fetched molecules are kept: ``$SPLINX_CHEM_CACHE``, default ``~/.cache/splinx/chem``."""
-    return os.environ.get("SPLINX_CHEM_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "splinx", "chem")
+    """Where fetched molecules are kept: ``$SPLINX_CHEM_CACHE``, default ``chem`` in the cache folder
+    (:mod:`splinx.storage`: ``~/Library/Caches/Splinx`` on macOS, ``%LOCALAPPDATA%\\Splinx\\cache`` on Windows,
+    ``~/.cache/splinx`` on Linux)."""
+    return storage.cache_dir(storage.CHEM)
 
 
 def _bundled(name: str) -> str | None:

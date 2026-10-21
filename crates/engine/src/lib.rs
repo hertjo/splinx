@@ -17,6 +17,8 @@ pub mod guard;
 pub mod inspect;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod search_path;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod storage;
 pub mod target;
 pub mod tex;
 mod tooling;

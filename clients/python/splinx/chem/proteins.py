@@ -974,7 +974,7 @@ def _download(url: str) -> bytes | None:
 
 def protein(source: str, model: int = 1, refresh: bool = False, name: str | None = None) -> Protein:
     """A :class:`Protein` from a PDB ID (``"1UBQ"``: RCSB's mmCIF, else its PDB file, kept in
-    ``~/.cache/splinx/chem/pdb``; ``refresh``: fetch again) or a file (``.cif``, ``.mmcif``, ``.pdb``, ``.ent``,
+    ``chem/pdb`` in the cache folder, see :mod:`splinx.storage`; ``refresh``: fetch again) or a file (``.cif``, ``.mmcif``, ``.pdb``, ``.ent``,
     gzipped or not) or the text of one. ``model``: which model of a multi-model (NMR) file."""
     src = str(source)
     if "\n" in src or os.path.exists(os.path.expanduser(src)):
