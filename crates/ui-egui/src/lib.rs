@@ -44,6 +44,7 @@ pub mod script_diff;
 pub mod script_export;
 pub mod script_output;
 pub mod script_params;
+pub mod script_privacy;
 pub mod script_review;
 pub mod script_source;
 pub mod script_timeline;
