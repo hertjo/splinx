@@ -186,7 +186,17 @@ a.frames(workers=4)                 # wave-1.pdf … wave-120.pdf for slides
 a.mp4(scale=2, workers=4)           # wave.mp4, rendered by the engine
 a.web(keyframes=24)                 # wave.html + wave.json: a canvas player
 a.gif(); a.webp(quality=80)         # wave.gif (one palette for all frames), wave.webp (lossy or lossless)
+a.mov(); a.webm(); a.pngs()         # with an alpha channel: ProRes 4444, VP9 WebM, RGBA PNG frames
 ```
+
+**Transparent video.** `a.mov()` writes ProRes 4444 with alpha (`yuva444p10le`, `profile="4444xq"` for the higher
+rate), for laying an animation over footage in Final Cut, Premiere, Resolve or After Effects; `a.webm(crf=30)` writes
+VP9 with alpha (`yuva420p`), which browsers play transparent in a `<video>`; `a.pngs()` writes RGBA PNG frames. They
+are transparent unless `bg="#rrggbb"`, and a backdrop from `sx.background` is left out of a transparent export, so a
+script can keep its dark preview background (`keep_background=True` keeps it). The app's Export dialog
+offers them too ("ProRes 4444 with alpha", "WebM with alpha", transparent by default), as do `$SPLINX_EXPORT`
+(`"format": "mov"|"webm"`) and `python -m splinx export script.py --format mov --out clip.mov`. Needs ffmpeg
+(`prores_ks`, `libvpx-vp9`).
 
 The web player records the drawing calls, not pixels: static shapes are stored once, shapes whose path keeps its
 structure store only their numbers per key frame and are interpolated at the display's frame rate (24 key frames

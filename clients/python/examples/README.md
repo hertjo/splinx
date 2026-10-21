@@ -22,6 +22,7 @@ figures and showcases (several make the README's images).
 - [`anim/inset.py`](anim/inset.py): A magnifying inset: a point traces a curve with fine detail; the inset shows the detail enlarged.
 - [`anim/layout.py`](anim/layout.py): Layout: a row of cards arranged around the centre, labels placed under them, a tag that follows a moving dot.
 - [`anim/rotate_scale.py`](anim/rotate_scale.py): Rotate and Scale: a wheel spins at even speed, a square turns about its corner, a disc pulses.
+- [`anim/transparent.py`](anim/transparent.py): Transparent video: a lower third exported with an alpha channel as ProRes 4444 (.mov) and VP9 WebM (.webm).
 - [`anim/swap_type_speed.py`](anim/swap_type_speed.py): Swap and Cycle trade places on arcs, Type writes a line behind a caret, ChangeSpeed slows a dot mid-way.
 - [`anim/z_order.py`](anim/z_order.py): z-order on a dark background: the back card slides out, is raised over the others and slides back on top.
 - [`morph_demo.py`](morph_demo.py): Equation morphs, the classic three: python examples/morph_demo.py [out_dir] (default figs).

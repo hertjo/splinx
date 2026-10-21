@@ -28,10 +28,14 @@ pub enum Format {
     Gif,
     Webp,
     Frames,
+    /// ProRes 4444 QuickTime with an alpha channel (for video editors).
+    Mov,
+    /// VP9 WebM with an alpha channel (for browsers).
+    Webm,
 }
 
 impl Format {
-    pub const ALL: [Format; 4] = [Format::Mp4, Format::Gif, Format::Webp, Format::Frames];
+    pub const ALL: [Format; 6] = [Format::Mp4, Format::Gif, Format::Webp, Format::Frames, Format::Mov, Format::Webm];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -39,6 +43,8 @@ impl Format {
             Format::Gif => "gif",
             Format::Webp => "webp",
             Format::Frames => "frames",
+            Format::Mov => "mov",
+            Format::Webm => "webm",
         }
     }
 
@@ -53,12 +59,19 @@ impl Format {
             Format::Gif => Some("gif"),
             Format::Webp => Some("webp"),
             Format::Frames => None,
+            Format::Mov => Some("mov"),
+            Format::Webm => Some("webm"),
         }
     }
 
     /// It keeps transparency.
     pub fn transparent(self) -> bool {
-        matches!(self, Format::Webp | Format::Frames)
+        matches!(self, Format::Webp | Format::Frames | Format::Mov | Format::Webm)
+    }
+
+    /// A format made for transparency: its background is transparent unless asked otherwise.
+    pub fn alpha_video(self) -> bool {
+        matches!(self, Format::Mov | Format::Webm)
     }
 }
 
@@ -72,12 +85,14 @@ pub struct Preset {
     pub width: Option<u32>,
 }
 
-pub const PRESETS: [Preset; 5] = [
+pub const PRESETS: [Preset; 7] = [
     Preset { id: "mp4-1080p", label: "MP4 · 1080p", format: Format::Mp4, width: Some(1920) },
     Preset { id: "mp4-4k", label: "MP4 · 4K (3840 × 2160)", format: Format::Mp4, width: Some(3840) },
     Preset { id: "gif", label: "GIF", format: Format::Gif, width: None },
     Preset { id: "webp", label: "WebP · 1080p", format: Format::Webp, width: Some(1920) },
     Preset { id: "frames", label: "PNG frames · 1080p", format: Format::Frames, width: Some(1920) },
+    Preset { id: "mov", label: "ProRes 4444 with alpha · 1080p", format: Format::Mov, width: Some(1920) },
+    Preset { id: "webm", label: "WebM with alpha · 1080p", format: Format::Webm, width: Some(1920) },
 ];
 
 /// What goes under the art.
@@ -85,7 +100,7 @@ pub const PRESETS: [Preset; 5] = [
 pub enum Background {
     /// The artboard's white.
     Document,
-    /// None, where the format keeps transparency (WebP, PNG frames).
+    /// None, where the format keeps transparency (WebP, PNG frames, ProRes 4444, WebM).
     Transparent,
     /// A colour, `#rrggbb`.
     Color(String),
@@ -192,7 +207,7 @@ pub fn spec_from(app: &SplinxApp, p: &Value) -> Result<ExportSpec, String> {
         }
     };
     let format = match p.get("format").and_then(Value::as_str) {
-        Some(f) => Format::from_id(f).ok_or("format must be mp4, gif, webp or frames")?,
+        Some(f) => Format::from_id(f).ok_or("format must be mp4, gif, webp, frames, mov or webm")?,
         None => preset.map_or(Format::Mp4, |x| x.format),
     };
     let width = match p.get("width") {
@@ -211,10 +226,11 @@ pub fn spec_from(app: &SplinxApp, p: &Value) -> Result<ExportSpec, String> {
     };
     let bg = match p.get("bg").and_then(Value::as_str) {
         Some(b) => Background::parse(b)?,
+        None if format.alpha_video() => Background::Transparent,
         None => Background::Document,
     };
     if bg == Background::Transparent && !format.transparent() {
-        return Err(format!("{} has no transparency: use bg document or a colour (WebP and PNG frames keep it)", format.id()));
+        return Err(format!("{} has no transparency: use bg document or a colour (WebP, PNG frames, mov and webm keep it)", format.id()));
     }
     let path = match p.get("path").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
         Some(path) => normalize_path(path, format),
@@ -452,6 +468,9 @@ pub fn show_dialog(app: &mut SplinxApp, ctx: &egui::Context) {
                     if d.bg == "transparent" && !format.transparent() {
                         d.bg = "document";
                     }
+                    if format.alpha_video() && d.bg == "document" {
+                        d.bg = "transparent"; // what ProRes 4444 and WebM with alpha are for
+                    }
                 }
                 ui.end_row();
                 ui.label(tl!("Frame rate"));
@@ -462,7 +481,7 @@ pub fn show_dialog(app: &mut SplinxApp, ctx: &egui::Context) {
                     ui.radio_value(&mut d.bg, "document", tl!("Document"));
                     ui.add_enabled_ui(format.transparent(), |ui| {
                         ui.radio_value(&mut d.bg, "transparent", tl!("Transparent"))
-                            .on_disabled_hover_text(tl!("WebP and PNG frames keep transparency"));
+                            .on_disabled_hover_text(tl!("WebP, PNG frames, ProRes 4444 and WebM keep transparency"));
                     });
                     ui.radio_value(&mut d.bg, "custom", tl!("Colour"));
                     if d.bg == "custom" {
@@ -553,6 +572,13 @@ mod tests {
         assert_eq!((s.format, s.width, s.fps, s.path.as_str()), (Format::Mp4, Some(3840), 60.0, "/tmp/out.mp4"));
         let s = spec_from(&app, &json!({"format": "webp", "bg": "transparent"})).unwrap();
         assert_eq!(s.bg, Background::Transparent);
+        let s = spec_from(&app, &json!({"format": "mov"})).unwrap();
+        assert_eq!((s.format, s.bg.clone(), s.width), (Format::Mov, Background::Transparent, Some(1920)), "alpha video: transparent");
+        assert!(s.path.ends_with("/wave.mov"), "{}", s.path);
+        let s = spec_from(&app, &json!({"preset": "webm", "bg": "document", "path": "/tmp/clip"})).unwrap();
+        assert_eq!((s.format, s.bg.clone(), s.path.as_str()), (Format::Webm, Background::Document, "/tmp/clip.webm"));
+        let env: Value = serde_json::from_str(&spec_from(&app, &json!({"preset": "mov"})).unwrap().env()).unwrap();
+        assert_eq!((env["format"].as_str(), env["bg"].as_str()), (Some("mov"), Some("transparent")));
         let s = spec_from(&app, &json!({"preset": "frames", "bg": "#FF0000"})).unwrap();
         assert!(s.path.ends_with("/wave-frames") && s.bg == Background::Color("#ff0000".into()));
         assert_eq!(spec_from(&app, &json!({"format": "gif"})).unwrap().width, None, "a GIF keeps the animation's size");
