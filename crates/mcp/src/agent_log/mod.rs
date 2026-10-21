@@ -85,16 +85,7 @@ enum Msg {
 /// data folder (`~/Library/Application Support/Splinx` on macOS, `%APPDATA%\Splinx` on Windows,
 /// `$XDG_DATA_HOME/splinx` or `~/.local/share/splinx` elsewhere).
 pub fn log_dir() -> Option<PathBuf> {
-    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(dir) = var("SPLINX_AGENT_LOG_DIR") {
-        return Some(dir);
-    }
-    let data = if cfg!(any(target_os = "macos", windows)) || var("SPLINX_SUPPORT_DIR").is_some() {
-        splinx_engine::agent_workspace::support_dir()
-    } else {
-        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("splinx"))
-    };
-    data.map(|d| d.join("agent-log"))
+    splinx_engine::storage::agent_log_dir()
 }
 
 /// Whether the environment turns the log off (`SPLINX_AGENT_LOG=0|off|false|no`).

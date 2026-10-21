@@ -10,6 +10,7 @@
 //! splinx-cli bench FILE [--size 2880x1800] [--iters 5]
 //! splinx-cli perf [--paths 50000]
 //! splinx-cli agent-log report|import|path|on|off
+//! splinx-cli cache info [--json] | clear tex|chem|python|workspace|agent-log|all [--yes]
 //! ```
 #![forbid(unsafe_code)]
 
@@ -92,7 +93,71 @@ USAGE:
   splinx-cli perf [--paths N]
       Check the performance budgets (render, pan, hit test, save/load, SVG, Pathfinder) on a
       synthetic N-path document (default 50000). Exits non-zero if a budget is exceeded.
+
+  splinx-cli cache info [--json]
+      What Splinx keeps on disk (docs/storage.md): the LaTeX and molecule caches, the Python
+      environment, the agent workspace and the agent log, with their folders and sizes.
+
+  splinx-cli cache clear tex|chem|python|workspace|agent-log|all [--yes]
+      Empty a cache (\"all\": both caches). The Python environment, the agent workspace and the agent log aren't
+      only caches: they go with --yes only.
 ";
+
+/// `cache info` / `cache clear`: what Splinx keeps on disk (`splinx_engine::storage`).
+fn cache(args: &[String]) -> Result<(), String> {
+    use splinx_engine::storage;
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    match args.first().map(String::as_str) {
+        Some("info") => {
+            let items: Vec<Value> = storage::items()
+                .iter()
+                .map(|i| {
+                    let bytes = storage::folder_size(&i.path);
+                    json!({"id": i.id, "label": i.label, "path": i.path.display().to_string(), "bytes": bytes,
+                           "size": storage::human_size(bytes), "cap": cap_of(i.id)})
+                })
+                .collect();
+            if flag("--json") {
+                outln!("{}", Value::Array(items));
+            } else {
+                for i in &items {
+                    let cap = i["cap"].as_u64().map(|c| format!(" (cap {})", storage::human_size(c))).unwrap_or_default();
+                    outln!(
+                        "{:<10} {:>9}{cap}  {}",
+                        i["id"].as_str().unwrap_or(""),
+                        i["size"].as_str().unwrap_or(""),
+                        i["path"].as_str().unwrap_or("")
+                    );
+                }
+            }
+            Ok(())
+        }
+        Some("clear") => {
+            let what = args.get(1).map(String::as_str).ok_or("cache clear needs tex, chem, python, workspace, agent-log or all")?;
+            let ids: Vec<&str> = if what == "all" { vec![storage::TEX, storage::CHEM] } else { vec![what] };
+            let items = storage::items();
+            for id in ids {
+                let item = items
+                    .iter()
+                    .find(|i| i.id == id)
+                    .ok_or_else(|| format!("unknown item {id:?}: tex, chem, python, workspace, agent-log or all"))?;
+                if item.confirm && !flag("--yes") {
+                    return Err(format!("{} ({}) isn't only a cache: add --yes to delete it", item.label, item.path.display()));
+                }
+                let freed = storage::clear(item)?;
+                outln!("cleared {id}: {} freed ({})", storage::human_size(freed), item.path.display());
+            }
+            Ok(())
+        }
+        _ => Err("usage: splinx-cli cache info [--json] | clear tex|chem|python|workspace|agent-log|all [--yes]".into()),
+    }
+}
+
+/// A cache's size cap, none for the others.
+fn cap_of(id: &str) -> Option<u64> {
+    use splinx_engine::storage;
+    (id == storage::TEX || id == storage::CHEM).then(|| storage::cap(id))
+}
 
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
 fn usage() -> String {
@@ -112,6 +177,7 @@ fn main() -> ExitCode {
         Some("bench") => bench(&args[1..]),
         Some("perf") => perf::run(&args[1..]),
         Some("agent-log") => agent_log::run(&args[1..]),
+        Some("cache") => cache(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
             out!("{}", usage());
             Ok(())
