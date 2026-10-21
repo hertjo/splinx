@@ -147,10 +147,11 @@ def _hull(P):
     return np.array(lo[:-1] + hi[:-1])
 
 
-def _vector(S, geo, rgb, m, hidden, eps, stroke):
+def _vector(S, geo, rgb, m, hidden, eps, stroke, shaft=True, shade=0.6):
+    """Silhouettes far to near; ``shaft=False``: the cones alone (axis tips), placed and hidden by their base."""
     a, d, L, r, h, rt, e1, e2, _ = geo
     ang = np.linspace(0, 2 * np.pi, m, endpoint=False)
-    mid = a + d * (L / 2)[:, None]
+    mid = a + d * (L / 2 if shaft else L - h)[:, None]
     _, _, depth = _proj(S, mid)
     order = np.argsort(depth, kind="stable")  # far first
     if hidden:
@@ -171,18 +172,18 @@ def _vector(S, geo, rgb, m, hidden, eps, stroke):
         side = side / n if n > 1e-9 else e1[i]
         sl = rt[i] / max(h[i], 1e-12)
         cone_n = (side + sl * d[i]) / np.sqrt(1 + sl * sl)
-        c_shaft = _hex(_lit(S, side[None], rgb[i][None])[0])
-        c_cone = _hex(_lit(S, cone_n[None], rgb[i][None])[0])
-        c_base = _hex(_lit(S, -d[i][None], rgb[i][None], shade=0.75)[0])
+        c_shaft = _hex(_lit(S, side[None], rgb[i][None], shade)[0])
+        c_cone = _hex(_lit(S, cone_n[None], rgb[i][None], shade)[0])
+        c_base = _hex(_lit(S, -d[i][None], rgb[i][None], min(1.0, shade * 1.25))[0])
         P0 = np.c_[_proj(S, a[i] + r[i] * rad)[:2]]
         P1 = np.c_[_proj(S, base + r[i] * rad)[:2]]
-        shaft = _hull(np.r_[P0, P1]) if r[i] * S.s > 0.05 else None
+        body = _hull(np.r_[P0, P1]) if shaft and r[i] * S.s > 0.05 else None
         ring = np.c_[_proj(S, base + rt[i] * rad)[:2]]
         apex = np.c_[_proj(S, (a[i] + d[i] * L[i])[None])[:2]]
         cone = _hull(np.r_[ring, apex])
         pieces = []
-        if shaft is not None and len(shaft) >= 3 and L[i] - h[i] > 1e-9:
-            pieces.append((shaft, c_shaft))
+        if body is not None and len(body) >= 3 and L[i] - h[i] > 1e-9:
+            pieces.append((body, c_shaft))
         if toward < 0:  # pointing away: the cone is behind the shaft, and its base shows
             pieces = [(cone, c_cone), (ring, c_base)] + pieces
         else:

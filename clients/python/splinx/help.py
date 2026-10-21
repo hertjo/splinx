@@ -171,6 +171,9 @@ CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")];
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ)  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
   S.sphere(c, r)  S.torus(c, R, r)  S.cylinder(c, r, h, top_r)  S.cone(c, r, h)  S.cuboid(c, size)   shaded solids
+  S = sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range, z_range, camera=…)  a Scene3D, one unit alike on every axis
+  S.axes(step=None, origin=(0,0,0), ticks=None, numbers=True, labels=("$x$","$y$","$z$"), planes="xy"|{"xy": z},
+    tips=True, size=6, fmt="{:g}", backing=None) after place(): upright numbers, hidden ones left out, thinned
   S.arrow(a, b, color, width=1.6, tip=7, tip_width=5 (pt))  S.arrows(starts, ends | vectors=, color=[…])  3D arrows,
     shaft + cone, z-buffered before place(); render="vector" after it (silhouettes far to near)
   S.field(lambda X, Y, Z: (U, V, W), n=5, scale=None, stops)  a 3D vector field of arrows, coloured by length
