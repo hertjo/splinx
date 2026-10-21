@@ -76,7 +76,24 @@ def test_many_arrows_rasterize_in_one_pass(monkeypatch):
     rng = np.random.default_rng(1)
     P = rng.uniform(-0.8, 0.8, (60, 3))
     S.arrows(P, vectors=rng.normal(0, 0.2, (60, 3)), color=["#1EAAF3", "#9C9AE8"] * 30)
-    assert len(calls) == 1 and calls[0] == 60 * 4 * 2 * 16, "one batch: 4 bands of 16 quads per arrow"
+    every = 60 * (3 + 3) * 2 * 16  # per arrow: 3 shaft bands, the cap, the cone's base and the cone; 16 quads each
+    assert len(calls) == 1 and 0.35 * every < calls[0] < 0.7 * every, "one batch, the triangles facing away left out"
+
+
+def test_culling_back_faces_changes_no_pixel_that_matters(monkeypatch):
+    import splinx.three.arrows as A
+    rng = np.random.default_rng(3)
+    P, V = rng.uniform(-0.8, 0.8, (40, 3)), rng.normal(0, 0.3, (40, 3))
+    out = []
+    for cull in (False, True):
+        monkeypatch.setattr(A, "CULL", cull)
+        S = scene()
+        S.arrows(P, vectors=V, color=["#1EAAF3", "#9C9AE8"] * 20)
+        out.append(S)
+    a, b = np.isfinite(out[0].zb), np.isfinite(out[1].zb)
+    assert (a != b).mean() < 0.002, "the same coverage (but for a few silhouette pixels)"
+    same = (np.abs(out[0].img.astype(int) - out[1].img.astype(int)).max(-1) <= 2)[a & b]
+    assert same.mean() > 0.995
 
 
 def test_vector_arrows_are_silhouettes_drawn_far_to_near(engine):
