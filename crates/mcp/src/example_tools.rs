@@ -330,6 +330,9 @@ fn find(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     let root = examples_dir(b).ok_or("the `splinx` package's examples folder wasn't found (set $SPLINX_EXAMPLES)")?;
     let all = index(&root);
     let hits = search(&all, query, pack, limit);
+    if crate::agent_log::enabled() {
+        note_search(query, pack, &hits);
+    }
     if hits.is_empty() {
         let list: Vec<&str> = all.iter().map(|e| e.path.as_str()).collect();
         return Ok(format!("No example matches \"{query}\". The examples: {}. Write the script from python_help.", list.join(", ")));
@@ -342,6 +345,24 @@ fn find(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
         out.push_str(&format!("\n## {}\n{}\npacks: {}\n```python\n{}\n```\n", e.path, e.description, e.packs.join(", "), e.excerpt()));
     }
     Ok(out)
+}
+
+/// For the agent log: a query that matched nothing, or whose best example matched fewer than half
+/// of its words (a candidate for a new example or new tags).
+fn note_search(query: &str, pack: Option<&str>, hits: &[&Example]) {
+    let q: Vec<String> = words(query).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
+    let matched = hits.first().map_or(0, |e| q.iter().filter(|w| e.score(std::slice::from_ref(*w)) > 0).count());
+    if !hits.is_empty() && matched * 2 >= q.len() {
+        return;
+    }
+    let mut v = json!({"query": crate::agent_log::pyerr::cap(query, 120), "hits": hits.len(), "matched": matched, "words": q.len()});
+    if let Some(p) = pack {
+        v["pack"] = json!(p);
+    }
+    if let Some(top) = hits.first() {
+        v["top"] = json!(top.path);
+    }
+    crate::agent_log::note("weak_search", v);
 }
 
 /// `path` relative and inside the folder: no `..`, no root, a `.py` file.

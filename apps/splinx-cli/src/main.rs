@@ -157,6 +157,8 @@ fn mcp(args: &[String]) -> Result<(), String> {
     // The binary owns the logger, not the library: installing one here keeps an embedder that
     // uses `splinx_mcp` free to bring its own. Silent until a client sends logging/setLevel.
     splinx_mcp::logging::install();
+    // The agent log (tool calls and their failures, on this machine only); off with SPLINX_AGENT_LOG=0.
+    splinx_mcp::agent_log::install();
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     Server::new(backend).serve(stdin.lock(), stdout.lock()).map_err(|e| e.to_string())
