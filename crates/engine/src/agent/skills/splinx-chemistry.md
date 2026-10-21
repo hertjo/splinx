@@ -52,10 +52,13 @@ sx.Anim("caffeine_2d_to_3d", 300, 300, fps=30).preview()
 - `w = chem.World(background="#08072A")`, `w.add(m, at=(x, y, z))`, `w.draw(0, 0, W, H, eye, t=t)` with
   `chem.Eye` / `chem.eye_path` for a moving eye. `w.add_reaction(r, at=…, period=6, every=…)` repeats a reaction
   at staggered times; `w.add_trajectory(tr, period=8, bounce=True)` plays a trajectory there.
-- `tr = chem.trajectory("md.xyz", align=[0, 1, 2], smooth=1.5)` (multi-frame XYZ / PDB / SDF or arrays):
+- `tr = chem.trajectory("md.xyz", align=[0, 1, 2], smooth=1.5)` (multi-frame XYZ / PDB / SDF):
   `tr.place(x, y, size, camera=…)`, then `tr.show(u)` per frame or `sx.play(tr, duration=8)`.
-- Examples: `diels_alder_world_reactions.py`, `butane_md.py`. Worlds draw many shapes per frame: if recording
-  feels slow, `python -m splinx profile script.py --count 60` shows the slowest frames and what dominates.
+- Surfaces and orbitals: `chem.surface(m, "vdw" | "sas" | "density")`, `chem.cube(path).isosurface(level)`,
+  `chem.orbital("3d_xy").surface()`, `chem.huckel(m).homo.surface()` (± lobes, energies α + xβ); show with
+  `w.add_surface(s, follow=item)` or `s.draw(x, y, size, camera=…)`.
+- Examples: `diels_alder_world_reactions.py`, `diels_alder_orbitals.py`, `butane_md.py`. If recording feels slow,
+  `python -m splinx profile script.py --count 60` shows what dominates.
 
 ## Conventions
 
@@ -64,5 +67,4 @@ sx.Anim("caffeine_2d_to_3d", 300, 300, fps=30).preview()
 - Transition states in brackets with ‡, partial bonds dashed, δ+ / δ− charges.
 - Colours: ink from the palette (light ink on the dark backgrounds); element colours only in 3D; highlights and
   arrows in palette colours, never orange or other off-palette accents.
-- Review before finishing: `screenshot` for a still; for an animation `timeline_contact_sheet` and
-  `check_animation`, then fix and check again.
+- Review: `screenshot` for a still; for an animation `timeline_contact_sheet` and `check_animation`, then fix.
