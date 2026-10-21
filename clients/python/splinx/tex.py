@@ -201,6 +201,7 @@ def _typeset(tex: str, size: float, key: str, entry: Path):
         if root is None:
             raise RuntimeError(f"pdftocairo wrote no readable SVG for {tex!r}")
         _publish(part, entry)
+        storage.note_write(CACHE, storage.cap(storage.TEX))  # a counter; now and then a sweep on another thread
         return root
     finally:
         for ext in (".tex", ".pdf", ".svg"):
@@ -214,7 +215,10 @@ def _svg_root(tex: str, size: float):
     key = _cache_key(tex, size)
     entry = CACHE / f"{key}.svg"
     root = _page(entry)
-    return root if root is not None else _typeset(tex, size, key, entry)
+    if root is None:
+        return _typeset(tex, size, key, entry)
+    storage.touch(entry)  # recently used, for the size cap (a stat; a write at most once a day)
+    return root
 
 
 def _svg(tex: str, size: float) -> Path:
