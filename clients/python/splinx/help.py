@@ -272,7 +272,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   p.draw(x, y, size, camera=cam, color="ss"|"chain"|"rainbow"|f(k), helix="ribbon"|"tube", upto=k) the cartoon: Cα
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
     ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
-    w.add(p, labels="resi 25 and name CA", label_atom="tip"): faded by fog, hidden behind the eye; it.positions(q)
+    w.add(p, highlight=[24], highlight_sticks=True|"ball-and-stick" (side chains too), labels=…, label_atom="tip")
 """,
 }
 
