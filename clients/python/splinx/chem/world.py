@@ -31,6 +31,8 @@ from .structures import Molecule
 __all__ = ["Eye", "World", "eye_path", "turn"]  # add_reaction → ReactionItem, add_trajectory / add_surface → …Item
 
 _RB = 0.11  # ball-and-stick's stick radius (Å)
+_LIGAND = {"C": "#ECE9FF", "P": "#9A93F5"}  # a protein's ligands: light carbons, standing out from the cartoon
+_SIDE = {"C": "#9C9AE8", "P": "#9A93F5"}  # its side chains as sticks
 
 
 # ---------------------------------------------------------------- the eye
@@ -455,12 +457,35 @@ class World:
         return it
 
     def add_protein(self, p, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
-                    detail: str = "auto", color="ss", helix: str = "ribbon"):
+                    detail: str = "auto", color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None,
+                    highlight=None, highlight_color: str = "#ECE9FF"):
         """Place a :func:`~splinx.chem.protein` as a cartoon (``color`` "ss", "chain", "rainbow", a colour or
-        f(residue); ``helix`` "ribbon" or "tube"). Returns the :class:`~splinx.chem.ProteinItem` (``at``,
-        ``turn``, ``scale``, ``opacity``, ``upto`` per frame)."""
+        f(residue); ``helix`` "ribbon" or "tube"; ``highlight``: residues (indices or a query) in
+        ``highlight_color``) with its ligands in ball and stick (``ligands``: True, all but crystallisation
+        additives (``chem.proteins.ADDITIVES``); False; or a list of :class:`~splinx.chem.Ligand`) and the side
+        chains of ``sticks`` (a query or residue indices, e.g. ``p.pocket()``) as sticks. Returns the
+        :class:`~splinx.chem.ProteinItem` (``at``, ``turn``, ``scale``, ``opacity``, ``upto`` per frame;
+        ``item.ligand_items`` / ``item.stick_items`` follow it)."""
         from .cartoon import ProteinItem
-        it = ProteinItem(p, at, turn, scale, opacity, color, helix, detail)
+        it = ProteinItem(p, at, turn, scale, opacity, color, helix, detail, highlight, highlight_color)
+        if ligands:
+            from .proteins import ADDITIVES
+            for lg in ([lg for lg in p.ligands if lg.name not in ADDITIVES] if ligands is True else ligands):
+                li = Item(lg.molecule, _Geom(lg.molecule, None, "ball-and-stick", 1.3, _LIGAND, None))
+                it.ligand_items.append(li)
+                self.items.append(li)
+        if sticks is not None:  # each residue's side chain an item of its own: depth-sorted residue by residue
+            res = p.residues_of(sticks) if isinstance(sticks, str) else np.asarray(sticks, int).reshape(-1)
+            els = np.array(p.elements)
+            for r in res.tolist():
+                at_ = np.arange(p.res_atoms[r].start, p.res_atoms[r].stop)
+                at_ = at_[~np.isin(p.names[at_], ["N", "C", "O", "OXT"]) & (els[at_] != "H")]
+                if len(at_) < 2:
+                    continue
+                m = p.atoms_molecule(at_)
+                si = Item(m, _Geom(m, None, "sticks", 1.3, _SIDE, None))
+                it.stick_items.append(si)
+                self.items.append(si)
         it.sync()
         self.proteins.append(it)
         return it

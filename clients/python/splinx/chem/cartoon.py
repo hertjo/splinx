@@ -3,7 +3,7 @@ helices as flat ribbons, strands as broad arrows pointing from N to C, everythin
 
     p = chem.protein("1UBQ")
     p.draw(20, 20, 400, camera=sx.Camera(-60, 20), color="rainbow")     # chain, ss, rainbow, or f(residue) → colour
-    w = chem.World(); it = w.add(p, color="ss")                         # a ProteinItem among molecules
+    w = chem.World(); it = w.add(p, color="ss", ligands=True, sticks="byres (protein and within 4.5 of ligand)")
     it.upto = 40.5                                                      # grown from the N terminus to residue 40
 
 The spline is a Catmull–Rom curve through the Cα atoms (in strands through the Cα's neighbour averages, which
@@ -221,8 +221,10 @@ class Ribbon:
                 res.append(a + k)
                 cen.append(C.mean(0))
                 nv += M * K
-        if not Vs:
-            raise ValueError("no chain of two or more residues to draw as a cartoon")
+        if not Vs:  # no chain of two or more residues: nothing to draw
+            Vs, Ns, Fs, vts, vps, Ws, wts = [np.zeros((0, 3))], [np.zeros((0, 3))], [np.zeros((0, 3), int)], \
+                [np.zeros(0)], [np.zeros(0, int)], [np.zeros((0, 3))], [np.zeros(0)]
+            cen = np.zeros((0, 3))
         self.V, self.N = np.vstack(Vs), np.vstack(Ns)
         F = np.vstack(Fs)
         F = F[_area(self.V, F) > 1e-10]
@@ -349,7 +351,7 @@ class ProteinItem:
     RGB per residue; ``detail`` "auto" (fewer samples when small on screen) or "full"."""
 
     def __init__(self, p, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color="ss", helix="ribbon",
-                 detail="auto"):
+                 detail="auto", highlight=None, highlight_color=FROST):
         self.protein = p
         self.at = np.asarray(at, float)
         self.turn = np.eye(3) if turn is None else np.asarray(turn, float)
@@ -357,6 +359,9 @@ class ProteinItem:
         self.pivot = p.ca.mean(0) if len(p) else p.coords.mean(0)
         self.vis = 1.0
         self.colors = cartoon_colors(p, color)
+        if highlight is not None:
+            r = p.residues_of(highlight) if isinstance(highlight, str) else np.asarray(highlight, int).reshape(-1)
+            self.colors[r] = _rgb([highlight_color])[0]
         self.upto = None
         self.ligand_items, self.stick_items = [], []
         self._lod: dict = {}
@@ -403,6 +408,8 @@ class ProteinItem:
         if ec[0] <= 0.2 * world.near:
             return []
         rb = self.ribbon(float(kc[0]) * sc)
+        if not len(rb.F):
+            return []
         V = rb.V @ R.T * sc + t
         N = rb.N @ R.T
         ax, ay, w, kf, e = proj(V)

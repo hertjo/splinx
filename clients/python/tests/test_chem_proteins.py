@@ -132,3 +132,22 @@ def test_fetch_uses_the_cache(tmp_path, monkeypatch):
     assert len(p) == 76 and p.name == "1UBQ"
     with pytest.raises(ValueError):
         chem.protein("not an id")
+
+
+def test_nucleotides_and_additives_are_not_drawn_as_ligands():
+    rows = [
+        "ATOM      1  N   GLY A   1       0.000   0.000   0.000  1.00  0.00           N",
+        "ATOM      2  CA  GLY A   1       1.458   0.000   0.000  1.00  0.00           C",
+        "ATOM      3  C   GLY A   1       2.009   1.420   0.000  1.00  0.00           C",
+        "ATOM      4  O   GLY A   1       1.251   2.390   0.000  1.00  0.00           O",
+        "ATOM      5  P    DA B   1      10.000   0.000   0.000  1.00  0.00           P",
+        "ATOM      6  C1'  DA B   1      11.000   1.000   0.000  1.00  0.00           C",
+        "HETATM    7  S   SO4 A 101      20.000   0.000   0.000  1.00  0.00           S",
+        "HETATM    8  O1  SO4 A 101      21.400   0.000   0.000  1.00  0.00           O",
+        "HETATM    9 ZN    ZN A 102      30.000   0.000   0.000  1.00  0.00          ZN", "END", ""]
+    p = chem.protein("\n".join(rows))
+    assert [lg.name for lg in p.ligands] == ["SO4", "ZN"] and list(p.nucleic) == [4, 5]
+    assert list(p.select("nucleic")) == [4, 5] and p.elements[8] == "Zn"
+    w = chem.World()
+    it = w.add(p)
+    assert [li.molecule.name for li in it.ligand_items] == ["ZN"]  # the sulfate is an additive
