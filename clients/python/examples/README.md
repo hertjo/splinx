@@ -62,3 +62,4 @@ figures and showcases (several make the README's images).
 - [`chem/caffeine.py`](chem/caffeine.py): Caffeine, ball and stick, turning once in six seconds (a seamless loop); its nitrogens haloed.
 - [`chem/caffeine_2d_to_3d.py`](chem/caffeine_2d_to_3d.py): Caffeine's skeletal formula unfolds into the 3D molecule, which then turns once.
 - [`chem/sn2_to_3d.py`](chem/sn2_to_3d.py): The SN2 textbook reaction plays, then the scheme it ends on unfolds into 3D without a cut: methanol and bromide turn in place.
+- [`chem/protein_cartoon.py`](chem/protein_cartoon.py): Ubiquitin (PDB 1UBQ) built as a cartoon from the N terminus to the C terminus, turning once, then its translucent surface fading in.
