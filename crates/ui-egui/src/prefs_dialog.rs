@@ -24,6 +24,8 @@ fn categories() -> Vec<&'static str> {
     let mut c = PREF_CATEGORIES.to_vec();
     #[cfg(not(target_arch = "wasm32"))]
     c.push(crate::agent::style_prefs::CATEGORY);
+    #[cfg(not(target_arch = "wasm32"))]
+    c.push(crate::storage_prefs::CATEGORY);
     c
 }
 
@@ -252,6 +254,10 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) 
     #[cfg(not(target_arch = "wasm32"))]
     if cat == crate::agent::style_prefs::CATEGORY {
         return crate::agent::style_prefs::show(ui, d);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if cat == crate::storage_prefs::CATEGORY {
+        return crate::storage_prefs::show(ui, d);
     }
     let t = Tokens::get(ui.ctx());
     let mut section = "";

@@ -51,6 +51,8 @@ pub mod script_timeline;
 pub mod shortcut_editor;
 pub mod shortcuts;
 pub mod state;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod storage_prefs;
 pub mod sysclip;
 pub mod tab_strip;
 pub mod theme;
