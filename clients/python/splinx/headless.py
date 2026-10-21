@@ -1,8 +1,9 @@
-"""Run an animation script without the app: ``python -m splinx render …``.
+"""Run an animation script without the app: ``python -m splinx render …`` / ``python -m splinx profile …``.
 
     python -m splinx render script.py --frames 1,120,240 --out stills/      # chosen frames as PNGs
     python -m splinx render script.py --sheet sheet.png                     # a contact sheet of 12 frames
     python -m splinx render script.py --frames 1-240:20 --sheet s.png --out stills/ --scale 0.5
+    python -m splinx profile script.py --count 60                          # where the frame time goes
 
 The script runs as it is, in a process of its own on a headless engine (``$SPLINX_PORT`` / ``$SPLINX_LIVE`` are
 dropped, so it never draws into a running app): its ``Anim.preview()`` (which ``mp4()``, ``gif()``, ``frames()`` …
@@ -55,7 +56,7 @@ def run_script(script: str, spec: dict, args: list | None = None, echo: bool = T
 def _common(p):
     p.add_argument("script", help="the animation script (run as it is)")
     p.add_argument("--frames", help='frames, 1-based: "1,120,240", "1-240:30" (every 30th), "last"')
-    p.add_argument("--count", type=int, help="this many frames spread evenly (default 12 when --frames isn't given)")
+    p.add_argument("--count", type=int, help="this many frames spread evenly (render: 12 by default; profile: all)")
     p.add_argument("--scale", type=float, help="pixels per point (default 1)")
     p.add_argument("--width", type=float, help="the frames' width in pixels (instead of --scale)")
     p.add_argument("--fps", type=float, help="frame rate (default the animation's)")
@@ -93,6 +94,19 @@ def _render(a):
         print(f"  sheet:  {done['sheet']}")
 
 
+def _profile(a):
+    from .anim.profiler import Profile
+    spec = _spec(a, "profile")
+    if a.no_raster:
+        spec["raster"] = False
+    prof = Profile(run_script(a.script, spec, a.args)["profile"])
+    print(prof.table(a.worst))
+    if a.json:
+        with open(os.path.expanduser(a.json), "w") as fh:
+            json.dump(prof.data, fh, indent=1)
+        print(f"\nper-frame timings: {a.json}")
+
+
 def main(argv: list | None = None):
     ap = argparse.ArgumentParser(prog="python -m splinx", description="Splinx scripts without the app")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -104,6 +118,12 @@ def main(argv: list | None = None):
     r.add_argument("--bg", help='background: "#rrggbb", "transparent" (default white)')
     r.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines rendering in parallel")
     r.set_defaults(fn=_render)
+    p = sub.add_parser("profile", help="time an animation script's frames: python / engine / raster, shapes, worst frames")
+    _common(p)
+    p.add_argument("--worst", type=int, default=8, help="how many of the slowest frames to list")
+    p.add_argument("--json", help="write every frame's timings here")
+    p.add_argument("--no-raster", action="store_true", help="don't render pixels (time python and engine only)")
+    p.set_defaults(fn=_profile)
     a = ap.parse_args(argv)
     a.fn(a)
 

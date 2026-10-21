@@ -8,6 +8,7 @@ from . import export as _export
 from .export import *  # noqa: F401,F403  (Anim, MAX_PREVIEW_FRAMES)
 from .insets import Inset  # noqa: F401
 from .morphs import *  # noqa: F401,F403
+from .profiler import *  # noqa: F401,F403  (profile, Profile)
 from .timeline import *  # noqa: F401,F403
 
 # Earlier versions had all of this pack's export code in the module splinx.anim: its private helpers stay here.

@@ -90,6 +90,8 @@ PACK_SHEETS = {
     with $SPLINX_EXPORT (the app's Export…, timeline_export) it renders that export instead
   no app: python -m splinx render script.py --frames 1,120,last --out dir/ --sheet sheet.png [--count 12 --scale 1]
     (the script runs as it is; $SPLINX_HEADLESS=1 makes preview() write <OUT>/<name>-sheet.png instead)
+  timing: python -m splinx profile script.py [--count 60 --json t.json]   a.profile(count=60) / sx.profile("s.py")
+    → per frame: python (building) / engine (requests + commands) / raster (pixels + PNG), shapes; worst frames
   web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
