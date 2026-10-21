@@ -45,9 +45,38 @@ class Part:
 
     def __init__(self, mesh: Mesh, sign: int = 0):
         self.mesh, self.sign = mesh, int(sign)
+        self._lods: dict = {}
+        self.area = mesh.area()
 
     def __repr__(self):
         return f"Part({len(self.mesh)} triangles, sign {self.sign:+d})"
+
+    def lod(self, target: float) -> Mesh:
+        """The mesh with about ``target`` triangles or more: the full mesh, or a coarser one made once and kept —
+        cut again from every k-th sample of its field (closed like the full mesh), else decimated."""
+        full = len(self.mesh)
+        k = int(np.clip(np.floor(np.sqrt(full / max(target, 1.0))), 1, 4)) if full >= 400 else 1
+        if k <= 1:
+            return self.mesh
+        m = self._lods.get(k)
+        if m is None:
+            m = self._lods[k] = self._coarse(k)
+        return m
+
+    def _coarse(self, k: int) -> Mesh:
+        m = self.mesh
+        g = m.grid
+        if g is None or m.level is None or min(g.shape) < 2 * k + 2:
+            return m.decimate(max(len(m) // (k * k), 160))
+        sub = Grid(g.values[::k, ::k, ::k], g.origin, g.spacing * k)
+        c = isosurface(sub, m.level, inside="above" if m.sign > 0 else "below", smooth=2)
+        if not len(c):
+            return m
+        lab = c.components()
+        centre = m.V.mean(0)
+        best = min(range(int(lab.max()) + 1),
+                   key=lambda j: np.linalg.norm(c.V[c.F[lab == j]].reshape(-1, 3).mean(0) - centre))
+        return c.subset(lab == best)
 
 
 class Surface:
@@ -73,6 +102,26 @@ class Surface:
     def volume(self, sign: int | None = None) -> float:
         """Total enclosed volume (Å³) of the parts (of one ``sign``)."""
         return sum(p.mesh.volume() for p in self.parts if sign is None or p.sign == sign)
+
+    def draw(self, x: float, y: float, size: float, camera=None, molecule: bool = True, extent: float | None = None,
+             background: str = "#08072A", **kw):
+        """Draw the surface (with its molecule, ball and stick, ``molecule=True``) in the square (x, y, size, size)
+        seen from ``camera`` (an ``sx.Camera``; default az -60°, el 20°), fitted at every angle (``extent``: the
+        radius in Å the square shows). ``**kw``: as :meth:`World.add_surface <splinx.chem.World.add_surface>`
+        (``colors``, ``opacity``, ``bands``, ``alpha``). Returns the world (``w.items``, ``w.surfaces``)."""
+        from ..three.scene import Camera
+        from .world import Eye, World
+
+        cam = camera if camera is not None else Camera(-60, 20)
+        P = np.vstack([p.mesh.V for p in self.parts] + ([self.molecule.coords] if self.molecule is not None else []))
+        c = (P.min(0) + P.max(0)) / 2
+        R = extent or float(np.linalg.norm(P - c, axis=1).max()) * 1.04
+        w = World(background=background, fog=(1e6, 2e6))
+        it = w.add(self.molecule, detail="full") if (molecule and self.molecule is not None) else None
+        w.add_surface(self, follow=it, **kw)
+        eye = Eye(tuple(c), cam.az, cam.el, size / (2 * R) * cam.zoom, None, tuple(cam.shift))
+        w.draw(x, y, size, size, eye)
+        return w
 
 
 # ---------------------------------------------------------------- fields around a molecule
