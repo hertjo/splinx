@@ -264,6 +264,9 @@ runtime is compiled out of the web build, where the commands say so.
   far more than the neighbours differ from each other, on ~128 px renders; and with `compare_to` the last frame against a PNG/JPEG or
   another frame: max / mean difference, the share of pixels that differ and a difference image). The
   guide and the skills make a review pass with both a rule before an animation is called done.
+  `script_profile {count?, frames?, scale?, raster?}` times the panel's script headless with the
+  scripts' Python (`python -m splinx profile`: python / engine / raster per frame, shapes, the
+  slowest frames), on its saved file when it has no unsaved changes, else on a temporary copy.
   Example search (`crates/mcp/src/example_tools.rs`, read-only, with or without the app):
   `find_examples {query, pack?, limit?}` ranks the package's example scripts (`clients/python/examples`,
   found next to the package the app's scripts run with, `$SPLINX_EXAMPLES`, or this repository's) by

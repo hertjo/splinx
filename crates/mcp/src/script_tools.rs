@@ -1,6 +1,7 @@
 //! Tools for the desktop app's Script panel: run a Python figure there (the user sees the code,
 //! the figure draws into its document, an animation records into the panel's timeline), read its
-//! state and code, drive the timeline, and read the `splinx` package's API help.
+//! state and code, drive the timeline, read the `splinx` package's API help and time the script's
+//! frames headless (`script_profile`).
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -23,6 +24,8 @@ const OUTPUT_LINES: usize = 40;
 const MAX_HELP: usize = 60_000;
 /// How long `python_help` waits for Python (uv may fetch packages the first time).
 const HELP_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long `script_profile` waits (every timed frame is drawn and rendered once, headless).
+const PROFILE_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// The Python `python_help` runs: `sx.help()`, a pack's sheet, or one name's signature and docstring.
 const HELP_CODE: &str = r#"import importlib, sys
@@ -127,6 +130,19 @@ pub fn definitions() -> Vec<Value> {
             true,
         ),
         tool(
+            "script_profile",
+            "Profile script",
+            "Time the Script panel's animation frame by frame without touching the app: the script runs headless (`python -m splinx profile`) and each frame's time is split into python (the scene building its drawing), engine (requests and commands) and raster (pixels), with the objects it leaves (shapes); returns mean / p50 / p95 / max and the slowest frames. Use it when recording or playback is slow, to see which part and which moments to make cheaper.",
+            json!({
+                "count": {"type": "integer", "minimum": 1, "maximum": 2000, "description": "How many frames, spread evenly (default 60)"},
+                "frames": string("Frames instead of count, 1-based: \"1,120,240\", \"600-720:4\", \"last\""),
+                "scale": {"type": "number", "description": "Pixels per point when rendering (default 1)"},
+                "raster": {"type": "boolean", "description": "Render pixels too (default true); false times python and engine only"},
+            }),
+            &[],
+            true,
+        ),
+        tool(
             "python_help",
             "Python API help",
             "Help for the `splinx` Python package scripts use, from the user's Python: no topic → the core drawing API (sx.help()); a pack (\"anim\", \"plot\", \"geo\", \"three\", \"cs\", \"physics\", \"all\") → its sheet; a name (\"Anim\", \"Transform\", \"play\", \"camera\") → its signature and docstring.",
@@ -160,6 +176,7 @@ pub fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Option<Result<Tool
         "timeline_contact_sheet" => need_ui(b, name).and_then(|()| contact_sheet(b, a)),
         "check_animation" => need_ui(b, name).and_then(|()| check_animation(b, a)),
         "python_help" => help(b, a).map(ToolResult::text),
+        "script_profile" => need_ui(b, name).and_then(|()| profile(b, a)).map(ToolResult::text),
         _ => return None,
     })
 }
@@ -422,7 +439,31 @@ fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     {
         return Err(format!("`{t}` isn't a pack or a name (letters, digits, `_` and dots)"));
     }
-    // The app's Python, as it runs scripts; without the app, `python3` with the package installed.
+    let (program, args, env) = python(b);
+    let key = format!("{program}\u{0}{args:?}\u{0}{env:?}\u{0}{}", topic.unwrap_or(""));
+    if let Some(text) = help_cache().lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return Ok(text);
+    }
+    let mut c = Command::new(&program);
+    c.args(&args).arg("-c").arg(HELP_CODE).args(topic).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let (code, out, err) = run_captured(c, HELP_TIMEOUT).map_err(|e| format!("can't run {program}: {e}"))?;
+    if code != Some(0) {
+        let last: Vec<&str> = err.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!("{program} couldn't print the help: {}", last.join("\n")));
+    }
+    let mut text = out;
+    if text.chars().count() > MAX_HELP {
+        text = text.chars().take(MAX_HELP).collect::<String>() + "\n… (cut)";
+    }
+    if let Ok(mut c) = help_cache().lock() {
+        c.insert(key, text.clone());
+    }
+    Ok(text)
+}
+
+/// The Python the app runs scripts with (program, arguments before the script, environment);
+/// without the app, `python3` with the package installed.
+fn python(b: &mut dyn Backend) -> (String, Vec<String>, Vec<(String, String)>) {
     let mut cmd = if b.has_ui() { exec(b, "script.python", json!({})).ok() } else { None };
     // The app is still looking for the Python its scripts run with (the first time): wait for it.
     let asked = Instant::now();
@@ -443,25 +484,95 @@ fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
         .and_then(Value::as_object)
         .map(|e| e.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect())
         .unwrap_or_default();
-    let key = format!("{program}\u{0}{args:?}\u{0}{env:?}\u{0}{}", topic.unwrap_or(""));
-    if let Some(text) = help_cache().lock().ok().and_then(|c| c.get(&key).cloned()) {
-        return Ok(text);
+    (program, args, env)
+}
+
+/// Whether `frames` is a frame list `python -m splinx` reads ("1,120,240", "600-720:4", "last").
+fn valid_frames(frames: &str) -> bool {
+    !frames.is_empty()
+        && frames.len() <= 200
+        && frames.split(',').all(|p| {
+            let p = p.trim();
+            !p.is_empty()
+                && (p == "last"
+                    || p.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ':'))
+                    || p.strip_suffix("last").is_some_and(|r| r.ends_with('-') && r.chars().all(|c| c.is_ascii_digit() || c == '-')))
+        })
+}
+
+/// The `python -m splinx profile` arguments for the tool's arguments.
+fn profile_args(a: &Args) -> Result<Vec<String>, String> {
+    let mut out = vec![];
+    if let Some(f) = a.get("frames").and_then(Value::as_str).map(str::trim).filter(|f| !f.is_empty()) {
+        if !valid_frames(f) {
+            return Err(format!("`frames` takes frame numbers, ranges a-b[:step] and `last`, not `{f}`"));
+        }
+        out.push(format!("--frames={}", f.replace(' ', "")));
+    } else {
+        let n = a.get("count").and_then(Value::as_u64).unwrap_or(60);
+        if !(1..=2000).contains(&n) {
+            return Err(format!("`count` is 1 to 2000, not {n}"));
+        }
+        out.extend(["--count".into(), n.to_string()]);
     }
+    if let Some(sc) = a.get("scale").and_then(Value::as_f64) {
+        if !(sc > 0.0 && sc <= 8.0) {
+            return Err(format!("`scale` is above 0 and at most 8, not {sc}"));
+        }
+        out.extend(["--scale".into(), sc.to_string()]);
+    }
+    if a.get("raster").and_then(Value::as_bool) == Some(false) {
+        out.push("--no-raster".into());
+    }
+    Ok(out)
+}
+
+/// `script_profile`: the Script panel's script timed headless (its saved file when it has no
+/// unsaved changes, so files next to it are found; else a copy of its text).
+fn profile(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
+    let extra = profile_args(a)?;
+    let st = exec(b, "script.text", json!({}))?;
+    let text = st
+        .get("text")
+        .and_then(Value::as_str)
+        .filter(|t| !t.trim().is_empty())
+        .ok_or("the Script panel has no script: run one with script_run first")?;
+    let saved = st
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|p| st.get("dirty").and_then(Value::as_bool) != Some(true) && std::path::Path::new(p).is_file());
+    let copy = std::env::temp_dir().join(format!("splinx-profile-{}.py", std::process::id()));
+    let path = match saved {
+        Some(p) => std::path::PathBuf::from(p),
+        None => {
+            std::fs::write(&copy, text).map_err(|e| format!("can't write {}: {e}", copy.display()))?;
+            copy.clone()
+        }
+    };
+    let (program, args, env) = python(b);
     let mut c = Command::new(&program);
-    c.args(&args).arg("-c").arg(HELP_CODE).args(topic).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let (code, out, err) = run_captured(c, HELP_TIMEOUT).map_err(|e| format!("can't run {program}: {e}"))?;
+    // The frames are drawn by a headless engine: the `splinx-cli` next to this program, unless one is named.
+    if std::env::var_os("SPLINX_CLI").is_none() && !env.iter().any(|(k, _)| k == "SPLINX_CLI") {
+        let exe = if cfg!(windows) { "splinx-cli.exe" } else { "splinx-cli" };
+        if let Some(cli) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(exe))).filter(|c| c.is_file()) {
+            c.env("SPLINX_CLI", cli);
+        }
+    }
+    c.args(&args).args(["-m", "splinx", "profile"]).arg(&path).args(&extra).envs(env);
+    c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let r = run_captured(c, PROFILE_TIMEOUT);
+    if saved.is_none() {
+        let _ = std::fs::remove_file(&copy);
+    }
+    let (code, out, err) = r.map_err(|e| format!("can't profile with {program}: {e}"))?;
     if code != Some(0) {
-        let last: Vec<&str> = err.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect();
-        return Err(format!("{program} couldn't print the help: {}", last.join("\n")));
+        let all = format!("{out}\n{err}");
+        let last: Vec<&str> = all.lines().filter(|l| !l.trim().is_empty()).rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!("the profile failed:\n{}", last.join("\n")));
     }
-    let mut text = out;
-    if text.chars().count() > MAX_HELP {
-        text = text.chars().take(MAX_HELP).collect::<String>() + "\n… (cut)";
-    }
-    if let Ok(mut c) = help_cache().lock() {
-        c.insert(key, text.clone());
-    }
-    Ok(text)
+    // The table comes last (the script's own output before it).
+    let table = out.find("profile of ").map_or(out.as_str(), |i| &out[i..]);
+    Ok(table.trim_end().to_string())
 }
 
 /// Run `c` to its end (killed after `timeout`): its exit code, stdout and stderr.
@@ -629,11 +740,62 @@ mod tests {
     #[test]
     fn script_tools_need_the_desktop_app() {
         let mut h = crate::Headless::with_document();
-        for name in ["script_run", "script_status", "script_get", "timeline_control", "timeline_contact_sheet", "check_animation"] {
+        for name in ["script_run", "script_status", "script_get", "timeline_control", "timeline_contact_sheet", "check_animation", "script_profile"] {
             let r = dispatch(&mut h, name, &args(json!({"code": "x = 1"}))).unwrap();
             assert!(r.unwrap_err().contains("desktop app"), "{name}");
         }
         assert!(dispatch(&mut h, "draw_shape", &Args::new()).is_none());
+    }
+
+    #[test]
+    fn profile_arguments_are_checked() {
+        let p = |v: Value| profile_args(&args(v));
+        assert_eq!(p(json!({})).unwrap(), ["--count", "60"]);
+        assert_eq!(
+            p(json!({"frames": "1, 600-720:4,last", "scale": 0.5, "raster": false})).unwrap(),
+            ["--frames=1,600-720:4,last", "--scale", "0.5", "--no-raster"]
+        );
+        assert_eq!(p(json!({"frames": "100-last"})).unwrap(), ["--frames=100-last"]);
+        for bad in [json!({"frames": "1; rm"}), json!({"frames": "--count"}), json!({"count": 0}), json!({"count": 5000}), json!({"scale": -1})] {
+            assert!(p(bad.clone()).is_err(), "{bad}");
+        }
+        let mut app = FakeApp::default();
+        assert!(dispatch(&mut app, "script_profile", &Args::new()).unwrap().unwrap_err().contains("no script"));
+        let d = definitions().into_iter().find(|t| t["name"] == "script_profile").unwrap();
+        assert_eq!(d["annotations"]["readOnlyHint"], true);
+    }
+
+    /// The panel's script, profiled by the real package through the Python on the PATH (skipped
+    /// without one, numpy or a built `splinx-cli`).
+    #[test]
+    fn script_profile_times_the_panels_script() {
+        struct App(String);
+        impl Backend for App {
+            fn call(&mut self, _: &str, params: Value) -> Result<Value, String> {
+                let package = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
+                Ok(match params["command"].as_str() {
+                    Some("script.text") => json!({"text": self.0, "dirty": true}),
+                    Some("script.python") => json!({"program": "python3", "args": [], "env": {"PYTHONPATH": package}}),
+                    _ => Value::Null,
+                })
+            }
+            fn has_ui(&self) -> bool {
+                true
+            }
+            fn describe(&self) -> String {
+                "profile test".into()
+            }
+        }
+        let code = "from splinx import draw as sx\nsx.Anim('dot', 60, 30, lambda t: sx.circle(10 + 40 * t, 15, 4), duration=1, fps=10).preview()\n";
+        let r = dispatch(&mut App(code.into()), "script_profile", &args(json!({"count": 3}))).unwrap();
+        match r {
+            Ok(t) => {
+                let text = t.content[0]["text"].as_str().unwrap().to_string();
+                assert!(text.starts_with("profile of dot: 3 of 10 frames") && text.contains("worst frames"), "{text}");
+            }
+            Err(e) if ["No module named", "splinx-cli not found", "No such file", "can't profile"].iter().any(|n| e.contains(n)) => {}
+            Err(e) => panic!("{e}"),
+        }
     }
 
     #[test]
