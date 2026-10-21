@@ -33,6 +33,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .. import storage
 from ..anim.timeline import Animation
 from .structures import Molecule, _symbol, infer_bonds
 
@@ -988,6 +989,7 @@ def protein(source: str, model: int = 1, refresh: bool = False, name: str | None
     for ext in (".cif", ".pdb"):
         path = os.path.join(d, ident + ext)
         if os.path.exists(path) and not refresh:
+            storage.touch(path)  # recently used, for the size cap
             atoms, ss, info = read_structure(path, model)
             return Protein(atoms, ss, info, name or ident)
     data, ext = None, ".cif"
@@ -1005,5 +1007,7 @@ def protein(source: str, model: int = 1, refresh: bool = False, name: str | None
     with open(path + ".part", "wb") as fh:
         fh.write(data)
     os.replace(path + ".part", path)
+    from .sources import cache_dir as chem_dir
+    storage.note_write(chem_dir(), storage.cap(storage.CHEM))  # the pdb folder counts toward the chem cap
     atoms, ss, info = read_structure(path, model)
     return Protein(atoms, ss, info, name or ident)

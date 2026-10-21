@@ -15,8 +15,10 @@ from __future__ import annotations
 import os
 import sys
 import threading
+import time
 
-__all__ = ["cache_root", "cache_dir", "CACHE_ENV", "TEX", "CHEM"]
+__all__ = ["cache_root", "cache_dir", "cap", "evict", "folder_size", "note_write", "touch", "CACHE_ENV", "TEX", "CHEM",
+           "TEX_CAP", "CHEM_CAP"]
 
 CACHE_ENV = "SPLINX_CACHE_DIR"
 TEX = "tex"
@@ -158,3 +160,109 @@ def cache_dir(kind: str) -> str:
                 pass
         _RESOLVED[key] = d
         return d
+
+
+# ---------------------------------------------------------------- size caps
+# Nothing on the hit path looks at the folder: a hit marks its entry used through its modified time, at most once a
+# day (:func:`touch`); a write bumps a counter (:func:`note_write`), and the first write of a process and every
+# SWEEP_EVERY-th one evict the least recently used entries on a background thread (:func:`evict`).
+
+MB = 1024 * 1024
+TEX_CAP = 256 * MB  # $SPLINX_TEX_CACHE_MB changes it
+CHEM_CAP = 512 * MB  # $SPLINX_CHEM_CACHE_MB changes it
+LOW_WATER = 0.9  # eviction stops at this share of the cap
+REFRESH_AFTER = 24 * 3600.0  # a hit rewrites the mark only when it is older than this (seconds)
+GRACE = 3600.0  # files modified this recently are never evicted: a writer may still use them
+SWEEP_EVERY = 64
+
+_WRITES: dict[str, int] = {}
+_SWEEPING: set[str] = set()
+SCANS: dict[str, int] = {}  # folder → times listed (tests check that hits never list)
+
+
+def cap(kind: str) -> int:
+    """The cap of cache ``kind`` in bytes: its constant, or ``$SPLINX_<KIND>_CACHE_MB``."""
+    default, env = (CHEM_CAP, "SPLINX_CHEM_CACHE_MB") if kind == CHEM else (TEX_CAP, "SPLINX_TEX_CACHE_MB")
+    try:
+        mb = int(os.environ.get(env, "").strip())
+    except ValueError:
+        return default
+    return mb * MB if mb > 0 else default
+
+
+def touch(path, st=None):
+    """On a cache hit: mark ``path`` used now when its mark is older than a day (one ``stat``, or none when ``st``
+    is given; a write at most once a day per entry). Failures are ignored."""
+    try:
+        st = st or os.stat(path)
+        now = time.time()
+        if now - st.st_mtime > REFRESH_AFTER:
+            os.utime(path, (st.st_atime, now))
+    except OSError:
+        pass
+
+
+def note_write(folder, cap_bytes: int):
+    """After writing an entry into the cache ``folder``: the first write of the process and every SWEEP_EVERY-th one
+    start :func:`evict` on a background thread (one per folder at a time)."""
+    folder = str(folder)
+    with _LOCK:
+        n = _WRITES[folder] = _WRITES.get(folder, 0) + 1
+        if not (n == 1 or n % SWEEP_EVERY == 0) or folder in _SWEEPING:
+            return
+        _SWEEPING.add(folder)
+
+    def run():
+        try:
+            evict(folder, cap_bytes)
+        finally:
+            with _LOCK:
+                _SWEEPING.discard(folder)
+
+    threading.Thread(target=run, name="splinx-cache-evict", daemon=True).start()
+
+
+def _files(folder: str):
+    with _LOCK:
+        SCANS[folder] = SCANS.get(folder, 0) + 1
+    out = []
+    for root, _dirs, names in os.walk(folder):
+        for n in names:
+            p = os.path.join(root, n)
+            try:
+                st = os.stat(p, follow_symlinks=False)
+            except OSError:
+                continue
+            out.append((p, st.st_size, st.st_mtime))
+    return out
+
+
+def folder_size(folder) -> int:
+    """Bytes of the files under ``folder`` (0 when it doesn't exist)."""
+    return sum(n for _, n, _ in _files(str(folder)))
+
+
+def evict(folder, cap_bytes: int) -> dict:
+    """Bring the cache ``folder`` under ``cap_bytes``: when it holds more, remove the least recently used files
+    (oldest modified time first) down to LOW_WATER of the cap. Files newer than GRACE stay; one that can't be removed
+    (in use on Windows) is skipped. → ``{"total", "removed", "freed"}``."""
+    files = _files(str(folder))
+    total = sum(n for _, n, _ in files)
+    done = {"total": total, "removed": 0, "freed": 0}
+    if total <= cap_bytes:
+        return done
+    target, left = int(cap_bytes * LOW_WATER), total
+    now = time.time()
+    for p, size, mtime in sorted(files, key=lambda f: f[2]):
+        if left <= target:
+            break
+        if now - mtime < GRACE:
+            continue
+        try:
+            os.remove(p)
+        except OSError:
+            continue
+        left -= size
+        done["removed"] += 1
+        done["freed"] += size
+    return done

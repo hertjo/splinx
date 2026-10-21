@@ -144,6 +144,7 @@ def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | N
                 with open(path2 + ".part", "w", encoding="utf-8") as f:
                     f.write(flat)
                 os.replace(path2 + ".part", path2)
+        storage.touch(path)  # recently used, for the size cap
         return _named(read_sdf(path), name, path2)
     try:
         text, flat = _fetch(what, query, label)
@@ -163,6 +164,7 @@ def molecule(name: str | None = None, *, cid: int | None = None, smiles: str | N
             with open(p + ".part", "w", encoding="utf-8") as f:
                 f.write(t)
             os.replace(p + ".part", p)
+    storage.note_write(cache_dir(), storage.cap(storage.CHEM))
     return _named(read_sdf(text), name, path2)
 
 

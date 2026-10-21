@@ -380,6 +380,17 @@ impl Default for TectonicRunner {
     }
 }
 
+/// A cache entry's text and metadata, read through one open file.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_entry(path: &std::path::Path) -> Option<(String, std::fs::Metadata)> {
+    use std::io::Read as _;
+    let mut f = std::fs::File::open(path).ok()?;
+    let meta = f.metadata().ok()?;
+    let mut s = String::with_capacity(usize::try_from(meta.len()).unwrap_or(0).saturating_add(1));
+    f.read_to_string(&mut s).ok()?;
+    Some((s, meta))
+}
+
 /// A command-line tool: `$SPLINX_<NAME>`, else on the PATH child processes get
 /// ([`crate::search_path::child_path`]: the inherited PATH plus Homebrew, TeX and per-user tool
 /// folders, since an app opened from the Finder has a short PATH).
@@ -403,9 +414,11 @@ impl TexRunner for TectonicRunner {
         let svg = self.cache.join(format!("{name}.svg"));
         // An entry that isn't a whole page (a writer that crashed, a full disk, a cache from before
         // entries were published atomically) is typeset again and replaced.
-        if let Ok(s) = std::fs::read_to_string(&svg)
+        if let Some((s, meta)) = read_entry(&svg)
             && parse_svg(&s).is_ok()
         {
+            // Recently used, for the size cap's eviction (no extra lookup; a write at most once a day).
+            crate::storage::touch_with(&svg, &meta);
             return Ok(s);
         }
         let tectonic = crate::search_path::find_tool("tectonic")
@@ -452,8 +465,9 @@ impl TexRunner for TectonicRunner {
         // Keep a whole page for next time (and for the figure package), published with one rename in
         // the cache folder so readers in other processes see all of it or nothing. A failed rename
         // (Windows, while another process reads the entry) only loses that.
-        if s.as_ref().is_ok_and(|s| parse_svg(s).is_ok()) {
-            let _ = std::fs::rename(&tmp, &svg);
+        if s.as_ref().is_ok_and(|s| parse_svg(s).is_ok()) && std::fs::rename(&tmp, &svg).is_ok() {
+            // Keeps the folder under its cap (a counter; now and then a sweep on another thread).
+            crate::storage::note_write(&self.cache, crate::storage::cap(crate::storage::TEX));
         }
         cleanup();
         s
@@ -492,6 +506,33 @@ pub(crate) mod tests {
                  <g fill=\"rgb(0%, 0%, 0%)\">{uses}</g></svg>"
             ))
         }
+    }
+
+    /// Disk cache hit latency of the desktop runner (`cargo test --release -p splinx-engine
+    /// bench_disk_hits -- --ignored --nocapture`): reads, parses and (now) marks an entry used.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore]
+    fn bench_disk_hits() {
+        let dir = std::env::temp_dir().join(format!("splinx-tex-bench-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let runner = TectonicRunner { cache: dir.clone() };
+        let keys: Vec<TexKey> = (0..40).map(|i| TexKey::new("\\documentclass{standalone}\\begin{document}", format!("x^{i}"))).collect();
+        for k in &keys {
+            let svg = FakeRunner::new().svg(k).ok().unwrap();
+            std::fs::write(dir.join(format!("{}.svg", k.cache_name())), svg).unwrap();
+        }
+        let mut t: Vec<f64> = vec![];
+        for _ in 0..50 {
+            for k in &keys {
+                let t0 = std::time::Instant::now();
+                assert!(runner.svg(k).is_ok());
+                t.push(t0.elapsed().as_secs_f64() * 1e6);
+            }
+        }
+        t.sort_by(f64::total_cmp);
+        println!("tex disk hit: median {:.1} us, p95 {:.1} us", t[t.len() / 2], t[t.len() * 95 / 100]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
