@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::code_editor::{self, Marker};
 use crate::script_output;
+use crate::script_privacy;
 use crate::state::DockTab;
 use crate::theme::{self, Tokens};
 use crate::{ControlRequest, SplinxApp, icons, widgets};
@@ -288,6 +289,10 @@ pub struct Runtime {
     /// Python that run used.
     pub missing: Option<script_output::MissingModule>,
     pub ran_with: Option<PythonInfo>,
+    /// The protected folder macOS privacy kept the last run out of (the output says how to allow
+    /// it, [`crate::script_privacy`]), and the one a failed `import splinx` most likely means.
+    pub privacy: Option<&'static str>,
+    privacy_suspect: Option<&'static str>,
     /// What the last run changed, for the canvas ([`crate::script_changes`]).
     pub changes: crate::script_changes::Changes,
     /// The parameters the script declared, and when the controls run it next ([`crate::script_params`]).
@@ -323,7 +328,13 @@ impl Runtime {
             text = text.replace(copy.as_str(), name);
         }
         if stderr && let Some(m) = script_output::missing_module(&text) {
+            if m.module.split('.').next() == Some("splinx") && self.privacy.is_none() {
+                self.privacy = self.privacy_suspect;
+            }
             self.missing = Some(m);
+        }
+        if PRIVACY_CHECKS && self.privacy.is_none() {
+            self.privacy = script_privacy::from_output(&text, &script_privacy::home());
         }
         let refs = match &self.ran {
             Some(script) => {
@@ -629,6 +640,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
             app.script.runs += 1;
             app.script.output.clear();
             app.script.missing = None;
+            (app.script.privacy, app.script.privacy_suspect) = privacy_precheck(&job);
             app.script.ran_with = app.script.python.clone();
             app.script.changes.start();
             // A copy in the temporary folder reads as the script's own name in the output.
@@ -646,6 +658,24 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
             Err(e)
         }
     }
+}
+
+/// macOS guards the Desktop, Documents and Downloads folders per app ([`crate::script_privacy`]).
+const PRIVACY_CHECKS: bool = cfg!(target_os = "macos");
+
+/// Before a run: a protected folder the script or its package folder can't be read in, and the
+/// protected folder the script, the package folder or the app lies in (what a failed
+/// `import splinx` most likely means).
+fn privacy_precheck(job: &ScriptJob) -> (Option<&'static str>, Option<&'static str>) {
+    if !PRIVACY_CHECKS {
+        return (None, None);
+    }
+    let home = script_privacy::home();
+    let exe = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let paths = [job.path.as_deref().unwrap_or(""), job.python_path.as_str()];
+    let blocked = script_privacy::unreadable(paths, &home, script_privacy::probe);
+    let suspect = paths.iter().chain([&exe.as_str()]).find_map(|p| script_privacy::protected_folder(p, &home));
+    (blocked, suspect)
 }
 
 /// The editor's script as the host runs it, against control port `port`.
@@ -1271,7 +1301,10 @@ fn output_console(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
                         goto = Some(l);
                     }
                 }
-                if let Some(m) = app.script.missing.as_ref().filter(|_| !app.script.running()) {
+                if let Some(folder) = app.script.privacy.filter(|_| !app.script.running()) {
+                    ui.add_space(8.0);
+                    hint = privacy_hint(ui, folder, &t);
+                } else if let Some(m) = app.script.missing.as_ref().filter(|_| !app.script.running()) {
                     ui.add_space(8.0);
                     hint = missing_hint(ui, &missing_note(m, app.script.ran_with.as_ref(), &app.session.prefs.script_python), &t);
                 }
@@ -1296,6 +1329,7 @@ fn output_console(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             }
         }
         Some(HintAction::Choose(key)) => crate::menus::invoke(app, "edit.preferences", json!({"focus": key})),
+        Some(HintAction::Open(url)) => app.open_url(url),
         None => {}
     }
 }
@@ -1307,6 +1341,8 @@ enum HintAction {
     UseUv,
     /// Open Preferences at this preference.
     Choose(&'static str),
+    /// Open this URL (a System Settings pane).
+    Open(&'static str),
 }
 
 /// What the note under a failed import says and offers.
@@ -1410,6 +1446,52 @@ fn missing_hint(ui: &mut Ui, note: &MissingNote, t: &Tokens) -> Option<HintActio
                         }
                         if note_button(ui, tl!(note.choose.1), false).clicked() {
                             action = Some(HintAction::Choose(note.choose.0));
+                        }
+                    });
+                });
+            });
+        });
+    action
+}
+
+/// The privacy note's text for protected folder `folder` ("Desktop", …).
+pub fn privacy_text(folder: &str) -> String {
+    crate::i18n::fmt(
+        tl!(
+            "macOS privacy settings keep Splinx out of your {folder} folder, so the script couldn't read its files there. To allow it, open System Settings › Privacy & Security › Files and Folders (or Full Disk Access), turn on Splinx, then restart Splinx."
+        ),
+        &[("folder", folder)],
+    )
+}
+
+/// The note under the output after macOS privacy blocked the run: what happened, how to allow
+/// it, and buttons that open the System Settings panes. Returns the button clicked.
+fn privacy_hint(ui: &mut Ui, folder: &str, t: &Tokens) -> Option<HintAction> {
+    let mut action = None;
+    egui::Frame::NONE
+        .fill(t.accent.gamma_multiply(if t.dark { 0.16 } else { 0.08 }))
+        .stroke(Stroke::new(1.0, t.accent.gamma_multiply(0.45)))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(egui::Margin { left: 10, right: 10, top: 8, bottom: 8 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                let (icon, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                icons::paint(ui, "info", icon, t.accent);
+                ui.vertical(|ui| {
+                    let mut job = egui::text::LayoutJob::single_section(
+                        privacy_text(folder),
+                        egui::text::TextFormat { font_id: egui::FontId::proportional(12.5), color: t.text_strong, ..Default::default() },
+                    );
+                    job.wrap.max_width = ui.available_width();
+                    ui.label(job);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if note_button(ui, tl!("Open Files and Folders"), true).clicked() {
+                            action = Some(HintAction::Open(script_privacy::FILES_AND_FOLDERS_URL));
+                        }
+                        if note_button(ui, tl!("Full Disk Access"), false).clicked() {
+                            action = Some(HintAction::Open(script_privacy::FULL_DISK_ACCESS_URL));
                         }
                     });
                 });
@@ -1901,6 +1983,59 @@ mod tests {
         app.run("script.run", json!({})).unwrap();
         assert!(app.script.missing.is_none());
         assert!(app.run("script.status", json!({})).unwrap()["missingModule"].is_null());
+    }
+
+    #[test]
+    fn a_privacy_block_says_how_to_allow_it() {
+        let (mut app, _, sender) = app_with_runner();
+        let opened = Arc::new(Mutex::new(vec![]));
+        let o = opened.clone();
+        app.services.open_url = Some(Box::new(move |u: &str| o.lock().unwrap().push(u.to_string())));
+        app.script.python = Some(venv(true));
+        app.script.python_for = Some(String::new());
+        app.run("window.panel", json!({"panel": "script"})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        let tx = sender.lock().unwrap().clone().unwrap();
+        let home = script_privacy::home();
+        tx.send(ScriptEvent::Stderr(format!("PermissionError: [Errno 1] Operation not permitted: '{home}/Desktop/splinx/clients/python'"))).unwrap();
+        tx.send(ScriptEvent::Exit(Some(1))).unwrap();
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        poll(&mut app, &ctx);
+        if !PRIVACY_CHECKS || home.is_empty() {
+            assert_eq!(app.script.privacy, None, "only macOS guards these folders");
+            return;
+        }
+        assert_eq!(app.script.privacy, Some("Desktop"));
+        let mut out = frame(&mut app, &ctx, 0.0, vec![]);
+        for k in 1..4 {
+            out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
+        }
+        let texts = painted_texts(&out);
+        assert!(texts.iter().any(|t| t.contains("out of your Desktop folder") && t.contains("restart Splinx")), "{texts:?}");
+        for label in ["Open Files and Folders", "Full Disk Access"] {
+            assert!(texts.iter().any(|t| t == label), "{label} in {texts:?}");
+        }
+        // A new run starts without it.
+        app.run("script.run", json!({})).unwrap();
+        assert!(app.script.privacy.is_none());
+    }
+
+    #[test]
+    fn a_failed_splinx_import_in_a_protected_folder_is_a_privacy_block() {
+        let mut rt = Runtime::default();
+        rt.privacy_suspect = Some("Desktop");
+        rt.push("ModuleNotFoundError: No module named 'numpy'", true);
+        assert_eq!(rt.privacy, None, "another module: install it");
+        rt.push("ModuleNotFoundError: No module named 'splinx'", true);
+        assert_eq!(rt.privacy, Some("Desktop"));
+        // Not in a protected folder: the package folder note as before.
+        let mut rt = Runtime::default();
+        rt.push("ModuleNotFoundError: No module named 'splinx'", true);
+        assert_eq!(rt.privacy, None);
+        assert!(rt.missing.is_some());
+        assert!(privacy_text("Documents").contains("Documents folder"));
     }
 
     #[test]
