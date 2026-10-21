@@ -1,6 +1,7 @@
 """Pack ``splinx.three``: 3D figures — ``Scene3D`` (shaded surfaces in a z-buffer with vector lines cut where
-hidden, solids, 3D axes with ticks, 3D arrows and vector fields, a floor and axis labels), cameras and orbits, Gaussian splats (2D and
-projected from 3D), and isosurfaces of fields sampled on grids (``Grid``, ``isosurface`` → ``Mesh``).
+hidden, solids, 3D axes with ticks, 3D arrows and vector fields, a floor and axis labels), cameras and orbits,
+Gaussian splats (2D and projected from 3D), and isosurfaces of fields sampled on grids (``Grid``, ``isosurface`` →
+``Mesh``).
 
 Everything here is also ``sx.<name>``; ``sx.help("three")`` lists it.
 """
