@@ -95,6 +95,12 @@ def _template(n, m):
     return np.stack([np.stack([a, b, c], -1), np.stack([a, c, e], -1)], 1).reshape(-1, 3)
 
 
+# rings along the shaft: long thin triangles have big bounding boxes, and the rasterizer tests every pixel of them
+SHAFT_ROWS = 4
+# leave out triangles facing away (a closed solid never shows them): about half the rasterizing
+CULL = True
+
+
 def _image(S, geo, rgb, m):
     a, d, L, r, h, rt, e1, e2, _ = geo
     K = len(a)
@@ -104,10 +110,11 @@ def _image(S, geo, rgb, m):
     tipp = a + d * L[:, None]
     one = np.ones((K, m, 1))
     sl = (rt / np.maximum(h, 1e-12))[:, None, None]  # the cone's slope: its normal leans forward by rt / h
+    ts = np.linspace(0, 1, SHAFT_ROWS)
+    along = (L - h)[:, None, None, None] * ts[None, :, None, None] * d[:, None, None, :]
     grids = [
-        # shaft: two rings
-        (np.stack([a[:, None] + r[:, None, None] * rad, base[:, None] + r[:, None, None] * rad], 1),
-         np.stack([rad, rad], 1)),
+        # the shaft: rings from the start to the cone
+        (a[:, None, None] + along + r[:, None, None, None] * rad[:, None], np.broadcast_to(rad[:, None], (K, SHAFT_ROWS, m, 3))),
         # the shaft's back cap
         (np.stack([a[:, None] * one, a[:, None] + r[:, None, None] * rad], 1), np.broadcast_to(-d[:, None, None], (K, 2, m, 3))),
         # the cone's base (a disc facing back)
@@ -117,12 +124,21 @@ def _image(S, geo, rgb, m):
         (np.stack([base[:, None] + rt[:, None, None] * rad, tipp[:, None] * one], 1),
          np.broadcast_to(((rad + sl * d[:, None]) / np.sqrt(1 + sl**2))[:, None], (K, 2, m, 3))),
     ]
-    X = np.concatenate([g[0] for g in grids], 1)  # (K, 8, m, 3): 4 grids of 2 rows each
+    X = np.concatenate([g[0] for g in grids], 1)  # (K, rows, m, 3)
     N = np.concatenate([g[1] for g in grids], 1)
-    tri = _template(2, m)
-    tris = np.concatenate([tri + 2 * m * g for g in range(4)])
-    tris = (tris[None] + (np.arange(K) * 8 * m)[:, None, None]).reshape(-1, 3)
-    col = _lit(S, N, np.broadcast_to(rgb[:, None, None, :], X.shape)).reshape(-1, 3)
+    R = X.shape[1]
+    parts, off = [], 0
+    for g in grids:
+        n = g[0].shape[1]
+        parts.append(_template(n, m) + off * m)
+        off += n
+    tris = np.concatenate(parts)
+    tris = (tris[None] + (np.arange(K) * R * m)[:, None, None]).reshape(-1, 3)
+    Nf = N.reshape(-1, 3)
+    if CULL:
+        facing = Nf[tris].sum(1) @ S.D
+        tris = tris[facing > -0.05]
+    col = _lit(S, Nf, np.broadcast_to(rgb[:, None, None, :], X.shape).reshape(-1, 3))
     sx, sy, z = _proj(S, X.reshape(-1, 3))
     res = S.res
     S._opaque(sx[tris] * res, sy[tris] * res, z[tris], col[tris])
