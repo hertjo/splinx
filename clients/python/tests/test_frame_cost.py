@@ -213,3 +213,97 @@ def test_boundary_and_interpolation_are_unchanged():
                     v = A[i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz]
                     want = want + (w[:, None] * v if v.ndim == 2 else w * v)
         assert np.array_equal(g._interp(A, P), want)
+
+
+# ---------------------------------------------------------------- stream lines: traced on floats, once per field
+def _ref_streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: float = 0.004, max_steps: int = 2000,
+                seed_offset: float = 0.5):
+    """The numpy-per-step tracing the float one replaces."""
+    n = max(4, int(round(30 * density)))
+    sx_, sy_ = (P.xb - P.xa), (P.yb - P.ya)
+    taken = np.zeros((n, n), bool)
+
+    def cell(p):
+        i = int((p[0] - P.xa) / sx_ * n)
+        j = int((p[1] - P.ya) / sy_ * n)
+        return (min(max(i, 0), n - 1), min(max(j, 0), n - 1))
+
+    def inside(p):
+        return P.xa <= p[0] <= P.xb and P.ya <= p[1] <= P.yb
+
+    def vel(p):
+        with np.errstate(all="ignore"):
+            u, v = f(np.asarray(p[0], float), np.asarray(p[1], float))
+        d = np.array([float(u) / sx_, float(v) / sy_])
+        L = float(np.hypot(*d))
+        if not np.isfinite(L) or L < 1e-12:
+            return None
+        return d / L
+
+    def trace(p0, sign):
+        pts, mine = [], set()
+        p = np.array(p0, float)
+        for _ in range(max_steps):
+            d1 = vel(p)
+            if d1 is None:
+                break
+            mid = p + sign * d1 * step * 0.5 * np.array([sx_, sy_])
+            d2 = vel(mid)
+            if d2 is None:
+                break
+            q = p + sign * d2 * step * np.array([sx_, sy_])
+            if not inside(q):
+                break
+            c = cell(q)
+            if taken[c] and c not in mine:
+                break
+            mine.add(c)
+            pts.append(q)
+            p = q
+        return pts, mine
+
+    lines = []
+    for j in range(n):
+        for i in range(n):
+            if taken[i, j]:
+                continue
+            p0 = np.array([P.xa + (i + seed_offset) / n * sx_, P.ya + (j + seed_offset) / n * sy_])
+            if vel(p0) is None:
+                continue
+            fwd, c1 = trace(p0, 1)
+            back, c2 = trace(p0, -1)
+            pts = back[::-1] + [p0] + fwd
+            if len(pts) < 3:
+                continue
+            A = np.array(pts)
+            L = np.hypot(np.diff(A[:, 0]) / sx_, np.diff(A[:, 1]) / sy_).sum()
+            if L < min_length:
+                continue
+            for c in c1 | c2 | {cell(p0)}:
+                taken[c] = True
+            lines.append(P.P(A[:, 0], A[:, 1]))
+    return lines
+
+
+def test_stream_lines_are_unchanged_and_traced_once():
+    from splinx.physics.flows import streamlines
+    P = draw.Plot(20, 10, 340, 190, (-3, 3), (-1.7, 1.7))
+    k = [0.25]
+    calls = [0]
+
+    def f(x, y):
+        calls[0] += 1
+        return y, -np.sin(x) - k[0] * y
+    for field, dens in ((f, 1.0), (lambda x, y: (x * x - y, x * y - 1), 0.7), (lambda x, y: (np.log(x), y), 0.8)):
+        want = _ref_streamlines(P, field, dens)
+        got = streamlines(P, field, dens)
+        assert len(got) == len(want) and all(np.array_equal(g, w) for g, w in zip(got, want))
+    calls[0] = 0
+    again = streamlines(P, f, 1.0)
+    assert calls[0] == 1, "the same field: one probe, no tracing"
+    assert all(np.array_equal(g, w) for g, w in zip(again, _ref_streamlines(P, f, 1.0)))
+    k[0] = 0.6  # the field changed: traced again
+    calls[0] = 0
+    changed = streamlines(P, f, 1.0)
+    assert calls[0] > 100
+    assert all(np.array_equal(g, w) for g, w in zip(changed, _ref_streamlines(P, f, 1.0)))
