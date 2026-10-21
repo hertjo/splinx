@@ -606,7 +606,8 @@ class World:
     def add_protein(self, p, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None,
                     highlight=None, highlight_color: str = "#ECE9FF", highlight_sticks=False, labels=None,
-                    label_size: float = 10.0, label_color: str = "#ECE9FF", label_atom: str = "CA"):
+                    label_size: float = 10.0, label_color: str = "#ECE9FF", label_atom: str = "CA",
+                    atom_color="element"):
         """Place a :func:`~splinx.chem.protein` as a cartoon (``color`` "ss", "chain", "rainbow", a colour or
         f(residue); ``helix`` "ribbon" or "tube"; ``highlight``: residues (indices or a query) in
         ``highlight_color``, with ``highlight_sticks`` True / "sticks" / "ball-and-stick" their side chains too, in
@@ -614,15 +615,26 @@ class World:
         additives (``chem.proteins.ADDITIVES``); False; or a list of :class:`~splinx.chem.Ligand`) and the side
         chains of ``sticks`` (a query or residue indices, e.g. ``p.pocket()``) as sticks. ``labels``: residues
         (indices or a query) named ("A:Asp25") at their ``label_atom`` ("CA", "tip": the side chain's end, or an
-        atom name), or {residue: text}, as :meth:`label` (``item.labels``). Returns the
+        atom name), or {residue: text}, as :meth:`label` (``item.labels``). ``atom_color`` of the ligands and side
+        chains: "element" (light carbons on the ligands), "palette" (:data:`~splinx.chem.PALETTE_ELEMENTS`: no warm
+        tints; ligand carbons in ink, side-chain carbons soft) or a dict {element: colour} over them. Returns the
         :class:`~splinx.chem.ProteinItem` (``at``, ``turn``, ``scale``, ``opacity``, ``upto`` per frame;
         ``item.ligand_items`` / ``item.stick_items`` follow it)."""
         from .cartoon import ProteinItem
+        from .structures import PALETTE_ELEMENTS
+        if atom_color == "element":
+            lig_look, side_look = _LIGAND, _SIDE
+        elif atom_color == "palette":
+            lig_look, side_look = PALETTE_ELEMENTS, {**PALETTE_ELEMENTS, "C": _SIDE["C"]}
+        elif isinstance(atom_color, dict):
+            lig_look, side_look = {**_LIGAND, **atom_color}, {**_SIDE, **atom_color}
+        else:
+            raise ValueError(f'atom_color: "element", "palette" or {{element: colour}}, not {atom_color!r}')
         it = ProteinItem(p, at, turn, scale, opacity, color, helix, detail, highlight, highlight_color)
         if ligands:
             from .proteins import ADDITIVES
             for lg in ([lg for lg in p.ligands if lg.name not in ADDITIVES] if ligands is True else ligands):
-                li = Item(lg.molecule, _Geom(lg.molecule, None, "ball-and-stick", 1.3, _LIGAND, None))
+                li = Item(lg.molecule, _Geom(lg.molecule, None, "ball-and-stick", 1.3, lig_look, None))
                 it.ligand_items.append(li)
                 self.items.append(li)
         hl = set()
@@ -646,7 +658,7 @@ class World:
                 m = None if r in hl else self._side_chain(p, r)
                 if m is None:
                     continue
-                si = Item(m, _Geom(m, None, "sticks", 1.3, _SIDE, None))
+                si = Item(m, _Geom(m, None, "sticks", 1.3, side_look, None))
                 it.stick_items.append(si)
                 self.items.append(si)
         it.sync()

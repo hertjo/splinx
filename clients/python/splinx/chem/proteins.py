@@ -508,19 +508,20 @@ class Protein:
     # -------------------------------------------------------- drawing
     def world(self, color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None, highlight=None,
               surface=None, surface_opacity: float = 1.0, background: str = "#08072A", detail: str = "auto",
-              highlight_sticks=False, **kw):
+              highlight_sticks=False, atom_color="element", **kw):
         """A :class:`~splinx.chem.World` holding this protein (``w.proteins[0]``; its surface ``w.surfaces``):
         what :meth:`draw` draws, made once for the same arguments and kept."""
         key = repr((color if not callable(color) else id(color), helix, ligands, _key(sticks), _key(highlight),
                     surface if isinstance(surface, (str, type(None))) else id(surface), background, detail,
-                    highlight_sticks, sorted(kw.items())))
+                    highlight_sticks, _key(atom_color) if not isinstance(atom_color, dict) else
+                    sorted(atom_color.items()), sorted(kw.items())))
         hit = self._cache.get("world")
         if hit is not None and hit[0] == key:
             return hit[1]
         from .world import World
         w = World(background=background, fog=(1e6, 2e6))
         it = w.add_protein(self, color=color, helix=helix, ligands=ligands, sticks=sticks, highlight=highlight,
-                           detail=detail, highlight_sticks=highlight_sticks)
+                           detail=detail, highlight_sticks=highlight_sticks, atom_color=atom_color)
         if surface is not None:
             s = self.surface(surface) if isinstance(surface, str) else surface
             look = dict(colors="#9A93F5", alpha=0.2, bands=2, rim=False)  # calm over a cartoon
@@ -558,7 +559,7 @@ class Protein:
              ligands: bool = True, sticks=None, highlight=None, labels=None, surface=None,
              surface_opacity: float = 1.0, extent: float | None = None, center=None, upto=None,
              background: str = "#08072A", label_size: float | None = None, ink: str = "#ECE9FF",
-             highlight_sticks=False, **kw):
+             highlight_sticks=False, atom_color="element", **kw):
         """Draw the cartoon in the square (x, y, size, size) seen from ``camera`` (an ``sx.Camera``; default az
         −60°, el 20°), fitted at every angle (``extent``: the radius in Å it shows, about ``center``).
 
@@ -566,6 +567,7 @@ class Protein:
         ``helix``: "ribbon" or "tube"; ``ligands`` in ball and stick; ``sticks``: side chains as sticks (a query,
         e.g. ``"byres (protein and within 4.5 of ligand)"``, or residue indices such as :meth:`pocket`);
         ``highlight``: residues in ink (``highlight_sticks`` True / "ball-and-stick": their side chains too);
+        ``atom_color``: the ligands' and side chains' "element" | "palette" (no warm tints) | {element: colour};
         ``labels``: residues (indices or a query) named "Lys48" beside their Cα, or {residue: text}; ``surface``: "vdw" / "sas" (:meth:`surface`) or a Surface, translucent over the cartoon
         (lavender, ``alpha`` 0.2, two bands, no rim; ``**kw``: as ``World.add_surface``); ``upto``: grown from the N terminus to that residue.
         Returns the world."""
@@ -574,7 +576,7 @@ class Protein:
 
         cam = camera if camera is not None else Camera(-60, 20)
         w = self.world(color, helix, ligands, sticks, highlight, surface, surface_opacity, background,
-                       highlight_sticks=highlight_sticks, **kw)
+                       highlight_sticks=highlight_sticks, atom_color=atom_color, **kw)
         it = w.proteins[0]
         it.upto = upto
         if surface is not None and w.surfaces:

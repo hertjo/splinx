@@ -85,9 +85,13 @@ def _radii(mol: Molecule, style: str, scale: float):
 
 def _colors(mol: Molecule, color) -> np.ndarray:
     if isinstance(color, str) and color != "element":
+        from .structures import COLOR_SCHEMES
+        tab = COLOR_SCHEMES.get(color)
+        if tab is not None:  # a named scheme ("palette")
+            return _rgb([tab.get(e, tab["*"]) for e in mol.elements])
         return _rgb([color] * len(mol))
     over = color if isinstance(color, dict) else {}
-    return _rgb([over.get(e) or _element(e)[2] for e in mol.elements])
+    return _rgb([over.get(e) or over.get("*") or _element(e)[2] for e in mol.elements])
 
 
 def _label_set(mol: Molecule, labels) -> dict:
@@ -243,7 +247,9 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     :meth:`Molecule.layout2d`, in ``ink``: carbons as corners and heteroatoms as letters with their hydrogens, or
     every atom written out). ``highlight``: atom indices (``m.select("N")``) haloed; ``labels`` (3D): "heavy",
     "all", indices or ``{index: text}`` (``label_size`` pt; on a badge where the atom is small); ``color``:
-    "element", a dict ``{element: "#rrggbb"}`` overriding some, or one colour for every atom; ``scale``: the radii ×
+    "element", "palette" (:data:`~splinx.chem.PALETTE_ELEMENTS`: the palette's blues, violets and lilacs, carbon in
+    ink, no warm tints), a dict ``{element: "#rrggbb"}`` overriding some (``"*"``: every other), or one colour for
+    every atom; ``scale``: the radii ×
     this; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
     trajectory). ``render="image"`` (3D): true shaded spheres and cylinders in a z-buffer (``res`` pixels per pt),
     placed as one image (not for transitions that capture shapes). Returns the :class:`~splinx.three.Scene3D`; for
