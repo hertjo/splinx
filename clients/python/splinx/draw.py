@@ -1041,6 +1041,7 @@ _PACK_NAMES = {
     ".chem.world": ('Eye', 'World', 'eye_path',),
     ".chem.react3d": ('Reaction3D', 'reaction3d',),
     ".chem.trajectories": ('Trajectory', 'trajectory',),
+    ".chem.proteins": ('Protein', 'protein',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),
