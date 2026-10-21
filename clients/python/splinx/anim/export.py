@@ -15,7 +15,8 @@ nothing, so exporting never means editing the script. Progress goes to stdout as
 Headless stills: ``{"format": "stills", "frames": [1, 120, 240] (or "count": 12, spread evenly), "path": folder,
 "sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only the chosen frames as PNGs (into ``path``) and/or
 one contact sheet of them (``sheet``), without the app; ``python -m splinx render script.py …`` runs a script that
-way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet ``<OUT>/<name>-sheet.png``.
+way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet ``<OUT>/<name>-sheet.png``. ``{"format": "profile",
+"frames" or "count", "scale"}`` times the frames instead (:mod:`splinx.anim.profiler`, ``python -m splinx profile``).
 
 ``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
 (``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
@@ -44,7 +45,7 @@ __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 EXPORT_ENV = "SPLINX_EXPORT"
 # Without $SPLINX_EXPORT: render a contact sheet of the animation instead of previewing it (no app needed).
 HEADLESS_ENV = "SPLINX_HEADLESS"
-FORMATS = ("mp4", "gif", "webp", "frames", "stills")
+FORMATS = ("mp4", "gif", "webp", "frames", "stills", "profile")
 # Progress lines the app reads.
 PROGRESS_PREFIX = "@@splinx-export "
 # An export is being rendered (workers report each frame).
@@ -294,9 +295,13 @@ class Anim:
             scale = float(spec["width"]) / self.W
         else:
             scale = spec.get("scale")
-            scale = float((1.0 if fmt in ("gif", "stills") else 2.0) if scale is None else scale)
+            scale = float((1.0 if fmt in ("gif", "stills", "profile") else 2.0) if scale is None else scale)
         if not 0 < scale <= 64:
             raise SplinxError(f"export scale must be above 0 and at most 64, not {scale}")
+        if fmt == "profile":
+            prof = self.profile(spec.get("frames"), spec.get("count"), scale, fps, spec.get("raster", True))
+            _progress(done={"format": fmt, "profile": prof.data})
+            return ""
         bg = spec.get("bg")
         transparent = bg == "transparent"
         if bg in (None, "", "document") or (transparent and fmt in ("mp4", "gif")):
@@ -379,6 +384,13 @@ class Anim:
                     back.alpha_composite(im)
                     back.save(dst)
         return folder
+
+    # ---------------------------------------------------------------- timing
+    def profile(self, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True):
+        """Time frames (``frames`` or ``count`` spread evenly; default every frame), split into python / engine /
+        raster, with each frame's shape count; returns a :class:`~splinx.anim.profiler.Profile` (``print(p)``)."""
+        from .profiler import profile_anim
+        return profile_anim(self, frames, count, scale, fps, raster)
 
     # ---------------------------------------------------------------- PDFs
     def frames(self, n: int | None = None, workers: int = 1, check=False):
