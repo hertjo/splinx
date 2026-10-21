@@ -72,7 +72,7 @@ GOTCHAS
   workers > 1 forks: draw may be a closure, but must not rely on state changed inside other frames.
 
 PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("anim") etc. lists one)
-  anim     timeline, transitions, morphs, camera, values; exports (frames, mp4, gif, webp, web, the app's timeline)
+  anim     timeline, transitions, morphs, camera, values; exports (frames, mp4, gif, webp, mov / webm with alpha, web)
   plot     charts, number lines, polar / complex planes, implicit curves, matrices and tables
   geo      polygons, stars, arcs, sectors, rings, angle marks, exact booleans
   three    Scene3D: shaded surfaces and solids, hidden lines, cameras and orbits; Gaussian splats
@@ -86,10 +86,13 @@ PACK_SHEETS = {
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
   a.gif(scale=1, colors=128, workers=4)   a.webp(scale=2, quality=80, lossless=False)   (Pillow)
+  with alpha: a.mov() ProRes 4444 (yuva444p10le)  a.webm(crf=30) VP9 (yuva420p)  a.pngs() RGBA frames; bg=None:
+    transparent and sx.background left out (keep_background=True keeps it); bg="#rrggbb": opaque
   a.preview(n=None): live mode only, every frame kept for the panel's timeline (the exports call it first);
     with $SPLINX_EXPORT (the app's Export…, timeline_export) it renders that export instead
   no app: python -m splinx render script.py --frames 1,120,last --out dir/ --sheet sheet.png [--count 12 --scale 1]
     (the script runs as it is; $SPLINX_HEADLESS=1 makes preview() write <OUT>/<name>-sheet.png instead)
+  python -m splinx export script.py --format mov|webm|mp4|gif|webp|frames --out f [--bg transparent|#rrggbb]
   timing: python -m splinx profile script.py [--count 60 --json t.json]   a.profile(count=60) / sx.profile("s.py")
     → per frame: python (building) / engine (requests + commands) / raster (pixels + PNG), shapes; worst frames
   web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images

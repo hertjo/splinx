@@ -31,6 +31,10 @@ __all__ = [
 ]
 
 
+# Set while a transparent export renders: ``background()`` backdrops draw nothing (see splinx.anim.export).
+SKIP_BACKGROUND = False
+
+
 # ---------------------------------------------------------------- easing
 def _smooth(u):
     return u * u * u * (u * (6 * u - 15) + 10)
@@ -1748,6 +1752,8 @@ class Sequence:
         """A backdrop of ``color`` over the whole canvas, under everything (from now on)."""
         def backdrop():
             from .. import draw as _draw
+            if SKIP_BACKGROUND:  # a transparent export (mov, webm, PNG frames): only the art
+                return
             W, H = self._canvas()
             _draw.rect(0, 0, W, H, fill=color, stroke=None)
         backdrop.__name__ = "background"

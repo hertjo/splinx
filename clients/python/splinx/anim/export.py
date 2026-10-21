@@ -8,9 +8,14 @@
 
 Export mode: when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
 tool run the Script panel's script that way), :meth:`Anim.preview` renders the export instead — ``{"format":
-"mp4"|"gif"|"webp"|"frames", "width" or "scale", "fps", "bg": "document"|"transparent"|"#rrggbb", "path",
-"name", "workers"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
+"mp4"|"gif"|"webp"|"frames"|"mov"|"webm", "width" or "scale", "fps", "bg": "document"|"transparent"|"#rrggbb",
+"path", "name", "workers", "keep_background"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
 nothing, so exporting never means editing the script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
+
+Transparent video: ``mov`` is ProRes 4444 with an alpha channel (yuva444p10le, for editors: Final Cut, Premiere,
+Resolve, After Effects), ``webm`` is VP9 with alpha (yuva420p, for browsers); ``frames`` (or :meth:`Anim.pngs`) are
+RGBA PNGs. With ``bg="transparent"`` (their default) only the art is opaque: a backdrop from ``sx.background`` is
+left out too (``keep_background``: keep it), so the video lays over other footage.
 
 Headless stills: ``{"format": "stills", "frames": [1, 120, 240] (or "count": 12, spread evenly), "path": folder,
 "sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only the chosen frames as PNGs (into ``path``) and/or
@@ -45,7 +50,9 @@ __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 EXPORT_ENV = "SPLINX_EXPORT"
 # Without $SPLINX_EXPORT: render a contact sheet of the animation instead of previewing it (no app needed).
 HEADLESS_ENV = "SPLINX_HEADLESS"
-FORMATS = ("mp4", "gif", "webp", "frames", "stills", "profile")
+FORMATS = ("mp4", "gif", "webp", "frames", "mov", "webm", "stills", "profile")
+# Formats that keep an alpha channel (transparent unless a background colour is asked for).
+ALPHA_FORMATS = ("webp", "frames", "mov", "webm")
 # Progress lines the app reads.
 PROGRESS_PREFIX = "@@splinx-export "
 # An export is being rendered (workers report each frame).
@@ -303,37 +310,48 @@ class Anim:
             _progress(done={"format": fmt, "profile": prof.data})
             return ""
         bg = spec.get("bg")
+        if bg in (None, "") and fmt in ("mov", "webm"):
+            bg = "transparent"  # what these formats are for
         transparent = bg == "transparent"
         if bg in (None, "", "document") or (transparent and fmt in ("mp4", "gif")):
             bg = "#ffffff"  # the artboard's white (MP4 and GIF have no transparency)
         elif transparent:
             bg = None
+        keep_bg = bool(spec.get("keep_background", bg is not None))
         workers = int(spec.get("workers") or min(4, os.cpu_count() or 1))
-        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": "-frames", "stills": "-stills"}[fmt]
+        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": "-frames", "mov": ".mov", "webm": ".webm",
+               "stills": "-stills"}[fmt]
         path = spec.get("path")
         if fmt != "stills" or path or not spec.get("sheet"):
             path = os.path.expanduser(str(path or os.path.join(self._folder(), self.name + ext)))
         n = self.n_frames(fps)
         ks = _pick_frames(spec, n) if fmt == "stills" else None
         w, h = int(math.ceil(self.W * scale)), int(math.ceil(self.H * scale))
-        if fmt == "mp4":
+        if fmt in ("mp4", "mov", "webm"):
             w, h = w // 2 * 2, h // 2 * 2
         _progress(total=len(ks) if ks else n, name=self.name, format=fmt, width=w, height=h, fps=fps, path=path)
         _EXPORTING = True
         try:
             if fmt == "stills":
-                files, sheet = self._stills(ks, n, path, spec.get("sheet"), scale, workers, bg, spec.get("cols"))
+                with _backdrops(keep_bg):
+                    files, sheet = self._stills(ks, n, path, spec.get("sheet"), scale, workers, bg, spec.get("cols"))
                 _progress(done={"path": path, "format": fmt, "frames": ks, "of": n, "fps": fps, "width": w,
                                 "height": h, "duration": self.duration, "files": files, "sheet": sheet})
                 return sheet or path
             if fmt == "mp4":
                 out = self.mp4(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            elif fmt == "mov":
+                out = self.mov(path, fps=fps, scale=scale, bg=bg, workers=workers, keep_background=keep_bg)
+            elif fmt == "webm":
+                out = self.webm(path, fps=fps, scale=scale, bg=bg, workers=workers, keep_background=keep_bg)
             elif fmt == "gif":
                 out = self.gif(path, fps=fps, scale=scale, bg=bg, workers=workers)
             elif fmt == "webp":
-                out = self.webp(path, fps=fps, scale=scale, bg=bg, workers=workers)
+                with _backdrops(keep_bg):
+                    out = self.webp(path, fps=fps, scale=scale, bg=bg, workers=workers)
             else:
-                out = self._png_frames(path, fps, scale, workers, bg)
+                with _backdrops(keep_bg):
+                    out = self._png_frames(path, fps, scale, workers, bg)
         finally:
             _EXPORTING = False
         size = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) if os.path.isdir(out) else os.path.getsize(out)
@@ -504,6 +522,68 @@ class Anim:
             print(f"wrote {path} ({len(frames)} frames, {fps} fps)", flush=True)
         return path
 
+    # ---------------------------------------------------------------- with an alpha channel
+    def pngs(self, folder: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+             workers: int = 1, keep_background: bool | None = None) -> str:
+        """Every frame as an RGBA PNG ``<folder>/<name>-00001.png`` … (default folder ``<OUT>/<name>-frames``),
+        transparent unless ``bg``; without ``bg``, ``sx.background`` backdrops are left out (``keep_background``)."""
+        if self._skip():
+            return ""
+        self._auto_preview()
+        folder = folder or os.path.join(self._folder(), f"{self.name}-frames")
+        with _backdrops(bg is not None if keep_background is None else keep_background):
+            out = self._png_frames(folder, fps or self.fps, scale, workers, bg)
+        if not draw.QUIET:
+            print(f"wrote {out}/ ({self.n_frames(fps or self.fps)} PNGs)", flush=True)
+        return out
+
+    def mov(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+            workers: int = 1, keep_background: bool | None = None, profile: str = "4444") -> str:
+        """A ProRes 4444 QuickTime movie with an alpha channel (``yuva444p10le``; ``profile="4444xq"`` for the
+        higher rate), transparent unless ``bg``: for laying the animation over footage in a video editor. Without
+        ``bg``, ``sx.background`` backdrops are left out (``keep_background=True`` keeps them)."""
+        if profile not in ("4444", "4444xq"):
+            raise ValueError(f'mov profile must be "4444" or "4444xq", not {profile!r}')
+        args = ["-c:v", "prores_ks", "-profile:v", profile, "-pix_fmt", "yuva444p10le", "-alpha_bits", "16",
+                "-vendor", "apl0"]
+        return self._alpha_video("mov", args, path, fps, scale, bg, workers, keep_background)
+
+    def webm(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+             workers: int = 1, keep_background: bool | None = None, crf: int = 30) -> str:
+        """A VP9 WebM with an alpha channel (``yuva420p``; plays transparent in browsers), transparent unless
+        ``bg``; ``crf`` 0–63 (lower: better). Backdrops as :meth:`mov`."""
+        args = ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", str(int(crf)), "-auto-alt-ref",
+                "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4"]
+        return self._alpha_video("webm", args, path, fps, scale, bg, workers, keep_background)
+
+    def _alpha_video(self, ext, codec_args, path, fps, scale, bg, workers, keep_background) -> str:
+        if self._skip():
+            return ""
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError(f"{ext}() needs ffmpeg")
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        path = path or os.path.join(self._folder(), f"{self.name}.{ext}")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        w = int(math.ceil(self.W * scale)) // 2 * 2
+        h = int(math.ceil(self.H * scale)) // 2 * 2
+        keep = bg is not None if keep_background is None else keep_background
+        with tempfile.TemporaryDirectory() as tmp:
+            with _backdrops(keep):
+                self._render(n, scale, tmp, workers)
+            src = ["-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png")]
+            if bg is None:
+                cmd = ["ffmpeg", "-y", "-loglevel", "error", *src, "-vf", f"scale={w}:{h},format=rgba"]
+            else:
+                cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}", *src,
+                       "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=rgba"]
+            subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
+        if not draw.QUIET:
+            print(f"wrote {path} ({n} frames, {fps} fps{'' if bg or keep else ', transparent'})", flush=True)
+        return path
+
     # ---------------------------------------------------------------- web
     def record(self, n: int) -> list[list[dict]]:
         """The drawing calls of n key frames, as path ops."""
@@ -582,6 +662,21 @@ class Anim:
 
 
 _MP4_JOB = None
+
+
+class _backdrops:
+    """``with _backdrops(keep):`` — while rendering a transparent export, ``sx.background`` backdrops draw nothing
+    (``keep=False``). Forked render workers inherit the setting."""
+
+    def __init__(self, keep: bool):
+        self.keep = keep
+
+    def __enter__(self):
+        self.saved = transitions.SKIP_BACKGROUND
+        transitions.SKIP_BACKGROUND = not self.keep
+
+    def __exit__(self, *exc):
+        transitions.SKIP_BACKGROUND = self.saved
 
 
 def _pick_frames(spec: dict, n: int) -> list:

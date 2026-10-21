@@ -371,7 +371,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.export",
         "Export Animation",
         "",
-        "{format?: mp4|gif|webp|frames, preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames, width?: px, fps?, bg?: document|transparent|#rrggbb, path?} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
+        "{format?: mp4|gif|webp|frames|mov (ProRes 4444 with alpha)|webm (VP9 with alpha), preset?: 1080p|4k|mp4-1080p|mp4-4k|gif|webp|frames|mov|webm, width?: px, fps?, bg?: document|transparent|#rrggbb (default transparent for mov and webm, else document), path?} export the animation the Script panel's timeline shows: the panel's script runs again in the background in export mode (SPLINX_EXPORT; the script isn't edited) at full frame rate and resolution (width / the animation's width = scale; default 1080p MP4 at the animation's fps to ~/Desktop/<name>.mp4) → {id, path, state}; script.export.status follows it",
     ),
     (
         "script.export.status",
