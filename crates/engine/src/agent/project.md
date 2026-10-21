@@ -21,9 +21,10 @@ watches. Scripts use the `splinx` Python package (`from splinx import draw as sx
 3. **Review** before you say it's done: a static figure with `screenshot`; an animation with
    `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (layout issues per frame, flicker,
    the last frame against a reference with `compare_to`). Fix what they and the checklist below find, run again,
-   check again.
+   check again. For a saved script without the timeline: `python -m splinx render script.py --frames … --sheet
+   out.png` (stills or a contact sheet, headless) and `python -m splinx profile script.py` (time per frame).
 4. **Export** an animation with `timeline_export` (MP4, GIF, WebP, PNG frames) as the timeline stands. Never
-   render frames, GIFs or videos with other tools, never open a browser or another viewer, never re-run a script
+   export frames, GIFs or videos with other tools (the headless render is for checking only), never open a browser or another viewer, never re-run a script
    just to export.
 
 ## Packs
@@ -39,13 +40,15 @@ All names are `sx.<name>` too; each pack loads when first used.
 | three | shaded 3D surfaces and solids with hidden lines, camera orbits, splats | `sx.Scene3D`, `sx.orbit`, `sx.Camera`, `sx.Camera3D`, `sx.splats` |
 | cs | syntax-coloured code, graphs with layouts | `sx.code`, `sx.Graph` |
 | physics | vector fields, stream lines, flows | `sx.vector_field`, `sx.Flow` |
-| chem | molecules by name, CID or SMILES; 2D and 3D drawings; 2D→3D; reactions and mechanisms | `chem.molecule`, `chem.draw`, `chem.Unfold`, `chem.reaction`, `chem.curly`, `chem.textbook` |
+| chem | molecules by name, CID or SMILES; 2D and 3D drawings; 2D→3D; reactions and mechanisms; worlds, trajectories | `chem.molecule`, `chem.draw`, `chem.Unfold`, `chem.reaction`, `chem.curly`, `chem.textbook`, `chem.reaction3d`, `chem.World`, `chem.trajectory` |
 
 Chemistry: `from splinx import chem`; `chem.molecule("caffeine")` (or `cid=`, `smiles=`), `chem.draw(m, x, y, size,
 style=…)`, `chem.Unfold(m, x, y, size)` unfolds the skeletal formula into 3D, `chem.reaction("A + B -> C")`,
 `chem.curly(…)` curly arrows, `chem.textbook("sn2" | "diels-alder" | "acid-base" | "esterification")` a full
 mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn.unfold()` / `mech.unfold()` /
-`rxn.product(i).unfold()` goes into 3D from the exact picture, so no cross-dissolve is needed.
+`rxn.product(i).unfold()` goes into 3D from the exact picture, so no cross-dissolve is needed. In 3D:
+`chem.reaction3d(rxn)` atom for atom, `chem.World` with `World.add_reaction` (repeating) and `chem.trajectory` /
+`World.add_trajectory` (MD and other frames).
 
 ## Skills
 
