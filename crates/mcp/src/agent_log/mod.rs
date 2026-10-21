@@ -402,10 +402,14 @@ pub fn build_record(c: &Call) -> Value {
             _ => {}
         }
     }
+    // A help topic that doesn't exist was answered, but it is still a miss worth reviewing.
+    if outcome == "ok" && c.notes.iter().any(|(k, _)| k == "help_miss") {
+        outcome = "miss";
+    }
     r.insert("outcome".into(), json!(outcome));
     let mut notes: Map<String, Value> = c.notes.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     let traceback = notes.remove("traceback").and_then(|v| v.as_str().map(str::to_string));
-    if outcome != "ok" {
+    if !matches!(outcome, "ok" | "miss") {
         let source = traceback
             .or_else(|| run.as_ref().and_then(|r| r.get("output")).and_then(Value::as_str).map(str::to_string))
             .unwrap_or_else(|| c.text.clone());
