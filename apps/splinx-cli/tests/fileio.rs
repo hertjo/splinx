@@ -8,9 +8,8 @@ use serde_json::Value;
 
 const BIN: &str = env!("CARGO_BIN_EXE_splinx-cli");
 
-fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("splinx-cli-fileio-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+/// `name` in `dir` (a test's temporary folder).
+fn tmp(dir: &std::path::Path, name: &str) -> String {
     dir.join(name).to_string_lossy().to_string()
 }
 
@@ -43,13 +42,14 @@ fn info(file: &str) -> Value {
 
 #[test]
 fn convert_pdf_to_svg_and_info_on_ai() {
-    let pdf = tmp("in.pdf");
+    let tmpdir = splinx_testkit::temp_dir("cli-fileio");
+    let pdf = tmp(&tmpdir, "in.pdf");
     make(&pdf, 120, 80);
-    let svg = tmp("out.svg");
+    let svg = tmp(&tmpdir, "out.svg");
     ok(&["convert", &pdf, &svg]);
     assert!(std::fs::read_to_string(&svg).unwrap().contains("<svg"));
 
-    let ai = tmp("in.ai");
+    let ai = tmp(&tmpdir, "in.ai");
     std::fs::copy(&pdf, &ai).unwrap();
     let v = info(&ai);
     assert_eq!(v["artboards"].as_array().unwrap().len(), 2, "{v}");
@@ -57,22 +57,23 @@ fn convert_pdf_to_svg_and_info_on_ai() {
     // `run --in` takes it too.
     ok(&["run", "--in", &ai, "--cmd", "document.inspect"]);
     // A PDF keeps every artboard unless --artboard / --range names some.
-    let all = tmp("all.pdf");
+    let all = tmp(&tmpdir, "all.pdf");
     ok(&["convert", &ai, &all]);
     assert_eq!(info(&all)["artboards"].as_array().unwrap().len(), 2);
-    let second = tmp("second.pdf");
+    let second = tmp(&tmpdir, "second.pdf");
     ok(&["convert", &ai, &second, "--range", "2"]);
     assert_eq!(info(&second)["artboards"].as_array().unwrap().len(), 1);
 }
 
 #[test]
 fn images_open_at_their_pixel_size() {
-    let webp = tmp("tiny.webp");
+    let tmpdir = splinx_testkit::temp_dir("cli-fileio");
+    let webp = tmp(&tmpdir, "tiny.webp");
     make(&webp, 3, 2);
     let v = info(&webp);
     assert_eq!(v["artboards"][0]["rect"], serde_json::json!([0.0, 0.0, 3.0, 2.0]), "{v}");
     assert_eq!(v["kinds"]["Image"], 1, "{v}");
-    let png = tmp("tiny.png");
+    let png = tmp(&tmpdir, "tiny.png");
     ok(&["convert", &webp, &png, "--scale", "2"]);
     assert_eq!(&std::fs::read(&png).unwrap()[16..24], [0, 0, 0, 6, 0, 0, 0, 4], "IHDR 6×4");
 }

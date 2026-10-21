@@ -205,8 +205,8 @@ fn heartbeats_hold_areas_where_the_store_has_no_locks() {
 
 #[test]
 fn folder_areas_are_locked_by_running_apps() {
-    let dir = std::env::temp_dir().join(format!("sx-recovery-locks-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("recovery-locks");
+    let dir = tmp.join("recovery-locks");
     let folder = dir.to_string_lossy().to_string();
     let app = |dirty: bool| {
         let mut s = Session::new();
@@ -250,8 +250,7 @@ fn folder_areas_are_locked_by_running_apps() {
 
 #[test]
 fn saving_reverting_or_closing_removes_the_copy() {
-    let dir = std::env::temp_dir().join(format!("sx-recovery-save-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("recovery-save");
     let path = dir.join("doc.splinx").to_string_lossy().to_string();
     // Save to a file.
     let (mut s, store) = session();
@@ -346,8 +345,8 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     let e = s.execute("file.recovery.list", &json!({})).unwrap_err().to_string();
     assert!(e.contains("recoveryFolder"), "{e}");
     // The preference names a folder: copies go there.
-    let dir = std::env::temp_dir().join(format!("sx-recovery-folder-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("recovery-folder");
+    let dir = tmp.join("recovery-folder");
     s.prefs.recovery_folder = dir.to_string_lossy().to_string();
     assert!(s.execute("file.recovery.list", &json!({})).unwrap()["copies"].as_array().unwrap().is_empty(), "no folder yet: no copies");
     s.execute("file.new", &json!({"width": 50, "height": 50})).unwrap();
@@ -451,8 +450,7 @@ fn clean_enforces_the_size_cap_oldest_first() {
 
 #[test]
 fn closing_a_saved_or_discarded_document_leaves_no_copy() {
-    let dir = std::env::temp_dir().join(format!("sx-recovery-close-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("recovery-close");
     let path = dir.join("doc.splinx").to_string_lossy().to_string();
     let (mut s, store) = session();
     s.execute("file.recovery.save", &json!({})).unwrap();
@@ -480,8 +478,8 @@ fn closing_a_saved_or_discarded_document_leaves_no_copy() {
 
 #[test]
 fn a_folder_area_left_by_interrupted_writes_is_cleaned_up() {
-    let dir = std::env::temp_dir().join(format!("sx-recovery-sweep-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("recovery-sweep");
+    let dir = tmp.join("recovery-sweep");
     let area = dir.join("123-1");
     std::fs::create_dir_all(&area).unwrap();
     std::fs::write(area.join(".lock"), b"").unwrap();
@@ -498,8 +496,8 @@ fn a_folder_area_left_by_interrupted_writes_is_cleaned_up() {
 
 #[test]
 fn a_session_with_data_recovery_off_writes_no_copies() {
-    let dir = std::env::temp_dir().join(format!("sx-recovery-off-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("recovery-off");
+    let dir = tmp.join("recovery-off");
     let mut s = Session::new();
     s.recovery.turn_off();
     s.prefs.recovery_folder = dir.to_string_lossy().to_string();

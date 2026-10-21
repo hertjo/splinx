@@ -129,8 +129,8 @@ fn the_window_menu_and_the_panel_open_every_library() {
 
 #[test]
 fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
-    let dir = std::env::temp_dir().join(format!("sx-style-libraries-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("style-libraries");
+    let dir = tmp.join("style-libraries");
     let mut app = app();
     app.session.style_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
     let user_items = |app: &SplinxApp| -> Vec<(String, String)> {

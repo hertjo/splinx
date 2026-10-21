@@ -192,8 +192,8 @@ mod tests {
 
     #[test]
     fn the_workspace_is_written_once_and_kept_up_to_date() {
-        let dir = std::env::temp_dir().join(format!("splinx-ws-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = splinx_testkit::temp_dir("ws");
+        let dir = tmp.join("ws");
         let style = dir.join("style.json");
         let ws = dir.join(WORKSPACE);
         ensure_workspace(&ws, &style).unwrap();

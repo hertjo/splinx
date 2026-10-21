@@ -19,8 +19,7 @@ fn three_boards() -> Headless {
 #[test]
 fn export_with_a_range_writes_one_file_per_artboard() {
     let mut h = three_boards();
-    let dir = std::env::temp_dir().join(format!("splinx-mcp-exportas-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("mcp-exportas");
     let path = dir.join("icon.png").to_string_lossy().to_string();
     let args = json!({"path": path, "range": "1, 3", "options": {"useArtboards": true, "ppi": 144, "background": "white"}});
     let r = text(&call_tool(&mut h, "export", &args));

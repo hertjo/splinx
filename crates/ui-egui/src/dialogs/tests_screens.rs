@@ -44,10 +44,6 @@ fn open(app: &mut SplinxApp) {
     assert_eq!(kind(app), Some(export_for_screens::KIND));
 }
 
-fn temp_folder(tag: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("sx-efs-{tag}-{}", std::process::id()))
-}
-
 #[test]
 fn opens_on_defaults_and_draws_every_view() {
     let (mut app, _) = app(3, false);
@@ -99,7 +95,8 @@ fn checked_artboards_read_as_a_range() {
 #[test]
 fn exports_into_the_folder_and_shows_it() {
     let (mut app, log) = app(2, false);
-    let dir = temp_folder("desk");
+    let tmp = splinx_testkit::temp_dir("efs-desk");
+    let dir = tmp.join("desk");
     let folder = dir.to_string_lossy().replace('\\', "/");
     open(&mut app);
     set(&mut app, "folder", json!(folder));

@@ -114,8 +114,7 @@ fn placed_images_come_back_as_linked_files() {
     assert_eq!(linked.len(), 1);
     assert!(linked[0]["name"].as_str().unwrap().ends_with(".jpg"));
     assert_eq!(&b64(&linked[0])[..2], [0xFF, 0xD8]);
-    let dir = std::env::temp_dir().join(format!("sx-dxf-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("dxf");
     let path = dir.join("plan.dxf").to_string_lossy().to_string();
     let r = s.execute("document.exportDxf", &json!({"path": path})).unwrap();
     assert_eq!(r["path"], path.as_str());

@@ -18,10 +18,8 @@ pub(super) fn svg(s: &mut Session, p: Value) -> String {
     s.execute("document.serialize", &p).unwrap_or_else(|e| panic!("{p}: {e}"))["text"].as_str().unwrap().to_string()
 }
 
-fn tmp_dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-svgopts-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn tmp_dir(tag: &str) -> splinx_testkit::TempDir {
+    splinx_testkit::temp_dir(&format!("svgopts-{tag}"))
 }
 
 /// A session whose document holds one embedded 2×2 PNG.

@@ -563,9 +563,7 @@ mod tests {
 
     #[test]
     fn pruning_keeps_recent_days_under_the_cap() {
-        let dir = std::env::temp_dir().join(format!("splinx-agent-log-prune-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("agent-log-prune");
         let now = parse_iso("2026-10-21T12:00:00Z").unwrap();
         for (day, size) in [("2026-08-01", 10), ("2026-10-19", 400), ("2026-10-20", 400), ("2026-10-21", 400)] {
             std::fs::write(dir.join(format!("{day}.jsonl")), "x".repeat(size)).unwrap();

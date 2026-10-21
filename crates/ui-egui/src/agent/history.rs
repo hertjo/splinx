@@ -471,7 +471,8 @@ mod tests {
 
     #[test]
     fn which_groups_are_open_is_kept_with_the_chat() {
-        let dir = std::env::temp_dir().join(format!("splinx-agent-history-{}", new_id()));
+        let tmp = splinx_testkit::temp_dir("agent-history");
+        let dir = tmp.join(new_id());
         let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         set_dir(&mut app, Some(dir.clone()));
         app.agent.push(Entry::User { text: "go".into(), chips: vec![] });
@@ -499,7 +500,8 @@ mod tests {
 
     #[test]
     fn chats_are_written_listed_and_read() {
-        let dir = std::env::temp_dir().join(format!("splinx-agent-history-{}", new_id()));
+        let tmp = splinx_testkit::temp_dir("agent-history");
+        let dir = tmp.join(new_id());
         let chat = Chat {
             info: ChatInfo { id: "abc".into(), title: "t".into(), agent: "claude".into(), created: 1, updated: 2, messages: 1 },
             entries: vec![Saved::User { text: "hi".into(), chips: vec![] }],
@@ -515,7 +517,8 @@ mod tests {
 
     #[test]
     fn the_panel_saves_lists_reopens_and_deletes_chats() {
-        let dir = std::env::temp_dir().join(format!("splinx-agent-history-{}", new_id()));
+        let tmp = splinx_testkit::temp_dir("agent-history");
+        let dir = tmp.join(new_id());
         let mut app = SplinxApp::new(splinx_engine::Session::new(), Default::default());
         set_dir(&mut app, Some(dir.clone()));
         app.agent.push(Entry::User { text: "first chat".into(), chips: vec![] });

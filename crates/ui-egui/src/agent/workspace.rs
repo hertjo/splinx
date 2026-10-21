@@ -10,10 +10,34 @@ use crate::SplinxApp;
 
 /// The support folder: in tests a temporary one, so tests never touch the user's.
 fn support() -> Option<PathBuf> {
-    if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("splinx-test-support-{}", std::process::id())));
+    #[cfg(test)]
+    {
+        Some(test_support())
     }
-    ws::support_dir()
+    #[cfg(not(test))]
+    {
+        ws::support_dir()
+    }
+}
+
+/// The tests' support folder: one per test process, shared by its tests, so no test can remove
+/// it when it ends. Instead the first use removes the folders earlier runs left (over an hour old).
+#[cfg(test)]
+fn test_support() -> PathBuf {
+    const PREFIX: &str = "splinx-test-support-";
+    static SWEEP: std::sync::Once = std::sync::Once::new();
+    let tmp = std::env::temp_dir();
+    let mine = format!("{PREFIX}{}", std::process::id());
+    SWEEP.call_once(|| {
+        for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() > 3600);
+            if name.starts_with(PREFIX) && name != mine && old {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    });
+    tmp.join(mine)
 }
 
 /// The default working folder.

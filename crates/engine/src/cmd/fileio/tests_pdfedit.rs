@@ -15,9 +15,7 @@ fn open(s: &mut Session, name: &str, bytes: &[u8]) -> Value {
     s.execute("document.open", &json!({"name": name, "dataBase64": splinx_format::base64_encode(bytes)})).unwrap()
 }
 
-fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("sx-pdfedit-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+fn tmp(dir: &std::path::Path, name: &str) -> String {
     dir.join(name).to_string_lossy().to_string()
 }
 
@@ -72,7 +70,8 @@ fn pages_changed_elsewhere_open_as_artwork_with_a_warning() {
 #[test]
 fn ai_files_are_pdfs_that_save_and_reopen_editable() {
     let mut s = rich();
-    let path = tmp("art.ai");
+    let dir = splinx_testkit::temp_dir("pdfedit");
+    let path = tmp(&dir, "art.ai");
     let r = s.execute("document.save", &json!({"path": path, "preserveEditing": false, "range": "1"})).unwrap();
     assert_eq!(r["path"], path.as_str());
     // As saved (Save stamps the File Info dates).
@@ -91,11 +90,11 @@ fn ai_files_are_pdfs_that_save_and_reopen_editable() {
     let again = splinx_pdf::editing(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(splinx_format::load(&again.data).unwrap().layers, s.doc().unwrap().doc.layers);
     // Save As also writes a plain PDF (the document then saves back as PDF); PNG stays an export.
-    assert_eq!(s.execute("document.save", &json!({"path": tmp("x.pdf")})).unwrap()["format"], "pdf");
-    assert!(s.execute("document.save", &json!({"path": tmp("x.png")})).is_err(), "PNG is written with document.export");
+    assert_eq!(s.execute("document.save", &json!({"path": tmp(&dir, "x.pdf")})).unwrap()["format"], "pdf");
+    assert!(s.execute("document.save", &json!({"path": tmp(&dir, "x.png")})).is_err(), "PNG is written with document.export");
     // A plain PDF named .ai opens as artwork, without a path to save over.
     let plain = b64(&s.execute("document.exportPdf", &json!({"preserveEditing": false})).unwrap());
-    let plain_path = tmp("plain.ai");
+    let plain_path = tmp(&dir, "plain.ai");
     std::fs::write(&plain_path, plain).unwrap();
     let r = s.execute("document.open", &json!({"path": plain_path})).unwrap();
     assert_eq!(r["restored"], false);

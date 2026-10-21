@@ -68,7 +68,8 @@ fn recorded_actions_leave_out_replay_only_values() {
 
 #[test]
 fn a_save_records_its_date_and_replays_it() {
-    let path = splinx_testkit::temp_dir("journal-save").join("a.splinx").to_string_lossy().into_owned();
+    let dir = splinx_testkit::temp_dir("journal-save");
+    let path = dir.join("a.splinx").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": null})).unwrap();
     s.execute("document.save", &json!({"path": path})).unwrap();
@@ -83,7 +84,6 @@ fn a_save_records_its_date_and_replays_it() {
     assert_eq!(s.doc().unwrap().doc.metadata.modified, Some(2_000_000_000));
     assert!(s.execute("document.save", &json!({"path": path, "modified": "today"})).is_err());
     // Save As stamps the same way; Save a Copy leaves the document's dates (and records none).
-    let dir = splinx_testkit::temp_dir("journal-save");
     s.execute("file.saveAs", &json!({"path": dir.join("b.splinx").to_string_lossy(), "modified": 2_000_000_100})).unwrap();
     assert_eq!(s.journal.last().unwrap().1["modified"], json!(2_000_000_100));
     s.execute("file.saveCopy", &json!({"path": dir.join("c.splinx").to_string_lossy()})).unwrap();
@@ -109,7 +109,8 @@ fn replayed(s: &Session) -> Session {
 
 #[test]
 fn a_save_in_a_batch_records_its_date_and_replays_it() {
-    let path = splinx_testkit::temp_dir("journal-batch").join("a.splinx").to_string_lossy().into_owned();
+    let dir = splinx_testkit::temp_dir("journal-batch");
+    let path = dir.join("a.splinx").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": 1_000_000_000})).unwrap();
     let rect = json!({"x": 10, "y": 10, "width": 50, "height": 40});
@@ -217,7 +218,8 @@ fn a_failed_batch_closes_the_documents_it_opened_and_restores_the_ones_it_closed
 
 #[test]
 fn a_failed_batch_brings_back_a_document_it_reverted() {
-    let path = splinx_testkit::temp_dir("journal-batch").join("revert.splinx").to_string_lossy().into_owned();
+    let dir = splinx_testkit::temp_dir("journal-batch");
+    let path = dir.join("revert.splinx").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": null})).unwrap();
     s.execute("document.save", &json!({"path": path, "modified": null})).unwrap();

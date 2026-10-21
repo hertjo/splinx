@@ -115,9 +115,8 @@ fn an_embedded_instance_is_a_static_font_of_that_instance() {
 
 #[test]
 fn installed_variable_fonts_list_their_instances_before_loading() {
-    let dir = std::env::temp_dir().join(format!("sx-varfonts-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::Builder::new().prefix("sx-varfonts-").tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     std::fs::write(dir.join("Varitest[wght].ttf"), font()).unwrap();
     let db = FontDb::with_font_dirs(vec![dir]);
     assert_eq!(db.styles(FAMILY), ["Regular", "SemiBold", "Bold"]);

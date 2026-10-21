@@ -7,9 +7,8 @@ use serde_json::{Value, json};
 
 const BIN: &str = env!("CARGO_BIN_EXE_splinx-cli");
 
-fn tmp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("splinx-cli-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+/// `name` in `dir` (a test's temporary folder).
+fn tmp(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     dir.join(name)
 }
 
@@ -24,9 +23,10 @@ fn commands_prints_catalogue() {
 
 #[test]
 fn run_batch_exports() {
-    let svg = tmp("batch.svg");
-    let png = tmp("batch.png");
-    let native_path = tmp("batch.splinx");
+    let tmpdir = splinx_testkit::temp_dir("cli-test");
+    let svg = tmp(&tmpdir, "batch.svg");
+    let png = tmp(&tmpdir, "batch.png");
+    let native_path = tmp(&tmpdir, "batch.splinx");
     let out = Command::new(BIN)
         .args(["run", "--cmd", "file.new", "--params", r#"{"width":200,"height":100}"#])
         .args(["--cmd", "shape.ellipse", "--params", r#"{"x":10,"y":10,"width":80,"height":60}"#])
