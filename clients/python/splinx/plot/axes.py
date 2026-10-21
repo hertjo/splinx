@@ -93,34 +93,63 @@ def polar(P, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, 
             _draw.tex(s, q[0], q[1], size, _draw.MUTED, anchor="center", valign="middle")
 
 
+def _cell_segments(F, xs, ys) -> list:
+    """Marching squares over every cell at once: the crossing segments ``[(x, y), (x, y)]`` cell by cell (row by
+    row), each cell's in the order of its edges (bottom, right, top, left; a saddle paired by its centre value)."""
+    f = np.stack([F[:-1, :-1], F[:-1, 1:], F[1:, 1:], F[1:, :-1]])  # the corners, counter-clockwise
+    ny, nx = F.shape[0] - 1, F.shape[1] - 1
+    if ny <= 0 or nx <= 0:
+        return []
+    X0, X1 = np.broadcast_to(xs[:-1], (ny, nx)), np.broadcast_to(xs[1:], (ny, nx))
+    Y0, Y1 = np.broadcast_to(ys[:-1, None], (ny, nx)), np.broadcast_to(ys[1:, None], (ny, nx))
+    cx = [X0, X1, X1, X0]
+    cy = [Y0, Y0, Y1, Y1]
+    up = f > 0
+    ok = np.isfinite(f).all(0)
+    hit = np.stack([up[k] != up[(k + 1) % 4] for k in range(4)]) & ok  # edge k: corner k → k + 1
+    n = hit.sum(0)
+    if not n.any():
+        return []
+    # each edge's crossing, as the cell-by-cell loop computed it: p + t (q − p), t = fp / (fp − fq)
+    px, py = [], []
+    with np.errstate(all="ignore"):
+        for k in range(4):
+            q = (k + 1) % 4
+            fp, fq = f[k], f[q]
+            t = np.where(fp != fq, fp / np.where(fp != fq, fp - fq, 1.0), 0.5)
+            px.append(cx[k] + t * (cx[q] - cx[k]))
+            py.append(cy[k] + t * (cy[q] - cy[k]))
+    px, py = np.stack(px), np.stack(py)
+    cells = np.flatnonzero((n == 2) | (n == 4))  # row by row, as the loop visited them
+    hit = hit.reshape(4, -1)[:, cells]
+    px, py = px.reshape(4, -1)[:, cells], py.reshape(4, -1)[:, cells]
+    four = n.ravel()[cells] == 4
+    # two crossings: the first and the last edge crossed
+    first = np.argmax(hit, 0)
+    last = 3 - np.argmax(hit[::-1], 0)
+    a, b = first.copy(), last.copy()
+    # a saddle: (0, 3), (1, 2) when the centre is on corner 0's side, else (0, 1), (2, 3)
+    fc = f.reshape(4, -1)[:, cells]
+    mean = (fc[0] + fc[1] + fc[2] + fc[3]) / 4
+    same = (mean > 0) == (fc[0] > 0)
+    a2, b2 = np.where(same, 1, 2), np.where(same, 2, 3)
+    a[four], b[four] = 0, np.where(same, 3, 1)[four]
+    col = np.arange(len(cells))
+    seg = np.stack([px[a, col], py[a, col], px[b, col], py[b, col]], 1)
+    if four.any():
+        extra = np.stack([px[a2, col], py[a2, col], px[b2, col], py[b2, col]], 1)[four]
+        at = np.flatnonzero(four) + 1  # right after its cell's first segment
+        seg = np.insert(seg, at, extra, axis=0)
+    return [[(x0, y0), (x1, y1)] for x0, y0, x1, y1 in seg.tolist()]
+
+
 def contour_lines(F, xs, ys, level=0.0):
     """Polylines (in data coordinates) where the sampled field ``F[i, j]`` (``i`` along ``ys``, ``j`` along
     ``xs``) crosses ``level``: marching squares, the segments joined into curves."""
     F = np.asarray(F, float) - level
     # a sample exactly on the level would make crossings at both its edges meet in one point: nudge it off
     F = np.where(F == 0, 1e-12, F)
-    segs = []
-    ny, nx = F.shape
-
-    def cross(p, q, fp, fq):
-        t = fp / (fp - fq) if fp != fq else 0.5
-        return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
-    for i in range(ny - 1):
-        for j in range(nx - 1):
-            c = [(xs[j], ys[i]), (xs[j + 1], ys[i]), (xs[j + 1], ys[i + 1]), (xs[j], ys[i + 1])]
-            f = [F[i, j], F[i, j + 1], F[i + 1, j + 1], F[i + 1, j]]
-            if not all(np.isfinite(f)):
-                continue
-            pts = [cross(c[k], c[(k + 1) % 4], f[k], f[(k + 1) % 4]) for k in range(4)
-                   if (f[k] > 0) != (f[(k + 1) % 4] > 0)]
-            if len(pts) == 2:
-                segs.append(pts)
-            elif len(pts) == 4:
-                # a saddle: pair the crossings by the value at the cell's centre
-                if (np.mean(f) > 0) == (f[0] > 0):
-                    segs += [[pts[0], pts[3]], [pts[1], pts[2]]]
-                else:
-                    segs += [[pts[0], pts[1]], [pts[2], pts[3]]]
+    segs = _cell_segments(F, np.asarray(xs, float), np.asarray(ys, float))
     # a crossing at a sample point gives zero-length pieces in the cells around it: drop them
     segs = [sg for sg in segs if abs(sg[0][0] - sg[1][0]) + abs(sg[0][1] - sg[1][1]) > 1e-9]
     # join segments that share end points into polylines

@@ -100,3 +100,88 @@ def test_dots_text_is_unchanged(monkeypatch):
             f"C{x - r:.2f},{y - k:.2f} {x - k:.2f},{y - r:.2f} {x:.2f},{y - r:.2f} "
             f"C{x + k:.2f},{y - r:.2f} {x + r:.2f},{y - k:.2f} {x + r:.2f},{y:.2f} Z" for x, y in P]
     assert got == [" ".join(segs[:400]), " ".join(segs[400:])]
+
+
+# ---------------------------------------------------------------- marching squares: all cells at once, same segments
+def _ref_cells(F, xs, ys):
+    """The cell-by-cell marching squares the vectorised one replaces."""
+    segs = []
+
+    def cross(p, q, fp, fq):
+        t = fp / (fp - fq) if fp != fq else 0.5
+        return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
+    for i in range(F.shape[0] - 1):
+        for j in range(F.shape[1] - 1):
+            c = [(xs[j], ys[i]), (xs[j + 1], ys[i]), (xs[j + 1], ys[i + 1]), (xs[j], ys[i + 1])]
+            f = [F[i, j], F[i, j + 1], F[i + 1, j + 1], F[i + 1, j]]
+            if not all(np.isfinite(f)):
+                continue
+            pts = [cross(c[k], c[(k + 1) % 4], f[k], f[(k + 1) % 4]) for k in range(4)
+                   if (f[k] > 0) != (f[(k + 1) % 4] > 0)]
+            if len(pts) == 2:
+                segs.append(pts)
+            elif len(pts) == 4:
+                if (np.mean(f) > 0) == (f[0] > 0):
+                    segs += [[pts[0], pts[3]], [pts[1], pts[2]]]
+                else:
+                    segs += [[pts[0], pts[1]], [pts[2], pts[3]]]
+    return segs
+
+
+def test_marching_squares_finds_the_same_segments():
+    from splinx.plot.axes import _cell_segments
+    rng = np.random.default_rng(11)
+    xs, ys = np.linspace(-2, 2, 41), np.linspace(-1.5, 1.5, 31)
+    X, Y = np.meshgrid(xs, ys)
+    noisy = rng.normal(size=X.shape)
+    noisy[4, 5], noisy[9, :] = np.nan, np.inf
+    for F in (Y ** 2 - X ** 3 + X - 0.3, np.sin(3 * X) * np.cos(3 * Y), X * Y + 1e-3,
+              np.where(rng.random(X.shape) > 0.5, 1.0, -1.0), noisy):  # saddles, holes
+        want = _ref_cells(F, xs, ys)
+        assert want and _cell_segments(F, xs, ys) == want
+
+
+def _ref_clip(P, x0, y0, x1, y1):
+    """The segment-by-segment Liang–Barsky the vectorised one replaces."""
+    out, cur = [], []
+    for a, b in zip(P[:-1], P[1:]):
+        d = b - a
+        t0, t1, ok = 0.0, 1.0, True
+        for p, q in ((-d[0], a[0] - x0), (d[0], x1 - a[0]), (-d[1], a[1] - y0), (d[1], y1 - a[1])):
+            if abs(p) < 1e-12:
+                if q < 0:
+                    ok = False
+                    break
+            else:
+                r = q / p
+                if p < 0:
+                    t0 = max(t0, r)
+                else:
+                    t1 = min(t1, r)
+        if not ok or t0 > t1:
+            if len(cur) > 1:
+                out.append(np.array(cur))
+            cur = []
+            continue
+        A, B = a + t0 * d, a + t1 * d
+        if not cur or np.linalg.norm(np.array(cur[-1]) - A) > 1e-6:
+            if len(cur) > 1:
+                out.append(np.array(cur))
+            cur = [A]
+        cur.append(B)
+        if t1 < 1:
+            out.append(np.array(cur))
+            cur = []
+    if len(cur) > 1:
+        out.append(np.array(cur))
+    return out
+
+
+def test_clipping_finds_the_same_pieces():
+    rng = np.random.default_rng(4)
+    for P in (np.cumsum(rng.normal(size=(400, 2)) * 9, 0) + 100, rng.uniform(-60, 260, (200, 2)),
+              np.array([[0, 50], [50, 50], [250, 50], [250, 80], [100, 80]], float),  # along an edge, outside
+              np.array([[np.nan, 5], [10, 10], [300, 30], [40, 40]]), np.array([[-10, -10], [-20, -20]], float)):
+        want, got = _ref_clip(P, 0, 0, 200, 200), draw._clip(P, 0, 0, 200, 200)
+        assert len(got) == len(want)
+        assert all(np.array_equal(g, w, equal_nan=True) for g, w in zip(got, want))
