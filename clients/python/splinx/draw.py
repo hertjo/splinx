@@ -1035,6 +1035,7 @@ _PACK_NAMES = {
                        'PassingFlash', 'Wiggle', 'Flash', 'Broadcast', 'FocusOn', 'Cycle', 'Swap', 'ChangeSpeed',
                        'Type', 'Blink',),
     ".annotate": ('backdrop', 'brace', 'cross', 'part', 'surround', 'underline',),
+    ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),
     ".cs.codeblock": ('code',),
