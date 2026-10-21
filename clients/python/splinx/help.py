@@ -219,8 +219,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     rxn.product(i).drawing() / rxn.reactant(i).drawing() the scheme's own (same picture, one renderer)
   U = chem.Unfold.from_drawing(d | [d, …] | rxn.product(i) | chem.draw(m, …, style="skeletal"), size=None,
     camera=sx.Camera(-90, 50), style="ball-and-stick", charges="badge"|"fade", keep_scheme=None, reverse=False)
-    first frame == the drawing on screen; conformer turned onto it (never mirrored); letters, lone pairs, lines
-    fade as balls and sticks grow; written-out H → H atoms; charges → small signs by the atom; ions → one ball
+    first frame == the drawing (conformer turned onto it); letters and lone pairs fade as balls grow; charges → signs
     d.unfold(…)  rxn.unfold(which="products"|"reactants"|"all"|[rxn.product(0)], keep_scheme=False)  every
     molecule turns in place, '+', arrow and conditions fade (keep_scheme=True: stay); mech.unfold(…) likewise
     mech.play(); sx.play(mech.unfold(size=130), duration=3); sx.play(U.orbit(turns=1), duration=6, ease="linear")
@@ -259,6 +258,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     v = chem.cube("f.cube") → Volume (.grid Å, .molecule); v.isosurface(level) ± lobes; v.enclosing(0.9) the level
   w.add_surface(s, follow=item, opacity=1, colors={1: "#1EAAF3", -1: "#9C9AE8"}, bands=3, alpha=0.34, rim=True)
     translucent, banded Lambert + rim, back faces culled, depth-sorted with atoms;  s.draw(x, y, size, camera=cam)
+  o = chem.orbital("2p_z"|"3d_xy"|"3d_z2"|(n, l, m), Z=1) hydrogen-like on a grid; o.surface() ± lobes, 90 % of ψ²
+  h = chem.huckel(m) Hückel π MOs: h.mos (lowest first; .x: E = α + xβ; .nodes) h.homo h.lumo; mo.surface(level)
 """,
 }
 
