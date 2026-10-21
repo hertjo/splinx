@@ -9,6 +9,7 @@
 //! splinx-cli info FILE
 //! splinx-cli bench FILE [--size 2880x1800] [--iters 5]
 //! splinx-cli perf [--paths 50000]
+//! splinx-cli agent-log report|import|path|on|off
 //! ```
 #![forbid(unsafe_code)]
 
@@ -35,6 +36,7 @@ macro_rules! out {
     }};
 }
 
+mod agent_log;
 mod perf;
 mod serve;
 
@@ -95,7 +97,7 @@ USAGE:
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
 fn usage() -> String {
     use splinx_engine::cmd::fileio::{OPEN_EXTS, export_extensions};
-    format!("{USAGE}\nReadable formats: .{}\nWritable formats: .{}\n", OPEN_EXTS.join(", ."), export_extensions().join(", ."))
+    format!("{USAGE}\n{}\nReadable formats: .{}\nWritable formats: .{}\n", agent_log::USAGE, OPEN_EXTS.join(", ."), export_extensions().join(", ."))
 }
 
 fn main() -> ExitCode {
@@ -109,6 +111,7 @@ fn main() -> ExitCode {
         Some("info") => info(&args[1..]),
         Some("bench") => bench(&args[1..]),
         Some("perf") => perf::run(&args[1..]),
+        Some("agent-log") => agent_log::run(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
             out!("{}", usage());
             Ok(())
