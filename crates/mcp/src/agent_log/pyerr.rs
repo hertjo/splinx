@@ -103,7 +103,8 @@ fn splinx_rel(file: &str) -> Option<String> {
 /// Read the last traceback in `text` (output lines may carry the `! ` stderr mark).
 pub fn parse(text: &str) -> Option<PyError> {
     let lines: Vec<&str> = text.lines().map(|l| l.strip_prefix("! ").unwrap_or(l)).collect();
-    let start = lines.iter().rposition(|l| l.trim_start().starts_with("Traceback (most recent call last)"))?;
+    // The header may follow other text on its line ("… couldn't print the help: Traceback …").
+    let start = lines.iter().rposition(|l| l.contains("Traceback (most recent call last)"))?;
     let mut frames: Vec<Frame> = vec![];
     let mut exc: Option<(String, String)> = None;
     let mut i = start + 1;
@@ -140,7 +141,9 @@ pub fn parse(text: &str) -> Option<PyError> {
         s
     });
     let lib_frame = lib.and_then(|f| Some(format!("{}:{} in {}", splinx_rel(&f.file)?, f.line, f.func)));
-    let source = user.and_then(|f| f.source.as_deref()).unwrap_or("");
+    // The script's line of code names the culprit only when the error was raised right there.
+    let direct = frames.last().is_some_and(|f| is_user_file(&f.file));
+    let source = if direct { user.and_then(|f| f.source.as_deref()).unwrap_or("") } else { "" };
     let (category, symbol, missing) = classify(&kind, &message, source);
     Some(PyError { kind, message, category, symbol, missing, frame, lib_frame, py_suggestion })
 }
@@ -158,14 +161,20 @@ fn quoted(msg: &str) -> Vec<String> {
     out
 }
 
-/// The last attribute in a line of code that isn't called: `R_, U_, D_ = eye.axes` → `eye.axes`.
+/// The attribute in a line of code that isn't called, when there is just one:
+/// `R_, U_, D_ = eye.axes` → `eye.axes` (with several it can't be told which one failed).
 fn uncalled_attribute(src: &str) -> Option<String> {
-    attribute_refs(src).into_iter().rev().find(|(_, called)| !called).map(|(s, _)| s)
+    only(attribute_refs(src).into_iter().filter(|(_, called)| !called))
 }
 
-/// The last attribute in a line of code that is called: `p.frame()` → `p.frame`.
+/// The attribute in a line of code that is called, when there is just one: `p.frame()` → `p.frame`.
 fn called_attribute(src: &str) -> Option<String> {
-    attribute_refs(src).into_iter().rev().find(|(_, called)| *called).map(|(s, _)| s)
+    only(attribute_refs(src).into_iter().filter(|(_, called)| *called))
+}
+
+fn only(mut refs: impl Iterator<Item = (String, bool)>) -> Option<String> {
+    let first = refs.next()?;
+    refs.next().is_none().then_some(first.0)
 }
 
 /// `obj.attr` references in a line of code, with whether each is called.
@@ -379,6 +388,7 @@ mod tests {
         let tb = "Traceback (most recent call last):\n  File \"<string>\", line 5, in <module>\n    print(inspect.signature(p.atoms_molecule))\n  File \"/usr/lib/python3.14/inspect.py\", line 2436, in _signature_from_callable\n    raise TypeError('{!r} is not a callable object'.format(obj))\nTypeError: Molecule('1HSG', 1686 atoms, 1589 bonds) is not a callable object";
         let e = parse(tb).unwrap();
         assert_eq!(e.category, "not_callable");
+        assert_eq!(e.symbol, None, "two calls on the line: can't tell which");
         assert_eq!(normalise(&e.message), "Molecule(…) is not a callable object");
         assert_eq!(e.frame.as_deref(), Some("<string>:5 in <module>: print(inspect.signature(p.atoms_molecule))"));
     }
@@ -392,6 +402,8 @@ mod tests {
         assert_eq!(classify("AttributeError", "'Eye' object has no attribute 'look'", "").1.as_deref(), Some("Eye.look"));
         assert_eq!(classify("ImportError", "cannot import name 'line' from 'splinx.draw' (/x/draw.py)", "").1.as_deref(), Some("splinx.draw.line"));
         assert!(parse("no traceback here").is_none());
+        let help = "python_help: python3 couldn't print the help: Traceback (most recent call last):\n  File \"<string>\", line 10, in <module>\n    o = getattr(o, part)\nAttributeError: module 'splinx.draw' has no attribute 'polyline'. Did you mean: 'polygon'?";
+        assert_eq!(parse(help).unwrap().symbol.as_deref(), Some("splinx.draw.polyline"));
     }
 
     #[test]
