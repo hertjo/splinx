@@ -30,6 +30,23 @@ def test_queued_calls_go_as_one_batch(s):
     assert len(objects(s)) == 50
 
 
+def test_a_batch_is_one_undo_step(s):
+    for i in range(20):
+        s.queue("shape.rectangle", x=i * 10, y=0, width=5, height=5)
+    s.flush()
+    assert len(objects(s)) == 20
+    s.ex("edit.undo")
+    assert objects(s) == [], "one undo takes the whole batch back"
+
+
+def test_a_call_failing_partway_takes_the_batch_back(s):
+    s.queue("shape.rectangle", x=0, y=0, width=5, height=5)
+    s.queue("shape.rectangle", x=3.9e6, y=0, width=2e5, height=5)  # made, then found beyond the canvas
+    with pytest.raises(SplinxError, match="taken back"):
+        s.flush()
+    assert objects(s) == []
+
+
 def test_a_pending_result_sends_the_queue(s):
     h = s.queue("shape.ellipse", x=0, y=0, width=10, height=10)
     assert not h.done
