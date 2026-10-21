@@ -1,5 +1,5 @@
 //! `timeline_export`: export the animation the desktop app's Script panel timeline shows (MP4 1080p
-//! or 4K, GIF, WebP, PNG frames) without rewriting or re-running the script by hand. The app runs
+//! or 4K, GIF, WebP, PNG frames, ProRes 4444 or WebM with alpha) without rewriting or re-running the script by hand. The app runs
 //! the panel's script again in export mode (`script.export`); the tool follows it
 //! (`script.export.status`) until the file is written, handing back an id to keep waiting on when
 //! the agent's MCP client gives up on slow tools.
@@ -24,15 +24,15 @@ pub fn definitions() -> Vec<Value> {
     vec![json!({
         "name": "timeline_export",
         "title": "Export the animation",
-        "description": "Export the animation shown in the Script panel's timeline to a file: MP4 (preset 1080p or 4k = 3840 px wide), GIF, WebP or PNG frames, at the animation's frame rate unless fps is given. The app renders it from the script as it stands, in the background, with parallel workers: never rewrite or re-run the script just to export, and don't call a.mp4()/a.gif() in it. Default file: ~/Desktop/<animation>.<ext>. Returns the file's path, size, pixel size, frames, fps and duration when it is written (or state \"waiting\" with an id: call again with {\"wait_id\": id}).",
+        "description": "Export the animation shown in the Script panel's timeline to a file: MP4 (preset 1080p or 4k = 3840 px wide), GIF, WebP, PNG frames, or video with transparency (mov: ProRes 4444, webm: VP9 with alpha), at the animation's frame rate unless fps is given. The app renders it from the script as it stands, in the background, with parallel workers: never rewrite or re-run the script just to export, and don't call a.mp4()/a.gif() in it. Default file: ~/Desktop/<animation>.<ext>. Returns the file's path, size, pixel size, frames, fps and duration when it is written (or state \"waiting\" with an id: call again with {\"wait_id\": id}).",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "format": {"type": "string", "enum": ["mp4", "gif", "webp", "frames"], "description": "The file format (default mp4; frames: a folder of PNG files)"},
+                "format": {"type": "string", "enum": ["mp4", "gif", "webp", "frames", "mov", "webm"], "description": "The file format (default mp4; frames: a folder of PNG files; mov and webm keep transparency, for overlays in video editors)"},
                 "preset": {"type": "string", "enum": ["1080p", "4k"], "description": "Pixel width 1920 or 3840 (default 1080p; GIF: the animation's own size)"},
                 "width": {"type": "integer", "minimum": 16, "maximum": 8192, "description": "Pixel width instead of a preset (the height follows the animation's aspect)"},
                 "fps": {"type": "number", "minimum": 1, "maximum": 240, "description": "Frames per second (default: the animation's)"},
-                "bg": {"type": "string", "description": "document (the artboard's white, default), transparent (WebP and PNG frames only) or #rrggbb"},
+                "bg": {"type": "string", "description": "document (the artboard's white, the default except for mov and webm), transparent (WebP, PNG frames, mov and webm; the default for mov and webm) or #rrggbb"},
                 "path": {"type": "string", "description": "Where to write it (a file; a folder for frames)"},
                 "wait_id": {"type": "integer", "description": "Keep waiting for the export of an earlier call that returned state \"waiting\" (don't start another)"},
             },
