@@ -88,6 +88,8 @@ PACK_SHEETS = {
   a.gif(scale=1, colors=128, workers=4)   a.webp(scale=2, quality=80, lossless=False)   (Pillow)
   a.preview(n=None): live mode only, every frame kept for the panel's timeline (the exports call it first);
     with $SPLINX_EXPORT (the app's Export…, timeline_export) it renders that export instead
+  no app: python -m splinx render script.py --frames 1,120,last --out dir/ --sheet sheet.png [--count 12 --scale 1]
+    (the script runs as it is; $SPLINX_HEADLESS=1 makes preview() write <OUT>/<name>-sheet.png instead)
   web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)

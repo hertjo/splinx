@@ -1,0 +1,112 @@
+"""Run an animation script without the app: ``python -m splinx render …``.
+
+    python -m splinx render script.py --frames 1,120,240 --out stills/      # chosen frames as PNGs
+    python -m splinx render script.py --sheet sheet.png                     # a contact sheet of 12 frames
+    python -m splinx render script.py --frames 1-240:20 --sheet s.png --out stills/ --scale 0.5
+
+The script runs as it is, in a process of its own on a headless engine (``$SPLINX_PORT`` / ``$SPLINX_LIVE`` are
+dropped, so it never draws into a running app): its ``Anim.preview()`` (which ``mp4()``, ``gif()``, ``frames()`` …
+call first) renders the chosen frames instead, through the export mode of :mod:`splinx.anim.export`, and its own
+exports write nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+from .anim.export import EXPORT_ENV, HEADLESS_ENV, PROGRESS_PREFIX
+
+__all__ = ["run_script", "main"]
+
+# The variables that point a script at the app: never passed on.
+_APP_ENV = ("SPLINX_PORT", "SPLINX_LIVE", EXPORT_ENV, HEADLESS_ENV)
+
+
+def run_script(script: str, spec: dict, args: list | None = None, echo: bool = True) -> dict:
+    """Run ``script`` (with ``args``) headless in export mode ``spec``; returns the export's ``done`` report. The
+    script's own output is echoed (``echo``), the progress lines are not."""
+    script = os.path.abspath(os.path.expanduser(script))
+    if not os.path.isfile(script):
+        raise SystemExit(f"splinx: no script {script}")
+    env = {k: v for k, v in os.environ.items() if k not in _APP_ENV}
+    env[EXPORT_ENV] = json.dumps(spec)
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env["PYTHONPATH"] = here + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    proc = subprocess.Popen([sys.executable, script, *(args or [])], stdout=subprocess.PIPE, text=True, env=env)
+    done = None
+    for line in proc.stdout:
+        if line.startswith(PROGRESS_PREFIX):
+            msg = json.loads(line[len(PROGRESS_PREFIX):])
+            done = msg.get("done", done)
+        elif echo:
+            sys.stdout.write(line)
+    if proc.wait():
+        raise SystemExit(f"splinx: {os.path.basename(script)} failed (exit {proc.returncode})")
+    if done is None:
+        raise SystemExit(f"splinx: {os.path.basename(script)} rendered nothing: it needs an sx.Anim that calls "
+                         ".preview() or an export (mp4, gif, webp, frames, web)"
+                         + (f" named {spec['name']!r}" if spec.get("name") else ""))
+    return done
+
+
+def _common(p):
+    p.add_argument("script", help="the animation script (run as it is)")
+    p.add_argument("--frames", help='frames, 1-based: "1,120,240", "1-240:30" (every 30th), "last"')
+    p.add_argument("--count", type=int, help="this many frames spread evenly (default 12 when --frames isn't given)")
+    p.add_argument("--scale", type=float, help="pixels per point (default 1)")
+    p.add_argument("--width", type=float, help="the frames' width in pixels (instead of --scale)")
+    p.add_argument("--fps", type=float, help="frame rate (default the animation's)")
+    p.add_argument("--name", help="the sx.Anim to render when the script has several (default the first)")
+    p.add_argument("--args", nargs=argparse.REMAINDER, default=[], help="arguments for the script")
+
+
+def _spec(a, fmt: str) -> dict:
+    spec = {"format": fmt}
+    for key in ("frames", "count", "scale", "width", "fps", "name"):
+        if getattr(a, key, None) is not None:
+            spec[key] = getattr(a, key)
+    return spec
+
+
+def _render(a):
+    if not a.out and not a.sheet:
+        a.sheet = os.path.splitext(os.path.basename(a.script))[0] + "-sheet.png"
+    spec = _spec(a, "stills")
+    spec["workers"] = a.workers
+    if a.out:
+        spec["path"] = os.path.abspath(os.path.expanduser(a.out))
+    if a.sheet:
+        spec["sheet"] = os.path.abspath(os.path.expanduser(a.sheet))
+    if a.cols:
+        spec["cols"] = a.cols
+    if a.bg:
+        spec["bg"] = a.bg
+    done = run_script(a.script, spec, a.args)
+    ks = done["frames"]
+    print(f"rendered frames {', '.join(map(str, ks))} of {done['of']} ({done['width']}×{done['height']} px)")
+    if done.get("files"):
+        print(f"  stills: {os.path.dirname(done['files'][0])}/ ({len(done['files'])} PNGs)")
+    if done.get("sheet"):
+        print(f"  sheet:  {done['sheet']}")
+
+
+def main(argv: list | None = None):
+    ap = argparse.ArgumentParser(prog="python -m splinx", description="Splinx scripts without the app")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("render", help="render chosen frames of an animation script as PNGs and/or a contact sheet")
+    _common(r)
+    r.add_argument("--out", help="folder for the stills (<name>-00120.png …)")
+    r.add_argument("--sheet", help="contact sheet PNG (default <script>-sheet.png when --out isn't given)")
+    r.add_argument("--cols", type=int, help="contact sheet columns (default about square)")
+    r.add_argument("--bg", help='background: "#rrggbb", "transparent" (default white)')
+    r.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines rendering in parallel")
+    r.set_defaults(fn=_render)
+    a = ap.parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
