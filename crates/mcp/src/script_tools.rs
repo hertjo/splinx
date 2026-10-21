@@ -215,6 +215,10 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         exec(b, "script.timeline.play", json!({"on": true}))?;
         status = exec(b, "script.status", json!({}))?;
     }
+    if matches!(status.get("state").and_then(Value::as_str), Some("failed" | "error")) && crate::agent_log::enabled() {
+        // The agent log reads the whole traceback (the reply keeps only the last lines).
+        crate::agent_log::note("traceback", json!(output_text(&status, 400)));
+    }
     let mut s = summary(&status);
     s["note"] = json!(match status.get("state").and_then(Value::as_str) {
         Some("finished") if frames > 1 =>
@@ -223,6 +227,21 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
     Ok(s)
+}
+
+/// The last `n` output lines of a run, stderr lines marked `! `.
+fn output_text(st: &Value, n: usize) -> String {
+    let output = st.get("output").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let skip = output.len().saturating_sub(n);
+    output
+        .iter()
+        .skip(skip)
+        .map(|l| {
+            let t = l.get("text").and_then(Value::as_str).unwrap_or("");
+            if l.get("stderr").and_then(Value::as_bool) == Some(true) { format!("! {t}") } else { t.to_string() }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The useful part of `script.status`, small enough to read.

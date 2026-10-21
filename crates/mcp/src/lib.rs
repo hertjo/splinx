@@ -14,6 +14,7 @@
 //! Entry points: [`Server::serve`] (stdio loop) and [`Server::handle_line`] (one message).
 #![forbid(unsafe_code)]
 
+pub mod agent_log;
 mod ask_tool;
 mod backend;
 pub mod control_lines;
