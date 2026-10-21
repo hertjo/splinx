@@ -37,7 +37,7 @@ It runs on macOS, Windows and Linux.
 
 ## Packs
 
-<p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), an equation whose glyphs fly into its expansion (Animation), a Maurer rose drawing its chords on a polar grid (Plots), a triangle constructed with its circumcircle, incircle, angle marks and Euler line while a vertex glides (Geometry), a turning Klein bottle (3D), a random walk on a graph laid out anew beside the code typing it (Computer science) a flow along stream lines (Physics) and ubiquitin's cartoon turning, its helix and arrows coloured from N to C (Protein structures), with a softer tile for a pack coming soon: a turning caffeine molecule (Chemistry)" width="100%"></p>
+<p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), an equation whose glyphs fly into its expansion (Animation), a Maurer rose drawing its chords on a polar grid (Plots), a triangle constructed with its circumcircle, incircle, angle marks and Euler line while a vertex glides (Geometry), a turning Klein bottle (3D), a random walk on a graph laid out anew beside the code typing it (Computer science), a flow along stream lines (Physics), the Diels–Alder scheme of cyclopentadiene and maleic anhydride unfolding into 3D, the adduct a bridged cage (Chemistry) and ubiquitin's cartoon turning, its helix and arrows coloured from N to C (Protein structures)" width="100%"></p>
 
 ## Made in Splinx
 
