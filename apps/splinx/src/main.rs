@@ -260,6 +260,9 @@ fn main() -> eframe::Result {
     splinx_engine::search_path::prefetch_login_path();
     // The caches back under their size caps, once per launch, off the UI thread and after startup.
     splinx_engine::storage::evict_caches_later(std::time::Duration::from_secs(20));
+    // Leftovers of earlier runs in the temporary folder (script runs, export frames of a killed
+    // export), once per launch, off the UI thread and after startup.
+    splinx_engine::temp_sweep::sweep_later(std::time::Duration::from_secs(30));
     let mut control_port: Option<u16> = std::env::var("SPLINX_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);
