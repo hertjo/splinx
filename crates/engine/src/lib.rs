@@ -20,6 +20,8 @@ pub mod search_path;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod storage;
 pub mod target;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod temp_sweep;
 pub mod tex;
 mod tooling;
 pub mod units;
