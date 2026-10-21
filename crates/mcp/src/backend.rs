@@ -27,6 +27,13 @@ pub trait Backend {
     fn batch_broken(&self) -> bool {
         false
     }
+    /// Run a whole `batch` request elsewhere in one go: `Some` with the batch's `result` (or
+    /// error) when the backend hands it on as one request, so the host runs it as its own
+    /// transaction. `None` (the default) runs it here, call by call, between
+    /// [`Backend::begin_batch`] and [`Backend::end_batch`].
+    fn forward_batch(&mut self, _params: &Value) -> Option<Result<Value, String>> {
+        None
+    }
 }
 
 /// A running Splinx app, reached through its loopback control port.
@@ -115,5 +122,11 @@ impl Backend for Remote {
 
     fn describe(&self) -> String {
         format!("remote {}", self.addr)
+    }
+
+    /// The app runs `batch` itself as one transaction (one undo step per document), so the whole
+    /// request goes over in one round trip instead of call by call.
+    fn forward_batch(&mut self, params: &Value) -> Option<Result<Value, String>> {
+        Some(self.call("batch", params.clone()))
     }
 }

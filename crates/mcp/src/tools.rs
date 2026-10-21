@@ -947,6 +947,11 @@ impl Backend for Targeted<'_> {
     fn batch_broken(&self) -> bool {
         self.inner.batch_broken()
     }
+    fn forward_batch(&mut self, params: &Value) -> Option<Result<Value, String>> {
+        let mut p = params.clone();
+        splinx_engine::target::inherit_target(&mut p, Some(&self.doc));
+        self.inner.forward_batch(&p)
+    }
 }
 
 /// Run one tool. Failures (unknown tool, bad arguments, command errors) come back as an

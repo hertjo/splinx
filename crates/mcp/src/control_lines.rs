@@ -142,7 +142,13 @@ pub fn reply(backend: &mut dyn Backend, method: &str, params: Value) -> Value {
 /// (whatever `stopOnError` says): the reply then has `rolledBack: true`. Nested batches,
 /// `ui.screenshot` and `app.quit` are rejected. The batch's `doc` targets every call that names no
 /// document of its own.
+///
+/// A backend that forwards the whole request ([`Backend::forward_batch`], e.g. [`crate::Remote`]
+/// to the running app) runs it there in one round trip, with the same reply.
 pub fn batch(backend: &mut dyn Backend, params: Value) -> Result<Value, String> {
+    if let Some(r) = backend.forward_batch(&params) {
+        return r;
+    }
     let Some(calls) = params.get("calls").and_then(Value::as_array) else { return Err("missing `calls` (an array of {method, params})".into()) };
     if calls.len() > MAX_BATCH {
         return Err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
