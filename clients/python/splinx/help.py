@@ -237,10 +237,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     show="all"|"reactants"|"products"|("reactants", "arrow"))  one line, one bond length, centred → Scheme (.box)
     conditions: H2SO4 / H₂SO₄ / Fe³⁺ / Δ as LaTeX; charges from SDF (m.charges, m.charge); lone pairs as dots
   rxn.before / rxn.after  fixed drawings (reactants; whole scheme)   rxn.reactant(i) / rxn.product(i) placed:
-    .atom(j) .bond(i, j) .lone_pair(j) .xy(j);  rxn.changes() → {"broken", "formed", "order"}
+    .atom(j) .bond(i, j) .lone_pair(j) .xy(j);  rxn.changes() → {"broken", "formed", "order"}   rxn.mapping {(r, atom): (p, atom)} (mapping={…} fixes pairs)
   sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, lane=None), duration=5)  in place: bonds break /
     form, letters cross-fade, the product glides in a lane by the arrow; ends on rxn.after (keep=False: rxn.result)
-    rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs)
   c = chem.curly(m.lone_pair(i) | m.bond(i, j) | m.atom(i), m.atom(j) | m.bond(i, j) | (a, b), kind="pair"|"single",
     side=None, bend=1, color=None)  → Curly, m = rxn.reactant(k); Bézier outside the molecules, clear of letters;
     callable (sx.Create(c), sx.FadeOut(c)); sx.play(c.animate()) draws it in; lone_pairs=[m.atom(i)] on chosen atoms
@@ -250,7 +249,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   w, eye = chem.World.from_unfold(U, W, H)  an unfolding's last picture exactly, as a world of molecules (w.items)
     w = chem.World(background="#08072A", fog=(8, 70), haze=0.85, near=3)  w.draw(x, y, W, H, eye)
     w.add(m, at=(x, y, z), turn=chem.turn(axis, deg), scale=1, opacity=1, detail="auto"|"full") → item (.at .turn
-    .scale .opacity: change them per frame); w.stars(n, radius) tiny atoms around; w.floor(z, extent, step) a grid
+    .scale .opacity per frame); w.stars(n, radius); w.floor(z, extent, step); w.label(xyz | item, text, residue=, atom=)
     chem.Eye(target=(x, y, z), az, el, scale=pt per Å, distance=None (orthographic) | Å (perspective), shift)
     chem.eye_path([(u0, eye0), …], u) fly-through   eye.axes → (R, U, D)   eye.project(xyz, x, y, W, H) → (x, y, depth)
   r = chem.reaction3d(rxn, apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) atom for atom in 3D (endo stays endo)
@@ -273,6 +272,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   p.draw(x, y, size, camera=cam, color="ss"|"chain"|"rainbow"|f(k), helix="ribbon"|"tube", upto=k) the cartoon: Cα
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
     ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
+    w.add(p, labels="resi 25 and name CA", label_atom="tip"): faded by fog, hidden behind the eye; it.positions(q)
 """,
 }
 

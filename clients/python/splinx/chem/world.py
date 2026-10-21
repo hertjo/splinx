@@ -325,6 +325,73 @@ class SurfaceItem:
         return self.opacity * self.vis * (1.0 if f is None else f.opacity * f.vis)
 
 
+class Label:
+    """A label on a point of a :class:`World` (``world.label``), drawn over the molecules each frame: a leader line
+    from a small mark on the point to the text, faded with the point by the fog (and with its item), hidden while
+    the point is behind the eye, off the panel, or (a residue) not yet grown, and moved to stay on the panel.
+    Change ``text``, ``opacity`` (0–1), ``offset``, ``color`` between frames."""
+
+    def __init__(self, world, target, text, residue=None, atom=None, offset=28.0, size: float = 11.0,
+                 color: str = "#ECE9FF", leader: bool = True, mark: str | None = "dot", opacity: float = 1.0,
+                 font: str | None = None, weight="regular", plate: bool = True):
+        self.world, self.target, self.atom, self.plate = world, target, atom, bool(plate)
+        self.residue = None
+        self.offset, self.size, self.color, self.leader, self.mark = offset, float(size), color, leader, mark
+        self.opacity, self.font, self.weight = float(opacity), font, weight
+        from .cartoon import ProteinItem
+        if isinstance(target, ProteinItem):
+            p = target.protein
+            if residue is None:
+                raise TypeError("label a protein's residue: world.label(item, residue=k | \"chain A and resi 25\")")
+            if isinstance(residue, str):
+                r = p.residues_of(residue)
+                if not len(r):
+                    raise ValueError(f"no residue matches {residue!r}")
+                residue = int(r[0])
+            self.residue = int(residue)
+            names = p.names[p.res_atoms[self.residue]]
+            start = p.res_atoms[self.residue].start
+            want = atom or "CA"
+            if want == "tip":  # the side chain's atom farthest from the Cα
+                ca = np.flatnonzero(names == "CA")
+                side = np.flatnonzero(~np.isin(names, ["N", "CA", "C", "O", "OXT"]) &
+                                      (np.array(p.elements)[start + np.arange(len(names))] != "H"))
+                if len(ca) and len(side):
+                    P = p.coords[start + side]
+                    k = side[int(np.argmax(np.linalg.norm(P - p.coords[start + ca[0]], axis=1)))]
+                else:
+                    k = ca[0] if len(ca) else 0
+            else:
+                hit = np.flatnonzero(names == want)
+                if not len(hit):
+                    raise ValueError(f"residue {p.label(self.residue)} has no atom {want!r}")
+                k = hit[0]
+            self.local = p.coords[start + k]
+            self.text = p.label(self.residue) if text is None else str(text)
+        elif isinstance(target, Item):
+            if atom is None:
+                raise TypeError("label an item's atom: world.label(item, \"N1\", atom=i)")
+            self.local = None
+            self.text = f"{target.molecule.elements[int(atom)]}{int(atom) + 1}" if text is None else str(text)
+        else:
+            self.local = np.asarray(target, float).reshape(3)
+            self.text = "" if text is None else str(text)
+
+    def point(self):
+        """(where the point is now (Å), how visible its item is (0–1))."""
+        from .cartoon import ProteinItem
+        t = self.target
+        if isinstance(t, ProteinItem):
+            R, tr, sc = t.transform()
+            vis = t.opacity * t.vis
+            if t.upto is not None:
+                vis *= float(np.clip(t.upto - self.residue + 1.0, 0.0, 1.0))
+            return self.local @ R.T * sc + tr, vis
+        if isinstance(t, Item):
+            return t.positions()[int(self.atom)], t.opacity * t.vis
+        return self.local, 1.0
+
+
 _SURF_LIGHT = (-0.45, 0.6, 0.65)  # towards the light in the eye's (right, up, towards) frame: upper left, in front
 _SURF_STEPS = (0.2, 0.5, 0.78, 0.92)  # highlight bands: where N·L passes these
 
@@ -470,6 +537,7 @@ class World:
         self.surfaces: list[SurfaceItem] = []
         self.proteins: list = []
         self.backdrops: list[_Backdrop] = []
+        self.labels: list[Label] = []
         self.bg = _rgb([background])[0]
         self.fog, self.haze, self.near = fog, float(haze), float(near)
 
@@ -537,12 +605,15 @@ class World:
 
     def add_protein(self, p, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None,
-                    highlight=None, highlight_color: str = "#ECE9FF"):
+                    highlight=None, highlight_color: str = "#ECE9FF", labels=None, label_size: float = 10.0,
+                    label_color: str = "#ECE9FF", label_atom: str = "CA"):
         """Place a :func:`~splinx.chem.protein` as a cartoon (``color`` "ss", "chain", "rainbow", a colour or
         f(residue); ``helix`` "ribbon" or "tube"; ``highlight``: residues (indices or a query) in
         ``highlight_color``) with its ligands in ball and stick (``ligands``: True, all but crystallisation
         additives (``chem.proteins.ADDITIVES``); False; or a list of :class:`~splinx.chem.Ligand`) and the side
-        chains of ``sticks`` (a query or residue indices, e.g. ``p.pocket()``) as sticks. Returns the
+        chains of ``sticks`` (a query or residue indices, e.g. ``p.pocket()``) as sticks. ``labels``: residues
+        (indices or a query) named ("A:Asp25") at their ``label_atom`` ("CA", "tip": the side chain's end, or an
+        atom name), or {residue: text}, as :meth:`label` (``item.labels``). Returns the
         :class:`~splinx.chem.ProteinItem` (``at``, ``turn``, ``scale``, ``opacity``, ``upto`` per frame;
         ``item.ligand_items`` / ``item.stick_items`` follow it)."""
         from .cartoon import ProteinItem
@@ -567,7 +638,104 @@ class World:
                 self.items.append(si)
         it.sync()
         self.proteins.append(it)
+        if labels is not None:
+            if isinstance(labels, dict):
+                named = {int(k): str(v) for k, v in labels.items()}
+            else:
+                r = p.residues_of(labels) if isinstance(labels, str) else np.asarray(labels, int).reshape(-1)
+                named = {int(k): None for k in r}
+            it.labels = [self.label(it, t, residue=k, atom=label_atom, size=label_size, color=label_color)
+                         for k, t in named.items()]
         return it
+
+    def label(self, target, text=None, residue=None, atom=None, offset=28.0, size: float = 11.0,
+              color: str = "#ECE9FF", leader: bool = True, mark: str | None = "dot", opacity: float = 1.0,
+              font: str | None = None, weight="regular", plate: bool = True) -> Label:
+        """Label a point: ``target`` a position (Å, in the world), an item and its ``atom`` (index), or a protein's
+        item and its ``residue`` (index or a query, e.g. "chain A and resi 25"; at its ``atom``: "CA" (default),
+        another atom name, or "tip": the side chain's end). ``text``: default the residue's name ("A:Asp25") or
+        the atom's. ``offset``: pt from the point to the text, away from the panel's centre (or (dx, dy));
+        ``leader``: a line to the text; ``mark``: "dot", "ring" or None on the point; ``size`` / ``font`` /
+        ``weight`` / ``color`` of the text (plain fonts; "$…$" is LaTeX); ``plate``: a translucent backing in the
+        background's colour, so it reads over the molecules. Returns the :class:`Label`; it fades with the fog
+        and its item, hides behind the eye, stays on the panel and moves off the labels drawn before it."""
+        lb = Label(self, target, text, residue, atom, offset, size, color, leader, mark, opacity, font, weight,
+                   plate)
+        self.labels.append(lb)
+        return lb
+
+    def _labels(self, proj, box):
+        from .. import plaintext as _pt
+        x0, y0, x1, y1 = box
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        placed: list = []
+        for lb in self.labels:
+            if lb.opacity <= 0.004 or not lb.text:
+                continue
+            P, vis = lb.point()
+            ax, ay, w, kf, e = proj(P[None])
+            px, py = float(ax[0]), float(ay[0])
+            a = lb.opacity * vis * float(self._near(e)[0]) * (1.0 - float(self._fog(w)[0]))
+            if a <= 0.004 or e[0] <= self.near or not (x0 <= px <= x1 and y0 <= py <= y1):
+                continue
+            col = _hex(_rgb([lb.color]))[0]
+            o = round(100 * min(a, 1.0), 1)
+            if isinstance(lb.offset, (int, float)):
+                d = np.array([px - cx, py - cy])
+                n = float(np.linalg.norm(d))
+                d = d / n if n > 1e-6 * max(x1 - x0, 1.0) else np.array([0.7071, -0.7071])
+                d = np.array([d[0], min(d[1], -0.35) if abs(d[0]) < 0.35 else d[1]])  # not straight down
+                d = d / np.linalg.norm(d) * float(lb.offset)
+            else:
+                d = np.asarray(lb.offset, float)
+            tex = lb.text.startswith("$") or "\\" in lb.text
+            if tex:
+                b = _d.texbox(lb.text, lb.size)
+                tw, asc, desc = b["w"], b["ascent"], b["descent"]
+            else:
+                b = _pt.textbox(lb.text, lb.size, font=lb.font, weight=lb.weight)
+                tw, asc, desc = b["w"], b["ascent"], b["descent"]
+            m, gap = 3.0, 2.5
+            ex, ey = px + d[0], py + d[1]
+            right = d[0] >= 0
+            if right and ex + gap + tw > x1 - m:  # no room on that side: the other
+                right, ex = False, px - abs(d[0])
+            elif not right and ex - gap - tw < x0 + m:
+                right, ex = True, px + abs(d[0])
+            h2 = (asc + desc) / 2
+            ey = min(max(ey, y0 + m + h2), y1 - m - h2)
+            tx = ex + gap if right else ex - gap - tw
+            tx = min(max(tx, x0 + m), x1 - m - tw)
+            for _ in range(4):  # off the labels placed before it
+                hit = [q for q in placed if tx < q[2] + 2 and tx + tw > q[0] - 2 and ey - h2 < q[3] + 2 and
+                       ey + h2 > q[1] - 2]
+                if not hit:
+                    break
+                q = hit[0]
+                ey = q[3] + 2 + h2 + 0.5 if ey >= (q[1] + q[3]) / 2 else q[1] - 2 - h2 - 0.5
+                ey = min(max(ey, y0 + m + h2), y1 - m - h2)
+            placed.append((tx, ey - h2, tx + tw, ey + h2))
+            r0 = 0.0
+            if lb.mark == "dot":
+                r0 = max(1.6, lb.size * 0.16)
+                _d.circle(px, py, r0, fill=col, stroke=None, opacity=o)
+            elif lb.mark == "ring":
+                r0 = max(4.0, lb.size * 0.5)
+                _d.circle(px, py, r0, fill=None, stroke=col, width=max(0.8, lb.size * 0.1), opacity=o)
+            if lb.leader:
+                ux, uy = ex - px, ey - py
+                L = float(np.hypot(ux, uy))
+                if L > r0 + 2.0:
+                    sx_, sy_ = px + ux / L * (r0 + 1.0), py + uy / L * (r0 + 1.0)
+                    _d.line(sx_, sy_, ex, ey, stroke=col, width=max(0.6, lb.size * 0.075), opacity=o)
+            if lb.plate:
+                _d.rect(tx - 3.0, ey - h2 - 1.5, tw + 6.0, 2 * h2 + 3.0, radius=2.5, fill=_hex(self.bg[None])[0],
+                        stroke=None, opacity=round(72 * min(a, 1.0), 1))
+            if tex:  # (LaTeX has no opacity: its colour faded into the background instead)
+                mix = _hex(self.bg + (_rgb([lb.color])[0] - self.bg) * min(a, 1.0))[0]
+                _d.tex(lb.text, tx, ey, lb.size, mix, valign="middle")
+            else:
+                _pt.text(lb.text, tx, ey, lb.size, col, valign="middle", font=lb.font, weight=lb.weight, opacity=o)
 
     def time(self, t: float):
         """Set every reaction and timed trajectory in the world to time t (s)."""
@@ -665,6 +833,8 @@ class World:
         else:
             for k in ordered:
                 other(*k)
+        if self.labels:
+            self._labels(proj, box)
 
     # -------------------------------------------------------- surfaces
     def _surface(self, s: SurfaceItem, proj, eye: Eye, box) -> list:

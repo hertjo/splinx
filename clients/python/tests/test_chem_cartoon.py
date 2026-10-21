@@ -171,3 +171,59 @@ def test_a_translucent_surface_over_the_cartoon(ubq):
     assert 1 <= extra <= 8
     last = d1.items[-1]
     assert (last.look.get("opacity") or 100) < 99  # the surface is drawn over the cartoon, translucent
+
+
+def _texts(monkeypatch):
+    from splinx import plaintext
+    seen = []
+    real = plaintext.text
+    monkeypatch.setattr(plaintext, "text", lambda s, x, y, *a, **k: seen.append((s, x, y, k.get("opacity"))) or
+                        real(s, x, y, *a, **k))
+    return seen
+
+
+def test_world_labels_on_residues_points_and_atoms(monkeypatch):
+    p = chem.protein(os.path.join(DATA, "1hsg.cif.gz"))
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(p, color="chain", ligands=False, labels="resi 25 and name CA", label_atom="tip")
+    assert [lb.text for lb in it.labels] == ["A:Asp25", "B:Asp25"]
+    tip = it.labels[0].local
+    assert p.names[np.flatnonzero((p.coords == tip).all(1))[0]] in ("OD1", "OD2"), "the side chain's end"
+    c = tuple(p.frame()[0])
+    w.label(np.asarray(c), "centre", offset=(30, -20), mark="ring")
+    eye = chem.Eye(c, -60, 20, 6.0)
+    seen = _texts(monkeypatch)
+    capture(lambda: w.draw(0, 0, 500, 500, eye))
+    assert [s for s, *_ in seen] == ["A:Asp25", "B:Asp25", "centre"]
+    s, x, y, op = seen[2]
+    px, py, _ = eye.project(c, 0, 0, 500, 500)
+    assert x == pytest.approx(px + 30 + 2.5, abs=0.01), "text after the leader's end"
+    assert abs(y - (py - 20)) < 16, "at the leader's end, or just off the labels drawn before it"
+    assert np.allclose(it.positions("chain A and resi 25 and name CA"), p.coords[p.select("chain A and resi 25 and name CA")]
+                       @ it.transform()[0].T * it.scale + it.transform()[1])
+    seen.clear()
+    it.upto = 20.0  # not grown to Asp25 yet: its labels wait
+    capture(lambda: w.draw(0, 0, 500, 500, eye))
+    assert [s for s, *_ in seen] == ["centre"]
+
+
+def test_labels_hide_behind_the_eye_fade_in_fog_and_stay_on_the_panel(monkeypatch):
+    w = chem.World(fog=(5.0, 25.0), haze=0.8, near=2.0)
+    near = w.label((0.0, 0.0, 0.0), "here")
+    w.label((0.0, 0.0, -30.0), "far")  # 30 Å behind the target: in the fog
+    w.label((23.5, 0.0, 0.0), "at the right edge", offset=(40, 0))
+    w.label((0.0, 0.0, 60.0), "behind")  # behind a perspective eye 40 Å away
+    eye = chem.Eye((0.0, 0.0, 0.0), -90, 90, 10.0, distance=40)  # looking straight down
+    seen = _texts(monkeypatch)
+    d = capture(lambda: w.draw(0, 0, 500, 300, eye))
+    got = {s: (x, y, op) for s, x, y, op in seen}
+    assert "behind" not in got
+    assert got["far"][2] < got["here"][2], "fog fades a label"
+    from splinx.plaintext import textbox
+    x = got["at the right edge"][0]
+    assert x + textbox("at the right edge", 11)["w"] <= 500 - 2.9, "kept on the panel (moved to the other side)"
+    assert all(-0.01 <= b[0] and b[2] <= 500.01 for b in (it.bbox() for it in d.items))
+    near.opacity = 0.0
+    seen.clear()
+    capture(lambda: w.draw(0, 0, 500, 300, eye))
+    assert "here" not in [s for s, *_ in seen]
