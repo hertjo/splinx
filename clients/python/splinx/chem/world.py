@@ -605,11 +605,12 @@ class World:
 
     def add_protein(self, p, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None,
-                    highlight=None, highlight_color: str = "#ECE9FF", labels=None, label_size: float = 10.0,
-                    label_color: str = "#ECE9FF", label_atom: str = "CA"):
+                    highlight=None, highlight_color: str = "#ECE9FF", highlight_sticks=False, labels=None,
+                    label_size: float = 10.0, label_color: str = "#ECE9FF", label_atom: str = "CA"):
         """Place a :func:`~splinx.chem.protein` as a cartoon (``color`` "ss", "chain", "rainbow", a colour or
         f(residue); ``helix`` "ribbon" or "tube"; ``highlight``: residues (indices or a query) in
-        ``highlight_color``) with its ligands in ball and stick (``ligands``: True, all but crystallisation
+        ``highlight_color``, with ``highlight_sticks`` True / "sticks" / "ball-and-stick" their side chains too, in
+        that colour, depth-sorted with the cartoon (``item.highlight_items``)) with its ligands in ball and stick (``ligands``: True, all but crystallisation
         additives (``chem.proteins.ADDITIVES``); False; or a list of :class:`~splinx.chem.Ligand`) and the side
         chains of ``sticks`` (a query or residue indices, e.g. ``p.pocket()``) as sticks. ``labels``: residues
         (indices or a query) named ("A:Asp25") at their ``label_atom`` ("CA", "tip": the side chain's end, or an
@@ -624,15 +625,27 @@ class World:
                 li = Item(lg.molecule, _Geom(lg.molecule, None, "ball-and-stick", 1.3, _LIGAND, None))
                 it.ligand_items.append(li)
                 self.items.append(li)
+        hl = set()
+        if highlight is not None and highlight_sticks:
+            style = "ball-and-stick" if highlight_sticks == "ball-and-stick" else "sticks"
+            if highlight_sticks not in (True, "sticks", "ball-and-stick"):
+                raise ValueError(f'highlight_sticks: True, "sticks" or "ball-and-stick", not {highlight_sticks!r}')
+            res = p.residues_of(highlight) if isinstance(highlight, str) else np.asarray(highlight, int).reshape(-1)
+            for r in res.tolist():
+                m = self._side_chain(p, r)
+                if m is None:
+                    continue
+                look = {e: highlight_color for e in set(m.elements)}
+                hi = Item(m, _Geom(m, None, style, 1.7 if style == "sticks" else 1.0, look, None))
+                it.highlight_items.append(hi)
+                self.items.append(hi)
+                hl.add(r)
         if sticks is not None:  # each residue's side chain an item of its own: depth-sorted residue by residue
             res = p.residues_of(sticks) if isinstance(sticks, str) else np.asarray(sticks, int).reshape(-1)
-            els = np.array(p.elements)
             for r in res.tolist():
-                at_ = np.arange(p.res_atoms[r].start, p.res_atoms[r].stop)
-                at_ = at_[~np.isin(p.names[at_], ["N", "C", "O", "OXT"]) & (els[at_] != "H")]
-                if len(at_) < 2:
+                m = None if r in hl else self._side_chain(p, r)
+                if m is None:
                     continue
-                m = p.atoms_molecule(at_)
                 si = Item(m, _Geom(m, None, "sticks", 1.3, _SIDE, None))
                 it.stick_items.append(si)
                 self.items.append(si)
@@ -736,6 +749,14 @@ class World:
                 _d.tex(lb.text, tx, ey, lb.size, mix, valign="middle")
             else:
                 _pt.text(lb.text, tx, ey, lb.size, col, valign="middle", font=lb.font, weight=lb.weight, opacity=o)
+
+    @staticmethod
+    def _side_chain(p, r):
+        """Residue r's side chain from its Cα (heavy atoms) as a Molecule; None for glycine."""
+        at_ = np.arange(p.res_atoms[r].start, p.res_atoms[r].stop)
+        els = np.array([p.elements[i] for i in at_.tolist()])
+        at_ = at_[~np.isin(p.names[at_], ["N", "C", "O", "OXT"]) & (els != "H")]
+        return p.atoms_molecule(at_) if len(at_) >= 2 else None
 
     def time(self, t: float):
         """Set every reaction and timed trajectory in the world to time t (s)."""

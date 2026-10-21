@@ -437,14 +437,14 @@ class ProteinItem:
             r = p.residues_of(highlight) if isinstance(highlight, str) else np.asarray(highlight, int).reshape(-1)
             self.colors[r] = _rgb([highlight_color])[0]
         self.upto = None
-        self.ligand_items, self.stick_items = [], []
+        self.ligand_items, self.stick_items, self.highlight_items = [], [], []
         self.labels = []  # World.add(p, labels=…): their Labels
         self._lod: dict = {}
         self._geo = None  # (what the outlines depend on, the outlines) from the last frame
         self.last_pieces = 0
 
     def followers(self):
-        return self.ligand_items + self.stick_items
+        return self.ligand_items + self.stick_items + self.highlight_items
 
     def sync(self):
         """Move the ligands and side chains with the cartoon."""
