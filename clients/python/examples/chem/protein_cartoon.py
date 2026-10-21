@@ -29,7 +29,8 @@ fold = world.add(p, color="ss")
 skin = world.add_surface(p.surface("vdw"), follow=fold, colors="#9A93F5", alpha=0.2,
                          bands=2, rim=False, opacity=0.0)
 
-CENTER, R = p.frame()
+BOX, R = p.frame()
+CENTER = (p.ca.mean(0) + BOX) / 2  # between the fold's centre of mass and the tail's reach: steady in the middle
 T_GROW, T_TURN, T_SKIN, T_END = (0.6, 10.5), (10.0, 16.5), (15.5, 18.5), 21.0
 smooth = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))  # noqa: E731
 
@@ -38,7 +39,7 @@ def eye_at(t):
     grow = (t - T_GROW[0]) / (T_GROW[1] - T_GROW[0])
     az = -105 + 55 * smooth(grow) + 360 * smooth((t - T_TURN[0]) / (T_TURN[1] - T_TURN[0])) + 6.0 * max(t - 16.5, 0)
     el = 12 + 10 * smooth(grow) - 4 * smooth((t - T_SKIN[0]) / 3)
-    scale = H / (2 * R) * (1.36 - 0.32 * smooth((t - T_SKIN[0]) / 3))
+    scale = H / (2 * R) * (1.04 - 0.1 * smooth((t - T_SKIN[0]) / 3))
     return chem.Eye(tuple(CENTER), az, el, scale)
 
 
