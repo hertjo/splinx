@@ -938,6 +938,15 @@ impl Backend for Targeted<'_> {
     fn describe(&self) -> String {
         self.inner.describe()
     }
+    fn begin_batch(&mut self, label: &str) -> bool {
+        self.inner.begin_batch(label)
+    }
+    fn end_batch(&mut self) {
+        self.inner.end_batch();
+    }
+    fn batch_broken(&self) -> bool {
+        self.inner.batch_broken()
+    }
 }
 
 /// Run one tool. Failures (unknown tool, bad arguments, command errors) come back as an

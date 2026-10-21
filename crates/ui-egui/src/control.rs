@@ -387,14 +387,21 @@ pub const MAX_BATCH: usize = 100_000;
 /// Methods a batch can't run: another batch, and those whose reply needs later frames or ends the app.
 const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
 
-/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?}` → `{results: [reply…], completed}`
-/// (the batch's `doc` targets every call that names no document of its own).
+/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?, label?}` →
+/// `{results: [reply…], completed, rolledBack?}` (the batch's `doc` targets every call that names
+/// no document of its own).
 ///
 /// Runs the calls in order within one frame: a script drawing a figure sends one request per frame
 /// instead of one per shape, and the app answers it at once rather than a frame later each time.
 /// Every reply is the same object a single request gets (`{ok, result}` or `{ok: false, error}`);
 /// each call is guarded on its own, so a panic fails that call only. With `stopOnError` (the
 /// default) the batch stops after the first failed call; `completed` counts the calls that ran.
+///
+/// The batch is one transaction ([`splinx_engine::Session::begin_transaction`]): what it changes
+/// in each document is one undo step (`label`, default "Batch", or the command's name when only
+/// one command edited), and its edits don't copy the document each time. A call refused before it
+/// changed anything fails alone; one that failed while changing a document takes the whole batch
+/// back and stops it (`rolledBack: true`), as `splinx_mcp::control_lines::batch` does.
 fn batch(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outcome {
     let Some(calls) = req.params.get("calls").and_then(Value::as_array) else { return err("missing `calls` (an array of {method, params})") };
     if calls.len() > MAX_BATCH {
@@ -402,6 +409,9 @@ fn batch(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outc
     }
     let stop = req.params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
     let doc = req.params.get("doc").filter(|d| !d.is_null());
+    let label = req.params.get("label").and_then(Value::as_str).filter(|l| !l.is_empty()).unwrap_or("Batch");
+    let opened = app.session.begin_transaction(label);
+    let mut rolled_back = false;
     let mut results = Vec::with_capacity(calls.len());
     for call in calls {
         let reply = match call.get("method").and_then(Value::as_str) {
@@ -424,12 +434,23 @@ fn batch(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest) -> Outc
         };
         let failed = reply.get("ok").and_then(Value::as_bool) != Some(true);
         results.push(reply);
+        if opened && app.session.transaction_broken() {
+            rolled_back = true;
+            break;
+        }
         if failed && stop {
             break;
         }
     }
+    if opened {
+        app.session.end_transaction();
+    }
     let completed = results.len();
-    ok(json!({"results": results, "completed": completed}))
+    let mut out = json!({"results": results, "completed": completed});
+    if rolled_back {
+        out["rolledBack"] = json!(true);
+    }
+    ok(out)
 }
 
 pub fn save_screenshot(app: &mut SplinxApp, image: &egui::ColorImage, path: Option<&str>) -> Value {
@@ -503,6 +524,24 @@ mod tests {
         let r = send(&mut app, "batch", json!({"calls": [rect(0.0), bad, rect(20.0)], "stopOnError": false}));
         assert_eq!(r["result"]["completed"], 3, "{r}");
         assert_eq!(objects(&app), 3);
+    }
+
+    #[test]
+    fn batch_is_one_undo_step_and_rolls_back_a_call_failing_partway() {
+        let mut app = app();
+        let undo = |app: &SplinxApp| app.session.active().unwrap().history.undo.len();
+        let depth = undo(&app);
+        let r = send(&mut app, "batch", json!({"calls": [rect(0.0), rect(10.0), rect(20.0)]}));
+        assert_eq!(r["result"]["completed"], 3, "{r}");
+        assert_eq!((objects(&app), undo(&app)), (3, depth + 1));
+        assert_eq!(app.session.active().unwrap().history.undo.last().unwrap().label, "Batch");
+        let far =
+            json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 3.9e6, "y": 0, "width": 2e5, "height": 5}}});
+        let r = send(&mut app, "batch", json!({"calls": [rect(30.0), far, rect(40.0)]}));
+        assert_eq!(r["result"]["rolledBack"], true, "{r}");
+        assert_eq!((objects(&app), undo(&app)), (3, depth + 1));
+        send(&mut app, "engine.execute", json!({"command": "edit.undo"}));
+        assert_eq!(objects(&app), 0);
     }
 
     #[test]

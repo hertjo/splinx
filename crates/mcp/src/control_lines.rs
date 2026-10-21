@@ -119,7 +119,7 @@ pub const NOT_IN_BATCH: &[&str] = &["batch", "ui.screenshot", "app.quit"];
 /// `batch` handled here so every backend runs it the same way (see [`batch`]).
 pub fn reply(backend: &mut dyn Backend, method: &str, params: Value) -> Value {
     if method == "batch" {
-        return match batch(params, |m, p| reply(backend, m, p)) {
+        return match batch(backend, params) {
             Ok(v) => json!({"ok": true, "result": v}),
             Err(e) => json!({"ok": false, "error": e}),
         };
@@ -130,20 +130,29 @@ pub fn reply(backend: &mut dyn Backend, method: &str, params: Value) -> Value {
     }
 }
 
-/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?}` → `{results: [reply…], completed}`.
+/// `batch {calls: [{method, params?}…], stopOnError?: true, doc?, label?}` →
+/// `{results: [reply…], completed, rolledBack?}`.
 ///
-/// Runs the calls in order through `one` (which returns each call's reply object). With
-/// `stopOnError` (the default) the batch stops after the first failed call; `completed` counts the
-/// calls that ran. Nested batches, `ui.screenshot` and `app.quit` are rejected. The batch's `doc`
-/// targets every call that names no document of its own.
-pub fn batch(params: Value, mut one: impl FnMut(&str, Value) -> Value) -> Result<Value, String> {
+/// Runs the calls in order as one transaction ([`Backend::begin_batch`]): what they change in
+/// each document is one undo step (labelled `label`, default "Batch", or after the command when
+/// only one command edited). With `stopOnError` (the default) the batch stops after the first
+/// failed call; `completed` counts the calls that ran. A failed call that was refused before it
+/// changed anything (nearly every failure) leaves the earlier calls' edits in place. One that
+/// failed while changing a document takes the whole batch back in every document and stops it
+/// (whatever `stopOnError` says): the reply then has `rolledBack: true`. Nested batches,
+/// `ui.screenshot` and `app.quit` are rejected. The batch's `doc` targets every call that names no
+/// document of its own.
+pub fn batch(backend: &mut dyn Backend, params: Value) -> Result<Value, String> {
     let Some(calls) = params.get("calls").and_then(Value::as_array) else { return Err("missing `calls` (an array of {method, params})".into()) };
     if calls.len() > MAX_BATCH {
         return Err(format!("a batch holds at most {MAX_BATCH} calls (got {})", calls.len()));
     }
     let stop = params.get("stopOnError").and_then(Value::as_bool).unwrap_or(true);
     let doc = params.get("doc").filter(|d| !d.is_null());
+    let label = params.get("label").and_then(Value::as_str).filter(|l| !l.is_empty()).unwrap_or("Batch");
+    let opened = backend.begin_batch(label);
     let mut results = Vec::with_capacity(calls.len());
+    let mut rolled_back = false;
     for call in calls {
         let r = match call.get("method").and_then(Value::as_str) {
             None => json!({"ok": false, "error": "missing `method`"}),
@@ -154,17 +163,28 @@ pub fn batch(params: Value, mut one: impl FnMut(&str, Value) -> Value) -> Result
                     _ => json!({}),
                 };
                 splinx_engine::target::inherit_target(&mut p, doc);
-                one(m, p)
+                reply(backend, m, p)
             }
         };
         let failed = r.get("ok").and_then(Value::as_bool) != Some(true);
         results.push(r);
+        if opened && backend.batch_broken() {
+            rolled_back = true;
+            break;
+        }
         if failed && stop {
             break;
         }
     }
+    if opened {
+        backend.end_batch();
+    }
     let completed = results.len();
-    Ok(json!({"results": results, "completed": completed}))
+    let mut out = json!({"results": results, "completed": completed});
+    if rolled_back {
+        out["rolledBack"] = json!(true);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -270,5 +290,46 @@ mod tests {
             assert_eq!(r["result"]["results"][0]["ok"], false, "{m}");
         }
         assert_eq!(reply(&mut h, "batch", json!({}))["ok"], false);
+    }
+
+    fn undo_depth(h: &crate::Headless) -> usize {
+        h.session.active().unwrap().history.undo.len()
+    }
+
+    fn objects(h: &crate::Headless) -> usize {
+        h.session.active().unwrap().doc.layers[0].children().unwrap().len()
+    }
+
+    #[test]
+    fn a_batch_is_one_undo_step() {
+        let mut h = crate::Headless::new();
+        reply(&mut h, "engine.execute", json!({"command": "file.new", "params": {"width": 100, "height": 100}}));
+        let depth = undo_depth(&h);
+        let r = reply(&mut h, "batch", json!({"calls": (0..30).map(|i| rect(i as f64)).collect::<Vec<_>>(), "label": "Figure"}));
+        assert_eq!(r["result"]["completed"], 30, "{r}");
+        assert!(r["result"].get("rolledBack").is_none(), "{r}");
+        assert_eq!((objects(&h), undo_depth(&h)), (30, depth + 1));
+        assert_eq!(h.session.active().unwrap().history.undo.last().unwrap().label, "Figure");
+        reply(&mut h, "engine.execute", json!({"command": "edit.undo"}));
+        assert_eq!(objects(&h), 0, "one undo takes the batch back");
+        // Calls refused before they change anything fail alone: the earlier ones stay.
+        let bad = json!({"method": "engine.execute", "params": {"command": "no.such"}});
+        reply(&mut h, "batch", json!({"calls": [rect(0.0), bad, rect(20.0)]}));
+        assert_eq!(objects(&h), 1);
+    }
+
+    #[test]
+    fn a_call_failing_partway_rolls_the_batch_back() {
+        let mut h = crate::Headless::new();
+        reply(&mut h, "engine.execute", json!({"command": "file.new", "params": {"width": 100, "height": 100}}));
+        reply(&mut h, "engine.execute", json!({"command": "shape.ellipse", "params": {"x": 0, "y": 0, "width": 5, "height": 5}}));
+        let depth = undo_depth(&h);
+        // Made, then found beyond the canvas limits.
+        let far =
+            json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": 3.9e6, "y": 0, "width": 2e5, "height": 5}}});
+        let r = reply(&mut h, "batch", json!({"calls": [rect(0.0), rect(10.0), far, rect(20.0)], "stopOnError": false}));
+        assert_eq!(r["result"]["rolledBack"], true, "{r}");
+        assert_eq!(r["result"]["completed"], 3, "it stops there, whatever stopOnError says: {r}");
+        assert_eq!((objects(&h), undo_depth(&h)), (1, depth), "back as it was");
     }
 }

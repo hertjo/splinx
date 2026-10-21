@@ -168,6 +168,8 @@ fn undo(s: &mut Session, _: &Value) -> Result<Value> {
     // the document.
     let typing = typing_in_progress(s);
     s.commit_interaction()?;
+    // In a transaction (a batch), what it changed so far is the step to undo.
+    s.commit_active_txn();
     if typing {
         s.set_tool_option("endTyping", &Value::Bool(true));
     }
@@ -187,6 +189,8 @@ fn undo(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 fn redo(s: &mut Session, _: &Value) -> Result<Value> {
+    // Edits after the redone step start a new undo step (in a transaction, a batch).
+    s.commit_active_txn();
     let st = s.doc_mut()?;
     let e = st.history.redo.pop().ok_or_else(|| EngineError::Other("nothing to redo".into()))?;
     let label = e.label.clone();

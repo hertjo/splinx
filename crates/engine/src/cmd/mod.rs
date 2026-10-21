@@ -156,7 +156,9 @@ pub fn has_multi(s: &Session) -> std::result::Result<(), String> {
     if st.selection.len() < 2 { Err("select at least two objects".into()) } else { Ok(()) }
 }
 pub fn can_undo(s: &Session) -> std::result::Result<(), String> {
-    s.active().filter(|d| !d.history.undo.is_empty()).map(|_| ()).ok_or_else(|| "nothing to undo".into())
+    // In a transaction, what it changed so far is a step to undo too.
+    let changed = |d: &crate::DocState| d.transaction_start().is_some_and(|t| !std::sync::Arc::ptr_eq(t, &d.doc));
+    s.active().filter(|d| !d.history.undo.is_empty() || changed(d)).map(|_| ()).ok_or_else(|| "nothing to undo".into())
 }
 pub fn can_redo(s: &Session) -> std::result::Result<(), String> {
     s.active().filter(|d| !d.history.redo.is_empty()).map(|_| ()).ok_or_else(|| "nothing to redo".into())

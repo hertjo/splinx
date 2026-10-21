@@ -595,10 +595,13 @@ fn paste_plain(s: &mut Session, p: &Value) -> Result<Value> {
         strip_formatting(n);
     }
     let paste = find_command("edit.paste").map(|c| c.run).ok_or_else(|| EngineError::Other("paste unavailable".into()))?;
+    let before = s.active().map(|d| d.doc.clone());
     let r = paste(s, p);
     s.clipboard.nodes = saved;
+    // The paste's own undo step (it has none in a batch or a drag).
     if r.is_ok()
         && let Some(e) = s.active_mut().and_then(|d| d.history.undo.last_mut())
+        && before.as_ref().is_some_and(|b| std::sync::Arc::ptr_eq(b, &e.doc))
     {
         e.label = "Paste without Formatting".into();
     }

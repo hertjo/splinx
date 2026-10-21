@@ -154,15 +154,21 @@ fn collect<'a>(n: &'a Node, out: &mut Vec<Item<'a>>) {
     }
 }
 
-fn any_wrap_state(n: &Node) -> bool {
+/// `n` or an object inside it wraps text, or is area type wrapped around something.
+pub(crate) fn has_wrap_state(n: &Node) -> bool {
     n.wrap.is_some()
         || matches!(&n.kind, NodeKind::Text(t) if !t.wrap.is_empty())
-        || n.children().is_some_and(|ch| ch.iter().any(|c| any_wrap_state(c)))
+        || n.children().is_some_and(|ch| ch.iter().any(|c| has_wrap_state(c)))
+}
+
+/// [`refresh`] has something to do: the document has text wrap objects or wrapped area type.
+pub(crate) fn needs_refresh(doc: &Document) -> bool {
+    doc.layers.iter().any(|l| has_wrap_state(l))
 }
 
 /// Re-resolve the wrap shapes of every area text object (called after each edit).
 pub(crate) fn refresh(doc: &mut Document) {
-    if !doc.layers.iter().any(|l| any_wrap_state(l)) {
+    if !needs_refresh(doc) {
         return;
     }
     let mut updates: Vec<(NodeId, Vec<WrapShape>)> = vec![];

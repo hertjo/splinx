@@ -130,6 +130,27 @@ pub struct Interaction {
     pub perspective_again: Option<Value>,
 }
 
+/// A transaction in one document ([`Session::begin_transaction`]): the document as the
+/// transaction found it, which everything it changes becomes one undo step against.
+#[derive(Clone, Debug)]
+pub struct Transaction {
+    /// The undo step's label when one command made all the edits (else the transaction's own).
+    label: String,
+    doc: Arc<Document>,
+    selection: Selection,
+    /// Restored with the document when the transaction is rolled back (as [`Interaction`]'s).
+    active_layer: Option<NodeId>,
+    isolation: Option<NodeId>,
+    layer_rows: Vec<NodeId>,
+    last_selection_cmd: Option<(String, Value)>,
+    /// The top-level commands that edited the document, and the last one's number.
+    commands: usize,
+    last_command: u64,
+    /// The document may hold text wrap objects: area type is re-wrapped after each edit (else
+    /// once, when the transaction ends). `None` until the first edit looks.
+    wrap: Option<bool>,
+}
+
 /// Per-document editing state.
 #[derive(Clone, Debug)]
 pub struct DocState {
@@ -186,6 +207,9 @@ pub struct DocState {
     /// Transform Again after a perspective move or scale (Perspective Selection tool): the
     /// `perspective.transform` params it repeats. `None` once an ordinary transform follows.
     pub last_perspective: Option<Value>,
+    /// The transaction open in this document ([`Session::begin_transaction`]), once it edited
+    /// (or a command of it ran here).
+    pub(crate) txn: Option<Transaction>,
 }
 
 static NEXT_DOC_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -220,6 +244,114 @@ impl DocState {
             recovery: None,
             print_tiling: false,
             last_perspective: None,
+            txn: None,
+        }
+    }
+    /// A transaction is open in this document ([`Session::begin_transaction`]).
+    pub fn in_transaction(&self) -> bool {
+        self.txn.is_some()
+    }
+    /// The document as the open transaction found it (`None` outside one, or before it acted here).
+    pub fn transaction_start(&self) -> Option<&Arc<Document>> {
+        self.txn.as_ref().map(|t| &t.doc)
+    }
+    /// Start this document's part of the open transaction: remember it as it is now.
+    fn open_txn(&mut self) {
+        if self.txn.is_none() {
+            self.txn = Some(Transaction {
+                label: String::new(),
+                doc: self.doc.clone(),
+                selection: self.selection.clone(),
+                active_layer: self.active_layer,
+                isolation: self.isolation,
+                layer_rows: self.layer_rows.clone(),
+                last_selection_cmd: self.last_selection_cmd.clone(),
+                commands: 0,
+                last_command: 0,
+                wrap: None,
+            });
+        }
+    }
+    /// Keep what the transaction changed in this document as one undo step: labelled after the
+    /// command when one command made every edit, else `label`.
+    fn commit_txn(&mut self, label: &str) {
+        let Some(t) = self.txn.take() else { return };
+        if Arc::ptr_eq(&t.doc, &self.doc) {
+            return;
+        }
+        // Text wrap objects made by an edit that didn't select them: area type wraps now.
+        if t.wrap != Some(true) && cmd::textwrap::needs_refresh(&self.doc) {
+            cmd::textwrap::refresh(Arc::make_mut(&mut self.doc));
+            self.revision += 1;
+        }
+        let label = if t.commands == 1 && !t.label.is_empty() { t.label } else { label.to_string() };
+        self.history.undo.push(HistoryEntry { label, doc: t.doc, selection: t.selection });
+        if self.history.undo.len() > self.history.limit {
+            let over = self.history.undo.len() - self.history.limit;
+            self.history.undo.drain(..over);
+        }
+        self.history.redo.clear();
+    }
+    /// Put the document back as the open transaction found it.
+    fn rollback_txn(&mut self) {
+        let Some(t) = self.txn.take() else { return };
+        self.doc = t.doc;
+        self.selection = t.selection;
+        self.active_layer = t.active_layer;
+        self.isolation = t.isolation;
+        self.layer_rows = t.layer_rows;
+        self.last_selection_cmd = t.last_selection_cmd;
+        self.revision += 1;
+    }
+    /// One edit inside a transaction, on the document in place: no copy of it is taken first
+    /// (with the transaction's copy held, the first edit copies the layers it touches once, and
+    /// later edits find them unshared). So an edit that fails can't be undone on its own: the
+    /// caller takes the transaction back to its start ([`Session::break_transaction`]).
+    fn edit_in_txn<T>(&mut self, label: &str, command: u64, f: impl FnOnce(&mut Document, &mut Selection) -> Result<T>) -> Result<T> {
+        self.open_txn();
+        let doc = Arc::make_mut(&mut self.doc);
+        let result = f(doc, &mut self.selection).and_then(|v| {
+            let Some(t) = self.txn.as_mut() else { return Ok(v) };
+            // Text Wrap: re-wrap area type after each edit when the document has wrap objects, or
+            // an edit just made some (they are selected); else once when the transaction ends.
+            let wrap = *t.wrap.get_or_insert_with(|| cmd::textwrap::needs_refresh(doc));
+            if wrap || self.selection.objects.iter().any(|id| doc.node(*id).is_some_and(cmd::textwrap::has_wrap_state)) {
+                t.wrap = Some(true);
+                cmd::textwrap::refresh(doc);
+            }
+            if doc.mask_edit.is_some() {
+                cmd::maskedit::sync(doc);
+            }
+            // Threaded text re-flows the frames changed since the transaction started.
+            if !doc.text_threads.is_empty() {
+                cmd::threads::reflow(&t.doc, doc);
+            }
+            if !doc.assets.is_empty() {
+                doc.prune_assets();
+            }
+            if doc_sane(doc, &self.selection) {
+                Ok(v)
+            } else {
+                Err(EngineError::Other("result would exceed the canvas (coordinates out of range)".into()))
+            }
+        });
+        match result {
+            Ok(v) => {
+                self.selection.prune(&self.doc);
+                self.revision += 1;
+                self.history.redo.clear();
+                if let Some(t) = self.txn.as_mut()
+                    && t.last_command != command
+                {
+                    t.last_command = command;
+                    t.commands += 1;
+                    if t.commands == 1 {
+                        t.label = label.to_string();
+                    }
+                }
+                Ok(v)
+            }
+            Err(e) => Err(e),
         }
     }
     /// Unsaved changes: the document differs from the saved one (selection changes don't count).
@@ -237,7 +369,10 @@ impl DocState {
     }
     /// Keep what interaction `it` (taken from this document) changed, as one undo step.
     pub(crate) fn keep_interaction(&mut self, it: Interaction) {
-        if !Arc::ptr_eq(&it.doc, &self.doc) {
+        if self.txn.is_some() {
+            // Part of the open transaction's undo step.
+            self.revision += 1;
+        } else if !Arc::ptr_eq(&it.doc, &self.doc) {
             self.history.undo.push(HistoryEntry { label: it.label, doc: it.doc, selection: it.selection });
             self.history.redo.clear();
             self.revision += 1;
@@ -809,6 +944,19 @@ pub struct Session {
     /// sessions). The desktop app turns it off and typesets in the background first: a command
     /// that would have to wait fails instead of freezing the window.
     pub tex_blocking: bool,
+    /// The open transaction ([`Session::begin_transaction`]).
+    txn: Option<TxnState>,
+    /// Numbers the top-level commands (a transaction's undo step is named after its command when
+    /// only one edited).
+    command_seq: u64,
+}
+
+/// An open transaction: its undo step's label, and whether an edit in it failed (it was then
+/// rolled back and can't go on).
+#[derive(Debug)]
+struct TxnState {
+    label: String,
+    broken: bool,
 }
 
 impl Default for Session {
@@ -856,6 +1004,8 @@ impl Session {
             plane_widget_press: false,
             typesetter: Default::default(),
             tex_blocking: true,
+            txn: None,
+            command_seq: 0,
         }
     }
 
@@ -1000,6 +1150,7 @@ impl Session {
             self.journal_note.clear();
             self.note_depth = 1;
             self.batch_stash = None;
+            self.command_seq += 1;
         }
         let style = params.get("appearance").filter(|v| !v.is_null() && STYLED_ON_CREATE.contains(&id));
         if let Some(style) = style {
@@ -1108,6 +1259,12 @@ impl Session {
             st.history.undo.remove(0);
         }
         if let Some(e) = failure {
+            if st.txn.is_some() {
+                // In a transaction the new object has no undo step of its own to take back: the
+                // transaction goes back to its start instead.
+                self.break_transaction();
+                return Err(e);
+            }
             if created_entry && let Some(entry) = st.history.undo.pop() {
                 st.doc = entry.doc;
                 st.selection = entry.selection;
@@ -1177,18 +1334,29 @@ impl Session {
     /// A top-level command: a panic (a bug) becomes [`EngineError::Internal`] and the active
     /// document goes back to how it was before the command, instead of crashing the frontend.
     fn run_guarded(&mut self, id: &str, f: impl FnOnce(&mut Self) -> Result<Value>) -> Result<Value> {
-        let snapshot = self.active().map(|d| (d.uid, d.doc.clone(), d.selection.clone(), d.interaction.clone()));
+        // In a transaction its own copy of the document is the one a panic goes back to: a copy
+        // per command would make the next edit copy the document again.
+        let txn = self.txn.is_some();
+        if txn && let Some(st) = self.active_mut().filter(|d| d.interaction.is_none()) {
+            st.open_txn();
+        }
+        let snapshot = self.active().map(|d| (d.uid, d.txn.is_none().then(|| d.doc.clone()), d.selection.clone(), d.interaction.clone()));
         let active = self.active;
         match guard::catch_panic(|| self.run_nested(f)) {
             Ok(r) => r,
             Err(msg) => {
                 self.depth = 0;
                 self.journal_note.clear();
+                if txn {
+                    self.rollback_transaction_docs();
+                }
                 if let Some((uid, doc, selection, interaction)) = snapshot
                     && let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid)
                 {
-                    st.doc = doc;
-                    st.selection = selection;
+                    if let Some(doc) = doc {
+                        st.doc = doc;
+                        st.selection = selection;
+                    }
                     st.interaction = interaction;
                     st.revision += 1;
                 }
@@ -1202,8 +1370,18 @@ impl Session {
 
     /// Run `f` on a mutable copy of the active document. Outside an interaction this records one
     /// undo step labelled `label`; inside one it just mutates (the interaction commits later).
+    ///
+    /// In a transaction ([`Session::begin_transaction`]) it records no undo step (the transaction
+    /// makes one) and edits the document in place, without copying it first: an edit that fails
+    /// then takes the document back to where the transaction started.
     pub fn edit<T>(&mut self, label: &str, f: impl FnOnce(&mut Document, &mut Selection) -> Result<T>) -> Result<T> {
+        let in_txn = self.txn.is_some();
+        let command = self.command_seq;
         let st = self.doc_mut()?;
+        // A drag in progress keeps its own snapshot (its previews start from it).
+        if in_txn && st.interaction.is_none() {
+            return st.edit_in_txn(label, command, f).inspect_err(|_| self.break_transaction());
+        }
         let before = st.doc.clone();
         let before_sel = st.selection.clone();
         let doc = Arc::make_mut(&mut st.doc);
@@ -1235,7 +1413,7 @@ impl Session {
             Ok(v) => {
                 st.selection.prune(&st.doc);
                 st.revision += 1;
-                if st.interaction.is_none() {
+                if st.interaction.is_none() && st.txn.is_none() {
                     st.history.undo.push(HistoryEntry { label: label.to_string(), doc: before, selection: before_sel });
                     if st.history.undo.len() > st.history.limit {
                         st.history.undo.remove(0);
@@ -1353,6 +1531,88 @@ impl Session {
 
     pub fn in_interaction(&self) -> bool {
         self.active().is_some_and(|d| d.interaction.is_some())
+    }
+
+    // ---------- transactions (batches) ----------
+
+    /// Open a transaction (a control-channel `batch`): until [`Session::end_transaction`], what the
+    /// commands change in each document becomes ONE undo step there, taken back by one Undo. It is
+    /// labelled after the command when only one command edited that document, else `label`.
+    ///
+    /// Edits in a transaction work on the document in place: each document is remembered once,
+    /// when the transaction first acts on it, instead of being copied by every edit (and its undo
+    /// step), so N edits cost O(N) rather than O(N × objects). The price: an edit that fails can't
+    /// be taken back alone. Commands refused before they change anything (unknown, unavailable,
+    /// bad parameters: nearly every failure) fail alone, as outside a transaction. An edit that
+    /// fails while changing a document (or a create whose `appearance` can't be applied) instead
+    /// takes every document back to where the transaction found it: see
+    /// [`Session::transaction_broken`].
+    ///
+    /// Selection, the revision counter, the dirty flag and the journal behave as they do outside
+    /// one. A drag in progress keeps its own snapshot (its document's edits are the drag's). Returns
+    /// `false`, doing nothing, when a transaction is already open (the outer one goes on).
+    pub fn begin_transaction(&mut self, label: &str) -> bool {
+        if self.txn.is_some() {
+            return false;
+        }
+        self.txn = Some(TxnState { label: label.to_string(), broken: false });
+        true
+    }
+
+    /// A transaction is open.
+    pub fn in_transaction(&self) -> bool {
+        self.txn.is_some()
+    }
+
+    /// An edit in the open transaction failed while changing a document: every document is back
+    /// where the transaction found it, and the transaction should end now
+    /// ([`Session::end_transaction`] then records nothing).
+    pub fn transaction_broken(&self) -> bool {
+        self.txn.as_ref().is_some_and(|t| t.broken)
+    }
+
+    /// Close the open transaction: each document it changed gets its one undo step (a broken
+    /// transaction is rolled back instead).
+    pub fn end_transaction(&mut self) {
+        let Some(t) = self.txn.take() else { return };
+        if t.broken {
+            self.rollback_transaction_docs();
+            return;
+        }
+        for st in &mut self.docs {
+            st.commit_txn(&t.label);
+        }
+    }
+
+    /// Close the open transaction, putting every document back as it found it.
+    pub fn rollback_transaction(&mut self) {
+        if self.txn.take().is_some() {
+            self.rollback_transaction_docs();
+        }
+    }
+
+    fn rollback_transaction_docs(&mut self) {
+        for st in &mut self.docs {
+            st.rollback_txn();
+        }
+    }
+
+    /// An edit failed while changing a document in the open transaction: roll every document back
+    /// and mark the transaction broken.
+    fn break_transaction(&mut self) {
+        if let Some(t) = &mut self.txn {
+            t.broken = true;
+            self.rollback_transaction_docs();
+        }
+    }
+
+    /// Record what the open transaction changed in the active document so far as its undo step now,
+    /// before something that works on the history itself (Undo, Redo); later edits start a new one.
+    pub(crate) fn commit_active_txn(&mut self) {
+        let Some(label) = self.txn.as_ref().map(|t| t.label.clone()) else { return };
+        if let Some(st) = self.active_mut() {
+            st.commit_txn(&label);
+        }
     }
 
     /// Commands with enablement (for menus, palette, MCP `list_commands`).
@@ -1597,6 +1857,8 @@ mod tests_tileedge;
 mod tests_tints;
 #[cfg(test)]
 mod tests_toolsettings;
+#[cfg(test)]
+mod tests_transaction;
 #[cfg(test)]
 mod tests_transparencygrid;
 #[cfg(test)]

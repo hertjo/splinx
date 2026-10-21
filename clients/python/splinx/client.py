@@ -307,12 +307,14 @@ class Session:
         if not r.get("ok"):
             raise SplinxError(f"batch of {len(q)} failed: {r.get('error')}")
         results = r["result"]["results"]
+        # A call that failed while changing the document takes the whole batch back.
+        undone = " (the whole batch was taken back)" if r["result"].get("rolledBack") else ""
         for p, reply in zip(q, results):
             p.done = True
             p._result = reply.get("result")
             if not reply.get("ok"):
                 cmd = p.params.get("command")
-                raise SplinxError(f"{cmd} {_short(p.params.get('params'))} failed at {p.origin}: {reply.get('error')}")
+                raise SplinxError(f"{cmd} {_short(p.params.get('params'))} failed at {p.origin}: {reply.get('error')}{undone}")
 
     # ---------------------------------------------------------------- lifetime
     @property
