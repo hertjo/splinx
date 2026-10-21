@@ -387,6 +387,7 @@ class World:
     def __init__(self, background: str = "#08072A", fog=(8.0, 70.0), haze: float = 0.85, near: float = 3.0):
         self.items: list[Item] = []
         self.surfaces: list[SurfaceItem] = []
+        self.proteins: list = []
         self.backdrops: list[_Backdrop] = []
         self.bg = _rgb([background])[0]
         self.fog, self.haze, self.near = fog, float(haze), float(near)
@@ -396,9 +397,13 @@ class World:
         """Place ``mol`` (its own coordinates moved by ``at``, turned by ``turn`` about its centre); returns the
         :class:`Item` (change ``at``, ``turn``, ``scale``, ``opacity`` between frames to animate it). A
         :func:`~splinx.chem.trajectory` is :meth:`add_trajectory` (``**kw``: its ``period``, ``phase``, …)."""
+        from .proteins import Protein
         from .trajectories import Trajectory
         if isinstance(mol, Trajectory):
             return self.add_trajectory(mol, at, turn, scale, opacity, detail, style, color, **kw)
+        if isinstance(mol, Protein):
+            return self.add_protein(mol, at, turn, scale, opacity, detail, color="ss" if color == "element" else color,
+                                    **kw)
         if kw:
             raise TypeError(f"World.add got unexpected arguments {sorted(kw)}")
         if style not in ("ball-and-stick", "sticks", "spacefill"):
@@ -447,6 +452,17 @@ class World:
         :class:`SurfaceItem` for the rest. Returns the item (change ``opacity``, ``at``, ``turn`` per frame)."""
         it = SurfaceItem(surface, follow, at, turn, scale, opacity, colors, bands, alpha, rim, detail)
         self.surfaces.append(it)
+        return it
+
+    def add_protein(self, p, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
+                    detail: str = "auto", color="ss", helix: str = "ribbon"):
+        """Place a :func:`~splinx.chem.protein` as a cartoon (``color`` "ss", "chain", "rainbow", a colour or
+        f(residue); ``helix`` "ribbon" or "tube"). Returns the :class:`~splinx.chem.ProteinItem` (``at``,
+        ``turn``, ``scale``, ``opacity``, ``upto`` per frame)."""
+        from .cartoon import ProteinItem
+        it = ProteinItem(p, at, turn, scale, opacity, color, helix, detail)
+        it.sync()
+        self.proteins.append(it)
         return it
 
     def time(self, t: float):
@@ -512,6 +528,8 @@ class World:
             self.time(t)
         proj = self._projector(x, y, W, H, eye)
         box = (x, y, x + W, y + H)
+        for pr in self.proteins:
+            pr.sync()
         for b in self.backdrops:
             if b.opacity > 0.004:
                 (self._stars if isinstance(b, Stars) else self._floor)(b, proj, box)
@@ -535,12 +553,14 @@ class World:
             else:
                 cz = float(np.average(w))
                 entries.append((cz, 2, (it, ax, ay, w, e, rpt, heavy)))
+        for pr in self.proteins:
+            entries += pr.pieces(self, proj, eye)
         entries.sort(key=lambda t: (t[0], t[1]))
         pieces = []
         for s in self.surfaces:
             if s.strength() > 0.004:
                 pieces += self._surface(s, proj, eye, box)
-        for k, (_, kind, pay) in enumerate(self._weave(entries, pieces)):
+        def other(_, kind, pay):
             if kind == 0:
                 self._atom(*pay)
             elif kind == 1:
@@ -550,6 +570,14 @@ class World:
             else:
                 for d, col, op, bb in pay["shapes"]:
                     _path(d, col, op, bb)
+
+        ordered = self._weave(entries, pieces)
+        if self.proteins:
+            from .cartoon import draw_groups
+            draw_groups(self, ordered, other, box)
+        else:
+            for k in ordered:
+                other(*k)
 
     # -------------------------------------------------------- surfaces
     def _surface(self, s: SurfaceItem, proj, eye: Eye, box) -> list:
@@ -650,6 +678,9 @@ class World:
                     pts[k] = pay[0], pay[1]
                 elif kind == 1:
                     pts[k] = (pay[0] + pay[1]) / 2
+                elif kind == 4:
+                    b = pay["box"]
+                    pts[k] = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
                 else:
                     pts[k] = np.mean(pay[1]), np.mean(pay[2])
         slots = []
