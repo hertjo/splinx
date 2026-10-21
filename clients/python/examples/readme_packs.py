@@ -277,9 +277,12 @@ _DA: dict = {}
 
 
 def _diels_alder(x, y, w, h):
-    """The Diels–Alder scheme (cyclopentadiene + maleic anhydride → the endo adduct) drawn in the box, and its
-    unfolding into 3D: made once per box."""
+    """The Diels–Alder scheme (cyclopentadiene + maleic anhydride → the endo adduct) drawn in the box, its unfolding
+    into 3D in the palette's element colours, and the same molecules as a world (with the diene's HOMO and the
+    dienophile's LUMO as lobes on them, and the two σ bonds the reaction forms): made once per box."""
     from splinx import chem
+    from splinx.chem.surfaces import Part, Surface
+    from splinx.three.iso import Mesh
     key = (x, y, w, h)
     if key not in _DA:
         r3 = math.sqrt(3) / 2
@@ -293,41 +296,115 @@ def _diels_alder(x, y, w, h):
              10: (1.817, .809), 0: (2.405, 0), 11: (1.817, -.809), 1: (2.126, 1.76), 2: (2.126, -1.76),
              12: (1.15, 1.45), 13: (1.15, -1.45)}, wedges=[(3, 7), (4, 7), (5, 12), (6, 13)])
         rxn = chem.reaction([cpd, ma], [endo]).place(x + 14, y, w - 28, h, plus=False, ink=TEXT)
-        _DA[key] = (rxn, rxn.unfold(which="all", keep_scheme=True, size=0.8 * h, camera=sx.Camera(-90, 40)))
+        U = rxn.unfold(which="all", keep_scheme=True, size=0.8 * h, camera=sx.Camera(-90, 40), color="palette")
+        world, eye = chem.World.from_unfold(U, w, h, x, y, background=TILE, fog=(1e6, 2e6))
+        lobes = []
+        for item, mo in zip(world.items[:2], (chem.huckel(cpd).homo, chem.huckel(ma).lumo)):
+            S = mo.surface(fraction=0.8)
+            A, B = S.molecule.coords, item.coords   # the molecule's own frame onto the world item's (rigid)
+            ca, cb = A.mean(0), B.mean(0)
+            u_, _, vt = np.linalg.svd((A - ca).T @ (B - cb))
+            d = np.sign(np.linalg.det(vt.T @ u_.T)) or 1.0
+            R = vt.T @ np.diag([1.0, 1.0, d]) @ u_.T
+            parts = [Part(Mesh((q.mesh.V - ca) @ R.T + cb, q.mesh.F, q.mesh.N @ R.T), q.sign) for q in S.parts]
+            lobes.append(world.add_surface(Surface(parts, None, "orbital"), follow=item, alpha=0.55, bands=2,
+                                           opacity=0.0, detail="full"))
+        _DA[key] = (rxn, U, world, eye, lobes)
     return _DA[key]
 
 
 def chemistry(t, x, y, w, h):
-    """The Diels–Alder reaction drawn as a scheme, unfolding into 3D where it is drawn (the adduct a bridged
-    cage), every molecule then rocking in place."""
-    rxn, U = _diels_alder(x, y, w, h)
-    hold, unfold = 1.2, 2.2
+    """The Diels–Alder reaction drawn as a scheme, unfolding into 3D where it is drawn (palette element colours; the
+    adduct a bridged cage); the frontier orbitals, the diene's HOMO and the dienophile's LUMO, bloom on the
+    reactants and the two new σ bonds light up in the adduct, while every molecule rocks gently in place."""
+    from splinx import chem
+    rxn, U, world, eye, lobes = _diels_alder(x, y, w, h)
+    hold, unfold = 1.0, 2.2
     v = sx.ease("in_out_cubic")(min(1.0, max(0.0, (t - hold) / unfold)))
     if v <= 0:
         rxn.after()
         return
-    e = U.cam_end
-    turn = 40 * math.sin(max(0.0, t - hold - unfold) / 1.3)  # rocking: each molecule stays clear of its neighbours
-    U.frame(v, None if v < 1 else sx.Camera(e.az + turn, e.el, e.zoom, e.shift))
+    if v < 1:
+        U.frame(v)
+        return
+    smooth = sx.ease("smooth")
+    ramp = lambda a, b: smooth(min(1.0, max(0.0, (t - a) / (b - a))))  # noqa: E731
+    t0 = hold + unfold
+    right, up, _ = eye.axes
+    ang = 26 * ramp(t0, t0 + 1.2) * math.sin(max(0.0, t - t0) / 1.25)
+    tilt = -15 * ramp(t0, t0 + 1.4)   # a little edge-on: the lobes above and below the rings
+    for it in world.items:
+        it.turn = chem.turn(tuple(right), tilt) @ chem.turn(tuple(up), ang)
+    on = ramp(t0 + 0.2, t0 + 1.0) * (1 - ramp(t0 + 2.6, t0 + 3.4))
+    for s in lobes:
+        s.opacity = on
+    world.draw(x, y, w, h, eye)
+    rxn.scheme.paint_arrow("->")
+    lit = ramp(t0 + 2.4, t0 + 2.9)   # the two new σ bonds: a flash as the lobes go, then a steady light
+    flash = lit * (1 - ramp(t0 + 2.9, t0 + 4.0))
+    if lit > 0.01:
+        P = world.items[2].positions()
+        for a, b in ((3, 5), (4, 6)):   # the adduct's new bonds (chem.reaction3d(rxn).formed)
+            (xa, ya, _), (xb, yb, _) = eye.project(P[a], x, y, w, h), eye.project(P[b], x, y, w, h)
+            sx.poly([(xa, ya), (xb, yb)], stroke=SKY, width=3.5 + 5 * flash, opacity=20 * lit + 30 * flash,
+                    cap="round")
+            sx.poly([(xa, ya), (xb, yb)], stroke=sx.lerp_color(SKY, FROST, 0.5 * flash), width=1.7,
+                    opacity=90 * lit, cap="round")
 
 
-UBQ = None
+_HIV: dict = {}
+HIV_B, DRUG_SCALE = "#5C5AD6", 2.0   # chain B's blue (chain A sky); the drug's ball size
+
+
+def _protease():
+    """HIV-1 protease with indinavir (PDB 1HSG) in a world: the dimer's cartoon, one chain in each of two blues, the
+    drug in ball and stick in the palette's element colours; and the turn putting the dimer's two-fold axis upright,
+    the flaps over the drug on top. Made once."""
+    from splinx import chem
+    if not _HIV:
+        p = chem.protein(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "data",
+                                      "1hsg.cif.gz"))
+        world = chem.World(background=TILE, fog=(1e6, 2e6))
+        A, B = (np.flatnonzero(p.res_chain == c) for c in ("A", "B"))
+        fold = world.add(p, color=lambda k: SKY if p.res_chain[k] == "A" else HIV_B, ligands=[p.ligands[0]],
+                         atom_color="palette")
+        from splinx.chem.render import _Geom
+        from splinx.chem.structures import PALETTE_ELEMENTS
+        for it in fold.ligand_items:   # the drug's balls a little bigger: it reads at tile size
+            it.G = _Geom(it.molecule, None, "ball-and-stick", DRUG_SCALE, PALETTE_ELEMENTS, None)
+        # the two-fold axis: the rotation taking chain A onto chain B turns 180° about it
+        X, Y = p.ca[A], p.ca[B]
+        u_, _, vt = np.linalg.svd((X - X.mean(0)).T @ (Y - Y.mean(0)))
+        d = np.sign(np.linalg.det(vt.T @ u_.T)) or 1.0
+        R = vt.T @ np.diag([1.0, 1.0, d]) @ u_.T
+        w_, v_ = np.linalg.eig(R)
+        axis = np.real(v_[:, np.argmin(abs(w_ - 1))])
+        flaps = p.ca[(p.res_num >= 45) & (p.res_num <= 55)].mean(0) - p.ca.mean(0)
+        axis *= np.sign(axis @ flaps) or 1.0
+        side = np.cross(axis, [1.0, 0.0, 0.0] if abs(axis[0]) < 0.9 else [0.0, 1.0, 0.0])
+        side /= np.linalg.norm(side)
+        up0 = np.stack([side, np.cross(axis, side), axis])   # rows: the protein's axes onto x, y, z
+        _HIV.update(p=p, world=world, fold=fold, up=up0)
+    return _HIV
 
 
 def proteins(t, x, y, w, h):
-    """Ubiquitin's cartoon (PDB 1UBQ): the α helix and the β sheet's arrows, coloured from N to C, turning."""
-    global UBQ
+    """HIV-1 protease (PDB 1HSG), a dimer of two chains in two blues, its cartoon growing from N to C, then turning
+    slowly about its two-fold axis with the drug indinavir held in the pocket between the flaps."""
     from splinx import chem
-    if UBQ is None:
-        p = chem.protein(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "data",
-                                      "1ubq.cif.gz"))
-        world = chem.World(background=TILE, fog=(1e6, 2e6))
-        world.add(p, color="rainbow")
-        UBQ = (p, world)
-    p, world = UBQ
-    c, R = p.frame()
-    eye = chem.Eye(tuple(c), -70 + 30 * t, 18 + 8 * math.sin(t / 2.3), h / (2 * R) * 1.45)
-    world.draw(x, y, w, h, eye)
+    H_ = _protease()
+    p, world, fold = H_["p"], H_["world"], H_["fold"]
+    smooth = sx.ease("smooth")
+    ramp = lambda a, b: smooth(min(1.0, max(0.0, (t - a) / (b - a))))  # noqa: E731
+    g = ramp(0.1, 2.6)
+    fold.upto = -0.5 if g <= 0 else (None if g >= 1 else -0.5 + g * len(p))
+    for it in fold.ligand_items:
+        it.opacity = ramp(2.2, 3.0)
+    spin = 110.0 + 13.0 * t   # about the classic view (flaps up, chains side by side) at the middle
+    fold.turn = chem.turn((0, 0, 1), spin) @ H_["up"]
+    c = fold.pivot
+    R = float(np.max(np.linalg.norm(p.ca - c, axis=1)))
+    world.draw(x, y, w, h, chem.Eye(tuple(c), -90, 14, h / (2 * R) * 1.5))
 
 
 # ---------------------------------------------------------------- the grid
