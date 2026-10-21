@@ -464,27 +464,37 @@ def opacity(handle: Pending | None, pct: float):
 # ---------------------------------------------------------------- primitives
 def _d(P, closed=False) -> str:
     P = np.asarray(P, float)
-    return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in P) + (" Z" if closed else "")
+    if P.ndim != 2 or P.shape[1] != 2:
+        return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in P) + (" Z" if closed else "")
+    # one %-format over all the numbers (the same text as a format per point, about 3x faster)
+    return "M" + (("%.2f,%.2f L" * len(P)) % tuple(P.ravel().tolist()))[:-2] + (" Z" if closed else "")
 
 
-def _record_paths(paths, ap):
-    pts = np.concatenate([np.asarray(P, float) for P in paths])
-    w = (ap.get("width") or 0) / 2 if ap.get("stroke") else 0
-    box = (pts[:, 0].min() - w, pts[:, 1].min() - w, pts[:, 0].max() + w, pts[:, 1].max() + w)
-    _check.add(_check.Item("line" if ap.get("stroke") and not ap.get("fill") else "shape", box, _origin(),
-                           pieces=[np.asarray(P, float) for P in paths] if ap.get("stroke") else []))
+def _record_paths(paths, ap, closed=False):
+    """Record polylines ``paths`` (float arrays n×2) drawn with look ``ap`` for the layout check."""
+    if len(paths) == 1:
+        pts = paths[0]
+    else:
+        pts = np.concatenate(paths)
+    lo, hi = pts.min(0), pts.max(0)
+    stroked = bool(ap.get("stroke"))
+    w = (ap.get("width") or 0) / 2 if stroked else 0
+    box = (lo[0] - w, lo[1] - w, hi[0] + w, hi[1] + w)
+    pieces = [np.concatenate([P, P[:1]]) if closed else P for P in paths] if stroked else []
+    _check.add(_check.Item("line" if stroked and not ap.get("fill") else "shape", box, _origin(), pieces=pieces))
 
 
 def poly(P, closed=False, **look) -> Pending | None:
     if len(P) < 2:
         return None
+    P = np.asarray(P, float)
     ap = _look(**look)
-    _record_paths([np.r_[np.asarray(P, float), np.asarray(P, float)[:1]] if closed else P], ap)
+    _record_paths([P], ap, closed)
     return session().queue("path.create", d=_d(P, closed), closed=closed, appearance=ap)
 
 
 def multi(paths, closed=False, **look) -> Pending | None:
-    paths = [np.asarray(P) for P in paths if len(P) > 1]
+    paths = [np.asarray(P, float) for P in paths if len(P) > 1]
     if paths:
         ap = _look(**look)
         _record_paths(paths, ap)
@@ -497,19 +507,21 @@ def circle(x, y, r, **look) -> Pending:
     return session().queue("shape.ellipse", x=x - r, y=y - r, width=2 * r, height=2 * r, appearance=_look(**look))
 
 
+_DOT = ("M%.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f "
+        "C%.2f,%.2f %.2f,%.2f %.2f,%.2f C%.2f,%.2f %.2f,%.2f %.2f,%.2f Z")
+
+
 def dots(P, r=1.6, col=INK, opacity=None):
     """Many filled dots as compound paths of 400 (fast)."""
     P = np.asarray(P, float)
     if not len(P):
         return
     k = 0.5523 * r
-    segs = [
-        f"M{x + r:.2f},{y:.2f} C{x + r:.2f},{y + k:.2f} {x + k:.2f},{y + r:.2f} {x:.2f},{y + r:.2f} "
-        f"C{x - k:.2f},{y + r:.2f} {x - r:.2f},{y + k:.2f} {x - r:.2f},{y:.2f} "
-        f"C{x - r:.2f},{y - k:.2f} {x - k:.2f},{y - r:.2f} {x:.2f},{y - r:.2f} "
-        f"C{x + k:.2f},{y - r:.2f} {x + r:.2f},{y - k:.2f} {x + r:.2f},{y:.2f} Z"
-        for x, y in P
-    ]
+    x, y = P[:, 0], P[:, 1]
+    # the 26 numbers of each dot's four curves, formatted together (the text of one format per number)
+    cols = np.stack([x + r, y, x + r, y + k, x + k, y + r, x, y + r, x - k, y + r, x - r, y + k, x - r, y,
+                     x - r, y - k, x - k, y - r, x, y - r, x + k, y - r, x + r, y - k, x + r, y], 1)
+    segs = [_DOT % tuple(row) for row in cols.tolist()]
     ap = {"fill": col, "stroke": None}
     if opacity is not None:
         ap["opacity"] = opacity
