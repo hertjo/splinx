@@ -116,7 +116,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.three` | `Scene3D`: shaded surfaces and solids, hidden lines, camera paths and orbits; Gaussian splats | [3D surfaces](#3d-surfaces-with-hidden-lines), [Gaussian splats](#gaussian-splats) |
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
-| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel) | [Chemistry](#chemistry) |
+| `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel); proteins from the PDB | [Chemistry](#chemistry) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -840,6 +840,29 @@ with the Hückel coefficients and returns its lobes (`mo.flipped()` changes the 
 in the endo orientation along `chem.reaction3d`'s approach; at both termini the facing lobes share a colour and the
 region where ψ_HOMO · ψ_LUMO > 0 lights up between them (in-phase overlap at both ends: the [4 + 2] cycloaddition is
 symmetry-allowed), then the lobes fade as the σ bonds form. No text, palette colours only.
+
+### Proteins
+
+```python
+p = chem.protein("1UBQ")                                   # RCSB's mmCIF once, then the cache; or a .cif / .pdb file
+p.chains, len(p), p.sequence()["A"][:10]                   # ['A'], 76, 'MQIFVKTLTG'
+"".join(p.ss[:20])                                          # 'EEEEEEECCEEEEEEEECCC': H, G (3₁₀), E, C
+hiv = chem.protein("1HSG")                                  # HIV-1 protease with indinavir
+hiv.ligands                                                 # [Ligand('MK1', 'B', 902, 45 atoms)]
+pocket = hiv.select("byres (protein and within 4.5 of ligand)")   # atom indices; hiv.pocket() its residues
+```
+
+`chem.protein` reads a structure from the Protein Data Bank by its ID (RCSB's mmCIF, else the PDB file, kept in
+`~/.cache/splinx/chem/pdb`) or from a file (`.cif`, `.pdb`, gzipped or not), in numpy only: the first model (or
+`model=`), the first of alternate locations, chains and residues in author numbering, the amino-acid chain split at
+breaks (`p.segments`), hetero groups that are neither polymer nor water as `p.ligands` (each with its atoms as a
+Molecule), and waters. Secondary structure comes from the file's own records (`HELIX` / `SHEET`, `_struct_conf` /
+`_struct_sheet_range`); without them it is assigned from the backbone's hydrogen bonds as DSSP does (the
+electrostatic N–H···O=C energy with hydrogens placed along the bisector, α and 3₁₀ helices from consecutive turns,
+strands from bridge ladders; no π helices, turns, bends or bulge rules, so element ends can differ from DSSP's by a
+residue). `p.assign_ss()` assigns it anyway; `p.ss_source` says which. Selections are a small language: `chain A`,
+`resi 10-20` (or `5+8+10-12`), `resn HIS+LYS`, `name CA`, `element N`, `protein`, `ligand`, `water`, `backbone`,
+`sidechain`, `helix`, `strand`, `coil`, `all`, `within 4.5 of …`, `byres …`, with `and`, `or`, `not` and brackets.
 
 ### Reactions
 

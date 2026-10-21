@@ -5,8 +5,9 @@ with lone pairs and charges), the 2D drawing unfolding into 3D (``Unfold``, ``Un
 a drawing on screen), reaction schemes (``reaction``) and many molecules in one 3D space seen through a moving
 eye (``World``, ``Eye``), with reactions happening in 3D atom for atom (``reaction3d``), trajectories
 (``trajectory``: multi-frame XYZ / PDB / SDF, molecular dynamics played smoothly, aligned and smoothed), and
-surfaces (``surface``: van der Waals, solvent accessible, promolecular density; ``cube``: Gaussian .cube files) and
-orbitals (``orbital``: hydrogen-like; ``huckel``: Hückel π orbitals)::
+surfaces (``surface``: van der Waals, solvent accessible, promolecular density; ``cube``: Gaussian .cube files),
+orbitals (``orbital``: hydrogen-like; ``huckel``: Hückel π orbitals) and proteins (``protein``: from the PDB by ID or
+from mmCIF / PDB files, chains, ligands, secondary structure, selections)::
 
     from splinx import chem
     m = chem.molecule("caffeine")
@@ -29,3 +30,4 @@ from .react3d import *  # noqa: F401,F403
 from .trajectories import *  # noqa: F401,F403
 from .surfaces import *  # noqa: F401,F403
 from .orbitals import *  # noqa: F401,F403
+from .proteins import *  # noqa: F401,F403
