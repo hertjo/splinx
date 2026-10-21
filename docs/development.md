@@ -378,7 +378,7 @@ extra preamble lines) build the preamble new equations get.
   its glyphs (and turns stroked rules into rectangles) and they are scaled back: pdftocairo hints glyphs to its unit
   grid, which at 1 unit = 1 pt moved and resized them by up to half a point, so the same glyph differed between
   labels. `TectonicRunner` caches the SVG in
-  `$SPLINX_TEX_CACHE` (default `~/.cache/splinx/tex`) under `sha1("preamble|10.0|x10|source")[:16]`, the package's names,
+  `$SPLINX_TEX_CACHE` (default `tex` in the cache folder, `storage::cache_dir`; [`storage.md`](storage.md)) under `sha1("preamble|10.0|x10|source")[:16]`, the package's names,
   and finds the tools with `search_path::find_tool`: `$SPLINX_TECTONIC` / `$SPLINX_PDFTOCAIRO`, else on the extended
   PATH (Script panel › PATH), which also is the PATH they run with. A missing tool's error names it and every folder
   looked in. `Typesetter` memoizes results (LaTeX errors too) and is shared with worker threads.

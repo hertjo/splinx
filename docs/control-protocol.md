@@ -644,7 +644,7 @@ is `{id, paths, anchors, colors}`.
 A live equation is LaTeX typeset into glyph outlines that keeps its source: a path (kind `Equation` in
 `document.inspect`, with `equation: {latex, size, anchor, valign}`) filled with the equation's colour. Moving,
 scaling or rotating it moves its frame along; editing the source typesets it again in place. Typesetting runs
-tectonic and pdftocairo, cached in `~/.cache/splinx/tex` (`$SPLINX_TEX_CACHE`) under the same names as the Python
+tectonic and pdftocairo, cached in `tex` in the cache folder (`$SPLINX_TEX_CACHE`; see [`storage.md`](storage.md)) under the same names as the Python
 package's `sx.tex`, so labels a script typeset are ready in the app. The desktop app never typesets on its UI
 thread: a request that needs typesetting waits (and the requests after it wait behind it, in order) until it is done
 in the background, then runs; `ui.inspect` reports `equations: {editor, settings, typesetting, waitingRequests}`.

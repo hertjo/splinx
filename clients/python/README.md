@@ -732,8 +732,8 @@ caffeine.draw(460, 20, 200, highlight=caffeine.select("N"), camera=sx.orbit(t))
 ```
 
 `chem.molecule` takes a name, `cid=2244`, `smiles="CC(=O)Oc1ccccc1C(=O)O"` or a file (`.xyz`, `.sdf` / `.mol`,
-`.pdb`). Names are looked up in the bundled molecules, then the cache (`~/.cache/splinx/chem`, or
-`$SPLINX_CHEM_CACHE`), then PubChem's public REST API: the 3D conformer with its bond orders, or the 2D structure
+`.pdb`). Names are looked up in the bundled molecules, then the cache (`chem` in the cache folder, see
+[Storage](../../docs/storage.md), or `$SPLINX_CHEM_CACHE`), then PubChem's public REST API: the 3D conformer with its bond orders, or the 2D structure
 with a warning when there is none. Offline, a molecule that isn't cached raises a `ConnectionError` saying so.
 `chem.from_smiles` embeds a SMILES in 3D locally if RDKit is installed. XYZ files with several frames read as a
 list of molecules; their bonds come from distances (closer than the covalent radii plus 0.4 Å).
@@ -933,7 +933,7 @@ pocket = hiv.select("byres (protein and within 4.5 of ligand)")   # atom indices
 ```
 
 `chem.protein` reads a structure from the Protein Data Bank by its ID (RCSB's mmCIF, else the PDB file, kept in
-`~/.cache/splinx/chem/pdb`) or from a file (`.cif`, `.pdb`, gzipped or not), in numpy only: the first model (or
+`chem/pdb` in the cache folder) or from a file (`.cif`, `.pdb`, gzipped or not), in numpy only: the first model (or
 `model=`), the first of alternate locations, chains and residues in author numbering, the amino-acid chain split at
 breaks (`p.segments`), hetero groups that are neither polymer nor water as `p.ligands` (each with its atoms as a
 Molecule), and waters. Secondary structure comes from the file's own records (`HELIX` / `SHEET`, `_struct_conf` /
