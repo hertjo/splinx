@@ -31,6 +31,7 @@ from .structures import Molecule
 __all__ = ["Eye", "World", "eye_path", "turn"]  # add_reaction → ReactionItem, add_trajectory / add_surface → …Item
 
 _RB = 0.11  # ball-and-stick's stick radius (Å)
+_ALL6, _EVEN3, _ONE = range(6), (0, 2, 4), (0,)  # the atom layers drawn: big, middling, small on screen
 _LIGAND = {"C": "#ECE9FF", "P": "#9A93F5"}  # a protein's ligands: light carbons, standing out from the cartoon
 _SIDE = {"C": "#9C9AE8", "P": "#9A93F5"}  # its side chains as sticks
 
@@ -311,6 +312,7 @@ class SurfaceItem:
             self.colors.update(colors)
         self.bands, self.alpha, self.rim = int(bands), float(alpha), bool(rim)
         self.vis = 1.0
+        self._geo: dict = {}  # per part: (what it depends on, its outlines) from the last frame
 
     def transform(self):
         """(R, t, s): world = local @ R.T × s + t."""
@@ -354,13 +356,17 @@ class Floor(_Backdrop):
 
 
 # ---------------------------------------------------------------- drawing helpers
+_DISC = ("M%.2f,%.2fC%.2f,%.2f %.2f,%.2f %.2f,%.2fC%.2f,%.2f %.2f,%.2f %.2f,%.2f"
+         "C%.2f,%.2f %.2f,%.2f %.2f,%.2fC%.2f,%.2f %.2f,%.2f %.2f,%.2fZ")
+
+
 def _disc_d(x, y, r) -> list:
-    k = 0.5523 * r
-    return [f"M{a + c:.2f},{b:.2f}C{a + c:.2f},{b + q:.2f} {a + q:.2f},{b + c:.2f} {a:.2f},{b + c:.2f}"
-            f"C{a - q:.2f},{b + c:.2f} {a - c:.2f},{b + q:.2f} {a - c:.2f},{b:.2f}"
-            f"C{a - c:.2f},{b - q:.2f} {a - q:.2f},{b - c:.2f} {a:.2f},{b - c:.2f}"
-            f"C{a + q:.2f},{b - c:.2f} {a + c:.2f},{b - q:.2f} {a + c:.2f},{b:.2f}Z"
-            for a, b, c, q in zip(x.tolist(), y.tolist(), r.tolist(), k.tolist())]
+    a, b, c = np.asarray(x, float), np.asarray(y, float), np.asarray(r, float)
+    q = 0.5523 * c
+    # the 26 numbers of each disc formatted together (the text of one format per number, a few times faster)
+    cols = np.stack([a + c, b, a + c, b + q, a + q, b + c, a, b + c, a - q, b + c, a - c, b + q, a - c, b,
+                     a - c, b - q, a - q, b - c, a, b - c, a + q, b - c, a + c, b - q, a + c, b], 1)
+    return [_DISC % tuple(row) for row in cols.tolist()]
 
 
 def _quad_d(Q) -> list:
@@ -404,6 +410,37 @@ def _depth_at(tri, Q):
     ok = np.abs(den) > 1e-9
     a, v0, v1, den, zb, zc = a[ok], v0[ok], v1[ok], den[ok], b[ok, 2], c[ok, 2]
     out = np.full(len(Q), np.nan)
+    if len(Q) * len(a) > 20000:  # only the triangles in each point's cell of a screen grid (the same result)
+        xy = tri[ok][:, :, :2]
+        lo, hi = xy.min(1), xy.max(1)
+        q0 = np.minimum(Q.min(0), lo.min(0)) if len(lo) else Q.min(0)
+        q1 = np.maximum(Q.max(0), hi.max(0)) if len(hi) else Q.max(0)
+        g = max(float(np.sqrt(np.prod(np.maximum(q1 - q0, 1e-6)) / max(len(a), 1))) * 2.0, 1e-3)  # ~4 per cell
+        nx = int(np.ceil((q1[0] - q0[0]) / g)) + 1
+        c0 = np.floor((lo - q0) / g).astype(np.int64)
+        c1 = np.floor((hi - q0) / g).astype(np.int64)
+        span = c1 - c0 + 1
+        cnt = span[:, 0] * span[:, 1]
+        t = np.repeat(np.arange(len(a)), cnt)  # (triangle, cell) pairs over each triangle's box
+        k = np.arange(len(t)) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        sw = span[t, 0]
+        cell = (c0[t, 1] + k // sw) * nx + c0[t, 0] + k % sw
+        o = np.argsort(cell, kind="stable")
+        cell, t = cell[o], t[o]
+        qc = np.floor((Q - q0) / g).astype(np.int64)
+        qcell = qc[:, 1] * nx + qc[:, 0]
+        s0, s1 = np.searchsorted(cell, qcell), np.searchsorted(cell, qcell, side="right")
+        m = s1 - s0
+        pi = np.repeat(np.arange(len(Q)), m)  # (point, triangle) candidates
+        ti = t[np.arange(len(pi)) - np.repeat(np.cumsum(m) - m, m) + np.repeat(s0, m)]
+        q = Q[pi] - a[ti, :2]
+        u = (q[:, 0] * v1[ti, 1] - q[:, 1] * v1[ti, 0]) / den[ti]
+        v = (v0[ti, 0] * q[:, 1] - v0[ti, 1] * q[:, 0]) / den[ti]
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        z = a[ti, 2] + u * (zb[ti] - a[ti, 2]) + v * (zc[ti] - a[ti, 2])
+        best = np.full(len(Q), -np.inf)
+        np.maximum.at(best, pi[inside], z[inside])
+        return np.where(np.isfinite(best), best, np.nan)
     for i0 in range(0, len(Q), 64):
         q = Q[i0:i0 + 64, None, :] - a[None, :, :2]
         u = (q[..., 0] * v1[None, :, 1] - q[..., 1] * v1[None, :, 0]) / den
@@ -604,7 +641,7 @@ class World:
                 cz = float(np.average(w))
                 entries.append((cz, 2, (it, ax, ay, w, e, rpt, heavy)))
         for pr in self.proteins:
-            entries += pr.pieces(self, proj, eye)
+            entries += pr.pieces(self, proj, eye, box)
         entries.sort(key=lambda t: (t[0], t[1]))
         pieces = []
         for s in self.surfaces:
@@ -633,7 +670,8 @@ class World:
     def _surface(self, s: SurfaceItem, proj, eye: Eye, box) -> list:
         """One piece per visible part of s: its shapes (silhouette, highlight bands, rim) and what the depth order
         needs (its front triangles on screen with their depths)."""
-        from ..three.iso import boundary, clip, outline, outline_d
+        from ..three.iso import clip
+        from .cartoon import _Patches, _drop
         from .render import _shade
 
         R, t, sc = s.transform()
@@ -643,7 +681,7 @@ class World:
         E = eye.position()
         strength = s.strength()
         out = []
-        for part in s.surface.parts:
+        for pi, part in enumerate(s.surface.parts):
             c3 = part.mesh.V.mean(0) @ R.T * sc + t
             cx_, cy_, cw, ck, ce = proj(c3[None])
             if ce[0] <= 0.2 * self.near:
@@ -651,7 +689,7 @@ class World:
             # level of detail: triangles about 4 pt across on screen
             target = np.inf if s.detail == "full" else max(part.area * (sc * ck[0]) ** 2 / 8.0, 300.0)
 
-            def front(mesh):
+            def front(mesh, cull=True):
                 V = mesh.V @ R.T * sc + t
                 N = mesh.N @ R.T
                 Ns = _soft_normals(mesh) @ R.T  # for the bands: no specks where the normals turn fast (creases)
@@ -661,56 +699,88 @@ class World:
                 else:
                     f = np.einsum("ij,ij->i", N, (E - V) / np.maximum(np.linalg.norm(E - V, axis=1, keepdims=True),
                                                                       1e-9))
-                A_, F_, B_ = clip(mesh.F, np.c_[ax, ay, w, f, Ns @ L, -f], 3, 0.0, mesh.boundary())  # facing us
+                pt = getattr(mesh, "_patches", None)
+                if pt is None:
+                    pt = mesh._patches = _Patches(mesh.V, mesh.F)
+                vis = pt.visible(ax, ay, box) if cull else None  # the patches wholly off the panel left out
+                F0, B0 = (mesh.F, mesh.boundary()) if vis is None else vis
+                front.culled = vis is not None
+                A_, F_, B_ = clip(F0, np.c_[ax, ay, w, f, Ns @ L, -f], 3, 0.0, B0)  # facing us
                 if len(F_):  # where a fold turns away the smooth normals still face the eye a little: those
                     # triangles, turned over on screen, would cancel their neighbours' cover (non-zero rule)
                     a, b, c = A_[F_[:, 0], :2], A_[F_[:, 1], :2], A_[F_[:, 2], :2]
                     ar = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
                     ok = ar * np.sign(ar.sum()) >= 0
-                    if not ok.all():
-                        F_ = F_[ok]
-                        B_ = boundary(F_, len(A_))
+                    if not ok.all():  # (a few: their edges moved into the boundary, not a search)
+                        F_, B_ = _drop(F_, B_, ok, len(A_))
                 return A_, F_, B_
 
-            A1, F1, B1 = front(part.lod(target))
-            if not len(F1):
-                continue
-            if A1[:, 0].max() < box[0] or A1[:, 0].min() > box[2] or A1[:, 1].max() < box[1] or \
-                    A1[:, 1].min() > box[3]:
+            # the shapes' outlines are kept while nothing they depend on moves (a still eye: only colours and
+            # opacity are worked out again)
+            key = (eye._vec().tobytes(), R.tobytes(), t.tobytes(), sc, tuple(box), self.near, s.detail, s.bands,
+                   s.rim, target)
+            geo = s._geo.get(pi)
+            if geo is None or geo[0] != key:
+                geo = s._geo[pi] = (key, self._surface_geometry(s, part, front, target, box))
+            geo = geo[1]
+            if geo is None:
                 continue
             op = strength * float(self._near(ce)[0])
             if op <= 0.004:
                 continue
             fog = float(self._fog(cw)[0])
             base = _rgb([s.colors.get(part.sign, s.colors[0])])[0]
-
-            def col(k):
-                return _hex(_fogged(_shade(base, k)[None], fog, self.bg))[0]
-
-            P2 = A1[:, :2]
-            bb = (float(P2[:, 0].min()), float(P2[:, 1].min()), float(P2[:, 0].max()), float(P2[:, 1].max()))
+            bb = geo["box"]
             shapes = []
-
-            def emit(Ak, Bk, colour, o):
-                order, starts = outline(None, len(Ak), Bk)
-                d = outline_d(Ak[:, :2], order, starts)
-                if d:
-                    shapes.append(([d], colour, o, bb))
-
-            emit(A1, B1, col(0.95), s.alpha * op)
-            Ak, Fk, Bk = A1, F1, B1
-            for k, thr in enumerate(_SURF_STEPS[:max(s.bands, 0)]):
-                Ak, Fk, Bk = clip(Fk, Ak, 4, thr, Bk)
-                if not len(Fk):
-                    break
-                emit(Ak, Bk, col(1.15 + 0.22 * k), (0.2 if k < 2 else 0.28) * op)
-            if s.rim:
-                Ar, Fr, Br = clip(F1, A1, 5, -0.28, B1)
-                if len(Fr):
-                    emit(Ar, Br, col(1.45), 0.45 * op)
-            Ao, Fo = front(part.lod(600))[:2] if len(F1) > 1200 else (A1, F1)  # coarse: enough for the depth order
-            out.append(dict(depth=float(cw[0]), shapes=shapes, tri=Ao[Fo][:, :, :3], box=bb))
+            for d, level, f in geo["ds"]:
+                colour = _hex(_fogged(_shade(base, level)[None], fog, self.bg))[0]
+                shapes.append(([d], colour, (s.alpha if f is None else f) * op, bb))
+            out.append(dict(depth=float(cw[0]), shapes=shapes, tri=geo["tri"], box=bb))
         return out
+
+    @staticmethod
+    def _surface_geometry(s, part, front, target, box):
+        """What a surface part's shapes are made of, from the eye alone: {"ds": [(path data, shade, opacity
+        factor (None: the body's alpha))], "tri": front triangles for the depth order, "box"}; None: nothing on
+        the panel."""
+        from ..three.iso import clip, outline, outline_d
+        A1, F1, B1 = front(part.lod(target))
+        if not len(F1):
+            return None
+        if A1[:, 0].max() < box[0] or A1[:, 0].min() > box[2] or A1[:, 1].max() < box[1] or \
+                A1[:, 1].min() > box[3]:
+            return None
+        P2 = A1[:, :2]
+        bb = (float(P2[:, 0].min()), float(P2[:, 1].min()), float(P2[:, 0].max()), float(P2[:, 1].max()))
+        ds = []
+
+        def emit(Ak, Bk, level, f):
+            order, starts = outline(None, len(Ak), Bk)
+            d = outline_d(Ak[:, :2], order, starts)
+            if d:
+                ds.append((d, level, f))
+
+        emit(A1, B1, 0.95, None)
+        Ak, Fk, Bk = A1, F1, B1
+        for k, thr in enumerate(_SURF_STEPS[:max(s.bands, 0)]):
+            Ak, Fk, Bk = clip(Fk, Ak, 4, thr, Bk)
+            if not len(Fk):
+                break
+            emit(Ak, Bk, 1.15 + 0.22 * k, 0.2 if k < 2 else 0.28)
+        if s.rim:
+            Ar, Fr, Br = clip(F1, A1, 5, -0.28, B1)
+            if len(Fr):
+                emit(Ar, Br, 1.45, 0.45)
+        # the depth order: the coarse front, all of it (what is off the panel counts as it did)
+        if len(F1) > 1200:
+            Ao, Fo = front(part.lod(600), False)[:2]
+        elif not front.culled:
+            Ao, Fo = A1, F1
+        else:
+            Ao, Fo = front(part.lod(target), False)[:2]
+            if len(Fo) > 1200:
+                Ao, Fo = front(part.lod(600), False)[:2]
+        return dict(ds=ds, tri=Ao[Fo][:, :, :3], box=bb)
 
     @staticmethod
     def _weave(entries, pieces):
@@ -768,10 +838,11 @@ class World:
         G = it.G
         fog = self._fog(w)
         op = it.opacity * it.vis * self._near(e)
-        n = len(P)
-        for i in range(n):
-            if op[i] > 0.004 and rpt[i] > 0.05:
-                entries.append((w[i], 0, (ax[i], ay[i], rpt[i], G.base[i], fog[i], op[i])))
+        show = np.flatnonzero((op > 0.004) & (rpt > 0.05))
+        if len(show):  # every layer's colour of every atom shown, at once
+            cols = self._shades(G.base[show], _LAYERS[:, 2], fog[show])
+            for j, i in enumerate(show.tolist()):
+                entries.append((w[i], 0, (ax[i], ay[i], rpt[i], cols[j], op[i])))
         a, b = G.a, G.b
         if not len(a):
             return
@@ -794,24 +865,42 @@ class World:
         dep = (d0 + d1) / 2
         fog = self._fog(dep)
         opb = it.opacity * it.vis * np.minimum(self._near(e0), self._near(e1))
-        for q in np.flatnonzero((tl[:, 0] > 0.05) & (wA > 0.02) & (opb > 0.004)):
-            entries.append((dep[q], 1, (p0[q], p1[q], wA[q], wB[q], lit[q], G.base[a[q]], fog[q], opb[q])))
+        show = np.flatnonzero((tl[:, 0] > 0.05) & (wA > 0.02) & (opb > 0.004))
+        if len(show):
+            cols = self._shades(G.base[a[show]], _BANDS[:, 2], fog[show])
+            for j, q in enumerate(show.tolist()):
+                entries.append((dep[q], 1, (p0[q], p1[q], wA[q], wB[q], lit[q], cols[j], opb[q])))
 
-    def _atom(self, x, y, r, base, fog, op):
-        lay = _LAYERS if r > 2.2 else _LAYERS[[0, 2, 4]] if r > 0.9 else _LAYERS[[0]]
-        cols = _hex(_fogged(np.array([_shade(base, lv) for lv in lay[:, 2]]), fog, self.bg))
-        o = None if op >= 0.999 else 100 * op
-        for m in range(len(lay)):
-            c = np.array([x, y]) + r * lay[m, 1] * _LIGHT2D
-            _d.circle(c[0], c[1], r * lay[m, 0], fill=cols[m], stroke=None, opacity=o)
+    def _shades(self, base, levels, fog) -> list:
+        """[[hex per level] per row]: the colours ``base`` (n, 3) shaded to ``levels`` (as ``_shade``) and faded
+        into the background by ``fog`` (n,)."""
+        k = np.asarray(levels, float)[None, :, None]
+        b = np.asarray(base, float)[:, None, :]
+        sh = np.where(k <= 1, b * (0.5 + 0.5 * k), b + (255.0 - b) * (k - 1) * 0.75)
+        rgb = _fogged(sh, np.broadcast_to(np.asarray(fog, float)[:, None], sh.shape[:2]), self.bg)
+        v = np.clip(np.rint(rgb), 0, 255).astype(int).reshape(-1, 3).tolist()
+        hx = ["#%02X%02X%02X" % (r_, g_, b_) for r_, g_, b_ in v]
+        m = len(levels)
+        return [hx[i:i + m] for i in range(0, len(hx), m)]
 
-    def _bond(self, p0, p1, wA, wB, lit, base, fog, op):
-        bands = _BANDS if max(wA, wB) > 1.2 else _BANDS[[0]]
-        cols = _hex(_fogged(np.array([_shade(base, lv) for lv in bands[:, 2]]), fog, self.bg))
+    def _atom(self, x, y, r, cols, op):
+        idx = _ALL6 if r > 2.2 else _EVEN3 if r > 0.9 else _ONE
+        ap = {"stroke": None} if op >= 0.999 else {"stroke": None, "opacity": 100 * op}
+        s, origin = _d.session(), _d._origin()
+        for m in idx:
+            rad = r * _LAYERS[m, 0]
+            sh = r * _LAYERS[m, 1]
+            cx, cy = x + sh * _LIGHT2D[0], y + sh * _LIGHT2D[1]
+            _check.add(_check.Item("shape", (cx - rad, cy - rad, cx + rad, cy + rad), origin))
+            s.queue("shape.ellipse", x=cx - rad, y=cy - rad, width=2 * rad, height=2 * rad,
+                    appearance={"fill": cols[m], **ap})
+
+    def _bond(self, p0, p1, wA, wB, lit, cols, op):
+        ms = (0, 1, 2) if max(wA, wB) > 1.2 else (0,)
         o = None if op >= 0.999 else 100 * op
-        for m in range(len(bands)):
-            oa, ob = bands[m, 0] * wA * lit, bands[m, 0] * wB * lit
-            ha, hb = bands[m, 1] * wA * lit, bands[m, 1] * wB * lit
+        for m in ms:
+            oa, ob = _BANDS[m, 0] * wA * lit, _BANDS[m, 0] * wB * lit
+            ha, hb = _BANDS[m, 1] * wA * lit, _BANDS[m, 1] * wB * lit
             q0, q1 = p0 + oa, p1 + ob
             _d.poly(np.array([q0 - ha, q1 - hb, q1 + hb, q0 + ha]), closed=True, fill=cols[m], stroke=None, opacity=o)
 

@@ -582,11 +582,13 @@ def outline_d(xy, order, starts, min_points: int = 3, tol: float = 0.8, min_area
         P = P[keep]
         starts = np.flatnonzero(np.r_[True, loop[1:] != loop[:-1]])
         ends = np.r_[starts[1:], len(P)]
-    flat = np.round(P, 2).ravel().tolist()  # x0, y0, x1, y1, …
-    out = []
-    for s, e in zip(starts.tolist(), ends.tolist()):
-        if e - s < min_points:
-            continue
-        # one %-format per loop (the text of a format per point)
-        out.append("M" + (("%g,%gL" * (e - s)) % tuple(flat[2 * s:2 * e]))[:-1] + "Z")
-    return "".join(out)
+    lens = ends - starts
+    big = lens >= min_points
+    if not big.any():
+        return ""
+    if not big.all():
+        P = P[np.repeat(big, lens)]
+        lens = lens[big]
+    # one %-format for every loop (the text of a format per point): "M x,y L x,y … Z" per loop
+    tpl = "".join(["M" + "%g,%gL" * (n - 1) + "%g,%gZ" for n in lens.tolist()])
+    return tpl % tuple(np.round(P, 2).ravel().tolist())
