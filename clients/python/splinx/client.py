@@ -84,22 +84,38 @@ def _kind(filename: str, main: str | None) -> int:
     return k
 
 
-def _site(depth: int = 1):
+def _site(depth: int = 1, chain: bool = True):
     """``(file, line, source)`` of the innermost frame outside this package (the user's call) and the source an
     object created by it records: ``{"line": n}`` with the main script's lines in the call chain (``lines``,
-    innermost first, when there are several), or ``{"file", "line"}`` when no frame is in the main script."""
+    innermost first, when there are several), or ``{"file", "line"}`` when no frame is in the main script.
+
+    ``chain=False``: only ``(file, line, None)``; the walk stops at the user's frame instead of climbing the whole
+    stack (what error messages and the layout check need, at a fraction of the cost)."""
     if _OVERRIDE:
         src = _OVERRIDE[-1]
         return src.get("file") or _main_file() or "?", src["line"], src
     main = _main_file()
+    kinds = _KIND
     f = sys._getframe(depth)
+    if not chain:
+        while f is not None:
+            name = f.f_code.co_filename
+            k = kinds.get(name)
+            if k is None:
+                k = _kind(name, main)
+            if k != _PACKAGE:
+                return name, f.f_lineno, None
+            f = f.f_back
+        return "?", 0, None
     first, lines = None, []
     while f is not None:
-        co = f.f_code
-        k = _kind(co.co_filename, main)
+        name = f.f_code.co_filename
+        k = kinds.get(name)
+        if k is None:
+            k = _kind(name, main)
         if k != _PACKAGE:
             if first is None:
-                first = (co.co_filename, f.f_lineno)
+                first = (name, f.f_lineno)
             if k == _MAIN:
                 lines.append(f.f_lineno)
                 if len(lines) >= MAX_CHAIN:
@@ -123,7 +139,7 @@ def _site(depth: int = 1):
 
 def _origin() -> str:
     """`file:line` of the first stack frame outside this package (the user's call)."""
-    file, line, _ = _site()
+    file, line, _ = _site(chain=False)
     return f"{file}:{line}" if line else "?"
 
 
@@ -156,6 +172,18 @@ CREATES = frozenset({
 def _short(v, n=240) -> str:
     s = json.dumps(v, default=str)
     return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def _approx_size(v) -> int:
+    """About the length of ``v`` as JSON, without encoding it (what decides when a growing queue is sent; path
+    data, the bulk of a drawing, is counted exactly)."""
+    if isinstance(v, str):
+        return len(v) + 2
+    if isinstance(v, dict):
+        return 2 + sum(len(k) + 4 + _approx_size(x) for k, x in v.items())
+    if isinstance(v, (list, tuple)):
+        return 2 + sum(_approx_size(x) + 1 for x in v)
+    return 12 if isinstance(v, float) else 5
 
 
 class Pending:
@@ -285,13 +313,16 @@ class Session:
     # ---------------------------------------------------------------- batching
     def queue(self, command: str, **params) -> Pending:
         """Queue one engine command; it is sent with the next batch. Returns a :class:`Pending`."""
-        file, line, src = _site()
         req = {"command": command, "params": params}
-        if self.sources and src is not None and command in CREATES:
-            req["source"] = src
+        if self.sources and command in CREATES:
+            file, line, src = _site()
+            if src is not None:
+                req["source"] = src
+        else:  # only the line for error messages: a short walk
+            file, line, _ = _site(chain=False)
         p = Pending(self, "engine.execute", self._targeted(req), f"{file}:{line}" if line else "?")
         self._queue.append(p)
-        self._qbytes += len(json.dumps(params, default=str)) + 64
+        self._qbytes += _approx_size(params) + 64
         if self._qbytes > self.max_batch_bytes:
             self.flush()
         return p
