@@ -21,6 +21,7 @@ figures and showcases (several make the README's images).
 - [`anim/highlights.py`](anim/highlights.py): Highlights: a passing flash, a wiggle, a burst, broadcast rings, a spotlight and a circled formula.
 - [`anim/inset.py`](anim/inset.py): A magnifying inset: a point traces a curve with fine detail; the inset shows the detail enlarged.
 - [`anim/layout.py`](anim/layout.py): Layout: a row of cards arranged around the centre, labels placed under them, a tag that follows a moving dot.
+- [`anim/plain_text.py`](anim/plain_text.py): Plain text in ordinary fonts: a title written in Inter SemiBold, an anagram morph in Source Serif 4, a line typed in JetBrains Mono.
 - [`anim/rotate_scale.py`](anim/rotate_scale.py): Rotate and Scale: a wheel spins at even speed, a square turns about its corner, a disc pulses.
 - [`anim/transparent.py`](anim/transparent.py): Transparent video: a lower third exported with an alpha channel as ProRes 4444 (.mov) and VP9 WebM (.webm).
 - [`anim/swap_type_speed.py`](anim/swap_type_speed.py): Swap and Cycle trade places on arcs, Type writes a line behind a caret, ChangeSpeed slows a dot mid-way.
