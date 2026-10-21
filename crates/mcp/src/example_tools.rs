@@ -111,6 +111,8 @@ pub struct Example {
     pub description: String,
     /// The docstring, the file name, the tags and the API names it uses, lowercase.
     words: Vec<(String, u32)>,
+    /// The file name's words (stop words left out): what the example is about.
+    name: Vec<String>,
     pub packs: Vec<String>,
     pub text: String,
 }
@@ -245,7 +247,9 @@ impl Example {
             }
         }
         add(&api, 1);
-        Some(Example { path: rel, description, words: ws, packs, text })
+        let stem_name = rel.rsplit('/').next().unwrap_or(&rel).trim_end_matches(".py").replace('_', " ");
+        let name = words(&stem_name).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
+        Some(Example { path: rel, description, words: ws, name, packs, text })
     }
 
     /// How well the example fits the query's words.
@@ -254,6 +258,12 @@ impl Example {
             .iter()
             .map(|q| self.words.iter().filter(|(w, _)| w == q || (q.len() >= 4 && w.starts_with(q.as_str()))).map(|(_, k)| *k).max().unwrap_or(0))
             .sum()
+    }
+
+    /// The file name's words the query doesn't ask for: an example named for more than the request (a world of
+    /// Diels–Alder reactions for "Diels–Alder with curly arrows") ranks below the one named for just that.
+    pub fn unasked(&self, query: &[String]) -> u32 {
+        self.name.iter().filter(|w| !query.iter().any(|q| q == *w || (q.len() >= 4 && w.starts_with(q.as_str())))).count() as u32
     }
 
     /// The opening of the example: its first lines.
@@ -294,9 +304,15 @@ pub fn index(root: &Path) -> Vec<Example> {
 /// The best `limit` examples for `query` (none score: none).
 pub fn search<'a>(all: &'a [Example], query: &str, pack: Option<&str>, limit: usize) -> Vec<&'a Example> {
     let q: Vec<String> = words(query).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
-    let mut scored: Vec<(u32, &Example)> =
-        all.iter().filter(|e| pack.is_none_or(|p| e.packs.iter().any(|x| x == p))).map(|e| (e.score(&q), e)).filter(|(s, _)| *s > 0).collect();
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.path.cmp(&b.1.path)));
+    // Ranked by the words matched less one per name word not asked for; on a tie the shorter (more basic) name first.
+    let mut scored: Vec<(i64, &Example)> = all
+        .iter()
+        .filter(|e| pack.is_none_or(|p| e.packs.iter().any(|x| x == p)))
+        .map(|e| (e.score(&q), e))
+        .filter(|(s, _)| *s > 0)
+        .map(|(s, e)| (i64::from(s) - i64::from(e.unasked(&q)), e))
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.len().cmp(&b.1.name.len())).then_with(|| a.1.path.cmp(&b.1.path)));
     scored.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
