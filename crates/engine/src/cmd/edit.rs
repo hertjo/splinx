@@ -215,22 +215,24 @@ pub(crate) fn selected_roots(s: &Session) -> Result<Vec<NodeId>> {
 /// The top-level objects among `ids` (in paint order): compound-path members stand for their
 /// compound, and ids whose ancestor is also listed, and layers, are dropped.
 pub(crate) fn roots_of(doc: &Document, ids: Vec<NodeId>) -> Vec<NodeId> {
+    // Selections are mostly recent art: look them up from the top (ids are unique between edits).
     // A compound-path member acts as its compound (compounds are one object).
     let mut sel: Vec<NodeId> = ids
         .into_iter()
-        .map(|id| match doc.parent_of(id).and_then(|p| doc.node(p).map(|n| (p, n))) {
-            Some((p, n)) if matches!(n.kind, splinx_doc::NodeKind::Compound { .. }) => p,
+        .map(|id| match doc.ancestry_recent(id).and_then(|a| a.len().checked_sub(2).and_then(|i| a.get(i).copied())) {
+            Some(p) if doc.node_recent(p).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Compound { .. })) => p,
             _ => id,
         })
         .collect();
     sel.dedup();
+    let chosen: std::collections::HashSet<NodeId> = sel.iter().copied().collect();
     sel.iter()
         .copied()
         .filter(|id| {
-            let anc = doc.ancestry(*id).unwrap_or_default();
-            !anc[..anc.len().saturating_sub(1)].iter().any(|a| sel.contains(a))
+            let anc = doc.ancestry_recent(*id).unwrap_or_default();
+            !anc[..anc.len().saturating_sub(1)].iter().any(|a| chosen.contains(a))
         })
-        .filter(|id| doc.node(*id).is_some_and(|n| !n.is_layer()))
+        .filter(|id| doc.node_recent(*id).is_some_and(|n| !n.is_layer()))
         .collect()
 }
 
@@ -255,12 +257,8 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
         None => selected_roots(s)?,
     };
     s.edit("Clear", |d, sel| {
-        for id in &ids {
-            if d.node(*id).is_some_and(|n| n.is_layer()) {
-                continue;
-            }
-            let _ = d.remove(*id);
-        }
+        // Layers stay; ids no longer in the document are skipped.
+        d.remove_many(&ids);
         sel.clear();
         Ok(())
     })?;
