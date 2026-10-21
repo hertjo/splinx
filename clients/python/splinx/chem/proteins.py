@@ -5,7 +5,7 @@ small language::
     p = chem.protein("1UBQ")                   # RCSB once, then the cache; or chem.protein("model.cif" | ".pdb")
     p.chains, len(p), p.sequence()             # ['A'], 76 residues, {'A': 'MQIFVKTLTGK…'}
     p.ss                                       # one letter per residue: H helix, G 3₁₀ helix, E strand, C coil
-    p.ligands                                  # [Ligand('MK1', 'A', 902, 45 atoms)] (waters left out)
+    p.ligands                                  # [Ligand('MK1', 'B', 902, 45 atoms)] (waters left out)
     p.select("chain A and resi 10-20")         # atom indices
     p.select("byres (protein and within 4.5 of ligand)")   # the binding pocket's residues
 
@@ -18,9 +18,9 @@ bends and bulge rules, so it can differ from DSSP by a residue at the ends of el
 it anyway (``p.ss_source`` says which).
 
 Selections (atom indices, sorted): ``chain A`` / ``chain A+B``, ``resi 10-20`` / ``resi 5+8+10-12``, ``resn
-HIS+LYS``, ``name CA``, ``element N``, ``protein``, ``ligand``, ``water``, ``backbone``, ``sidechain``,
-``helix`` / ``strand`` / ``coil``, ``all``, ``within 4.5 of <sel>``, ``byres <sel>``, combined with ``and``,
-``or``, ``not`` and parentheses.
+HIS+LYS``, ``name CA``, ``element N``, ``protein``, ``ligand``, ``water``, ``nucleic``, ``backbone``,
+``sidechain``, ``helix`` / ``strand`` / ``coil``, ``all``, ``within 4.5 of <sel>``, ``byres <sel>``, combined with
+``and``, ``or``, ``not`` and parentheses.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ..anim.timeline import Animation
 from .structures import Molecule, _symbol, infer_bonds
 
 __all__ = ["Ligand", "Protein", "protein", "read_structure"]
@@ -40,6 +41,11 @@ __all__ = ["Ligand", "Protein", "protein", "read_structure"]
 RCSB = "https://files.rcsb.org/download"
 TIMEOUT = 20.0
 WATERS = {"HOH", "WAT", "DOD", "H2O", "SOL", "TIP", "TIP3"}
+NUCLEIC = {"A", "C", "G", "U", "I", "T", "DA", "DC", "DG", "DT", "DU", "DI"}  # nucleotides: not ligands
+# crystallisation additives and buffer molecules: ligands, but not drawn unless asked for
+ADDITIVES = {"SO4", "PO4", "GOL", "EDO", "PEG", "PG4", "PGE", "1PE", "P6G", "ACT", "ACY", "FMT", "DMS", "BME", "MPD",
+             "TRS", "EPE", "MES", "IMD", "NO3", "SCN", "CIT", "TAR", "CL", "NA", "K", "IOD", "BR", "NH4", "MLI",
+             "HEZ", "PE4", "CAC", "BU3"}
 ONE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H",
        "ILE": "I", "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W",
        "TYR": "Y", "VAL": "V", "SEC": "U", "PYL": "O", "MSE": "M", "HYP": "P", "SEP": "S", "TPO": "T", "PTR": "Y",
@@ -279,7 +285,9 @@ class Protein:
     ``chain`` and ``resi`` per atom (author numbering), ``hetero``, ``bfactor``. Polymer residues (the chain's amino
     acids, in order): ``len(p)``, ``res_chain``, ``res_num``, ``res_icode``, ``res_name``, ``res_atoms`` (slices
     into the atoms), ``ca`` (n_res, 3) and ``ss`` (one letter each: H, G, E or C), ``segments`` (residue ranges
-    without a break). ``ligands`` [:class:`Ligand`], ``waters`` (atom indices), ``title``, ``id``."""
+    without a break). ``ligands`` [:class:`Ligand`] (``ADDITIVES`` such as sulfate or glycerol among them, not
+    drawn unless asked for), ``waters`` and ``nucleic`` (atom indices: DNA / RNA is read, not drawn as a cartoon),
+    ``title``, ``id``."""
 
     def __init__(self, atoms: dict, ss_records=(), info=None, name: str = ""):
         info = info or {}
@@ -362,19 +370,21 @@ class Protein:
         for k, sl in enumerate(self.res_atoms):
             self.atom_res[sl] = k
         # ligands and waters: the remaining residues
-        ligs, wat = [], []
+        ligs, wat, nuc = [], [], []
         for s, e, _, rn in rows:
             if self.atom_res[s] >= 0:
                 continue
             if rn in WATERS:
                 wat.extend(range(s, e))
+            elif rn in NUCLEIC and not self.hetero[s]:
+                nuc.extend(range(s, e))
             elif self.hetero[s] or rn not in ONE:
                 at = np.arange(s, e)
                 els = [self.elements[i] for i in at]
                 P = self.coords[at]
                 mol = Molecule(els, P, infer_bonds(els, P) if len(at) > 1 else np.zeros((0, 2), int), name=rn)
                 ligs.append(Ligand(str(rn), str(self.chain[s]), int(self.resi[s]), at, mol))
-        self.ligands, self.waters = ligs, np.array(wat, int)
+        self.ligands, self.waters, self.nucleic = ligs, np.array(wat, int), np.array(nuc, int)
         self.chains = list(dict.fromkeys(self.res_chain.tolist() + [lg.chain for lg in ligs]))
 
     def __len__(self):
@@ -493,6 +503,76 @@ class Protein:
                     return lg.atoms
             raise KeyError(f"no ligand {ligand!r} (have: {', '.join(lg.name for lg in self.ligands)})")
         return np.asarray(ligand, int).reshape(-1)
+
+
+    # -------------------------------------------------------- drawing
+    def world(self, color="ss", helix: str = "ribbon", background: str = "#08072A", detail: str = "auto"):
+        """A :class:`~splinx.chem.World` holding this protein (``w.proteins[0]``): what :meth:`draw` draws, made
+        once for the same arguments and kept."""
+        key = repr((color if not callable(color) else id(color), helix, background, detail))
+        hit = self._cache.get("world")
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        from .world import World
+        w = World(background=background, fog=(1e6, 2e6))
+        w.add_protein(self, color=color, helix=helix, detail=detail)
+        self._cache["world"] = (key, w)
+        return w
+
+    def frame(self):
+        """(centre, radius Å) that holds the cartoon from every angle."""
+        P = self.ca if len(self) else self.coords
+        c = (P.min(0) + P.max(0)) / 2
+        return c, float(np.linalg.norm(P - c, axis=1).max()) + 2.5
+
+    def draw(self, x: float, y: float, size: float, camera=None, color="ss", helix: str = "ribbon",
+             extent: float | None = None, center=None, upto=None, background: str = "#08072A"):
+        """Draw the cartoon in the square (x, y, size, size) seen from ``camera`` (an ``sx.Camera``; default az
+        −60°, el 20°), fitted at every angle (``extent``: the radius in Å it shows, about ``center``).
+
+        ``color``: "ss", "chain", "rainbow", a colour, {"H": …, "E": …, "C": …} or f(residue index) → colour;
+        ``helix``: "ribbon" or "tube"; ``upto``: grown from the N terminus to that residue. Returns the world."""
+        from ..three.scene import Camera
+        from .world import Eye
+
+        cam = camera if camera is not None else Camera(-60, 20)
+        w = self.world(color, helix, background)
+        w.proteins[0].upto = upto
+        c0, R0 = self.frame()
+        c = c0 if center is None else np.asarray(center, float)
+        R = extent or R0
+        eye = Eye(tuple(c), cam.az, cam.el, size / (2 * R) * cam.zoom, None, tuple(cam.shift))
+        w.draw(x, y, size, size, eye)
+        return w
+
+    def grow(self, x: float, y: float, size: float, camera=None, **kw) -> "Growth":
+        """The cartoon growing from the N terminus to the C terminus (chain after chain) as an animation:
+        ``sx.play(p.grow(20, 20, 400, camera=lambda u: sx.Camera(-60 + 90 * u, 20)), duration=8)``. ``camera``: a
+        Camera or a function of u; ``**kw`` as :meth:`draw`. It ends on the whole cartoon (it stays)."""
+        return Growth(self, x, y, size, camera, kw)
+
+
+class Growth(Animation):
+    """What :meth:`Protein.grow` returns: draws the protein grown to residue u × (n − 1) at u."""
+
+    ease = "linear"
+
+    def __init__(self, p, x, y, size, camera, kw):
+        self.p, self.x, self.y, self.size, self.camera, self.kw = p, x, y, size, camera, kw
+        self.last = lambda: self.show(1.0)
+
+    def show(self, u: float):
+        cam = self.camera(float(u)) if callable(self.camera) else self.camera
+        n = len(self.p)
+        upto = None if u >= 1 else -0.5 + float(u) * n
+        return self.p.draw(self.x, self.y, self.size, camera=cam, upto=upto, **self.kw)
+
+    def bind(self, screen):
+        from ..anim.timeline import _Entry
+        return [], [], [_Entry(self.last)]
+
+    def draw(self, u):
+        self.show(u)
 
 
 def _element_of(name: str, resn: str = "") -> str:
@@ -624,6 +704,10 @@ class _Query:
             m = np.zeros(n, bool)
             m[p.waters] = True
             return m
+        if lw == "nucleic":
+            m = np.zeros(n, bool)
+            m[p.nucleic] = True
+            return m
         if lw == "backbone":
             return (p.atom_res >= 0) & np.isin(p.names, list(BACKBONE))
         if lw == "sidechain":
@@ -663,8 +747,8 @@ class _Query:
                 m |= (p.resi >= lo) & (p.resi <= hi)
             return m
         raise ValueError(f"selection {self.text!r}: unknown word {w!r} (chain, resi, resn, name, element, protein, "
-                         "ligand, water, backbone, sidechain, helix, strand, coil, all, within D of, byres, and, or, "
-                         "not)")
+                         "ligand, water, nucleic, backbone, sidechain, helix, strand, coil, all, within D of, byres, "
+                         "and, or, not)")
 
 
 # ---------------------------------------------------------------- secondary structure from hydrogen bonds
@@ -753,10 +837,12 @@ def _dssp(coords, bb, segments) -> np.ndarray:
     for i in np.flatnonzero(t3[1:] & t3[:-1]) + 1:
         if not H[i:i + 3].any():
             G[i:i + 3] = True
-    # bridges, from the hydrogen bonds: candidates (i, j), then the partner bond checked
+    # bridges, from the hydrogen bonds: candidates (i, j) from one bond, then the partner bond checked
     a, b = hb // R, hb % R
-    cand_p = [(a + 1, b, b, a + 2), (b, a + 1, b, a + 2)]  # Hbond(i−1, j) ∧ Hbond(j, i+1); Hbond(j−1, i) ∧ Hbond(i, j+1)
-    cand_a = [(a, b, b, a), (a + 1, b - 1, b - 2, a + 2)]  # Hbond(i, j) ∧ Hbond(j, i); Hbond(i−1, j+1) ∧ Hbond(j−1, i+1)
+    # parallel: Hbond(i−1, j) ∧ Hbond(j, i+1), or Hbond(j−1, i) ∧ Hbond(i, j+1)
+    cand_p = [(a + 1, b, b, a + 2), (b, a + 1, b, a + 2)]
+    # antiparallel: Hbond(i, j) ∧ Hbond(j, i), or Hbond(i−1, j+1) ∧ Hbond(j−1, i+1)
+    cand_a = [(a, b, b, a), (a + 1, b - 1, b - 2, a + 2)]
 
     def bridges(cands):
         I, J = [], []

@@ -257,6 +257,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     p.chains  len(p)  p.sequence()  p.ss (H, G 3₁₀, E, C: the file's records, else p.assign_ss(): DSSP-like H-bonds)
     p.ligands [Ligand(name, chain, number, atoms, molecule)]  p.waters  p.label(k) "Lys48"  p.ca  p.elements_ss()
     p.select("chain A and resi 10-20"|"resn HIS"|"byres (protein and within 4.5 of ligand)") → atoms; p.pocket()
+  p.draw(x, y, size, camera=cam, color="ss"|"chain"|"rainbow"|f(k), helix="ribbon"|"tube", upto=k) the cartoon: Cα
+    spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
 """,
 }
 
