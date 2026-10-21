@@ -174,16 +174,23 @@ def _short(v, n=240) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
-def _approx_size(v) -> int:
-    """About the length of ``v`` as JSON, without encoding it (what decides when a growing queue is sent; path
-    data, the bulk of a drawing, is counted exactly)."""
-    if isinstance(v, str):
-        return len(v) + 2
-    if isinstance(v, dict):
-        return 2 + sum(len(k) + 4 + _approx_size(x) for k, x in v.items())
-    if isinstance(v, (list, tuple)):
-        return 2 + sum(_approx_size(x) + 1 for x in v)
-    return 12 if isinstance(v, float) else 5
+def _approx_size(params: dict) -> int:
+    """About the length of ``params`` as JSON, without encoding them (what decides when a growing queue is sent):
+    strings (path data, the bulk of a drawing) are counted exactly, numbers and lists roughly, one level of
+    nested dicts (an appearance) looked into."""
+    n = 2
+    for k, v in params.items():
+        t = type(v)
+        if t is str:
+            n += len(k) + len(v) + 6
+        elif t is dict:
+            n += len(k) + 4 + _approx_size(v)
+        elif t is list or t is tuple:
+            per = 2 + 8 * len(v[0]) if v and isinstance(v[0], (list, tuple)) else 8
+            n += len(k) + 4 + per * len(v)
+        else:
+            n += len(k) + 12
+    return n
 
 
 class Pending:

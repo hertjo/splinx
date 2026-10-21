@@ -38,7 +38,7 @@ def test_the_size_estimate_is_close():
                    {"x": 1.5, "y": 2.25, "width": 10.0, "height": 4.0, "appearance": {"fill": None, "stroke": "#000"}},
                    {"ids": list(range(100)), "opacity": 50}):
         exact = len(json.dumps(params))
-        assert 0.5 * exact <= _approx_size(params) <= 2 * exact
+        assert 0.5 * exact <= _approx_size(params) <= 2 * exact, params
 
 
 # ---------------------------------------------------------------- path text: the same as one format per number
@@ -185,3 +185,31 @@ def test_clipping_finds_the_same_pieces():
         want, got = _ref_clip(P, 0, 0, 200, 200), draw._clip(P, 0, 0, 200, 200)
         assert len(got) == len(want)
         assert all(np.array_equal(g, w, equal_nan=True) for g, w in zip(got, want))
+
+
+# ---------------------------------------------------------------- iso surfaces: same boundary, same interpolation
+def test_boundary_and_interpolation_are_unchanged():
+    from splinx.three.iso import Grid, boundary, isosurface
+    x = np.linspace(-2, 2, 18)
+    X, Y, Z = np.meshgrid(x, x, x, indexing="ij")
+    g = Grid(np.exp(-(X ** 2 + Y ** 2 + 2 * Z ** 2)), (-2, -2, -2), x[1] - x[0])
+    m = isosurface(g, 0.3)
+    for F in (m.F, m.F[: len(m.F) // 3], m.F[:0]):
+        h = np.asarray(F, np.int64).reshape(-1, 3)[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        n = np.int64(len(m.V))
+        want = h[~np.isin(h[:, 1] * n + h[:, 0], h[:, 0] * n + h[:, 1])]
+        assert np.array_equal(boundary(F, len(m.V)), want)
+    P = np.random.default_rng(1).uniform(-2.5, 2.5, (500, 3))
+    for A in (g.values, np.stack(np.gradient(g.values, *g.spacing), -1)):
+        q = (P - g.origin) / g.spacing
+        nn = np.array(A.shape[:3])
+        i0 = np.clip(np.floor(q).astype(int), 0, nn - 2)
+        f = np.clip(q - i0, 0.0, 1.0)
+        want = 0.0
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                    v = A[i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz]
+                    want = want + (w[:, None] * v if v.ndim == 2 else w * v)
+        assert np.array_equal(g._interp(A, P), want)
