@@ -378,43 +378,23 @@ def chemistry(t, x, y, w, h):
     _place_soft(S)
 
 
-def backbone():
-    """A small fold's backbone: an alpha helix, a loop, then a beta hairpin (two strands and a tight turn)."""
-    pts = []
-    for a in np.radians(np.arange(0, 2.5 * 360 + 1, 25)):
-        pts.append([-13 + 13 * a / np.radians(900), 2.3 * math.cos(a), 2.3 * math.sin(a)])
-    pts += [[1.2, 2.6, 1.6], [2.4, 2.9, 0.4]]
-    xs = np.arange(3.4, 12.6, 1.7)
-    pts += [[v, 2.3, 0.3 * (-1) ** i] for i, v in enumerate(xs)]
-    for a in np.radians(np.arange(60, -61, -30)):
-        pts.append([12.9 + 2.0 * math.cos(a), 2.3 * math.sin(a), 0.0])
-    pts += [[v, -2.3, 0.3 * (-1) ** i] for i, v in enumerate(xs[::-1])]
-    pts += [[2.4, -2.9, 0.8], [1.6, -3.2, 2.0]]
-    C = np.array(pts, float)
-    out = []
-    for i in range(len(C) - 1):  # Catmull-Rom through the control points
-        p0, p1, p2, p3 = C[max(i - 1, 0)], C[i], C[i + 1], C[min(i + 2, len(C) - 1)]
-        for s in np.linspace(0, 1, 5, endpoint=False):
-            out.append(0.5 * (2 * p1 + (p2 - p0) * s + (2 * p0 - 5 * p1 + 4 * p2 - p3) * s ** 2
-                              + (3 * p1 - p0 - 3 * p2 + p3) * s ** 3))
-    out.append(C[-1])
-    P = np.array(out)
-    return P - [(P[:, 0].max() + P[:, 0].min()) / 2, 0, 0]
-
-
-FOLD = backbone()
-FOLD_COL = sx.cmap(np.linspace(0, 1, len(FOLD)), 0, 1, [(0, SKY), (0.5, VIOLET), (1, PALE)]).astype(float)
+UBQ = None
 
 
 def proteins(t, x, y, w, h):
-    """A small fold (an alpha helix into a beta hairpin) as a tube coloured from N to C, turning about its long
-    axis: a pack still to come."""
-    S = _scene(x, y, w, h, 15.0, 3.3)
-    P = turn(FOLD, math.radians(8 * math.sin(t / 3.0)), 2 * math.pi * t / 12.0)
-    X = tube(P, 0.6, m=12)
-    S.surface(X[..., 0], X[..., 1], X[..., 2], colors=np.repeat(FOLD_COL[:, None, :], X.shape[1], 1),
-              smooth=(1, 1), shade=0.55)
-    _place_soft(S)
+    """Ubiquitin's cartoon (PDB 1UBQ): the α helix and the β sheet's arrows, coloured from N to C, turning."""
+    global UBQ
+    from splinx import chem
+    if UBQ is None:
+        p = chem.protein(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "data",
+                                      "1ubq.cif.gz"))
+        world = chem.World(background=TILE, fog=(1e6, 2e6))
+        world.add(p, color="rainbow")
+        UBQ = (p, world)
+    p, world = UBQ
+    c, R = p.frame()
+    eye = chem.Eye(tuple(c), -70 + 30 * t, 18 + 8 * math.sin(t / 2.3), h / (2 * R) * 1.45)
+    world.draw(x, y, w, h, eye)
 
 
 # ---------------------------------------------------------------- the grid
@@ -428,7 +408,7 @@ TILES = [
     ("Computer science", "splinx.cs", computer_science, False),
     ("Physics", "splinx.physics", physics, False),
     ("Chemistry", "coming soon", chemistry, True),
-    ("Protein structures", "coming soon", proteins, True),
+    ("Protein structures", "splinx.chem", proteins, False),
 ]
 COLS, MARGIN, GAP, TITLE_H = 3, 22, 12, 30
 POP, STAGGER, START = 0.45, 0.22, 0.2

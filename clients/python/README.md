@@ -905,6 +905,10 @@ cartoon (lavender, `alpha=0.2`, two bands, no rim; any `World.add_surface` look 
 triangles made in 0.06 s and adds about 11 ms per frame at 600 pt; HIV protease's (1600 atoms) 91 k in 0.16 s;
 GroEL–GroES's (58 000 atoms) 0.7 M in 2.4 s.
 
+`examples/chem/protein_cartoon.py`: ubiquitin built as a cartoon from its N terminus to its C terminus, the strands'
+arrows and the helices taking shape as the chain reaches them, then turning once before its translucent surface
+fades in. No text, palette colours only.
+
 ### Reactions
 
 ```python

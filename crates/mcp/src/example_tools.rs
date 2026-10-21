@@ -25,6 +25,7 @@ const TAGS: &[(&str, &str)] = &[
     ("chem/sn2.py", "sn2 substitution nucleophilic mechanism reaction curly arrows backside attack walden inversion transition state organic"),
     ("chem/diels_alder.py", "diels alder cycloaddition pericyclic mechanism reaction curly arrows ring organic"),
     ("chem/diels_alder_orbitals.py", "frontier molecular orbitals homo lumo huckel lobes overlap phase symmetry allowed woodward hoffmann"),
+    ("chem/protein_cartoon.py", "protein cartoon ribbon helix sheet strand arrows fold ubiquitin pdb structure secondary surface biochemistry"),
     ("chem/acid_base.py", "acid base proton transfer mechanism reaction curly arrows deprotonation"),
     ("chem/caffeine_2d_to_3d.py", "unfold 2d 3d skeletal formula molecule structure rotate"),
     ("chem/caffeine.py", "molecule 3d ball stick rotate orbit highlight atoms"),
@@ -384,6 +385,7 @@ mod tests {
         assert_eq!(top(&all, "show caffeine unfolding from 2D into 3D", None)[0], "chem/caffeine_2d_to_3d.py");
         assert_eq!(top(&all, "Diels-Alder reaction with curly arrows", None)[0], "chem/diels_alder.py");
         assert_eq!(top(&all, "HOMO and LUMO orbital lobes overlapping", None)[0], "chem/diels_alder_orbitals.py");
+        assert_eq!(top(&all, "a protein cartoon with helices and sheets", None)[0], "chem/protein_cartoon.py");
         assert_eq!(top(&all, "morph one equation into another", None)[0], "morph_demo.py");
         assert_eq!(top(&all, "a vector field with stream lines", None)[0], "physics/phase_flow.py");
         assert_eq!(top(&all, "graph network layouts", Some("cs"))[0], "cs/graph_layouts.py");
