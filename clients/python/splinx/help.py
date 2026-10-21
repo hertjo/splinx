@@ -259,6 +259,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     p.select("chain A and resi 10-20"|"resn HIS"|"byres (protein and within 4.5 of ligand)") → atoms; p.pocket()
   p.draw(x, y, size, camera=cam, color="ss"|"chain"|"rainbow"|f(k), helix="ribbon"|"tube", upto=k) the cartoon: Cα
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
+    ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
 """,
 }
 

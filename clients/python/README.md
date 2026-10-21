@@ -887,6 +887,24 @@ about 75 shapes and 13 ms of Python per frame, 8 ms at 300 pt. Fewer spline samp
 pictures, several residues per piece and fewer bands) are used when residues are small on screen; GroEL–GroES
 (8015 residues) at 600 pt takes about 250 ms.
 
+```python
+hiv.draw(20, 20, 400, color="chain", sticks=hiv.pocket(), labels="resn ASP and resi 25",
+         extent=14, center=hiv.ligands[0].molecule.coords.mean(0))   # into the binding pocket
+p.draw(20, 20, 400, surface="vdw", highlight=[47], labels=[47])    # Lys48, under a translucent skin
+```
+
+Ligands are drawn in ball and stick with light carbons (`ligands=True`: every hetero group but crystallisation
+additives such as sulfate or glycerol; or a list of them), the side chains of `sticks=` (a query or residue indices,
+e.g. `p.pocket(cutoff=4.5)`: the residues within 4.5 Å of the ligand) as sticks, each residue an item of its own so
+it is depth-sorted with the cartoon; all of them move with the cartoon in a World (`item.ligand_items`,
+`item.stick_items`). `highlight=` colours residues in ink, `labels=` names them ("Lys48", or "A:Asp25" with several
+chains) beside their Cα. `surface="vdw"` / `"sas"` (or `p.surface(kind)`, kept once made) is the molecular surface of
+the protein's heavy atoms, smooth and coarse enough for a protein (soft Gaussian blobs, κ = 1.2, on a 1 Å grid under
+5000 atoms, 1.5 Å under 20000, else 2 Å; cavities under 2 % of the outer area left out), drawn translucent over the
+cartoon (lavender, `alpha=0.2`, two bands, no rim; any `World.add_surface` look can be passed). Ubiquitin's is 40 k
+triangles made in 0.06 s and adds about 11 ms per frame at 600 pt; HIV protease's (1600 atoms) 91 k in 0.16 s;
+GroEL–GroES's (58 000 atoms) 0.7 M in 2.4 s.
+
 ### Reactions
 
 ```python
