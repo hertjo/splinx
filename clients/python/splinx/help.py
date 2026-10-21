@@ -203,15 +203,13 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe"|"skeletal"|"structural",
     camera=sx.orbit(t), highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
     scale=1, extent=None, render="vector"|"image")  → Scene3D;  m.draw(x, y, size, …) the same
-    vector (default): shaded discs and bands back to front, works in sx.FadeIn(lambda: chem.draw(…)), every export
-    image: true spheres and cylinders in a z-buffer (one placed image; Camera3D, not shape transitions)
+    vector: shaded discs and bands back to front (sx.FadeIn, every export); image: z-buffered spheres (one image)
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
   2D: skeletal (carbons as corners, N / O… letters with their H, H on C hidden, ring double bonds inside) or
     structural (every atom); 2D: m.coords2d (PubChem's depiction), else m.layout2d() (best plane); ink="#…"
   U = sx.Unfold(m, x, y, size, style="ball-and-stick", camera=sx.Camera(-90, 50), start="skeletal",
-    reverse=False, ink=None)  the 2D drawing unfolds into 3D (chem.to_3d / chem.to_2d); atoms move least
-    (chem.align2d: Kabsch onto the drawing, mirrored drawing if closer), lines → sticks, corners and letters →
-    balls, hydrogens grow out, colours ink → elements (OKLab), camera straight on, then tilting
+    reverse=False, ink=None)  2D drawing → 3D (chem.to_3d / to_2d; chem.align2d: Kabsch, mirrored if closer):
+    lines → sticks, corners and letters → balls, hydrogens grow out, ink → element colours, the camera tilts back
   sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
     U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
   m.with_drawing({atom: (x, y)}, wedges=[(narrow, wide)])  a copy drawn as placed (bond lengths, y up; the rest
@@ -259,6 +257,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     tr.place(x, y, size, camera=cam|f(u)); sx.play(tr, duration=8) linear; w.add(tr, period=8, bounce=True, phase)
   s = chem.surface(m, "vdw"|"sas"|"density", probe=1.4, level=None, resolution=0.3) → Surface (.parts: .mesh, .sign)
     v = chem.cube("f.cube") → Volume (.grid Å, .molecule); v.isosurface(level) ± lobes; v.enclosing(0.9) the level
+  w.add_surface(s, follow=item, opacity=1, colors={1: "#1EAAF3", -1: "#9C9AE8"}, bands=3, alpha=0.34, rim=True)
+    translucent, banded Lambert + rim, back faces culled, depth-sorted with atoms;  s.draw(x, y, size, camera=cam)
 """,
 }
 

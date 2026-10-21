@@ -105,6 +105,12 @@ class Mesh:
             return False
         return bool(np.isin(rev, u, assume_unique=False).all())
 
+    def boundary(self) -> np.ndarray:
+        """Directed edges (k, 2) no other triangle shares the other way (none for a watertight mesh); kept."""
+        if getattr(self, "_boundary", None) is None:
+            self._boundary = boundary(self.F, len(self.V))
+        return self._boundary
+
     def bounds(self):
         """(lo, hi): the bounding box."""
         return self.V.min(0), self.V.max(0)
@@ -436,3 +442,143 @@ def _march(A, level, origin, h):
     flip = np.einsum("ij,ij->i", X, out) < 0
     F[flip] = F[flip][:, [0, 2, 1]]
     return V, F
+
+
+# ---------------------------------------------------------------- flat drawing: regions of a mesh as outlines
+def clip(F, A, col: int, t: float, B=None):
+    """The part of the triangles F where the vertex attribute ``A[:, col]`` is ≥ t (linear across each triangle):
+    (A2, F2), every attribute of the new vertices interpolated, new vertices shared between neighbouring triangles
+    and every triangle keeping its orientation. With ``B``, the boundary of F as directed edges (k, 2) (empty for a
+    closed mesh), returns (A2, F2, B2) with the boundary of the part: the cut, plus what stays of B — so regions
+    clipped one inside another never search for their edges."""
+    F = np.asarray(F, np.int64).reshape(-1, 3)
+    n = len(A)
+    nb = None if B is None else np.asarray(B, np.int64).reshape(-1, 2)
+    empty = np.zeros((0, 2), np.int64)
+    if not len(F):
+        return (A, F) if B is None else (A, F, empty)
+    s = A[:, col] - t
+    up = s >= 0
+    u = up[F]
+    cnt = u.sum(1)
+    keep = F[cnt == 3]
+    one, two = F[cnt == 1], F[cnt == 2]
+    if len(one):  # the vertex above first: (a, b, c) → (a, ab, ac)
+        r = np.argmax(u[cnt == 1], 1)
+        one = np.take_along_axis(one, (r[:, None] + np.arange(3)) % 3, 1)
+    if len(two):  # the vertex below last: (a, b, c) → (a, b, bc) + (a, bc, ca)
+        r = (np.argmin(u[cnt == 2], 1) + 1) % 3
+        two = np.take_along_axis(two, (r[:, None] + np.arange(3)) % 3, 1)
+    E = np.concatenate([one[:, [0, 1]], one[:, [0, 2]], two[:, [1, 2]], two[:, [2, 0]]])
+    if not len(E):
+        if B is None:
+            return A, keep
+        return A, keep, (nb[up[nb[:, 0]] & up[nb[:, 1]]] if len(nb) else empty)
+    nn = np.int64(n)
+    lo, hi = np.minimum(E[:, 0], E[:, 1]), np.maximum(E[:, 0], E[:, 1])
+    uk, inv = np.unique(lo * nn + hi, return_inverse=True)
+    i, j = uk // nn, uk % nn
+    w = s[i] / np.where(s[i] != s[j], s[i] - s[j], 1.0)
+    A2 = np.concatenate([A, A[i] + (A[j] - A[i]) * w[:, None]])
+    ids = n + inv.ravel()
+    n1, n2 = len(one), len(two)
+    ab, ac = ids[:n1], ids[n1:2 * n1]
+    bc, ca = ids[2 * n1:2 * n1 + n2], ids[2 * n1 + n2:]
+    F2 = np.concatenate([keep, np.stack([one[:, 0], ab, ac], 1), np.stack([two[:, 0], two[:, 1], bc], 1),
+                         np.stack([two[:, 0], bc, ca], 1)])
+    if B is None:
+        return A2, F2
+    parts = [np.stack([ab, ac], 1), np.stack([bc, ca], 1)]  # the cut, oriented as its triangles
+    if len(nb):
+        ua, ub = up[nb[:, 0]], up[nb[:, 1]]
+        parts.append(nb[ua & ub])
+        for m, first in ((ua & ~ub, True), (~ua & ub, False)):  # an edge crossing the level: its kept half
+            if m.any():
+                e = nb[m]
+                key = np.minimum(e[:, 0], e[:, 1]) * nn + np.maximum(e[:, 0], e[:, 1])
+                mid = n + np.searchsorted(uk, key)
+                parts.append(np.stack([e[:, 0], mid], 1) if first else np.stack([mid, e[:, 1]], 1))
+    return A2, F2, np.concatenate(parts)
+
+
+def boundary(F, n: int) -> np.ndarray:
+    """The directed edges (k, 2) of the triangles F that no other triangle shares the other way: the boundary."""
+    F = np.asarray(F, np.int64).reshape(-1, 3)
+    if not len(F):
+        return np.zeros((0, 2), np.int64)
+    h = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    nn = np.int64(n)
+    return h[~np.isin(h[:, 1] * nn + h[:, 0], h[:, 0] * nn + h[:, 1])]
+
+
+def outline(F, n: int, B=None):
+    """The boundary of the triangles F (vertex count n; or the boundary edges ``B`` themselves, as :func:`clip`
+    gives them) as closed loops: (order, starts) — ``order`` the vertices of every loop one after another,
+    ``starts`` where each loop begins. Each loop keeps the triangles' orientation, so filled with the non-zero rule
+    the loops cover exactly the triangles (each point as often as triangles cover it)."""
+    b = boundary(F, n) if B is None else np.asarray(B, np.int64).reshape(-1, 2)
+    m = len(b)
+    if not m:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    # pair each edge's end with an edge starting there: the k-th edge into a vertex → the k-th edge out of it
+    by_end = np.argsort(b[:, 1], kind="stable")
+    by_start = np.argsort(b[:, 0], kind="stable")
+    nxt = np.empty(m, np.int64)
+    nxt[by_end] = by_start
+    idx = np.arange(m)
+    lab, p = idx.copy(), nxt.copy()
+    steps = int(np.ceil(np.log2(m + 1))) + 1
+    for _ in range(steps):  # every edge labelled with the least edge of its loop
+        lab = np.minimum(lab, lab[p])
+        p = p[p]
+    succ = np.where(nxt == lab, idx, nxt)  # each loop cut before its least edge
+    r = (succ != idx).astype(np.int64)
+    for _ in range(steps):  # list ranking: steps to the loop's end
+        r = r + r[succ]
+        succ = succ[succ]
+    o = np.lexsort((-r, lab))
+    loops = lab[o]
+    starts = np.flatnonzero(np.r_[True, loops[1:] != loops[:-1]])
+    return b[o, 0], starts
+
+
+def outline_d(xy, order, starts, min_points: int = 3, tol: float = 0.8, min_area: float = 2.5) -> str:
+    """SVG path data of loops (as :func:`outline` gives them) through points ``xy`` (n, 2), points closer than
+    ``tol`` along a loop merged, loops enclosing less than ``min_area`` (specks of a shading band) left out."""
+    if not len(order):
+        return ""
+    P = np.asarray(xy, float)[order]
+    ends = np.r_[starts[1:], len(order)]
+    if min_area > 0:
+        nxt = np.arange(len(P)) + 1
+        nxt[ends - 1] = starts
+        cr = P[:, 0] * P[nxt, 1] - P[nxt, 0] * P[:, 1]
+        area = 0.5 * np.abs(np.add.reduceat(cr, starts))
+        big = area >= min_area
+        if not big.all():
+            if not big.any():
+                return ""
+            keep = np.repeat(big, ends - starts)
+            P = P[keep]
+            lens = (ends - starts)[big]
+            starts = np.r_[0, np.cumsum(lens)[:-1]]
+            ends = starts + lens
+    if tol > 0:  # keep a point each time the length along its loop passes another tol
+        seg = np.r_[0.0, np.hypot(*np.diff(P, axis=0).T)]
+        seg[starts] = 0.0
+        cum = np.cumsum(seg)
+        cum -= np.repeat(cum[starts], ends - starts)
+        step = np.floor(cum / tol)
+        keep = np.r_[True, step[1:] != step[:-1]]
+        keep[starts] = True
+        loop = np.repeat(np.arange(len(starts)), ends - starts)[keep]
+        P = P[keep]
+        starts = np.flatnonzero(np.r_[True, loop[1:] != loop[:-1]])
+        ends = np.r_[starts[1:], len(P)]
+    xs, ys = np.round(P[:, 0], 2).tolist(), np.round(P[:, 1], 2).tolist()
+    out = []
+    for s, e in zip(starts.tolist(), ends.tolist()):
+        if e - s < min_points:
+            continue
+        out.append("M" + "L".join(f"{xs[k]:g},{ys[k]:g}" for k in range(s, e)) + "Z")
+    return "".join(out)

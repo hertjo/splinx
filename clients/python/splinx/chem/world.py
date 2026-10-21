@@ -28,7 +28,7 @@ from .. import draw as _d
 from .render import _BANDS, _LAYERS, _LIGHT2D, _Geom, _hex, _rgb, _shade
 from .structures import Molecule
 
-__all__ = ["Eye", "World", "eye_path", "turn"]  # World.add_reaction → ReactionItem, add_trajectory → TrajectoryItem
+__all__ = ["Eye", "World", "eye_path", "turn"]  # add_reaction → ReactionItem, add_trajectory / add_surface → …Item
 
 _RB = 0.11  # ball-and-stick's stick radius (Å)
 
@@ -240,6 +240,49 @@ class TrajectoryItem(Item):
         self.show(u)
 
 
+class SurfaceItem:
+    """A :class:`~splinx.chem.Surface` in a :class:`World` (``world.add_surface``): drawn translucent and shaded,
+    each closed part a few compound shapes (its silhouette, nested highlight bands and a rim), depth-sorted with the
+    atoms and bonds. ``follow``: an :class:`Item` whose place, turn and scale it takes (the surface in that
+    molecule's own coordinates), else its own ``at`` / ``turn`` (about ``pivot``) / ``scale``. ``opacity`` (× the
+    followed item's), ``colors`` {sign: "#…"} (+1 / −1 lobes, 0 a molecular surface), ``bands``: highlight bands,
+    ``alpha``: the body's opacity, ``rim``: a lighter band along the outline, ``detail`` "auto" (fewer triangles
+    when small on screen) or "full"."""
+
+    def __init__(self, surface, follow: Item | None = None, at=(0.0, 0.0, 0.0), turn=None, scale=1.0,
+                 opacity=1.0, colors=None, bands: int = 3, alpha: float = 0.34, rim: bool = True,
+                 detail: str = "auto"):
+        from .surfaces import NEGATIVE, POSITIVE, SURFACE
+        self.surface, self.follow = surface, follow
+        self.at = np.asarray(at, float)
+        self.turn = np.eye(3) if turn is None else np.asarray(turn, float)
+        self.scale, self.opacity, self.detail = float(scale), float(opacity), detail
+        mol = surface.molecule
+        V = np.vstack([p.mesh.V for p in surface.parts]) if surface.parts else np.zeros((1, 3))
+        self.pivot = mol.coords.mean(0) if mol is not None and len(mol) else V.mean(0)
+        self.colors = {1: POSITIVE, -1: NEGATIVE, 0: SURFACE}
+        if isinstance(colors, str):
+            self.colors = {k: colors for k in self.colors}
+        elif colors:
+            self.colors.update(colors)
+        self.bands, self.alpha, self.rim = int(bands), float(alpha), bool(rim)
+        self.vis = 1.0
+
+    def transform(self):
+        """(R, t, s): world = local @ R.T × s + t."""
+        src = self.follow if self.follow is not None else self
+        R, s = src.turn, src.scale
+        return R, src.pivot * s + src.at - (src.pivot @ R.T) * s, s
+
+    def strength(self) -> float:
+        f = self.follow
+        return self.opacity * self.vis * (1.0 if f is None else f.opacity * f.vis)
+
+
+_SURF_LIGHT = (-0.45, 0.6, 0.65)  # towards the light in the eye's (right, up, towards) frame: upper left, in front
+_SURF_STEPS = (0.2, 0.5, 0.78, 0.92)  # highlight bands: where N·L passes these
+
+
 def _smooth01(x) -> float:
     x = min(max(float(x), 0.0), 1.0)
     return x * x * (3 - 2 * x)
@@ -293,6 +336,42 @@ def _path(parts: list, fill: str, opacity: float, box):
         s.queue("path.create", d="".join(parts[i:i + 600]), closed=True, appearance=ap)
 
 
+def _soft_normals(mesh, rounds: int = 3):
+    """The mesh's normals averaged over their neighbours a few times (kept on the mesh)."""
+    Ns = getattr(mesh, "_soft", None)
+    if Ns is None or len(Ns) != len(mesh.V):
+        E = mesh.edges()
+        a, b = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
+        deg = np.bincount(a, minlength=len(mesh.V))[:, None] + 1.0
+        Ns = mesh.N.copy()
+        for _ in range(rounds):
+            Ns = (Ns + np.stack([np.bincount(a, Ns[b, i], minlength=len(Ns)) for i in range(3)], 1)) / deg
+        Ns /= np.maximum(np.linalg.norm(Ns, axis=1, keepdims=True), 1e-12)
+        mesh._soft = Ns
+    return Ns
+
+
+def _depth_at(tri, Q):
+    """Depth of the triangles ``tri`` (m, 3, 3: x, y, depth) at points Q (k, 2): the nearest triangle covering each
+    point, NaN where none does."""
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    v0, v1 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2]
+    den = v0[:, 0] * v1[:, 1] - v0[:, 1] * v1[:, 0]
+    ok = np.abs(den) > 1e-9
+    a, v0, v1, den, zb, zc = a[ok], v0[ok], v1[ok], den[ok], b[ok, 2], c[ok, 2]
+    out = np.full(len(Q), np.nan)
+    for i0 in range(0, len(Q), 64):
+        q = Q[i0:i0 + 64, None, :] - a[None, :, :2]
+        u = (q[..., 0] * v1[None, :, 1] - q[..., 1] * v1[None, :, 0]) / den
+        v = (v0[None, :, 0] * q[..., 1] - v0[None, :, 1] * q[..., 0]) / den
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        z = a[None, :, 2] + u * (zb - a[:, 2])[None] + v * (zc - a[:, 2])[None]
+        z = np.where(inside, z, -np.inf)
+        best = z.max(1)
+        out[i0:i0 + 64] = np.where(np.isfinite(best), best, np.nan)
+    return out
+
+
 def _fogged(rgb, t, bg):
     """RGB (…, 3) → the background by t (…,) (0: as it is)."""
     t = np.clip(np.asarray(t, float), 0.0, 1.0)[..., None]
@@ -307,6 +386,7 @@ class World:
 
     def __init__(self, background: str = "#08072A", fog=(8.0, 70.0), haze: float = 0.85, near: float = 3.0):
         self.items: list[Item] = []
+        self.surfaces: list[SurfaceItem] = []
         self.backdrops: list[_Backdrop] = []
         self.bg = _rgb([background])[0]
         self.fog, self.haze, self.near = fog, float(haze), float(near)
@@ -357,6 +437,16 @@ class World:
         it = TrajectoryItem(traj, G, at, turn, scale, opacity, detail, period, phase, repeat, bounce, spin)
         it.time(0.0)
         self.items.append(it)
+        return it
+
+    def add_surface(self, surface, follow: Item | None = None, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0,
+                    opacity: float = 1.0, colors=None, bands: int = 3, alpha: float = 0.34, rim: bool = True,
+                    detail: str = "auto") -> SurfaceItem:
+        """Place a :class:`~splinx.chem.Surface` (``chem.surface``, a cube's or an orbital's lobes): translucent,
+        shaded in bands, depth-sorted with the molecules. ``follow=item`` moves it with that molecule; see
+        :class:`SurfaceItem` for the rest. Returns the item (change ``opacity``, ``at``, ``turn`` per frame)."""
+        it = SurfaceItem(surface, follow, at, turn, scale, opacity, colors, bands, alpha, rim, detail)
+        self.surfaces.append(it)
         return it
 
     def time(self, t: float):
@@ -446,13 +536,152 @@ class World:
                 cz = float(np.average(w))
                 entries.append((cz, 2, (it, ax, ay, w, e, rpt, heavy)))
         entries.sort(key=lambda t: (t[0], t[1]))
-        for _, kind, pay in entries:
+        pieces = []
+        for s in self.surfaces:
+            if s.strength() > 0.004:
+                pieces += self._surface(s, proj, eye, box)
+        for k, (_, kind, pay) in enumerate(self._weave(entries, pieces)):
             if kind == 0:
                 self._atom(*pay)
             elif kind == 1:
                 self._bond(*pay)
-            else:
+            elif kind == 2:
                 self._small(*pay, box)
+            else:
+                for d, col, op, bb in pay["shapes"]:
+                    _path(d, col, op, bb)
+
+    # -------------------------------------------------------- surfaces
+    def _surface(self, s: SurfaceItem, proj, eye: Eye, box) -> list:
+        """One piece per visible part of s: its shapes (silhouette, highlight bands, rim) and what the depth order
+        needs (its front triangles on screen with their depths)."""
+        from ..three.iso import boundary, clip, outline, outline_d
+        from .render import _shade
+
+        R, t, sc = s.transform()
+        Re, Ue, De = eye.axes()
+        L = _SURF_LIGHT[0] * Re + _SURF_LIGHT[1] * Ue + _SURF_LIGHT[2] * De
+        L /= np.linalg.norm(L)
+        E = eye.position()
+        strength = s.strength()
+        out = []
+        for part in s.surface.parts:
+            c3 = part.mesh.V.mean(0) @ R.T * sc + t
+            cx_, cy_, cw, ck, ce = proj(c3[None])
+            if ce[0] <= 0.2 * self.near:
+                continue
+            # level of detail: triangles about 4 pt across on screen
+            target = np.inf if s.detail == "full" else max(part.area * (sc * ck[0]) ** 2 / 8.0, 300.0)
+
+            def front(mesh):
+                V = mesh.V @ R.T * sc + t
+                N = mesh.N @ R.T
+                Ns = _soft_normals(mesh) @ R.T  # for the bands: no specks where the normals turn fast (creases)
+                ax, ay, w, kf, e = proj(V)
+                if E is None:
+                    f = N @ De
+                else:
+                    f = np.einsum("ij,ij->i", N, (E - V) / np.maximum(np.linalg.norm(E - V, axis=1, keepdims=True),
+                                                                      1e-9))
+                A_, F_, B_ = clip(mesh.F, np.c_[ax, ay, w, f, Ns @ L, -f], 3, 0.0, mesh.boundary())  # facing us
+                if len(F_):  # where a fold turns away the smooth normals still face the eye a little: those
+                    # triangles, turned over on screen, would cancel their neighbours' cover (non-zero rule)
+                    a, b, c = A_[F_[:, 0], :2], A_[F_[:, 1], :2], A_[F_[:, 2], :2]
+                    ar = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+                    ok = ar * np.sign(ar.sum()) >= 0
+                    if not ok.all():
+                        F_ = F_[ok]
+                        B_ = boundary(F_, len(A_))
+                return A_, F_, B_
+
+            A1, F1, B1 = front(part.lod(target))
+            if not len(F1):
+                continue
+            if A1[:, 0].max() < box[0] or A1[:, 0].min() > box[2] or A1[:, 1].max() < box[1] or \
+                    A1[:, 1].min() > box[3]:
+                continue
+            op = strength * float(self._near(ce)[0])
+            if op <= 0.004:
+                continue
+            fog = float(self._fog(cw)[0])
+            base = _rgb([s.colors.get(part.sign, s.colors[0])])[0]
+
+            def col(k):
+                return _hex(_fogged(_shade(base, k)[None], fog, self.bg))[0]
+
+            P2 = A1[:, :2]
+            bb = (float(P2[:, 0].min()), float(P2[:, 1].min()), float(P2[:, 0].max()), float(P2[:, 1].max()))
+            shapes = []
+
+            def emit(Ak, Bk, colour, o):
+                order, starts = outline(None, len(Ak), Bk)
+                d = outline_d(Ak[:, :2], order, starts)
+                if d:
+                    shapes.append(([d], colour, o, bb))
+
+            emit(A1, B1, col(0.95), s.alpha * op)
+            Ak, Fk, Bk = A1, F1, B1
+            for k, thr in enumerate(_SURF_STEPS[:max(s.bands, 0)]):
+                Ak, Fk, Bk = clip(Fk, Ak, 4, thr, Bk)
+                if not len(Fk):
+                    break
+                emit(Ak, Bk, col(1.15 + 0.22 * k), (0.2 if k < 2 else 0.28) * op)
+            if s.rim:
+                Ar, Fr, Br = clip(F1, A1, 5, -0.28, B1)
+                if len(Fr):
+                    emit(Ar, Br, col(1.45), 0.45 * op)
+            Ao, Fo = front(part.lod(600))[:2] if len(F1) > 1200 else (A1, F1)  # coarse: enough for the depth order
+            out.append(dict(depth=float(cw[0]), shapes=shapes, tri=Ao[Fo][:, :, :3], box=bb))
+        return out
+
+    @staticmethod
+    def _weave(entries, pieces):
+        """The draw order: the entries (sorted back to front) with each surface piece put where the fewest of the
+        atoms and bonds it overlaps on screen end up on the wrong side of it (behind its front: before it; in
+        front: after it); a piece overlapping none goes by its centre's depth."""
+        if not pieces:
+            return entries
+        n = len(entries)
+        if n:
+            dep = np.array([e[0] for e in entries], float)
+            pts = np.empty((n, 2))
+            for k, (_, kind, pay) in enumerate(entries):
+                if kind == 0:
+                    pts[k] = pay[0], pay[1]
+                elif kind == 1:
+                    pts[k] = (pay[0] + pay[1]) / 2
+                else:
+                    pts[k] = np.mean(pay[1]), np.mean(pay[2])
+        slots = []
+        for pc in pieces:
+            at = int(np.searchsorted(dep, pc["depth"])) if n else 0
+            if n:
+                x0, y0, x1, y1 = pc["box"]
+                near = np.flatnonzero((pts[:, 0] >= x0) & (pts[:, 0] <= x1) & (pts[:, 1] >= y0) & (pts[:, 1] <= y1))
+                if len(near):
+                    z = _depth_at(pc["tri"], pts[near])
+                    hit = ~np.isnan(z)
+                    if hit.any():
+                        k, zk = near[hit], z[hit]
+                        behind = k[dep[k] < zk]
+                        front = k[dep[k] >= zk]
+                        # placed at p: the entries behind it with index ≥ p and those in front with index < p are
+                        # on the wrong side
+                        cb = np.bincount(behind, minlength=n)
+                        cf = np.bincount(front, minlength=n)
+                        cost = np.r_[np.cumsum(cb[::-1])[::-1], 0] + np.r_[0, np.cumsum(cf)]
+                        best = np.flatnonzero(cost == cost.min())
+                        at = int(best[np.argmin(np.abs(best - at))])
+            slots.append((at, pc["depth"], pc))
+        slots.sort(key=lambda s: (s[0], s[1]))
+        out, j = [], 0
+        for k in range(n + 1):
+            while j < len(slots) and slots[j][0] == k:
+                out.append((slots[j][1], 3, slots[j][2]))
+                j += 1
+            if k < n:
+                out.append(entries[k])
+        return out
 
     def _full(self, it, P, ax, ay, w, kf, e, ra, rpt, proj, entries):
         G = it.G

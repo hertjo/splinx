@@ -795,6 +795,23 @@ density; its 0.002 e/bohr³ surface sits close to the van der Waals one. `chem.c
 (the grid in Å, its atoms as `v.molecule`); `v.isosurface(level)` gives the + lobes at +level and the − lobes at
 −level, `v.enclosing(0.9)` the level enclosing 90 % of ψ², and `chem.write_cube` writes one.
 
+```python
+world = chem.World()
+mol = world.add(caffeine)
+world.add_surface(vdw, follow=mol)                         # moves and turns with the molecule
+world.draw(0, 0, 960, 540, chem.Eye(target=tuple(caffeine.coords.mean(0)), scale=40))
+vdw.draw(20, 20, 300, camera=sx.Camera(-60, 20))            # or alone in a square, with its molecule
+```
+
+`world.add_surface(s, follow=item)` draws a surface translucent among the molecules: each closed part is a handful
+of compound shapes — its silhouette (only the side facing the eye: the region where the normals face it, cut
+smoothly through the triangles, so the outline is smooth), nested highlight bands where the Lambert term passes
+fixed steps, and a lighter rim along the outline — rather than a shape per triangle. Each part is placed in the
+depth order where the fewest atoms and bonds it overlaps end up on the wrong side of its front (atoms inside a lobe
+show through it, atoms in front of it cover it). Parts small on screen use a decimated mesh (triangles about 8 pt
+across), so the cost stays flat as a surface recedes. Lobes are `#1EAAF3` (+) and `#9C9AE8` (−) unless `colors=`
+says otherwise; `opacity`, `alpha` (the body), `bands` and `rim` set the look.
+
 ### Reactions
 
 ```python
