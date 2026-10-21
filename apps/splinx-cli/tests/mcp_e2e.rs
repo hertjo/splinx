@@ -21,6 +21,9 @@ impl Mcp {
     fn spawn() -> Self {
         let mut child = Command::new(BIN)
             .args(["mcp", "--headless"])
+            // Test traffic never reaches the user's agent log.
+            .env("SPLINX_AGENT_LOG", "0")
+            .env_remove("SPLINX_AGENT")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

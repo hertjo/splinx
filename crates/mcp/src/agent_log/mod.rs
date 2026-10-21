@@ -9,6 +9,9 @@
 //!   than [`KEEP_DAYS`] days go, then the oldest until the folder is under [`MAX_TOTAL`] bytes.
 //! - **Cost:** the call's thread only copies the arguments and hands them over; a background thread
 //!   summarises, parses and writes.
+//! - **Who:** the agent panel's sessions (the app sets `SPLINX_AGENT` for the server it starts);
+//!   another client opts in with `SPLINX_AGENT_LOG=1`. A bare `splinx-cli mcp` (tests, scripts)
+//!   records nothing.
 //! - **Off:** `SPLINX_AGENT_LOG=0` (or `off`), or a `disabled` file in the folder
 //!   (`splinx-cli agent-log off`). Nothing is ever sent anywhere.
 //!
@@ -95,6 +98,17 @@ pub fn env_disabled() -> bool {
     std::env::var("SPLINX_AGENT_LOG").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
+/// Whether this process should record: the agent panel's sessions (it sets `SPLINX_AGENT`), or
+/// any server run with `SPLINX_AGENT_LOG=1`. A bare `splinx-cli mcp` (a test, a script) records
+/// nothing, so test runs never reach the user's log.
+pub fn env_wanted() -> bool {
+    if env_disabled() {
+        return false;
+    }
+    let explicit = std::env::var("SPLINX_AGENT_LOG").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"));
+    explicit || std::env::var("SPLINX_AGENT").is_ok_and(|v| !v.trim().is_empty())
+}
+
 /// Whether the log is off in `dir` (its `disabled` file).
 pub fn dir_disabled(dir: &Path) -> bool {
     dir.join(DISABLED_FILE).exists()
@@ -102,7 +116,7 @@ pub fn dir_disabled(dir: &Path) -> bool {
 
 /// Start recording for this process, unless the log is turned off. The binary calls this once.
 pub fn install() {
-    if env_disabled() {
+    if !env_wanted() {
         return;
     }
     let Some(dir) = log_dir() else { return };

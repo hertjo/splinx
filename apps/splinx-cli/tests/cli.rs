@@ -61,7 +61,15 @@ fn run_reports_errors() {
 
 #[test]
 fn mcp_headless_over_stdio() {
-    let mut child = Command::new(BIN).args(["mcp", "--headless"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut child = Command::new(BIN)
+        .args(["mcp", "--headless"])
+        .env("SPLINX_AGENT_LOG", "0")
+        .env_remove("SPLINX_AGENT")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
     {
         let mut stdin = child.stdin.take().unwrap();
         for m in [
@@ -91,8 +99,15 @@ fn mcp_headless_over_stdio() {
 #[test]
 fn mcp_protocol_over_stdio() {
     use std::io::{BufRead, BufReader};
-    let mut child =
-        Command::new(BIN).args(["mcp", "--headless"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut child = Command::new(BIN)
+        .args(["mcp", "--headless"])
+        .env("SPLINX_AGENT_LOG", "0")
+        .env_remove("SPLINX_AGENT")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let mut notes = vec![];
