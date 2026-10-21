@@ -22,7 +22,8 @@ watches. Scripts use the `splinx` Python package (`from splinx import draw as sx
    `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (layout issues per frame, flicker,
    the last frame against a reference with `compare_to`). Fix what they and the checklist below find, run again,
    check again. For a saved script without the timeline: `python -m splinx render script.py --frames … --sheet
-   out.png` (stills or a contact sheet, headless) and `python -m splinx profile script.py` (time per frame).
+   out.png` (stills or a contact sheet, headless) and `python -m splinx profile script.py` (time per frame; the
+   panel's script: `script_profile`).
 4. **Export** an animation with `timeline_export` (MP4, GIF, WebP, PNG frames) as the timeline stands. Never
    export frames, GIFs or videos with other tools (the headless render is for checking only), never open a browser or another viewer, never re-run a script
    just to export.
