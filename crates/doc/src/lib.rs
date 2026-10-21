@@ -760,9 +760,30 @@ impl Document {
         Some(Arc::make_mut(cur))
     }
 
-    /// [`Document::node_mut`] for an object just made: searched from the top of the stacking
-    /// order down, where new objects go, so it is found after a few steps.
-    pub fn node_mut_recent(&mut self, id: NodeId) -> Option<&mut Node> {
+    /// [`Document::node`] searched from the top of the stacking order down, where new objects go:
+    /// an object just made (or recently drawn) is found after a few steps instead of after every
+    /// object below it. Ids are unique in a document between edits, so this finds the same node
+    /// as [`Document::node`] there. Not for use in the middle of an edit that briefly holds two
+    /// objects with one id (a copy inserted before its original is removed).
+    pub fn node_recent(&self, id: NodeId) -> Option<&Node> {
+        fn find(nodes: &[Arc<Node>], id: NodeId) -> Option<&Node> {
+            for n in nodes.iter().rev() {
+                if n.id == id {
+                    return Some(n);
+                }
+                if let Some(ch) = n.children()
+                    && let Some(f) = find(ch, id)
+                {
+                    return Some(f);
+                }
+            }
+            None
+        }
+        find(&self.layers, id)
+    }
+
+    /// [`Document::index_path`] searched from the top down, as [`Document::node_recent`] is.
+    pub fn index_path_recent(&self, id: NodeId) -> Option<Vec<usize>> {
         fn find(nodes: &[Arc<Node>], id: NodeId, path: &mut Vec<usize>) -> bool {
             for (i, n) in nodes.iter().enumerate().rev() {
                 path.push(i);
@@ -779,9 +800,13 @@ impl Document {
             false
         }
         let mut path = vec![];
-        if !find(&self.layers, id, &mut path) {
-            return None;
-        }
+        find(&self.layers, id, &mut path).then_some(path)
+    }
+
+    /// [`Document::node_mut`] searched from the top down, as [`Document::node_recent`] is: for an
+    /// object just made, found after a few steps.
+    pub fn node_mut_recent(&mut self, id: NodeId) -> Option<&mut Node> {
+        let path = self.index_path_recent(id)?;
         let (first, rest) = path.split_first()?;
         let mut cur: &mut Arc<Node> = self.layers.get_mut(*first)?;
         for &i in rest {

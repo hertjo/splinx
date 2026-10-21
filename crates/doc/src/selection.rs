@@ -88,12 +88,13 @@ impl Selection {
     }
     /// Drop ids that no longer exist or are no longer editable.
     pub fn prune(&mut self, doc: &Document) {
-        self.objects.retain(|id| doc.node(*id).is_some());
-        self.anchors.retain(|id, _| doc.node(*id).is_some());
-        if self.key.is_some_and(|k| doc.node(k).is_none()) {
+        // Recently drawn objects (what is selected after drawing) are found first.
+        self.objects.retain(|id| doc.node_recent(*id).is_some());
+        self.anchors.retain(|id, _| doc.node_recent(*id).is_some());
+        if self.key.is_some_and(|k| doc.node_recent(k).is_none()) {
             self.key = None;
         }
-        if self.target.is_some_and(|t| doc.node(t).is_none()) {
+        if self.target.is_some_and(|t| doc.node_recent(t).is_none()) {
             self.target = None;
         }
         self.slices.retain(|id| doc.is_slice(*id));
@@ -117,7 +118,9 @@ impl Selection {
     }
     /// Top-level ordering: selected ids sorted by paint order (bottom first).
     pub fn in_paint_order(&self, doc: &Document) -> Vec<NodeId> {
-        doc.paint_order(self.objects.iter().copied())
+        let mut v: Vec<(Vec<usize>, NodeId)> = self.objects.iter().filter_map(|id| doc.index_path_recent(*id).map(|p| (p, *id))).collect();
+        v.sort();
+        v.into_iter().map(|(_, id)| id).collect()
     }
 }
 

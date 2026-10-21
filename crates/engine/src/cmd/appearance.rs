@@ -332,7 +332,8 @@ pub(crate) fn edit_items(
     }
     s.edit(label, |d, _| {
         for id in ids {
-            let Some(n) = d.node_mut(*id) else { continue };
+            // Nothing is added here, so ids are unique: search from the top, where new art is.
+            let Some(n) = d.node_mut_recent(*id) else { continue };
             let index = item.resolve(&n.appearance, fill, cmd)?;
             f(n, index)?;
         }
