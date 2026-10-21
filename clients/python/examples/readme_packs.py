@@ -273,109 +273,42 @@ def physics(t, x, y, w, h):
     flow.draw((t / 6.0) % 1.0)
 
 
-def tube(P, r, m=12):
-    """Points (n, m, 3) of a tube of radius r around the curve P (n, 3), framed by parallel transport."""
-    T = np.gradient(P, axis=0)
-    T /= np.linalg.norm(T, axis=1, keepdims=True)
-    N = np.cross(T[0], [0.3, 0.5, 0.8])
-    N /= np.linalg.norm(N)
-    Ns = []
-    for tk in T:
-        N = N - (N @ tk) * tk
-        N /= np.linalg.norm(N)
-        Ns.append(N)
-    Ns = np.array(Ns)
-    B = np.cross(T, Ns)
-    a = np.linspace(0, 2 * np.pi, m)
-    return P[:, None, :] + r * (np.cos(a)[None, :, None] * Ns[:, None, :] + np.sin(a)[None, :, None] * B[:, None, :])
+_DA: dict = {}
 
 
-def turn(P, yaw, pitch, roll=0.0):
-    """P (…, 3) turned about z by yaw, then x by pitch, then y by roll (radians)."""
-    c, s = math.cos(yaw), math.sin(yaw)
-    P = P @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
-    c, s = math.cos(pitch), math.sin(pitch)
-    P = P @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
-    c, s = math.cos(roll), math.sin(roll)
-    return P @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
-
-
-def rgb(hexcol):
-    return np.array([int(hexcol[i:i + 2], 16) for i in (1, 3, 5)], float)
-
-
-def caffeine():
-    """Caffeine's atoms {name: (element, xyz)} and bonds [(a, b, order)]: the flat purine rings in the xz plane,
-    the methyl hydrogens off it."""
-    at = {}
-    hexa = {"C5": 30, "C6": 90, "N1": 150, "C2": 210, "N3": 270, "C4": 330}
-    for nm, deg in hexa.items():
-        at[nm] = np.array([1.4 * math.cos(math.radians(deg)), 1.4 * math.sin(math.radians(deg))])
-    c5 = np.array([1.4 * math.cos(math.radians(30)) + 0.963, 0.0])
-    for nm, deg in (("N7", 72), ("C8", 0), ("N9", -72)):
-        at[nm] = c5 + 1.191 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
-    out = lambda nm, c: (at[nm] - c) / np.linalg.norm(at[nm] - c)  # noqa: E731
-    z = np.zeros(2)
-    at["O2"], at["O6"] = at["C2"] + 1.23 * out("C2", z), at["C6"] + 1.23 * out("C6", z)
-    at["H8"] = at["C8"] + 1.08 * out("C8", c5)
-    atoms = {nm: ("C" if nm[0] == "C" else nm[0], np.array([p[0], 0.0, p[1]])) for nm, p in at.items()}
-    bonds = [("N1", "C2", 1), ("C2", "N3", 1), ("N3", "C4", 1), ("C4", "C5", 2), ("C5", "C6", 1), ("C6", "N1", 1),
-             ("C5", "N7", 1), ("N7", "C8", 1), ("C8", "N9", 2), ("N9", "C4", 1), ("C2", "O2", 2), ("C6", "O6", 2),
-             ("C8", "H8", 1)]
-    for n_at, ref in (("N1", z), ("N3", z), ("N7", c5)):
-        d = out(n_at, ref)
-        o = np.array([d[0], 0.0, d[1]])
-        cm = atoms[n_at][1] + 1.47 * o
-        atoms["M" + n_at] = ("C", cm)
-        bonds.append((n_at, "M" + n_at, 1))
-        side = np.array([-o[2], 0.0, o[0]])
-        for q, phi in enumerate((90, 210, 330)):
-            a = math.radians(phi)
-            hp = cm + 1.09 * (0.334 * o + 0.943 * (math.cos(a) * side + math.sin(a) * np.array([0, 1.0, 0])))
-            atoms[f"H{n_at}{q}"] = ("H", hp)
-            bonds.append(("M" + n_at, f"H{n_at}{q}", 1))
-    centre = np.mean([p for _, p in atoms.values()], axis=0)
-    return {k: (e, p - centre) for k, (e, p) in atoms.items()}, bonds
-
-
-ATOMS, BONDS = caffeine()
-ELEMENT = {"C": (PERI, 0.36), "N": (SKY, 0.36), "O": (VIOLET, 0.36), "H": (FROST, 0.21)}
-SOON_ALPHA = 0.62  # how strongly the art of packs still to come shows
-
-
-def _scene(x, y, w, h, L, zoom):
-    """A 3D panel on the box seen from the front (x right, z up), the cube (-L, L)³ at a fixed scale."""
-    return sx.Scene3D(w, h, camera=sx.Camera(-90, 0, zoom), box=((-L, L),) * 3, aspect=(1, 1, 1), fit="sphere",
-                      ox=x, oy=y, margin=0, res=2.0)
-
-
-def _place_soft(S):
-    """Place a 3D panel's image, partly transparent (a pack still to come)."""
-    S.img[..., 3] = (S.img[..., 3] * SOON_ALPHA).astype(np.uint8)
-    S.place()
+def _diels_alder(x, y, w, h):
+    """The Diels–Alder scheme (cyclopentadiene + maleic anhydride → the endo adduct) drawn in the box, and its
+    unfolding into 3D: made once per box."""
+    from splinx import chem
+    key = (x, y, w, h)
+    if key not in _DA:
+        r3 = math.sqrt(3) / 2
+        cpd = chem.molecule("cyclopentadiene").with_drawing({1: (0, 1), 3: (-r3, .5), 4: (-r3, -.5), 2: (0, -1),
+                                                              0: (.5, 0)})
+        ma = chem.molecule("maleic anhydride").with_drawing({3: (0, .5), 4: (0, -.5), 5: (.951, .809),
+                                                              6: (.951, -.809), 0: (1.539, 0), 1: (1.26, 1.76),
+                                                              2: (1.26, -1.76)})
+        endo = chem.molecule(smiles="C1[C@@H]2C=C[C@H]1[C@@H]3[C@H]2C(=O)OC3=O").with_drawing(
+            {3: (0, 1), 8: (-r3, .5), 9: (-r3, -.5), 4: (0, -1), 6: (r3, -.5), 5: (r3, .5), 7: (.42, 0),
+             10: (1.817, .809), 0: (2.405, 0), 11: (1.817, -.809), 1: (2.126, 1.76), 2: (2.126, -1.76),
+             12: (1.15, 1.45), 13: (1.15, -1.45)}, wedges=[(3, 7), (4, 7), (5, 12), (6, 13)])
+        rxn = chem.reaction([cpd, ma], [endo]).place(x + 14, y, w - 28, h, plus=False, ink=TEXT)
+        _DA[key] = (rxn, rxn.unfold(which="all", keep_scheme=True, size=0.8 * h, camera=sx.Camera(-90, 40)))
+    return _DA[key]
 
 
 def chemistry(t, x, y, w, h):
-    """Caffeine, ball and stick, turning slowly: a pack still to come."""
-    S = _scene(x, y, w, h, 4.0, 1.72)
-    yaw, pitch, roll = math.radians(48 * math.sin(t / 1.8)), math.radians(16 + 8 * math.sin(t / 2.9)), t / 2.6
-    pos = {k: turn(p, yaw, pitch, roll) for k, (_, p) in ATOMS.items()}
-    normal = turn(np.array([0, 1.0, 0]), yaw, pitch, roll)
-    for k, (e, _) in ATOMS.items():
-        col, r = ELEMENT[e]
-        S.sphere(tuple(pos[k]), r, col, n=14, shade=0.6)
-    for a, b, order in BONDS:
-        p, q = pos[a], pos[b]
-        d = (q - p) / np.linalg.norm(q - p)
-        side = np.cross(d, normal)
-        offs = [0.0] if order == 1 else [-0.11, 0.11]
-        for o in offs:
-            for (s0, s1), end in (((0.0, 0.5), a), ((0.5, 1.0), b)):
-                seg = p + side * o + np.outer(np.linspace(s0, s1, 3), q - p)
-                X = tube(seg, 0.09 if order == 1 else 0.065, m=10)
-                col = np.broadcast_to(rgb(ELEMENT[ATOMS[end][0]][0]), X.shape[:2] + (3,))
-                S.surface(X[..., 0], X[..., 1], X[..., 2], colors=col, smooth=(1, 1), shade=0.5)
-    _place_soft(S)
+    """The Diels–Alder reaction drawn as a scheme, unfolding into 3D where it is drawn (the adduct a bridged
+    cage), every molecule then rocking in place."""
+    rxn, U = _diels_alder(x, y, w, h)
+    hold, unfold = 1.2, 2.2
+    v = sx.ease("in_out_cubic")(min(1.0, max(0.0, (t - hold) / unfold)))
+    if v <= 0:
+        rxn.after()
+        return
+    e = U.cam_end
+    turn = 40 * math.sin(max(0.0, t - hold - unfold) / 1.3)  # rocking: each molecule stays clear of its neighbours
+    U.frame(v, None if v < 1 else sx.Camera(e.az + turn, e.el, e.zoom, e.shift))
 
 
 UBQ = None
@@ -407,7 +340,7 @@ TILES = [
     ("3D", "splinx.three", three, False),
     ("Computer science", "splinx.cs", computer_science, False),
     ("Physics", "splinx.physics", physics, False),
-    ("Chemistry", "coming soon", chemistry, True),
+    ("Chemistry", "splinx.chem", chemistry, False),
     ("Protein structures", "splinx.chem", proteins, False),
 ]
 COLS, MARGIN, GAP, TITLE_H = 3, 22, 12, 30
