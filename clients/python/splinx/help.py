@@ -252,7 +252,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     w.add(m, at=(x, y, z), turn=chem.turn(axis, deg), scale=1, opacity=1, detail="auto"|"full") → item (.at .turn
     .scale .opacity: change them per frame); w.stars(n, radius) tiny atoms around; w.floor(z, extent, step) a grid
     chem.Eye(target=(x, y, z), az, el, scale=pt per Å, distance=None (orthographic) | Å (perspective), shift)
-    chem.eye_path([(u0, eye0), …], u) fly-through: sx.play(sx.Animate(lambda u: w.draw(0, 0, W, H, eye_path(keys, u))))
+    chem.eye_path([(u0, eye0), …], u) fly-through   eye.axes → (R, U, D)   eye.project(xyz, x, y, W, H) → (x, y, depth)
   r = chem.reaction3d(rxn, apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) atom for atom in 3D (endo stays endo)
     r.positions(u) (n,3); r.sticks(u) → a, b, radius, off (bonds forming grow in); r.orders(u); r.molecule_at(u)
   w.add_reaction(r, at=p | [p per cycle], turn, phase, period, every, repeat=None, fade, hold, spin=(axis, °/s),

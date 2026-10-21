@@ -59,21 +59,63 @@ class Eye:
         return Eye(tuple(float(x) for x in v[:3]), float(v[3]), float(v[4]), float(np.exp(v[5])),
                    None if p <= 1e-9 else 1.0 / p, (float(v[7]), float(v[8])))
 
-    def axes(self):
-        """(R, U, D): unit vectors right, up and towards the eye."""
+    @property
+    def axes(self) -> "_Axes":
+        """(R, U, D): unit vectors right, up and towards the eye, as a property: ``R, U, D = eye.axes``
+        (``eye.axes()`` gives the same)."""
         a, e = np.radians(self.az), np.radians(self.el)
         D = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
         R = np.cross([0.0, 0.0, 1.0], D)
         if np.linalg.norm(R) < 1e-9:
             R = np.array([-np.sin(a), np.cos(a), 0.0])
         R /= np.linalg.norm(R)
-        return R, np.cross(D, R), D
+        return _Axes((R, np.cross(D, R), D))
 
     def position(self) -> np.ndarray | None:
         """Where the eye is (Å), None when orthographic."""
         if self.distance is None:
             return None
-        return np.asarray(self.target, float) + self.axes()[2] * self.distance
+        return np.asarray(self.target, float) + self.axes[2] * self.distance
+
+    def _projector(self, x, y, W, H):
+        """proj(P) → (x, y, w, k, e) pt for the panel (x, y, W, H): w Å towards the eye from the target's plane,
+        k pt per Å there, e Å in front of the eye (inf when orthographic)."""
+        R, U, D = self.axes
+        T = np.asarray(self.target, float)
+        p = 0.0 if self.distance is None else 1.0 / float(self.distance)
+        cx, cy = x + W / 2 + self.shift[0], y + H / 2 + self.shift[1]
+        k = float(self.scale)
+
+        def proj(P):
+            Q = np.asarray(P, float) - T
+            u, v, w = Q @ R, Q @ U, Q @ D
+            if p > 0:
+                e = 1.0 / p - w  # distance in front of the eye
+                f = 1.0 / np.maximum(1.0 - w * p, 1e-6)
+            else:
+                e = np.full_like(w, np.inf)
+                f = np.ones_like(w)
+            return cx + k * f * u, cy - k * f * v, w, k * f, e
+
+        return proj
+
+    def project(self, xyz, x: float = 0.0, y: float = 0.0, W: float = 0.0, H: float = 0.0):
+        """Where points (Å) land in the panel (x, y, W, H) that :meth:`World.draw` draws into: (x, y, depth) pt,
+        depth the Å behind the target's plane (negative: in front of it; a perspective eye sees only depth >
+        −distance). One point (3,) gives three floats, many (n, 3) three arrays. A moved item's atoms
+        where they are: ``item.positions()``."""
+        P = np.asarray(xyz, float)
+        px, py, w, _, _ = self._projector(x, y, W, H)(P.reshape(-1, 3))
+        if P.ndim == 1:
+            return float(px[0]), float(py[0]), float(-w[0])
+        return px, py, -w
+
+
+class _Axes(tuple):
+    """(R, U, D) that can also be called, as ``eye.axes()`` was."""
+
+    def __call__(self):
+        return self
 
 
 def eye_path(keys, u: float) -> Eye:
@@ -519,24 +561,7 @@ class World:
 
     # -------------------------------------------------------- projection
     def _projector(self, x, y, W, H, eye: Eye):
-        R, U, D = eye.axes()
-        T = np.asarray(eye.target, float)
-        p = 0.0 if eye.distance is None else 1.0 / float(eye.distance)
-        cx, cy = x + W / 2 + eye.shift[0], y + H / 2 + eye.shift[1]
-        k = float(eye.scale)
-
-        def proj(P):
-            Q = np.asarray(P, float) - T
-            u, v, w = Q @ R, Q @ U, Q @ D
-            if p > 0:
-                e = 1.0 / p - w  # distance in front of the eye
-                f = 1.0 / np.maximum(1.0 - w * p, 1e-6)
-            else:
-                e = np.full_like(w, np.inf)
-                f = np.ones_like(w)
-            return cx + k * f * u, cy - k * f * v, w, k * f, e
-
-        return proj
+        return eye._projector(x, y, W, H)
 
     def _fog(self, w):
         a, b = self.fog
@@ -612,7 +637,7 @@ class World:
         from .render import _shade
 
         R, t, sc = s.transform()
-        Re, Ue, De = eye.axes()
+        Re, Ue, De = eye.axes
         L = _SURF_LIGHT[0] * Re + _SURF_LIGHT[1] * Ue + _SURF_LIGHT[2] * De
         L /= np.linalg.norm(L)
         E = eye.position()
@@ -884,7 +909,7 @@ class World:
         ks = [p.scene(cam)[1] for p in parts]
         k = ks[0]
         eye = Eye((0.0, 0.0, 0.0), cam.az, cam.el, k, None, (0.0, 0.0))
-        R, Up, _ = eye.axes()
+        R, Up, _ = eye.axes
         cx, cy = x + W / 2, y + H / 2
         for p, kj in zip(parts, ks):
             P, _ = p.state(1.0, kj)

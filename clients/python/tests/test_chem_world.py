@@ -131,3 +131,20 @@ def test_a_reaction_draws_its_bonds_forming_and_far_reactions_are_few_shapes():
         w2.add_reaction(r, at=(4.0 * k, 60, 0), phase=0.3 * k, spin=((0, 0, 1), 20))
     shapes = len(capture(lambda: w2.draw(0, 0, 960, 540, chem.Eye((60, 60, 0), -90, 30, 3), t=3.0)).items)
     assert shapes < 30 * 12, "a crowd of far reactions stays cheap"
+
+
+def test_eye_axes_is_a_property_and_project_matches_the_drawing():
+    eye = chem.Eye((1.0, 2.0, 3.0), -60, 25, 12.0, distance=40, shift=(5, -3))
+    R, U, D = eye.axes
+    assert np.allclose(eye.axes(), (R, U, D)), "calling it still works"
+    assert np.allclose([R @ U, R @ D, U @ D], 0) and np.allclose(np.cross(R, U), D)
+    x, y, d = eye.project((1.0, 2.0, 3.0), 0, 0, 960, 540)
+    assert (x, y, d) == pytest.approx((485.0, 267.0, 0.0)), "the target at the panel's centre, moved by shift"
+    w = chem.World()
+    proj = w._projector(10, 20, 400, 300, eye)
+    P = np.random.default_rng(0).normal(size=(5, 3)) * 5
+    xs, ys, ds = eye.project(P, 10, 20, 400, 300)
+    ax, ay, ww, _, _ = proj(P)
+    assert np.allclose(xs, ax) and np.allclose(ys, ay) and np.allclose(ds, -ww)
+    behind = eye.project(np.asarray(eye.target) - 10 * D)[2]
+    assert behind == pytest.approx(10.0), "depth: Å behind the target's plane"
