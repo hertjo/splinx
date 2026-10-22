@@ -184,3 +184,65 @@ def test_web_images_shrink_to_the_cap(out, capsys):
     sizes = [len(base64.b64decode(u.split(",", 1)[1])) for u in _data(path)["images"]]
     assert len(sizes) == 3 and sum(sizes) <= 0.1e6
     assert "shrunk to fit" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- key frames as PDF pages
+def _pages(path) -> int:
+    import re
+    return len(re.findall(rb"/Type\s*/Page(?![s\w])", open(path, "rb").read()))
+
+
+def _bar_deck():
+    """Three slides; slide k ends with k bars (each a fade-in), the bars side by side."""
+    q = Sequence().background("#ffffff")
+    for k in range(3):
+        if k:
+            q.slide()
+        q.play(FadeIn(lambda k=k: sx.rect(10 + 30 * k, 10, 20, 30, fill="#0500b5", stroke=None)), duration=0.5)
+    return q
+
+
+@pytest.fixture
+def engine(out):
+    sx.use(Session())
+    yield out
+    sx.session().close()
+    sx._S = None
+
+
+def test_keyframes_is_one_pdf_with_a_page_per_slide(engine):
+    import shutil
+    import subprocess
+    a = sx.Anim("bars", 100, 50, _bar_deck(), out=str(engine))
+    path = a.keyframes()
+    assert path == str(engine / "bars-keyframes.pdf") and _pages(path) == 3
+    if shutil.which("pdftoppm"):
+        import numpy as np
+        from PIL import Image
+        subprocess.run(["pdftoppm", "-r", "36", "-png", path, str(engine / "p")], check=True)
+        bars = []
+        for k in (1, 2, 3):
+            im = np.asarray(Image.open(engine / f"p-{k}.png").convert("RGB")).astype(int)
+            row = im[im.shape[0] * 25 // 50]
+            blue = (row[:, 2] > 120) & (row[:, 0] < 60)
+            bars.append(int(np.count_nonzero(np.diff(blue.astype(int)) == 1)))
+        assert bars == [1, 2, 3], "page k shows slide k's end (k bars), each on its own page"
+
+
+def test_keyframes_starts_moments_and_one_pdf_per_slide(engine):
+    a = sx.Anim("bars", 100, 50, _bar_deck(), out=str(engine))
+    assert _pages(a.keyframes(which="starts", path=str(engine / "s.pdf"))) == 3
+    assert _pages(a.keyframes(which=[0.25, 1.5], path=str(engine / "m.pdf"))) == 2
+    paths = a.keyframes(per_slide=True)
+    assert [p.rsplit("/", 1)[1] for p in paths] == ["bars-slide-1.pdf", "bars-slide-2.pdf", "bars-slide-3.pdf"]
+    assert all(_pages(p) == 1 for p in paths)
+    with pytest.raises(ValueError):
+        a.keyframes(which="middles")
+    with pytest.raises(ValueError):
+        a.keyframes(which=[99])
+
+
+def test_an_add_right_after_a_mark_warns():
+    q = Sequence().play(FadeIn(dot()), duration=1).slide().add(dot(40)).wait(1)
+    with pytest.warns(UserWarning, match="slide before's last frame"):
+        q.slides
