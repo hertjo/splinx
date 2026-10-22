@@ -136,7 +136,7 @@ class _Recorder:
             self.smooth.append(smooth)
         return i
 
-    def place_array(self, arr, x, y, w, h, smooth=False):
+    def place_array(self, arr, x, y, w, h, smooth=False, opacity=None, digest=None, name=None):
         """``sx.image`` while recording: the array at its own size (the player scales it, crisp or smooth)."""
         import hashlib
         hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}".encode(), digest_size=16)
@@ -144,7 +144,10 @@ class _Recorder:
         key = hb.digest()
         png = None if key in self._image_keys else _png_bytes(arr)
         i = self._image(key, png, bool(smooth))
-        self.ops.append({"img": i, "r": [round(float(v), 2) for v in (x, y, w, h)]})
+        op = {"img": i, "r": [round(float(v), 2) for v in (x, y, w, h)]}
+        if opacity is not None and opacity < 100:
+            op["op"] = round(float(opacity), 2)
+        self.ops.append(op)
         return self._done()
 
     def queue(self, command, **p):
@@ -1017,6 +1020,12 @@ def _slot(seq: list, lerp: bool) -> dict:
             slot["r"] = rs[0]
         else:
             slot["rs"] = rs  # interpolated
+        ops = [o.get("op", 100) for o in seq]
+        if any(v != 100 for v in ops):
+            if all(v == ops[0] for v in ops):
+                slot["op"] = ops[0]
+            else:
+                slot["alpha"] = ops  # interpolated
         return slot
     looks = [{k: o[k] for k in _LOOK} for o in seq]
     if all(lk == looks[0] for lk in looks):
@@ -1249,13 +1258,14 @@ function paint(o, d, alpha) {
   if (o.stroke && o.w > 0) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.w; ctx.lineCap = o.cap || "butt";
     ctx.lineJoin = "round"; ctx.setLineDash(o.dash || []); ctx.stroke(p); }
 }
-function picture(i, r) { const im = IM[i]; if (!im || !im.complete || !im.naturalWidth) return;
-  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = !!(A.smooth && A.smooth[i]); ctx.drawImage(im, r[0], r[1], r[2], r[3]); }
+function picture(i, r, a) { const im = IM[i]; if (!im || !im.complete || !im.naturalWidth) return;
+  ctx.globalAlpha = (a == null ? 100 : a) / 100; ctx.imageSmoothingEnabled = !!(A.smooth && A.smooth[i]); ctx.drawImage(im, r[0], r[1], r[2], r[3]); }
 function lerpD(t, a, b, u) { let s = t[0]; for (let i = 0; i < a.length; i++) s += (a[i] + (b[i] - a[i]) * u).toFixed(2) + t[i + 1]; return s; }
 const lerpA = (a, b, u) => a.map((x, k) => x + (b[k] - x) * u);
 function slots(L, i, j, u) {
   for (const s of L) {
-    if (s.img != null || s.imgs) { picture(s.img != null ? s.img : s.imgs[i], s.r || lerpA(s.rs[i], s.rs[j], u)); continue; }
+    if (s.img != null || s.imgs) { picture(s.img != null ? s.img : s.imgs[i], s.r || lerpA(s.rs[i], s.rs[j], u),
+      s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : s.op); continue; }
     const look = s.look || s.looks[i];
     const alpha = s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : null;
     const d = s.d || (s.tmpl ? lerpD(s.tmpl, s.nums[i], s.nums[j], u) : s.ds[i]);
@@ -1271,7 +1281,7 @@ function draw(pos) {
   if (A.bg) { ctx.fillStyle = A.bg; ctx.fillRect(0, 0, cv.width, cv.height); }
   else if (S) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.setTransform(cv.width / A.W, 0, 0, cv.height / A.H, 0, 0);
-  if (A.frames) { for (const o of A.frames[i]) { if (o.img != null) picture(o.img, o.r); else paint(o, o.d); } return; }
+  if (A.frames) { for (const o of A.frames[i]) { if (o.img != null) picture(o.img, o.r, o.op); else paint(o, o.d); } return; }
   if (A.slots) return slots(A.slots, i, j, u);
   const R = A.runs;
   if (!(R[run].a <= i && i <= R[run].b)) run = Math.max(0, R.findIndex(r => r.a <= i && i <= r.b));
