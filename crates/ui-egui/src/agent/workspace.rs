@@ -101,7 +101,7 @@ mod tests {
         assert!(std::path::Path::new(&d).join(".claude/skills/splinx-animation/SKILL.md").is_file());
         assert!(style_path().unwrap().is_file());
         let claude = note(super::super::AgentKind::Claude, &d).unwrap();
-        assert!(claude.contains("splinx-chemistry") && !claude.contains("read Splinx's"), "{claude}");
+        assert!(claude.contains("splinx-chemistry") && claude.contains("splinx-math") && !claude.contains("read Splinx's"), "{claude}");
         let codex = note(super::super::AgentKind::Codex, &d).unwrap();
         assert!(codex.contains("/CLAUDE.md") && codex.contains("SKILL.md"), "{codex}");
         // A folder the user chose is left as it is.
