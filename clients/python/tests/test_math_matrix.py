@@ -249,3 +249,41 @@ def test_labels_placement_and_the_leading_block():
     assert np.allclose(L.matrix(), [[2, 1], [1, 1]])
     S = sm.LinearSpace3D(0, 0, 300, 200, N)
     assert np.allclose(S.matrix(), [[2, 1, 1], [1, 1, 0], [0, 0, 1]])
+
+
+def test_to_along_a_matrix_path_turns_and_shows_what_the_map_shows():
+    P = sx.Plot(0, 0, 300, 200, (-3, 3), (-2, 2))
+    M = sm.Matrix([[1, 0], [0, 1]], 40, 60, size=16)
+    L = sm.LinearMap(P, M)
+    seq = sx.Sequence()
+    seq.add(L, M)
+    seq.play(M.to([[0, -1], [1, 0]], path="polar"), duration=1, ease="linear")
+    seq.play(M.to([[0, 1], [1, 0]], path="polar"), duration=1, ease="linear")  # det +1 → −1
+    seq.play(M.to([[2, 0], [0, 2]]), duration=1, ease="linear")                # the default: entry by entry
+    shown = []
+    M._change = (lambda f: lambda *a, **k: (shown.append(k.get("now")), f(*a, **k)))(M._change)
+    for t in np.linspace(0, 1, 11)[1:-1]:
+        seq._update_values(float(t))
+        A = L.matrix()
+        assert np.allclose(A.T @ A, np.eye(2), atol=1e-9), "a rigid quarter turn, not a shrinking blend"
+        shown.clear()
+        sx.capture(M)
+        assert sorted(v for v in shown if v is not None) == pytest.approx(sorted(A.ravel())), t
+    for t in np.linspace(1, 2, 21)[1:-1]:
+        seq._update_values(float(t))
+        s = np.linalg.svd(L.matrix(), compute_uv=False)
+        assert s[0] == pytest.approx(1, abs=1e-9), "the flip folds across one line: the other direction keeps its length"
+    seq._update_values(1.5)
+    assert abs(np.linalg.det(L.matrix())) < 1e-9  # orientation must change somewhere
+    seq._update_values(2.0)
+    assert np.allclose(L.matrix(), [[0, 1], [1, 0]])
+    seq._update_values(2.5)
+    assert np.allclose(M.numeric(), [[1, 0.5], [0.5, 1]]), "default: entries blend"
+    for t in np.linspace(0, 3, 31):
+        seq._update_values(float(t))
+        boxes = _cells(M)
+        assert len(boxes) == 4 and not _overlaps(boxes), t
+    with pytest.raises(ValueError):
+        M.to([[1, 2, 3], [4, 5, 6]], path="polar")
+    with pytest.raises(ValueError):
+        M.to([[1, 0], [0, 1]], style="pop", path="polar")
