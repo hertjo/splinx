@@ -30,7 +30,7 @@ watches. Scripts use the `splinx` Python package (`from splinx import draw as sx
 
 ## Packs
 
-All names are `sx.<name>` too; each pack loads when first used.
+All names are `sx.<name>` too; each pack loads when first used. Math: `import splinx.math as sm`.
 
 | pack | for | key entry points |
 |---|---|---|
@@ -41,6 +41,7 @@ All names are `sx.<name>` too; each pack loads when first used.
 | three | shaded 3D surfaces and solids with hidden lines, camera orbits, splats | `sx.Scene3D`, `sx.orbit`, `sx.Camera`, `sx.Camera3D`, `sx.splats` |
 | cs | syntax-coloured code, graphs with layouts | `sx.code`, `sx.Graph` |
 | physics | vector fields, stream lines, flows | `sx.vector_field`, `sx.Flow` |
+| math | linear maps of the plane and of space, eigenvectors, animated matrices (row operations, products, determinants, factorisations); complex analysis coming | `sm.LinearMap`, `sm.MatrixPath`, `sm.EigenProbe`, `sm.LinearSpace3D`, `sm.Matrix`, `sm.MatMul`, `sm.Determinant`, `sm.SVD` |
 | chem | molecules by name, CID or SMILES; 2D and 3D drawings; 2D→3D; reactions and mechanisms; worlds, trajectories | `chem.molecule`, `chem.draw`, `chem.Unfold`, `chem.reaction`, `chem.curly`, `chem.textbook`, `chem.reaction3d`, `chem.World`, `chem.trajectory` |
 
 Chemistry: `from splinx import chem`; `chem.molecule("caffeine")` (or `cid=`, `smiles=`), `chem.draw(m, x, y, size,
@@ -54,7 +55,8 @@ mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn
 ## Skills
 
 Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations),
-`splinx-chemistry` (molecules and reactions), `splinx-slides` (figures for a deck).
+`splinx-chemistry` (molecules and reactions), `splinx-math` (linear algebra, matrices; math scenes),
+`splinx-slides` (figures for a deck).
 
 ## Quality checklist
 

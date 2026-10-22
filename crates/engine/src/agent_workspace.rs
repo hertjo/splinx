@@ -18,6 +18,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-figures", include_str!("agent/skills/splinx-figures.md")),
     ("splinx-animation", include_str!("agent/skills/splinx-animation.md")),
     ("splinx-chemistry", include_str!("agent/skills/splinx-chemistry.md")),
+    ("splinx-math", include_str!("agent/skills/splinx-math.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
 ];
 /// The workspace's folder name in the support folder.
@@ -164,10 +165,13 @@ mod tests {
             assert!(md.contains(needle), "{needle}");
         }
         assert!(!md.contains("{{"), "every placeholder is filled");
-        for pack in ["anim", "plot", "geo", "three", "cs", "physics", "chem"] {
+        for pack in ["anim", "plot", "geo", "three", "cs", "physics", "chem", "math"] {
             assert!(md.contains(&format!("| {pack} |")), "{pack}");
         }
-        for needle in ["chem.Unfold", "chem.textbook", "script_run", "timeline_export", "ask_user", "(Recommended)"] {
+        for (name, _) in SKILLS {
+            assert!(md.contains(&format!("`{name}`")), "the project instructions name the skill {name}");
+        }
+        for needle in ["chem.Unfold", "chem.textbook", "sm.Matrix", "script_run", "timeline_export", "ask_user", "(Recommended)"] {
             assert!(md.contains(needle), "{needle}");
         }
     }
@@ -187,6 +191,32 @@ mod tests {
             assert!(front.lines().any(|l| l.starts_with("description: ") && l.len() > 60), "{name}");
             let words = text.split_whitespace().count();
             assert!(words <= 520, "{name}: {words} words");
+        }
+    }
+
+    #[test]
+    fn the_math_skill_points_to_the_pack_sheet() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
+        for needle in [
+            "import splinx.math as sm",
+            "sm.math_theme()",
+            "python_help(\"math\")",
+            "find_examples(pack=\"math\")",
+            "sm.LinearMap",
+            "sm.MatrixPath",
+            "sm.EigenProbe",
+            "sm.MatVec",
+            "sm.ChangeOfBasis",
+            "sm.LinearSpace3D",
+            "sm.Matrix(",
+            "path=\"polar\"",
+            "sm.MatMul",
+            "sm.Determinant",
+            "sm.EigenDecomposition",
+            "signed=True",
+            "complex analysis: see python_help('math')",
+        ] {
+            assert!(text.contains(needle), "{needle}");
         }
     }
 
