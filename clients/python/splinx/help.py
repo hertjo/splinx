@@ -369,6 +369,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Anim(name, W, H, scene, slides=[seconds | {"at", "label", "loop"}])  slides of a scene(t) function
   add / remove right after a mark already show on the slide before's last frame: fade them in instead
   the app: the slides go with the timeline (ticks on its strip)
+  a.web(slides=True)  one offline HTML file: → / Space / PageDown / click next (a playing slide: finish it),
+    ← / PageUp back to the slide before's end, Home start, End last, 3 Enter slide 3, F full screen, B blank;
+    progress dots; deck.html?slide=3 opens there; sx.image rasters embedded once each (max_images_mb=40)
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes

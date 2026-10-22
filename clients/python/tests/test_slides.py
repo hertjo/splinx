@@ -106,3 +106,81 @@ def test_no_slides_key_without_marks(live):  # noqa: F811
     app = TimelineApp(live)
     sx.Anim("plain", 100, 50, Sequence().play(FadeIn(dot()), duration=1), fps=4).preview()
     assert "slides" not in app.begun
+
+
+# ---------------------------------------------------------------- the HTML presentation
+@pytest.fixture
+def out(tmp_path, monkeypatch):
+    monkeypatch.setattr(sx, "QUIET", True)
+    return tmp_path
+
+
+def _data(path):
+    import json
+    return json.loads(open(path[:-5] + ".json").read())
+
+
+def test_web_slides_carry_the_slides_and_the_navigation(out):
+    a = sx.Anim("deck", 100, 50, deck(), fps=10, out=str(out))
+    path = a.web(slides=True)
+    data = _data(path)
+    assert [(s["label"], s["start"], s["end"], s["loop"]) for s in data["slides"]] == [
+        ("Slide 1", 0, 1, False), ("b", 1, 3, False), ("idle", 3, 4, True), ("gone", 4, 4.5, False)]
+    html = open(path).read()
+    for key in ('"ArrowRight"', '"PageDown"', '"PageUp"', '"Home"', '"End"', '" "', 'requestFullscreen', '"b"',
+                'get("slide")', "replaceState"):
+        assert key in html, key
+    assert "fetch(" not in html and "http" not in html.split("<script>")[1], "self-contained: works offline"
+
+
+def test_web_without_marks_is_one_slide_and_plain_web_has_none(out):
+    q = Sequence().play(FadeIn(dot()), duration=1)
+    a = sx.Anim("one", 100, 50, q, out=str(out))
+    assert [(s["start"], s["end"]) for s in _data(a.web(slides=True))["slides"]] == [(0, 1)]
+    assert "slides" not in _data(a.web())
+
+
+def _raster(seed, n=24):
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    return rng.integers(0, 255, (n, n, 3), dtype=np.uint8)
+
+
+def test_web_keeps_images_once_each_as_data(out):
+    import base64
+    import io
+
+    from PIL import Image
+    fixed, moving = _raster(1), [_raster(2), _raster(3)]
+
+    def scene(t):
+        sx.image(fixed, 0, 0, 40, 40)                              # the same pixels every frame: stored once
+        sx.image(moving[min(1, int(t * 2))], 50, 5 + 10 * t, 30, 30, smooth=True)   # two images, its box moving
+        sx.circle(90, 25, 4, fill="#000000", stroke=None)
+
+    path = sx.Anim("img", 100, 50, scene, duration=1, fps=6, loop=False, out=str(out)).web()
+    data = _data(path)
+    assert len(data["images"]) == 3 and data["smooth"] == [False, True, True]
+    pic, mov, _ = data["slots"]
+    assert pic == {"img": 0, "r": [0, 0, 40, 40]}
+    assert mov["imgs"] == [1, 1, 1, 2, 2, 2] and len(mov["rs"]) == 6, "image stepped, its box interpolated"
+    head, b64 = data["images"][0].split(",", 1)
+    assert head == "data:image/png;base64"
+    im = Image.open(io.BytesIO(base64.b64decode(b64)))
+    assert im.size == (24, 24), "kept at its own size (the player scales it)"
+    assert "drawImage" in open(path).read()
+
+
+def test_web_images_shrink_to_the_cap(out, capsys):
+    monkey = sx.QUIET
+    sx.QUIET = False
+    try:
+        big = [_raster(s, 200) for s in range(3)]
+        path = sx.Anim("big", 100, 50, lambda t: sx.image(big[min(2, int(t * 3))], 0, 0, 100, 50), duration=1, fps=3,
+                       loop=False, out=str(out)).web(max_images_mb=0.1)
+    finally:
+        sx.QUIET = monkey
+    import base64
+    sizes = [len(base64.b64decode(u.split(",", 1)[1])) for u in _data(path)["images"]]
+    assert len(sizes) == 3 and sum(sizes) <= 0.1e6
+    assert "shrunk to fit" in capsys.readouterr().out
