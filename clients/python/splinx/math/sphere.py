@@ -79,12 +79,13 @@ class RiemannSphere:
     straight down with x to the right and y up, matching a 2D plot with ``unit`` pt per unit centred on 0.
 
     ``curves``: functions returning lists of complex polylines (plane coordinates) drawn lifted with the sphere,
-    hidden where behind it — ``R.add_curves(G.lines_data, color)`` lifts a :class:`ConformalGrid`'s lines."""
+    hidden where behind it — ``R.add_curves(G.lines_data, color)`` lifts a :class:`ConformalGrid`'s lines (an
+    opacity may be a Value). ``opacity`` (0–100, or a Value) fades the painted surface."""
 
     def __init__(self, x, y, w, h, f=None, az: float = -60.0, el: float = 22.0, unit: float | None = None,
                  lift: float = 1.0, grid: bool = True, poles: bool = True, n: int = 56, res="auto",
                  plane_extent: float | None = None, color: str | None = None, shade: float = 0.38,
-                 net=None, grid_opacity: float = 55.0):
+                 net=None, grid_opacity: float = 55.0, opacity=100.0):
         self.x, self.y, self.w, self.h = x, y, w, h
         self.f, self.n, self.res, self.shade = f, int(n), res, shade
         self.az, self.el = Value(az), Value(el)
@@ -92,6 +93,7 @@ class RiemannSphere:
         self.unit = float(unit) if unit is not None else 0.36 * min(w, h)
         self.grid, self.poles, self.color, self.grid_opacity = grid, poles, color, grid_opacity
         self.extent = plane_extent if plane_extent is not None else 0.5 * np.hypot(w, h) / self.unit * 1.05
+        self.opacity = opacity if isinstance(opacity, Value) else Value(opacity)
         self.curves: list = []
         self.extras: list = []  # functions (R, S, u) drawn last, with the scene of the frame (3D overlays)
         self.net = net
@@ -124,14 +126,16 @@ class RiemannSphere:
         vis = S.visible(flat[:, 0], flat[:, 1], flat[:, 2], eps=self.EPS)
         return np.stack([X, Y], -1).reshape(P3.shape[:-1] + (2,)), vis.reshape(P3.shape[:-1])
 
-    def rays(self, z, color: str | None = None, width: float = 0.6, opacity: float = 45.0, dots: bool = True):
+    def rays(self, z, color: str | None = None, width: float = 0.6, opacity=45.0, dots: bool = True):
         """Show the projection rays of the plane points ``z``: faint lines from N through each point to the plane,
-        with a dot where the point is now (sliding along its ray as the plane lifts)."""
+        with a dot where the point is now (sliding along its ray as the plane lifts); they fade out as the lift
+        ends. ``opacity``: a number or a Value."""
         z = np.asarray(z, complex)
 
         def draw(R, S, u):
             t = T()
             fade = 1.0 - min(1.0, max(0.0, (u - 0.8) / 0.2)) ** 2
+            fade *= (float(opacity()) if callable(opacity) else opacity) / 45.0
             if fade <= 0.01:
                 return
             N = np.array([0.0, 0.0, 1.0])
@@ -141,16 +145,17 @@ class RiemannSphere:
                 p = N[None] + (e - N)[None] * np.linspace(0, 1, 40)[:, None]
                 segs += S.visible_runs(p[:, 0], p[:, 1], p[:, 2], eps=self.EPS)
             if segs:
-                _draw.multi(segs, stroke=color or t.soft, width=width, fill=None, opacity=opacity * fade)
+                _draw.multi(segs, stroke=color or t.soft, width=width, fill=None, opacity=45.0 * fade)
             if dots:
                 pts, vis = R.project(R.lifted(z, u))
                 if vis.any():
-                    _draw.dots(pts[vis], 2.6, color or t.lilac, opacity=100 * fade)
+                    _draw.dots(pts[vis], 2.6, color or t.lilac, opacity=min(100.0, 100 * fade))
         self.extras.append(draw)
         return self
 
-    def add_curves(self, fn, color: str | None = None, width: float = 0.9, opacity: float = 90.0):
-        """Draw ``fn()`` (a list of complex polylines in the plane) lifted with the sphere."""
+    def add_curves(self, fn, color: str | None = None, width: float = 0.9, opacity=90.0):
+        """Draw ``fn()`` (a list of complex polylines in the plane) lifted with the sphere (``opacity``: a number
+        or a Value)."""
         self.curves.append((fn, color, width, opacity))
         return self
 
@@ -196,8 +201,17 @@ class RiemannSphere:
                 self._colors = c
         return self._colors
 
-    def scene(self):
-        """A Scene3D for the camera now (data box ±(1.3 or the plane's extent))."""
+    MESH_RES = 0.85  # the sheet between plane and sphere (moving) is rasterised at this fraction of the resolution
+
+    def _mode(self, u: float) -> str:
+        if u >= 0.999:
+            return "sphere"
+        if u <= 0.001 and abs(np.sin(np.radians(float(self.el())))) > 0.08:
+            return "plane"
+        return "mesh"
+
+    def scene(self, scale: float = 1.0):
+        """A Scene3D for the camera now (the data box ±1; ``scale``: of the resolution)."""
         from ..three.scene import Scene3D
         B = 1.0
         rad = np.sqrt(3) / 2
@@ -207,19 +221,28 @@ class RiemannSphere:
         if res == "auto":
             from .domain import _auto_res
             res = _auto_res()
+        res = res * scale
         return Scene3D(self.w, self.h, az=float(self.az()), el=float(self.el()), box=((-B, B),) * 3,
                        aspect=(1, 1, 1), res=res, margin=m, zoom=zoom, ox=self.x, oy=self.y, fit="sphere")
 
     # -- drawing
     def _segs3d(self, S, P3, color, width, opacity):
-        """Polylines in 3D (list of (k, 3)) drawn where visible, as one path."""
+        """Polylines in 3D (list of (k, 3)) drawn where visible, as one path (visibility for all points at once)."""
+        P3 = [p for p in P3 if len(p) >= 2]
         if not P3:
             return
-        runs = []
-        for p in P3:
-            if len(p) < 2:
-                continue
-            runs += S.visible_runs(p[:, 0], p[:, 1], p[:, 2], eps=self.EPS)
+        lens = np.array([len(p) for p in P3])
+        A = np.concatenate(P3)
+        vis = S.visible(A[:, 0], A[:, 1], A[:, 2], eps=self.EPS)
+        X, Y, _ = S.proj(A[:, 0], A[:, 1], A[:, 2])
+        pts = np.stack([X, Y], 1)
+        # a run: consecutive visible points of one polyline
+        first = np.zeros(len(A), bool)
+        first[np.r_[0, np.cumsum(lens)[:-1]]] = True
+        link = vis[1:] & vis[:-1] & ~first[1:]
+        starts = np.flatnonzero(vis & ~np.r_[False, link])
+        ends = np.flatnonzero(vis & ~np.r_[link, False])
+        runs = [pts[a:b + 1] for a, b in zip(starts.tolist(), ends.tolist()) if b > a]
         if runs:
             _draw.multi(runs, stroke=color, width=width, fill=None, opacity=opacity)
 
@@ -243,14 +266,19 @@ class RiemannSphere:
     def draw_surface(self, S, u):
         """The sphere (u = 1) or the flat plane (u = 0) traced per pixel (exact colours, a smooth rim, the z-buffer
         filled for hidden lines); the sheet in between rasterised as a mesh."""
-        if u >= 0.999:
-            self._pixels(S, "sphere")
-        elif u <= 0.001 and abs(S.D[2]) > 0.08:
-            self._pixels(S, "plane")
+        op = float(self.opacity())
+        if op <= 0.5:
+            return
+        mode = self._mode(u)
+        if mode != "mesh":
+            self._pixels(S, mode)
         else:
             X, Y, Z, _ = self._surface(u)
             S.surface(X, Y, Z, colors=self.colors(), shade=self.shade if u > 0.02 else self.shade * u / 0.02,
                       smooth=(1, 1), light=self.LIGHT)
+            _soften_edges(S.img)
+        if op < 99.5:
+            S.img[..., 3] = (S.img[..., 3].astype(np.float32) * op / 100).astype(np.uint8)
         _draw.image(S.img, self.x, self.y, self.w, self.h, "sphere", smooth=True)
 
     LIGHT = (0.35, -0.45, 0.85)
@@ -313,6 +341,9 @@ class RiemannSphere:
             self.draw_net(S, u)
         rmax = self._limit(u)
         for fn, col, w, op in self.curves:
+            op = float(op()) if callable(op) else op
+            if op <= 0.5:
+                continue
             polys = []
             for c in fn():
                 c = np.asarray(c, complex)
@@ -351,7 +382,10 @@ class RiemannSphere:
         psi = self._psi.ravel()
         t = T()
         from .linalg import _segments
-        for key, w, op in (("modulus", 0.7, 55.0), ("phase", 0.5, 35.0)):
+        fade = float(self.opacity()) / 100
+        if fade <= 0.005:
+            return
+        for key, w, op in (("modulus", 0.7, 55.0 * fade), ("phase", 0.5, 35.0 * fade)):
             ea, eb, tt = net[key]  # (k, 2) vertex pairs per end, (k, 2) parameters
             if not len(tt):
                 continue
@@ -399,7 +433,7 @@ class RiemannSphere:
 
     def __call__(self):
         u = float(self.lift())
-        S = self.S = self.scene()
+        S = self.S = self.scene(self.MESH_RES if self._mode(u) == "mesh" else 1.0)
         self.draw_surface(S, u)
         self.draw_overlays(S, u)
 
@@ -432,6 +466,23 @@ class LiftToSphere(Animation):
 
     def draw(self, u):
         pass
+
+
+def _soften_edges(img):
+    """Antialias a z-buffered raster's silhouette in place: colours spread one pixel outward, then the alpha
+    channel box-blurred (3×3), so edges blend instead of stepping."""
+    a = img[..., 3]
+    out = a == 0
+    rgb = img[..., :3]
+    for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        na = np.roll(a, sh, ax)
+        take = out & (na > 0)
+        if take.any():
+            rgb[take] = np.roll(rgb, sh, ax)[take]
+    f = a.astype(np.float32)
+    p = np.pad(f, 1, mode="edge")
+    acc = sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+    img[..., 3] = (acc / 9).astype(np.uint8)
 
 
 def _edge_segments(F, s, cond=None):

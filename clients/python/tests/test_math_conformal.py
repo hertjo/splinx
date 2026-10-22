@@ -138,3 +138,15 @@ def test_any_drawing_bent_onto_its_image():
     r = np.abs(np.sqrt(w) - 0.5)
     r2 = np.abs(-np.sqrt(w) - 0.5)
     assert np.minimum(abs(r - 0.6), abs(r2 - 0.6)).max() < 6e-4, "every point on the image of the (80-gon) circle"
+
+
+def test_lines_data_are_the_drawn_lines_in_data_units():
+    P = _P()
+    G = sm.ConformalGrid(P, f=lambda z: z**2, domain=(-1, -1, 1, 1), step=0.5, minor=1)
+    lines = G.lines_data()
+    pts = np.concatenate(lines)
+    src = np.sqrt(pts)  # z² is 2-to-1: one root lies on the source grid
+    on = lambda w: np.minimum(np.abs(w.real * 2 - np.round(w.real * 2)), np.abs(w.imag * 2 - np.round(w.imag * 2)))
+    assert np.minimum(on(src), on(-src)).max() < 1e-6, "every point the image of a grid point"
+    assert sum(len(l) for l in G.lines_data("axes")) > 0 and set(G.style()) == {"x", "x_minor", "y", "y_minor", "axes"}
+    assert len(G.lines_data("x")) == 4, "x = ±0.5, ±1 (the axis x = 0 is its own class)"
