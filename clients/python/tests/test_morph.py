@@ -719,3 +719,42 @@ def test_fades_and_morphs_capture_values_as_they_are_when_they_run():
     assert len(fading) == 1 and fading[0].center()[0] == pytest.approx(50, abs=0.5), "out from where m left it"
     appearing = [it for it in drawn(q, 2.5) if it.center()[1] > 20]
     assert appearing and appearing[0].center()[0] == pytest.approx(100, abs=0.5), "in as it ends (m = 1)"
+
+
+def test_transform_matching_tex_fades_the_rest_and_arcs_grow_with_the_distance():
+    from splinx.transitions import TransformMatchingTex
+    a = lambda: sx.tex(r"$a^2+b^2=c^2$", 20, 40, 20)  # noqa: E731
+    b = lambda: sx.tex(r"$a^2=c^2-b^2$", 20, 40, 20)  # noqa: E731
+    t = TransformMatchingTex(a, b)
+    t.prepare()
+    m = t._m
+    assert len(m.gone) == 1 and len(m.new) == 1, "+ fades out, - fades in: nothing is copied"
+    arcs = {round(float(np.hypot(*(p.cb - p.ca))), 1): p.arc for _, _, p in m.pairs}
+    near, far = min(arcs), max(arcs)
+    assert arcs[near] < 10 and 30 < arcs[far] <= 90, f"a nudge stays straight, a long way swings: {arcs}"
+    mid = m.items(0.5)
+    k = len(m.gone)
+    assert all(it.look["opacity"] < 100 for it in mid[:k]), "what fades is drawn beneath what flies"
+    assert all(it.look.get("opacity", 100) == 100 for it in mid[k:k + len(m.pairs)])
+    keyed = TransformMatchingTex(a, b, key_map={"+": "-"})
+    keyed.prepare()
+    assert not keyed._m.gone and not keyed._m.new, "the key map turns + into -"
+
+
+def test_transform_matching_shapes_pairs_by_outline_not_order():
+    from splinx.transitions import TransformMatchingShapes
+    a = lambda: (sx.circle(20, 20, 10, fill="#1EAAF3", stroke=None), sx.rect(50, 10, 20, 20, fill="#6B67EE", stroke=None),  # noqa: E731
+                 sx.poly([(90, 30), (100, 10), (110, 30)], closed=True, fill="#C9C6FF", stroke=None))
+    b = lambda: (sx.rect(10, 60, 30, 30, fill="#6B67EE", stroke=None), sx.circle(120, 70, 15, fill="#1EAAF3", stroke=None))  # noqa: E731
+    t = TransformMatchingShapes(a, b)
+    t.prepare()
+    m = t._m
+    assert sorted((i, j) for j, i, _ in m.pairs) == [(0, 1), (1, 0)], "circle to circle, square to square"
+    assert len(m.gone) == 1 and not m.new, "the triangle has no partner: it fades"
+    plain = Morph(a, b, unmatched="fade")
+    assert sorted((i, j) for j, i, _ in plain.pairs) == [(0, 0), (1, 1)], "Transform pairs in drawing order"
+    for _, _, p in m.pairs:
+        sa, sb, _ = p.subs[0]
+        na = (sa - sa.mean((0, 1))) / np.abs(sa).max()
+        nb = (sb - sb.mean((0, 1))) / np.abs(sb).max()
+        assert np.allclose(na, nb, atol=0.05), "a shape keeps its outline while it flies"

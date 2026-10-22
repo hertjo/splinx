@@ -1058,7 +1058,7 @@ _PACK_NAMES = {
                        'TracedPath', 'Circumscribe', 'CrossFade', 'squish', 'background', 'inset', 'Create',
                        'Uncreate', 'Unwrite', 'Grow', 'GrowArrow', 'SpinIn', 'Shrink', 'Rotate', 'Scale',
                        'PassingFlash', 'Wiggle', 'Flash', 'Broadcast', 'FocusOn', 'Cycle', 'Swap', 'ChangeSpeed',
-                       'Type', 'Blink',),
+                       'Type', 'Blink', 'TransformMatchingTex', 'TransformMatchingShapes',),
     ".annotate": ('backdrop', 'brace', 'cross', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),

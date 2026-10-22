@@ -33,7 +33,7 @@ TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
   splinx.tex.set_preamble(r"\documentclass…\begin{document}")
 PLAIN TEXT  (ordinary fonts, as glyph outlines: Write, Transform and FadeIn(lag=) work glyph by glyph like LaTeX)
   sx.text(s, x, y, size=12, color, anchor, valign, font="Inter", weight="regular"|"semibold"|100–900, italic=False,
-    style=None, tracking=0 (1/1000 em), features=["smcp"], bg=None, maxw=None) → width; y is the BASELINE
+    style=None, tracking=0 (1/1000 em), features=["smcp"], bg=None, maxw=None, colors={"part": col}) → width
   sx.textbox(s, size, font=, weight=) → {w, h, ascent, descent}  sx.textw(s, size)  sx.fonts() / sx.fonts("Inter")
 
 PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside the box
@@ -113,8 +113,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.squish(ease, a, b): that easing between progress a and b only (0 before, 1 after)
   sx.Transform(a, b, arc=0, unmatched=None)  a turns into b (drawing functions): shapes paired in drawing order or
     by key, outlines resampled by arc length and lined up; colours mixed in OKLab, widths and opacity linearly
-  LaTeX morphs glyph by glyph: same glyphs fly to their new places (match={"x": "z"} or \morphid{tag}{…} in the
-    source pairs parts); expansions copy terms out of the original; the rest fade
+  LaTeX and sx.text morph glyph by glyph: same glyphs fly to their new places (match={"x": "z"} or \morphid{tag}{…}
+    pairs parts); expansions copy terms out; the rest fade   sx.TransformMatchingTex(a, b, key_map=None, unmatched=
+    "fade", arc="auto")  sx.TransformMatchingShapes(a, b): by outline, any order; "auto": arcs grow with distance
   with sx.key("name"): …   shapes drawn inside pair with the same key's shapes in the other drawing
   unmatched="fade" | "scale" (to / from its centre) | "morph" (into the nearest of its key: split / merge);
     default: morph within a key both drawings have, else fade
