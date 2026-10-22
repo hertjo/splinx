@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ... import draw as _draw
 from .measures import GMM
 
 __all__ = ["FlowMatching", "cond_path", "ot_pairs", "RectifiedFlow", "kernel_velocity", "straightness",
@@ -167,9 +168,17 @@ class FlowPaths:
         P = self.P
         L = self.paths[:, :self.show]
         if self.line_opacity > 0 and L.shape[1]:
+            from ..sampling import clip_polyline
             Q = np.stack([P.X(L[..., 0]), P.Y(L[..., 1])], -1)
-            _emit(np.swapaxes(Q, 0, 1), False, {"stroke": th.soft, "width": 0.6, "fill": None,
-                                                "opacity": self.line_opacity, "cap": "round"})
+            box = (P.x0, P.y0, P.x0 + P.w, P.y0 + P.h)
+            inside = ((Q[..., 0] >= box[0]) & (Q[..., 0] <= box[2]) & (Q[..., 1] >= box[1])
+                      & (Q[..., 1] <= box[3])).all(0)
+            if inside.any():  # whole paths in one go; the few leaving the window are clipped one by one
+                _emit(np.swapaxes(Q[:, inside], 0, 1), False, {"stroke": th.soft, "width": 0.6, "fill": None,
+                                                               "opacity": self.line_opacity, "cap": "round"})
+            runs = [r for k in np.flatnonzero(~inside) for r in clip_polyline(Q[:, k], box)]
+            if runs:
+                _draw.multi(runs, stroke=th.soft, width=0.6, fill=None, opacity=self.line_opacity, cap="round")
         t = float(self.t())
         c0, c1 = self.colors or (th.sky, th.violet)
         particles(P, self.positions(t), r=self.r, color=lerp_color(c0, c1, float(np.clip(t, 0, 1))))
