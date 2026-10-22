@@ -259,6 +259,10 @@ fn type_text(app: &mut SplinxApp, ctx: &egui::Context) {
 }
 
 pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
+    // Present mode takes every key (→ next, ← back, Esc leaves…).
+    if crate::present::handle_keys(app, ctx) {
+        return;
+    }
     // Followed before anything returns, so a key typed in a field isn't taken for a paste.
     let textless_paste = ctx.input(|i| app.paste_chord.textless_paste(&i.events));
     if app.ui.dialog.is_some() || app.ui.palette_open {

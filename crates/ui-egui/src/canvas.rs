@@ -165,22 +165,34 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     let rect = if app.ui.view.rulers && app.ui.screen_mode < 3 { egui::Rect::from_min_max(full.min + vec2(RULER, RULER), full.max) } else { full };
     app.canvas_rect = Some(rect);
+    // Present mode: the artboard fills the window, a click plays on (crate::present).
+    let presenting = crate::present::active(app);
     let fitted = app.view().is_some_and(|v| v.fitted);
-    if !fitted {
+    if presenting {
+        crate::present::fit(app, rect);
+    } else if !fitted {
         fit(app, "view.fitArtboard");
     }
     let resp = ui.interact(rect, egui::Id::new("canvas"), Sense::click_and_drag());
-    // A press on the canvas while the context menu is open only closes it (a drag too, which egui
-    // alone would leave open); the tool doesn't get it.
-    if resp.context_menu_opened() && resp.hovered() && ui.input(|i| i.pointer.any_pressed()) {
+    if presenting {
+        if resp.clicked() {
+            crate::present::next(app);
+        } else if resp.secondary_clicked() {
+            crate::present::back(app);
+        }
+    } else if resp.context_menu_opened() && resp.hovered() && ui.input(|i| i.pointer.any_pressed()) {
+        // A press on the canvas while the context menu is open only closes it (a drag too, which egui
+        // alone would leave open); the tool doesn't get it.
         egui::Popup::close_all(ui.ctx());
     } else {
         handle_input(app, ui, &resp, rect);
     }
     let v = *app.view().unwrap_or(&View::default());
     let xf = Xf::new(rect, &v);
-    panel_drop(app, ui, &resp, &xf);
-    context_menu(app, &resp, &xf);
+    if !presenting {
+        panel_drop(app, ui, &resp, &xf);
+        context_menu(app, &resp, &xf);
+    }
     let painter = ui.painter_at(rect);
     let Some(st) = app.session.active() else { return };
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
@@ -191,8 +203,15 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
 
     // Pasteboard, artboard shadows and paper (Document Setup: the transparency grid's look, the
     // simulated paper colour; a white Background Contents hides the grid).
-    painter.rect_filled(rect, 0.0, t.pasteboard);
-    if app.ui.view.artboards && !app.ui.view.outline {
+    painter.rect_filled(rect, 0.0, if presenting { Color32::BLACK } else { t.pasteboard });
+    if presenting {
+        // The slide's paper: white (or the simulated paper), no shadow, no transparency grid.
+        let setup = &doc.setup;
+        let paper = if setup.simulate_paper { crate::panels::c32(&setup.paper()) } else { Color32::WHITE };
+        if let Some(ab) = doc.artboards.first() {
+            painter.add(Shape::convex_polygon(xf.quad(ab.rect), paper, Stroke::NONE));
+        }
+    } else if app.ui.view.artboards && !app.ui.view.outline {
         let setup = &doc.setup;
         let grid = (st.transparency_grid && setup.background == splinx_doc::Background::Transparent).then(|| checker_texture(ui.ctx(), setup));
         let paper = if setup.simulate_paper { crate::panels::c32(&setup.paper()) } else { Color32::WHITE };
@@ -295,6 +314,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         let a = xf.to_screen(old.to_doc(rect.min));
         let b = xf.to_screen(old.to_doc(rect.max));
         painter.image(tex.id(), egui::Rect::from_min_max(a, b), egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    }
+    if presenting {
+        // Only the slide: no artboard edges, guides, selection or tool overlays, no tool cursor.
+        crate::present::paint_over(app, ui, rect);
+        return;
     }
     // Artboard edges and names.
     let active_ab = 0;
