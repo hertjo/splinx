@@ -1,0 +1,117 @@
+"""Folding extras: marks in a World (lines, dashes, dots depth-sorted with cartoons), backbone hydrogen bonds made per
+frame and drawn as dashes that snap in."""
+import os
+
+import numpy as np
+import pytest
+
+from splinx import chem
+from splinx.anim.morphs import capture
+from splinx.chem import foldview as V
+from splinx.chem import marks as M
+
+DATA = os.path.join(os.path.dirname(__file__), "data")
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    os.environ["SPLINX_CHEM_CACHE"] = str(tmp_path_factory.mktemp("fold-cache"))
+    try:
+        return chem.fold(os.path.join(DATA, "1l2y.pdb.gz"), frames=80, steps=40000, replicas=6, seed=3)
+    finally:
+        del os.environ["SPLINX_CHEM_CACHE"]
+
+
+def _subs(d, fill):
+    return sum(len(x.subs) for x in d.items if (x.look.get("fill") or "").upper() == fill)
+
+
+# ---------------------------------------------------------------- marks
+def test_marks_lines_dashes_and_dots():
+    w = chem.World(fog=(1e6, 2e6))
+    m = w.add_marks()
+    eye = chem.Eye((0, 0, 0), -90, 0, 20.0)
+    m.lines([[-5, 0, 0]], [[5, 0, 0]], "#C9C6FF", width=0.2, dash=(0.5, 0.5))
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert _subs(d, "#C9C6FF") == 10  # 10 Å: ten dashes of 0.5 Å with nine gaps, stretched to fit
+    m.clear()
+    m.lines([[-5, 0, 0]], [[5, 0, 0]], "#C9C6FF", width=0.2, split=3.0)
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert _subs(d, "#C9C6FF") == 4 and len(d.items) == 1  # pieces for the depth order, one shape
+    m.clear()
+    m.dots([[0, 0, 0], [3, 0, 0]], radius=0.5, color="#1EAAF3", halo=[0.0, 1.0])
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    ops = sorted(float(x.look.get("opacity", 100)) for x in d.items)
+    assert _subs(d, "#1EAAF3") == 4 and len(ops) == 3  # two cores in one shape, the halo's two discs
+    m.opacity = 0.0
+    assert capture(lambda: w.draw(0, 0, 400, 400, eye)).items == []
+
+
+def test_marks_sort_with_the_cartoon(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run)
+    it.show(1.0)
+    m = w.add_marks(follow=it)
+    c = run.native.mean(0)
+    eye = chem.Eye(tuple(c), -90, 0, 12.0)
+    R, U, D = eye.axes
+    m.lines([c - 3 * R + 15 * D], [c + 3 * R + 15 * D], "#123456", width=0.3)  # in front of everything
+    m.lines([c - 3 * R - 15 * D], [c + 3 * R - 15 * D], "#654321", width=0.3)  # behind everything
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    fills = [(x.look.get("fill") or "").upper() for x in d.items]
+    assert fills.index("#654321") == 0 and fills.index("#123456") == len(fills) - 1 and len(fills) > 5
+    it.opacity = 0.0  # marks fade with what they follow
+    m.lines([c], [c + R], "#C9C6FF")
+    assert m.pieces(w, eye._projector(0, 0, 400, 400), eye, (0, 0, 400, 400)) == []
+
+
+# ---------------------------------------------------------------- hydrogen bonds
+def test_native_hbonds_from_the_atoms(run):
+    hb = run.hbonds()
+    assert hb is run.hbonds() and len(hb) >= 4
+    i, j = hb.pairs.T
+    assert (j - i >= 3).all() and hb.formed.shape == (len(run), len(hb))
+    h = hb.kind == "H"
+    assert h.sum() >= 3 and set(np.unique(j[h] - i[h])) <= {3, 4, 5}
+    assert np.allclose(hb.d0, np.linalg.norm(run.native[i] - run.native[j], axis=1))
+    # the coil has made few of them, the folded chain most; helix bonds only where the chain is helical
+    assert hb.formed[0].mean() < 0.5 and hb.formed[-10:].mean() > 0.7
+    hs = run.ss[:, i[h]] == "H"
+    assert not (hb.formed[:, h] & ~hs).all(0).any()
+    # held for three frames before it counts: no single-frame flicker
+    on = hb.formed.astype(int)
+    starts, ends = np.flatnonzero(np.diff(on[:, 0]) == 1), np.flatnonzero(np.diff(on[:, 0]) == -1)
+    assert len(starts) <= len(run) // 3 and len(ends) <= len(run) // 3
+
+
+def test_hbond_dashes_snap_in(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, hbonds=dict(color="#C9C6FF", flash_color="#ECE9FF"))
+    hb = it.hbonds
+    assert isinstance(hb, V.HBondMarks) and hb.marks in w.marks and chem.World().add(run).hbonds is None
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 14.0)
+    assert np.allclose(hb.strength[0], 0, atol=0.3) and (hb.strength >= 0).all() and (hb.strength <= 1).all()
+    assert np.abs(np.diff(hb.strength, axis=0)).max() < 0.5  # fades in, no pop
+    # the flash: a pulse right after a bond is made, gone a while later
+    on = hb.bonds.formed
+    k, b = np.argwhere(on[1:] & ~on[:-1])[0]
+    assert hb.flash[k + 1, b] > 0.8 and hb.flash[min(k + 40, len(run) - 1), b] < 0.1 + hb.flash[-1, b]
+    it.show(0.0)
+    d0 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    it.show(1.0)
+    d1 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    dashes = lambda d: sum(len(x.subs) for x in d.items if (x.look.get("fill") or "").upper() in  # noqa: E731
+                           ("#C9C6FF", "#ECE9FF") or (x.look.get("fill") or "").startswith("#D"))
+    assert dashes(d1) > dashes(d0) and dashes(d1) >= 2 * len(hb.bonds)
+    hb.opacity = 0.0
+    d2 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert len(d2.items) < len(d1.items)
+
+
+def test_merge_runs_joins_neighbouring_marks():
+    box = (0, 0, 1, 1)
+    a = (1.0, 5, {"shapes": [(["M0,0Z"], "#C9C6FF", 0.5, box)], "box": box})
+    b = (2.0, 5, {"shapes": [(["M1,1Z"], "#C9C6FF", 0.5, box)], "box": box})
+    c = (3.0, 0, (0, 0, 1, None, 1))
+    out = M.merge_runs([a, b, c, a])
+    assert len(out) == 3 and out[0][2]["shapes"][0][0] == ["M0,0Z", "M1,1Z"] and out[1] is c

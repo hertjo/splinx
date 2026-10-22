@@ -14,6 +14,11 @@ and smoothed over time, so ribbons neither twist nor flip. Secondary structure p
 ``blend`` frames, and the cross-sections, colours and arrowheads blend by those shares, so a helix or a strand forms
 gradually (ribbons widen, arrowheads grow) instead of popping in. Positions are smoothed over ``smooth`` frames and
 played as a cubic through the frames.
+
+``world.add(f, hbonds=True)`` adds the native backbone hydrogen bonds as dashes that snap in as they form
+(:class:`HBondMarks`, ``item.hbonds``): along a helix as each turn closes (i → i + 4), across a sheet as its strands
+pair. Which bonds are made per frame comes from :meth:`Folding.hbonds` (the Cα geometry: a stand-in for the bond,
+which the model has no atoms for).
 """
 from __future__ import annotations
 
@@ -23,7 +28,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["FoldItem", "NativeGhost"]
+__all__ = ["FoldItem", "HBondMarks", "NativeGhost"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -180,3 +185,95 @@ class NativeGhost(ProteinItem):
         G, W, A = self._state
         return Ribbon(self.protein, max(S // 2, 2), min(K, 8), self.helix, n, self.colors, guides=G, weights=W,
                       arrow=A)
+
+
+def _onset_pulse(on, tau: float, rise: float = 1.5) -> np.ndarray:
+    """(F, m) a pulse after each frame where ``on`` (F, m) turns True: up over ``rise`` frames, down over ``tau``."""
+    on = np.asarray(on, bool)
+    F = len(on)
+    out = np.zeros(on.shape)
+    start = np.zeros(on.shape, bool)
+    start[1:] = on[1:] & ~on[:-1]
+    k = np.arange(F, dtype=float)
+    for f0, m in zip(*np.nonzero(start)):
+        x = k - f0
+        p = np.where(x < 0, np.exp(-0.5 * (x / max(rise, 1e-6)) ** 2), np.exp(-x / max(tau, 1e-6)))
+        out[:, m] = np.maximum(out[:, m], p)
+    return out
+
+
+class HBondMarks:
+    """The backbone hydrogen bonds of a :class:`FoldItem` as dashed lines that fade in as each forms and flash
+    as they snap in (``world.add(f, hbonds=True)``: ``item.hbonds``; or ``HBondMarks(world, item)``). Helix bonds
+    run between the Cα of residues i and i + 3 … 5, moved ``inset`` Å in towards the helix axis (where the bond
+    lies, inside the coil); sheet and turn bonds between the Cα across, drawn between the ribbons' edges. Set
+    ``opacity``, ``color``, ``flash_color``, ``width`` (Å), ``dash`` (on, off Å), ``kinds`` (a string of "HET":
+    which bonds) between frames. ``bonds`` is the :class:`~splinx.chem.FoldHBonds`; ``strength`` (F, m) how far
+    each is faded in per frame (smoothed over ``blend`` frames), ``flash`` (F, m) the snap's pulse (``tau``
+    frames)."""
+
+    def __init__(self, world, item, color: str = "#C9C6FF", flash_color: str = "#ECE9FF", width: float = 0.14,
+                 dash=(0.42, 0.3), opacity: float = 0.9, inset: float = 0.9, blend: float = 2.0, tau: float = 7.0,
+                 tol: float = 1.0, kinds: str = "HET"):
+        self.item, self.bonds = item, item.folding.hbonds(tol)
+        self.color, self.flash_color, self.width, self.dash = color, flash_color, float(width), dash
+        self.opacity, self.inset, self.kinds = float(opacity), float(inset), kinds
+        fm = self.bonds.formed.astype(float)
+        self.strength = np.clip(_gauss(fm, float(blend), False), 0, 1) if blend > 0 and len(fm) > 2 else fm
+        self.flash = _onset_pulse(self.bonds.formed, tau)
+        from .marks import Marks
+        self.marks = world.add_marks(follow=item)
+        self.marks.update = self._update  # filled from the item's frame when the world draws
+
+    def now(self):
+        """(strength (m,), flash (m,)) at the item's frame now."""
+        k = max(self.item.frame, 0.0)
+        F = len(self.strength)
+        i = min(int(np.floor(k)), max(F - 2, 0))
+        t = k - i if F > 1 else 0.0
+        j = min(i + 1, F - 1)
+        lerp = lambda A: A[i] + (A[j] - A[i]) * t  # noqa: E731
+        return lerp(self.strength), lerp(self.flash)
+
+    def _update(self):
+        m = self.marks
+        m.clear()
+        m.opacity = self.opacity
+        if self.opacity <= 0.004 or not len(self.bonds):
+            return
+        s, fl = self.now()
+        hb = self.bonds
+        sel = (s > 0.01) & np.isin(hb.kind, list(self.kinds))
+        if not sel.any():
+            return
+        CA = self.item.chain.ca
+        n = len(CA)
+        i, j, kind = hb.pairs[sel, 0], hb.pairs[sel, 1], hb.kind[sel]
+        A, B = CA[i].copy(), CA[j].copy()
+        W = self.item._state[1]  # coil, helix, strand shares now
+        hel = kind == "H"
+        if hel.any() and self.inset > 0:  # into the helix: towards the mean of each Cα's neighbours
+            for P, r in ((A, i), (B, j)):
+                lo, hi = np.maximum(r - 1, 0), np.minimum(r + 1, n - 1)
+                d = 0.5 * (CA[lo] + CA[hi]) - CA[r]
+                d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                P[hel] += (self.inset * W[r[hel], 1])[:, None] * d[hel]
+        oth = ~hel
+        if oth.any():  # between the ribbons' edges: in from each end by its half width
+            from .cartoon import _COIL, _STRAND
+            V = B[oth] - A[oth]
+            L = np.linalg.norm(V, axis=1, keepdims=True)
+            u = V / np.maximum(L, 1e-9)
+            ea = W[i[oth], 2] * _STRAND[0] + (1 - W[i[oth], 2]) * _COIL[0] + 0.15
+            eb = W[j[oth], 2] * _STRAND[0] + (1 - W[j[oth], 2]) * _COIL[0] + 0.15
+            room = L[:, 0] - ea - eb
+            short = room < 0.6  # too close for that: a short dash at the middle
+            ea = np.where(short, 0.5 * (L[:, 0] - 0.6), ea)
+            eb = np.where(short, 0.5 * (L[:, 0] - 0.6), eb)
+            A0 = A[oth]
+            A[oth] = A0 + u * ea[:, None]
+            B[oth] = B[oth] - u * eb[:, None]
+        f = fl[sel]
+        base, hot = _rgb([self.color, self.flash_color])
+        cols = base + (hot - base) * np.clip(f, 0, 1)[:, None]
+        m.lines(A, B, cols, self.width * (1 + 0.9 * f), np.clip(s[sel] * (0.8 + 0.2 * f), 0, 1), self.dash)
