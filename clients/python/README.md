@@ -117,7 +117,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
 | `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel); proteins from the PDB | [Chemistry](#chemistry) |
-| `splinx.math` | `import splinx.math as sm` (or `sx.math`): adaptive function plots cut at poles, linear maps of the plane and space, eigenlines, animated matrices; dark lecture palette | `sx.help("math")`, [`examples/math/`](examples/math/) |
+| `splinx.math` | `import splinx.math as sm` (or `sx.math`): adaptive function plots cut at poles, linear maps of the plane and space, eigenlines, animated matrices; dark lecture palette | [Math](#math) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -720,6 +720,37 @@ front, largest first unless `order=` gives the indices.
   whose `gradientTransform` encodes Σ plus a `<rect>` filled with it (browsers render elliptical gradients
   exactly); `splinx.splats.levels(opacity, levels, extent)` returns the contour style's `(radius, opacity)` table
   for other writers. `S.project_splats(means3d, covs3d)` gives the projected means, covariances and depths.
+
+## Math
+
+`splinx.math` (`import splinx.math as sm`, or `sx.math`) is mathematics on a dark lecture palette, in vector paths
+that stay within a few milliseconds a frame:
+
+```python
+import splinx.math as sm
+P = sx.Plot(0, 0, 480, 270, (-4.8, 4.8), (-2.7, 2.7))
+A = sm.Matrix([[1, 0], [0, 1]], 40, 135, size=20)
+L = sm.LinearMap(P, A)                      # the plane follows the matrix as its entries animate
+sx.add(L, A)
+sx.play(A.to([[2, 1], [1, 1]]))             # entries tick; the grid bends, det = 1 throughout
+for step in sm.Matrix([[2, 1], [1, 1]], 40, 220).inverse():
+    sx.play(step)                           # Gauss–Jordan on [A | I], each row operation's arithmetic shown
+```
+
+Adaptive function plots cut at poles (`sm.fplot`), linear maps of the plane (`LinearMap`, `LinearPlane`,
+`MatrixPath`) and of space (`LinearSpace3D`), eigenlines and probes (`eigen2`, `EigenProbe`), `MatVec`,
+`ChangeOfBasis`, animated matrices (`Matrix`: ticking values, highlights, row operations, RREF, inverses, transposes,
+shape changes, glyph morphs), products and determinants played out (`MatMul`, `Determinant`) and factorisations on
+the plane (`EigenDecomposition`, `SVD`). `sx.help("math")` lists it all; [`examples/math/`](examples/math/) has a
+demo of each.
+
+Conventions: the pack keeps the name `splinx.math` (inside it `import math` is the standard library, and it hands
+itself over to the real `math` if a script beside it ever imports it under that name); it draws in the dark lecture
+palette (bg `#08072A`, ink `#ECE9FF`, soft `#9C9AE8`, sky `#1EAAF3`, violet `#6B67EE`, lilac `#C9C6FF`, no orange or
+red), overridable with `sm.math_theme(...)`; sky marks positive orientation and determinants, violet negative ones;
+`MatrixPath` and the maps' animations default to the straight path when it stays invertible and switch to the polar
+path (rotation and stretch, never singular between matrices of the same orientation) when it doesn't, saying so in
+`path.note`; an explicit `mode=` always wins.
 
 ## Chemistry
 

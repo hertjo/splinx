@@ -57,7 +57,14 @@ class LinearSpace3D:
 
     # -- state
     def matrix(self) -> np.ndarray:
-        return _as_numeric(self.src)
+        M = _as_numeric(self.src)
+        if M.shape != (3, 3):
+            out = np.eye(3)
+            if M.ndim == 2:
+                r, c = min(3, M.shape[0]), min(3, M.shape[1])
+                out[:r, :c] = M[:r, :c]
+            M = out
+        return M
 
     def _val(self):
         if self.value is None:
