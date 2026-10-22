@@ -3,6 +3,7 @@
     sm.math_theme()                       # the current roles (a Theme): bg, ink, soft, sky, violet, lilac, …
     sm.math_theme(bg="#FFFFFF", ink="#1F1F1F")   # override roles for everything drawn after
     sm.phase_colors(np.angle(w))          # hex colours of phases (sky → lilac → violet → deep → sky)
+    sm.density_colors(v)                  # densities in [0, 1] → hex (bg → deep → violet → sky → lilac)
 
 Sky marks positive orientation (det > 0, î), violet negative (det < 0, ĵ), and in the phase loop the positive reals
 (arg 0), the loop running sky → lilac → violet → deep counter-clockwise. No orange, no red.
@@ -13,7 +14,7 @@ from dataclasses import dataclass, fields, replace
 
 import numpy as np
 
-__all__ = ["Theme", "math_theme", "phase_colors"]
+__all__ = ["Theme", "math_theme", "phase_colors", "density_lut", "density_colors"]
 
 
 @dataclass(frozen=True)
@@ -110,3 +111,34 @@ def phase_colors(phase, n: int = 256):
     k = (np.floor(np.mod(p, 2 * np.pi) / (2 * np.pi) * n).astype(int)) % n
     hexes = ["#%02X%02X%02X" % tuple(c) for c in lut[k.ravel()]]
     return hexes[0] if p.ndim == 0 else hexes
+
+
+# ---------------------------------------------------------------- the density ramp
+def density_lut(n: int = 256, stops=None) -> np.ndarray:
+    """``n`` RGB colours (uint8, n×3) from the background up through deep → violet → sky → lilac, mixed in OKLab at
+    an even perceptual speed: entry 0 is the background (no mass), entry n − 1 the densest. For densities, iso-bands
+    and rasters (``splinx.math.prob``)."""
+    t = math_theme()
+    stops = tuple(stops or (t.bg, t.deep, t.violet, t.sky, t.lilac))
+    key = ("density", n, stops)
+    if key in _LUTS:
+        return _LUTS[key]
+    labs = np.array([_oklab(_hex_rgb(c)) for c in stops])
+    seg = np.linalg.norm(np.diff(labs, axis=0), axis=1)
+    at = np.r_[0.0, np.cumsum(seg)]
+    s = np.linspace(0.0, at[-1], n)
+    lab = np.stack([np.interp(s, at, labs[:, c]) for c in range(3)], 1)
+    rgb = np.array([_rgb(c) for c in lab])
+    out = np.clip(np.round(rgb * 255), 0, 255).astype(np.uint8)
+    _LUTS[key] = out
+    return out
+
+
+def density_colors(v, n: int = 256):
+    """Hex colours of values ``v`` in [0, 1] (clipped) on :func:`density_lut`: 0 the background, 1 the densest.
+    One number gives one hex string, an array a list (flattened)."""
+    lut = density_lut(n)
+    a = np.asarray(v, float)
+    k = np.clip(np.round(np.nan_to_num(a) * (n - 1)), 0, n - 1).astype(int)
+    hexes = ["#%02X%02X%02X" % tuple(c) for c in lut[k.ravel()]]
+    return hexes[0] if a.ndim == 0 else hexes
