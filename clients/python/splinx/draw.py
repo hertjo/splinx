@@ -1091,7 +1091,7 @@ _PACK_NAMES = {
     ".math.theme": ('Theme', 'math_theme', 'phase_colors',),
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
     ".math.calculus": ('fplot',),
-    ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath',),
+    ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

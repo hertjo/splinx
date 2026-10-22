@@ -13,6 +13,8 @@ so a matrix that shrinks the plane brings more lines in instead of leaving the w
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from .. import draw as _draw
@@ -21,7 +23,7 @@ from ._glyphs import label as _label
 from .sampling import clip_segments
 from .theme import T
 
-__all__ = ["MatrixPath", "LinearPlane", "LinearMap"]
+__all__ = ["MatrixPath", "LinearPlane", "LinearMap", "Eigen2", "eigen2", "EigenProbe"]
 
 
 # ---------------------------------------------------------------- small dense matrix functions (numpy only)
@@ -233,6 +235,129 @@ class MatrixTo(Animation):
         pass
 
 
+# ---------------------------------------------------------------- eigen
+@dataclass(frozen=True)
+class Eigen2:
+    """What :func:`eigen2` finds. ``kind``: ``"distinct"`` (two real eigenvalues, two eigenlines), ``"defective"``
+    (one repeated eigenvalue, one eigenline: a shear), ``"scalar"`` (M = λI: every line), ``"complex"`` (λ = r·e^{±iθ},
+    no real eigenline: a rotation-scaling). ``values``: (λ1, λ2), complex for ``"complex"``; ``vectors``: unit
+    eigenvectors (n×2, one per eigenline; empty for complex, the basis for scalar); ``r``, ``theta``: modulus and
+    angle of the complex pair (0 otherwise)."""
+
+    kind: str
+    values: tuple
+    vectors: np.ndarray
+    r: float = 0.0
+    theta: float = 0.0
+
+    @property
+    def lines(self) -> list:
+        """``[(λ, unit vector)]`` for each real eigenline (none for complex; none for scalar: every line is one)."""
+        if self.kind in ("complex", "scalar"):
+            return []
+        if self.kind == "defective":
+            return [(float(np.real(self.values[0])), self.vectors[0])]
+        return [(float(np.real(v)), e) for v, e in zip(self.values, self.vectors)]
+
+
+def _kernel_dir(B, scale):
+    """A unit vector v with B v ≈ 0 for a rank-1 (or 0) 2×2 matrix B."""
+    rows = B[np.argmax(np.abs(B).sum(1))]
+    if np.abs(rows).max() <= 1e-12 * scale:
+        return np.array([1.0, 0.0])
+    v = np.array([-rows[1], rows[0]])
+    v = v / np.linalg.norm(v)
+    return v if (v[0] > 1e-12 or (abs(v[0]) <= 1e-12 and v[1] > 0)) else -v
+
+
+def eigen2(M, tol: float = 1e-9) -> Eigen2:
+    """Eigenvalues and eigenlines of a 2×2 matrix, classified (see :class:`Eigen2`) from the characteristic
+    polynomial λ² − tr·λ + det with a tolerance relative to the matrix's size."""
+    M = np.asarray(M, float)
+    if M.shape != (2, 2):
+        raise ValueError("eigen2 takes a 2×2 matrix")
+    scale = max(1.0, float(np.abs(M).max()))
+    tr, det = float(M[0, 0] + M[1, 1]), float(np.linalg.det(M))
+    disc = tr * tr - 4 * det
+    eps = tol * scale * scale
+    if disc > eps:
+        q = np.sqrt(disc)
+        l1, l2 = (tr + q) / 2, (tr - q) / 2
+        vs = np.array([_kernel_dir(M - l * np.eye(2), scale) for l in (l1, l2)])
+        return Eigen2("distinct", (l1, l2), vs)
+    if disc < -eps:
+        re, im = tr / 2, np.sqrt(-disc) / 2
+        return Eigen2("complex", (complex(re, im), complex(re, -im)), np.zeros((0, 2)), float(np.hypot(re, im)),
+                      float(np.arctan2(im, re)))
+    lam = tr / 2
+    B = M - lam * np.eye(2)
+    if np.abs(B).max() <= np.sqrt(tol) * scale:
+        return Eigen2("scalar", (lam, lam), np.eye(2))
+    return Eigen2("defective", (lam, lam), np.array([_kernel_dir(B, scale)]))
+
+
+class EigenProbe:
+    """A ring of ``n`` unit vectors v (faint) and their images M v under a :class:`LinearMap` ``L`` (or a matrix
+    source on a Plot: ``EigenProbe(P, M=…)``), as a drawing function. An image that stays on the line of its v
+    (an eigenvector: M v = λ v) glows sky when λ > 0 and violet when λ < 0; the rest are soft. ``r``: the ring's
+    radius in data units; ``ring``: draw the vs too."""
+
+    def __init__(self, L, M=None, n: int = 24, r: float = 1.0, ring: bool = True, width: float = 1.3,
+                 head: float = 5.5, tol_deg: float = 1.5, fade_deg: float = 12.0):
+        if isinstance(L, LinearMap):
+            self.L, self.P, self.src = L, L.P, L
+        else:
+            self.L, self.P, self.src = None, L, M
+        self.n, self.r, self.ring, self.width, self.head = n, float(r), ring, width, head
+        self.tol, self.fade = np.radians(tol_deg), np.radians(fade_deg)
+        a = np.arange(n) / n * 2 * np.pi
+        self.V = np.c_[np.cos(a), np.sin(a)] * self.r
+        self.__name__ = "EigenProbe"
+
+    def matrix(self):
+        return self.src.matrix() if isinstance(self.src, LinearMap) else _as_numeric(self.src)
+
+    def _pt(self, v):
+        if self.L is not None:
+            return self.L.pt(v)
+        return np.stack([self.P.X(v[..., 0]), self.P.Y(v[..., 1])], -1)
+
+    def alignment(self, M=None):
+        """For each probe: (how far off its line M v points, in radians from the line; sign of M v · v)."""
+        M = self.matrix() if M is None else np.asarray(M, float)
+        W = self.V @ M.T
+        cross = self.V[:, 0] * W[:, 1] - self.V[:, 1] * W[:, 0]
+        dot = (self.V * W).sum(1)
+        ang = np.arctan2(np.abs(cross), np.abs(dot))
+        return ang, np.sign(dot)
+
+    def __call__(self):
+        t = T()
+        M = self.matrix()
+        W = self.V @ M.T
+        ang, sign = self.alignment(M)
+        O = self._pt(np.zeros(2))
+        if self.ring:
+            vectors(O, self._pt(self.V), t.soft, self.width * 0.6, self.head * 0.7, opacity=30)
+        # buckets by closeness to the line: a few paths whatever n is
+        k = np.clip((ang - self.tol) / max(self.fade - self.tol, 1e-9), 0, 1)
+        level = np.round((1 - k) * 4).astype(int)  # 4: on the line … 0: far off
+        tips = self._pt(W)
+        for lv in range(5):
+            for sg, col in ((1, t.pos), (-1, t.neg)):
+                m = (level == lv) & ((sign >= 0) if sg > 0 else (sign < 0))
+                if not m.any():
+                    continue
+                if lv == 0:
+                    vectors(O, tips[m], t.soft, self.width, self.head, opacity=55)
+                    continue
+                from ..anim.morphs import lerp_color
+                c = lerp_color(t.soft, col, lv / 4)
+                if lv == 4:
+                    vectors(O, tips[m], col, self.width * 3.2, self.head * 1.4, opacity=30)
+                vectors(O, tips[m], c, self.width * (1 + 0.25 * lv), self.head)
+
+
 # ---------------------------------------------------------------- drawing helpers
 def _segments(S, **look):
     """Many straight segments (n×2×2, pt) as one path: the text formatted in one go."""
@@ -260,6 +385,30 @@ def vector(o, tip, color, width: float = 1.8, head: float = 7.0, opacity=None):
     extra = {} if opacity is None else {"opacity": opacity}
     _draw.poly([o, tip - d * h * 0.7], stroke=color, width=width, fill=None, cap="butt", **extra)
     _draw.poly([tip, tip - d * h + n * h * 0.42, tip - d * h - n * h * 0.42], True, fill=color, stroke=None, **extra)
+
+
+def vectors(O, tips, color, width: float = 1.4, head: float = 6.0, opacity=None):
+    """Many arrows (``O``, ``tips``: n×2 pt) in one colour as two paths (shafts, heads)."""
+    O = np.broadcast_to(np.asarray(O, float), np.shape(tips)).reshape(-1, 2)
+    tips = np.asarray(tips, float).reshape(-1, 2)
+    d = tips - O
+    L = np.hypot(d[:, 0], d[:, 1])
+    ok = L > 1e-6
+    if not ok.any():
+        return
+    O, tips, d, L = O[ok], tips[ok], d[ok], L[ok]
+    u = d / L[:, None]
+    n = np.c_[-u[:, 1], u[:, 0]]
+    h = np.minimum(head, 0.45 * L)[:, None]
+    extra = {} if opacity is None else {"opacity": opacity}
+    _segments(np.stack([O, tips - u * h * 0.7], 1), stroke=color, width=width, fill=None, cap="butt", **extra)
+    tri = np.stack([tips, tips - u * h + n * h * 0.42, tips - u * h - n * h * 0.42], 1)
+    d_ = ("M%.2f,%.2f L%.2f,%.2f L%.2f,%.2f Z " * len(tri)) % tuple(tri.ravel().tolist())
+    ap = {"fill": color, "stroke": None, **extra}
+    from .. import check as _check
+    lo, hi = tri.reshape(-1, 2).min(0), tri.reshape(-1, 2).max(0)
+    _check.add(_check.Item("shape", (lo[0], lo[1], hi[0], hi[1]), _draw._origin()))
+    _draw.session().queue("path.create", d=d_[:-1], closed=True, appearance=ap)
 
 
 def _to_pt(P):
@@ -395,8 +544,11 @@ class LinearMap:
 
     def __init__(self, P, M=None, mode: str = "auto", ghost: bool = True, basis: bool = True, cell: bool = True,
                  det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0,
-                 plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0):
+                 plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0, eigen: bool = False,
+                 eigen_labels: bool = True, readout=None):
         self.P, self.mode = P, mode
+        self.eigen_level = Value(1.0 if eigen else 0.0)
+        self.eigen_labels, self.readout = eigen_labels, readout
         if M is None or not (hasattr(M, "numeric") or isinstance(M, Value) or callable(M)):
             self.value = Value(np.eye(2) if M is None else np.asarray(M, float))
             self.src = self.value
@@ -435,6 +587,13 @@ class LinearMap:
     def reset(self, mode: str | None = None, ease=None) -> Animation:
         """Back to the identity."""
         return self.to(np.eye(2), mode, ease)
+
+    def show_eigen(self, ease=None) -> Animation:
+        """Fade the eigenlines in (they follow the matrix: on a linear path they stay put)."""
+        return self.eigen_level.to(1.0, ease)
+
+    def hide_eigen(self, ease=None) -> Animation:
+        return self.eigen_level.to(0.0, ease)
 
     # -- geometry
     def pt(self, v) -> np.ndarray:
@@ -484,6 +643,61 @@ class LinearMap:
             x, y = self.det
         decimal(d, x, y, self.size, digits=2, color=t.pos if d >= 0 else t.neg, prefix=r"$\det = $")
 
+    def draw_eigen(self, M):
+        """The real eigenlines of ``M`` across the window, glowing (sky for λ > 0, violet for λ < 0), with λ."""
+        lvl = float(self.eigen_level())
+        if lvl <= 0.005:
+            return
+        t = T()
+        e = eigen2(M)
+        P = self.P
+        box = (P.x0, P.y0, P.x0 + P.w, P.y0 + P.h)
+        R = 4 * max(P.xb - P.xa, P.yb - P.ya)
+        for k, (lam, v) in enumerate(e.lines):
+            col = t.pos if lam >= 0 else t.neg
+            ends = self.pt(np.array([-R * v, R * v]))
+            keep, t0, t1 = clip_segments(ends[:1], ends[1:], box)
+            if not keep[0]:
+                continue
+            a, b = ends[0], ends[1]
+            seg = np.array([[a + t0[0] * (b - a), a + t1[0] * (b - a)]])
+            _segments(seg, stroke=col, width=7.0, fill=None, opacity=16 * lvl)
+            _segments(seg, stroke=col, width=1.4, fill=None, opacity=90 * lvl)
+            if self.eigen_labels:
+                from ..anim.timeline import decimal
+                # on the line's end that v points to, 80 % of the way to the window's edge, just above the line
+                O = self.pt(np.zeros(2))
+                far = seg[0, 1] if (seg[0, 1] - O) @ (self.pt(v) - O) > 0 else seg[0, 0]
+                q = O + 0.8 * (far - O)
+                dvec = far - O
+                dl = max(1e-9, float(np.hypot(*dvec)))
+                nrm = np.array([dvec[1], -dvec[0]]) / dl
+                if nrm[1] > 0:
+                    nrm = -nrm
+                hw, hh = self.size * 2.4, self.size * 0.45  # about half the label's box
+                q = q + nrm * (hw * abs(nrm[0]) + hh * abs(nrm[1]) + 4) + np.array([0.0, self.size * 0.35])
+                q[0] = min(max(q[0], P.x0 + 34), P.x0 + P.w - 34)
+                q[1] = min(max(q[1], P.y0 + self.size + 4), P.y0 + P.h - 6)
+                decimal(lam, float(q[0]), float(q[1]), self.size, digits=2, color=col, anchor="center",
+                        prefix=rf"$\lambda_{k + 1} = $" if len(e.lines) > 1 else r"$\lambda = $")
+        self._draw_readout(e, lvl)
+
+    def _draw_readout(self, e, lvl):
+        if not self.readout or lvl < 0.5:
+            return
+        from ..anim.timeline import decimal
+        t = T()
+        x, y = (self.P.x0 + 8, self.P.y0 + self.P.h - 10) if self.readout is True else self.readout
+        if e.kind == "complex":
+            w = decimal(e.r, x, y, self.size, 2, t.soft, prefix=r"$\lambda = $")
+            w += decimal(np.degrees(e.theta), x + w, y, self.size, 1, t.soft, prefix=r"$\,e^{\pm i\theta},\ \theta = $")
+            _label(r"$\circ$", x + w + 0.5, y - self.size * 0.42, self.size * 0.7, t.soft)  # a degree sign
+        elif e.kind == "scalar":
+            decimal(float(np.real(e.values[0])), x, y, self.size, 2, t.soft, prefix=r"$\lambda I,\ \lambda = $")
+        elif e.kind == "defective":
+            decimal(float(np.real(e.values[0])), x, y, self.size, 2, t.soft, prefix=r"$\lambda = $",
+                    suffix=r"$\ \text{(twice, one line)}$")
+
     def __call__(self):
         M = self.matrix()
         if self.ghost:
@@ -492,6 +706,7 @@ class LinearMap:
             self.plane.draw(M)
         if self.cell:
             self.draw_cell(M)
+        self.draw_eigen(M)
         for f in self.extras:
             f(self, M)
         if self.basis:
