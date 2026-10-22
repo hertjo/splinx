@@ -98,3 +98,4 @@ figures and showcases (several make the README's images).
 
 - [`math/prob/gaussian_ring.py`](math/prob/gaussian_ring.py): The 8-Gaussian ring as vector iso-bands with 3000 samples on top; the ring turns and breathes and the samples move with it coherently.
 - [`math/prob/exact_matching.py`](math/prob/exact_matching.py): A Gaussian cloud matched exactly to a ring (the assignment problem, re-solved as the ring turns and slides over it), with W₂ live.
+- [`math/prob/mccann.py`](math/prob/mccann.py): A crescent flows into a ring: the exact plan's coupling lines grow, then McCann's displacement interpolation moves every point straight, never crossing.

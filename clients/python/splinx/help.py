@@ -224,6 +224,9 @@ OPTIMAL TRANSPORT  (mu, nu: Clouds or (n, d) points, cost |x − y|^p, p=2; or w
     .u .v = f, g; .history: per ε {eps, P, cost, err, f, g}
   sp.wasserstein(mu, nu, p=2)  sp.wp_1d(x, y, p=1, a, b) exact 1D  col, u, v = sp.assignment(C)  sp.cost_matrix(X, Y, p)
   sp.w2_gaussian(m1, S1, m2, S2)  A, b = sp.brenier_gaussian(…)  m, S = sp.gaussian_geodesic(…, t)  sp.c_transform(φ, C)
+PLANS DRAWN  (plans between clouds; t = 0 the source, 1 the target)
+  L = sp.CouplingLines(P, plan, color=soft, width=0.6, classes=6, progress=1) ≤ 6 paths (log mass classes); L.grow()
+    L.fade(to)   mc = sp.McCann(P, plan, r=1.6, paths=False) atoms at (1 − t)x + ty, sky → violet (OKLab); mc.to(1)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
