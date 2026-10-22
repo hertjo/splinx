@@ -104,6 +104,10 @@ LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
     linear keeps shared eigenvectors; polar (R·S) never singular when both dets > 0; exp = start·exp(t log(start⁻¹M))
     auto: linear unless it would pass through det = 0, then polar (path.note says so); an explicit mode wins
   sm.LinearPlane(P, M, step=1, minor=2, cap=240)  the grid alone: covers the window's preimage (no holes)
+EIGEN
+  sm.eigen2(M) → sm.Eigen2: .kind "distinct"|"defective"|"scalar"|"complex", .values, .vectors, .lines [(λ, v)], .r, .theta
+  sm.LinearMap(P, eigen=True, readout=True)  eigenlines glow (sky λ > 0, violet λ < 0) with λ; L.show_eigen() / L.hide_eigen()
+  sm.EigenProbe(L, n=24, r=1)  ring of unit vectors v and images Mv; those staying on their line glow; sx.add(probe)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

@@ -146,3 +146,48 @@ def test_a_frame_is_a_handful_of_paths():
     L = sm.LinearMap(P, A)
     shapes = [it for it in sx.capture(L).items if "glyph" not in it.meta]
     assert len(shapes) <= 12, "grids one path per class; arrows, cell and labels a few more"
+
+
+# ---------------------------------------------------------------- eigen
+def test_eigen2_classifies():
+    e = sm.eigen2([[1, 1], [0, 1]])
+    assert e.kind == "defective" and np.allclose(e.values, (1, 1)) and np.allclose(e.vectors, [[1, 0]])
+    th = 0.7
+    e = sm.eigen2([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
+    assert e.kind == "complex" and e.lines == [] and e.r == pytest.approx(1) and e.theta == pytest.approx(th)
+    e = sm.eigen2([[2, 0], [0, 2]])
+    assert e.kind == "scalar" and e.lines == []
+    e = sm.eigen2([[2, 1], [1, 2]])
+    assert e.kind == "distinct" and np.allclose(e.values, (3, 1))
+    s = 1 / np.sqrt(2)
+    assert np.allclose(np.abs(e.vectors), [[s, s], [s, s]]) and e.vectors[0] @ e.vectors[1] == pytest.approx(0)
+    for M in ([[2, 1], [1, 2]], [[1, 2], [3, 1]], [[0, 1], [1, 0]], [[-1, 4], [0, 2]], [[3, 1], [0, 3]]):
+        for lam, v in sm.eigen2(M).lines:
+            assert np.allclose(np.asarray(M) @ v, lam * v), M
+
+
+def test_probe_finds_only_the_eigenvectors_along_the_path():
+    P = _P()
+    L = sm.LinearMap(P)
+    probe = sm.EigenProbe(L, n=8)
+    for A_, expect in (([[1, 1], [0, 1]], {0, 4}), ([[2, 1], [1, 2]], {1, 3, 5, 7})):
+        path = sm.MatrixPath(A_, "linear")
+        for t in (0.25, 0.5, 1.0):
+            ang, _ = probe.alignment(path(t))
+            assert set(np.flatnonzero(ang < 1e-9)) == expect, (A_, t)
+    ang, sign = probe.alignment([[-2, 0], [0, 1]])
+    assert set(np.flatnonzero(ang < 1e-9)) == {0, 2, 4, 6} and sign[0] < 0 < sign[2]
+
+
+def test_eigenlines_drawn_per_kind():
+    P = _P()
+    th = 0.6
+    for M, n in (([[1, 1], [0, 1]], 1), ([[2, 1], [1, 2]], 2), ([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]], 0),
+                 ([[-2, 0], [0, 1]], 2)):
+        L = sm.LinearMap(P, M, ghost=False, plane=False, basis=False, cell=False, det=False, eigen=True,
+                         eigen_labels=False)
+        shapes = sx.capture(L).items
+        assert len(shapes) == 2 * n, M  # a glow and a core per line
+        if M == [[-2, 0], [0, 1]]:
+            t = sm.math_theme()
+            assert {it.look["stroke"] for it in shapes} == {t.pos, t.neg}, "λ < 0 violet, λ > 0 sky"
