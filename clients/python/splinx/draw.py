@@ -1077,6 +1077,7 @@ _PACK_NAMES = {
     ".chem.trajectories": ('Trajectory', 'trajectory',),
     ".chem.proteins": ('Protein', 'protein',),
     ".chem.folding": ('Folding', 'fold',),
+    ".chem.foldplots": ('contact_map', 'fold_landscape', 'fold_series',),
     ".chem.structures": ('Molecule', 'read_pdb', 'read_sdf', 'read_xyz',),
     ".geo.booleans": ('difference', 'exclusion', 'intersection', 'union',),
     ".svgin": ('svg',),

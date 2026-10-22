@@ -678,14 +678,22 @@ class World:
         return it
 
     def add_folding(self, f, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
-                    detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0):
+                    detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0,
+                    ghost: float = 0.0, ghost_color: str = "#9C9AE8"):
         """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
         trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
         returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
-        smoothing for the positions / the elements forming)."""
-        from .foldview import FoldItem
+        smoothing for the positions / the elements forming). ``ghost``: the native structure drawn over it as a
+        faint cartoon of this opacity in ``ghost_color`` (``item.ghost``, a :class:`~splinx.chem.NativeGhost`: change
+        its ``opacity`` per frame); 0: none (``item.ghost`` is None)."""
+        from .foldview import FoldItem, NativeGhost
         it = FoldItem(f, at, turn, scale, opacity, color, helix, detail, smooth, blend)
+        it.ghost = None
+        if ghost > 0:
+            it.ghost = NativeGhost(f, ghost_color, ghost, helix, detail)
+            self.proteins.append(it.ghost)
         self.proteins.append(it)
+        it.sync()
         return it
 
     def label(self, target, text=None, residue=None, atom=None, offset=28.0, size: float = 11.0,

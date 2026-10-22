@@ -1,0 +1,152 @@
+"""Analysis panels for a folding trajectory (:func:`~splinx.chem.fold`), drawn at a frame so they play in step with
+the cartoon (``k``: the frame, fractional between frames, e.g. ``u * (len(f) - 1)``)::
+
+    chem.fold_series(f, "q", x, y, w, h, k)        # Q(t) drawn up to now, the rest faint, a cursor on the curve
+    chem.fold_series(f, "rmsd", x, y, w, h, k)     # RMSD to native (Å); also "rg" and "energy"
+    chem.contact_map(f, x, y, size, k)             # native contacts: below the diagonal the target, above it the
+                                                   # contacts formed now (they light up as they form)
+    chem.fold_landscape(f, x, y, w, h, k)          # energy against Q over every frame: the funnel, the path so far
+                                                   # and the state now
+
+``opacity`` 0–1 fades a whole panel. Plain fonts (Inter by default) and palette colours only; minimal text: a title, a value, a few ticks. Each panel is a
+few compound shapes per frame.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from ..plaintext import text as _text
+from .. import draw as _d
+
+__all__ = ["fold_series", "contact_map", "fold_landscape"]
+
+INK, SOFT, SKY, VIOLET, LAV = "#ECE9FF", "#9C9AE8", "#1EAAF3", "#6B67EE", "#9A93F5"
+_TITLES = {"q": ("native contacts", "Q", "{:.2f}"), "rmsd": ("RMSD to native", "", "{:.1f} Å"),
+           "rg": ("radius of gyration", "", "{:.1f} Å"), "energy": ("energy", "", "{:.0f} ε")}
+
+
+def _gauss1(a, sigma):
+    if sigma <= 0 or len(a) < 3:
+        return np.asarray(a, float)
+    r = int(np.ceil(3 * sigma))
+    w = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    w /= w.sum()
+    return np.convolve(np.r_[[a[0]] * r, a, [a[-1]] * r], w, "valid")
+
+
+def _at(a, k):
+    return float(np.interp(k, np.arange(len(a)), a))
+
+
+def _limits(v, key):
+    if key == "q":
+        return 0.0, 1.0
+    lo, hi = np.percentile(v, [1, 99]) if key == "energy" else (0.0, float(v.max()))
+    return float(lo), float(hi + 0.05 * (hi - lo))
+
+
+def fold_series(f, key: str, x: float, y: float, w: float, h: float, k: float, color: str = SKY,
+                title: str | None = None, smooth: float = 1.5, ylim=None, size: float = 9.0, font: str | None = None,
+                ticks=None, opacity: float = 1.0):
+    """One observable of ``f`` over time in the box (x, y, w, h), drawn up to frame ``k`` (the rest faint) with a
+    cursor: ``key`` "q", "rmsd", "rg" or "energy" (or an array, one value per frame, with ``title``). ``smooth``:
+    Gaussian σ in frames for the curve (the value shown is the frame's own); ``ylim`` (default: 0–1 for Q, else from
+    the data); ``ticks``: values marked at the left (default the ends)."""
+    opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
+    if isinstance(key, str):
+        v = np.asarray(getattr(f, key), float)
+        name, sym, fmt = _TITLES.get(key, (key, "", "{:.2f}"))
+    else:
+        v, name, sym, fmt = np.asarray(key, float), title or "", "", "{:.2f}"
+        key = ""
+    name = title if title is not None else name
+    lo, hi = ylim if ylim is not None else _limits(v, key)
+    F = len(v)
+    s = np.clip(_gauss1(v, smooth), lo, hi)
+    X = x + w * np.arange(F) / max(F - 1, 1)
+    Y = y + h * (1 - (s - lo) / max(hi - lo, 1e-9))
+    k = float(np.clip(k, 0, F - 1))
+    m = int(np.floor(k)) + 1
+    cx, cy = _at(X, k), _at(Y, k)
+    _d.line(x, y + h, x + w, y + h, stroke=SOFT, width=0.5, opacity=0.5 * opacity)
+    tk = ticks if ticks is not None else ((lo, hi) if key != "q" else (0.0, 0.5, 1.0))
+    for t in tk:
+        ty = y + h * (1 - (t - lo) / max(hi - lo, 1e-9))
+        if t != lo:
+            _d.line(x, ty, x + w, ty, stroke=SOFT, width=0.35, opacity=0.22 * opacity)
+        _text(f"{t:g}" if key == "q" else f"{t:.0f}", x - 5, ty + size * 0.33, size - 1.5, SOFT, "right", font=font,
+              opacity=opacity)
+    _d.poly(np.c_[X, Y], stroke=SOFT, width=0.8, fill=None, opacity=0.22 * opacity)
+    P = np.r_[np.c_[X[:m], Y[:m]], [[cx, cy]]]
+    _d.poly(P, stroke=color, width=1.6, fill=None, opacity=opacity)
+    _d.line(cx, y, cx, y + h, stroke=SOFT, width=0.4, opacity=0.35 * opacity)
+    _d.dot(cx, cy, 2.8, INK, opacity=opacity)
+    _text(name, x, y - 7, size + 0.5, INK, font=font, weight="medium", opacity=opacity)
+    val = fmt.format(v[int(round(k))])
+    _text(f"{sym}  {val}" if sym else val, x + w, y - 7, size + 0.5, color, "right", font=font, weight="semibold",
+          opacity=opacity)
+
+
+def _cells(idx, x, y, c):
+    """Closed squares (cell size c) at grid positions idx (m, 2) = (column, row)."""
+    return [np.array([[x + i * c, y + j * c], [x + (i + 1) * c, y + j * c], [x + (i + 1) * c, y + (j + 1) * c],
+                      [x + i * c, y + (j + 1) * c]]) for i, j in idx.tolist()]
+
+
+def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, target: str = VIOLET,
+                title: str = "contact map", window: float = 2.0, size_text: float = 9.0, font: str | None = None,
+                opacity: float = 1.0):
+    """The native contacts of ``f`` as an n × n map in the square (x, y, size): below the diagonal every native
+    contact (the target, in ``target``), above it the contacts formed at frame ``k`` (in ``color``, brighter the
+    longer they have held over ± ``window`` frames), with the share formed as the value."""
+    opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
+    n = f.native.shape[0]
+    c = size / n
+    F = len(f.formed)
+    k = float(np.clip(k, 0, F - 1))
+    a, b = max(int(np.floor(k - window)), 0), min(int(np.ceil(k + window)), F - 1)
+    share = f.formed[a:b + 1].mean(0)
+    _d.rect(x, y, size, size, fill=None, stroke=SOFT, width=0.5, opacity=0.5 * opacity)
+    _d.line(x, y, x + size, y + size, stroke=SOFT, width=0.35, opacity=0.3 * opacity)
+    i, j = f.contacts[:, 0], f.contacts[:, 1]
+    _d.multi(_cells(np.c_[i, j], x, y, c), True, fill=target, stroke=None, opacity=0.55 * opacity)
+    for lo, hi, op in ((0.15, 0.5, 0.35), (0.5, 0.85, 0.7), (0.85, 1.01, 1.0)):
+        sel = (share >= lo) & (share < hi)
+        if sel.any():
+            _d.multi(_cells(np.c_[j[sel], i[sel]], x, y, c), True, fill=color, stroke=None, opacity=op * opacity)
+    _text(title, x, y - 7, size_text + 0.5, INK, font=font, weight="medium", opacity=opacity)
+    _text(f"{share.mean():.0%}" if len(share) else "", x + size, y - 7, size_text + 0.5, color, "right", font=font,
+          weight="semibold", opacity=opacity)
+    _text("N", x - 3, y + size_text * 0.33 + 2, size_text - 2, SOFT, "right", font=font, opacity=opacity)
+    _text("C", x + size, y + size + size_text, size_text - 2, SOFT, "right", font=font, opacity=opacity)
+
+
+def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: str = SKY, title: str = "energy vs Q",
+                   trail: int = 60, size_text: float = 9.0, font: str | None = None, opacity: float = 1.0):
+    """The energy of every frame of ``f`` against its Q in the box (x, y, w, h): faint dots for the whole run (the
+    funnel: lower energy as more native contacts form), the path of the last ``trail`` frames before ``k`` and the
+    state at ``k`` as a dot. Energies beyond the 1st–99th percentile are left out (the hot coil's first frames)."""
+    opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
+    E, Q = np.asarray(f.energy, float), np.asarray(f.q, float)
+    lo, hi = np.percentile(E, [1, 99])
+    hi += 0.05 * (hi - lo)
+    lo -= 0.05 * (hi - lo)
+    X = x + w * Q
+    Y = y + h * (1 - (np.clip(E, lo, hi) - lo) / max(hi - lo, 1e-9))
+    keep = (E >= lo) & (E <= hi)
+    F = len(E)
+    k = float(np.clip(k, 0, F - 1))
+    _d.line(x, y + h, x + w, y + h, stroke=SOFT, width=0.5, opacity=0.5 * opacity)
+    _d.line(x, y, x, y + h, stroke=SOFT, width=0.5, opacity=0.5 * opacity)
+    _d.dots(np.c_[X[keep], Y[keep]], 1.1, SOFT, opacity=0.28 * opacity)
+    m = int(np.floor(k)) + 1
+    a = max(m - trail, 0)
+    Xs, Ys = _gauss1(X, 1.5), _gauss1(Y, 1.5)
+    P = np.r_[np.c_[Xs[a:m], Ys[a:m]], [[_at(Xs, k), _at(Ys, k)]]]
+    if len(P) > 1:
+        _d.poly(P, stroke=color, width=1.2, fill=None, opacity=0.8 * opacity)
+    _d.dot(_at(X, k), _at(Y, k), 3.2, INK, opacity=opacity)
+    _text(title, x, y - 7, size_text + 0.5, INK, font=font, weight="medium", opacity=opacity)
+    _text("Q", x + w, y + h + size_text + 3, size_text - 1.5, SOFT, "right", font=font, opacity=opacity)
+    _text("0", x, y + h + size_text + 3, size_text - 1.5, SOFT, "center", font=font, opacity=opacity)
+    _text("E", x - 5, y + size_text * 0.33, size_text - 1.5, SOFT, "right", font=font, opacity=opacity)

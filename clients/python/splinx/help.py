@@ -284,6 +284,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   it = w.add(f, color="ss", smooth=1.0, blend=3.0) → FoldItem: a cartoon from the Cα trace that forms as it plays
     (guides from neighbour bonds, per-frame ss blended over frames: ribbons widen, arrowheads grow); it.show(u) per
     frame; it.ss_now(); it.positions() Cα now; chem.foldview.ca_guides(X), ss_weights(ss, blend)
+  w.add(f, ghost=0.18, ghost_color="#9C9AE8") the native as a faint cartoon over it: it.ghost.opacity per frame
+  panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;
+    sx.contact_map(f, x, y, size, k) target below the diagonal, formed now above; sx.fold_landscape(f, x, y, w, h, k)
+    energy vs Q of every frame (the funnel), the path so far, the state now; color=, opacity=, font=
 """,
 }
 
