@@ -36,6 +36,7 @@ import numpy as np
 
 from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
+from .proteins import MAIN_CHAIN
 from .trajectories import _gauss
 
 __all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "MDAtoms", "nucleus_colors", "nucleus_reveal", "HBondMarks", "NativeGhost", "WaterCloud"]
@@ -577,7 +578,7 @@ class MDAtoms:
                     continue
                 at_ = np.arange(top.res_atoms[r].start, top.res_atoms[r].stop)
                 els = np.array([top.elements[i] for i in at_.tolist()])
-                at_ = at_[~np.isin(top.names[at_], ["N", "C", "O", "OXT"]) & (els != "H")]
+                at_ = at_[~np.isin(top.names[at_], MAIN_CHAIN) & (els != "H")]
                 if len(at_) >= 2:
                     groups.append((at_, side_look, "sticks", width))
         if ligands:

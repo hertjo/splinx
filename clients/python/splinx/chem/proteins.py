@@ -57,6 +57,8 @@ KYTE_DOOLITTLE = {"ILE": 4.5, "VAL": 4.2, "LEU": 3.8, "PHE": 2.8, "CYS": 2.5, "M
                   "THR": -0.7, "SER": -0.8, "TRP": -0.9, "TYR": -1.3, "PRO": -1.6, "HIS": -3.2, "GLU": -3.5,
                   "GLN": -3.5, "ASP": -3.5, "ASN": -3.5, "LYS": -3.9, "ARG": -4.5, "MSE": 1.9}
 BACKBONE = {"N", "CA", "C", "O", "OXT", "H", "HA", "H1", "H2", "H3"}
+# main-chain atoms other than Cα, with the names simulations give C-terminal oxygens (a side chain is the rest)
+MAIN_CHAIN = ["N", "C", "O", "OXT", "OT1", "OT2", "OC1", "OC2"]
 
 
 # ---------------------------------------------------------------- reading mmCIF

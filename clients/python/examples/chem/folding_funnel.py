@@ -5,7 +5,8 @@ over two progress coordinates in 3D, the path it took and the state now as a glo
 and Onuchic 2000; it folds to the known structure by construction). ``chem.FoldFunnel(f)`` places every frame at
 (Q, RMSD to native, energy) and smooths those energies over a grid of (Q, RMSD) with a Gaussian kernel; where the
 run never went the surface fades out. It is a picture of the energies the run passed through, not a computed
-free-energy surface (that would need equilibrium sampling). The surface is drawn on 3D axes as shaded vector cells;
+free-energy surface (that would need equilibrium sampling). The surface is drawn on 3D axes as smooth iso-energy
+bands with a few iso-lines;
 the camera orbits slowly. The playback follows ``chem.FoldClock``: fast on the plateau, slow through the transition
 state; the ball glows as the fold locks in.
 
