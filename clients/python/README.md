@@ -788,6 +788,17 @@ rectangles, every cell splitting in two as they refine. Series: `PartialSums` ho
 in sky, back in violet, the limit ticked) and `GeometricSquares` fills a square with 1/2 + 1/4 + … (or shares it
 in three colours with 1/4 + 1/16 + …).
 
+Probability and transport live in the subpackage `splinx.math.prob` (`import splinx.math.prob as sp`, or `sm.prob`;
+`sx.help("math-prob")`), loaded when first used, every name also `sx.<name>`. Measures: `Cloud` (weighted point
+clouds, with moons, rings, crescents, blobs and spirals) and `GMM` (Gaussian mixtures with exact pdf, score ∇ log p,
+samples, affine maps and added noise). Densities are drawn as vector iso-bands by default (`sp.density`: nested
+superlevel sets cut from a triangulated grid, painted lowest first, so no seam shows and they look the same in PDF,
+HTML and video; heavy live frames switch to one smooth raster), on a ramp from the background through deep, violet
+and sky to lilac (`sm.density_colors`). `sp.particles` draws thousands of samples as tiny round-capped strokes (one
+path per colour), `sp.trails` the last steps of precomputed paths. Random draws come from `sp.substream(seed, key)`,
+the same in every frame, export worker and run. The iso-bands and a vectorised quiver (`P.quiver(…, compress="tanh",
+colors=[…])`) live in the plot pack (`sx.iso_bands`) for any field.
+
 ## Chemistry
 
 ```python

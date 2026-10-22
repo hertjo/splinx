@@ -96,6 +96,7 @@ PACK_SHEETS = {
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
   calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus")
+  probability, optimal transport, simplices, diffusion (splinx.math.prob, sm.density_colors): sx.help("math-prob")
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -189,6 +190,23 @@ SERIES
     of 1/4 + 1/16 + … (a third each); pieces grow from their edge, labelled; gs.to(n)  gs.sum(n)  gs.pieces(n)
 """
 ,
+    "math-prob": r"""PROBABILITY & TRANSPORT  (import splinx.math.prob as sp, or sm.prob; every name also sx.<name>)
+  sp.substream(seed, *keys) → numpy Generator (same draws in every frame and worker)
+  sp.brownian_table(seed, ts, (n, d)) → increments (len(ts) − 1, n, d), cached
+  sm.density_colors(v) → hex (v ∈ [0, 1]: bg → deep → violet → sky → lilac)   sm.density_lut(n) → uint8 n×3
+MEASURES
+  c = sp.Cloud(points, weights=None)  .x .w .n .d .mean .cov .affine(A, b) .sample(n, seed)
+    sp.Cloud.moons(n, noise, seed) / .ring(n, radius) / .crescent(n) / .blobs(n, centers) / .spiral(n) / .gaussian(n)
+  g = sp.GMM(weights, means, covs)  covs: σ², [σ_k²] or (K, d, d); sp.GMM.ring(8, radius=2, std=0.25), .lattice(n)
+    g.pdf(X) g.logpdf(X) g.score(X) (∇ log p, exact) g.responsibilities(X) g.grid(P, n=96) → (F, xs, ys)
+    g.sample(n, seed, labels=False) g.sample_with(z, k) (coherent) g.affine(A, b) g.scale(a) g.convolve(cov)
+DRAWING  (P = sx.Plot(…); data units, y up)
+  sp.density(P, g | f(X, Y) | F, levels=8, mode="auto"|"bands"|"raster", vmax=None, gamma=1.6) vector iso-bands
+    (seam-free, PDF/HTML-safe); auto: raster only for heavy live frames; vmax fixed keeps colours steady
+  sp.density_levels(vmax, levels, gamma) → levels   sp.density_raster(P, F, vmax) one smooth image
+  sp.particles(P, X, r=1.1, color, opacity, groups=None, colors=None) one path per colour, 4 numbers a particle
+  sp.trails(P, paths (T, N, 2), k, length=14, color, width=0.8, parts=3) recent steps fading to the tail
+""",
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
@@ -265,7 +283,10 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   L = sx.NumberLine(x0, y, length, (a, b), step=1, numbers=True, tip=False, vertical=False); sx.add(L); L.n2p(v)
 CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")]; grid=True|"x"|"y")
   P.bars(xs, ys, width=0.8, col, base=0, labels=True, fmt="{:g}", group=(i, n))   value labels placed for you
-  P.quiver(X, Y, U, V, col, scale=None) → scale   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
+  P.quiver(X, Y, U, V, col, scale=None, compress=None|"tanh", cap=None, colors=None) → scale (vectorised; colors:
+    length classes)   sx.quiver(P, …) the same   P.cells(M, lo, hi, stops, fmt=None, gap=0)  vector heat map
+FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=None) nested filled superlevel sets
+  {f ≥ level}, lowest first, seam-free, one path each   sx.iso_band_paths(F, xs, ys, levels, P) → SVG data per level
   sx.colorbar(x, y, w, h, lo, hi, stops, ticks="auto", label)   vertical if h > w
   B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
   sx.matrix(rows, x, y, size=12, brackets="["|"("|"|"|"{"|"") → width; sx.entry(fn, i, j) → that entry's glyphs
