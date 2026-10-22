@@ -7,6 +7,7 @@ native structure, simulated offline in numpy in seconds::
                                        # gyration (Å), potential energy (ε)
     f.ss                               # (F, n) secondary structure per frame from the Cα trace (H, E or C)
     f.formed                           # (F, n_contacts) which native contacts are formed
+    f.hbonds()                         # the native backbone hydrogen bonds and which are made per frame
 
 The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) keeps one bead per residue at its Cα. Its
 energy is built from the native structure: bonds and bond angles as harmonic springs about their native values,
@@ -34,7 +35,7 @@ import numpy as np
 
 from .. import storage
 
-__all__ = ["Folding", "fold"]
+__all__ = ["Folding", "FoldHBonds", "fold"]
 
 _VERSION = 3
 # force constants (Clementi et al. 2000), in ε, Å and radians
@@ -400,10 +401,104 @@ class Folding:
     def __len__(self):
         return len(self.ca)
 
+    def hbonds(self, tol: float = 1.0) -> "FoldHBonds":
+        """The native structure's backbone hydrogen bonds and, per frame, which of them the chain has made (see
+        :class:`FoldHBonds`; ``tol``: Å beyond the native Cα–Cα distance within which a bond counts as made)."""
+        key = round(float(tol), 4)
+        got = self.__dict__.setdefault("_hbonds", {})
+        if key not in got:
+            got[key] = _fold_hbonds(self, key)
+        return got[key]
+
     def __repr__(self):
         nm = getattr(self.protein, "name", "") or "protein"
         return (f"Folding({nm!r}, {len(self)} frames, {self.native.shape[0]} residues, {len(self.contacts)} native "
                 f"contacts, T={self.T:g}, folded at frame {self.folded})")
+
+
+class FoldHBonds:
+    """The backbone hydrogen bonds of a folding's native structure and which of them are made per frame
+    (``f.hbonds()``): ``pairs`` (m, 2) residues i < j of the segment (a pair bonded both ways, as across an
+    antiparallel sheet, once), ``kind`` (m,) "H" (within a helix, i → i + 3 … 5), "E" (across strands) or "T"
+    (turns, caps), ``d0`` (m,) the native Cα–Cα distances (Å), ``formed`` (F, m).
+
+    The bonds are found in the native structure's own atoms as DSSP finds them (the N–H … O=C electrostatic energy
+    below −0.5 kcal/mol; residues three or more apart). A folding trajectory has only Cα positions, so whether a
+    bond is made in a frame is read from the Cα geometry: the pair's Cα–Cα distance within ``tol`` Å of its native
+    value, and for a helix bond the residues between also helical in that frame (:attr:`Folding.ss`); a bond counts
+    as made after it has held for three frames and as broken after three (no flicker). This is the geometric
+    signature of the bond, not the bond itself: no N, H or O positions exist in the model. A Cα-only native gives
+    the bonds from its Cα trace instead: i → i + 4 in its helices and each strand residue's nearest partner within
+    5.5 Å on another strand."""
+
+    def __init__(self, pairs, kind, d0, formed):
+        self.pairs = np.asarray(pairs, int).reshape(-1, 2)
+        self.kind = np.asarray(kind, "<U1")
+        self.d0 = np.asarray(d0, float)
+        self.formed = np.asarray(formed, bool)
+
+    def __len__(self):
+        return len(self.pairs)
+
+    def __repr__(self):
+        c = {k: int((self.kind == k).sum()) for k in "HET"}
+        return f"FoldHBonds({len(self)} bonds: {c['H']} helix, {c['E']} sheet, {c['T']} turn)"
+
+
+def _native_hbonds(f):
+    """(pairs (m, 2), kind (m,)) of the native backbone H-bonds of the folded segment (see :class:`FoldHBonds`)."""
+    p = f.protein
+    a, b = f.params.get("seg", (0, len(f.native)))
+    n = b - a
+    nss = np.asarray(f.native_ss)
+    bb = getattr(p, "_bb", None)
+    have = bb is not None and all(len(bb.get(k, ())) == len(p.ca) for k in ("N", "C", "O")) and \
+        all((bb[k][a:b] >= 0).mean() > 0.9 for k in ("N", "C", "O"))
+    pairs = set()
+    if have:
+        from .proteins import _hbonds
+        R = len(p.ca)
+        keys = _hbonds(p.coords, bb, p.segments)
+        for i, j in zip((keys // R).tolist(), (keys % R).tolist()):
+            if a <= i < b and a <= j < b and abs(i - j) >= 3:
+                pairs.add((min(i, j) - a, max(i, j) - a))
+        pss = np.array([("H" if c == "G" else c) for c in p.ss[a:b].tolist()])
+    else:
+        pss = nss
+        for i in range(n - 4):
+            if (nss[i:i + 5] == "H").all():
+                pairs.add((i, i + 4))
+        e = np.flatnonzero(nss == "E")
+        if len(e):
+            D = np.linalg.norm(f.native[e][:, None] - f.native[e][None], axis=2)
+            D[np.abs(e[:, None] - e[None]) < 3] = np.inf
+            for r, i in enumerate(e.tolist()):
+                j = int(np.argmin(D[r]))
+                if D[r, j] < 5.5:
+                    pairs.add((min(i, int(e[j])), max(i, int(e[j]))))
+    pairs = np.array(sorted(pairs), int).reshape(-1, 2)
+    i, j = pairs[:, 0], pairs[:, 1]
+    hel = lambda s: (s == "H") | (s == "G")  # noqa: E731
+    kind = np.where((j - i <= 5) & (hel(pss[i]) | hel(nss[i])) & (hel(pss[j]) | hel(nss[j])), "H",
+                    np.where((j - i >= 3) & ((pss[i] == "E") | (nss[i] == "E")) & ((pss[j] == "E") | (nss[j] == "E")),
+                             "E", "T"))
+    return pairs, kind
+
+
+def _fold_hbonds(f, tol: float) -> FoldHBonds:
+    pairs, kind = _native_hbonds(f)
+    i, j = pairs[:, 0], pairs[:, 1]
+    d0 = np.linalg.norm(f.native[i] - f.native[j], axis=1)
+    d = np.linalg.norm(f.ca[:, i] - f.ca[:, j], axis=-1)
+    ok = d < d0 + tol
+    h = np.flatnonzero(kind == "H")
+    if len(h):  # a helix bond: the residues it spans helical in that frame too
+        hs = (f.ss == "H").astype(float)
+        cs = np.c_[np.zeros(len(hs)), np.cumsum(hs, 1)]
+        share = (cs[:, j[h] + 1] - cs[:, i[h]]) / (j[h] - i[h] + 1)
+        ok[:, h] &= share >= 0.5
+    code = np.where(ok, "E", "C")  # held / broken: the hysteresis of the secondary structure
+    return FoldHBonds(pairs, kind, d0, _hysteresis(code) == "E")
 
 
 def _align_frames(X, native, q):
