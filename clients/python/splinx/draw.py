@@ -1110,7 +1110,7 @@ _PACK_NAMES = {
                           'BeckmannResult',),
     ".math.prob.fluxes": ('BeckmannFlow', 'MassPackets',),
     ".math.prob.simplex": ('Ternary', 'Dirichlet', 'simplex_mesh', 'simplex_lattice', 'barycentric', 'View3',
-                           'Tetrahedron', 'ProductSimplex',),
+                           'Tetrahedron', 'ProductSimplex', 'fisher_rao', 'fisher_rao_geodesic', 'hellinger', 'sqrt_lift',),
     ".math.prob.dbtm": ('HierarchicalCode', 'DBTMField', 'CoarseToFine', 'CommitmentPlot',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")

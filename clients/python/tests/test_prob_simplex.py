@@ -138,3 +138,51 @@ def test_duoprism_uses_the_papers_map():
     Q = q @ TRI
     want = np.r_[p @ TRI, 0.0] + 0.55 * (Q[0] * u1 + Q[1] * u2)
     assert np.allclose(X.xyz(np.r_[p, q]), want)
+
+
+# ---------------------------------------------------------------- Fisher–Rao and Hellinger
+def _fr_length(path):
+    """Length of a path in the Fisher metric Σ dp² / p (midpoint rule)."""
+    d = np.diff(path, axis=0)
+    m = 0.5 * (path[1:] + path[:-1])
+    return np.sqrt((d ** 2 / m).sum(1)).sum()
+
+
+def test_fisher_rao_distance_is_the_length_of_its_geodesic():
+    g = np.random.default_rng(5)
+    for _ in range(5):
+        p, q = sp.Dirichlet([2, 2, 2]).sample(2, g)
+        path = sp.fisher_rao_geodesic(p, q, np.linspace(0, 1, 4001))
+        assert np.allclose(path[0], p) and np.allclose(path[-1], q)
+        assert _fr_length(path) == pytest.approx(sp.fisher_rao(p, q), rel=1e-5)
+        # constant speed, and shorter than the straight mixture path in this metric
+        half = sp.fisher_rao_geodesic(p, q, np.array([0.5]))[0]
+        assert sp.fisher_rao(p, half) == pytest.approx(sp.fisher_rao(p, q) / 2, rel=1e-9)
+        straight = p + (q - p) * np.linspace(0, 1, 4001)[:, None]
+        assert _fr_length(straight) >= sp.fisher_rao(p, q) - 1e-9
+
+
+def test_hellinger_is_the_chord_and_bounds():
+    p, q = np.array([0.7, 0.2, 0.1]), np.array([0.1, 0.3, 0.6])
+    chord = np.linalg.norm(sp.sqrt_lift(p) - sp.sqrt_lift(q))
+    assert sp.hellinger(p, q) == pytest.approx(chord / np.sqrt(2))
+    assert sp.fisher_rao(np.eye(3)[0], np.eye(3)[1]) == pytest.approx(np.pi)
+    assert sp.hellinger(np.eye(3)[0], np.eye(3)[1]) == pytest.approx(1.0)
+    # chord ≤ arc: 2·√2 H ≤ d_FR
+    assert 2 * np.sqrt(2) * sp.hellinger(p, q) <= sp.fisher_rao(p, q) + 1e-12
+
+
+def test_fisher_rao_grid_is_curved_and_evenly_spaced(rec):
+    T = sp.Ternary(200, 150, 180, grid=4, geometry="fisher_rao")
+    lines = T.fisher_rao_lines()
+    assert len(lines) == 3 * 3
+    e1 = np.eye(3)[0]
+    ends = [T.bary(L[[0, -1]]) for L in lines[:3]]
+    d = [sp.fisher_rao(e1, E[0]) for E in ends]
+    assert np.allclose(d, [np.pi / 4, np.pi / 2, 3 * np.pi / 4]), "endpoints evenly spaced in FR distance"
+    mid = T.bary(lines[1][len(lines[1]) // 2])
+    assert abs(mid[0] - ends[1][0][0]) > 0.02, "not the straight line p₁ = const"
+    T()
+    assert len(rec.paths()) == 2
+    with pytest.raises(ValueError):
+        sp.Ternary(0, 0, 10, geometry="hyperbolic")
