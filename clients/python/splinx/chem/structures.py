@@ -7,36 +7,37 @@ from typing import NamedTuple
 
 import numpy as np
 
-__all__ = ["ELEMENTS", "PALETTE_ELEMENTS", "COLOR_SCHEMES", "Atom", "Molecule", "infer_bonds", "read_pdb", "read_sdf", "read_xyz"]
+__all__ = ["ELEMENTS", "PALETTE_ELEMENTS", "CPK_ELEMENTS", "COLOR_SCHEMES", "Atom", "Molecule", "infer_bonds", "read_pdb", "read_sdf", "read_xyz"]
 
 # symbol: (covalent radius Å, van der Waals radius Å, colour). Radii: Cordero et al. 2008 (covalent) and Bondi 1964 /
-# Alvarez 2013 (van der Waals). Colours follow the package's palette (navy, violet, blue, lavender) and keep the
-# usual elements apart; the few warm and green tints are for S, P and the halogens.
+# Alvarez 2013 (van der Waals). Colours follow the package's palette (navy, violet, blue, lavender, ice and cyan)
+# and keep the usual elements apart, with no warm or green tints: sulfur ice blue, phosphorus lavender, the halogens
+# from pale cyan (F) to purple (I). color="cpk" gives the conventional CPK / Jmol colours instead.
 ELEMENTS: dict[str, tuple[float, float, str]] = {
     "H": (0.31, 1.20, "#ECE9FF"),
     "He": (0.28, 1.40, "#D9D5F3"),
     "Li": (1.28, 1.82, "#9A93F5"),
-    "B": (0.84, 1.92, "#E3A7C0"),
+    "B": (0.84, 1.92, "#C9C1F5"),
     "C": (0.76, 1.70, "#4F4A86"),
     "N": (0.71, 1.55, "#1EAAF3"),
     "O": (0.66, 1.52, "#6B67EE"),
-    "F": (0.57, 1.47, "#7FD1C7"),
+    "F": (0.57, 1.47, "#8EE3F5"),
     "Ne": (0.58, 1.54, "#C9C6FF"),
     "Na": (1.66, 2.27, "#7A3EB1"),
     "Mg": (1.41, 1.73, "#5D9CEC"),
     "Al": (1.21, 1.84, "#BFDCEA"),
     "Si": (1.11, 2.10, "#C9C1F5"),
-    "P": (1.07, 1.80, "#E8862A"),
-    "S": (1.05, 1.80, "#E9B949"),
-    "Cl": (1.02, 1.75, "#4FC08D"),
+    "P": (1.07, 1.80, "#A98BF8"),
+    "S": (1.05, 1.80, "#BFDCEA"),
+    "Cl": (1.02, 1.75, "#2EC4D6"),
     "Ar": (1.06, 1.88, "#C9C6FF"),
     "K": (2.03, 2.75, "#7A3EB1"),
     "Ca": (1.76, 2.31, "#5D9CEC"),
-    "Fe": (1.32, 2.04, "#D0703C"),
-    "Cu": (1.32, 1.40, "#C98A5A"),
+    "Fe": (1.32, 2.04, "#5C5AD6"),
+    "Cu": (1.32, 1.40, "#B3A6E8"),
     "Zn": (1.22, 1.39, "#9C9AE8"),
-    "Se": (1.20, 1.90, "#E3A04A"),
-    "Br": (1.20, 1.85, "#B0564F"),
+    "Se": (1.20, 1.90, "#9FC4E0"),
+    "Br": (1.20, 1.85, "#4E7FD0"),
     "I": (1.39, 1.98, "#8E44AD"),
 }
 _UNKNOWN = (0.75, 1.80, "#9C9AE8")
@@ -50,7 +51,16 @@ PALETTE_ELEMENTS: dict[str, str] = {
     "Al": "#BFDCEA", "Fe": "#5C5AD6", "Cu": "#9C9AE8", "Zn": "#9C9AE8", "He": "#D9D5F3", "Ne": "#D9D5F3",
     "Ar": "#D9D5F3", "*": "#9C9AE8",
 }
-COLOR_SCHEMES: dict[str, dict] = {"palette": PALETTE_ELEMENTS}  # color="<name>" anywhere a molecule takes color=
+# color="cpk": the conventional CPK colours (as in Jmol), for figures that should read like a textbook's: sulfur
+# yellow, phosphorus orange, chlorine green, oxygen red.
+CPK_ELEMENTS: dict[str, str] = {
+    "H": "#FFFFFF", "He": "#D9FFFF", "Li": "#CC80FF", "B": "#FFB5B5", "C": "#909090", "N": "#3050F8", "O": "#FF0D0D",
+    "F": "#90E050", "Ne": "#B3E3F5", "Na": "#AB5CF2", "Mg": "#8AFF00", "Al": "#BFA6A6", "Si": "#F0C8A0",
+    "P": "#FF8000", "S": "#FFFF30", "Cl": "#1FF01F", "Ar": "#80D1E3", "K": "#8F40D4", "Ca": "#3DFF00",
+    "Fe": "#E06633", "Cu": "#C88033", "Zn": "#7D80B0", "Se": "#FFA100", "Br": "#A62929", "I": "#940094",
+    "*": "#FF1493",
+}
+COLOR_SCHEMES: dict[str, dict] = {"palette": PALETTE_ELEMENTS, "cpk": CPK_ELEMENTS}  # color="<name>" anywhere a molecule takes color=
 _BY_Z = {1: "H", 2: "He", 3: "Li", 5: "B", 6: "C", 7: "N", 8: "O", 9: "F", 10: "Ne", 11: "Na", 12: "Mg", 13: "Al",
          14: "Si", 15: "P", 16: "S", 17: "Cl", 18: "Ar", 19: "K", 20: "Ca", 26: "Fe", 29: "Cu", 30: "Zn", 34: "Se",
          35: "Br", 53: "I"}

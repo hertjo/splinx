@@ -477,7 +477,7 @@ P = sx.Plot(40, 20, 240, 130, (0, 3), (-1.2, 1.2))
 curve = lambda: P.line(xs, np.sin(2 * xs), "#0500b5", 1.5)
 def tangent():                                            # redrawn from x() every frame
     a = x(); s = 2 * np.cos(2 * a)
-    P.line([a - 0.4, a + 0.4], [np.sin(2 * a) - 0.4 * s, np.sin(2 * a) + 0.4 * s], "#F2A03D", 1.2)
+    P.line([a - 0.4, a + 0.4], [np.sin(2 * a) - 0.4 * s, np.sin(2 * a) + 0.4 * s], "#1EAAF3", 1.2)
     P.dots([a], [np.sin(2 * a)], 2.5)
     sx.decimal(s, 280, 30, 11, digits=3, prefix=r"$f'(x) = $", anchor="right")
 sx.add(curve, tangent)
@@ -505,7 +505,7 @@ sx.add(lambda: P.frame(xt="auto", yt="auto"))
 sx.play(sx.PlotLine(P, xs, xs ** 2, "#0500b5", 1.6), duration=1.5)              # drawn left to right
 sx.play(sx.Riemann(P, lambda x: x ** 2, 0, 2, ns=(2, 4, 8, 16, 32), value=S), duration=5)
 sx.add(lambda: sx.decimal(S(), 290, 30, 11, digits=4, prefix=r"$S_n = $", anchor="right"))
-sx.play(sx.PlotArea(P, xs, 0, xs ** 2, "#F2A03D", 30, how="rise"))            # the exact area rises
+sx.play(sx.PlotArea(P, xs, 0, xs ** 2, "#1EAAF3", 30, how="rise"))            # the exact area rises
 ```
 
 `sx.PlotLine(P, xs, ys, …)` draws a graph of a `Plot` from left to right; `sx.PlotArea(P, xs, lo, hi, …)` fills an
@@ -552,7 +552,7 @@ eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 70, 28, anchor="center", colors={
 sx.add(eq)
 sx.play(sx.Write(lambda: sx.brace(sx.part(eq, "c"), "bottom", r"hypotenuse")))
 sx.play(sx.FadeIn(lambda: sx.surround(eq, pad=5)))
-sx.play(x.to(1), sx.TracedPath(lambda: P.P([x()], [f(x())])[0], "#F2A03D"), duration=3)   # a trail
+sx.play(x.to(1), sx.TracedPath(lambda: P.P([x()], [f(x())])[0], "#1EAAF3"), duration=3)   # a trail
 ```
 
 - `sx.tex(..., colors={"x": "#0500b5"})` colours every occurrence of those LaTeX parts (a part is wrapped in
