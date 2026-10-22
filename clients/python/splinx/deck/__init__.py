@@ -5,6 +5,12 @@
     p.preview("palette.png"); p.check()
     sx.deck.use(p)                                       # figures drawn after match the deck
 
+A deck always starts from the lecture template (title slide, header band, logos, fonts, footer, slide numbers):
+
+    sx.deck.new("talk", title="…", presenter="…", palette_json="palette.json",
+                slides=[{"title": "Spirals", "animation": "spiral.py"}])     # or sx.deck.add_animation("talk", …)
+    # python -m splinx deck build talk: the PDF, the handout, the web deck and the offline HTML
+
 See the package README's "Decks" section.
 """
 from .color import contrast, mix, oklch, oklch_hex
@@ -13,10 +19,11 @@ from .theme_use import current, use
 from .brand import brand_palette
 from .generator import LANGUAGES, OPTIONS, new
 from .builder import build
+from .frames import add_animation, add_frame
 
 __all__ = ["palette", "DeckPalette", "PALETTES", "DEFAULT", "derive", "infer", "logo_colors", "named", "use",
            "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme",
-           "brand_palette", "new", "OPTIONS", "LANGUAGES", "build"]
+           "brand_palette", "new", "OPTIONS", "LANGUAGES", "build", "add_animation", "add_frame"]
 
 THEME = "beamerthemesplinx.sty"
 

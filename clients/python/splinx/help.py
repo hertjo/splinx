@@ -308,13 +308,20 @@ EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flags
     header, main; accents filled in OKLab; WCAG by lightness only (p.notes); p.accents p.grid p.brand p.sources
   p.card("c.png" | "c.svg") 900 × 260 swatch card   p.markdown() role | hex | RGB   p.to_json(path) (+ rgb per role)
   CLI: python -m splinx deck palette --brand B --colors "#…,#…" --source URL --card c.png --json p.json
+  A DECK IS ALWAYS sx.deck.new (the lecture template: title slide, header band, logos, fonts, footer, numbers);
+    never draw title slides, headers or footers in a figure. Change only content and palette.
   sx.deck.new(dir, title=, subtitle=, presenter=, affiliation=, event=, date=, logo=[paths], palette="infer", …)
     a ready-to-build deck (main.tex, preamble, theme, palette.json, figs/intro.py sample); options: sx.deck.OPTIONS
+  sx.deck.new(dir, title=, presenter=, palette_json=p.json, slides=[{"title": "Spirals", "animation": "s.py"}])
+    the title slide, then one frame per spec: a title or {title, body (text | [bullets]), figure, animation (an
+    sx.Anim or its script, via Anim.beamer), base, section}; no sample, closing or thanks slides unless asked
+  sx.deck.add_animation(dir, anim | "s.py", slide_title="…", body=None)   renders figs/<base>-*.pdf + the \janim
+    frame into main.tex   sx.deck.add_frame(dir, "Title", body=[…], figure="figs/f.pdf")
     CLI: python -m splinx deck new DIR --title … [--palette-json p.json]   sx.deck.theme_file() install_theme(dir)
   sx.deck.build(dir, only=None|"pdf"|"handout"|"web"|"animated", workers=None, animated_pdf=False, max_mb=90)
     build/<slug>.pdf, -handout.pdf, web/ (SVG + MP4 + manifest), <slug>.html offline   CLI: deck build DIR
-  a.web(slides=True, deck=True | "talk/" | "forest" | {palette, title, presenter, logo, …})  title slide, header
-    bar (slide label, logo), footer, k / N in the deck's palette   CLI: python -m splinx slides s.py --html --deck talk/
+  a.web(slides=True, deck=…) one animation alone as a styled HTML player (an approximation of the deck); a deck's
+    HTML is deck build's (the real template pages)   CLI: python -m splinx slides s.py --html --deck talk/
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

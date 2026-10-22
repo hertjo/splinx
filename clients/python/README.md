@@ -436,7 +436,30 @@ main_color, title_color, header_color, theme (`dark` / `light`); aspect (`16:9`,
 fonts (or `{"main": …, "mono": …}`), style (`band` / `rule`), font_size, dense; slide_numbers (`True`, `False`,
 `"n/N"`, `"n"`), section_slides, section_numbers, progress, footer, toc, closing, thanks, contact, bibliography,
 cards, bullets, title_art; handout, web, web_url, qr_to_web; language (`en`, `de`, `fr`, `es`, `it`); sample,
-render_sample, overwrite. Logos are only ever the files you give.
+render_sample, slides, overwrite. Logos are only ever the files you give.
+
+### Your content in the template
+
+A talk is always a deck from the template: the title slide, the header band, the logos, the fonts, the footer and
+the slide numbers are the theme's, and only the content and the palette change. `slides=` replaces the sample
+content with yours, so a two-slide deck is one call:
+
+```python
+sx.deck.new("talk", title="Spirals on the Riemann Sphere", presenter="Ada Lovelace", affiliation="The University",
+            palette_json="palette.json",                     # propose_palette / brand_palette(...).to_json
+            slides=[{"title": "A loxodromic flow", "animation": "spiral.py"}])
+sx.deck.add_animation("talk", "more.py", slide_title="On the sphere")    # later: one more animation frame
+sx.deck.add_frame("talk", "Why", body=["one point", "another"], figure="figs/static.pdf")
+```
+
+Each spec is a frame title or `{title, body, figure, animation, base, section}`: `body` is text (LaTeX allowed) or
+a list of bullet points, `figure` a PDF or PNG, and `animation` an `sx.Anim` or the path of its script (the Script
+panel's preview script works as it is). The animation is rendered into `figs/` with `Anim.beamer` and its frame
+`\input`s `figs/<base>-slides.tex`, the `\janim` line: each `sx.slide` is a click in the PDF and a video in the web
+deck. Draw it with the deck's palette (`sx.deck.use("talk/palette.json")`) and without a title of its own. With
+`slides=`, the sample animation and the closing and thanks slides are left out unless you ask for them. On the
+command line, `--slides` takes a JSON list or a `.json` file. New frames go above a marker line in `main.tex`, before
+any closing, thanks or references slides.
 
 ## Decks: building
 
@@ -483,7 +506,8 @@ palette, or a dict (`palette`, `title`, `subtitle`, `presenter`, `affiliation`, 
 `title_logo`, `numbers`, `header`, `footer`). The presentation opens on a title slide, then shows each slide inside
 a 16:9 frame with a header bar in the palette's band colour (the slide's label and the logo), the footer and
 "k / N", on the palette's background. ← on the first slide returns to the title. From the command line:
-`python -m splinx slides talk.py --html --deck talk/` (or `--deck forest`).
+`python -m splinx slides talk.py --html --deck talk/` (or `--deck forest`). This player draws its own title slide and
+header to approximate the deck. A talk's HTML comes from `deck build`, which shows the template's real pages.
 
 ## Transitions
 

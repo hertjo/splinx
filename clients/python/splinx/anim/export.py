@@ -944,7 +944,10 @@ class Anim:
         ``True`` (the palette in use), a deck folder from ``sx.deck.new``, a palette, or a dict with ``palette``,
         ``title``, ``subtitle``, ``presenter``, ``affiliation``, ``event``, ``date``, ``logo``, ``numbers``,
         ``header``, ``footer``: a title slide first, a header bar in the palette's band colour with each slide's
-        label and the logo, the footer and "k / N", on the palette's background.
+        label and the logo, the footer and "k / N", on the palette's background. This is a quick stand-alone
+        player for one animation, drawn by the player itself; it is not the deck. For a talk, make the deck with
+        ``sx.deck.new`` (or add the animation with ``sx.deck.add_animation``) and build it with ``python -m splinx
+        deck build DIR``: its HTML shows the template's real pages (title slide, header, logos, fonts, footer).
         """
         if self._skip():
             return ""
