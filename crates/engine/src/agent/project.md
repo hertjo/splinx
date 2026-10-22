@@ -57,7 +57,7 @@ mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn
 Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations),
 `splinx-chemistry` (molecules and reactions), `splinx-math` (linear algebra, matrices, complex analysis, calculus; math scenes),
 `splinx-math-prob` (probability, optimal transport, simplices, diffusion),
-`splinx-slides` (figures for a deck).
+`splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`).
 
 ## Quality checklist
 
