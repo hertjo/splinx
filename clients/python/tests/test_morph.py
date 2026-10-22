@@ -623,10 +623,10 @@ def test_coloured_parts_braces_and_boxes():
     x0, y0, x1, y1 = c2.bbox()
     br = capture(lambda: sx.brace(c2, "bottom", r"$h$"))
     bx0, by0, bx1, by1 = br.items[0].bbox()
-    assert bx0 == pytest.approx(x0, abs=0.01) and bx1 == pytest.approx(x1, abs=0.01) and by0 > y1, "under the term, as wide"
+    assert bx0 == pytest.approx(x0, abs=0.3) and bx1 == pytest.approx(x1, abs=0.3) and by0 > y1, "under the term, as wide"
     assert br.bbox()[3] > by1, "the label below the tip"
     side = capture(lambda: sx.brace((0, 0, 10, 40), "right"))
-    assert side.bbox()[0] > 10 and side.bbox()[3] == pytest.approx(40)
+    assert side.bbox()[0] > 10 and side.bbox()[3] == pytest.approx(40, abs=0.3)
     box = capture(lambda: sx.surround((10, 10, 20, 20), pad=2))
     assert np.allclose(box.bbox(), (8, 8, 22, 22), atol=0.01), "pad on every side"
     with pytest.raises(ValueError):

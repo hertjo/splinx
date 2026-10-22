@@ -45,11 +45,16 @@ class Table:
     head the columns / rows; ``lines`` is ``"inner"`` (between cells, the default), ``"all"`` (a box too),
     ``"header"`` (only under the column labels and right of the row labels) or ``"none"``.
 
-    ``T.grid`` draws the lines, ``T.cell(i, j)`` one entry (0-based, data only), ``T.cells()`` every entry and
-    label, ``T.box(i, j)`` a cell's box; the table itself is callable (all of it)."""
+    ``T.grid`` draws the lines, ``T.cell(i, j)`` one entry (0-based, data; -1 the label row / column),
+    ``T.cells()`` every entry and label, ``T.row(i)`` / ``T.column(j)`` a line of them, ``T.box(i, j)``,
+    ``T.row_box(i)``, ``T.column_box(j)`` their boxes; ``T.highlight(i, j)``, ``T.highlight_row(i)``,
+    ``T.highlight_column(j)`` plates and ``T.outline(i, j)`` a box, all drawing functions to add or animate. The
+    table itself is callable (all of it). ``font=``: entries in a plain font (:func:`splinx.draw.text`) instead
+    of LaTeX."""
 
     def __init__(self, rows, x, y, size=9.0, col_labels=None, row_labels=None, pad=6.0, lines="inner",
-                 color=_draw.INK, line_color=_draw.MUTED, width=0.6, fmt="{:g}", header_color=None):
+                 color=_draw.INK, line_color=_draw.MUTED, width=0.6, fmt="{:g}", header_color=None, font=None,
+                 weight="regular"):
         if lines not in ("inner", "all", "header", "none"):
             raise ValueError("lines: 'inner', 'all', 'header' or 'none'")
         self.x, self.y, self.size, self.pad, self.lines = float(x), float(y), size, pad, lines
@@ -73,7 +78,8 @@ class Table:
             g[(i + self.top, 0)] = s
         self._texts = g
         R, C = self.nr + self.top, self.nc + self.side
-        boxes = {k: _draw.texbox(s, size) for k, s in g.items() if s}
+        self.font, self.weight = font, weight
+        boxes = {k: self._measure(s) for k, s in g.items() if s}
         self._colw = [max([boxes[(r, c)]["w"] for r in range(R) if (r, c) in boxes] or [0.0]) + 2 * pad for c in range(C)]
         self._asc = max([b["ascent"] for b in boxes.values()] or [size * 0.7])
         self._desc = max([b["descent"] for b in boxes.values()] or [size * 0.2])
@@ -82,12 +88,73 @@ class Table:
         self._R, self._C = R, C
         self.__name__ = "Table"
 
+    def _measure(self, s):
+        if self.font is None:
+            return _draw.texbox(s, self.size)
+        from ..plaintext import textbox
+        return textbox(s, self.size, font=self.font, weight=self.weight)
+
     def _gbox(self, r, c):
         return (float(self._xs[c]), self.y + r * self._rowh, float(self._xs[c + 1]), self.y + (r + 1) * self._rowh)
 
+    def _grid_rc(self, i: int, j: int) -> tuple:
+        """Data cell (i, j) in grid rows / columns; -1 is the label row / column (when there is one)."""
+        r = 0 if i == -1 and self.top else i + self.top
+        c = 0 if j == -1 and self.side else j + self.side
+        if not (0 <= r < self._R and 0 <= c < self._C):
+            raise IndexError(f"no cell ({i}, {j}) in a {self.nr} × {self.nc} table")
+        return r, c
+
     def box(self, i: int, j: int) -> tuple:
-        """The box (x0, y0, x1, y1) of data cell (i, j)."""
-        return self._gbox(i + self.top, j + self.side)
+        """The box (x0, y0, x1, y1) of data cell (i, j) (-1: the label row / column)."""
+        return self._gbox(*self._grid_rc(i, j))
+
+    def row_box(self, i: int) -> tuple:
+        """The box of data row i, its label included (-1: the label row)."""
+        r, _ = self._grid_rc(i, 0 if self.nc else -1)
+        return (self.x, self._gbox(r, 0)[1], float(self._xs[-1]), self._gbox(r, 0)[3])
+
+    def column_box(self, j: int) -> tuple:
+        """The box of data column j, its label included (-1: the label column)."""
+        _, c = self._grid_rc(0 if self.nr else -1, j)
+        return (self._gbox(0, c)[0], self.y, self._gbox(0, c)[2], self.y + self._R * self._rowh)
+
+    def _plate(self, box, color, opacity, pad, radius, stroke=None, width=1.2):
+        x0, y0, x1, y1 = box
+        fill = None if stroke else color
+        return lambda: _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=fill,
+                                  stroke=stroke, width=width, opacity=opacity)
+
+    def highlight(self, i: int, j: int, color: str = "#1EAAF3", opacity: float = 30, pad: float = -1.0,
+                  radius: float = 2.0):
+        """A drawing function of a filled plate over cell (i, j) (``pad`` pt beyond it; negative: inside): add it
+        before the table, or fade it in (``sx.play(sx.FadeIn(T.highlight(1, 2)))``)."""
+        return self._plate(self.box(i, j), color, opacity, pad, radius)
+
+    def highlight_row(self, i: int, color: str = "#1EAAF3", opacity: float = 22, pad: float = -1.0,
+                      radius: float = 2.0):
+        """A plate over row i, labels included."""
+        return self._plate(self.row_box(i), color, opacity, pad, radius)
+
+    def highlight_column(self, j: int, color: str = "#1EAAF3", opacity: float = 22, pad: float = -1.0,
+                         radius: float = 2.0):
+        """A plate over column j, labels included."""
+        return self._plate(self.column_box(j), color, opacity, pad, radius)
+
+    def outline(self, i: int, j: int, color: str = "#1EAAF3", width: float = 1.4, pad: float = -1.0,
+                radius: float = 2.0):
+        """A drawing function of a box around cell (i, j) (``sx.Create`` draws it in)."""
+        return self._plate(self.box(i, j), color, None, pad, radius, stroke=color, width=width)
+
+    def row(self, i: int):
+        """A drawing function of the entries of row i (its label included; -1: the label row)."""
+        r, _ = self._grid_rc(i, 0 if self.nc else -1)
+        return lambda: [self._text(r, c) for c in range(self._C)]
+
+    def column(self, j: int):
+        """A drawing function of the entries of column j (its label included; -1: the label column)."""
+        _, c = self._grid_rc(0 if self.nr else -1, j)
+        return lambda: [self._text(r, c) for r in range(self._R)]
 
     def bbox(self) -> tuple:
         return (self.x, self.y, float(self._xs[-1]), self.y + self._R * self._rowh)
@@ -98,12 +165,18 @@ class Table:
             return
         x0, y0, x1, _ = self._gbox(r, c)
         header = (self.top and r == 0) or (self.side and c == 0)
-        _draw.tex(s, (x0 + x1) / 2, y0 + self.pad + self._asc, self.size, self.header_color if header else self.color,
-                  anchor="center")
+        col = self.header_color if header else self.color
+        if self.font is None:
+            _draw.tex(s, (x0 + x1) / 2, y0 + self.pad + self._asc, self.size, col, anchor="center")
+        else:
+            from ..plaintext import text
+            text(s, (x0 + x1) / 2, y0 + self.pad + self._asc, self.size, col, anchor="center", font=self.font,
+                 weight=self.weight)
 
     def cell(self, i: int, j: int):
-        """A drawing function of data entry (i, j)."""
-        return lambda: self._text(i + self.top, j + self.side)
+        """A drawing function of data entry (i, j) (-1: a label)."""
+        r, c = self._grid_rc(i, j)
+        return lambda: self._text(r, c)
 
     def cells(self) -> list:
         """Drawing functions of every entry and label, row by row."""
