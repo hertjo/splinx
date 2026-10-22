@@ -382,11 +382,18 @@ class ConformalGrid:
             return m, 0.0, None
         return self.moves[k], u, k
 
-    def runs(self) -> dict:
-        """The visible runs (pt) of each class now: {"x", "x_minor", "y", "y_minor", "axes"}."""
+    def _at(self):
+        """(move, image points, broken segments) now; the last one kept (a frame asks more than once)."""
         m, u, _ = self._move_now()
         m.prepare(self.C, self.F, self.tol, self.depth, self.n0, self.cap)
-        W, brk = m.at(u)
+        key = (id(m), u)
+        if getattr(self, "_last", (None,))[0] != key:
+            self._last = (key, m, *m.at(u))
+        return self._last[1:]
+
+    def runs(self) -> dict:
+        """The visible runs (pt) of each class now: {"x", "x_minor", "y", "y_minor", "axes"}."""
+        m, W, brk = self._at()
         P = self.F.pt(np.where(self.F.bad(W), 0, W))
         names = ("x", "x_minor", "y", "y_minor", "axes")
         out = {n: [] for n in names}
@@ -451,19 +458,38 @@ class ConformalGrid:
         lvl = 1.0 if k is None else u
         return cp, self.map_now()(cp) if len(cp) else cp, lvl
 
+    def lines_data(self, kind: str | None = None) -> list:
+        """The lines as they are now in data units (complex polylines, cut at poles and branch cuts, not clipped
+        to the window), of one class (``kind``: "x", "x_minor", "y", "y_minor", "axes") or all — to lift onto a
+        :class:`RiemannSphere` (``R.add_curves(lambda: G.lines_data("x"), …)``)."""
+        m, W, brk = self._at()
+        names = ("x", "x_minor", "y", "y_minor", "axes")
+        cls = self.C.cls[m._cid[:-1]]
+        ok = ~brk
+        if kind is not None:
+            ok &= cls == names.index(kind)
+        idx = np.flatnonzero(np.diff(np.r_[0, ok.astype(np.int8), 0]))
+        return [W[a:b + 1] for a, b in zip(idx[::2], idx[1::2])]
+
+    def style(self) -> dict:
+        """{class: (colour, width, opacity 0–100)} as drawn."""
+        t = T()
+        cx, cy = (self.colors or (t.sky, t.violet))
+        op = self.opacity
+        return {"x": (cx, self.width, 0.85 * op), "x_minor": (cx, self.minor_width, 0.42 * op),
+                "y": (cy, self.width, 0.85 * op), "y_minor": (cy, self.minor_width, 0.42 * op),
+                "axes": (self.axis_color or t.soft, self.width * 1.25, 0.95 * op)}
+
     # -- drawing
     def __call__(self):
         t = T()
         op = self.opacity
-        cx, cy = (self.colors or (t.sky, t.violet))
-        look = {"x": (cx, self.width, 0.85), "x_minor": (cx, self.minor_width, 0.42),
-                "y": (cy, self.width, 0.85), "y_minor": (cy, self.minor_width, 0.42),
-                "axes": (self.axis_color or t.soft, self.width * 1.25, 0.95)}
+        look = self.style()
         R = self.runs()
         for name in ("x_minor", "y_minor", "x", "y", "axes"):
             if R[name]:
                 col, w, a = look[name]
-                _draw.multi(R[name], stroke=col, width=w, fill=None, opacity=op * a)
+                _draw.multi(R[name], stroke=col, width=w, fill=None, opacity=a)
         sq, arcs = self._mark_shapes()
         if sq:
             _draw.multi(sq, stroke=t.ink, width=1.1, fill=None, opacity=op * 0.95)

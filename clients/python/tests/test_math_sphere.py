@@ -123,3 +123,18 @@ def test_z_squared_winds_twice_round_0_and_round_infinity(monkeypatch):
         w = _winding(R.S.img, (X[0] * 2, Y[0] * 2), 18)
         assert abs(w) == pytest.approx(2, abs=0.02), (el, w)
         assert np.isfinite(R.S.zb[300, 300]) and not np.isfinite(R.S.zb[5, 5]), "the z-buffer: the disc only"
+
+
+def test_opacity_fades_the_surface_and_mesh_edges_are_soft(monkeypatch):
+    monkeypatch.setattr(sx, "session", lambda: _Fake())
+    R = sm.SphereMap(0, 0, 200, 200, lambda z: z, net=False, res=1, opacity=40.0)
+    R()
+    assert R.S.img[..., 3].max() == int(255 * 0.4), "the alpha scaled"
+    R.opacity._now = 0.0
+    R()
+    assert R.S.img[..., 3].max() == 0
+    R.opacity._now = 100.0
+    R.lift._now = 0.5
+    R()
+    a = R.S.img[..., 3]
+    assert ((a > 0) & (a < 255)).sum() > 50, "a soft rim on the sheet between plane and sphere"
