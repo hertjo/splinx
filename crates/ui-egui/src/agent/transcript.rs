@@ -157,7 +157,9 @@ impl Entry {
                 "answer": answer,
             }),
             Entry::Question(c) => c.to_json(),
-            Entry::Palette(p) => json!({"kind": "palette", "tool": p.tool, "name": p.name, "mode": p.mode, "card": p.card, "markdown": p.markdown}),
+            Entry::Palette(p) => {
+                json!({"kind": "palette", "tool": p.tool, "name": p.name, "mode": p.mode, "card": p.card, "markdown": p.markdown, "brand": p.brand})
+            }
             Entry::SignIn { agent, resolved } => json!({
                 "kind": "signIn",
                 "agent": agent.id(),
