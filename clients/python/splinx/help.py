@@ -11,6 +11,8 @@ DOCUMENTS
   sx.frames(name, n, W, H, draw, workers=1, check=False)  draw(k), k = 1..n → OUT/name-k.pdf
   with sx.doc(name, W, H): ...            the same by hand
   sx.INCREMENTAL = True   unchanged frames are skipped (images / read-backs always redraw)   sx.QUIET = False: "wrote …"
+  sx.quick(stride=3, scale=0.5) or $SPLINX_QUICK=1: preview() keeps every 3rd frame, rasters at half resolution,
+    exports skipped, the timeline labelled "quick": check layout fast, then run once without it
 
 LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0..100)
   sx.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow

@@ -36,12 +36,13 @@ def _grid(P, nx: int, ny: int):
 
 
 def _auto_res() -> float:
-    """Pixels per pt: 1 while previewing; when frames are rendered for a file, the render's scale (at most 2.5)."""
+    """Pixels per pt: 1 while previewing (less in a quick preview: :func:`splinx.draw.quick`); when frames are
+    rendered for a file, the render's scale (at most 2.5)."""
     from ..anim import export as _ex
     job = getattr(_ex, "_MP4_JOB", None)
     if job is not None:
         return float(min(2.5, max(1.0, job[2])))
-    return 1.0
+    return float(_draw.raster_scale())
 
 
 def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", base: float = 2.0,
