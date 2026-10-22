@@ -100,3 +100,5 @@ figures and showcases (several make the README's images).
 - [`math/prob/exact_matching.py`](math/prob/exact_matching.py): A Gaussian cloud matched exactly to a ring (the assignment problem, re-solved as the ring turns and slides over it), with W₂ live.
 - [`math/prob/mccann.py`](math/prob/mccann.py): A crescent flows into a ring: the exact plan's coupling lines grow, then McCann's displacement interpolation moves every point straight, never crossing.
 - [`math/prob/sinkhorn_anneal.py`](math/prob/sinkhorn_anneal.py): Sinkhorn's annealing between two 1D histograms: the plan's matrix sharpens into the exact staircase while the Kantorovich gaps close and the cost falls to W₂² (a slider sets the final ε).
+- [`math/prob/quantiles.py`](math/prob/quantiles.py): OT on a line is sorting: quantile functions, the area between them is W₁, and their mix is the displacement interpolation.
+- [`math/prob/gaussian_brenier.py`](math/prob/gaussian_brenier.py): A Gaussian pushed onto another by a stretch-and-turn A versus the Brenier map (cost W₂²), then an exact empirical plan landing where the map sends each sample.

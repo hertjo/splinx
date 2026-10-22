@@ -232,6 +232,9 @@ PLANS DRAWN  (plans between clouds; t = 0 the source, 1 the target)
   A = sp.SinkhornAnneal(mu, nu, eps_hi=max C, eps_lo=1e-3·max C, stages=36) precomputed; A.to(1) anneals; A.P() A.eps()
     A.cost() A.f() A.g() A.plan() A.exact; A.lines(P) thinning coupling lines; sp.CouplingMatrix(A.P, …) live
   sp.KantorovichPotentials(P, A | plan, parabolas=12, gaps=24) 1D, cost (x − y)²: f under (x − y_j)² − g_j, gap bars
+  q = sp.QuantileView(P, x, y, a, b, p=1) F⁻¹ sky, G⁻¹ violet, area between = W₁; q.to(1) quantile mix; q.distance()
+  gb = sp.GaussianBrenier(P, m1, S1, m2, S2, n=400, map=None|(M, c)) ellipses, samples on T(x) = Ax + b; gb.to(1)
+    gb.cost() (E|T(x) − x|² of the map in use) gb.w2 gb.A gb.b gb.empirical(k) → (x, matched y)  sp.ellipse_points
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
