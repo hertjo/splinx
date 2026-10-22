@@ -253,13 +253,45 @@ def test_fold_funnel(run):
     orig = Wm._path
     Wm._path = lambda parts, fill, op, box: shapes.append(len(parts)) or orig(parts, fill, op, box)
     try:
-        d = cap(lambda: fun.draw(0, 0, 400, 400, len(run) / 2, az=-70, el=30))
+        d = cap(lambda: fun.draw(0, 0, 400, 400, len(run) / 2, az=-70, el=30, style="cells"))
     finally:
         Wm._path = orig
     assert sum(shapes) == 15 * 15 and len(shapes) < 15 * 15 // 2  # every cell, grouped into few shapes
     fills = {(x.look.get("fill") or "").upper() for x in d.items}
     assert "#ECE9FF" in fills  # the ball
     assert not fills & {"#E8862A", "#FFA500", "#FF0000"}
+
+
+def test_fold_funnel_smooth(run):
+    """The default look: iso-energy bands cut exactly along the contours of the fine grid's triangles, covering
+    the plane once, grouped into few shapes, their outlines kept while the camera stays."""
+    fun = chem.FoldFunnel(run, grid=16)
+    B = fun._bands(fine=24, bands=12, every=3)
+    V, n, st = B["V"], B["n"], B["start"]
+
+    def area(P):
+        x, y = P[:, 0], P[:, 1]
+        return 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+    total = sum(area(V[a:a + k]) for a, k in zip(st.tolist(), n.tolist()))
+    assert np.isclose(total, 1.0 * fun.rmsd_max, rtol=1e-6)  # the whole plane, no gaps, no overlaps (trim 0)
+    lev = B["levels"]
+    for a, k, b in zip(st.tolist(), n.tolist(), B["band"].tolist()):  # every piece inside its band
+        assert lev[b] - 1e-9 <= V[a:a + k, 2].min() and V[a:a + k, 2].max() <= lev[b + 1] + 1e-9
+    assert len(B["seg"]) > 10 and set(B["ring"].tolist()) <= set(range(5))
+    from splinx.anim.morphs import capture as cap
+    d = cap(lambda: fun.draw(0, 0, 400, 400, 3, az=-70, el=30))
+    view = fun._bands_cache["view"]
+    d2 = cap(lambda: fun.draw(0, 0, 400, 400, 5, az=-70, el=30))
+    assert fun._bands_cache["view"] is view  # a still camera: the outlines kept
+    fills = {(x.look.get("fill") or "").upper() for x in d.items}
+    assert len(fills) < 80 and "#ECE9FF" in fills and len(d2.items) > 0
+    cap(lambda: fun.draw(0, 0, 400, 400, 5, az=-60, el=30))
+    assert fun._bands_cache["view"] is not view
+    with pytest.raises(ValueError, match="style"):
+        cap(lambda: fun.draw(0, 0, 400, 400, 5, style="pixels"))
+    clipped = chem.FoldFunnel(run, grid=16, zlim=(-1e9, float(np.median(run.energy))))
+    assert clipped.E.max() <= float(np.median(run.energy)) + 1e-9
 
 
 # ---------------------------------------------------------------- the folding nucleus
