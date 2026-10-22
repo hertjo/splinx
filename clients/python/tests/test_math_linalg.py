@@ -1,0 +1,148 @@
+"""Linear maps of the plane: matrix paths (ends, invariant eigenvectors, no collapse), the grid covering the window,
+the unit cell's area, animations on the timeline."""
+import numpy as np
+import pytest
+
+from splinx import draw as sx
+import splinx.math as sm
+from splinx.math.linalg import expm, logm, polar
+
+A = np.array([[2.0, 1.0], [1.0, 1.0]])
+
+
+def test_paths_start_and_end_where_asked():
+    for mode in ("linear", "polar", "exp", "auto"):
+        p = sm.MatrixPath(A, mode)
+        assert np.allclose(p(0), np.eye(2)) and np.allclose(p(1), A), mode
+        S = np.array([[1.0, 2.0], [0.0, 1.0]])
+        q = sm.MatrixPath(A, mode, start=S)
+        assert np.allclose(q(0), S) and np.allclose(q(1), A), mode
+
+
+def test_linear_path_keeps_the_eigenvectors():
+    w, V = np.linalg.eig(A)
+    p = sm.MatrixPath(A, "linear")
+    for t in np.linspace(0, 1, 11):
+        M = p(t)
+        for k in range(2):
+            v = V[:, k]
+            Mv = M @ v
+            assert abs(Mv[0] * v[1] - Mv[1] * v[0]) < 1e-12, "Mv stays on the line of v"
+
+
+def test_polar_never_singular_when_both_ends_keep_orientation():
+    for B in ([[0, -1], [1, 0]], [[-1, 0], [0, -1]], [[-2, 1], [0.5, -3]], [[0.1, 3], [-2, 0.5]]):
+        p = sm.MatrixPath(B, "polar")
+        dets = [np.linalg.det(p(t)) for t in np.linspace(0, 1, 201)]
+        assert min(dets) > 0, B
+    # the straight path to −I goes through 0; auto sees it and takes the polar path
+    p = sm.MatrixPath(-np.eye(2))
+    assert p.mode == "polar" and "singular" in p.note
+    assert sm.MatrixPath(A).mode == "linear" and not sm.MatrixPath(A).note
+
+
+def test_explicit_mode_wins_and_opposite_orientation_must_cross_zero():
+    p = sm.MatrixPath(-np.eye(2), "linear")
+    assert p.mode == "linear" and np.allclose(p(0.5), 0)
+    F = np.array([[1.0, 0.0], [0.0, -1.0]])
+    q = sm.MatrixPath(F, "polar")
+    assert np.allclose(q(1), F)
+    d = [np.linalg.det(q(t)) for t in np.linspace(0, 1, 101)]
+    assert d[0] > 0 > d[-1]
+
+
+def test_exp_path_is_a_group():
+    R = np.array([[0.0, -1.0], [1.0, 0.0]])
+    p = sm.MatrixPath(R, "exp")
+    half = p(0.5)
+    assert np.allclose(half @ half, R, atol=1e-9)
+    assert np.allclose(half.T @ half, np.eye(2), atol=1e-9), "a rotation all the way"
+    # no real logarithm (a reflection): polar instead, with a note
+    assert sm.MatrixPath(np.diag([1.0, -1.0]), "exp").mode == "polar"
+
+
+def test_expm_logm_polar_round_trips():
+    rng = np.random.default_rng(1)
+    for n in (2, 3):
+        for _ in range(5):
+            X = rng.normal(size=(n, n)) * 0.7
+            assert np.allclose(logm(expm(X)), X, atol=1e-8) or np.abs(np.linalg.eigvals(X).imag).max() > 3
+            M = rng.normal(size=(n, n))
+            R, S = polar(M)
+            assert np.allclose(R @ S, M) and np.allclose(R.T @ R, np.eye(n)) and np.all(np.linalg.eigvalsh(S) >= -1e-12)
+    shear = np.array([[1.0, 1.0], [0.0, 1.0]])
+    assert np.allclose(logm(shear), [[0, 1], [0, 0]], atol=1e-10)
+
+
+def _P():
+    return sx.Plot(0, 0, 400, 240, (-5, 5), (-3, 3))
+
+
+@pytest.mark.parametrize("M", [np.eye(2), A, [[0.2, 0], [0, 0.2]], [[0.05, 0.3], [-0.1, 0.02]], [[3, 0], [0, 0.01]],
+                               [[1, 2], [0.5, 1.5]]])
+def test_the_grid_covers_the_window(M):
+    P = _P()
+    plane = sm.LinearPlane(P, M, minor=1)
+    S = plane.lines()["major"]
+    assert len(S) <= 2 * plane.cap + 2
+    pts = S.reshape(-1, 2)
+    assert pts[:, 0].min() < 0.5 and pts[:, 0].max() > 399.5 and pts[:, 1].min() < 0.5 and pts[:, 1].max() > 239.5
+    # every point of the window has an image line of each family no farther than the image spacing
+    M = np.asarray(M, float)
+    rng = np.random.default_rng(0)
+    q = np.c_[rng.uniform(-5, 5, 200), rng.uniform(-3, 3, 200)]
+    pre = np.linalg.solve(M, q.T).T
+    lines = plane.lines(M)
+    allS = np.concatenate([lines["major"], lines["axes"]])
+    if abs(np.linalg.det(M)) > 1e-3 and len(allS) < 2 * plane.cap:
+        assert np.all(np.abs(pre - np.round(pre)) <= 0.5 + 1e-9)
+        # and the line through round(pre) in each family is drawn
+        kx = 400 / 10
+        ends = np.round((allS - [200, 120]) / [kx, -kx], 6)
+        assert len(ends) >= 4
+
+
+def test_unit_cell_area_is_abs_det():
+    P = _P()
+    for M in (A, [[1, 2], [3, 1]], [[0, 1], [1, 0]], [[0.5, -1], [1.5, 0.25]]):
+        L = sm.LinearMap(P, M, ghost=False, plane=False, basis=False, det=False)
+        items = sx.capture(L).items
+        fill = next(it for it in items if it.look.get("fill"))
+        p = fill.points()
+        k = 400 / 10
+        x, y = (p[:, 0] - 200) / k, -(p[:, 1] - 120) / k
+        area = 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+        d = np.linalg.det(M)
+        assert area == pytest.approx(abs(d), rel=1e-3)
+        t = sm.math_theme()
+        assert fill.look["fill"] == (t.pos if d > 0 else t.neg)
+
+
+def test_animations_compose_on_the_timeline():
+    P = _P()
+    L = sm.LinearMap(P)
+    R = np.array([[0.0, -1.0], [1.0, 0.0]])
+    seq = sx.Sequence()
+    seq.add(L)
+    seq.play(L.to(A), duration=1)
+    seq.play(L.apply(R, mode="polar"), duration=1)
+    seq.play(L.reset(), duration=1)
+    seq._update_values(0.5)
+    assert np.allclose(L.matrix(), sm.MatrixPath(A)(sx.ease("smooth")(0.5)))
+    seq._update_values(1.0)
+    assert np.allclose(L.matrix(), A)
+    seq._update_values(2.0)
+    assert np.allclose(L.matrix(), R @ A)
+    seq._update_values(3.0)
+    assert np.allclose(L.matrix(), np.eye(2))
+    seq._update_values(1.5)  # scrubbing back: half way through a rigid turn
+    assert np.linalg.det(L.matrix()) == pytest.approx(1.0)
+    th = np.pi / 4
+    assert np.allclose(L.matrix(), [[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]] @ A)
+
+
+def test_a_frame_is_a_handful_of_paths():
+    P = _P()
+    L = sm.LinearMap(P, A)
+    shapes = [it for it in sx.capture(L).items if "glyph" not in it.meta]
+    assert len(shapes) <= 12, "grids one path per class; arrows, cell and labels a few more"

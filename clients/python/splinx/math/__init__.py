@@ -25,3 +25,4 @@ else:
     from .theme import *  # noqa: F401,F403
     from .sampling import *  # noqa: F401,F403
     from .calculus import *  # noqa: F401,F403
+    from .linalg import *  # noqa: F401,F403
