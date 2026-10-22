@@ -117,6 +117,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
 | `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel); proteins from the PDB | [Chemistry](#chemistry) |
+| `splinx.math` | `import splinx.math as sm` (or `sx.math`): adaptive function plots cut at poles, linear maps of the plane and space, eigenlines, animated matrices; dark lecture palette | `sx.help("math")`, [`examples/math/`](examples/math/) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.

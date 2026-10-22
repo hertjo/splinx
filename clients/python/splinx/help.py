@@ -84,9 +84,16 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   physics  vector fields, stream lines, flows
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
            proteins, cartoons and folding: sx.help("protein")
+  math     import splinx.math as sm (or sx.math): adaptive plots, linear maps, eigenlines, animated matrices
 """
 
 PACK_SHEETS = {
+    "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
+  sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)
+  sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep)
+  sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
+  sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
+""",
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)

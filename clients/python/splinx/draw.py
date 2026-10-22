@@ -1042,7 +1042,7 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
 # ---------------------------------------------------------------- the packs, loaded when first used
 # Every pack's names are sx.<name> too, but its module is imported only when one of them is first used, so
 # ``from splinx import draw as sx`` stays quick (the packs: splinx.anim, .plot, .geo, .three, .cs, .physics,
-# .chem); ``sx.chem`` etc. is the pack itself.
+# .chem, .math); ``sx.chem`` etc. is the pack itself.
 _PACK_NAMES = {
     ".anim.export": ('Anim',),
     ".anim.profiler": ('Profile', 'profile',),
@@ -1087,8 +1087,11 @@ _PACK_NAMES = {
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
     ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
+    ".math.theme": ('Theme', 'math_theme', 'phase_colors',),
+    ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
+    ".math.calculus": ('fplot',),
 }
-_PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem")
+_PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
 
 

@@ -5,7 +5,7 @@ import pkgutil
 import splinx
 from splinx import draw as sx
 
-PACKS = ["anim", "plot", "geo", "three", "cs", "physics", "chem"]
+PACKS = ["anim", "plot", "geo", "three", "cs", "physics", "chem", "math"]
 MOVED = {"anim": "anim.export", "transitions": "anim.timeline", "morph": "anim.morphs", "inset": "anim.insets",
          "axes": "plot.axes", "charts": "plot.charts", "tables": "plot.tables", "shapes": "geo.shapes",
          "boolean": "geo.booleans", "splats": "three.gaussians", "codeblock": "cs.codeblock",
@@ -62,9 +62,9 @@ def test_packs_load_only_when_used():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.splitlines()
     before, after = eval(out[0]), eval(out[1])
     packs = ("splinx.anim", "splinx.plot", "splinx.geo", "splinx.three", "splinx.cs", "splinx.physics",
-             "splinx.chem")
+             "splinx.chem", "splinx.math")
     assert not [m for m in before if m.startswith(packs)], f"no pack on import: {before}"
     assert "splinx.anim.timeline" in after and "splinx.plot.axes" in after
-    assert "splinx.cs" not in after, "an unused pack stays unloaded"
+    assert "splinx.cs" not in after and "splinx.math" not in after, "an unused pack stays unloaded"
     import splinx
     assert splinx.plot.NumberLine is sx.NumberLine

@@ -70,3 +70,7 @@ figures and showcases (several make the README's images).
 - [`chem/protein_pocket.py`](chem/protein_pocket.py): HIV-1 protease (PDB 1HSG) grown by chain, then a flight into its binding pocket: indinavir in ball and stick, the pocket as sticks, both catalytic Asp25 lit and labelled, an orbit.
 - [`chem/protein_folding.py`](chem/protein_folding.py): Protein G B1 (PDB 1PGA) folding from a random coil in a Cα structure-based model (`chem.fold`): the cartoon forms over a faint native ghost while backbone hydrogen bonds snap in, native contacts light up (flashing with the contact map), buried hydrophobics glow and water is pushed out; a time remap slows down through the transition state, the fold glows as it locks in, and the closing shot colours each residue by when it settled (the folding nucleus).
 - [`chem/folding_funnel.py`](chem/folding_funnel.py): the same folding beside its energy surface in 3D: the run's energies smoothed over (Q, RMSD) on 3D axes (not a free-energy surface), the path it took, and the state now as a glowing ball rolling down while the camera orbits.
+
+## math
+
+- [`math/fplot_poles.py`](math/fplot_poles.py): Adaptive function plots with clean cuts: tan x, 1/x and sin(1/x), drawn left to right on the dark palette.
