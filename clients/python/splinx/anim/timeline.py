@@ -23,7 +23,8 @@ from contextlib import contextmanager
 import numpy as np
 
 __all__ = [
-    "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
+    "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "TransformMatchingTex",
+    "TransformMatchingShapes", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
@@ -291,6 +292,7 @@ class Transform(Animation):
                  copy: bool = False, ease=None):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
         self.match, self.copy = match, copy
+        self.shapes = getattr(self, "shapes", False)
         self._m = None
         self._src = a
 
@@ -307,7 +309,7 @@ class Transform(Animation):
         if self._m is None:
             from .morphs import Morph
             self._m = Morph(_pinned(self, self._src, "start"), _pinned(self, self.b, "end"), self.arc,
-                            self.unmatched, self.match)
+                            self.unmatched, self.match, self.shapes)
 
     def draw(self, u):
         if u == 0 or u == 1:
@@ -322,6 +324,31 @@ class Transform(Animation):
             return
         self.prepare()
         self._m.draw(u)
+
+
+class TransformMatchingTex(Transform):
+    """An equation (LaTeX or :func:`splinx.draw.text`) turns into another by its matching parts: glyphs both
+    have fly to their new places, each on an arc that grows with how far it goes (``arc="auto"``; a number or
+    ``{part: degrees}`` as in :class:`Transform`), and what only one side has fades out / in
+    (``unmatched="scale"``: shrinks / grows too). ``key_map={"part of a": "part of b"}`` pairs those parts even
+    where they differ (``a`` turning into ``b``); the extra glyphs of a longer part fly into (out of) the other
+    side's, fading. Matched glyphs keep the order of ``b``, above what fades, so nothing flickers in front."""
+
+    def __init__(self, a, b, key_map: dict | None = None, unmatched: str = "fade", arc="auto", copy: bool = False,
+                 ease=None):
+        super().__init__(a, b, arc=arc, unmatched=unmatched, match=key_map, copy=copy, ease=ease)
+
+
+class TransformMatchingShapes(Transform):
+    """A drawing turns into another by matching shapes: every shape of ``a`` finds the shape of ``b`` with the
+    same outline (up to position and size), whatever order they were drawn in, and flies there on an arc that
+    grows with the distance (``arc="auto"``); shapes only one side has fade (``unmatched="scale"``: shrink /
+    grow). Works on any drawing: glyphs of LaTeX or plain text, shapes, icons."""
+
+    shapes = True
+
+    def __init__(self, a, b, unmatched: str = "fade", arc="auto", copy: bool = False, ease=None):
+        super().__init__(a, b, arc=arc, unmatched=unmatched, copy=copy, ease=ease)
 
 
 def _find(screen, obj):

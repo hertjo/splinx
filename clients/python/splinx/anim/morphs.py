@@ -584,12 +584,15 @@ class _Pair:
     """Two items put in correspondence: per subpath pair, both outlines about their item's centre with equal
     segment counts; the look of each end."""
 
+    fade = None  # "out" / "in": a glyph merging into / splitting from a partner another glyph has too
+
     def __init__(self, a: Item, b: Item, arc: float = 0.0):
         self.a, self.b, self.arc = a, b, arc
         self.ca, self.cb = a.center(), b.center()
         ba, bb = a.bbox(), b.bbox()
         sa = max(ba[2] - ba[0], ba[3] - ba[1], 1e-6)
         sb = max(bb[2] - bb[0], bb[3] - bb[1], 1e-6)
+        self.sa, self.sb = sa, sb
         filled = bool(a.look.get("fill") or b.look.get("fill"))
         A = [(s - self.ca, c) for s, c in a.subs]
         B = [(s - self.cb, c) for s, c in b.subs]
@@ -658,10 +661,20 @@ class _Pair:
         """The in-between at s (0: a, 1: b; beyond them the outline carries on, for easings that overshoot): one
         item, or two (fill and stroke) when only one end has a fill or a stroke."""
         if s == 0:
-            return [self.a]
+            return [] if self.fade == "in" else [self.a]
         if s == 1:
-            return [self.b]
+            return [] if self.fade == "out" else [self.b]
         c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
+        if self.fade:
+            # an extra glyph keeps its own outline: it flies into (out of) its partner, resized to it, fading
+            it, own, other = (self.a, self.sa, self.sb) if self.fade == "out" else (self.b, self.sb, self.sa)
+            g = s if self.fade == "out" else 1 - s
+            k = 1 + (other / own - 1) * g
+            o = it.center()
+            moved = it.transformed([[k, 0, c[0] - k * o[0]], [0, k, c[1] - k * o[1]]])
+            look = _mix_looks(self.a.look, self.b.look, s)[0][0]
+            moved.look.update(fill=look.get("fill") or moved.look.get("fill"))
+            return [_faded(moved, 1 - s / 0.7 if self.fade == "out" else (s - 0.3) / 0.7)]
         subs = [((1 - s) * a + s * b + c, closed) for a, b, closed in self.subs]
         end = self.b if s >= 0.5 else self.a
         return [Item(subs, look, end.key, None, end.src) for look, _ in _mix_looks(self.a.look, self.b.look, s)]
@@ -761,7 +774,8 @@ def _shape_classes(items: list) -> list:
 
 
 def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
-    """Pairs ``(i, j)`` of glyph items of A and B, and the unpaired ones of each.
+    """Pairs ``(i, j)`` of glyph items of A and B, the unpaired ones of each, and ``{pair: "out" | "in"}`` for
+    the extra glyphs of tagged parts that merge (fading out) / split (fading in).
 
     Glyphs tagged alike (``\\morphid``, ``match=``) pair among themselves; the rest pair by the longest common
     subsequence of glyphs (so whatever keeps its order stays together; identical glyphs first, then glyphs of
@@ -769,6 +783,7 @@ def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
     order (so moved terms fly to their new places). With ``copies``, a glyph left over on one side pairs with a glyph of the same identity on the other
     anyway (an expansion copies a term out of the original; terms merge back)."""
     pairs, la, lb = [], list(range(len(A))), list(range(len(B)))
+    fading: dict = {}
     cls = _shape_classes(A + B)
     ids = {id(it): c for it, c in zip(A + B, cls)}
     exact = {id(it): it.meta.get("glyph") for it in A + B}
@@ -781,11 +796,14 @@ def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
         ra = [i for i in ta if i not in {p for p, _ in sub}]
         rb = [j for j in tb if j not in {q for _, q in sub}]
         sub += list(zip(ra, rb))
-        # tagged parts of different lengths: the extra glyphs split from / merge into the nearest
+        # tagged parts of different lengths: the extra glyphs split from / merge into the nearest, fading in / out
+        # on the way (so the part ends as crisp single glyphs, not copies stacked mid-shape)
         for i in ra[len(rb):]:
             sub.append((i, min(tb, key=lambda j: abs(B[j].center()[0] - A[i].center()[0]))))
+            fading[sub[-1]] = "out"
         for j in rb[len(ra):]:
             sub.append((min(ta, key=lambda i: abs(B[j].center()[0] - A[i].center()[0])), j))
+            fading[sub[-1]] = "in"
         pairs += sub
         la = [i for i in la if i not in ta]
         lb = [j for j in lb if j not in tb]
@@ -817,7 +835,7 @@ def _match_glyphs(A: list, B: list, copies: bool) -> tuple:
             if is_:
                 pairs.append((min(is_, key=lambda i: np.hypot(*(B[j].center() - A[i].center()))), j))
                 lb.remove(j)
-    return pairs, la, lb
+    return pairs, la, lb, fading
 
 
 class Morph:
@@ -831,9 +849,14 @@ class Morph:
     key on the other side, so one shape can split into several or several merge into one. The default:
     ``"morph"`` within a key that both drawings have, else ``"fade"``; a glyph left over pairs with the same glyph
     on the other side when there is one (it is copied out of it, or merges into it).
+
+    ``shapes=True`` pairs every shape the way glyphs pair: by its outline (up to position and size), whatever the
+    drawing order (as :class:`~splinx.anim.timeline.TransformMatchingShapes` does). ``arc="auto"``: each shape's
+    arc grows with how far it travels (a nudge stays straight, a term crossing the line swings round the others).
     """
 
-    def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None):
+    def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None,
+                 shapes: bool = False):
         if unmatched is not None and unmatched not in UNMATCHED:
             raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
         hints = list((match or {}).items())
@@ -848,15 +871,20 @@ class Morph:
 
         tag_names = {f"match{k}": p for k, (p, _) in enumerate(hints)}
 
+        def auto(v, x: Item, y: Item) -> float:
+            if v != "auto":
+                return float(v or 0.0)
+            return auto_arc(x, y)
+
         def arc_for(x: Item, y: Item) -> float:
             """``arc``: degrees, or ``{name: degrees}`` by key, ``\\morphid`` tag or ``match=`` part ("*": the rest)."""
             if not isinstance(arc, dict):
-                return float(arc or 0.0)
+                return auto(arc, x, y)
             for it in (x, y):
                 for name in (it.key, it.meta.get("tag"), tag_names.get(it.meta.get("tag"))):
                     if name is not None and name in arc:
-                        return float(arc[name])
-            return float(arc.get("*", 0.0))
+                        return auto(arc[name], x, y)
+            return auto(arc.get("*", 0.0), x, y)
 
         def pair(i, j):
             x, y = self.a.items[i], self.b.items[j]
@@ -866,8 +894,8 @@ class Morph:
             return np.hypot(*(self.b.items[j].center() - self.a.items[i].center()))
 
         for key, (ia, ib) in buckets.items():
-            ga = [i for i in ia if "glyph" in self.a.items[i].meta]
-            gb = [j for j in ib if "glyph" in self.b.items[j].meta]
+            ga = [i for i in ia if shapes or "glyph" in self.a.items[i].meta]
+            gb = [j for j in ib if shapes or "glyph" in self.b.items[j].meta]
             pa = [i for i in ia if i not in set(ga)]
             pb = [j for j in ib if j not in set(gb)]
             n = min(len(pa), len(pb))
@@ -876,10 +904,11 @@ class Morph:
             shape_mode = unmatched or ("morph" if key is not None and ia and ib else "fade")
             left = [(pa[n:], pb[n:], shape_mode)]
             if ga or gb:
-                gp, la, lb = _match_glyphs([self.a.items[i] for i in ga], [self.b.items[j] for j in gb],
-                                           copies=unmatched is None)
+                gp, la, lb, fading = _match_glyphs([self.a.items[i] for i in ga], [self.b.items[j] for j in gb],
+                                                   copies=unmatched is None)
                 for p, q in gp:
                     pair(ga[p], gb[q])
+                    self.pairs[-1][2].fade = fading.get((p, q))
                 left.append(([ga[p] for p in la], [gb[q] for q in lb], unmatched or "fade"))
             for ra, rb, mode in left:
                 if mode == "morph" and ia and ib:
@@ -891,7 +920,8 @@ class Morph:
                     scale = mode == "scale"
                     self.gone += [(self.a.items[i], scale) for i in ra]
                     self.new += [(self.b.items[j], scale) for j in rb]
-        self.pairs.sort(key=lambda p: (p[0], p[1]))
+        # in the order of b; a glyph fading as it merges / splits under the one that stays
+        self.pairs.sort(key=lambda p: (p[0], p[2].fade is None, p[1]))
 
     def items(self, s: float) -> list:
         if s == 0:
@@ -909,6 +939,19 @@ class Morph:
 
     def draw(self, s: float):
         emit(self.items(s))
+
+
+AUTO_ARC = 90.0  # degrees of arc="auto" for a shape travelling AUTO_REACH sizes of itself or more
+AUTO_REACH = 3.0
+
+
+def auto_arc(x: Item, y: Item) -> float:
+    """``arc="auto"``: degrees for a shape going from x to y, growing with the distance in sizes of the shape
+    (glyphs: their font size), so a nudge stays straight and a long way swings clear of the rest."""
+    bx, by = x.bbox(), y.bbox()
+    size = x.meta.get("size") or max(bx[2] - bx[0], bx[3] - bx[1], by[2] - by[0], by[3] - by[1], 1e-6)
+    d = float(np.hypot(*(y.center() - x.center())))
+    return AUTO_ARC * min(1.0, d / (AUTO_REACH * float(size)))
 
 
 @contextmanager
@@ -934,7 +977,7 @@ def _same_graph(a, b) -> bool:
     return callable(same) and bool(same(b))
 
 
-def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None):
+def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | None = None, shapes: bool = False):
     """Draw the in-between of two drawings (functions or :class:`Drawing`) at t (0: a, 1: b); see
     :class:`Morph`. The correspondence is cached by the drawings' content, so calling this every frame is cheap.
     Two layouts of one graph (:class:`splinx.cs.Graph`) morph by their vertices: each edge stays on its two."""
@@ -947,11 +990,11 @@ def morph(a, b, t: float, arc=0.0, unmatched: str | None = None, match: dict | N
         # the hints change how labels are typeset for matching: capture with them
         A, B = capture(a, [(p, f"match{k}") for k, p in enumerate(match)]), \
             capture(b, [(q, f"match{k}") for k, q in enumerate(match.values())])
-    k = (A.digest(), B.digest(), json.dumps(arc, sort_keys=True), unmatched)
+    k = (A.digest(), B.digest(), json.dumps(arc, sort_keys=True), unmatched, shapes)
     m = _CACHE.get(k)
     if m is None:
         if len(_CACHE) > 256:
             _CACHE.clear()
-        m = _CACHE[k] = Morph(A, B, arc, unmatched, match)
+        m = _CACHE[k] = Morph(A, B, arc, unmatched, match, shapes)
     m.draw(t)
     return m
