@@ -1,5 +1,6 @@
 """Molecular trajectories: many frames of one molecule (molecular dynamics, a scan, conformers, a vibration), read
-from a multi-frame XYZ, a multi-model PDB or a multi-conformer SDF, or given as molecules or an array, and played
+from a multi-frame XYZ, a multi-model PDB, a multi-conformer SDF or an MD file (DCD, XTC, TRR, with a topology: see
+:mod:`~splinx.chem.mdfiles`), or given as molecules or an array, and played
 smoothly as a function of u in [0, 1]::
 
     tr = chem.trajectory("butane.xyz", align=True, smooth=1.5)   # Kabsch onto frame 0, Gaussian over 1.5 frames
@@ -338,15 +339,41 @@ class Trajectory(Animation):
         self.show(u)
 
 
+def _md_source(source, topology, stride, select, start, stop):
+    """(elements, frames, extra) of an MD trajectory file (DCD / XTC / TRR) with its topology."""
+    from .mdfiles import TrajectoryFile, load_topology, open_trajectory
+    tf = source if isinstance(source, TrajectoryFile) else open_trajectory(source)
+    if topology is None:
+        raise ValueError(f"{os.path.basename(tf.path)} holds coordinates only: give topology= (a PDB, mmCIF or "
+                         "GRO file of the same atoms)")
+    p, keep = load_topology(topology, tf.natoms)
+    use = np.arange(len(p.coords)) if select is None else p.select(select)
+    X = tf.frames(start, stop, stride, atoms=keep[use])
+    name = os.path.splitext(os.path.basename(tf.path))[0]
+    els = [p.elements[i] for i in use.tolist()]
+    # bonds from the topology's coordinates (a sensible structure), not from a frame that may be far from one
+    return els, X, dict(name=name, bonds=infer_bonds(els, p.coords[use]))
+
+
 def trajectory(source, elements=None, bonds=None, orders=None, align=False, smooth: float = 0.0,
-               loop: bool = False, interp: str = "cubic", name: str | None = None) -> Trajectory:
+               loop: bool = False, interp: str = "cubic", name: str | None = None, topology=None,
+               stride: int = 1, select: str | None = None, start: int = 0, stop: int | None = None) -> Trajectory:
     """A :class:`Trajectory` (see the module) from ``source``: a path or the text of a multi-frame XYZ, a
     multi-model PDB (MODEL / ENDMDL; CONECT bonds) or a multi-record SDF (its bonds and orders), a list of
-    Molecules with the same atoms, or an array (F, n, 3) of frames with ``elements``. ``bonds`` / ``orders``
-    replace the perceived ones; ``align`` (True / "heavy", "all" or atom indices, at least 3): every frame turned
-    onto frame 0 (Kabsch) over those atoms;
+    Molecules with the same atoms, or an array (F, n, 3) of frames with ``elements``; or an MD trajectory file
+    (DCD, XTC, TRR: :mod:`~splinx.chem.mdfiles`) with its ``topology`` (a PDB / mmCIF / GRO path, a PDB ID or a
+    :class:`~splinx.chem.Protein` of the same atoms), read from frame ``start`` to ``stop`` every ``stride``
+    frames, only the atoms ``select`` (a :meth:`Protein.select <splinx.chem.Protein.select>` query, e.g.
+    ``"protein and not element H"``). ``bonds`` / ``orders`` replace the perceived ones; ``align`` (True /
+    "heavy", "all" or atom indices, at least 3): every frame turned onto frame 0 (Kabsch) over those atoms;
     ``smooth``: Gaussian σ in frames; ``loop``: the last frame runs back into the first; ``interp``: "cubic" or
     "linear"."""
+    from .mdfiles import FORMATS, TrajectoryFile
+    if isinstance(source, TrajectoryFile) or (isinstance(source, (str, os.PathLike)) and "\n" not in str(source)
+                                              and os.path.splitext(str(source))[1].lower() in FORMATS):
+        els, X, extra = _md_source(source, topology, stride, select, start, stop)
+        return Trajectory(els, X, extra["bonds"] if bonds is None else bonds, orders, name=name if name is not None else extra["name"], align=align,
+                          smooth=smooth, loop=loop, interp=interp)
     if isinstance(source, Trajectory):
         els, X = source.elements, source.raw
         extra = dict(name=source.name, comments=source.comments, bonds=source.bonds, orders=source.orders)
