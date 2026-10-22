@@ -120,3 +120,112 @@ def test_morph_and_brackets_draw():
         assert sx.capture(M).items
         seq._update_values(1.0)
         assert M.values() == [[4, 3], [2, 1]]
+
+
+# ---------------------------------------------------------------- row operations, exactly
+def _ref_rref(A):
+    A = [[Fraction(x) for x in r] for r in A]
+    n, m = len(A), len(A[0])
+    r = 0
+    for c in range(m):
+        p = next((i for i in range(r, n) if A[i][c] != 0), None)
+        if p is None:
+            continue
+        A[r], A[p] = A[p], A[r]
+        A[r] = [x / A[r][c] for x in A[r]]
+        for i in range(n):
+            if i != r and A[i][c] != 0:
+                A[i] = [x - A[i][c] * y for x, y in zip(A[i], A[r])]
+        r += 1
+        if r == n:
+            break
+    return A
+
+
+def _play_all(M, steps):
+    seq = sx.Sequence()
+    seq.add(M)
+    for s in steps:
+        seq.play(s, duration=1)
+    return seq
+
+
+def test_row_operations_are_exact():
+    M = sm.Matrix([[2, 1], [4, 3]])
+    M.swap_rows(0, 1)
+    assert M.values() == [[4, 3], [2, 1]]
+    M.scale_row(0, Fraction(1, 4))
+    assert M.values()[0] == [1, Fraction(3, 4)] and all(isinstance(v, Fraction) for v in M.values()[0])
+    M.add_row(1, 0, -2)
+    assert M.values()[1] == [0, Fraction(-1, 2)]
+    with pytest.raises(ValueError):
+        M.scale_row(0, 0)
+    with pytest.raises(ValueError):
+        sm.Matrix([["x", 1]]).scale_row(0, 2)
+
+
+@pytest.mark.parametrize("A", [[[2, 1, 1], [4, 3, 3], [8, 7, 9]], [[0, 2, 1], [1, 1, 0], [3, 0, 1]],
+                               [[1, 2, 3], [2, 4, 6], [1, 0, 1]], [[3, 6, 9, 3], [1, 2, 4, 2], [2, 4, 6, 1]],
+                               [[0, 0], [0, 5]]])
+def test_rref_matches_exact_elimination(A):
+    M = sm.Matrix(A)
+    steps = M.rref()
+    assert M.values() == _ref_rref(A)
+    seq = _play_all(M, steps)
+    seq._update_values(seq.duration)
+    assert np.allclose(M.numeric(), np.array(_ref_rref(A), float))
+    G = sm.Matrix(A)
+    G.rref(group=True)
+    assert G.values() == _ref_rref(A)
+
+
+@pytest.mark.parametrize("A", [[[2, 1, 1], [4, 3, 3], [8, 7, 9]], [[0, 1], [1, 0]], [[4, 7], [2, 6]],
+                               [[1, 2, 0], [0, 1, 3], [2, 0, 1]]])
+def test_inverse_by_gauss_jordan_is_exact(A):
+    M = sm.Matrix(A)
+    steps = M.inverse()
+    inv = M.values()
+    n = len(A)
+    prod = [[sum(Fraction(A[i][k]) * inv[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+    assert prod == [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+    assert all(isinstance(v, Fraction) for r in inv for v in r)
+    seq = _play_all(M, steps)
+    seq._update_values(1.0)
+    assert M.numeric().shape == (n, 2 * n), "[A | I] after the first step"
+    seq._update_values(seq.duration)
+    assert np.allclose(M.numeric(), np.linalg.inv(np.array(A, float)))
+    with pytest.raises(ValueError):
+        sm.Matrix([[1, 2], [2, 4]]).inverse()
+
+
+def test_add_operation_never_overlaps_entries():
+    M = sm.Matrix([[1, 2, 3], [4, 5, 6], [7, 8, 10]], 40, 100, size=14)
+    seq = _play_all(M, [M.add_row(1, 0, -4), M.add_row(2, 0, -7)])
+    for t in np.linspace(0, 2, 23):
+        seq._update_values(float(t))
+        boxes = _cells(M)
+        assert not _overlaps(boxes), t
+
+
+def test_transpose_and_shape_changes():
+    M = sm.Matrix([[1, 2, 3], [4, 5, 6]], 20, 60)
+    seq = _play_all(M, [M.transpose()])
+    seq._update_values(0.0)
+    before = _cells(M)
+    seq._update_values(1.0)
+    after = _cells(M)
+    assert M.values() == [[1, 4], [2, 5], [3, 6]]
+    assert set(before) == set(after), "the same entries, moved"
+    two_before = [k for k, b in before.items()][1]  # entry (0, 1), the 2
+    assert after[two_before][1] > before[two_before][1], "the 2 moves down to (1, 0)"
+    N = sm.Matrix([[1, 2], [3, 4]])
+    N.append_row([5, 6])
+    N.append_column([7, 8, 9])
+    assert N.values() == [[1, 2, 7], [3, 4, 8], [5, 6, 9]]
+    N.remove_row(0)
+    N.remove_column(1)
+    assert N.values() == [[3, 8], [5, 9]]
+    N.augment([[1, 0], [0, 1]])
+    assert N.state.aug == 2 and N.shape == (2, 4)
+    N.take_columns(2, 4)
+    assert N.values() == [[1, 0], [0, 1]] and N.state.aug is None
