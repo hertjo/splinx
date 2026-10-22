@@ -35,10 +35,39 @@ def test_polar_never_singular_when_both_ends_keep_orientation():
         p = sm.MatrixPath(B, "polar")
         dets = [np.linalg.det(p(t)) for t in np.linspace(0, 1, 201)]
         assert min(dets) > 0, B
-    # the straight path to −I goes through 0; auto sees it and takes the polar path
-    p = sm.MatrixPath(-np.eye(2))
+    # the straight path to diag(−2, −1) goes through 0; auto sees it and takes the polar path
+    p = sm.MatrixPath(np.diag([-2.0, -1.0]))
     assert p.mode == "polar" and "singular" in p.note
     assert sm.MatrixPath(A).mode == "linear" and not sm.MatrixPath(A).note
+
+
+def test_auto_turns_rotations_rigidly_and_keeps_shears_linear():
+    R = np.array([[0.0, -1.0], [1.0, 0.0]])
+    p = sm.MatrixPath(R)
+    assert p.mode == "exp" and "rotation" in p.note
+    for t in np.linspace(0, 1, 41):
+        M = p(t)
+        assert np.allclose(M.T @ M, np.eye(2), atol=1e-9) and np.linalg.det(M) > 0, "orthogonal all the way"
+    assert np.allclose(p(0.5), [[np.sqrt(0.5), -np.sqrt(0.5)], [np.sqrt(0.5), np.sqrt(0.5)]])
+    # −I (half a turn) and a rotation relative to a start: rigid too, in 3D as well
+    assert sm.MatrixPath(-np.eye(2)).mode == "exp" and np.allclose(sm.MatrixPath(-np.eye(2))(0.5).T @ sm.MatrixPath(-np.eye(2))(0.5), np.eye(2))
+    S = np.diag([2.0, 1.0])
+    q = sm.MatrixPath(S @ R, start=S)
+    assert q.mode == "exp" and all(np.isclose(np.linalg.det(q(t)), 2.0) for t in np.linspace(0, 1, 9))
+    R3 = np.array([[1.0, 0, 0], [0, 0, -1], [0, 1, 0]])
+    p3 = sm.MatrixPath(R3)
+    assert p3.mode == "exp" and np.allclose(p3(0.3).T @ p3(0.3), np.eye(3))
+    # a rotation-scaling would shrink on the straight path: polar, never below the blend of the ends
+    C = np.array([[1.0, -1.0], [1.0, 1.0]])
+    c = sm.MatrixPath(C)
+    assert c.mode == "polar" and "shrink" in c.note
+    assert all(np.sqrt(np.linalg.det(c(t))) >= (1 - t) + t * np.sqrt(2) - 1e-9 for t in np.linspace(0, 1, 21))
+    # shears, stretches, symmetric maps: still linear, no note
+    for B in ([[1, 1], [0, 1]], [[1, 3], [0, 1]], [[2, 0], [0, 0.5]], [[2, 1], [1, 2]], A):
+        b = sm.MatrixPath(B)
+        assert b.mode == "linear" and not b.note, B
+    # an explicit mode still wins: a linear quarter turn shrinks half way
+    assert np.isclose(np.linalg.det(sm.MatrixPath(R, "linear")(0.5)), 0.5)
 
 
 def test_explicit_mode_wins_and_opposite_orientation_must_cross_zero():
