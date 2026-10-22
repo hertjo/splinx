@@ -228,12 +228,15 @@
   \@for\splinx@f:=#1\do{\ifx\splinx@f\@empty\else\splinx@sep\includegraphics[height=#2]{\splinx@f}%
     \def\splinx@sep{\hspace{0.32cm}}\fi}\endgroup}
 \def\splinx@left{left}
-\newcommand{\splinx@hlogo}[2]{% x offset from the edge, y offset from the top
+\newcommand{\splinx@hlogo}[3][north]{% [north: y is the top | mid: y is the middle] x from the edge, y from the top
+  \def\splinx@va{#1}\def\splinx@mid{mid}%
   \ifx\splinx@hlogos\@empty\else
     \ifx\splinx@hlogoside\splinx@left
-      \node[anchor=north west,inner sep=0]at($(current page.north west)+(#1,-#2)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
+      \ifx\splinx@va\splinx@mid\def\splinx@anc{west}\else\def\splinx@anc{north west}\fi
+      \node[anchor=\splinx@anc,inner sep=0]at($(current page.north west)+(#2,-#3)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
     \else
-      \node[anchor=north east,inner sep=0]at($(current page.north east)+(-#1,-#2)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
+      \ifx\splinx@va\splinx@mid\def\splinx@anc{east}\else\def\splinx@anc{north east}\fi
+      \node[anchor=\splinx@anc,inner sep=0]at($(current page.north east)+(-#2,-#3)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
     \fi\fi}
 % the frame title starts right of a left logo
 \newlength{\splinx@titleshift}
@@ -254,7 +257,7 @@
       \node[anchor=west,inner sep=0,text=deckheader,font=\usebeamerfont{frametitle},text width=0.84\paperwidth-\splinx@titleshift,align=left]
         at($(current page.north west)+(0.95cm,-0.66cm)+(\splinx@titleshift,0)$){\insertframetitle
         \ifx\insertframesubtitle\@empty\else\ {\large\color{muted}\insertframesubtitle}\fi};
-      \splinx@hlogo{0.75cm}{0.33cm}
+      \splinx@hlogo[mid]{0.75cm}{0.64cm}
     \end{tikzpicture}%
     \vskip1.12cm
   }
@@ -265,7 +268,7 @@
     \vskip0.5cm
     \addtolength{\splinx@titleshift}{1.25cm}%
     \begin{beamercolorbox}[wd=\paperwidth,leftskip=\splinx@titleshift,rightskip=2.4cm]{frametitle}%
-      \raggedright\usebeamerfont{frametitle}\insertframetitle
+      \rightskip=2.4cm plus 1fil\relax\usebeamerfont{frametitle}\insertframetitle
       \ifx\insertframesubtitle\@empty\else\\[2pt]{\normalsize\mdseries\itshape\color{muted}\insertframesubtitle}\fi
     \end{beamercolorbox}%
     \vskip3pt
