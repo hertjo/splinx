@@ -28,8 +28,7 @@ asp = [p.residue("A", 25), p.residue("B", 25)]           # the catalytic pair, o
 world = chem.World(background=BG, fog=(25, 140), haze=0.75, near=6.0)
 fold = world.add(p, color="chain", ligands=[drug], sticks=p.pocket(), atom_color="palette",
                  highlight=asp, highlight_color=INK, highlight_sticks=True)
-chain_colors = chem.cartoon_colors(p, "chain")
-fold.colors = chain_colors.copy()                        # the highlight comes in later (below)
+fold.highlight_strength = 0.0                            # the highlight comes in later (below)
 skin = world.add_surface(p.surface("vdw"), follow=fold, colors="#9A93F5", alpha=0.16, bands=2, rim=False,
                          opacity=0.0)
 label = world.label(fold, "Asp25", residue=asp[0], atom="tip", size=10, opacity=0.0)
@@ -54,11 +53,7 @@ def frame(u):
     inside = ramp(t, 12.6, 14.4)
     for it in fold.ligand_items + fold.stick_items:
         it.opacity = inside
-    lit = ramp(t, 14.8, 15.8)
-    for it in fold.highlight_items:
-        it.opacity = lit
-    fold.colors = chain_colors.copy()
-    fold.colors[asp] = chain_colors[asp] * (1 - lit) + np.array([236.0, 233.0, 255.0]) * lit
+    fold.highlight_strength = ramp(t, 14.8, 15.8)          # Asp25 turn to ink, their side chains appear
     label.opacity = ramp(t, 15.4, 16.2)
     world.draw(0, 0, W, H, chem.eye_path(KEYS, u))
 

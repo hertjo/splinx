@@ -277,6 +277,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
     ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
     w.add(p, highlight=[24], highlight_sticks=True (side chains too), labels=…, label_atom="tip", atom_color="palette")
+    it.highlight_strength = u  (0–1 per frame: fade or pulse the highlight, colours and side chains together)
   f = chem.fold(p|"1L2Y"|file, frames=400, temperature=None, seed=1, replicas=8) a Cα Gō (structure-based) model
     folding from a random coil to the native state (Langevin, numpy, cached in chem/fold; not a prediction):
     f.ca (F,n,3) aligned onto f.native, f.q f.rmsd f.rg f.energy f.time, f.contacts f.formed (F,k), f.ss (F,n) from Cα

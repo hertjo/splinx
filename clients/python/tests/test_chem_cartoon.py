@@ -250,6 +250,28 @@ def test_highlighted_residues_show_their_side_chains_in_the_highlight_colour():
         w.add(p, highlight=asp, highlight_sticks="spheres")
 
 
+def test_highlight_strength_fades_colours_and_side_chains_together():
+    p = chem.protein(os.path.join(DATA, "1hsg.cif.gz"))
+    asp = [p.residue("A", 25), p.residue("B", 25)]
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(p, color="chain", ligands=False, highlight=asp, highlight_sticks=True, highlight_color="#ECE9FF")
+    chain = chem.cartoon_colors(p, "chain")
+    assert it.highlight_strength == 1.0 and np.allclose(it.colors[asp], [236, 233, 255]), "full by default"
+    it.highlight_strength = 0.0
+    assert np.array_equal(it.colors, chain), "off: the colours under it, everywhere"
+    it.sync()
+    assert all(hi.opacity * hi.vis == 0.0 for hi in it.highlight_items), "its side chains gone"
+    it.highlight_strength = 0.25
+    it.sync()
+    assert np.allclose(it.colors[asp], chain[asp] * 0.75 + np.array([236.0, 233.0, 255.0]) * 0.25)
+    assert all(hi.vis == pytest.approx(0.25) for hi in it.highlight_items)
+    it.highlight_strength = 7
+    assert it.highlight_strength == 1.0, "clipped to 0–1"
+    plain = w.add(p, ligands=False)
+    plain.highlight_strength = 0.5  # nothing highlighted: nothing changes
+    assert np.array_equal(plain.colors, chem.cartoon_colors(p, "ss"))
+
+
 def test_ribbon_pieces_cover_their_residues_in_order():
     from splinx.chem.cartoon import Ribbon, cartoon_colors
     import os
