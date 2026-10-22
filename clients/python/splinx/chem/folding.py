@@ -411,6 +411,24 @@ class Folding:
             got[key] = _fold_hbonds(self, key)
         return got[key]
 
+    def contacts_held(self) -> np.ndarray:
+        """(F, k) the native contacts formed per frame with hysteresis: made after holding three frames, broken
+        after three (:attr:`formed` without its flicker)."""
+        got = self.__dict__.get("_held")
+        if got is None:
+            got = self._held = _hysteresis(np.where(self.formed, "E", "C")) == "E"
+        return got
+
+    def contact_flash(self, tau: float = 8.0) -> np.ndarray:
+        """(F, k) 0–1 a pulse as each native contact is made (:meth:`contacts_held` turning on): up within a frame
+        or two, down over ``tau`` frames; what the contact map and the 3D contact lines flash by, together."""
+        key = round(float(tau), 4)
+        got = self.__dict__.setdefault("_flash", {})
+        if key not in got:
+            from .foldview import _onset_pulse
+            got[key] = _onset_pulse(self.contacts_held(), key)
+        return got[key]
+
     def burial(self, radius: float = 10.0) -> np.ndarray:
         """(F, n) per frame how many other residues' Cα lie within ``radius`` Å of each residue's Cα (its chain
         neighbours, two either side, left out): low in the coil, high for a residue buried in the core."""

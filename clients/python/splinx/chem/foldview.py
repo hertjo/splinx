@@ -25,6 +25,10 @@ violet); ``glow=True`` makes the hydrophobic residues glow softly as they are bu
 :meth:`Folding.burial`: neighbours within 10 Å); ``water=True`` adds a faint cloud of water particles that the chain
 pushes out of its core as it collapses (:class:`WaterCloud`: an illustration, not explicit solvent: the model has
 none).
+
+``contacts=True`` draws the native contacts as thin lines between their Cα that light up as each forms and flash
+as it is made (:class:`ContactLines`), by the same pulse (:meth:`Folding.contact_flash`) as the cells of
+:func:`~splinx.chem.contact_map` with ``flash=True``: a contact's line and its cell flash together.
 """
 from __future__ import annotations
 
@@ -34,7 +38,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["BurialGlow", "FoldItem", "HBondMarks", "NativeGhost", "WaterCloud"]
+__all__ = ["BurialGlow", "ContactLines", "FoldItem", "HBondMarks", "NativeGhost", "WaterCloud"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -397,3 +401,50 @@ class WaterCloud:
         c = self.item.chain.ca.mean(0)
         edge = np.clip((self.radius_ball - np.linalg.norm(P, axis=1)) / 6.0, 0, 1)  # a soft edge to the cloud
         m.dots(P + c, self.size, self.color, edge * (0.35 + 0.65 * v), bins=self.bins)
+
+
+class ContactLines:
+    """The native contacts of a :class:`FoldItem` as thin lines between their Cα (``world.add(f, contacts=True)``:
+    ``item.contacts``): each fades in while the contact is formed (:meth:`Folding.contacts_held`, smoothed over
+    ``blend`` frames) and flashes brighter and wider as it is made (:meth:`Folding.contact_flash` (``tau``), the
+    pulse :func:`~splinx.chem.contact_map` flashes its cells by with ``flash=True``). Set ``opacity``, ``color``,
+    ``flash_color``, ``width`` (Å) between frames; ``only``: indices of the contacts drawn (None: all)."""
+
+    def __init__(self, world, item, color: str = "#1EAAF3", flash_color: str = "#ECE9FF", width: float = 0.09,
+                 opacity: float = 0.7, blend: float = 2.0, tau: float = 8.0, only=None):
+        f = item.folding
+        self.item, self.color, self.flash_color, self.width = item, color, flash_color, float(width)
+        self.opacity, self.only = float(opacity), only
+        held = f.contacts_held().astype(float)
+        self.strength = np.clip(_gauss(held, float(blend), False), 0, 1) if blend > 0 and len(held) > 2 else held
+        self.flash = f.contact_flash(tau)
+        self.pairs = f.contacts
+        self.marks = world.add_marks(follow=item)
+        self.marks.update = self._update
+
+    def now(self):
+        """(strength (k,), flash (k,)) at the item's frame now."""
+        k = max(self.item.frame, 0.0)
+        return _lerp_frame(self.strength, k), _lerp_frame(self.flash, k)
+
+    def _update(self):
+        m = self.marks
+        m.clear()
+        m.opacity = self.opacity
+        if self.opacity <= 0.004 or not len(self.pairs):
+            return
+        s, fl = self.now()
+        sel = (s > 0.01) | (fl > 0.02)
+        if self.only is not None:
+            keep = np.zeros(len(sel), bool)
+            keep[np.asarray(self.only, int)] = True
+            sel &= keep
+        if not sel.any():
+            return
+        CA = self.item.chain.ca
+        i, j = self.pairs[sel, 0], self.pairs[sel, 1]
+        f = np.clip(fl[sel], 0, 1)
+        base, hot = _rgb([self.color, self.flash_color])
+        cols = base + (hot - base) * f[:, None]
+        op = np.clip(np.maximum(s[sel], f) * (0.75 + 0.25 * f), 0, 1)
+        m.lines(CA[i], CA[j], cols, self.width * (1 + 1.6 * f), op, split=5.0)
