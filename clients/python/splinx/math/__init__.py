@@ -1,7 +1,7 @@
 """Pack ``splinx.math``: mathematics on the dark lecture palette — adaptive function plots, linear maps of the
 plane and of space (grids that never show holes, eigenlines, determinants, basis changes), animated matrices
 (row operations, elimination, products, determinants, factorisations, morphs), and complex analysis (conformal
-grids).
+grids, domain colouring, the Riemann sphere, Möbius flows, contour integrals).
 
 Reach it as ``sx.math`` or ``import splinx.math as sm`` (``from splinx import math`` would shadow the standard
 library's ``math`` in your script). Everything here is also ``sx.<name>``; ``sx.help("math")`` lists it. Pure
@@ -34,3 +34,4 @@ else:
     from .conformal import *  # noqa: F401,F403
     from .domain import *  # noqa: F401,F403
     from .sphere import *  # noqa: F401,F403
+    from .contour import *  # noqa: F401,F403
