@@ -315,6 +315,47 @@ a.beamer("figs")                  # figs/talk-1.pdf … talk-n.pdf, talk.slides.
 A five-slide example (a matrix, its eigenvectors, the SVD, an optimal transport plan and McCann's interpolation):
 [`examples/anim/slides.py`](examples/anim/slides.py).
 
+## Decks: palettes
+
+`sx.deck` makes slide decks. A deck's colours are a **palette** of roles: `bg`, `ink`, `muted`, `hair`, `main` (key
+words, bullets, rules, theorem cards), `title`, `accent`, `band` (the header background), `header` (its text) and
+`figure` (series colours for plots).
+
+```python
+p = sx.deck.palette()                                  # default: Splinx's lecture colours (dark)
+p = sx.deck.palette(main="#B94700", theme="light")     # derived from one colour
+p = sx.deck.palette("forest")                          # named: sx.deck.PALETTES
+p = sx.deck.palette("infer", logos=["logo.svg"])       # inferred from logo images
+p.check()                                              # WCAG contrast of each text / background pair
+p.preview("palette.pdf")                               # a printable swatch sheet (PNG or PDF)
+with sx.deck.use(p):                                   # figures drawn inside match the deck
+    ...
+```
+
+- **Derived** (`main=`): the palette is built in OKLCh around main's hue: neutrals tinted towards it, a dark title
+  (light theme) or a pale one (dark), a split-complementary accent (light) or an analogous one (dark), a header band
+  of 20 % main. Text roles are then lightened or darkened, hue kept, until they pass WCAG contrast (body text 7:1,
+  key words, titles and headers 4.5:1, captions and accents 3:1); `p.notes` lists what moved (`fix=False` keeps
+  the colours as given).
+- **Inferred** (`"infer"`): the logos' opaque pixels (PNG / JPEG / WebP with Pillow; SVG and PDF rendered by
+  `splinx-cli convert` or poppler, an SVG's written colours as a fallback) are clustered by weighted k-means in
+  OKLab, white paper left out (`sx.deck.logo_colors(paths)` → `[(hex, weight)]`). The heaviest colourful cluster that
+  can carry text on the slide becomes main, a second colour at least 35° of hue away the accent; a black or grey
+  logo gives a monochrome deck. Without logos it derives from `main=`, else it is the default palette.
+- **Named**: `splinx` (the default: bg `#08072A`, ink `#ECE9FF`, muted `#9C9AE8`, main `#1EAAF3`, accent `#6B67EE`,
+  title `#C9C6FF`), `lilac` (the same colours on paper), `ember`, `forest`, `crimson`, `navy`, `mono`, `teal`
+  (light), `slate`, `plum` (dark). Every one passes the checks.
+- Other forms: a list `[main, accent, title]`, a dict of roles (the rest derived from its main), a saved
+  `palette.json` (`p.save(path)`), with `main=`, `title=`, `accent=`, `header=`, `bg=`, `ink=` overriding after.
+  `p.tex()` is the Beamer theme's `\splinxset{…}`, `p.css()` CSS variables, `p.as_palette()` a `sx.Palette`.
+- **Figures that match**: `sx.deck.use(p)` sets `sx.INK` / `MUTED` / `HAIR`, the default colour arguments of the
+  primitives and plot methods, the math pack's roles (`bg`, `ink`, `soft`, `sky` = main, `violet` = accent,
+  `lilac` = title, the grid) and the palette themed SVGs map to; `with` restores the look after
+  (`sx.deck.current()` is the palette in use).
+- **For agents**: everything above is plain Python with JSON-able results (`p.to_dict()`, `p.check()`,
+  `sx.deck.logo_colors(...)`), so a panel agent can call `sx.deck.palette("infer", logos=[...]).to_dict()` in a
+  script and read the roles back.
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
