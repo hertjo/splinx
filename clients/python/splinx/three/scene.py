@@ -125,12 +125,14 @@ class Scene3D:
     angle, "sphere" uses the same scale at every angle (for camera moves).
     """
 
-    def __init__(self, W, H, az=-60.0, el=25.0, box=((0, 1), (0, 1), (0, 1)), aspect=(1.0, 1.0, 0.6), res=3.0,
+    def __init__(self, W, H, az=-60.0, el=25.0, box=((0, 1), (0, 1), (0, 1)), aspect=(1.0, 1.0, 0.6), res=None,
                  margin=12, zoom=1.0, shift=(0, 0), ox=0, oy=0, camera: Camera | None = None, fit="box"):
         if camera is not None:
             az, el, zoom, shift = camera.az, camera.el, camera.zoom, camera.shift
         if fit not in ("box", "sphere"):
             raise ValueError(f'fit must be "box" or "sphere", not {fit!r}')
+        if res is None:  # 3 pixels per pt (fewer in a quick preview: sx.quick)
+            res = 3.0 * _d.raster_scale()
         self.W, self.H, self.res = W, H, res
         self.ox, self.oy = ox, oy
         self.box = [tuple(map(float, b)) for b in box]

@@ -39,7 +39,7 @@ from .tex import render, xform
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
-    "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
+    "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset",
     "Animate", "Transform", "morph", "capture", "Drawing", "lerp_color", "key", "FadeIn", "FadeOut", "Write",
@@ -53,6 +53,84 @@ __all__ = [
 OUT = "figs"
 QUIET = False  # True: no "wrote …" lines (layout reports still print)
 INCREMENTAL = True  # skip frames whose drawing calls haven't changed since their PDF was written
+
+# Quick previews (see :func:`quick`): the settings sx.quick() set (None: as $SPLINX_QUICK says; False: off).
+_QUICK: dict | bool | None = None
+QUICK_ENV = "SPLINX_QUICK"
+QUICK_DEFAULT = {"stride": 3, "scale": 0.5}
+# Pixels per pt of rasters drawn now relative to full (below 1 while a quick preview records).
+_RASTER_SCALE = 1.0
+
+
+def _quick_spec(v) -> dict | None:
+    """``True`` / ``"1"`` (the defaults), a stride (``4``, ``"4"``), ``"stride=4,scale=0.5"``, a JSON object or a
+    dict → ``{"stride", "scale"}``; ``False`` / ``""`` / ``"0"`` / None → None."""
+    if v is None or v is False:
+        return None
+    if isinstance(v, str):
+        t = v.strip().lower()
+        if t in ("", "0", "false", "off", "no"):
+            return None
+        if t in ("1", "true", "on", "yes"):
+            return dict(QUICK_DEFAULT)
+        if t.startswith("{"):
+            v = json.loads(t)
+        elif "=" in t:
+            v = dict(kv.split("=", 1) for kv in t.replace(";", ",").split(",") if kv.strip())
+        else:
+            v = {"stride": t}
+    elif v is True:
+        return dict(QUICK_DEFAULT)
+    elif isinstance(v, (int, float)):
+        v = {"stride": v}
+    if not isinstance(v, dict):
+        raise ValueError(f"quick: True, a stride or {{'stride', 'scale'}}, not {v!r}")
+    out = dict(QUICK_DEFAULT)
+    for k, val in v.items():
+        k = str(k).strip()
+        if k not in out:
+            raise ValueError(f"quick: unknown option {k!r} (stride, scale)")
+        out[k] = float(val)
+    stride, scale = int(round(out["stride"])), out["scale"]
+    if not 1 <= stride <= 100:
+        raise ValueError(f"quick: stride is a whole number from 1 to 100, not {out['stride']}")
+    if not 0.05 <= scale <= 1:
+        raise ValueError(f"quick: scale is from 0.05 to 1, not {scale}")
+    return {"stride": stride, "scale": float(scale)}
+
+
+def quick(stride=True, scale: float | None = None) -> dict | None:
+    """Quick previews for checking layout fast: :meth:`Anim.preview` records only every ``stride``-th frame (the
+    timeline shows the whole duration, choppier, its spans labelled "quick"), rasters (domain colourings, the
+    Riemann sphere, Scene3D images) are drawn at ``scale`` × their resolution, and the script's own exports
+    (mp4(), gif(), web(), …) write nothing. Then run once without it for the real thing.
+
+    ``sx.quick()`` (every 3rd frame, rasters at half resolution), ``sx.quick(4, scale=0.25)``, ``sx.quick(False)``
+    (off, whatever the environment says). Without a call, ``$SPLINX_QUICK`` decides: ``1``, a stride (``4``) or
+    ``stride=4,scale=0.5`` (the MCP ``script_run`` tool sets it for ``quick: true``). Returns the settings now."""
+    global _QUICK
+    if stride is False or stride is None:
+        _QUICK = False
+    else:
+        spec = _quick_spec(True if stride is True else {"stride": stride})
+        if scale is not None:
+            spec = _quick_spec({**spec, "scale": scale})
+        _QUICK = spec
+    return quick_settings()
+
+
+def quick_settings() -> dict | None:
+    """The quick preview settings in force (``{"stride", "scale"}``), or None for full previews."""
+    if _QUICK is False:
+        return None
+    if isinstance(_QUICK, dict):
+        return dict(_QUICK)
+    return _quick_spec(os.environ.get(QUICK_ENV))
+
+
+def raster_scale() -> float:
+    """Resolution of rasters drawn now, relative to full: 1, or the quick preview's ``scale`` while it records."""
+    return _RASTER_SCALE
 _STATS = {"drawn": 0, "skipped": 0}
 _PALETTE: Palette | None = None
 
