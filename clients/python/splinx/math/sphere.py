@@ -80,12 +80,23 @@ class RiemannSphere:
 
     ``curves``: functions returning lists of complex polylines (plane coordinates) drawn lifted with the sphere,
     hidden where behind it — ``R.add_curves(G.lines_data, color)`` lifts a :class:`ConformalGrid`'s lines (an
-    opacity may be a Value). ``opacity`` (0–100, or a Value) fades the painted surface."""
+    opacity may be a Value). ``opacity`` (0–100, or a Value) fades the painted surface.
+
+    Colouring (as :func:`~splinx.math.domain.domain_color`): ``stops`` (the phase loop's colours), ``brightness``,
+    ``modulus`` ("lines" | "shade" painted on the surface, default None: :class:`SphereMap`'s net draws them as
+    lines), ``base``, ``line_width``, ``strength``, ``phase_lines``, or ``colouring=sm.colouring(…)`` shared with
+    the plane's colouring. Lines painted on the surface show when it is a sphere or the plane, not while lifting."""
 
     def __init__(self, x, y, w, h, f=None, az: float = -60.0, el: float = 22.0, unit: float | None = None,
                  lift: float = 1.0, grid: bool = True, poles: bool = True, n: int = 56, res="auto",
                  plane_extent: float | None = None, color: str | None = None, shade: float = 0.38,
-                 net=None, grid_opacity: float = 55.0, opacity=100.0):
+                 net=None, grid_opacity: float = 55.0, opacity=100.0, stops=None, modulus=None,
+                 base: float | None = None, line_width: float | None = None, strength: float | None = None,
+                 phase_lines: int | None = None, brightness: float | None = None, colouring=None):
+        from .domain import colouring_options
+        self.colouring = colouring_options(type(self).__name__, {"modulus": None}, colouring, stops=stops,
+                                           modulus=modulus, base=base, line_width=line_width, strength=strength,
+                                           phase_lines=phase_lines, brightness=brightness)
         self.x, self.y, self.w, self.h = x, y, w, h
         self.f, self.n, self.res, self.shade = f, int(n), res, shade
         self.az, self.el = Value(az), Value(el)
@@ -194,10 +205,11 @@ class RiemannSphere:
             else:
                 with np.errstate(all="ignore"):
                     w = np.asarray(self.f(z), complex)
-                lut = phase_lut(256).astype(float)
+                o = self.colouring
+                lut = phase_lut(256, o["stops"]).astype(float)
                 k = (np.mod(np.angle(w), 2 * np.pi) * (256 / (2 * np.pi))).astype(int) % 256
-                c = lut[k] * 0.92
-                c[~np.isfinite(w)] = lut[0] * 0.92
+                c = lut[k] * o["brightness"]
+                c[~np.isfinite(w)] = lut[0] * o["brightness"]
                 self._colors = c
         return self._colors
 
@@ -318,7 +330,9 @@ class RiemannSphere:
             with np.errstate(all="ignore"):
                 fw = np.asarray(self.f(np.where(inside, z, 0)), complex)
             fw = np.where(inside, fw, np.nan)
-            col = colorize(fw, modulus=None, brightness=0.92)
+            o = self.colouring
+            col = colorize(fw, o["modulus"], o["base"], o["line_width"], o["strength"], o["phase_lines"],
+                           o["brightness"], o["stops"])
         L = np.array(self.LIGHT, float)
         L /= np.linalg.norm(L)
         Hv = (L + S.D) / np.linalg.norm(L + S.D)
