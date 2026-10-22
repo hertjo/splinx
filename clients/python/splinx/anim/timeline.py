@@ -25,7 +25,7 @@ import numpy as np
 __all__ = [
     "EASINGS", "ease", "squish", "Animation", "Animate", "Transform", "TransformMatchingTex",
     "TransformMatchingShapes", "FadeIn", "FadeOut", "Write", "MoveAlongPath",
-    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
+    "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
     "add", "remove", "background", "inset",
@@ -209,15 +209,29 @@ class Value:
         """An animation taking it from whatever it is then to ``target``."""
         return ValueTo(self, target, ease)
 
+    def by(self, delta, ease=None) -> "ValueTo":
+        """An animation adding ``delta`` to whatever it is then."""
+        return ValueTo(self, delta, ease, relative=True)
+
+    def set(self, target) -> "ValueTo":
+        """It jumps to ``target`` when the play starts (``sx.play(x.set(3), duration=0)``: at once)."""
+        return ValueTo(self, target, lambda u: 1.0)
+
+    def get_value(self):
+        return self._now
+
     def __repr__(self):
         return f"Value({self._now!r})"
+
+
+ValueTracker = Value  # the familiar name
 
 
 class ValueTo(Animation):
     """:meth:`Value.to`: the value goes from what it is when the animation starts to ``target``."""
 
-    def __init__(self, v: Value, target, ease=None):
-        self.v, self.target, self.ease = v, Value._norm(target), ease
+    def __init__(self, v: Value, target, ease=None, relative: bool = False):
+        self.v, self.target, self.ease, self.relative = v, Value._norm(target), ease, relative
 
     @property
     def label(self) -> str:
@@ -225,6 +239,9 @@ class ValueTo(Animation):
 
     def update(self, u):
         a = self.v._now
+        if self.relative:  # by(): the step taken, whatever it started from
+            self.v._now = Value._norm(np.asarray(a, float) + np.asarray(self.target, float) * u)
+            return
         self.v._now = Value._norm(np.asarray(a, float) + (np.asarray(self.target, float) - np.asarray(a, float)) * u)
 
     def draw(self, u):
@@ -2054,6 +2071,8 @@ class Sequence:
         return self._at(seconds)
 
     def _at(self, seconds: float):
+        from .updaters import _CURRENT
+        _CURRENT[0] = self
         self._now = seconds
         self._update_values(seconds)
         center, zoom, rotation = self.camera_at(seconds)
