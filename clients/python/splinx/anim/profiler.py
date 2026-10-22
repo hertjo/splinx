@@ -83,8 +83,9 @@ def profile_anim(anim, frames=None, count: int | None = None, scale: float = 1.0
     ks = export._pick_frames(spec, n)
     t0 = time.perf_counter()
     anim._prepare()
-    saved = draw._S
+    saved, fast = draw._S, draw._FAST_PNG
     s = draw._S = Session()
+    draw._FAST_PNG = True  # as the frames are made for real (preview, video)
     raw = s._send
     cur = {"engine": 0.0, "raster": 0.0}
 
@@ -133,7 +134,7 @@ def profile_anim(anim, frames=None, count: int | None = None, scale: float = 1.0
         try:
             s.close()
         finally:
-            draw._S = saved
+            draw._S, draw._FAST_PNG = saved, fast
     import math
     return Profile({"name": anim.name, "frames": out, "of": n, "fps": fps, "scale": scale, "setup": setup,
                     "width": int(math.ceil(anim.W * scale)), "height": int(math.ceil(anim.H * scale))})

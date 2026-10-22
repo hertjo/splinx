@@ -665,39 +665,47 @@ def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="
 # While an animation records into the app's timeline: the images placed so far (a digest of their pixels → the
 # file.place that sent them), so an image drawn again in a later frame is placed by its key, its data not sent again.
 _IMAGES: dict | None = None
+# While an animation's frames are made (preview, video, stills, profile): images are compressed for speed (zlib
+# level 1, lossless all the same) — a raster redrawn every frame costs a few ms instead of tens.
+_FAST_PNG = False
 
 
-def image(arr, x, y, w, h, name="img"):
-    """Place an RGB(A) uint8 array as a raster, nearest-neighbour upsampled so it stays crisp, stretched to fill the
-    box (x, y, w, h). One queued request (no selection involved); returns its :class:`Pending`."""
+def image(arr, x, y, w, h, name="img", smooth=False):
+    """Place an RGB(A) uint8 array as a raster stretched to fill the box (x, y, w, h). By default it is
+    nearest-neighbour upsampled first, so its pixels stay crisp squares; ``smooth=True`` sends it as it is and the
+    renderer blends between pixels (a smooth field — a domain colouring, a density — at a fraction of the cost).
+    One queued request (no selection involved); returns its :class:`Pending`."""
     arr = np.ascontiguousarray(arr)
     _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
     params = {"name": f"{name}.png", "rect": [x, y, w, h], "stretch": True, "link": False}
     keys, digest = _IMAGES, None
     if keys is not None:
-        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}".encode(), digest_size=16)
+        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}{bool(smooth)}".encode(), digest_size=16)
         hb.update(memoryview(arr).cast("B"))
         digest = hb.digest()
         prev = keys.get(digest)
         key = prev.result.get("image") if prev is not None and prev.done and isinstance(prev.result, dict) else None
         if key:
             return s.queue("file.place", image=key, **params)
-    p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr)).decode(), **params)
+    p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr, smooth)).decode(), **params)
     if keys is not None:
         keys[digest] = p
     return p
 
 
-def _png(arr) -> bytes:
+def _png(arr, smooth=False) -> bytes:
     from PIL import Image
 
-    k = max(1, int(np.ceil(1200 / max(arr.shape[:2]))))
+    k = 1 if smooth else max(1, int(np.ceil(1200 / max(arr.shape[:2]))))
     im = Image.fromarray(arr)
     if k > 1:
         im = im.resize((arr.shape[1] * k, arr.shape[0] * k), Image.NEAREST)
     buf = io.BytesIO()
-    im.save(buf, "PNG")
+    if _FAST_PNG:
+        im.save(buf, "PNG", compress_level=1)
+    else:
+        im.save(buf, "PNG")
     return buf.getvalue()
 
 
@@ -1098,6 +1106,7 @@ _PACK_NAMES = {
     ".math.matops": ('Determinant', 'MatMul',),
     ".math.factor": ('EigenDecomposition', 'Factorization', 'SVD',),
     ".math.conformal": ('ConformalGrid', 'ApplyConformal', 'power_path', 'critical_points', 'cderiv',),
+    ".math.domain": ('domain_color', 'domain_rgb',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
