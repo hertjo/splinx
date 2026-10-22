@@ -250,6 +250,16 @@ One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or 
 
 <p><img src="docs/images/fig-transitions.webp" alt="Euler's formula built up with transitions: the formula is written with its cosine and sine parts coloured and braced, a point turns around the unit circle while its sine is traced beside it and the view zooms in and out, the formula morphs glyph by glyph to e to the i pi equals minus one and then to e to the i pi plus one equals zero, which is circled, and the complex plane turns" width="100%"></p>
 
+### Slides
+
+`sx.slide()` marks where a slide begins; one script then gives the talk four ways: an offline HTML presentation
+(`a.web(slides=True)`: arrow keys, PageUp/PageDown for presenter remotes, full screen, progress dots, `?slide=3`), a
+PDF with a page per slide (`a.keyframes()`), the frames and `\janim` call for a Beamer deck (`a.beamer("figs")`), and
+the app's Present mode (View › Present, F5). Without the app: `python -m splinx slides talk.py --html --pdf --beamer
+figs`. Slides marked `loop=True` repeat while they are shown. Example:
+[`examples/anim/slides.py`](clients/python/examples/anim/slides.py); details in the
+[package README](clients/python/README.md#slides-and-presentations).
+
 <details>
 <summary>Checking a layout without looking at it</summary>
 

@@ -333,3 +333,29 @@ def test_slides_command_writes_the_presentation(tmp_path):
     r = run("--pdf", "out.pdf", "--out", "elsewhere")
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "out.pdf").exists() and not (tmp_path / "elsewhere").exists(), "only what was asked for"
+
+
+def test_a_looping_slide_shows_the_middle_of_its_loop(engine):
+    a = sx.Anim("deck", 100, 50, deck(), fps=10, out=str(engine))
+    assert [t for _, t in a._slide_times("ends")] == [1, 3, 3.5, 4.5], "its end is where it began"
+    assert [t for _, t in a._slide_times("starts")] == [0, 1, 3, 4]
+    m = a.beamer(str(engine / "figs"), "deck")
+    assert m["keyframes"] == [1, 11, 30, 35, 45] and m["stops"] == [11, 30, 40]
+    last = sx.Anim("lastloop", 100, 50, Sequence().play(FadeIn(dot()), duration=1).slide(loop=True)
+                   .play(FadeOut(dot()), duration=1), fps=10, out=str(engine))
+    assert last.beamer(str(engine / "figs"), "lastloop", overlays="slides")["keyframes"] == [11, 16, 20], \
+        "ends with frame n all the same"
+
+
+def test_the_example_lecture_has_five_slides(tmp_path):
+    import os
+    import subprocess
+    import sys
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONPATH=here)
+    env.pop("SPLINX_PORT", None)
+    r = subprocess.run([sys.executable, "-m", "splinx", "slides", os.path.join(here, "examples/anim/slides.py"), "--pdf",
+                        str(tmp_path / "talk.pdf")], capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "slides: 5 slides" in r.stdout and "displacement" in r.stdout and "(loops)" in r.stdout
+    assert _pages(tmp_path / "talk.pdf") == 5

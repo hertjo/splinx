@@ -581,13 +581,14 @@ class Anim:
 
     # ---------------------------------------------------------------- slides
     def _slide_times(self, which) -> list[tuple[str, float]]:
-        """(label, seconds) of each moment ``keyframes`` / ``beamer`` show: every slide's end or start, or the
-        given seconds."""
+        """(label, seconds) of each moment ``keyframes`` shows: every slide's end (a looping slide: the middle
+        of its loop, as it ends where it began) or start, or the given seconds."""
         if isinstance(which, str):
             if which not in ("ends", "starts"):
                 raise ValueError(f'which must be "ends", "starts" or a list of seconds, not {which!r}')
-            key = "end" if which == "ends" else "start"
-            return [(sl["label"], float(sl[key])) for sl in self._deck()]
+            if which == "starts":
+                return [(sl["label"], float(sl["start"])) for sl in self._deck()]
+            return [(sl["label"], (sl["start"] + sl["end"]) / 2 if sl["loop"] else float(sl["end"])) for sl in self._deck()]
         out = []
         for x in which:
             if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= self.duration + 1e-9:
@@ -644,7 +645,7 @@ class Anim:
 
         The key frames are the slide boundaries (``overlays="boundaries"``: overlay 1 is frame 1, overlay
         k + 1 the end of slide k) or the slides' ends (``"slides"``: overlay k is slide k); the .tex has the
-        other as a comment. ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument,
+        other as a comment. A looping slide's overlay shows the middle of its loop (it ends where it began). ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument,
         which a deck's web build reads to pause there. ``height``: fit by height (``\janimh``; True for
         ``\textheight`` or a TeX length). ``tex_dir``: the folder as the deck names it (default the last part of
         ``dir``, e.g. ``figs``). Returns the manifest."""
@@ -666,7 +667,11 @@ class Anim:
         holds = [sl["hold_frame"] for sl in deck]
         holds[-1] = n
         ends = sorted(set(holds))
-        keys = {"boundaries": sorted(set([1] + ends)), "slides": ends}
+        # what each slide's overlay shows: its last frame; a looping slide's, the middle of its loop (it ends where
+        # it began); the list ends with frame n all the same (the handout's)
+        shows = sorted(set((sl["start_frame"] + sl["hold_frame"] + 1) // 2 if sl["loop"] else h
+                           for sl, h in zip(deck, holds)) | {n})
+        keys = {"boundaries": sorted(set([1] + shows)), "slides": shows}
         prefix = f"{tex_dir if tex_dir is not None else os.path.basename(os.path.normpath(dir))}/{base}".lstrip("/")
         rate = f"{fps:g}"
         if stops and len(ends) > 1:
