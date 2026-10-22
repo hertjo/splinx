@@ -89,3 +89,52 @@ def test_mesh_bands_area_on_a_triangle():
     x, y = nums[:, 0], nums[:, 1]
     area = 0.5 * abs((x * np.roll(y, -1) - np.roll(x, -1) * y).sum())
     assert area == pytest.approx(0.25 * 0.5 * 100 * 50 * math.sqrt(3), rel=1e-3)
+
+
+# ---------------------------------------------------------------- 3D: tetrahedron, products
+def test_view3_is_orthographic():
+    v = sp.View3(0, 0, 1.0, az=37, el=21)
+    X = np.random.default_rng(0).normal(size=(30, 3))
+    Q, d = v.proj(X)
+    # an orthographic view is a rotation followed by dropping depth: lengths are kept in (x, −y, depth)
+    R = np.c_[Q[:, 0], -Q[:, 1], d]
+    assert np.allclose(np.linalg.norm(R, axis=1), np.linalg.norm(X, axis=1))
+
+
+def test_tetrahedron_is_regular_and_slices_are_scaled_triangles(rec):
+    from splinx.math.prob.simplex import _TET
+    D = np.linalg.norm(_TET[:, None] - _TET[None], axis=2)
+    assert np.allclose(D[np.triu_indices(4, 1)], D[0, 1])
+    tet = sp.Tetrahedron(200, 150, 200, slice=0.3)
+    S = tet.slice_points(0.3)
+    assert np.allclose(S.sum(1), 1) and np.allclose(S[:, 3], 0.3)
+    X = tet.xyz(S)
+    assert np.allclose(np.linalg.norm(X[0] - X[1]), 0.7 * D[0, 1])
+    tet()
+    assert len(rec.paths()) <= 4 + 1 + 1 + 1, "faces, hidden edges, the slice, visible edges"
+
+
+@pytest.mark.parametrize("sizes", [(2, 2), (3, 2), (3, 3)])
+def test_product_simplex_skeleton_and_layouts(rec, sizes):
+    X = sp.ProductSimplex(sizes)
+    v1, v2 = sizes
+    assert len(X.vertices) == v1 * v2
+    assert len(X.edges) == v1 * v2 * (v1 - 1 + v2 - 1) // 2, "the product of two complete graphs"
+    # the layouts are affine in (p, q): midpoints map to midpoints
+    g = np.random.default_rng(1)
+    a = np.c_[sp.Dirichlet(np.ones(v1)).sample(5, g), sp.Dirichlet(np.ones(v2)).sample(5, g)]
+    b = np.c_[sp.Dirichlet(np.ones(v1)).sample(5, g), sp.Dirichlet(np.ones(v2)).sample(5, g)]
+    assert np.allclose(X.xyz((a + b) / 2), (X.xyz(a) + X.xyz(b)) / 2)
+    X()
+    assert len(rec.paths()) <= 5 + 3 + 2
+
+
+def test_duoprism_uses_the_papers_map():
+    X = sp.ProductSimplex((3, 3), phi=0.4, beta=0.55)
+    p, q = np.array([0.2, 0.5, 0.3]), np.array([0.6, 0.1, 0.3])
+    TRI = np.array([[0.0, 1.0], [-0.866, -0.5], [0.866, -0.5]])
+    u1 = np.array([0.7 * np.cos(0.4), 0.7 * np.sin(0.4), 0.45])
+    u2 = np.array([-0.7 * np.sin(0.4), 0.7 * np.cos(0.4), 0.45 * 0.35])
+    Q = q @ TRI
+    want = np.r_[p @ TRI, 0.0] + 0.55 * (Q[0] * u1 + Q[1] * u2)
+    assert np.allclose(X.xyz(np.r_[p, q]), want)

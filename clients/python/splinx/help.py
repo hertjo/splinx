@@ -247,6 +247,10 @@ SIMPLICES  (vertex k = the point mass e_k; Δ²: e₁ bottom left, e₂ bottom r
     T.bands(f(p), levels=8, n=48, vmax=None, gamma=1.6) nested vector bands  T.points(p, r)  T.curve(ps)  T.mesh(n)
   d = sp.Dirichlet(α): d.pdf(p) d.logpdf(p) d.sample(n, seed) d.mean d.var   V, F = sp.simplex_mesh(n)
   sp.simplex_lattice(n)  sp.barycentric(xy, verts)  sx.mesh_band_paths(xy, faces, values, levels) bands on any mesh
+  tet = sp.Tetrahedron(cx, cy, size, az, el, labels, slice=None|c, points=fn(tet)) Δ³ (e₄ on top), translucent faces,
+    hidden edges dashed; tet.turn(deg) tet.sweep(c) the slice {p₄ = c}; tet.pt(p (…, 4)) → (pt, depth)
+  X = sp.ProductSimplex((2, 2) square | (3, 2) prism | (3, 3) duoprism, cx, cy, scale, az, el) the paper's layouts;
+    skeleton = product of complete graphs; X.pt(x) X.xyz(x) X.cluster_triangle(a) X.turn(deg)   sp.View3(cx, cy, s, az, el)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

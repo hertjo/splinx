@@ -104,3 +104,4 @@ figures and showcases (several make the README's images).
 - [`math/prob/gaussian_brenier.py`](math/prob/gaussian_brenier.py): A Gaussian pushed onto another by a stretch-and-turn A versus the Brenier map (cost W₂²), then an exact empirical plan landing where the map sends each sample.
 - [`math/prob/beckmann_graph.py`](math/prob/beckmann_graph.py): Beckmann's problem on a network: the optimal flux (widths ∝ |J|, chevrons), packets of mass on its routes, conservation and Σ w|J| = W₁ checked; then the entropic flux, spread and dearer.
 - [`math/prob/dirichlet_ternary.py`](math/prob/dirichlet_ternary.py): Dirichlet(α) on a ternary plot as vector bands: concentrated, uniform at α = 1, pushed to the edges and corners for α < 1, then lopsided.
+- [`math/prob/simplex_3d.py`](math/prob/simplex_3d.py): The tetrahedron Δ³ turning while the slice {p₄ = c} sweeps up through Dirichlet samples, then the prism Δ² × Δ¹ with its product skeleton.

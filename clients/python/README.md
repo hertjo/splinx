@@ -823,7 +823,9 @@ sinks violet, a conservation readout) and `MassPackets` sends mass along its rou
 `grid_graph`, `knn_graph`, `complete_graph` (the simplex's skeleton), `path_graph`.
 The simplex: `Ternary` draws Δ² (vertex k is the point mass e_k) with grid lines, densities as nested vector bands
 on a refined triangle mesh (`sx.mesh_band_paths` bands any triangulated domain), points and curves; `Dirichlet`
-has its exact density, moments and samples.
+has its exact density, moments and samples. `Tetrahedron` shows Δ³ turning (vector, painted back to front) with a
+sweeping slice {p₄ = c}; `ProductSimplex` draws the square Δ¹ × Δ¹, the prism Δ² × Δ¹ and the duoprism Δ² × Δ² in the
+layouts of the coarse-to-fine Beckmann paper, with the product skeleton.
 
 ## Chemistry
 
