@@ -43,11 +43,11 @@ import os
 import numpy as np
 
 from .. import storage
-from .folding import FoldHBonds, Folding, _fold_time, _hysteresis, _kabsch, ca_ss, native_contacts
+from .folding import FoldHBonds, Folding, _hysteresis, _kabsch, ca_ss, native_contacts
 
 __all__ = ["MD", "md"]
 
-_VERSION = 1
+_VERSION = 2
 BHE_BETA, BHE_LAMBDA, CONTACT_CUTOFF = 5.0, 1.8, 4.5
 HB_CUTOFF = -0.5  # kcal/mol
 
@@ -274,14 +274,19 @@ class MD(Folding):
             self.energy, self.energy_unit, self.energy_label = free_energy(self.q, self.rmsd), "kT", "free energy"
         self.T = 0.0
         # folded: from where Q stays near its high level (0: it never leaves it, e.g. a native-state run)
-        qs = np.convolve(np.pad(self.q, 2, mode="edge"), np.ones(5) / 5, "valid")
-        hi = float(np.percentile(qs, 95))
-        level = 0.85 * hi
-        if qs.min() >= level:
+        # folded: the start of the last stretch near its high level that lasts to the end (an unfolding and
+        # refolding: the refolding); 0: it never leaves it; F − 1: it ends unfolded
+        from .trajectories import _gauss
+        qs = _gauss(np.asarray(self.q, float), max(2.0, F / 150), False)
+        lo_q, hi_q = float(np.percentile(qs, 10)), float(np.percentile(qs, 95))
+        level = lo_q + 0.6 * (hi_q - lo_q) if hi_q - lo_q > 0.15 else 0.85 * hi_q
+        above = qs >= level
+        if above.all():
             self.folded = 0
+        elif not above[-max(3, F // 50):].all():
+            self.folded = F - 1
         else:
-            fk = _fold_time(qs, level, max(3, F // 50))
-            self.folded = fk if fk >= 0 else F - 1
+            self.folded = int(F - np.argmax(~above[::-1]))
         self._lazy: dict = {}
 
     # -------------------------------------------------------- building
@@ -302,19 +307,27 @@ class MD(Folding):
         if seg is None:
             raise ValueError(f"the reference {p.name or ''} has no segment with the residues of the topology's "
                              f"chain ({b - a} residues, {''.join(top.sequence().get(top.res_chain[a], ''))[:20]}…)")
-        X = top.coords.copy()
-        found = 0
+        alias = {"OT1": "O", "O1": "O", "OC1": "O", "OT2": "OXT", "O2": "OXT", "OC2": "OXT", "HN": "H"}
+        src, dst = [], []
         for k in range(b - a):
             ts, ps = top.res_atoms[a + k], p.res_atoms[seg[0] + k]
             names = {nm: ps.start + i for i, nm in enumerate(p.names[ps].tolist())}
             for i, nm in enumerate(top.names[ts].tolist()):
-                j = names.get(nm)
+                j = names.get(nm, names.get(alias.get(nm, "")))
                 if j is not None:
-                    X[ts.start + i] = p.coords[j]
-                    found += 1
-        if found < 3 * (b - a):
+                    src.append(ts.start + i)
+                    dst.append(j)
+        if len(src) < 3 * (b - a):
             raise ValueError("the reference shares too few atom names with the topology")
-        return _with_coords(top, X)
+        # the atoms the reference lacks (hydrogens, other chains): the topology's, superimposed onto it
+        src, dst = np.array(src), np.array(dst)
+        R, c0, c1 = _kabsch_rt(top.coords[src], p.coords[dst])
+        X = (top.coords - c0[0]) @ R + c1[0]
+        X[src] = p.coords[dst]
+        q = _with_coords(top, X)
+        q._matched = np.zeros(len(X), bool)
+        q._matched[src] = True
+        return q
 
     def _key(self, tf, top, ref, need) -> str:
         h = hashlib.sha256()
@@ -421,9 +434,11 @@ class MD(Folding):
                 H[:, okh] = Aal[:, col(hidx[okh])]
             hb = hbond_matrix(bbX[:, :, 0], bbX[:, :, 1], bbX[:, :, 2], bbX[:, :, 3], H, donor)
             Href = None
-            if (hidx >= 0).any():
+            mt = getattr(ref, "_matched", None)  # the reference's own hydrogens only (else placed)
+            okr = (hidx >= 0) & (True if mt is None else mt[np.maximum(hidx, 0)])
+            if okr.any():
                 Href = np.full((1, n, 3), np.nan)
-                Href[0, hidx >= 0] = R0[hidx[hidx >= 0]]
+                Href[0, okr] = R0[hidx[okr]]
             nb = {k: np.where((bb[k] >= 0)[:, None], R0[bb[k]], np.nan)[None] for k in ("N", "CA", "C", "O")}
             hb0 = hbond_matrix(nb["N"], nb["CA"], nb["C"], nb["O"], Href, donor)[0]
             ss = dssp_frames(hb)
