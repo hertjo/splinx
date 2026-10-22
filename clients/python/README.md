@@ -827,7 +827,10 @@ has its exact density, moments and samples. `Tetrahedron` shows Δ³ turning (ve
 sweeping slice {p₄ = c}; `ProductSimplex` draws the square Δ¹ × Δ¹, the prism Δ² × Δ¹ and the duoprism Δ² × Δ² in the
 layouts of the coarse-to-fine Beckmann paper, with the product skeleton. Fisher–Rao geometry: `fisher_rao`
 (2 arccos Σ √(p q)), its geodesics (the great-circle arc between √p and √q, squared back), `hellinger` (the chord),
-`sqrt_lift`, and `Ternary(geometry="fisher_rao")`, whose grid is curved.
+`sqrt_lift`, and `Ternary(geometry="fisher_rao")`, whose grid is curved. Diffusion on categories: `WrightFisher`
+(stationary Dirichlet), `DirichletPath` (Dirichlet flow matching), `CategoricalCTMC` (uniform or absorbing into a
+mask state, with exact transition matrices and jump samples), all on the seeded integrator `integrate` (Euler–Maruyama
+or Heun, any state-dependent noise, a shared Brownian table so an SDE and its ODE can use the same draws).
 Coarse-to-fine Beckmann transport (J. Herter, "Discrete Beckmann Transport on Products of Simplices"), exactly as in
 the paper: a `HierarchicalCode` writes each word as a vertex of a product of simplices, each level interpolating on its
 own schedule (1 − t)^{a_k}; `DBTMField` evaluates the exact autonomous field (Prop. 3.3, in the form b = a_k M (p̄ − x)

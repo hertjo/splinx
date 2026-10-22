@@ -15,7 +15,9 @@ from .graphs import *  # noqa: F401,F403
 from .fluxes import *  # noqa: F401,F403
 from .simplex import *  # noqa: F401,F403
 from .dbtm import *  # noqa: F401,F403
-from . import _rng, bands, dbtm, fluxes, graphs, measures, ot, otviz, simplex
+from .sde import *  # noqa: F401,F403
+from .catdiff import *  # noqa: F401,F403
+from . import _rng, bands, catdiff, dbtm, fluxes, graphs, measures, ot, otviz, sde, simplex
 
 __all__ = (_rng.__all__ + measures.__all__ + bands.__all__ + ot.__all__ + otviz.__all__ + graphs.__all__
-           + fluxes.__all__ + simplex.__all__ + dbtm.__all__)
+           + fluxes.__all__ + simplex.__all__ + dbtm.__all__ + sde.__all__ + catdiff.__all__)
