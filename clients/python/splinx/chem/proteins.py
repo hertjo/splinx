@@ -41,12 +41,13 @@ __all__ = ["Ligand", "Protein", "protein", "read_structure"]
 
 RCSB = "https://files.rcsb.org/download"
 TIMEOUT = 20.0
-WATERS = {"HOH", "WAT", "DOD", "H2O", "SOL", "TIP", "TIP3"}
+WATERS = {"HOH", "WAT", "DOD", "H2O", "SOL", "TIP", "TIP3", "TIP4", "TIP5", "TP3", "T3P", "T4P", "SPC"}
 NUCLEIC = {"A", "C", "G", "U", "I", "T", "DA", "DC", "DG", "DT", "DU", "DI"}  # nucleotides: not ligands
 # crystallisation additives and buffer molecules: ligands, but not drawn unless asked for
 ADDITIVES = {"SO4", "PO4", "GOL", "EDO", "PEG", "PG4", "PGE", "1PE", "P6G", "ACT", "ACY", "FMT", "DMS", "BME", "MPD",
              "TRS", "EPE", "MES", "IMD", "NO3", "SCN", "CIT", "TAR", "CL", "NA", "K", "IOD", "BR", "NH4", "MLI",
-             "HEZ", "PE4", "CAC", "BU3"}
+             "HEZ", "PE4", "CAC", "BU3",
+             "NA+", "CL-", "K+", "SOD", "CLA", "POT", "Na+", "Cl-"}  # (the last: ions as simulations name them)
 ONE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H",
        "ILE": "I", "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W",
        "TYR": "Y", "VAL": "V", "SEC": "U", "PYL": "O", "MSE": "M", "HYP": "P", "SEP": "S", "TPO": "T", "PTR": "Y",
@@ -255,8 +256,51 @@ def _read_pdb(text: str, model: int):
     return atoms, ss, dict(title=" ".join(title), id=ident)
 
 
+def _read_gro(text: str):
+    """A GROMACS .gro file (nm, fixed columns; the decimals' spacing gives the field width): no chains, no
+    elements (from the atom names), the title as the title."""
+    lines = text.splitlines()
+    try:
+        n = int(lines[1].split()[0])
+    except (IndexError, ValueError):
+        raise ValueError("GRO: the second line must hold the atom count") from None
+    rows = lines[2:2 + n]
+    if len(rows) < n:
+        raise ValueError(f"GRO: {n} atoms announced, the file holds {len(rows)}")
+    if not n:
+        raise ValueError("GRO: no atoms")
+    r0 = rows[0]
+    d1 = r0.find(".", 20)
+    w = (r0.find(".", d1 + 1) - d1) if d1 >= 0 else 8
+    if w <= 0:
+        w = 8
+
+    def cut(a, b):
+        return np.array([r[a:b].strip() for r in rows])
+
+    try:
+        xyz = np.array([[float(r[20 + k * w:20 + (k + 1) * w]) for k in range(3)] for r in rows]) * 10.0
+    except ValueError:
+        raise ValueError("GRO: unreadable coordinates (expected fixed columns from column 21)") from None
+    resn = cut(5, 10)
+    atoms = dict(
+        het=np.array([rn not in ONE and rn not in WATERS for rn in resn.tolist()]),
+        name=cut(10, 15), alt=np.array([""] * n), resn=resn, chain=np.array([""] * n), resi=cut(0, 5),
+        icode=np.array([""] * n), element=np.array([""] * n), xyz=xyz, b=np.zeros(n), occ=np.ones(n),
+    )
+    return atoms, [], dict(title=lines[0].strip(), id="")
+
+
+def _is_gro(text: str) -> bool:
+    lines = text[:4000].splitlines()
+    if len(lines) < 3 or not lines[1].strip().isdigit():
+        return False
+    r = lines[2]
+    return len(r) >= 44 and r[:5].strip().lstrip("-").isdigit() and r.count(".") >= 3
+
+
 def read_structure(source, model: int = 1):
-    """(atoms, secondary-structure records, info) of an mmCIF or PDB file (a path, its text, or gzipped)."""
+    """(atoms, secondary-structure records, info) of an mmCIF, PDB or GRO file (a path, its text, or gzipped)."""
     text = source
     if isinstance(source, bytes):
         text = (gzip.decompress(source) if source[:2] == b"\x1f\x8b" else source).decode("utf-8", "replace")
@@ -265,6 +309,8 @@ def read_structure(source, model: int = 1):
             raw = fh.read()
         text = (gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw).decode("utf-8", "replace")
     head = text.lstrip()[:5000]
+    if _is_gro(text):
+        return _read_gro(text)
     if head.startswith("data_") or "\n_atom_site." in text[:200000] or "loop_" in head:
         return _read_cif(text, model)
     return _read_pdb(text, model)
@@ -666,7 +712,7 @@ def _element_of(name: str, resn: str = "") -> str:
     """An element from an atom name when the file gives none: its first letter (CA is a Cα), both letters for an
     ion named as its residue (ZN in ZN, CA in CA)."""
     s = "".join(c for c in name if c.isalpha())
-    if 1 < len(s) <= 2 and s.upper() == resn.strip().upper():
+    if 1 < len(s) <= 2 and s.upper() == "".join(c for c in resn if c.isalpha()).upper():
         return s
     return s[:1] or "X"
 
@@ -985,7 +1031,7 @@ def _download(url: str) -> bytes | None:
 def protein(source: str, model: int = 1, refresh: bool = False, name: str | None = None) -> Protein:
     """A :class:`Protein` from a PDB ID (``"1UBQ"``: RCSB's mmCIF, else its PDB file, kept in
     ``chem/pdb`` in the cache folder, see :mod:`splinx.storage`; ``refresh``: fetch again) or a file (``.cif``, ``.mmcif``, ``.pdb``, ``.ent``,
-    gzipped or not) or the text of one. ``model``: which model of a multi-model (NMR) file."""
+    ``.gro``, gzipped or not) or the text of one. ``model``: which model of a multi-model (NMR) file."""
     src = str(source)
     if "\n" in src or os.path.exists(os.path.expanduser(src)):
         atoms, ss, info = read_structure(src, model)
