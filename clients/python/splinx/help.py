@@ -283,6 +283,12 @@ FLOW MATCHING  (t = 0 noise N(0, I), t = 1 data; x_t = (1 − t)x₀ + t x₁)
   rf = sp.RectifiedFlow(x0, x1, bandwidth=0.1) kernel velocity (approximate); rf.reflow() rf.paths rf.history
   sp.kernel_velocity(x0, x1, bw)  sp.straightness(paths)  sp.path_energy(paths) (≥ W₂² of the ends)
   view = sp.FlowPaths(P, paths, show=60) faint paths + particles (sky → violet); view.run()
+BRIDGES  (μ at t = 0, ν at t = 1; the I2SB toy: clean at 0, degraded at 1)
+  sp.brownian_bridge(a, b, ts, sigma, seed) → (T, n, d) pinned, variance σ² t(1 − t)   sp.path_length(paths)
+  sb = sp.SchrodingerBridge(mu, nu, sigma_max=1, sigma_min=0.03) entropic OT with ε = 2σ² + Brownian bridges;
+    sb.s (0 → 1 lowers σ) sb.to(1) sb.sigma() sb.plan() sb.pairs() sb.paths(ts) sb.lines(P) sb.bridges(P, n=40)
+  toy = sp.I2SBToy(clean_gmm, tau=0.5, sigma=0.25) toy.degrade(n) → (x, y) toy.posterior(y) (exact GMMs)
+    toy.posterior_sample(y) toy.posterior_mean(y) toy.paths(y, x0, ts)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
