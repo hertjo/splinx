@@ -1100,7 +1100,7 @@ _PACK_NAMES = {
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
     ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta', 'taylor_coeffs',
                        'convergence_radius', 'TaylorSeries', 'integrate', 'Accumulation', 'darboux', 'Darboux',),
-    ".math.series": ('PowerSeriesDisc',),
+    ".math.series": ('PowerSeriesDisc', 'PartialSums', 'GeometricSquares',),
     ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe', 'MatVec',
                      'ChangeOfBasis',),
     ".math.space3d": ('LinearSpace3D',),
