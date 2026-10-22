@@ -600,6 +600,74 @@ class Anim:
             paths.append(os.path.join(folder, f"{self.name}-slide-{i}.pdf"))
         return paths
 
+    def beamer(self, dir: str, base: str | None = None, width: str = r"\linewidth", fps: float | None = None,
+               height=False, overlays: str = "boundaries", stops: bool = True, tex_dir: str | None = None,
+               workers: int = 1) -> dict:
+        r"""Frames for a Beamer deck's ``\janim`` macro: ``<dir>/<base>-1.pdf … <base>-n.pdf`` (every frame at
+        ``fps``, default the animation's), ``<dir>/<base>.slides.json`` (the slides and frame numbers) and
+        ``<dir>/<base>-slides.tex``, the call to put in a frame (``\input{figs/<base>-slides}``)::
+
+            \janim[\linewidth]{figs/base}{n}{30 stops=…}{1,…,n}
+
+        The key frames are the slide boundaries (``overlays="boundaries"``: overlay 1 is frame 1, overlay
+        k + 1 the end of slide k) or the slides' ends (``"slides"``: overlay k is slide k); the .tex has the
+        other as a comment. ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument,
+        which a deck's web build reads to pause there. ``height``: fit by height (``\janimh``; True for
+        ``\textheight`` or a TeX length). ``tex_dir``: the folder as the deck names it (default the last part of
+        ``dir``, e.g. ``figs``). Returns the manifest."""
+        if self._skip():
+            return {}
+        self._auto_preview()
+        base = base or self.name
+        if not base or any(c in base for c in "/\\ {}%#"):
+            raise ValueError(f"beamer: base must be a plain file name (no spaces, slashes or braces), not {base!r}")
+        if overlays not in ("boundaries", "slides"):
+            raise ValueError(f'beamer: overlays must be "boundaries" or "slides", not {overlays!r}')
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        deck = self._deck(n)
+        dir = os.path.expanduser(dir)
+        os.makedirs(dir, exist_ok=True)
+        self._prepare()
+        draw.frames(base, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), dir, workers)
+        holds = [sl["hold_frame"] for sl in deck]
+        holds[-1] = n
+        ends = sorted(set(holds))
+        keys = {"boundaries": sorted(set([1] + ends)), "slides": ends}
+        prefix = f"{tex_dir if tex_dir is not None else os.path.basename(os.path.normpath(dir))}/{base}".lstrip("/")
+        rate = f"{fps:g}"
+        if stops and len(ends) > 1:
+            rate += " stops=" + ",".join(map(str, ends[:-1]))
+        if height:
+            macro, size = r"\janimh", (r"\textheight" if height is True else str(height))
+        else:
+            macro, size = r"\janim", width
+
+        def call(ks):
+            return f"{macro}[{size}]{{{prefix}}}{{{n}}}{{{rate}}}{{{','.join(map(str, ks))}}}"
+
+        other = "slides" if overlays == "boundaries" else "boundaries"
+        lines = [f"% {prefix}: {n} frames at {fps:g} fps, {len(deck)} slide{'s' if len(deck) != 1 else ''} (Splinx: "
+                 f"{self.name}); \\input this file inside a frame.",
+                 *[f"%   {i}. {' '.join(str(sl['label']).split())}: frames {sl['start_frame']}-{sl['hold_frame']}"
+                   + (" (loops)" if sl["loop"] else "") for i, sl in enumerate(deck, 1)],
+                 "% " + ("overlay 1 = frame 1, overlay k + 1 = the end of slide k" if overlays == "boundaries"
+                         else "overlay k = the end of slide k"),
+                 call(keys[overlays]) + "%",
+                 "% " + ("overlay k = slide k:" if other == "slides" else "with frame 1 first:"),
+                 "% " + call(keys[other]) + "%"]
+        tex = os.path.join(dir, f"{base}-slides.tex")
+        with open(tex, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        manifest = {"base": prefix, "frames": n, "fps": fps, "width": self.W, "height": self.H,
+                    "duration": self.duration, "keyframes": keys[overlays], "overlays": overlays,
+                    "stops": ends[:-1], "janim": call(keys[overlays]), "variant": call(keys[other]), "slides": deck}
+        with open(os.path.join(dir, f"{base}.slides.json"), "w") as fh:
+            json.dump(manifest, fh, indent=1)
+        if not draw.QUIET:
+            print(f"wrote {tex}: {manifest['janim']}", flush=True)
+        return manifest
+
     def _pages(self, secs: list) -> bytes:
         """A PDF with a page per moment: one document with an artboard each, in a headless engine of its own (the
         app's documents are never touched). Each moment is drawn on the first artboard and everything drawn so
