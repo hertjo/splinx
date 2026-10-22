@@ -51,3 +51,4 @@ sx.single("sine", W, H, figure, check=True)
 - No labels on labels, nothing off the canvas, nothing below ~7 pt as shown.
 - Only the figure's own labels and equations: no title or caption unless asked.
 - Interactive figures: `sx.slider`, `sx.checkbox`, `sx.color` become controls in the Script panel.
+- For an organisation (a talk at a university or company): its brand colours, as in `splinx-slides` (Brand palette).
