@@ -219,6 +219,32 @@ mod tests {
         assert!(figures.contains("`splinx-slides` (Brand palette)"));
     }
 
+    /// Decks always come from the lecture template: the skill says so first and shows the recipe.
+    #[test]
+    fn the_slides_skill_makes_decks_from_the_template() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-slides").expect("splinx-slides is bundled");
+        let first =
+            text.split_once("## The deck is always the template").map(|(_, f)| f.split("\n## ").next().unwrap_or(f)).expect("the template section");
+        for needle in [
+            "ALWAYS create it with `sx.deck.new(...)`",
+            "python -m splinx deck new",
+            "title slide, band header, logo placement, fonts",
+            "Never draw title slides, headers or footers yourself",
+            "Change only content and palette",
+            "palette_json=",
+            "Anim.beamer(deck/figs, base)",
+            "\\janim",
+            "python -m splinx deck build",
+            "preview the animation alone",
+            "slides=[{\"title\"",
+            "sx.deck.add_animation(",
+        ] {
+            assert!(first.contains(needle), "{needle}: {first}");
+        }
+        assert!(text.find("## The deck is always the template") < text.find("## The animation"), "the template comes first");
+        assert!(PROJECT.contains("`splinx-slides` (any deck, talk or lecture: always the lecture template"));
+    }
+
     #[test]
     fn the_math_skill_points_to_the_pack_sheet() {
         let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
