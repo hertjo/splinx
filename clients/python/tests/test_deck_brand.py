@@ -61,11 +61,55 @@ def test_adjustments_are_reported_and_lightness_only():
     assert oklch(d.title)[0] > oklch("#A31F34")[0]
 
 
-def test_missing_accents_are_filled_far_from_the_brand_hues():
-    p = sx.deck.brand_palette(["#1D4F91"])
-    hues = [oklch(c)[2] for c in [p.main] + p.accents]
-    gaps = [_hue_gap(a, b) for i, a in enumerate(hues) for b in hues[i + 1:]]
-    assert min(gaps) > 45
+FILL_BRANDS = [["#A31F34", "#8A8B8C"], ["#4285F4"], ["#B94700"], ["#1D4F91"], ["#00693E", "#12312B"], ["#0E7A4D"],
+               ["#FFD200"], ["#000000"]]
+
+
+def _de(a, b):
+    import math
+    (L1, C1, h1), (L2, C2, h2) = oklch(a), oklch(b)
+    da = C1 * math.cos(math.radians(h1)) - C2 * math.cos(math.radians(h2))
+    db = C1 * math.sin(math.radians(h1)) - C2 * math.sin(math.radians(h2))
+    return math.sqrt((L1 - L2) ** 2 + da * da + db * db)
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("cols", FILL_BRANDS)
+def test_filled_accents_stay_near_the_brand_hues(cols, mode):
+    from splinx.deck.brand import DISTINCT
+    p = sx.deck.brand_palette(cols, mode=mode)
+    brand = [oklch(c)[2] for c in cols if oklch(c)[1] >= 0.05]
+    fills = p.accents[len(cols) - 1:]
+    assert len(fills) == 4 - len(cols)
+    near = [f for f in fills if not brand or min(_hue_gap(oklch(f)[2], h) for h in brand) <= 45]
+    # near the brand hues unless distinctness forces otherwise: at most one fill may leave (split-complementary).
+    # Yellow on white is the exception: every tone near it that carries 3:1 is olive or mustard.
+    if not (cols == ["#FFD200"] and mode == "light"):
+        assert len(near) >= len(fills) - 1, (cols, mode, fills)
+    xs = [p.main] + p.accents
+    for i, a in enumerate(xs):
+        for b in xs[i + 1:]:
+            if a in fills or b in fills:
+                assert _de(a, b) >= DISTINCT - 1e-3, (a, b)
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("cols", FILL_BRANDS)
+def test_no_olive_or_brown_fills(cols, mode):
+    p = sx.deck.brand_palette(cols, mode=mode)
+    for f in p.accents[len(cols) - 1:]:
+        L, C, h = oklch(f)
+        assert not (60 <= h <= 135 and (C < 0.12 or L < 0.55)), (cols, mode, f)    # olive, khaki, mustard
+        assert not (35 <= h < 60 and L < 0.5 and C < 0.15), (cols, mode, f)        # brown
+        assert C >= 0.06, (cols, mode, f)
+
+
+def test_csail_fills_are_warm_and_near_the_red():
+    for mode in ("light", "dark"):
+        p = sx.deck.brand_palette(["#A31F34", "#8A8B8C"], mode=mode)
+        assert p.accents[0] == "#8A8B8C"
+        for f in p.accents[1:]:
+            assert _hue_gap(oklch(f)[2], oklch("#A31F34")[2]) <= 45, (mode, f)
 
 
 def test_deterministic():
