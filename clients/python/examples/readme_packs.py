@@ -23,7 +23,8 @@ from splinx.physics.flows import Flow
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images")
-W, H, FPS, SCALE, DURATION = 720, 420, 24, 2.0, 10.0
+W, FPS, SCALE, DURATION = 720, 24, 2.0, 10.0
+ROW_H = (420 - 2 * 22 - 2 * 12) / 3   # every tile keeps the size of the first three rows
 # One family: the navy / violet / lavender palette, and nothing else.
 NAVY, VIOLET, DEEP, INDIGO = "#0500B5", "#6B67EE", "#2B1A7D", "#2A22C8"
 SKY, CORNFLOWER = "#1EAAF3", "#5D9CEC"
@@ -407,6 +408,55 @@ def proteins(t, x, y, w, h):
     world.draw(x, y, w, h, chem.Eye(tuple(c), -90, 14, h / (2 * R) * 1.5))
 
 
+_TR: dict = {}
+
+
+def _transport_data():
+    """The transport tile's paths, computed once: McCann from a crescent to a ring, the ring noised (VP, coherent),
+    then the probability-flow ODE back to the crescent; the next loop's McCann starts where the ODE ended."""
+    if not _TR:
+        import splinx.math.prob as sp
+        ring = sp.Cloud.ring(220, 1.0, 0.05, center=(0.9, 0.0), seed=5)
+        crescent = sp.Cloud.crescent(220, 1.1, center=(-1.0, 0.0), seed=4)
+        D = sp.Diffusion(crescent, sp.Schedule.vp_linear(), kde=0.07)
+        eps = sp.substream(3, "tile").standard_normal((220, 2))
+        x1 = D.schedule.alpha(1.0) * ring.x + D.schedule.sigma(1.0) * eps
+        back = sp.integrate(x1, lambda x, t: D.pf_velocity(x, t), 0.0,
+                            D.t_min + (1 - D.t_min) * np.linspace(1, 0, 161) ** 2, method="heun")
+        plan = sp.ot_exact(back[-1], ring.x)
+        i, j, _ = plan.support()
+        o = np.argsort(i)
+        _TR.update(start=back[-1][i[o]], ring=ring.x[j[o]], eps=eps[j[o]], back=back[:, j[o]], D=D)
+    return _TR
+
+
+def transport(t, x, y, w, h):
+    """Transport: particles flow along McCann paths, melt into noise, and return along curved probability-flow
+    trails."""
+    import splinx.math.prob as sp
+    d = _transport_data()
+    P = sx.Plot(x, y, w, h, (-1.55 * w / h, 1.55 * w / h), (-1.55, 1.55))
+    smooth = sx.ease("in_out")
+    k = t % 7.4  # the whole story fits the time a tile is on screen
+    if k < 2.0:  # McCann: crescent → ring
+        u = smooth(k / 2.0)
+        Z = (1 - u) * d["start"] + u * d["ring"]
+        col = sx.lerp_color(SKY, VIOLET, u)
+    elif k < 3.6:  # noising the ring (VP, coherent)
+        tt = smooth((k - 2.0) / 1.6)
+        sch = d["D"].schedule
+        Z = sch.alpha(tt) * d["ring"] + sch.sigma(tt) * d["eps"]
+        col = sx.lerp_color(VIOLET, PERI, tt)
+    else:  # back along the probability-flow ODE, with trails
+        u = min(1.0, (k - 3.6) / 3.2)
+        kk = smooth(u) * (len(d["back"]) - 1)
+        sp.trails(P, d["back"], kk, length=40, color=LAV, width=0.5, opacity=55, every=2)
+        i0 = min(int(kk), len(d["back"]) - 2)
+        Z = d["back"][i0] + (d["back"][i0 + 1] - d["back"][i0]) * (kk - i0)
+        col = sx.lerp_color(PERI, SKY, u)
+    sp.particles(P, Z, r=1.3, color=col)
+
+
 # ---------------------------------------------------------------- the grid
 # (title, module, animation(t, x, y, w, h), still to come)
 TILES = [
@@ -419,16 +469,23 @@ TILES = [
     ("Physics", "splinx.physics", physics, False),
     ("Chemistry", "splinx.chem", chemistry, False),
     ("Protein structures", "splinx.chem", proteins, False),
+    ("Transport", "splinx.math.prob", transport, False),
 ]
 COLS, MARGIN, GAP, TITLE_H = 3, 22, 12, 30
+H = round(2 * MARGIN + math.ceil(len(TILES) / COLS) * (ROW_H + GAP) - GAP)
 POP, STAGGER, START = 0.45, 0.22, 0.2
 
 
 def boxes():
-    rows = math.ceil(len(TILES) / COLS)
+    """The tiles row by row; a last row that isn't full is centred."""
     tw = (W - 2 * MARGIN - (COLS - 1) * GAP) / COLS
-    th = (H - 2 * MARGIN - (rows - 1) * GAP) / rows
-    return [(MARGIN + (i % COLS) * (tw + GAP), MARGIN + (i // COLS) * (th + GAP), tw, th) for i in range(len(TILES))]
+    out = []
+    for i in range(len(TILES)):
+        row, col = divmod(i, COLS)
+        in_row = min(COLS, len(TILES) - row * COLS)
+        x0 = MARGIN + (COLS - in_row) * (tw + GAP) / 2
+        out.append((x0 + col * (tw + GAP), MARGIN + row * (ROW_H + GAP), tw, ROW_H))
+    return out
 
 
 def frame_of(i, box, soon):
