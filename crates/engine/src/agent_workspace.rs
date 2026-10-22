@@ -214,7 +214,19 @@ mod tests {
             "sm.Determinant",
             "sm.EigenDecomposition",
             "signed=True",
-            "complex analysis: see python_help('math')",
+            "sm.ConformalGrid",
+            "sm.power_path",
+            "sm.domain_color",
+            "mode=\"vector\"",
+            "arg 0 = sky",
+            "|f| = 2^k",
+            "sm.RiemannSphere",
+            "stereographic from N onto the equatorial plane",
+            "sm.LiftToSphere",
+            "sm.MobiusFlow",
+            "sm.contour_integral",
+            "sm.residue",
+            "sm.ContourIntegral",
         ] {
             assert!(text.contains(needle), "{needle}");
         }
