@@ -5,6 +5,7 @@
     python -m splinx render script.py --frames 1-240:20 --sheet s.png --out stills/ --scale 0.5
     python -m splinx profile script.py --count 60                          # where the frame time goes
     python -m splinx export script.py --format mov --out clip.mov           # ProRes 4444 with alpha (transparent)
+    python -m splinx slides script.py --html --pdf --beamer deck/figs       # a presentation (sx.slide marks)
 
 The script runs as it is, in a process of its own on a headless engine (``$SPLINX_PORT`` / ``$SPLINX_LIVE`` are
 dropped, so it never draws into a running app): its ``Anim.preview()`` (which ``mp4()``, ``gif()``, ``frames()`` …
@@ -108,6 +109,38 @@ def _export(a):
     print(f"wrote {done['path']} ({done['frames']} frames, {done['width']}×{done['height']} px, {done['fps']} fps)")
 
 
+def _slides(a):
+    if not (a.html or a.pdf or a.beamer):
+        a.html = a.pdf = True
+    spec = {"format": "slides", "dir": os.path.abspath(os.path.expanduser(a.out or "."))}
+    for key in ("html", "pdf"):
+        v = getattr(a, key)
+        if v:
+            spec[key] = True if v is True else os.path.abspath(os.path.expanduser(v))
+    if a.beamer:
+        spec["beamer"] = os.path.abspath(os.path.expanduser(a.beamer))
+        spec["tex_dir"] = a.tex_dir
+    for key in ("base", "overlays", "width", "fps", "name", "workers"):
+        if getattr(a, key, None) is not None:
+            spec[key] = getattr(a, key)
+    if a.height:
+        spec["height"] = True if a.height == "textheight" else a.height
+    if a.no_stops:
+        spec["stops"] = False
+    done = run_script(a.script, spec, a.args)
+    print(f"{done['name']}: {len(done['slides'])} slides, {done['duration']:g} s")
+    for i, sl in enumerate(done["slides"], 1):
+        print(f"  {i:>2}. {sl['label']}  {sl['start']:g}-{sl['end']:g} s" + ("  (loops)" if sl["loop"] else ""))
+    if done.get("html"):
+        print(f"  html:   {done['html']}  (→ / Space next, ← back, F full screen, ?slide=k)")
+    if done.get("pdf"):
+        print(f"  pdf:    {done['pdf']}")
+    if done.get("beamer"):
+        b = done["beamer"]
+        print(f"  beamer: {b['dir']} ({b['frames']} frames), {b['tex']}")
+        print(f"          {b['janim']}")
+
+
 def _profile(a):
     from .anim.profiler import Profile
     spec = _spec(a, "profile")
@@ -141,6 +174,25 @@ def main(argv: list | None = None):
     e.add_argument("--keep-background", action="store_true", help="keep sx.background backdrops in a transparent export")
     e.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines rendering in parallel")
     e.set_defaults(fn=_export)
+    sl = sub.add_parser("slides", help="a presentation of an animation script's slides (sx.slide): HTML, a PDF of "
+                        "the held frames, frames and the \\janim call for a Beamer deck")
+    sl.add_argument("script", help="the animation script (run as it is)")
+    sl.add_argument("--html", nargs="?", const=True, help="the HTML presentation (default <out>/<name>.html)")
+    sl.add_argument("--pdf", nargs="?", const=True, help="one PDF, a page per slide (default <out>/<name>-keyframes.pdf)")
+    sl.add_argument("--beamer", metavar="DIR", help="the deck's figure folder: DIR/<base>-1.pdf …, <base>-slides.tex")
+    sl.add_argument("--base", help="file name of the Beamer frames (default the animation's name)")
+    sl.add_argument("--tex-dir", help="the folder as the deck names it in \\janim (default DIR's last part)")
+    sl.add_argument("--overlays", choices=["boundaries", "slides"], help="key frames: slide boundaries (default) or "
+                    "slide ends (overlay k = slide k)")
+    sl.add_argument("--width", help="\\janim's width (default \\linewidth)")
+    sl.add_argument("--height", help="fit by height with \\janimh: a TeX length, or textheight")
+    sl.add_argument("--no-stops", action="store_true", help="no stops= (where a deck's web build pauses)")
+    sl.add_argument("--fps", type=float, help="frame rate of the Beamer frames (default the animation's)")
+    sl.add_argument("--out", help="folder for the default HTML and PDF paths (default here)")
+    sl.add_argument("--name", help="the sx.Anim to present when the script has several (default the first)")
+    sl.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines drawing frames in parallel")
+    sl.add_argument("--args", nargs=argparse.REMAINDER, default=[], help="arguments for the script")
+    sl.set_defaults(fn=_slides)
     p = sub.add_parser("profile", help="time an animation script's frames: python / engine / raster, shapes, worst frames")
     _common(p)
     p.add_argument("--worst", type=int, default=8, help="how many of the slowest frames to list")
