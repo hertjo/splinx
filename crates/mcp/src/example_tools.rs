@@ -99,6 +99,30 @@ const TAGS: &[(&str, &str)] = &[
     ("math/riemann_sphere.py", "riemann sphere stereographic projection lift plane infinity mobius flow loxodromic complex analysis"),
     ("math/contour_integral.py", "contour integral residue theorem pole winding deform contour partial integral 2 pi i complex analysis"),
     ("math/riemann_z_squared.py", "z squared flagship conformal grid phase colouring riemann sphere residue double pole complex analysis"),
+    ("math/secant_tangent.py", "derivative tangent secant limit epsilon delta calculus"),
+    ("math/taylor_poles.py", "taylor power series radius of convergence poles calculus"),
+    ("math/ftc_darboux.py", "integral riemann darboux ftc fundamental theorem antiderivative calculus"),
+    ("math/series_sums.py", "series partial sums geometric calculus"),
+    ("math/gradient_langevin.py", "gradient level sets contour gradient descent langevin score surface calculus"),
+    ("math/prob/gaussian_ring.py", "gaussian mixture density iso bands particles samples 8 gaussians ring probability"),
+    ("math/prob/exact_matching.py", "optimal transport exact matching assignment permutation wasserstein w2 point clouds"),
+    ("math/prob/mccann.py", "optimal transport coupling lines mccann displacement interpolation crescent ring"),
+    ("math/prob/sinkhorn_anneal.py", "sinkhorn entropic optimal transport epsilon annealing coupling matrix kantorovich potentials duality"),
+    ("math/prob/quantiles.py", "one dimensional optimal transport quantile functions sorting w1 wasserstein"),
+    ("math/prob/gaussian_brenier.py", "gaussian brenier map optimal transport ellipses w2 geodesic empirical plan"),
+    ("math/prob/beckmann_graph.py", "beckmann problem graph flux divergence w1 network flow mass packets"),
+    ("math/prob/dirichlet_ternary.py", "dirichlet distribution simplex ternary plot density bands probability vectors"),
+    ("math/prob/simplex_3d.py", "tetrahedron simplex slice product of simplices prism 3d probability"),
+    ("math/prob/coarse_to_fine.py", "coarse to fine beckmann transport products of simplices duoprism hierarchical code commitment dbtm"),
+    ("math/prob/fisher_rao.py", "fisher rao geodesic hellinger simplex information geometry sphere octant"),
+    ("math/prob/categorical_diffusion.py", "categorical diffusion wright fisher dirichlet flow matching ctmc absorbing mask"),
+    ("math/prob/forward_noising.py", "diffusion forward noising variance preserving exploding schedule two moons"),
+    ("math/prob/reverse_generation.py", "diffusion reverse sde probability flow ode score field generation"),
+    ("math/prob/reflow.py", "flow matching rectified flow reflow straight paths optimal transport coupling"),
+    ("math/prob/schrodinger_bridge.py", "schrodinger bridge entropic optimal transport i2sb brownian bridge"),
+    ("math/prob/flagship_mit.py", "diffusion flagship noise and back score sde ode flow matching straighter is cheaper"),
+    ("math/prob/flagship_dartmouth.py", "transport on simplices flagship coarse to fine beckmann dirichlet fisher rao duoprism"),
+    ("math/prob/flagship_eth.py", "i2sb flagship restoration degraded observation schrodinger bridge optimal transport"),
 ];
 
 /// Packs an example can belong to.
@@ -485,6 +509,20 @@ mod tests {
         let lm = all.iter().find(|e| e.path == "math/linear_map.py").unwrap();
         assert!(lm.packs.iter().any(|p| p == "math"), "{:?}", lm.packs);
         assert!(top(&all, "matrix", Some("math")).iter().all(|p| p.starts_with("math/")));
+    }
+
+    #[test]
+    fn calculus_and_probability_requests_find_their_examples() {
+        let all = repo_examples();
+        assert_eq!(top(&all, "schrodinger bridge", None)[0], "math/prob/schrodinger_bridge.py");
+        assert_eq!(top(&all, "coarse to fine beckmann", None)[0], "math/prob/coarse_to_fine.py");
+        assert_eq!(top(&all, "taylor series radius of convergence", None)[0], "math/taylor_poles.py");
+        assert_eq!(top(&all, "epsilon delta limit", None)[0], "math/secant_tangent.py");
+        assert_eq!(top(&all, "langevin score field", None)[0], "math/gradient_langevin.py");
+        assert_eq!(top(&all, "sinkhorn annealing", None)[0], "math/prob/sinkhorn_anneal.py");
+        assert_eq!(top(&all, "fisher rao geodesic", None)[0], "math/prob/fisher_rao.py");
+        let ot = top(&all, "optimal transport", Some("math"));
+        assert!(!ot.is_empty() && ot.iter().all(|p| p.starts_with("math/prob/")), "{ot:?}");
     }
 
     #[test]
