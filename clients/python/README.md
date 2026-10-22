@@ -781,7 +781,10 @@ follows the bands in, redrawn at its own scale). `taylor_coeffs` takes the Cauch
 stay inside the disc of analyticity (each coefficient from the circle with the least rounding: eˣ gives 1/k! to the
 last digits), `convergence_radius` reads R from the nearest pole or the coefficients, `TaylorSeries` adds terms one
 by one with the interval of convergence shaded, and `PowerSeriesDisc` shows why it ends there: the poles in the
-complex plane, with T_n's colouring settling inside the disc and swirling outside.
+complex plane, with T_n's colouring settling inside the disc and swirling outside. `integrate` is adaptive Gauss–Legendre;
+`Accumulation` draws the signed area from a to x (sky above the axis, violet below) and traces F(x) in a second plot
+with its tangent of slope f(x); `darboux` / `Darboux` give lower and upper sums on `Plot.riemann`'s keyed
+rectangles, every cell splitting in two as they refine.
 
 ## Chemistry
 

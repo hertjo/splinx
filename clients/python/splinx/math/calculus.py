@@ -14,6 +14,12 @@ limits told with ε and δ.
     sm.convergence_radius(lambda z: 1 / (1 + z**2))   # 1.0: the poles at ±i
     ts = sm.TaylorSeries(P, f, a=0, order=1)    # T_n against f, the interval of convergence shaded
     sx.add(ts); sx.play(ts.to(12))              # terms join one by one (coefficients lerp in)
+    sm.integrate(np.sin, 0, np.pi)              # 2.0 (adaptive Gauss–Legendre)
+    acc = sm.Accumulation(P, f, a=0, panel=Q)   # signed area (sky above, violet below), F traced in Q
+    sx.add(acc); sx.play(acc.sweep(3))          # with the tangent of slope f(x) on F
+    sm.darboux(f, 0, 2, 16)                     # (lower, upper) sums
+    D = sm.Darboux(P, f, 0, 2, n=2)             # lower (sky) and upper (violet) rectangles
+    sx.add(D); sx.play(D.refine(3))             # each cell splits in two, three times; L and U close in
 
 Derivatives use the complex step f′(x) = Im f(x + ih) / h (h = 1e-20: no cancellation, exact to rounding) when f
 accepts complex numbers and is analytic there; otherwise (abs, floor, np.maximum, …) a 5-point stencil with one
@@ -31,7 +37,7 @@ from .sampling import clip_polyline, sample_function
 from .theme import T
 
 __all__ = ["fplot", "derivative", "Tangent", "EpsilonDelta", "epsilon_delta", "taylor_coeffs", "convergence_radius",
-           "TaylorSeries"]
+           "TaylorSeries", "integrate", "Accumulation", "darboux", "Darboux"]
 
 
 def fplot(P, f, a: float | None = None, b: float | None = None, color: str | None = None, width: float = 1.4,
@@ -665,3 +671,281 @@ class TaylorSeries:
             from ..anim.timeline import decimal
             rx, ry = (P.x0 + 6, P.y0 + self.size * 1.5) if self.readout is True else self.readout
             decimal(round(s), rx, ry, self.size, 0, t.sky, prefix=r"$n = $")
+
+
+# ---------------------------------------------------------------- integrals
+_GL: dict = {}
+
+
+def _gl(n):
+    if n not in _GL:
+        _GL[n] = np.polynomial.legendre.leggauss(n)
+    return _GL[n]
+
+
+def integrate(f, a: float, b: float, tol: float = 1e-12, max_depth: int = 50) -> float:
+    """∫_a^b f(x) dx (f takes numpy arrays): adaptive Gauss–Legendre, every interval at once in numpy, each split
+    in two until its 20-point and 10-point rules agree to ``tol`` (relative to the whole). Smooth integrands take
+    one level; kinks and steps are found by splitting."""
+    a, b = float(a), float(b)
+    if a == b:
+        return 0.0
+    sign = 1.0
+    if b < a:
+        a, b, sign = b, a, -1.0
+    x10, w10 = _gl(10)
+    x20, w20 = _gl(20)
+    lo, hi = np.array([a]), np.array([b])
+    total = 0.0
+    for _ in range(max_depth):
+        m, r = (lo + hi) / 2, (hi - lo) / 2
+        g20 = (_f(f, m[:, None] + r[:, None] * x20) * w20).sum(1) * r
+        g10 = (_f(f, m[:, None] + r[:, None] * x10) * w10).sum(1) * r
+        scale = max(abs(total) + np.abs(g20).sum(), 1e-300)
+        done = np.abs(g20 - g10) <= tol * scale * (r / (b - a)) + 1e-300
+        done |= r < 1e-14 * max(1.0, abs(a), abs(b))
+        total += g20[done].sum()
+        lo, hi, m = lo[~done], hi[~done], m[~done]
+        if not len(lo):
+            break
+        lo, hi = np.r_[lo, m], np.r_[m, hi]
+    else:
+        m, r = (lo + hi) / 2, (hi - lo) / 2
+        total += ((_f(f, m[:, None] + r[:, None] * x20) * w20).sum(1) * r).sum()
+    return sign * float(total)
+
+
+class Accumulation:
+    """The fundamental theorem of calculus, as a drawing function: the signed area under y = f(x) from ``a`` to x on
+    the plot ``P`` (sky above the axis, violet below), a line up to the graph at x, and in the second plot ``panel``
+    the accumulated area F(x) = ``F0`` + ∫_a^x f traced from a to x, with its tangent at x (lilac) of slope f(x):
+    F′ = f. Readout of F(x) (``readout``: True under the panel, (x, y) or False).
+
+    ``acc.x`` is a Value: ``acc.sweep(x)`` animates it. ``acc.F(x)``: F at any points (arrays too), exact to
+    rounding: a precomputed table of cell integrals (8-point Gauss) plus the integral over the last part cell."""
+
+    def __init__(self, P, f, a: float = 0.0, x: float | None = None, panel=None, F0: float = 0.0, curve=True,
+                 readout=True, size: float = 10.0, cells: int = 1024, tangent: float = 26.0):
+        self.P, self.f, self.a, self.panel, self.F0 = P, f, float(a), panel, float(F0)
+        self.x = Value(self.a if x is None else float(x))
+        self.curve, self.readout, self.size, self.tangent = curve, readout, size, tangent
+        lo = min(P.xa, self.a, panel.xa if panel is not None else P.xa)
+        hi = max(P.xb, self.a, panel.xb if panel is not None else P.xb)
+        self._grid = np.linspace(lo, hi, cells + 1)
+        xg, wg = _gl(8)
+        m, r = (self._grid[:-1] + self._grid[1:]) / 2, (self._grid[1] - self._grid[0]) / 2
+        cell = (_f(f, m[:, None] + r * xg) * wg).sum(1) * r
+        self._cum = np.r_[0.0, np.cumsum(cell)]
+        self._Fa = float(self._raw(np.array([self.a]))[0])
+        self._runs = None
+        self.__name__ = "Accumulation"
+
+    def _raw(self, x):
+        """∫_{grid[0]}^x f, exact to rounding (table + Gauss on the part cell)."""
+        x = np.asarray(x, float)
+        g = self._grid
+        i = np.clip(np.searchsorted(g, x, side="right") - 1, 0, len(g) - 2)
+        xg, wg = _gl(8)
+        left = g[i]
+        m, r = (left + x) / 2, (x - left) / 2
+        part = (_f(self.f, m[..., None] + r[..., None] * xg) * wg).sum(-1) * r
+        return self._cum[i] + part
+
+    def F(self, x):
+        """F(x) = F0 + ∫_a^x f(t) dt (numbers or arrays, inside the plots' x range)."""
+        out = self._raw(x) - self._Fa + self.F0
+        return float(out) if np.ndim(x) == 0 else out
+
+    def sweep(self, x: float, ease=None) -> Animation:
+        """x glides to ``x``: the area grows (or shrinks) and F is traced along."""
+        return self.x.to(float(x), ease)
+
+    def _area(self, P, lo, hi):
+        """Polygons (pt) of the area between the graph and the axis over [lo, hi]: (above, below)."""
+        if hi - lo <= 0:
+            return [], []
+        pieces = sample_function(self.f, lo, hi, P)
+        ylo, yhi = P.ya - 0.05 * (P.yb - P.ya), P.yb + 0.05 * (P.yb - P.ya)
+        up, down = [], []
+        for xs, ys in pieces:
+            if len(xs) < 2:
+                continue
+            # the exact crossings of the axis, so each side's polygon meets it cleanly
+            s = np.sign(ys)
+            k = np.flatnonzero(s[:-1] * s[1:] < 0)
+            if len(k):
+                xc = xs[k] - ys[k] * (xs[k + 1] - xs[k]) / (ys[k + 1] - ys[k])
+                xs = np.insert(xs, k + 1, xc)
+                ys = np.insert(ys, k + 1, 0.0)
+            ys = np.clip(ys, ylo, yhi)
+            base = float(P.Y(0.0))
+            for side, out in ((np.maximum(ys, 0.0), up), (np.minimum(ys, 0.0), down)):
+                if np.abs(side).max() <= 0:
+                    continue
+                pts = np.c_[P.X(xs), P.Y(side)]
+                poly = np.vstack([pts, [[pts[-1, 0], base], [pts[0, 0], base]]])
+                out.append(poly)
+        return up, down
+
+    def __call__(self):
+        t = T()
+        P = self.P
+        x = float(self.x())
+        a = self.a
+        lo, hi = min(a, x), max(a, x)
+        lo, hi = max(lo, P.xa), min(hi, P.xb)
+        up, down = self._area(P, lo, hi)
+        if up:
+            _draw.multi(up, closed=True, fill=t.sky, stroke=None, opacity=42)
+        if down:
+            _draw.multi(down, closed=True, fill=t.violet, stroke=None, opacity=48)
+        if self.curve is not False:
+            if self._runs is None:
+                self._runs = _runs(P, self.f)
+            _stroke(self._runs, t.ink if self.curve is True else self.curve, 1.5)
+        box = _box(P)
+        fx = float(_f(self.f, x))
+        if np.isfinite(fx):
+            seg = clip_polyline(np.array([[P.X(x), P.Y(0.0)], [P.X(x), P.Y(fx)]]), box)
+            _stroke(seg, t.soft, 1.0)
+            px, py = float(P.X(x)), float(P.Y(fx))
+            if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+                _draw.dots([(px, py)], 3.0, t.ink)
+        if self.panel is not None:
+            self._panel(x, fx)
+
+    def _panel(self, x, fx):
+        t = T()
+        Q = self.panel
+        box = _box(Q)
+        a = self.a
+        n = int(abs(float(Q.X(x)) - float(Q.X(a))) / 1.5) + 2
+        xs = np.linspace(a, x, n)
+        Fs = self.F(xs)
+        if n >= 2:
+            pts = np.c_[Q.X(xs), Q.Y(np.clip(Fs, Q.ya - 10 * (Q.yb - Q.ya), Q.yb + 10 * (Q.yb - Q.ya)))]
+            _stroke(clip_polyline(pts, box), t.sky, 2.0)
+        Fx = float(Fs[-1])
+        px, py = float(Q.X(x)), float(Q.Y(Fx))
+        if np.isfinite(fx) and box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+            # the tangent of slope f(x), a fixed length on screen
+            sxp, syp = Q.w / (Q.xb - Q.xa), Q.h / (Q.yb - Q.ya)
+            d = np.array([sxp, -syp * fx])
+            d *= self.tangent / np.linalg.norm(d)
+            seg = clip_polyline(np.array([[px - d[0], py - d[1]], [px + d[0], py + d[1]]]), box)
+            _stroke(seg, t.lilac, 1.6)
+            _draw.dots([(px, py)], 3.0, t.ink)
+        if self.readout:
+            from ..anim.timeline import decimal
+            rx, ry = (Q.x0, Q.y0 + Q.h + self.size * 1.6) if self.readout is True else self.readout
+            decimal(Fx, rx, ry, self.size, 2, t.sky, prefix=r"$F(x) = $")
+
+
+# ---------------------------------------------------------------- Darboux sums
+def _cell_bounds(f, a, b, n, samples: int = 48):
+    """inf and sup of f on each of the n cells of [a, b]: dense samples (the ends included) and a second, finer look
+    round the extreme sample of each cell."""
+    e = np.linspace(a, b, n + 1)
+    t = np.linspace(0.0, 1.0, samples + 1)
+    X = e[:-1, None] + (e[1:] - e[:-1])[:, None] * t
+    Y = _f(f, X)
+    out = []
+    for pick in (np.argmin, np.argmax):
+        j = pick(Y, axis=1)
+        jl, jr = np.clip(j - 1, 0, samples), np.clip(j + 1, 0, samples)
+        rows = np.arange(n)
+        xl, xr = X[rows, jl], X[rows, jr]
+        tt = np.linspace(0.0, 1.0, 33)
+        Z = _f(f, xl[:, None] + (xr - xl)[:, None] * tt)
+        both = np.c_[Y, Z]
+        out.append(both.min(1) if pick is np.argmin else both.max(1))
+    return out[0], out[1]
+
+
+def darboux(f, a: float, b: float, n: int, samples: int = 48) -> tuple:
+    """(lower, upper): the Darboux sums of f over n equal cells of [a, b] (inf and sup of f on each cell, found by
+    sampling and a finer look round the extremes). lower ≤ ∫ ≤ upper, and they meet as n grows when f is
+    integrable."""
+    lo, hi = _cell_bounds(f, float(a), float(b), int(n), samples)
+    w = (float(b) - float(a)) / int(n)
+    return float(lo.sum() * w), float(hi.sum() * w)
+
+
+class Darboux:
+    """Lower and upper Darboux sums of f over [a, b] on the plot ``P``, as a drawing function: the upper rectangles
+    (violet, sup on each cell) behind the lower ones (sky, inf), so what is left of the violet is U − L; the graph
+    on top, and a readout of L and U (``readout``: True for the top left, (x, y) or False). The rectangles are
+    :meth:`~splinx.draw.Plot.riemann`'s, keyed by the first partition's cell they lie in (``"lower3"``, …), so a
+    :class:`~splinx.anim.timeline.Transform` between two of them splits each cell into its parts.
+
+    ``D.refine(times=1)``: an animation in which every cell splits in two (``times`` times over), each half's
+    height gliding from the whole cell's to its own; L rises and U falls."""
+
+    def __init__(self, P, f, a: float, b: float, n: int = 2, curve=True, readout=True, size: float = 10.0,
+                 which: str = "both", samples: int = 48):
+        self.P, self.f, self.a, self.b, self.n0 = P, f, float(a), float(b), int(n)
+        self.level = Value(0.0)
+        self._target = 0.0
+        self.curve, self.readout, self.size, self.which, self.samples = curve, readout, size, which, samples
+        self._levels: dict = {}
+        self._runs = None
+        self.__name__ = "Darboux"
+
+    def bounds(self, level: int):
+        """(inf, sup) per cell at ``level`` (n0 · 2^level cells)."""
+        got = self._levels.get(level)
+        if got is None:
+            got = self._levels[level] = _cell_bounds(self.f, self.a, self.b, self.n0 * 2 ** level, self.samples)
+        return got
+
+    def sums(self, level: float | None = None) -> tuple:
+        """(L, U) at a level (default: now, rounded down)."""
+        k = int(np.floor(float(self.level()) if level is None else level) + 1e-9)
+        lo, hi = self.bounds(k)
+        w = (self.b - self.a) / (self.n0 * 2 ** k)
+        return float(lo.sum() * w), float(hi.sum() * w)
+
+    def refine(self, times: int = 1, ease=None) -> Animation:
+        """Every cell splits in two, ``times`` times over."""
+        self._target += times
+        return self.level.to(self._target, ease)
+
+    def heights(self, s: float | None = None):
+        """(n, inf heights, sup heights) drawn at level ``s`` (between levels: the halves glide from the parent's
+        height to their own)."""
+        s = float(self.level()) if s is None else float(s)
+        k = int(np.floor(s + 1e-9))
+        u = s - k
+        lo, hi = self.bounds(k)
+        if u <= 1e-9:
+            return self.n0 * 2 ** k, lo, hi
+        clo, chi = self.bounds(k + 1)
+        plo, phi = np.repeat(lo, 2), np.repeat(hi, 2)
+        return self.n0 * 2 ** (k + 1), plo + u * (clo - plo), phi + u * (chi - phi)
+
+    def __call__(self):
+        t = T()
+        P = self.P
+        n, lo, hi = self.heights()
+        w = (self.b - self.a) / n
+        parent = lambda i: int(i * self.n0 // n)  # noqa: E731
+        edge = 0.8 if n <= 64 else 0.0
+        if self.which in ("both", "upper"):
+            P.riemann(lambda xm: hi[int(np.clip(round((xm - self.a) / w - 0.5), 0, n - 1))], self.a, self.b, n,
+                      "mid", col=t.violet, op=34, edge=t.violet, w=edge, key=lambda i: f"upper{parent(i)}")
+        if self.which in ("both", "lower"):
+            P.riemann(lambda xm: lo[int(np.clip(round((xm - self.a) / w - 0.5), 0, n - 1))], self.a, self.b, n,
+                      "mid", col=t.sky, op=50, edge=t.sky, w=edge, key=lambda i: f"lower{parent(i)}")
+        if self.curve is not False:
+            if self._runs is None:
+                self._runs = _runs(P, self.f)
+            _stroke(self._runs, t.ink if self.curve is True else self.curve, 1.6)
+        if self.readout:
+            from ..anim.timeline import decimal
+            rx, ry = (P.x0 + 6, P.y0 + self.size * 1.5) if self.readout is True else self.readout
+            L, U = float(lo.sum() * w), float(hi.sum() * w)
+            x = rx
+            if self.which in ("both", "lower"):
+                x += decimal(L, x, ry, self.size, 3, t.sky, prefix=r"$L = $") + self.size
+            if self.which in ("both", "upper"):
+                decimal(U, x, ry, self.size, 3, t.violet, prefix=r"$U = $")

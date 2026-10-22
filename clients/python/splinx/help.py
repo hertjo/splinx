@@ -175,6 +175,13 @@ TAYLOR AND POWER SERIES  (f analytic near a and taking complex numbers: exact; e
     ts.to(n) terms join one by one (coefficients lerp in)  ts.poly(s) → T_s(x), complex too  ts.tex(n, terms=4) LaTeX
   sm.PowerSeriesDisc(Q, f, a=0, poles=[…], series=ts)  complex plane: disc |z − a| < R, poles ringed, radius
     dashed; domain colouring of f, or of T_n following ts (settles inside, swirls outside)
+INTEGRALS
+  sm.integrate(f, a, b, tol=1e-12) adaptive Gauss–Legendre (kinks, steps found by splitting)
+  acc = sm.Accumulation(P, f, a=0, panel=Q, F0=0)  signed area a → x (sky above, violet below), F traced in Q with
+    its tangent of slope f(x) (lilac), F(x) readout; acc.sweep(x)  acc.F(x) exact (table + Gauss), arrays too
+  sm.darboux(f, a, b, n) → (lower, upper)   D = sm.Darboux(P, f, a, b, n=2, which="both"|"lower"|"upper")
+    upper (violet) behind lower (sky) on P.riemann's rectangles keyed "lower<i>" / "upper<i>" by the first cells;
+    D.refine(times=1) each cell splits, halves glide to their heights; D.sums() → (L, U); D.bounds(level)
 """
 ,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
