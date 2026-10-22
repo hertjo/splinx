@@ -774,6 +774,11 @@ Contour integrals (`contour_integral`: the trapezoid rule on closed curves, conv
 `winding_number`) and `ContourIntegral`, which traces I(s) in a panel as the contour is walked, ending at 2πi Σ Res,
 and jumps by 2πi·Res when a deforming contour sweeps over a pole.
 
+Calculus (`sx.help("math-calculus")`): `derivative` (the complex step, exact to rounding, or a 5-point stencil with a
+Richardson step where f won't take complex numbers), `Tangent` (a secant turning into the tangent as h → 0, with
+its slope), and `EpsilonDelta` (the ε band, the δ band with δ(ε) computed, "no δ" at a jump, and a lens that
+follows the bands in, redrawn at its own scale).
+
 ## Chemistry
 
 ```python
