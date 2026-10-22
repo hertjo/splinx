@@ -546,8 +546,12 @@ class World:
         """Place ``mol`` (its own coordinates moved by ``at``, turned by ``turn`` about its centre); returns the
         :class:`Item` (change ``at``, ``turn``, ``scale``, ``opacity`` between frames to animate it). A
         :func:`~splinx.chem.trajectory` is :meth:`add_trajectory` (``**kw``: its ``period``, ``phase``, …)."""
+        from .folding import Folding
         from .proteins import Protein
         from .trajectories import Trajectory
+        if isinstance(mol, Folding):
+            return self.add_folding(mol, at, turn, scale, opacity, detail, color="ss" if color == "element" else color,
+                                    **kw)
         if isinstance(mol, Trajectory):
             return self.add_trajectory(mol, at, turn, scale, opacity, detail, style, color, **kw)
         if isinstance(mol, Protein):
@@ -671,6 +675,17 @@ class World:
                 named = {int(k): None for k in r}
             it.labels = [self.label(it, t, residue=k, atom=label_atom, size=label_size, color=label_color)
                          for k, t in named.items()]
+        return it
+
+    def add_folding(self, f, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
+                    detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0):
+        """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
+        trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
+        returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
+        smoothing for the positions / the elements forming)."""
+        from .foldview import FoldItem
+        it = FoldItem(f, at, turn, scale, opacity, color, helix, detail, smooth, blend)
+        self.proteins.append(it)
         return it
 
     def label(self, target, text=None, residue=None, atom=None, offset=28.0, size: float = 11.0,
