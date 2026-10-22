@@ -91,3 +91,73 @@ def test_epsilon_delta_on_the_timeline_with_its_lens():
     w, h = r[2] - r[0], r[3] - r[1]
     assert w / h == pytest.approx(140 / 100) and w < 6, "the lens follows the bands in"
     assert len(sx.capture(ed).items) <= 24
+
+
+# ---------------------------------------------------------------- Taylor series
+def test_taylor_coefficients_of_exp_are_one_over_k_factorial():
+    from math import factorial
+    c = sm.taylor_coeffs(np.exp, 0.0, 20)
+    want = np.array([1 / factorial(k) for k in range(21)])
+    assert np.allclose(c, want, rtol=1e-13, atol=0)
+    # at another centre: e^a / k!
+    c = sm.taylor_coeffs(np.exp, 1.5, 10)
+    assert np.allclose(c, np.exp(1.5) * want[:11], rtol=1e-13)
+    s = sm.taylor_coeffs(np.sin, 2.0, 5)
+    assert np.allclose(s, [np.sin(2), np.cos(2), -np.sin(2) / 2, -np.cos(2) / 6, np.sin(2) / 24, np.cos(2) / 120],
+                       atol=1e-15)
+
+
+def test_taylor_coefficients_of_1_over_1_plus_x2_and_their_radius():
+    f = lambda z: 1 / (1 + z**2)
+    c = sm.taylor_coeffs(f, 0.0, 40)
+    assert np.allclose(c[::2], (-1.0) ** np.arange(21), atol=1e-10) and np.abs(c[1::2]).max() < 1e-10
+    assert sm.convergence_radius(f) == pytest.approx(1.0, abs=1e-6)
+    assert sm.convergence_radius(f, poles=[1j, -1j]) == 1.0
+    assert sm.convergence_radius(f, a=1.0, poles=[1j, -1j]) == pytest.approx(np.sqrt(2))
+    assert sm.convergence_radius(f, a=1.0) == pytest.approx(np.sqrt(2), rel=0.01)
+    assert sm.convergence_radius(lambda z: np.log(1 + z)) == pytest.approx(1.0, rel=0.01)
+    assert sm.convergence_radius(lambda z: 1 / (2 - z)) == pytest.approx(2.0, rel=1e-6)
+    assert sm.convergence_radius(np.exp) == np.inf and sm.convergence_radius(np.cos) == np.inf
+
+
+def test_taylor_without_complex_numbers_falls_back_to_chebyshev():
+    relu3 = lambda x: np.maximum(x, 0.0) ** 3                     # smooth near 1, but no complex evaluation
+    assert np.allclose(sm.taylor_coeffs(relu3, 1.0, 4), [1, 3, 3, 1, 0], atol=1e-9)
+    assert np.allclose(sm.taylor_coeffs(np.abs, 0.5, 2), [0.5, 1, 0], atol=1e-8)
+
+
+def test_taylor_series_order_morphs_by_coefficients():
+    P = sx.Plot(0, 0, 300, 200, (-2, 2), (-1, 2))
+    ts = sm.TaylorSeries(P, lambda x: 1 / (1 + x**2), order=0)
+    assert ts.R == pytest.approx(1.0, abs=1e-6)
+    x = np.linspace(-0.9, 0.9, 7)
+    T4, T6 = ts.poly(4), ts.poly(6)
+    assert np.allclose(T6(x), 1 - x**2 + x**4 - x**6)
+    # half way from 5 to 6 the x⁶ term is half in: a lerp of the coefficients
+    assert np.allclose(ts.poly(5.5)(x), 0.5 * (T4(x) + T6(x)))
+    assert ts.poly(3)(0.5 + 0.5j) == pytest.approx(1 - (0.5 + 0.5j) ** 2)
+    # inside the interval T_n → f, outside it blows up
+    f = lambda x: 1 / (1 + x**2)
+    assert abs(ts.poly(30)(0.5) - f(0.5)) < 1e-8 and abs(ts.poly(30)(1.2)) > 50
+    assert ts.tex(6) == "1 - x^{2} + x^{4} - x^{6}" and ts.tex(12).endswith(r"+ \cdots")
+    assert sm.TaylorSeries(P, np.exp).tex(3) == r"1 + x + \frac{1}{2}x^{2} + \frac{1}{6}x^{3}"
+    seq = sx.Sequence()
+    seq.add(ts)
+    seq.play(ts.to(8), duration=1)
+    seq._update_values(1.0)
+    assert ts.order() == 8 and len(sx.capture(ts).items) <= 12
+    with pytest.raises(ValueError):
+        ts.to(99)
+
+
+def test_power_series_disc():
+    P = sx.Plot(0, 0, 300, 200, (-2, 2), (-1, 2))
+    Q = sx.Plot(320, 40, 140, 140, (-2, 2), (-2, 2))
+    f = lambda z: 1 / (1 + z**2)
+    ts = sm.TaylorSeries(P, f, order=6)
+    D = sm.PowerSeriesDisc(Q, f, series=ts, poles=[1j, -1j])
+    assert D.R == pytest.approx(1.0, abs=1e-6)
+    assert sm.PowerSeriesDisc(Q, f, poles=[2j]).R == 2.0
+    assert D.domain and not sm.PowerSeriesDisc(Q, poles=[1j], R=1).domain
+    plain = sm.PowerSeriesDisc(Q, f, series=ts, poles=[1j, -1j], domain=False)   # (a raster can't be captured)
+    assert len(sx.capture(plain).items) <= 16
