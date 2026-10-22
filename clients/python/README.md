@@ -812,7 +812,9 @@ and `McCann` (displacement interpolation: atoms at (1 − t) x + t y, t = 0 the 
 `CouplingMatrix` shows a plan as cells on the density ramp (merged into runs and painted nested, so a 64 × 64 plan is
 about ten paths) with its marginals; `SinkhornAnneal` precomputes Sinkhorn's ε-annealing so frames only interpolate,
 and `KantorovichPotentials` draws 1D duality: f under the parabolas (x − y_j)² − g_j, with the gaps on the support
-closing as ε → 0.
+closing as ε → 0. `QuantileView` shows OT on a line as sorting (quantile functions, the area between them W₁), and
+`GaussianBrenier` the optimal map between Gaussians (ellipses, samples on T(x) = Ax + b, the geodesic ellipse,
+costs of other maps, an exact empirical plan for comparison).
 
 ## Chemistry
 

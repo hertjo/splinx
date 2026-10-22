@@ -144,3 +144,44 @@ def test_potentials_and_lines_budgets(rec):
     A = sp.SinkhornAnneal(np.c_[xs, np.sin(xs)], np.c_[xs, np.cos(xs)], stages=8)
     A.lines(P)()
     assert 1 <= len(rec.paths()) <= 6
+
+
+# ---------------------------------------------------------------- quantiles and the Gaussian Brenier map
+def test_quantile_view_area_is_w1_and_mix_ends(rec):
+    g = np.random.default_rng(8)
+    x, y = g.normal(size=37), g.normal(size=23) * 0.5 + 1
+    a, b = g.random(37), g.random(23)
+    q = sp.QuantileView(sx.Plot(0, 0, 100, 100, (0, 1), (-4, 4)), x, y, a, b)
+    assert q.distance() == pytest.approx(sp.wp_1d(x, y, 1, a, b), abs=1e-12)
+    area = (np.diff(q.s) * np.abs(q.qx - q.qy)).sum()
+    assert area == pytest.approx(q.distance())
+    q.t._now = 0.5
+    q()
+    assert len(rec.paths()) == 4, "shade, two quantile functions, the mix"
+    q2 = sp.QuantileView(P, x, y, a, b, p=2)
+    assert q2.distance() == pytest.approx(sp.wp_1d(x, y, 2, a, b), abs=1e-12)
+
+
+def test_gaussian_brenier_costs_and_pushforwards(rec):
+    m1, S1 = np.array([0.0, 0.0]), np.array([[0.6, 0.2], [0.2, 0.3]])
+    th = np.radians(110)
+    A = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]) @ np.diag([1.3, 0.7])
+    m2, S2 = np.array([1.0, 0.5]), A @ S1 @ A.T
+    gb = sp.GaussianBrenier(P, m1, S1, m2, S2, n=4000)
+    assert gb.cost() == pytest.approx(gb.w2 ** 2, rel=1e-9), "the Brenier map costs W2²"
+    Y = gb.positions(1.0)
+    assert np.allclose(np.cov(Y.T), S2, atol=0.05) and np.allclose(Y.mean(0), m2, atol=0.05)
+    lin = sp.GaussianBrenier(P, m1, S1, m2, S2, n=4000, map=(A, m2 - A @ m1))
+    assert lin.cost() > gb.cost() + 0.1
+    Z = lin.positions(1.0)
+    assert np.allclose(np.cov(Z.T), S2, atol=0.05), "the other map pushes the source onto the target too"
+    emp = np.mean(((gb.positions(1.0) - gb.x) ** 2).sum(1))
+    assert emp == pytest.approx(gb.w2 ** 2, rel=0.05)
+    errs = []
+    for k in (40, 400):
+        x, y = gb.empirical(k)
+        errs.append(np.mean(((x @ gb.A.T + gb.b - y) ** 2).sum(1)))
+    assert errs[1] < errs[0] and errs[1] < 0.25 * gb.w2 ** 2, "the empirical plan approaches the Brenier map"
+    gb.t._now = 0.5
+    gb()
+    assert len(rec.paths()) <= 4, "two ellipse pairs, the current ellipse, the samples"
