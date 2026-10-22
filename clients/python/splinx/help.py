@@ -93,6 +93,15 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
+LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
+  L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
+    bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
+  L.to(A, mode=None)  L.apply(A) (from I to A along its path, then · what was there)  L.reset()   animations
+  L.matrix() now   L.pt(v) data → pt   L.extras.append(lambda L, M: …) drawn on top
+  sm.MatrixPath(M, "auto"|"linear"|"polar"|"exp", start=None)(t) → matrix; .mode, .note
+    linear keeps shared eigenvectors; polar (R·S) never singular when both dets > 0; exp = start·exp(t log(start⁻¹M))
+    auto: linear unless it would pass through det = 0, then polar (path.note says so); an explicit mode wins
+  sm.LinearPlane(P, M, step=1, minor=2, cap=240)  the grid alone: covers the window's preimage (no holes)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
