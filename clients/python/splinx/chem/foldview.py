@@ -38,7 +38,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "nucleus_colors", "nucleus_reveal", "HBondMarks", "NativeGhost", "WaterCloud"]
+__all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "MDAtoms", "nucleus_colors", "nucleus_reveal", "HBondMarks", "NativeGhost", "WaterCloud"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -124,12 +124,16 @@ class FoldItem(ProteinItem):
         self.color = color
         X = np.ascontiguousarray(_gauss(f.ca, float(smooth), False))
         self.frames = X
-        G = ca_guides(X)
-        for k in range(1, len(G)):  # the same way round as the frame before
-            if (G[k] * G[k - 1]).sum() < 0:
-                G[k] = -G[k]
-        G = _gauss(G, max(float(smooth), 1.0), False)
+        own = getattr(f, "ribbon_guides", None)  # an all-atom trajectory: its carbonyls
+        G = own(smooth) if own is not None else None
+        if G is None:
+            G = ca_guides(X)
+            for k in range(1, len(G)):  # the same way round as the frame before
+                if (G[k] * G[k - 1]).sum() < 0:
+                    G[k] = -G[k]
+            G = _gauss(G, max(float(smooth), 1.0), False)
         self.guides = G / np.maximum(np.linalg.norm(G, axis=-1, keepdims=True), 1e-9)
+        self.md_atoms = None  # an all-atom trajectory's side chains and ligands (World.add(md, sticks=…))
         self.weights, self.arrows = ss_weights(f.ss, blend)
         self._ss_rgb = _rgb([CARTOON_COLORS[c] for c in ("C", "H", "E")])
         self._fixed = None if color == "ss" else cartoon_colors(self.chain, color)
@@ -181,6 +185,16 @@ class FoldItem(ProteinItem):
         self._base_colors = self._state[1] @ self._ss_rgb if self._fixed is None else self._fixed
         self.colors = self._base_colors
         self._lod.clear()
+        if self.md_atoms is not None:
+            self.md_atoms.show(i0, i1, i2, i3, t)
+
+    def _spline_at(self):
+        """(i0, i1, i2, i3, t) of the cubic at the frame shown now."""
+        F = len(self.frames)
+        s = max(self.frame, 0.0)
+        i = min(int(np.floor(s)), max(F - 2, 0))
+        t = s - i if F > 1 else 0.0
+        return max(i - 1, 0), i, min(i + 1, F - 1), min(i + 2, F - 1), t
 
     def ss_now(self) -> np.ndarray:
         """The secondary structure shown now, one letter per residue (the element with the largest share)."""
@@ -531,3 +545,66 @@ def nucleus_reveal(f, u: float, spread: float = 0.25, **kw) -> np.ndarray:
     start = order * (1 - spread)
     x = np.clip((float(u) - start) / max(spread, 1e-9), 0, 1)
     return x * x * (3 - 2 * x)
+
+
+class MDAtoms:
+    """An all-atom trajectory's side chains and ligands following its cartoon (``world.add(md, sticks=…,
+    ligands=…)``; ``item.md_atoms``): every residue's side chain (from its Cα) and every ligand a World item of its
+    own (depth-sorted with the cartoon), their aligned coordinates read once for the frames and played by the same
+    smoothing and cubic as the cartoon, so each side chain stays on its Cα. ``items`` the World items, ``atoms``
+    the topology's atom indices of each."""
+
+    def __init__(self, world, item, sticks=None, ligands=False, atom_color="palette", smooth: float = 1.0,
+                 width: float = 1.3):
+        from .render import _Geom
+        from .structures import PALETTE_ELEMENTS
+        from .world import _SIDE, Item
+        f = item.folding
+        top = f.topology
+        a, b = f.params["seg"]
+        if atom_color == "palette":
+            side_look, lig_look = {**PALETTE_ELEMENTS, "C": _SIDE["C"]}, PALETTE_ELEMENTS
+        elif isinstance(atom_color, dict):
+            side_look = lig_look = {**PALETTE_ELEMENTS, **atom_color}
+        else:
+            side_look = lig_look = {e: atom_color for e in ("C", "N", "O", "S", "P", "H", "Se", "F", "Cl", "Br")}
+        groups = []  # (atom indices, look, style)
+        if sticks is not None and sticks is not False:
+            q = "sidechain" if sticks is True else sticks
+            res = top.residues_of(q) if isinstance(q, str) else np.asarray(q, int).reshape(-1)
+            for r in res.tolist():
+                if not a <= r < b:
+                    continue
+                at_ = np.arange(top.res_atoms[r].start, top.res_atoms[r].stop)
+                els = np.array([top.elements[i] for i in at_.tolist()])
+                at_ = at_[~np.isin(top.names[at_], ["N", "C", "O", "OXT"]) & (els != "H")]
+                if len(at_) >= 2:
+                    groups.append((at_, side_look, "sticks", width))
+        if ligands:
+            from .proteins import ADDITIVES
+            for lg in [lg for lg in top.ligands if lg.name not in ADDITIVES] if ligands is True else ligands:
+                groups.append((np.asarray(lg.atoms, int), lig_look, "ball-and-stick", 1.0))
+        self.atoms = [g[0] for g in groups]
+        allidx = np.concatenate(self.atoms) if groups else np.zeros(0, int)
+        X = f.atoms(None, allidx) if len(allidx) else np.zeros((len(f), 0, 3))
+        self.frames = np.ascontiguousarray(_gauss(X, float(smooth), False)) if len(allidx) else X
+        self._cut = np.r_[0, np.cumsum([len(g[0]) for g in groups])].astype(int)
+        self.items = []
+        for k, (idx, look, style, sc) in enumerate(groups):
+            m = top.atoms_molecule(idx)
+            m.coords = self.frames[0, self._cut[k]:self._cut[k + 1]].copy()
+            it = Item(m, _Geom(m, None, style, sc, look, None))
+            self.items.append(it)
+            world.items.append(it)
+        item.stick_items.extend(self.items)
+        item.md_atoms = self
+
+    def show(self, i0, i1, i2, i3, t):
+        if not self.items:
+            return
+        X = self.frames
+        P0, P1, P2, P3 = X[i0], X[i1], X[i2], X[i3]
+        P = 0.5 * (2 * P1 + (P2 - P0) * t + (2 * P0 - 5 * P1 + 4 * P2 - P3) * t * t
+                   + (3 * (P1 - P2) + P3 - P0) * t ** 3)
+        for k, it in enumerate(self.items):
+            it.coords = it.G.P3 = it.G.P2 = P[self._cut[k]:self._cut[k + 1]]
