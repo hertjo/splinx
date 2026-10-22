@@ -254,6 +254,8 @@ class Matrix:
         if k is None:
             return st.numeric()
         op = self._ops[k]
+        if "path" in op.extra:
+            return op.extra["path"](_win(u, *op.window))
         a, b = op.a.numeric(), op.b.numeric()
         if a.shape != b.shape:
             return a if u < 0.5 else b
@@ -563,6 +565,10 @@ class Matrix:
         b_cells = {c.uid: (i, j, c) for i, j, c in op.b.cells()}
         w = _smooth(_win(u, *op.window))
         s = self.size
+        along = op.extra.get("path")
+        shown = along(_win(u, *op.window)) if along is not None else None
+        if along is not None:
+            w = _win(u, *op.window)  # the entries read what the map shows
         for uid, (i, j, cb) in b_cells.items():
             pb = Lb.pos[uid]
             dim = mask[i, j] if i < mask.shape[0] and j < mask.shape[1] else 1.0
@@ -573,13 +579,14 @@ class Matrix:
                 col = lerp_color(self._cell_color(ca), self._cell_color(cb), w)
                 same = (ca.value == cb.value) if not (_is_num(ca.value) and _is_num(cb.value)) else \
                     abs(float(ca.value) - float(cb.value)) < 1e-15 and type(ca.value) is type(cb.value)
-                if same or w <= 0:
+                if (same and shown is None) or w <= 0:
                     art = self._art(ca.value if w < 1 or same else cb.value)
                     if art is not None:
                         painter.place(art, x, y, s, col, 100 * dim, tag=f"e{uid}")
                     continue
                 self._change(painter, ca.value, cb.value, w, x, y, col, dim, op.style, uid,
-                             avail=float(L.colw[j]) + s * 0.5 if ticking else None)
+                             avail=float(L.colw[j]) + s * 0.5 if ticking else None,
+                             now=None if shown is None else float(shown[i, j]))
             else:
                 art = self._art(cb.value)
                 if art is not None:
@@ -607,7 +614,12 @@ class Matrix:
             k = self.size / 10.0
             for i, j, cb in op.b.cells():
                 ca = op.a.rows[i][j]
-                if _is_num(ca.value) and _is_num(cb.value) and ca.value != cb.value:
+                along = op.extra.get("path")
+                if along is not None and _is_num(ca.value) and _is_num(cb.value):
+                    for f in np.linspace(0, 1, 9):
+                        need[j] = max(need[j], number_art(number_spec(float(along(f)[i, j]), self.digits,
+                                                                      fractions=False)).w * k)
+                elif _is_num(ca.value) and _is_num(cb.value) and ca.value != cb.value:
                     for f in (0.0, 0.37, 0.5, 0.73, 1.0):
                         v = float(ca.value) + (float(cb.value) - float(ca.value)) * f
                         need[j] = max(need[j], number_art(number_spec(v, self.digits, fractions=False)).w * k)
@@ -646,13 +658,13 @@ class Matrix:
             x, y = x + nx * k * 0.5, y + ny * k * 0.5
         return float(x), float(y)
 
-    def _change(self, painter, va, vb, w, x, y, col, dim, style, uid, avail=None):
+    def _change(self, painter, va, vb, w, x, y, col, dim, style, uid, avail=None, now=None):
         s = self.size
         if style == "tick" and _is_num(va) and _is_num(vb):
             if w >= 1:
                 art = self._art(vb)
             else:
-                v = float(va) + (float(vb) - float(va)) * w
+                v = float(va) + (float(vb) - float(va)) * w if now is None else now
                 art = number_art(number_spec(v, self.digits, fractions=False))
             k = 1.0
             if avail is not None and art.w * s / 10.0 > avail:
@@ -711,9 +723,18 @@ class Matrix:
         rows = self._rows(entries)
         return [[_exact(v, self.exact) for v in r] for r in rows]
 
-    def to(self, entries, style: str = "tick", label: str | None = None) -> Animation:
+    def to(self, entries, style: str = "tick", label: str | None = None, path: str | None = None) -> Animation:
         """Change every entry to ``entries``: numbers tick to their new values (``style="pop"``: shrink out, grow
-        in; ``"fade"``: cross-fade). A different shape adds / removes rows and columns at the end (fading)."""
+        in; ``"fade"``: cross-fade). A different shape adds / removes rows and columns at the end (fading).
+
+        ``path``: None (the default) blends entry by entry — honest, but a map it drives flattens on the way when
+        det changes sign; ``"polar"`` (or ``"exp"``, ``"auto"``, ``"linear"``: a
+        :class:`~splinx.math.MatrixPath` mode) moves a square numeric matrix along that path instead (a rotation
+        turns rigidly; a change of orientation folds the plane across one line, the only direction that passes
+        through 0, instead of everything blending flat), its entries ticking to the matrix actually shown at each
+        moment."""
+        if path is not None and style != "tick":
+            raise ValueError('path= needs style="tick" (the entries tick along the path)')
         new = self._new_values(entries)
         a = self.state
         n, m = len(new), len(new[0])
@@ -728,7 +749,13 @@ class Matrix:
             rows.append(r)
         aug = a.aug if a.aug is not None and a.aug < m else None
         b = _State(rows, aug)
-        return self._push(b, _Op("to", a, b, style=style), label or "matrix")
+        op = _Op("to", a, b, style=style)
+        if path is not None:
+            from .linalg import MatrixPath
+            if a.shape != b.shape or n != m or not all(_is_num(c.value) for st in (a, b) for _, _, c in st.cells()):
+                raise ValueError("path= needs a square matrix of numbers keeping its shape")
+            op.extra["path"] = MatrixPath(b.numeric(), path, start=a.numeric())
+        return self._push(b, op, label or "matrix")
 
     def set(self, i: int, j: int, value, style: str = "pop", color: str | None = None, window=(0.0, 1.0)) -> Animation:
         """Change entry (i, j) (``style`` as in :meth:`to`; blank cells fill in), optionally recolouring it;
