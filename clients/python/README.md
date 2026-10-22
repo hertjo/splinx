@@ -438,6 +438,35 @@ fonts (or `{"main": …, "mono": …}`), style (`band` / `rule`), font_size, den
 cards, bullets, title_art; handout, web, web_url, qr_to_web; language (`en`, `de`, `fr`, `es`, `it`); sample,
 render_sample, overwrite. Logos are only ever the files you give.
 
+## Decks: building
+
+```sh
+python -m splinx deck build talk                   # everything deck.json asks for, into talk/build/
+python -m splinx deck build talk --only pdf        # pdf | handout | web | animated (repeatable)
+python -m splinx deck build talk --animated-pdf --workers 2 --max-mb 90
+```
+
+(`sx.deck.build("talk", only=None, out=None, workers=None, animated_pdf=False, offline=None, max_mb=None,
+video_height=2160, fonts=None)` from Python; `make` or `python build.py` inside the deck.)
+
+- `build/<slug>.pdf`: one page per overlay, compiled with tectonic (latexmk with XeLaTeX if tectonic is missing).
+- `build/<slug>-handout.pdf`: Beamer's `handout` option, one page per frame, with animations at their last frame.
+- `build/web/`: the web deck, built from `main-web.tex`, which defines `\webdensemode` so every `\janim` shows all
+  its frames. Static pages become vector SVGs (`pdftocairo`) and each animation becomes one MP4 (`ffmpeg`, BT.709,
+  2160 px high by default). Dense animations play at their `\animfps` rate and pause at their `stops=`. Sparse ones
+  hold 0.65 s per step with 0.2 s cross-fades, and `loop` ones play on arrival. It also writes `manifest.json` and
+  `cover.png`. Slides and videos are cached by the content fingerprint of their pages (`tmp/webcache`), so a rebuild
+  only redraws what changed.
+- `build/<slug>.html`: the web deck in one offline file, with a click-through viewer (Present / P for full screen)
+  in the palette's colours. It stays under 90 MB by embedding the largest videos re-encoded at 1440p, then 1080p
+  (cached in `~/.cache/splinx/offline`). The fonts are the system's; `--font-serif` / `--font-mono` embed `.woff2`
+  files you may share.
+- `build/<slug>-animated.pdf` (`--animated-pdf`): each animation times itself in full-screen readers (Acrobat, Skim,
+  Okular, pdfpc).
+
+The web build needs poppler, ffmpeg and pikepdf (`pip install splinx[deck]`). If one is missing, that output is
+skipped with a message and the rest still builds.
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
