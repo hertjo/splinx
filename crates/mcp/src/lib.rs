@@ -17,6 +17,7 @@
 pub mod agent_log;
 mod ask_tool;
 mod backend;
+pub mod call_ctx;
 pub mod control_lines;
 mod example_tools;
 mod export_tool;
@@ -28,11 +29,11 @@ mod script_tools;
 mod server;
 mod tools;
 
-pub use backend::{Backend, Remote};
+pub use backend::{Backend, Detached, Forker, Remote};
 pub use headless::Headless;
 pub use prompts::{PROMPTS, PromptArg, PromptDef};
 pub use resources::{DOC_JSON_URI, DOC_URI, TEMPLATES};
-pub use server::{PROTOCOL_VERSION, Server};
+pub use server::{CONCURRENT_TOOLS, PROTOCOL_VERSION, Server};
 pub use tools::{ToolResult, call_tool, tool_definitions};
 
 /// Default control-channel address of the desktop app.
@@ -40,6 +41,8 @@ pub const DEFAULT_ADDR: &str = "127.0.0.1:7979";
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_concurrency;
 #[cfg(test)]
 mod tests_distortkeys;
 #[cfg(test)]
