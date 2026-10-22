@@ -211,14 +211,22 @@ class Dirichlet:
 class View3:
     """An orthographic view of 3D points onto the page: turn ``az`` degrees about the vertical axis, tilt the
     vertical by ``el`` degrees towards the viewer, scale by ``scale`` pt per unit and centre at (cx, cy).
-    ``proj(X)`` → (pt (…, 2), depth (…); larger is farther)."""
+    ``proj(X)`` → (pt (…, 2), depth (…); larger is farther). ``camera=True``: az, el give the direction towards
+    the camera instead (cos el cos az, cos el sin az, sin el), the convention of the paper's figure code."""
 
-    def __init__(self, cx: float, cy: float, scale: float, az: float = -30.0, el: float = 20.0):
-        self.cx, self.cy, self.scale, self.az, self.el = cx, cy, scale, az, el
+    def __init__(self, cx: float, cy: float, scale: float, az: float = -30.0, el: float = 20.0,
+                 camera: bool = False):
+        self.cx, self.cy, self.scale, self.az, self.el, self.camera = cx, cy, scale, az, el, camera
 
     def proj(self, X, az=None, el=None):
         X = np.asarray(X, float)
         a, e = np.radians(self.az if az is None else az), np.radians(self.el if el is None else el)
+        if self.camera:
+            Dv = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+            R = np.cross([0.0, 0.0, 1.0], Dv)
+            R /= np.linalg.norm(R)
+            U = np.cross(Dv, R)
+            return np.stack([self.cx + self.scale * (X @ R), self.cy - self.scale * (X @ U)], -1), -(X @ Dv)
         x = np.cos(a) * X[..., 0] - np.sin(a) * X[..., 1]
         y = np.sin(a) * X[..., 0] + np.cos(a) * X[..., 1]
         z = X[..., 2]
@@ -321,16 +329,17 @@ class ProductSimplex:
     plane, the second factor as height, 1.25 high); (3, 3) — the 3-3 duoprism Δ² × Δ², through the linear map
     (p, q) ↦ (pᵀΘ, 0) + β (qᵀΘ)[u₁ u₂]ᵀ (Θ the triangle, β = 0.55, u₁, u₂ tilted directions turned by ``phi``),
     in which every vertex of the first factor carries a small copy of the second (the word triangle of a cluster).
-    A point x = (p | q) has ``sum(sizes)`` coordinates. ``az``, ``el`` (Values) turn the 3D view; ``pt(x)`` → pt.
+    A point x = (p | q) has ``sum(sizes)`` coordinates. ``az``, ``el`` (Values; degrees, the camera direction as in
+    the figure code, default −100°, 58°) turn the 3D view; ``pt(x)`` → pt.
     Drawn: the 1-skeleton (the product of the two complete graphs: vertices (i, j), an edge where one index
     changes), faint faces for the prism, the vertices."""
 
-    def __init__(self, sizes=(3, 2), cx: float = 240, cy: float = 135, scale: float = 80, az: float = -25.0,
-                 el: float = 22.0, phi: float = 0.4, beta: float = 0.55, height: float = 1.25):
+    def __init__(self, sizes=(3, 2), cx: float = 240, cy: float = 135, scale: float = 80, az: float = -100.0,
+                 el: float = 58.0, phi: float = 0.4, beta: float = 0.55, height: float = 1.25):
         self.sizes = tuple(int(s) for s in sizes)
         if self.sizes not in ((2, 2), (3, 2), (3, 3)):
             raise ValueError("ProductSimplex: sizes (2, 2), (3, 2) or (3, 3)")
-        self.view = View3(cx, cy, scale)
+        self.view = View3(cx, cy, scale, camera=True)
         self.az, self.el = Value_(az), Value_(el)
         self.phi, self.beta, self.height = phi, beta, height
         v1, v2 = self.sizes
