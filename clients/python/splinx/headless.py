@@ -199,6 +199,8 @@ def main(argv: list | None = None):
     p.add_argument("--json", help="write every frame's timings here")
     p.add_argument("--no-raster", action="store_true", help="don't render pixels (time python and engine only)")
     p.set_defaults(fn=_profile)
+    from .deck.cli import add_parser as _deck_parser
+    _deck_parser(sub)
     a = ap.parse_args(argv)
     a.fn(a)
 

@@ -58,10 +58,61 @@ class DeckPalette:
     source: str = "custom"
     swatches: list = field(default_factory=list)
     notes: list = field(default_factory=list)
+    accents: list = field(default_factory=list)
+    grid: str = ""
+    brand: str = ""
+    sources: list = field(default_factory=list)
+    brand_colors: list = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.accents:
+            extra = [c for c in self.figure if c not in (self.main, self.accent, self.title)]
+            self.accents = ([self.accent] + extra + [self.accent] * 3)[:3]
+        if not self.grid:
+            self.grid = self.hair
 
     # ------------------------------------------------------------------ reading and writing
+    def card_roles(self) -> list:
+        """The roles a swatch card and :meth:`markdown` show, as (role, hex, what it is for)."""
+        return [("bg", self.bg, "slide background"), ("ink", self.ink, "body text"),
+                ("title", self.title, "title slide, card titles"), ("header", self.header, "frame-title text"),
+                ("band", self.band, "frame-title band"), ("main", self.main, "key words, bullets, rules"),
+                ("accent1", self.accents[0], "definitions, second series"),
+                ("accent2", self.accents[1], "third series"), ("accent3", self.accents[2], "fourth series"),
+                ("muted", self.muted, "captions, footer"), ("grid", self.grid, "hairlines, plot grids")]
+
     def to_dict(self) -> dict:
-        return asdict(self)
+        """Every field, plus ``rgb``: {role: [r, g, b]} (0..255) for each role a card shows."""
+        d = asdict(self)
+        d["rgb"] = {r: list(_rgb255(h)) for r, h, _ in self.card_roles()}
+        return d
+
+    def to_json(self, path: str | None = None) -> str:
+        text = json.dumps(self.to_dict(), indent=1)
+        if path:
+            with open(path, "w") as fh:
+                fh.write(text + "\n")
+        return text
+
+    def markdown(self) -> str:
+        """A Markdown table of the roles with hex and RGB (for a chat that can't show images), the adjustments made
+        for contrast and the sources."""
+        head = f"**{self.brand or self.name or 'Deck palette'}** ({self.theme})\n\n"
+        rows = ["| Role | Hex | RGB | Used for |", "|---|---|---|---|"]
+        for r, h, what in self.card_roles():
+            rows.append(f"| {r} | `{h}` | {', '.join(map(str, _rgb255(h)))} | {what} |")
+        tail = ""
+        if self.notes:
+            tail += "\n\nAdjusted for contrast (lightness only, hue kept):\n" + "\n".join(f"- {n}" for n in self.notes)
+        if self.sources:
+            tail += "\n\nSources:\n" + "\n".join(f"- {u}" for u in self.sources)
+        return head + "\n".join(rows) + tail + "\n"
+
+    def card(self, path: str, fmt: str | None = None, scale: int = 2) -> str:
+        """A compact swatch card (900 × 260) in the palette's own colours: a rectangle per role with its name, hex
+        and RGB, the brand name and the sources in small print. ``fmt`` "png" or "svg" (default by extension)."""
+        from .card import card
+        return card(self, path, fmt, scale)
 
     @classmethod
     def from_dict(cls, d: dict) -> "DeckPalette":
@@ -74,6 +125,10 @@ class DeckPalette:
             d[r] = normalize_hex(d[r])
         d["figure"] = [normalize_hex(c) for c in d.get("figure") or []]
         d["swatches"] = [(normalize_hex(c), float(w)) for c, w in d.get("swatches") or []]
+        d["accents"] = [normalize_hex(c) for c in d.get("accents") or []]
+        d["brand_colors"] = [normalize_hex(c) for c in d.get("brand_colors") or []]
+        if d.get("grid"):
+            d["grid"] = normalize_hex(d["grid"])
         return cls(**d)
 
     def save(self, path: str) -> str:
@@ -92,11 +147,18 @@ class DeckPalette:
         bad = set(roles) - set(ROLES)
         if bad:
             raise ValueError(f"palette: unknown roles {sorted(bad)} (roles: {', '.join(ROLES)})")
-        out = replace(self, **roles, notes=list(self.notes), figure=list(self.figure))
+        out = replace(self, **roles, notes=list(self.notes), figure=list(self.figure), accents=list(self.accents))
         if "main" in roles and "band" not in roles:
             out.band = _band(out.main, out.bg, out.theme)
         if "main" in roles or "accent" in roles:
             out.figure = _figure(out.main, out.accent, out.title, out.theme)
+            if not self.brand:
+                out.accents = []
+                out.__post_init__()
+        if "accent" in roles and out.accents:
+            out.accents[0] = out.accent
+        if "hair" in roles and self.grid == self.hair:
+            out.grid = out.hair
         return out
 
     # ------------------------------------------------------------------ checks
@@ -144,6 +206,10 @@ class DeckPalette:
     def __repr__(self):
         return (f"DeckPalette({self.name or self.source}, {self.theme}: main {self.main}, title {self.title}, "
                 f"accent {self.accent}, bg {self.bg}, ink {self.ink})")
+
+
+def _rgb255(h: str) -> tuple:
+    return tuple(int(round(c * 255)) for c in hex_rgb(h))
 
 
 # ---------------------------------------------------------------------- derivation
@@ -254,7 +320,7 @@ def named(name: str) -> DeckPalette:
     if key not in PALETTES:
         raise ValueError(f"unknown palette {name!r}; named palettes: {', '.join(PALETTES)}")
     p = PALETTES[key]
-    return replace(p, figure=list(p.figure), notes=list(p.notes), swatches=list(p.swatches))
+    return replace(p, figure=list(p.figure), notes=list(p.notes), swatches=list(p.swatches), accents=list(p.accents))
 
 
 # ---------------------------------------------------------------------- logos

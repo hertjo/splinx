@@ -10,9 +10,11 @@ See the package README's "Decks" section.
 from .color import contrast, mix, oklch, oklch_hex
 from .palettes import DEFAULT, PALETTES, DeckPalette, derive, infer, logo_colors, named, palette
 from .theme_use import current, use
+from .brand import brand_palette
 
 __all__ = ["palette", "DeckPalette", "PALETTES", "DEFAULT", "derive", "infer", "logo_colors", "named", "use",
-           "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme"]
+           "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme",
+           "brand_palette"]
 
 THEME = "beamerthemesplinx.sty"
 
