@@ -313,6 +313,8 @@ EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flags
     CLI: python -m splinx deck new DIR --title … [--palette-json p.json]   sx.deck.theme_file() install_theme(dir)
   sx.deck.build(dir, only=None|"pdf"|"handout"|"web"|"animated", workers=None, animated_pdf=False, max_mb=90)
     build/<slug>.pdf, -handout.pdf, web/ (SVG + MP4 + manifest), <slug>.html offline   CLI: deck build DIR
+  a.web(slides=True, deck=True | "talk/" | "forest" | {palette, title, presenter, logo, …})  title slide, header
+    bar (slide label, logo), footer, k / N in the deck's palette   CLI: python -m splinx slides s.py --html --deck talk/
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

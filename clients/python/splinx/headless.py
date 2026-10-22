@@ -123,6 +123,8 @@ def _slides(a):
     for key in ("base", "overlays", "width", "fps", "name", "workers"):
         if getattr(a, key, None) is not None:
             spec[key] = getattr(a, key)
+    if getattr(a, "deck", None):
+        spec["deck"] = os.path.abspath(os.path.expanduser(a.deck)) if os.path.isdir(os.path.expanduser(a.deck)) else a.deck
     if a.height:
         spec["height"] = True if a.height == "textheight" else a.height
     if a.no_stops:
@@ -188,6 +190,7 @@ def main(argv: list | None = None):
     sl.add_argument("--height", help="fit by height with \\janimh: a TeX length, or textheight")
     sl.add_argument("--no-stops", action="store_true", help="no stops= (where a deck's web build pauses)")
     sl.add_argument("--fps", type=float, help="frame rate of the Beamer frames (default the animation's)")
+    sl.add_argument("--deck", help="style the HTML like a deck: a deck folder (sx.deck.new) or a palette name")
     sl.add_argument("--out", help="folder for the default HTML and PDF paths (default here)")
     sl.add_argument("--name", help="the sx.Anim to present when the script has several (default the first)")
     sl.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines drawing frames in parallel")

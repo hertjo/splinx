@@ -501,7 +501,7 @@ class Anim:
             def where(v, default):
                 return os.path.expanduser(str(v)) if isinstance(v, str) and v else os.path.join(folder, default)
             if spec.get("html"):
-                done["html"] = self.web(where(spec["html"], f"{self.name}.html"), slides=True)
+                done["html"] = self.web(where(spec["html"], f"{self.name}.html"), slides=True, deck=spec.get("deck"))
             if spec.get("pdf"):
                 done["pdf"] = self.keyframes(where(spec["pdf"], f"{self.name}-keyframes.pdf"))
             if spec.get("beamer"):
@@ -925,7 +925,7 @@ class Anim:
         return frames, rec
 
     def web(self, path: str | None = None, keyframes: int | None = None, lerp: bool = True, bg: str | None = None,
-            title: str | None = None, slides: bool = False, max_images_mb: float = 40.0) -> str:
+            title: str | None = None, slides: bool = False, max_images_mb: float = 40.0, deck=None) -> str:
         """A standalone HTML canvas player (and its JSON) for the animation, working offline.
 
         ``keyframes`` (default duration × fps) is how many moments are recorded; with ``lerp`` the player
@@ -939,6 +939,12 @@ class Anim:
         ← / PageUp jump back to the slide before's end, Home to the start, End to the last slide, a number then
         Enter to that slide; F full screen, B blanks the screen. Progress dots below; ``name.html?slide=3`` opens
         on slide 3 (held).
+
+        ``deck`` (with ``slides=True``) styles the presentation like its Beamer deck (:mod:`splinx.deck.webstyle`):
+        ``True`` (the palette in use), a deck folder from ``sx.deck.new``, a palette, or a dict with ``palette``,
+        ``title``, ``subtitle``, ``presenter``, ``affiliation``, ``event``, ``date``, ``logo``, ``numbers``,
+        ``header``, ``footer``: a title slide first, a header bar in the palette's band colour with each slide's
+        label and the logo, the footer and "k / N", on the palette's background.
         """
         if self._skip():
             return ""
@@ -961,6 +967,12 @@ class Anim:
             data["smooth"] = rec.smooth
         if slides:
             data["slides"] = [{k: sl[k] for k in ("label", "start", "end", "loop")} for sl in self._deck(n)]
+            if deck is not None and deck is not False:
+                from ..deck.webstyle import deck_style
+                data["deck"] = deck_style(deck)
+                if bg is None:
+                    data["bg"] = data["deck"]["palette"]["bg"]
+                title = title or data["deck"]["title"] or None
         path = path or os.path.join(self._folder(), f"{self.name}.html")
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         js = json.dumps(data, separators=(",", ":"))
@@ -1177,7 +1189,28 @@ padding:6px 12px;border-radius:14px;background:#0009;font:13px system-ui,sans-se
 #bar button.seen{background:#8a8a8a}#bar button.on{background:#f2f2f2;transform:scale(1.25)}
 #bar span{margin-left:6px}
 #num{position:fixed;top:12px;right:16px;font:600 22px system-ui,sans-serif;color:#eee;background:#000a;padding:4px 10px;
-border-radius:6px;display:none;z-index:4}</style>
+border-radius:6px;display:none;z-index:4}
+body.styled{background:var(--page)}
+#sl{position:relative;background:var(--bg);overflow:hidden;box-shadow:0 20px 50px -20px #0008}
+#sl canvas{position:absolute}
+#sl .hd{position:absolute;left:0;right:0;top:0;height:14.2%;background:var(--band)}
+#sl .hd span{position:absolute;left:5.9%;right:16%;top:50%;transform:translateY(-50%);color:var(--header);
+font:italic 400 calc(var(--u)*5.6)/1.1 Palatino,"Palatino Linotype","Book Antiqua","TeX Gyre Pagella",Georgia,serif;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sl .hd img,#tt img{position:absolute}
+#sl .hd img{right:4.7%;height:48%;top:26%}
+#sl .ft{position:absolute;left:7.8%;right:7.8%;bottom:4.2%;display:flex;justify-content:space-between;color:var(--muted);
+font:calc(var(--u)*2.1) Palatino,"Palatino Linotype",Georgia,serif}
+#sl .ft i{color:var(--main);font-style:normal}
+#tt{position:absolute;inset:0;background:var(--bg);color:var(--ink);font-family:Palatino,"Palatino Linotype","Book Antiqua",
+"TeX Gyre Pagella",Georgia,serif;display:none;z-index:1}
+#tt img{left:7.8%;top:10%;height:12.8%}
+#tt .rule{position:absolute;left:7.8%;top:27.2%;width:7.5%;height:.8%;background:var(--main)}
+#tt .tx{position:absolute;left:7.8%;right:7.8%;top:35%}
+#tt h1{margin:0;color:var(--title);font-size:calc(var(--u)*8.6);line-height:1.12;font-weight:700}
+#tt h2{margin:calc(var(--u)*2.4) 0 0;color:var(--main);font-size:calc(var(--u)*4.6);font-style:italic;font-weight:400}
+#tt p{margin:calc(var(--u)*4) 0 0;font-size:calc(var(--u)*3.9);font-weight:700}
+#tt small{display:block;margin-top:calc(var(--u)*.8);color:var(--muted);font-size:calc(var(--u)*3.4)}</style>
 </head><body><canvas id="c"></canvas>
 <script>
 const A = __DATA__;
@@ -1190,7 +1223,17 @@ let dirty = true;
 const IM = (A.images || []).map(src => { const im = new Image();
   im.onload = () => { dirty = true; if (fixed !== null) requestAnimationFrame(frame); }; im.src = src; return im; });
 cv.style.aspectRatio = A.W + " / " + A.H;
-function layout() { if (!S) return; const k = Math.min(innerWidth / A.W, innerHeight / A.H);
+const D = A.deck && A.slides && A.slides.length && fixed === null ? A.deck : null;
+let box = null;
+function layout() { if (!S) return;
+  if (D && box) {   // the deck's 16:9 slide, the animation fitted between its header bar and footer
+    const k = Math.min(innerWidth / 16, innerHeight / 9) * 0.96, bw = 16 * k, bh = 9 * k;
+    box.style.width = bw + "px"; box.style.height = bh + "px"; box.style.setProperty("--u", bh / 100 + "px");
+    const top = D.header ? 0.17 * bh : 0.05 * bh, bot = 0.12 * bh, aw = bw * 0.9, ah = bh - top - bot;
+    const s = Math.min(aw / A.W, ah / A.H), w = Math.floor(A.W * s), h = Math.floor(A.H * s);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    cv.style.left = (bw - w) / 2 + "px"; cv.style.top = top + (ah - h) / 2 + "px"; return; }
+  const k = Math.min(innerWidth / A.W, innerHeight / A.H);
   cv.style.width = Math.floor(A.W * k) + "px"; cv.style.height = Math.floor(A.H * k) + "px"; }
 function fit() { layout(); const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3);
   cv.width = Math.max(2, Math.round(r.width * d)); cv.height = Math.max(2, Math.round(r.width * d * A.H / A.W)); dirty = true; }
@@ -1256,23 +1299,48 @@ function go(i, how) {
   seen.add(k); dirty = true; bar();
   try { history.replaceState(null, "", "?slide=" + (k + 1)); } catch (e) { /* file:// in some browsers */ }
 }
+let titled = false;
+const tt = document.createElement("div"), hdText = document.createElement("span"), ftL = document.createElement("span"),
+  ftR = document.createElement("span");
+function showTitle(on) { titled = on; tt.style.display = on ? "block" : "none"; if (on) { phase = "ready"; p0 = S[0].start; k = 0; dirty = true; bar(); } }
 function next() {
+  if (titled) { showTitle(false); go(0, "play"); return; }
   if (phase === "ready") go(k, "play");
   else if (phase === "playing" && !S[k].loop) { phase = "held"; p0 = S[k].end; dirty = true; }
   else if (k < S.length - 1) go(k + 1, "play");
 }
-function back() { if (k > 0) go(k - 1, "hold"); else go(0, "ready"); }
+function back() { if (k > 0) go(k - 1, "hold"); else if (D && D.title_slide && phase === "ready" && !titled) showTitle(true); else go(0, "ready"); }
 const blank = document.createElement("div"), num = document.createElement("div"), dots = document.createElement("div");
 let idle = 0;
 function bar() {
   dots.querySelectorAll("button").forEach((b, i) => { b.className = i === k ? "on" : seen.has(i) ? "seen" : ""; });
   dots.lastChild.textContent = (k + 1) + " / " + S.length;
+  if (D) { hdText.textContent = S[k].label; ftR.textContent = D.numbers ? (titled ? "" : (k + 1) + " / " + S.length) : ""; }
   wake();
 }
 function wake() { dots.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => dots.classList.add("idle"), 2500); }
 function full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+if (S && D) {   // styled like the Beamer deck: palette, header bar with the slide's label and logo, footer, title slide
+  const P = D.palette, root = document.documentElement.style;
+  for (const r in P) root.setProperty("--" + r, P[r]);
+  root.setProperty("--page", D.theme === "dark" ? "#000" : "#e9e8ee");
+  box = document.createElement("div"); box.id = "sl"; cv.replaceWith(box); box.appendChild(cv);
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  if (D.header) { const hd = document.createElement("div"); hd.className = "hd"; hd.appendChild(hdText);
+    if (D.logo) { const im = document.createElement("img"); im.src = D.logo; im.alt = ""; hd.appendChild(im); }
+    box.appendChild(hd); }
+  const ft = document.createElement("div"); ft.className = "ft";
+  ftL.innerHTML = esc(D.footer).split(" • ").join(" <i>&bull;</i> "); ft.append(ftL, ftR); box.appendChild(ft);
+  tt.id = "tt";
+  tt.innerHTML = (D.title_logo ? '<img alt="" src="' + D.title_logo + '">' : "") + '<div class="rule"></div><div class="tx"><h1>' + esc(D.title) +
+    "</h1>" + (D.subtitle ? "<h2>" + esc(D.subtitle) + "</h2>" : "") + (D.presenter ? "<p>" + esc(D.presenter) + "</p>" : "") +
+    (D.meta ? "<small>" + esc(D.meta) + "</small>" : "") + "</div>";
+  box.appendChild(tt);
+  tt.addEventListener("click", next);
+  addEventListener("resize", layout);
+}
 if (S) {
-  document.body.className = "deck"; layout();
+  document.body.className = D ? "deck styled" : "deck"; layout();
   blank.id = "blank"; num.id = "num"; dots.id = "bar";
   S.forEach((s, i) => { const b = document.createElement("button"); b.title = (i + 1) + ". " + s.label; b.setAttribute("aria-label", b.title);
     b.onclick = e => { e.stopPropagation(); go(i, "hold"); }; dots.appendChild(b); });
@@ -1299,8 +1367,9 @@ if (S) {
     e.preventDefault();
   });
   const want = parseInt(Q.get("slide"), 10);
-  if (want > 0) go(want - 1, "hold"); else go(0, "play");
-  window.deck = { next, back, go, get slide() { return k + 1; }, get phase() { return phase; }, get count() { return S.length; } };
+  if (want > 0) go(want - 1, "hold"); else if (D && D.title_slide) showTitle(true); else go(0, "play");
+  window.deck = { next, back, go, get slide() { return k + 1; }, get phase() { return phase; }, get count() { return S.length; },
+    get title() { return titled; } };
 }
 function frame(now) {
   if (fixed === null) requestAnimationFrame(frame);
