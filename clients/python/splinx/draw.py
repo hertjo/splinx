@@ -1105,6 +1105,10 @@ _PACK_NAMES = {
                       'w2_gaussian', 'brenier_gaussian', 'gaussian_geodesic', 'c_transform', 'sqrtm_psd',),
     ".math.prob.otviz": ('CouplingLines', 'McCann', 'mass_classes', 'CouplingMatrix', 'SinkhornAnneal',
                          'KantorovichPotentials', 'QuantileView', 'GaussianBrenier', 'ellipse_points',),
+    ".math.prob.graphs": ('TransportGraph', 'grid_graph', 'complete_graph', 'path_graph', 'knn_graph', 'beckmann',
+                          'divergence',
+                          'BeckmannResult',),
+    ".math.prob.fluxes": ('BeckmannFlow', 'MassPackets',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

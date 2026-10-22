@@ -102,3 +102,4 @@ figures and showcases (several make the README's images).
 - [`math/prob/sinkhorn_anneal.py`](math/prob/sinkhorn_anneal.py): Sinkhorn's annealing between two 1D histograms: the plan's matrix sharpens into the exact staircase while the Kantorovich gaps close and the cost falls to W₂² (a slider sets the final ε).
 - [`math/prob/quantiles.py`](math/prob/quantiles.py): OT on a line is sorting: quantile functions, the area between them is W₁, and their mix is the displacement interpolation.
 - [`math/prob/gaussian_brenier.py`](math/prob/gaussian_brenier.py): A Gaussian pushed onto another by a stretch-and-turn A versus the Brenier map (cost W₂²), then an exact empirical plan landing where the map sends each sample.
+- [`math/prob/beckmann_graph.py`](math/prob/beckmann_graph.py): Beckmann's problem on a network: the optimal flux (widths ∝ |J|, chevrons), packets of mass on its routes, conservation and Σ w|J| = W₁ checked; then the entropic flux, spread and dearer.
