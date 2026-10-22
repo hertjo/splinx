@@ -62,8 +62,11 @@ class _Plain:
         return b["w"], b["ascent"] + b["descent"]
 
     def __call__(self, s, x, y, size, col):
-        _text(s, x, y, size, col, "center", valign="middle", font=self.font, weight=self.weight,
-              opacity=getattr(self, "opacity", 100.0))
+        op = getattr(self, "opacity", 100.0)
+        over = getattr(self, "over", None)
+        if over is not None and over(x, y):  # lying over the surface on screen: an occluded axis's text, faint
+            op *= 0.28
+        _text(s, x, y, size, col, "center", valign="middle", font=self.font, weight=self.weight, opacity=op)
 
 
 class FoldFunnel:
@@ -128,7 +131,7 @@ class FoldFunnel:
         S._opaque(*S._grid_arrays(sx_, sy_, d, np.zeros(self.Q.shape + (3,))))
         return S
 
-    def _cells(self, S, opacity, light=(-0.35, 0.65, 0.65), slabs: int = 9, low=SKY, high=VIOLET):
+    def _cells(self, S, opacity, light=(-0.35, 0.65, 0.65), slabs: int = 7, low=SKY, high=VIOLET):
         """The surface's cells as compound shapes, back to front."""
         Pn = S.norm(self.Q, self.R, self.E)
         sx_, sy_, d = S.proj(self.Q, self.R, self.E)
@@ -146,8 +149,13 @@ class FoldFunnel:
         top = c_hi + (bg - c_hi) * 0.45
         base = np.where(t < 0.5, c_lo + (c_hi - c_lo) * (t / 0.5), c_hi + (top - c_hi) * ((t - 0.5) / 0.5))
         col = base * (0.42 + 0.58 * lam[..., None]) + 255 * 0.14 * lam[..., None] ** 12
-        fade = np.clip((sup - self.trim) / max(0.55 - self.trim, 1e-6), 0, 1)
-        col = bg + (col - bg) * (0.1 + 0.9 * fade[..., None] ** 1.5)  # towards the unsampled: faded out
+        # towards the unsampled: faded out, over a wide margin (blurred, smoothstep): small steps from cell to cell
+        sb = sup.copy()
+        sb[1:-1, 1:-1] = (sup[:-2, :-2] + sup[:-2, 1:-1] + sup[:-2, 2:] + sup[1:-1, :-2] + 2 * sup[1:-1, 1:-1]
+                          + sup[1:-1, 2:] + sup[2:, :-2] + sup[2:, 1:-1] + sup[2:, 2:]) / 10.0
+        fade = np.clip((sb - self.trim - 0.04) / max(0.75 - self.trim, 1e-6), 0, 1)
+        fade = fade * fade * (3 - 2 * fade)
+        col = bg + (col - bg) * (0.1 + 0.9 * fade[..., None])
         col = bg + (col - bg) * float(np.clip(opacity, 0, 1))  # faded as a colour: opaque cells, no seams
         col = np.clip(np.round(col / 14) * 14, 0, 255).reshape(-1, 3)
         hexes = np.array(_hex(col))
@@ -211,8 +219,18 @@ class FoldFunnel:
             grid = _hex(_rgb([BG])[0] + (_rgb([SOFT])[0] - _rgb([BG])[0]) * 0.3 * o)[0]
             kw = dict(origin=(0.0, 0.0, self.elim[0]), color=ink, size=size, label_size=size + 0.5,
                       fmt=lambda v: f"{v:g}", text=txt, exclude_origin=False)
-            # the lines where the surface doesn't hide them; then the numbers and names, all of them, over it
+            # the lines where the surface doesn't hide them; then the numbers and names: faint where they lie over
+            # the surface on screen (an axis running under it), as they are elsewhere
             S.axes(numbers=False, labels=("", "", ""), grid_color=grid, width=0.6, tip=5.0, tip_width=3.6, **kw)
+            zb, r = S.zb, S.res
+
+            def over(px, py):
+                h, w_ = zb.shape
+                i, j = int((py - S.oy) * r), int((px - S.ox) * r)
+                win = zb[max(i - 2, 0):min(i + 3, h), max(j - 2, 0):min(j + 3, w_)]
+                return bool(win.size) and bool(np.isfinite(win).any())
+
+            txt.over = over
             S.axes(labels=labels, width=0.0, tips=False, tick=0.0, hidden=False, **kw)
         F = len(self.path)
         k = float(np.clip(k, 0, F - 1))
