@@ -85,3 +85,4 @@ figures and showcases (several make the README's images).
 - [`math/conformal_grid.py`](math/conformal_grid.py): A conformal grid: z^(1+u) fans the plane open and closes it at z², right-angle marks stay square except at 0, where the angle doubles; then 1/z, cut cleanly at the pole.
 - [`math/domain_coloring.py`](math/domain_coloring.py): A phase portrait in motion: a simple and a double zero swirl about each other as a coefficient goes round a circle; modulus lines |f| = 2^k on top.
 - [`math/domain_vector.py`](math/domain_vector.py): One function as a raster and as crisp vector phase sectors side by side, then its phase net (isochromatic rays and modulus lines at right angles) over the raster.
+- [`math/riemann_sphere.py`](math/riemann_sphere.py): The plane lifts onto the Riemann sphere along its projection rays, its grid lines becoming circles through ∞; then a loxodromic Möbius flow spirals from −1 into 1.

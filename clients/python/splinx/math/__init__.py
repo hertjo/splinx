@@ -33,3 +33,4 @@ else:
     from .factor import *  # noqa: F401,F403
     from .conformal import *  # noqa: F401,F403
     from .domain import *  # noqa: F401,F403
+    from .sphere import *  # noqa: F401,F403
