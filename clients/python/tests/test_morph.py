@@ -130,9 +130,9 @@ def test_morph_caches_the_correspondence():
     assert len(M._CACHE) == 1, "same content, one correspondence"
 
 
-def test_capture_refuses_images():
-    with pytest.raises(NotImplementedError, match="sx.add"):
-        capture(lambda: sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 5, 5))
+def test_capture_keeps_images():
+    d = capture(lambda: sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 5, 5))
+    assert len(d.items) == 1 and d.items[0].meta["image"].arr.shape == (2, 2, 3) and d.bbox() == (0, 0, 5, 5)
 
 
 def test_colours_mix_in_oklab():

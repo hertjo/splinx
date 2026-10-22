@@ -20,7 +20,7 @@ LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
   sx.line(x1, y1, x2, y2) | sx.line(a, b)   sx.polyline(P) (open)   sx.dot(x, y, r)   color= is the stroke
-  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
+  sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False, opacity=None)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
   B = sx.Brace(target, side, label, text=None, style="taper"|"line")  sx.BraceBetweenPoints(a, b, label, direction)
@@ -349,21 +349,21 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     in_/out_/in_out_ × sine quad cubic quart quint expo circ back elastic bounce (or a function)
   sx.squish(ease, a, b): that easing between progress a and b only (0 before, 1 after)
   sx.Transform(a, b, arc=0, unmatched=None)  a turns into b (drawing functions): shapes paired in drawing order or
-    by key, outlines resampled by arc length and lined up; colours mixed in OKLab, widths and opacity linearly
+    by key, outlines resampled by arc length and lined up; colours in OKLab, widths, opacity linearly; sx.image
+    rasters (domain colourings, spheres) move and fade with their box, two different ones cross-fade
   LaTeX and sx.text morph glyph by glyph: same glyphs fly to their new places (match={"x": "z"} or \morphid{tag}{…}
     pairs parts); expansions copy terms out; the rest fade   sx.TransformMatchingTex(a, b, key_map=None, unmatched=
     "fade", arc="auto")  sx.TransformMatchingShapes(a, b): by outline, any order; "auto": arcs grow with distance
   with sx.key("name"): …   shapes drawn inside pair with the same key's shapes in the other drawing
   unmatched="fade" | "scale" (to / from its centre) | "morph" (into the nearest of its key: split / merge);
-    default: morph within a key both drawings have, else fade
-    sx.morph(a, b, t): the in-between at t, in any scene   sx.lerp_color(a, b, t): one OKLab mix of two hex colours
+    default: morph within a key both drawings have, else fade   sx.morph(a, b, t): the in-between at t, in any scene
   sx.FadeIn(fn, shift=(0, 0), scale=1)  sx.FadeOut(fn, shift, scale)  appear / disappear, moving by shift, scaling
-  sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in
+  sx.Write(fn, lag=None, width=None)  traced along each outline shape after shape, then the fills fade in (images fade)
   sx.Create(fn, lag=0)  outlines grow from their starts, filled as they go   sx.Uncreate(fn)  sx.Unwrite(fn): backwards, gone after
   sx.Grow(fn, about="center"|"left"|"top right"|"start"|(x, y), angle=0)  from a point to full size; sx.GrowArrow(fn)
     from its tail; sx.SpinIn(fn, angle=180) grows turning into place; sx.Shrink(fn, about, angle) into a point, gone
   sx.Rotate(fn, angle=90, about="center"|edge|(x, y))  clockwise °; ease="linear" + angle=720 spins evenly
-  sx.Scale(fn, k=1.5, about="center")  both stay as they end
+  sx.Scale(fn, k=1.5, about="center")  both stay as they end   sx.lerp_color(a, b, t): OKLab mix of two hex colours
   arc=90: centres travel on arcs (rightward over, leftward under: swapped terms pass); arc={"x": 120, "*": 0}
     by key / \morphid tag / match= part   sx.MoveTo(fn, to=(x, y) | by=(dx, dy), arc=0, anchor="center")
   x = sx.Value(0) (sx.ValueTracker); sx.play(x.to(3)) / x.by(1) / x.set(2) (duration=0: at once); drawings reading

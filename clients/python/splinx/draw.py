@@ -670,31 +670,44 @@ _IMAGES: dict | None = None
 _FAST_PNG = False
 
 
-def image(arr, x, y, w, h, name="img", smooth=False):
+def image(arr, x, y, w, h, name="img", smooth=False, opacity=None, _digest=None):
     """Place an RGB(A) uint8 array as a raster stretched to fill the box (x, y, w, h). By default it is
     nearest-neighbour upsampled first, so its pixels stay crisp squares; ``smooth=True`` sends it as it is and the
     renderer blends between pixels (a smooth field — a domain colouring, a density — at a fraction of the cost).
-    One queued request (no selection involved); returns its :class:`Pending`."""
+    ``opacity`` (0–100) fades the whole image. Transitions (FadeIn, Transform, …) capture images too: they move
+    with their box and fade by opacity, the pixels sent once. One queued request (two with an opacity, no
+    selection round trip); returns its :class:`Pending`."""
     arr = np.ascontiguousarray(arr)
     _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
+    op = None if opacity is None or opacity >= 100 else max(0.0, float(opacity))
     place = getattr(s, "place_array", None)
-    if place is not None:  # a recording (Anim.web): the pixels as they are, no request
-        return place(arr, x, y, w, h, smooth)
+    if place is not None:  # a recording (Anim.web) or a capture (transitions): the pixels as they are, no request
+        return place(arr, x, y, w, h, smooth, opacity=op, digest=_digest, name=name)
     params = {"name": f"{name}.png", "rect": [x, y, w, h], "stretch": True, "link": False}
-    keys, digest = _IMAGES, None
+    keys, digest, p = _IMAGES, None, None
     if keys is not None:
-        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}{bool(smooth)}".encode(), digest_size=16)
-        hb.update(memoryview(arr).cast("B"))
-        digest = hb.digest()
+        digest = _digest or _image_digest(arr, smooth)
         prev = keys.get(digest)
         key = prev.result.get("image") if prev is not None and prev.done and isinstance(prev.result, dict) else None
         if key:
-            return s.queue("file.place", image=key, **params)
-    p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr, smooth)).decode(), **params)
-    if keys is not None:
-        keys[digest] = p
+            p = s.queue("file.place", image=key, **params)
+    if p is None:
+        p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr, smooth)).decode(), **params)
+        if keys is not None:
+            keys[digest] = p
+    if op is not None:
+        # file.place selects what it placed: the opacity goes to it, in the same batch
+        s.queue("transparency.set", opacity=round(op, 2))
     return p
+
+
+def _image_digest(arr, smooth=False) -> bytes:
+    """What identifies an image's pixels (shape, type, smoothing and bytes): equal digests, the same image."""
+    arr = np.ascontiguousarray(arr)
+    hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}{bool(smooth)}".encode(), digest_size=16)
+    hb.update(memoryview(arr).cast("B"))
+    return hb.digest()
 
 
 def _png(arr, smooth=False) -> bytes:
