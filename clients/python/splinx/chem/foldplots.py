@@ -19,7 +19,7 @@ from ..plaintext import text as _text
 from ..plaintext import textw as _textw
 from .. import draw as _d
 
-__all__ = ["fold_series", "contact_map", "fold_landscape"]
+__all__ = ["fold_series", "contact_map", "fold_landscape", "nucleus_strip"]
 
 INK, SOFT, SKY, VIOLET, LAV = "#ECE9FF", "#9C9AE8", "#1EAAF3", "#6B67EE", "#9A93F5"
 _TITLES = {"q": ("native contacts", "Q", "{:.2f}"), "rmsd": ("RMSD to native", "", "{:.1f} Å"),
@@ -178,3 +178,48 @@ def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: s
     _text("Q", x + w, y + h + size_text + 3, size_text - 1.5, SOFT, "right", font=font, opacity=opacity)
     _text("0", x, y + h + size_text + 3, size_text - 1.5, SOFT, "center", font=font, opacity=opacity)
     _text("E", x - 5, y + size_text * 0.33, size_text - 1.5, SOFT, "right", font=font, opacity=opacity)
+
+
+def nucleus_strip(f, x: float, y: float, w: float, reveal=None, title: str = "when each residue settled",
+                  size_text: float = 9.0, font: str | None = None, opacity: float = 1.0, **kw):
+    """The folding nucleus along the chain: one bar per residue (N → C) in the colour of when it settled
+    (:func:`~splinx.chem.foldview.nucleus_colors`; ``**kw`` to :meth:`Folding.settled`), taller the earlier, with
+    a small legend (early → late, the times in τ) under it. ``reveal``: (n,) 0–1 per residue how far it is shown
+    (e.g. :func:`~splinx.chem.foldview.nucleus_reveal`; None: all)."""
+    from .foldview import NUCLEUS, nucleus_colors, nucleus_range
+    op = 100.0 * float(opacity)
+    s = np.asarray(f.settled(**kw), float)
+    n = len(s)
+    cols = nucleus_colors(f, **kw)
+    amt = np.ones(n) if reveal is None else np.clip(np.asarray(reveal, float), 0, 1)
+    lo, hi = nucleus_range(f, **kw)
+    early = 1 - (np.clip(s, lo, hi) - lo) / max(hi - lo, 1e-9)
+    bw = w / n
+    groups: dict = {}
+    for r in range(n):
+        if amt[r] <= 0.01:
+            continue
+        h = (5 + 13 * early[r]) * (0.4 + 0.6 * amt[r])
+        c = "#%02X%02X%02X" % tuple(int(v) for v in np.clip(cols[r], 0, 255))
+        a = round(float(amt[r]), 1)
+        groups.setdefault((c, a), []).append(np.array([[x + r * bw + 0.4, y - h], [x + (r + 1) * bw - 0.4, y - h],
+                                                       [x + (r + 1) * bw - 0.4, y], [x + r * bw + 0.4, y]]))
+    _d.line(x, y + 0.5, x + w, y + 0.5, stroke=SOFT, width=0.4, opacity=0.4 * op)
+    for (c, a), rects in groups.items():
+        _d.multi(rects, True, fill=c, stroke=None, opacity=a * op)
+    _text(title, x, y - 26, size_text + 0.5, INK, font=font, weight="medium", opacity=op)
+    _text("N", x - 5, y - 1, size_text - 1.5, SOFT, "right", font=font, opacity=op)
+    _text("C", x + w + 5, y - 1, size_text - 1.5, SOFT, font=font, opacity=op)
+    # the legend: a gradient early → late with the times
+    ly, lw = y + 14, min(w * 0.55, 150.0)
+    m = 24
+    from .render import _hex as _hx, _rgb as _rg, _from_lab, _to_lab
+    lab = _to_lab(_rg(list(NUCLEUS)))
+    for j in range(m):
+        u = j / (m - 1) * (len(NUCLEUS) - 1)
+        i = min(int(u), len(NUCLEUS) - 2)
+        c = _hx(np.clip(_from_lab(lab[i] + (lab[i + 1] - lab[i]) * (u - i))[None], 0, 255))[0]
+        _d.rect(x + j * lw / m, ly, lw / m + 0.3, 5, fill=c, stroke=None, opacity=op)
+    t = np.asarray(f.time, float)
+    _text(f"early  {t[int(lo)]:.0f} τ", x, ly + 15, size_text - 1.5, SOFT, font=font, opacity=op)
+    _text(f"late  {t[int(hi)]:.0f} τ", x + lw, ly + 15, size_text - 1.5, SOFT, "right", font=font, opacity=op)
