@@ -39,6 +39,38 @@ def _palette(a):
         print(f"warning: {c['pair']} contrast {c['ratio']}:1 < {c['needed']}:1", file=sys.stderr)
 
 
+def _bool_or(v):
+    low = str(v).lower()
+    if low in ("true", "yes", "on", "1"):
+        return True
+    if low in ("false", "no", "off", "0"):
+        return False
+    return v
+
+
+def _new(a):
+    from .generator import OPTIONS, new
+    opts = {}
+    for k in OPTIONS:
+        v = getattr(a, k, None)
+        if v is None:
+            continue
+        opts[k] = v
+    for k in ("slide_numbers", "footer", "bibliography"):
+        if k in opts:
+            opts[k] = _bool_or(opts[k])
+    if "palette" in opts and isinstance(opts["palette"], str) and "," in opts["palette"]:
+        opts["palette"] = [c.strip() for c in opts["palette"].split(",") if c.strip()]
+    if a.font_main or a.font_mono:
+        opts["fonts"] = {"main": a.font_main, "mono": a.font_mono}
+    r = new(a.dir, **opts)
+    print(f"deck: {r['dir']}")
+    print(f"palette: {r['palette']!r}")
+    print("sample animation: " + (f"rendered ({r['sample_frames']} frames)" if r["sample_rendered"]
+                                 else "not rendered (run python figs/intro.py in the deck)"))
+    print(f"build: python -m splinx deck build {r['dir']}")
+
+
 def add_parser(sub):
     """Add ``deck`` with its subcommands to an argparse subparsers object."""
     d = sub.add_parser("deck", help="slide decks: palettes, new decks, builds (see sx.deck)")
@@ -57,6 +89,26 @@ def add_parser(sub):
     p.add_argument("--preview", help="the full swatch sheet with the contrast checks: .png or .pdf")
     p.add_argument("--print-json", action="store_true", help="print JSON instead of the Markdown table")
     p.set_defaults(fn=_palette)
+
+    from .generator import OPTIONS
+    n = ds.add_parser("new", help="a new deck: main.tex, preamble, theme, palette, a sample animation, a Makefile")
+    n.add_argument("dir", help="the deck's folder")
+    for k, (default, what) in OPTIONS.items():
+        flag = "--" + k.replace("_", "-")
+        if k in ("logo", "logo_mark"):
+            n.add_argument(flag, nargs="+", help=what)
+        elif isinstance(default, bool) and k not in ("bibliography", "slide_numbers"):
+            n.add_argument(flag, action=argparse.BooleanOptionalAction, default=None,
+                           help=f"{what} (default {'on' if default else 'off'})")
+        elif k == "font_size":
+            n.add_argument(flag, type=int, help=what)
+        elif k == "fonts":
+            n.add_argument(flag, help=what)
+        else:
+            n.add_argument(flag, help=what + (f" (default {default})" if default not in (None, "") else ""))
+    n.add_argument("--font-main", help="a system font by name for the text (sets --fonts system)")
+    n.add_argument("--font-mono", help="a system font by name for code")
+    n.set_defaults(fn=_new)
     return d
 
 
