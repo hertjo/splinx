@@ -16,7 +16,7 @@ from .. import draw as _draw
 from ..anim.timeline import Together, Value
 from ._numbers import as_fraction
 from ._typeset import Painter, tex_art
-from .linalg import LinearMap, eigen2, vector
+from .linalg import LinearMap, MatrixPath, MatrixTo, eigen2, vector
 from .matrices import Matrix, _smooth, _win
 from .theme import T
 
@@ -151,21 +151,67 @@ class EigenDecomposition(Factorization):
             vector(O, self.L.pt(M @ v), t.lilac, 2.2, 8)
 
 
+class _StretchThenMirror:
+    """The applied matrix of a signed Σ = diag(σ₁, −σ₂): the plain stretch diag(σ₁, σ₂) grows from I over the first
+    ``STRETCH`` of the play, then at ``CUT`` the plane is mirrored across the σ₁ axis in one step (orientation can't
+    reverse continuously without passing det = 0; a cut skips the flat moment)."""
+
+    STRETCH, CUT = 0.75, 0.86
+
+    def __init__(self, S):
+        self.D = np.abs(np.asarray(S, float))
+        self.S = np.asarray(S, float)
+        self.grow = MatrixPath(self.D, "linear")
+
+    def __call__(self, u):
+        if u >= self.CUT:
+            return self.S.copy()
+        return self.grow(min(1.0, u / self.STRETCH))
+
+
 class SVD(Factorization):
     """A = U Σ Vᵀ (V a rotation; U a rotation too when det A > 0): Vᵀ turns the right singular vectors onto the
     axes, Σ stretches along them, U turns the result into place. The unit circle and its image (an ellipse with
-    semi-axes σ₁, σ₂) are drawn as the plane moves."""
+    semi-axes σ₁, σ₂) are drawn as the plane moves.
 
-    def __init__(self, L, A, x, y, size: float = 13.0, circle: bool = True, **kw):
+    When det A < 0 a reflection has to go somewhere. ``signed=False`` (the default, the textbook SVD): Σ ≥ 0 and U
+    is a reflection; its step (polar path) folds the plane across a line, which passes through a flat plane half
+    way. ``signed=True``: U stays a rotation and Σ = diag(σ₁, −σ₂) carries the reflection; its step stretches along
+    the axes, then mirrors the plane across the σ₁ axis in one cut at a lit mirror line, so no step passes through
+    a flat plane (for det A ≥ 0 nothing changes)."""
+
+    def __init__(self, L, A, x, y, size: float = 13.0, circle: bool = True, signed: bool = False, **kw):
         A = np.asarray(A, float)
         U, s, Vt = np.linalg.svd(A)
         if np.linalg.det(Vt) < 0:  # make V a rotation (flip one singular pair)
             Vt[1] *= -1
             U[:, 1] *= -1
-        self.U, self.S, self.Vt = U, np.diag(s), Vt
+        S = np.diag(s)
+        self.signed = bool(signed and np.linalg.det(U) < 0)
+        if self.signed:  # the reflection moves from U into Σ's last entry
+            U[:, -1] *= -1
+            S[-1, -1] *= -1
+        self.U, self.S, self.Vt = U, S, Vt
         self.circle = circle
-        super().__init__(L, A, [("U", U), (r"\Sigma", np.diag(s)), (r"V^{\mathsf T}", Vt)], x, y, size,
+        super().__init__(L, A, [("U", U), (r"\Sigma", S), (r"V^{\mathsf T}", Vt)], x, y, size,
                          modes=["polar", "linear", "polar"], **kw)
+
+    def steps(self, ease=None) -> list:
+        out = super().steps(ease)
+        if self.signed:
+            sigma = out[1].anims[0]  # Vᵀ, Σ, U: Σ's step stretches, then mirrors
+            sigma._applied = _StretchThenMirror(self.S)
+        return out
+
+    def _mirror_level(self) -> float:
+        """How lit the mirror line is now (around the cut of a signed Σ's step)."""
+        if not self.signed:
+            return 0.0
+        u = float(self.stage()) - 1.0
+        if not 0.0 < u < 1.0:
+            return 0.0
+        c = _StretchThenMirror.CUT
+        return _smooth(_win(u, c - 0.12, c - 0.02)) * (1 - _smooth(_win(u, c + 0.04, 1.0)))
 
     def overlay(self, M):
         t = T()
@@ -174,6 +220,12 @@ class SVD(Factorization):
             C = np.c_[np.cos(a), np.sin(a)]
             _draw.poly(self.L.pt(C @ M.T), True, fill=t.lilac, stroke=None, opacity=8)
             _draw.poly(self.L.pt(C @ M.T), True, fill=None, stroke=t.lilac, width=1.4, opacity=90)
+        lvl = self._mirror_level()
+        if lvl > 0.01:  # the σ₁ axis the plane is mirrored across
+            P, o = self.L.P, self.L.origin
+            a, b = self.L.pt(np.array([P.xa - o[0], 0.0])), self.L.pt(np.array([P.xb - o[0], 0.0]))
+            _draw.line(float(a[0]), float(a[1]), float(b[0]), float(b[1]), stroke=t.lilac, width=2.2,
+                       opacity=90 * lvl, dash=[6, 4])
         O = self.L.pt(np.zeros(2))
         V = self.Vt.T
         for j in range(2):

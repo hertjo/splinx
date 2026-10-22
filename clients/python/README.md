@@ -741,7 +741,9 @@ Adaptive function plots cut at poles (`sm.fplot`), linear maps of the plane (`Li
 `MatrixPath`) and of space (`LinearSpace3D`), eigenlines and probes (`eigen2`, `EigenProbe`), `MatVec`,
 `ChangeOfBasis`, animated matrices (`Matrix`: ticking values, highlights, row operations, RREF, inverses, transposes,
 shape changes, glyph morphs), products and determinants played out (`MatMul`, `Determinant`) and factorisations on
-the plane (`EigenDecomposition`, `SVD`). `sx.help("math")` lists it all; [`examples/math/`](examples/math/) has a
+the plane (`EigenDecomposition`, `SVD`; for det < 0 the default SVD's U is a reflection whose step folds through
+a flat plane, `signed=True` keeps U a rotation and puts the reflection in Σ = diag(σ₁, −σ₂), played as a stretch
+and a mirror cut). `sx.help("math")` lists it all; [`examples/math/`](examples/math/) has a
 demo of each.
 
 Conventions: the pack keeps the name `splinx.math` (inside it `import math` is the standard library, and it hands
