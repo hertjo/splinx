@@ -25,20 +25,23 @@ const MAX_SOURCES: usize = 8;
 /// How long the palette may take (uv may fetch packages the first time).
 const TIMEOUT: Duration = Duration::from_secs(120);
 
+/// The canonical arguments, said in the description and in errors.
+const CANONICAL: &str = r##"Canonical form: {"name": "Stanford University", "colors": ["#8C1515", "#4D4F53", "#175E54"], "sources": ["https://identity.stanford.edu/design-elements/color/"], "mode": "light"} (colors and sources are JSON arrays, not strings; {"name", "hex"} objects are accepted too)."##;
+
 /// What the agent does next, said with every palette.
-pub const NEXT: &str = "Show the user this palette (the panel shows the card and the table) and ask with ask_user, e.g. header \"Palette\", question \"Use this palette?\", options \"Yes (Recommended)\", \"Adjust\", \"Try darker\" (the same colours with mode dark), \"Use default\" (sx.deck.palette()). Then build with the chosen palette: sx.deck.use(\"<json path>\") (the `json` path above) or the hex values. Never fetch or embed logos.";
+pub const NEXT: &str = "Show the user this palette (the panel shows the card and the table) and ask with ask_user, e.g. header \"Palette\", question \"Use this palette?\", options \"Yes (Recommended)\", \"Adjust\", \"Try darker\" (the same colours with mode dark), \"Use default\" (sx.deck.palette()). Then build with the chosen palette (the `json` path above): a slide deck with the lecture template, sx.deck.new(dir, palette_json=\"<json path>\", slides=[…]) (see the splinx-slides skill); a figure alone, sx.deck.use(\"<json path>\"). Never fetch or embed logos.";
 
 pub fn definitions() -> Vec<Value> {
     vec![json!({
         "name": NAME,
         "title": "Propose palette",
-        "description": "Turn an organisation's brand colours into a full slide-deck palette (background, text, title, header band, key-word colour, three accents, muted, grid; text pushed to WCAG contrast, hue kept) and show it to the user as a swatch card with each role's hex and RGB. Use it when slides or figures are for an organisation (a lecture at a university, a talk at a company): first search for its official brand colours (prefer brand-guideline pages), then call this with 2–5 colours, primary first, and the pages they came from. Only computes: nothing is drawn or saved in a document. Returns the palette JSON (and the path of a JSON file sx.deck.palette(path) reads), a Markdown table and the card image. Then ask the user to confirm with ask_user (Yes / Adjust / Try darker / Use default) before building. If no official colours were found, say so and pass colours inferred from the name, or skip this and use the default palette.",
+        "description": format!("Turn an organisation's brand colours into a full slide-deck palette (background, text, title, header band, key-word colour, three accents, muted, grid; text pushed to WCAG contrast, hue kept) and show it to the user as a swatch card with each role's hex and RGB. Use it when slides or figures are for an organisation (a lecture at a university, a talk at a company): first search for its official brand colours (prefer brand-guideline pages), then call this with 2–5 colours, primary first, and the pages they came from. Only computes: nothing is drawn or saved in a document. Returns the palette JSON (and the path of a JSON file sx.deck.palette(path) reads), a Markdown table and the card image. Then ask the user to confirm with ask_user (Yes / Adjust / Try darker / Use default) before building. If no official colours were found, say so and pass colours inferred from the name, or skip this and use the default palette. {CANONICAL}"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "The organisation or brand, as the card shows it (\"MIT CSAIL\", \"Google\")"},
-                "colors": {"type": "array", "items": {"type": "string", "description": "#RRGGBB"}, "minItems": 1, "maxItems": MAX_COLORS, "description": "The brand colours, primary first, as #RRGGBB; 2–5 is best"},
-                "sources": {"type": "array", "items": {"type": "string", "description": "An http(s) URL"}, "maxItems": MAX_SOURCES, "description": "The pages the colours come from (brand guidelines first); cited on the card"},
+                "colors": {"type": "array", "items": {"type": "string", "description": "#RRGGBB"}, "minItems": 1, "maxItems": MAX_COLORS, "description": "The brand colours, primary first, as a JSON array of #RRGGBB strings, e.g. [\"#8C1515\", \"#4D4F53\"]; 2–5 is best"},
+                "sources": {"type": "array", "items": {"type": "string", "description": "An http(s) URL"}, "maxItems": MAX_SOURCES, "description": "The pages the colours come from (brand guidelines first), a JSON array of URLs; cited on the card"},
                 "mode": {"type": "string", "enum": ["light", "dark"], "description": "light (white slides, default) or dark"},
             },
             "required": ["name", "colors"],
@@ -63,6 +66,8 @@ pub struct Request {
     pub name: String,
     /// `#RRGGBB`, upper case.
     pub colors: Vec<String>,
+    /// Each colour's name, when the agent gave one (`{name, hex}`).
+    pub color_names: Vec<Option<String>>,
     pub sources: Vec<String>,
     pub mode: Option<String>,
 }
@@ -80,37 +85,132 @@ fn hex(s: &str) -> Option<String> {
     }
 }
 
+/// Every `#RGB` / `#RRGGBB` code in `s`, in order, as `#RRGGBB` (a longer run of hex digits isn't one).
+fn hex_codes(s: &str) -> Vec<String> {
+    let b = s.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'#' {
+            let n = b[i + 1..].iter().take_while(|c| c.is_ascii_hexdigit()).count();
+            if let Some(h) = (n == 3 || n == 6).then(|| hex(&s[i + 1..i + 1 + n])).flatten() {
+                out.push(h);
+            }
+            i += n;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The text after `key` and a colon in a dict-like `seg` (`'name': 'Cardinal Red'`, `"name":"…"`, `name: …`).
+fn quoted_field(seg: &str, key: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(k) = seg[from..].find(key) {
+        let at = from + k;
+        from = at + key.len();
+        let before_ok = seg[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric() && c != '_');
+        let rest = seg[from..].trim_start_matches(['\'', '"', '\\']).trim_start();
+        let Some(rest) = rest.strip_prefix(':').filter(|_| before_ok) else { continue };
+        let rest = rest.trim_start().trim_start_matches('\\');
+        let v = match rest.chars().next() {
+            Some(q @ ('\'' | '"')) => rest[1..].split(q).next().unwrap_or(""),
+            _ => rest.split([',', '}']).next().unwrap_or(""),
+        };
+        let v = v.trim_end_matches('\\').trim();
+        return (!v.is_empty()).then(|| v.to_string());
+    }
+    None
+}
+
+/// One colour as the agent sent it: `"#8C1515"`, `{"name": "Cardinal Red", "hex": "#8C1515"}` (also `color`,
+/// `value`), or a string holding one code (`"Cardinal Red #8C1515"`); `None` when it holds none.
+fn color_item(v: &Value) -> Option<(Option<String>, String)> {
+    match v {
+        Value::String(s) => hex(s).or_else(|| hex_codes(s).into_iter().next()).map(|h| (None, h)),
+        Value::Object(o) => {
+            let h = ["hex", "color", "colour", "value", "code"]
+                .iter()
+                .find_map(|k| o.get(*k).and_then(Value::as_str).and_then(|s| hex(s).or_else(|| hex_codes(s).into_iter().next())))?;
+            let name = o.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+            Some((name, h))
+        }
+        _ => None,
+    }
+}
+
+/// `colors` in any shape seen from agents: a list of hex strings or of `{name, hex}` objects, that list
+/// JSON-encoded as a string, a Python repr of it (`"[{'name': 'Cardinal Red', 'hex': '#8C1515'}, …]"`), or
+/// codes in text (`"#A31F34, #8A8B8C"`, `"A31F34 8A8B8C"`). `(name, #RRGGBB)` in order; `Err` names the item
+/// that holds no colour.
+fn parse_colors(v: Option<&Value>) -> Result<Vec<(Option<String>, String)>, String> {
+    match v {
+        Some(Value::Array(items)) => items.iter().map(|c| color_item(c).ok_or_else(|| format!("`colors`: {c} isn't a #RRGGBB colour"))).collect(),
+        Some(Value::String(s)) => {
+            let t = s.trim();
+            if let Ok(inner @ (Value::Array(_) | Value::String(_))) = serde_json::from_str::<Value>(t) {
+                return parse_colors(Some(&inner));
+            }
+            if let Ok(o @ Value::Object(_)) = serde_json::from_str::<Value>(t) {
+                return parse_colors(Some(&Value::Array(vec![o])));
+            }
+            if t.contains('{') {
+                // A repr of dicts: each `{…}` gives a colour and maybe its name.
+                return Ok(t
+                    .split('{')
+                    .skip(1)
+                    .filter_map(|seg| {
+                        let seg = seg.split('}').next().unwrap_or(seg);
+                        let h = hex_codes(seg).into_iter().next()?;
+                        Some((quoted_field(seg, "name"), h))
+                    })
+                    .collect());
+            }
+            if t.contains('#') {
+                return Ok(hex_codes(t).into_iter().map(|h| (None, h)).collect());
+            }
+            let parts: Vec<&str> =
+                t.split(|c: char| [',', ';', '[', ']', '\'', '"'].contains(&c) || c.is_whitespace()).filter(|c| !c.is_empty()).collect();
+            parts.iter().map(|c| hex(c).map(|h| (None, h)).ok_or_else(|| format!("`colors`: {c:?} isn't a #RRGGBB colour"))).collect()
+        }
+        Some(Value::Object(_)) => parse_colors(Some(&Value::Array(vec![v.cloned().unwrap_or_default()]))),
+        _ => Ok(vec![]),
+    }
+}
+
+/// `sources` as a list of URLs, a JSON-encoded list, a Python repr of one, or URLs in text.
+fn parse_sources(v: Option<&Value>) -> Result<Vec<String>, String> {
+    match v {
+        None | Some(Value::Null) => Ok(vec![]),
+        Some(Value::Array(s)) => Ok(s.iter().map(|u| u.as_str().unwrap_or("").trim().to_string()).filter(|u| !u.is_empty()).collect()),
+        Some(Value::String(s)) => {
+            let t = s.trim();
+            if let Ok(inner @ Value::Array(_)) = serde_json::from_str::<Value>(t) {
+                return parse_sources(Some(&inner));
+            }
+            let urls: Vec<String> = t
+                .split(|c: char| c.is_whitespace() || [',', '\'', '"', '[', ']', '<', '>'].contains(&c))
+                .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+                .map(str::to_string)
+                .collect();
+            Ok(if urls.is_empty() && !t.is_empty() { vec![t.to_string()] } else { urls })
+        }
+        Some(v) => Err(format!("`sources`: a list of URLs, not {v}")),
+    }
+}
+
 impl Request {
     pub fn from_args(a: &Args) -> Result<Self, String> {
         let name = a.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("");
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
-            return Err("`name`: the organisation, 1–80 characters on one line".into());
+            return Err(format!("`name`: the organisation, 1–80 characters on one line. {CANONICAL}"));
         }
-        let colors: Vec<&Value> = match a.get("colors") {
-            Some(Value::Array(c)) => c.iter().collect(),
-            // A list sent as text: "#A31F34, #8A8B8C".
-            Some(Value::String(s)) => {
-                return Self::from_args(&{
-                    let mut b = a.clone();
-                    b.insert("colors".into(), json!(s.split([',', ';', ' ']).filter(|c| !c.is_empty()).collect::<Vec<_>>()));
-                    b
-                });
-            }
-            _ => vec![],
-        };
+        let colors = parse_colors(a.get("colors"))?;
         if colors.is_empty() || colors.len() > MAX_COLORS {
-            return Err(format!("`colors`: 1–{MAX_COLORS} brand colours as #RRGGBB, primary first"));
+            return Err(format!("`colors`: 1–{MAX_COLORS} brand colours as #RRGGBB, primary first. {CANONICAL}"));
         }
-        let colors = colors
-            .iter()
-            .map(|c| c.as_str().and_then(hex).ok_or_else(|| format!("`colors`: {c} isn't a #RRGGBB colour")))
-            .collect::<Result<Vec<_>, _>>()?;
-        let sources: Vec<String> = match a.get("sources") {
-            None | Some(Value::Null) => vec![],
-            Some(Value::Array(s)) => s.iter().map(|u| u.as_str().unwrap_or("").trim().to_string()).collect(),
-            Some(Value::String(s)) => vec![s.trim().to_string()],
-            Some(v) => return Err(format!("`sources`: a list of URLs, not {v}")),
-        };
+        let (color_names, colors) = colors.into_iter().unzip();
+        let sources = parse_sources(a.get("sources"))?;
         if sources.len() > MAX_SOURCES {
             return Err(format!("`sources`: at most {MAX_SOURCES} URLs"));
         }
@@ -126,7 +226,21 @@ impl Request {
             Some(m @ ("light" | "dark")) => Some(m.to_string()),
             Some(m) => return Err(format!("`mode`: light or dark, not {m:?}")),
         };
-        Ok(Self { name: name.to_string(), colors, sources, mode })
+        Ok(Self { name: name.to_string(), colors, color_names, sources, mode })
+    }
+
+    /// The brand colours with their names when the agent gave them: `[{"hex", "name"?}]`.
+    pub fn brand_colors(&self) -> Value {
+        Value::Array(
+            self.colors
+                .iter()
+                .zip(&self.color_names)
+                .map(|(h, n)| match n {
+                    Some(n) => json!({"name": n, "hex": h}),
+                    None => json!({"hex": h}),
+                })
+                .collect(),
+        )
     }
 
     /// The arguments after the Python program's own: `-m splinx deck palette …`, writing the card
@@ -188,6 +302,7 @@ pub fn propose(
     let png = std::fs::read(&card).ok().filter(|b| b.starts_with(b"\x89PNG"));
     let markdown = out.trim().to_string();
     let info = json!({
+        "brand_colors": req.brand_colors(),
         "palette": palette,
         "markdown": markdown,
         "json": json_path.to_string_lossy(),
@@ -235,6 +350,7 @@ mod tests {
             Request {
                 name: "MIT CSAIL".into(),
                 colors: vec!["#A31F34".into(), "#8A8B8C".into(), "#FFFFFF".into()],
+                color_names: vec![None; 3],
                 sources: vec!["https://brand.mit.edu/color".into()],
                 mode: Some("dark".into())
             }
@@ -257,11 +373,88 @@ mod tests {
         }
     }
 
+    const STANFORD: [&str; 5] = ["#8C1515", "#B1040E", "#4D4F53", "#175E54", "#D2C295"];
+    const NAMES: [&str; 5] = ["Cardinal Red", "Digital Red", "Cool Grey", "Palo Alto", "Sandstone"];
+    const URLS: [&str; 2] =
+        ["https://identity.stanford.edu/design-elements/color/", "https://alumni.stanford.edu/identity-guide/design-elements/color/"];
+
+    fn stanford(colors: Value, sources: Value) -> Request {
+        Request::from_args(&args(json!({"name": "Stanford University", "colors": colors, "sources": sources, "mode": "dark"})))
+            .unwrap_or_else(|e| panic!("{colors} / {sources}: {e}"))
+    }
+
+    /// Every shape agents were seen sending `colors` in gives the same colours, in order, with the names
+    /// kept when they were given.
+    #[test]
+    fn colors_in_every_shape() {
+        let objects: Vec<Value> = NAMES.iter().zip(STANFORD).map(|(n, h)| json!({"name": n, "hex": h})).collect();
+        let repr =
+            format!("[{}]", NAMES.iter().zip(STANFORD).map(|(n, h)| format!("{{'name': '{n}', 'hex': '{h}'}}")).collect::<Vec<_>>().join(", "));
+        let named = Some(NAMES.map(|n| Some(n.to_string())).to_vec());
+        for (colors, names) in [
+            (json!(STANFORD), None),
+            (json!(STANFORD.map(|h| h.to_lowercase())), None),
+            (Value::Array(objects.clone()), named.clone()),
+            (json!(serde_json::to_string(&STANFORD).unwrap()), None),
+            (json!(serde_json::to_string(&objects).unwrap()), named.clone()),
+            (json!(repr), named.clone()),
+            (json!(format!("[{}]", STANFORD.map(|h| format!("'{h}'")).join(", "))), None),
+            (json!(STANFORD.join(", ")), None),
+            (json!(STANFORD.map(|h| &h[1..]).join(" ")), None),
+            (json!(NAMES.iter().zip(STANFORD).map(|(n, h)| format!("{n} {h}")).collect::<Vec<_>>()), None),
+            (json!(NAMES.iter().zip(STANFORD).map(|(n, h)| json!({"name": n, "color": h})).collect::<Vec<_>>()), named.clone()),
+        ] {
+            let r = stanford(colors.clone(), json!(URLS));
+            assert_eq!(r.colors, STANFORD.map(String::from).to_vec(), "{colors}");
+            assert_eq!(r.color_names, names.clone().unwrap_or(vec![None; 5]), "{colors}");
+        }
+        let r = stanford(Value::Array(objects), json!(URLS));
+        assert_eq!(r.brand_colors()[0], json!({"name": "Cardinal Red", "hex": "#8C1515"}));
+        assert_eq!(r.cli_args(Path::new("o"))[7], STANFORD.join(","), "the CLI gets the hex codes");
+        let r = stanford(json!(["#8C1515"]), Value::Null);
+        assert_eq!(r.brand_colors(), json!([{"hex": "#8C1515"}]));
+        for (bad, why) in [
+            (json!([{"name": "Cardinal Red"}]), "isn't a #RRGGBB"),
+            (json!("[{'name': 'Cardinal Red'}]"), "1–8 brand colours"),
+            (json!("cardinal, grey"), "isn't a #RRGGBB"),
+            (json!(["#8C15150"]), "isn't a #RRGGBB"),
+        ] {
+            let e = Request::from_args(&args(json!({"name": "X", "colors": bad}))).unwrap_err();
+            assert!(e.contains(why), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn sources_as_a_list_or_a_string() {
+        for sources in
+            [json!(URLS), json!(serde_json::to_string(&URLS).unwrap()), json!(format!("['{}', '{}']", URLS[0], URLS[1])), json!(URLS.join(", "))]
+        {
+            assert_eq!(stanford(json!(STANFORD), sources.clone()).sources, URLS.map(String::from).to_vec(), "{sources}");
+        }
+        assert_eq!(stanford(json!(STANFORD), json!(URLS[0])).sources, vec![URLS[0].to_string()]);
+        assert_eq!(stanford(json!(STANFORD), json!("[]")).sources, Vec::<String>::new());
+        let e = Request::from_args(&args(json!({"name": "X", "colors": ["#000000"], "sources": "the brand page"}))).unwrap_err();
+        assert!(e.contains("http(s)"), "{e}");
+    }
+
+    /// The transcript's calls: the first without `name` (the error shows the canonical form), then
+    /// objects, then JSON strings for both lists: all but the first give the palette.
+    #[test]
+    fn errors_and_the_description_show_the_canonical_form() {
+        let e = Request::from_args(&args(json!({"colors": STANFORD}))).unwrap_err();
+        assert!(e.contains("Canonical form") && e.contains(r##""colors": ["#8C1515""##), "{e}");
+        let desc = definitions()[0]["description"].as_str().unwrap().to_string();
+        assert!(desc.contains(CANONICAL));
+        let canonical: Value = serde_json::from_str(CANONICAL.trim_start_matches("Canonical form: ").split(" (").next().unwrap()).unwrap();
+        assert!(Request::from_args(canonical.as_object().unwrap()).is_ok(), "the example itself is valid");
+    }
+
     #[test]
     fn the_cli_gets_one_argument_per_value() {
         let r = Request {
             name: "Google; rm -rf".into(),
             colors: vec!["#4285F4".into(), "#EA4335".into()],
+            color_names: vec![None, None],
             sources: vec!["https://a.com/x?a=1&b=2".into()],
             mode: Some("light".into()),
         };
