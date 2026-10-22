@@ -90,7 +90,7 @@ The names match the figure helpers it replaces, so a script ports by changing it
 |---|---|
 | documents | `doc(name, W, H)`, `single(name, W, H, draw)`, `frames(name, n, W, H, draw, workers=1)` |
 | look | `paint(fill, stroke, weight, dash, cap)` sets the default; `style(**kw)` is a `with` block; every primitive takes `fill=`, `stroke=`, `width=`, `dash=`, `cap=`, `opacity=` |
-| shapes | `poly(P, closed)`, `multi(paths)`, `circle(x, y, r)`, `rect(x, y, w, h)`, `dots(P, r, col)`, `arrow(a, b, both, bend, tip)`, `image(rgb, x, y, w, h)` |
+| shapes | `poly(P, closed)`, `multi(paths)`, `circle(x, y, r)`, `rect(x, y, w, h)`, `dots(P, r, col)`, `arrow(a, b, both, bend, tip)`, `image(rgb, x, y, w, h, smooth=False)` |
 | more shapes | `polygon(x, y, r, n)`, `star(x, y, r, n, inner)`, `ellipse(x, y, rx, ry)`, `arc(x, y, r, start, end)`, `sector(x, y, r, start, end, inner)`, `annulus(x, y, r, inner)`, `angle(vertex, a, b, r, label)` (degrees anticlockwise from 3 o'clock; a right angle gets a square) |
 | text | `tex(latex, x, y, size, color, anchor, bg)` (glyph outlines through tectonic; `tex.set_preamble` for fonts and macros; live equations in the app in live mode), `texw(latex, size)` |
 | graphs | `Graph(vertices, edges, x, y, w, h, layout, directed, labels)`: laid out `circular`, `spring` (forces), `tree` (levels from a root), `grid`, `shell`, `random` or by hand; callable, with `vertex(v)`, `edge(a, b)`, `pos` and `relayout(kind)` (morph between layouts with `Transform`) |
@@ -760,7 +760,9 @@ across one line), its entries ticking to the matrix shown.
 Complex analysis: `ConformalGrid` bends a grid under a complex function (refined once to 0.25 pt, cut at poles and
 branch cuts, clipped to the window) with right-angle marks that stay square wherever f′ ≠ 0 and open to the true angle
 at critical points (`G.to(lambda z: z**2, path=sm.power_path(2))`: the angle at 0 doubles evenly);
-`ApplyConformal` bends any drawing the same way.
+`ApplyConformal` bends any drawing the same way. `domain_color(P, f)` paints a phase portrait (phase on the cyclic
+loop sky → lilac → violet → deep, arg 0 sky; modulus as contour lines |f| = 2^k by default, `modulus="shade"` or
+None) as one smooth raster, cheap enough to redraw every frame.
 
 ## Chemistry
 
