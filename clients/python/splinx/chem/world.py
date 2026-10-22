@@ -119,28 +119,24 @@ class _Axes(tuple):
         return self
 
 
-def eye_path(keys, u: float) -> Eye:
+def eye_path(keys, u: float, monotone: bool = False) -> Eye:
     """The eye at u on a smooth path through key eyes ``[(u0, Eye), (u1, Eye), …]``: through every key with
-    continuous velocity, easing in at the first and out at the last. The perspective blends through 1 / distance,
-    so an orthographic eye (``distance=None``) turns smoothly into a perspective one."""
+    continuous velocity, easing in at the first and out at the last. Two equal keys in a row hold the eye exactly
+    (and any value equal on both sides of a key holds on its own); ``monotone``: no value overshoots a key either.
+    The perspective blends through 1 / distance, so an orthographic eye (``distance=None``) turns smoothly into a
+    perspective one."""
     keys = sorted(keys, key=lambda k: k[0])
+    if len(keys) == 1 or u <= keys[0][0]:
+        return keys[0][1]  # exactly the key: an eye continuing a picture starts on it
+    if u >= keys[-1][0]:
+        return keys[-1][1]
+    from ..three.scene import key_spline
     ts = np.array([k[0] for k in keys], float)
     P = np.array([k[1]._vec() for k in keys])
-    if len(keys) == 1 or u <= ts[0]:
-        return keys[0][1]  # exactly the key: an eye continuing a picture starts on it
-    if u >= ts[-1]:
-        return keys[-1][1]
     i = int(np.searchsorted(ts, u, side="right") - 1)
-
-    def tangent(j):
-        if j == 0 or j == len(ts) - 1:
-            return np.zeros(P.shape[1])
-        return (P[j + 1] - P[j - 1]) / (ts[j + 1] - ts[j - 1])
-
-    h = ts[i + 1] - ts[i]
-    s = (u - ts[i]) / h
-    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
-    return Eye._from(h00 * P[i] + h10 * h * tangent(i) + h01 * P[i + 1] + h11 * h * tangent(i + 1))
+    if u == ts[i] or np.array_equal(P[i], P[i + 1]):
+        return keys[i][1]  # on a key, or in a hold: exactly the key
+    return Eye._from(key_spline(ts, P, u, monotone))
 
 
 def turn(axis=(0.0, 0.0, 1.0), degrees: float = 0.0) -> np.ndarray:
