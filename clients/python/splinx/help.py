@@ -246,6 +246,8 @@ SIMPLICES  (vertex k = the point mass e_k; Δ²: e₁ bottom left, e₂ bottom r
   T = sp.Ternary(cx, cy, side, labels=None, grid=4); sx.add(T)  T.pt(p) (…, 3) → pt  T.bary(xy)  T.grid_lines(n)
     T.bands(f(p), levels=8, n=48, vmax=None, gamma=1.6) nested vector bands  T.points(p, r)  T.curve(ps)  T.mesh(n)
   d = sp.Dirichlet(α): d.pdf(p) d.logpdf(p) d.sample(n, seed) d.mean d.var   V, F = sp.simplex_mesh(n)
+  sp.Ternary(…, geometry="fisher_rao") curved grid (FR geodesics, even in FR distance); T.fisher_rao_lines(n)
+  sp.fisher_rao(p, q) = 2 arccos Σ√(pq)  sp.fisher_rao_geodesic(p, q, t) (slerp of √p)  sp.hellinger(p, q)  sp.sqrt_lift(p)
   sp.simplex_lattice(n)  sp.barycentric(xy, verts)  sx.mesh_band_paths(xy, faces, values, levels) bands on any mesh
   tet = sp.Tetrahedron(cx, cy, size, az, el, labels, slice=None|c, points=fn(tet)) Δ³ (e₄ on top), translucent faces,
     hidden edges dashed; tet.turn(deg) tet.sweep(c) the slice {p₄ = c}; tet.pt(p (…, 4)) → (pt, depth)

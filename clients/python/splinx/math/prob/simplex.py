@@ -2,6 +2,8 @@
 the Dirichlet distribution, the tetrahedron Δ³ and products of simplices (square, prism, duoprism).
 
     T = sp.Ternary(240, 135, 200, labels=("$e_1$", "$e_2$", "$e_3$"))   # centre and side length in pt
+    T = sp.Ternary(…, geometry="fisher_rao")    # the grid curved: Fisher–Rao geodesics, evenly spaced
+    sp.fisher_rao(p, q) sp.fisher_rao_geodesic(p, q, t) sp.hellinger(p, q) sp.sqrt_lift(p)
     sx.add(T)                                   # outline and grid (``grid=n`` lines per family)
     T.pt(p)                                     # barycentric (…, 3) → pt (…, 2);  T.bary(xy) back
     T.bands(f, levels=8)                        # f(p) on a refined mesh → vector iso-bands inside the triangle
@@ -23,7 +25,7 @@ import numpy as np
 from ... import draw as _draw
 from ..theme import T as _T
 
-__all__ = ["Ternary", "Dirichlet", "simplex_mesh", "simplex_lattice", "barycentric", "View3", "Tetrahedron",
+__all__ = ["fisher_rao", "fisher_rao_geodesic", "hellinger", "sqrt_lift", "Ternary", "Dirichlet", "simplex_mesh", "simplex_lattice", "barycentric", "View3", "Tetrahedron",
            "ProductSimplex"]
 
 
@@ -55,6 +57,39 @@ def simplex_mesh(n: int):
     return _MESH[n]
 
 
+# ---------------------------------------------------------------- Fisher–Rao and Hellinger
+def sqrt_lift(p) -> np.ndarray:
+    """The square-root map p ↦ √p, which carries the simplex onto the positive orthant of the unit sphere and the
+    Fisher–Rao metric Σ dp_k² / p_k onto 4 × the round metric (the octant lift)."""
+    return np.sqrt(np.clip(np.asarray(p, float), 0, None))
+
+
+def fisher_rao(p, q) -> np.ndarray:
+    """The Fisher–Rao distance 2 arccos Σ √(p_k q_k) (metric Σ dp_k² / p_k; twice the great-circle angle between
+    √p and √q, so at most π)."""
+    bc = (sqrt_lift(p) * sqrt_lift(q)).sum(-1)
+    return 2 * np.arccos(np.clip(bc, -1.0, 1.0))
+
+
+def hellinger(p, q) -> np.ndarray:
+    """The Hellinger distance (½ Σ (√p_k − √q_k)²)^½ ∈ [0, 1]: the chord between √p and √q over √2."""
+    return np.sqrt(0.5 * ((sqrt_lift(p) - sqrt_lift(q)) ** 2).sum(-1))
+
+
+def fisher_rao_geodesic(p, q, t) -> np.ndarray:
+    """The Fisher–Rao geodesic from p to q at times ``t`` (scalar or array): the great-circle arc (slerp) between √p
+    and √q, squared back onto the simplex. Constant speed: d(p, γ(t)) = t d(p, q)."""
+    a, b = sqrt_lift(p), sqrt_lift(q)
+    th = np.arccos(np.clip((a * b).sum(), -1.0, 1.0))
+    t = np.asarray(t, float)
+    if th < 1e-12:
+        g = a + (b - a) * t[..., None]
+    else:
+        g = (np.sin((1 - t) * th)[..., None] * a + np.sin(t * th)[..., None] * b) / np.sin(th)
+    g = g ** 2
+    return g / g.sum(-1, keepdims=True)
+
+
 def barycentric(xy, verts) -> np.ndarray:
     """Barycentric coordinates of points ``xy`` (…, 2) for the triangle ``verts`` (3, 2)."""
     V = np.asarray(verts, float)
@@ -70,13 +105,16 @@ class Ternary:
     vertices. ``T.pt`` / ``T.bary`` convert, ``T.bands`` / ``T.points`` / ``T.curve`` draw on it."""
 
     def __init__(self, cx: float, cy: float, side: float, labels=None, grid: int = 4, size: float = 10.0,
-                 color=None, grid_color=None):
+                 color=None, grid_color=None, geometry: str = "euclidean"):
         h = side * math.sqrt(3) / 2
         self.cx, self.cy, self.side = cx, cy, side
         # centroid at (cx, cy): bottom edge h/3 below it, the apex 2h/3 above (y down)
         self.V = np.array([[cx - side / 2, cy + h / 3], [cx + side / 2, cy + h / 3], [cx, cy - 2 * h / 3]])
         self.labels, self.grid, self.size = labels, grid, size
         self.color, self.grid_color = color, grid_color
+        if geometry not in ("euclidean", "fisher_rao"):
+            raise ValueError("Ternary: geometry 'euclidean' or 'fisher_rao'")
+        self.geometry = geometry
         self.__name__ = "Ternary"
 
     def pt(self, p) -> np.ndarray:
@@ -100,10 +138,28 @@ class Ternary:
                 segs.append(self.pt(np.array([p, q])))
         return segs
 
+    def fisher_rao_lines(self, n: int | None = None, m: int = 40) -> list:
+        """The curved Fisher–Rao grid: for each vertex e_k, the points at Fisher–Rao distance 2θ_i from it on its two
+        edges (θ_i = iπ / 2n, evenly spaced in that distance) joined by Fisher–Rao geodesics; as pt polylines of m
+        points."""
+        n = self.grid if n is None else n
+        out = []
+        u = np.linspace(0, 1, m)
+        for k in range(3):
+            a, b = (k + 1) % 3, (k + 2) % 3
+            for i in range(1, n):
+                th = i * np.pi / (2 * n)
+                p, q = np.zeros(3), np.zeros(3)
+                p[k] = q[k] = np.cos(th) ** 2
+                p[a] = q[b] = np.sin(th) ** 2
+                out.append(self.pt(fisher_rao_geodesic(p, q, u)))
+        return out
+
     def __call__(self):
         t = _T()
         if self.grid and self.grid > 1:
-            _draw.multi(self.grid_lines(), stroke=self.grid_color or t.grid, width=0.6, fill=None)
+            lines = self.fisher_rao_lines() if self.geometry == "fisher_rao" else self.grid_lines()
+            _draw.multi(lines, stroke=self.grid_color or t.grid, width=0.6, fill=None)
         _draw.poly(self.V, closed=True, stroke=self.color or t.soft, width=1.0, fill=None)
         if self.labels:
             off = np.array([[-6, 12], [6, 12], [0, -7]])
