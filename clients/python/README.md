@@ -826,6 +826,14 @@ on a refined triangle mesh (`sx.mesh_band_paths` bands any triangulated domain),
 has its exact density, moments and samples. `Tetrahedron` shows Δ³ turning (vector, painted back to front) with a
 sweeping slice {p₄ = c}; `ProductSimplex` draws the square Δ¹ × Δ¹, the prism Δ² × Δ¹ and the duoprism Δ² × Δ² in the
 layouts of the coarse-to-fine Beckmann paper, with the product skeleton.
+Coarse-to-fine Beckmann transport (J. Herter, "Discrete Beckmann Transport on Products of Simplices"), exactly as in
+the paper: a `HierarchicalCode` writes each word as a vertex of a product of simplices, each level interpolating on its
+own schedule (1 − t)^{a_k}; `DBTMField` evaluates the exact autonomous field (Prop. 3.3, in the form b = a_k M (p̄ − x)
+of Lemma 3.6) on a time grid, integrates its flow (midpoint steps, re-projected onto the affine hull, absorbed within
+0.02 of a vertex), and gives the commitment times t*_k (Thm. 4.5), the flow times ς*_k and per-level posteriors and
+entropies; `CoarseToFine` replays prior particles on a `ProductSimplex` (violet once the cluster is resolved, sky once
+the word is) and `CommitmentPlot` draws the posterior entropy of each level with t*_k. Only what the paper proves is
+claimed (docstrings cite the propositions); the graph tool above is classical Beckmann and separate from it.
 
 ## Chemistry
 

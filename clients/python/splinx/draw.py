@@ -1111,6 +1111,7 @@ _PACK_NAMES = {
     ".math.prob.fluxes": ('BeckmannFlow', 'MassPackets',),
     ".math.prob.simplex": ('Ternary', 'Dirichlet', 'simplex_mesh', 'simplex_lattice', 'barycentric', 'View3',
                            'Tetrahedron', 'ProductSimplex',),
+    ".math.prob.dbtm": ('HierarchicalCode', 'DBTMField', 'CoarseToFine', 'CommitmentPlot',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

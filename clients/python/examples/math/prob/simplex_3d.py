@@ -27,7 +27,7 @@ def lit(tet):
 
 tet = sp.Tetrahedron(240, 150, 230, az=-20, el=14, labels=("$e_1$", "$e_2$", "$e_3$", "$e_4$"), slice=0.0, points=lit)
 
-prism = sp.ProductSimplex((3, 2), 240, 140, 92, az=-30, el=38)
+prism = sp.ProductSimplex((3, 2), 240, 140, 92)
 x = np.c_[sp.Dirichlet([3.0, 3.0, 3.0]).sample(500, seed=2), sp.Dirichlet([1.5, 1.5]).sample(500, seed=3)]
 
 
