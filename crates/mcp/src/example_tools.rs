@@ -20,7 +20,8 @@ const EXCERPT_LINES: usize = 60;
 /// The longest example read (bytes).
 const MAX_FILE: u64 = 400_000;
 
-/// Words the examples are also found by (beyond their own text), by path.
+/// Words the examples are also found by (beyond their own text), by path. They say what an example is about, so
+/// they weigh as much as its file name and more than the words its docstring mentions in passing.
 const TAGS: &[(&str, &str)] = &[
     ("chem/sn2.py", "sn2 substitution nucleophilic mechanism reaction curly arrows backside attack walden inversion transition state organic"),
     ("chem/diels_alder.py", "diels alder cycloaddition pericyclic mechanism reaction curly arrows ring organic"),
@@ -54,6 +55,7 @@ const TAGS: &[(&str, &str)] = &[
     ("anim/rotate_scale.py", "rotate spin scale pulse wheel"),
     ("anim/swap_type_speed.py", "swap cycle typing caret type speed"),
     ("anim/z_order.py", "z order layering cards dark background"),
+    ("anim/slides.py", "slides slide presentation present lecture talk deck click beamer pdf html loop"),
     ("morph_demo.py", "equation morph transform latex algebra derivation formula"),
     ("readme_transitions.py", "transform morph transitions shapes equations"),
     ("fourier_explainer.py", "fourier series epicycles circles drawing curve photo"),
@@ -303,7 +305,7 @@ impl Example {
         let mut add = |text: &str, weight: u32| ws.extend(words(text).into_iter().map(|w| (w, weight)));
         add(&rel.replace(['_', '/', '.'], " "), 4);
         add(&doc, 3);
-        add(tags, 3);
+        add(tags, 4);
         add(&packs.join(" "), 2);
         // The API names it calls: sx.Transform, chem.reaction, P.streamlines …
         let mut api = String::new();
@@ -372,16 +374,19 @@ pub fn index(root: &Path) -> Vec<Example> {
 /// The best `limit` examples for `query` (none score: none).
 pub fn search<'a>(all: &'a [Example], query: &str, pack: Option<&str>, limit: usize) -> Vec<&'a Example> {
     let q: Vec<String> = words(query).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
-    // Ranked by the words matched less one per name word not asked for; on a tie the shorter (more basic) name first.
-    let mut scored: Vec<(i64, &Example)> = all
+    // Ranked by the words matched less one per name word not asked for; on a tie the better match (name and tag
+    // words over docstring mentions) first, then the shorter (more basic) name.
+    let mut scored: Vec<(i64, u32, &Example)> = all
         .iter()
         .filter(|e| pack.is_none_or(|p| e.packs.iter().any(|x| x == p)))
         .map(|e| (e.score(&q), e))
         .filter(|(s, _)| *s > 0)
-        .map(|(s, e)| (i64::from(s) - i64::from(e.unasked(&q)), e))
+        .map(|(s, e)| (i64::from(s) - i64::from(e.unasked(&q)), s, e))
         .collect();
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.len().cmp(&b.1.name.len())).then_with(|| a.1.path.cmp(&b.1.path)));
-    scored.into_iter().take(limit).map(|(_, e)| e).collect()
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.name.len().cmp(&b.2.name.len())).then_with(|| a.2.path.cmp(&b.2.path))
+    });
+    scored.into_iter().take(limit).map(|(_, _, e)| e).collect()
 }
 
 fn find(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
@@ -523,6 +528,10 @@ mod tests {
         assert_eq!(top(&all, "fisher rao geodesic", None)[0], "math/prob/fisher_rao.py");
         let ot = top(&all, "optimal transport", Some("math"));
         assert!(!ot.is_empty() && ot.iter().all(|p| p.starts_with("math/prob/")), "{ot:?}");
+        // An example that only mentions a topic in passing (the slides lecture's tour) ranks below the ones about it.
+        let ot = top(&all, "optimal transport", None);
+        assert!(ot.iter().all(|p| p.starts_with("math/prob/")), "{ot:?}");
+        assert_eq!(top(&all, "a slide presentation for a lecture", None)[0], "anim/slides.py");
     }
 
     #[test]
