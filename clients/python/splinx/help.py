@@ -227,6 +227,11 @@ OPTIMAL TRANSPORT  (mu, nu: Clouds or (n, d) points, cost |x − y|^p, p=2; or w
 PLANS DRAWN  (plans between clouds; t = 0 the source, 1 the target)
   L = sp.CouplingLines(P, plan, color=soft, width=0.6, classes=6, progress=1) ≤ 6 paths (log mass classes); L.grow()
     L.fade(to)   mc = sp.McCann(P, plan, r=1.6, paths=False) atoms at (1 − t)x + ty, sky → violet (OKLab); mc.to(1)
+  sp.CouplingMatrix(plan | array | fn, x, y, w, h, levels=10, gamma=0.55, rows=None, cols=None, marginals=True)
+    cells on the density ramp, merged into runs, nested: ≤ levels + 3 paths; marginals as bars (sky left, violet top)
+  A = sp.SinkhornAnneal(mu, nu, eps_hi=max C, eps_lo=1e-3·max C, stages=36) precomputed; A.to(1) anneals; A.P() A.eps()
+    A.cost() A.f() A.g() A.plan() A.exact; A.lines(P) thinning coupling lines; sp.CouplingMatrix(A.P, …) live
+  sp.KantorovichPotentials(P, A | plan, parabolas=12, gaps=24) 1D, cost (x − y)²: f under (x − y_j)² − g_j, gap bars
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
