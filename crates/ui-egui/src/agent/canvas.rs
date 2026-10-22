@@ -29,6 +29,8 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "check_animation",
     "find_examples",
     "get_example",
+    // Only computes a palette from colours the agent found (a swatch card in a temporary folder).
+    "propose_palette",
     // These only change what the app shows (a panel, the timeline's frame or playback), never a
     // document: a card for them only made the agent wait (194 s for the first `open_panel`).
     "open_panel",
@@ -289,6 +291,7 @@ mod tests {
         assert!(auto_allowed(Some("mcp__splinx__check_animation"), "Check animation"));
         assert!(auto_allowed(Some("mcp__splinx__find_examples"), "Find examples"));
         assert!(auto_allowed(Some("mcp__splinx__get_example"), "Get example"));
+        assert!(auto_allowed(Some("mcp__splinx__propose_palette"), "Propose palette"), "it only computes");
         assert!(!auto_allowed(Some("mcp__splinx__script_run"), "Run script"), "running a script changes the canvas: it asks");
         assert!(auto_allowed(Some("mcp__splinx__open_panel"), "Open panel"), "showing a panel needs no approval");
         assert!(auto_allowed(Some("mcp__splinx__timeline_control"), "Timeline control"));

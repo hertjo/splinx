@@ -56,10 +56,11 @@ pub const CONCURRENT_TOOLS: &[&str] = &[
     "check_animation",
     "script_profile",
     "timeline_export",
+    "propose_palette",
 ];
 
 /// Of those, the ones that need no app or document (they run beside others even headless).
-const LOCAL_TOOLS: &[&str] = &["python_help", "find_examples", "get_example"];
+const LOCAL_TOOLS: &[&str] = &["python_help", "find_examples", "get_example", "propose_palette"];
 
 /// Calls running beside the serial one, at most (each holds a connection to the app).
 const MAX_PARALLEL: usize = 4;
