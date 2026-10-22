@@ -301,3 +301,35 @@ def test_beamer_output_compiles_with_the_macro(engine):
     if shutil.which("pdfinfo"):  # TeX writes compressed object streams: ask poppler
         info = subprocess.run(["pdfinfo", str(engine / "deck.pdf")], capture_output=True, text=True).stdout
         assert "Pages:           4" in info, "one overlay per key frame"
+
+
+# ---------------------------------------------------------------- python -m splinx slides
+def test_slides_command_writes_the_presentation(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    script = tmp_path / "talk.py"
+    script.write_text("from splinx import draw as sx\n"
+                      "for k in range(3):\n"
+                      "    if k:\n        sx.slide(f'bar {k + 1}')\n"
+                      "    sx.play(sx.FadeIn(lambda k=k: sx.rect(10 + 30 * k, 10, 20, 30, fill='#0500b5', stroke=None)),"
+                      " duration=0.5)\n"
+                      "sx.Anim('talk', 100, 50, fps=10).mp4()\n")
+    env = dict(os.environ, SPLINX_PORT="1", SPLINX_LIVE="1")  # dropped: never looks for an app
+    env["PYTHONPATH"] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    run = lambda *a: subprocess.run([sys.executable, "-m", "splinx", "slides", str(script), *a], capture_output=True,
+                                    text=True, env=env, cwd=tmp_path)
+    r = run("--html", "--pdf", "--beamer", "deck/figs", "--workers", "1")
+    assert r.returncode == 0, r.stderr
+    assert "talk: 3 slides, 1.5 s" in r.stdout and "bar 3" in r.stdout and "@@splinx" not in r.stdout
+    data = json.loads((tmp_path / "talk.json").read_text())
+    assert [s["label"] for s in data["slides"]] == ["Slide 1", "bar 2", "bar 3"]
+    assert _pages(tmp_path / "talk-keyframes.pdf") == 3
+    tex = (tmp_path / "deck/figs/talk-slides.tex").read_text()
+    assert r"\janim[\linewidth]{figs/talk}{15}{10 stops=6,10}{1,6,10,15}" in tex
+    assert (tmp_path / "deck/figs/talk-15.pdf").exists() and (tmp_path / "deck/figs/talk.slides.json").exists()
+    assert not (tmp_path / "figs").exists(), "the script's own mp4 isn't written"
+    r = run("--pdf", "out.pdf", "--out", "elsewhere")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "out.pdf").exists() and not (tmp_path / "elsewhere").exists(), "only what was asked for"
