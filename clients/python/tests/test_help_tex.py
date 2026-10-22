@@ -14,7 +14,7 @@ def test_the_sheets_mention_every_public_name(capsys):
     missing = [n for n in sx.__all__ if n not in every and n not in ("session", "use")]
     assert not missing, f"add to splinx/help.py: {missing}"
     assert len(text.splitlines()) < 100, "keep the core sheet short"
-    for name in ("anim", "plot", "geo", "three", "cs", "physics", "chem"):
+    for name in ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math"):
         assert name in text, f"the core sheet lists the pack {name}"
         sheet = sx.help(name)
         capsys.readouterr()

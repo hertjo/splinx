@@ -1,0 +1,27 @@
+"""Pack ``splinx.math``: mathematics on the dark lecture palette — adaptive function plots, linear maps of the
+plane and of space (grids that never show holes, eigenlines, determinants, basis changes), and animated matrices
+(row operations, elimination, products, determinants, factorisations, morphs).
+
+Reach it as ``sx.math`` or ``import splinx.math as sm`` (``from splinx import math`` would shadow the standard
+library's ``math`` in your script). Everything here is also ``sx.<name>``; ``sx.help("math")`` lists it. Pure
+numpy, imported only when first used.
+"""
+if __name__ == "math":
+    # Found as the standard library's ``math`` (a script run from inside the splinx folder puts it first on the
+    # path): load the real one in its place, so nothing that imports math gets this pack.
+    import importlib.machinery as _machinery
+    import importlib.util as _util
+    import os as _os
+    import sys as _sys
+
+    _parent = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    _path = [p for p in _sys.path if _os.path.abspath(p or _os.curdir) != _parent]
+    _spec = _machinery.BuiltinImporter.find_spec("math") or _machinery.PathFinder.find_spec("math", _path)
+    _std = _util.module_from_spec(_spec)
+    _spec.loader.exec_module(_std)
+    _sys.modules["math"] = _std
+    globals().update({k: v for k, v in vars(_std).items() if not k.startswith("__")})
+else:
+    from .theme import *  # noqa: F401,F403
+    from .sampling import *  # noqa: F401,F403
+    from .calculus import *  # noqa: F401,F403
