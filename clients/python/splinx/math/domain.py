@@ -17,7 +17,7 @@ import numpy as np
 from .. import draw as _draw
 from .theme import T, _hex_rgb, phase_lut
 
-__all__ = ["domain_color", "domain_rgb"]
+__all__ = ["domain_color", "domain_rgb", "domain_color_vector", "phase_sectors", "phase_net"]
 
 _GRIDS: dict = {}
 
@@ -109,11 +109,444 @@ def _coverage(d, gl, width):
     return (cov * fade).astype(np.float32)
 
 
-def domain_color(P, f, res: float | str = "auto", modulus: str | None = "lines", base: float = 2.0,
-                 line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92,
-                 stops=None, name: str = "domain"):
-    """Paint the domain colouring of ``f`` (numpy complex arrays in, out) over ``P``'s window: one image, smooth
-    (the renderer blends its pixels), quick enough for every frame of an animation (see :func:`domain_rgb` for the
-    options). Returns what was placed."""
+def domain_color(P, f, mode: str = "raster", res: float | str = "auto", modulus: str | None = "lines",
+                 base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0,
+                 brightness: float = 0.92, stops=None, name: str = "domain", **vector):
+    """Paint the domain colouring of ``f`` (numpy complex arrays in, out) over ``P``'s window. ``mode="raster"``:
+    one image, smooth (the renderer blends its pixels), quick enough for every frame of an animation (see
+    :func:`domain_rgb` for the options). ``mode="vector"``: crisp phase sectors as paths, for stills and PDFs (see
+    :func:`domain_color_vector`; ``n=`` sectors). Returns what was placed."""
+    if mode == "vector":
+        return domain_color_vector(P, f, modulus=modulus, base=base, stops=stops, **vector)
+    if mode != "raster":
+        raise ValueError('mode: "raster" or "vector"')
     rgb = domain_rgb(P, f, res, modulus, base, line_width, strength, phase_lines, brightness, stops)
     return _draw.image(rgb, P.x0, P.y0, P.w, P.h, name, smooth=True)
+
+
+# ---------------------------------------------------------------- vector: a quadtree triangle mesh
+class _Mesh:
+    """A conforming triangle mesh of a plot's window refined where the phase (and the modulus) of f bends: a
+    quadtree of square cells, balanced (neighbours differ by one level at most), each leaf a fan of triangles about
+    its centre through its corners and the midpoints its finer neighbours share. ``V`` data points, ``F`` triangles
+    (counter-clockwise in data, y up), ``W`` = f(V)."""
+
+    def __init__(self, P, f, n: int = 12, cell: float = 12.0, min_cell: float = 0.35, tol: float = 0.2,
+                 base: float = 2.0, modulus: bool = True, max_leaves: int = 150000):
+        self.P = P
+        nbx = max(1, int(np.ceil(P.w / cell)))
+        nby = max(1, int(np.ceil(P.h / cell)))
+        D = max(0, int(np.ceil(np.log2(max(cell / min_cell, 1.0)))))
+        S = 1 << (D + 1)  # lattice steps per base cell (centres of the finest cells are lattice points)
+        self.nbx, self.nby, self.D, self.S = nbx, nby, D, S
+        self.cw, self.ch = (P.xb - P.xa) / nbx, (P.yb - P.ya) / nby
+        cell_pt = max(P.w / nbx, P.h / nby)
+
+        def ev(lx, ly):
+            z = (P.xa + lx / S * self.cw) + 1j * (P.ya + ly / S * self.ch)
+            with np.errstate(all="ignore"):
+                w = np.asarray(f(z), complex)
+            return np.broadcast_to(w, z.shape) if w.shape != z.shape else w
+
+        lnb = np.log(base)
+        sector = 2 * np.pi / n
+        # Refine level by level. A leaf splits where a sector boundary (or a modulus level) passes through it and
+        # the straight interpolation of f/|f| (log|f|) from its corners would put it more than ``tol`` pt off at
+        # the centre or an edge's middle; or where anything there is not finite or the phase turns too far.
+        I, J = np.meshgrid(np.arange(nbx), np.arange(nby), indexing="ij")
+        front = [(0, I.ravel(), J.ravel())]
+        leaves = []
+        count = nbx * nby
+        while front:
+            lv, I, J = front.pop()
+            s = S >> lv
+            if lv >= D or count > max_leaves:
+                leaves.append((lv, I, J))
+                continue
+            size = cell_pt / (1 << lv)
+            x0, y0 = I * s, J * s
+            h = s // 2
+            c = [ev(x0, y0), ev(x0 + s, y0), ev(x0 + s, y0 + s), ev(x0, y0 + s)]
+            mids = [ev(x0 + h, y0 + h), ev(x0 + h, y0), ev(x0 + s, y0 + h), ev(x0 + h, y0 + s), ev(x0, y0 + h)]
+            groups = [(c[0], c[1], c[2], c[3]), (c[0], c[1]), (c[1], c[2]), (c[2], c[3]), (c[3], c[0])]
+            with np.errstate(all="ignore"):
+                uc = mids[0] / np.abs(mids[0])
+                rel = np.stack([np.angle(v / np.abs(v) / uc) for v in c + mids[1:]], 0)
+                bad = ~np.isfinite(rel).all(0) | (np.abs(rel).max(0) > np.pi / 2)
+                lo, hi = rel.min(0), rel.max(0)
+                phc = np.angle(uc) + np.pi
+                near = np.floor((phc + lo - 1e-3) / sector) != np.floor((phc + hi + 1e-3) / sector)
+                spread = np.maximum(hi - lo, 1e-9)
+                err = np.zeros(len(I))
+                for m, cs in zip(mids, groups):
+                    avg = sum(v / np.abs(v) for v in cs) / len(cs)
+                    err = np.maximum(err, np.abs(np.angle((m / np.abs(m)) / avg)))
+                split = bad | (near & (err * size / spread > tol))
+                if modulus:
+                    Ls = np.stack([np.log(np.abs(v)) / lnb for v in c + mids], 0)
+                    Llo, Lhi = Ls.min(0), Ls.max(0)
+                    lnear = np.floor(Llo - 1e-3) != np.floor(Lhi + 1e-3)
+                    lerr = np.zeros(len(I))
+                    for m, cs in zip(mids, groups):
+                        lerr = np.maximum(lerr, np.abs(np.log(np.abs(m)) / lnb - sum(np.log(np.abs(v)) / lnb for v in cs) / len(cs)))
+                    split |= ~np.isfinite(Ls).all(0) | (lnear & (lerr * size / np.maximum(Lhi - Llo, 1e-9) > tol))
+            if (~split).any():
+                leaves.append((lv, I[~split], J[~split]))
+            if split.any():
+                Is, Js = I[split], J[split]
+                ci = np.concatenate([2 * Is, 2 * Is + 1, 2 * Is, 2 * Is + 1])
+                cj = np.concatenate([2 * Js, 2 * Js, 2 * Js + 1, 2 * Js + 1])
+                count += 3 * len(Is)
+                front.append((lv + 1, ci, cj))
+        self._build(self._balance(leaves), ev)
+
+    def _balance(self, leaves):
+        """Split leaves until no two neighbours are more than one level apart."""
+        D = self.D
+        by = {}
+        for lv, I, J in leaves:
+            by.setdefault(lv, []).append(np.stack([I, J], 1))
+        by = {lv: np.concatenate(v) for lv, v in by.items()}
+        big = np.int64(1) << 32
+
+        def enc(a):
+            return a[:, 0].astype(np.int64) * big + a[:, 1]
+        while True:
+            keys = {lv: np.sort(enc(a)) for lv, a in by.items() if len(a)}
+            splits = {}
+            for lv, a in by.items():
+                if lv < 2 or not len(a):
+                    continue
+                nx, ny = self.nbx << lv, self.nby << lv
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    b = a + np.array([di, dj])
+                    b = b[(b[:, 0] >= 0) & (b[:, 0] < nx) & (b[:, 1] >= 0) & (b[:, 1] < ny)]
+                    for m in range(lv - 1):
+                        if m not in keys:
+                            continue
+                        c = b >> (lv - m)
+                        k = enc(c)
+                        hit = np.isin(k, keys[m])
+                        if hit.any():
+                            splits.setdefault(m, []).append(np.unique(c[hit], axis=0))
+            if not splits:
+                break
+            for m, parts in splits.items():
+                c = np.unique(np.concatenate(parts), axis=0)
+                kc = enc(c)
+                a = by[m]
+                by[m] = a[~np.isin(enc(a), kc)]
+                kids = np.concatenate([2 * c, 2 * c + [1, 0], 2 * c + [0, 1], 2 * c + [1, 1]])
+                by[m + 1] = np.concatenate([by.get(m + 1, np.zeros((0, 2), np.int64)), kids])
+        return [(lv, a[:, 0], a[:, 1]) for lv, a in sorted(by.items()) if len(a) and lv <= D + 1]
+
+    def _build(self, leaves, ev):
+        S = self.S
+        LV = np.concatenate([np.full(len(I), lv) for lv, I, J in leaves])
+        I = np.concatenate([I for lv, I, J in leaves]).astype(np.int64)
+        J = np.concatenate([J for lv, I, J in leaves]).astype(np.int64)
+        s = (S >> LV).astype(np.int64)
+        h = s // 2
+        x0, y0 = I * s, J * s
+        big = np.int64(1) << 32
+        # the 8 boundary slots counter-clockwise: corner, midpoint, corner, …, and the centre
+        bx = np.stack([x0, x0 + h, x0 + s, x0 + s, x0 + s, x0 + h, x0, x0], 1)
+        by = np.stack([y0, y0, y0, y0 + h, y0 + s, y0 + s, y0 + s, y0 + h], 1)
+        corner = np.zeros(8, bool)
+        corner[::2] = True
+        ck = (bx[:, corner] * big + by[:, corner]).ravel()
+        cornerset = np.unique(ck)
+        allk = bx * big + by
+        present = np.isin(allk, cornerset)
+        present[:, corner] = True
+        cen = (x0 + h) * big + (y0 + h)
+        uk, inv = np.unique(np.concatenate([allk[present], cen]), return_inverse=True)
+        ids = np.full(allk.shape, -1, np.int64)
+        ids[present] = inv[:present.sum()]
+        cid = inv[present.sum():]
+        # each present slot to the next present one (cyclic): a fan triangle (centre, slot, next)
+        tris = []
+        for k in range(8):
+            nxt = np.full(len(I), -1, np.int64)
+            for o in range(7, 0, -1):
+                j = (k + o) % 8
+                nxt = np.where(present[:, j], ids[:, j], nxt)
+            m = present[:, k]
+            tris.append(np.stack([cid[m], ids[m, k], nxt[m]], 1))
+        self.F = np.concatenate(tris)
+        lx, ly = uk // big, uk % big
+        self.V = np.stack([self.P.xa + lx / S * self.cw, self.P.ya + ly / S * self.ch], 1)
+        self.W = ev(lx.astype(float), ly.astype(float))
+
+    def pt(self, V):
+        P = self.P
+        return np.stack([P.X(V[:, 0]), P.Y(V[:, 1])], 1)
+
+
+def _attrs(M, base):
+    """Vertex attributes x, y, cos φ, sin φ, log_base |f| (zeros and poles: phase 0 vector, log clamped)."""
+    with np.errstate(all="ignore"):
+        a = np.abs(M.W)
+        u = M.W / a
+        L = np.log(a) / np.log(base)
+    ok = np.isfinite(u)
+    u = np.where(ok, u, 0)
+    L = np.where(np.isfinite(L), L, np.nan)
+    return np.column_stack([M.V, u.real, u.imag, L])
+
+
+def _half(A, F, B, theta, keep_left=True):
+    """The part of the triangles where Im(e^{−iθ} u) ≥ 0 (arg u within [θ, θ + π]); ``keep_left=False``: ≤ 0."""
+    from ..three.iso import clip
+    s = A[:, 3] * np.cos(theta) - A[:, 2] * np.sin(theta)
+    A2 = np.column_stack([A, s if keep_left else -s])
+    A3, F3, B3 = clip(F, A2, A2.shape[1] - 1, 0.0, B)
+    return A3[:, :-1], F3, B3
+
+
+def _region_d(M, A, F, B, min_area=0.02):
+    from ..three.iso import outline, outline_d
+    if not len(F):
+        return ""
+    order, starts = outline(F, len(A), B)
+    return outline_d(M.pt(A[:, :2]), order, starts, min_points=3, tol=0.25, min_area=min_area)
+
+
+def phase_sectors(P, f, n: int = 12, **mesh):
+    """The exact phase sectors of ``f`` over ``P``'s window: for k = 0 … n−1 the triangles (data points, faces)
+    where arg f ∈ [−π + 2πk/n, −π + 2π(k+1)/n), cut from the refined mesh by two half-planes in the plane of
+    f/|f| (linear on each triangle). Their areas add up to the window's."""
+    from ..three.iso import boundary
+    M = _Mesh(P, f, n=n, modulus=False, **mesh)
+    A = _attrs(M, 2.0)
+    B = boundary(M.F, len(A))
+    out = []
+    for k in range(n):
+        t0, t1 = -np.pi + 2 * np.pi * k / n, -np.pi + 2 * np.pi * (k + 1) / n
+        A1, F1, B1 = _half(A, M.F, B, t0, True)
+        A2, F2, _ = _half(A1, F1, B1, t1, False)
+        out.append((A2[:, :2], F2))
+    return out
+
+
+def _segments_at(V, F, s, level, cond=None):
+    """Marching triangles: the segments (k, 2, 2) where the vertex values ``s`` cross ``level`` (and ``cond``,
+    a value interpolated the same way, is > 0 at the crossing)."""
+    v = s[F] - level
+    up = v >= 0
+    pts, ok = [], []
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        cross = up[:, a] != up[:, b]
+        with np.errstate(all="ignore"):
+            t = v[:, a] / (v[:, a] - v[:, b])
+        t = np.where(cross, t, 0.0)
+        p = V[F[:, a]] + (V[F[:, b]] - V[F[:, a]]) * t[:, None]
+        if cond is not None:
+            c = cond[F[:, a]] + (cond[F[:, b]] - cond[F[:, a]]) * t
+            cross &= c > 0
+        pts.append(p)
+        ok.append(cross)
+    ok = np.stack(ok, 1)
+    two = ok.sum(1) == 2
+    P3 = np.stack(pts, 1)[two]
+    o = ok[two]
+    first = np.argmax(o, 1)
+    second = 2 - np.argmax(o[:, ::-1], 1)
+    r = np.arange(len(P3))
+    return np.stack([P3[r, first], P3[r, second]], 1)
+
+
+def _segments_d(S):
+    if not len(S):
+        return ""
+    S = np.round(S, 2)
+    return ("M%g,%gL%g,%g" * len(S)) % tuple(S.ravel().tolist())
+
+
+def _chains(S):
+    """Segments (k, 2, 2) joined end to end into polylines: [(points, closed)]."""
+    if not len(S):
+        return []
+    keys = np.round(S.reshape(-1, 2), 4)
+    _, node = np.unique(keys, axis=0, return_inverse=True)
+    node = node.ravel()
+    a, b = node[0::2], node[1::2]
+    nn = int(node.max()) + 1
+    inc = [[] for _ in range(nn)]
+    for i, (x, y) in enumerate(zip(a.tolist(), b.tolist())):
+        inc[x].append(i)
+        inc[y].append(i)
+    used = np.zeros(len(S), bool)
+    out = []
+
+    def walk(start_node, seg):
+        pts, cur = [start_node], start_node
+        while seg is not None:
+            used[seg] = True
+            nxt = b[seg] if a[seg] == cur else a[seg]
+            pts.append(nxt)
+            cur = nxt
+            seg = next((j for j in inc[cur] if not used[j]), None)
+        return pts
+    pos = np.zeros((nn, 2))
+    pos[a] = S[:, 0]
+    pos[b] = S[:, 1]
+    for v in range(nn):  # open chains first, from their ends
+        if len(inc[v]) == 1 and not used[inc[v][0]]:
+            out.append((pos[walk(v, inc[v][0])], False))
+    for i in range(len(S)):
+        if not used[i]:
+            p = walk(int(a[i]), i)
+            out.append((pos[p], p[0] == p[-1]))
+    return out
+
+
+def _lines_d(S, box=None):
+    """Polylines through the segments S; with ``box`` (x0, y0, x1, y1) open chains that end inside it (a level
+    cut short where it crowds near a zero or a pole) are left out."""
+    parts = []
+    for P, closed in _chains(S):
+        if len(P) < 2:
+            continue
+        if box is not None and not closed:
+            x0, y0, x1, y1 = box
+            ends = P[[0, -1]]
+            on = (np.abs(ends[:, 0] - x0) < 1e-3) | (np.abs(ends[:, 0] - x1) < 1e-3) | \
+                 (np.abs(ends[:, 1] - y0) < 1e-3) | (np.abs(ends[:, 1] - y1) < 1e-3)
+            if not on.all():
+                continue
+        parts.append(_draw._d(np.round(P, 2), closed))
+    return " ".join(parts)
+
+
+def _modulus_segments(M, A, levels, min_gap):
+    """Contour segments of log|f| at the integer levels (pt), left out where levels crowd closer than ``min_gap`` pt."""
+    L = A[:, 4]
+    V = M.pt(A[:, :2])
+    fin = np.isfinite(L[M.F]).all(1)
+    F = M.F[fin]
+    if not len(F):
+        return np.zeros((0, 2, 2))
+    Lf = L[F]
+    # |∇L| in levels per pt on each triangle
+    p0, p1, p2 = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    e1, e2 = p1 - p0, p2 - p0
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    d1, d2 = Lf[:, 1] - Lf[:, 0], Lf[:, 2] - Lf[:, 0]
+    with np.errstate(all="ignore"):
+        gx = (d1 * e2[:, 1] - d2 * e1[:, 1]) / det
+        gy = (d2 * e1[:, 0] - d1 * e2[:, 0]) / det
+    g = np.hypot(gx, gy)
+    F = F[np.isfinite(g) & (g < 1.0 / min_gap)]
+    lo, hi = np.nanmin(L[F]) if len(F) else 0, np.nanmax(L[F]) if len(F) else 0
+    out = []
+    for lev in levels if levels is not None else range(int(np.floor(lo)), int(np.ceil(hi)) + 1):
+        out.append(_segments_at(V, F, L, lev))
+    return np.concatenate(out) if out else np.zeros((0, 2, 2))
+
+
+_VEC_CACHE: dict = {}
+
+
+def _box(P):
+    return (P.x0, P.y0, P.x0 + P.w, P.y0 + P.h)
+
+
+def _vec_key(P, f, *opts):
+    return (id(f), P.x0, P.y0, P.w, P.h, P.xa, P.xb, P.ya, P.yb, opts)
+
+
+def domain_color_vector(P, f, n: int = 12, modulus: str | None = "lines", base: float = 2.0, stops=None,
+                        line_width: float = 0.6, line_opacity: float = 55.0, min_gap: float = 2.5, cache: bool = True,
+                        **mesh) -> dict:
+    """The domain colouring of ``f`` as vector paths (crisp at any zoom, for stills and PDFs): ``n`` phase sectors,
+    each the colour of its middle phase, painted as wedges arg f ∈ [θ_k, …) one over the other, each cut by two
+    nested half-plane clips (so neighbouring sectors never leave a hairline between them), cut from a quadtree triangle mesh
+    refined where the phase bends; modulus lines |f| = base^k on top (``modulus="lines"``; None: none). The paths
+    of a (f, window, options) are cached, so a still held over many frames costs nothing after the first.
+    Returns {"sectors": [path data], "lines": path data}."""
+    key = _vec_key(P, f, n, modulus, base, stops, min_gap, tuple(sorted(mesh.items())))
+    got = _VEC_CACHE.get(key) if cache else None
+    if got is None:
+        got = _vector_paths(P, f, n, modulus, base, stops, min_gap, **mesh)
+        if cache:
+            if len(_VEC_CACHE) > 24:
+                _VEC_CACHE.clear()
+            _VEC_CACHE[key] = got
+    s = _draw.session()
+    from .. import check as _check
+    _check.add(_check.Item("shape", (P.x0, P.y0, P.x0 + P.w, P.y0 + P.h), _draw._origin()))
+    for d, col in got["sectors"]:
+        if d:
+            s.queue("path.create", d=d, closed=True, appearance={"fill": col, "stroke": None})
+    if got["lines"]:
+        s.queue("path.create", d=got["lines"], closed=False,
+                appearance={"fill": None, "stroke": T().bg, "width": line_width, "cap": "round", "join": "round",
+                            "opacity": line_opacity})
+    return got
+
+
+def _vector_paths(P, f, n, modulus, base, stops, min_gap, **mesh):
+    from ..three.iso import boundary
+    from .theme import phase_colors
+    M = _Mesh(P, f, n=n, base=base, modulus=modulus == "lines", **mesh)
+    A = _attrs(M, base)
+    F = M.F
+    B = boundary(F, len(A))
+    th = -np.pi + 2 * np.pi * np.arange(n) / n
+    lut = phase_lut(256, stops)
+
+    def col(k):
+        c = th[k] + np.pi / n
+        i = int(np.floor((c + np.pi) / (2 * np.pi) * 256)) % 256
+        return "#%02X%02X%02X" % tuple(lut[i])
+    # Painted one over another: the window in sector 0's colour, then for k = 1 … n−1 the wedge from θ_k to the
+    # middle of a sector painted later (to π for the last). Each sector edge is then the start edge of exactly one
+    # wedge, lying over its neighbour's colour, and every far edge is covered whole by a later wedge: no hairline
+    # of anything else along an edge, wherever the renderer's antialiasing puts it.
+    delta = 2 * np.pi / n
+    sectors = [(_region_d(M, A, F, B, 0.0), col(0))]
+    for k in range(1, n):
+        far = np.pi if k == n - 1 else min(th[k] + np.pi - delta / 2, np.pi - delta / 2)
+        A1, F1, B1 = _half(A, F, B, th[k], True)
+        A2, F2, B2 = _half(A1, F1, B1, far, False)
+        sectors.append((_region_d(M, A2, F2, B2), col(k)))
+    lines = ""
+    if modulus == "lines":
+        lines = _lines_d(_modulus_segments(M, A, None, min_gap), _box(P))
+    del phase_colors
+    return {"sectors": sectors, "lines": lines, "triangles": len(F)}
+
+
+def phase_net(P, f, n: int = 12, base: float = 2.0, phase: bool = True, modulus: bool = True, color=None,
+              width: float = 0.7, opacity: float = 70.0, min_gap: float = 2.5, cache: bool = True, **mesh):
+    """The net of ``f`` over ``P``'s window as lines: isochromatic lines arg f = −π + 2πk/n (each in its phase's
+    colour, or ``color``) and modulus lines |f| = base^k (``color`` or the theme's ink), crossing at right angles
+    wherever f′ ≠ 0. Vector paths from the refined mesh (cached like :func:`domain_color_vector`)."""
+    key = _vec_key(P, f, "net", n, base, phase, modulus, min_gap, tuple(sorted(mesh.items())))
+    got = _VEC_CACHE.get(key) if cache else None
+    if got is None:
+        M = _Mesh(P, f, n=n, base=base, modulus=modulus, **mesh)
+        A = _attrs(M, base)
+        V = M.pt(A[:, :2])
+        ph = []
+        if phase:
+            for k in range(n):
+                t = -np.pi + 2 * np.pi * k / n
+                s = A[:, 3] * np.cos(t) - A[:, 2] * np.sin(t)
+                c = A[:, 2] * np.cos(t) + A[:, 3] * np.sin(t)  # the ray, not the whole line through 0
+                ph.append((_lines_d(_segments_at(V, M.F, s, 0.0, c)), t))
+        got = {"phase": ph, "modulus": _lines_d(_modulus_segments(M, A, None, min_gap), _box(P)) if modulus else ""}
+        if cache:
+            if len(_VEC_CACHE) > 24:
+                _VEC_CACHE.clear()
+            _VEC_CACHE[key] = got
+    from .theme import phase_colors
+    s = _draw.session()
+    look = {"fill": None, "width": width, "cap": "round", "join": "round", "opacity": opacity}
+    for d, t in got["phase"]:
+        if d:
+            s.queue("path.create", d=d, closed=False, appearance={**look, "stroke": color or phase_colors(t)})
+    if got["modulus"]:
+        s.queue("path.create", d=got["modulus"], closed=False, appearance={**look, "stroke": color or T().ink})
+    return got

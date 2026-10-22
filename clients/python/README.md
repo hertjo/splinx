@@ -762,7 +762,9 @@ branch cuts, clipped to the window) with right-angle marks that stay square wher
 at critical points (`G.to(lambda z: z**2, path=sm.power_path(2))`: the angle at 0 doubles evenly);
 `ApplyConformal` bends any drawing the same way. `domain_color(P, f)` paints a phase portrait (phase on the cyclic
 loop sky → lilac → violet → deep, arg 0 sky; modulus as contour lines |f| = 2^k by default, `modulus="shade"` or
-None) as one smooth raster, cheap enough to redraw every frame.
+None) as one smooth raster, cheap enough to redraw every frame; `mode="vector"` gives crisp phase sectors for stills
+and PDFs (wedges cut from a quadtree triangle mesh by nested half-plane clips, painted one over another so no
+hairline shows between neighbours), and `phase_net` the isochromatic rays and modulus lines as vector lines.
 
 ## Chemistry
 
