@@ -109,6 +109,12 @@ def add_parser(sub):
     n.add_argument("--font-main", help="a system font by name for the text (sets --fonts system)")
     n.add_argument("--font-mono", help="a system font by name for code")
     n.set_defaults(fn=_new)
+
+    from .builder import add_arguments, run
+    b = ds.add_parser("build", help="build a deck: the PDF, the handout, the web deck (SVG + video) and its offline "
+                      "HTML, optionally an animated PDF")
+    add_arguments(b)
+    b.set_defaults(fn=run)
     return d
 
 
