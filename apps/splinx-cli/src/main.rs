@@ -228,9 +228,9 @@ fn mcp(args: &[String]) -> Result<(), String> {
     splinx_mcp::logging::install();
     // The agent log (tool calls and their failures, on this machine only); off with SPLINX_AGENT_LOG=0.
     splinx_mcp::agent_log::install();
-    let stdin = std::io::stdin();
-    let stdout = std::io::stdout();
-    Server::new(backend).serve(stdin.lock(), stdout.lock()).map_err(|e| e.to_string())
+    // Not the locks: the server reads requests on one thread and writes replies from others.
+    let stdin = std::io::BufReader::new(std::io::stdin());
+    Server::new(backend).serve(stdin, std::io::stdout()).map_err(|e| e.to_string())
 }
 
 fn commands() -> Result<(), String> {

@@ -34,6 +34,31 @@ pub trait Backend {
     fn forward_batch(&mut self, _params: &Value) -> Option<Result<Value, String>> {
         None
     }
+    /// A way to make more backends reaching the same app, for calls the server runs beside the
+    /// one in progress (reads, local lookups, waiting on an export). `None` (the default): every
+    /// call goes through this backend, one at a time.
+    fn forker(&self) -> Option<Forker> {
+        None
+    }
+}
+
+/// Makes a backend for a call that runs on its own thread ([`Backend::forker`]).
+pub type Forker = std::sync::Arc<dyn Fn() -> Box<dyn Backend + Send> + Send + Sync>;
+
+/// A backend without an app or a document, for tools that need neither (`find_examples`,
+/// `python_help` without the app): every method fails.
+pub struct Detached;
+
+impl Backend for Detached {
+    fn call(&mut self, method: &str, _params: Value) -> Result<Value, String> {
+        Err(format!("`{method}` needs a document or the app"))
+    }
+    fn has_ui(&self) -> bool {
+        false
+    }
+    fn describe(&self) -> String {
+        "detached".into()
+    }
 }
 
 /// A running Splinx app, reached through its loopback control port.
@@ -49,6 +74,11 @@ impl Remote {
         let mut r = Self { addr: addr.to_string(), conn: None, next_id: 1 };
         r.reconnect()?;
         Ok(r)
+    }
+
+    /// The app at `addr`, connected on the first call.
+    pub fn lazy(addr: &str) -> Self {
+        Self { addr: addr.to_string(), conn: None, next_id: 1 }
     }
 
     pub fn addr(&self) -> &str {
@@ -128,5 +158,12 @@ impl Backend for Remote {
     /// request goes over in one round trip instead of call by call.
     fn forward_batch(&mut self, params: &Value) -> Option<Result<Value, String>> {
         Some(self.call("batch", params.clone()))
+    }
+
+    /// More connections to the same app: it serves each on its own thread and answers their
+    /// requests between frames, so a read never waits for a script run on another connection.
+    fn forker(&self) -> Option<Forker> {
+        let addr = self.addr.clone();
+        Some(std::sync::Arc::new(move || Box::new(Remote::lazy(&addr)) as Box<dyn Backend + Send>))
     }
 }
