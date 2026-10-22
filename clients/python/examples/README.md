@@ -97,3 +97,4 @@ figures and showcases (several make the README's images).
 ## math.prob
 
 - [`math/prob/gaussian_ring.py`](math/prob/gaussian_ring.py): The 8-Gaussian ring as vector iso-bands with 3000 samples on top; the ring turns and breathes and the samples move with it coherently.
+- [`math/prob/exact_matching.py`](math/prob/exact_matching.py): A Gaussian cloud matched exactly to a ring (the assignment problem, re-solved as the ring turns and slides over it), with W₂ live.
