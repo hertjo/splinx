@@ -448,7 +448,10 @@ class ProteinItem:
     with the atoms of its ligands and side chains (``ligand_items``, ``stick_items``: World items that follow it).
     Change ``at``, ``turn`` (about ``pivot``), ``scale``, ``opacity`` per frame like an item; ``upto``: the cartoon
     grown from the N terminus to this residue (an index, fractional: a part of it; None: all); ``colors`` (n, 3)
-    RGB per residue; ``detail`` "auto" (fewer samples when small on screen) or "full"."""
+    RGB per residue; ``detail`` "auto" (fewer samples when small on screen) or "full"; ``highlight_strength``
+    (0–1, default 1): how far the highlighted residues have turned to the highlight colour (from the colours they
+    had under it) and how much of their highlighted side chains is there; set it per frame to fade or pulse a
+    highlight (it writes those residues' entries of ``colors``)."""
 
     def __init__(self, p, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color="ss", helix="ribbon",
                  detail="auto", highlight=None, highlight_color=FROST):
@@ -459,15 +462,30 @@ class ProteinItem:
         self.pivot = p.ca.mean(0) if len(p) else p.coords.mean(0)
         self.vis = 1.0
         self.colors = cartoon_colors(p, color)
+        self._hl, self._hl_strength = None, 1.0
         if highlight is not None:
             r = p.residues_of(highlight) if isinstance(highlight, str) else np.asarray(highlight, int).reshape(-1)
-            self.colors[r] = _rgb([highlight_color])[0]
+            self._hl = (r, self.colors[r].copy(), _rgb([highlight_color])[0])  # (residues, under, highlight)
+            self.colors[r] = self._hl[2]
         self.upto = None
         self.ligand_items, self.stick_items, self.highlight_items = [], [], []
         self.labels = []  # World.add(p, labels=…): their Labels
         self._lod: dict = {}
         self._geo = None  # (what the outlines depend on, the outlines) from the last frame
         self.last_pieces = 0
+
+    @property
+    def highlight_strength(self) -> float:
+        return self._hl_strength
+
+    @highlight_strength.setter
+    def highlight_strength(self, u):
+        u = self._hl_strength = float(np.clip(u, 0.0, 1.0))
+        if self._hl is not None:
+            r, under, rgb = self._hl
+            self.colors[r] = under * (1 - u) + rgb * u
+        for it in self.highlight_items:
+            it.share = u  # drawn at opacity × the cartoon's vis × this
 
     def followers(self):
         return self.ligand_items + self.stick_items + self.highlight_items
