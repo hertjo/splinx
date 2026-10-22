@@ -191,3 +191,51 @@ def test_eigenlines_drawn_per_kind():
         if M == [[-2, 0], [0, 1]]:
             t = sm.math_theme()
             assert {it.look["stroke"] for it in shapes} == {t.pos, t.neg}, "λ < 0 violet, λ > 0 sky"
+
+
+# ---------------------------------------------------------------- products and bases
+def test_matvec_builds_av_tip_to_tail():
+    P = _P()
+    A_ = np.array([[1.0, 2.0], [3.0, 1.0]])
+    L = sm.LinearMap(P, A_)
+    mv = sm.MatVec(L, (2, 1))
+    assert np.allclose(mv.result(), [4, 7])
+    seq = sx.Sequence()
+    seq.add(L, mv)
+    for s in mv.steps():
+        seq.play(s, duration=1)
+    seq._update_values(0.0)
+    assert sx.capture(mv).items == [], "nothing before the first step"
+    seq._update_values(4.0)
+    items = sx.capture(mv).items
+    t = sm.math_theme()
+    lil = [it for it in items if it.look.get("fill") == t.lilac or it.look.get("stroke") == t.lilac]
+    pts = np.concatenate([it.points() for it in lil])
+    tip = L.pt(np.array([4.0, 7.0]))
+    assert np.min(np.hypot(*(pts - tip).T)) < 3.5, "A v ends at (4, 7)"
+    # the second column starts at 2·a1
+    viol = [it for it in items if it.look.get("stroke") == t.j and it.look.get("opacity", 100) == 100]
+    start = L.pt(2 * A_[:, 0])
+    assert any(np.min(np.hypot(*(it.points() - start).T)) < 0.5 for it in viol)
+
+
+def test_change_of_basis_ends_at_b_inverse_a_b():
+    P = _P()
+    L = sm.LinearMap(P)
+    A_, B_ = np.array([[1.0, 1.0], [0.0, 1.0]]), np.array([[1.0, -1.0], [1.0, 1.0]])
+    cb = sm.ChangeOfBasis(L, A_, B_)
+    assert np.allclose(cb.matrix, np.linalg.inv(B_) @ A_ @ B_)
+    seq = sx.Sequence()
+    seq.add(L, cb)
+    seq.play(cb.show())
+    for s in cb.steps():
+        seq.play(s)
+    seq._update_values(2.0)
+    assert np.allclose(L.matrix(), B_)
+    seq._update_values(3.0)
+    assert np.allclose(L.matrix(), A_ @ B_)
+    seq._update_values(seq.duration)
+    assert np.allclose(L.matrix(), cb.matrix)
+    # in b-coordinates the shear's eigenvector b1 + b2 = (0, 2) maps to itself
+    v = np.linalg.solve(B_, [1.0, 0.0])
+    assert np.allclose(cb.matrix @ v, v)

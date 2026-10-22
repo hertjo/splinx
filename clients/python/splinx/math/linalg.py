@@ -23,7 +23,7 @@ from ._glyphs import label as _label
 from .sampling import clip_segments
 from .theme import T
 
-__all__ = ["MatrixPath", "LinearPlane", "LinearMap", "Eigen2", "eigen2", "EigenProbe"]
+__all__ = ["MatrixPath", "LinearPlane", "LinearMap", "Eigen2", "eigen2", "EigenProbe", "MatVec", "ChangeOfBasis"]
 
 
 # ---------------------------------------------------------------- small dense matrix functions (numpy only)
@@ -712,3 +712,149 @@ class LinearMap:
         if self.basis:
             self.draw_basis(M)
         self.draw_det(M)
+
+
+# ---------------------------------------------------------------- products and bases
+def _col(v) -> str:
+    from ._numbers import latex
+    return r"\begin{bmatrix}" + r" \\ ".join(latex(x) for x in v) + r"\end{bmatrix}"
+
+
+def _mat(M) -> str:
+    from ._numbers import latex
+    return r"\begin{bmatrix}" + r" \\ ".join(" & ".join(latex(x) for x in row) for row in M) + r"\end{bmatrix}"
+
+
+def _parts(parts, x, y, size, anchor="left", backing: bool = True):
+    """LaTeX math pieces ``[(tex, colour, opacity 0–100)]`` (no $) set side by side from x, centred on y."""
+    from ._glyphs import box
+    parts = [(f"${s_}$", c, o) for s_, c, o in parts]
+    ws = [box(s_, size)["w"] for s_, _, _ in parts]
+    gap = size * 0.25
+    total = sum(ws) + gap * (len(parts) - 1)
+    cx = {"left": x, "center": x - total / 2, "right": x - total}[anchor]
+    if backing:
+        bx = [box(s_, size) for s_, _, _ in parts]
+        h = max(b["ascent"] + b["descent"] for b in bx)
+        _draw.rect(cx - 6, y - h / 2 - 5, total + 12, h + 10, radius=4, fill=T().bg, stroke=None, opacity=78)
+    for (s_, col, op), w in zip(parts, ws):
+        if op > 0.5:
+            _label(s_, cx, y, size, col, opacity=None if op >= 99.5 else op, valign="middle")
+        cx += w + gap
+    return total
+
+
+class MatVec:
+    """A·v built column by column on a :class:`LinearMap` ``L``: A v = v₁·a₁ + v₂·a₂. The columns a₁ (sky) and a₂
+    (violet) appear, a₁ stretches to v₁·a₁, a copy of a₂ slides to its tip and stretches to v₂·a₂ (tip to tail), and
+    A v (lilac) grows from the origin. ``A``: default the map's matrix as it is drawn; ``eq``: (x, middle y) of the
+    equation written alongside (None: none). ``mv.steps()`` → the four animations, to play one by one."""
+
+    def __init__(self, L, v, A=None, eq=None, size: float = 13.0, width: float = 2.4):
+        self.L, self.v, self.A, self.eq = L, np.asarray(v, float), A, eq
+        self.size, self.width = size, width
+        self.stage = Value(0.0)
+        self.__name__ = "MatVec"
+
+    def matrix(self):
+        return self.L.matrix() if self.A is None else np.asarray(self.A, float)
+
+    def steps(self, ease=None) -> list:
+        return [self.stage.to(k, ease) for k in (1, 2, 3, 4)]
+
+    def result(self) -> np.ndarray:
+        return self.matrix() @ self.v
+
+    def __call__(self):
+        t = T()
+        s = float(self.stage())
+        if s <= 1e-4:
+            return
+        A = self.matrix()
+        a1, a2 = A[:, 0], A[:, 1]
+        v1, v2 = self.v
+        pt = self.L.pt
+        O = pt(np.zeros(2))
+        k0 = min(1.0, s)
+        k1 = min(1.0, max(0.0, s - 1))
+        k2 = min(1.0, max(0.0, s - 2))
+        k3 = min(1.0, max(0.0, s - 3))
+        if s < 1:
+            # the columns fade in
+            vector(O, pt(a1), t.i, self.width, 8, opacity=100 * k0)
+            vector(O, pt(a2), t.j, self.width, 8, opacity=100 * k0)
+        else:
+            s1 = a1 * (1 + (v1 - 1) * k1)
+            vector(O, pt(s1), t.i, self.width, 8)
+            base = s1 * k2 if k1 >= 1 else np.zeros(2)
+            s2 = a2 * (1 + (v2 - 1) * k2)
+            if k2 > 0:
+                vector(O, pt(a2), t.j, self.width * 0.6, 6, opacity=35)
+            vector(pt(base), pt(base + s2), t.j, self.width, 8)
+        if k3 > 0:
+            r = A @ self.v
+            vector(O, pt(r * k3), t.lilac, self.width * 1.25, 9)
+            if k3 > 0.98:
+                q = pt(r)
+                _draw.dot(float(q[0]), float(q[1]), 3.0, col=t.lilac)
+        if self.eq is not None:
+            x, y = self.eq
+            r = A @ self.v
+            from ._numbers import latex
+            parts = [(_mat(A) + _col(self.v) + " =", t.ink, 100),
+                     (latex(v1) + _col(a1), t.i, 100 * min(1, k1 * 3) if s >= 1 else 0),
+                     ("+\\," + latex(v2) + _col(a2), t.j, 100 * min(1, k2 * 3)),
+                     ("= " + _col(r), t.lilac, 100 * min(1, k3 * 3))]
+            _parts(parts, x, y, self.size)
+
+
+class ChangeOfBasis:
+    """A map ``A`` seen in the basis given by the columns of ``B``: B⁻¹AB, played on a :class:`LinearMap` ``L``.
+    Drawing it shows the basis b₁, b₂ (lilac) with its grid (faint), fading in with ``cb.show()``; ``cb.steps()`` →
+    three animations: B (from b-coordinates to ours), A, then B⁻¹ (back), the acting factor lit in the equation at
+    ``eq`` (x, middle y). After them the map is ``cb.matrix`` = B⁻¹AB."""
+
+    def __init__(self, L, A, B, eq=None, size: float = 13.0, mode: str = "auto"):
+        self.L, self.A, self.B = L, np.asarray(A, float), np.asarray(B, float)
+        self.matrix = np.linalg.solve(self.B, self.A @ self.B)
+        self.eq, self.size, self.mode = eq, size, mode
+        self.level = Value(0.0)
+        self.active = Value(0.0)
+        self.grid = LinearPlane(L.P, self.B, minor=1, axes=False, color=T().lilac, width=0.6)
+        self.__name__ = "ChangeOfBasis"
+
+    def show(self, ease=None) -> Animation:
+        return self.level.to(1.0, ease)
+
+    def hide(self, ease=None) -> Animation:
+        return self.level.to(0.0, ease)
+
+    def steps(self, ease=None) -> list:
+        from ..anim.timeline import Together
+        Binv = np.linalg.inv(self.B)
+        return [Together(self.L.apply(M, self.mode), self.active.to(k), ease=ease, label=name)
+                for k, M, name in ((1, self.B, "B"), (2, self.A, "A"), (3, Binv, "B⁻¹"))]
+
+    def __call__(self):
+        t = T()
+        lvl = float(self.level())
+        if lvl > 0.005:
+            self.grid.draw(opacity=28 * lvl)
+            O = self.L.pt(np.zeros(2))
+            for j, name in ((0, r"$\mathbf b_1$"), (1, r"$\mathbf b_2$")):
+                tip = self.L.pt(self.B[:, j])
+                vector(O, tip, t.lilac, 1.8, 7, opacity=100 * lvl)
+                d = tip - O
+                q = tip + d / max(1e-9, float(np.hypot(*d))) * 10 + np.array([0, 4])
+                _label(name, float(q[0]), float(q[1]), self.size * 0.85, t.lilac, anchor="center", opacity=100 * lvl)
+        if self.eq is not None:
+            a = float(self.active())
+            x, y = self.eq
+
+            def lit(k):
+                return max(0.0, 1 - abs(a - k))
+            from ..anim.morphs import lerp_color
+            parts = [(r"B^{-1}", lerp_color(t.soft, t.lilac, lit(3)), 100), ("A", lerp_color(t.soft, t.sky, lit(2)), 100),
+                     ("B", lerp_color(t.soft, t.lilac, lit(1)), 100),
+                     ("= " + _mat(self.matrix), t.ink, 100 * min(1, max(0, a - 2) * 1.5) if a > 2 else 0)]
+            _parts(parts, x, y, self.size)

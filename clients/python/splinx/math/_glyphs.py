@@ -21,15 +21,16 @@ def box(s: str, size: float) -> dict:
 
 
 def label(s: str, x: float, y: float, size: float, color: str, anchor: str = "left", opacity=None,
-          scale: float = 1.0) -> float:
-    """LaTeX ``s`` with its baseline at (x, y) (``anchor`` left | center | right); returns the width."""
+          scale: float = 1.0, valign: str = "baseline") -> float:
+    """LaTeX ``s`` with its baseline (``valign="middle"``: its middle) at (x, y) (``anchor`` left | center |
+    right); returns the width."""
     if capturing() and opacity is None and scale == 1.0:
-        return _draw.tex(s, x, y, size, color, anchor=anchor)
+        return _draw.tex(s, x, y, size, color, anchor=anchor, valign=valign)
     t = render(s, 10.0)
     k = size * scale / 10.0
     w = t["width"] * k
     tx = {"left": x, "center": x - w / 2, "right": x - w}[anchor]
-    top = y - t["baseline"] * k
+    top = y - t["baseline"] * k if valign == "baseline" else y - t["height"] * k / 2
     d = " ".join(xform(dd, k, 0, 0, k, tx, top) for dd, _ in t["paths"])
     if d:
         _check.add(_check.Item("text", (tx, top, tx + w, top + t["height"] * k), _draw._origin(), label=s,
