@@ -115,6 +115,14 @@ SPACE
   S = sm.LinearSpace3D(x, y, w, h, M=None, az=-55, el=22, n=2, det=True, eigen=False)  vector paths, no z-buffer
     lattice of [−n, n]³ (3 paths), unit cube → parallelepiped filled by det sign, î ĵ k̂ sky / violet / lilac
   S.to(A) S.apply(A) S.reset() (3×3 MatrixPath)  S.turn(az=…, el=…) camera  S.show_eigen()  S.project(P3) → pt, depth
+MATRICES  (M = sm.Matrix(entries, x, y, size=14, brackets="["|"("|"|"|"||"|"", anchor="left"|"center", aug=None); sx.add(M))
+  entries: numbers (ints / Fractions exact, floats → fractions with den ≤ max_den, else digits=2) or LaTeX; None blank
+  each change returns its animation (play them in the order made): M.to(entries, style="tick"|"pop"|"fade")
+    M.set(i, j, v, color=None)  M.recolor([(i, j)], col)  M.morph(entries) glyphs fly (as TransformMatchingTex)
+  M.highlight(i, j, style="fill"|"box", color)  i or j None: a row / column; ranges: a block  M.highlight_row(i)
+    M.highlight_column(j)  M.unhighlight(i=None, j=None)  M.dim(rows, cols) / M.undim()   (animations)
+  live: M.numeric()  M.center(i, j)  M.cell_box(i, j)  M.row_box(i)  M.column_box(j)  M.bbox()   built: M.values() M[i, j]
+  sm.LinearMap(P, M): the plane follows M live; a lit column glows its basis vector (M.column_level(j))
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

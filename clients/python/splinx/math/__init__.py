@@ -27,3 +27,4 @@ else:
     from .calculus import *  # noqa: F401,F403
     from .linalg import *  # noqa: F401,F403
     from .space3d import *  # noqa: F401,F403
+    from .matrices import *  # noqa: F401,F403
