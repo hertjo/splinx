@@ -4,7 +4,8 @@ collapse when they don't have to, and a linear map with its basis vectors, unit 
     P = sx.Plot(40, 15, 400, 240, (-5, 5), (-3, 3))
     L = sm.LinearMap(P)                         # the plane, î (sky), ĵ (violet), the unit cell, det readout
     sx.add(L)
-    sx.play(L.to([[2, 1], [1, 1]]), duration=2) # along a MatrixPath ("auto": linear unless it would go singular)
+    sx.play(L.to([[2, 1], [1, 1]]), duration=2) # along a MatrixPath ("auto": linear unless it would go singular,
+                                                # shrink, or the move is a rotation, which turns rigidly)
     sx.play(L.apply([[0, -1], [1, 0]]))         # composed with what is there
     sm.MatrixPath([[0, -1], [1, 0]], "polar")(0.5)   # the matrix half way
 
@@ -123,11 +124,16 @@ class MatrixPath:
     ``mode``: ``"linear"`` ((1 − t)·start + t·M: every eigenvector shared by start and M stays put),
     ``"polar"`` (M = R S: the rotation turns by angle while the stretch S blends; never singular when both ends have
     det > 0), ``"exp"`` (start · exp(t log(start⁻¹ M)): a one-parameter group, e.g. a rotation turning evenly), or
-    ``"auto"`` (the default): linear when it stays invertible all the way, else polar — ``path.note`` then says why.
+    ``"auto"`` (the default): exp when start⁻¹·M is a rotation (orthogonal, det +1: it turns rigidly instead of
+    shrinking half way), else linear when it stays invertible all the way and doesn't shrink the plane on the way
+    (det^(1/n) never more than ``SHRINK`` below its straight blend between the ends), else polar (which never
+    shrinks below that blend) — ``path.note`` then says why. Shears, stretches and the like stay linear.
     An explicit mode always wins (a linear path through a singular matrix is allowed: the plane flattens and
-    unfolds). Ends of opposite orientation must pass through det = 0 whatever the mode."""
+    unfolds; a linear quarter turn shrinks half way). Ends of opposite orientation must pass through det = 0
+    whatever the mode."""
 
     MODES = ("auto", "linear", "polar", "exp")
+    SHRINK = 0.05  # how far "auto" lets the straight path's det^(1/n) sag below the blend of the ends
 
     def __init__(self, M, mode: str = "auto", start=None):
         if mode not in self.MODES:
@@ -138,13 +144,21 @@ class MatrixPath:
             raise ValueError("a square matrix")
         self.A = np.eye(n) if start is None else np.asarray(start, float)
         self.n, self.requested, self.note = n, mode, ""
+        self._L = None
         if mode == "auto":
-            if self._linear_ok():
-                mode = "linear"
-            else:
+            K = self._relative_rotation()
+            if K is not None:
+                mode, self._L = "exp", K
+                self.note = "start⁻¹·M is a rotation: it turns rigidly (exp path)"
+            elif not self._linear_ok():
                 mode = "polar"
                 self.note = "the straight path would pass through a singular matrix: polar path instead"
-        if mode == "exp":
+            elif self._linear_shrinks():
+                mode = "polar"
+                self.note = "the straight path would shrink the plane on the way: polar path instead"
+            else:
+                mode = "linear"
+        if mode == "exp" and self._L is None:
             try:
                 self._L = logm(np.linalg.solve(self.A, self.B))
                 if not np.isfinite(self._L).all():
@@ -167,6 +181,30 @@ class MatrixPath:
             # a singular target: the straight path reaches it only at the end (det keeps one sign before)
             return bool(np.all(np.sign(d[:-1]) == np.sign(d0)) or d0 == 0)
         return bool(np.all(np.sign(d) == np.sign(d0)) and np.sign(d1) == np.sign(d0) and np.abs(d).min() > 1e-9 * scale)
+
+    def _relative_rotation(self):
+        """log(start⁻¹·M) (skew-symmetric) when start⁻¹·M is a rotation other than the identity, else None."""
+        try:
+            D = np.linalg.solve(self.A, self.B)
+        except np.linalg.LinAlgError:
+            return None
+        if not np.isfinite(D).all() or np.abs(D - np.eye(self.n)).max() < 1e-9:
+            return None
+        if np.abs(D.T @ D - np.eye(self.n)).max() > 1e-9 or np.linalg.det(D) <= 0:
+            return None
+        return _rotation_log(D)
+
+    def _linear_shrinks(self) -> bool:
+        """True when det((1 − t)A + tB)^(1/n) sags more than ``SHRINK`` below the straight blend of the ends'
+        (a rotation-scaling shrinking half way); never for a singular end."""
+        d0, d1 = abs(np.linalg.det(self.A)), abs(np.linalg.det(self.B))
+        if min(d0, d1) < 1e-12:
+            return False
+        ts = np.linspace(0, 1, 65)[1:-1]
+        Ms = self.A[None] * (1 - ts)[:, None, None] + self.B[None] * ts[:, None, None]
+        r = np.abs(np.linalg.det(Ms)) ** (1.0 / self.n)
+        chord = (1 - ts) * d0 ** (1.0 / self.n) + ts * d1 ** (1.0 / self.n)
+        return bool(np.any(r < (1 - self.SHRINK) * chord))
 
     def _polar_setup(self):
         RA, SA = polar(self.A)
@@ -589,7 +627,7 @@ class LinearMap:
 
     def apply(self, M, mode: str | None = None, ease=None) -> Animation:
         """Compose with ``M`` (what is there now, then M): the applied matrix runs from I to ``M`` along its path
-        (``mode="polar"`` or ``"exp"`` turns a rotation rigidly), ending at M · (the matrix when the play starts)."""
+        (a rotation turns rigidly under "auto", "polar" and "exp"), ending at M · (the matrix when the play starts)."""
         return MatrixTo(self._need_value(), M, mode or self.mode, compose=True, ease=ease)
 
     def reset(self, mode: str | None = None, ease=None) -> Animation:
