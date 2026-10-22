@@ -93,6 +93,12 @@ const TAGS: &[(&str, &str)] = &[
     ),
     ("math/space3d.py", "3d linear map space cube parallelepiped volume determinant lattice reflection inside out linear algebra"),
     ("math/fplot_poles.py", "function plot graph poles asymptotes tan reciprocal adaptive sampling calculus discontinuity"),
+    ("math/conformal_grid.py", "conformal map grid z squared power right angles preserved critical point 1 over z inversion complex analysis"),
+    ("math/domain_coloring.py", "domain coloring phase portrait colour wheel zeros poles modulus lines winding animation raster complex analysis"),
+    ("math/domain_vector.py", "domain coloring vector phase sectors phase net isochromatic rays modulus circles still pdf complex analysis"),
+    ("math/riemann_sphere.py", "riemann sphere stereographic projection lift plane infinity mobius flow loxodromic complex analysis"),
+    ("math/contour_integral.py", "contour integral residue theorem pole winding deform contour partial integral 2 pi i complex analysis"),
+    ("math/riemann_z_squared.py", "z squared flagship conformal grid phase colouring riemann sphere residue double pole complex analysis"),
 ];
 
 /// Packs an example can belong to.
@@ -470,6 +476,12 @@ mod tests {
         assert_eq!(top(&all, "a 3D linear map turning a cube into a parallelepiped", None)[0], "math/space3d.py");
         assert_eq!(top(&all, "plot tan x with its poles", None)[0], "math/fplot_poles.py");
         assert_eq!(top(&all, "matrix entries driving the plane", Some("math"))[0], "math/matrix_plane.py");
+        assert_eq!(top(&all, "conformal map of z squared", None)[0], "math/conformal_grid.py");
+        assert_eq!(top(&all, "domain coloring", None)[0], "math/domain_coloring.py");
+        assert_eq!(top(&all, "phase portrait as crisp vector sectors for a PDF", None)[0], "math/domain_vector.py");
+        assert_eq!(top(&all, "riemann sphere stereographic", None)[0], "math/riemann_sphere.py");
+        assert_eq!(top(&all, "contour integral residue", None)[0], "math/contour_integral.py");
+        assert_eq!(top(&all, "z squared on the riemann sphere", Some("math"))[0], "math/riemann_z_squared.py");
         let lm = all.iter().find(|e| e.path == "math/linear_map.py").unwrap();
         assert!(lm.packs.iter().any(|p| p == "math"), "{:?}", lm.packs);
         assert!(top(&all, "matrix", Some("math")).iter().all(|p| p.starts_with("math/")));
