@@ -12,6 +12,12 @@ added); ``play`` runs animations over a span of time with an easing, ``wait`` ho
 ``remove`` change what is shown at once. Each ``play`` / ``wait`` is a *segment* (``Sequence.segments``) with a
 label, which the app's timeline can show.
 
+Slides: :func:`slide` (also :func:`next_slide`) marks where a slide begins; a presentation (the app's Present mode,
+``Anim.web(slides=True)``, ``Anim.keyframes``, ``Anim.beamer``) plays one slide per click and holds its last frame
+(``Sequence.slides``). A slide marked ``loop=True`` instead plays its span again and again while it is shown (an
+idle animation). Changes made at once (``add`` / ``remove``) right after a mark already show on the slide before's
+last frame: bring things in with an animation, or put them before the mark.
+
 The module-level :func:`play`, :func:`wait`, :func:`add` and :func:`remove` build the default sequence
 (:func:`sequence`), which ``sx.Anim(name, W, H)`` plays when no scene is given.
 """
@@ -28,7 +34,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background", "inset",
+    "add", "remove", "background", "inset", "slide", "next_slide",
 ]
 
 
@@ -1831,6 +1837,16 @@ class Sequence:
             raise ValueError(f"wait() needs a finite number of seconds ≥ 0, not {seconds}")
         return self._push(("wait", float(seconds), label))
 
+    def slide(self, label: str | None = None, loop: bool = False):
+        """A new slide begins now (``label``: its name, default "Slide k"). In a presentation each slide plays
+        on a click and then holds its last frame; with ``loop=True`` it plays its span over and over while held
+        (an idle animation). Content before the first mark is a slide of its own."""
+        if label is not None and not isinstance(label, str):
+            raise TypeError(f"slide label must be text, not {type(label).__name__}")
+        return self._push(("slide", label, bool(loop)))
+
+    next_slide = slide
+
     # ------------------------------------------------------------ compiling
     def _compile(self) -> list:
         if self._steps is not None:
@@ -1853,6 +1869,7 @@ class Sequence:
             return None
 
         zs: dict = {}  # each drawing's z as of now
+        marks: list = []  # (seconds, label, loop) of each slide mark
 
         def put(scr, e):
             """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
@@ -1879,6 +1896,8 @@ class Sequence:
                     e = find(o)
                     if e is not None:
                         screen.remove(e)
+            elif op[0] == "slide":
+                marks.append((t, op[1], op[2]))
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
                 st.before = st.after = list(screen)
@@ -1918,6 +1937,7 @@ class Sequence:
         final.before = final.after = list(screen)
         final.cam0 = final.cam1 = cam
         steps.append(final)
+        self._marks = marks
         self._steps = steps
         return steps
 
@@ -1931,6 +1951,19 @@ class Sequence:
         """``[{"label", "start", "end"}]`` in seconds, one per play / wait."""
         return [{"label": s.label, "start": round(s.start, 6), "end": round(s.end, 6)}
                 for s in self._compile() if s.kind in ("play", "wait") and s.end > s.start]
+
+    @property
+    def slides(self) -> list[dict]:
+        """``[{"label", "start", "end", "start_frame", "hold_frame", "loop"}]``: the slides :meth:`slide` marks
+        (seconds; frames 1-based at 30 fps, :class:`~splinx.anim.Anim` ``.slides`` gives them at its own frame
+        count). Empty when nothing is marked."""
+        return self.slide_list()
+
+    def slide_list(self, n: int | None = None, loop: bool = False) -> list[dict]:
+        """:attr:`slides` with frames counted for ``n`` frames (default 30 per second) of a looping or
+        non-looping animation."""
+        self._compile()
+        return _slides_from_marks(self._marks, self.duration, n, loop)
 
     def prepare(self, W=None, H=None):
         """Called by Anim before drawing frames: the frame size, and the work every frame shares done once."""
@@ -2130,6 +2163,50 @@ def play(*anims, duration: float = 1.0, ease="smooth", lag: float = 0.0, label: 
 def wait(seconds: float = 1.0, label: str | None = None) -> Sequence:
     """:meth:`Sequence.wait` on the default sequence."""
     return _DEFAULT.wait(seconds, label)
+
+
+def slide(label: str | None = None, loop: bool = False) -> Sequence:
+    """:meth:`Sequence.slide` on the default sequence: a new slide begins now."""
+    return _DEFAULT.slide(label, loop)
+
+
+next_slide = slide
+
+
+def _slides_from_marks(marks, duration: float, n: int | None = None, loop: bool = False) -> list[dict]:
+    """Slides from marks ``(seconds, label, loop)`` in time order over ``duration`` seconds (see
+    :attr:`Sequence.slides`); frames counted for ``n`` frames (default 30 per second)."""
+    marks = list(marks)
+    if not marks:
+        return []
+    if marks[0][0] > 1e-9:
+        marks.insert(0, (0.0, None, False))  # what plays before the first mark
+    spans = []
+    for i, (t, label, lp) in enumerate(marks):
+        end = min(duration, marks[i + 1][0]) if i + 1 < len(marks) else duration
+        if end - t > 1e-9:  # two marks at once: the later one; a mark at the very end: nothing to show
+            spans.append((t, end, label, lp))
+    if not spans:  # only marks, no time: one still slide
+        spans = [(0.0, duration, marks[-1][1], marks[-1][2])]
+    n = n or max(2, int(round(duration * 30)))
+    return _slide_frames([{"label": label or f"Slide {i + 1}", "start": round(t, 6), "end": round(end, 6),
+                          "loop": lp} for i, (t, end, label, lp) in enumerate(spans)], n, duration, loop)
+
+
+def _slide_frames(slides: list, n: int, duration: float, loop: bool = False) -> list[dict]:
+    """Slides (``{"label", "start", "end", "loop"}`` in seconds) with ``start_frame`` / ``hold_frame``: the
+    frames (1-based, of ``n``) nearest their start and end, as :class:`~splinx.anim.Anim` numbers them."""
+    def frame(sec):
+        if duration <= 0:
+            return 1
+        u = min(1.0, max(0.0, sec / duration))
+        return max(1, min(n, 1 + int(math.floor(u * (n if loop else n - 1) + 0.5))))
+
+    out = []
+    for s in slides:
+        a, b = frame(s["start"]), frame(s["end"])
+        out.append({**s, "start_frame": a, "hold_frame": max(a, b)})
+    return out
 
 
 def inset(region, window, **kw):

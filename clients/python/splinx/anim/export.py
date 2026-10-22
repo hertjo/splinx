@@ -149,6 +149,22 @@ class _Recorder:
         pass
 
 
+def _slide_marks(slides) -> list | None:
+    """``Anim(slides=…)`` as (seconds, label, loop) marks, in time order (None: not given)."""
+    if slides is None:
+        return None
+    marks = []
+    for s in slides:
+        if isinstance(s, dict):
+            at, label, loop = s.get("at", s.get("start")), s.get("label"), bool(s.get("loop", False))
+        else:
+            at, label, loop = s, None, False
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at) or at < 0:
+            raise ValueError(f"a slide starts at a number of seconds ≥ 0, not {at!r}")
+        marks.append((float(at), label, loop))
+    return sorted(marks, key=lambda m: m[0])
+
+
 def _split(d: str):
     """Path data → (template with {} for numbers, numbers)."""
     nums = [float(x) for x in _NUM.findall(d)]
@@ -158,16 +174,20 @@ def _split(d: str):
 class Anim:
     """An animation of ``scene(t)``. ``scene`` may be a :class:`~splinx.transitions.Sequence` (default: the
     sequence ``sx.play`` / ``sx.wait`` build); then ``duration`` defaults to the sequence's and ``loop`` to False.
-    Otherwise ``duration`` defaults to 4 s and ``loop`` to True."""
+    Otherwise ``duration`` defaults to 4 s and ``loop`` to True.
+
+    ``slides``: where slides begin, for a scene that isn't a sequence (a sequence marks them with ``sx.slide``):
+    seconds, or ``{"at": seconds, "label", "loop"}`` each."""
 
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
-                 out: str | None = None, loop: bool | None = None):
+                 out: str | None = None, loop: bool | None = None, slides: list | None = None):
         if scene is None:
             scene = transitions.sequence()
         seq = isinstance(scene, transitions.Sequence)
         self.name, self.W, self.H, self.scene = name, W, H, scene
         self._duration, self.fps, self.out = duration, fps, out
         self.loop = (not seq) if loop is None else loop
+        self._marks = _slide_marks(slides)
         self._previewed = False
 
     @property
@@ -184,6 +204,29 @@ class Anim:
         prep = getattr(self.scene, "prepare", None)
         if prep is not None:
             prep(self.W, self.H)
+
+    def slides_at(self, n: int | None = None) -> list[dict]:
+        """The slides (see :attr:`slides`) with frames counted for ``n`` frames (default duration × fps)."""
+        n = n or self.n_frames()
+        dur = self.duration
+        if self._marks is not None:
+            return transitions._slides_from_marks(self._marks, dur, n, self.loop)
+        if isinstance(self.scene, transitions.Sequence):
+            return self.scene.slide_list(n, self.loop)
+        return []
+
+    @property
+    def slides(self) -> list[dict]:
+        """``[{"label", "start", "end", "start_frame", "hold_frame", "loop"}]``: the slides of the animation
+        (seconds, and frames 1-based of duration × fps); empty when none are marked."""
+        return self.slides_at()
+
+    def _deck(self, n: int | None = None) -> list[dict]:
+        """The slides, or the whole animation as one slide when none are marked."""
+        n = n or self.n_frames()
+        return self.slides_at(n) or transitions._slide_frames(
+            [{"label": self.name, "start": 0.0, "end": round(self.duration, 6), "loop": self.loop}], n,
+            self.duration, self.loop)
 
     def n_frames(self, fps=None) -> int:
         return max(2, int(round(self.duration * (fps or self.fps))))
@@ -236,6 +279,10 @@ class Anim:
         if isinstance(self.scene, transitions.Sequence):
             # the sequence's plays and waits, for the timeline to show as labelled spans
             params["segments"] = self.scene.segments
+        slides = self.slides_at(n)
+        if slides:
+            # where the presentation stops (an app without Present mode ignores them)
+            params["slides"] = slides
         r = ex("script.timeline.begin", **params)
         self._previewed = True
         if not (r.get("ok") and (r.get("result") or {}).get("rerecording")):

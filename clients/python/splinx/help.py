@@ -305,7 +305,7 @@ EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flags
   python -m splinx export script.py --format mov|webm|mp4|gif|webp|frames --out f [--bg transparent|#rrggbb]
   timing: python -m splinx profile script.py [--count 60 --json t.json]   a.profile(count=60) / sx.profile("s.py")
     → per frame: python (building) / engine (requests + commands) / raster (pixels + PNG), shapes; worst frames
-  web: canvas player (name.html + .json) interpolating key frames; name.html?t=0.25 shows one moment; no images
+  web: canvas player (name.html + .json) interpolating key frames; ?t=0.25 one moment   slides: sx.help("slides")
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
   sx.add(draw_fn, z=0)  sx.remove(draw_fn)  on screen from now on / not any more (by z, then in the order added)
@@ -361,6 +361,14 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
+""",
+    "slides": r"""SLIDES  (a talk from one sequence: each slide plays on a click, then holds its last frame)
+  sx.slide(label=None, loop=False)  (= sx.next_slide) a new slide begins now; what plays before the first mark is
+    slide 1; loop=True: the slide's span repeats while it is shown (an idle animation)
+  seq.slides / a.slides → [{label, start, end, start_frame, hold_frame, loop}] (seconds; frames 1-based)
+  sx.Anim(name, W, H, scene, slides=[seconds | {"at", "label", "loop"}])  slides of a scene(t) function
+  add / remove right after a mark already show on the slide before's last frame: fade them in instead
+  the app: the slides go with the timeline (ticks on its strip)
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
