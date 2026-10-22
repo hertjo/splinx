@@ -807,6 +807,8 @@ size, the network simplex otherwise — and returns dual potentials that certify
 its support, Σ a u + Σ b v = cost); `sinkhorn` gives entropic plans in the log domain with ε-scaling and keeps the
 annealing for animation; `wasserstein`, the exact 1D `wp_1d`, and the Gaussian closed forms (`w2_gaussian`,
 `brenier_gaussian`, `gaussian_geodesic`). The cost is |x − y|^p with p = 2 by default (so `plan.cost` is W₂²).
+Plans are drawn as `CouplingLines` (one line per atom, at most six opacity classes by log mass, so at most six paths)
+and `McCann` (displacement interpolation: atoms at (1 − t) x + t y, t = 0 the source, colour mixed sky → violet).
 
 ## Chemistry
 
