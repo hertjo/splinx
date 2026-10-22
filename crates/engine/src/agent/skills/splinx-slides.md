@@ -15,17 +15,21 @@ script and derive both, so they match exactly.
 2. **Build the animation** as a sequence (see `splinx-animation`): one beat per idea, each `label=`ed.
 3. **Static version = the end of the animation.** Draw the final picture with the same drawing functions, not a
    redrawn copy, so the static figure is identical to the last frame.
-4. **Key frames for the PDF:** one page per beat, each beat's end moment:
+4. **Mark the slides:** `sx.slide("label")` where each slide begins (a click in the talk plays it, then it holds
+   its last frame); `sx.slide("label", loop=True)` for an idle slide that repeats while shown (end it where it
+   began). Bring things in with animations (`sx.FadeIn`…): an `sx.add` right after a mark already shows on the
+   slide before.
+5. **Every form of the talk from the one script:**
 
 ```python
-seq = sx.sequence(reset=False)      # the sequence the plays above built
-seq.prepare(W, H)
-for i, s in enumerate(seq.segments, 1):
-    sx.single(f"slide-{i}", W, H, lambda s=s: seq.at(s["end"]))
+a = sx.Anim("talk", W, H, fps=30)
+a.web(slides=True)    # talk.html: offline presentation (arrows, PageUp/PageDown, F full screen, ?slide=3)
+a.keyframes()         # talk-keyframes.pdf: one page per slide, the moment it holds
+a.beamer("figs")      # figs/talk-1.pdf …, talk-slides.tex with the \janim[\linewidth]{figs/talk}{n}{fps}{keys} call
 ```
 
-5. **Web and video:** 30 fps. `timeline_export` writes MP4 (1080p or 4K), GIF or WebP from the timeline;
-   `sx.Anim(...).web()` writes an HTML player.
+   Without the app: `python -m splinx slides talk.py --html --pdf --beamer figs`. In the app, View › Present (F5)
+   plays the slides full screen. Video: `timeline_export` writes MP4 (1080p or 4K), GIF or WebP from the timeline.
 6. **Check** each page with `screenshot` and `sx.check()`, the animation with `timeline_contact_sheet` and
    `check_animation` (`compare_to` the static page's PNG to prove the end frame matches); text at least ~14 pt on
    a 960 pt wide slide.
