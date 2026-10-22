@@ -834,7 +834,9 @@ or Heun, any state-dependent noise, a shared Brownian table so an SDE and its OD
 Diffusion models (`sx.help("math-diffusion")`; t = 0 data, t = 1 noise): `Schedule` (VP linear or cosine, VE
 geometric) and `Diffusion`, whose data are a Gaussian mixture so every marginal, score and probability-flow velocity
 is exact; `ForwardNoising` draws coherent particles x_t = α x₀ + σ ε over the marginal's bands. Mixtures with
-isotropic components (kernel fits of point clouds) take a fast path.
+isotropic components (kernel fits of point clouds) take a fast path. `ReverseSDE` and `ProbabilityFlow` generate from
+the same draws of p₁ with the exact score (jittery against smooth paths, the same marginals), `ScoreField` shows
+∇log p_t as compressed arrows and `DensityEvolution` the bands of p_t.
 Coarse-to-fine Beckmann transport (J. Herter, "Discrete Beckmann Transport on Products of Simplices"), exactly as in
 the paper: a `HierarchicalCode` writes each word as a vertex of a product of simplices, each level interpolating on its
 own schedule (1 − t)^{a_k}; `DBTMField` evaluates the exact autonomous field (Prop. 3.3, in the form b = a_k M (p̄ − x)
