@@ -809,6 +809,10 @@ annealing for animation; `wasserstein`, the exact 1D `wp_1d`, and the Gaussian c
 `brenier_gaussian`, `gaussian_geodesic`). The cost is |x − y|^p with p = 2 by default (so `plan.cost` is W₂²).
 Plans are drawn as `CouplingLines` (one line per atom, at most six opacity classes by log mass, so at most six paths)
 and `McCann` (displacement interpolation: atoms at (1 − t) x + t y, t = 0 the source, colour mixed sky → violet).
+`CouplingMatrix` shows a plan as cells on the density ramp (merged into runs and painted nested, so a 64 × 64 plan is
+about ten paths) with its marginals; `SinkhornAnneal` precomputes Sinkhorn's ε-annealing so frames only interpolate,
+and `KantorovichPotentials` draws 1D duality: f under the parabolas (x − y_j)² − g_j, with the gaps on the support
+closing as ε → 0.
 
 ## Chemistry
 

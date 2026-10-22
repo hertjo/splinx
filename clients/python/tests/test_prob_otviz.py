@@ -91,3 +91,56 @@ def test_mccann_colour_mix_and_size_classes(rec):
     paths = rec.paths()
     assert len(paths) <= 1 + 4, "the faint paths and up to 4 size classes"
     assert sum(p["d"].count("M") for p in paths[1:]) == len(mc.m) <= 8 + 9 - 1
+
+
+# ---------------------------------------------------------------- matrix, annealing, potentials
+def _rect_area(d):
+    import re
+    nums = [float(v) for v in re.findall(r"-?\d+\.\d+", d)]
+    w = np.array(nums[2::5])
+    h = np.array(nums[3::5])
+    return float((np.abs(w) * h).sum())
+
+
+def test_coupling_matrix_runs_nested_and_within_budget(rec):
+    g = np.random.default_rng(4)
+    M = g.random((64, 64)) ** 6
+    M[g.random((64, 64)) < 0.5] = 0
+    cm = sp.CouplingMatrix(M, 0, 0, 128, 128, levels=10)
+    cm()
+    paths = rec.paths()
+    cells = [p for p in paths if p["appearance"].get("fill") not in (None,) and "h" in p["d"] and "v" in p["d"]]
+    assert len(paths) <= 10 + 2 + 1, "levels + two marginals + the frame"
+    areas = [_rect_area(p["d"]) for p in cells]
+    assert areas[0] == pytest.approx((M > 0).sum() * 4.0, rel=1e-6), "level ≥ 1 covers exactly the non-zero cells"
+    assert all(x >= y - 1e-9 for x, y in zip(areas, areas[1:])), "nested: each level inside the one below"
+
+
+def test_sinkhorn_anneal_schedule_cost_and_limit():
+    xs = np.linspace(-2, 2, 30)
+    a = sp.GMM([0.5, 0.5], [[-1.0], [1.0]], [0.1, 0.2]).pdf(xs)
+    b = np.exp(-xs ** 2)
+    A = sp.SinkhornAnneal(sp.Cloud(xs, a), sp.Cloud(xs + 0.05, b), eps_hi=2.0, eps_lo=1e-3, stages=20)
+    assert A.eps(0) == pytest.approx(2.0) and A.eps(1) == pytest.approx(1e-3)
+    costs = [A.cost(s) for s in np.linspace(0, 1, 21)]
+    assert all(c1 >= c2 - 1e-4 * c2 for c1, c2 in zip(costs, costs[1:])), "the cost falls along the anneal"
+    assert costs[-1] - A.exact.cost < 0.02 * A.exact.cost
+    assert A.P(0.37).sum() == pytest.approx(1.0)
+    K = sp.KantorovichPotentials(P, A)
+    A.s._now = 0.0
+    g0 = K.gaps_now().max()
+    A.s._now = 1.0
+    g1 = K.gaps_now().max()
+    assert g1 < 0.05 * g0 and g1 < 1e-2, "the gaps close on the support as ε → 0"
+    assert sp.KantorovichPotentials(P, A.exact).gaps_now().max() < 1e-9, "exact duals: no gaps on the support"
+
+
+def test_potentials_and_lines_budgets(rec):
+    xs = np.linspace(-2, 2, 24)
+    A = sp.SinkhornAnneal(xs[:, None], (xs + 0.3)[:, None], stages=8)
+    sp.KantorovichPotentials(P, A)()
+    assert len(rec.paths()) <= 4 + 1
+    rec.q.clear()
+    A = sp.SinkhornAnneal(np.c_[xs, np.sin(xs)], np.c_[xs, np.cos(xs)], stages=8)
+    A.lines(P)()
+    assert 1 <= len(rec.paths()) <= 6
