@@ -1,4 +1,10 @@
-"""Cartoons of folding trajectories (:func:`~splinx.chem.fold`): what a cartoon that forms while it plays needs.
+"""A folding trajectory (:func:`~splinx.chem.fold`) drawn as a cartoon that forms while it plays: in a
+:class:`~splinx.chem.World`, ``world.add(f)`` places a :class:`FoldItem`::
+
+    f = chem.fold("1PGA")
+    w = chem.World()
+    it = w.add(f, color="ss")       # FoldItem: it.show(u) per frame (u in [0, 1] over the trajectory)
+    it.show(0.4); w.draw(0, 0, 960, 540, eye)
 
 Only Cα positions are known per frame, so the cartoon is built from the Cα trace alone, as molecular viewers draw Cα
 traces: the ribbon's broad direction at a residue comes from the bonds to its neighbours (their cross product: along
@@ -13,10 +19,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from .cartoon import _clean
+from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
+from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = []
+__all__ = ["FoldItem"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -57,3 +64,94 @@ def ss_weights(ss, blend: float = 3.0):
     W = np.clip(W, 0, None)
     W /= np.maximum(W.sum(-1, keepdims=True), 1e-9)
     return W, np.clip(A, 0, 1)
+
+
+class _Chain:
+    """The folded segment of a protein as the cartoon needs it: Cα positions (``ca``, changing per frame), one
+    segment, and the residues' names and chains."""
+
+    def __init__(self, f):
+        p = f.protein
+        a, b = f.params.get("seg", (0, len(f.native)))
+        n = b - a
+        self.ca = f.native.copy()
+        self.coords = self.ca
+        self.ss = np.asarray(f.native_ss)
+        self.segments = [(0, n)]
+        self.res_chain, self.res_num = p.res_chain[a:b], p.res_num[a:b]
+        self.res_name, self.res_icode = p.res_name[a:b], p.res_icode[a:b]
+        self._bb = {k: np.full(n, -1, int) for k in ("N", "C", "O")}
+        self._bb["CA"] = np.arange(n)
+        self.name = getattr(p, "name", "")
+
+    def __len__(self):
+        return len(self.ca)
+
+
+class FoldItem(ProteinItem):
+    """A :class:`~splinx.chem.Folding` in a :class:`~splinx.chem.World` (``world.add(f)``), drawn as a cartoon that
+    forms as it plays (see the module): :meth:`show` (u) sets it to u in [0, 1] (the first frame to the last;
+    ``it.u``, ``it.frame`` the fractional frame). ``color`` "ss" (blended with the elements as they form), "rainbow",
+    "chain", a colour or f(residue); ``smooth``: Gaussian σ over frames of the positions; ``blend``: frames over
+    which elements form. ``at``, ``turn``, ``scale``, ``opacity`` as a :class:`~splinx.chem.ProteinItem`; ``upto``
+    grows it along the chain."""
+
+    def __init__(self, f, at=(0.0, 0.0, 0.0), turn=None, scale=1.0, opacity=1.0, color="ss", helix="ribbon",
+                 detail="auto", smooth: float = 1.0, blend: float = 3.0):
+        self.folding = f
+        self.chain = _Chain(f)
+        super().__init__(self.chain, at, turn, scale, opacity, color, helix, detail)
+        self.pivot = f.native.mean(0)
+        self.color = color
+        X = np.ascontiguousarray(_gauss(f.ca, float(smooth), False))
+        self.frames = X
+        G = ca_guides(X)
+        for k in range(1, len(G)):  # the same way round as the frame before
+            if (G[k] * G[k - 1]).sum() < 0:
+                G[k] = -G[k]
+        G = _gauss(G, max(float(smooth), 1.0), False)
+        self.guides = G / np.maximum(np.linalg.norm(G, axis=-1, keepdims=True), 1e-9)
+        self.weights, self.arrows = ss_weights(f.ss, blend)
+        self._ss_rgb = _rgb([CARTOON_COLORS[c] for c in ("C", "H", "E")])
+        self._fixed = None if color == "ss" else cartoon_colors(self.chain, color)
+        self.u = self.frame = -1.0
+        self.show(0.0)
+
+    def __len__(self):
+        return len(self.frames)
+
+    def show(self, u: float):
+        """Set it to u (0: the first frame, 1: the last; in between: a cubic through the frames)."""
+        u = float(np.clip(u, 0.0, 1.0))
+        F = len(self.frames)
+        s = u * (F - 1)
+        if s == self.frame:
+            return
+        self.u, self.frame = u, s
+        i = min(int(np.floor(s)), max(F - 2, 0))
+        t = s - i if F > 1 else 0.0
+        X = self.frames
+        i0, i1, i2, i3 = max(i - 1, 0), i, min(i + 1, F - 1), min(i + 2, F - 1)
+        P0, P1, P2, P3 = X[i0], X[i1], X[i2], X[i3]
+        self.chain.ca = self.chain.coords = 0.5 * (2 * P1 + (P2 - P0) * t + (2 * P0 - 5 * P1 + 4 * P2 - P3) * t * t
+                                                   + (3 * (P1 - P2) + P3 - P0) * t ** 3)
+        lerp = lambda A: A[i1] + (A[i2] - A[i1]) * t  # noqa: E731
+        G = lerp(self.guides)
+        self._state = (G / np.maximum(np.linalg.norm(G, axis=-1, keepdims=True), 1e-9), lerp(self.weights),
+                       lerp(self.arrows))
+        self.colors = self._state[1] @ self._ss_rgb if self._fixed is None else self._fixed
+        self._lod.clear()
+
+    def ss_now(self) -> np.ndarray:
+        """The secondary structure shown now, one letter per residue (the element with the largest share)."""
+        return np.array(["C", "H", "E"])[np.argmax(self._state[1], axis=1)]
+
+    def positions(self, atoms=None) -> np.ndarray:
+        """The Cα positions in the world now (Å), all or of the residues ``atoms``."""
+        R, t, s = self.transform()
+        P = self.chain.ca if atoms is None else self.chain.ca[np.asarray(atoms, int)]
+        return P @ R.T * s + t
+
+    def _build(self, S, K, n):
+        G, W, A = self._state
+        return Ribbon(self.chain, S, K, self.helix, n, self.colors, guides=G, weights=W, arrow=A)

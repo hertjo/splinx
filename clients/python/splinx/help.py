@@ -281,6 +281,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     folding from a random coil to the native state (Langevin, numpy, cached in chem/fold; not a prediction):
     f.ca (F,n,3) aligned onto f.native, f.q f.rmsd f.rg f.energy f.time, f.contacts f.formed (F,k), f.ss (F,n) from Cα
     (P-SEA-like, no flicker), f.folded; chem.folding.ca_ss(X) H/E/C from a Cα trace; tests/data/1pga.cif.gz protein G
+  it = w.add(f, color="ss", smooth=1.0, blend=3.0) → FoldItem: a cartoon from the Cα trace that forms as it plays
+    (guides from neighbour bonds, per-frame ss blended over frames: ribbons widen, arrowheads grow); it.show(u) per
+    frame; it.ss_now(); it.positions() Cα now; chem.foldview.ca_guides(X), ss_weights(ss, blend)
 """,
 }
 

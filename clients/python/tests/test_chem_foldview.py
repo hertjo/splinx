@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from splinx import chem
+from splinx.anim.morphs import capture
 from splinx.chem import cartoon as C
 from splinx.chem import foldview as V
 
@@ -15,6 +16,15 @@ DATA = os.path.join(os.path.dirname(__file__), "data")
 @pytest.fixture(scope="module")
 def pgb1():
     return chem.protein(os.path.join(DATA, "1pga.cif.gz"))
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    os.environ["SPLINX_CHEM_CACHE"] = str(tmp_path_factory.mktemp("fold-cache"))
+    try:
+        return chem.fold(os.path.join(DATA, "1l2y.pdb.gz"), frames=80, steps=40000, replicas=6, seed=3)
+    finally:
+        del os.environ["SPLINX_CHEM_CACHE"]
 
 
 def _carbonyl_guides(p):
@@ -66,3 +76,27 @@ def test_elements_form_gradually():
     assert np.abs(np.diff(h)).max() < 0.2  # no pop: at most a fifth of the way per frame
     assert A[-1, 3] > 0.99 and A[-1, 7] > 0.99 and A[-1, 2] < 0.01  # arrowheads at the strands' last residues
     assert np.abs(np.diff(A[:, 3])).max() < 0.2
+
+
+def test_a_folding_in_a_world(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run)
+    assert isinstance(it, V.FoldItem) and it in w.proteins and len(it) == len(run)
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 12.0)
+    it.show(0.0)
+    start = it.positions().copy()
+    d0 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert it.last_pieces >= 10 and len(d0.items) > 0
+    it.show(1.0)
+    end = it.positions()
+    assert np.sqrt(((end - run.native) ** 2).sum(1).mean()) < 2.5
+    assert np.sqrt(((start - run.native) ** 2).sum(1).mean()) > 3.0
+    d1 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    fills = {x.look["fill"].upper() for x in d1.items}
+    assert "#1EAAF3" in fills  # the helix, formed
+    assert (it.ss_now()[2:8] == "H").all()
+    # in between frames: a cubic through them, and the frame cache follows u
+    it.show(0.5)
+    mid = it.positions().copy()
+    it.show(0.5 + 0.5 / (len(run) - 1))
+    assert 0 < np.abs(it.positions() - mid).max() < 6.0
