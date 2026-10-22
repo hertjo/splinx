@@ -234,3 +234,29 @@ def test_lockin_glow_and_spans(run):
     d0 = capture(lambda: chem.fold_series(run, "q", 0, 0, 200, 60, 10))
     d1 = capture(lambda: chem.fold_series(run, "q", 0, 0, 200, 60, 10, spans=[(ts.start, ts.end, "TS", ts.peak)]))
     assert len(d1.items) >= len(d0.items) + 3
+
+
+# ---------------------------------------------------------------- the energy surface
+def test_fold_funnel(run):
+    fun = chem.FoldFunnel(run, grid=16)
+    assert fun.E.shape == fun.Q.shape == fun.support.shape == (16, 16)
+    assert 0 <= fun.support.min() and fun.support.max() <= 1
+    assert fun.path.shape == (len(run), 3) and np.isfinite(fun.E).all()
+    # sampled cells carry the run's energies: the folded corner lower than the coil's
+    assert fun.energy_at(0.95, 1.0)[0] < fun.energy_at(0.1, fun.rmsd_max * 0.8)[0]
+    assert np.allclose(fun.energy_at(fun.Q[3, 5], fun.R[3, 5]), fun.E[3, 5])
+    assert fun.elim[0] <= fun.E.min() + 1e-9 and fun.elim[1] >= fun.E.max() - 1e-9
+    assert np.allclose(fun.at(4.0), fun.path[4])
+    from splinx.anim.morphs import capture as cap
+    from splinx.chem import world as Wm
+    shapes = []
+    orig = Wm._path
+    Wm._path = lambda parts, fill, op, box: shapes.append(len(parts)) or orig(parts, fill, op, box)
+    try:
+        d = cap(lambda: fun.draw(0, 0, 400, 400, len(run) / 2, az=-70, el=30))
+    finally:
+        Wm._path = orig
+    assert sum(shapes) == 15 * 15 and len(shapes) < 15 * 15 // 2  # every cell, grouped into few shapes
+    fills = {(x.look.get("fill") or "").upper() for x in d.items}
+    assert "#ECE9FF" in fills  # the ball
+    assert not fills & {"#E8862A", "#FFA500", "#FF0000"}
