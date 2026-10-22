@@ -557,13 +557,14 @@ class ProteinItem:
         base = _loops(A1, B1)
         bands = []
         Ak, Fk, Bk = A1, F1, B1
-        crowd = len(rb.res) > 1200 and 3.8 * kc[0] * sc < 24.0  # many small pieces: one band, no rim
+        flat = getattr(self, "flat", False)  # a ghost: one band, no shade or rim
+        crowd = flat or (len(rb.res) > 1200 and 3.8 * kc[0] * sc < 24.0)  # many small pieces: one band, no rim
         for thr, _ in (_BANDS[1:2] if crowd else _BANDS):
             Ak, Fk, Bk = clip(Fk, Ak, 4, thr, Bk)
             if not len(Fk):
                 break
             bands.append(_loops(Ak, Bk))
-        As, Fs, Bs = clip(F1, A1, 6, -_SHADE[0], B1)
+        As, Fs, Bs = clip(F1, A1, 6, -_SHADE[0], B1) if not flat else (A1, F1[:0], B1[:0])
         shade = _loops(As, Bs) if len(Fs) else {}
         Ar, Fr, Br = clip(F1, A1, 8, -_RIM[0], B1) if not crowd else (A1, F1[:0], B1[:0])
         rim = _loops(Ar, Br) if len(Fr) else {}
@@ -670,7 +671,6 @@ def draw_groups(world, ordered, draw_other, box):
 
 def _emit(world, group, box):
     from .world import _path
-    op = group[0]["op"]
     by: dict = {}
     for g in group:
         by.setdefault((g["color"], g["op"]), []).extend(g["base"])
@@ -679,9 +679,14 @@ def _emit(world, group, box):
     for (col, o), parts in by.items():
         _path(parts, col, o, bb)
     ink = _hex(_rgb([FROST]))[0]
-    for k, (_, a) in enumerate(_BANDS):
-        parts = [d for g in group if k < len(g["bands"]) for d in g["bands"][k]]
-        _path(parts, ink, a * op, bb)
     dark = _hex(world.bg[None])[0]
-    _path([d for g in group for d in g["shade"]], dark, _SHADE[1] * op, bb)
-    _path([d for g in group for d in g["rim"]], dark, _RIM[1] * op, bb)
+    kinds = {(g["op"], getattr(g["item"], "flat", False)) for g in group}
+    for op, flat in sorted(kinds):  # pieces of other opacities (a translucent ghost beside a cartoon) shade apart
+        sub = group if len(kinds) == 1 else [g for g in group if (g["op"], getattr(g["item"], "flat", False)) ==
+                                              (op, flat)]
+        for k, (_, a) in enumerate(_BANDS):
+            parts = [d for g in sub if k < len(g["bands"]) for d in g["bands"][k]]
+            _path(parts, ink, a * op, bb)
+        if not flat:  # a ghost: no dark shading over what lies behind it
+            _path([d for g in sub for d in g["shade"]], dark, _SHADE[1] * op, bb)
+            _path([d for g in sub for d in g["rim"]], dark, _RIM[1] * op, bb)

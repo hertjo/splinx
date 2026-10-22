@@ -23,7 +23,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["FoldItem"]
+__all__ = ["FoldItem", "NativeGhost"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -120,6 +120,13 @@ class FoldItem(ProteinItem):
     def __len__(self):
         return len(self.frames)
 
+    def sync(self):
+        """Move the ghost (and any followers) with the cartoon."""
+        super().sync()
+        g = getattr(self, "ghost", None)
+        if g is not None:
+            g.at, g.turn, g.scale, g.pivot, g.vis = self.at, self.turn, self.scale, self.pivot, self.vis
+
     def show(self, u: float):
         """Set it to u (0: the first frame, 1: the last; in between: a cubic through the frames)."""
         u = float(np.clip(u, 0.0, 1.0))
@@ -155,3 +162,21 @@ class FoldItem(ProteinItem):
     def _build(self, S, K, n):
         G, W, A = self._state
         return Ribbon(self.chain, S, K, self.helix, n, self.colors, guides=G, weights=W, arrow=A)
+
+
+class NativeGhost(ProteinItem):
+    """The native structure of a folding drawn as a faint cartoon over it (``world.add(f, ghost=0.18)``:
+    ``item.ghost``), built from the native Cα trace the same way, so it matches the folded cartoon exactly; it moves
+    with the folding's item. Change ``opacity`` per frame (e.g. fade it out as the chain arrives)."""
+
+    def __init__(self, f, color="#9C9AE8", opacity=0.18, helix="ribbon", detail="auto"):
+        super().__init__(_Chain(f), color=color, opacity=opacity, helix=helix, detail=detail)
+        self.flat = True  # light only: no dark shade or rim over the cartoon behind it
+        self.pivot = f.native.mean(0)
+        W, A = ss_weights(np.asarray(f.native_ss)[None], 0.0)
+        self._state = (ca_guides(f.native), W[0], A[0])
+
+    def _build(self, S, K, n):  # faint: half the samples, eight around
+        G, W, A = self._state
+        return Ribbon(self.protein, max(S // 2, 2), min(K, 8), self.helix, n, self.colors, guides=G, weights=W,
+                      arrow=A)

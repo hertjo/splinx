@@ -100,3 +100,45 @@ def test_a_folding_in_a_world(run):
     mid = it.positions().copy()
     it.show(0.5 + 0.5 / (len(run) - 1))
     assert 0 < np.abs(it.positions() - mid).max() < 6.0
+
+
+def test_the_native_ghost_follows_and_stays_light(run):
+    from splinx.chem import world as Wm
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, ghost=0.2)
+    g = it.ghost
+    assert isinstance(g, V.NativeGhost) and g in w.proteins and g.flat and g.opacity == 0.2
+    assert np.allclose(g.protein.ca, run.native)
+    it.at = np.array([5.0, 0.0, 0.0])
+    it.turn = chem.turn((0, 0, 1), 30)
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 12.0)
+    fills = []
+    orig = Wm._path
+    Wm._path = lambda parts, fill, op, box: fills.append((fill.upper(), op)) or orig(parts, fill, op, box)
+    try:
+        capture(lambda: w.draw(0, 0, 400, 400, eye))
+    finally:
+        Wm._path = orig
+    assert g.at is it.at and g.turn is it.turn and g.last_pieces > 5
+    assert ("#9C9AE8", 0.2) in fills
+    # no dark shading at the ghost's opacity (only the cartoon's own shade and rim use the background colour)
+    dark = [op for f, op in fills if f == "#08072A"]
+    assert all(abs(op - 0.2 * a) > 1e-9 for op in dark for a in (C._SHADE[1], C._RIM[1]))
+    assert chem.World().add(run).ghost is None
+
+
+def test_analysis_panels(run):
+    k_end = len(run) - 1
+    d0 = capture(lambda: chem.contact_map(run, 0, 0, 120, 0))
+    d1 = capture(lambda: chem.contact_map(run, 0, 0, 120, k_end))
+    count = lambda d, col: sum(len(it.subs) for it in d.items if (it.look.get("fill") or "").upper() == col)  # noqa
+    assert count(d0, "#6B67EE") == count(d1, "#6B67EE") == len(run.contacts)  # the target: every native contact
+    assert count(d1, "#1EAAF3") > count(d0, "#1EAAF3")  # contacts formed light up
+    for key in ("q", "rmsd", "rg", "energy"):
+        d = capture(lambda: chem.fold_series(run, key, 0, 0, 200, 60, k_end / 2))
+        assert 5 <= len(d.items) <= 60
+    d = capture(lambda: chem.fold_landscape(run, 0, 0, 120, 120, 10.5))
+    assert 4 <= len(d.items) <= 60
+    fills = {(it.look.get("fill") or "").upper() for it in d.items} | {(it.look.get("stroke") or "").upper()
+                                                                    for it in d.items}
+    assert not fills & {"#E8862A", "#FFA500", "#FF0000"}
