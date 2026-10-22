@@ -235,6 +235,13 @@ PLANS DRAWN  (plans between clouds; t = 0 the source, 1 the target)
   q = sp.QuantileView(P, x, y, a, b, p=1) F⁻¹ sky, G⁻¹ violet, area between = W₁; q.to(1) quantile mix; q.distance()
   gb = sp.GaussianBrenier(P, m1, S1, m2, S2, n=400, map=None|(M, c)) ellipses, samples on T(x) = Ax + b; gb.to(1)
     gb.cost() (E|T(x) − x|² of the map in use) gb.w2 gb.A gb.b gb.empirical(k) → (x, matched y)  sp.ellipse_points
+BECKMANN ON GRAPHS  (edge (a, b) points a → b; div J = out − in; masses on nodes, same total)
+  G = sp.TransportGraph(pos, edges, w=None) | sp.grid_graph(nx, ny) | sp.knn_graph(pos, k=5) | sp.complete_graph(k)
+    | sp.path_graph(n);  G.distances() G.path(i, j) G.incidence() (B: +1 tail, −1 head)
+  res = sp.beckmann(G, mu, nu, method="exact"|"entropic", eps=None) min Σ w|J| s.t. B J = μ − ν (= W₁, path metric)
+    res.J .cost .W1 .plan .routes [(i, j, m, nodes)] .phi (1-Lipschitz certificate) .conservation_error()
+  sp.divergence(G, J)   flow = sp.BeckmannFlow(P, res, classes=6, max_width=6) widths ∝ |J|, chevrons, sources sky,
+    sinks violet; flow.grow(); flow.readout(x, y)   pk = sp.MassPackets(P, res, per_route=3, r=2.4); pk.run(loops)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

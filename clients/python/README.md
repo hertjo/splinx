@@ -815,6 +815,12 @@ and `KantorovichPotentials` draws 1D duality: f under the parabolas (x − y_j)�
 closing as ε → 0. `QuantileView` shows OT on a line as sorting (quantile functions, the area between them W₁), and
 `GaussianBrenier` the optimal map between Gaussians (ellipses, samples on T(x) = Ax + b, the geodesic ellipse,
 costs of other maps, an exact empirical plan for comparison).
+On graphs, `beckmann(G, mu, nu)` solves Beckmann's problem — the cheapest flux J along the edges with divergence
+μ − ν — exactly: optimal transport for the shortest-path metric, each atom routed along a shortest path, so
+Σ w|J| = W₁, with a 1-Lipschitz potential as the certificate (`method="entropic"` routes the Sinkhorn plan instead:
+admissible, spread out, dearer). `BeckmannFlow` draws it (widths ∝ |J| in at most six classes, chevrons, sources sky,
+sinks violet, a conservation readout) and `MassPackets` sends mass along its routes. Graphs: `TransportGraph`,
+`grid_graph`, `knn_graph`, `complete_graph` (the simplex's skeleton), `path_graph`.
 
 ## Chemistry
 
