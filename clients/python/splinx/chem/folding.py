@@ -36,7 +36,7 @@ from .. import storage
 
 __all__ = ["Folding", "fold"]
 
-_VERSION = 2
+_VERSION = 3
 # force constants (Clementi et al. 2000), in ε, Å and radians
 K_BOND, K_ANGLE, K_DIH1, K_DIH3 = 100.0, 20.0, 1.0, 0.5
 SIGMA_REP = 4.0  # Å, the non-native repulsion
@@ -260,7 +260,7 @@ class _Run:
         self.X = X
         self.F, _ = model.forces(X, attract=False)
         self._steps(relax, hot, False)
-        self._steps(relax // 4, T, False)
+        self._steps(100, T, False)
         self.c2 = np.sqrt((1 - self.c1 * self.c1) * T)
         self.F, E = model.forces(self.X)
         self.keep_X, self.keep_E = [self.X.copy()], [E.copy()]
@@ -304,7 +304,7 @@ def ca_ss(X) -> np.ndarray:
     """Secondary structure (…, n) of Cα traces X (…, n, 3), from Cα distances and angles alone (after P-SEA,
     Labesse et al. 1997): "H" where the i → i+2, i+3, i+4 distances and the angle and dihedral of a residue's
     neighbours look like an α helix, "E" where they look like an extended strand that has a partner strand nearby
-    (a Cα within 5.5 Å on a residue at least three away), "C" elsewhere."""
+    (a Cα within 6 Å on a residue at least three away), "C" elsewhere."""
     X = np.asarray(X, float)
     shp = X.shape[:-2]
     X = X.reshape((-1,) + X.shape[-2:])
@@ -326,16 +326,17 @@ def ca_ss(X) -> np.ndarray:
         # a helical start at i: residues i … i+4 a helical turn (P-SEA's α criteria, with tolerance)
         hel = (np.abs(d2 - 5.5) < 0.6) & (np.abs(d3 - 5.3) < 0.8) & (np.abs(d4 - 6.4) < 0.9)
         hel_a = (np.abs(ang - 91) < 16) & (np.abs(dih - 50) < 25)
-        ext = (np.abs(d2 - 6.4) < 0.8) & (np.abs(d3 - 9.9) < 1.3) & (np.abs(d4 - 12.4) < 1.6)
-        ext_a = (np.abs(ang - 120) < 22) & ((np.abs(dih + 170) < 45) | (np.abs(dih - 190) < 45))
+        ext_a = (np.abs(ang - 124) < 28) & (np.abs(dih) > 105)
     H = np.zeros((B, n), bool)
     hs = hel.copy()
     hs[:, 1:] &= hel_a[:, 1:]
-    for k in range(5):  # a helical start covers residues i … i+4
+    hs[:, :-1] &= hs[:, 1:]  # two helical starts in a row (one alone is a turn): residues i … i+5
+    hs[:, -1] = False
+    for k in range(6):
         H[:, k:] |= hs[:, :n - k]
     D = np.linalg.norm(X[:, :, None] - X[:, None], axis=-1)
     far = np.abs(np.arange(n)[:, None] - np.arange(n)[None]) >= 3
-    partner = ((D < 5.5) & far).any(-1)
+    partner = ((D < 6.0) & far).any(-1)
     es = np.zeros((B, n), bool)
     es[:, 1:-1] = ext_a[:, 1:-1]
     E = np.zeros((B, n), bool)
