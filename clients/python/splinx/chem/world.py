@@ -867,6 +867,8 @@ class World:
         for s in self.surfaces:
             if s.strength() > 0.004:
                 pieces += self._surface(s, proj, eye, box)
+            else:
+                self._warm(s, proj)
         def other(_, kind, pay):
             if kind == 0:
                 self._atom(*pay)
@@ -889,6 +891,34 @@ class World:
             self._labels(proj, box)
 
     # -------------------------------------------------------- surfaces
+    def _warm(self, s: SurfaceItem, proj):
+        """While a surface isn't shown yet (faded out), make one more of the meshes its frames can need (its level of
+        detail for this eye first, then the coarser ones down to the one the depth order uses) with their soft
+        normals and patches, one step a frame: the frame it fades in doesn't make them all at once."""
+        if getattr(s, "_warmed", False):
+            return
+        from .cartoon import _Patches
+        R, t, sc = s.transform()
+        for part in s.surface.parts:
+            if s.detail == "full":
+                ks = [1]
+            else:
+                ck = proj((part.mesh.V.mean(0) @ R.T * sc + t)[None])[3]
+                top = part.level_for(600)
+                ks = [part.level_for(max(part.area * (sc * ck[0]) ** 2 / 8.0, 300.0)), top, *range(1, top + 1)]
+            for k in dict.fromkeys(ks):
+                if k > 1 and k not in part._lods:
+                    part.level(k)
+                    return
+                m = part.level(k)
+                if getattr(m, "_soft", None) is None or len(m._soft) != len(m.V):
+                    _soft_normals(m)
+                    return
+                if getattr(m, "_patches", None) is None:
+                    m._patches = _Patches(m.V, m.F)
+                    return
+        s._warmed = True
+
     def _surface(self, s: SurfaceItem, proj, eye: Eye, box) -> list:
         """One piece per visible part of s: its shapes (silhouette, highlight bands, rim) and what the depth order
         needs (its front triangles on screen with their depths)."""

@@ -160,87 +160,93 @@ class Ribbon:
                 prof = Wt[:, 0:1] * np.array(_COIL) + Wt[:, 1:2] * hx + Wt[:, 2:3] * np.array(_STRAND)
                 strength = np.clip(np.asarray(arrow, float)[a:b], 0, 1) if arrow is not None else np.zeros(R)
                 arrows = [k for k in range(R) if strength[k] > 0.01]
-            for k, k1 in _chunks(R, chunk, arrows, None if colors is None else colors[a:b]):
-                # one piece per residue (or a few when small on screen): t from k − ½ to k1 + ½, clamped at the ends
-                t0, t1 = max(k - 0.5 - _SEAM, 0.0), min(k1 + 0.5 + _SEAM, R - 1.0)
-                n_s = max(int(round(S * (t1 - t0))), 1)
-                t = np.linspace(t0, t1, n_s + 1)
-                mode = np.zeros(len(t), int)  # 0 the profile's normals, −1 / +1 facing back / forward (caps)
-                pre = np.zeros(len(t), bool)
-                if k in arrows and k > 0 and t0 > 0:  # the arrowhead's base: a shoulder facing back
-                    t = np.r_[t0, t0, t]
-                    mode = np.r_[-1, -1, mode]
-                    pre = np.r_[True, False, pre]
-                if k == 0:  # caps at the segment's ends
-                    t = np.r_[t[0], t[0], t]
-                    mode = np.r_[-1, -1, mode]
-                    pre = np.r_[False, False, pre]
-                    first_cap = True
-                else:
-                    first_cap = False
-                if k1 == R - 1:
-                    t = np.r_[t, t[-1], t[-1]]
-                    mode = np.r_[mode, 1, 1]
-                    pre = np.r_[pre, False, False]
-                C, D = _catmull(ctrl, t)
-                T = _unit(D)
-                i = np.clip(np.floor(t).astype(int), 0, R - 2)
-                f = (t - i)[:, None]
-                Bv = G[i] * (1 - f) + G[i + 1] * f
-                Bv = _unit(Bv - (Bv * T).sum(1, keepdims=True) * T)
-                Nv = np.cross(T, Bv)
-                pr = prof[i] + (prof[i + 1] - prof[i]) * _smooth(f)
-                pr0 = pr.copy()
-                for e in arrows:  # the arrowhead: from the base (e − ½) to the tip (e + ½), down to a coil
-                    lo, hi = max(e - 0.5, 0.0), min(e + 0.5, R - 1.0)
-                    m = ((k == e) | (k == e + 1)) & (t <= e + 1.0)
-                    if not m.any() or hi <= lo:
-                        continue
-                    g = np.clip((t[m] - lo) / (hi - lo), 0, 1)
-                    w = _ARROW + (_COIL[0] - _ARROW) * g
-                    w = np.where(t[m] > hi + 1e-9, _COIL[0], w)
-                    th = np.where(t[m] > hi + 1e-9, _COIL[1], _STRAND[1] + (_COIL[1] - _STRAND[1]) * g ** 3)
-                    pw = np.where(t[m] > hi + 1e-9, 1.0, _STRAND[2])
-                    al = strength[e]
-                    pr[m] = al * np.c_[w, th, pw] + (1 - al) * pr[m]
-                    if pre.any():  # the shoulder: the cross-section just before the arrowhead
-                        pr[pre & m] = _STRAND if weights is None else pr0[pre & m]
-                if first_cap:
-                    pr[0] = 0.0
-                    pr[0, 2] = 1.0
-                if k1 == R - 1:
-                    pr[-1] = 0.0
-                    pr[-1, 2] = 1.0
-                hw, hh, pw = pr[:, 0:1], pr[:, 1:2], pr[:, 2:3]
-                c_, s_ = cs[None], sn[None]
-                x = hw * np.sign(c_) * np.abs(c_) ** pw
-                y = hh * np.sign(s_) * np.abs(s_) ** pw
-                nx = np.sign(c_) * np.abs(c_) ** (2 - pw) / np.maximum(hw, 1e-3)
-                ny = np.sign(s_) * np.abs(s_) ** (2 - pw) / np.maximum(hh, 1e-3)
-                P = C[:, None] + Bv[:, None] * x[..., None] + Nv[:, None] * y[..., None]
-                Nn = _unit(Bv[:, None] * nx[..., None] + Nv[:, None] * ny[..., None])
-                cap = mode != 0
-                if cap.any():
-                    Nn[cap] = (T[cap] * mode[cap, None])[:, None, :]
-                M = len(t)
-                r = np.arange(M - 1)[:, None]
-                q = np.arange(K)[None]
-                v00 = nv + r * K + q
-                v01 = nv + r * K + (q + 1) % K
-                v10 = v00 + K
-                v11 = v01 + K
-                F = np.concatenate([np.stack([v00, v11, v10], -1).reshape(-1, 3),
-                                    np.stack([v00, v01, v11], -1).reshape(-1, 3)])
-                Vs.append(P.reshape(-1, 3))
-                Ns.append(Nn.reshape(-1, 3))
-                Fs.append(F)
-                vts.append(np.repeat(t + a, K))
-                Ws.append(Bv)
-                wts.append(t + a)
-                vps.append(np.full(M * K, len(res)))
-                res.append(a + k)
-                cen.append(C.mean(0))
-                nv += M * K
+            if chunk == 1:  # a piece a residue
+                kk = np.arange(R)
+                kk1 = kk
+            else:
+                ch = np.array(_chunks(R, chunk, arrows, None if colors is None else colors[a:b]), int)
+                kk, kk1 = ch[:, 0], ch[:, 1]
+            # every piece's samples at once: t from k − ½ to k1 + ½, clamped at the ends (as np.linspace each)
+            t0 = np.maximum(kk - 0.5 - _SEAM, 0.0)
+            t1 = np.minimum(kk1 + 0.5 + _SEAM, R - 1.0)
+            ns = np.maximum(np.rint(S * (t1 - t0)).astype(int), 1)
+            arr = np.zeros(R, bool)
+            arr[arrows] = True
+            shoulder = arr[kk] & (kk > 0) & (t0 > 0)  # the arrowhead's base: a shoulder facing back
+            cap0, cap1 = kk == 0, kk1 == R - 1  # caps at the segment's ends
+            npre = 2 * (shoulder | cap0)
+            M = npre + ns + 1 + 2 * cap1  # samples per piece
+            first = np.r_[0, np.cumsum(M)[:-1]]
+            cid = np.repeat(np.arange(len(kk)), M)
+            j = np.arange(int(M.sum())) - first[cid]
+            body = j - npre[cid]
+            nsc, t0c, t1c = ns[cid], t0[cid], t1[cid]
+            t = body * ((t1c - t0c) / nsc) + t0c
+            t[body >= nsc] = t1c[body >= nsc]
+            t[body < 0] = t0c[body < 0]
+            mode = np.where(body < 0, -1, np.where(body > nsc, 1, 0))  # 0 the profile's normals, −1 / +1 caps
+            pre = (j == 0) & shoulder[cid]
+            kc = kk[cid]
+            C, D = _catmull(ctrl, t)
+            T = _unit(D)
+            i = np.clip(np.floor(t).astype(int), 0, R - 2)
+            f = (t - i)[:, None]
+            Bv = G[i] * (1 - f) + G[i + 1] * f
+            Bv = _unit(Bv - (Bv * T).sum(1, keepdims=True) * T)
+            Nv = np.cross(T, Bv)
+            pr = prof[i] + (prof[i + 1] - prof[i]) * _smooth(f)
+            pr0 = pr.copy()
+            for e in arrows:  # the arrowhead: from the base (e − ½) to the tip (e + ½), down to a coil
+                lo, hi = max(e - 0.5, 0.0), min(e + 0.5, R - 1.0)
+                if hi <= lo:
+                    continue
+                m = ((kc == e) | (kc == e + 1)) & (t <= e + 1.0)
+                if not m.any():
+                    continue
+                g = np.clip((t[m] - lo) / (hi - lo), 0, 1)
+                w = _ARROW + (_COIL[0] - _ARROW) * g
+                w = np.where(t[m] > hi + 1e-9, _COIL[0], w)
+                th = np.where(t[m] > hi + 1e-9, _COIL[1], _STRAND[1] + (_COIL[1] - _STRAND[1]) * g ** 3)
+                pw = np.where(t[m] > hi + 1e-9, 1.0, _STRAND[2])
+                al = strength[e]
+                pr[m] = al * np.c_[w, th, pw] + (1 - al) * pr[m]
+                pm = pre & m  # the shoulder: the cross-section just before the arrowhead
+                if pm.any():
+                    pr[pm] = _STRAND if weights is None else pr0[pm]
+            ends = first[cap0]
+            pr[ends] = (0.0, 0.0, 1.0)
+            ends = (first + M - 1)[cap1]
+            pr[ends] = (0.0, 0.0, 1.0)
+            hw, hh, pw = pr[:, 0:1], pr[:, 1:2], pr[:, 2:3]
+            c_, s_ = cs[None], sn[None]
+            x = hw * np.sign(c_) * np.abs(c_) ** pw
+            y = hh * np.sign(s_) * np.abs(s_) ** pw
+            nx = np.sign(c_) * np.abs(c_) ** (2 - pw) / np.maximum(hw, 1e-3)
+            ny = np.sign(s_) * np.abs(s_) ** (2 - pw) / np.maximum(hh, 1e-3)
+            P = C[:, None] + Bv[:, None] * x[..., None] + Nv[:, None] * y[..., None]
+            Nn = _unit(Bv[:, None] * nx[..., None] + Nv[:, None] * ny[..., None])
+            cap = mode != 0
+            if cap.any():
+                Nn[cap] = (T[cap] * mode[cap, None])[:, None, :]
+            # triangles: per piece the first fan of every ring then the second, as piece by piece
+            g0 = np.flatnonzero(j < (M - 1)[cid])  # samples with a ring after them in their piece
+            q = np.arange(K)[None]
+            v00 = nv + g0[:, None] * K + q
+            v01 = nv + g0[:, None] * K + (q + 1) % K
+            v10, v11 = v00 + K, v01 + K
+            tri = np.concatenate([np.stack([v00, v11, v10], -1), np.stack([v00, v01, v11], -1)])
+            rc = cid[g0]
+            order = np.argsort(np.r_[2 * rc, 2 * rc + 1], kind="stable")
+            Fs.append(tri[order].reshape(-1, 3))
+            Vs.append(P.reshape(-1, 3))
+            Ns.append(Nn.reshape(-1, 3))
+            vts.append(np.repeat(t + a, K))
+            Ws.append(Bv)
+            wts.append(t + a)
+            vps.append(np.repeat(len(res) + np.arange(len(kk)), M * K))
+            res.extend((a + kk).tolist())
+            cen.extend(np.add.reduceat(C, first) / M[:, None])
+            nv += int(M.sum()) * K
         if not Vs:  # no chain of two or more residues: nothing to draw
             Vs, Ns, Fs, vts, vps, Ws, wts = [np.zeros((0, 3))], [np.zeros((0, 3))], [np.zeros((0, 3), int)], \
                 [np.zeros(0)], [np.zeros(0, int)], [np.zeros((0, 3))], [np.zeros(0)]
