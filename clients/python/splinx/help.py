@@ -83,6 +83,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   cs       syntax-coloured code blocks, graphs with layouts
   physics  vector fields, stream lines, flows
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
+           proteins, cartoons and folding: sx.help("protein")
 """
 
 PACK_SHEETS = {
@@ -265,6 +266,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     translucent, banded Lambert + rim, back faces culled, depth-sorted with atoms;  s.draw(x, y, size, camera=cam)
   o = chem.orbital("2p_z"|"3d_xy"|"3d_z2"|(n, l, m), Z=1) hydrogen-like on a grid; o.surface() ± lobes, 90 % of ψ²
   h = chem.huckel(m) Hückel π MOs: h.mos (lowest first; .x: E = α + xβ; .nodes) h.homo h.lumo; mo.surface(level)
+  proteins (chem.protein, cartoons, chem.fold folding trajectories): sx.help("protein")
+""",
+    "protein": r"""PROTEINS  (from splinx import chem; the chem pack)
   p = chem.protein("1UBQ"|"x.cif"|"x.pdb", model=1) RCSB mmCIF (else PDB) once, then the cache (chem/pdb) → Protein
     p.chains  len(p)  p.sequence()  p.ss (H, G 3₁₀, E, C: the file's records, else p.assign_ss(): DSSP-like H-bonds)
     p.ligands [Ligand(name, chain, number, atoms, molecule)]  p.waters  p.label(k) "Lys48"  p.ca  p.elements_ss()
@@ -273,6 +277,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
     ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
     w.add(p, highlight=[24], highlight_sticks=True (side chains too), labels=…, label_atom="tip", atom_color="palette")
+  f = chem.fold(p|"1L2Y"|file, frames=400, temperature=None, seed=1, replicas=8) a Cα Gō (structure-based) model
+    folding from a random coil to the native state (Langevin, numpy, cached in chem/fold; not a prediction):
+    f.ca (F,n,3) aligned onto f.native, f.q f.rmsd f.rg f.energy f.time, f.contacts f.formed (F,k), f.ss (F,n) from Cα
+    (P-SEA-like, no flicker), f.folded; chem.folding.ca_ss(X) H/E/C from a Cα trace; tests/data/1pga.cif.gz protein G
 """,
 }
 

@@ -1,0 +1,506 @@
+"""Protein folding as a structure-based (Gō) model: a chain of Cα beads that folds from a random coil into a known
+native structure, simulated offline in numpy in seconds::
+
+    f = chem.fold("1L2Y")              # a Protein, a PDB ID or a file: the native structure to fold into
+    f.ca                               # (F, n, 3) Å per frame, aligned onto the native structure
+    f.q, f.rmsd, f.rg, f.energy        # per frame: fraction of native contacts, RMSD to native (Å), radius of
+                                       # gyration (Å), potential energy (ε)
+    f.ss                               # (F, n) secondary structure per frame from the Cα trace (H, E or C)
+    f.formed                           # (F, n_contacts) which native contacts are formed
+
+The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) keeps one bead per residue at its Cα. Its
+energy is built from the native structure: bonds and bond angles as harmonic springs about their native values,
+dihedrals with the native angle as the minimum of K₁[1 − cos(φ − φ₀)] + K₃[1 − cos 3(φ − φ₀)], a Lennard-Jones
+12–10 well of depth ε at the native distance for every native contact (residues four or more apart with heavy atoms
+within 4.5 Å in the structure) and a soft repulsion (4 Å) between all other pairs. The chain moves by Langevin
+dynamics (the BAOAB integrator) below its folding temperature, starting from a random coil (a self-avoiding chain
+relaxed with the native attractions switched off).
+
+This is not a structure prediction: the energy only rewards the contacts of the known native state, so the chain
+folds to it by construction (a funnelled landscape, the minimal frustration picture). What it does show faithfully
+is the order and the cooperativity of folding for a two-state protein: collapse, nucleation of local elements,
+their zipping and docking. Units are reduced: energies in ε, temperatures in ε / k_B, time in τ (bead mass 1, Å).
+
+Several replicas run at once (vectorised), in chunks of steps until one has folded and stayed folded; of those that
+folded, the one with the median folding time is kept, from the coil to a stretch after it has folded. Results are cached under ``chem/fold`` in the cache folder (see
+:mod:`splinx.storage`), keyed by the native coordinates and every parameter; a fixed seed makes runs reproducible.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+
+import numpy as np
+
+from .. import storage
+
+__all__ = ["Folding", "fold"]
+
+_VERSION = 2
+# force constants (Clementi et al. 2000), in ε, Å and radians
+K_BOND, K_ANGLE, K_DIH1, K_DIH3 = 100.0, 20.0, 1.0, 0.5
+SIGMA_REP = 4.0  # Å, the non-native repulsion
+CONTACT_CUTOFF = 4.5  # Å between heavy atoms of residues |i − j| ≥ 4
+Q_FACTOR = 1.2  # a native contact counts as formed within 1.2 × its native distance
+FOLDED_Q = 0.88  # folded: Q at or above this, held
+MAX_CHUNKS = 6  # the run is extended by its steps this many times at most, until a replica folds
+
+
+# ---------------------------------------------------------------- the model
+class GoModel:
+    """The Cα structure-based model of a native structure ``native`` (n, 3) Å with native ``contacts`` (k, 2)
+    residue pairs: :meth:`forces` / :meth:`energy` of a batch of conformations (B, n, 3)."""
+
+    def __init__(self, native, contacts):
+        X = np.asarray(native, float)
+        self.native, self.n = X, len(X)
+        n = self.n
+        self.contacts = np.asarray(contacts, int).reshape(-1, 2)
+        b = X[1:] - X[:-1]
+        self.r0 = np.linalg.norm(b, axis=1)
+        self.theta0 = _angles(X[None])[0]
+        self.phi0 = _dihedrals(X[None])[0]
+        # pair matrices: native well (σ = native distance) or repulsion, residues four or more apart
+        i, j = np.triu_indices(n, 4)
+        self.nat = np.zeros((n, n), bool)
+        self.nat[self.contacts[:, 0], self.contacts[:, 1]] = True
+        self.nat |= self.nat.T
+        D = np.linalg.norm(X[:, None] - X[None], axis=2)
+        self.pair = np.zeros((n, n), bool)
+        self.pair[i, j] = self.pair[j, i] = True
+        self.rep_off = self.pair.astype(float)  # every pair repels (the coil)
+        self.rep_on = (self.pair & ~self.nat).astype(float)  # non-native pairs repel
+        self.sig_c = D[self.contacts[:, 0], self.contacts[:, 1]]
+        self.sig_c2 = self.sig_c ** 2
+
+    def forces(self, X, attract: bool = True):
+        """(forces (B, n, 3), potential energies (B,)) of the conformations X (B, n, 3); ``attract=False``: the native
+        wells replaced by the repulsion (a coil)."""
+        F = np.zeros_like(X)
+        # bonds
+        d = X[:, 1:] - X[:, :-1]
+        r = np.sqrt((d * d).sum(-1))
+        dr = r - self.r0
+        g = (2 * K_BOND * dr / r)[..., None] * d
+        F[:, 1:] -= g
+        F[:, :-1] += g
+        E = K_BOND * (dr * dr).sum(-1)
+        # angles
+        a, c = X[:, :-2] - X[:, 1:-1], X[:, 2:] - X[:, 1:-1]
+        la, lc = np.sqrt((a * a).sum(-1)), np.sqrt((c * c).sum(-1))
+        cos = np.clip((a * c).sum(-1) / (la * lc), -0.999999, 0.999999)
+        th = np.arccos(cos)
+        dth = th - self.theta0
+        E += K_ANGLE * (dth * dth).sum(-1)
+        k = (2 * K_ANGLE * dth / np.sqrt(1 - cos * cos))[..., None]  # −dV/dθ · dθ/dcos … = +k dcos
+        ga = (c / (la * lc)[..., None] - cos[..., None] * a / (la * la)[..., None])
+        gc = (a / (la * lc)[..., None] - cos[..., None] * c / (lc * lc)[..., None])
+        F[:, :-2] += k * ga
+        F[:, 2:] += k * gc
+        F[:, 1:-1] -= k * (ga + gc)
+        # dihedrals
+        b1, b2, b3 = X[:, 1:-2] - X[:, :-3], X[:, 2:-1] - X[:, 1:-2], X[:, 3:] - X[:, 2:-1]
+        m, nn = np.cross(b1, b2), np.cross(b2, b3)
+        lb2 = np.sqrt((b2 * b2).sum(-1))
+        phi = np.arctan2(lb2 * (b1 * nn).sum(-1), (m * nn).sum(-1))
+        dp = phi - self.phi0
+        E += (K_DIH1 * (1 - np.cos(dp)) + K_DIH3 * (1 - np.cos(3 * dp))).sum(-1)
+        dV = K_DIH1 * np.sin(dp) + 3 * K_DIH3 * np.sin(3 * dp)
+        mm, n2 = (m * m).sum(-1), (nn * nn).sum(-1)
+        gi = -(lb2 / mm)[..., None] * m
+        gl = (lb2 / n2)[..., None] * nn
+        s1, s3 = ((b1 * b2).sum(-1) / (lb2 * lb2))[..., None], ((b3 * b2).sum(-1) / (lb2 * lb2))[..., None]
+        gj = s3 * gl - (s1 + 1) * gi
+        gk = s1 * gi - (s3 + 1) * gl
+        dV = dV[..., None]
+        F[:, :-3] -= dV * gi
+        F[:, 1:-2] -= dV * gj
+        F[:, 2:-1] -= dV * gk
+        F[:, 3:] -= dV * gl
+        # pairs (dense: n is small): repulsion between non-native pairs, 12–10 wells at the native contacts
+        G = X @ np.swapaxes(X, 1, 2)
+        d = np.einsum("bii->bi", G)
+        r2 = np.maximum(d[:, :, None] + d[:, None, :] - 2 * G, 0.01)
+        inv = 1.0 / r2
+        s = (SIGMA_REP * SIGMA_REP) * inv
+        s3 = s * s * s
+        rep = s3 * s3 * (self.rep_on if attract else self.rep_off)
+        f = (12 * rep) * inv
+        E += 0.5 * rep.sum((1, 2))
+        if attract and len(self.contacts):
+            ci, cj = self.contacts[:, 0], self.contacts[:, 1]
+            rn = r2[:, ci, cj]
+            sn = self.sig_c2 / rn
+            s5 = sn * sn * sn * sn * sn
+            s6 = s5 * sn
+            E += (5 * s6 - 6 * s5).sum(-1)
+            fn = 60 * (s6 - s5) / rn  # −dV/dr / r
+            f[:, ci, cj] = fn
+            f[:, cj, ci] = fn
+        F += f.sum(-1)[..., None] * X - f @ X
+        return F, E
+
+    def q(self, X) -> np.ndarray:
+        """Formed native contacts (…, k) of conformations X (…, n, 3)."""
+        i, j = self.contacts[:, 0], self.contacts[:, 1]
+        r = np.linalg.norm(X[..., i, :] - X[..., j, :], axis=-1)
+        return r < Q_FACTOR * self.sig_c
+
+
+def _angles(X):
+    a, c = X[:, :-2] - X[:, 1:-1], X[:, 2:] - X[:, 1:-1]
+    cos = (a * c).sum(-1) / (np.linalg.norm(a, axis=-1) * np.linalg.norm(c, axis=-1))
+    return np.arccos(np.clip(cos, -1, 1))
+
+
+def _dihedrals(X):
+    b1, b2, b3 = X[:, 1:-2] - X[:, :-3], X[:, 2:-1] - X[:, 1:-2], X[:, 3:] - X[:, 2:-1]
+    m, nn = np.cross(b1, b2), np.cross(b2, b3)
+    return np.arctan2(np.linalg.norm(b2, axis=-1) * (b1 * nn).sum(-1), (m * nn).sum(-1))
+
+
+def native_contacts(p, cutoff: float = CONTACT_CUTOFF, min_sep: int = 4) -> np.ndarray:
+    """(k, 2) residue pairs i < j, j − i ≥ ``min_sep``, with heavy atoms within ``cutoff`` Å in the structure ``p`` (a
+    :class:`~splinx.chem.Protein`); a Cα-only structure: Cα within 8 Å."""
+    n = len(p)
+    heavy = np.array([e != "H" for e in p.elements], bool)
+    owner = p.atom_res
+    use = heavy & (owner >= 0)
+    if use.sum() <= n + 1:  # Cα only
+        D = np.linalg.norm(p.ca[:, None] - p.ca[None], axis=2)
+        i, j = np.nonzero(np.triu(D < 8.0, min_sep))
+        return np.c_[i, j]
+    P, o = p.coords[use], owner[use]
+    from .proteins import _pairs
+    got = list(_pairs(P, cutoff))
+    if not got:
+        return np.zeros((0, 2), int)
+    a, b = np.concatenate([g[0] for g in got]), np.concatenate([g[1] for g in got])
+    ri, rj = np.minimum(o[a], o[b]), np.maximum(o[a], o[b])
+    keep = rj - ri >= min_sep
+    pairs = np.unique(np.c_[ri[keep], rj[keep]], axis=0)
+    return pairs.astype(int)
+
+
+def go_model(p) -> GoModel:
+    """The Cα structure-based model of protein ``p`` (first segment of the first chain)."""
+    from .proteins import Protein
+    if not isinstance(p, Protein):
+        from .proteins import protein
+        p = protein(p)
+    return GoModel(p.ca, native_contacts(p))
+
+
+# ---------------------------------------------------------------- dynamics
+def _coil(n, r0, rng, B):
+    """B self-avoiding random chains (B, n, 3) with bond lengths r0 and bond angles about 110°."""
+    out = np.zeros((B, n, 3))
+    for b in range(B):
+        for _ in range(200):
+            X = np.zeros((n, 3))
+            d = rng.normal(size=3)
+            d /= np.linalg.norm(d)
+            X[1] = r0[0] * d
+            ok = True
+            for k in range(2, n):
+                for _ in range(60):
+                    prev = X[k - 1] - X[k - 2]
+                    prev /= np.linalg.norm(prev)
+                    v = rng.normal(size=3)
+                    v -= (v @ prev) * prev
+                    v /= np.linalg.norm(v)
+                    th = np.radians(rng.uniform(55, 80))  # the turn from straight on: angles 100–125°
+                    nd = np.cos(th) * prev + np.sin(th) * v
+                    cand = X[k - 1] + r0[k - 1] * nd
+                    if k < 3 or np.min(np.linalg.norm(X[:k - 2] - cand, axis=1)) > 4.2:
+                        X[k] = cand
+                        break
+                else:
+                    ok = False
+                    break
+            if ok:
+                break
+        out[b] = X - X.mean(0)
+    return out
+
+
+def _kabsch(A, B):
+    """A (…, n, 3) turned and moved onto B (n, 3) or (…, n, 3); returns (moved A, RMSD)."""
+    ca = A.mean(-2, keepdims=True)
+    cb = B.mean(-2, keepdims=True)
+    H = np.swapaxes(A - ca, -1, -2) @ (B - cb)
+    U, _, Vt = np.linalg.svd(H)
+    d = np.sign(np.linalg.det(U @ Vt))
+    d = np.where(d == 0, 1.0, d)
+    D = np.zeros(H.shape)
+    D[..., 0, 0] = D[..., 1, 1] = 1.0
+    D[..., 2, 2] = d
+    R = U @ D @ Vt
+    M = (A - ca) @ R + cb
+    rmsd = np.sqrt(((M - B) ** 2).sum(-1).mean(-1))
+    return M, rmsd
+
+
+class _Run:
+    """Langevin dynamics (BAOAB) of ``replicas`` chains under ``model`` at temperature T, from random coils:
+    :meth:`advance` runs more steps, keeping every ``stride``-th conformation in ``X`` (B, frames, n, 3) and its
+    energy in ``E`` (B, frames)."""
+
+    def __init__(self, model: GoModel, T: float, stride: int, replicas: int, seed: int, dt: float, gamma: float,
+                 relax: int):
+        self.model, self.stride = model, stride
+        self.rng = rng = np.random.default_rng(seed)
+        X = _coil(model.n, model.r0, rng, replicas)
+        hot = max(3.0 * T, 1.5)
+        self.c1 = np.exp(-gamma * dt)
+        self.h = 0.5 * dt
+        # the coil first relaxes hot with no attraction (bonds and angles settle, no structure forms), then cools
+        # to the run's temperature, still a coil, and folds
+        self.V = rng.normal(size=X.shape) * np.sqrt(hot)
+        self.X = X
+        self.F, _ = model.forces(X, attract=False)
+        self._steps(relax, hot, False)
+        self._steps(relax // 4, T, False)
+        self.c2 = np.sqrt((1 - self.c1 * self.c1) * T)
+        self.F, E = model.forces(self.X)
+        self.keep_X, self.keep_E = [self.X.copy()], [E.copy()]
+
+    def _steps(self, n, T, attract, keep=False):
+        c1, h, rng, X, V, F = self.c1, self.h, self.rng, self.X, self.V, self.F
+        c2 = np.sqrt((1 - c1 * c1) * T)
+        for s in range(1, n + 1):
+            V += h * F
+            X += h * V
+            V = c1 * V + c2 * rng.normal(size=X.shape)
+            X += h * V
+            F, E = self.model.forces(X, attract)
+            V += h * F
+            if keep and s % self.stride == 0:
+                self.keep_X.append(X.copy())
+                self.keep_E.append(E.copy())
+        self.X, self.V, self.F = X, V, F
+
+    def advance(self, steps: int, T: float):
+        self._steps(steps, T, True, keep=True)
+
+    @property
+    def frames(self):
+        return np.stack(self.keep_X, 1), np.stack(self.keep_E, 1)
+
+
+def _fold_time(q, level: float, hold: int):
+    """The first frame from which q stays at or above ``level`` for ``hold`` frames (−1: never)."""
+    above = q >= level
+    run = 0
+    for k, a in enumerate(above.tolist()):
+        run = run + 1 if a else 0
+        if run >= hold:
+            return k - hold + 1
+    return -1
+
+
+# ---------------------------------------------------------------- per-frame secondary structure from Cα only
+def ca_ss(X) -> np.ndarray:
+    """Secondary structure (…, n) of Cα traces X (…, n, 3), from Cα distances and angles alone (after P-SEA,
+    Labesse et al. 1997): "H" where the i → i+2, i+3, i+4 distances and the angle and dihedral of a residue's
+    neighbours look like an α helix, "E" where they look like an extended strand that has a partner strand nearby
+    (a Cα within 5.5 Å on a residue at least three away), "C" elsewhere."""
+    X = np.asarray(X, float)
+    shp = X.shape[:-2]
+    X = X.reshape((-1,) + X.shape[-2:])
+    B, n, _ = X.shape
+    ss = np.full((B, n), "C")
+    if n < 5:
+        return ss.reshape(shp + (n,))
+    d2 = np.full((B, n), np.nan)
+    d3 = np.full((B, n), np.nan)
+    d4 = np.full((B, n), np.nan)
+    d2[:, :-2] = np.linalg.norm(X[:, 2:] - X[:, :-2], axis=-1)
+    d3[:, :-3] = np.linalg.norm(X[:, 3:] - X[:, :-3], axis=-1)
+    d4[:, :-4] = np.linalg.norm(X[:, 4:] - X[:, :-4], axis=-1)
+    ang = np.full((B, n), np.nan)
+    ang[:, 1:-1] = np.degrees(_angles(X))
+    dih = np.full((B, n), np.nan)
+    dih[:, 1:-2] = np.degrees(_dihedrals(X))
+    with np.errstate(invalid="ignore"):
+        # a helical start at i: residues i … i+4 a helical turn (P-SEA's α criteria, with tolerance)
+        hel = (np.abs(d2 - 5.5) < 0.6) & (np.abs(d3 - 5.3) < 0.8) & (np.abs(d4 - 6.4) < 0.9)
+        hel_a = (np.abs(ang - 91) < 16) & (np.abs(dih - 50) < 25)
+        ext = (np.abs(d2 - 6.4) < 0.8) & (np.abs(d3 - 9.9) < 1.3) & (np.abs(d4 - 12.4) < 1.6)
+        ext_a = (np.abs(ang - 120) < 22) & ((np.abs(dih + 170) < 45) | (np.abs(dih - 190) < 45))
+    H = np.zeros((B, n), bool)
+    hs = hel.copy()
+    hs[:, 1:] &= hel_a[:, 1:]
+    for k in range(5):  # a helical start covers residues i … i+4
+        H[:, k:] |= hs[:, :n - k]
+    D = np.linalg.norm(X[:, :, None] - X[:, None], axis=-1)
+    far = np.abs(np.arange(n)[:, None] - np.arange(n)[None]) >= 3
+    partner = ((D < 5.5) & far).any(-1)
+    es = np.zeros((B, n), bool)
+    es[:, 1:-1] = ext_a[:, 1:-1]
+    E = np.zeros((B, n), bool)
+    # an extended stretch of three or more residues with partners
+    run = es & partner
+    E[:, 1:-1] = run[:, :-2] & run[:, 1:-1] | run[:, 1:-1] & run[:, 2:]
+    E &= ~H
+    ss[H] = "H"
+    ss[E] = "E"
+    return ss.reshape(shp + (n,))
+
+
+def _hysteresis(ss, on: int = 3, off: int = 3):
+    """Per residue, a code changes only after it has held for ``on`` frames (into H / E) or ``off`` (to C): no
+    flicker over frames (F, n)."""
+    F, n = ss.shape
+    out = ss.copy()
+    cur = ss[0].copy()
+    cand = ss[0].copy()
+    cnt = np.zeros(n, int)
+    for k in range(F):
+        s = ss[k]
+        same = s == cand
+        cnt = np.where(same, cnt + 1, 1)
+        cand = np.where(same, cand, s)
+        need = np.where(cand == "C", off, on)
+        change = (cand != cur) & (cnt >= need)
+        cur = np.where(change, cand, cur)
+        out[k] = cur
+    return out
+
+
+# ---------------------------------------------------------------- the result
+class Folding:
+    """A folding trajectory (see the module): ``protein`` (the native :class:`~splinx.chem.Protein`), ``native``
+    (n, 3) its Cα, ``ca`` (F, n, 3) per frame aligned onto it (frames continuous: no rotation jumps while the chain
+    is a coil), ``time`` (F,) in τ, ``q``, ``rmsd``, ``rg``, ``energy`` (F,), ``contacts`` (k, 2) native residue
+    pairs and ``formed`` (F, k), ``ss`` (F, n) secondary structure from the Cα trace per frame (with hysteresis:
+    no flicker), ``native_ss`` that of the native Cα trace, ``folded`` the frame from which it stays folded, ``T``
+    the temperature (ε / k_B), ``params`` everything the run depended on."""
+
+    def __init__(self, protein, native, ca, time, energy, contacts, folded, T, params):
+        self.protein = protein
+        self.native = np.asarray(native, float)
+        self.time, self.energy = np.asarray(time, float), np.asarray(energy, float)
+        self.contacts = np.asarray(contacts, int).reshape(-1, 2)
+        self.T, self.params, self.folded = float(T), dict(params), int(folded)
+        self.ca = _align_frames(np.asarray(ca, float), self.native, None)
+        i, j = self.contacts[:, 0], self.contacts[:, 1]
+        sig = np.linalg.norm(self.native[i] - self.native[j], axis=1)
+        r = np.linalg.norm(self.ca[:, i] - self.ca[:, j], axis=-1)
+        self.formed = r < Q_FACTOR * sig
+        self.q = self.formed.mean(1) if len(self.contacts) else np.zeros(len(self.ca))
+        self.ca = _align_frames(self.ca, self.native, self.q)
+        _, self.rmsd = _kabsch(self.ca, self.native)
+        c = self.ca - self.ca.mean(1, keepdims=True)
+        self.rg = np.sqrt((c * c).sum(-1).mean(-1))
+        self.native_ss = ca_ss(self.native)
+        self.ss = _hysteresis(ca_ss(self.ca))
+
+    def __len__(self):
+        return len(self.ca)
+
+    def __repr__(self):
+        nm = getattr(self.protein, "name", "") or "protein"
+        return (f"Folding({nm!r}, {len(self)} frames, {self.native.shape[0]} residues, {len(self.contacts)} native "
+                f"contacts, T={self.T:g}, folded at frame {self.folded})")
+
+
+def _align_frames(X, native, q):
+    """Frames turned onto the native structure from the last frame backwards: each onto a blend of the next aligned
+    frame and the native (by its Q²), so the folded end sits exactly on the native and the coil turns smoothly."""
+    F = len(X)
+    out = X.copy()
+    out[-1], _ = _kabsch(X[-1], native)
+    for k in range(F - 2, -1, -1):
+        w = 0.0 if q is None else float(q[k]) ** 2
+        ref = (1 - w) * out[k + 1] + w * native if q is not None else out[k + 1]
+        out[k], _ = _kabsch(X[k], ref)
+    return out
+
+
+def _key(native, contacts, params) -> str:
+    h = hashlib.sha256()
+    h.update(np.round(np.asarray(native, float), 3).tobytes())
+    h.update(np.asarray(contacts, np.int64).tobytes())
+    h.update(repr(sorted(params.items())).encode())
+    h.update(str(_VERSION).encode())
+    return h.hexdigest()[:24]
+
+
+def cache_dir() -> str:
+    from .sources import cache_dir as cd
+    return os.path.join(cd(), "fold")
+
+
+def fold(source, frames: int = 400, temperature: float | None = None, seed: int = 1, replicas: int = 8,
+         steps: int | None = None, dt: float = 0.01, gamma: float = 0.5, tail: float = 0.25,
+         cache: bool = True, chain: str | None = None) -> Folding:
+    """Fold a protein from a random coil into its native structure with the Cα structure-based model (see the
+    module); returns a :class:`Folding`. ``source``: a :class:`~splinx.chem.Protein`, a PDB ID or a file (the first
+    chain, or ``chain``; its first unbroken segment). ``frames``: how many frames to keep, evenly in time from the
+    coil to ``tail`` × the folding time after the chain has folded. ``temperature`` (ε / k_B; default 0.8 × an
+    estimate of the folding temperature from the contacts per residue): lower folds faster and more directly;
+    ``replicas`` run at once (the one with the median folding time is kept); ``steps`` per chunk (default 2500 per
+    residue; up to six chunks run until a replica folds) of ``dt`` τ with friction ``gamma``. Cached (``cache=False``: always run)."""
+    from .proteins import Protein, protein
+    p = source if isinstance(source, Protein) else protein(source)
+    if chain is not None:
+        idx = np.flatnonzero(p.res_chain == chain)
+        if not len(idx):
+            raise ValueError(f"no chain {chain!r} in {p!r}")
+        a0 = int(idx[0])
+    else:
+        a0 = 0
+    seg = next(((a, b) for a, b in p.segments if a <= a0 < b), None)
+    if seg is None:
+        raise ValueError(f"{p!r} has no polymer residues to fold")
+    a, b = seg
+    if b - a < 8:
+        raise ValueError(f"a chain of {b - a} residues is too short to fold")
+    contacts = native_contacts(p)
+    contacts = contacts[(contacts[:, 0] >= a) & (contacts[:, 1] < b)] - a
+    native = p.ca[a:b]
+    n = b - a
+    if temperature is None:
+        # the folding temperature of Cα Gō models grows with the native contacts per residue; this is well below
+        # it, where the chain folds within about 10⁵ steps rather than exploring the unfolded basin
+        temperature = round(0.25 + 0.12 * len(contacts) / n, 3)
+    steps = int(steps if steps is not None else 2500 * n)
+    stride = max(steps // 2000, 1)
+    params = dict(T=float(temperature), seed=int(seed), replicas=int(replicas), steps=steps, dt=float(dt),
+                  gamma=float(gamma), stride=stride, frames=int(frames), tail=float(tail), seg=(int(a), int(b)))
+    path = os.path.join(cache_dir(), _key(native, contacts, params) + ".npz")
+    if cache and os.path.exists(path):
+        storage.touch(path)
+        z = np.load(path)
+        return Folding(p, native, z["ca"], z["time"], z["energy"], contacts, int(z["folded"]), temperature, params)
+    model = GoModel(native, contacts)
+    run = _Run(model, float(temperature), stride, int(replicas), int(seed), float(dt), float(gamma),
+               relax=max(steps // 20, 200))
+    hold = 50  # recorded frames (2.5 % of a chunk) that Q must stay folded
+    for chunk in range(MAX_CHUNKS):  # more chunks of steps until a replica has folded and stayed folded a while
+        run.advance(steps, float(temperature))
+        Xs, Es = run.frames
+        Q = model.q(Xs).mean(-1)  # (B, frames)
+        tf = np.array([_fold_time(q, FOLDED_Q, hold) for q in Q])
+        done = (tf > 0) & (tf * (1 + tail) + hold < Q.shape[1])
+        if done.any():
+            break
+    ok = np.flatnonzero(done)
+    if not len(ok):  # none folded in the time allowed: the one that got furthest
+        ok = np.array([int(np.argmax(Q[:, -hold:].mean(1)))])
+        tf[ok] = Q.shape[1] - 1
+    best = ok[np.argmin(np.abs(tf[ok] - np.median(tf[ok])))]
+    t_end = min(int(tf[best] * (1 + tail)) + hold, Q.shape[1] - 1)
+    pick = np.unique(np.linspace(0, t_end, int(frames)).round().astype(int))
+    ca, energy = Xs[best, pick], Es[best, pick]
+    time = pick * stride * dt
+    folded = int(np.searchsorted(pick, tf[best]))
+    if cache:
+        os.makedirs(cache_dir(), exist_ok=True)
+        with open(path + ".part", "wb") as fh:
+            np.savez_compressed(fh, ca=ca, time=time, energy=energy, folded=folded)
+        os.replace(path + ".part", path)
+        from .sources import cache_dir as chem_dir
+        storage.note_write(chem_dir(), storage.cap(storage.CHEM))
+    return Folding(p, native, ca, time, energy, contacts, folded, temperature, params)

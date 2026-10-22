@@ -27,6 +27,7 @@ fails (another volume, no permission), the old folder stays in use, so nothing c
 | LaTeX labels (SVG pages) | `tex/<sha1>.svg` | app (live equations), `sx.tex` | 256 MB (`$SPLINX_TEX_CACHE_MB`) |
 | Molecules (PubChem) | `chem/*.sdf` | `chem.molecule` | 512 MB with the proteins (`$SPLINX_CHEM_CACHE_MB`) |
 | Proteins (RCSB) | `chem/pdb/<ID>.cif` | `chem.protein` | counted in the `chem` cap |
+| Folding runs | `chem/fold/<key>.npz` | `chem.fold` | counted in the `chem` cap |
 
 Over its cap, a cache loses its least recently used entries (down to 90% of the cap); they are typeset or fetched
 again when needed. Nothing on the hit path looks at the folder: a hit marks its entry used (its modified time, at
