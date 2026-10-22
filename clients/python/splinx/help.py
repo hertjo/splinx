@@ -304,6 +304,10 @@ EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flags
   p.preview("sheet.png" | ".pdf")   p.tex() → \splinxset{…}   p.css()   p.as_palette()   p.save / DeckPalette.load
   sx.deck.logo_colors(paths) → [(hex, weight)]   sx.deck.contrast(a, b)   sx.deck.mix(a, b, t)
   with sx.deck.use(p): …   sx.INK / MUTED / HAIR, default colours, sm.math_theme roles follow p (restored after)
+  sx.deck.brand_palette(["#A31F34", "#8A8B8C"], name="MIT", sources=[url], mode="light"|"dark")  primary → title,
+    header, main; accents filled in OKLab; WCAG by lightness only (p.notes); p.accents p.grid p.brand p.sources
+  p.card("c.png" | "c.svg") 900 × 260 swatch card   p.markdown() role | hex | RGB   p.to_json(path) (+ rgb per role)
+  CLI: python -m splinx deck palette --brand B --colors "#…,#…" --source URL --card c.png --json p.json
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

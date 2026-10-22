@@ -356,6 +356,34 @@ with sx.deck.use(p):                                   # figures drawn inside ma
   `sx.deck.logo_colors(...)`), so a panel agent can call `sx.deck.palette("infer", logos=[...]).to_dict()` in a
   script and read the roles back.
 
+## Decks: brand palettes and swatch cards
+
+When a deck is for an organisation, start from its official brand colours (from its brand-guideline pages):
+
+```python
+p = sx.deck.brand_palette(["#A31F34", "#8A8B8C"], name="MIT CSAIL",
+                          sources=["https://…/brand/colors"], mode="light")   # or "dark"
+p.card("palette.png")          # a 900 × 260 swatch card in the palette's own colours (.svg too)
+print(p.markdown())            # role | hex | RGB | used for, the adjustments and the sources
+p.to_json("palette.json")      # every role with hex, plus "rgb": {role: [r, g, b]}
+```
+
+The first colour is the primary: it becomes the title, the frame-title text and `main`, and tints the header band.
+The others become `accent1`… in order, and missing accents are filled in OKLCh at the hues farthest from those already
+used. The neutrals (`ink`, `muted`, `grid`, a dark background) are tinted towards the primary. Text must pass WCAG
+contrast (ink 7:1, title / main / header 4.5:1, muted and accents 3:1). A colour that fails is made lighter or darker
+with its hue kept, and `p.notes` reports each change. The same colours always give the same palette. Roles on the card:
+`bg`, `ink`, `title`, `header`, `band`, `main`, `accent1`–`accent3`, `muted`, `grid`. Only colours are used: logos
+are never fetched.
+
+From the command line:
+
+```sh
+python -m splinx deck palette --brand "MIT CSAIL" --colors "#A31F34,#8A8B8C" --source URL \
+    --mode light --card palette.png --json palette.json          # prints the Markdown table
+python -m splinx deck palette --infer logo.svg --preview sheet.pdf   # or --main "#…", --name forest
+```
+
 ## Decks: the Beamer theme
 
 `sx.deck.theme_file()` is `beamerthemesplinx.sty`, a lecture theme for Beamer (`sx.deck.install_theme(dir)` copies
