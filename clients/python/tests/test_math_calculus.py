@@ -161,3 +161,78 @@ def test_power_series_disc():
     assert D.domain and not sm.PowerSeriesDisc(Q, poles=[1j], R=1).domain
     plain = sm.PowerSeriesDisc(Q, f, series=ts, poles=[1j, -1j], domain=False)   # (a raster can't be captured)
     assert len(sx.capture(plain).items) <= 16
+
+
+# ---------------------------------------------------------------- integrals: FTC and Darboux
+@pytest.mark.parametrize("f, a, b, want", [
+    (np.sin, 0.0, np.pi, 2.0),
+    (np.exp, 1.0, 0.0, 1 - np.e),                          # reversed limits
+    (np.abs, -1.0, 2.0, 2.5),                              # a kink
+    (lambda x: np.where(x < 0.3, 1.0, 0.0), 0.0, 1.0, 0.3),  # a step
+    (lambda x: 1 / (1 + x**2), -10.0, 10.0, 2 * np.arctan(10.0)),
+])
+def test_integrate(f, a, b, want):
+    assert sm.integrate(f, a, b) == pytest.approx(want, rel=1e-12, abs=1e-13)
+
+
+def test_ftc_accumulation_matches_quadrature_and_differentiates_back_to_f():
+    P = sx.Plot(0, 0, 220, 200, (-1, 6.5), (-1.5, 1.5))
+    Q = sx.Plot(240, 0, 220, 200, (-1, 6.5), (-1, 4))
+    f = lambda x: np.sin(x) + 0.25 * np.cos(3 * x) * x
+    acc = sm.Accumulation(P, f, a=0.5, panel=Q, F0=1.0)
+    assert acc.F(0.5) == pytest.approx(1.0, abs=1e-15)
+    for a, b in [(0.5, 3.0), (-0.8, 6.2), (4.0, 1.0)]:
+        assert acc.F(b) - acc.F(a) == pytest.approx(sm.integrate(f, a, b), rel=1e-12, abs=1e-13)
+    xs = np.linspace(-0.7, 6.3, 15)
+    dF = sm.derivative(acc.F, xs, method="richardson")
+    assert np.allclose(dF, f(xs), atol=1e-9), "F' = f"
+    seq = sx.Sequence()
+    seq.add(acc)
+    seq.play(acc.sweep(6.0), duration=1)
+    seq._update_values(1.0)
+    assert acc.x() == 6.0
+    items = sx.capture(acc).items
+    fills = {it.look.get("fill") for it in items}
+    assert "#1EAAF3" in fills and "#6B67EE" in fills, "area above the axis sky, below violet"
+    assert len(items) <= 16
+
+
+def test_darboux_sums_are_ordered_and_converge():
+    f = lambda x: 0.5 + 0.35 * np.sin(2 * x) + 0.1 * x
+    exact = sm.integrate(f, 0, 3.2)
+    gaps, lows, ups = [], [], []
+    for n in (2, 4, 8, 16, 32, 64, 128):
+        L, U = sm.darboux(f, 0, 3.2, n)
+        assert L <= exact <= U
+        lows.append(L)
+        ups.append(U)
+        gaps.append(U - L)
+    assert all(b >= a - 1e-15 for a, b in zip(lows, lows[1:])), "refining raises L"
+    assert all(b <= a + 1e-15 for a, b in zip(ups, ups[1:])), "refining lowers U"
+    assert gaps[-1] < 0.05 and gaps[-1] / gaps[-2] == pytest.approx(0.5, abs=0.05), "U − L = O(1/n)"
+    # a monotone function: the sums are the left and right Riemann sums exactly
+    L, U = sm.darboux(np.exp, 0, 1, 10)
+    x = np.linspace(0, 1, 11)
+    assert L == pytest.approx(np.exp(x[:-1]).sum() / 10) and U == pytest.approx(np.exp(x[1:]).sum() / 10)
+    # a step: U − L stays the jump times one cell
+    L, U = sm.darboux(lambda x: np.where(x < 0.31, 0.0, 1.0), 0, 1, 10)
+    assert U - L == pytest.approx(0.1)
+
+
+def test_darboux_refines_on_keyed_riemann_rectangles():
+    P = sx.Plot(0, 0, 400, 200, (0, 3.2), (0, 1.5))
+    f = lambda x: 0.5 + 0.35 * np.sin(2 * x) + 0.1 * x
+    D = sm.Darboux(P, f, 0, 3.2, n=2)
+    seq = sx.Sequence()
+    seq.add(D)
+    seq.play(D.refine(), duration=1)
+    seq.play(D.refine(2), duration=1)
+    seq._update_values(0.5)
+    n, lo, hi = D.heights()
+    assert n == 4 and np.all(lo <= hi)
+    plo, clo = np.repeat(D.bounds(0)[0], 2), D.bounds(1)[0]
+    assert np.allclose(lo, (plo + clo) / 2, atol=0.02), "halves glide from the parent's height"
+    seq._update_values(2.0)
+    assert D.level() == 3 and D.sums() == pytest.approx(sm.darboux(f, 0, 3.2, 16))
+    keys = {it.key for it in sx.capture(D).items if it.key}
+    assert {"lower0", "lower1", "upper0", "upper1"} <= keys and len(keys) == 4, "keyed by the first cells"
