@@ -9,6 +9,7 @@ of its own field and says so in its docstring.
 from ._rng import *  # noqa: F401,F403
 from .measures import *  # noqa: F401,F403
 from .bands import *  # noqa: F401,F403
-from . import _rng, bands, measures
+from .ot import *  # noqa: F401,F403
+from . import _rng, bands, measures, ot
 
-__all__ = _rng.__all__ + measures.__all__ + bands.__all__
+__all__ = _rng.__all__ + measures.__all__ + bands.__all__ + ot.__all__

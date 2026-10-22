@@ -1101,6 +1101,8 @@ _PACK_NAMES = {
     ".math.prob._rng": ('substream', 'brownian_table',),
     ".math.prob.measures": ('Cloud', 'GMM',),
     ".math.prob.bands": ('density', 'density_levels', 'density_raster', 'particles', 'trails',),
+    ".math.prob.ot": ('OTPlan', 'assignment', 'cost_matrix', 'ot_exact', 'sinkhorn', 'wasserstein', 'wp_1d',
+                      'w2_gaussian', 'brenier_gaussian', 'gaussian_geodesic', 'c_transform', 'sqrtm_psd',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

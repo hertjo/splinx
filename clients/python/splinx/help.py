@@ -216,6 +216,14 @@ DRAWING  (P = sx.Plot(…); data units, y up)
   sp.density_levels(vmax, levels, gamma) → levels   sp.density_raster(P, F, vmax) one smooth image
   sp.particles(P, X, r=1.1, color, opacity, groups=None, colors=None) one path per colour, 4 numbers a particle
   sp.trails(P, paths (T, N, 2), k, length=14, color, width=0.8, parts=3) recent steps fading to the tail
+OPTIMAL TRANSPORT  (mu, nu: Clouds or (n, d) points, cost |x − y|^p, p=2; or weight vectors with C=)
+  plan = sp.ot_exact(mu, nu, C=None, p=2)  exact: assignment (uniform, equal n) or network simplex (n·m ≤ 40000)
+    plan.P .cost (= W₂² for p=2) .distance .u .v (duals: u_i + v_j ≤ C_ij, equal on the support) .dual
+    .support() → (i, j, mass) heaviest first  .marginal_error() .barycentric_map() .X .Y .method
+  plan = sp.sinkhorn(mu, nu, eps=None, scaling=0.5, tol=1e-9, history=False) log-domain, ε-scaling from max C;
+    .u .v = f, g; .history: per ε {eps, P, cost, err, f, g}
+  sp.wasserstein(mu, nu, p=2)  sp.wp_1d(x, y, p=1, a, b) exact 1D  col, u, v = sp.assignment(C)  sp.cost_matrix(X, Y, p)
+  sp.w2_gaussian(m1, S1, m2, S2)  A, b = sp.brenier_gaussian(…)  m, S = sp.gaussian_geodesic(…, t)  sp.c_transform(φ, C)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

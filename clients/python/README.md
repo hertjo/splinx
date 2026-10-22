@@ -802,6 +802,11 @@ and sky to lilac (`sm.density_colors`). `sp.particles` draws thousands of sample
 path per colour), `sp.trails` the last steps of precomputed paths. Random draws come from `sp.substream(seed, key)`,
 the same in every frame, export worker and run. The iso-bands and a vectorised quiver (`P.quiver(…, compress="tanh",
 colors=[…])`) live in the plot pack (`sx.iso_bands`) for any field.
+Optimal transport: `ot_exact` solves exactly — the assignment problem (Jonker–Volgenant) for uniform clouds of equal
+size, the network simplex otherwise — and returns dual potentials that certify the plan (u_i + v_j ≤ C_ij, equal on
+its support, Σ a u + Σ b v = cost); `sinkhorn` gives entropic plans in the log domain with ε-scaling and keeps the
+annealing for animation; `wasserstein`, the exact 1D `wp_1d`, and the Gaussian closed forms (`w2_gaussian`,
+`brenier_gaussian`, `gaussian_geodesic`). The cost is |x − y|^p with p = 2 by default (so `plan.cost` is W₂²).
 
 ## Chemistry
 
