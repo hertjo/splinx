@@ -1097,6 +1097,7 @@ _PACK_NAMES = {
     ".math.matrices": ('Matrix',),
     ".math.matops": ('Determinant', 'MatMul',),
     ".math.factor": ('EigenDecomposition', 'Factorization', 'SVD',),
+    ".math.conformal": ('ConformalGrid', 'ApplyConformal', 'power_path', 'critical_points', 'cderiv',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
