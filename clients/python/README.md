@@ -836,7 +836,10 @@ geometric) and `Diffusion`, whose data are a Gaussian mixture so every marginal,
 is exact; `ForwardNoising` draws coherent particles x_t = α x₀ + σ ε over the marginal's bands. Mixtures with
 isotropic components (kernel fits of point clouds) take a fast path. `ReverseSDE` and `ProbabilityFlow` generate from
 the same draws of p₁ with the exact score (jittery against smooth paths, the same marginals), `ScoreField` shows
-∇log p_t as compressed arrows and `DensityEvolution` the bands of p_t.
+∇log p_t as compressed arrows and `DensityEvolution` the bands of p_t. Flow matching (t = 0 noise, t = 1 data):
+`FlowMatching` gives the exact marginal velocity for Gaussian-mixture targets, `ot_pairs` minibatch OT couplings,
+`RectifiedFlow` reflow with a kernel estimate of the velocity (approximate, and labelled so), `straightness` and
+`path_energy`, and `FlowPaths` draws the paths.
 Coarse-to-fine Beckmann transport (J. Herter, "Discrete Beckmann Transport on Products of Simplices"), exactly as in
 the paper: a `HierarchicalCode` writes each word as a vertex of a product of simplices, each level interpolating on its
 own schedule (1 − t)^{a_k}; `DBTMField` evaluates the exact autonomous field (Prop. 3.3, in the form b = a_k M (p̄ − x)

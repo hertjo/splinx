@@ -1116,6 +1116,8 @@ _PACK_NAMES = {
     ".math.prob.catdiff": ('WrightFisher', 'DirichletPath', 'CategoricalCTMC',),
     ".math.prob.diffusion": ('Diffusion', 'ForwardNoising', 'ReverseSDE', 'ProbabilityFlow', 'ScoreField',
                              'DensityEvolution', 'mode_masses',),
+    ".math.prob.flowmatch": ('FlowMatching', 'cond_path', 'ot_pairs', 'RectifiedFlow', 'kernel_velocity',
+                             'straightness', 'path_energy', 'flow_paths_ode', 'FlowPaths',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
