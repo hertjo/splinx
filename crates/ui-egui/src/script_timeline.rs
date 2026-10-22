@@ -26,6 +26,11 @@
 //! with `script.timeline.begin {segments: [{label, start, end}]}` (seconds): its plays and waits.
 //! The strip then shows them as labelled spans under the scrubber; clicking one shows the frame
 //! where it starts (`script.timeline.seek {segment}`, 1-based).
+//!
+//! Slides (`sx.slide`) come with it too: `script.timeline.begin {slides: [{label, start, end, loop}]}`
+//! (seconds; older packages send none). The strip marks where each one ends; Present mode
+//! ([`crate::present`]) plays them one at a time, full screen; `script.timeline.seek {slide}`
+//! (1-based) shows a slide's last frame.
 
 use std::sync::Arc;
 
@@ -47,6 +52,24 @@ pub const MAX_SEGMENTS: usize = 500;
 const MAX_LABEL: usize = 80;
 /// The band of segment spans under the scrubber.
 const SEGMENTS_H: f32 = 18.0;
+
+/// A slide of an animation (`sx.slide`): it plays from `start` to `end` (seconds) on a click and
+/// then holds its last frame, or plays its span over and over while held (`looping`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slide {
+    pub label: String,
+    pub start: f64,
+    pub end: f64,
+    pub looping: bool,
+}
+
+/// A slide in frames (0-based): where it starts and the frame it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlideSpan {
+    pub start: usize,
+    pub hold: usize,
+    pub looping: bool,
+}
 
 /// A labelled span of an animation (a play or a wait of a sequence), in seconds.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +108,8 @@ pub struct Timeline {
     reported: bool,
     /// The animation's segments, in time order (none: a plain animation).
     pub segments: Vec<Segment>,
+    /// Its slides, in time order (none: no slides marked).
+    pub slides: Vec<Slide>,
     /// A re-recording under way while this recording stays shown.
     pub next: Option<Box<Timeline>>,
     /// While re-recording: the layers last put into the document (a frame shown); what a frame of
@@ -148,6 +173,35 @@ impl Timeline {
             // The very end belongs to the last segment.
             self.segments.get(last).filter(|s| sec >= s.end - 1e-9 && sec <= s.end + 1e-9).map(|_| last)
         })
+    }
+
+    /// The slides in frames; an animation without slides is one slide, the whole of it.
+    pub fn deck(&self) -> Vec<SlideSpan> {
+        let n = self.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        if self.slides.is_empty() || self.duration.is_nan() || self.duration <= 0.0 {
+            return vec![SlideSpan { start: 0, hold: n - 1, looping: false }];
+        }
+        self.slides
+            .iter()
+            .map(|s| {
+                let start = self.frame_at(s.start / self.duration);
+                let hold = self.frame_at(s.end / self.duration).max(start);
+                SlideSpan { start, hold, looping: s.looping }
+            })
+            .collect()
+    }
+
+    /// The slide frame `k` (0-based) belongs to: the first whose span holds it (a frame where one
+    /// slide ends and the next starts is the first's: the one it holds).
+    pub fn slide_at(&self, k: usize) -> Option<usize> {
+        if self.slides.is_empty() {
+            return None;
+        }
+        let deck = self.deck();
+        deck.iter().position(|s| s.start <= k && k <= s.hold).or_else(|| deck.iter().rposition(|s| s.start <= k))
     }
 
     /// Show the timeline (frames recorded, not recording).
@@ -417,6 +471,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let name: String = p.get("name").and_then(Value::as_str).unwrap_or("").chars().take(MAX_NAME).collect();
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
     let segments = parse_segments(p.get("segments"), duration)?;
+    let slides = parse_slides(p.get("slides"), duration)?;
     // The same animation, recorded before: it stays shown while the new one records.
     let cur = &app.script.timeline;
     if cur.doc == Some(uid) && cur.name == name && cur.ready() {
@@ -431,6 +486,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             recording: true,
             reported: true,
             segments,
+            slides,
             ..Default::default()
         };
         let tl = &mut app.script.timeline;
@@ -459,6 +515,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         recording: true,
         reported: true,
         segments,
+        slides,
         ..Default::default()
     };
     if again {
@@ -490,6 +547,30 @@ fn parse_segments(v: Option<&Value>, duration: f64) -> Result<Vec<Segment>, Stri
         }
         let label: String = s.get("label").and_then(Value::as_str).unwrap_or("").chars().take(MAX_LABEL).collect();
         out.push(Segment { label, start, end });
+    }
+    out.sort_by(|a, b| a.start.total_cmp(&b.start));
+    Ok(out)
+}
+
+/// `slides: [{label, start, end, loop?}]` (seconds): kept in time order, clamped to the animation;
+/// empty spans are left out (the extra keys the package sends, frames, are worked out here again).
+fn parse_slides(v: Option<&Value>, duration: f64) -> Result<Vec<Slide>, String> {
+    let Some(v) = v.filter(|v| !v.is_null()) else { return Ok(Vec::new()) };
+    let list = v.as_array().ok_or("slides must be a list of {label, start, end, loop?}")?;
+    if list.len() > MAX_SEGMENTS {
+        return Err(format!("at most {MAX_SEGMENTS} slides"));
+    }
+    let mut out = Vec::new();
+    for s in list {
+        let start = num(s, "start").ok_or("each slide needs start and end in seconds")?;
+        let end = num(s, "end").ok_or("each slide needs start and end in seconds")?;
+        let (start, end) = (start.clamp(0.0, duration), end.clamp(0.0, duration));
+        if end < start {
+            continue;
+        }
+        let label: String = s.get("label").and_then(Value::as_str).unwrap_or("").chars().take(MAX_LABEL).collect();
+        let looping = s.get("loop").and_then(Value::as_bool).unwrap_or(false);
+        out.push(Slide { label, start, end, looping });
     }
     out.sort_by(|a, b| a.start.total_cmp(&b.start));
     Ok(out)
@@ -562,7 +643,7 @@ fn check_recording(app: &mut SplinxApp) {
 
 /// The strip was used (play, scrub, a segment): the animation's document comes to the front, so
 /// what it shows can be seen.
-fn bring_forward(app: &mut SplinxApp) {
+pub(crate) fn bring_forward(app: &mut SplinxApp) {
     let Some(uid) = app.script.timeline.doc else { return };
     if app.session.active().is_some_and(|d| d.uid == uid) {
         return;
@@ -659,12 +740,23 @@ fn seek(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             .filter(|i| (1..=n).contains(i))
             .ok_or_else(|| if n == 0 { "this animation has no segments".to_string() } else { format!("segment must be 1 to {n}") })?;
         tl.segment_frame(i - 1).unwrap_or(0)
+    } else if let Some(i) = p.get("slide").and_then(Value::as_u64) {
+        let deck = tl.deck();
+        let n = deck.len();
+        let i = usize::try_from(i).ok().filter(|i| (1..=n).contains(i)).ok_or_else(|| format!("slide must be 1 to {n}"))?;
+        if crate::present::active(app) {
+            crate::present::go(app, i - 1, crate::present::How::Hold);
+            let k = app.script.timeline.current;
+            return Ok(json!({"frame": k + 1, "t": app.script.timeline.t(k), "slide": i}));
+        }
+        deck.get(i - 1).map_or(0, |s| s.hold)
     } else {
-        return Err("give frame (1-based), t (0..1) or segment (1-based)".into());
+        return Err("give frame (1-based), t (0..1), segment (1-based) or slide (1-based)".into());
     };
     app.script.timeline.playing = None;
     let k = show_frame(app, k)?;
-    Ok(json!({"frame": k + 1, "t": app.script.timeline.t(k)}))
+    let slide = app.script.timeline.slide_at(k).map(|i| i + 1);
+    Ok(json!({"frame": k + 1, "t": app.script.timeline.t(k), "slide": slide}))
 }
 
 /// `script.status`'s `timeline` (null: none).
@@ -690,6 +782,12 @@ pub fn status(app: &SplinxApp) -> Value {
         "speed": app.ui.script.timeline_speed,
         "segments": tl.segments.iter().map(|s| json!({"label": s.label, "start": s.start, "end": s.end})).collect::<Vec<_>>(),
         "segment": tl.segment_at(tl.current).map(|i| i + 1),
+        "slides": tl.slides.iter().zip(tl.deck()).map(|(s, f)| json!({
+            "label": s.label, "start": s.start, "end": s.end, "loop": s.looping,
+            "startFrame": f.start + 1, "holdFrame": f.hold + 1,
+        })).collect::<Vec<_>>(),
+        "slide": crate::present::slide(app).or_else(|| tl.slide_at(tl.current)).map(|i| i + 1),
+        "presenting": crate::present::status(app),
     })
 }
 
@@ -867,9 +965,43 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     if changed && let Err(e) = app.run("script.timeline.seek", json!({"frame": k + 1})) {
         app.status(e);
     }
+    slide_ticks(app, ui, area, &tl, ready, &t);
     if band > 0.0 {
         let spans = Rect::from_min_max(egui::pos2(area.left(), row.bottom()), egui::pos2(area.right(), rect.bottom() - 4.0));
         segments(app, ui, spans, &tl, ready, &t);
+    }
+}
+
+/// A tick over the scrubber where each slide ends (the frame it holds); clicking one shows it.
+fn slide_ticks(app: &mut SplinxApp, ui: &mut Ui, area: Rect, tl: &Timeline, ready: bool, t: &Tokens) {
+    let n = tl.len();
+    if tl.slides.is_empty() || n < 2 {
+        return;
+    }
+    let inset = ui.spacing().interact_size.y / 2.5;
+    let (x0, x1) = (area.left() + inset, area.right() - inset);
+    let current = crate::present::slide(app).or_else(|| tl.slide_at(tl.current));
+    let mut jump = None;
+    for (i, (s, f)) in tl.slides.iter().zip(tl.deck()).enumerate() {
+        let x = x0 + (x1 - x0) * f.hold as f32 / (n - 1) as f32;
+        let r = Rect::from_center_size(egui::pos2(x, area.top() + 4.0), vec2(7.0, 8.0));
+        let resp = ui.interact(r, ui.id().with(("script-timeline-slide", i)), if ready { Sense::click() } else { Sense::hover() });
+        let color = if current == Some(i) || resp.hovered() { t.accent } else { t.text_dim };
+        let tip = egui::pos2(x, area.top() + 7.0);
+        ui.painter().add(egui::Shape::convex_polygon(vec![tip + vec2(-3.0, -5.0), tip + vec2(3.0, -5.0), tip], color, Stroke::NONE));
+        let label = if s.label.is_empty() { format!("{} {}", tl!("Slide"), i + 1) } else { format!("{} {}: {}", tl!("Slide"), i + 1, s.label) };
+        let tip_text = format!("{label}{}", if s.looping { format!(" ({})", tl!("loops")) } else { String::new() });
+        if resp.on_hover_text(tip_text).clicked() {
+            jump = Some(i);
+        }
+    }
+    if jump.is_some() {
+        bring_forward(app);
+    }
+    if let Some(i) = jump
+        && let Err(e) = app.run("script.timeline.seek", json!({"slide": i + 1}))
+    {
+        app.status(e);
     }
 }
 

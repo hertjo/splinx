@@ -252,7 +252,12 @@ and `script.status` has `timeline {name, frames, recorded, recording, frame, t, 
 playing, segments, segment, rerecording}` (null without one). A re-run of the same animation records anew while the
 last recording stays shown and usable (`begin` answers `rerecording: true`; `rerecording {recorded, frames}` until
 the new one takes over, complete, at the same moment). `segments: [{label, start, end}]` (seconds, as `sx.Sequence` sends its
-plays and waits) show as labelled spans under the scrubber; clicking one shows where it starts. New and Open ask before replacing unsaved
+plays and waits) show as labelled spans under the scrubber; clicking one shows where it starts. `slides: [{label, start, end, loop?}]`
+(seconds, `sx.slide` marks) show as ticks over the scrubber where each slide ends; `script.timeline.seek {slide}` (1-based)
+shows a slide's last frame, and `script.status`'s `timeline` has `slides`, the current `slide` and `presenting`.
+`script.present {on?, slide?, step?: next|back|first|last|blank}` (View › Present, F5) is Present mode: the animation
+full screen, panels hidden, a slide at a time (each plays on a press and holds its last frame; a looping slide plays its
+span while held). New and Open ask before replacing unsaved
 changes (`discard: true` skips that). See `docs/development.md` › Script panel.
 
 Flatten Transparency: `ui.flattenTransparencyDialog` opens the `flattenTransparency` dialog for the selection

@@ -35,6 +35,7 @@ pub mod palette;
 pub mod panels;
 pub mod place;
 pub mod prefs_dialog;
+pub mod present;
 pub mod print;
 pub mod recovery;
 pub mod render_worker;
@@ -335,6 +336,8 @@ pub struct SplinxApp {
     /// System clipboard: SVG to publish next frame, the last SVG we published (so pasting it back
     /// uses the lossless internal clipboard) and text that arrived with a Paste event.
     clipboard_out: Option<String>,
+    /// The window's full-screen state to set next frame (Present mode, [`present`]).
+    pub(crate) pending_fullscreen: Option<bool>,
     clipboard_published: Option<String>,
     pub(crate) clipboard_in: Option<String>,
     /// A URL to open through egui next frame (when the host has no `open_url` service).
@@ -410,6 +413,7 @@ impl SplinxApp {
             last_effect: None,
             native_shortcuts: Default::default(),
             clipboard_out: None,
+            pending_fullscreen: None,
             clipboard_published: None,
             clipboard_in: None,
             pending_url: None,
