@@ -1055,7 +1055,7 @@ _PACK_NAMES = {
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),
-    ".plot.fields": ('iso_bands', 'iso_band_paths', 'quiver',),
+    ".plot.fields": ('iso_bands', 'iso_band_paths', 'mesh_band_paths', 'quiver',),
     ".cs.codeblock": ('code',),
     ".cs.graphs": ('Graph',),
     ".physics.flows": ('Flow', 'vector_field',),
@@ -1109,6 +1109,7 @@ _PACK_NAMES = {
                           'divergence',
                           'BeckmannResult',),
     ".math.prob.fluxes": ('BeckmannFlow', 'MassPackets',),
+    ".math.prob.simplex": ('Ternary', 'Dirichlet', 'simplex_mesh', 'simplex_lattice', 'barycentric',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
