@@ -35,4 +35,5 @@ from .cartoon import *  # noqa: F401,F403
 from .folding import *  # noqa: F401,F403
 from .foldview import *  # noqa: F401,F403
 from .marks import *  # noqa: F401,F403
+from .foldtime import *  # noqa: F401,F403
 from .foldplots import *  # noqa: F401,F403

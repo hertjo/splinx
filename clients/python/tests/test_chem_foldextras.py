@@ -196,3 +196,41 @@ def test_contact_lines_and_map_flash_together(run):
     assert _subs(m1, "#ECE9FF") >= 1 and _subs(m1, "#ECE9FF") > _subs(m0, "#ECE9FF")
     cl.opacity = 0.0
     assert cl.marks.pieces(w, eye._projector(0, 0, 400, 400), eye, (0, 0, 400, 400)) == []
+
+
+# ---------------------------------------------------------------- time: transition state, remap, lock-in
+def test_transition_and_clock(run):
+    ts = chem.fold_transition(run)
+    assert 0 <= ts.plateau_start <= ts.start < ts.peak <= ts.end < len(run)
+    assert ts.plateau < ts.final and run.q[ts.end:ts.end + 5].mean() > ts.plateau
+    clock = chem.FoldClock(run, duration=10.0, start=2.0, fast=8.0, slow=0.25, ramp=4.0)
+    assert clock.frame(2.0) == 0 and clock.frame(12.0) == pytest.approx(len(run) - 1)
+    assert clock.frame(0.0) == 0 and clock.frame(99.0) == pytest.approx(len(run) - 1)
+    t = np.linspace(2, 12, 2001)
+    k = np.array([clock.frame(x) for x in t])
+    assert (np.diff(k) >= 0).all()
+    v = np.diff(k) / np.diff(t)  # frames per second: smooth, no jumps
+    assert np.abs(np.diff(v)).max() < 0.02 * v.max()
+    assert clock.speed(clock.at(ts.peak)) < 0.5  # slow through the transition
+    assert clock.label(clock.at(ts.peak)).endswith("×") and clock.at(ts.end) > clock.at(ts.start)
+
+
+def test_lockin_glow_and_spans(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, lockin=True)
+    lk = it.lockin
+    assert isinstance(lk, V.LockInGlow) and lk.frame == chem.fold_transition(run).end
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 14.0)
+    it.show(0.0)
+    capture(lambda: w.draw(0, 0, 400, 400, eye))
+    base = it.colors.copy()
+    assert it.tint_amount < 0.01
+    it.show(lk.frame / (len(run) - 1))
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert it.tint_amount > 0.3 and (it.colors >= it._base_colors - 1e-9).all()  # brightened towards ink
+    assert _subs(d, "#C9C6FF") >= len(run.native)  # a halo over every Cα
+    assert base.shape == it.colors.shape
+    ts = chem.fold_transition(run)
+    d0 = capture(lambda: chem.fold_series(run, "q", 0, 0, 200, 60, 10))
+    d1 = capture(lambda: chem.fold_series(run, "q", 0, 0, 200, 60, 10, spans=[(ts.start, ts.end, "TS", ts.peak)]))
+    assert len(d1.items) >= len(d0.items) + 3
