@@ -151,6 +151,11 @@ SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 
     az=-90, el=90, unit=pt per unit: straight down, matching a 2D plot centred on 0
   sm.SphereMap(x, y, w, h, f, net=True)  f painted on the sphere with its net, ∞ included
   fl = sm.MobiusFlow(R | P, a=-1, b=1, kind="elliptic"|"hyperbolic"|"loxodromic")  sx.add(fl); fl.run(T)  fl.map(z, t)
+CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral / Chebyshev; polylines too)
+  sm.contour_integral(f, γ, n=256) trapezoid on closed curves (exponential), Gauss–Legendre on open   sm.residue(f, z0, r)
+  sm.winding_number(γ | pts, z0) → int   sm.circle_contour(c, r, turns=1)  sm.ellipse_contour(c, a, b, angle)
+  C = sm.ContourIntegral(P, f, γ, panel=Q, poles=[…], family=False)  sx.add(C); C.trace() → I(s) in Q, ends at
+    2πi Σ Res (ringed); γ(t, λ) with family=True: C.deform(λ), jumps by 2πi·Res as a pole is swept   C.expected()
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

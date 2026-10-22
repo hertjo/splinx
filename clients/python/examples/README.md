@@ -86,3 +86,4 @@ figures and showcases (several make the README's images).
 - [`math/domain_coloring.py`](math/domain_coloring.py): A phase portrait in motion: a simple and a double zero swirl about each other as a coefficient goes round a circle; modulus lines |f| = 2^k on top.
 - [`math/domain_vector.py`](math/domain_vector.py): One function as a raster and as crisp vector phase sectors side by side, then its phase net (isochromatic rays and modulus lines at right angles) over the raster.
 - [`math/riemann_sphere.py`](math/riemann_sphere.py): The plane lifts onto the Riemann sphere along its projection rays, its grid lines becoming circles through ∞; then a loxodromic Möbius flow spirals from −1 into 1.
+- [`math/contour_integral.py`](math/contour_integral.py): A contour integral traced: I(s) runs from 0 to 2πi·Res as the circle round i is walked; sliding the circle down, the value jumps by 2πi·Res each time it sweeps over a pole.
