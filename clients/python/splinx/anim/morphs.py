@@ -253,10 +253,11 @@ def _align_closed(a, b):
 class Item:
     """One drawn shape: subpaths ``[(segments, closed)]`` and its look (fill, stroke, width, dash, cap, opacity)."""
 
-    __slots__ = ("subs", "look", "key", "meta", "src")
+    __slots__ = ("subs", "look", "key", "meta", "src", "raw")
 
     def __init__(self, subs, look, key=None, meta=None, src=None):
         self.subs, self.look, self.key, self.meta = subs, dict(look), key, dict(meta or {})
+        self.raw = None  # the path data it was captured from (drawn again as it is, not formatted anew)
         # The script line that drew it (splinx.client.source): drawn again, the object records it.
         self.src = src
 
@@ -329,6 +330,23 @@ class Drawing:
         return h.hexdigest()
 
 
+_PARSE_CACHE: dict = {}
+
+
+def _parsed(d: str) -> list:
+    """:func:`parse_path` of ``d``, kept: a scene captured every frame (a transition, an inset) draws mostly the
+    same shapes each time, so each is parsed once. The arrays are shared, read-only (transforms make new ones)."""
+    subs = _PARSE_CACHE.get(d)
+    if subs is None:
+        subs = parse_path(d)
+        for sg, _ in subs:
+            sg.flags.writeable = False
+        if len(_PARSE_CACHE) > 4096:
+            _PARSE_CACHE.clear()
+        _PARSE_CACHE[d] = subs
+    return list(subs)
+
+
 class _Capture:
     """Stands in for a Session while a drawing function runs: keeps each shape as an :class:`Item`."""
 
@@ -374,9 +392,10 @@ class _Capture:
             look = {"fill": ap.get("fill"), "stroke": ap.get("stroke"),
                     "width": ap.get("width", 1.0) if ap.get("stroke") else 0.0,
                     "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "opacity": ap.get("opacity", 100)}
-            subs = parse_path(d)
+            subs = _parsed(d)
             if subs:
                 self.items.append(Item(subs, look, "/".join(_KEYS) or None, p.get("_meta"), source()))
+                self.items[-1].raw = d
         h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
         h.done = True
         h._result = {"id": len(self.items)}
@@ -435,8 +454,10 @@ def emit(items):
         if run:
             ap = _appearance(run_look)
             closed = all(c for it in run for _, c in it.subs)
+            raw = run[0].raw if len(run) == 1 else None
             with source_of(run_src):
-                s.queue("path.create", d=path_d([sc for it in run for sc in it.subs]), closed=closed, appearance=ap)
+                s.queue("path.create", d=raw or path_d([sc for it in run for sc in it.subs]), closed=closed,
+                        appearance=ap)
 
     for it in items:
         if not it.subs or (it.look.get("opacity", 100) or 0) <= 0:

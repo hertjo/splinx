@@ -243,3 +243,41 @@ def test_complex_plane_labels_its_axes():
     P = sx.Plot(0, 0, 200, 200, (-2, 2), (-2, 2))
     items = capture(lambda: P.complex_plane()).items
     assert len(items) > 2, "grid, axes and labels"
+
+
+def test_inset_animates_its_region_zoom_and_window_and_grows_out_of_the_region():
+    q = Sequence()
+    q.add(lambda: sx.circle(50, 50, 10, fill="#1EAAF3", stroke=None))
+    q.add(lambda: sx.circle(150, 50, 10, fill="#6B67EE", stroke=None))
+    z = q.inset((40, 40, 60, 60), (200, 0, 80, 80), lines=False, shown=False)
+    q.wait(1)
+    assert len([it for it in drawn(q, 0.5) if it.look["fill"] == "#1EAAF3"]) == 1, "hidden until shown"
+    q.play(z.show(), duration=1, ease="linear")
+    half = [it for it in drawn(q, 1.5) if it.look["fill"] == "#1EAAF3"]
+    assert len(half) == 2 and half[1].bbox()[2] - half[1].bbox()[0] == pytest.approx(50, abs=1), \
+        "half grown: 2.5× between the region and the window"
+    q.play(z.move((150, 50)), duration=1, ease="linear")
+    end = [it for it in drawn(q, 2.9999) if it.look["fill"] == "#6B67EE"]
+    assert len(end) == 2 and end[1].bbox()[0] == pytest.approx(200, abs=1.5), "the region followed to the other dot"
+    q.play(z.zoom(8), duration=1, ease="linear")
+    big = [it for it in drawn(q, 3.9999) if it.look["fill"] == "#6B67EE"][1]
+    assert big.bbox()[2] - big.bbox()[0] == pytest.approx(80, abs=1), "8×: the dot is cut to the window"
+    q.play(z.window_to((0, 100, 40, 40)), duration=1)
+    moved = [it for it in drawn(q, 4.9999) if it.look["fill"] == "#6B67EE"][1]
+    assert moved.bbox()[1] == pytest.approx(100, abs=1)
+    assert [it for it in drawn(q, 0.5) if it.look["fill"] == "#1EAAF3"], "earlier moments unchanged"
+
+
+def test_inset_redraws_whole_shapes_exactly_and_skips_the_rest():
+    from splinx.inset import Inset, _connectors
+    from splinx.morph import capture as cap
+    d = cap(lambda: (sx.circle(50, 50, 5, fill="#1EAAF3", stroke=None), sx.circle(300, 300, 5, fill="#6B67EE")))
+    z = Inset((40, 40, 60, 60), (100, 0, 80, 80), lines=False)
+    out = cap(lambda: z.draw(d.items)).items
+    blue = [it for it in out if it.look["fill"] == "#1EAAF3"]
+    assert len(blue) == 1 and len(blue[0].subs[0][0]) == len(d.items[0].subs[0][0]), "curves kept, not sampled"
+    assert not [it for it in out if it.look["fill"] == "#6B67EE"], "outside the region: skipped"
+    assert out[1].look["fill"] == "#08072A" and z.color == "#1EAAF3", "dark defaults"
+    assert len(_connectors((40, 40, 60, 60), (100, 0, 180, 80))) == 2, "two lines, clear of both boxes"
+    follow = Inset(lambda: (0, 0, 10, 10), (100, 0, 50, 50))
+    assert follow.region == (0, 0, 10, 10) and follow.matrix()[0] == 5
