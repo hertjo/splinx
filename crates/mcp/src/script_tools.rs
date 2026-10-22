@@ -556,7 +556,7 @@ fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
 
 /// The Python the app runs scripts with (program, arguments before the script, environment);
 /// without the app, `python3` with the package installed.
-fn python(b: &mut dyn Backend) -> (String, Vec<String>, Vec<(String, String)>) {
+pub(crate) fn python(b: &mut dyn Backend) -> (String, Vec<String>, Vec<(String, String)>) {
     let mut cmd = if b.has_ui() { exec(b, "script.python", json!({})).ok() } else { None };
     // The app is still looking for the Python its scripts run with (the first time): wait for it.
     let asked = Instant::now();
@@ -669,7 +669,7 @@ fn profile(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
 }
 
 /// Run `c` to its end (killed after `timeout`): its exit code, stdout and stderr.
-fn run_captured(mut c: Command, timeout: Duration) -> Result<(Option<i32>, String, String), String> {
+pub(crate) fn run_captured(mut c: Command, timeout: Duration) -> Result<(Option<i32>, String, String), String> {
     let mut child = c.spawn().map_err(|e| e.to_string())?;
     // Both pipes are read while it runs: a long sheet must not fill a pipe and stall it.
     let read = |s: Option<Box<dyn Read + Send>>| {
