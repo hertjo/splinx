@@ -126,6 +126,9 @@ MATRICES  (M = sm.Matrix(entries, x, y, size=14, brackets="["|"("|"|"|"||"|"", a
   row ops (exact, arithmetic shown): M.swap_rows(i, j)  M.scale_row(i, k)  M.add_row(dst, src, k)  M.add_rows([…])
   for s in M.rref(group=False): sx.play(s)   M.inverse() → [A | I], row ops, A⁻¹ alone   M.transpose() (arcs)
   M.append_row(v) M.append_column(v) M.remove_row(i) M.remove_column(j) M.augment(B) M.take_columns(j0, j1)
+  AB = sm.MatMul(A, B, x, y)  row · column lit, dot product written, c_ij pops in: AB.steps() (one per entry), AB.done()
+    AB.A AB.B AB.C (Matrix objects)  AB.value (exact)   sm.Matrix(…, reserve=entries) keeps room for blanks
+  D = sm.Determinant(A, x, y, method="auto"|"cross"|"sarrus"|"cofactor", where="right"|"below")  D.steps()  D.value
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
