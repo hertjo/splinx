@@ -111,6 +111,10 @@ EIGEN
 PRODUCTS AND BASES  (drawing functions to sx.add; their steps are animations to play one by one)
   mv = sm.MatVec(L, v, A=None, eq=(x, y))  A v = v₁a₁ + v₂a₂ tip to tail; mv.steps() → 4; mv.result()
   cb = sm.ChangeOfBasis(L, A, B, eq=(x, y))  basis b₁ b₂ + its grid (cb.show()); cb.steps() → B, A, B⁻¹; cb.matrix = B⁻¹AB
+SPACE
+  S = sm.LinearSpace3D(x, y, w, h, M=None, az=-55, el=22, n=2, det=True, eigen=False)  vector paths, no z-buffer
+    lattice of [−n, n]³ (3 paths), unit cube → parallelepiped filled by det sign, î ĵ k̂ sky / violet / lilac
+  S.to(A) S.apply(A) S.reset() (3×3 MatrixPath)  S.turn(az=…, el=…) camera  S.show_eigen()  S.project(P3) → pt, depth
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

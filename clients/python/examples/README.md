@@ -77,3 +77,4 @@ figures and showcases (several make the README's images).
 - [`math/linear_map.py`](math/linear_map.py): A linear map of the plane: the grid bends under [[2, 1], [1, 1]] with î, ĵ and the unit cell (area det = 1), a rigid quarter turn composes on top, a reflection turns the cell violet, then home.
 - [`math/eigen_probe.py`](math/eigen_probe.py): Eigenvectors, seen: a ring of unit vectors and their images under a shear (one line survives), a symmetric matrix (two, stretched 3 and 1) and a rotation (none).
 - [`math/matvec_basis.py`](math/matvec_basis.py): A matrix times a vector built column by column, tip to tail, then a change of basis played as B, A, B⁻¹.
+- [`math/space3d.py`](math/space3d.py): A linear map of space: the unit cube shears into a parallelepiped, stretches, and a reflection turns it inside out (violet) while the camera swings round.
