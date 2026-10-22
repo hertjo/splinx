@@ -75,3 +75,58 @@ def test_forward_particles_are_exactly_marginal():
     m = D.marginal(0.35)
     assert np.allclose(X.mean(0), m.mean, atol=0.02) and np.allclose(np.cov(X.T), m.cov, atol=0.02)
     assert np.allclose(fw.positions(0.0), fw.x0)
+
+
+# ---------------------------------------------------------------- generation
+def test_continuity_equation_for_the_probability_flow():
+    D = sp.Diffusion(sp.GMM([0.5, 0.5], [[-0.8, 0.2], [0.7, -0.3]], [0.2, 0.3]), sp.Schedule.vp_linear())
+    x = np.array([[0.1, 0.2], [-0.9, 0.0], [0.5, -0.6]])
+    t, h, e = 0.3, 1e-4, 1e-3
+    p = lambda X, s: D.marginal(s).pdf(X)  # noqa: E731
+    dpdt = (p(x, t + h) - p(x, t - h)) / (2 * h)
+    div = 0.0
+    for k in range(2):
+        d = np.zeros(2)
+        d[k] = e
+        div += ((p(x + d, t)[:, None] * D.pf_velocity(x + d, t))[:, k]
+                - (p(x - d, t)[:, None] * D.pf_velocity(x - d, t))[:, k]) / (2 * e)
+    assert np.allclose(dpdt, -div, rtol=2e-4, atol=1e-5), "∂p/∂t + ∇·(p v) = 0"
+
+
+def test_sde_and_ode_share_draws_and_reach_the_data():
+    from splinx import draw as sx
+    g = sp.GMM([0.3, 0.7], [[-1.0, 0.0], [1.0, 0.5]], [0.04, 0.06])
+    D = sp.Diffusion(g, sp.Schedule.vp_linear())
+    P = sx.Plot(0, 0, 100, 100, (-3, 3), (-3, 3))
+    a = sp.ReverseSDE(P, D, n=3000, seed=4, steps=400)
+    b = sp.ProbabilityFlow(P, D, n=3000, seed=4, steps=400)
+    assert np.array_equal(a.paths[0], b.paths[0]), "the same draws of p₁"
+    for gen in (a, b):
+        X = gen.end()
+        assert np.allclose(X.mean(0), g.mean, atol=0.05) and np.allclose(np.cov(X.T), g.cov, atol=0.06)
+        assert sp.mode_masses(X, g.mu)[0] == pytest.approx(0.3, abs=0.03)
+    # mid-way both follow the exact marginal
+    m = D.marginal(0.3)
+    for gen in (a, b):
+        X = gen.positions(0.3)
+        assert np.allclose(X.mean(0), m.mean, atol=0.05) and np.allclose(np.cov(X.T), m.cov, atol=0.06)
+    b2 = sp.ProbabilityFlow(P, D, n=3000, seed=4, steps=400)
+    assert np.array_equal(b.paths, b2.paths), "deterministic"
+
+
+def test_score_field_budget(monkeypatch):
+    from splinx import draw as sx
+
+    class Rec:
+        q = []
+
+        def queue(self, command, **params):
+            self.q.append((command, params))
+    r = Rec()
+    monkeypatch.setattr(sx, "session", lambda: r)
+    sx._check.begin(200, 200)
+    D = sp.Diffusion(sp.GMM.ring(4, 1.0, 0.2), sp.Schedule.vp_linear())
+    P = sx.Plot(0, 0, 200, 200, (-2, 2), (-2, 2))
+    sp.ScoreField(P, D, 0.05, n=15)()
+    paths = [p for c, p in r.q if c == "path.create"]
+    assert len(paths) <= 6

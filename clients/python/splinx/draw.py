@@ -1114,7 +1114,8 @@ _PACK_NAMES = {
     ".math.prob.dbtm": ('HierarchicalCode', 'DBTMField', 'CoarseToFine', 'CommitmentPlot',),
     ".math.prob.sde": ('integrate', 'Schedule',),
     ".math.prob.catdiff": ('WrightFisher', 'DirichletPath', 'CategoricalCTMC',),
-    ".math.prob.diffusion": ('Diffusion', 'ForwardNoising',),
+    ".math.prob.diffusion": ('Diffusion', 'ForwardNoising', 'ReverseSDE', 'ProbabilityFlow', 'ScoreField',
+                             'DensityEvolution', 'mode_masses',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

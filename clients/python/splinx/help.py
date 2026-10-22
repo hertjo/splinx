@@ -273,6 +273,10 @@ COARSE-TO-FINE BECKMANN TRANSPORT  (Herter, products of simplices; α_k(t) = (1 
   D = sp.Diffusion(gmm | cloud, S, kde=0.06, t_min=1e-3) D.marginal(t) (a GMM) D.score(x, t) D.pf_velocity(x, t)
     D.drift(x, t) (reverse SDE: f x − g² score) D.sample_prior(n)
   fw = sp.ForwardNoising(P, D, n=1500, seed, bands=True, levels=8, vmax=None) coherent x_t = αx₀ + σε; fw.to(1)
+  sde = sp.ReverseSDE(P, D, n=800, seed, steps=250, trail=0, trails_n=120)  ode = sp.ProbabilityFlow(P, D, …) same
+    draws of p₁ (same seed); .t (1 → t_min) .run() .positions(t) .end() .paths (T, N, 2) .ts
+  sp.ScoreField(P, D, t, n=17) compressed arrows, 3 length classes   sp.DensityEvolution(P, D, t) bands of p_t
+  sp.mode_masses(X, centers) → share of points nearest each centre
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
