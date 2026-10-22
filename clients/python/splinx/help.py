@@ -182,6 +182,11 @@ INTEGRALS
   sm.darboux(f, a, b, n) → (lower, upper)   D = sm.Darboux(P, f, a, b, n=2, which="both"|"lower"|"upper")
     upper (violet) behind lower (sky) on P.riemann's rectangles keyed "lower<i>" / "upper<i>" by the first cells;
     D.refine(times=1) each cell splits, halves glide to their heights; D.sums() → (L, U); D.bounds(level)
+SERIES
+  ps = sm.PartialSums(L, terms, start=1, limit=None, limit_label=None)  on a sx.NumberLine L: hops S_{k−1} → S_k
+    (sky forwards above, violet back below; the last 3 bright), ticks, limit (lilac), S_n readout; ps.to(n) ps.S
+  gs = sm.GeometricSquares(x, y, size, ratio=0.5|0.25)  1/2 + 1/4 + … spiralling into the square, or three colours
+    of 1/4 + 1/16 + … (a third each); pieces grow from their edge, labelled; gs.to(n)  gs.sum(n)  gs.pieces(n)
 """
 ,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
