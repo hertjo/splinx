@@ -95,10 +95,12 @@ def _cells(idx, x, y, c):
 
 def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, target: str = VIOLET,
                 title: str = "contact map", window: float = 2.0, size_text: float = 9.0, font: str | None = None,
-                opacity: float = 1.0):
+                opacity: float = 1.0, flash=False, flash_color: str = INK, tau: float = 8.0):
     """The native contacts of ``f`` as an n × n map in the square (x, y, size): below the diagonal every native
     contact (the target, in ``target``), above it the contacts formed at frame ``k`` (in ``color``, brighter the
-    longer they have held over ± ``window`` frames), with the share formed as the value."""
+    longer they have held over ± ``window`` frames), with the share formed as the value. ``flash``: True, a cell
+    flashes (grows, in ``flash_color``) as its contact is made, by :meth:`Folding.contact_flash` (``tau``): with
+    the 3D contact lines of ``world.add(f, contacts=True)`` (same ``tau``) they flash together."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
     n = f.native.shape[0]
     c = size / n
@@ -114,6 +116,19 @@ def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, 
         sel = (share >= lo) & (share < hi)
         if sel.any():
             _d.multi(_cells(np.c_[j[sel], i[sel]], x, y, c), True, fill=color, stroke=None, opacity=op * opacity)
+    if flash is not False and len(i):
+        pulse = np.asarray(f.contact_flash(tau) if flash is True else flash, float)
+        kk = min(int(np.floor(k)), F - 2) if F > 1 else 0
+        t = k - kk
+        p = pulse[kk] + (pulse[min(kk + 1, F - 1)] - pulse[kk]) * t
+        for lo, hi, op in ((0.08, 0.4, 0.35), (0.4, 0.75, 0.7), (0.75, 1.01, 1.0)):
+            sel = (p >= lo) & (p < hi)
+            if sel.any():
+                g = 0.5 * c * (1.0 + 1.6 * p[sel])  # half size: the cell, grown by the pulse
+                cx_, cy_ = x + (j[sel] + 0.5) * c, y + (i[sel] + 0.5) * c
+                sq = [np.array([[a - h, b - h], [a + h, b - h], [a + h, b + h], [a - h, b + h]])
+                      for a, b, h in zip(cx_.tolist(), cy_.tolist(), g.tolist())]
+                _d.multi(sq, True, fill=flash_color, stroke=None, opacity=op * opacity)
     _text(title, x, y - 7, size_text + 0.5, INK, font=font, weight="medium", opacity=opacity)
     _text(f"{share.mean():.0%}" if len(share) else "", x + size, y - 7, size_text + 0.5, color, "right", font=font,
           weight="semibold", opacity=opacity)

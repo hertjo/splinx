@@ -292,6 +292,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   w.add(f, color="hydropathy", glow=True, water=True) hydrophobic collapse: Kyte–Doolittle tint (polar sky, hydrophobic
     violet; p.hydropathy()), buried hydrophobics glow (it.glow: f.burial(10) Cα neighbours), a water cloud pushed out
     of the core (it.water, illustrative); each takes a dict of options (opacity, color, radius / n, size, bins)
+  w.add(f, contacts=True|dict(color, flash_color, width, tau=8)) native contacts as Cα–Cα lines lighting up as they
+    form, flashing as each is made; sx.contact_map(…, flash=True, tau=8) flashes the same contacts' cells with them
+    (f.contacts_held() formed without flicker, f.contact_flash(tau) the shared pulse)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
     m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;
