@@ -300,6 +300,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     the transition, smoothly: k = clock.frame(t); fold.show(clock.u(t)); clock.label(t) "8×"; clock.at(frame) → s
   sx.fold_series(…, spans=[(ts.start, ts.end, "transition state", ts.peak)]) a marked band; w.add(f, lockin=True)
     a brief glow on lock-in (it.lockin: colours flash to ink, halos over the Cα; frame=, tau=, strength=)
+  fun = chem.FoldFunnel(f, grid=40) energy over (Q, RMSD): the run's frames kernel-smoothed (not a free energy),
+    faded where unsampled; fun.draw(x, y, W, H, k, az, el, zoom, opacity, glow=) on ThreeDAxes: shaded vector cells,
+    axes, the path (bright up to k) and a glowing ball; fun.energy_at(q, r), fun.at(k), fun.path (F, 3)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
     m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;
