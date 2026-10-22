@@ -87,6 +87,14 @@ pub enum Saved {
         text: String,
         error: bool,
     },
+    Palette {
+        name: String,
+        #[serde(default)]
+        mode: String,
+        #[serde(default)]
+        card: Option<String>,
+        markdown: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -139,6 +147,7 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 },
             },
             Entry::Notice { text, error } => Saved::Notice { text: text.clone(), error: *error },
+            Entry::Palette(p) => Saved::Palette { name: p.name.clone(), mode: p.mode.clone(), card: p.card.clone(), markdown: p.markdown.clone() },
             Entry::SignIn { agent, .. } => Saved::Notice { text: format!("{} wasn't signed in", agent.label()), error: true },
         })
         .collect()
@@ -207,6 +216,9 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
                 }))
             }
             Saved::Notice { text, error } => Entry::Notice { text, error },
+            Saved::Palette { name, mode, card, markdown } => {
+                Entry::Palette(Box::new(super::palette::PaletteCard { tool: String::new(), name, mode, card, markdown }))
+            }
         })
         .collect()
 }
@@ -219,6 +231,7 @@ pub fn replay(entries: &[Entry]) -> String {
             Entry::User { text, .. } => format!("User: {text}\n"),
             Entry::Agent { text } => format!("Assistant: {text}\n"),
             Entry::Tool(t) => format!("(tool: {} — {})\n", t.title, t.status),
+            Entry::Palette(p) => format!("(proposed palette: {})\n{}\n", p.name, p.markdown),
             Entry::Shell(b) if b.login => continue,
             Entry::Shell(b) => format!("(shell: $ {})\n{}\n", b.command, b.term.plain()),
             Entry::Question(c) => {

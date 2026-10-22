@@ -215,6 +215,12 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             super::question::draw(ui, i, c, env.actions);
         }
+        Entry::Palette(c) => {
+            if !prev_agentish {
+                agent_label(ui, kind, name);
+            }
+            super::palette::draw(ui, i, c, md, env);
+        }
         Entry::SignIn { agent, resolved } => super::signin::draw(ui, *agent, env.account, *resolved, env.signing, env.actions),
         Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
         Entry::Notice { text, error } => {
@@ -255,6 +261,7 @@ pub fn signature(e: &Entry, prev_agentish: bool, width: f32) -> u64 {
         Entry::Shell(b) => (6u8, b.term.len(), b.running, b.open, b.attach, b.exit.is_some()).hash(&mut h),
         Entry::Notice { text, .. } => (7u8, text.len()).hash(&mut h),
         Entry::SignIn { resolved, .. } => (9u8, resolved).hash(&mut h),
+        Entry::Palette(c) => (10u8, &c.card, c.markdown.len()).hash(&mut h),
         Entry::Question(c) => {
             (8u8, c.state, c.focus, c.summary.as_ref().map(String::len), c.message.len()).hash(&mut h);
             for it in &c.items {

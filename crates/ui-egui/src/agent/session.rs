@@ -391,6 +391,9 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::ToolUpdate(u) if rt.question_tools.contains(&u.id) => {}
         Event::ToolCall(c) => {
             let id = c.id.clone();
+            if super::palette::is_palette_tool(c.name.as_deref(), &c.title) {
+                rt.palette_tools.insert(id.clone());
+            }
             let tool = tool_from(c);
             match rt.entries.iter_mut().rev().find_map(|e| match e {
                 Entry::Tool(t) if t.id == id => Some(t),
@@ -399,6 +402,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                 Some(t) => *t = Tool { open: t.open, started: t.started.or(tool.started), ..tool },
                 None => rt.push(Entry::Tool(tool)),
             }
+            super::palette::follow(rt, &id);
         }
         Event::ToolUpdate(u) => {
             let id = u.id.clone();
@@ -408,11 +412,12 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             }) {
                 Some(t) => update_tool(t, u),
                 None => {
-                    let mut t = Tool { id, kind: "other".into(), status: "pending".into(), ..Default::default() };
+                    let mut t = Tool { id: id.clone(), kind: "other".into(), status: "pending".into(), ..Default::default() };
                     update_tool(&mut t, u);
                     rt.push(Entry::Tool(t));
                 }
             }
+            super::palette::follow(rt, &id);
         }
         Event::Plan(steps) => {
             let steps: Vec<(String, String)> = steps.into_iter().map(|s| (s.content, s.status)).collect();
