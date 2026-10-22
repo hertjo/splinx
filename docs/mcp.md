@@ -165,6 +165,26 @@ don't exist (candidates for aliases or new functions), find_examples queries wit
 (candidates for new examples or tags), tools by time taken, silent stretches (no tool call for over
 a minute) and the script-run failure rate per session. It only reads the log; nothing acts on it.
 
+### Reading the timings
+
+A live record's `ms` is the server's own time for the call. An imported record's `ms` runs from the
+`tool_use` to the `tool_result` in the transcript, so it also holds everything the agent waited for
+before the call reached the server, mostly **the Agent panel's permission card**. The panel answers
+cards itself for the tools in `READ_ONLY_TOOLS` (`crates/ui-egui/src/agent/canvas.rs`: the read-only
+tools, `ask_user`, `open_panel`, `timeline_control`) and for tools allowed for the session
+(`script_profile` counts as allowed once `script_run` is); every other tool waits for a click, and
+while a card is open a request for attention goes to the window (Dock bounce, taskbar flash or
+urgency hint). The ACP client also holds back the other calls of the same turn while it waits.
+
+Example (session `01c706ae`, 2026-10-21): the three "slow" calls were cards waiting for a click.
+
+| call | recorded | spent in Splinx |
+|---|---:|---:|
+| first `open_panel` | 194.1 s | one `ui.set`, milliseconds |
+| `find_examples`, `python_help` sent with it | 195.0 s, 194.9 s | about 1.3 s (they ran once `open_panel` was allowed) |
+| first `script_run` | 175.8 s | 0.65 s (`seconds` in its reply) |
+| first `script_profile` (40 frames, no raster) | 192.8 s | about 3 s (the next one, 60 frames with raster, took 5.9 s end to end) |
+
 ### Record schema (v1)
 
 One JSON object per line. Fields are added over time; a field that changes meaning or goes away
@@ -226,7 +246,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `press_key` | `{key, mods?}` | Remote: a real key event. Headless: runs the command or tool bound to that shortcut, or sends the key to the busy tool (digits too: `5` while dragging with the Perspective Selection tool). |
 | `type_text` | `{text}` | Remote only. |
 | `invoke_menu` | `{command, params?}` | Invokes a menu item by command id. Includes UI commands such as `view.*` and `window.*` in remote mode. |
-| `open_panel` | `{panel}` | Remote only. |
+| `open_panel` | `{panel}` | Remote only. The Agent panel never asks permission for it. |
 | `screenshot` | `{path?, scale?, artboard?, window?}` | Returns MCP image content (`image/png`, base64) plus a text block. Renders the artboard; `window:true` captures the app window (remote only). |
 | `open_file` | `{path}` | Opens any readable file as a new active document: `.splinx`, `.sxtemplate`, `.svg`/`.svgz`, `.pdf`/`.ai`, `.ait`, `.eps`, `.dxf`, `.emf`, `.wmf`, PNG, JPEG, GIF, WebP, TIFF, BMP (an image opens as a document of its pixel size). Templates (`.sxtemplate`, `.ait`) open as a new untitled document. PDF, `.ai` and SVG files saved with Preserve Editing reopen as the document they carry. `run_command document.formats` lists the formats. |
 | `save_file` | `{path?}` | Runs `document.save`: the document's own file in its own format (native `.splinx` unless it was opened from or saved as SVG, PDF or a restorable `.ai`; then `warnings` say what that format loses). A path's extension picks the format (`.splinx`, `.sxtemplate`, `.pdf`, `.svg`, `.svgz`, `.ai`: a PDF carrying the native document, which reopens editable). |
