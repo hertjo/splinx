@@ -248,3 +248,18 @@ def test_highlighted_residues_show_their_side_chains_in_the_highlight_colour():
     assert len(d.items) > 0
     with pytest.raises(ValueError):
         w.add(p, highlight=asp, highlight_sticks="spheres")
+
+
+def test_ribbon_pieces_cover_their_residues_in_order():
+    from splinx.chem.cartoon import Ribbon, cartoon_colors
+    import os
+    p = chem.protein(os.path.join(os.path.dirname(__file__), "data", "1hsg.cif.gz"))
+    for S, K, n in ((8, 12, 1), (3, 8, 2), (2, 8, 6)):
+        rb = Ribbon(p, S, K, "ribbon", n, cartoon_colors(p, "ss"))
+        assert np.all(np.diff(rb.res) > 0), "one piece per residue or run of residues, N → C"
+        assert len(rb.V) == len(rb.N) == len(rb.vt) == len(rb.vp) and rb.F.max() < len(rb.V)
+        assert np.array_equal(np.unique(rb.vp), np.arange(len(rb.res))), "every piece has its vertices"
+        assert len(rb.centre) == len(rb.res) and len(rb.width_t) == len(rb.width_dirs)
+        # each piece's vertices lie on its own stretch of the curve, and the pieces follow N → C
+        lo = np.minimum.reduceat(rb.vt, np.flatnonzero(np.r_[True, np.diff(rb.vp) != 0]))
+        assert np.all(np.diff(lo[rb.seg == 0]) > 0)

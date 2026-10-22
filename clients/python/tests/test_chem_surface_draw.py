@@ -116,3 +116,24 @@ def test_surface_draw_in_a_square_and_in_play():
     only = capture(lambda: s.draw(10, 10, 200, molecule=False))
     assert len(only.items) == len(surf)
     assert isinstance(Surface([Part(s.mesh, 0)]), Surface)
+
+
+def test_a_faded_out_surface_makes_its_meshes_ahead_and_draws_the_same():
+    m = chem.molecule("caffeine")
+
+    def scene():
+        w = chem.World(fog=(1e6, 2e6))
+        it = w.add(m)
+        return w, w.add_surface(chem.surface(m, "vdw"), follow=it, opacity=0.0)
+
+    cold_w, cold_s = scene()
+    cold_s.opacity = 0.4
+    cold = capture(lambda: cold_w.draw(0, 0, 400, 300, EYE))
+    w, s = scene()
+    for _ in range(12):  # faded out: one mesh, soft normals or patches a frame
+        capture(lambda: w.draw(0, 0, 400, 300, EYE))
+    part = s.surface.parts[0]
+    assert getattr(s, "_warmed", False) and hasattr(part.mesh, "_patches") and part.mesh._soft is not None
+    s.opacity = 0.4
+    warm = capture(lambda: w.draw(0, 0, 400, 300, EYE))
+    assert [(it.look, it.points().tolist()) for it in warm.items] == [(it.look, it.points().tolist()) for it in cold.items]
