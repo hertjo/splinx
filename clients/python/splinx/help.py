@@ -253,6 +253,11 @@ SIMPLICES  (vertex k = the point mass e_k; Δ²: e₁ bottom left, e₂ bottom r
     hidden edges dashed; tet.turn(deg) tet.sweep(c) the slice {p₄ = c}; tet.pt(p (…, 4)) → (pt, depth)
   X = sp.ProductSimplex((2, 2) square | (3, 2) prism | (3, 3) duoprism, cx, cy, scale, az, el) the paper's layouts;
     skeleton = product of complete graphs; X.pt(x) X.xyz(x) X.cluster_triangle(a) X.turn(deg)   sp.View3(cx, cy, s, az, el)
+CATEGORIES AND SDES  (each class keeps its own time convention, see its docstring)
+  X = sp.integrate(x0, drift(x, t), g | g(t) | noise(x, t, dW), ts, seed=0, method="em"|"heun", project=None) seeded
+  wf = sp.WrightFisher(α, x0, ts, seed) wf.paths wf.at(t) wf.stationary (= Dir(α))   dp = sp.DirichletPath(K)
+    dp.pdf(x, t) dp.conditional(i, t) = Dir(1 + t e_i) dp.sample(n, t) (t = 0 uniform, t → ∞ a vertex)
+  q = sp.CategoricalCTMC(K, "uniform"|"absorbing", rate) q.generator() q.transition(t) q.marginal(p0, t) q.sample(s0, ts)
 COARSE-TO-FINE BECKMANN TRANSPORT  (Herter, products of simplices; α_k(t) = (1 − t)^{a_k}, prior N(0, diag σ_k²))
   code = sp.HierarchicalCode((3, 3), words) code.vertex(w) code.code(w) code.decode(x)
   F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55, weights=None|code, ts=200) exact field (Prop. 3.3): F.b(x)
