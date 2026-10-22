@@ -1,7 +1,7 @@
 //! Drawing [`markdown`](super::markdown) blocks: one galley per paragraph (links hit-tested
 //! in it), lists with bullets, numbers or task boxes, quotes, tables, rules, code blocks and math;
-//! a colour code (`#RRGGBB`) gets a small chip of its colour in front of it, painted over a gap
-//! the layout leaves (no extra widgets, nothing parsed while drawing).
+//! a colour code (`#RRGGBB`) gets a small chip of its colour in front of it, painted into space
+//! the layout reserves for it (no extra widgets, nothing parsed while drawing).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -65,16 +65,25 @@ fn body_font(size: f32, bold: bool) -> egui::FontId {
 /// Space between a colour chip and its code.
 const CHIP_GAP: f32 = 4.0;
 
-/// The colour chip of text at `size`: a small rectangle about a capital letter high.
+/// Size of the placeholder glyph that marks where a chip goes (it is invisible; the chip's
+/// width is reserved as leading space on the code after it).
+const MARK_SIZE: f32 = 1.0;
+
+/// The colour chip of text at `size`: about 0.8 em square.
 pub fn chip_size(size: f32) -> Vec2 {
-    vec2((size * 1.2).round(), (size * 0.78).round())
+    let s = (size * 0.8).round();
+    vec2(s, s)
 }
 
-/// A layout job's link targets (byte ranges) and colour chips (the char index of the gap each is
-/// painted over, its colour).
+/// A layout job's link targets (byte ranges) and colour chips (the char index of the mark each is
+/// painted at, its colour).
 pub type JobMarks = (Vec<(std::ops::Range<usize>, String)>, Vec<(usize, Color32)>);
 
-/// `inlines` as one layout job, with its links and the gaps left for colour chips of `chip` size.
+/// `inlines` as one layout job, with its links and room reserved for colour chips of `chip` size.
+///
+/// A chip's place is a tiny transparent mark (not whitespace, so a wrapped row never trims it and
+/// the mark stays on the row of the code it precedes unless a single word overflows the row)
+/// followed by the code, laid out `chip.x + CHIP_GAP` further right: the chip fills that gap.
 pub fn inline_job(inlines: &[markdown::Span], size: f32, color: Color32, bold: bool, chip: Vec2, t: &Tokens) -> (LayoutJob, JobMarks) {
     let mut job = LayoutJob::default();
     let mut links = vec![];
@@ -82,17 +91,13 @@ pub fn inline_job(inlines: &[markdown::Span], size: f32, color: Color32, bold: b
     let mut chars = 0;
     for span in inlines {
         let st = span.style;
+        let mut lead = 0.0;
         if let Some([r, g, b]) = st.swatch {
-            // One no-break space widened to the chip: the chip stays with its code.
             chips.push((chars, Color32::from_rgb(r, g, b)));
-            let gap = TextFormat {
-                font_id: body_font(size, false),
-                color: Color32::TRANSPARENT,
-                extra_letter_spacing: chip.x + CHIP_GAP,
-                ..Default::default()
-            };
-            job.append("\u{00A0}", 0.0, gap);
+            let mark = TextFormat { font_id: egui::FontId::proportional(MARK_SIZE), color: Color32::TRANSPARENT, ..Default::default() };
+            job.append(CHIP_MARK, 0.0, mark);
             chars += 1;
+            lead = chip.x + CHIP_GAP;
         }
         let mut f = TextFormat { font_id: body_font(size, bold || st.bold), color, italics: st.italic, ..Default::default() };
         if st.code {
@@ -113,7 +118,7 @@ pub fn inline_job(inlines: &[markdown::Span], size: f32, color: Color32, bold: b
             f.underline = Stroke::new(1.0, t.accent.gamma_multiply(0.6));
         }
         let start = job.text.len();
-        job.append(&span.text, 0.0, f);
+        job.append(&span.text, lead, f);
         chars += span.text.chars().count();
         if let Some(url) = &span.link {
             links.push((start..job.text.len(), url.clone()));
@@ -122,19 +127,42 @@ pub fn inline_job(inlines: &[markdown::Span], size: f32, color: Color32, bold: b
     (job, (links, chips))
 }
 
-/// One colour chip in `r`: filled, with a faint edge so a colour close to the background shows.
+/// The invisible glyph a chip is placed at (a word joiner would have no glyph in most fonts).
+const CHIP_MARK: &str = "x";
+
+/// The hairline around a chip or swatch, visible on a background of about its own colour.
+pub fn swatch_edge(t: &Tokens) -> Stroke {
+    Stroke::new(1.0, t.text.gamma_multiply(0.35))
+}
+
+/// One colour chip in `r`: filled, rounded, with a hairline edge so a colour close to the
+/// background shows.
 pub fn paint_chip(ui: &Ui, r: Rect, color: Color32, t: &Tokens) {
-    let radius = CornerRadius::same((r.height() * 0.25).round() as u8);
+    let radius = CornerRadius::same((r.height() * 0.22).round().clamp(2.0, 4.0) as u8);
     ui.painter().rect_filled(r, radius, color);
-    ui.painter().rect_stroke(r, radius, Stroke::new(1.0, t.text_dim.gamma_multiply(0.45)), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(r, radius, swatch_edge(t), egui::StrokeKind::Inside);
+}
+
+/// Where the chips of a galley laid out by [`inline_job`] go, relative to the galley: each starts
+/// at its mark and is centred on the row of the code after it.
+pub fn chip_rects(galley: &egui::Galley, chips: &[(usize, Color32)], chip: Vec2) -> Vec<(Rect, Color32)> {
+    chips
+        .iter()
+        .map(|&(at, color)| {
+            let mark = galley.pos_from_cursor(CCursor::new(at));
+            let code = galley.pos_from_cursor(CCursor::new(at + 1));
+            // Normally the code is on the mark's row; when an overlong word broke between them,
+            // the chip stays after the mark at the end of its row.
+            let row = if (code.center().y - mark.center().y).abs() < 1.0 { code } else { mark };
+            (Rect::from_min_size(pos2(mark.min.x, row.center().y - chip.y / 2.0), chip), color)
+        })
+        .collect()
 }
 
 /// Paint the chips of a galley laid out by [`inline_job`] and drawn at `origin`.
 fn paint_chips(ui: &Ui, galley: &egui::Galley, origin: egui::Pos2, chips: &[(usize, Color32)], chip: Vec2, t: &Tokens) {
-    for &(at, color) in chips {
-        let c = galley.pos_from_cursor(CCursor::new(at));
-        let min = pos2(origin.x + c.min.x + 1.0, origin.y + c.center().y - chip.y / 2.0);
-        paint_chip(ui, Rect::from_min_size(min, chip), color, t);
+    for (r, color) in chip_rects(galley, chips, chip) {
+        paint_chip(ui, r.translate(origin.to_vec2()), color, t);
     }
 }
 
@@ -184,10 +212,10 @@ fn show_job(
         }
         resp.clone().on_hover_text(url);
     }
+    ui.painter().galley(rect.min, galley.clone(), color);
     if !chips.is_empty() {
         paint_chips(ui, &galley, rect.min, chips, chip, &t);
     }
-    ui.painter().galley(rect.min, galley, color);
 }
 
 /// Inline text with formulas: the runs flow in a wrapping row, each formula an image of its
@@ -392,21 +420,72 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chips_leave_a_gap_before_their_code() {
+    fn chips_reserve_room_before_their_code() {
         let blocks = markdown::parse("ink #1E1B26, main `#A31F34`");
         let Block::Paragraph(p) = &blocks[0] else { panic!("{blocks:?}") };
         let t = Tokens::ink();
         let chip = chip_size(TEXT);
+        assert_eq!(chip, vec2(10.0, 10.0), "about 0.8 em square");
         let (job, (links, chips)) = inline_job(p, TEXT, Color32::WHITE, false, chip, &t);
         assert!(links.is_empty());
         let rgb = |r, g, b| Color32::from_rgb(r, g, b);
         assert_eq!(chips, [(4, rgb(0x1E, 0x1B, 0x26)), (19, rgb(0xA3, 0x1F, 0x34))]);
-        let text: Vec<char> = job.text.chars().collect();
-        assert_eq!((text[4], text[19]), ('\u{00A0}', '\u{00A0}'));
-        assert_eq!(job.text.replace('\u{00A0}', ""), "ink #1E1B26, main #A31F34", "only the gaps are added");
-        let gaps: Vec<_> = job.sections.iter().filter(|s| s.format.color == Color32::TRANSPARENT).collect();
-        assert_eq!(gaps.len(), 2);
-        assert!(gaps.iter().all(|s| s.format.extra_letter_spacing == chip.x + CHIP_GAP));
+        let marks: Vec<_> = job.sections.iter().filter(|s| s.format.color == Color32::TRANSPARENT).collect();
+        assert_eq!(marks.len(), 2);
+        let after: Vec<_> = job.sections.iter().filter(|s| s.leading_space > 0.0).collect();
+        assert_eq!(after.len(), 2);
+        assert!(after.iter().all(|s| s.leading_space == chip.x + CHIP_GAP), "room for the chip on the code after each mark");
+    }
+
+    /// Lays `md`'s first paragraph out at `size` and `width` and returns the chip rectangles and the
+    /// rectangles of the visible glyphs.
+    fn chips_and_glyphs(md: &str, size: f32, width: f32) -> (Vec<Rect>, Vec<Rect>) {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        let mut out = (vec![], vec![]);
+        for _ in 0..2 {
+            let _ = ctx.run_ui(Default::default(), |ui| {
+                let blocks = markdown::parse(md);
+                let Block::Paragraph(p) = &blocks[0] else { panic!("{blocks:?}") };
+                let t = Tokens::get(ui.ctx());
+                let chip = chip_size(size);
+                let (mut job, (_, chips)) = inline_job(p, size, t.text, false, chip, &t);
+                job.wrap.max_width = width;
+                let galley = ui.fonts_mut(|f| f.layout_job(job.clone()));
+                let rects = chip_rects(&galley, &chips, chip).into_iter().map(|(r, _)| r).collect();
+                let mut glyphs = vec![];
+                for row in &galley.rows {
+                    for g in &row.row.glyphs {
+                        // The chip's mark is the only glyph of a 1 pt font.
+                        if g.font_height > MARK_SIZE * 2.0 && !g.chr.is_whitespace() {
+                            glyphs.push(g.logical_rect().translate(row.pos.to_vec2()));
+                        }
+                    }
+                }
+                out = (rects, glyphs);
+            });
+        }
+        out
+    }
+
+    #[test]
+    fn chips_never_cover_text_when_wrapping_or_at_other_sizes() {
+        let md = "- primary (title, main): #8C1515 → #CD564C for 4.5:1 contrast on #1C0907, then `#BC1A1A` and #5E6064.";
+        let md = md.trim_start_matches("- ");
+        for size in [11.0, 12.5, 13.0, 17.0] {
+            for width in [90.0, 140.0, 220.0, 600.0] {
+                let (chips, glyphs) = chips_and_glyphs(md, size, width);
+                assert_eq!(chips.len(), 5);
+                for c in &chips {
+                    for g in &glyphs {
+                        assert!(!c.intersects(*g), "chip {c:?} over a glyph {g:?} (size {size}, width {width})");
+                    }
+                    // Vertically centred on a text row.
+                    let row = glyphs.iter().filter(|g| g.top() <= c.center().y && c.center().y <= g.bottom()).count();
+                    assert!(row > 0, "chip {c:?} not on a row of text (size {size}, width {width})");
+                }
+            }
+        }
     }
 
     /// Draws `md` as an answer and returns the fill colours of the rectangles painted.
