@@ -463,13 +463,16 @@ class LinearPlane:
     (major) with ``minor`` subdivisions, and the two axes; each class one path, clipped to the window. The lines
     drawn are exactly those whose images cross the window (the preimage of the window is covered); where a family's
     images crowd closer than ``min_gap`` pt (a nearly singular matrix) its minor lines go and it thins by powers of
-    two, and it never has more than ``cap`` lines."""
+    two, and it never has more than ``cap`` lines. Lines on their way out fade with the spacing (``fade=True``)
+    instead of vanishing in steps: the next finer level is drawn with an opacity rising from 0 where it would go to
+    1 where it becomes the level kept, so the density changes smoothly as the matrix nears singular."""
 
     def __init__(self, P, M=None, step: float = 1.0, minor: int = 2, width: float = 0.9, minor_width: float = 0.5,
                  axes: bool = True, color: str | None = None, minor_color: str | None = None,
                  axis_color: str | None = None, cap: int = 240, opacity=None, origin=(0.0, 0.0),
-                 min_gap: float = 6.0):
+                 min_gap: float = 6.0, fade: bool = True):
         self.P, self.M, self.step, self.minor, self.min_gap = P, M, float(step), int(minor), float(min_gap)
+        self.fade = fade
         self.width, self.minor_width, self.axes, self.cap, self.opacity = width, minor_width, axes, cap, opacity
         self.color, self.minor_color, self.axis_color = color, minor_color, axis_color
         self.origin = np.asarray(origin, float)
@@ -479,7 +482,8 @@ class LinearPlane:
         return np.eye(2) if self.M is None else _as_numeric(self.M)
 
     def lines(self, M=None) -> dict:
-        """The segments (pt, n×2×2) of each class under ``M``: ``{"minor", "major", "axes"}``."""
+        """The segments (pt, n×2×2) of each class under ``M``: ``{"minor", "major", "axes"}``, and under ``"fade"``
+        the lines fading in or out as ``[(class, opacity 0–1, segments)]``."""
         M = self.matrix() if M is None else np.asarray(M, float)
         P = self.P
         box = (P.xa, P.ya, P.xb, P.yb)
@@ -499,6 +503,7 @@ class LinearPlane:
             big = R / max(s[-1], s[0] * 1e-3, 1e-9)
             lo, hi = np.array([-big, -big]), np.array([big, big])
         out = {"minor": [], "major": [], "axes": []}
+        fading = []
         mn = max(1, self.minor)
         sub = self.step / mn
         kx, ky, ox, oy = _to_pt(P)
@@ -518,11 +523,25 @@ class LinearPlane:
             k0, k1 = int(np.floor(a / sub)), int(np.ceil(b / sub))
             k0, k1 = k0 - k0 % stride, k1 + (-k1) % stride
             n_lines = (k1 - k0) // stride + 1
+            capped = False
             while n_lines > self.cap:
                 stride *= 2
+                capped = True
                 k0, k1 = k0 - k0 % stride, k1 + (-k1) % stride
                 n_lines = (k1 - k0) // stride + 1
-            ks = np.arange(k0, k1 + 1, stride)
+            # the next finer level fades: opacity 0 where this stride took over, 1 where the finer one would be kept
+            fine, alpha = stride, 0.0
+            if self.fade and stride > 1 and not capped:
+                if mn > 1 and stride == mn:
+                    fine, h, lo_g, hi_g = 1, gap, 0.75 * self.min_gap / mn, self.min_gap
+                else:
+                    fine = stride // 2
+                    h, lo_g, hi_g = fine * gap, 0.375 * self.min_gap, 0.75 * self.min_gap
+                a_ = min(1.0, max(0.0, (h - lo_g) / (hi_g - lo_g)))
+                alpha = a_ * a_ * (3 - 2 * a_)
+                if alpha < 0.02 or n_lines * (stride // fine) > 2 * self.cap:
+                    fine, alpha = stride, 0.0
+            ks = np.arange(k0, k1 + 1, fine)
             c = ks * sub
             s0, s1 = lo[o] - 1.0, hi[o] + 1.0
             A = np.zeros((len(c), 2))
@@ -543,9 +562,12 @@ class LinearPlane:
             if not self.axes:
                 is_major |= is_axis
                 is_axis[:] = False
+            out_now = kk % stride != 0 if fine != stride else np.zeros(len(kk), bool)
             for name, m in (("minor", is_minor), ("major", is_major), ("axes", is_axis)):
-                if m.any():
-                    out[name].append(S[m])
+                if (m & ~out_now).any():
+                    out[name].append(S[m & ~out_now])
+                if (m & out_now).any():
+                    fading.append((name, alpha, S[m & out_now]))
         res = {}
         for name, parts in out.items():
             if parts:
@@ -554,6 +576,7 @@ class LinearPlane:
                 res[name] = S
             else:
                 res[name] = np.zeros((0, 2, 2))
+        res["fade"] = [(name, a, S * np.array([kx, ky]) + np.array([ox, oy])) for name, a, S in fading]
         return res
 
     def draw(self, M=None, opacity=None):
@@ -561,10 +584,14 @@ class LinearPlane:
         L = self.lines(M)
         op = self.opacity if opacity is None else opacity
         extra = {} if op is None else {"opacity": op}
+        look = {"minor": (self.minor_color or t.grid, self.minor_width), "major": (self.color or t.major, self.width),
+                "axes": (self.axis_color or t.axis, self.width * 1.3)}
+        for name, a, S in L["fade"]:  # under the lines that stay
+            _segments(S, stroke=look[name][0], width=look[name][1], fill=None, opacity=(100.0 if op is None else op) * a)
         if self.minor > 1:
-            _segments(L["minor"], stroke=self.minor_color or t.grid, width=self.minor_width, fill=None, **extra)
-        _segments(L["major"], stroke=self.color or t.major, width=self.width, fill=None, **extra)
-        _segments(L["axes"], stroke=self.axis_color or t.axis, width=self.width * 1.3, fill=None, **extra)
+            _segments(L["minor"], stroke=look["minor"][0], width=look["minor"][1], fill=None, **extra)
+        _segments(L["major"], stroke=look["major"][0], width=look["major"][1], fill=None, **extra)
+        _segments(L["axes"], stroke=look["axes"][0], width=look["axes"][1], fill=None, **extra)
 
     def __call__(self):
         self.draw()
