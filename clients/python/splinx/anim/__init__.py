@@ -10,6 +10,7 @@ from .insets import Inset  # noqa: F401
 from .morphs import *  # noqa: F401,F403
 from .profiler import *  # noqa: F401,F403  (profile, Profile)
 from .timeline import *  # noqa: F401,F403
+from .updaters import *  # noqa: F401,F403
 
 # Earlier versions had all of this pack's export code in the module splinx.anim: its private helpers stay here.
 globals().update({k: v for k, v in vars(_export).items() if k.startswith("_") and not k.startswith("__")})

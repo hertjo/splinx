@@ -130,7 +130,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Scale(fn, k=1.5, about="center")  both stay as they end
   arc=90: centres travel on arcs (rightward over, leftward under: swapped terms pass); arc={"x": 120, "*": 0}
     by key / \morphid tag / match= part   sx.MoveTo(fn, to=(x, y) | by=(dx, dy), arc=0, anchor="center")
-  x = sx.Value(0); sx.play(x.to(3)); a drawing on screen reads x() and redraws from it each frame (points, arrays too)
+  x = sx.Value(0) (sx.ValueTracker); sx.play(x.to(3)) / x.by(1) / x.set(2) (duration=0: at once); drawings reading
+    x() redraw each frame   sx.updated(init, lambda s, dt: new_s, dt=0.01): dt-aware state stepped from t=0, reading
+    values as they were (springs, physics; scrubs)  sx.now(): seconds  sx.always_redraw(fn)
   sx.decimal(x(), px, py, size, digits=2, prefix=r"$x = $", suffix="", sign=False, anchor) → width   ticking numbers
   P.riemann(f, a, b, n, rule="left"|"mid"|"right", col, op) → sum   sx.PlotLine(P, xs, ys, col, w): left to right
   sx.PlotArea(P, xs, lo, hi, col, op, how="sweep"|"rise")   sx.Riemann(P, f, a, b, ns=(2, 4, 8), value=x): splitting
