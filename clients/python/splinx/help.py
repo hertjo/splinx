@@ -23,6 +23,8 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
   sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
+  B = sx.Brace(target, side, label, text=None, style="taper"|"line")  sx.BraceBetweenPoints(a, b, label, direction)
+    drawing functions (follow their target): B.brace / B.label alone, B.tip(), B.with_label("$y$") to Transform to
   sx.underline(target, gap=2)  sx.cross(target)  sx.backdrop(target, pad=3, color="#fff")
     target: (x0, y0, x1, y1), a Drawing or a drawing function   sx.tex(..., colors={"x": "#0500b5"}); sx.part(fn, "x")
 TEXT  (LaTeX, glyph outlines; % and # are escaped for you)
@@ -184,7 +186,9 @@ CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")];
   B = sx.Broken(x0, y0, w, h, xlim, [(ya, yb), (yc, yd)], gap=6)  cut y axis; B.frame(...), B.bars/line/dots/text
   sx.matrix(rows, x, y, size=12, brackets="["|"("|"|"|"{"|"") → width; sx.entry(fn, i, j) → that entry's glyphs
   T = sx.Table(rows, x, y, size=9, col_labels, row_labels, pad=6, lines="inner"|"all"|"header"|"none")
-    T() all; T.grid lines; T.cell(i, j) / T.cells() entries as drawing functions; T.box(i, j) → (x0, y0, x1, y1)
+    T() all; T.grid lines; T.cell(i, j) / T.cells() / T.row(i) / T.column(j) entries as drawing functions (-1: labels)
+    T.box(i, j) / T.row_box(i) / T.column_box(j) → (x0, y0, x1, y1); font="Inter": plain-font entries
+    T.highlight(i, j, color, opacity=30) T.highlight_row(i) T.highlight_column(j) plates, T.outline(i, j): to animate
 """,
     "geo": r"""GEO  (degrees anticlockwise from 3 o'clock, as seen on the page)
   sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)

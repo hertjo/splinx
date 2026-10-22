@@ -1061,7 +1061,7 @@ _PACK_NAMES = {
                        'Type', 'Blink', 'TransformMatchingTex', 'TransformMatchingShapes',
                        'ValueTracker',),
     ".anim.updaters": ('Updated', 'updated', 'now', 'always_redraw',),
-    ".annotate": ('backdrop', 'brace', 'cross', 'part', 'surround', 'underline',),
+    ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),
