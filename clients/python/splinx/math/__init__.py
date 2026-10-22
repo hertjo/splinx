@@ -28,6 +28,7 @@ else:
     from .sampling import *  # noqa: F401,F403
     from .calculus import *  # noqa: F401,F403
     from .series import *  # noqa: F401,F403
+    from .multivar import *  # noqa: F401,F403
     from .linalg import *  # noqa: F401,F403
     from .space3d import *  # noqa: F401,F403
     from .matrices import *  # noqa: F401,F403

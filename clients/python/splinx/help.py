@@ -188,6 +188,16 @@ SERIES
     (sky forwards above, violet back below; the last 3 bright), ticks, limit (lilac), S_n readout; ps.to(n) ps.S
   gs = sm.GeometricSquares(x, y, size, ratio=0.5|0.25)  1/2 + 1/4 + … spiralling into the square, or three colours
     of 1/4 + 1/16 + … (a third each); pieces grow from their edge, labelled; gs.to(n)  gs.sum(n)  gs.pieces(n)
+TWO VARIABLES  (f(x, y) takes numpy arrays; fields (x, y) → (u, v))
+  sm.level_sets(P, f, levels=12 | [c…], n=160, colors=None, groups=5) → [(c, polylines)]  violet low → sky high,
+    at even quantiles of f (spread by area), ≤ groups paths, cached   sm.level_colors(levels)   sm.gradient(f, X, Y)
+  sm.gradient_field(P, f=None, field=None, n=16, scale="sqrt"|"linear"|"unit")  arrows: one path shafts, one heads
+  fl = sm.GradientFlow(P, f, starts, field=None, mode="descent"|"ascent", noise=0, dt=0.02, duration=10, trail=0.6)
+    rk4 on −∇f / +∇f / field; noise > 0: Langevin dX = field dt + √(2·noise) dW; dots (sky) + trails (violet)
+    fl.run(T) animation  fl.positions(time)  fl.paths (steps+1, n, 2)   sm.flow_paths(field, starts, dt, steps, noise, seed)
+  field= also takes anything with score(X) (sm.prob.GMM: Langevin on ∇log p)   sm.planar(g)(x, y): g of points (…, 2)
+  sm.surface_with_levels(S, f, levels=10, n=64)  S = sx.Scene3D(…): surface by height (violet → sky → lilac),
+    contours lifted (ink) and on the floor (soft; leave room under f in S's box); cached per camera
 """
 ,
     "math-prob": r"""PROBABILITY & TRANSPORT  (import splinx.math.prob as sp, or sm.prob; every name also sx.<name>)

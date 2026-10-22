@@ -1084,6 +1084,8 @@ _PACK_NAMES = {
     ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta', 'taylor_coeffs',
                        'convergence_radius', 'TaylorSeries', 'integrate', 'Accumulation', 'darboux', 'Darboux',),
     ".math.series": ('PowerSeriesDisc', 'PartialSums', 'GeometricSquares',),
+    ".math.multivar": ('level_sets', 'level_colors', 'gradient', 'gradient_field', 'flow_paths', 'GradientFlow',
+                       'planar', 'surface_with_levels',),
     ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe', 'MatVec',
                      'ChangeOfBasis',),
     ".math.space3d": ('LinearSpace3D',),
