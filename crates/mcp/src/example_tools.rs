@@ -72,10 +72,31 @@ const TAGS: &[(&str, &str)] = &[
     ("cs/code_block.py", "code python syntax typing program"),
     ("cs/graph_layouts.py", "graph network nodes edges tree layout"),
     ("physics/phase_flow.py", "vector field stream lines flow oscillator phase portrait differential equation"),
+    (
+        "math/linear_map.py",
+        "linear map transformation matrix plane grid bends basis vectors unit cell determinant area rotation reflection orientation linear algebra",
+    ),
+    ("math/matrix_plane.py", "matrix entries tick drive plane grid follows live shear stretch rotation column basis vector linear algebra"),
+    ("math/eigen_probe.py", "eigenvectors eigenvalues eigenlines eigen probe ring arrows shear rotation linear algebra"),
+    ("math/matvec_basis.py", "matrix vector product columns linear combination tip to tail change of basis similar b inverse a b linear algebra"),
+    (
+        "math/gauss_jordan.py",
+        "gauss jordan elimination row operations reduction rref echelon inverse augmented matrix pivots transpose linear algebra",
+    ),
+    (
+        "math/products_determinants.py",
+        "matrix multiplication product row column dot product determinant sarrus cofactor expansion minors linear algebra",
+    ),
+    (
+        "math/factorizations.py",
+        "eigendecomposition diagonalization svd singular value decomposition rotate stretch ellipse unit circle factorization linear algebra",
+    ),
+    ("math/space3d.py", "3d linear map space cube parallelepiped volume determinant lattice reflection inside out linear algebra"),
+    ("math/fplot_poles.py", "function plot graph poles asymptotes tan reciprocal adaptive sampling calculus discontinuity"),
 ];
 
 /// Packs an example can belong to.
-const PACKS: &[&str] = &["anim", "plot", "geo", "three", "cs", "physics", "chem"];
+const PACKS: &[&str] = &["anim", "plot", "geo", "three", "cs", "physics", "chem", "math"];
 
 fn tool(name: &str, title: &str, desc: &str, props: Value, required: &[&str]) -> Value {
     json!({
@@ -434,6 +455,24 @@ mod tests {
         assert_eq!(top(&all, "graph network layouts", Some("cs"))[0], "cs/graph_layouts.py");
         assert!(top(&all, "rotating molecule", Some("geo")).iter().all(|p| p.starts_with("geo/") || !p.starts_with("chem/")));
         assert!(search(&all, "zzqx", None, 3).is_empty());
+    }
+
+    #[test]
+    fn math_requests_find_the_math_pack() {
+        let all = repo_examples();
+        assert_eq!(top(&all, "a linear transformation bending the grid with basis vectors", None)[0], "math/linear_map.py");
+        assert_eq!(top(&all, "eigenvectors of a shear", None)[0], "math/eigen_probe.py");
+        assert_eq!(top(&all, "Gauss-Jordan elimination with row operations", None)[0], "math/gauss_jordan.py");
+        assert_eq!(top(&all, "compute a matrix inverse by row reduction", None)[0], "math/gauss_jordan.py");
+        assert_eq!(top(&all, "determinant by cofactor expansion", None)[0], "math/products_determinants.py");
+        assert_eq!(top(&all, "singular value decomposition: rotate, stretch, rotate", None)[0], "math/factorizations.py");
+        assert_eq!(top(&all, "change of basis", None)[0], "math/matvec_basis.py");
+        assert_eq!(top(&all, "a 3D linear map turning a cube into a parallelepiped", None)[0], "math/space3d.py");
+        assert_eq!(top(&all, "plot tan x with its poles", None)[0], "math/fplot_poles.py");
+        assert_eq!(top(&all, "matrix entries driving the plane", Some("math"))[0], "math/matrix_plane.py");
+        let lm = all.iter().find(|e| e.path == "math/linear_map.py").unwrap();
+        assert!(lm.packs.iter().any(|p| p == "math"), "{:?}", lm.packs);
+        assert!(top(&all, "matrix", Some("math")).iter().all(|p| p.starts_with("math/")));
     }
 
     #[test]
