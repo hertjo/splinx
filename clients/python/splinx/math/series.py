@@ -33,10 +33,19 @@ class PowerSeriesDisc:
     nearest one dashed with its length. ``R``: default the distance to the nearest pole, else from f's coefficients.
 
     ``domain``: paint the domain colouring of f underneath (True), or of the partial sum of ``series`` (a
-    :class:`TaylorSeries`, following its order: inside the disc it settles to f's colours, outside it swirls)."""
+    :class:`TaylorSeries`, following its order: inside the disc it settles to f's colours, outside it swirls).
+    Its colouring takes :func:`~splinx.math.domain.domain_color`'s options (default dimmed: brightness 0.62,
+    strength 0.4): ``stops``, ``modulus``, ``base``, ``line_width``, ``strength``, ``phase_lines``,
+    ``brightness`` (``modulus=False``: no lines), or ``colouring=sm.colouring(…)``."""
 
     def __init__(self, Q, f=None, a: float = 0.0, R: float | None = None, poles=(), series=None, domain=None,
-                 label: bool = True, size: float = 9.0):
+                 label: bool = True, size: float = 9.0, stops=None, modulus=None, base: float | None = None,
+                 line_width: float | None = None, strength: float | None = None, phase_lines: int | None = None,
+                 brightness: float | None = None, colouring=None):
+        from .domain import colouring_options
+        self.colouring = colouring_options("PowerSeriesDisc", {"brightness": 0.62, "strength": 0.4}, colouring,
+                                           stops=stops, modulus=modulus, base=base, line_width=line_width,
+                                           strength=strength, phase_lines=phase_lines, brightness=brightness)
         self.Q, self.f, self.a, self.series = Q, f, complex(a), series
         self.poles = np.atleast_1d(np.asarray(poles, complex))
         if R is None:
@@ -58,7 +67,7 @@ class PowerSeriesDisc:
             from .domain import domain_color
             g = self.series.poly() if self.series is not None else self.f
             if g is not None:
-                domain_color(Q, g, brightness=0.62, strength=0.4, name="series-disc")
+                domain_color(Q, g, name="series-disc", **self.colouring)
         axes = []
         if Q.ya <= 0 <= Q.yb:
             axes.append([(Q.x0, float(Q.Y(0))), (Q.x0 + Q.w, float(Q.Y(0)))])
