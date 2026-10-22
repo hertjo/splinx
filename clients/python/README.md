@@ -786,7 +786,11 @@ complex plane, with T_n's colouring settling inside the disc and swirling outsid
 with its tangent of slope f(x); `darboux` / `Darboux` give lower and upper sums on `Plot.riemann`'s keyed
 rectangles, every cell splitting in two as they refine. Series: `PartialSums` hops along a number line (forwards
 in sky, back in violet, the limit ticked) and `GeometricSquares` fills a square with 1/2 + 1/4 + … (or shares it
-in three colours with 1/4 + 1/16 + …).
+in three colours with 1/4 + 1/16 + …). Two variables: `level_sets` (grouped into a few paths, cached),
+`gradient_field`, `GradientFlow` (rk4 descent or ascent paths, or Langevin dynamics with `noise`, precomputed by
+`flow_paths` so hundreds of particles stay cheap; a `field` may be any object with a score, as `sm.prob.GMM`),
+`planar` (a function of points as a function of x and y) and `surface_with_levels` (a `Scene3D` surface with its
+contours lifted and projected onto the floor).
 
 Probability and transport live in the subpackage `splinx.math.prob` (`import splinx.math.prob as sp`, or `sm.prob`;
 `sx.help("math-prob")`), loaded when first used, every name also `sx.<name>`. Measures: `Cloud` (weighted point

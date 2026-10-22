@@ -92,6 +92,7 @@ figures and showcases (several make the README's images).
 - [`math/taylor_poles.py`](math/taylor_poles.py): Taylor polynomials of 1/(1 + x²) fail beyond |x| = 1; the complex plane shows the poles at ±i on the unit circle, T_n's colouring settling inside the disc and swirling outside, the equation following by matching glyphs.
 - [`math/ftc_darboux.py`](math/ftc_darboux.py): Lower and upper Darboux sums close in on the area as every cell splits in two; then the signed area from 0 to x is traced as F(x), its tangent always of slope f(x).
 - [`math/series_sums.py`](math/series_sums.py): 1/2 + 1/4 + … fills a square while partial sums hop along number lines to 1 and, swinging back and forth, to ln 2; then 1/4 + 1/16 + … shares the square in three colours.
+- [`math/gradient_langevin.py`](math/gradient_langevin.py): Dots slide down a two-well landscape along −∇f across its level sets; then Langevin particles follow the score of a Gaussian mixture into its modes, beside the density as a surface with lifted contours.
 
 ## math.prob
 
