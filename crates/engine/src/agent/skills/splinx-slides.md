@@ -34,6 +34,18 @@ a.beamer("figs")      # figs/talk-1.pdf …, talk-slides.tex with the \janim[\li
    `check_animation` (`compare_to` the static page's PNG to prove the end frame matches); text at least ~14 pt on
    a 960 pt wide slide.
 
+## Brand palette
+
+When slides or figures are for an organisation (a lecture at MIT CSAIL, a talk at Google), search the web for its
+official brand colours: prefer brand-guideline pages and cite them. Call `propose_palette` with 2–5 colours
+(primary first), the source URLs and the mode; the chat shows the swatch card with hex and RGB. Ask with `ask_user`
+("Use this palette?": Yes / Adjust / Try darker / Use default), then build with that palette:
+`sx.deck.use("<json path>")`.
+
+- Colours only: never fetch or embed logos automatically.
+- Nothing official found: say so and propose a palette inferred from the name, or the default.
+- Web search and page fetches may ask the user's permission first (a card in the panel).
+
 ## Checklist
 
 - The same palette, fonts and stroke widths on every slide of the deck.

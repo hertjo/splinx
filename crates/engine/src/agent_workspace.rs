@@ -196,6 +196,30 @@ mod tests {
     }
 
     #[test]
+    fn the_slides_skill_has_the_brand_palette_flow() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-slides").expect("splinx-slides is bundled");
+        let flow = text.split_once("## Brand palette").map(|(_, f)| f.split("\n## ").next().unwrap_or(f)).expect("a Brand palette section");
+        for needle in [
+            "official brand colours",
+            "brand-guideline pages",
+            "cite them",
+            "`propose_palette`",
+            "2–5 colours",
+            "`ask_user`",
+            "Use this palette?",
+            "never fetch or embed logos",
+            "Nothing official found",
+            "permission",
+        ] {
+            assert!(flow.contains(needle), "{needle}: {flow}");
+        }
+        let words = flow.split_whitespace().count();
+        assert!(words <= 140, "the flow stays short: {words} words");
+        let (_, figures) = SKILLS.iter().find(|(n, _)| *n == "splinx-figures").unwrap();
+        assert!(figures.contains("`splinx-slides` (Brand palette)"));
+    }
+
+    #[test]
     fn the_math_skill_points_to_the_pack_sheet() {
         let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
         for needle in [
