@@ -115,3 +115,52 @@ def test_merge_runs_joins_neighbouring_marks():
     c = (3.0, 0, (0, 0, 1, None, 1))
     out = M.merge_runs([a, b, c, a])
     assert len(out) == 3 and out[0][2]["shapes"][0][0] == ["M0,0Z", "M1,1Z"] and out[1] is c
+
+
+# ---------------------------------------------------------------- hydrophobic collapse
+def test_hydropathy_colours():
+    p = chem.protein(os.path.join(DATA, "1pga.cif.gz"))
+    h = p.hydropathy()
+    assert h.shape == (len(p),) and h[p.res_name == "ILE"].min() == 4.5 and h[p.res_name == "LYS"].max() == -3.9
+    c = chem.cartoon_colors(p, "hydropathy")
+    sky, violet = chem.render._rgb(["#1EAAF3", "#6B67EE"])
+    assert np.allclose(c[p.res_name == "ILE"], violet, atol=1) and np.allclose(c[p.res_name == "LYS"], sky, atol=1)
+    mid = chem.hydropathy_colors([0.0])[0]
+    assert not np.allclose(mid, sky, atol=5) and not np.allclose(mid, violet, atol=5)
+
+
+def test_burial_and_glow(run):
+    b = run.burial()
+    assert b.shape == run.ca.shape[:2] and b is run.burial()
+    assert b[-5:].mean() > b[:5].mean() + 1  # the chain collapses: more neighbours
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, color="hydropathy", glow=True)
+    gl = it.glow
+    assert isinstance(gl, V.BurialGlow) and gl.marks in w.marks
+    assert (gl.weight[gl.item.chain.hydropathy() < 0.5] == 0).all() and gl.weight.max() > 0.5
+    assert 0 <= gl.buried.min() and gl.buried.max() <= 1 and gl.buried[-5:].mean() > gl.buried[:5].mean()
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 14.0)
+    it.show(0.0)
+    g0 = gl.now().sum()
+    d0 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    it.show(1.0)
+    assert gl.now().sum() > g0
+    d1 = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert _subs(d1, "#C9C6FF") > _subs(d0, "#C9C6FF")
+
+
+def test_water_is_pushed_out_of_the_core(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, water=dict(n=120, bins=4))
+    wc = it.water
+    assert isinstance(wc, V.WaterCloud) and wc.points.shape == (len(run), 120, 3)
+    X = it.frames - it.frames.mean(1, keepdims=True)
+    near = lambda k: (np.linalg.norm(wc.points[k][:, None] - X[k][None], axis=2).min(1) < 3.0).mean()  # noqa
+    assert near(-1) < 0.05  # dry where the chain is
+    assert (np.linalg.norm(wc.points, axis=2) <= wc.radius_ball + 1e-6).all()
+    assert np.abs(np.diff(wc.points, axis=0)).max() < 2.0  # smooth: no jumps
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 10.0)
+    it.show(0.5)
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    dots = [x for x in d.items if (x.look.get("fill") or "").upper().startswith("#1E")]
+    assert sum(len(x.subs) for x in dots) >= 60 and len(dots) <= 4 * 8  # few shapes: slabs of depth

@@ -289,8 +289,11 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   w.add(f, hbonds=True | dict(color, flash_color, width=Å, dash=(on, off), inset, blend, tau, tol, kinds="HET")) the
     native backbone H-bonds as dashes that fade in and flash as each is made (it.hbonds: .opacity, .now());
     f.hbonds(tol=1.0) → FoldHBonds .pairs .kind (H helix, E sheet, T turn) .formed (F, m): from Cα geometry
+  w.add(f, color="hydropathy", glow=True, water=True) hydrophobic collapse: Kyte–Doolittle tint (polar sky, hydrophobic
+    violet; p.hydropathy()), buried hydrophobics glow (it.glow: f.burial(10) Cα neighbours), a water cloud pushed out
+    of the core (it.water, illustrative); each takes a dict of options (opacity, color, radius / n, size, bins)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
-    m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1)
+    m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;
     sx.contact_map(f, x, y, size, k) target below the diagonal, formed now above; sx.fold_landscape(f, x, y, w, h, k)
     energy vs Q of every frame (the funnel), the path so far, the state now; color=, opacity=, font=

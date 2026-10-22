@@ -21,7 +21,7 @@ from .render import _hex, _rgb
 __all__ = ["Marks"]
 
 # a halo: (radius factor, opacity factor) of the faint discs around a dot
-_HALO = ((1.9, 0.22), (3.0, 0.09))
+_HALO = ((1.6, 0.26), (2.4, 0.1))
 
 
 def _colors(c, k) -> np.ndarray:
@@ -63,13 +63,18 @@ class Marks:
         if k:
             self._lines.append((A, B, _colors(color, k), _per(width, k), _per(opacity, k), dash, float(split)))
 
-    def dots(self, P, radius=0.5, color="#ECE9FF", opacity=1.0, halo=0.0):
-        """Discs at P ((k, 3) Å) of ``radius`` Å, ``color``, ``opacity``; ``halo`` (0–1, one or per dot): a soft
-        glow around each, two wider faint discs of this strength."""
+    def dots(self, P, radius=0.5, color="#ECE9FF", opacity=1.0, halo=0.0, bins: int | None = None,
+             bias: float = 0.0):
+        """Discs at P ((k, 3) Å) of ``radius`` Å, ``color``, ``opacity`` (one or per dot); ``halo`` (0–1, one or
+        per dot): a soft glow around each, two wider faint discs of this strength (apart from ``opacity``: a glow
+        with a faint core is ``opacity=0.2, halo=1``). ``bins``: sort the dots in that many slabs of depth (one
+        entry each, for many small dots: particles) instead of each by its own; ``bias``: Å towards the eye they
+        sort as (a glow drawn over the ribbon it sits on)."""
         P = np.asarray(P, float).reshape(-1, 3)
         k = len(P)
         if k:
-            self._dots.append((P, _colors(color, k), _per(radius, k), _per(opacity, k), _per(halo, k)))
+            self._dots.append((P, _colors(color, k), _per(radius, k), _per(opacity, k), _per(halo, k), bins,
+                               float(bias)))
 
     # -------------------------------------------------------- drawing
     def update(self):
@@ -94,8 +99,8 @@ class Marks:
         out: list = []
         for A, B, rgb, wd, op, dash, split in self._lines:
             self._line_pieces(world, proj, box, move(A), move(B), rgb, wd * sc, op * op0, dash, split, sc, out)
-        for P, rgb, rad, op, halo in self._dots:
-            self._dot_pieces(world, proj, box, move(P), rgb, rad * sc, op * op0, halo, out)
+        for P, rgb, rad, op, halo, bins, bias in self._dots:
+            self._dot_pieces(world, proj, box, move(P), rgb, rad * sc, op * op0, halo * op0, bins, bias * sc, out)
         return out
 
     @staticmethod
@@ -158,34 +163,52 @@ class Marks:
                                                                 round(float(av[s:e].max()), 2), bb)], "box": bb}))
 
     @staticmethod
-    def _dot_pieces(world, proj, box, P, rgb, rad, op, halo, out):
-        keep = op > 0.004
+    def _dot_pieces(world, proj, box, P, rgb, rad, op, halo, bins, bias, out):
+        keep = (op > 0.004) | (halo > 0.004)
         if not keep.any():
             return
         P, rgb, rad, op, halo = P[keep], rgb[keep], rad[keep], op[keep], halo[keep]
         x, y, w, k, e = proj(P)
         r = np.maximum(rad * k, 0.4)
-        a = op * world._near(e)
-        ext = r * np.where(halo > 0.004, _HALO[-1][0], 1.0)
+        near = world._near(e)
+        a, g = op * near, halo * near
+        ext = r * np.where(g > 0.004, _HALO[-1][0], 1.0)
         bx0, by0, bx1, by1 = box
-        vis = (a > 0.004) & (e > 0.2 * world.near) & (x + ext > bx0) & (x - ext < bx1) & (y + ext > by0) & \
-            (y - ext < by1)
+        vis = ((a > 0.004) | (g > 0.004)) & (e > 0.2 * world.near) & (x + ext > bx0) & (x - ext < bx1) & \
+            (y + ext > by0) & (y - ext < by1)
         if not vis.any():
             return
         from .world import _disc_d, _fogged
         idx = np.flatnonzero(vis)
-        cols = _hex(_fogged(rgb[idx], world._fog(w[idx]), world.bg))
-        core = _disc_d(x[idx], y[idx], r[idx])
-        glow = {f: _disc_d(x[idx], y[idx], r[idx] * f) for f, _ in _HALO} if (halo[idx] > 0.004).any() else {}
-        for m, i in enumerate(idx.tolist()):
-            shapes = []
-            for f, g in _HALO:
-                if halo[i] > 0.004:
-                    shapes.append(([glow[f][m]], cols[m], round(float(a[i] * halo[i] * g), 2), None))
-            shapes.append(([core[m]], cols[m], round(float(a[i]), 2), None))
-            e_ = float(ext[i])
-            bb = (float(x[i]) - e_, float(y[i]) - e_, float(x[i]) + e_, float(y[i]) + e_)
-            out.append((float(w[i]), 5, {"shapes": [(d, c, o, bb) for d, c, o, _ in shapes], "box": bb}))
+        x, y, w, r, a, g, ext = x[idx], y[idx], w[idx], r[idx], a[idx], g[idx], ext[idx]
+        cols = _hex(_fogged(rgb[idx], world._fog(w), world.bg))
+        core = _disc_d(x, y, r)
+        glow = {f: _disc_d(x, y, r * f) for f, _ in _HALO} if (g > 0.004).any() else {}
+        if bins:  # slabs of depth: one entry per slab, the dots in it grouped by colour and opacity
+            lo, hi = float(w.min()), float(w.max())
+            slab = np.minimum(((w - lo) / max(hi - lo, 1e-9) * int(bins)).astype(int), int(bins) - 1)
+            groups = {}
+            for m in range(len(idx)):
+                groups.setdefault(int(slab[m]), []).append(m)
+            mean = np.bincount(slab, w, int(bins)) / np.maximum(np.bincount(slab, None, int(bins)), 1)
+            cols = _hex(_fogged(rgb[idx], world._fog(mean[slab]), world.bg))  # one fog per slab: fewer colours
+        else:
+            groups = {m: [m] for m in range(len(idx))}
+        q = 20.0 if bins else 100.0  # opacities to 0.05 in slabs (fewer shapes), else to 0.01
+        for ms in groups.values():
+            by: dict = {}
+            for m in ms:
+                if g[m] > 0.004:
+                    for f, gg in _HALO:
+                        by.setdefault((cols[m], round(float(g[m] * gg) * q) / q), []).append(glow[f][m])
+            for m in ms:
+                if a[m] > 0.004:
+                    by.setdefault((cols[m], round(float(a[m]) * q) / q), []).append(core[m])
+            ms_ = np.array(ms)
+            bb = (float((x[ms_] - ext[ms_]).min()), float((y[ms_] - ext[ms_]).min()), float((x[ms_] + ext[ms_]).max()),
+                  float((y[ms_] + ext[ms_]).max()))
+            out.append((float(w[ms_].mean()) + bias, 5, {"shapes": [(d, c, o, bb) for (c, o), d in by.items() if o > 0],
+                                                         "box": bb}))
 
 
 def merge_runs(ordered: list) -> list:

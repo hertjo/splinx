@@ -8,6 +8,7 @@ native structure, simulated offline in numpy in seconds::
     f.ss                               # (F, n) secondary structure per frame from the Cα trace (H, E or C)
     f.formed                           # (F, n_contacts) which native contacts are formed
     f.hbonds()                         # the native backbone hydrogen bonds and which are made per frame
+    f.burial()                         # (F, n) neighbours of each residue's Cα within 10 Å per frame
 
 The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) keeps one bead per residue at its Cα. Its
 energy is built from the native structure: bonds and bond angles as harmonic springs about their native values,
@@ -408,6 +409,22 @@ class Folding:
         got = self.__dict__.setdefault("_hbonds", {})
         if key not in got:
             got[key] = _fold_hbonds(self, key)
+        return got[key]
+
+    def burial(self, radius: float = 10.0) -> np.ndarray:
+        """(F, n) per frame how many other residues' Cα lie within ``radius`` Å of each residue's Cα (its chain
+        neighbours, two either side, left out): low in the coil, high for a residue buried in the core."""
+        key = round(float(radius), 4)
+        got = self.__dict__.setdefault("_burial", {})
+        if key not in got:
+            X = self.ca
+            n = X.shape[1]
+            far = np.abs(np.arange(n)[:, None] - np.arange(n)[None]) > 2
+            out = np.empty(X.shape[:2], np.int16)
+            for a in range(0, len(X), 64):
+                D = np.linalg.norm(X[a:a + 64, :, None] - X[a:a + 64, None], axis=-1)
+                out[a:a + 64] = ((D < key) & far).sum(-1)
+            got[key] = out
         return got[key]
 
     def __repr__(self):
