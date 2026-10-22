@@ -5,8 +5,8 @@ deep → sky), its modulus as contour lines |f| = 2^k (or a shade rising between
     sm.domain_color(P, lambda z: (z**2 - 1) / (z**2 + 1))      # a raster, quick enough to redraw every frame
     rgb = sm.domain_rgb(P, f, res=1.0)                         # just the pixels (uint8, rows top to bottom)
 
-Phase φ = arg f(z) ∈ (−π, π] picks the colour (φ = 0 sky, ±π deep); around a zero of order k the loop runs k times
-counter-clockwise, around a pole k times clockwise. Modulus lines are drawn a constant width in pixels: their
+Phase φ = arg f(z) picks the colour (φ = 0 sky, then lilac, violet, deep counter-clockwise); around a zero of
+order k the loop runs k times counter-clockwise, around a pole k times clockwise. Modulus lines are drawn a constant width in pixels: their
 spacing comes from |∇ log|f|| = |f′/f| (the same as |∇ arg f|, by Cauchy–Riemann), and where they would crowd
 closer than a few pixels (near a zero or a pole) they fade out instead of turning into a smudge.
 """
@@ -60,9 +60,18 @@ def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", b
         w = np.asarray(f(z), complex)
     if w.shape != z.shape:
         w = np.broadcast_to(w, z.shape).astype(complex)
+    rgb = colorize(w, modulus, base, line_width, strength, phase_lines, brightness, stops)
+    return np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
+
+
+def colorize(w, modulus: str | None = "lines", base: float = 2.0, line_width: float = 1.1, strength: float = 0.55,
+             phase_lines: int = 0, brightness: float = 0.92, stops=None) -> np.ndarray:
+    """Float RGB (0–255) of a 2D array of values ``w`` (one per pixel, neighbours side by side): the phase on the
+    loop (arg 0 sky), modulus lines / shade and phase lines as :func:`domain_rgb` (their widths in pixels)."""
     lut = phase_lut(256, stops).astype(np.float32)
     ph = np.angle(w)
-    k = ((ph + np.pi) * (256 / (2 * np.pi))).astype(np.int32)
+    ph[~np.isfinite(ph)] = 0.0
+    k = (np.mod(ph, 2 * np.pi) * (256 / (2 * np.pi))).astype(np.int32)
     np.clip(k, 0, 255, out=k)
     rgb = lut[k]
     if brightness != 1.0:
@@ -84,7 +93,7 @@ def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", b
                 gl = g / np.log(base)
                 dark = np.maximum(dark, _coverage(d, gl, line_width))
             if phase_lines:
-                q = (ph + np.pi) * (phase_lines / (2 * np.pi))
+                q = ph * (phase_lines / (2 * np.pi))
                 d = np.abs(q - np.round(q))
                 gl = g * (phase_lines / (2 * np.pi))  # |∇ arg f| = |∇ ln|f||
                 dark = np.maximum(dark, _coverage(d, gl, line_width))
@@ -95,7 +104,7 @@ def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", b
             fr = (q - np.floor(q)).astype(np.float32)
             rgb *= (0.72 + 0.28 * fr)[..., None]
     rgb[bad] = np.asarray(_hex_rgb(T().bg) * 255, np.float32)
-    return np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
+    return rgb
 
 
 def _coverage(d, gl, width):
@@ -498,7 +507,7 @@ def _vector_paths(P, f, n, modulus, base, stops, min_gap, **mesh):
 
     def col(k):
         c = th[k] + np.pi / n
-        i = int(np.floor((c + np.pi) / (2 * np.pi) * 256)) % 256
+        i = int(np.floor(np.mod(c, 2 * np.pi) / (2 * np.pi) * 256)) % 256
         return "#%02X%02X%02X" % tuple(lut[i])
     # Painted one over another: the window in sector 0's colour, then for k = 1 … n−1 the wedge from θ_k to the
     # middle of a sector painted later (to π for the last). Each sector edge is then the start edge of exactly one

@@ -4,7 +4,8 @@
     sm.math_theme(bg="#FFFFFF", ink="#1F1F1F")   # override roles for everything drawn after
     sm.phase_colors(np.angle(w))          # hex colours of phases (sky → lilac → violet → deep → sky)
 
-Sky marks positive orientation (det > 0, î), violet negative (det < 0, ĵ). No orange, no red.
+Sky marks positive orientation (det > 0, î), violet negative (det < 0, ĵ), and in the phase loop the positive reals
+(arg 0), the loop running sky → lilac → violet → deep counter-clockwise. No orange, no red.
 """
 from __future__ import annotations
 
@@ -81,7 +82,7 @@ _LUTS: dict = {}
 
 def phase_lut(n: int = 256, stops=None) -> np.ndarray:
     """``n`` RGB colours (uint8, n×3) around the loop sky → lilac → violet → deep → sky, mixed in OKLab: the phase
-    φ ∈ [−π, π) is entry ⌊(φ + π) / 2π · n⌋."""
+    φ (mod 2π) is entry ⌊φ / 2π · n⌋, so arg 0 (the positive reals) is sky."""
     t = math_theme()
     stops = tuple(stops or (t.sky, t.lilac, t.violet, t.deep))
     key = (n, stops)
@@ -102,10 +103,10 @@ def phase_lut(n: int = 256, stops=None) -> np.ndarray:
 
 
 def phase_colors(phase, n: int = 256):
-    """Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky
-    (−π and π the same colour). One number gives one hex string, an array a list (flattened)."""
+    """Hex colours of phases (radians; any shape, numbers or arrays) on the loop sky → lilac → violet → deep → sky,
+    arg 0 sky (−π and π the same colour). One number gives one hex string, an array a list (flattened)."""
     lut = phase_lut(n)
     p = np.asarray(phase, float)
-    k = (np.floor((np.mod(p + np.pi, 2 * np.pi)) / (2 * np.pi) * n).astype(int)) % n
+    k = (np.floor(np.mod(p, 2 * np.pi) / (2 * np.pi) * n).astype(int)) % n
     hexes = ["#%02X%02X%02X" % tuple(c) for c in lut[k.ravel()]]
     return hexes[0] if p.ndim == 0 else hexes

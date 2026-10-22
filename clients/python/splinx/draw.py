@@ -1107,6 +1107,7 @@ _PACK_NAMES = {
     ".math.factor": ('EigenDecomposition', 'Factorization', 'SVD',),
     ".math.conformal": ('ConformalGrid', 'ApplyConformal', 'power_path', 'critical_points', 'cderiv',),
     ".math.domain": ('domain_color', 'domain_rgb', 'domain_color_vector', 'phase_sectors', 'phase_net',),
+    ".math.sphere": ('stereo', 'stereo_inv', 'RiemannSphere', 'LiftToSphere', 'SphereMap', 'MobiusFlow', 'mobius',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
