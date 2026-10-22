@@ -19,6 +19,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-animation", include_str!("agent/skills/splinx-animation.md")),
     ("splinx-chemistry", include_str!("agent/skills/splinx-chemistry.md")),
     ("splinx-math", include_str!("agent/skills/splinx-math.md")),
+    ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
 ];
 /// The workspace's folder name in the support folder.
@@ -227,6 +228,70 @@ mod tests {
             "sm.contour_integral",
             "sm.residue",
             "sm.ContourIntegral",
+            "python_help(\"math-calculus\")",
+            "sm.derivative",
+            "sm.Tangent",
+            "sm.EpsilonDelta",
+            "ed.lens(",
+            "sm.TaylorSeries",
+            "sm.PowerSeriesDisc",
+            "sm.Accumulation",
+            "sm.Darboux",
+            "sm.PartialSums",
+            "sm.level_sets",
+            "sm.GradientFlow",
+            "field=gmm, noise=1",
+            "sm.surface_with_levels",
+            "splinx-math-prob",
+        ] {
+            assert!(text.contains(needle), "{needle}");
+        }
+    }
+
+    #[test]
+    fn the_prob_skill_points_to_the_prob_sheets() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math-prob").expect("splinx-math-prob is bundled");
+        for needle in [
+            "import splinx.math.prob as sp",
+            "python_help(\"math-prob\")",
+            "python_help(\"math-diffusion\")",
+            "find_examples(\"optimal transport\", pack=\"math\")",
+            "sp.GMM",
+            "sp.Cloud",
+            "sp.density",
+            "sp.particles",
+            "sp.ot_exact",
+            "sp.sinkhorn",
+            "sp.CouplingLines",
+            "sp.McCann",
+            "sp.CouplingMatrix",
+            "sp.SinkhornAnneal",
+            "sp.GaussianBrenier",
+            "sp.QuantileView",
+            "sp.beckmann",
+            "sp.BeckmannFlow",
+            "sp.MassPackets",
+            "geometry=\"fisher_rao\"",
+            "sp.Dirichlet",
+            "sp.Tetrahedron",
+            "sp.ProductSimplex",
+            "sp.DBTMField((3, 3), a=(5, 1), sigma=0.55)",
+            "sp.CoarseToFine",
+            "sp.CommitmentPlot",
+            "State only\n  what the paper proves",
+            "sp.Schedule.vp_linear",
+            "t = 0 data",
+            "sp.ForwardNoising",
+            "sp.ReverseSDE",
+            "sp.ProbabilityFlow",
+            "sp.ScoreField",
+            "t = 0 noise",
+            "sp.ot_pairs",
+            "sp.RectifiedFlow",
+            "approximate",
+            "sp.FlowPaths",
+            "sp.SchrodingerBridge",
+            "sp.I2SBToy",
         ] {
             assert!(text.contains(needle), "{needle}");
         }
