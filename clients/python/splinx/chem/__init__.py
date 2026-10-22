@@ -5,7 +5,8 @@ with lone pairs and charges), the 2D drawing unfolding into 3D (``Unfold``, ``Un
 a drawing on screen), reaction schemes (``reaction``) and many molecules in one 3D space seen through a moving
 eye (``World``, ``Eye``), with reactions happening in 3D atom for atom (``reaction3d``), trajectories
 (``trajectory``: multi-frame XYZ / PDB / SDF and MD files, DCD / XTC / TRR with a topology, played smoothly,
-aligned and smoothed; ``open_trajectory``: lazy frame access), and
+aligned and smoothed; ``open_trajectory``: lazy frame access; ``md``: a simulation with its observables and the
+folding visuals), and
 surfaces (``surface``: van der Waals, solvent accessible, promolecular density; ``cube``: Gaussian .cube files),
 orbitals (``orbital``: hydrogen-like; ``huckel``: Hückel π orbitals) and proteins (``protein``: from the PDB by ID or
 from mmCIF / PDB files, chains, ligands, secondary structure, selections)::
@@ -35,6 +36,7 @@ from .orbitals import *  # noqa: F401,F403
 from .proteins import *  # noqa: F401,F403
 from .cartoon import *  # noqa: F401,F403
 from .folding import *  # noqa: F401,F403
+from .dynamics import *  # noqa: F401,F403
 from .foldview import *  # noqa: F401,F403
 from .marks import *  # noqa: F401,F403
 from .foldtime import *  # noqa: F401,F403

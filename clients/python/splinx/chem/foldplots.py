@@ -59,6 +59,9 @@ def fold_series(f, key: str, x: float, y: float, w: float, h: float, k: float, c
     if isinstance(key, str):
         v = np.asarray(getattr(f, key), float)
         name, sym, fmt = _TITLES.get(key, (key, "", "{:.2f}"))
+        if key == "energy" and hasattr(f, "energy_unit"):  # e.g. an MD's free energy in kT
+            name = getattr(f, "energy_label", name)
+            fmt = "{:.1f} " + f.energy_unit if f.energy_unit else "{:.1f}"
     else:
         v, name, sym, fmt = np.asarray(key, float), title or "", "", "{:.2f}"
         key = ""
@@ -149,12 +152,15 @@ def contact_map(f, x: float, y: float, size: float, k: float, color: str = SKY, 
     _text("C", x + size, y + size + size_text, size_text - 2, SOFT, "right", font=font, opacity=opacity)
 
 
-def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: str = SKY, title: str = "energy vs Q",
+def fold_landscape(f, x: float, y: float, w: float, h: float, k: float, color: str = SKY, title: str | None = None,
                    trail: int = 60, size_text: float = 9.0, font: str | None = None, opacity: float = 1.0):
     """The energy of every frame of ``f`` against its Q in the box (x, y, w, h): faint dots for the whole run (the
     funnel: lower energy as more native contacts form), the path of the last ``trail`` frames before ``k`` and the
-    state at ``k`` as a dot. Energies beyond the 1st–99th percentile are left out (the hot coil's first frames)."""
+    state at ``k`` as a dot. Energies beyond the 1st–99th percentile are left out (the hot coil's first frames).
+    ``title`` defaults to "energy vs Q" (an MD's: "free energy vs Q" unless it was given energies)."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
+    if title is None:
+        title = getattr(f, "energy_label", "energy") + " vs Q"
     E, Q = np.asarray(f.energy, float), np.asarray(f.q, float)
     lo, hi = np.percentile(E, [1, 99])
     hi += 0.05 * (hi - lo)
@@ -221,5 +227,7 @@ def nucleus_strip(f, x: float, y: float, w: float, reveal=None, title: str = "wh
         c = _hx(np.clip(_from_lab(lab[i] + (lab[i + 1] - lab[i]) * (u - i))[None], 0, 255))[0]
         _d.rect(x + j * lw / m, ly, lw / m + 0.3, 5, fill=c, stroke=None, opacity=op)
     t = np.asarray(f.time, float)
-    _text(f"early  {t[int(lo)]:.0f} τ", x, ly + 15, size_text - 1.5, SOFT, font=font, opacity=op)
-    _text(f"late  {t[int(hi)]:.0f} τ", x + lw, ly + 15, size_text - 1.5, SOFT, "right", font=font, opacity=op)
+    u = getattr(f, "time_unit", "τ")
+    fm = "{:.0f}" if u in ("τ", "frames") or t[int(hi)] >= 20 else "{:.1f}"
+    _text(f"early  {fm.format(t[int(lo)])} {u}", x, ly + 15, size_text - 1.5, SOFT, font=font, opacity=op)
+    _text(f"late  {fm.format(t[int(hi)])} {u}", x + lw, ly + 15, size_text - 1.5, SOFT, "right", font=font, opacity=op)

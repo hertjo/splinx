@@ -46,7 +46,7 @@ def test_every_pack_name_is_also_on_sx():
                 "Transition", "fold_transition", "FoldFunnel",
                 "nucleus_colors", "nucleus_reveal", "nucleus_strip",
                 "DCDFile", "TRRFile", "TrajectoryFile", "XTCFile", "load_topology", "open_trajectory", "write_dcd",
-                "write_trr", "write_xtc"}
+                "write_trr", "write_xtc", "MDAtoms", "box_vectors", "unwrap"}
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__

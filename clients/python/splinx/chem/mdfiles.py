@@ -31,8 +31,8 @@ from collections import OrderedDict
 
 import numpy as np
 
-__all__ = ["DCDFile", "TRRFile", "TrajectoryFile", "XTCFile", "load_topology", "open_trajectory", "write_dcd",
-           "write_trr", "write_xtc"]
+__all__ = ["DCDFile", "TRRFile", "TrajectoryFile", "XTCFile", "box_vectors", "load_topology", "open_trajectory",
+           "unwrap", "write_dcd", "write_trr", "write_xtc"]
 
 AKMA_PS = 0.0488882129  # CHARMM's time unit (√(Å² amu / (kcal/mol))) in ps
 FORMATS = {".dcd": "dcd", ".xtc": "xtc", ".trr": "trr"}
@@ -843,6 +843,61 @@ def open_trajectory(path, format: str | None = None, engine: str = "auto") -> Tr
     raise ValueError(f'format is "dcd", "xtc" or "trr", not {format!r}')
 
 
+# ---------------------------------------------------------------- periodic boxes
+def box_vectors(cells) -> np.ndarray:
+    """(…, 3, 3) box vectors (rows, Å) from cells (…, 6) a, b, c (Å), α, β, γ (°), as GROMACS orients them (a
+    along x, b in the xy plane)."""
+    C = np.asarray(cells, float)
+    a, b, c = C[..., 0], C[..., 1], C[..., 2]
+    al, be, ga = (np.radians(C[..., k]) for k in (3, 4, 5))
+    B = np.zeros(C.shape[:-1] + (3, 3))
+    B[..., 0, 0] = a
+    B[..., 1, 0] = b * np.cos(ga)
+    B[..., 1, 1] = b * np.sin(ga)
+    cx = c * np.cos(be)
+    cy = c * (np.cos(al) - np.cos(be) * np.cos(ga)) / np.where(np.abs(np.sin(ga)) < 1e-9, 1.0, np.sin(ga))
+    B[..., 2, 0], B[..., 2, 1] = cx, cy
+    B[..., 2, 2] = np.sqrt(np.maximum(c * c - cx * cx - cy * cy, 0.0))
+    return B
+
+
+def unwrap(X, boxes) -> np.ndarray:
+    """Frames X (F, m, 3) (or one frame (m, 3)) with each atom moved by whole box vectors to the image nearest the
+    atom before it: a chain split across the periodic boundary made whole again, provided consecutive atoms are
+    closer than half a box (atoms of a molecule in file order). ``boxes`` (F, 3, 3) or (3, 3) rows; zero boxes are
+    left alone."""
+    X = np.asarray(X, float)
+    one = X.ndim == 2
+    if one:
+        X = X[None]
+    B = np.asarray(boxes, float)
+    if B.ndim == 2:
+        B = np.broadcast_to(B, (len(X), 3, 3))
+    ok = np.abs(np.linalg.det(B)) > 1e-6
+    if not ok.any() or X.shape[1] < 2:
+        return X[0] if one else X
+    out = X.copy()
+    Bi = np.zeros_like(B)
+    Bi[ok] = np.linalg.inv(B[ok])
+    d = X[:, 1:] - X[:, :-1]
+    s = np.rint(np.einsum("fmi,fij->fmj", d, Bi))
+    s[~ok] = 0
+    shift = np.einsum("fmj,fjk->fmk", np.cumsum(s, axis=1), B)
+    out[:, 1:] -= shift
+    return out[0] if one else out
+
+
+def file_boxes(tf, frames) -> np.ndarray | None:
+    """(F, 3, 3) box vectors (Å) of a trajectory file's ``frames``, or None (no boxes)."""
+    if getattr(tf, "boxes", None) is not None and len(tf.boxes):
+        B = np.asarray(tf.boxes, float)[frames]
+        return B if np.any(B) else None
+    cells = tf.cells
+    if cells is None:
+        return None
+    return box_vectors(np.asarray(cells, float)[frames])
+
+
 # ---------------------------------------------------------------- topology
 def load_topology(source, natoms: int | None = None):
     """(Protein, keep) of a topology: ``source`` a PDB / mmCIF / GRO path (or its text), a PDB ID or a
@@ -862,6 +917,12 @@ def load_topology(source, natoms: int | None = None):
         if "\n" in src or os.path.exists(os.path.expanduser(src)):
             atoms, ss, info = read_structure(os.path.expanduser(src) if "\n" not in src else src)
             n_file = len(atoms["name"])
+            if info.get("box") is not None:  # a GRO file straight from a run: molecules whole again
+                from .proteins import ADDITIVES, WATERS
+                mol = ~np.isin(atoms["resn"], list(WATERS | ADDITIVES))
+                if mol.sum() > 1:
+                    atoms["xyz"] = atoms["xyz"].copy()
+                    atoms["xyz"][mol] = unwrap(atoms["xyz"][mol], info["box"])
             keep = np.flatnonzero(_first_altloc(atoms))
             nm = os.path.basename(src).split(".")[0] if "\n" not in src else ""
             p = Protein(atoms, ss, info, nm or info.get("id", ""))
