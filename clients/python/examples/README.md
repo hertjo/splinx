@@ -79,3 +79,4 @@ figures and showcases (several make the README's images).
 - [`math/matvec_basis.py`](math/matvec_basis.py): A matrix times a vector built column by column, tip to tail, then a change of basis played as B, A, B⁻¹.
 - [`math/space3d.py`](math/space3d.py): A linear map of space: the unit cube shears into a parallelepiped, stretches, and a reflection turns it inside out (violet) while the camera swings round.
 - [`math/matrix_plane.py`](math/matrix_plane.py): A matrix that drives the plane: its entries tick from the identity to a shear, a stretch and a rotation while the grid follows live; a lit column glows its basis vector.
+- [`math/gauss_jordan.py`](math/gauss_jordan.py): Gauss–Jordan step by step: [A | I], row operations with their arithmetic shown, pivots lit, A⁻¹ sliding out, then transposed.

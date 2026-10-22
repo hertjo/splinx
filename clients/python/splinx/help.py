@@ -123,6 +123,9 @@ MATRICES  (M = sm.Matrix(entries, x, y, size=14, brackets="["|"("|"|"|"||"|"", a
     M.highlight_column(j)  M.unhighlight(i=None, j=None)  M.dim(rows, cols) / M.undim()   (animations)
   live: M.numeric()  M.center(i, j)  M.cell_box(i, j)  M.row_box(i)  M.column_box(j)  M.bbox()   built: M.values() M[i, j]
   sm.LinearMap(P, M): the plane follows M live; a lit column glows its basis vector (M.column_level(j))
+  row ops (exact, arithmetic shown): M.swap_rows(i, j)  M.scale_row(i, k)  M.add_row(dst, src, k)  M.add_rows([…])
+  for s in M.rref(group=False): sx.play(s)   M.inverse() → [A | I], row ops, A⁻¹ alone   M.transpose() (arcs)
+  M.append_row(v) M.append_column(v) M.remove_row(i) M.remove_column(j) M.augment(B) M.take_columns(j0, j1)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

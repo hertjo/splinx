@@ -151,6 +151,7 @@ class _Op:
                  label_row=None, overlay=None, morph=None):
         self.kind, self.a, self.b, self.style, self.window, self.arc = kind, a, b, style, window, arc
         self.label, self.label_row, self.overlay, self.morph = label, label_row, overlay, morph
+        self.adjust = None  # (matrix, op, layout, u) → layout: room an operation makes while it runs
         self.extra: dict = {}
 
 
@@ -303,6 +304,8 @@ class Matrix:
         L = self._layout(op.a).lerp(self._layout(op.b), u)
         if op.style == "tick" and op.a.shape == op.b.shape and op.morph is None:
             L = self._widen(op, L, u)
+        if op.adjust is not None:
+            L = op.adjust(self, op, L, u)
         return L, (op.b if u >= 0.5 else op.a)
 
     # ------------------------------------------------------------ live geometry
@@ -527,6 +530,9 @@ class Matrix:
         ticking = op.style == "tick" and op.a.shape == op.b.shape
         if ticking:
             L = self._widen(op, L, u)
+        if op.adjust is not None:
+            L = op.adjust(self, op, L, u)
+        positional = op.a.shape == op.b.shape and op.kind not in ("swap", "transpose")
         self._draw_highlights(L)
         n, m = op.b.shape if u >= 0.5 else op.a.shape
         mask = self._dim_mask(n, m)
@@ -544,7 +550,7 @@ class Matrix:
             if uid in a_cells:
                 ia, ja, ca = a_cells[uid]
                 pa = La.pos[uid]
-                x, y = (float(L.xs[j]), float(L.ys[i])) if ticking else self._travel(pa, pb, u, op.arc)
+                x, y = (float(L.xs[j]), float(L.ys[i])) if positional else self._travel(pa, pb, u, op.arc)
                 col = lerp_color(self._cell_color(ca), self._cell_color(cb), w)
                 same = (ca.value == cb.value) if not (_is_num(ca.value) and _is_num(cb.value)) else \
                     abs(float(ca.value) - float(cb.value)) < 1e-15 and type(ca.value) is type(cb.value)
@@ -741,6 +747,286 @@ class Matrix:
             p.flush()
         op.morph = _LazyMorph(lambda: Morph(draw_a, draw_b, arc=arc, unmatched="fade"))
         return self._push(b, op, "morph")
+
+
+    # ------------------------------------------------------------ row operations
+    def _num_rows(self, st=None):
+        st = st or self.state
+        for i, j, c in st.cells():
+            if not _is_num(c.value):
+                raise ValueError(f"row operations need numbers: entry ({i}, {j}) is {c.value!r}")
+
+    @staticmethod
+    def _coef(k) -> str:
+        if k == 1:
+            return ""
+        if k == -1:
+            return "-"
+        return latex(k)
+
+    def swap_rows(self, i: int, j: int, label: bool = True, arc: float = 70.0) -> Animation:
+        """Rows i and j trade places, passing each other on arcs (label R_i ↔ R_j)."""
+        a = self.state
+        b = a.copy()
+        b.rows[i], b.rows[j] = b.rows[j], b.rows[i]
+        lab = rf"$R_{{{i + 1}}} \leftrightarrow R_{{{j + 1}}}$" if label else None
+        op = _Op("swap", a, b, style="fade", arc=arc, label=lab, label_row=min(i, j))
+        op.overlay = _flash_rows([i, j], T().sky)
+        return self._push(b, op, f"R{i + 1} ↔ R{j + 1}")
+
+    def scale_row(self, i: int, k, label: bool = True, pivot: int | None = None) -> Animation:
+        """Row i times k (exact with Fractions); its entries pop to their new values (label R_i → k R_i).
+        ``pivot``: that column's entry of the row turns sky (a pivot made 1)."""
+        self._num_rows()
+        k = _exact(k, self.exact)
+        if k == 0:
+            raise ValueError("scaling a row by 0 is not a row operation")
+        a = self.state
+        b = a.copy()
+        for c in b.rows[i]:
+            c.value = _exact(c.value * k, self.exact) if isinstance(k, Fraction) and isinstance(c.value, Fraction) \
+                else _exact(float(c.value) * float(k), self.exact)
+        if pivot is not None:
+            b.rows[i][pivot].color = T().sky
+        lab = rf"$R_{{{i + 1}}} \to {self._coef(k)}R_{{{i + 1}}}$" if label else None
+        op = _Op("scale", a, b, style="pop", window=(0.25, 0.9), label=lab, label_row=i)
+        op.overlay = _flash_rows([i], T().sky)
+        return self._push(b, op, f"R{i + 1} → k·R{i + 1}")
+
+    def add_row(self, dst: int, src: int, k, label: bool = True, pivot=None) -> Animation:
+        """Row ``dst`` plus k times row ``src``: copies of k·(row src) fly onto row dst, then its entries pop to
+        their sums (label R_dst → R_dst + k R_src)."""
+        return self.add_rows([(dst, src, k)], label=label, pivot=pivot)
+
+    def add_rows(self, ops, label: bool = True, pivot=None) -> Animation:
+        """Several ``(dst, src, k)`` row additions at once (one animation, e.g. clearing a pivot's column)."""
+        self._num_rows()
+        a = self.state
+        b = a.copy()
+        ghosts, labels = [], []
+        for dst, src, k in ops:
+            k = _exact(k, self.exact)
+            if dst == src:
+                raise ValueError("add_row: dst and src must differ")
+            vals = []
+            for j, c in enumerate(b.rows[dst]):
+                sv = a.rows[src][j].value
+                add = sv * k if isinstance(sv, Fraction) and isinstance(k, Fraction) else float(sv) * float(k)
+                c.value = _exact(c.value + add if isinstance(c.value, Fraction) and isinstance(add, Fraction)
+                                 else float(c.value) + float(add), self.exact)
+                vals.append(_exact(add, self.exact))
+            ghosts.append((dst, src, vals))
+            sign = "-" if k < 0 else "+"
+            mag = self._coef(abs(k))
+            labels.append(rf"R_{{{dst + 1}}} \to R_{{{dst + 1}}} {sign} {mag}R_{{{src + 1}}}")
+        if pivot is not None:
+            pi, pj = pivot
+            b.rows[pi][pj].color = T().sky
+        lab = ("$" + r",\ ".join(labels) + "$") if label else None
+        op = _Op("add", a, b, style="pop", window=(0.66, 0.98), label=lab,
+                 label_row=ops[0][0] if len(ops) == 1 else None)
+        op.overlay = _ghost_rows(ghosts)
+        op.adjust = _open_rows([(d, sr) for d, sr, _ in ops])
+        return self._push(b, op, ", ".join(f"R{d + 1} += k·R{s_ + 1}" for d, s_, _ in ops))
+
+    def rref(self, columns: int | None = None, group: bool = False, pivots: bool = True) -> list:
+        """Gauss–Jordan elimination to reduced row echelon form, as row operations (exact with Fractions): for
+        each pivot column a swap if needed, a scaling to 1, then the other rows cleared (one animation each, or
+        one per column with ``group``). ``columns``: reduce only the first that many (for [A | I]). Lit pivots
+        turn sky. Returns the animations, to play one by one."""
+        self._num_rows()
+        n, m = self.shape
+        cols = m if columns is None else columns
+        A = [[c.value for c in r] for r in self.state.rows]
+        steps, r = [], 0
+        for c in range(cols):
+            if r >= n:
+                break
+            cand = [p for p in range(r, n) if A[p][c] != 0]
+            if not cand:
+                continue
+            p = r if A[r][c] != 0 else next((q for q in cand if abs(A[q][c]) == 1), cand[0])
+            if p != r:
+                steps.append(self.swap_rows(r, p))
+                A[r], A[p] = A[p], A[r]
+            piv = A[r][c]
+            marked = False
+            if piv != 1:
+                k = Fraction(1) / piv if isinstance(piv, Fraction) else 1.0 / piv
+                steps.append(self.scale_row(r, k, pivot=c if pivots else None))
+                A[r] = [x * k for x in A[r]]
+                marked = True
+            elims = [(i, r, -A[i][c]) for i in range(n) if i != r and A[i][c] != 0]
+            if elims:
+                mark = (r, c) if pivots and not marked else None
+                if group:
+                    steps.append(self.add_rows(elims, pivot=mark))
+                else:
+                    for q, (i, _, k) in enumerate(elims):
+                        steps.append(self.add_row(i, r, k, pivot=mark if q == 0 else None))
+                for i, _, k in elims:
+                    A[i] = [x + k * y for x, y in zip(A[i], A[r])]
+                marked = True
+            if pivots and not marked:
+                steps.append(self.recolor([(r, c)], T().sky))
+            r += 1
+        return steps
+
+    def inverse(self, group: bool = False) -> list:
+        """The inverse by Gauss–Jordan on [A | I]: the identity slides in beside A, row operations reduce the
+        left block to I, and the right block, A⁻¹, slides out alone. Returns the animations (exact for integer
+        matrices); raises ValueError for a singular matrix."""
+        self._num_rows()
+        n, m = self.shape
+        if n != m:
+            raise ValueError("inverse: a square matrix")
+        if abs(np.linalg.det(self.array())) < 1e-12:
+            raise ValueError("inverse: the matrix is singular")
+        I = [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+        steps = [self.augment(I)]
+        steps += self.rref(columns=n, group=group)
+        steps.append(self.take_columns(n, 2 * n))
+        return steps
+
+    # ------------------------------------------------------------ shape changes
+    def transpose(self, arc: float = 55.0) -> Animation:
+        """Entries fly across the diagonal to (j, i); the brackets reshape."""
+        a = self.state
+        n, m = a.shape
+        b = _State([[a.rows[i][j].copy() for i in range(n)] for j in range(m)], None)
+        return self._push(b, _Op("transpose", a, b, style="fade", arc=arc), "transpose")
+
+    def append_row(self, values, at: int | None = None) -> Animation:
+        """A new row (fading in) at index ``at`` (default: the end); the others make room."""
+        a = self.state
+        b = a.copy()
+        n, m = a.shape
+        vals = list(values)
+        if len(vals) != m:
+            raise ValueError(f"append_row: {m} values")
+        b.rows.insert(n if at is None else at, [_Cell(_exact(v, self.exact)) for v in vals])
+        return self._push(b, _Op("resize", a, b, style="fade"), "add row")
+
+    def append_column(self, values, at: int | None = None) -> Animation:
+        a = self.state
+        b = a.copy()
+        n, m = a.shape
+        vals = list(values)
+        if len(vals) != n:
+            raise ValueError(f"append_column: {n} values")
+        for r, v in zip(b.rows, vals):
+            r.insert(m if at is None else at, _Cell(_exact(v, self.exact)))
+        if b.aug is not None and at is not None and at < b.aug:
+            b.aug += 1
+        return self._push(b, _Op("resize", a, b, style="fade"), "add column")
+
+    def remove_row(self, i: int) -> Animation:
+        a = self.state
+        b = a.copy()
+        del b.rows[i]
+        return self._push(b, _Op("resize", a, b, style="fade"), "remove row")
+
+    def remove_column(self, j: int) -> Animation:
+        a = self.state
+        b = a.copy()
+        for r in b.rows:
+            del r[j]
+        if b.aug is not None and j < b.aug:
+            b.aug -= 1
+        return self._push(b, _Op("resize", a, b, style="fade"), "remove column")
+
+    def augment(self, B, bar: bool = True) -> Animation:
+        """[A | B]: B's columns slide in on the right behind a bar."""
+        a = self.state
+        n, m = a.shape
+        rows = self._rows(B)
+        if len(rows) != n:
+            raise ValueError(f"augment: {n} rows")
+        b = a.copy()
+        for r, extra in zip(b.rows, rows):
+            r.extend(_Cell(_exact(v, self.exact)) for v in extra)
+        b.aug = m if bar else None
+        op = _Op("augment", a, b, style="fade")
+        return self._push(b, op, "augment")
+
+    def take_columns(self, j0: int, j1: int) -> Animation:
+        """Keep columns j0 … j1 − 1 (the rest fade out, the kept ones slide into place)."""
+        a = self.state
+        b = _State([[c.copy() for c in r[j0:j1]] for r in a.rows], None)
+        return self._push(b, _Op("take", a, b, style="fade"), "take columns")
+
+
+
+def _flash_rows(rows, color):
+    """A band over those rows rising and falling with the operation."""
+    def overlay(m, op, u, L, painter):
+        lv = np.sin(np.pi * u)
+        if lv <= 0.01:
+            return
+        for i in rows:
+            if i < len(L.ys):
+                x0, y0, x1, y1 = m._box(L, i, i, 0, len(L.xs) - 1)
+                _draw.rect(x0, y0, x1 - x0, y1 - y0, radius=m.size * 0.25, fill=color, stroke=None, opacity=20 * lv)
+    return overlay
+
+
+def _gap(u):
+    """How open the room under a target row is: opening early, closing once the sums are in."""
+    return _smooth(min(_win(u, 0.0, 0.18), 1 - _win(u, 0.8, 1.0)))
+
+
+def _open_rows(pairs):
+    """Room for a row of copies beside each target row, on the side its source row is (so the copies never cross
+    the target): rows past the room move down, the others up."""
+    def adjust(m, op, L, u):
+        g = _gap(u)
+        if g <= 0:
+            return L
+        pitch = m.size * 1.25
+        n = len(L.ys)
+        shift = np.zeros(n)
+        for d, src in pairs:
+            shift[np.arange(n) >= d if src < d else np.arange(n) > d] += pitch * g
+        total = pitch * g * len(pairs)
+        shift -= total / 2
+        out = _Layout()
+        out.xs, out.asc, out.desc, out.colw = L.xs, L.asc, L.desc, L.colw
+        out.ys = L.ys + shift
+        x0, y0, x1, y1 = L.box
+        out.box = (x0, y0 - total / 2, x1, y1 + total / 2)
+        out.bar, out.pos = L.bar, {}
+        return out
+    return adjust
+
+
+def _ghost_rows(ghosts):
+    """k·(row src) as a row of small lilac copies: they fly from row src into the room under row dst, then rise
+    into it as its entries pop to their sums."""
+    def overlay(m, op, u, L, painter):
+        t = T()
+        s = m.size
+        band = np.sin(np.pi * min(1.0, u / 0.66))
+        pitch = s * 1.25 * _gap(u)
+        for dst, src, vals in ghosts:
+            if band > 0.01 and src < len(L.ys):
+                x0, y0, x1, y1 = m._box(L, src, src, 0, len(L.xs) - 1)
+                _draw.rect(x0, y0, x1 - x0, y1 - y0, radius=s * 0.25, fill=t.lilac, stroke=None, opacity=14 * band)
+            fly = _smooth(_win(u, 0.08, 0.42))
+            merge = _smooth(_win(u, 0.6, 0.8))
+            if merge >= 1 or dst >= len(L.ys):
+                continue
+            ya = float(L.ys[src])
+            yb = float(L.ys[dst]) + (pitch if src > dst else -pitch)
+            for j, v in enumerate(vals):
+                if j >= len(L.xs):
+                    continue
+                x = float(L.xs[j])
+                y = ya + (yb - ya) * fly
+                y = y + (float(L.ys[dst]) - y) * merge
+                k = (1 - 0.25 * fly) * (1 - 0.3 * merge)
+                art = number_art(number_spec(v, m.digits, m.fractions, m.max_den))
+                painter.place(art, x, y, s * k, t.lilac, 100 * min(1.0, fly * 2.5) * (1 - merge))
+    return overlay
 
 
 class _LazyMorph:
