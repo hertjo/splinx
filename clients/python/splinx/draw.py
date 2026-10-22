@@ -1095,6 +1095,7 @@ _PACK_NAMES = {
                      'ChangeOfBasis',),
     ".math.space3d": ('LinearSpace3D',),
     ".math.matrices": ('Matrix',),
+    ".math.matops": ('Determinant', 'MatMul',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
