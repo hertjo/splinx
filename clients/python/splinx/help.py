@@ -277,6 +277,12 @@ COARSE-TO-FINE BECKMANN TRANSPORT  (Herter, products of simplices; α_k(t) = (1 
     draws of p₁ (same seed); .t (1 → t_min) .run() .positions(t) .end() .paths (T, N, 2) .ts
   sp.ScoreField(P, D, t, n=17) compressed arrows, 3 length classes   sp.DensityEvolution(P, D, t) bands of p_t
   sp.mode_masses(X, centers) → share of points nearest each centre
+FLOW MATCHING  (t = 0 noise N(0, I), t = 1 data; x_t = (1 − t)x₀ + t x₁)
+  fm = sp.FlowMatching(gmm) fm.velocity(x, t) (closed form) fm.marginal(t) fm.flow(x0, steps) → (T, n, d)
+  sp.cond_path(x0, x1, t)  x0, x1 = sp.ot_pairs(x0, x1) (exact minibatch OT)  sp.flow_paths_ode(v(x, t), x0, steps)
+  rf = sp.RectifiedFlow(x0, x1, bandwidth=0.1) kernel velocity (approximate); rf.reflow() rf.paths rf.history
+  sp.kernel_velocity(x0, x1, bw)  sp.straightness(paths)  sp.path_energy(paths) (≥ W₂² of the ends)
+  view = sp.FlowPaths(P, paths, show=60) faint paths + particles (sky → violet); view.run()
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
