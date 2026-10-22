@@ -410,6 +410,34 @@ It provides numbered cards sharing one counter (`theorem`, `lemma`, `proposition
 are bundled: Palatino is newpxtext / newpxmath (TeX Gyre Pagella, GUST font licence), Latin Modern (GUST) and Fira
 Sans (OFL) come from the TeX distribution.
 
+## Decks: a new deck
+
+```python
+sx.deck.new("talk", title="Flow Matching", subtitle="From ODEs to image generators", presenter="Ada Lovelace",
+            affiliation="The Lab", event="Course 6.S184", date="February 2026",
+            logo=["~/logos/lab.pdf"], logo_mark="~/logos/lab-mark.pdf", palette="infer")
+```
+
+```sh
+python -m splinx deck new talk --title "Flow Matching" --presenter "Ada Lovelace" --logo ~/logos/lab.svg \
+    --palette infer --toc --qr-to-web --web-url https://example.org/talk
+python -m splinx deck new talk --palette-json palette.json   # a palette from deck palette / brand_palette
+```
+
+It writes a ready-to-build project: `main.tex` (title, the one-idea slide with a sample animation, numbered cards, the
+full-proof layout, a closing figure, a thanks slide), `preamble.tex` (the theme with every setting), the theme
+itself, `palette.json`, `deck.json` (the build's settings), `figs/intro.py` (the sample: `sx.slide` marks and
+`Anim.beamer`, in the deck's colours through `sx.deck.use`, rendered right away when the engine is available),
+`logos/` (SVG converted to PDF with `splinx-cli convert`), a `Makefile`, `build.py` and `.gitignore`. Every option and
+its default is in `sx.deck.OPTIONS` (the CLI flags are the same names with dashes; booleans also as `--no-…`):
+title, subtitle, short_title, presenter, affiliation, event, date; logo (paths, or `{path, where}`), logo_mark,
+logo_position (`header-right`, `header-left`, `footer-right`, `title-only`), copy_logos; palette, palette_json,
+main_color, title_color, header_color, theme (`dark` / `light`); aspect (`16:9`, `4:3`, `16:10`, `3:2`, `5:4`),
+fonts (or `{"main": …, "mono": …}`), style (`band` / `rule`), font_size, dense; slide_numbers (`True`, `False`,
+`"n/N"`, `"n"`), section_slides, section_numbers, progress, footer, toc, closing, thanks, contact, bibliography,
+cards, bullets, title_art; handout, web, web_url, qr_to_web; language (`en`, `de`, `fr`, `es`, `it`); sample,
+render_sample, overwrite. Logos are only ever the files you give.
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's

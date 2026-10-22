@@ -11,10 +11,11 @@ from .color import contrast, mix, oklch, oklch_hex
 from .palettes import DEFAULT, PALETTES, DeckPalette, derive, infer, logo_colors, named, palette
 from .theme_use import current, use
 from .brand import brand_palette
+from .generator import LANGUAGES, OPTIONS, new
 
 __all__ = ["palette", "DeckPalette", "PALETTES", "DEFAULT", "derive", "infer", "logo_colors", "named", "use",
            "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme",
-           "brand_palette"]
+           "brand_palette", "new", "OPTIONS", "LANGUAGES"]
 
 THEME = "beamerthemesplinx.sty"
 
