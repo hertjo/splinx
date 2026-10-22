@@ -372,6 +372,8 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   a.web(slides=True)  one offline HTML file: → / Space / PageDown / click next (a playing slide: finish it),
     ← / PageUp back to the slide before's end, Home start, End last, 3 Enter slide 3, F full screen, B blank;
     progress dots; deck.html?slide=3 opens there; sx.image rasters embedded once each (max_images_mb=40)
+  a.keyframes(path=None, which="ends"|"starts"|[seconds], per_slide=False)  one PDF, a page per slide's held
+    moment (<name>-keyframes.pdf); per_slide (and the fallback): <name>-slide-1.pdf …
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
