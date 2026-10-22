@@ -104,7 +104,8 @@ PACK_SHEETS = {
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
   sx.add(draw_fn, z=0)  sx.remove(draw_fn)  on screen from now on / not any more (by z, then in the order added)
-  sx.background("#0b1020")  a backdrop under everything   sx.inset((x0, y0, x1, y1), (x, y, w, h))  a magnifying inset
+  sx.background("#0b1020")  a backdrop under everything   z = sx.inset((x0, y0, x1, y1) | fn, (x, y, w, h), shown=True)
+    a live zoomed view; animations z.show() z.hide() z.move((x, y)) z.zoom(k) z.region_to(box) z.window_to(box)
   sx.play(*anims, duration=1, ease="smooth", lag=0, label=None)   sx.wait(seconds)   each one a labelled segment
   sx.Animate(lambda u: …, persist=True)  any drawing of eased progress u in [0, 1]
   sx.ease(name)(u)   sx.EASINGS: linear smooth in out in_out back elastic there_and_back(_with_pause) rush_into
