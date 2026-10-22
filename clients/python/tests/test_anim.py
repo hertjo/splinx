@@ -49,15 +49,25 @@ def test_web_stores_static_shapes_once_and_interpolates_the_rest(engine):
 
 
 def test_web_rejects_what_it_cannot_record(engine):
-    def with_image(t):
-        sx.image(np.zeros((2, 2, 3), np.uint8), 0, 0, 10, 10)
+    def asks(t):
+        sx.session().ex("document.info")
     with pytest.raises(NotImplementedError, match="frames\\(\\)/mp4\\(\\)"):
-        sx.Anim("i", 50, 50, with_image).web(keyframes=2)
+        sx.Anim("i", 50, 50, asks).web(keyframes=2)
 
 
-def test_changing_shape_counts_fall_back_to_whole_frames(engine):
+def test_changing_shape_counts_make_runs_of_key_frames(engine):
     def growing(t):
         for i in range(1 + int(t * 4)):
+            sx.circle(10 + 10 * i, 10, 3, fill="#000000", stroke=None)
+    sx.Anim("g", 100, 30, growing, duration=1, fps=8).web()
+    data = json.loads((engine / "g.json").read_text())
+    assert [(r["a"], r["b"], len(r["slots"])) for r in data["runs"]] == [(0, 1, 1), (2, 3, 2), (4, 5, 3), (6, 7, 4)]
+    assert all("d" in sl for r in data["runs"] for sl in r["slots"]), "each run stores its static shapes once"
+
+
+def test_counts_changing_every_frame_fall_back_to_whole_frames(engine):
+    def growing(t):
+        for i in range(1 + int(t * 8)):
             sx.circle(10 + 10 * i, 10, 3, fill="#000000", stroke=None)
     sx.Anim("g", 100, 30, growing, duration=1, fps=8).web()
     data = json.loads((engine / "g.json").read_text())
