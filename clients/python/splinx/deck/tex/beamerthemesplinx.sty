@@ -1,0 +1,517 @@
+% beamerthemesplinx.sty -- a lecture theme for Beamer, from Splinx (MIT licence).
+%
+%   \usetheme[style=band, fonts=palatino]{splinx}
+%   \splinxset{main=B94700, title=1F1F1F, accent=898D8D, ink=1E1B26, bg=FFFFFF,
+%              venue={Course 6.S184}, affiliation={The Lab}, short title={Flow Matching},
+%              header logos={logos/mark.pdf}, title logos={logos/full.pdf}, slide numbers=n/N}
+%
+% Package options (set when the theme loads):
+%   style = band | rule         band: a pale band behind an italic frame title (default); rule: a coloured title
+%                               over a hairline
+%   fonts = palatino | lmodern | sans | fira | system   (system: \splinxset{main font=..., mono font=...}, XeTeX
+%                               or LuaTeX; a missing font falls back to Palatino with a warning)
+%   mode  = light | dark        only the default mix of the header band (20 % or 24 % of main into the background)
+% Everything else is a \splinxset key (see the list below); the deck generator writes them from one palette.
+% No font files are bundled: palatino is newpxtext/newpxmath (TeX Gyre Pagella, GUST font licence), lmodern the
+% Latin Modern fonts (GUST), fira Fira Sans (SIL OFL), all from the TeX distribution.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{beamerthemesplinx}[2026/10/22 Splinx lecture theme]
+
+\RequirePackage{kvoptions}
+\SetupKeyvalOptions{family=splinx,prefix=splinx@opt@}
+\DeclareStringOption[band]{style}
+\DeclareStringOption[palatino]{fonts}
+\DeclareStringOption[light]{mode}
+\ProcessKeyvalOptions*
+
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\RequirePackage{graphicx}
+\RequirePackage{pgfkeys}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{amsmath,amssymb,mathtools,bm}
+\RequirePackage{adjustbox}
+\usetikzlibrary{calc,positioning,arrows.meta}
+
+\def\splinx@band@style{band}
+\def\splinx@rule@style{rule}
+\def\splinx@dark@mode{dark}
+\newif\ifsplinx@band
+\ifx\splinx@opt@style\splinx@rule@style\splinx@bandfalse\else\splinx@bandtrue\fi
+
+% ---------------------------------------------------------------- colours (palette roles; HTML hex without #)
+\definecolor{deckbg}{HTML}{08072A}
+\definecolor{ink}{HTML}{ECE9FF}
+\definecolor{muted}{HTML}{9C9AE8}
+\definecolor{hair}{HTML}{22205A}
+\definecolor{deckmain}{HTML}{1EAAF3}
+\definecolor{decktitle}{HTML}{C9C6FF}
+\definecolor{deckaccent}{HTML}{6B67EE}
+\definecolor{deckheader}{HTML}{ECE9FF}
+\newif\ifsplinx@bandset
+\def\splinx@bandmix{20}
+\ifx\splinx@opt@mode\splinx@dark@mode\def\splinx@bandmix{24}\fi
+\def\splinx@updateband{\ifsplinx@bandset\else\colorlet{deckband}{deckmain!\splinx@bandmix!deckbg}\fi}
+\splinx@updateband
+
+% ---------------------------------------------------------------- settings
+\newif\ifsplinx@sections   \splinx@sectionstrue
+\newif\ifsplinx@secnumbers \splinx@secnumberstrue
+\newif\ifsplinx@progress   \splinx@progressfalse
+\newif\ifsplinx@dense      \splinx@densefalse
+\def\splinx@venue{}\def\splinx@date{}\def\splinx@short{}\def\splinx@affiliation{}
+\def\splinx@fname{\insertshortauthor}
+\def\splinx@footer{auto}
+\def\splinx@numbers{n/N}
+\def\splinx@hlogos{}\def\splinx@tlogos{}\def\splinx@flogos{}
+\def\splinx@hlogoside{right}
+\def\splinx@logoheight{0.62cm}\def\splinx@tlogoheight{1.15cm}\def\splinx@flogoheight{0.4cm}
+\def\splinx@art{}\def\splinx@artheight{2.3cm}
+\def\splinx@qr{}\def\splinx@qrlabel{Slides}
+\def\splinx@cards{bar}
+\def\splinx@mainfont{}\def\splinx@monofont{}
+\def\splinx@name@theorem{Theorem}\def\splinx@name@lemma{Lemma}\def\splinx@name@proposition{Proposition}
+\def\splinx@name@corollary{Corollary}\def\splinx@name@definition{Definition}\def\splinx@name@example{Example}
+\def\splinx@name@remark{Remark}\def\splinx@name@proof{Proof}\def\splinx@name@idea{Idea}
+\def\splinx@name@contents{Contents}\def\splinx@name@thanks{Thank you}\def\splinx@name@references{References}
+\def\splinx@name@algorithm{Algorithm}
+
+\def\splinxset#1{\pgfqkeys{/splinx}{#1}}
+\def\splinx@color#1#2{\definecolor{#1}{HTML}{#2}}
+\pgfqkeys{/splinx}{
+  % colours
+  main/.code={\splinx@color{deckmain}{#1}\splinx@updateband},
+  title/.code={\splinx@color{decktitle}{#1}},
+  accent/.code={\splinx@color{deckaccent}{#1}},
+  ink/.code={\splinx@color{ink}{#1}},
+  muted/.code={\splinx@color{muted}{#1}},
+  hair/.code={\splinx@color{hair}{#1}},
+  bg/.code={\splinx@color{deckbg}{#1}\splinx@updateband},
+  band/.code={\splinx@color{deckband}{#1}\splinx@bandsettrue},
+  header/.code={\splinx@color{deckheader}{#1}},
+  theme/.is choice,
+  theme/light/.code={\def\splinx@bandmix{20}\splinx@updateband},
+  theme/dark/.code={\def\splinx@bandmix{24}\splinx@updateband},
+  % text on the title slide and in the footer
+  venue/.store in=\splinx@venue,
+  event/.store in=\splinx@venue,
+  date/.store in=\splinx@date,
+  short title/.store in=\splinx@short,
+  affiliation/.store in=\splinx@affiliation,
+  footer name/.store in=\splinx@fname,
+  footer/.store in=\splinx@footer,               % auto | none | any text
+  slide numbers/.is choice,
+  slide numbers/n/N/.code={\def\splinx@numbers{n/N}},
+  slide numbers/n/.code={\def\splinx@numbers{n}},
+  slide numbers/none/.code={\def\splinx@numbers{none}},
+  slide numbers/true/.code={\def\splinx@numbers{n/N}},
+  slide numbers/false/.code={\def\splinx@numbers{none}},
+  section slides/.is if=splinx@sections,
+  section numbers/.is if=splinx@secnumbers,
+  progress/.is if=splinx@progress,
+  dense/.code={\def\splinx@tmp{#1}\def\splinx@true{true}\ifx\splinx@tmp\splinx@true\splinx@densetrue
+    \setbeamerfont{normal text}{size=\small}\tcbset{splinx/base/.append style={fontupper=\small,top=4pt,bottom=4pt},
+      splinx/titled/.append style={fontupper=\small}}\else\splinx@densefalse\setbeamerfont{normal text}{size=\normalsize}\fi},
+  dense/.default=true,
+  % logos: comma lists of files (PDF, PNG or JPEG)
+  header logos/.store in=\splinx@hlogos,
+  header logo side/.store in=\splinx@hlogoside,  % right | left
+  title logos/.store in=\splinx@tlogos,
+  footer logos/.store in=\splinx@flogos,
+  logo height/.store in=\splinx@logoheight,
+  title logo height/.store in=\splinx@tlogoheight,
+  footer logo height/.store in=\splinx@flogoheight,
+  title art/.store in=\splinx@art,
+  title art height/.store in=\splinx@artheight,
+  qr/.code={\def\splinx@qr{#1}\RequirePackage{qrcode}},
+  qr label/.store in=\splinx@qrlabel,
+  cards/.store in=\splinx@cards,                 % bar | boxed | minimal
+  bullets/.is choice,
+  bullets/square/.code={\splinx@squarebullets},
+  bullets/round/.code={\roundbullets},
+  main font/.store in=\splinx@mainfont,
+  mono font/.store in=\splinx@monofont,
+  names/.code={\pgfqkeys{/splinx/names}{#1}},
+  names/theorem/.store in=\splinx@name@theorem, names/lemma/.store in=\splinx@name@lemma,
+  names/proposition/.store in=\splinx@name@proposition, names/corollary/.store in=\splinx@name@corollary,
+  names/definition/.store in=\splinx@name@definition, names/example/.store in=\splinx@name@example,
+  names/remark/.store in=\splinx@name@remark, names/proof/.store in=\splinx@name@proof,
+  names/idea/.store in=\splinx@name@idea, names/contents/.store in=\splinx@name@contents,
+  names/thanks/.store in=\splinx@name@thanks, names/references/.store in=\splinx@name@references,
+  names/algorithm/.store in=\splinx@name@algorithm,
+}
+% the older one-line forms
+\def\lecturevenue#1{\gdef\splinx@venue{#1}}
+\def\lecturedate#1{\gdef\splinx@date{#1}}
+\def\lectureshort#1{\gdef\splinx@short{#1}}
+\def\footername#1{\gdef\splinx@fname{#1}}
+\def\titleart#1{\gdef\splinx@art{#1}}
+\def\titleartheight#1{\gdef\splinx@artheight{#1}}
+
+% ---------------------------------------------------------------- fonts
+\usefonttheme{professionalfonts}
+\def\splinx@f@palatino{palatino}\def\splinx@f@lmodern{lmodern}\def\splinx@f@sans{sans}
+\def\splinx@f@fira{fira}\def\splinx@f@system{system}
+\def\splinx@palatino{\usefonttheme{serif}\RequirePackage[T1]{fontenc}%
+  \RequirePackage[scaled=0.96]{newpxtext}\RequirePackage[scaled=0.96]{newpxmath}\linespread{1.0}}
+\def\splinx@pagella{\IfFontExistsTF{TeX Gyre Pagella}{\setmainfont{TeX Gyre Pagella}[Scale=0.96]}{%
+  \IfFontExistsTF{texgyrepagella-regular.otf}{\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,
+    BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.96]}{}}}
+\ifx\splinx@opt@fonts\splinx@f@palatino\splinx@palatino
+\else\ifx\splinx@opt@fonts\splinx@f@lmodern
+  \usefonttheme{serif}\RequirePackage[T1]{fontenc}\RequirePackage{lmodern}
+\else\ifx\splinx@opt@fonts\splinx@f@sans
+  \RequirePackage[T1]{fontenc}\RequirePackage{lmodern}
+\else\ifx\splinx@opt@fonts\splinx@f@fira
+  \IfFileExists{FiraSans.sty}{\RequirePackage[sfdefault,scaled=0.92]{FiraSans}%
+    \IfFileExists{newtxsf.sty}{\RequirePackage{newtxsf}}{}}{%
+    \PackageWarning{beamerthemesplinx}{Fira Sans is not installed; using Palatino}\splinx@palatino}
+\else\ifx\splinx@opt@fonts\splinx@f@system
+  % fonts by name need XeTeX or LuaTeX; set them with \splinxset{main font=...} before \begin{document}
+  \usefonttheme{serif}\RequirePackage[scaled=0.96]{newpxmath}%
+  \RequirePackage{iftex}%
+  \ifXeTeX\def\splinx@canspec{1}\else\ifLuaTeX\def\splinx@canspec{1}\else\def\splinx@canspec{0}\fi\fi
+  \if1\splinx@canspec\RequirePackage{fontspec}\else
+    \PackageWarning{beamerthemesplinx}{fonts=system needs XeTeX or LuaTeX; using Palatino}%
+    \RequirePackage[T1]{fontenc}\RequirePackage[scaled=0.96]{newpxtext}\fi
+  \AddToHook{begindocument/before}{\if1\splinx@canspec
+    \ifx\splinx@mainfont\@empty\splinx@pagella\else
+      \IfFontExistsTF{\splinx@mainfont}{\setmainfont{\splinx@mainfont}}{%
+        \PackageWarning{beamerthemesplinx}{font '\splinx@mainfont' not found; using TeX Gyre Pagella}%
+        \splinx@pagella}\fi
+    \ifx\splinx@monofont\@empty\else\IfFontExistsTF{\splinx@monofont}{\setmonofont{\splinx@monofont}[Scale=MatchLowercase]}{%
+        \PackageWarning{beamerthemesplinx}{font '\splinx@monofont' not found; keeping the default}}\fi\fi}
+\else
+  \PackageWarning{beamerthemesplinx}{unknown fonts=\splinx@opt@fonts; using Palatino}\splinx@palatino
+\fi\fi\fi\fi\fi
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{title}{size=\huge,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large,series=\mdseries,shape=\itshape}
+\setbeamerfont{footline}{size=\tiny}
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\AtBeginDocument{\usebeamerfont{normal text}}
+
+% ---------------------------------------------------------------- beamer colours
+\setbeamercolor{normal text}{fg=ink,bg=deckbg}
+\setbeamercolor{background canvas}{bg=deckbg}
+\setbeamercolor{structure}{fg=deckmain}
+\setbeamercolor{frametitle}{fg=deckmain}
+\setbeamercolor{title}{fg=decktitle}
+\setbeamercolor{subtitle}{fg=deckmain}
+\setbeamercolor{alerted text}{fg=deckmain}
+\setbeamercolor{itemize item}{fg=deckmain}
+\setbeamercolor{itemize subitem}{fg=deckmain!70!deckbg}
+\setbeamercolor{enumerate item}{fg=deckmain}
+\setbeamercolor{section in toc}{fg=ink}
+\setbeamercolor{bibliography item}{fg=muted}
+\setbeamercolor{bibliography entry author}{fg=ink}
+\setbeamercolor{bibliography entry title}{fg=ink}
+\setbeamercolor{bibliography entry location}{fg=muted}
+\setbeamercolor{bibliography entry note}{fg=muted}
+\def\splinx@squarebullets{%
+  \setbeamertemplate{itemize item}{\raisebox{0.18em}{\tikz\fill[deckmain](0,0)rectangle(0.42em,0.42em);}}%
+  \setbeamertemplate{itemize subitem}{\raisebox{0.22em}{\tikz\draw[deckmain,line width=0.5pt](0,0)rectangle(0.34em,0.34em);}}}
+\splinx@squarebullets
+% \roundbullets (inside a frame, or \splinxset{bullets=round}): plain round bullets in ink
+\newcommand{\roundbullets}{\setbeamertemplate{itemize item}{\raisebox{0.05em}{\color{ink}\textbullet}}%
+  \setbeamertemplate{itemize subitem}{\raisebox{0.05em}{\color{ink}\small\textbullet}}}
+\setbeamertemplate{enumerate item}{\textbf{\insertenumlabel.}}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{bibliography item}{\insertbiblabel}
+\setbeamertemplate{section in toc}{{\color{deckmain}\bfseries\inserttocsectionnumber.}\ \inserttocsection}
+\setbeamertemplate{subsection in toc}{\hspace{1.4em}{\color{muted}\small\inserttocsubsection}\par}
+\setbeamersize{text margin left=1.25cm,text margin right=1.25cm}
+
+% ---------------------------------------------------------------- logos
+% \splinx@logorow{list}{height}: the files side by side
+\newcommand{\splinx@logorow}[2]{\begingroup\def\splinx@sep{}%
+  \@for\splinx@f:=#1\do{\ifx\splinx@f\@empty\else\splinx@sep\includegraphics[height=#2]{\splinx@f}%
+    \def\splinx@sep{\hspace{0.32cm}}\fi}\endgroup}
+\def\splinx@left{left}
+\newcommand{\splinx@hlogo}[2]{% x offset from the edge, y offset from the top
+  \ifx\splinx@hlogos\@empty\else
+    \ifx\splinx@hlogoside\splinx@left
+      \node[anchor=north west,inner sep=0]at($(current page.north west)+(#1,-#2)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
+    \else
+      \node[anchor=north east,inner sep=0]at($(current page.north east)+(-#1,-#2)$){\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}};
+    \fi\fi}
+% the frame title starts right of a left logo
+\newlength{\splinx@titleshift}
+\def\splinx@measurelogo{\setlength{\splinx@titleshift}{0pt}%
+  \ifx\splinx@hlogos\@empty\else\ifx\splinx@hlogoside\splinx@left
+    \settowidth{\splinx@titleshift}{\splinx@logorow{\splinx@hlogos}{\splinx@logoheight}}%
+    \addtolength{\splinx@titleshift}{0.4cm}\fi\fi}
+
+% ---------------------------------------------------------------- frame title
+\ifsplinx@band
+  % a full-width pale band, an italic title, the logo in the band
+  \setbeamerfont{frametitle}{size=\LARGE,series=\mdseries,shape=\itshape}
+  \setbeamercolor{frametitle}{fg=deckheader}
+  \setbeamertemplate{frametitle}{%
+    \splinx@measurelogo
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[deckband]($(current page.north west)$)rectangle($(current page.north east)+(0,-1.28cm)$);
+      \node[anchor=west,inner sep=0,text=deckheader,font=\usebeamerfont{frametitle},text width=0.84\paperwidth-\splinx@titleshift,align=left]
+        at($(current page.north west)+(0.95cm,-0.66cm)+(\splinx@titleshift,0)$){\insertframetitle
+        \ifx\insertframesubtitle\@empty\else\ {\large\color{muted}\insertframesubtitle}\fi};
+      \splinx@hlogo{0.75cm}{0.33cm}
+    \end{tikzpicture}%
+    \vskip1.12cm
+  }
+\else
+  % a coloured title over a hairline
+  \setbeamertemplate{frametitle}{%
+    \splinx@measurelogo
+    \vskip0.5cm
+    \addtolength{\splinx@titleshift}{1.25cm}%
+    \begin{beamercolorbox}[wd=\paperwidth,leftskip=\splinx@titleshift,rightskip=2.4cm]{frametitle}%
+      \raggedright\usebeamerfont{frametitle}\insertframetitle
+      \ifx\insertframesubtitle\@empty\else\\[2pt]{\normalsize\mdseries\itshape\color{muted}\insertframesubtitle}\fi
+    \end{beamercolorbox}%
+    \vskip3pt
+    \begin{tikzpicture}[remember picture,overlay]
+      \draw[deckmain!45!deckbg,line width=0.4pt]($(current page.north west)+(1.25cm,-1.62cm)$)--($(current page.north east)+(-1.25cm,-1.62cm)$);
+      \splinx@hlogo{1.25cm}{0.5cm}
+    \end{tikzpicture}%
+    \vskip0.05cm
+  }
+\fi
+
+% ---------------------------------------------------------------- footline: name, short title, affiliation; page
+\def\splinx@auto{auto}\def\splinx@none{none}\def\splinx@nN{n/N}\def\splinx@n{n}
+\newcommand{\splinx@dot}{\ \ \textcolor{deckmain}{\textbullet}\ \ }
+\def\splinx@footertext{%
+  \ifx\splinx@footer\splinx@auto
+    \begingroup\def\splinx@sep{}%
+    \setbox0\hbox{\splinx@fname}\ifdim\wd0>0pt\splinx@fname\def\splinx@sep{\splinx@dot}\fi
+    \ifx\splinx@short\@empty\setbox0\hbox{\insertshorttitle}\ifdim\wd0>0pt\splinx@sep\insertshorttitle\def\splinx@sep{\splinx@dot}\fi
+    \else\splinx@sep\splinx@short\def\splinx@sep{\splinx@dot}\fi
+    \ifx\splinx@affiliation\@empty\ifx\splinx@venue\@empty\else\splinx@sep\splinx@venue\fi
+    \else\splinx@sep\splinx@affiliation\fi
+    \endgroup
+  \else\splinx@footer\fi}
+\setbeamertemplate{footline}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \ifx\splinx@footer\splinx@none\else
+      \node[anchor=south west,inner sep=0,text=muted,font=\tiny]at($(current page.south west)+(1.25cm,0.42cm)$){\splinx@footertext};
+    \fi
+    \ifx\splinx@flogos\@empty\else
+      \node[anchor=south east,inner sep=0]at($(current page.south east)+(-1.25cm,0.36cm)$)(splinxflogo){\splinx@logorow{\splinx@flogos}{\splinx@flogoheight}};
+      \fi
+    \ifx\splinx@numbers\splinx@none\else
+      \ifx\splinx@flogos\@empty\coordinate(splinxnum)at($(current page.south east)+(-1.25cm,0.42cm)$);
+      \else\coordinate(splinxnum)at($(splinxflogo.south west)+(-0.35cm,0.06cm)$);\fi
+      \node[anchor=south east,inner sep=0,text=muted,font=\tiny]at(splinxnum)
+        {\insertframenumber\ifx\splinx@numbers\splinx@nN\,/\,\inserttotalframenumber\fi};
+    \fi
+    \ifsplinx@progress
+      \pgfmathsetmacro{\splinx@frac}{min(1,\insertframenumber/max(1,\inserttotalframenumber))}%
+      \fill[deckmain]($(current page.south west)$)rectangle($(current page.south west)+(\splinx@frac\paperwidth,0.055cm)$);
+    \fi
+  \end{tikzpicture}%
+  \vbox to 0.85cm{}% reserve the footline's height so content stops above it
+}
+
+% ---------------------------------------------------------------- title page
+\newcommand{\splinx@meta}{\begingroup\def\splinx@sep{}%
+  \ifx\splinx@affiliation\@empty\else\splinx@affiliation\def\splinx@sep{\ \textperiodcentered\ }\fi
+  \ifx\splinx@venue\@empty\else\splinx@sep\splinx@venue\def\splinx@sep{\ \textperiodcentered\ }\fi
+  \ifx\splinx@date\@empty\else\splinx@sep\splinx@date\fi\endgroup}
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \ifx\splinx@tlogos\@empty\else
+      \node[anchor=north west,inner sep=0]at($(current page.north west)+(1.25cm,-0.9cm)$){\splinx@logorow{\splinx@tlogos}{\splinx@tlogoheight}};
+    \fi
+    \fill[deckmain]($(current page.north west)+(1.25cm,-2.45cm)$)rectangle($(current page.north west)+(2.45cm,-2.52cm)$);
+    \ifx\splinx@qr\@empty\coordinate(splinxart)at($(current page.south east)+(-1.25cm,0.8cm)$);\else
+      \node[anchor=south east,inner sep=0,align=center,font=\tiny,text=muted]at($(current page.south east)+(-1.25cm,0.6cm)$)
+        (splinxqr){{\color{ink}\qrcode[height=1.25cm,nolink]{\splinx@qr}}\\[2pt]\splinx@qrlabel};
+      \coordinate(splinxart)at($(splinxqr.south west)+(-0.45cm,0.2cm)$);
+    \fi
+    \ifx\splinx@art\@empty\else
+      \node[anchor=south east,inner sep=0]at(splinxart){\includegraphics[width=0.62\paperwidth,height=\splinx@artheight,keepaspectratio]{\splinx@art}};
+    \fi
+  \end{tikzpicture}%
+  \vskip1.55cm
+  {\usebeamercolor[fg]{title}\usebeamerfont{title}\raggedright\inserttitle\par}
+  \vskip0.35cm
+  {\usebeamercolor[fg]{subtitle}\usebeamerfont{subtitle}\raggedright\insertsubtitle\par}
+  \vskip0.55cm
+  \setbox0\hbox{\insertauthor}\ifdim\wd0>0pt{\normalsize\textbf{\insertauthor}\par}\vskip0.08cm\fi
+  {\small\color{muted}\splinx@meta\par}
+}
+
+% ---------------------------------------------------------------- section slides
+\AtBeginSection[]{\ifsplinx@sections
+  \begingroup\setbeamertemplate{footline}{}%
+  \ifsplinx@band
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[deckband]($(current page.west)+(0,1.25cm)$)rectangle($(current page.east)+(0,-1.25cm)$);
+      \splinx@hlogo{0.75cm}{0.6cm}
+      \ifsplinx@secnumbers
+        \node[anchor=west,inner sep=0,text=deckmain,font=\fontsize{40}{40}\selectfont]at($(current page.west)+(0.95cm,0)$){\thesection};
+        \node[anchor=west,inner sep=0,text=deckheader,font=\Huge\itshape,text width=0.7\paperwidth,align=left]at($(current page.west)+(3.4cm,0)$){\insertsectionhead};
+      \else
+        \node[anchor=west,inner sep=0,text=deckheader,font=\Huge\itshape,text width=0.8\paperwidth,align=left]at($(current page.west)+(0.95cm,0)$){\insertsectionhead};
+      \fi
+    \end{tikzpicture}
+  \end{frame}
+  \else
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \splinx@hlogo{1.25cm}{0.8cm}
+    \end{tikzpicture}
+    \vfill
+    \ifsplinx@secnumbers{\color{deckmain}\fontsize{54}{54}\selectfont\bfseries\thesection\par}\vskip0.25cm\fi
+    {\color{decktitle}\Huge\bfseries\insertsectionhead\par}
+    \vskip0.4cm
+    {\color{deckmain}\rule{2.2cm}{0.7pt}}
+    \vfill
+  \end{frame}
+  \fi
+  \endgroup\fi}
+
+% ---------------------------------------------------------------- contents, closing figure, thanks
+% \tocframe: a "Contents" frame; \closingslide[caption]{figure}: one big figure to end on (footer kept);
+% \thanksslide[contact lines]: thanks, contact, the QR code and the title logos
+\newcommand{\tocframe}[1][\splinx@name@contents]{\begin{frame}{#1}\tableofcontents\end{frame}}
+\newcommand{\closingslide}[2][]{\begin{frame}[plain,noframenumbering]
+    \centering\vfill\includegraphics[width=0.86\paperwidth,height=0.78\paperheight,keepaspectratio]{#2}\par
+    \if\relax\detokenize{#1}\relax\else\vskip4pt{\small\color{muted}#1\par}\fi\vfill\end{frame}}
+\newcommand{\thanksslide}[1][]{\begin{frame}[plain,noframenumbering]
+    \begin{tikzpicture}[remember picture,overlay]
+      \ifx\splinx@tlogos\@empty\else
+        \node[anchor=north west,inner sep=0]at($(current page.north west)+(1.25cm,-0.9cm)$){\splinx@logorow{\splinx@tlogos}{\splinx@tlogoheight}};
+      \fi
+      \ifx\splinx@qr\@empty\else
+        \node[anchor=south east,inner sep=0,align=center,font=\tiny,text=muted]at($(current page.south east)+(-1.25cm,0.8cm)$)
+          {{\color{ink}\qrcode[height=2.2cm,nolink]{\splinx@qr}}\\[3pt]\splinx@qrlabel};
+      \fi
+    \end{tikzpicture}
+    \vfill
+    {\usebeamercolor[fg]{title}\usebeamerfont{title}\splinx@name@thanks\par}
+    \vskip0.3cm{\color{deckmain}\rule{1.2cm}{0.7pt}}\vskip0.3cm
+    \setbox0\hbox{\insertauthor}\ifdim\wd0>0pt{\normalsize\textbf{\insertauthor}\par}\fi
+    {\small\color{muted}#1\par}
+    \vfill\end{frame}}
+
+% ---------------------------------------------------------------- cards: theorem, definition, proof, idea
+\tcbset{splinx/base/.style={enhanced,colupper=ink,breakable=false,boxrule=0pt,arc=1.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,coltitle=decktitle,colbacktitle=deckbg,attach title to upper={\ },before skip=6pt,after skip=6pt}}
+\tcbset{splinx/titled/.style={enhanced,colupper=ink,breakable=false,boxrule=0pt,arc=1.5pt,left=7pt,right=7pt,top=4pt,bottom=5pt,
+  toptitle=2.5pt,bottomtitle=2.5pt,lefttitle=7pt,fonttitle=\bfseries\footnotesize,before skip=6pt,after skip=6pt}}
+% card looks: bar (a coloured rule on the left, tinted), boxed (a thin frame), minimal (the rule only)
+\tcbset{splinx/card/.code={\def\splinx@c{#1}\def\splinx@cboxed{boxed}\def\splinx@cmin{minimal}%
+  \ifx\splinx@cards\splinx@cboxed\pgfkeysalso{colback=#1!3!deckbg,colbacktitle=#1!12!deckbg,coltitle=decktitle,
+      boxrule=0.5pt,colframe=#1!55!deckbg}%
+  \else\ifx\splinx@cards\splinx@cmin\pgfkeysalso{colback=deckbg,colbacktitle=deckbg,coltitle=#1,
+      borderline west={1.5pt}{0pt}{#1},toptitle=1pt,bottomtitle=0pt}%
+  \else\pgfkeysalso{colback=#1!5!deckbg,colbacktitle=#1!14!deckbg,coltitle=decktitle,
+      borderline west={2.5pt}{0pt}{#1}}\fi\fi}}
+\newtcolorbox{thmcard}[1][]{splinx/titled,splinx/card=deckmain,title={#1}}
+\newtcolorbox{defcard}[1][]{splinx/titled,splinx/card=deckaccent,title={#1}}
+\newtcolorbox{proofcard}[1][\splinx@name@proof]{splinx/base,colback=deckbg,borderline={0.4pt}{0pt}{deckmain!40!deckbg,dashed},
+  title={#1},coltitle=deckmain,fonttitle=\itshape\small}
+\newtcolorbox{ideacard}[1][\splinx@name@idea]{splinx/base,colback=hair!35!deckbg,title={#1},coltitle=muted,fonttitle=\itshape\small}
+% numbered cards: \begin{theorem}[name] ... \end{theorem} -> "Theorem 3 (name)"; one counter for all of them
+% (\setcounter{splinxcard}{11} to follow a source's numbering); beamer's own theorem environments are replaced
+\newcounter{splinxcard}
+\resetcounteronoverlays{splinxcard}
+\newcommand{\splinx@cardtitle}[2]{#1~\thesplinxcard\if\relax\detokenize{#2}\relax\else\ (#2)\fi}
+\newcommand{\splinx@numbered}[3]{% environment, name macro, colour
+  \expandafter\let\csname #1\endcsname\relax\expandafter\let\csname end#1\endcsname\relax
+  \newenvironment{#1}[1][]{\refstepcounter{splinxcard}%
+    \begin{tcolorbox}[splinx/titled,splinx/card=#3,title={\splinx@cardtitle{#2}{##1}}]}{\end{tcolorbox}}}
+\splinx@numbered{theorem}{\splinx@name@theorem}{deckmain}
+\splinx@numbered{lemma}{\splinx@name@lemma}{deckmain}
+\splinx@numbered{proposition}{\splinx@name@proposition}{deckmain}
+\splinx@numbered{corollary}{\splinx@name@corollary}{deckmain}
+\splinx@numbered{definition}{\splinx@name@definition}{deckaccent}
+\splinx@numbered{example}{\splinx@name@example}{deckaccent}
+\newenvironment{remark}[1][]{\refstepcounter{splinxcard}%
+  \begin{tcolorbox}[splinx/base,colback=hair!35!deckbg,coltitle=muted,fonttitle=\itshape\small,
+    title={\splinx@cardtitle{\splinx@name@remark}{#1}.}]}{\end{tcolorbox}}
+
+% ---------------------------------------------------------------- code listings
+% \begin{codecard}[language=Python]{title} ... \end{codecard}
+\tcbuselibrary{listings}
+\lstdefinestyle{splinx}{basicstyle=\ttfamily\footnotesize\color{ink},keywordstyle=\color{deckmain}\bfseries,
+  commentstyle=\color{muted}\itshape,stringstyle=\color{deckaccent},numberstyle=\tiny\color{muted},
+  showstringspaces=false,columns=fullflexible,keepspaces=true,breaklines=true,tabsize=4}
+\newtcblisting{codecard}[2][]{splinx/titled,splinx/card=deckmain,listing only,title={#2},
+  listing options={style=splinx,#1}}
+
+% ---------------------------------------------------------------- small helpers
+\newcommand{\muted}[1]{{\color{muted}#1}}
+\newcommand{\key}[1]{{\color{deckmain}\textbf{#1}}}
+% \refnote{Song et al.}: a source named in the margin of a sentence, muted and in brackets
+\newcommand{\refnote}[1]{{\color{muted}\footnotesize[#1]}}
+
+% ---------------------------------------------------------------- figures and step-by-step animations
+% \jfig[width]{file}            a vector figure (PDF)
+% \jframes[width]{prefix}{n}    frame k of an animation on overlay k: prefix-1.pdf ... prefix-n.pdf (\jframesh: by height)
+% In handout mode (the static PDF) an animation shows its last frame.
+\newcommand{\jfig}[2][\linewidth]{\includegraphics[width=#1]{#2}}
+\newcommand{\jframes}[3][\linewidth]{%
+  \xdef\splinx@animframe{\insertframenumber}%
+  \foreach\k in{1,...,#3}{%
+    \ifnum\k=#3\relax\only<\k-|handout:1>{\includegraphics[width=#1]{#2-\k}}%
+    \else\only<\k|handout:0>{\includegraphics[width=#1]{#2-\k}}\fi}}
+\newcommand{\jframesh}[3][\textheight]{%
+  \xdef\splinx@animframe{\insertframenumber}%
+  \foreach\k in{1,...,#3}{%
+    \ifnum\k=#3\relax\only<\k-|handout:1>{\includegraphics[height=#1]{#2-\k}}%
+    \else\only<\k|handout:0>{\includegraphics[height=#1]{#2-\k}}\fi}}
+\let\animframes\jframes
+\let\animframesh\jframesh
+% \janim[width]{prefix}{n}{fps}{keys} (\janimh: by height): a dense animation prefix-1 ... prefix-n. The web build
+% (a copy of the deck that defines \webdensemode before the theme loads) shows all n frames and plays them as a
+% video at fps; the PDF steps through the key frames only (a list ending in n); the handout shows frame n.
+% fps may carry "loop" (plays on arrival, repeating) and "stops=a,b" (the web viewer pauses at those frames).
+\newif\ifwebdense
+\ifdefined\webdensemode\webdensetrue\fi
+\newcommand{\splinx@keys}[4]{\xdef\splinx@animframe{\insertframenumber}%
+  \foreach[count=\j]\k in{#4}{\ifnum\k=#3\relax\only<\j-|handout:1>{#1{#2-\k}}\else\only<\j|handout:0>{#1{#2-\k}}\fi}}
+\newcommand{\janim}[5][\linewidth]{\ifwebdense\animfps{#4}\jframes[#1]{#2}{#3}%
+  \else\splinx@keys{\includegraphics[width=#1]}{#2}{#3}{#5}\fi}
+\newcommand{\janimh}[5][\textheight]{\ifwebdense\animfps{#4}\jframesh[#1]{#2}{#3}%
+  \else\splinx@keys{\includegraphics[height=#1]}{#2}{#3}{#5}\fi}
+
+% ---------------------------------------------------------------- page map for the web viewer
+% \animfps{30} inside a frame: its animation is dense and plays at that rate on the web (default: one frame per
+% 0.65 s, with short cross-fades). Recorded in \jobname.anim as "frame fps [loop] [stops=...]".
+\newwrite\splinx@af
+\immediate\openout\splinx@af=\jobname.anim
+\newcommand{\animfps}[1]{\ifnum\beamer@slideinframe=1\relax\immediate\write\splinx@af{\insertframenumber\space#1}\fi}% once per frame
+% \jobname.pagemap: one line per PDF page, "page frame anim" (anim = 1 when the frame is an animation)
+\def\splinx@animframe{-1}
+\newwrite\splinx@pm
+\immediate\openout\splinx@pm=\jobname.pagemap
+\AddToHook{shipout/before}{\immediate\write\splinx@pm{\the\c@page\space\insertframenumber\space\ifnum\insertframenumber=\splinx@animframe\space 1\else 0\fi}}
+
+% ---------------------------------------------------------------- full derivations and the full-proof layout
+% \begin{derivation} ... \end{derivation}: a tikzpicture of numbered step boxes, scaled to fit the slide.
+% \stepnode[step|goal]{name}{number}{position}{content}; arrows: \draw[flow] (a) -- (b);
+% \begin{prooflayout}{figure}{caption} ... \end{prooflayout}: the derivation on the left, the big picture top right.
+\tikzset{
+  step/.style={draw=deckmain!55!deckbg,line width=0.5pt,fill=deckmain!4!deckbg,rounded corners=1.5pt,inner sep=4pt,
+               text width=#1,align=left,font=\scriptsize,text=ink,
+               execute at begin node={\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}%
+                 \setlength{\abovedisplayshortskip}{1pt}\setlength{\belowdisplayshortskip}{1pt}}},
+  step/.default=0.46\textwidth,
+  goal/.style={step=#1,draw=deckmain,line width=1pt,fill=deckmain!9!deckbg},
+  goal/.default=0.46\textwidth,
+  flow/.style={-{Stealth[length=4pt]},draw=deckmain,line width=0.7pt},
+  tag/.style={font=\tiny\bfseries,text=deckbg,fill=deckmain,circle,inner sep=1.2pt,minimum size=9pt},
+}
+\newcommand{\stepnode}[5][step]{\node[#1] (#2) #4 {#5};\node[tag] at (#2.north west) {#3};}
+\newenvironment{derivation}{\begin{adjustbox}{max width=\linewidth,max totalheight=0.74\textheight,center}%
+  \begin{tikzpicture}[node distance=6pt]}{\end{tikzpicture}\end{adjustbox}}
+\newenvironment{prooflayout}[2]{\gdef\splinx@plfig{#1}\gdef\splinx@plcap{#2}%
+  \begin{columns}[T,onlytextwidth]\begin{column}{0.83\textwidth}}{\end{column}%
+  \begin{column}{0.15\textwidth}\centering\includegraphics[width=\linewidth]{\splinx@plfig}\\[2pt]%
+  {\tiny\color{muted}\splinx@plcap}\end{column}\end{columns}}
+% \begin{fitframe} ... \end{fitframe}: scale a dense slide body down until it fits above the footline
+\newenvironment{fitframe}{\begin{adjustbox}{max width=\textwidth,max totalheight=0.71\textheight,center}%
+  \begin{minipage}{\textwidth}}{\end{minipage}\end{adjustbox}}

@@ -356,6 +356,32 @@ with sx.deck.use(p):                                   # figures drawn inside ma
   `sx.deck.logo_colors(...)`), so a panel agent can call `sx.deck.palette("infer", logos=[...]).to_dict()` in a
   script and read the roles back.
 
+## Decks: the Beamer theme
+
+`sx.deck.theme_file()` is `beamerthemesplinx.sty`, a lecture theme for Beamer (`sx.deck.install_theme(dir)` copies
+it into a deck). `\usetheme[style=band|rule, fonts=palatino|lmodern|sans|fira|system, mode=light|dark]{splinx}`,
+then everything else through `\splinxset{…}`:
+
+- colours (hex without `#`, usually `p.tex()` of a palette): `main`, `title`, `accent`, `ink`, `muted`, `hair`, `bg`,
+  `band` (default `main!20!bg`), `header`, `theme=light|dark`;
+- text: `venue` (or `event`), `date`, `short title`, `affiliation`, `footer name`, `footer=auto|none|{text}`
+  (auto: presenter • short title • affiliation), `slide numbers=n/N|n|none`, `progress` (a thin bar),
+  `section slides`, `section numbers`, `dense` (one size smaller, as lecture decks carry more text);
+- logos (comma lists of PDF / PNG / JPEG): `header logos`, `header logo side=right|left`, `title logos`,
+  `footer logos`, `logo height`, `title logo height`; `title art`, `title art height`; `qr={url}` (a QR code on the
+  title and thanks slides);
+- `cards=bar|boxed|minimal`, `bullets=square|round`, `names={theorem=Satz, …}` (card and slide names),
+  `main font` / `mono font` (`fonts=system`, XeTeX or LuaTeX; a missing font falls back to TeX Gyre Pagella).
+
+It provides numbered cards sharing one counter (`theorem`, `lemma`, `proposition`, `corollary`, `definition`,
+`example`, `remark`: "Theorem 3 (name)"), free-titled `thmcard`, `defcard`, `proofcard`, `ideacard`, `codecard`
+(listings in the palette), the full-proof layout (`prooflayout`, `derivation`, `\stepnode`, `fitframe`),
+`\tocframe`, `\closingslide[caption]{figure}` (a big closing figure), `\thanksslide[contact]`, `\key`, `\muted`,
+`\refnote`, and the animation machinery: `\janim` / `\janimh` (what `Anim.beamer` writes), `\jframes`, `\animfps`,
+`\webdensemode` (a web build shows every frame), `<job>.pagemap` and `<job>.anim` for the web build. No font files
+are bundled: Palatino is newpxtext / newpxmath (TeX Gyre Pagella, GUST font licence), Latin Modern (GUST) and Fira
+Sans (OFL) come from the TeX distribution.
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
