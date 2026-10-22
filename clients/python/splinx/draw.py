@@ -1112,8 +1112,9 @@ _PACK_NAMES = {
     ".math.prob.simplex": ('Ternary', 'Dirichlet', 'simplex_mesh', 'simplex_lattice', 'barycentric', 'View3',
                            'Tetrahedron', 'ProductSimplex', 'fisher_rao', 'fisher_rao_geodesic', 'hellinger', 'sqrt_lift',),
     ".math.prob.dbtm": ('HierarchicalCode', 'DBTMField', 'CoarseToFine', 'CommitmentPlot',),
-    ".math.prob.sde": ('integrate',),
+    ".math.prob.sde": ('integrate', 'Schedule',),
     ".math.prob.catdiff": ('WrightFisher', 'DirichletPath', 'CategoricalCTMC',),
+    ".math.prob.diffusion": ('Diffusion', 'ForwardNoising',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
