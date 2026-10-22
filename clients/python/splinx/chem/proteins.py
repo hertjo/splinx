@@ -51,6 +51,10 @@ ONE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "
        "ILE": "I", "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W",
        "TYR": "Y", "VAL": "V", "SEC": "U", "PYL": "O", "MSE": "M", "HYP": "P", "SEP": "S", "TPO": "T", "PTR": "Y",
        "CSO": "C", "MLY": "K", "HID": "H", "HIE": "H", "HIP": "H", "CYX": "C"}
+# Kyte and Doolittle (1982) hydropathy per residue: positive hydrophobic, negative polar (unknown residues: 0)
+KYTE_DOOLITTLE = {"ILE": 4.5, "VAL": 4.2, "LEU": 3.8, "PHE": 2.8, "CYS": 2.5, "MET": 1.9, "ALA": 1.8, "GLY": -0.4,
+                  "THR": -0.7, "SER": -0.8, "TRP": -0.9, "TYR": -1.3, "PRO": -1.6, "HIS": -3.2, "GLU": -3.5,
+                  "GLN": -3.5, "ASP": -3.5, "ASN": -3.5, "LYS": -3.9, "ARG": -4.5, "MSE": 1.9}
 BACKBONE = {"N", "CA", "C", "O", "OXT", "H", "HA", "H1", "H2", "H3"}
 
 
@@ -456,6 +460,11 @@ class Protein:
         self.ss_source = "computed"
         self._cache.clear()
         return self.ss
+
+    def hydropathy(self) -> np.ndarray:
+        """The Kyte–Doolittle hydropathy of each residue (−4.5 arginine … +4.5 isoleucine; :data:`KYTE_DOOLITTLE`;
+        unknown residues 0)."""
+        return np.array([KYTE_DOOLITTLE.get(str(r).upper(), 0.0) for r in self.res_name.tolist()], float)
 
     def elements_ss(self) -> list:
         """The secondary-structure elements: [(code, first residue, last residue)] (H, G, E; coil left out)."""

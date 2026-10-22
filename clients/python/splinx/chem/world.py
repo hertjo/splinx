@@ -676,7 +676,8 @@ class World:
 
     def add_folding(self, f, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0,
-                    ghost: float = 0.0, ghost_color: str = "#9C9AE8", hbonds=False):
+                    ghost: float = 0.0, ghost_color: str = "#9C9AE8", hbonds=False, glow=False,
+                    water=False):
         """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
         trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
         returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
@@ -684,8 +685,11 @@ class World:
         faint cartoon of this opacity in ``ghost_color`` (``item.ghost``, a :class:`~splinx.chem.NativeGhost`: change
         its ``opacity`` per frame); 0: none (``item.ghost`` is None). ``hbonds``: True (or a dict of its options) adds
         the backbone hydrogen bonds as dashes that snap in as they form (``item.hbonds``, a
-        :class:`~splinx.chem.HBondMarks`; else None)."""
-        from .foldview import FoldItem, HBondMarks, NativeGhost
+        :class:`~splinx.chem.HBondMarks`; else None). ``glow``: True (or a dict) hydrophobic residues glow as they
+        are buried (``item.glow``, a :class:`~splinx.chem.BurialGlow`); ``water``: True (or a dict) a faint cloud of
+        water particles pushed out of the core as the chain collapses (``item.water``, a
+        :class:`~splinx.chem.WaterCloud`); ``color="hydropathy"`` tints residues polar sky, hydrophobic violet."""
+        from .foldview import BurialGlow, FoldItem, HBondMarks, NativeGhost, WaterCloud
         it = FoldItem(f, at, turn, scale, opacity, color, helix, detail, smooth, blend)
         it.ghost = None
         if ghost > 0:
@@ -693,7 +697,10 @@ class World:
             self.proteins.append(it.ghost)
         self.proteins.append(it)
         it.sync()
-        it.hbonds = HBondMarks(self, it, **(hbonds if isinstance(hbonds, dict) else {})) if hbonds else None
+        opts = lambda v: v if isinstance(v, dict) else {}  # noqa: E731
+        it.water = WaterCloud(self, it, **opts(water)) if water else None
+        it.hbonds = HBondMarks(self, it, **opts(hbonds)) if hbonds else None
+        it.glow = BurialGlow(self, it, **opts(glow)) if glow else None
         return it
 
     def add_marks(self, follow=None, opacity: float = 1.0):

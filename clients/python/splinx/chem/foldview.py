@@ -19,6 +19,12 @@ played as a cubic through the frames.
 (:class:`HBondMarks`, ``item.hbonds``): along a helix as each turn closes (i → i + 4), across a sheet as its strands
 pair. Which bonds are made per frame comes from :meth:`Folding.hbonds` (the Cα geometry: a stand-in for the bond,
 which the model has no atoms for).
+
+The hydrophobic collapse: ``color="hydropathy"`` tints residues by Kyte–Doolittle hydropathy (polar sky, hydrophobic
+violet); ``glow=True`` makes the hydrophobic residues glow softly as they are buried (:class:`BurialGlow`, from
+:meth:`Folding.burial`: neighbours within 10 Å); ``water=True`` adds a faint cloud of water particles that the chain
+pushes out of its core as it collapses (:class:`WaterCloud`: an illustration, not explicit solvent: the model has
+none).
 """
 from __future__ import annotations
 
@@ -28,7 +34,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["FoldItem", "HBondMarks", "NativeGhost"]
+__all__ = ["BurialGlow", "FoldItem", "HBondMarks", "NativeGhost", "WaterCloud"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -91,6 +97,10 @@ class _Chain:
 
     def __len__(self):
         return len(self.ca)
+
+    def hydropathy(self) -> np.ndarray:
+        from .proteins import KYTE_DOOLITTLE
+        return np.array([KYTE_DOOLITTLE.get(str(r).upper(), 0.0) for r in self.res_name.tolist()], float)
 
 
 class FoldItem(ProteinItem):
@@ -277,3 +287,113 @@ class HBondMarks:
         base, hot = _rgb([self.color, self.flash_color])
         cols = base + (hot - base) * np.clip(f, 0, 1)[:, None]
         m.lines(A, B, cols, self.width * (1 + 0.9 * f), np.clip(s[sel] * (0.8 + 0.2 * f), 0, 1), self.dash)
+
+
+def _lerp_frame(A, k: float):
+    """A (F, …) at the fractional frame k (linear between frames)."""
+    F = len(A)
+    k = float(np.clip(k, 0, F - 1))
+    i = min(int(np.floor(k)), max(F - 2, 0))
+    t = k - i if F > 1 else 0.0
+    j = min(i + 1, F - 1)
+    return A[i] + (A[j] - A[i]) * t
+
+
+class BurialGlow:
+    """Hydrophobic residues glowing softly as they are buried while a :class:`FoldItem` plays (``world.add(f,
+    glow=True)``: ``item.glow``). Each residue's buriedness per frame (``buried`` (F, n), 0–1) is its neighbour
+    count (:meth:`Folding.burial`, ``radius`` Å) between the coil's typical count and a core residue's, smoothed
+    over ``blend`` frames; its glow is that times its hydrophobicity (``weight`` (n,): Kyte–Doolittle from +0.5
+    up, full from +2.5; polar residues none). Set ``opacity``, ``color``, ``radius`` (Å) between frames."""
+
+    def __init__(self, world, item, color: str = "#C9C6FF", radius: float = 0.85, opacity: float = 1.0,
+                 burial: float = 10.0, blend: float = 3.0):
+        f = item.folding
+        self.item, self.color, self.radius, self.opacity = item, color, float(radius), float(opacity)
+        c = f.burial(burial).astype(float)
+        F = len(c)
+        lo = float(np.percentile(c[:max(F // 20, 1)], 75))
+        hi = float(np.percentile(c[-max(F // 20, 1):], 85))
+        b = np.clip((c - lo) / max(hi - lo, 1.0), 0, 1)
+        self.buried = np.clip(_gauss(b, float(blend), False), 0, 1) if blend > 0 and F > 2 else b
+        self.weight = np.clip((item.chain.hydropathy() - 0.5) / 2.0, 0, 1)
+        self.marks = world.add_marks(follow=item)
+        self.marks.update = self._update
+
+    def now(self) -> np.ndarray:
+        """(n,) each residue's glow now (0–1)."""
+        return _lerp_frame(self.buried, max(self.item.frame, 0.0)) * self.weight
+
+    def _update(self):
+        m = self.marks
+        m.clear()
+        m.opacity = self.opacity
+        if self.opacity <= 0.004:
+            return
+        g = self.now()
+        sel = g > 0.02
+        if sel.any():
+            m.dots(self.item.chain.ca[sel], self.radius * (0.7 + 0.3 * g[sel]), self.color, 0.55 * g[sel] ** 1.5,
+                   halo=g[sel], bias=1.5)
+
+
+class WaterCloud:
+    """A faint cloud of water particles around a :class:`FoldItem` that its chain pushes out of the core as it
+    collapses (``world.add(f, water=True)``: ``item.water``). An illustration, not solvent: ``n`` points start
+    spread through a ball around the coil (none on the chain) and are pushed away from the Cα within ``reach`` Å
+    frame by frame (no pull back: the space the chain takes stays dry), kept within the ball, with a slow drift
+    (``seed``); worked out once over the trajectory (``points`` (F, n, 3), around each frame's centre). Points
+    being pushed brighten a little. Drawn as small dots in a few depth slabs (``bins``): a few shapes a frame.
+    Set ``opacity``, ``color``, ``size`` (Å) between frames."""
+
+    def __init__(self, world, item, n: int = 260, color: str = "#1EAAF3", size: float = 0.32, opacity: float = 0.5,
+                 reach: float = 6.5, seed: int = 7, bins: int = 6):
+        X = item.frames
+        F = len(X)
+        C = X.mean(1)
+        B = X - C[:, None]
+        rng = np.random.default_rng(seed)
+        R = 1.1 * float(np.percentile(np.linalg.norm(B[0], axis=1), 92)) + reach
+        P = []
+        while len(P) < n:  # spread through the ball, none on the chain
+            q = rng.uniform(-R, R, (4 * n, 3))
+            q = q[np.linalg.norm(q, axis=1) < R]
+            d = np.linalg.norm(q[:, None] - B[0][None], axis=2).min(1)
+            P.extend(q[d > 3.5].tolist())
+        P = np.array(P[:n])
+        out = np.empty((F, n, 3))
+        speed = np.empty((F, n))
+        drift = rng.normal(size=(n, 3))
+        for k in range(F):
+            d = P[:, None] - B[k][None]  # (n, beads, 3)
+            r = np.sqrt((d * d).sum(-1))
+            w = np.clip(1 - r / reach, 0, None) ** 2
+            push = (d / np.maximum(r, 1e-6)[..., None] * w[..., None]).sum(1)
+            pl = np.linalg.norm(push, axis=1, keepdims=True)
+            step = push / np.maximum(pl, 1e-9) * np.minimum(pl * 1.2, 1.2)  # at most 1.2 Å a frame
+            drift = 0.97 * drift + 0.25 * rng.normal(size=(n, 3))
+            P = P + step + 0.02 * drift
+            rr = np.linalg.norm(P, axis=1, keepdims=True)
+            P = np.where(rr > R, P * (R / rr), P)  # kept within the ball
+            out[k] = P
+            speed[k] = np.linalg.norm(step, axis=1)
+        self.points = _gauss(out, 1.5, False)
+        self.speed = np.clip(_gauss(speed, 2.0, False) / 0.6, 0, 1)
+        self.radius_ball = R
+        self.centres = C
+        self.item, self.color, self.size, self.opacity, self.bins = item, color, float(size), float(opacity), bins
+        self.marks = world.add_marks(follow=item)
+        self.marks.update = self._update
+
+    def _update(self):
+        m = self.marks
+        m.clear()
+        m.opacity = self.opacity
+        if self.opacity <= 0.004:
+            return
+        k = max(self.item.frame, 0.0)
+        P = _lerp_frame(self.points, k)
+        v = _lerp_frame(self.speed, k)
+        c = self.item.chain.ca.mean(0)
+        edge = np.clip((self.radius_ball - np.linalg.norm(P, axis=1)) / 6.0, 0, 1)  # a soft edge to the cloud
+        m.dots(P + c, self.size, self.color, edge * (0.35 + 0.65 * v), bins=self.bins)
