@@ -81,7 +81,7 @@ def brace(target, side: str = "bottom", label: str | None = None, size: float = 
     return tip
 
 
-def surround(target, pad: float = 3.0, color: str = "#F2A03D", width: float = 1.2, radius: float = 3.0,
+def surround(target, pad: float = 3.0, color: str = "#1EAAF3", width: float = 1.2, radius: float = 3.0,
              fill: str | None = None, opacity: float | None = None):
     """A rounded box ``pad`` pt around a target (a highlight)."""
     x0, y0, x1, y1 = bbox(target)
@@ -89,7 +89,7 @@ def surround(target, pad: float = 3.0, color: str = "#F2A03D", width: float = 1.
                       stroke=color, width=width, opacity=opacity)
 
 
-def underline(target, gap: float = 2.0, color: str = "#F2A03D", width: float = 1.4, over: float = 1.0):
+def underline(target, gap: float = 2.0, color: str = "#1EAAF3", width: float = 1.4, over: float = 1.0):
     """A line ``gap`` pt under a target, reaching ``over`` pt past its ends."""
     x0, y0, x1, y1 = bbox(target)
     return _draw.poly([(x0 - over, y1 + gap), (x1 + over, y1 + gap)], stroke=color, width=width, cap="round")

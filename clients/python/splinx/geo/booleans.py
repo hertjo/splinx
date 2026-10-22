@@ -4,7 +4,7 @@ engine's Pathfinder on a headless engine of its own (shared, started on first us
     a = lambda: sx.circle(60, 60, 40)
     b = lambda: sx.rect(60, 30, 70, 60)
     lens = sx.intersection(a, b, fill="#3B5BDB")     # a drawing function
-    sx.add(sx.difference(a, b, fill="#E8862A"), lens)
+    sx.add(sx.difference(a, b, fill="#6B67EE"), lens)
 """
 from __future__ import annotations
 

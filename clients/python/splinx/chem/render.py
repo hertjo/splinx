@@ -248,7 +248,7 @@ def draw(mol: Molecule, x: float, y: float, size: float, style: str = "ball-and-
     every atom written out). ``highlight``: atom indices (``m.select("N")``) haloed; ``labels`` (3D): "heavy",
     "all", indices or ``{index: text}`` (``label_size`` pt; on a badge where the atom is small); ``color``:
     "element", "palette" (:data:`~splinx.chem.PALETTE_ELEMENTS`: the palette's blues, violets and lilacs, carbon in
-    ink, no warm tints), a dict ``{element: "#rrggbb"}`` overriding some (``"*"``: every other), or one colour for
+    ink, no warm tints), "cpk" (:data:`~splinx.chem.CPK_ELEMENTS`: the conventional CPK / Jmol colours), a dict ``{element: "#rrggbb"}`` overriding some (``"*"``: every other), or one colour for
     every atom; ``scale``: the radii ×
     this; ``extent`` / ``center``: the radius in Å the square shows and its centre (fix them for the frames of a
     trajectory). ``render="image"`` (3D): true shaded spheres and cylinders in a z-buffer (``res`` pixels per pt),
