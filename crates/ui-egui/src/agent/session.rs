@@ -441,7 +441,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         Event::Permission { request, tool, options } => {
             let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
             let key = super::canvas::session_key(tool.name.as_deref(), &title);
-            let allowed = rt.connection.as_ref().is_some_and(|c| c.session_allowed.contains(&key));
+            let allowed = rt.connection.as_ref().is_some_and(|c| super::canvas::session_allows(&c.session_allowed, &key));
             if super::canvas::auto_allowed(tool.name.as_deref(), &title) || allowed {
                 // Reading the canvas, or a tool allowed for this session: no question.
                 let pick = options.iter().find(|o| o.kind == "allow_once").or_else(|| options.iter().find(|o| o.kind == "allow_always"));
@@ -456,6 +456,12 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             let detail = tool.raw_input.as_ref().map(show_input).filter(|d| !d.trim().is_empty() && *d != title);
             let choices = options.into_iter().map(|o| Choice { id: o.id, name: o.name, kind: o.kind }).collect();
             rt.push(Entry::Permission { request, title, kind, tool: tool.id, key, detail, choices, answer: None });
+            // The agent waits for this answer: a user looking at another window is told (the
+            // Dock icon bounces once on macOS, the taskbar button flashes on Windows, an urgency
+            // hint on Linux; nothing while the app is in front).
+            if let Some(ctx) = rt.ctx.as_ref() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational));
+            }
         }
         Event::Questions { request, tool, message, questions } => {
             if let Some(id) = tool {
