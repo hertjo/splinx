@@ -58,6 +58,58 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("file.open", "Open…", "Cmd+O", "{path?}"),
     (
+        "deck.open",
+        "Open Deck…",
+        "",
+        "{path?} open a deck (an sx.deck folder with deck.json; its deck.json; or its built PDF build/<slug>.pdf) in the Deck view: its slides from the built PDF, animations playing in place; no path: the open dialog → deck.status",
+    ),
+    ("deck.close", "Close Deck", "", "{} close the deck open in the Deck view"),
+    ("deck.show", "Show Deck", "", "{on?: bool} show the Deck view (or the documents again); toggles when omitted"),
+    (
+        "deck.goto",
+        "Go to Slide",
+        "",
+        "{slide, play?: bool} show that slide (1-based) of the open deck; play: play its animation from the previous stop → deck.status",
+    ),
+    (
+        "deck.next",
+        "Next Slide",
+        "",
+        "{} the deck's next press: finish the animation playing, else the next slide (playing its animation) → deck.status",
+    ),
+    ("deck.back", "Previous Slide", "", "{} the deck's slide before, as it ends → deck.status"),
+    (
+        "deck.edit",
+        "Edit Slide",
+        "",
+        "{slide?} edit the slide shown (or that one): an animation slide opens its script in the Script panel (Run renders it into the deck again and rebuilds), a text slide opens the main .tex at its frame in the Deck view's editor",
+    ),
+    ("deck.save", "Save Deck Source", "", "{} save the Deck view's editor (the main .tex); a rebuild follows"),
+    (
+        "deck.rebuild",
+        "Rebuild Deck",
+        "",
+        "{animations?: [base]} rebuild in the background: the animations whose script changed (or those named) with Anim.beamer, then the PDF (python -m splinx deck build DIR --only pdf); the pages that changed redraw, the slide shown stays; a LaTeX error shows inline (deck.status buildError)",
+    ),
+    (
+        "deck.present",
+        "Present Deck",
+        "",
+        "{on?: bool} present the open deck full screen from the slide shown (F5 in the Deck view; Esc leaves, B blanks)",
+    ),
+    (
+        "deck.sheet",
+        "Deck Contact Sheet",
+        "",
+        "{slides?: [first, last], cols?, width?} the deck's slides side by side in one PNG → {pngBase64, width, height, slides: [{slide, title, animation}]}",
+    ),
+    (
+        "deck.status",
+        "Deck Status",
+        "",
+        "{} the open deck: dir, title, pdf, slides, current (1-based), frame {title, line, slides}, playing, animations [{slides, base, frames, fps, keyframes, script}]",
+    ),
+    (
         "file.save",
         "Save",
         "Cmd+S",
@@ -1125,7 +1177,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         };
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
     }
-    if let Some(r) = crate::script::command(app, id, p).or_else(|| crate::agent::command(app, id, p)) {
+    if let Some(r) = crate::script::command(app, id, p).or_else(|| crate::agent::command(app, id, p)).or_else(|| crate::deck::command(app, id, p)) {
         return Some(r);
     }
     if let Some(r) = crate::panels::character::intercept_text_command(app, id) {
@@ -2145,6 +2197,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("New…", "file.newDialog"),
                 c("New from Template…", "file.newFromTemplate"),
                 c("Open…", "file.open"),
+                c("Open Deck…", "deck.open"),
                 sub("Open Recent Files", {
                     let mut v: Vec<Item> = RECENT_IDS.iter().map(|id| c("Recent File", id)).collect();
                     v.push(Sep);

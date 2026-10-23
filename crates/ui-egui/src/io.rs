@@ -100,8 +100,14 @@ fn read(app: &SplinxApp, path: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn open_path(app: &mut SplinxApp, path: &str) -> Result<(), String> {
+    // A deck folder, its deck.json or its built PDF opens in the Deck view.
+    if let Some(dir) = crate::deck::deck_for(path) {
+        return crate::deck::open(app, &dir).map(|_| ());
+    }
     let bytes = read(app, path)?;
     open_bytes(app, path, &bytes, Some(path.to_string()))?;
+    // The document opened shows (the deck stays a tab).
+    app.decks.shown = false;
     note_recent(app, path);
     Ok(())
 }

@@ -272,6 +272,11 @@ OKLab with WCAG contrast checks: from one colour, from an organisation's brand c
 name. The same palette colours the figures (`sx.deck.use`) and the HTML presentations
 (`a.web(slides=True, deck="talk")`). Details are in the [package README](clients/python/README.md#decks-palettes).
 
+In the app, File › Open Deck… (or opening the deck's folder or its built PDF) shows it in the Deck view: a thumbnail
+strip and the slide large, → / Space to click through (animations play in place up to each stop), F5 to present,
+and E to edit on the spot: an animation's script opens in the Script panel, a text slide's frame in a LaTeX editor
+beside the slide. Saving rebuilds the PDF in the background and only the changed slides redraw.
+
 <details>
 <summary>Checking a layout without looking at it</summary>
 

@@ -159,6 +159,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if app.ui.home.is_some_and(|k| k != crate::menus::home_key(app)) {
         app.ui.home = None;
     }
+    if crate::deck::shown(app) && app.ui.home.is_none() {
+        crate::deck::show(app, ui, full);
+        return;
+    }
     if app.session.active().is_none() || app.ui.home.is_some() {
         home(app, ui, full);
         return;
