@@ -1247,6 +1247,9 @@ _PACK_NAMES = {
                               'line_integral',),
     ".math.manifold.flows": ('flow_map', 'flow_paths2', 'FormTransport', 'divergence2',),
     ".math.manifold.homotopy": ('SweptRibbon', 'ray_potential', 'CubeLemma', 'loop_integral',),
+    ".math.manifold.gauss": ('gauss_curvature', 'total_curvature', 'normal_patch', 'angle_defects',
+                             'euler_characteristic',),
+    ".math.manifold.degree": ('circle_degree', 'preimages', 'SignedPreimages',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
