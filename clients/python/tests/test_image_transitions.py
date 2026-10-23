@@ -183,3 +183,15 @@ def test_rendered_fade_of_the_domain_colouring_example(engine):
     k = (half - 255) / np.where(np.abs(full - 255) > 30, full - 255, np.nan)
     k = k[np.isfinite(k)]
     assert len(k) > 1000 and 0.4 < np.median(k) < 0.6, np.median(k)
+
+
+def test_the_engine_fades_a_placed_image_in_one_request(engine):
+    s = sx.session()
+    s.ex("file.new", width=100, height=100)
+    first = sx.image(BLUE, 0, 0, 10, 10, opacity=30)
+    s.flush()
+    assert first.result.get("opacity") == 30.0, "this engine's file.place takes opacity"
+    sx.image(BLUE, 20, 0, 10, 10, opacity=60)
+    s.flush()
+    kids = s.call("document.inspect")["layers"][0]["children"]
+    assert sorted(round(k["opacity"], 2) for k in kids) == [0.3, 0.6]
