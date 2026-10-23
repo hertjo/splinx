@@ -447,6 +447,7 @@ fn all_tools() -> Vec<Value> {
     .chain(crate::export_tool::definitions())
     .chain(crate::example_tools::definitions())
     .chain(crate::palette_tool::definitions())
+    .chain(crate::deck_tools::definitions())
     .collect()
 }
 
@@ -763,6 +764,9 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<ToolResult, Str
         return r;
     }
     if let Some(r) = crate::palette_tool::dispatch(b, name, a) {
+        return r;
+    }
+    if let Some(r) = crate::deck_tools::dispatch(b, name, a) {
         return r;
     }
     if let Some(r) = crate::example_tools::dispatch(b, name, a) {

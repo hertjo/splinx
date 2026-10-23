@@ -35,6 +35,11 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     // document: a card for them only made the agent wait (194 s for the first `open_panel`).
     "open_panel",
     "timeline_control",
+    // The Deck view: showing a deck or a slide and reading it (deck_rebuild runs Python and asks).
+    "deck_open",
+    "deck_goto",
+    "deck_status",
+    "deck_sheet",
 ];
 
 /// Splinx tools a session allows once the user allowed another one for it: `script_profile`
@@ -296,6 +301,10 @@ mod tests {
         assert!(auto_allowed(Some("mcp__splinx__open_panel"), "Open panel"), "showing a panel needs no approval");
         assert!(auto_allowed(Some("mcp__splinx__timeline_control"), "Timeline control"));
         assert!(!auto_allowed(Some("mcp__splinx__script_profile"), "Profile script"), "it runs code: asked unless script_run is allowed");
+        for tool in ["deck_open", "deck_goto", "deck_status", "deck_sheet"] {
+            assert!(auto_allowed(Some(&format!("mcp__splinx__{tool}")), tool), "{tool} only shows or reads");
+        }
+        assert!(!auto_allowed(Some("mcp__splinx__deck_rebuild"), "Rebuild deck"), "a rebuild runs Python and TeX: it asks");
         assert!(!auto_allowed(Some("Bash"), "ls"));
         assert_eq!(session_key(Some("mcp__splinx__draw_shape"), "Draw a star"), "mcp__splinx__draw_shape");
         assert_eq!(session_key(None, "touch x"), "touch x");
