@@ -162,3 +162,33 @@ def test_opaque_surfaces_rasterize_at_once_as_one_by_one(chunk):
     a, b = build(True), build(False)
     assert np.array_equal(a.zb, b.zb) and np.array_equal(a.img, b.img), "the same pixels, nearest first"
     assert (b.img[..., 3] == 255).sum() > 1000
+
+
+def test_two_sided_surfaces_show_each_side_in_its_colour():
+    from splinx.three.scene import Scene3D
+    u, v = np.meshgrid(np.linspace(-1, 1, 40), np.linspace(-1, 1, 40), indexing="ij")
+    flat = np.zeros_like(u)
+
+    def seen(el):
+        S = Scene3D(100, 100, az=-60, el=el, box=((-1, 1), (-1, 1), (-1, 1)))
+        S.surface(u, v, flat, two_sided=("#FF0000", "#0000FF"), shade=0.0, smooth=(1, 1))
+        px = S.img[S.img[..., 3] > 0][:, :3].astype(float)
+        return px[:, 0].mean(), px[:, 2].mean()
+    r, b = seen(40)        # from above: ∂u × ∂v = +z faces the viewer, the front
+    assert r > 200 and b < 60
+    r, b = seen(-40)       # from below: the back
+    assert b > 200 and r < 60
+
+
+def test_a_moebius_band_shows_both_colours_on_one_sheet():
+    from splinx.three.scene import Scene3D
+    t, s = np.meshgrid(np.linspace(0, 2 * np.pi, 160), np.linspace(-0.35, 0.35, 16), indexing="ij")
+    X = (1 + s * np.cos(t / 2)) * np.cos(t)
+    Y = (1 + s * np.cos(t / 2)) * np.sin(t)
+    Z = s * np.sin(t / 2)
+    S = Scene3D(200, 200, az=-60, el=35, box=((-1.4, 1.4), (-1.4, 1.4), (-1, 1)))
+    S.surface(X, Y, Z, two_sided=("#FF0000", "#0000FF"), shade=0.0, smooth=(1, 1))
+    px = S.img[S.img[..., 3] > 0][:, :3].astype(float)
+    red = ((px[:, 0] > 200) & (px[:, 2] < 60)).mean()
+    blue = ((px[:, 2] > 200) & (px[:, 0] < 60)).mean()
+    assert red > 0.2 and blue > 0.2

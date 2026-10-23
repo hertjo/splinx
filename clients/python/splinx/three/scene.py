@@ -176,18 +176,27 @@ class Scene3D:
 
     # -- surfaces
     def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
-                smooth=(5, 3)):
+                smooth=(5, 3), two_sided=None):
         """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, else
         ``stops`` (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
-        (rows, cols), which hides banding along discontinuities; (1, 1) turns it off."""
+        (rows, cols), which hides banding along discontinuities; (1, 1) turns it off. ``two_sided=(front, back)``:
+        each side its own colour (a hex or (n, m, 3) RGB; it replaces ``colors``), the front being the side
+        ∂ᵢP × ∂ⱼP points to (i the grid's first axis, j its second): a Möbius band shows both on one sheet."""
         X, Y, Z = (np.asarray(a, float) for a in (X, Y, Z))
         zl = zlim or self.box[2]
-        if colors is None:
+        if colors is None and two_sided is None:
             colors = _d.cmap(Z, zl[0], zl[1], stops or _d.SEQ)
-        colors = np.asarray(colors, float)
         P = self.norm(X, Y, Z)
         N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
         N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
+        if two_sided is not None:
+            def side(c):
+                if isinstance(c, str):
+                    return np.broadcast_to(np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float), X.shape + (3,))
+                return np.broadcast_to(np.asarray(c, float), X.shape + (3,))
+            front = (N @ self.D) < 0  # N is ∂ⱼP × ∂ᵢP: the front (∂ᵢP × ∂ⱼP) faces the viewer where N points away
+            colors = np.where(front[..., None], side(two_sided[0]), side(two_sided[1]))
+        colors = np.asarray(colors, float)
         N *= np.where(N @ self.D < 0, -1.0, 1.0)[..., None]  # face the viewer
         L = np.array(light, float)
         L /= np.linalg.norm(L)
