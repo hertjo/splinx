@@ -1245,6 +1245,8 @@ _PACK_NAMES = {
     ".math.manifold.surfaces": ('ParamSurface', 'tissot', 'blend_metrics', 'metric_ellipse',),
     ".math.manifold.stokes": ('CellCirculation', 'oriented_boundary', 'ColumnCollapse', 'Planimeter',
                               'line_integral',),
+    ".math.manifold.flows": ('flow_map', 'flow_paths2', 'FormTransport', 'divergence2',),
+    ".math.manifold.homotopy": ('SweptRibbon', 'ray_potential', 'CubeLemma', 'loop_integral',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

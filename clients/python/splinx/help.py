@@ -341,7 +341,14 @@ STOKES
   mf.oriented_boundary(P, curves, arrows=5, normals=True) outer ccw, holes cw; outward normals (n, t) positive
   col = mf.ColumnCollapse(P, f, x_edge=0) rows of H² = {x ≤ 0} integrate ∂ₓf onto the edge; col.sweep(1)
   pl = mf.Planimeter(P, curve) swept signed triangles, pl.trace(1), pl.area() → the enclosed area
-EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py
+FLOWS AND HOMOTOPIES
+  mf.flow_paths2(field, X0, T, steps) rk4 → (steps + 1, n, 2)   mf.flow_map(field, X0, t)   mf.divergence2(field, X, Y)
+  drag = mf.FormTransport(P, field, f, n=12, T=1.5) tiles of f dx∧dy dragged by the flow; drag.run() drag.areas()
+  rib = mf.SweptRibbon(P, H(s, t), alpha) loops γ_t sweep a ribbon tinted by dα; rib.sweep(1)
+    rib.difference() = ∫γ_t α − ∫γ₀ α = rib.swept()   mf.loop_integral(alpha, pts)
+  mf.ray_potential(alpha, X, Y, centre) ∫₀¹ α along rays: a primitive of a closed form on a star-shaped set
+  cube = mf.CubeLemma(P, f) f with ∫f = 0 on [0,1]²: cube.to(1) column integrals, to(2) balanced, to(3) primitive u
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
