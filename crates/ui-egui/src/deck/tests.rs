@@ -174,6 +174,101 @@ fn the_deck_is_a_tab_beside_the_documents() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Frames of the view, headless (thumbnails, slides and frames come from the workers): what the
+/// slide area painted each frame (the page and the animation frame over it) until `done`.
+fn frames_until(app: &mut SplinxApp, ctx: &egui::Context, max: usize, done: impl Fn(&DeckView) -> bool) -> Vec<(usize, Option<usize>, bool)> {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 600.0));
+    let mut out = vec![];
+    for _ in 0..max {
+        let mut o = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+            app.logic(ui.ctx());
+            crate::canvas::show(app, ui);
+        });
+        o.textures_delta.clear();
+        let v = app.decks.open.as_mut().unwrap();
+        // The sample's pages have no clip for the animation: say where it sits (the frames' 16:9 box).
+        if let Some(pages) = v.pages.as_mut() {
+            for page in 2..5 {
+                pages.regions.entry(page).or_insert(Some((splinx_geom::Rect::new(80.0, 45.0, 240.0, 135.0), [255, 255, 255])));
+            }
+        }
+        if let Some((page, frame)) = v.painted {
+            out.push((page, frame, v.play.is_some()));
+        }
+        if done(v) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    out
+}
+
+/// Going on to an animation slide paints the animation's start (the stop before) first, never
+/// the page (its end); cold, the slide before stays until the start frame is made.
+#[test]
+fn going_on_to_an_animation_never_flashes_its_end() {
+    let dir = sample("flash");
+    for warm in [false, true] {
+        let mut app = app_with(&dir);
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        app.decks.open.as_mut().unwrap().go(2, false);
+        if warm {
+            // The slide before shows until everything it asks for (the next start included) is made.
+            frames_until(&mut app, &ctx, 600, |v| v.pages.as_ref().is_some_and(|p| p.idle() && p.regions.contains_key(&3)) && v.painted.is_some());
+            frames_until(&mut app, &ctx, 3, |_| false);
+        }
+        app.decks.open.as_mut().unwrap().next();
+        let p = app.decks.open.as_ref().unwrap().play.unwrap();
+        assert_eq!((p.from, p.to), (2, 4));
+        let painted = frames_until(&mut app, &ctx, 800, |v| v.play.is_none());
+        let first = painted.iter().position(|(page, ..)| *page == 3).expect("the new slide shows");
+        assert!(painted[..first].iter().all(|(page, ..)| *page == 2), "{warm}: the slide before is held: {painted:?}");
+        assert_eq!(painted[first].1, Some(2), "{warm}: first painted: the step's start frame: {painted:?}");
+        assert!(!painted.iter().any(|&(page, frame, playing)| page == 3 && frame.is_none() && playing), "{warm}: never the end page while it plays");
+        if warm {
+            assert_eq!(first, 0, "warm: the start frame was made ahead, the new slide shows at once");
+        }
+        assert!(painted.last().is_some_and(|(page, frame, playing)| *page == 3 && !playing && frame.is_none()), "it ends on the page");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The status bar's texts in one headless frame.
+fn status_texts(app: &mut SplinxApp) -> Vec<String> {
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 300.0));
+    let out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| crate::chrome::status_bar(app, ui));
+    out.shapes
+        .iter()
+        .filter_map(|c| match &c.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_status_bar_says_where_in_the_deck_not_the_canvas_zoom_or_tool() {
+    let dir = sample("status");
+    let mut app = app_with(&dir);
+    app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
+    for quiet in [false, true] {
+        app.ui.quiet_chrome = quiet;
+        app.decks.shown = true;
+        app.run("deck.goto", json!({"slide": 2})).unwrap();
+        let texts = status_texts(&mut app);
+        assert!(texts.iter().any(|t| t == "Slide 2 of 5"), "{texts:?}");
+        assert!(!texts.iter().any(|t| t.contains('%') || t.contains("Selection") || t.contains("Click")), "{texts:?}");
+        // The document's tab: the canvas's zoom and tool again.
+        app.decks.shown = false;
+        let texts = status_texts(&mut app);
+        assert!(texts.iter().any(|t| t.ends_with('%')) && !texts.iter().any(|t| t.starts_with("Slide")), "{texts:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The view draws headless: thumbnails and the slide arrive from the workers.
 #[test]
 fn the_view_draws_the_slides_it_is_given() {
@@ -200,6 +295,31 @@ fn the_view_draws_the_slides_it_is_given() {
     assert!(pages.error.is_none(), "{:?}", pages.error);
     for i in 0..5 {
         assert!(pages.best(&pages::What::Page(i), 256).is_some(), "thumbnail {i}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Draw `app` dark or light. The preference is what decides (each frame puts it into
+/// `app.ui.brightness`): setting `app.ui.brightness` alone is undone on the first frame, which
+/// left "light" previews dark (the default, System, is dark without a system appearance).
+fn set_theme(app: &mut SplinxApp, dark: bool) {
+    let b = if dark { crate::theme::Brightness::Dark } else { crate::theme::Brightness::Light };
+    app.session.prefs.ui_brightness = b.id().into();
+    app.ui.brightness = b;
+}
+
+#[test]
+fn a_light_preview_draws_light() {
+    let dir = sample("theme");
+    for dark in [true, false] {
+        let mut app = app_with(&dir);
+        set_theme(&mut app, dark);
+        let ctx = egui::Context::default();
+        for _ in 0..2 {
+            let _ = ctx.run_ui(egui::RawInput::default(), |ui| app.logic(ui.ctx()));
+        }
+        assert_eq!(crate::theme::Tokens::get(&ctx).dark, dark);
+        assert_eq!(ctx.theme(), if dark { egui::Theme::Dark } else { egui::Theme::Light });
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -256,7 +376,7 @@ fn previews() {
             }
             for dark in [true, false] {
                 let mut app = app_with(Path::new(deck));
-                app.ui.brightness = if dark { crate::theme::Brightness::Dark } else { crate::theme::Brightness::Light };
+                set_theme(&mut app, dark);
                 setup(&mut app);
                 let mut harness = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).wgpu().build_ui_state(
                     |ui, app: &mut SplinxApp| {
@@ -288,6 +408,62 @@ fn previews() {
                 let image = harness.render().unwrap();
                 let theme = if dark { "dark" } else { "light" };
                 image.save(format!("{out}/deck-{name}-{state}-{theme}.png")).unwrap();
+            }
+        }
+    }
+}
+
+/// Frame by frame pictures of going on to each deck's animation slides (`SPLINX_PREVIEW_DIR`,
+/// `SPLINX_DECKS` as for [`previews`]): `deck-<name>-goingon<slide>-<k>.png` for the first frames
+/// after the click, the slide before shown and idle first (`SPLINX_PREVIEW_COLD=1`: clicked at
+/// once, nothing made ahead). Each line printed says what the slide area painted.
+#[test]
+#[ignore = "writes preview images; needs a GPU adapter"]
+fn going_on_frames() {
+    let Ok(out) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
+    let decks = std::env::var("SPLINX_DECKS").unwrap_or_default();
+    let cold = std::env::var("SPLINX_PREVIEW_COLD").is_ok_and(|c| c == "1");
+    for deck in decks.split(':').filter(|d| !d.is_empty()) {
+        let name = Path::new(deck).file_name().unwrap().to_string_lossy().to_string();
+        let app = app_with(Path::new(deck));
+        let v = app.decks.open.as_ref().unwrap();
+        let targets: Vec<usize> = (1..v.count()).filter(|&i| v.deck.segment(i).is_some()).take(3).collect();
+        println!("{name}: animation slides {targets:?}");
+        for target in targets {
+            let mut app = app_with(Path::new(deck));
+            set_theme(&mut app, true);
+            app.decks.open.as_mut().unwrap().go(target - 1, false);
+            let mut harness = egui_kittest::Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(1.0).wgpu().build_ui_state(
+                |ui, app: &mut SplinxApp| {
+                    app.logic(ui.ctx());
+                    app.ui(ui);
+                },
+                app,
+            );
+            harness.run_steps(2);
+            for _ in 0..if cold { 0 } else { 600 } {
+                harness.run_steps(1);
+                let v = harness.state().decks.open.as_ref().unwrap();
+                if v.pages.as_ref().is_some_and(|p| p.idle()) && v.first_slide_ms.is_some() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            harness.state_mut().decks.open.as_mut().unwrap().next();
+            let (from, to) = harness.state().decks.open.as_ref().unwrap().play.map_or((0, 0), |p| (p.from, p.to));
+            for k in 0..24 {
+                harness.run_steps(1);
+                let v = harness.state().decks.open.as_ref().unwrap();
+                println!(
+                    "{name} slide {target} (frames {from}..{to}) frame {k}: painted {:?} held {} playing {:?}",
+                    v.painted,
+                    v.held.is_some(),
+                    v.play.map(|p| p.shown)
+                );
+                if k < 8 || k % 4 == 0 {
+                    harness.render().unwrap().save(format!("{out}/deck-{name}-goingon{target}-{k:02}.png")).unwrap();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(30));
             }
         }
     }

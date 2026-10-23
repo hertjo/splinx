@@ -80,6 +80,11 @@ pub struct DeckView {
     pub rerendered: Vec<String>,
     /// Presenting full screen (F5).
     pub present: Option<Presenting>,
+    /// Going on to an animation slide: the slide shown before (and since when, ms), kept on
+    /// screen until the animation's start frame can be drawn, so its end never flashes first.
+    pub held: Option<(usize, f64)>,
+    /// What the slide area drew last: the page and the animation frame over it (for tests).
+    pub painted: Option<(usize, Option<usize>)>,
 }
 
 /// Presenting the deck full screen: the screen mode and full-screen state to go back to.
@@ -101,6 +106,8 @@ impl DeckView {
     /// Go to page `i` (clamped), playing its animation when `play` and it has one.
     pub fn go(&mut self, i: usize, play: bool) {
         let Some(last) = self.count().checked_sub(1) else { return };
+        // What is on screen now: a slide still held, else the current one.
+        let before = self.held.map_or(self.current, |h| h.0);
         self.current = i.min(last);
         self.reveal = true;
         let now = crate::now_ms();
@@ -112,11 +119,14 @@ impl DeckView {
             clock: 0.0,
             tick: now,
         });
+        // The page shows the animation's end: the slide before stays until its start is drawn.
+        self.held = self.play.map(|_| (before, now));
     }
 
     /// The next press: finish the animation playing, else the next slide (playing).
     pub fn next(&mut self) {
         if self.play.take().is_some() {
+            self.held = None;
             return;
         }
         if self.current + 1 < self.count() {
@@ -158,6 +168,13 @@ pub fn shown(app: &SplinxApp) -> bool {
     app.decks.shown && app.decks.open.is_some()
 }
 
+/// The status bar's line while the Deck view shows: "Slide n of N" (none: no slides yet).
+pub fn status_label(app: &SplinxApp) -> Option<String> {
+    let v = app.decks.open.as_ref()?;
+    let n = v.count();
+    (n > 0).then(|| crate::i18n::fmt(tl!("Slide {n} of {count}"), &[("n", &(v.current.min(n - 1) + 1).to_string()), ("count", &n.to_string())]))
+}
+
 /// The deck's title for its tab, and whether its view shows.
 pub fn tab(app: &SplinxApp) -> Option<(String, bool)> {
     app.decks.open.as_ref().map(|d| (d.deck.title.clone(), app.decks.shown))
@@ -192,6 +209,8 @@ pub fn open(app: &mut SplinxApp, dir: &Path) -> Result<Value, String> {
         build_error: None,
         rerendered: vec![],
         present: None,
+        held: None,
+        painted: None,
     };
     v.prints = splinx_pdf::page_fingerprints(&v.pdf).unwrap_or_default();
     // The same deck again keeps its place and its editor.
