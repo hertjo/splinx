@@ -165,13 +165,25 @@ def web(deck: str, pdf: str, job: str, out: str, cfg: dict, workers: int = 4, vi
     tmpdir = os.path.join(deck, "tmp", "webanim")
     os.makedirs(tmpdir, exist_ok=True)
 
+    def raster_range(pages_):
+        # one pdftoppm run per range of consecutive pages (the PDF is parsed once), written as uncompressed PPM:
+        # skipping the PNG encode and decode makes a 4K frame about 3x faster, with identical pixels
+        if any(b - a != 1 for a, b in zip(pages_, pages_[1:])):
+            return [im for p in pages_ for im in raster_range([p])]
+        stem = f"r{pages_[0]:05d}"
+        subprocess.run(["pdftoppm", "-scale-to-x", str(VW), "-scale-to-y", str(VH), "-forcenum", "-sep", "_",
+                        "-f", str(pages_[0]), "-l", str(pages_[-1]), pdf, os.path.join(tmpdir, stem)], check=True)
+        made = {int(f.rsplit("_", 1)[1][:-4]): f for f in os.listdir(tmpdir)
+                if f.startswith(stem + "_") and f.endswith(".ppm")}
+        ims = []
+        for p in pages_:
+            path = os.path.join(tmpdir, made[p])
+            ims.append(np.asarray(Image.open(path).convert("RGB")))
+            os.remove(path)
+        return ims
+
     def raster(page):
-        base = os.path.join(tmpdir, f"p{page:04d}")
-        subprocess.run(["pdftoppm", "-png", "-singlefile", "-scale-to-x", str(VW), "-scale-to-y", str(VH),
-                        "-f", str(page), "-l", str(page), pdf, base], check=True)
-        im = np.asarray(Image.open(base + ".png").convert("RGB"))
-        os.remove(base + ".png")
-        return im
+        return raster_range([page])[0]
 
     for fr, grp in groups.items():
         fps = fps_of.get(fr)
@@ -209,10 +221,13 @@ def web(deck: str, pdf: str, job: str, out: str, cfg: dict, workers: int = 4, vi
             last = None
             with ThreadPoolExecutor(max(1, workers)) as ex:
                 pgs = [pg["page"] for pg in grp]
-                for c0 in range(0, len(pgs), 16):
-                    for im in ex.map(raster, pgs[c0:c0 + 16]):
-                        put(im, rep)
-                        last = im
+                chunk, n = 8, max(1, workers)
+                for c0 in range(0, len(pgs), chunk * n):
+                    parts = [pgs[i:i + chunk] for i in range(c0, min(len(pgs), c0 + chunk * n), chunk)]
+                    for ims in ex.map(raster_range, parts):
+                        for im in ims:
+                            put(im, rep)
+                            last = im
             if not loop:
                 put(last, int(OUT_FPS * 1.6))
         else:                     # sparse: hold each page 0.65 s, cross-fade 0.2 s; hold the last 1.95 s
