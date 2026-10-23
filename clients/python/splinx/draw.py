@@ -753,8 +753,9 @@ def image(arr, x, y, w, h, name="img", smooth=False, opacity=None, _digest=None)
     nearest-neighbour upsampled first, so its pixels stay crisp squares; ``smooth=True`` sends it as it is and the
     renderer blends between pixels (a smooth field — a domain colouring, a density — at a fraction of the cost).
     ``opacity`` (0–100) fades the whole image. Transitions (FadeIn, Transform, …) capture images too: they move
-    with their box and fade by opacity, the pixels sent once. One queued request (two with an opacity, no
-    selection round trip); returns its :class:`Pending`."""
+    with their box and fade by opacity, the pixels sent once. One queued request, the opacity in it (an app from
+    before ``file.place`` took ``opacity`` gets a ``transparency.set`` after it, in the same batch); returns its
+    :class:`Pending`."""
     arr = np.ascontiguousarray(arr)
     _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
@@ -763,6 +764,9 @@ def image(arr, x, y, w, h, name="img", smooth=False, opacity=None, _digest=None)
     if place is not None:  # a recording (Anim.web) or a capture (transitions): the pixels as they are, no request
         return place(arr, x, y, w, h, smooth, opacity=op, digest=_digest, name=name)
     params = {"name": f"{name}.png", "rect": [x, y, w, h], "stretch": True, "link": False}
+    known = _place_opacity(s) if op is not None else None
+    if op is not None and known is not False:
+        params["opacity"] = round(op, 2)
     keys, digest, p = _IMAGES, None, None
     if keys is not None:
         digest = _digest or _image_digest(arr, smooth)
@@ -774,10 +778,27 @@ def image(arr, x, y, w, h, name="img", smooth=False, opacity=None, _digest=None)
         p = s.queue("file.place", dataBase64=base64.b64encode(_png(arr, smooth)).decode(), **params)
         if keys is not None:
             keys[digest] = p
-    if op is not None:
-        # file.place selects what it placed: the opacity goes to it, in the same batch
+    if op is not None and known is not True:
+        # Not known yet whether the app's file.place sets the opacity (its result echoes it when it does): it
+        # selects what it placed, so the opacity also goes to it this way, in the same batch.
         s.queue("transparency.set", opacity=round(op, 2))
+        if known is None:
+            s._place_opacity_probe = p
     return p
+
+
+def _place_opacity(s):
+    """Whether the app's ``file.place`` takes ``opacity`` (True / False), from the first faded image's result; None
+    until that is known."""
+    known = getattr(s, "_place_opacity", None)
+    if known is not None:
+        return known
+    probe = getattr(s, "_place_opacity_probe", None)
+    if probe is None or not probe.done:
+        return None
+    known = isinstance(probe.result, dict) and "opacity" in probe.result
+    s._place_opacity, s._place_opacity_probe = known, None
+    return known
 
 
 def _image_digest(arr, smooth=False) -> bytes:
