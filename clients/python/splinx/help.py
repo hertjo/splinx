@@ -359,8 +359,12 @@ MOSER
   m = mf.MoserFlow(f, n=64) flat torus, ω₁ = f dx∧dy (mean 1): Δφ = f − 1 by FFT, X_t = −∇φ / ((1 − t) + t f)
     m.positions(P0, t) ψ_t   m.X(x, y, t)   m.density(x, y, t)   m.cell_masses(t, k) all 1/k² (ψ_t*ω_t = ω₀)
   view = mf.MoserView(P, m, k=10) density raster, a k×k grid carried by ψ_t; view.run(1)
+COHOMOLOGY PICTURES
+  D = mf.Diagram({key: (x, y, label)}, [(a, b, label)]) nodes and arrows; D.light(key | "a>b") D.dim(…) D.glow
+  tok = mf.DiagramToken(D, path, labels) a dot riding a diagram chase; tok.go(k)
+  fib = mf.FibreIntegral(P, w(x, t), e) blob on M × R: fib.to(1) squeezed to π_*w, fib.to(2) spread as e_*π_*w
 EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py, degree.py,
-  moser.py
+  moser.py, cohomology.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
