@@ -136,6 +136,9 @@ pub struct ScriptJob {
     /// Export mode ([`crate::script_export`]): the export as JSON (`SPLINX_EXPORT`); the script then
     /// runs headless (no `SPLINX_PORT` / `SPLINX_LIVE`).
     pub export: Option<String>,
+    /// Quick preview for this run only (`SPLINX_QUICK`, e.g. `1`): every few frames recorded, rasters
+    /// at reduced resolution; none: as the app's environment says.
+    pub quick: Option<String>,
 }
 
 /// What runs a script.
@@ -285,6 +288,8 @@ pub struct Runtime {
     finding: Option<Receiver<PythonInfo>>,
     /// Run as soon as the search ends.
     run_when_found: bool,
+    /// The next run is a quick preview (`script.run {quick: true}`): its `SPLINX_QUICK`.
+    quick_next: Option<String>,
     /// The module the last run couldn't import (the output shows how to install it), and the
     /// Python that run used.
     pub missing: Option<script_output::MissingModule>,
@@ -465,7 +470,14 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             open(app, path)
         }
         "script.save" => save(app, path),
-        "script.run" => run(app),
+        "script.run" => {
+            app.script.quick_next = match p.get("quick") {
+                None | Some(Value::Null | Value::Bool(false)) => None,
+                Some(Value::Bool(true)) => Some("1".into()),
+                Some(v) => return Some(Err(format!("script.run: quick must be true or false, not {v}"))),
+            };
+            run(app)
+        }
         "script.stop" => {
             let was = app.script.running() || app.script.waiting();
             app.script.stop();
@@ -613,6 +625,8 @@ pub fn run_quiet(app: &mut SplinxApp) -> Result<Value, String> {
 
 fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
     app.script.edited_at = None;
+    // A quick preview is for the run asked for only (kept while the Python is looked for).
+    let quick = app.script.quick_next.take();
     if app.services.run_script.is_none() {
         let msg = tl!("Scripts run in the desktop app.").to_string();
         app.script.status = Status::Failed(msg.clone());
@@ -625,6 +639,7 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
     if app.script.finding.is_some() {
         app.script.stop();
         app.script.run_when_found = true;
+        app.script.quick_next = quick;
         app.script.status = Status::FindingPython;
         return Ok(json!({"running": false, "findingPython": true}));
     }
@@ -636,7 +651,8 @@ fn start(app: &mut SplinxApp, quiet: bool) -> Result<Value, String> {
         }
     };
     app.script.stop();
-    let job = job(app, port);
+    let mut job = job(app, port);
+    job.quick = quick;
     let Some(start) = app.services.run_script.as_mut() else { return Err("no script runner".into()) };
     match start(&job) {
         Ok(run) => {
@@ -694,6 +710,7 @@ pub(crate) fn job(app: &SplinxApp, port: u16) -> ScriptJob {
         interpreter: app.script.python.as_ref().map(|p| p.interpreter.clone()),
         params: crate::script_params::env_json(app),
         export: None,
+        quick: None,
     }
 }
 
@@ -1662,6 +1679,17 @@ mod tests {
             ..Default::default()
         };
         (SplinxApp::new(Session::new(), services), jobs, sender)
+    }
+
+    #[test]
+    fn a_quick_run_is_for_that_run_only() {
+        let (mut app, jobs, _sender) = app_with_runner();
+        app.run("script.run", json!({"quick": true})).unwrap();
+        app.run("script.run", json!({})).unwrap();
+        app.run("script.run", json!({"quick": false})).unwrap();
+        let quick: Vec<Option<String>> = jobs.lock().unwrap().iter().map(|j| j.quick.clone()).collect();
+        assert_eq!(quick, [Some("1".to_string()), None, None]);
+        assert!(app.run("script.run", json!({"quick": "yes"})).is_err());
     }
 
     #[test]
