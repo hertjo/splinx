@@ -70,7 +70,7 @@ pub struct DeckView {
     /// many the last rebuild changed.
     pub prints: Vec<u64>,
     pub changed: usize,
-    /// The main file in the editor pane ([`edit`]).
+    /// The TeX file in the editor pane ([`edit`]).
     pub editor: Option<edit::TexEditor>,
     /// The rebuild under way, the one a save asked for (when, ms), the last one's failure, and the
     /// animations rendered again since the PDF was last read.
@@ -386,7 +386,7 @@ pub fn status(app: &SplinxApp) -> Value {
         "pdf": d.pdf.display().to_string(),
         "slides": v.count(),
         "current": v.current + 1,
-        "frame": frame.map(|f| json!({"title": f.title, "line": f.line, "slides": [f.first + 1, f.first + f.pages]})),
+        "frame": frame.map(|f| json!({"title": f.title, "file": f.file.as_ref().map(|p| p.display().to_string()), "line": f.line, "slides": [f.first + 1, f.first + f.pages]})),
         "playing": v.play.map(|p| json!({"frame": p.shown, "from": p.from, "to": p.to})),
         "animations": anims,
         "problem": v.problem,
