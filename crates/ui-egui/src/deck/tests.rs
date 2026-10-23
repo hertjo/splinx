@@ -182,16 +182,17 @@ fn frames_until(app: &mut SplinxApp, ctx: &egui::Context, max: usize, done: impl
     for _ in 0..max {
         let mut o = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             app.logic(ui.ctx());
+            // The sample's pages have no clip for the animation: say where it sits (the frames'
+            // 16:9 box), over what the workers found.
+            if let Some(pages) = app.decks.open.as_mut().and_then(|v| v.pages.as_mut()) {
+                for page in 2..5 {
+                    pages.regions.insert(page, Some((splinx_geom::Rect::new(80.0, 45.0, 240.0, 135.0), [255, 255, 255])));
+                }
+            }
             crate::canvas::show(app, ui);
         });
         o.textures_delta.clear();
         let v = app.decks.open.as_mut().unwrap();
-        // The sample's pages have no clip for the animation: say where it sits (the frames' 16:9 box).
-        if let Some(pages) = v.pages.as_mut() {
-            for page in 2..5 {
-                pages.regions.entry(page).or_insert(Some((splinx_geom::Rect::new(80.0, 45.0, 240.0, 135.0), [255, 255, 255])));
-            }
-        }
         if let Some((page, frame)) = v.painted {
             out.push((page, frame, v.play.is_some()));
         }
