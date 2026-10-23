@@ -31,6 +31,10 @@
 //! (seconds; older packages send none). The strip marks where each one ends; Present mode
 //! ([`crate::present`]) plays them one at a time, full screen; `script.timeline.seek {slide}`
 //! (1-based) shows a slide's last frame.
+//!
+//! A quick preview (`sx.quick()`, `$SPLINX_QUICK`) sends `script.timeline.begin {quick: {stride,
+//! scale, full_frames}}`: the strip marks it with a "quick preview" badge (its tooltip says what was
+//! left out) until a full recording replaces it.
 
 use std::sync::Arc;
 
@@ -85,6 +89,15 @@ pub struct Segment {
 /// one stays: the strip, playback and scrubbing keep working on the frames recorded before, and the
 /// document keeps showing the frame shown. When the new recording is complete it takes over at the
 /// same moment; a run that stops before then leaves the old one.
+/// A quick preview's settings (`script.timeline.begin {quick}`): every `stride`-th frame of
+/// `full_frames` recorded, rasters at `scale` of their resolution.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Quick {
+    pub stride: u32,
+    pub scale: f64,
+    pub full_frames: Option<usize>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     /// The document the frames were drawn into (its uid); none: no animation.
@@ -110,6 +123,8 @@ pub struct Timeline {
     pub segments: Vec<Segment>,
     /// Its slides, in time order (none: no slides marked).
     pub slides: Vec<Slide>,
+    /// Recorded as a quick preview (none: a full recording).
+    pub quick: Option<Quick>,
     /// A re-recording under way while this recording stays shown.
     pub next: Option<Box<Timeline>>,
     /// While re-recording: the layers last put into the document (a frame shown); what a frame of
@@ -472,6 +487,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
     let segments = parse_segments(p.get("segments"), duration)?;
     let slides = parse_slides(p.get("slides"), duration)?;
+    let quick = parse_quick(p.get("quick"));
     // The same animation, recorded before: it stays shown while the new one records.
     let cur = &app.script.timeline;
     if cur.doc == Some(uid) && cur.name == name && cur.ready() {
@@ -487,6 +503,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             reported: true,
             segments,
             slides,
+            quick,
             ..Default::default()
         };
         let tl = &mut app.script.timeline;
@@ -516,6 +533,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         reported: true,
         segments,
         slides,
+        quick,
         ..Default::default()
     };
     if again {
@@ -527,6 +545,30 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     app.script.timeline = tl;
     Ok(json!({"frames": n}))
+}
+
+/// `quick: {stride, scale, full_frames}`: a quick preview (anything else, or none: a full recording;
+/// a missing or odd setting takes the package's default).
+fn parse_quick(v: Option<&Value>) -> Option<Quick> {
+    let q = v.filter(|v| v.is_object())?;
+    let stride = q.get("stride").and_then(Value::as_u64).filter(|s| (1..=1000).contains(s)).unwrap_or(3) as u32;
+    let scale = num(q, "scale").filter(|s| *s > 0.0 && *s <= 1.0).unwrap_or(0.5);
+    let full_frames = q.get("full_frames").and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0);
+    Some(Quick { stride, scale, full_frames })
+}
+
+/// What a quick preview's badge says on hover.
+pub fn quick_tip(q: &Quick, frames: usize) -> String {
+    let full = q.full_frames.unwrap_or(frames.saturating_mul(q.stride as usize));
+    crate::i18n::fmt(
+        tl!("Quick preview: {frames} of {full} frames (every {stride}), rasters at {scale}%. Run once without quick for the full animation."),
+        &[
+            ("frames", &frames.to_string()),
+            ("full", &full.to_string()),
+            ("stride", &q.stride.to_string()),
+            ("scale", &format!("{:.0}", q.scale * 100.0)),
+        ],
+    )
 }
 
 /// `segments: [{label, start, end}]` (seconds): kept in time order, clamped to the animation;
@@ -788,6 +830,7 @@ pub fn status(app: &SplinxApp) -> Value {
         })).collect::<Vec<_>>(),
         "slide": crate::present::slide(app).or_else(|| tl.slide_at(tl.current)).map(|i| i + 1),
         "presenting": crate::present::status(app),
+        "quick": tl.quick.map(|q| json!({"stride": q.stride, "scale": q.scale, "full_frames": q.full_frames})),
     })
 }
 
@@ -823,6 +866,17 @@ pub fn height(app: &SplinxApp) -> f32 {
     if tl.segments.is_empty() { HEIGHT } else { HEIGHT + SEGMENTS_H }
 }
 
+/// The "quick preview" badge with its left edge at `left`, centred on its y.
+fn quick_badge(ui: &mut Ui, left: egui::Pos2, q: &Quick, frames: usize, t: &Tokens) {
+    let font = egui::FontId::proportional(10.5);
+    let galley = ui.painter().layout_no_wrap(tl!("quick preview").to_string(), font, t.accent);
+    let r = Rect::from_min_size(egui::pos2(left.x, left.y - 8.0), vec2(galley.size().x + 12.0, 16.0));
+    ui.painter().rect_filled(r, CornerRadius::same(8), t.accent.gamma_multiply(0.16));
+    ui.painter().rect_stroke(r, CornerRadius::same(8), Stroke::new(1.0, t.accent.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    ui.painter().galley(egui::pos2(r.left() + 6.0, r.center().y - galley.size().y / 2.0), galley, t.accent);
+    ui.interact(r, ui.id().with("script-timeline-quick"), Sense::hover()).on_hover_text(quick_tip(q, frames));
+}
+
 /// The Timeline strip in `rect`.
 pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let t = Tokens::get(ui.ctx());
@@ -842,13 +896,16 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         theme::semibold(12.0),
         t.text_strong,
     );
-    ui.painter().text(
+    let name = ui.painter().text(
         egui::pos2(title.right() + 6.0, top.center().y),
         egui::Align2::LEFT_CENTER,
         &tl.name,
         egui::FontId::proportional(11.5),
         t.text_dim,
     );
+    if let Some(q) = &tl.quick {
+        quick_badge(ui, egui::pos2(name.right() + 8.0, top.center().y), q, tl.len(), &t);
+    }
     let counter =
         if tl.recording { format!("{} {} / {}", tl!("Recording"), tl.recorded(), tl.len()) } else { format!("{} / {}", tl.current + 1, tl.len()) };
     // A re-recording under way: its progress next to the name, the strip otherwise as it was.
@@ -1068,6 +1125,53 @@ mod tests {
 
     fn tl(n: usize, looping: bool) -> Timeline {
         Timeline { doc: Some(1), fps: 10.0, duration: n as f64 / 10.0, cyclic: looping, looping, frames: vec![Some(vec![]); n], ..Default::default() }
+    }
+
+    /// The strip's texts, drawn headless.
+    fn strip_texts(app: &mut SplinxApp) -> Vec<String> {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 120.0));
+        let out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+            show(app, ui, Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, HEIGHT)));
+        });
+        out.shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_quick_preview_shows_a_badge_until_a_full_recording() {
+        let mut app = app();
+        let quick = json!({"stride": 3, "scale": 0.5, "full_frames": 9});
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "quick": quick})).unwrap();
+        for k in 1..=3 {
+            app.run("script.timeline.frame", json!({"frame": k, "clear": k < 3})).unwrap();
+        }
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(app.script.timeline.quick, Some(Quick { stride: 3, scale: 0.5, full_frames: Some(9) }));
+        assert!(strip_texts(&mut app).iter().any(|t| t == "quick preview"));
+        let st = status(&app);
+        assert_eq!(st["quick"]["stride"], 3);
+        assert_eq!(
+            quick_tip(&app.script.timeline.quick.unwrap(), 3),
+            "Quick preview: 3 of 9 frames (every 3), rasters at 50%. Run once without quick for the full animation."
+        );
+        // Odd settings take the defaults; the full run that follows has no badge.
+        assert_eq!(parse_quick(Some(&json!({"stride": 0, "scale": 7}))), Some(Quick { stride: 3, scale: 0.5, full_frames: None }));
+        assert_eq!(parse_quick(Some(&json!(true))), None);
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 9, "fps": 10})).unwrap();
+        for k in 1..=9 {
+            app.run("script.timeline.frame", json!({"frame": k, "clear": k < 9})).unwrap();
+        }
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(app.script.timeline.quick, None);
+        assert!(!strip_texts(&mut app).iter().any(|t| t == "quick preview"));
+        assert!(status(&app)["quick"].is_null());
     }
 
     #[test]
