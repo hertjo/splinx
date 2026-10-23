@@ -52,4 +52,5 @@ official brand colours: prefer brand-guideline pages and cite them. Call `propos
 
 - Title slide, headers, logos, fonts and footer come from the template, unchanged.
 - The same palette and stroke widths in every figure; nothing important near the edges (~5 % margins).
-- The deck is built with `deck build`; report the PDF and HTML paths.
+- Built with `deck build`; report the PDF and HTML paths.
+- Review it in the app: `deck_open`, then `deck_sheet`.

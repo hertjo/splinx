@@ -245,6 +245,14 @@ mod tests {
         assert!(PROJECT.contains("`splinx-slides` (any deck, talk or lecture: always the lecture template"));
     }
 
+    /// The slides skill points to the app's Deck view for reviewing a built deck.
+    #[test]
+    fn the_slides_skill_reviews_decks_in_the_deck_view() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-slides").expect("splinx-slides is bundled");
+        let checklist = text.split_once("## Checklist").map(|(_, c)| c).expect("a checklist");
+        assert!(checklist.contains("`deck_open`, then `deck_sheet`"), "{checklist}");
+    }
+
     #[test]
     fn the_math_skill_points_to_the_pack_sheet() {
         let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-math").expect("splinx-math is bundled");
