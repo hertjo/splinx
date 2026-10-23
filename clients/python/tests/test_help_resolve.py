@@ -28,6 +28,17 @@ def test_misses_say_where_and_what_is_close():
     assert packs_with("FoldFunnel") == ["chem"]
 
 
+def test_a_miss_says_where_for_tools():
+    from splinx.help import HelpMiss
+    with pytest.raises(HelpMiss) as e:
+        resolve("sm.FoldFunnel")
+    assert (e.value.at, e.value.missing, e.value.packs) == ("splinx.math", "FoldFunnel", ["chem"])
+    assert "domain_color" in e.value.names
+    with pytest.raises(HelpMiss) as e:
+        resolve("FoldFunel")
+    assert e.value.missing == "FoldFunel" and "FoldFunnel" in e.value.names and e.value.packs == []
+
+
 def test_help_takes_a_name(capsys):
     text = sx.help("FoldFunnel")
     assert text.startswith("FoldFunnel(f, grid") and capsys.readouterr().out == text
