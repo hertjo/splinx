@@ -632,12 +632,21 @@ def packs_with(name: str) -> list:
     return found
 
 
+class HelpMiss(LookupError):
+    """A help topic that names nothing (:func:`resolve`): the message, and for tools where the lookup stopped
+    (``at``), the name missing there (``missing``), the names there (``names``) and the packs that have it."""
+
+    def __init__(self, message: str, at: str, missing: str, names: list, packs: list):
+        super().__init__(message)
+        self.at, self.missing, self.names, self.packs = at, missing, names, packs
+
+
 def resolve(topic: str):
     """The object a help topic names, found wherever it lives: ``"FoldFunnel"`` (a pack's name, not on sx),
     ``"sx.Plot.heat"``, ``"sm.domain_color"``, ``"chem.FoldFunnel.draw"``, ``"splinx.math.prob.sinkhorn"``.
     The first part is looked up on sx, then as a module or alias, then among every pack's public names; the
-    rest are attributes. Raises LookupError saying where the lookup stopped, the closest names there and the
-    packs that have the missing name."""
+    rest are attributes. Raises LookupError (a :class:`HelpMiss`) saying where the lookup stopped, the closest
+    names there and the packs that have the missing name."""
     import difflib
     from . import draw as sx
     t = str(topic).strip()
@@ -666,8 +675,9 @@ def resolve(topic: str):
     if obj is None:
         names = sorted(set(dir(sx)) | {n for p in PACKS for n in _public(p)})
         close = difflib.get_close_matches(head, names, 6, 0.6)
-        raise LookupError(f"No `{head}` in splinx (sx or any pack)." + (
-            f" Closest: {', '.join(f'`{c}`' for c in close)}." if close else ""))
+        raise HelpMiss(f"No `{head}` in splinx (sx or any pack)." + (
+            f" Closest: {', '.join(f'`{c}`' for c in close)}." if close else ""),
+            "splinx (sx or any pack)", head, [n for n in names if not n.startswith("_")], [])
     at = getattr(obj, "__name__", head)
     for part in rest:
         try:
@@ -682,9 +692,10 @@ def resolve(topic: str):
             if nxt is None:
                 close = difflib.get_close_matches(part, [n for n in dir(obj) if not n.startswith("_")], 6, 0.6)
                 packs = packs_with(part)
-                raise LookupError(f"No `{part}` in {at}." + (
+                raise HelpMiss(f"No `{part}` in {at}." + (
                     f" Closest: {', '.join(f'`{c}`' for c in close)}." if close else "") + (
-                    f" `{part}` is in {', '.join('splinx.' + p for p in packs)}." if packs else "")) from None
+                    f" `{part}` is in {', '.join('splinx.' + p for p in packs)}." if packs else ""),
+                    at, part, [n for n in dir(obj) if not n.startswith("_")], packs) from None
         obj = nxt
         at = obj.__name__ if inspect.ismodule(obj) else f"{at}.{part}"
     return obj

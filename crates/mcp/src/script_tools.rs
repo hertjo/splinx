@@ -27,7 +27,8 @@ const HELP_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long `script_profile` waits (every timed frame is drawn and rendered once, headless).
 const PROFILE_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// The Python `python_help` runs: `sx.help()`, a pack's sheet, or one name's signature and docstring.
+/// The Python `python_help` runs: `sx.help()`, a pack's sheet, or one name's signature and docstring,
+/// the name found on `sx` or in any pack by `splinx.help.resolve` (e.g. `FoldFunnel`, in chem).
 ///
 /// A name that doesn't exist ends with exit code 3 and one [`MISS`] line: where the lookup
 /// stopped, the missing part, the names there and the packs that have that name.
@@ -35,23 +36,24 @@ const HELP_CODE: &str = r#"import importlib, sys, types
 from splinx import draw as sx
 h = importlib.import_module("splinx.help")
 t = sys.argv[1] if len(sys.argv) > 1 else None
+def miss(at, part, names, packs):
+    print("\0MISS", at, part, " ".join(names), " ".join(packs), sep="\t")
+    sys.exit(3)
 if t is None or t == "all" or t in h.PACK_SHEETS:
     sx.help(t)
-else:
+elif hasattr(h, "resolve"):
+    try:
+        o = h.resolve(t)
+    except LookupError as e:
+        miss(getattr(e, "at", "splinx"), getattr(e, "missing", t), getattr(e, "names", ()), getattr(e, "packs", ()))
+    sx.help(o)
+else:  # a package from before splinx.help.resolve: names on sx only
     o, at = sx, "splinx.draw"
     for part in t.removeprefix("sx.").removeprefix("splinx.draw.").removeprefix("splinx.").split("."):
         try:
             o = getattr(o, part)
         except AttributeError:
-            packs = []
-            for p in ("anim", "plot", "geo", "three", "cs", "physics", "chem"):
-                try:
-                    if hasattr(importlib.import_module("splinx." + p), part):
-                        packs.append(p)
-                except Exception:
-                    pass
-            print("\0MISS", at, part, " ".join(dir(o)), " ".join(packs), sep="\t")
-            sys.exit(3)
+            miss(at, part, dir(o), ())
         at = o.__name__ if isinstance(o, types.ModuleType) else at + "." + part
     sx.help(o)
 "#;
@@ -187,7 +189,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "python_help",
             "Python API help",
-            "Help for the `splinx` Python package scripts use, from the user's Python: no topic → the core drawing API (sx.help()); a pack (\"anim\", \"plot\", \"geo\", \"three\", \"cs\", \"physics\", \"all\") → its sheet; a name (\"Anim\", \"Transform\", \"play\", \"camera\") → its signature and docstring.",
+            "Help for the `splinx` Python package scripts use, from the user's Python: no topic → the core drawing API (sx.help()); a pack (\"anim\", \"plot\", \"geo\", \"three\", \"cs\", \"physics\", \"all\") → its sheet; a name (\"Anim\", \"Transform\", \"play\", \"camera\", or a pack's own like \"FoldFunnel\" or \"sm.domain_color\") → its signature and docstring.",
             json!({"topic": string("A pack name, \"all\", or a name in `sx` (e.g. \"anim\", \"Sequence\", \"Transform\")")}),
             &[],
             true,
@@ -907,20 +909,47 @@ mod tests {
         assert!(help_miss("x", "plain help text").is_none());
     }
 
-    /// The real package through the Python on the PATH (skipped without one).
-    #[test]
-    fn python_help_answers_an_unknown_name_without_a_traceback() {
+    /// `HELP_CODE` for `topic` with the real package, through `$SPLINX_TEST_PYTHON` or the Python
+    /// on the PATH: exit code, stdout, stderr; none without a Python that has numpy.
+    fn real_help(topic: &str) -> Option<(Option<i32>, String, String)> {
         let package = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
         let python = std::env::var("SPLINX_TEST_PYTHON").unwrap_or_else(|_| "python3".into());
         let mut c = Command::new(python);
-        c.args(["-c", HELP_CODE, "nosuchshape"]).env("PYTHONPATH", package).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
-        let Ok((code, out, err)) = run_captured(c, HELP_TIMEOUT) else { return };
-        if code != Some(3) && err.contains("No module named") {
-            return; // numpy missing for this Python: nothing to check here.
-        }
+        c.args(["-c", HELP_CODE, topic]).env("PYTHONPATH", package).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
+        let (code, out, err) = run_captured(c, HELP_TIMEOUT).ok()?;
+        // numpy missing for this Python: nothing to check here.
+        (code == Some(0) || code == Some(3) || !err.contains("No module named")).then_some((code, out, err))
+    }
+
+    /// The real package through the Python on the PATH (skipped without one).
+    #[test]
+    fn python_help_answers_an_unknown_name_without_a_traceback() {
+        let Some((code, out, err)) = real_help("nosuchshape") else { return };
         assert_eq!(code, Some(3), "{err}");
         let (text, _) = help_miss("nosuchshape", &out).unwrap();
-        assert!(text.starts_with("No `nosuchshape` in splinx.draw."), "{text}");
+        assert!(text.starts_with("No `nosuchshape` in splinx (sx or any pack)."), "{text}");
+        // Where the lookup stopped, the close names there and the pack that has the name.
+        let Some((code, out, err)) = real_help("sm.FoldFunnel") else { return };
+        assert_eq!(code, Some(3), "{err}");
+        let (text, miss) = help_miss("sm.FoldFunnel", &out).unwrap();
+        assert!(text.starts_with("No `FoldFunnel` in splinx.math."), "{text}");
+        assert!(text.contains("splinx.chem (topic \"chem.FoldFunnel\")"), "{text}");
+        assert_eq!(miss["packs"], json!(["chem"]));
+        let Some((code, out, _)) = real_help("FoldFunel") else { return };
+        assert_eq!(code, Some(3));
+        assert!(help_miss("FoldFunel", &out).unwrap().0.contains("Closest: `FoldFunnel`"), "{out}");
+    }
+
+    /// Names from any pack resolve, not only those on `sx` (FoldFunnel is in chem).
+    #[test]
+    fn python_help_finds_names_in_any_pack() {
+        for (topic, start) in
+            [("FoldFunnel", "FoldFunnel("), ("chem.FoldFunnel", "FoldFunnel("), ("sm.domain_color", "domain_color("), ("Transform", "Transform")]
+        {
+            let Some((code, out, err)) = real_help(topic) else { return };
+            assert_eq!(code, Some(0), "{topic}: {err}");
+            assert!(out.starts_with(start), "{topic}: {out}");
+        }
     }
 
     #[test]
