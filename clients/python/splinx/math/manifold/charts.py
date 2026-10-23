@@ -141,8 +141,9 @@ class ChartPair:
     """Two chart windows (plots ``PA``, ``PB``) of the charts ``a`` and ``b`` of ``atlas``, as a drawing function:
     each shows its own coordinate grid (straight, in its chart's colour) on the disc of ``radius`` and the other
     chart's grid bent into it by the transition map (in the other colour), the overlap tinted. A point (``point``,
-    a Value in chart-a coordinates; ``move``) with a small square cell of side ``cell`` around it is drawn in A
-    and its image under φ_b∘φ_a⁻¹ in B, filled by the sign of the transition's Jacobian (``pos`` / ``neg``).
+    a Value in chart-a coordinates; ``move``) with a small square cell of side ``cell`` around it is drawn in A,
+    filled ``pos`` (a positively oriented square), and its image under φ_b∘φ_a⁻¹ in B, filled by the sign of the
+    transition's Jacobian (``pos`` / ``neg``).
     ``cp.det()``: that determinant now."""
 
     def __init__(self, PA, PB, atlas: Atlas, a: int = 0, b: int = 1, point=(0.8, 0.3), cell: float = 0.3,
@@ -200,7 +201,7 @@ class ChartPair:
         sq = np.r_[np.c_[u, -h + 0 * u], np.c_[h + 0 * u, u], np.c_[u[::-1], h + 0 * u], np.c_[-h + 0 * u, u[::-1]]]
         sq = sq + p
         col = T().pos if self.det() >= 0 else T().neg
-        _draw.poly(PA.P(sq[:, 0], sq[:, 1]), True, fill=col, stroke=T().ink, width=0.9, opacity=None)
+        _draw.poly(PA.P(sq[:, 0], sq[:, 1]), True, fill=T().pos, stroke=T().ink, width=0.9, opacity=None)
         _draw.dot(float(PA.X(p[0])), float(PA.Y(p[1])), 2.4, T().ink)
         F = self.atlas.transition(self.a, self.b)
         U, V = F(sq[:, 0], sq[:, 1])
