@@ -59,14 +59,15 @@ def test_transform_moves_the_same_image_and_cross_fades_different_ones():
 
 
 class _Log:
-    """A session that records what it is sent."""
+    """A session that records what it is sent (an app whose file.place takes ``opacity`` with ``takes_opacity``)."""
 
     kind = "log"
 
-    def __init__(self):
+    def __init__(self, takes_opacity=False):
         self.sent = []
         self._queue = []
         self.prelude = None
+        self.takes_opacity = takes_opacity
 
     def queue(self, command, **p):
         from splinx.client import Pending
@@ -74,6 +75,8 @@ class _Log:
         h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
         h.done = True
         h._result = {"id": len(self.sent), "image": "k1"} if command == "file.place" else {"id": len(self.sent)}
+        if command == "file.place" and self.takes_opacity and "opacity" in p:
+            h._result["opacity"] = p["opacity"]
         return h
 
     def flush(self):
@@ -92,6 +95,20 @@ def test_a_fade_places_the_image_by_key_with_its_opacity(monkeypatch):
     assert all(p.get("image") == "k1" and "dataBase64" not in p for p in places[1:]), "then by key"
     ops = [p["opacity"] for c, p in log.sent if c == "transparency.set"]
     assert ops == [25.0, 50.0], "a faded image gets its opacity in the same batch (none at full)"
+    assert "opacity" in places[0] and all("opacity" not in p for p in places[1:]), "an older app: transparency.set"
+
+
+def test_file_place_carries_the_opacity_when_the_app_takes_it(monkeypatch):
+    log = _Log(takes_opacity=True)
+    monkeypatch.setattr(sx, "_S", log)
+    monkeypatch.setattr(sx, "_IMAGES", {})
+    f = sx.FadeIn(img_a)
+    for u in (0.25, 0.5, 0.75, 1.0):
+        f.draw(u)
+    places = [p for c, p in log.sent if c == "file.place"]
+    assert [p.get("opacity") for p in places] == [25.0, 50.0, 75.0, None], "full opacity sends none"
+    ops = [p["opacity"] for c, p in log.sent if c == "transparency.set"]
+    assert ops == [25.0], "only the first faded image, until the app's answer shows file.place takes it"
 
 
 def test_write_and_create_fade_an_image_in():
