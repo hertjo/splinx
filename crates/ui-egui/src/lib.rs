@@ -967,7 +967,8 @@ impl SplinxApp {
         }
         if self.ui.status_bar && self.ui.screen_mode < 3 {
             chrome::status_bar(self, ui);
-            if !self.ui.quiet_chrome {
+            // The tool hints don't apply to the Deck view (no tool acts on it).
+            if !self.ui.quiet_chrome && !deck::shown(self) {
                 chrome::hint_bar(self, ui);
             }
         }

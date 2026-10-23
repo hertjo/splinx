@@ -387,6 +387,15 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                 if quiet {
                     ui.spacing_mut().item_spacing.x = 4.0;
                 }
+                if crate::deck::shown(app) {
+                    // The Deck view: where it is in the deck, in place of the canvas's zoom,
+                    // artboards and tool (none of which act on it).
+                    if let Some(label) = crate::deck::status_label(app) {
+                        ui.label(egui::RichText::new(label).size(text).color(if quiet { t.text_dim } else { t.text }));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| status_messages(app, ui, &t));
+                    return;
+                }
                 let zoom = app.view().map(|v| v.zoom).unwrap_or(1.0);
                 let zoom_text = egui::RichText::new(zoom_label(zoom)).size(text).color(if quiet { t.text_dim } else { t.text });
                 egui::ComboBox::from_id_salt("zoom-combo").selected_text(zoom_text).width(if quiet { 64.0 } else { 76.0 }).show_ui(ui, |ui| {
@@ -483,18 +492,22 @@ pub fn status_bar(app: &mut SplinxApp, ui: &mut Ui) {
                             egui::RichText::new(format!("X: {}  Y: {}", u.readout(p.x), u.readout(p.y))).font(theme::mono(10.5)).color(t.text_dim),
                         );
                     }
-                    // Background saves and exports in progress, else the last message.
-                    if let Some(job) = app.background.jobs.first() {
-                        let more = app.background.jobs.len() - 1;
-                        let text = if more > 0 { format!("{}… (+{more})", job.label) } else { format!("{}…", job.label) };
-                        ui.label(egui::RichText::new(text).size(11.0).color(t.text));
-                        ui.add(egui::Spinner::new().size(12.0).color(t.accent));
-                    } else if !app.ui.status.is_empty() {
-                        ui.label(egui::RichText::new(&app.ui.status).size(11.0).color(t.text));
-                    }
+                    status_messages(app, ui, &t);
                 });
             });
         });
+}
+
+/// Background saves and exports in progress, else the last message (right to left).
+fn status_messages(app: &SplinxApp, ui: &mut Ui, t: &Tokens) {
+    if let Some(job) = app.background.jobs.first() {
+        let more = app.background.jobs.len() - 1;
+        let text = if more > 0 { format!("{}… (+{more})", job.label) } else { format!("{}…", job.label) };
+        ui.label(egui::RichText::new(text).size(11.0).color(t.text));
+        ui.add(egui::Spinner::new().size(12.0).color(t.accent));
+    } else if !app.ui.status.is_empty() {
+        ui.label(egui::RichText::new(&app.ui.status).size(11.0).color(t.text));
+    }
 }
 
 /// Contextual hint for the active tool: segments of (text, bold). Keys in bold segments are

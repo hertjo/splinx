@@ -28,13 +28,71 @@ fn aspect(v: &DeckView, page: usize) -> f32 {
     v.sizes.get(page).map(|(w, h)| (*w / h.max(1e-6)) as f32).filter(|a| a.is_finite() && *a > 0.05).unwrap_or(16.0 / 9.0)
 }
 
+/// Longest a slide is held waiting for the next animation's start frame (ms): past it the new
+/// slide shows anyway (a frame that can't be made mustn't freeze the deck).
+const HOLD_MAX: f64 = 2500.0;
+/// Start frames of the next slide's animation made ahead while the current slide shows.
+const NEXT_AHEAD: usize = 6;
+
+/// Whether the animation starting on the current slide can be drawn as it starts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Start {
+    Ready,
+    Waiting,
+    /// It never will be (no box found for it, or the pictures failed): show the slide.
+    Never,
+}
+
+fn start(v: &DeckView, slide: Rect, ppp: f32) -> Start {
+    let Some(play) = v.play else { return Start::Never };
+    let Some(pages) = v.pages.as_ref() else { return Start::Waiting };
+    if pages.error.is_some() || v.problem.is_some() {
+        return Start::Never;
+    }
+    let ar = match pages.regions.get(&v.current) {
+        None => return Start::Waiting,
+        Some(None) => return Start::Never,
+        Some(Some(_)) => anim_rect(v, v.current, slide),
+    };
+    let Some(ar) = ar else { return Start::Never };
+    let page = pages.best(&What::Page(v.current), bucket(slide.width() * ppp)).is_some();
+    let frame = pages.exact(&frame_what(v, v.current, play.anim, play.shown), bucket(ar.width() * ppp)).is_some();
+    if page && frame { Start::Ready } else { Start::Waiting }
+}
+
+/// A slide held for the next animation: let go once its start can be drawn (the animation's
+/// clock starts then), or when it never can or took too long.
+fn settle(v: &mut DeckView, slide: Rect, ppp: f32) {
+    let Some((_, since)) = v.held else { return };
+    let now = crate::now_ms();
+    let st = start(v, slide, ppp);
+    if st == Start::Waiting && now - since < HOLD_MAX {
+        // The animation hasn't started: its clock waits too.
+        if let Some(p) = v.play.as_mut() {
+            p.clock = 0.0;
+            p.tick = now;
+        }
+        return;
+    }
+    v.held = None;
+    if let Some(p) = v.play.as_mut() {
+        p.clock = 0.0;
+        p.tick = now;
+    }
+}
+
 /// Advance the animation playing as far as its frames are made (it waits for a missing one).
 fn tick(v: &mut DeckView, slide: Rect, ppp: f32, ctx: &egui::Context) {
+    settle(v, slide, ppp);
+    if v.held.is_some() {
+        ctx.request_repaint();
+        return;
+    }
     let Some(play) = v.play else { return };
-    let width = anim_rect(v, slide).map(|r| bucket(r.width() * ppp));
+    let width = anim_rect(v, v.current, slide).map(|r| bucket(r.width() * ppp));
     let ready: Vec<bool> = (play.shown + 1..=(play.shown + AHEAD).min(play.to))
         .map(|k| match (v.pages.as_ref(), width) {
-            (Some(pages), Some(w)) => pages.exact(&frame_what(v, play.anim, k), w).is_some(),
+            (Some(pages), Some(w)) => pages.exact(&frame_what(v, v.current, play.anim, k), w).is_some(),
             _ => false,
         })
         .collect();
@@ -352,8 +410,7 @@ fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) {
 }
 
 /// The picture of an animation frame on the current slide's colour.
-fn frame_what(v: &DeckView, anim: usize, k: usize) -> What {
-    let page = v.current;
+fn frame_what(v: &DeckView, page: usize, anim: usize, k: usize) -> What {
     let bg = v.pages.as_ref().and_then(|p| p.regions.get(&page).copied().flatten()).map_or([255, 255, 255], |(_, bg)| bg);
     What::Frame { anim, k, bg }
 }
@@ -370,10 +427,10 @@ fn slide_rect(v: &DeckView, stage: Rect) -> Rect {
     fit(v, stage.shrink2(vec2(28.0, 22.0)))
 }
 
-/// The animation's box on the slide (screen points), once known.
-fn anim_rect(v: &DeckView, slide: Rect) -> Option<Rect> {
-    let (r, _) = v.pages.as_ref()?.regions.get(&v.current).copied().flatten()?;
-    let (w, _) = v.sizes.get(v.current)?;
+/// The animation's box on page `page` drawn in `slide` (screen points), once known.
+fn anim_rect(v: &DeckView, page: usize, slide: Rect) -> Option<Rect> {
+    let (r, _) = v.pages.as_ref()?.regions.get(&page).copied().flatten()?;
+    let (w, _) = v.sizes.get(page)?;
     let s = slide.width() / (*w as f32).max(1e-3);
     Some(Rect::from_min_max(slide.min + vec2(r.x0 as f32 * s, r.y0 as f32 * s), slide.min + vec2(r.x1 as f32 * s, r.y1 as f32 * s)))
 }
@@ -386,7 +443,10 @@ fn slide(v: &mut DeckView, ui: &mut Ui, r: Rect, clip: Rect, t: &Tokens, ppp: f3
     }
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     let width = bucket(r.width() * ppp);
-    match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(v.current), width)) {
+    // Held for an animation's start: the slide before, as it was (the new page shows its end).
+    let page = v.held.map_or(v.current, |h| h.0);
+    let mut painted = (page, None);
+    match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(page), width)) {
         Some(tex) => {
             p.image(tex.id(), r, uv, Color32::WHITE);
             if v.first_slide_ms.is_none() && v.pages.as_ref().is_some_and(|pg| pg.exact(&What::Page(v.current), width).is_some()) {
@@ -398,12 +458,14 @@ fn slide(v: &mut DeckView, ui: &mut Ui, r: Rect, clip: Rect, t: &Tokens, ppp: f3
         }
     }
     // The animation playing, over its place on the slide.
-    if let (Some(play), Some(ar)) = (v.play, anim_rect(v, r)) {
+    if let (Some(play), Some(ar), None) = (v.play, anim_rect(v, v.current, r), v.held) {
         let w = bucket(ar.width() * ppp);
-        if let Some(tex) = v.pages.as_ref().and_then(|pg| pg.exact(&frame_what(v, play.anim, play.shown), w)) {
+        if let Some(tex) = v.pages.as_ref().and_then(|pg| pg.exact(&frame_what(v, v.current, play.anim, play.shown), w)) {
             p.image(tex.id(), ar, uv, Color32::WHITE);
+            painted.1 = Some(play.shown);
         }
     }
+    v.painted = Some(painted);
     if let Some(msg) = v.problem.as_ref().or(v.pages.as_ref().and_then(|pg| pg.error.as_ref())) {
         let g = p.layout(msg.clone(), FontId::proportional(12.0), t.text, (r.width() - 40.0).max(80.0));
         let br = Rect::from_min_size(pos2(r.left() + 12.0, r.top() + 12.0), g.size() + vec2(16.0, 10.0));
@@ -428,14 +490,29 @@ fn want(v: &mut DeckView, r: Rect, ppp: f32) {
     if let Some(a) = v.deck.anim_of(v.current) {
         keys.push(Key { what: What::Region { page: v.current, anim: a }, width: 0 });
     }
-    if let (Some(p), Some(ar)) = (v.play, anim_rect(v, r)) {
+    if let (Some(p), Some(ar)) = (v.play, anim_rect(v, v.current, r)) {
         let w = bucket(ar.width() * ppp);
         for k in p.shown..=(p.shown + AHEAD).min(p.to) {
-            keys.push(Key { what: frame_what(v, p.anim, k), width: w });
+            keys.push(Key { what: frame_what(v, v.current, p.anim, k), width: w });
+        }
+    }
+    // The next slide, and the start of its animation (so going on shows it at once).
+    let next = v.current + 1;
+    if next < n {
+        keys.push(page(next));
+    }
+    let ahead = (next < n).then(|| v.deck.segment(next)).flatten();
+    if let Some((a, from, to)) = ahead {
+        keys.push(Key { what: What::Region { page: next, anim: a }, width: 0 });
+        if let Some(ar) = anim_rect(v, next, r) {
+            let w = bucket(ar.width() * ppp);
+            for k in from..=(from + NEXT_AHEAD).min(to) {
+                keys.push(Key { what: frame_what(v, next, a, k), width: w });
+            }
         }
     }
     keys.push(thumb(v.current));
-    for i in [v.current + 1, v.current.saturating_sub(1), v.current + 2] {
+    for i in [v.current.saturating_sub(1), v.current + 2] {
         if i < n {
             keys.push(page(i));
         }
@@ -455,7 +532,10 @@ fn want(v: &mut DeckView, r: Rect, ppp: f32) {
     // Large pictures near the slide shown, thumbnails and the frames around the one playing stay.
     pages.retain(|k| match &k.what {
         What::Page(i) => k.width == THUMB_PX || i.abs_diff(current) <= 3,
-        What::Frame { anim, k: f, .. } => play.is_some_and(|p| p.anim == *anim && *f + 1 >= p.shown && *f <= p.shown + AHEAD),
+        What::Frame { anim, k: f, .. } => {
+            play.is_some_and(|p| p.anim == *anim && *f + 1 >= p.shown && *f <= p.shown + AHEAD)
+                || ahead.is_some_and(|(a, from, _)| a == *anim && (from..=from + NEXT_AHEAD).contains(f))
+        }
         What::Region { .. } => true,
     });
 }
