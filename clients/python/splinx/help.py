@@ -99,7 +99,7 @@ PACK_SHEETS = {
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
   calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus")
-  probability, optimal transport, simplices, diffusion (splinx.math.prob, sm.density_colors): sx.help("math-prob")
+  probability, transport, diffusion (splinx.math.prob): sx.help("math-prob"); forms, manifolds: sx.help("math-manifold")
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -294,6 +294,25 @@ BRIDGES  (μ at t = 0, ν at t = 1; the I2SB toy: clean at 0, degraded at 1)
     toy.posterior_sample(y) toy.posterior_mean(y) toy.paths(y, x0, ts)
 EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flagship_dartmouth.py (simplices,
   coarse-to-fine), flagship_eth.py (I2SB toy, Schrödinger bridge) and one per tool
+""",
+    "math-manifold": r"""FORMS AND MANIFOLDS  (import splinx.math.manifold as mf, or sm.manifold; every name also sx.<name>)
+  P = sx.Plot(…): data units, y up; signs use the theme: pos (sky) for det > 0, neg (violet) for det < 0
+NUMBERS
+  mf.signed_area(v, w) = det[v w]   mf.jacobian(F, X, Y) → (uₓ, u_y, vₓ, v_y)   mf.jacobian_det(F, X, Y)
+  mf.curl2(alpha, X, Y) = ∂ₓb − ∂_y a for α = a dx + b dy (alpha(x, y) → (a, b))
+  mf.circulation(alpha, c, h, n=64) ∮α around the square of side h at c, counter-clockwise
+ORIENTED AREA
+  mf.oriented_parallelogram(P, v, w, origin, opacity=22, arrows=True) filled by the sign of det; returns det
+  fan = mf.SignedFan(P, v=(2, .5), r=1.4, theta0=.4, ghosts=16) w turns about the origin, ghosts stay behind;
+    fan.sweep(θ) fan.area() fan.w(); fan.graph(P2) det[v w(θ)] traced against θ, signed colours
+FORMS
+  mf.covector_strokes(P, alpha, n=13, k=3, ticks=False) level strokes along ker α, up to k per cell by |α|
+  tiles = mf.FormTiles(P, f, n=22, gap=.16, classes=5, F=None) f dx∧dy as signed tiles (≤ 2·classes paths);
+    with F: tiles.to(1) carries them along (1 − s)·id + s·F
+  g = mf.PullbackGrid(P, F, n=12, cells=True, fold=True) grid bent by (1 − s)·id + s·F as g.to(1); cells by
+    sign and size of det DH, the fold det = 0 in ink; g.H(X, Y) g.det(X, Y)
+  sq = mf.CirculationSquare(P, alpha, c, h=1) traced square, arrows; sq.shrink(h) sq.ratio() → sq.limit = dα
+EXAMPLES  examples/math/manifold/: forms.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
@@ -592,8 +611,8 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
 
 
 # The packs a help topic's name is looked up in (in this order), and the short names scripts import them as.
-PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "math.prob", "deck")
-ALIASES = {"sx": "splinx.draw", "draw": "splinx.draw", "sm": "splinx.math", "sp": "splinx.math.prob",
+PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "math.prob", "math.manifold", "deck")
+ALIASES = {"sx": "splinx.draw", "draw": "splinx.draw", "sm": "splinx.math", "sp": "splinx.math.prob", "mf": "splinx.math.manifold",
            "chem": "splinx.chem", "deck": "splinx.deck"}
 
 
