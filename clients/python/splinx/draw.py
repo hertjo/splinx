@@ -1242,6 +1242,7 @@ _PACK_NAMES = {
                             'StackedBumps', 'BumpBuild',),
     ".math.manifold.charts": ('Chart', 'Atlas', 'stereographic', 'angle_chart', 'ChartPair', 'chart_grid_3d',
                               'IntegralBars',),
+    ".math.manifold.surfaces": ('ParamSurface', 'tissot', 'blend_metrics', 'metric_ellipse',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
