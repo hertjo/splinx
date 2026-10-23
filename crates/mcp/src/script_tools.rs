@@ -937,7 +937,8 @@ mod tests {
         assert_eq!(miss["packs"], json!(["chem"]));
         let Some((code, out, _)) = real_help("FoldFunel") else { return };
         assert_eq!(code, Some(3));
-        assert!(help_miss("FoldFunel", &out).unwrap().0.contains("Closest: `FoldFunnel`"), "{out}");
+        let (text, miss) = help_miss("FoldFunel", &out).unwrap();
+        assert!(miss["close"].as_array().unwrap().contains(&json!("FoldFunnel")), "{text}");
     }
 
     /// Names from any pack resolve, not only those on `sx` (FoldFunnel is in chem).
