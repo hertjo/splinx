@@ -1238,6 +1238,8 @@ _PACK_NAMES = {
     ".math.manifold.forms": ('signed_area', 'jacobian', 'jacobian_det', 'curl2', 'oriented_parallelogram',
                              'SignedFan', 'covector_strokes', 'FormTiles', 'PullbackGrid', 'circulation',
                              'CirculationSquare',),
+    ".math.manifold.bump": ('flat_exp', 'smooth_step', 'radial_bump', 'standard_bump', 'PartitionOfUnity',
+                            'StackedBumps', 'BumpBuild',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
