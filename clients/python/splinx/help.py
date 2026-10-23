@@ -320,7 +320,15 @@ BUMPS AND PARTITIONS OF UNITY
     mf.PartitionOfUnity.tetrahedral() four cap centres for S²
   ring = mf.StackedBumps(cx, cy, r, pu, colors, h) bands stacked on a circle; ring.rise(1) ring.normalise(1)
   b = mf.BumpBuild(P) b.to(1) e^(−1/t), b.to(2) with its mirror, b.to(3) the smooth step
-EXAMPLES  examples/math/manifold/: forms.py, partition.py
+CHARTS
+  mf.stereographic(pole=±1, flip=False) S² minus a pole → R² (flip: compose with a reflection, oriented atlas)
+  mf.angle_chart(centre, half_width) arcs of S¹   mf.Chart(phi, inv, contains, name, color)
+  A = mf.Atlas([N, S]) A.transition(a, b)(x, y) φ_b∘φ_a⁻¹ (NaN off the overlap) A.det(a, b, X, Y) A.overlap
+  cp = mf.ChartPair(PA, PB, A, 0, 1, point, cell=.3, radius=2, step=.5) both grids, bent into each other; a point
+    and its cell in step, filled by the sign of the Jacobian; cp.move(p) cp.det()
+  mf.chart_grid_3d(S3, chart, radius, step) the chart's grid on a Scene3D sphere (after S3.place)
+  bars = mf.IntegralBars(x, y, w, h, values, colors) bars.fill(k) one by one, bars.stack(1) into one column
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
