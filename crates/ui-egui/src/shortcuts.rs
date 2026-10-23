@@ -263,6 +263,10 @@ pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
     if crate::present::handle_keys(app, ctx) {
         return;
     }
+    // The Deck view takes its keys (→ next, ← back…) when no field has the keyboard.
+    if crate::deck::handle_keys(app, ctx) {
+        return;
+    }
     // Followed before anything returns, so a key typed in a field isn't taken for a paste.
     let textless_paste = ctx.input(|i| app.paste_chord.textless_paste(&i.events));
     if app.ui.dialog.is_some() || app.ui.palette_open {

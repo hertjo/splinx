@@ -1,0 +1,461 @@
+//! The Deck view's drawing: a slim bar (title, slide n of N, ‹ ›), the thumbnail strip at the
+//! left and the current slide large, an animation playing in place over it.
+
+use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+
+use super::DeckView;
+use super::pages::{Key, MAX_WIDTH, What};
+use crate::SplinxApp;
+use crate::theme::{self, Tokens};
+
+/// The bar's height and the strip's width (points).
+pub const BAR: f32 = 34.0;
+pub const STRIP: f32 = 148.0;
+const THUMB: f32 = 120.0;
+/// Thumbnails are made this many pixels wide (whatever the screen's scale).
+const THUMB_PX: u32 = 256;
+/// Animation frames made ahead of the one shown.
+const AHEAD: usize = 24;
+
+/// A width in pixels rounded up to a step, so resizing doesn't redraw every frame.
+fn bucket(px: f32) -> u32 {
+    let px = if px.is_finite() { px.clamp(64.0, MAX_WIDTH as f32) } else { 1024.0 };
+    ((px / 128.0).ceil() as u32 * 128).min(MAX_WIDTH)
+}
+
+/// The slide's aspect (width / height), 16:9 when unknown.
+fn aspect(v: &DeckView, page: usize) -> f32 {
+    v.sizes.get(page).map(|(w, h)| (*w / h.max(1e-6)) as f32).filter(|a| a.is_finite() && *a > 0.05).unwrap_or(16.0 / 9.0)
+}
+
+/// Advance the animation playing as far as its frames are made (it waits for a missing one).
+fn tick(v: &mut DeckView, slide: Rect, ppp: f32, ctx: &egui::Context) {
+    let Some(play) = v.play else { return };
+    let width = anim_rect(v, slide).map(|r| bucket(r.width() * ppp));
+    let ready: Vec<bool> = (play.shown + 1..=(play.shown + AHEAD).min(play.to))
+        .map(|k| match (v.pages.as_ref(), width) {
+            (Some(pages), Some(w)) => pages.exact(&frame_what(v, play.anim, k), w).is_some(),
+            _ => false,
+        })
+        .collect();
+    let base = play.shown + 1;
+    if v.advance(crate::now_ms(), |k| k.checked_sub(base).and_then(|i| ready.get(i).copied()).unwrap_or(false)) {
+        ctx.request_repaint();
+    }
+}
+
+/// Draw the Deck view in `full`.
+pub fn show(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
+    let t = Tokens::get(ui.ctx());
+    let ppp = ui.ctx().pixels_per_point();
+    if super::presenting(app) {
+        present(app, ui, full);
+        return;
+    }
+    ui.painter_at(full).rect_filled(full, 0.0, t.pasteboard);
+    let bar = Rect::from_min_size(full.min, vec2(full.width(), BAR));
+    let strip = Rect::from_min_max(pos2(full.left(), bar.bottom()), pos2((full.left() + STRIP).min(full.right()), full.bottom()));
+    let editing = app.decks.open.as_ref().is_some_and(|v| v.editor.is_some());
+    let pane_w = if editing { ((full.width() - STRIP) * 0.46).clamp(300.0, 760.0).min((full.width() - STRIP - 200.0).max(0.0)) } else { 0.0 };
+    let stage = Rect::from_min_max(pos2(strip.right(), bar.bottom()), pos2(full.right() - pane_w, full.bottom()));
+    let pane = Rect::from_min_max(pos2(stage.right(), bar.bottom()), full.max);
+    show_bar(app, ui, bar, &t);
+    if let Some(v) = app.decks.open.as_mut() {
+        let r = slide_rect(v, stage);
+        tick(v, r, ppp, ui.ctx());
+        thumbnails(v, ui, strip, &t);
+        let resp = slide(v, ui, r, stage, &t, ppp, true);
+        want(v, r, ppp);
+        if resp.double_clicked() {
+            if let Err(e) = super::edit::edit(app) {
+                app.status(e);
+            }
+        } else if resp.clicked()
+            && let Some(v) = app.decks.open.as_mut()
+        {
+            v.next();
+        }
+    }
+    error_card(app, ui, stage, &t);
+    if editing {
+        editor_pane(app, ui, pane, &t);
+    }
+}
+
+/// Presenting: the slide alone on black, filling the window; a click goes on, a right click back.
+fn present(app: &mut SplinxApp, ui: &mut Ui, full: Rect) {
+    let ppp = ui.ctx().pixels_per_point();
+    ui.painter_at(full).rect_filled(full, 0.0, Color32::BLACK);
+    let Some(v) = app.decks.open.as_mut() else { return };
+    let r = fit(v, full);
+    tick(v, r, ppp, ui.ctx());
+    let t = Tokens::get(ui.ctx());
+    let resp = slide(v, ui, r, full, &t, ppp, false);
+    want(v, r, ppp);
+    if v.present.is_some_and(|p| p.blank) {
+        ui.painter_at(full).rect_filled(full, 0.0, Color32::BLACK);
+    }
+    if resp.clicked() {
+        v.next();
+    } else if resp.secondary_clicked() {
+        v.back();
+    }
+}
+
+/// A round button with an icon in the bar; whether it was clicked.
+fn bar_button(ui: &mut Ui, r: Rect, icon: &str, tip: &str, enabled: bool, on: bool, t: &Tokens) -> bool {
+    let resp = ui.interact(r, ui.id().with(("deck-bar", icon)), if enabled { Sense::click() } else { Sense::hover() });
+    if on {
+        ui.painter().rect_filled(r, t.cr(), t.tool_active);
+    } else if resp.hovered() && enabled {
+        ui.painter().rect_filled(r, t.cr(), t.hover);
+    }
+    crate::icons::paint(ui, icon, Rect::from_center_size(r.center(), vec2(15.0, 15.0)), if enabled { t.icon } else { t.text_disabled });
+    resp.on_hover_text(tip).clicked()
+}
+
+/// The bar over the view: the deck's title, the slide shown, the build under way; at the right
+/// Edit, Rebuild, Present, ‹ › and close.
+fn show_bar(app: &mut SplinxApp, ui: &mut Ui, bar: Rect, t: &Tokens) {
+    let p = ui.painter_at(bar);
+    p.rect_filled(bar, 0.0, t.panel);
+    p.line_segment([bar.left_bottom() + vec2(0.0, -0.5), bar.right_bottom() + vec2(0.0, -0.5)], Stroke::new(1.0, t.border));
+    let Some(v) = app.decks.open.as_ref() else { return };
+    let title = p.layout_no_wrap(v.deck.title.clone(), theme::semibold(13.0), t.text_strong);
+    let tw = title.size().x.min(bar.width() * 0.4);
+    p.with_clip_rect(Rect::from_min_size(bar.min, vec2(tw + 14.0, bar.height()))).galley(
+        pos2(bar.left() + 14.0, bar.center().y - title.size().y / 2.0),
+        title,
+        t.text_strong,
+    );
+    let n = v.count();
+    let mut where_ = if n == 0 {
+        tl!("No slides").to_string()
+    } else {
+        crate::i18n::fmt(tl!("Slide {n} of {total}"), &[("n", &(v.current + 1).to_string()), ("total", &n.to_string())])
+    };
+    if let Some(f) = v.deck.pages.get(v.current).and_then(|pg| v.deck.frames.get(pg.frame)).filter(|f| f.pages > 1 && f.pages < n) {
+        where_.push_str(&format!("  ·  {}/{}", v.current - f.first + 1, f.pages));
+    }
+    let x = bar.left() + 30.0 + tw;
+    let g = p.layout_no_wrap(where_, FontId::proportional(12.0), t.text_dim);
+    let gw = g.size().x;
+    p.galley(pos2(x, bar.center().y - g.size().y / 2.0), g, t.text_dim);
+    // The build under way.
+    if let Some(b) = v.build.as_ref() {
+        let secs = b.running.as_ref().map_or(0.0, |r| (crate::now_ms() - r.2) / 1000.0);
+        let dots = ".".repeat(1 + (secs * 2.0) as usize % 3);
+        let label = format!("{}{dots} {:.0} s", b.label().trim_end_matches('…'), secs);
+        p.text(pos2(x + gw + 18.0, bar.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), t.accent);
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    let (first, last, playing) = (v.current == 0, v.current + 1 >= n, v.play.is_some());
+    let target = v.deck.edit_target(v.current);
+    let edit_tip = match &target {
+        Some(super::EditTarget::Script(_)) => tl!("Edit the animation's script (E)"),
+        _ => tl!("Edit this slide's source (E, or double-click)"),
+    };
+    let building = v.build.is_some();
+    let editing = v.editor.is_some();
+    let mut x = bar.right() - 8.0;
+    let mut slot = || {
+        let r = Rect::from_center_size(pos2(x - 13.0, bar.center().y), vec2(26.0, 24.0));
+        x -= 30.0;
+        r
+    };
+    let close = bar_button(ui, slot(), "x", tl!("Close the deck"), true, false, t);
+    let sep = slot();
+    ui.painter().line_segment([sep.center_top() + vec2(8.0, 4.0), sep.center_bottom() + vec2(8.0, -4.0)], Stroke::new(1.0, t.divider));
+    let next = bar_button(ui, slot(), "chevron-right", tl!("Next (→, Space)"), !last || playing, false, t);
+    let back = bar_button(ui, slot(), "chevron-left", tl!("Back (←)"), !first, false, t);
+    let present = bar_button(ui, slot(), "monitor", tl!("Present (F5)"), n > 0, false, t);
+    let rebuild = bar_button(ui, slot(), "rotate-cw", tl!("Rebuild the PDF"), !building, building, t);
+    let edit = bar_button(ui, slot(), "pencil", edit_tip, target.is_some(), editing, t);
+    if close {
+        let _ = app.run("deck.close", serde_json::json!({}));
+        return;
+    }
+    let r = if edit {
+        super::edit::edit(app).map(|_| ())
+    } else if rebuild {
+        super::edit::rebuild(app, &[]).map(|_| ())
+    } else if present {
+        super::present(app, true).map(|_| ())
+    } else {
+        if let Some(v) = app.decks.open.as_mut() {
+            if next {
+                v.next();
+            } else if back {
+                v.back();
+            }
+        }
+        Ok(())
+    };
+    if let Err(e) = r {
+        app.status(e);
+    }
+}
+
+/// A failed build's excerpt over the stage's foot: what went wrong, the line, dismissable.
+fn error_card(app: &mut SplinxApp, ui: &mut Ui, stage: Rect, t: &Tokens) {
+    let Some(v) = app.decks.open.as_ref() else { return };
+    let Some(err) = v.build_error.clone() else { return };
+    let width = (stage.width() - 56.0).clamp(120.0, 720.0);
+    let mut head = match &err.step {
+        super::build::Step::Pdf => tl!("The deck didn't build").to_string(),
+        super::build::Step::Frames(base, _) => crate::i18n::fmt(tl!("{base} didn't render"), &[("base", base)]),
+    };
+    if let Some(l) = err.line {
+        head.push_str(&format!(" · {} {l}", tl!("line")));
+    }
+    let body = err.lines.iter().take(6).cloned().collect::<Vec<_>>().join("\n");
+    let p = ui.painter_at(stage);
+    let hg = p.layout(head, theme::semibold(12.0), t.text_strong, width - 70.0);
+    let bg = p.layout(body, theme::mono(11.0), t.text, width - 24.0);
+    let h = hg.size().y + bg.size().y + 22.0;
+    let r = Rect::from_min_size(pos2(stage.center().x - width / 2.0, stage.bottom() - h - 14.0), vec2(width, h));
+    p.rect_filled(r, t.cr(), t.panel);
+    p.rect_stroke(r, t.cr(), Stroke::new(1.0, t.error), StrokeKind::Inside);
+    p.rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, t.error);
+    p.galley(r.min + vec2(12.0, 8.0), hg.clone(), t.text_strong);
+    p.galley(r.min + vec2(12.0, 14.0 + hg.size().y), bg, t.text);
+    let x = Rect::from_center_size(pos2(r.right() - 14.0, r.top() + 15.0), vec2(16.0, 16.0));
+    let dismiss = bar_button(ui, x, "x", tl!("Dismiss"), true, false, t);
+    let show = err.line.is_some() && err.step == super::build::Step::Pdf && {
+        let lr = Rect::from_center_size(pos2(r.right() - 44.0, r.top() + 15.0), vec2(22.0, 18.0));
+        bar_button(ui, lr, "text-cursor-input", tl!("Show the line"), true, false, t)
+    };
+    if let Some(v) = app.decks.open.as_mut() {
+        if dismiss {
+            v.build_error = None;
+        } else if show && let Some(line) = err.line {
+            let path = v.deck.tex_path();
+            if let Err(e) = super::edit::open_tex(v, &path, line) {
+                app.status(e);
+            }
+        }
+    }
+}
+
+/// The editor pane: the main `.tex` (LaTeX colours), Save (⌘S) rebuilds, × closes.
+fn editor_pane(app: &mut SplinxApp, ui: &mut Ui, pane: Rect, t: &Tokens) {
+    let Some(v) = app.decks.open.as_mut() else { return };
+    let error_line = v.build_error.as_ref().and_then(|e| e.line);
+    let Some(e) = v.editor.as_mut() else { return };
+    let head = Rect::from_min_size(pane.min, vec2(pane.width(), 30.0));
+    let body = Rect::from_min_max(pos2(pane.left(), head.bottom()), pane.max);
+    let p = ui.painter_at(pane);
+    p.rect_filled(head, 0.0, t.panel);
+    p.line_segment([pane.left_top(), pane.left_bottom()], Stroke::new(1.0, t.border));
+    p.line_segment([head.left_bottom() + vec2(0.0, -0.5), head.right_bottom() + vec2(0.0, -0.5)], Stroke::new(1.0, t.border));
+    let name = e.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let g = p.layout_no_wrap(name, theme::semibold(12.5), t.text_strong);
+    let gw = g.size().x;
+    p.galley(pos2(head.left() + 12.0, head.center().y - g.size().y / 2.0), g, t.text_strong);
+    if e.dirty() {
+        p.circle_filled(pos2(head.left() + 20.0 + gw, head.center().y), 3.0, t.text_dim);
+    }
+    let close_r = Rect::from_center_size(pos2(head.right() - 16.0, head.center().y), vec2(24.0, 22.0));
+    let save_r = Rect::from_center_size(pos2(head.right() - 46.0, head.center().y), vec2(24.0, 22.0));
+    let dirty = e.dirty();
+    let close = bar_button(ui, close_r, "x", tl!("Close the editor"), true, false, t);
+    let save_click = bar_button(ui, save_r, "save", tl!("Save and rebuild (⌘S)"), dirty, false, t);
+    let markers: Vec<crate::code_editor::Marker> = error_line.map(|line| crate::code_editor::Marker { line, error: true }).into_iter().collect();
+    let goto = e.goto.take().map(|l| (l, true));
+    let reveal = e.reveal.take();
+    let mut text = std::mem::take(&mut e.text);
+    let r = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(body).id_salt("deck-tex"), |ui| {
+            ui.set_clip_rect(body.intersect(ui.clip_rect()));
+            let decor = crate::code_editor::Decor { reveal, latex: true, ..Default::default() };
+            crate::code_editor::show(ui, "deck-tex", &mut text, &markers, goto, &decor)
+        })
+        .inner;
+    e.text = text;
+    if close {
+        if e.dirty() {
+            // Unsaved changes: the first × only warns, a second one drops them.
+            e.saved = e.text.clone();
+            app.status(tl!("The source has unsaved changes: Save, or close again to drop them"));
+        } else {
+            v.editor = None;
+        }
+        return;
+    }
+    if r.save || save_click {
+        match super::edit::save(v) {
+            Ok(()) => app.status(tl!("Saved: rebuilding…")),
+            Err(err) => app.status(err),
+        }
+    }
+}
+
+/// The thumbnail strip: every slide small, the current one outlined, animations marked.
+fn thumbnails(v: &mut DeckView, ui: &mut Ui, strip: Rect, t: &Tokens) {
+    ui.painter().rect_filled(strip, 0.0, t.panel_darker);
+    ui.painter().line_segment([strip.right_top() + vec2(-0.5, 0.0), strip.right_bottom() + vec2(-0.5, 0.0)], Stroke::new(1.0, t.border));
+    let n = v.count();
+    let ar = aspect(v, 0);
+    let th = THUMB / ar;
+    let step = th + 22.0;
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(strip.shrink2(vec2(0.0, 2.0))));
+    let mut area = egui::ScrollArea::vertical().id_salt("deck-thumbs").auto_shrink([false, false]);
+    if std::mem::take(&mut v.reveal) {
+        // Keep the current slide in view (centred when it was out of it).
+        area = area.vertical_scroll_offset((v.current as f32 * step - strip.height() / 2.0 + step / 2.0).max(0.0));
+    }
+    let mut go = None;
+    area.show_viewport(&mut child, |ui, viewport| {
+        ui.set_min_height(n as f32 * step + 12.0);
+        let top = ui.min_rect().top();
+        let first = ((viewport.top() - 12.0) / step).floor().max(0.0) as usize;
+        let last = (((viewport.bottom()) / step).ceil().max(0.0) as usize).min(n);
+        for i in first..last {
+            let y = top + 10.0 + i as f32 * step;
+            let r = Rect::from_min_size(pos2(strip.left() + (STRIP - THUMB) / 2.0 + 4.0, y), vec2(THUMB, th));
+            let resp = ui.interact(r.expand(3.0), ui.id().with(("deck-thumb", i)), Sense::click());
+            let p = ui.painter();
+            let current = i == v.current;
+            match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(i), THUMB_PX)) {
+                Some(tex) => {
+                    p.image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                }
+                None => {
+                    p.rect_filled(r, 2.0, t.panel);
+                }
+            }
+            let ring = if current {
+                Stroke::new(2.0, t.accent)
+            } else if resp.hovered() {
+                Stroke::new(1.0, t.text_dim)
+            } else {
+                Stroke::new(1.0, t.border)
+            };
+            p.rect_stroke(r.expand(if current { 2.0 } else { 0.5 }), 2.0, ring, StrokeKind::Middle);
+            // The number at the left, an animation's mark under it.
+            let num_color = if current { t.text_strong } else { t.text_dim };
+            p.text(pos2(r.left() - 8.0, r.top() + 1.0), Align2::RIGHT_TOP, (i + 1).to_string(), FontId::proportional(10.5), num_color);
+            if v.deck.segment(i).is_some() {
+                let c = pos2(r.left() - 13.0, r.top() + 22.0);
+                let tri = vec![c + vec2(-3.0, -4.0), c + vec2(4.5, 0.0), c + vec2(-3.0, 4.0)];
+                p.add(egui::Shape::convex_polygon(tri, if current { t.accent } else { t.text_dim }, Stroke::NONE));
+            }
+            if resp.clicked() {
+                go = Some(i);
+            }
+        }
+    });
+    if let Some(i) = go {
+        v.go(i, false);
+        v.reveal = false;
+    }
+}
+
+/// The picture of an animation frame on the current slide's colour.
+fn frame_what(v: &DeckView, anim: usize, k: usize) -> What {
+    let page = v.current;
+    let bg = v.pages.as_ref().and_then(|p| p.regions.get(&page).copied().flatten()).map_or([255, 255, 255], |(_, bg)| bg);
+    What::Frame { anim, k, bg }
+}
+
+/// The page's largest rectangle of its aspect in `room`.
+fn fit(v: &DeckView, room: Rect) -> Rect {
+    let ar = aspect(v, v.current);
+    let (w, h) = if room.width() / room.height().max(1.0) > ar { (room.height() * ar, room.height()) } else { (room.width(), room.width() / ar) };
+    Rect::from_center_size(room.center(), vec2(w.max(1.0), h.max(1.0)))
+}
+
+/// Where the slide shows in `stage` (the view's margins).
+fn slide_rect(v: &DeckView, stage: Rect) -> Rect {
+    fit(v, stage.shrink2(vec2(28.0, 22.0)))
+}
+
+/// The animation's box on the slide (screen points), once known.
+fn anim_rect(v: &DeckView, slide: Rect) -> Option<Rect> {
+    let (r, _) = v.pages.as_ref()?.regions.get(&v.current).copied().flatten()?;
+    let (w, _) = v.sizes.get(v.current)?;
+    let s = slide.width() / (*w as f32).max(1e-3);
+    Some(Rect::from_min_max(slide.min + vec2(r.x0 as f32 * s, r.y0 as f32 * s), slide.min + vec2(r.x1 as f32 * s, r.y1 as f32 * s)))
+}
+
+/// The current slide in `r` (a shadow under it in the view); its response (clicks go on).
+fn slide(v: &mut DeckView, ui: &mut Ui, r: Rect, clip: Rect, t: &Tokens, ppp: f32, shadow: bool) -> egui::Response {
+    let p = ui.painter_at(clip);
+    if shadow {
+        p.rect_filled(r.translate(vec2(0.0, 2.0)).expand(1.0), 2.0, Color32::from_black_alpha(40));
+    }
+    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let width = bucket(r.width() * ppp);
+    match v.pages.as_ref().and_then(|pg| pg.best(&What::Page(v.current), width)) {
+        Some(tex) => {
+            p.image(tex.id(), r, uv, Color32::WHITE);
+            if v.first_slide_ms.is_none() && v.pages.as_ref().is_some_and(|pg| pg.exact(&What::Page(v.current), width).is_some()) {
+                v.first_slide_ms = Some(crate::now_ms() - v.opened_at);
+            }
+        }
+        None => {
+            p.rect_filled(r, 2.0, Color32::WHITE);
+        }
+    }
+    // The animation playing, over its place on the slide.
+    if let (Some(play), Some(ar)) = (v.play, anim_rect(v, r)) {
+        let w = bucket(ar.width() * ppp);
+        if let Some(tex) = v.pages.as_ref().and_then(|pg| pg.exact(&frame_what(v, play.anim, play.shown), w)) {
+            p.image(tex.id(), ar, uv, Color32::WHITE);
+        }
+    }
+    if let Some(msg) = v.problem.as_ref().or(v.pages.as_ref().and_then(|pg| pg.error.as_ref())) {
+        let g = p.layout(msg.clone(), FontId::proportional(12.0), t.text, (r.width() - 40.0).max(80.0));
+        let br = Rect::from_min_size(pos2(r.left() + 12.0, r.top() + 12.0), g.size() + vec2(16.0, 10.0));
+        p.rect_filled(br, t.cr(), t.panel.gamma_multiply(0.94));
+        p.rect_stroke(br, t.cr(), Stroke::new(1.0, t.warning), StrokeKind::Inside);
+        p.galley(br.min + vec2(8.0, 5.0), g, t.text);
+    }
+    ui.interact(r, ui.id().with("deck-slide"), Sense::click())
+}
+
+/// Ask for what the view shows now, then what it will show next, then the thumbnails.
+fn want(v: &mut DeckView, r: Rect, ppp: f32) {
+    let n = v.count();
+    if n == 0 {
+        return;
+    }
+    let width = bucket(r.width() * ppp);
+    let page = |i: usize| Key { what: What::Page(i), width };
+    let thumb = |i: usize| Key { what: What::Page(i), width: THUMB_PX };
+    let mut keys = vec![page(v.current)];
+    // The animation on this slide: where it sits, then the frames ahead of the one shown.
+    if let Some(a) = v.deck.anim_of(v.current) {
+        keys.push(Key { what: What::Region { page: v.current, anim: a }, width: 0 });
+    }
+    if let (Some(p), Some(ar)) = (v.play, anim_rect(v, r)) {
+        let w = bucket(ar.width() * ppp);
+        for k in p.shown..=(p.shown + AHEAD).min(p.to) {
+            keys.push(Key { what: frame_what(v, p.anim, k), width: w });
+        }
+    }
+    keys.push(thumb(v.current));
+    for i in [v.current + 1, v.current.saturating_sub(1), v.current + 2] {
+        if i < n {
+            keys.push(page(i));
+        }
+    }
+    // Thumbnails outwards from the current slide.
+    for d in 1..n {
+        for i in [v.current.checked_add(d), v.current.checked_sub(d)].into_iter().flatten() {
+            if i < n {
+                keys.push(thumb(i));
+            }
+        }
+    }
+    let current = v.current;
+    let play = v.play;
+    let Some(pages) = v.pages.as_mut() else { return };
+    pages.want(keys);
+    // Large pictures near the slide shown, thumbnails and the frames around the one playing stay.
+    pages.retain(|k| match &k.what {
+        What::Page(i) => k.width == THUMB_PX || i.abs_diff(current) <= 3,
+        What::Frame { anim, k: f, .. } => play.is_some_and(|p| p.anim == *anim && *f + 1 >= p.shown && *f <= p.shown + AHEAD),
+        What::Region { .. } => true,
+    });
+}

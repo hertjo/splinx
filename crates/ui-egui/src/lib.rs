@@ -21,6 +21,7 @@ pub mod chrome;
 pub mod code_editor;
 pub mod control;
 pub mod cursors;
+pub mod deck;
 pub mod dialogs;
 pub mod dock;
 pub mod equations;
@@ -373,6 +374,8 @@ pub struct SplinxApp {
     pub(crate) ime_discard: bool,
     /// Live equations: background typesetting, the editor, Equation Settings ([`equations`]).
     pub equations: equations::Equations,
+    /// The deck open in the Deck view ([`deck`]).
+    pub decks: deck::Decks,
     /// The Agent panel's chat and input ([`agent`]).
     #[cfg(not(target_arch = "wasm32"))]
     pub agent: agent::Runtime,
@@ -444,6 +447,7 @@ impl SplinxApp {
             ime_marked: None,
             ime_discard: false,
             equations: Default::default(),
+            decks: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             agent: Default::default(),
         }
@@ -839,6 +843,7 @@ impl SplinxApp {
         equations::poll(self, ctx);
         self.drain_control(ctx);
         script::poll(self, ctx);
+        deck::poll(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
         agent::session::poll(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]

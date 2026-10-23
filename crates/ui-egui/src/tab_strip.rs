@@ -145,8 +145,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, look: Look) {
     }
     let bg = if look == Look::Full { t.tab_strip } else { t.app_bar };
     let active = app.session.active_index();
-    let on_home = app.ui.home.is_some();
-    let tabs: Vec<Tab> = app
+    let on_home = app.ui.home.is_some() || crate::deck::shown(app);
+    let mut tabs: Vec<Tab> = app
         .session
         .documents()
         .iter()
@@ -160,6 +160,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, look: Look) {
             Tab { title, name: d.title(), dirty: d.is_dirty(), active: Some(i) == active && !on_home, uid: d.uid }
         })
         .collect();
+    // The open deck is the first tab.
+    let deck = crate::deck::tab(app);
+    if let Some((title, shown)) = &deck {
+        tabs.insert(0, Tab { title: title.clone(), name: title.clone(), dirty: false, active: *shown && app.ui.home.is_none(), uid: DECK_TAB });
+    }
     let font = theme::semibold(12.5);
     // The tabs' widths from their titles' natural widths (laid-out text is cached by egui).
     let widths: Vec<f32> = tabs
@@ -255,8 +260,25 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, look: Look) {
         activate = activate.or(a);
         close = close.or(c);
     }
+    // Tab 0 is the deck's when one is open: the documents' indices come after it.
+    if deck.is_some() {
+        if close == Some(0) {
+            let _ = app.run("deck.close", serde_json::json!({}));
+            return;
+        }
+        if activate == Some(0) {
+            app.ui.home = None;
+            app.decks.shown = true;
+            return;
+        }
+        activate = activate.map(|i| i - 1);
+        close = close.map(|i| i - 1);
+    }
     crate::chrome::switch_tabs(app, activate, close);
 }
+
+/// The deck tab's id among the documents' uids.
+const DECK_TAB: u64 = u64::MAX;
 
 /// A full tab: × at the left like Illustrator, then the title. → (clicked, middle-clicked, closed)
 fn full_tab(ui: &Ui, base: egui::Id, tab: &Tab, r: Rect, t: &Tokens) -> (bool, bool, bool) {

@@ -388,12 +388,67 @@ fn number_end(src: &str, mut i: usize) -> usize {
     i
 }
 
+/// The LaTeX tokens of `src` (contiguous, covering it): `%` comments, `\commands` (and escaped
+/// characters), math between `$`, braces and brackets.
+pub fn tokenize_latex(src: &str) -> Vec<(Range<usize>, Tok)> {
+    let b = src.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    let mut plain = 0;
+    let mut math = false;
+    let flush = |out: &mut Vec<(Range<usize>, Tok)>, from: usize, to: usize, math: bool| {
+        if to > from {
+            out.push((from..to, if math { Tok::Str } else { Tok::Plain }));
+        }
+    };
+    while let Some(&c) = b.get(i) {
+        let (tok, end) = match c {
+            b'%' => (Tok::Comment, src[i..].find('\n').map_or(src.len(), |n| i + n)),
+            b'\\' => {
+                let mut j = i + 1;
+                while b.get(j).is_some_and(|c| c.is_ascii_alphabetic() || *c == b'@') {
+                    j += 1;
+                }
+                // A one-character command (\\, \%, \{): the character after the backslash.
+                if j == i + 1 {
+                    j = (i + 1 + src[i + 1..].chars().next().map_or(0, char::len_utf8)).min(src.len());
+                }
+                (Tok::Keyword, j)
+            }
+            b'$' => {
+                flush(&mut out, plain, i, math);
+                math = !math;
+                plain = i + 1;
+                out.push((i..i + 1, Tok::Number));
+                i += 1;
+                continue;
+            }
+            b'{' | b'}' | b'[' | b']' | b'&' => (Tok::Punct, i + 1),
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        flush(&mut out, plain, i, math);
+        out.push((i..end, if math && tok == Tok::Keyword { Tok::Builtin } else { tok }));
+        i = end.max(i + 1);
+        plain = i;
+    }
+    flush(&mut out, plain, src.len(), math);
+    merge(out)
+}
+
 /// The layout of `src` in the code font, coloured.
 pub fn layout_job(src: &str, t: &Tokens) -> LayoutJob {
+    layout_job_in(src, t, false)
+}
+
+/// [`layout_job`] for Python, or for LaTeX (`latex`).
+pub fn layout_job_in(src: &str, t: &Tokens, latex: bool) -> LayoutJob {
     let mut job = LayoutJob { text: src.to_owned(), ..Default::default() };
     job.wrap.max_width = f32::INFINITY;
     job.keep_trailing_whitespace = true;
-    for (r, k) in tokenize(src) {
+    for (r, k) in if latex { tokenize_latex(src) } else { tokenize(src) } {
         let (color, italics) = k.style(t);
         let format = TextFormat { font_id: theme::mono(FONT_SIZE), color, italics, line_height: Some(LINE_HEIGHT), ..Default::default() };
         job.sections.push(egui::text::LayoutSection { leading_space: 0.0, byte_range: ByteIndex(r.start)..ByteIndex(r.end), format });
@@ -691,6 +746,8 @@ pub struct Decor<'a> {
     /// How many objects each 1-based line drew: a count in the gutter, which selects them when
     /// clicked ([`EditorResponse::count_clicked`]).
     pub counts: Option<&'a std::collections::BTreeMap<u32, usize>>,
+    /// The text is LaTeX (its colours and `%` comments), not Python.
+    pub latex: bool,
 }
 
 /// What happened in the editor this frame.
@@ -725,11 +782,12 @@ pub fn editor_id(ui: &Ui, id_salt: &str) -> egui::Id {
 }
 
 /// The colour job of `text`, cached per editor by the text's hash and the palette.
-fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens) -> Arc<LayoutJob> {
+fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens, latex: bool) -> Arc<LayoutJob> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     t.dark.hash(&mut h);
+    latex.hash(&mut h);
     let key = h.finish();
     let cache_id = id.with("layout-job");
     if let Some((k, job)) = ui.ctx().data(|d| d.get_temp::<(u64, Arc<LayoutJob>)>(cache_id))
@@ -737,7 +795,7 @@ fn cached_job(ui: &Ui, id: egui::Id, text: &str, t: &Tokens) -> Arc<LayoutJob> {
     {
         return job;
     }
-    let job = Arc::new(layout_job(text, t));
+    let job = Arc::new(layout_job_in(text, t, latex));
     ui.ctx().data_mut(|d| d.insert_temp(cache_id, (key, job.clone())));
     job
 }
@@ -830,7 +888,7 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
     let gutter_w = (digits as f32 * char_w + 30.0 + count_w).round();
     let margin = egui::Margin { left: 10, right: 24, top: 8, bottom: 40 };
     // The code's width (no wrapping): the text edit is at least as wide, inside a horizontal scroll.
-    let job = cached_job(ui, id, text, &t);
+    let job = cached_job(ui, id, text, &t, decor.latex);
     let galley = ui.fonts_mut(|f| f.layout_job((*job).clone()));
     let mut response = EditorResponse { run, save, changed: changed_by_keys, ..Default::default() };
     let cursor_line =
@@ -844,7 +902,7 @@ pub fn show(ui: &mut Ui, id_salt: &str, text: &mut String, markers: &[Marker], g
         // The current line's band and error lines' tint go under the text: placeholders now.
         let under = ui.painter().add(egui::Shape::Noop);
         let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
-            let job = cached_job(ui, id, buf.as_str(), &Tokens::get(ui.ctx()));
+            let job = cached_job(ui, id, buf.as_str(), &Tokens::get(ui.ctx()), decor.latex);
             ui.fonts_mut(|f| f.layout_job((*job).clone()))
         };
         let out = ui
@@ -1232,5 +1290,27 @@ mod tests {
                 proptest::prop_assert!(ed.start <= ed.end && ed.end <= len, "{:?}", ed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod latex_tests {
+    use super::*;
+
+    #[test]
+    fn latex_is_coloured_by_commands_math_and_comments() {
+        let src = "\\begin{frame}{Title} 50\\% $x^2 \\le y$ % note\nnext ü";
+        let toks = tokenize_latex(src);
+        let kinds: Vec<(&str, Tok)> = toks.iter().map(|(r, k)| (&src[r.clone()], *k)).collect();
+        assert_eq!(kinds[0], ("\\begin", Tok::Keyword));
+        assert!(kinds.contains(&("\\%", Tok::Keyword)), "{kinds:?}");
+        assert!(kinds.contains(&("\\le", Tok::Builtin)), "a command in math: {kinds:?}");
+        assert!(kinds.contains(&("x^2 ", Tok::Str)), "math: {kinds:?}");
+        assert!(kinds.contains(&("% note", Tok::Comment)), "{kinds:?}");
+        // Contiguous and covering the text.
+        assert_eq!(toks.first().unwrap().0.start, 0);
+        assert_eq!(toks.last().unwrap().0.end, src.len());
+        assert!(toks.windows(2).all(|w| w[0].0.end == w[1].0.start));
+        assert!(tokenize_latex("\\").len() == 1 && tokenize_latex("").is_empty());
     }
 }
