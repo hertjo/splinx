@@ -1234,6 +1234,10 @@ _PACK_NAMES = {
     ".math.prob.flowmatch": ('FlowMatching', 'cond_path', 'ot_pairs', 'RectifiedFlow', 'kernel_velocity',
                              'straightness', 'path_energy', 'flow_paths_ode', 'FlowPaths',),
     ".math.prob.bridge": ('brownian_bridge', 'SchrodingerBridge', 'I2SBToy', 'path_length',),
+    # splinx.math.manifold (a subpackage of math)
+    ".math.manifold.forms": ('signed_area', 'jacobian', 'jacobian_det', 'curl2', 'oriented_parallelogram',
+                             'SignedFan', 'covector_strokes', 'FormTiles', 'PullbackGrid', 'circulation',
+                             'CirculationSquare',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
