@@ -62,6 +62,10 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
             cmd.env_remove("SPLINX_EXPORT");
         }
     }
+    // A quick preview asked for this run (`script.run {quick: true}`).
+    if let Some(q) = &job.quick {
+        cmd.env("SPLINX_QUICK", q);
+    }
     // The Parameters strip's values; never ones inherited from the app's own environment.
     match &job.params {
         Some(p) => cmd.env("SPLINX_PARAMS", p),
@@ -268,6 +272,7 @@ mod tests {
             interpreter: None,
             params: None,
             export: None,
+            quick: None,
         }
     }
 
@@ -461,6 +466,29 @@ mod tests {
         assert!(out.contains(&ScriptEvent::Stdout(r#"params {"waves":8}"#.into())), "{out:?}");
         let out = lines(None);
         assert!(out.contains(&ScriptEvent::Stdout("params -".into())), "{out:?}");
+    }
+
+    /// A quick preview asked for one run reaches it as `SPLINX_QUICK`.
+    #[test]
+    fn a_quick_run_gets_splinx_quick() {
+        if Command::new("python3").arg("--version").output().is_err() || std::env::var_os("SPLINX_QUICK").is_some() {
+            return;
+        }
+        let text = "import os\nprint('quick', os.environ.get('SPLINX_QUICK', '-'))\n";
+        for (quick, want) in [(Some("1"), "quick 1"), (None, "quick -")] {
+            let mut j = job(text, None, false);
+            j.quick = quick.map(str::to_string);
+            let run = run(&j).unwrap();
+            let mut out = vec![];
+            while let Ok(e) = run.events.recv_timeout(Duration::from_secs(20)) {
+                let end = matches!(e, ScriptEvent::Exit(_));
+                out.push(e);
+                if end {
+                    break;
+                }
+            }
+            assert!(out.contains(&ScriptEvent::Stdout(want.into())), "{out:?}");
+        }
     }
 
     #[test]

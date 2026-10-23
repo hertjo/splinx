@@ -14,7 +14,8 @@ the app. Never export frames, GIFs or videos elsewhere; export with `timeline_ex
    Ask one question card when style, length or content is open; recommend about 6–12 s.
 2. **Call `find_examples`** with the request first and adapt the closest example (`get_example` reads one).
    **Build** a sequence: drawing functions per part, then one `sx.play` or `sx.wait` per beat, each `label=`ed
-   (labels become the timeline's segments).
+   (labels become the timeline's segments). **Check layout fast:** `script_run` `quick: true` (every 3rd frame,
+   half resolution), then one full run.
 
 ```python
 from splinx import draw as sx
@@ -37,11 +38,11 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 
 3. **Review** (required before you finish): `timeline_contact_sheet` shows 8–12 frames side by side;
    `check_animation` reports overlaps, off-canvas or tiny labels per frame range and one-frame flicker, and with
-   `compare_to` the last frame against a reference image. Keep frame counts modest: every image costs context.
+   `compare_to` the last frame against a reference image. Keep frame counts modest: images cost context.
    Over 1000 frames (the timeline's limit): `python -m splinx render script.py --frames 1,900,last --sheet
    /tmp/sheet.png` (headless). Slow frames: `python -m splinx profile script.py`.
-4. **Refine** timing and layout, run again, review again until both are clean; the timeline keeps showing the
-   moment you were on. For one moment in detail: `timeline_control` (`segment`, `seek_frame`) and `screenshot`.
+4. **Refine** timing and layout, run again, review again until both are clean. For one moment in detail:
+   `timeline_control` (`segment`, `seek_frame`) and `screenshot`.
 
 ## Building blocks
 
@@ -64,4 +65,4 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - No overlaps at any moment: old parts leave or move before new ones take their place.
 - Exact end frame when the user specifies the final picture: build the last beat to land on it and keep
   `loop=False` (a sequence's default); compare the last frame with a screenshot.
-- Frame rate 30 fps; keep durations modest (most beats 0.6–2 s).
+- 30 fps; most beats 0.6–2 s.

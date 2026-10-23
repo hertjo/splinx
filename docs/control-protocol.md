@@ -227,7 +227,8 @@ The command palette lists every panel as "Panel: Name" (it runs `window.panel {p
 Script panel (`window.panel {panel: "script"}`, the Inspector's fourth tab): a Python code editor that runs the
 script against this app (desktop). `script.setText {text}` or `script.open {path}` loads a script, `script.run` starts
 it (with `SPLINX_PORT` set to this app's control port, started on demand on a free 127.0.0.1 port when the app runs
-without `--control`, and `SPLINX_LIVE=1`, so the Python package redraws its figure in one document of the app),
+without `--control`, and `SPLINX_LIVE=1`, so the Python package redraws its figure in one document of the app;
+`script.run {quick: true}` also sets `SPLINX_QUICK=1` for that run only, a quick preview of an animation),
 `script.status` reports `state` (`running`, `finished`, `failed`…), `exitCode`, the `output` lines and the gutter
 `markers` (script lines named by tracebacks and errors), `script.stop` kills it, `script.goto {line}` puts the editor
 on a line, `script.live {on?}` re-runs on save and when typing pauses. `script.status` also has the Python scripts

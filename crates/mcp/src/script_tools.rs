@@ -103,11 +103,12 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "script_run",
             "Run script",
-            "Put a Python script in the desktop app's Script panel (the user sees it there) and run it against the app; waits until it ends. Use it for animations, sliders, data-driven, repetitive or iterative figures: `from splinx import draw as sx`. An animation (sx.Anim(...).preview(), or a sequence of sx.play / sx.wait) records into the panel's timeline, which then plays in the app (scrub, loop, speed, segments): never render frames or GIFs yourself. Returns the run's state, its last output lines, errors with their lines, the parameters it declared and the timeline. Before writing a new script, call find_examples and adapt the closest example; python_help has the API.",
+            "Put a Python script in the desktop app's Script panel (the user sees it there) and run it against the app; waits until it ends. Use it for animations, sliders, data-driven, repetitive or iterative figures: `from splinx import draw as sx`. An animation (sx.Anim(...).preview(), or a sequence of sx.play / sx.wait) records into the panel's timeline, which then plays in the app (scrub, loop, speed, segments): never render frames or GIFs yourself. Returns the run's state, its last output lines, errors with their lines, the parameters it declared and the timeline. Before writing a new script, call find_examples and adapt the closest example; python_help has the API. For animations, use quick:true to check layout fast, then one full run.",
             json!({
                 "code": string("The whole script (Python 3), e.g. `from splinx import draw as sx` …"),
                 "live": {"type": "boolean", "description": "Turn the panel's Live mode on (re-runs on every edit) or off; default: leave it"},
                 "play": {"type": "boolean", "description": "Play a recorded animation on a loop when the run ends (default true)"},
+                "quick": {"type": "boolean", "description": "Quick preview for this run (SPLINX_QUICK=1): every 3rd frame recorded, rasters at half resolution, marked on the timeline; use it to check layout fast, then one full run (default false)"},
                 "timeout": {"type": "number", "description": "Seconds to wait for the run to end (default 180, at most 900); a run still going is reported as running"},
             }),
             &["code"],
@@ -236,7 +237,8 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         exec(b, "script.live", json!({"on": live}))?;
     }
     exec(b, "script.setText", json!({"text": code}))?;
-    exec(b, "script.run", json!({}))?;
+    let quick = a.get("quick").and_then(Value::as_bool) == Some(true);
+    exec(b, "script.run", if quick { json!({"quick": true}) } else { json!({}) })?;
     let started = Instant::now();
     let mut status = loop {
         std::thread::sleep(Duration::from_millis(200));
@@ -274,6 +276,13 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         Some("finished") => "The figure is drawn in its document in the app. Look at it with screenshot.",
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
+    if quick && frames > 1 {
+        s["quick"] = json!(true);
+        s["note"] = json!(format!(
+            "{} This was a quick preview (every 3rd frame, half resolution): once the layout is right, run once more without quick.",
+            s["note"].as_str().unwrap_or("")
+        ));
+    }
     Ok(s)
 }
 
@@ -777,6 +786,7 @@ mod tests {
         assert_eq!(&cmds[..3], ["window.panel", "script.setText", "script.run"]);
         assert_eq!(app.calls[0].1, json!({"panel": "script"}));
         assert!(cmds.contains(&"script.timeline.play") && app.playing, "{cmds:?}");
+        assert_eq!(app.calls[2].1, json!({}), "a full run unless asked");
         let v: Value = serde_json::from_str(r.content[0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(v["state"], "finished");
         assert_eq!(v["timeline"]["frames"], 120);
@@ -789,6 +799,16 @@ mod tests {
         dispatch(&mut app, "script_run", &args(json!({"code": "x = 1", "play": false, "live": true}))).unwrap().unwrap();
         assert!(app.calls.iter().any(|(c, p)| c == "script.live" && p["on"] == true));
         assert!(!app.playing);
+        // A quick preview: the app runs it with SPLINX_QUICK and the reply says to finish with a full run.
+        let mut app = FakeApp::default();
+        let r = dispatch(&mut app, "script_run", &args(json!({"code": "x = 1", "quick": true}))).unwrap().unwrap();
+        assert!(app.calls.iter().any(|(c, p)| c == "script.run" && p == &json!({"quick": true})), "{:?}", app.calls);
+        let v: Value = serde_json::from_str(r.content[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(v["quick"], true);
+        assert!(v["note"].as_str().unwrap().contains("without quick"), "{v}");
+        let d = definitions().into_iter().find(|t| t["name"] == "script_run").unwrap();
+        assert!(d["description"].as_str().unwrap().contains("quick:true to check layout fast, then one full run"));
+        assert_eq!(d["inputSchema"]["properties"]["quick"]["type"], "boolean");
     }
 
     #[test]
