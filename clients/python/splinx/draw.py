@@ -1093,6 +1093,7 @@ _PACK_NAMES = {
     ".math.calculus": ('fplot',),
     ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe', 'MatVec',
                      'ChangeOfBasis',),
+    ".math.space3d": ('LinearSpace3D',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
