@@ -147,7 +147,7 @@ def test_a_protein_in_a_world_moves_and_turns():
     d0 = capture(lambda: w.draw(0, 0, 500, 500, eye))
     it.at = np.array([10.0, 0.0, 0.0])
     d1 = capture(lambda: w.draw(0, 0, 500, 500, eye))
-    R = eye.axes()[0]
+    R = eye.axes[0]
     shift = np.mean([x.center()[0] for x in d1.items]) - np.mean([x.center()[0] for x in d0.items])
     assert shift == pytest.approx(10.0 * R[0] * 6.0, rel=0.1)  # moved 10 Å along x on screen
     assert len(d0.items) < 400

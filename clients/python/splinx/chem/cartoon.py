@@ -413,7 +413,7 @@ class ProteinItem:
         V = rb.V @ R.T * sc + t
         N = rb.N @ R.T
         ax, ay, w, kf, e = proj(V)
-        Re, Ue, De = eye.axes()
+        Re, Ue, De = eye.axes
         E = eye.position()
         if E is None:
             f = N @ De
