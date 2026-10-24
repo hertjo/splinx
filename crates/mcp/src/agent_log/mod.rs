@@ -414,10 +414,21 @@ pub fn build_record(c: &Call) -> Value {
         let mut err = match pyerr::parse(&source) {
             Some(e) => e.to_value(),
             None => {
-                let msg = run.as_ref().and_then(|r| r.get("error")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| {
-                    let t = c.text.trim();
-                    t.strip_prefix(&format!("{}: ", c.tool)).unwrap_or(t).lines().next().unwrap_or("").to_string()
-                });
+                // a run's own error, else the last line it printed (a reply that is JSON has nothing to read in its
+                // first line, which is only "{"), else the reply's first line
+                let last_output = run
+                    .as_ref()
+                    .and_then(|r| r.get("output"))
+                    .and_then(Value::as_str)
+                    .and_then(|o| o.lines().map(|l| l.trim_start_matches('!').trim()).rfind(|l| !l.is_empty()).map(str::to_string));
+                let msg =
+                    run.as_ref().and_then(|r| r.get("error")).and_then(Value::as_str).map(str::to_string).or(last_output).unwrap_or_else(|| {
+                        let t = c.text.trim();
+                        if run.is_some() {
+                            return format!("the run {}", run.as_ref().and_then(|r| r.get("state")).and_then(Value::as_str).unwrap_or("failed"));
+                        }
+                        t.strip_prefix(&format!("{}: ", c.tool)).unwrap_or(t).lines().next().unwrap_or("").to_string()
+                    });
                 json!({"type": if outcome == "error" { "ToolError" } else { "RunFailed" }, "message": pyerr::cap(&msg, 300), "category": "tool_error"})
             }
         };
@@ -559,6 +570,11 @@ mod tests {
         assert!(ok.get("error").is_none());
         let err = build_record(&Call { tool: "python_help".into(), is_error: true, text: "python_help: no such pack".into(), ..Default::default() });
         assert_eq!(err["error"]["message"], "no such pack");
+        // a failed run without a Python traceback: its last printed line, never the reply's opening brace
+        let run = |v: Value| build_record(&Call { tool: "script_run".into(), text: serde_json::to_string_pretty(&v).unwrap(), ..Default::default() });
+        let r = run(json!({"state": "failed", "output": "wrote fig (0.2s)\n! check fig: 2 labels overlap\n"}));
+        assert_eq!(r["error"]["message"], "check fig: 2 labels overlap");
+        assert_eq!(run(json!({"state": "failed", "output": ""}))["error"]["message"], "the run failed");
     }
 
     #[test]
