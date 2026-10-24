@@ -308,6 +308,9 @@ EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flags
     header, main; accents filled in OKLab; WCAG by lightness only (p.notes); p.accents p.grid p.brand p.sources
   p.card("c.png" | "c.svg") 900 × 260 swatch card   p.markdown() role | hex | RGB   p.to_json(path) (+ rgb per role)
   CLI: python -m splinx deck palette --brand B --colors "#…,#…" --source URL --card c.png --json p.json
+  sx.deck.new(dir, title=, subtitle=, presenter=, affiliation=, event=, date=, logo=[paths], palette="infer", …)
+    a ready-to-build deck (main.tex, preamble, theme, palette.json, figs/intro.py sample); options: sx.deck.OPTIONS
+    CLI: python -m splinx deck new DIR --title … [--palette-json p.json]   sx.deck.theme_file() install_theme(dir)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
