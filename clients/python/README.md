@@ -245,6 +245,14 @@ also sends its segments (`segments: [{label, start, end}]` in `script.timeline.b
 labelled spans under the scrubber (click one to see where it starts); while a morph runs its
 glyphs are paths, and at rest its labels are live equations again.
 
+**Quick previews.** To check a layout fast, `SPLINX_QUICK=1` in the environment (or `sx.quick()` in the script)
+makes `a.preview()` record only every 3rd moment over the same duration, so the timeline plays in real time but
+choppier. Rasters (domain colourings, the Riemann sphere, `Scene3D` images) are drawn at half resolution, and the
+script's own exports (`mp4()`, `gif()`, `web()`, …) write nothing. The timeline's spans are labelled "quick" and
+`script.timeline.begin` gets `quick: {stride, scale, full_frames}`. `SPLINX_QUICK=4` sets the stride,
+`SPLINX_QUICK=stride=4,scale=0.25` both, and `sx.quick(False)` turns it off. When the layout is right, run once
+without it.
+
 ### Checking an animation without the app
 
 `python -m splinx render` runs an animation script as it is on a headless engine (it never connects to a running

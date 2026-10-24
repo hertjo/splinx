@@ -187,6 +187,15 @@ class _Recorder:
         pass
 
 
+def _quick_segments(segments, duration: float, quick: dict, full: int, n: int) -> list:
+    """The timeline's spans for a quick preview: each labelled as quick (the whole animation one span when the
+    scene has none), so the timeline shows it isn't the real recording."""
+    tag = f"quick preview: {n}/{full} frames, rasters {quick['scale']:g}x"
+    if not segments:
+        return [{"label": tag, "start": 0.0, "end": duration}]
+    return [{**sg, "label": ("quick · " + str(sg.get("label") or ""))[:80]} for sg in segments]
+
+
 def _png_bytes(arr) -> bytes:
     """An RGB(A) uint8 array as PNG bytes, at its own size."""
     import io
@@ -340,6 +349,7 @@ class Anim:
         n = int(n or min(self.n_frames(), MAX_PREVIEW_FRAMES))
         if not 1 <= n <= MAX_PREVIEW_FRAMES:
             raise ValueError(f"preview: 1 to {MAX_PREVIEW_FRAMES} frames, not {n}")
+        quick = draw.quick_settings()
         self._prepare()
         s = draw.session()
         s.flush()
@@ -347,17 +357,24 @@ class Anim:
         # switching tabs, or another script opening a document, doesn't send frames elsewhere.
         doc = draw._live_target(s, self.name, self.W, self.H)
         with s.target(doc if doc is not None else s.doc):
-            return self._record(s, n, doc)
+            return self._record(s, n, doc, quick)
 
-    def _record(self, s, n: int, doc) -> int | None:
+    def _record(self, s, n: int, doc, quick: dict | None = None) -> int | None:
         def ex(command, **params):
             return s._send("engine.execute", s._targeted({"command": command, "params": params}))
 
+        full = n
+        if quick:
+            # every stride-th moment over the same duration: the timeline plays in real time, choppier
+            n = min(n, max(2, math.ceil(n / quick["stride"])))
         fps = n / self.duration if self.duration > 0 else self.fps
         params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
         if isinstance(self.scene, transitions.Sequence):
             # the sequence's plays and waits, for the timeline to show as labelled spans
             params["segments"] = self.scene.segments
+        if quick:
+            params["quick"] = {**quick, "full_frames": full}
+            params["segments"] = _quick_segments(params.get("segments"), self.duration, quick, full, n)
         slides = self.slides_at(n)
         if slides:
             # where the presentation stops (an app without Present mode ignores them)
@@ -376,6 +393,7 @@ class Anim:
         draw._IMAGES = {}
         fast = draw._FAST_PNG
         draw._FAST_PNG = True
+        draw._RASTER_SCALE = quick["scale"] if quick else 1.0
         k = 0
         issues: dict = {}
         report = None
@@ -395,6 +413,7 @@ class Anim:
         finally:
             draw._IMAGES = None
             draw._FAST_PNG = fast
+            draw._RASTER_SCALE = 1.0
             s._queue.clear()
             if report is None:
                 ex("script.timeline.end")
@@ -402,6 +421,10 @@ class Anim:
                 ex("script.timeline.end", check=report)
             ex("select.none")
             ex("document.markSaved")
+        if quick:
+            print(f"quick preview of {self.name!r}: {n} of {full} frames (every {quick['stride']}), rasters at "
+                  f"{quick['scale']:g}x; the script's own exports skipped. Run without quick for the full timeline.",
+                  flush=True)
         return n
 
     def _auto_preview(self):
@@ -409,8 +432,11 @@ class Anim:
             self.preview()
 
     def _skip(self) -> bool:
-        """Export mode, outside the export itself: the script's own exports write nothing."""
-        if export_spec() is None or _EXPORTING:
+        """Export mode, outside the export itself, or a quick preview in the app: the script's own exports write
+        nothing."""
+        if _EXPORTING:
+            return False
+        if export_spec() is None and not (draw.live() and draw.quick_settings()):
             return False
         self._auto_preview()
         return True
