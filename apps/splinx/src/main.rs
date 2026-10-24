@@ -258,6 +258,8 @@ fn main() -> eframe::Result {
     splinx_ui_egui::i18n::detect_system_lang_in_background();
     // The login shell's PATH for scripts and LaTeX, fetched off the UI thread.
     splinx_engine::search_path::prefetch_login_path();
+    // The caches back under their size caps, once per launch, off the UI thread and after startup.
+    splinx_engine::storage::evict_caches_later(std::time::Duration::from_secs(20));
     let mut control_port: Option<u16> = std::env::var("SPLINX_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);

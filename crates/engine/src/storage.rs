@@ -12,10 +12,17 @@
 //! Older versions kept every cache in `~/.cache/splinx`. The first time a process asks for a
 //! cache, its folder there is moved to the new place (one rename); when that fails, the old folder
 //! stays in use, so nothing cached is lost.
+//!
+//! Each cache has a size cap ([`TEX_CAP`], [`CHEM_CAP`]). Nothing on the hit path looks at the
+//! folder: a hit marks its entry used through its modified time, at most once a day ([`touch`]); a
+//! write bumps a counter ([`note_write`]), and the first write of a process and every
+//! [`SWEEP_EVERY`]th one, plus once per app launch ([`evict_caches_later`]), evict the least recently used entries on a
+//! background thread ([`evict`]).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 /// Replaces the cache folder (every cache inside it).
 pub const CACHE_ENV: &str = "SPLINX_CACHE_DIR";
@@ -187,6 +194,196 @@ fn merge(old: &Path, new: &Path) {
     let _ = std::fs::remove_dir(old);
 }
 
+// ---------------------------------------------------------------- size caps
+
+/// The LaTeX cache's cap: 256 MB (`$SPLINX_TEX_CACHE_MB` changes it).
+pub const TEX_CAP: u64 = 256 * MB;
+/// The molecule and protein cache's cap: 512 MB (`$SPLINX_CHEM_CACHE_MB` changes it).
+pub const CHEM_CAP: u64 = 512 * MB;
+const MB: u64 = 1024 * 1024;
+/// Eviction stops at this share of the cap, so the next few writes don't start it again.
+const LOW_WATER: f64 = 0.9;
+/// A hit marks its entry used (its modified time) only when the mark is older than this: recency to
+/// the day, and at most one write per entry per day instead of one per hit.
+pub const REFRESH_AFTER: Duration = Duration::from_secs(24 * 3600);
+/// Files modified this recently are never evicted: a writer may still be using them (a LaTeX run's
+/// source while tectonic downloads its bundle).
+pub const GRACE: Duration = Duration::from_secs(3600);
+/// After the first write of a process, every this many writes look at the cache's size again.
+pub const SWEEP_EVERY: u64 = 64;
+
+/// The cap of cache `kind`: its constant, or `$SPLINX_<KIND>_CACHE_MB` (megabytes; 0 or garbage is
+/// ignored).
+pub fn cap(kind: &str) -> u64 {
+    let (env, default) = match kind {
+        TEX => ("SPLINX_TEX_CACHE_MB", TEX_CAP),
+        CHEM => ("SPLINX_CHEM_CACHE_MB", CHEM_CAP),
+        _ => return TEX_CAP,
+    };
+    std::env::var(env).ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|v| *v > 0).map_or(default, |v| v.saturating_mul(MB))
+}
+
+/// On a cache hit: mark `path` used now when its mark is older than [`REFRESH_AFTER`]. One `stat`
+/// per hit; a write at most once a day per entry. Failures (read-only, in use) are ignored: the
+/// entry only looks older than it is.
+pub fn touch(path: &Path) {
+    if let Ok(m) = std::fs::metadata(path) {
+        touch_with(path, &m);
+    }
+}
+
+/// [`touch`] with the entry's metadata at hand (from the open file: no second path lookup).
+pub fn touch_with(path: &Path, meta: &std::fs::Metadata) {
+    let Ok(modified) = meta.modified() else { return };
+    let now = SystemTime::now();
+    if now.duration_since(modified).is_ok_and(|age| age > REFRESH_AFTER) {
+        // Best effort, see above.
+        let _ = std::fs::File::options().write(true).open(path).and_then(|f| f.set_modified(now));
+    }
+}
+
+/// Writes per cache folder in this process, and the folders being swept now.
+static WRITES: Mutex<Vec<(PathBuf, u64)>> = Mutex::new(Vec::new());
+static SWEEPING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// After writing an entry into the cache folder `dir` (capped at `cap` bytes): the first write of
+/// the process and every [`SWEEP_EVERY`]th one start [`evict`] on a background thread (one per
+/// folder at a time). The write itself only bumps a counter.
+pub fn note_write(dir: &Path, cap: u64) {
+    let n = {
+        let mut w = WRITES.lock().unwrap_or_else(|e| e.into_inner());
+        match w.iter_mut().find(|(d, _)| d == dir) {
+            Some((_, n)) => {
+                *n += 1;
+                *n
+            }
+            None => {
+                w.push((dir.to_path_buf(), 1));
+                1
+            }
+        }
+    };
+    if n == 1 || n % SWEEP_EVERY == 0 {
+        evict_in_background(dir.to_path_buf(), cap);
+    }
+}
+
+/// [`evict`] on a thread of its own unless `dir` is being swept already.
+pub fn evict_in_background(dir: PathBuf, cap: u64) {
+    {
+        let mut s = SWEEPING.lock().unwrap_or_else(|e| e.into_inner());
+        if s.contains(&dir) {
+            return;
+        }
+        s.push(dir.clone());
+    }
+    let done = dir.clone();
+    let spawned = std::thread::Builder::new().name("splinx-cache-evict".into()).spawn(move || {
+        let _ = evict(&dir, cap);
+        SWEEPING.lock().unwrap_or_else(|e| e.into_inner()).retain(|d| d != &dir);
+    });
+    if spawned.is_err() {
+        // No thread: nothing runs, so nothing to wait for.
+        SWEEPING.lock().unwrap_or_else(|e| e.into_inner()).retain(|d| d != &done);
+    }
+}
+
+/// Once per launch: after `delay` (startup has the disk to itself), both caches back under their
+/// caps, on one background thread.
+pub fn evict_caches_later(delay: Duration) {
+    // No thread: the caches are swept at the next launch or write instead.
+    let _ = std::thread::Builder::new().name("splinx-cache-evict".into()).spawn(move || {
+        std::thread::sleep(delay);
+        for kind in [TEX, CHEM] {
+            if let Some(dir) = cache_dir(kind) {
+                let _ = evict(&dir, cap(kind));
+            }
+        }
+    });
+}
+
+/// What [`evict`] did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Evicted {
+    /// Bytes in the folder before.
+    pub total: u64,
+    pub removed: usize,
+    pub freed: u64,
+}
+
+/// Directory scans per folder (tests check that the hit path never scans).
+static SCANS: Mutex<Vec<(PathBuf, u64)>> = Mutex::new(Vec::new());
+
+/// How many times [`evict`] or [`folder_size`] listed `dir` in this process.
+pub fn scans(dir: &Path) -> u64 {
+    SCANS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(d, _)| d == dir).map_or(0, |(_, n)| *n)
+}
+
+fn count_scan(dir: &Path) {
+    let mut s = SCANS.lock().unwrap_or_else(|e| e.into_inner());
+    match s.iter_mut().find(|(d, _)| d == dir) {
+        Some((_, n)) => *n += 1,
+        None => s.push((dir.to_path_buf(), 1)),
+    }
+}
+
+/// Every file under `dir` (subfolders too, symlinks not followed): path, size, modified time.
+fn files(dir: &Path) -> Vec<(PathBuf, u64, SystemTime)> {
+    count_scan(dir);
+    let mut out = vec![];
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() {
+                stack.push(e.path());
+            } else if t.is_file()
+                && let Ok(m) = e.metadata()
+            {
+                out.push((e.path(), m.len(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH)));
+            }
+        }
+    }
+    out
+}
+
+/// Bytes of the files under `dir` (0 when it doesn't exist).
+pub fn folder_size(dir: &Path) -> u64 {
+    files(dir).iter().map(|(_, n, _)| n).sum()
+}
+
+/// Bring the cache folder `dir` under `cap` bytes: when it holds more, remove the least recently
+/// used files (oldest modified time first) until it holds [`LOW_WATER`] of the cap. Files newer
+/// than [`GRACE`] stay; a file that can't be removed (in use on Windows) is skipped and tried
+/// again next time. Readers that lose an entry typeset or fetch it again.
+pub fn evict(dir: &Path, cap: u64) -> Evicted {
+    let mut all = files(dir);
+    let total: u64 = all.iter().map(|(_, n, _)| n).sum();
+    let mut done = Evicted { total, ..Default::default() };
+    if total <= cap {
+        return done;
+    }
+    let target = (cap as f64 * LOW_WATER) as u64;
+    let now = SystemTime::now();
+    all.sort_by_key(|(_, _, m)| *m);
+    let mut left = total;
+    for (path, size, modified) in all {
+        if left <= target {
+            break;
+        }
+        if !now.duration_since(modified).is_ok_and(|age| age >= GRACE) {
+            continue;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            left = left.saturating_sub(size);
+            done.removed += 1;
+            done.freed += size;
+        }
+    }
+    done
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,5 +497,145 @@ mod tests {
         assert_eq!(got, old, "reads keep coming from the old folder");
         assert!(old.join("a.svg").is_file());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A file of `size` bytes last used `age_h` hours ago.
+    fn entry(dir: &Path, name: &str, size: usize, age_h: u64) -> PathBuf {
+        let p = dir.join(name);
+        std::fs::write(&p, vec![b'x'; size]).unwrap();
+        let t = SystemTime::now() - Duration::from_secs(age_h * 3600);
+        std::fs::File::options().write(true).open(&p).unwrap().set_modified(t).unwrap();
+        p
+    }
+
+    #[test]
+    fn filling_past_the_cap_evicts_the_oldest() {
+        let d = scratch("evict");
+        std::fs::create_dir_all(d.join("pdb")).unwrap();
+        for i in 0..10 {
+            entry(&d, &format!("{i}.svg"), 1000, 100 - i);
+        }
+        entry(&d, "pdb/1ABC.cif", 1000, 200);
+        // 11 000 bytes over a 6 000 cap: down to 5 400, the oldest first (the protein, then 0…4).
+        let e = evict(&d, 6000);
+        assert_eq!((e.total, e.removed, e.freed), (11_000, 6, 6000));
+        assert!(!d.join("pdb/1ABC.cif").exists());
+        let left: Vec<bool> = (0..10).map(|i| d.join(format!("{i}.svg")).exists()).collect();
+        assert_eq!(left, [false, false, false, false, false, true, true, true, true, true]);
+        // Under the cap: nothing happens.
+        assert_eq!(evict(&d, 6000).removed, 0);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_hit_refreshes_recency() {
+        let d = scratch("touch");
+        let old = entry(&d, "old.svg", 1000, 72);
+        entry(&d, "newer.svg", 1000, 48);
+        touch(&old);
+        let fresh = std::fs::metadata(&old).unwrap().modified().unwrap();
+        assert!(SystemTime::now().duration_since(fresh).unwrap() < Duration::from_secs(60));
+        // The used entry outlives the one written after it.
+        evict(&d, 1500);
+        assert!(old.exists() && !d.join("newer.svg").exists());
+        // A mark younger than a day isn't rewritten (no write per hit).
+        let recent = entry(&d, "recent.svg", 10, 2);
+        let before = std::fs::metadata(&recent).unwrap().modified().unwrap();
+        touch(&recent);
+        assert_eq!(std::fs::metadata(&recent).unwrap().modified().unwrap(), before);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn files_being_written_are_never_evicted() {
+        let d = scratch("grace");
+        entry(&d, "old.svg", 1000, 30);
+        let writing = entry(&d, "abc-123-0.tex", 1000, 0);
+        let e = evict(&d, 100);
+        assert_eq!(e.removed, 1);
+        assert!(writing.exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn concurrent_writers_and_eviction_leave_only_whole_entries() {
+        let d = scratch("concurrent");
+        let page = vec![b'p'; 4096];
+        let writers: Vec<_> = (0..4)
+            .map(|w| {
+                let (d, page) = (d.clone(), page.clone());
+                std::thread::spawn(move || {
+                    for i in 0..50 {
+                        // As the caches publish: written aside, renamed into place.
+                        let part = d.join(format!("e{w}-{i}.svg.part"));
+                        std::fs::write(&part, &page).unwrap();
+                        std::fs::rename(&part, d.join(format!("e{w}-{i}.svg"))).unwrap();
+                        let t = SystemTime::now() - Duration::from_secs(7200);
+                        let _ = std::fs::File::options().write(true).open(d.join(format!("e{w}-{i}.svg"))).and_then(|f| f.set_modified(t));
+                    }
+                })
+            })
+            .collect();
+        let sweeper = {
+            let d = d.clone();
+            std::thread::spawn(move || {
+                for _ in 0..20 {
+                    evict(&d, 64 * 1024);
+                }
+            })
+        };
+        for w in writers {
+            w.join().unwrap();
+        }
+        sweeper.join().unwrap();
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            assert_eq!(std::fs::read(e.path()).unwrap(), page, "{:?} is whole", e.path());
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_hit_path_never_scans_the_folder() {
+        use crate::tex::{TectonicRunner, TexKey, TexRunner};
+        let d = scratch("hits");
+        let runner = TectonicRunner { cache: d.clone() };
+        let key = TexKey::new("\\documentclass{standalone}\\begin{document}", "x");
+        let page = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0L1 0L1 1Z\"/></svg>";
+        std::fs::write(d.join(format!("{}.svg", key.cache_name())), page).unwrap();
+        for _ in 0..200 {
+            assert!(runner.svg(&key).is_ok());
+        }
+        assert_eq!(scans(&d), 0, "hits only read their entry");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn writes_sweep_the_first_time_and_every_nth() {
+        let d = scratch("writes");
+        for i in 0..10 {
+            entry(&d, &format!("{i}.svg"), 1000, 30);
+        }
+        note_write(&d, 5000);
+        // The sweep runs on its own thread.
+        let t0 = std::time::Instant::now();
+        while scans(&d) == 0 && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        while SWEEPING.lock().unwrap().contains(&d) && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(scans(&d), 1);
+        assert!(folder_size(&d) <= 4500);
+        for _ in 2..SWEEP_EVERY {
+            note_write(&d, 5000);
+        }
+        assert_eq!(scans(&d), 2, "no sweep between (the folder_size above was the second scan)");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn default_caps() {
+        assert_eq!(TEX_CAP, 256 * 1024 * 1024);
+        assert_eq!(CHEM_CAP, 512 * 1024 * 1024);
     }
 }

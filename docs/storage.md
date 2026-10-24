@@ -22,11 +22,17 @@ fails (another volume, no permission), the old folder stays in use, so nothing c
 
 ### Cache folder
 
-| What | Where | Written by | Growth |
+| What | Where | Written by | Cap |
 |---|---|---|---|
-| LaTeX labels (SVG pages) | `tex/<sha1>.svg` | app (live equations), `sx.tex` | one file per label, preamble and size |
-| Molecules (PubChem) | `chem/*.sdf` | `chem.molecule` | one or two files per molecule |
-| Proteins (RCSB) | `chem/pdb/<ID>.cif` | `chem.protein` | one file per entry, up to tens of MB |
+| LaTeX labels (SVG pages) | `tex/<sha1>.svg` | app (live equations), `sx.tex` | 256 MB (`$SPLINX_TEX_CACHE_MB`) |
+| Molecules (PubChem) | `chem/*.sdf` | `chem.molecule` | 512 MB with the proteins (`$SPLINX_CHEM_CACHE_MB`) |
+| Proteins (RCSB) | `chem/pdb/<ID>.cif` | `chem.protein` | counted in the `chem` cap |
+
+Over its cap, a cache loses its least recently used entries (down to 90% of the cap); they are typeset or fetched
+again when needed. Nothing on the hit path looks at the folder: a hit marks its entry used (its modified time, at
+most once a day), and the size is checked on a background thread at the first write of a process, every 64th write,
+and once per app launch. Files modified within the last hour (a writer may still use them) and files in use
+(Windows) are left for next time.
 
 ### Support folder
 
