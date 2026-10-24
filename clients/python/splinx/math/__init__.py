@@ -29,3 +29,4 @@ else:
     from .space3d import *  # noqa: F401,F403
     from .matrices import *  # noqa: F401,F403
     from .matops import *  # noqa: F401,F403
+    from .factor import *  # noqa: F401,F403

@@ -129,6 +129,9 @@ MATRICES  (M = sm.Matrix(entries, x, y, size=14, brackets="["|"("|"|"|"||"|"", a
   AB = sm.MatMul(A, B, x, y)  row · column lit, dot product written, c_ij pops in: AB.steps() (one per entry), AB.done()
     AB.A AB.B AB.C (Matrix objects)  AB.value (exact)   sm.Matrix(…, reserve=entries) keeps room for blanks
   D = sm.Determinant(A, x, y, method="auto"|"cross"|"sarrus"|"cofactor", where="right"|"below")  D.steps()  D.value
+FACTORISATIONS  (the equation at (x, y) with its matrices; F.steps(): factors applied to L right to left, the acting one lit)
+  sm.EigenDecomposition(L, A, x, y) A = P D P⁻¹, eigenvectors drawn moving   sm.SVD(L, A, x, y) A = U Σ Vᵀ, circle → ellipse
+  sm.Factorization(L, A, [(name, F), …], x, y, modes=None)  any product; .P .D .Pinv / .U .S .Vt
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
