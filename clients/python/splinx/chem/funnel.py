@@ -187,12 +187,17 @@ class FoldFunnel:
     def draw(self, x: float, y: float, W: float, H: float, k: float, az: float = -120.0, el: float = 28.0,
              zoom: float = 1.0, shift=(0.0, 0.0), opacity: float = 1.0, axes: bool = True, mesh: bool = True,
              path: bool = True, ball: bool = True, font: str | None = None, size: float = 8.5,
-             labels=("Q  (native contacts)", "RMSD to native  (Å)", "energy  (ε)"), color: str = SKY,
+             labels=None, color: str = SKY,
              glow: float = 1.0):
         """The surface in the panel (x, y, W, H) seen from (``az``, ``el``, ``zoom``), at frame ``k``: its axes
         (``labels``), faint grid lines (``mesh``), the run's path (bright up to now, faint after) and the state now
         as a glowing ball (``glow``: its halo's strength, e.g. a flash on lock-in). ``opacity`` 0–1. Returns the
         ball's (x, y) on the panel."""
+        if labels is None:
+            f = self.folding
+            unit = getattr(f, "energy_unit", "ε")
+            name = getattr(f, "energy_label", "energy")
+            labels = ("Q  (native contacts)", "RMSD to native  (Å)", f"{name}  ({unit})" if unit else name)
         S = self.scene(x, y, W, H, az, el, zoom, shift)
         o = float(opacity)
         if o <= 0.004:

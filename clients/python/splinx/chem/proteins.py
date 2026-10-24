@@ -288,7 +288,18 @@ def _read_gro(text: str):
         name=cut(10, 15), alt=np.array([""] * n), resn=resn, chain=np.array([""] * n), resi=cut(0, 5),
         icode=np.array([""] * n), element=np.array([""] * n), xyz=xyz, b=np.zeros(n), occ=np.ones(n),
     )
-    return atoms, [], dict(title=lines[0].strip(), id="")
+    info = dict(title=lines[0].strip(), id="")
+    if len(lines) > 2 + n:
+        try:
+            v = [float(t) * 10.0 for t in lines[2 + n].split()]
+            if len(v) in (3, 9) and any(v):
+                B = np.diag(v[:3])
+                if len(v) == 9:  # v1(x) v2(y) v3(z) v1(y) v1(z) v2(x) v2(z) v3(x) v3(y)
+                    B[0, 1], B[0, 2], B[1, 0], B[1, 2], B[2, 0], B[2, 1] = v[3], v[4], v[5], v[6], v[7], v[8]
+                info["box"] = B
+        except ValueError:
+            pass
+    return atoms, [], info
 
 
 def _is_gro(text: str) -> bool:
@@ -942,10 +953,16 @@ def _pairs(P, cutoff: float):
 
 def _dssp(coords, bb, segments) -> np.ndarray:
     R = len(bb["CA"])
+    if R < 3:
+        return np.array(["C"] * R)
+    return _dssp_keys(_hbonds(coords, bb, segments), R, segments)
+
+
+def _dssp_keys(hb, R: int, segments) -> np.ndarray:
+    """Secondary structure (R,) from backbone hydrogen bonds given as sorted keys i × R + j (C=O of i, N–H of j)."""
     ss = np.array(["C"] * R)
     if R < 3:
         return ss
-    hb = _hbonds(coords, bb, segments)
     seg = np.full(R + 2, -1)
     for k, (a, b) in enumerate(segments):
         seg[a + 1:b + 1] = k  # padded: residue i at i + 1

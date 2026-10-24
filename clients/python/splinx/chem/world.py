@@ -677,7 +677,7 @@ class World:
     def add_folding(self, f, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0,
                     ghost: float = 0.0, ghost_color: str = "#9C9AE8", hbonds=False, glow=False,
-                    water=False, contacts=False, lockin=False):
+                    water=False, contacts=False, lockin=False, sticks=None, ligands=False, atom_color="palette"):
         """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
         trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
         returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
@@ -691,7 +691,11 @@ class World:
         :class:`~splinx.chem.WaterCloud`); ``color="hydropathy"`` tints residues polar sky, hydrophobic violet;
         ``contacts``: True (or a dict) the native contacts as lines that light up and flash as they form, with the
         contact map's cells (``item.contacts``, a :class:`~splinx.chem.ContactLines`); ``lockin``: True (or a dict)
-        a brief glow as it locks into the native fold (``item.lockin``, a :class:`~splinx.chem.LockInGlow`)."""
+        a brief glow as it locks into the native fold (``item.lockin``, a :class:`~splinx.chem.LockInGlow`). An
+        all-atom :func:`~splinx.chem.md` trajectory also takes ``sticks`` (True: every side chain; a query or
+        residue indices) and ``ligands`` (True: all but additives; or a list of Ligands) moving per frame
+        (``item.md_atoms``, a :class:`~splinx.chem.MDAtoms`), coloured by ``atom_color`` ("palette", a colour or
+        {element: colour}); its cartoon's ribbons follow the real carbonyls."""
         from .foldview import BurialGlow, ContactLines, FoldItem, HBondMarks, LockInGlow, NativeGhost, WaterCloud
         it = FoldItem(f, at, turn, scale, opacity, color, helix, detail, smooth, blend)
         it.ghost = None
@@ -706,6 +710,13 @@ class World:
         it.hbonds = HBondMarks(self, it, **opts(hbonds)) if hbonds else None
         it.glow = BurialGlow(self, it, **opts(glow)) if glow else None
         it.lockin = LockInGlow(self, it, **opts(lockin)) if lockin else None
+        if (sticks is not None and sticks is not False) or ligands:
+            if not hasattr(f, "atoms"):
+                raise ValueError("sticks / ligands need an all-atom trajectory (chem.md), not a Cα folding")
+            from .foldview import MDAtoms
+            MDAtoms(self, it, sticks, ligands, atom_color, smooth)
+            it.md_atoms.show(*it._spline_at())
+            it.sync()
         return it
 
     def add_marks(self, follow=None, opacity: float = 1.0):

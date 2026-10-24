@@ -309,6 +309,15 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     chem.nucleus_strip(f, x, y, w, reveal=…) bars along the chain with an early → late legend (τ)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
     m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
+  md = chem.md(topology, "run.xtc"|".dcd"|".trr", reference=None|"first"|"last"|k|file, stride=1, start, stop,
+    chain=None, align="ca"|"backbone", onto="smooth"|"reference"|"first", steady=3, energy=None, unwrap=True) a real
+    all-atom simulation as a Folding (works with everything here): md.q (heavy-atom Best–Hummer–Eaton), md.rmsd,
+    md.rg, md.ss (DSSP from the backbone per frame), md.hbonds() (real N–H···O=C by DSSP energy), md.energy (given,
+    else free energy −ln P(Q, RMSD) in kT), md.time (ns), md.atoms(frames, "sidechain") aligned and read on demand;
+    w.add(md, sticks=True|query, ligands=True, atom_color="palette") side chains / ligands per frame; ribbons on
+    the carbonyls; per-frame data cached in chem/md. Files: chem.open_trajectory(path) .read(i) .frames(start, stop,
+    stride, atoms=) (DCD memory-mapped, XTC decoded lazily: mdtraj / MDAnalysis used when installed), write_dcd /
+    write_xtc / write_trr, chem.load_topology(PDB|mmCIF|GRO); chem.trajectory("run.xtc", topology=…, select=…)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;
     sx.contact_map(f, x, y, size, k) target below the diagonal, formed now above; sx.fold_landscape(f, x, y, w, h, k)
     energy vs Q of every frame (the funnel), the path so far, the state now; color=, opacity=, font=
