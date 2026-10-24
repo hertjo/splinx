@@ -492,7 +492,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.timeline.begin",
         "Begin Script Timeline",
         "",
-        "{name, frames: 1..1000, fps?, duration?, loop?} sent by a running animation script (sx.Anim in live mode) before it draws its frames into the active document → {frames}",
+        "{name, frames: 1..1000, fps?, duration?, loop?, segments?: [{label, start, end}], slides?: [{label, start, end, loop?}] (seconds)} sent by a running animation script (sx.Anim in live mode) before it draws its frames into the active document → {frames}",
     ),
     (
         "script.timeline.frame",
@@ -522,7 +522,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.timeline.seek",
         "Show Script Timeline Frame",
         "",
-        "{frame? (1-based) | t? (0..1)} show that frame of the animation in its document (instant: the kept art, no re-run; no undo step) and pause → {frame, t}",
+        "{frame? (1-based) | t? (0..1) | segment? (1-based) | slide? (1-based: its last frame; while presenting, that slide)} show that frame of the animation in its document (instant: the kept art, no re-run; no undo step) and pause → {frame, t, slide}",
+    ),
+    (
+        "script.present",
+        "Present",
+        "F5",
+        "{on?, slide?: 1-based (held), step?: \"next\"|\"back\"|\"first\"|\"last\"|\"blank\"} Present mode: the Script panel's animation full screen, panels hidden, one slide (sx.slide) at a time: each plays on → / Space / PageDown / a click and holds its last frame (a looping slide plays its span while held); ← / PageUp back to the slide before's end, Home / End, digits + Enter, B blanks, Esc or F5 leave (default: toggle) → {presenting, status: {slide, slides, phase: ready|playing|held, blank}}",
     ),
     ("script.timeline.play", "Play Script Timeline", "", "{on?} play or pause the animation at its frame rate (default: toggle) → {playing}"),
     ("script.timeline.loop", "Loop Script Timeline", "", "{on?} wrap around at the end when playing (default: toggle) → {loop}"),
@@ -2594,6 +2600,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Pixel Preview", "view.pixelPreview"),
                 c("Trim View", "view.trimView"),
                 c("Presentation Mode", "view.presentation"),
+                c("Present", "script.present"),
                 sub(
                     "Screen Mode",
                     vec![

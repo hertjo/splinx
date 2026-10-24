@@ -146,7 +146,16 @@ document of its own and updates in place on every run.
   segment?}`, `script.timeline.play {on?}`, `script.timeline.loop {on?}`, `script.timeline.speed {speed}` (0.05–8 × real
   time, the strip's speed menu: 0.1× to 4×; faster skips frames to keep time, slower holds them, a change goes on
   from the moment shown; kept with the preferences); `script.status` has `timeline` (with
-  `segments` and the current `segment`).
+  `segments` and the current `segment`). Slides (`sx.slide`) come as `slides: [{label, start, end, loop?}]`: ticks
+  over the scrubber mark where each ends (a click shows it, `script.timeline.seek {slide}`).
+- **Present mode** (`crates/ui-egui/src/present.rs`): View › Present (F5, `script.present {on?, slide?, step?}`)
+  shows the timeline's animation full screen on black with the panels hidden, one slide at a time: → / Space /
+  PageDown / Enter / a click play the next slide (a slide still playing finishes at once) and it holds its last frame
+  (a `loop` slide plays its span while held); ← / PageUp / Backspace / a right click jump back to the previous
+  slide's end, Home to the first slide's start, End to the last slide's end, digits + Enter to that slide; B blanks
+  the screen, Esc or F5 leave. Every key is the presentation's while it runs (no tool or shortcut behind it). An
+  animation without slides is one slide. `script.status`'s `timeline` has `slide` and `presenting {slide, slides,
+  phase, blank}`.
 - **Export** (`crates/ui-egui/src/script_export.rs`, `Anim.export` in `clients/python/splinx/anim/export.py`, the
   `timeline_export` MCP tool in `crates/mcp/src/export_tool.rs`): the strip's Export… and File › Export Animation…
   open a dialog (MP4 1080p / 4K = 3840 px wide, GIF, WebP 1080p, PNG frames; the frame rate, default the

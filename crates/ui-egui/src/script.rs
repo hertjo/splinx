@@ -306,6 +306,8 @@ pub struct Runtime {
     pub source: crate::script_source::SourceLinks,
     /// Exports of the timeline's animation ([`crate::script_export`]).
     pub export: crate::script_export::ExportState,
+    /// Present mode: the timeline's slides full screen ([`crate::present`]).
+    pub present: Option<crate::present::Present>,
 }
 
 impl Runtime {
@@ -518,6 +520,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         | "script.timeline.play"
         | "script.timeline.loop"
         | "script.timeline.speed" => return crate::script_timeline::command(app, id, p),
+        "script.present" => crate::present::command(app, p),
         "script.timeline.sheet" => crate::script_review::sheet(app, p),
         "script.timeline.review" => crate::script_review::review(app, p),
         "script.export" | "script.export.status" | "script.export.cancel" | "script.export.dialog" => {
@@ -858,6 +861,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     crate::script_params::poll(app, ctx);
     crate::script_timeline::poll(app, ctx);
+    crate::present::poll(app, ctx);
     crate::script_source::poll(app);
 }
 
