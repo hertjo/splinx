@@ -268,3 +268,24 @@ def test_change_of_basis_ends_at_b_inverse_a_b():
     # in b-coordinates the shear's eigenvector b1 + b2 = (0, 2) maps to itself
     v = np.linalg.solve(B_, [1.0, 0.0])
     assert np.allclose(cb.matrix @ v, v)
+
+
+def test_crowded_lines_cross_fade_instead_of_stepping():
+    P = _P()
+
+    def weighted_rows(plane, d):
+        L = plane.lines(np.array([[1.0, 0.0], [0.0, d]]))
+        rows = lambda S: int((np.abs(S[:, 1, 1] - S[:, 0, 1]) < 1e-6).sum())
+        return sum(rows(L[k]) for k in ("minor", "major", "axes")) + sum(a * rows(S) for _, a, S in L["fade"])
+
+    ds = np.geomspace(1, 0.002, 600)
+    for fade, most in ((False, 10), (True, 2)):
+        plane = sm.LinearPlane(P, fade=fade)
+        w = np.array([weighted_rows(plane, d) for d in ds])
+        jump = np.abs(np.diff(w)).max()
+        assert (jump <= most) if fade else (jump > most), (fade, jump)
+    L = sm.LinearPlane(P).lines(np.diag([1.0, 0.004]))
+    assert L["fade"] and all(0 < a < 1 for _, a, _ in L["fade"])
+    assert not sm.LinearPlane(P).lines(np.eye(2))["fade"], "nothing fades at an ordinary spacing"
+    items = sx.capture(lambda: sm.LinearPlane(P).draw(np.diag([1.0, 0.004]))).items
+    assert any(0 < it.look.get("opacity", 100) < 100 for it in items)
