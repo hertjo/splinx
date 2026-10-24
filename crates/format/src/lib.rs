@@ -143,10 +143,13 @@ impl SaveOptions {
         Ok(())
     }
 
-    /// The defaults for saving `doc` to disk: pretty when small (see [`PRETTY_MAX_OBJECTS`]).
+    /// The defaults for saving `doc` to disk: pretty when small, by objects and by points (see
+    /// [`PRETTY_MAX_OBJECTS`], [`PRETTY_MAX_ANCHORS`]).
     pub fn for_doc(doc: &Document) -> Self {
         let objects: usize = doc.layers.iter().map(|l| l.count()).sum();
-        Self { pretty: objects <= PRETTY_MAX_OBJECTS, ..Self::default() }
+        let mut anchors = 0usize;
+        doc.walk(|n| anchors += n.path_data().map_or(0, |p| p.anchor_count()));
+        Self { pretty: objects <= PRETTY_MAX_OBJECTS && anchors <= PRETTY_MAX_ANCHORS, ..Self::default() }
     }
 }
 
@@ -159,6 +162,10 @@ pub fn save(doc: &Document, pretty: bool) -> Vec<u8> {
 /// Documents up to this many objects are saved pretty-printed (readable, diffable); larger ones
 /// compact, where indentation would multiply the file size and slow opening down.
 pub const PRETTY_MAX_OBJECTS: usize = 2000;
+
+/// …and up to this many path points: a few objects can hold a whole data set (a scatter plot of 100,000 dots is 250
+/// compound paths), and pretty-printed every point takes a dozen indented lines (213 MB instead of 35 MB).
+pub const PRETTY_MAX_ANCHORS: usize = 20_000;
 
 /// Serialize for saving to disk: pretty when small, compact when large.
 pub fn save_file(doc: &Document) -> Vec<u8> {
@@ -462,6 +469,32 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_few_objects_full_of_points_save_compact() {
+        // a scatter plot as a few compound paths of many dots: few objects, many points
+        let mut d = Document::new(800.0, 600.0);
+        let layer = d.layers.first().map(|l| l.id);
+        let dots = |n: usize| {
+            let mut p = splinx_geom::PathData::default();
+            for k in 0..n {
+                let c = splinx_geom::Point::new((k % 700) as f64, (k / 700) as f64);
+                p.subpaths.extend(splinx_geom::shapes::ellipse(splinx_geom::Rect::from_center_size(c, (1.0, 1.0))).subpaths);
+            }
+            p
+        };
+        for _ in 0..3 {
+            let id = d.alloc_id();
+            let node = splinx_doc::Node::path(id, dots(2000), splinx_doc::Appearance::default());
+            d.insert(layer, usize::MAX, node).unwrap();
+        }
+        assert!(!SaveOptions::for_doc(&d).pretty, "24,000 points: compact");
+        let mut small = Document::new(800.0, 600.0);
+        let layer = small.layers.first().map(|l| l.id);
+        let id = small.alloc_id();
+        small.insert(layer, usize::MAX, splinx_doc::Node::path(id, dots(50), splinx_doc::Appearance::default())).unwrap();
+        assert!(SaveOptions::for_doc(&small).pretty, "a small document stays readable");
+    }
+
     use super::*;
 
     #[test]
