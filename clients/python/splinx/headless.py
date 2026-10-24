@@ -4,6 +4,7 @@
     python -m splinx render script.py --sheet sheet.png                     # a contact sheet of 12 frames
     python -m splinx render script.py --frames 1-240:20 --sheet s.png --out stills/ --scale 0.5
     python -m splinx profile script.py --count 60                          # where the frame time goes
+    python -m splinx export script.py --format mov --out clip.mov           # ProRes 4444 with alpha (transparent)
 
 The script runs as it is, in a process of its own on a headless engine (``$SPLINX_PORT`` / ``$SPLINX_LIVE`` are
 dropped, so it never draws into a running app): its ``Anim.preview()`` (which ``mp4()``, ``gif()``, ``frames()`` …
@@ -94,6 +95,19 @@ def _render(a):
         print(f"  sheet:  {done['sheet']}")
 
 
+def _export(a):
+    spec = _spec(a, a.format)
+    spec["workers"] = a.workers
+    if a.out:
+        spec["path"] = os.path.abspath(os.path.expanduser(a.out))
+    if a.bg:
+        spec["bg"] = a.bg
+    if a.keep_background:
+        spec["keep_background"] = True
+    done = run_script(a.script, spec, a.args)
+    print(f"wrote {done['path']} ({done['frames']} frames, {done['width']}×{done['height']} px, {done['fps']} fps)")
+
+
 def _profile(a):
     from .anim.profiler import Profile
     spec = _spec(a, "profile")
@@ -118,6 +132,15 @@ def main(argv: list | None = None):
     r.add_argument("--bg", help='background: "#rrggbb", "transparent" (default white)')
     r.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines rendering in parallel")
     r.set_defaults(fn=_render)
+    e = sub.add_parser("export", help="export an animation script: mp4, gif, webp, PNG frames, or with alpha mov / webm")
+    _common(e)
+    e.add_argument("--format", default="mp4", choices=["mp4", "gif", "webp", "frames", "mov", "webm"],
+                   help="mov: ProRes 4444 with alpha; webm: VP9 with alpha; frames: RGBA PNGs")
+    e.add_argument("--out", help="the file (frames: the folder); default <OUT>/<name>.<format>")
+    e.add_argument("--bg", help='"transparent" (default for mov / webm), "document" (white) or "#rrggbb"')
+    e.add_argument("--keep-background", action="store_true", help="keep sx.background backdrops in a transparent export")
+    e.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="engines rendering in parallel")
+    e.set_defaults(fn=_export)
     p = sub.add_parser("profile", help="time an animation script's frames: python / engine / raster, shapes, worst frames")
     _common(p)
     p.add_argument("--worst", type=int, default=8, help="how many of the slowest frames to list")
