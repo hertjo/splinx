@@ -28,18 +28,60 @@ const HELP_TIMEOUT: Duration = Duration::from_secs(120);
 const PROFILE_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// The Python `python_help` runs: `sx.help()`, a pack's sheet, or one name's signature and docstring.
-const HELP_CODE: &str = r#"import importlib, sys
+///
+/// A name that doesn't exist ends with exit code 3 and one [`MISS`] line: where the lookup
+/// stopped, the missing part, the names there and the packs that have that name.
+const HELP_CODE: &str = r#"import importlib, sys, types
 from splinx import draw as sx
 h = importlib.import_module("splinx.help")
 t = sys.argv[1] if len(sys.argv) > 1 else None
 if t is None or t == "all" or t in h.PACK_SHEETS:
     sx.help(t)
 else:
-    o = sx
-    for part in t.removeprefix("sx.").split("."):
-        o = getattr(o, part)
+    o, at = sx, "splinx.draw"
+    for part in t.removeprefix("sx.").removeprefix("splinx.draw.").removeprefix("splinx.").split("."):
+        try:
+            o = getattr(o, part)
+        except AttributeError:
+            packs = []
+            for p in ("anim", "plot", "geo", "three", "cs", "physics", "chem"):
+                try:
+                    if hasattr(importlib.import_module("splinx." + p), part):
+                        packs.append(p)
+                except Exception:
+                    pass
+            print("\0MISS", at, part, " ".join(dir(o)), " ".join(packs), sep="\t")
+            sys.exit(3)
+        at = o.__name__ if isinstance(o, types.ModuleType) else at + "." + part
     sx.help(o)
 "#;
+
+/// The line `HELP_CODE` prints for a name that doesn't exist.
+const MISS: &str = "\0MISS\t";
+
+/// A friendly answer for a help topic that doesn't exist, from `HELP_CODE`'s [`MISS`] line:
+/// the closest names where the lookup stopped and the packs that have the name. `None` when
+/// `out` has no such line.
+fn help_miss(topic: &str, out: &str) -> Option<(String, Value)> {
+    let line = out.lines().find_map(|l| l.strip_prefix(MISS))?;
+    let mut f = line.split('\t');
+    let (at, part) = (f.next()?, f.next()?);
+    let names: Vec<String> = f.next().unwrap_or("").split_whitespace().map(str::to_string).collect();
+    let packs: Vec<&str> = f.next().unwrap_or("").split_whitespace().collect();
+    let close = crate::agent_log::pyerr::close_names(part, &names, 6);
+    let mut text = format!("No `{part}` in {at}.");
+    if !close.is_empty() {
+        text.push_str(&format!(" Closest: {}.", close.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", ")));
+    }
+    if !packs.is_empty() {
+        text.push_str(&format!(
+            " `{part}` is in {}.",
+            packs.iter().map(|p| format!("splinx.{p} (topic \"{p}.{part}\")")).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    text.push_str(" python_help with one of these names shows its signature; no topic lists the core API.");
+    Some((text, json!({"topic": crate::agent_log::pyerr::cap(topic, 80), "at": at, "missing": part, "close": close, "packs": packs})))
+}
 
 fn string(desc: &str) -> Value {
     json!({"type": "string", "description": desc})
@@ -466,6 +508,12 @@ fn help(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     let mut c = Command::new(&program);
     c.args(&args).arg("-c").arg(HELP_CODE).args(topic).envs(env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let (code, out, err) = run_captured(c, HELP_TIMEOUT).map_err(|e| format!("can't run {program}: {e}"))?;
+    if code == Some(3)
+        && let Some((text, miss)) = help_miss(topic.unwrap_or(""), &out)
+    {
+        crate::agent_log::note("help_miss", miss);
+        return Ok(text);
+    }
     if code != Some(0) {
         let last: Vec<&str> = err.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect();
         return Err(format!("{program} couldn't print the help: {}", last.join("\n")));
@@ -815,6 +863,33 @@ mod tests {
             Err(e) if ["No module named", "splinx-cli not found", "No such file", "can't profile"].iter().any(|n| e.contains(n)) => {}
             Err(e) => panic!("{e}"),
         }
+    }
+
+    #[test]
+    fn an_unknown_help_topic_gets_the_closest_names() {
+        let out = "\0MISS\tsplinx.draw\tpolyline\tpoly polygon path arrow live _x\tchem\n";
+        let (text, miss) = help_miss("polyline", out).unwrap();
+        assert!(text.starts_with("No `polyline` in splinx.draw. Closest: `poly`, `path`, `polygon`"), "{text}");
+        assert!(text.contains("splinx.chem (topic \"chem.polyline\")"), "{text}");
+        assert!(!text.contains("Traceback"));
+        assert_eq!(miss["missing"], "polyline");
+        assert!(help_miss("x", "plain help text").is_none());
+    }
+
+    /// The real package through the Python on the PATH (skipped without one).
+    #[test]
+    fn python_help_answers_an_unknown_name_without_a_traceback() {
+        let package = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
+        let python = std::env::var("SPLINX_TEST_PYTHON").unwrap_or_else(|_| "python3".into());
+        let mut c = Command::new(python);
+        c.args(["-c", HELP_CODE, "nosuchshape"]).env("PYTHONPATH", package).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
+        let Ok((code, out, err)) = run_captured(c, HELP_TIMEOUT) else { return };
+        if code != Some(3) && err.contains("No module named") {
+            return; // numpy missing for this Python: nothing to check here.
+        }
+        assert_eq!(code, Some(3), "{err}");
+        let (text, _) = help_miss("nosuchshape", &out).unwrap();
+        assert!(text.starts_with("No `nosuchshape` in splinx.draw."), "{text}");
     }
 
     #[test]
