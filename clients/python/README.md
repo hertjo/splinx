@@ -777,7 +777,11 @@ and jumps by 2πi·Res when a deforming contour sweeps over a pole.
 Calculus (`sx.help("math-calculus")`): `derivative` (the complex step, exact to rounding, or a 5-point stencil with a
 Richardson step where f won't take complex numbers), `Tangent` (a secant turning into the tangent as h → 0, with
 its slope), and `EpsilonDelta` (the ε band, the δ band with δ(ε) computed, "no δ" at a jump, and a lens that
-follows the bands in, redrawn at its own scale).
+follows the bands in, redrawn at its own scale). `taylor_coeffs` takes the Cauchy integral by FFT on circles that
+stay inside the disc of analyticity (each coefficient from the circle with the least rounding: eˣ gives 1/k! to the
+last digits), `convergence_radius` reads R from the nearest pole or the coefficients, `TaylorSeries` adds terms one
+by one with the interval of convergence shaded, and `PowerSeriesDisc` shows why it ends there: the poles in the
+complex plane, with T_n's colouring settling inside the disc and swirling outside.
 
 ## Chemistry
 

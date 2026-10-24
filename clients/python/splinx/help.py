@@ -168,6 +168,13 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     graph over the δ band lit; "no δ" at a jump; ed.shrink(eps) ed.delta(eps) ed.no_delta() ed.L (default: the limit)
     ed.lens((x, y, w, h), pad=2.6) an inset following the bands in, redrawn crisply at its scale; sx.add(ed, lens)
   sm.epsilon_delta(f, a, eps, L=None, delta_max=1) → the largest δ (0.0: none)
+TAYLOR AND POWER SERIES  (f analytic near a and taking complex numbers: exact; else a Chebyshev fit)
+  sm.taylor_coeffs(f, a=0, n=10) → a_0 … a_n (Cauchy integral by FFT on safe circles)   sm.convergence_radius(f, a,
+    poles=None) nearest pole, else Cauchy–Hadamard on the coefficients (inf: entire)
+  ts = sm.TaylorSeries(P, f, a=0, order=0, n_max=40, R=None, poles=None)  f (ink), T_n (sky), (a − R, a + R) shaded
+    ts.to(n) terms join one by one (coefficients lerp in)  ts.poly(s) → T_s(x), complex too  ts.tex(n, terms=4) LaTeX
+  sm.PowerSeriesDisc(Q, f, a=0, poles=[…], series=ts)  complex plane: disc |z − a| < R, poles ringed, radius
+    dashed; domain colouring of f, or of T_n following ts (settles inside, swirls outside)
 """
 ,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)

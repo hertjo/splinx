@@ -10,6 +10,10 @@ limits told with ε and δ.
     ed = sm.EpsilonDelta(P, f, a=1.0, eps=0.8)  # ε band (sky), the δ it allows (violet), δ(ε) computed
     sx.add(ed, ed.lens((300, 20, 160, 110)))    # a zoomed view that follows the bands in
     sx.play(ed.shrink(0.05))
+    sm.taylor_coeffs(np.exp, 0, 8)              # 1/k! (Cauchy integral by FFT)
+    sm.convergence_radius(lambda z: 1 / (1 + z**2))   # 1.0: the poles at ±i
+    ts = sm.TaylorSeries(P, f, a=0, order=1)    # T_n against f, the interval of convergence shaded
+    sx.add(ts); sx.play(ts.to(12))              # terms join one by one (coefficients lerp in)
 
 Derivatives use the complex step f′(x) = Im f(x + ih) / h (h = 1e-20: no cancellation, exact to rounding) when f
 accepts complex numbers and is analytic there; otherwise (abs, floor, np.maximum, …) a 5-point stencil with one
@@ -26,7 +30,8 @@ from ._glyphs import label as _label
 from .sampling import clip_polyline, sample_function
 from .theme import T
 
-__all__ = ["fplot", "derivative", "Tangent", "EpsilonDelta", "epsilon_delta"]
+__all__ = ["fplot", "derivative", "Tangent", "EpsilonDelta", "epsilon_delta", "taylor_coeffs", "convergence_radius",
+           "TaylorSeries"]
 
 
 def fplot(P, f, a: float | None = None, b: float | None = None, color: str | None = None, width: float = 1.4,
@@ -441,3 +446,222 @@ class EpsilonDeltaLens(Inset):
             from ..draw import Plot
             self.ed.draw(Plot(wx, wy, ww, wh, (xa, xb), (ya, yb)), lens=True)
         _draw.rect(wx, wy, ww, wh, fill=None, stroke=self.color, width=self.width * 1.5, opacity=op)
+
+
+# ---------------------------------------------------------------- Taylor series
+_RADII = 2.0 ** (np.arange(-20, 9) / 2)
+
+
+def _cauchy(f, a, r, N):
+    """(a_k for k < N/2, max |f| on the circle) from the Cauchy integral on |z − a| = r by FFT, or None when the
+    circle is not inside the disc where f is analytic (negative powers show, f not finite, or not complex)."""
+    z = a + r * np.exp(2j * np.pi * np.arange(N) / N)
+    try:
+        with np.errstate(all="ignore"):
+            y = np.asarray(f(z))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if y.shape != z.shape or not np.iscomplexobj(y) or not np.isfinite(y).all():
+        return None
+    M = float(np.abs(y).max()) or 1.0
+    c = np.fft.fft(y) / N
+    neg = np.abs(c[N // 2 + 1:]).max()
+    if neg > 1e-9 * M:
+        return None
+    with np.errstate(all="ignore"):
+        return c[:N // 2] / r ** np.arange(N // 2), M
+
+
+def taylor_coeffs(f, a: float = 0.0, n: int = 10, N: int = 256, real: bool = True) -> np.ndarray:
+    """The Taylor coefficients a_0 … a_n of f at ``a`` (f(x) = Σ a_k (x − a)^k), exact to rounding for functions
+    analytic near a that take complex numbers: the Cauchy integral a_k = (1/2πi) ∮ f(z)/(z − a)^{k+1} dz on
+    circles of several radii by FFT (circles reaching a singularity are rejected: negative powers show), each a_k
+    from the circle with the smallest rounding error. Otherwise a Chebyshev interpolant on [a − ½, a + ½] turned into
+    powers. ``real``: real coefficients (drop the imaginary parts) when f is real on the real line."""
+    n = int(n)
+    scale = max(1.0, abs(a))
+    fits = []
+    for r in _RADII * scale:
+        got = _cauchy(f, a, r, N)
+        if got is None:
+            continue
+        c, M = got
+        f0 = complex(np.asarray(_feval(f, a)))
+        if not abs(c[0] - f0) <= 1e-8 * M:  # the mean over the circle must be f(a) (catches abs, real parts …)
+            continue
+        fits.append((r, c, M))
+    if fits and n < N // 2:
+        k = np.arange(n + 1)
+        with np.errstate(all="ignore"):
+            err = np.array([M / r ** k for r, _, M in fits])  # rounding error ∝ M / r^k
+        best = np.argmin(err, axis=0)
+        out = np.array([fits[b][1][j] for j, b in enumerate(best)])
+    else:
+        out = _cheb_taylor(f, a, n)
+    if real:
+        out = out.real.astype(float)
+    return out
+
+
+def _feval(f, x):
+    with np.errstate(all="ignore"):
+        return f(np.asarray([x]))[0]
+
+
+def _cheb_taylor(f, a, n, rho=0.5, deg=48):
+    """Taylor coefficients from a Chebyshev interpolant of f on [a − ρ, a + ρ] (any smooth f)."""
+    from numpy.polynomial import chebyshev as ch
+    m = max(deg, n + 8)
+    u = np.cos(np.pi * (np.arange(m + 1) + 0.5) / (m + 1))
+    c = ch.chebfit(u, _f(f, a + rho * u), m)
+    p = ch.cheb2poly(c)[: n + 1]
+    p = np.r_[p, np.zeros(n + 1 - len(p))]
+    return p / rho ** np.arange(n + 1)
+
+
+def convergence_radius(f=None, a: float = 0.0, coeffs=None, poles=None, n: int = 60) -> float:
+    """The radius of convergence of the Taylor series at ``a``: the distance to the nearest of ``poles`` when given
+    (complex numbers), else from the coefficients (``coeffs``, or :func:`taylor_coeffs` of f to order ``n``) by
+    Cauchy–Hadamard: 1/R = lim sup |a_k|^{1/k}, read off the slope of log |a_k| (its upper envelope, so zero
+    coefficients don't matter) over the second half; ``inf`` when the coefficients fall faster than geometrically
+    (an entire function)."""
+    if poles is not None and len(np.atleast_1d(poles)):
+        return float(np.min(np.abs(np.asarray(poles, complex) - a)))
+    c = np.abs(np.asarray(taylor_coeffs(f, a, n, real=False) if coeffs is None else coeffs, complex))
+    m = len(c)
+    if m < 12:
+        raise ValueError("convergence_radius: need a dozen coefficients or more")
+    top = c.max() or 1.0
+    with np.errstate(divide="ignore"):
+        lg = np.log(np.maximum(c, 1e-300 * top))
+    w = 4  # upper envelope over windows of 4 (zero patterns of period ≤ 4)
+    env = np.array([lg[k:k + w].max() for k in range(m - w + 1)])
+    ks = np.arange(len(env))
+    if not np.isfinite(env).all() or env[-1] < np.log(top) - 600:
+        return float("inf")
+    third = len(env) // 3
+    s1 = np.polyfit(ks[third:2 * third], env[third:2 * third], 1)[0]
+    s2 = np.polyfit(ks[2 * third:], env[2 * third:], 1)[0]
+    if s2 < s1 - 0.12 or s2 < -np.log(1e4):
+        return float("inf")
+    # log |a_k| ≈ α + β log k − k log R: the algebraic factor k^β (a pole's order, a logarithm) kept apart
+    k = ks[third:] + 1.0
+    A = np.c_[np.ones_like(k), np.log(k), k]
+    sol = np.linalg.lstsq(A, env[third:], rcond=None)[0]
+    return float(np.exp(-sol[2]))
+
+
+class TaylorSeries:
+    """Taylor polynomials T_n of f at ``a`` against f on the plot ``P``, as a drawing function: f (ink), T_n (sky),
+    the interval of convergence (a − R, a + R) shaded with its ends dashed (lilac), a dot at (a, f(a)) and the order
+    as a readout (``readout``: True for the top left, (x, y) or False).
+
+    ``ts.order`` is a Value: ``ts.to(n)`` changes the order, the new terms joining one after another (their
+    coefficients lerp in, so T moves smoothly from one order to the next). ``R``: the radius (default: from
+    ``poles`` when given, else :func:`convergence_radius`); ``inf`` shades nothing. ``ts.tex(n)`` is T_n as
+    LaTeX (for an equation that follows along, e.g. with TransformMatchingTex)."""
+
+    def __init__(self, P, f, a: float = 0.0, order: float = 0, n_max: int = 40, R: float | None = None, poles=None,
+                 curve=True, interval: bool = True, readout=True, size: float = 10.0, width: float = 2.0):
+        self.P, self.f, self.a = P, f, float(a)
+        self.coeffs = taylor_coeffs(f, self.a, n_max)
+        self.poles = None if poles is None else np.atleast_1d(np.asarray(poles, complex))
+        if R is None:
+            try:
+                R = convergence_radius(f, self.a, poles=self.poles)
+            except ValueError:
+                R = float("inf")
+        self.R = float(R)
+        self.order = Value(float(order))
+        self.curve, self.interval, self.readout, self.size, self.width = curve, interval, readout, size, width
+        self._runs = None
+        self.__name__ = "TaylorSeries"
+
+    def to(self, n: float, ease=None) -> Animation:
+        """The order glides to ``n``."""
+        if n > len(self.coeffs) - 1:
+            raise ValueError(f"order {n} beyond n_max = {len(self.coeffs) - 1}")
+        return self.order.to(float(n), ease)
+
+    def weights(self, s: float | None = None) -> np.ndarray:
+        """Each coefficient's weight at order ``s`` (fractional between orders): 1 up to ⌊s⌋, the next one s − ⌊s⌋."""
+        s = float(self.order()) if s is None else float(s)
+        k = np.arange(len(self.coeffs))
+        w = np.clip(s - k + 1, 0.0, 1.0)
+        w[0] = 1.0
+        return w
+
+    def poly(self, s: float | None = None):
+        """T_s as a function of numpy arrays, real or complex (Horner on x − a)."""
+        c = self.coeffs * self.weights(s)
+        last = int(np.flatnonzero(c)[-1]) if np.any(c) else 0
+        c = c[: last + 1]
+        a = self.a
+
+        def T(x):
+            x = np.asarray(x)
+            u = (x if np.iscomplexobj(x) else x.astype(float)) - a
+            y = np.full(u.shape, c[-1], dtype=u.dtype)
+            for ck in c[-2::-1]:
+                y = y * u + ck
+            return y
+        return T
+
+    def tex(self, n: int, terms: int = 4, var: str = "x", max_den: int = 1000) -> str:
+        """T_n as LaTeX, the nonzero terms (exact fractions where they are), ``terms`` of them then ⋯."""
+        from fractions import Fraction
+        out = []
+        u = var if self.a == 0 else rf"({var} {'-' if self.a > 0 else '+'} {abs(self.a):g})"
+        for k, c in enumerate(self.coeffs[: int(n) + 1]):
+            if abs(c) < 1e-13:
+                continue
+            fr = Fraction(c).limit_denominator(max_den)
+            exact = abs(float(fr) - c) < 1e-12 * max(1.0, abs(c))
+            mag = abs(fr) if exact else abs(c)
+            if exact and mag.denominator != 1:
+                num = "" if (mag.numerator == 1 and k) else str(mag.numerator)
+                body = rf"\frac{{{num or 1}}}{{{mag.denominator}}}" if k == 0 or num else rf"\frac{{1}}{{{mag.denominator}}}"
+            elif exact:
+                body = "" if (mag == 1 and k) else str(mag.numerator)
+            else:
+                body = f"{mag:.3g}"
+            pw = "" if k == 0 else (u if k == 1 else f"{u}^{{{k}}}")
+            sign = "-" if c < 0 else "+"
+            out.append((sign, body + pw))
+            if len(out) > terms:
+                break
+        if not out:
+            return "0"
+        more = len(out) > terms
+        out = out[:terms]
+        s = ("-" if out[0][0] == "-" else "") + out[0][1]
+        for sign, body in out[1:]:
+            s += f" {sign} {body}"
+        return s + (r" + \cdots" if more else "")
+
+    def __call__(self):
+        t = T()
+        P = self.P
+        box = _box(P)
+        a, R = self.a, self.R
+        if self.interval and np.isfinite(R):
+            lo, hi = max(box[0], float(P.X(a - R))), min(box[2], float(P.X(a + R)))
+            if hi > lo:
+                _draw.rect(lo, box[1], hi - lo, box[3] - box[1], fill=t.sky, stroke=None, opacity=9)
+            edges = [[(xx, box[1]), (xx, box[3])] for xx in (float(P.X(a - R)), float(P.X(a + R)))
+                     if box[0] <= xx <= box[2]]
+            _stroke(edges, t.lilac, 1.0, dash=[4, 3], opacity=80)
+        if self.curve is not False:
+            if self._runs is None:
+                self._runs = _runs(P, self.f)
+            _stroke(self._runs, t.ink if self.curve is True else self.curve, 1.5)
+        s = float(self.order())
+        _stroke(_runs(P, self.poly(s)), t.sky, self.width)
+        fa = float(_f(self.f, a))
+        px, py = float(P.X(a)), float(P.Y(fa))
+        if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+            _draw.dots([(px, py)], 3.0, t.ink)
+        if self.readout:
+            from ..anim.timeline import decimal
+            rx, ry = (P.x0 + 6, P.y0 + self.size * 1.5) if self.readout is True else self.readout
+            decimal(round(s), rx, ry, self.size, 0, t.sky, prefix=r"$n = $")
