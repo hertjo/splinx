@@ -276,6 +276,45 @@ the table and `p.frames` the per-frame numbers. Nothing is timed unless asked fo
 
 Low level: `s = Session(); s.queue(command, **params)`, `s.flush()`, `s.ex(command, **params)`, `s.call(method, params)`.
 
+## Slides and presentations
+
+`sx.slide(label=None, loop=False)` (also `sx.next_slide`) marks where a slide begins in a sequence; what plays before
+the first mark is slide 1. In a presentation each slide plays on a click and then holds its last frame; a slide marked
+`loop=True` instead plays its span over and over while it is shown (an idle animation: make it end where it
+began). One script gives every form of the talk:
+
+```python
+sx.slide("eigenvectors")
+sx.play(L.show_eigen(), duration=1.5)
+sx.slide("displacement", loop=True)
+sx.play(mc.to(1.0), duration=2.6); sx.play(mc.to(0.0), duration=2.6)
+
+a = sx.Anim("talk", 480, 270, fps=25)
+a.slides                          # [{label, start, end, start_frame, hold_frame, loop}]
+a.web(slides=True)                # talk.html: one offline file, a presentation
+a.keyframes()                     # talk-keyframes.pdf: a page per slide (its held moment)
+a.beamer("figs")                  # figs/talk-1.pdf … talk-n.pdf, talk.slides.json, talk-slides.tex
+```
+
+- **HTML** (`web(slides=True)`): → / Space / PageDown / a click play the next slide (one still playing finishes at
+  once), ← / PageUp go back to the previous slide's end, Home to the start, End to the last slide, a number then
+  Enter to that slide, F full screen, B blanks the screen; progress dots, `talk.html?slide=3` opens on slide 3.
+  Raster images (`sx.image`: a domain colouring, a density) are embedded once each (`max_images_mb`, default 40).
+- **PDF** (`keyframes(path=None, which="ends"|"starts"|[seconds], per_slide=False)`): one PDF, an artboard a page;
+  a looping slide's page shows the middle of its loop. `per_slide=True` writes `<name>-slide-k.pdf` instead.
+- **Beamer** (`beamer(dir, base=None, width=r"\linewidth", fps=None, height=False, overlays="boundaries")`): the
+  frames a `\janim` macro steps through, named as it includes them, and `<base>-slides.tex` with the call to
+  `\input` inside a frame, e.g. `\janim[\linewidth]{figs/talk}{505}{25 stops=78,123,278,360}{1,78,123,278,360,433,505}`:
+  the key frames are the slide boundaries (`overlays="slides"`: overlay k is slide k; the other list is in the file
+  as a comment), `stops=` tells a deck's web build where to pause, `height=True` or a length uses `\janimh`.
+- **Without the app**: `python -m splinx slides talk.py --html --pdf --beamer deck/figs` runs the script headless and
+  writes all three (`--overlays`, `--height`, `--base`, `--out`, `--name`, `--args …`).
+- **In the app**: run the script in the Script panel; the timeline strip marks where each slide ends, and
+  View › Present (F5) shows the slides full screen with the same keys (Esc leaves; presenter remotes work).
+
+A five-slide example (a matrix, its eigenvectors, the SVD, an optimal transport plan and McCann's interpolation):
+[`examples/anim/slides.py`](examples/anim/slides.py).
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
