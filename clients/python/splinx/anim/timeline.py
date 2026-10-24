@@ -1784,6 +1784,7 @@ class Sequence:
             W, H = self._canvas()
             _draw.rect(0, 0, W, H, fill=color, stroke=None)
         backdrop.__name__ = "background"
+        self._bg = color  # what insets stand on by default
         return self.add(backdrop, z=-1e9)
 
     def remove(self, *objs):
@@ -2031,7 +2032,8 @@ class Sequence:
                 a.update(1.0 if seconds >= st.end else self._progress(st, seconds, i))
 
     def inset(self, region, window, **kw):
-        """A magnifying inset from now on (see :class:`splinx.inset.Inset`); returns it (``remove`` takes it off)."""
+        """A magnifying inset from now on (see :class:`splinx.inset.Inset`); returns it (``remove`` takes it off;
+        ``z.show()``, ``z.move(to)``, ``z.zoom(k)``, ``z.window_to(box)`` animate it)."""
         from .insets import Inset
         i = Inset(region, window, **kw)
         self.add(i, z=1e9)
@@ -2047,7 +2049,7 @@ class Sequence:
             d = capture(lambda: self._at(seconds))
             d()
             for i in insets:
-                i.draw(d.items)
+                i.draw(d.items, bg=getattr(self, "_bg", None))
             return None
         return self._at(seconds)
 
