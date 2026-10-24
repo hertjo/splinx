@@ -686,39 +686,34 @@ def cmap(vals, lo, hi, stops):
 
 # ---------------------------------------------------------------- plots
 def _clip(P, x0, y0, x1, y1):
-    """Split a polyline into pieces inside the box [x0, x1] × [y0, y1] (Liang–Barsky per segment)."""
-    out, cur = [], []
-    for a, b in zip(P[:-1], P[1:]):
-        d = b - a
-        t0, t1, ok = 0.0, 1.0, True
-        for p, q in ((-d[0], a[0] - x0), (d[0], x1 - a[0]), (-d[1], a[1] - y0), (d[1], y1 - a[1])):
-            if abs(p) < 1e-12:
-                if q < 0:
-                    ok = False
-                    break
-            else:
-                r = q / p
-                if p < 0:
-                    t0 = max(t0, r)
-                else:
-                    t1 = min(t1, r)
-        if not ok or t0 > t1:
-            if len(cur) > 1:
-                out.append(np.array(cur))
-            cur = []
-            continue
-        A, B = a + t0 * d, a + t1 * d
-        if not cur or np.linalg.norm(np.array(cur[-1]) - A) > 1e-6:
-            if len(cur) > 1:
-                out.append(np.array(cur))
-            cur = [A]
-        cur.append(B)
-        if t1 < 1:
-            out.append(np.array(cur))
-            cur = []
-    if len(cur) > 1:
-        out.append(np.array(cur))
-    return out
+    """Split a polyline into pieces inside the box [x0, x1] × [y0, y1] (Liang–Barsky, every segment at once)."""
+    P = np.asarray(P, float)
+    if len(P) < 2:
+        return []
+    a, d = P[:-1], P[1:] - P[:-1]
+    t0, t1 = np.zeros(len(a)), np.ones(len(a))
+    ok = np.ones(len(a), bool)
+    with np.errstate(all="ignore"):
+        for p, q in ((-d[:, 0], a[:, 0] - x0), (d[:, 0], x1 - a[:, 0]), (-d[:, 1], a[:, 1] - y0), (d[:, 1], y1 - a[:, 1])):
+            flat = np.abs(p) < 1e-12
+            ok &= ~(flat & (q < 0))
+            r = q / np.where(flat, 1.0, p)
+            lo, hi = ~flat & (p < 0), ~flat & ~(p < 0)
+            t0 = np.where(lo & (r > t0), r, t0)  # max(t0, r), as Python's max treats NaN
+            t1 = np.where(hi & (r < t1), r, t1)
+    valid = ok & ~(t0 > t1)
+    if not valid.any():
+        return []
+    A, B = a + t0[:, None] * d, a + t1[:, None] * d
+    gap = np.sqrt(((B[:-1] - A[1:]) ** 2).sum(1))
+    # a segment continues the piece before it unless that one ended inside the box or doesn't meet it
+    cont = np.zeros(len(a), bool)
+    cont[1:] = valid[1:] & valid[:-1] & ~(t1[:-1] < 1) & ~(gap > 1e-6)
+    starts = np.flatnonzero(valid & ~cont)
+    breaks = np.flatnonzero(~cont)
+    nxt = np.searchsorted(breaks, starts, side="right")
+    ends = np.where(nxt < len(breaks), breaks[np.minimum(nxt, len(breaks) - 1)], len(a))
+    return [np.concatenate([A[s:s + 1], B[s:e]]) for s, e in zip(starts.tolist(), ends.tolist())]
 
 
 class Plot:
