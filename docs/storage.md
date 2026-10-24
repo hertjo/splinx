@@ -43,17 +43,22 @@ and once per app launch. Files modified within the last hour (a writer may still
 | Data Recovery copies | `Data Recovery/` (or the `recoveryFolder` preference) | removed on save/close; after a crash kept up to `recoveryKeepDays` (7) and `recoveryMaxSize` (2 GB) |
 | Agent chats | `Agent Chats/` | at most 200 chats |
 | Agent workspace | `Agent Workspace/` | the agent's default working folder: what agents write there stays |
+| Agent log | `agent-log/` (Linux: `$XDG_DATA_HOME/splinx/agent-log`; `$SPLINX_AGENT_LOG_DIR`) | the agent panel's sessions only |
 
 ### Temporary folder
 
+At launch (30 s after start, on a background thread) the app removes its own entries below whose process is gone or
+that are older than a day; nothing without these prefixes is touched.
+
+
 | What | Where | Growth |
 |---|---|---|
-| Script panel copies of unsaved scripts | `splinx-scripts-<pid>/<n>/` | the last 8 runs per app; the folder stays after the app quits |
+| Script panel runs (copies of unsaved scripts, a scratch folder `$SPLINX_TMP`) | `splinx-scripts-<pid>/<n>/` | the scratch folder goes when the run ends (also when stopped); the last 8 runs' copies stay; swept at the next launch once the app is gone |
 | Print jobs | `splinx-print/` | removed after printing, else after an hour |
 | Save for Web browser preview | `Splinx Save for Web/` | overwritten per document |
 | MCP window capture, profile copy | `splinx-window-<pid>.png`, `splinx-profile-<pid>.py` | removed after use |
-| Agent sign-in helper (macOS) | `splinx-sign-in-<agent>-<pid>.command` | one per agent per launch |
-| Python export frames (mp4, gif, webp, mov, webm, sheets, profiles) | `tmp*/` | removed when the export ends; left when the process is killed (Stop, Cancel) |
+| Agent sign-in helper (macOS) | `splinx-sign-in-<agent>-<pid>.command` | swept at the next launch |
+| Python export frames (mp4, gif, webp, mov, webm, sheets, profiles) | `splinx-export-<pid>-*/` (in the run's scratch folder inside the app) | removed when the export ends; a killed export's frames go with its run, else at the next launch |
 
 ### Python package outputs
 
@@ -66,3 +71,15 @@ the Script panel's working folder is the script's folder, else the home folder. 
 LaTeX (tectonic) keeps its package bundle in its own cache (`~/Library/Caches/Tectonic`, `~/.cache/Tectonic`), uv
 its packages, npx the agent adapter. A Python environment made for scripts as the docs suggest
 (`~/.cache/splinx-venv`, about 400 MB) is yours to keep or delete; Splinx only finds it.
+
+## Seeing and clearing it
+
+**Preferences › Storage** shows the size of the LaTeX cache, the molecule and protein cache, the Python environment
+and the agent workspace, measured on a background thread when the section opens, with a Clear button each. The
+Python environment, the agent workspace and the agent log ask first. Headless:
+
+```sh
+splinx-cli cache info [--json]                                 # folders, sizes, caps
+splinx-cli cache clear tex|chem|all                            # empty a cache
+splinx-cli cache clear python|workspace|agent-log --yes        # not only caches: --yes required
+```

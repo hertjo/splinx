@@ -384,6 +384,112 @@ pub fn evict(dir: &Path, cap: u64) -> Evicted {
     done
 }
 
+// ---------------------------------------------------------------- what Splinx keeps (Settings › Storage, `splinx-cli cache`)
+
+/// Something Splinx keeps on disk that can be cleared.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// `tex`, `chem`, `python`, `workspace`.
+    pub id: &'static str,
+    pub label: &'static str,
+    pub path: PathBuf,
+    /// Not only a cache (a Python environment someone made, an agent's files): clearing asks first.
+    pub confirm: bool,
+}
+
+/// The Python environment Auto looks for first (`~/.cache/splinx-venv`, see
+/// `apps/splinx/src/python_finder.rs`).
+pub fn python_env_dir() -> Option<PathBuf> {
+    home(Platform::current(), &env_var).map(|h| h.join(".cache").join("splinx-venv"))
+}
+
+/// The agent log's folder (`crates/mcp/src/agent_log`): `$SPLINX_AGENT_LOG_DIR`, else
+/// `agent-log` in the support folder (macOS, Windows, or with `$SPLINX_SUPPORT_DIR`), else in
+/// `$XDG_DATA_HOME/splinx` or `~/.local/share/splinx`.
+pub fn agent_log_dir() -> Option<PathBuf> {
+    if let Some(dir) = non_empty(&env_var, "SPLINX_AGENT_LOG_DIR") {
+        return Some(dir);
+    }
+    let data = if cfg!(any(target_os = "macos", windows)) || non_empty(&env_var, "SPLINX_SUPPORT_DIR").is_some() {
+        crate::agent_workspace::support_dir()
+    } else {
+        non_empty(&env_var, "XDG_DATA_HOME").or_else(|| non_empty(&env_var, "HOME").map(|h| h.join(".local/share"))).map(|d| d.join("splinx"))
+    };
+    data.map(|d| d.join("agent-log"))
+}
+
+/// What Splinx keeps that can be cleared: the two caches, the Python environment, the agent
+/// workspace and the agent log (none of them read here: [`folder_size`] measures them, off the UI thread).
+pub fn items() -> Vec<Item> {
+    let mut out = vec![];
+    if let Some(p) = cache_dir(TEX) {
+        out.push(Item { id: TEX, label: "LaTeX cache", path: p, confirm: false });
+    }
+    if let Some(p) = cache_dir(CHEM) {
+        out.push(Item { id: CHEM, label: "Molecule and protein cache", path: p, confirm: false });
+    }
+    if let Some(p) = python_env_dir() {
+        out.push(Item { id: "python", label: "Python environment", path: p, confirm: true });
+    }
+    if let Some(p) = crate::agent_workspace::workspace_dir() {
+        out.push(Item { id: "workspace", label: "Agent workspace", path: p, confirm: true });
+    }
+    if let Some(p) = agent_log_dir() {
+        out.push(Item { id: "agent-log", label: "Agent log", path: p, confirm: true });
+    }
+    out
+}
+
+/// Remove what `item` holds → the bytes freed. A cache keeps its (empty) folder; the Python
+/// environment goes only when it is one (`pyvenv.cfg`), so a wrong path never deletes anything
+/// else. Files that can't be removed (in use on Windows) are skipped.
+pub fn clear(item: &Item) -> Result<u64, String> {
+    if !item.path.exists() {
+        return Ok(0);
+    }
+    if item.id == "python" && !item.path.join("pyvenv.cfg").is_file() {
+        return Err(format!("{} isn't a Python environment: left alone", item.path.display()));
+    }
+    let mut freed = 0;
+    for (path, size, _) in files(&item.path) {
+        if std::fs::remove_file(&path).is_ok() {
+            freed += size;
+        }
+    }
+    if item.id == TEX || item.id == CHEM {
+        // Empty subfolders (chem/pdb) go, the cache folder stays.
+        if let Ok(rd) = std::fs::read_dir(&item.path) {
+            for e in rd.flatten() {
+                if e.file_type().is_ok_and(|t| t.is_dir()) {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
+        }
+    } else {
+        // What's left are folders and links: gone with the rest (links aren't followed).
+        let _ = std::fs::remove_dir_all(&item.path);
+    }
+    Ok(freed)
+}
+
+/// Bytes as people read them: `0 B`, `812 KB`, `38.4 MB`, `1.2 GB` (powers of 1024).
+pub fn human_size(n: u64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    if n < 1024 {
+        return format!("{n} B");
+    }
+    let mut v = n as f64 / 1024.0;
+    let mut unit = UNITS[0];
+    for u in &UNITS[1..] {
+        if v < 1024.0 {
+            break;
+        }
+        v /= 1024.0;
+        unit = u;
+    }
+    if v < 10.0 { format!("{v:.1} {unit}") } else { format!("{v:.0} {unit}") }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -637,5 +743,41 @@ mod tests {
     fn default_caps() {
         assert_eq!(TEX_CAP, 256 * 1024 * 1024);
         assert_eq!(CHEM_CAP, 512 * 1024 * 1024);
+    }
+
+    #[test]
+    fn clearing_a_cache_keeps_its_folder() {
+        let d = scratch("clear");
+        entry(&d, "a.svg", 100, 0);
+        std::fs::create_dir_all(d.join("pdb")).unwrap();
+        entry(&d, "pdb/1ABC.cif", 300, 0);
+        let item = Item { id: CHEM, label: "", path: d.clone(), confirm: false };
+        assert_eq!(clear(&item), Ok(400));
+        assert!(d.is_dir() && std::fs::read_dir(&d).unwrap().next().is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn only_a_python_environment_is_removed_as_one() {
+        let d = scratch("venv");
+        entry(&d, "notes.txt", 10, 0);
+        let item = Item { id: "python", label: "", path: d.clone(), confirm: true };
+        assert!(clear(&item).is_err());
+        assert!(d.join("notes.txt").is_file(), "not a venv: untouched");
+        std::fs::write(d.join("pyvenv.cfg"), "home = /x\n").unwrap();
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        entry(&d, "bin/python3", 20, 0);
+        assert!(clear(&item).unwrap() >= 30);
+        assert!(!d.exists());
+    }
+
+    #[test]
+    fn sizes_read_like_a_file_manager() {
+        assert_eq!(human_size(0), "0 B");
+        assert_eq!(human_size(1023), "1023 B");
+        assert_eq!(human_size(1536), "1.5 KB");
+        assert_eq!(human_size(38 * 1024 * 1024 + 400 * 1024), "38 MB");
+        assert_eq!(human_size(420 * 1024 * 1024), "420 MB");
+        assert_eq!(human_size(3 * 1024 * 1024 * 1024 / 2), "1.5 GB");
     }
 }
