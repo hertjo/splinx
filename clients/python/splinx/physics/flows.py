@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from .. import draw as _draw
@@ -14,12 +16,45 @@ from ..anim.timeline import Animation
 __all__ = ["streamlines", "Flow", "vector_field"]
 
 
+_TRACED: dict = {}  # (field's code, window, settings) → (probe, lines in data coordinates)
+
+
+def _probe(f, xa, xb, ya, yb):
+    """The field sampled on a fixed 48 × 48 grid over the window (what tells a field from another with the same
+    code), or None when it can't be sampled with arrays."""
+    try:
+        X, Y = np.meshgrid(np.linspace(xa, xb, 48), np.linspace(ya, yb, 48))
+        with np.errstate(all="ignore"):
+            u, v = f(X, Y)
+        return np.broadcast_to(np.asarray(u, float), X.shape).copy(), np.broadcast_to(np.asarray(v, float), X.shape).copy()
+    except Exception:
+        return None
+
+
 def streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: float = 0.004, max_steps: int = 2000,
                 seed_offset: float = 0.5):
     """Stream lines of the field ``f(x, y) → (u, v)`` over plot ``P``'s window (data coordinates), as polylines
     in pt: seeded on a grid and traced both ways (second-order steps of ``step`` × the window's size), each stops
     where it runs into another (cells of about 1 / (30 × density) of the window), leaves the window or where the
-    field vanishes. Lines shorter than ``min_length`` × the window's size are dropped. Deterministic."""
+    field vanishes. Lines shorter than ``min_length`` × the window's size are dropped. Deterministic: the lines of
+    a field are traced once and kept (a scene redrawing them every frame doesn't trace them again; a field that
+    changes, or another one with the same code, is told apart by its values on a 48 × 48 grid)."""
+    code = getattr(f, "__code__", None)
+    key = (code, float(P.xa), float(P.xb), float(P.ya), float(P.yb), density, min_length, step, max_steps, seed_offset)
+    probe = _probe(f, P.xa, P.xb, P.ya, P.yb) if code is not None else None
+    hit = _TRACED.get(key) if probe is not None else None
+    if hit is not None and all(np.array_equal(a, b, equal_nan=True) for a, b in zip(hit[0], probe)):
+        return [P.P(A[:, 0], A[:, 1]) for A in hit[1]]
+    data = _trace_all(P, f, density, min_length, step, max_steps, seed_offset)
+    if probe is not None:
+        if len(_TRACED) > 32:
+            _TRACED.clear()
+        _TRACED[key] = (probe, data)
+    return [P.P(A[:, 0], A[:, 1]) for A in data]
+
+
+def _trace_all(P, f, density, min_length, step, max_steps, seed_offset):
+    """The stream lines of :func:`streamlines` in data coordinates."""
     n = max(4, int(round(30 * density)))
     sx_, sy_ = (P.xb - P.xa), (P.yb - P.ya)
     taken = np.zeros((n, n), bool)
@@ -29,60 +64,58 @@ def streamlines(P, f, density: float = 1.0, min_length: float = 0.05, step: floa
         j = int((p[1] - P.ya) / sy_ * n)
         return (min(max(i, 0), n - 1), min(max(j, 0), n - 1))
 
-    def inside(p):
-        return P.xa <= p[0] <= P.xb and P.ya <= p[1] <= P.yb
-
-    def vel(p):
-        with np.errstate(all="ignore"):
-            u, v = f(np.asarray(p[0], float), np.asarray(p[1], float))
-        d = np.array([float(u) / sx_, float(v) / sy_])
-        L = float(np.hypot(*d))
-        if not np.isfinite(L) or L < 1e-12:
+    # The tracing runs on Python floats (with the arithmetic numpy did on 2-vectors, so the lines are the same):
+    # numpy's per-call overhead on two numbers was most of the time.
+    def vel(x, y):
+        u, v = f(np.float64(x), np.float64(y))
+        dx, dy = float(u) / sx_, float(v) / sy_
+        L = float(np.hypot(dx, dy))
+        if not math.isfinite(L) or L < 1e-12:
             return None
-        return d / L
+        return dx / L, dy / L
 
     def trace(p0, sign):
         pts, mine = [], set()
-        p = np.array(p0, float)
+        px, py = float(p0[0]), float(p0[1])
         for _ in range(max_steps):
-            d1 = vel(p)
+            d1 = vel(px, py)
             if d1 is None:
                 break
-            mid = p + sign * d1 * step * 0.5 * np.array([sx_, sy_])
-            d2 = vel(mid)
+            d2 = vel(px + sign * d1[0] * step * 0.5 * sx_, py + sign * d1[1] * step * 0.5 * sy_)
             if d2 is None:
                 break
-            q = p + sign * d2 * step * np.array([sx_, sy_])
-            if not inside(q):
+            qx, qy = px + sign * d2[0] * step * sx_, py + sign * d2[1] * step * sy_
+            if not (P.xa <= qx <= P.xb and P.ya <= qy <= P.yb):
                 break
-            c = cell(q)
+            c = cell((qx, qy))
             if taken[c] and c not in mine:
                 break
             mine.add(c)
-            pts.append(q)
-            p = q
+            pts.append((qx, qy))
+            px, py = qx, qy
         return pts, mine
 
     lines = []
-    for j in range(n):
-        for i in range(n):
-            if taken[i, j]:
-                continue
-            p0 = np.array([P.xa + (i + seed_offset) / n * sx_, P.ya + (j + seed_offset) / n * sy_])
-            if vel(p0) is None:
-                continue
-            fwd, c1 = trace(p0, 1)
-            back, c2 = trace(p0, -1)
-            pts = back[::-1] + [p0] + fwd
-            if len(pts) < 3:
-                continue
-            A = np.array(pts)
-            L = np.hypot(np.diff(A[:, 0]) / sx_, np.diff(A[:, 1]) / sy_).sum()
-            if L < min_length:
-                continue
-            for c in c1 | c2 | {cell(p0)}:
-                taken[c] = True
-            lines.append(P.P(A[:, 0], A[:, 1]))
+    with np.errstate(all="ignore"):
+        for j in range(n):
+            for i in range(n):
+                if taken[i, j]:
+                    continue
+                p0 = np.array([P.xa + (i + seed_offset) / n * sx_, P.ya + (j + seed_offset) / n * sy_])
+                if vel(p0[0], p0[1]) is None:
+                    continue
+                fwd, c1 = trace(p0, 1)
+                back, c2 = trace(p0, -1)
+                pts = back[::-1] + [(float(p0[0]), float(p0[1]))] + fwd
+                if len(pts) < 3:
+                    continue
+                A = np.array(pts)
+                L = np.hypot(np.diff(A[:, 0]) / sx_, np.diff(A[:, 1]) / sy_).sum()
+                if L < min_length:
+                    continue
+                for c in c1 | c2 | {cell(p0)}:
+                    taken[c] = True
+                lines.append(A)
     return lines
 
 
