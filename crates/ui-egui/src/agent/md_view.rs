@@ -1,11 +1,14 @@
 //! Drawing [`markdown`](super::markdown) blocks: one galley per paragraph (links hit-tested
-//! in it), lists with bullets, numbers or task boxes, quotes, tables, rules, code blocks and math.
+//! in it), lists with bullets, numbers or task boxes, quotes, tables, rules, code blocks and math;
+//! a colour code (`#RRGGBB`) gets a small chip of its colour in front of it, painted over a gap
+//! the layout leaves (no extra widgets, nothing parsed while drawing).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use egui::text::CCursor;
 use egui::text::{LayoutJob, TextFormat};
-use egui::{Color32, CornerRadius, Margin, Rect, Sense, Stroke, Ui, vec2};
+use egui::{Color32, CornerRadius, Margin, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 
 use super::markdown::{self, Align, Block, Inlines};
 use super::math::{Math, Shown};
@@ -59,18 +62,38 @@ fn body_font(size: f32, bold: bool) -> egui::FontId {
     if bold { theme::semibold(size) } else { egui::FontId::proportional(size) }
 }
 
-/// `inlines` as one layout job; returns the byte ranges of its links with their targets.
-pub fn inline_job(
-    inlines: &[markdown::Span],
-    size: f32,
-    color: Color32,
-    bold: bool,
-    t: &Tokens,
-) -> (LayoutJob, Vec<(std::ops::Range<usize>, String)>) {
+/// Space between a colour chip and its code.
+const CHIP_GAP: f32 = 4.0;
+
+/// The colour chip of text at `size`: a small rectangle about a capital letter high.
+pub fn chip_size(size: f32) -> Vec2 {
+    vec2((size * 1.2).round(), (size * 0.78).round())
+}
+
+/// A layout job's link targets (byte ranges) and colour chips (the char index of the gap each is
+/// painted over, its colour).
+pub type JobMarks = (Vec<(std::ops::Range<usize>, String)>, Vec<(usize, Color32)>);
+
+/// `inlines` as one layout job, with its links and the gaps left for colour chips of `chip` size.
+pub fn inline_job(inlines: &[markdown::Span], size: f32, color: Color32, bold: bool, chip: Vec2, t: &Tokens) -> (LayoutJob, JobMarks) {
     let mut job = LayoutJob::default();
     let mut links = vec![];
+    let mut chips = vec![];
+    let mut chars = 0;
     for span in inlines {
         let st = span.style;
+        if let Some([r, g, b]) = st.swatch {
+            // One no-break space widened to the chip: the chip stays with its code.
+            chips.push((chars, Color32::from_rgb(r, g, b)));
+            let gap = TextFormat {
+                font_id: body_font(size, false),
+                color: Color32::TRANSPARENT,
+                extra_letter_spacing: chip.x + CHIP_GAP,
+                ..Default::default()
+            };
+            job.append("\u{00A0}", 0.0, gap);
+            chars += 1;
+        }
         let mut f = TextFormat { font_id: body_font(size, bold || st.bold), color, italics: st.italic, ..Default::default() };
         if st.code {
             f.font_id = theme::mono(size - 1.0);
@@ -91,11 +114,28 @@ pub fn inline_job(
         }
         let start = job.text.len();
         job.append(&span.text, 0.0, f);
+        chars += span.text.chars().count();
         if let Some(url) = &span.link {
             links.push((start..job.text.len(), url.clone()));
         }
     }
-    (job, links)
+    (job, (links, chips))
+}
+
+/// One colour chip in `r`: filled, with a faint edge so a colour close to the background shows.
+pub fn paint_chip(ui: &Ui, r: Rect, color: Color32, t: &Tokens) {
+    let radius = CornerRadius::same((r.height() * 0.25).round() as u8);
+    ui.painter().rect_filled(r, radius, color);
+    ui.painter().rect_stroke(r, radius, Stroke::new(1.0, t.text_dim.gamma_multiply(0.45)), egui::StrokeKind::Inside);
+}
+
+/// Paint the chips of a galley laid out by [`inline_job`] and drawn at `origin`.
+fn paint_chips(ui: &Ui, galley: &egui::Galley, origin: egui::Pos2, chips: &[(usize, Color32)], chip: Vec2, t: &Tokens) {
+    for &(at, color) in chips {
+        let c = galley.pos_from_cursor(CCursor::new(at));
+        let min = pos2(origin.x + c.min.x + 1.0, origin.y + c.center().y - chip.y / 2.0);
+        paint_chip(ui, Rect::from_min_size(min, chip), color, t);
+    }
 }
 
 /// A paragraph-like run of inline text, wrapped to the width; links open on click.
@@ -105,8 +145,28 @@ fn inline(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool,
         return;
     }
     let t = Tokens::get(ui.ctx());
-    let (mut job, links) = inline_job(inlines, size, color, bold, &t);
+    let chip = chip_size(size);
+    let (job, (links, chips)) = inline_job(inlines, size, color, bold, chip, &t);
+    show_job(ui, wrapped(job, ui), links, &chips, chip, color, env);
+}
+
+/// `job` wrapped to the width left.
+fn wrapped(mut job: LayoutJob, ui: &Ui) -> LayoutJob {
     job.wrap.max_width = ui.available_width().max(40.0);
+    job
+}
+
+/// A laid-out run of inline text: links hit-tested and opened on click, colour chips painted.
+fn show_job(
+    ui: &mut Ui,
+    job: LayoutJob,
+    links: Vec<(std::ops::Range<usize>, String)>,
+    chips: &[(usize, Color32)],
+    chip: Vec2,
+    color: Color32,
+    env: &mut Env,
+) {
+    let t = Tokens::get(ui.ctx());
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let (rect, resp) = ui.allocate_exact_size(galley.size(), if links.is_empty() { Sense::hover() } else { Sense::click() });
     let hit = |pos: egui::Pos2| -> Option<String> {
@@ -124,6 +184,9 @@ fn inline(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, bold: bool,
         }
         resp.clone().on_hover_text(url);
     }
+    if !chips.is_empty() {
+        paint_chips(ui, &galley, rect.min, chips, chip, &t);
+    }
     ui.painter().galley(rect.min, galley, color);
 }
 
@@ -138,7 +201,13 @@ fn inline_with_math(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, b
                 formula(ui, &span.text, false, size, color, env);
                 continue;
             }
-            let (job, _) = inline_job(std::slice::from_ref(span), size, color, bold, &t);
+            if let Some([r, g, b]) = span.style.swatch {
+                let chip = chip_size(size);
+                let (rect, _) = ui.allocate_exact_size(vec2(chip.x + CHIP_GAP, size * 1.2), Sense::hover());
+                paint_chip(ui, Rect::from_min_size(pos2(rect.min.x, rect.center().y - chip.y / 2.0), chip), Color32::from_rgb(r, g, b), &t);
+            }
+            let plain = markdown::Span { style: markdown::Style { swatch: None, ..span.style }, ..span.clone() };
+            let (job, _) = inline_job(std::slice::from_ref(&plain), size, color, bold, Vec2::ZERO, &t);
             let sense = if span.link.is_some() { Sense::click() } else { Sense::hover() };
             let resp = ui.add(egui::Label::new(job).wrap().sense(sense));
             if let Some(url) = &span.link {
@@ -238,8 +307,36 @@ pub fn show(ui: &mut Ui, blocks: &[Block], entry: usize, env: &mut Env, depth: u
                 ui.painter().line_segment([r.left_center(), r.right_center()], Stroke::new(1.0, t.divider));
             }
             Block::Table { aligns, head, rows } => table(ui, aligns, head, rows, entry, env),
+            Block::Palette(rows) => palette(ui, rows, env),
         }
     }
+}
+
+/// Size of the chips of a ```` ```palette ```` block.
+const PALETTE_CHIP: Vec2 = vec2(30.0, 16.0);
+
+/// A ```` ```palette ```` block: a bordered box, one monospace row per line, each colour with a
+/// large chip.
+fn palette(ui: &mut Ui, rows: &[Inlines], env: &mut Env) {
+    let t = Tokens::get(ui.ctx());
+    egui::Frame::NONE.stroke(Stroke::new(1.0, t.divider)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::symmetric(10, 8)).show(
+        ui,
+        |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for row in rows {
+                let (mut job, (links, chips)) = inline_job(row, TEXT, t.text, false, PALETTE_CHIP, &t);
+                for s in &mut job.sections {
+                    if s.format.color != Color32::TRANSPARENT {
+                        s.format.font_id = theme::mono(TEXT - 0.5);
+                    }
+                    // Rows tall enough for the chips.
+                    s.format.line_height = Some(PALETTE_CHIP.y + 4.0);
+                }
+                show_job(ui, wrapped(job, ui), links, &chips, PALETTE_CHIP, t.text, env);
+            }
+        },
+    );
 }
 
 /// A table in a bordered box: a bold header row, rows in alternating bands, scrolling sideways
@@ -288,4 +385,61 @@ fn table(ui: &mut Ui, aligns: &[Align], head: &[Inlines], rows: &[Vec<Inlines>],
             });
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chips_leave_a_gap_before_their_code() {
+        let blocks = markdown::parse("ink #1E1B26, main `#A31F34`");
+        let Block::Paragraph(p) = &blocks[0] else { panic!("{blocks:?}") };
+        let t = Tokens::ink();
+        let chip = chip_size(TEXT);
+        let (job, (links, chips)) = inline_job(p, TEXT, Color32::WHITE, false, chip, &t);
+        assert!(links.is_empty());
+        let rgb = |r, g, b| Color32::from_rgb(r, g, b);
+        assert_eq!(chips, [(4, rgb(0x1E, 0x1B, 0x26)), (19, rgb(0xA3, 0x1F, 0x34))]);
+        let text: Vec<char> = job.text.chars().collect();
+        assert_eq!((text[4], text[19]), ('\u{00A0}', '\u{00A0}'));
+        assert_eq!(job.text.replace('\u{00A0}', ""), "ink #1E1B26, main #A31F34", "only the gaps are added");
+        let gaps: Vec<_> = job.sections.iter().filter(|s| s.format.color == Color32::TRANSPARENT).collect();
+        assert_eq!(gaps.len(), 2);
+        assert!(gaps.iter().all(|s| s.format.extra_letter_spacing == chip.x + CHIP_GAP));
+    }
+
+    /// Draws `md` as an answer and returns the fill colours of the rectangles painted.
+    fn painted_fills(md: &str) -> Vec<Color32> {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        let ts = Arc::new(Typesetter::new(Some(Arc::new(splinx_testkit::fixtures::BoxTypesetter))));
+        let mut math = Math::default();
+        let blocks = markdown::parse(md);
+        let waiting = Default::default();
+        let out = ctx.run_ui(Default::default(), |ui| {
+            let mut actions = vec![];
+            let mut env =
+                Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None };
+            show(ui, &blocks, 0, &mut env, 0);
+        });
+        let mut fills = vec![];
+        for s in out.shapes {
+            if let egui::Shape::Rect(r) = s.shape {
+                fills.push(r.fill);
+            }
+        }
+        fills
+    }
+
+    #[test]
+    fn answers_paint_a_chip_per_colour() {
+        let main = Color32::from_rgb(0xA3, 0x1F, 0x34);
+        let accent = Color32::from_rgb(0x8A, 0x8B, 0x8C);
+        let fills = painted_fills("| Role | Hex | RGB |\n|---|---|---|\n| main | `#A31F34` | 163, 31, 52 |\n| accent | #8A8B8C | 138, 139, 140 |\n");
+        assert!(fills.contains(&main) && fills.contains(&accent), "{fills:?}");
+        let fills = painted_fills("```palette\nmain #A31F34\n```\n\nWith $x$ math and #8A8B8C.");
+        assert!(fills.contains(&main) && fills.contains(&accent), "palette blocks and text with formulas: {fills:?}");
+        assert!(!painted_fills("No colours, issue #123.").contains(&main));
+    }
 }

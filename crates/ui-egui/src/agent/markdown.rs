@@ -2,6 +2,10 @@
 //! boxes), quotes, fenced code, tables, rules and display math; inline bold, italic,
 //! strikethrough, code, links and math. Parsed by pulldown-cmark once per message text (the
 //! panel caches the blocks), never per frame.
+//!
+//! Colours: a `#RRGGBB` code anywhere in the text (a table of brand colours, a list, inline code)
+//! becomes its own span carrying the colour, so the view draws a small chip of it next to the code;
+//! a fenced block tagged `palette` (or `colors`/`colours`) is a [`Block::Palette`], one row per line.
 
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -14,6 +18,8 @@ pub struct Style {
     pub code: bool,
     /// Inline TeX (`$…$`), typeset when the panel can.
     pub math: bool,
+    /// A `#RRGGBB` code: the colour its chip shows.
+    pub swatch: Option<[u8; 3]>,
 }
 
 /// A run of inline text with one style (and maybe a link).
@@ -54,6 +60,8 @@ pub enum Block {
     },
     /// Display TeX (`$$…$$`).
     Math(String),
+    /// A fenced ```` ```palette ```` block: its lines, each with chips for its colours.
+    Palette(Vec<Inlines>),
     Table {
         aligns: Vec<Align>,
         head: Vec<Inlines>,
@@ -145,6 +153,13 @@ impl Builder {
             Frame::Heading(l, i) => Block::Heading { level: l, text: i },
             Frame::Quote(v) => Block::Quote(v),
             Frame::List { start, items } => Block::List { start, items },
+            Frame::Code { lang, text } if lang.as_deref().is_some_and(is_palette_lang) => Block::Palette(
+                text.lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .take(64)
+                    .map(|l| vec![Span { text: l.trim_end().to_string(), style: Style::default(), link: None }])
+                    .collect(),
+            ),
             Frame::Code { lang, text } => Block::Code { lang, text },
             Frame::Table { aligns, head, rows, .. } => Block::Table { aligns, head, rows },
             Frame::Item { task, mut blocks, loose } => {
@@ -311,9 +326,89 @@ pub fn parse(text: &str) -> Vec<Block> {
     while b.stack.len() > 1 {
         b.close();
     }
-    match b.stack.pop() {
+    let mut blocks: Vec<Block> = match b.stack.pop() {
         Some(Frame::Root(v)) => v.into_iter().filter(|bl| !matches!(bl, Block::Paragraph(i) if i.is_empty())).collect(),
         _ => vec![],
+    };
+    if text.contains('#') {
+        swatch_blocks(&mut blocks);
+    }
+    blocks
+}
+
+/// Fence tags whose block is a [`Block::Palette`].
+fn is_palette_lang(lang: &str) -> bool {
+    matches!(lang.to_ascii_lowercase().as_str(), "palette" | "colors" | "colours")
+}
+
+/// The `#RRGGBB` codes in `text`: their byte ranges and colours. A code stands alone: not inside
+/// a word, an entity (`&#123456;`) or a longer hex run (`#RRGGBBAA`, `#1234567`).
+pub fn hex_colors(text: &str) -> Vec<(std::ops::Range<usize>, [u8; 3])> {
+    let bytes = text.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while let Some(off) = text[i..].find('#') {
+        let at = i + off;
+        i = at + 1;
+        let end = at + 7;
+        if end > bytes.len() || !bytes[at + 1..end].iter().all(u8::is_ascii_hexdigit) {
+            continue;
+        }
+        let before = at.checked_sub(1).map(|p| bytes[p]);
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'&' | b'#' | b'_')) {
+            continue;
+        }
+        if bytes.get(end).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+            continue;
+        }
+        let h = |k: usize| u8::from_str_radix(&text[at + 1 + 2 * k..at + 3 + 2 * k], 16).unwrap_or(0);
+        out.push((at..end, [h(0), h(1), h(2)]));
+        i = end;
+    }
+    out
+}
+
+/// `inlines` with every colour code split into its own span carrying the colour (formulas kept).
+fn swatchify(inlines: &mut Inlines) {
+    if !inlines.iter().any(|s| !s.style.math && s.text.contains('#')) {
+        return;
+    }
+    let mut out = Vec::with_capacity(inlines.len() + 2);
+    for span in inlines.drain(..) {
+        let hits = if span.style.math { vec![] } else { hex_colors(&span.text) };
+        if hits.is_empty() {
+            out.push(span);
+            continue;
+        }
+        let mut last = 0;
+        for (r, rgb) in hits {
+            if r.start > last {
+                out.push(Span { text: span.text[last..r.start].to_string(), ..span.clone() });
+            }
+            out.push(Span { text: span.text[r.clone()].to_string(), style: Style { swatch: Some(rgb), ..span.style }, link: span.link.clone() });
+            last = r.end;
+        }
+        if last < span.text.len() {
+            out.push(Span { text: span.text[last..].to_string(), ..span });
+        }
+    }
+    *inlines = out;
+}
+
+/// [`swatchify`] every run of inline text in `blocks`.
+fn swatch_blocks(blocks: &mut [Block]) {
+    for b in blocks {
+        match b {
+            Block::Heading { text, .. } | Block::Paragraph(text) => swatchify(text),
+            Block::List { items, .. } => items.iter_mut().for_each(|(_, inner)| swatch_blocks(inner)),
+            Block::Quote(inner) => swatch_blocks(inner),
+            Block::Palette(lines) => lines.iter_mut().for_each(swatchify),
+            Block::Table { head, rows, .. } => {
+                head.iter_mut().for_each(swatchify);
+                rows.iter_mut().flatten().for_each(swatchify);
+            }
+            Block::Code { .. } | Block::Math(_) | Block::Rule => {}
+        }
     }
 }
 
@@ -370,6 +465,47 @@ mod tests {
         let Block::Paragraph(p) = &b[0] else { panic!("{b:?}") };
         assert!(p.iter().any(|s| s.style.math && s.text == "e^{i\\pi}+1=0"));
         assert!(b.iter().any(|x| matches!(x, Block::Math(m) if m == "\\int_0^1 x\\,dx")), "{b:?}");
+    }
+
+    #[test]
+    fn colour_codes_stand_alone() {
+        let hits = |t: &str| hex_colors(t).into_iter().map(|(r, c)| (t[r].to_string(), c)).collect::<Vec<_>>();
+        assert_eq!(hits("main #A31F34, ink `#1e1b26`."), [("#A31F34".into(), [0xA3, 0x1F, 0x34]), ("#1e1b26".into(), [0x1E, 0x1B, 0x26])]);
+        assert_eq!(hits("#00FF00"), [("#00FF00".into(), [0, 255, 0])]);
+        for no in ["#12345", "#1234567", "#AABBCCDD", "x#AABBCC", "&#123456;", "issue #123", "#GGHHII", "##AABBCC", "#AABBCC_x", "#"] {
+            assert!(hits(no).is_empty(), "{no}");
+        }
+        assert_eq!(hits("#AABBCC#DDEEFF").len(), 1, "a code glued to the next is one code, then a word");
+        assert_eq!(hits("é #ABCDEF ü").len(), 1, "multibyte text around a code");
+    }
+
+    #[test]
+    fn colour_codes_get_their_own_spans_in_text_tables_and_code() {
+        let b = parse("Main **#A31F34** and `#8A8B8C`.\n\n| Role | Hex | RGB |\n|---|---|---|\n| main | `#A31F34` | 163, 31, 52 |\n");
+        let Block::Paragraph(p) = &b[0] else { panic!("{b:?}") };
+        let chips: Vec<_> = p.iter().filter_map(|s| s.style.swatch.map(|c| (s.text.as_str(), c, s.style.bold, s.style.code))).collect();
+        assert_eq!(chips, [("#A31F34", [163, 31, 52], true, false), ("#8A8B8C", [138, 139, 140], false, true)]);
+        assert_eq!(plain(p), "Main #A31F34 and #8A8B8C.", "the text is unchanged");
+        let Block::Table { rows, .. } = &b[1] else { panic!("{b:?}") };
+        assert_eq!(rows[0][1][0].style.swatch, Some([163, 31, 52]));
+        assert_eq!(rows[0][2][0].style.swatch, None);
+        let math = parse("$x \\# AABBCC$ and $\\#AABBCC$");
+        let Block::Paragraph(m) = &math[0] else { panic!() };
+        assert!(m.iter().all(|s| s.style.swatch.is_none()), "formulas stay as they are: {m:?}");
+        let fenced = parse("```css\ncolor: #A31F34;\n```");
+        assert!(matches!(&fenced[0], Block::Code { .. }), "other code blocks stay code");
+    }
+
+    #[test]
+    fn palette_blocks_are_rows_with_chips() {
+        let b = parse("```palette\nmain    #A31F34  rgb(163, 31, 52)\n\naccent  #8A8B8C\nno colour here\n```\n");
+        let Block::Palette(rows) = &b[0] else { panic!("{b:?}") };
+        assert_eq!(rows.len(), 3, "blank lines dropped");
+        assert_eq!(plain(&rows[0]), "main    #A31F34  rgb(163, 31, 52)");
+        assert_eq!(rows[0].iter().filter_map(|s| s.style.swatch).collect::<Vec<_>>(), [[163, 31, 52]]);
+        assert!(rows[2].iter().all(|s| s.style.swatch.is_none()));
+        assert!(matches!(parse("```Colours\n#000000\n```")[0], Block::Palette(_)));
+        assert!(matches!(parse("```palette\n#00000")[0], Block::Palette(_)), "still streaming");
     }
 
     #[test]
