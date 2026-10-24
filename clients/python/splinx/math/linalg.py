@@ -1,0 +1,499 @@
+"""Linear algebra in the plane: grids that bend under a matrix without ever showing holes, matrix paths that never
+collapse when they don't have to, and a linear map with its basis vectors, unit cell and determinant.
+
+    P = sx.Plot(40, 15, 400, 240, (-5, 5), (-3, 3))
+    L = sm.LinearMap(P)                         # the plane, î (sky), ĵ (violet), the unit cell, det readout
+    sx.add(L)
+    sx.play(L.to([[2, 1], [1, 1]]), duration=2) # along a MatrixPath ("auto": linear unless it would go singular)
+    sx.play(L.apply([[0, -1], [1, 0]]))         # composed with what is there
+    sm.MatrixPath([[0, -1], [1, 0]], "polar")(0.5)   # the matrix half way
+
+The grid covers the preimage of the window (``LinearPlane``): lines are mapped by one matmul and clipped in numpy,
+so a matrix that shrinks the plane brings more lines in instead of leaving the window empty.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .. import draw as _draw
+from ..anim.timeline import Animation, Value
+from ._glyphs import label as _label
+from .sampling import clip_segments
+from .theme import T
+
+__all__ = ["MatrixPath", "LinearPlane", "LinearMap"]
+
+
+# ---------------------------------------------------------------- small dense matrix functions (numpy only)
+def expm(X) -> np.ndarray:
+    """exp of a small square matrix (scaling and squaring, Taylor to 18 terms)."""
+    X = np.asarray(X, float)
+    n = len(X)
+    nrm = np.abs(X).sum(1).max() if X.size else 0.0
+    s = max(0, int(np.ceil(np.log2(nrm))) + 1) if nrm > 0.5 else 0
+    A = X / (2 ** s)
+    E, term = np.eye(n), np.eye(n)
+    for k in range(1, 19):
+        term = term @ A / k
+        E = E + term
+    for _ in range(s):
+        E = E @ E
+    return E
+
+
+def _sqrtm(A, iters: int = 60) -> np.ndarray:
+    """Principal square root (Denman–Beavers); raises when it doesn't converge."""
+    Y, Z = A.astype(float), np.eye(len(A))
+    for _ in range(iters):
+        Yi, Zi = np.linalg.inv(Y), np.linalg.inv(Z)
+        Yn, Zn = 0.5 * (Y + Zi), 0.5 * (Z + Yi)
+        if np.abs(Yn - Y).max() < 1e-14 * max(1.0, np.abs(Y).max()):
+            return Yn
+        Y, Z = Yn, Zn
+    if not np.isfinite(Y).all():
+        raise np.linalg.LinAlgError("no square root")
+    return Y
+
+
+def logm(A) -> np.ndarray:
+    """Principal logarithm of a small square matrix without eigenvalues on (−∞, 0] (inverse scaling and squaring);
+    raises ``LinAlgError`` otherwise."""
+    A = np.asarray(A, float)
+    n = len(A)
+    w = np.linalg.eigvals(A)
+    if np.any((np.abs(w.imag) < 1e-12) & (w.real <= 1e-14)):
+        raise np.linalg.LinAlgError("eigenvalue on the closed negative real axis: no real logarithm")
+    X, k = A.copy(), 0
+    while np.abs(X - np.eye(n)).max() > 0.2 and k < 50:
+        X = _sqrtm(X)
+        k += 1
+    E = X - np.eye(n)
+    L, P = np.zeros_like(E), np.eye(n)
+    for m in range(1, 30):
+        P = P @ E
+        L = L + ((-1) ** (m + 1)) * P / m
+    return L * (2 ** k)
+
+
+def polar(M):
+    """``(R, S)`` with M = R S, R orthogonal, S symmetric positive semi-definite (from the SVD)."""
+    U, s, Vt = np.linalg.svd(np.asarray(M, float))
+    return U @ Vt, Vt.T @ np.diag(s) @ Vt
+
+
+def _rotation_log(R) -> np.ndarray:
+    """The skew-symmetric K with exp(K) = R for a rotation R (2×2 or 3×3)."""
+    n = len(R)
+    if n == 2:
+        th = np.arctan2(R[1, 0], R[0, 0])
+        return np.array([[0.0, -th], [th, 0.0]])
+    if n == 3:
+        c = np.clip((np.trace(R) - 1) / 2, -1.0, 1.0)
+        th = np.arccos(c)
+        if th < 1e-9:
+            return 0.5 * (R - R.T)
+        if np.pi - th < 1e-6:
+            B = (R + np.eye(3)) / 2
+            ax = B[:, int(np.argmax(np.diag(B)))]
+            ax = ax / np.linalg.norm(ax)
+        else:
+            ax = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) / (2 * np.sin(th))
+        K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+        return th * K
+    return logm(R)
+
+
+def _as_numeric(M) -> np.ndarray:
+    """A matrix from an array, a :class:`~splinx.anim.Value`, a Matrix (its values now) or a function."""
+    if hasattr(M, "numeric"):
+        return np.asarray(M.numeric(), float)
+    if isinstance(M, Value):
+        return np.asarray(M(), float)
+    if callable(M):
+        return np.asarray(M(), float)
+    return np.asarray(M, float)
+
+
+# ---------------------------------------------------------------- matrix paths
+class MatrixPath:
+    """A path of matrices from ``start`` (default the identity) to ``M``, called with t in [0, 1].
+
+    ``mode``: ``"linear"`` ((1 − t)·start + t·M: every eigenvector shared by start and M stays put),
+    ``"polar"`` (M = R S: the rotation turns by angle while the stretch S blends; never singular when both ends have
+    det > 0), ``"exp"`` (start · exp(t log(start⁻¹ M)): a one-parameter group, e.g. a rotation turning evenly), or
+    ``"auto"`` (the default): linear when it stays invertible all the way, else polar — ``path.note`` then says why.
+    An explicit mode always wins (a linear path through a singular matrix is allowed: the plane flattens and
+    unfolds). Ends of opposite orientation must pass through det = 0 whatever the mode."""
+
+    MODES = ("auto", "linear", "polar", "exp")
+
+    def __init__(self, M, mode: str = "auto", start=None):
+        if mode not in self.MODES:
+            raise ValueError(f"mode: one of {', '.join(self.MODES)}")
+        self.B = np.asarray(M, float)
+        n = self.B.shape[0]
+        if self.B.shape != (n, n):
+            raise ValueError("a square matrix")
+        self.A = np.eye(n) if start is None else np.asarray(start, float)
+        self.n, self.requested, self.note = n, mode, ""
+        if mode == "auto":
+            if self._linear_ok():
+                mode = "linear"
+            else:
+                mode = "polar"
+                self.note = "the straight path would pass through a singular matrix: polar path instead"
+        if mode == "exp":
+            try:
+                self._L = logm(np.linalg.solve(self.A, self.B))
+                if not np.isfinite(self._L).all():
+                    raise np.linalg.LinAlgError
+            except np.linalg.LinAlgError:
+                mode = "polar"
+                self.note = "start⁻¹·M has no real logarithm: polar path instead"
+        if mode == "polar":
+            self._polar_setup()
+        self.mode = mode
+
+    def _linear_ok(self) -> bool:
+        """True when det((1 − t)A + tB) keeps away from 0 for t in (0, 1) (a singular end is fine)."""
+        ts = np.linspace(0, 1, 257)[1:-1]
+        Ms = self.A[None] * (1 - ts)[:, None, None] + self.B[None] * ts[:, None, None]
+        d = np.linalg.det(Ms)
+        d0, d1 = np.linalg.det(self.A), np.linalg.det(self.B)
+        scale = max(abs(d0), abs(d1), 1e-300)
+        if abs(d1) < 1e-12 * max(1.0, np.abs(self.B).max() ** self.n):
+            # a singular target: the straight path reaches it only at the end (det keeps one sign before)
+            return bool(np.all(np.sign(d[:-1]) == np.sign(d0)) or d0 == 0)
+        return bool(np.all(np.sign(d) == np.sign(d0)) and np.sign(d1) == np.sign(d0) and np.abs(d).min() > 1e-9 * scale)
+
+    def _polar_setup(self):
+        RA, SA = polar(self.A)
+        RB, SB = polar(self.B)
+        O = RA.T @ RB
+        self._RA, self._SA, self._SB = RA, SA, SB
+        self._flip = None
+        if np.linalg.det(O) < 0:
+            # an improper turn: a reflection along u (eigenvalue −1 of O) shrinks through 0, the rest rotates
+            w, V = np.linalg.eig(O)
+            u = np.real(V[:, int(np.argmin(np.abs(w + 1)))])
+            u = u / np.linalg.norm(u)
+            H = np.eye(self.n) - 2 * np.outer(u, u)
+            self._flip = u
+            O = O @ H
+        self._K = _rotation_log(O)
+
+    def __call__(self, t: float) -> np.ndarray:
+        t = float(t)
+        if t <= 0:
+            return self.A.copy()
+        if t >= 1:
+            return self.B.copy()
+        if self.mode == "linear":
+            return self.A + (self.B - self.A) * t
+        if self.mode == "exp":
+            return self.A @ expm(self._L * t)
+        R = self._RA @ expm(self._K * t)
+        if self._flip is not None:
+            R = R @ (np.eye(self.n) - 2 * t * np.outer(self._flip, self._flip))
+        return R @ (self._SA + (self._SB - self._SA) * t)
+
+
+class MatrixTo(Animation):
+    """A matrix :class:`~splinx.anim.Value` moving along a :class:`MatrixPath` from what it is when the play
+    starts to ``target``; ``compose=True``: the applied matrix grows from I to ``target`` along its path while the
+    plane keeps what was there (the value is path(u) · start)."""
+
+    def __init__(self, v: Value, target, mode: str = "auto", compose: bool = False, ease=None, label=None):
+        self.v, self.target, self.mode, self.compose, self.ease = v, np.asarray(target, float), mode, compose, ease
+        self._label = label
+        self._paths: dict = {}
+        self._applied = MatrixPath(self.target, mode) if compose else None
+
+    @property
+    def label(self) -> str:
+        return self._label or ("apply" if self.compose else "matrix")
+
+    def path(self, start) -> MatrixPath:
+        start = np.asarray(start, float)
+        key = start.tobytes()
+        p = self._paths.get(key)
+        if p is None:
+            if len(self._paths) > 64:
+                self._paths.clear()
+            p = self._paths[key] = MatrixPath(self.target, self.mode, start)
+        return p
+
+    def update(self, u):
+        if self.compose:
+            self.v._now = self._applied(u) @ np.asarray(self.v._now, float)
+        else:
+            self.v._now = self.path(self.v._now)(u)
+
+    def draw(self, u):
+        pass
+
+
+# ---------------------------------------------------------------- drawing helpers
+def _segments(S, **look):
+    """Many straight segments (n×2×2, pt) as one path: the text formatted in one go."""
+    S = np.asarray(S, float).reshape(-1, 2, 2)
+    if not len(S):
+        return None
+    from .. import check as _check
+    ap = _draw._look(**look)
+    lo, hi = S.reshape(-1, 2).min(0), S.reshape(-1, 2).max(0)
+    w = (ap.get("width") or 0) / 2
+    _check.add(_check.Item("line", (lo[0] - w, lo[1] - w, hi[0] + w, hi[1] + w), _draw._origin(), pieces=list(S)))
+    d = ("M%.2f,%.2f L%.2f,%.2f " * len(S)) % tuple(S.ravel().tolist())
+    return _draw.session().queue("path.create", d=d[:-1], closed=False, appearance=ap)
+
+
+def vector(o, tip, color, width: float = 1.8, head: float = 7.0, opacity=None):
+    """An arrow from ``o`` to ``tip`` (pt) whose head shrinks with it (a short vector stays an arrow)."""
+    o, tip = np.asarray(o, float), np.asarray(tip, float)
+    L = float(np.hypot(*(tip - o)))
+    if L < 1e-6:
+        return
+    h = min(head, 0.45 * L)
+    d = (tip - o) / L
+    n = np.array([-d[1], d[0]])
+    extra = {} if opacity is None else {"opacity": opacity}
+    _draw.poly([o, tip - d * h * 0.7], stroke=color, width=width, fill=None, cap="butt", **extra)
+    _draw.poly([tip, tip - d * h + n * h * 0.42, tip - d * h - n * h * 0.42], True, fill=color, stroke=None, **extra)
+
+
+def _to_pt(P):
+    """The affine data → pt of a Plot as (scale x, scale y, offset x, offset y)."""
+    kx = P.w / (P.xb - P.xa)
+    ky = -P.h / (P.yb - P.ya)
+    return kx, ky, P.x0 - P.xa * kx, P.y0 + P.h - P.ya * ky
+
+
+# ---------------------------------------------------------------- the plane
+class LinearPlane:
+    """A grid of the plane of ``P`` (a :class:`~splinx.draw.Plot`) seen through the matrix ``M`` (an array, a
+    Value, a Matrix or a function giving one; default the identity), as a drawing function. Lines every ``step``
+    (major) with ``minor`` subdivisions, and the two axes; each class one path, clipped to the window. The lines
+    drawn are exactly those whose images cross the window (the preimage of the window is covered); where a family's
+    images crowd closer than ``min_gap`` pt (a nearly singular matrix) its minor lines go and it thins by powers of
+    two, and it never has more than ``cap`` lines."""
+
+    def __init__(self, P, M=None, step: float = 1.0, minor: int = 2, width: float = 0.9, minor_width: float = 0.5,
+                 axes: bool = True, color: str | None = None, minor_color: str | None = None,
+                 axis_color: str | None = None, cap: int = 240, opacity=None, origin=(0.0, 0.0),
+                 min_gap: float = 6.0):
+        self.P, self.M, self.step, self.minor, self.min_gap = P, M, float(step), int(minor), float(min_gap)
+        self.width, self.minor_width, self.axes, self.cap, self.opacity = width, minor_width, axes, cap, opacity
+        self.color, self.minor_color, self.axis_color = color, minor_color, axis_color
+        self.origin = np.asarray(origin, float)
+        self.__name__ = "LinearPlane"
+
+    def matrix(self) -> np.ndarray:
+        return np.eye(2) if self.M is None else _as_numeric(self.M)
+
+    def lines(self, M=None) -> dict:
+        """The segments (pt, n×2×2) of each class under ``M``: ``{"minor", "major", "axes"}``."""
+        M = self.matrix() if M is None else np.asarray(M, float)
+        P = self.P
+        box = (P.xa, P.ya, P.xb, P.yb)
+        corners = np.array([[P.xa, P.ya], [P.xb, P.ya], [P.xb, P.yb], [P.xa, P.yb]]) - self.origin
+        R = float(np.abs(corners).max()) * 1.5
+        try:
+            Minv = np.linalg.inv(M)
+            ok = np.isfinite(Minv).all() and np.abs(Minv).max() < 1e6
+        except np.linalg.LinAlgError:
+            ok = False
+        if ok:
+            pre = corners @ Minv.T
+            lo, hi = pre.min(0), pre.max(0)
+        else:
+            # (nearly) singular: everything the window could show lies within a large disc; capped below
+            s = np.linalg.svd(M, compute_uv=False)
+            big = R / max(s[-1], s[0] * 1e-3, 1e-9)
+            lo, hi = np.array([-big, -big]), np.array([big, big])
+        out = {"minor": [], "major": [], "axes": []}
+        mn = max(1, self.minor)
+        sub = self.step / mn
+        kx, ky, ox, oy = _to_pt(P)
+        ptk = 0.5 * (abs(kx) + abs(ky))
+        detM = abs(float(np.linalg.det(M)))
+        for fam in (0, 1):  # fam 0: lines x = c (running along y); fam 1: lines y = c
+            o = 1 - fam
+            # how far apart neighbouring lines land (pt): a crowded family drops its minor lines, then thins
+            along = float(np.hypot(*M[:, o]))
+            gap = (detM / along if along > 1e-12 else 0.0) * ptk * sub
+            stride = 1
+            if mn > 1 and gap < self.min_gap:
+                stride = mn
+            while stride * gap < self.min_gap * 0.75 and stride < 1 << 20:
+                stride *= 2
+            a, b = lo[fam], hi[fam]
+            k0, k1 = int(np.floor(a / sub)), int(np.ceil(b / sub))
+            k0, k1 = k0 - k0 % stride, k1 + (-k1) % stride
+            n_lines = (k1 - k0) // stride + 1
+            while n_lines > self.cap:
+                stride *= 2
+                k0, k1 = k0 - k0 % stride, k1 + (-k1) % stride
+                n_lines = (k1 - k0) // stride + 1
+            ks = np.arange(k0, k1 + 1, stride)
+            c = ks * sub
+            s0, s1 = lo[o] - 1.0, hi[o] + 1.0
+            A = np.zeros((len(c), 2))
+            B = np.zeros((len(c), 2))
+            A[:, fam], A[:, o] = c, s0
+            B[:, fam], B[:, o] = c, s1
+            A = A @ M.T + self.origin
+            B = B @ M.T + self.origin
+            keep, t0, t1 = clip_segments(A, B, box)
+            d = B - A
+            S = np.stack([A + t0[:, None] * d, A + t1[:, None] * d], 1)[keep]
+            kk = ks[keep]
+            long = np.hypot(*(S[:, 1] - S[:, 0]).T) > 1e-9
+            S, kk = S[long], kk[long]
+            is_axis = kk == 0
+            is_major = (kk % max(1, self.minor) == 0) & ~is_axis
+            is_minor = ~is_major & ~is_axis
+            if not self.axes:
+                is_major |= is_axis
+                is_axis[:] = False
+            for name, m in (("minor", is_minor), ("major", is_major), ("axes", is_axis)):
+                if m.any():
+                    out[name].append(S[m])
+        res = {}
+        for name, parts in out.items():
+            if parts:
+                S = np.concatenate(parts)
+                S = S * np.array([kx, ky]) + np.array([ox, oy])
+                res[name] = S
+            else:
+                res[name] = np.zeros((0, 2, 2))
+        return res
+
+    def draw(self, M=None, opacity=None):
+        t = T()
+        L = self.lines(M)
+        op = self.opacity if opacity is None else opacity
+        extra = {} if op is None else {"opacity": op}
+        if self.minor > 1:
+            _segments(L["minor"], stroke=self.minor_color or t.grid, width=self.minor_width, fill=None, **extra)
+        _segments(L["major"], stroke=self.color or t.major, width=self.width, fill=None, **extra)
+        _segments(L["axes"], stroke=self.axis_color or t.axis, width=self.width * 1.3, fill=None, **extra)
+
+    def __call__(self):
+        self.draw()
+
+
+# ---------------------------------------------------------------- the linear map
+class LinearMap:
+    """The plane of ``P`` under a matrix, as a drawing function: the bent grid (:class:`LinearPlane`), a faint copy
+    of the grid it came from (``ghost``), the images of î (sky) and ĵ (violet), the image of the unit cell filled sky
+    when det > 0 and violet when det < 0 (``cell``), and a ``det`` readout (True: top left of the window, or a point).
+
+    ``M`` drives it: a matrix (then ``L.to(A)`` / ``L.apply(A)`` / ``L.reset()`` are animations moving it along a
+    :class:`MatrixPath`), a :class:`~splinx.anim.Value`, or a Matrix of the pack (the map follows its entries as
+    they animate; highlighting a column glows the matching basis vector)."""
+
+    def __init__(self, P, M=None, mode: str = "auto", ghost: bool = True, basis: bool = True, cell: bool = True,
+                 det=True, step: float = 1.0, minor: int = 2, labels: bool = True, size: float = 11.0,
+                 plane: bool = True, origin=(0.0, 0.0), arrow_width: float = 2.0):
+        self.P, self.mode = P, mode
+        if M is None or not (hasattr(M, "numeric") or isinstance(M, Value) or callable(M)):
+            self.value = Value(np.eye(2) if M is None else np.asarray(M, float))
+            self.src = self.value
+        else:
+            self.value = M if isinstance(M, Value) else None
+            self.src = M
+        self.ghost, self.basis, self.cell, self.det, self.labels = ghost, basis, cell, det, labels
+        self.size, self.show_plane, self.arrow_width = size, plane, arrow_width
+        self.origin = np.asarray(origin, float)
+        self.plane = LinearPlane(P, self.matrix, step=step, minor=minor, origin=origin)
+        self.grid0 = LinearPlane(P, None, step=step, minor=1, axes=False, origin=origin, color=T().ghost)
+        self.extras: list = []  # drawing functions given (L, M) drawn on top (eigenlines, probes …)
+        self.__name__ = "LinearMap"
+
+    # -- state
+    def matrix(self) -> np.ndarray:
+        """The matrix now (as the timeline stands at the moment being drawn)."""
+        return _as_numeric(self.src)
+
+    def _need_value(self):
+        if self.value is None or self.src is not self.value:
+            if isinstance(self.src, Value):
+                return self.src
+            raise TypeError("this map follows a Matrix: animate the Matrix (M.to(...)) instead")
+        return self.value
+
+    def to(self, M, mode: str | None = None, ease=None) -> Animation:
+        """Move to the matrix ``M`` along a :class:`MatrixPath` (``mode`` as there; default the map's)."""
+        return MatrixTo(self._need_value(), M, mode or self.mode, ease=ease)
+
+    def apply(self, M, mode: str | None = None, ease=None) -> Animation:
+        """Compose with ``M`` (what is there now, then M): the applied matrix runs from I to ``M`` along its path
+        (``mode="polar"`` or ``"exp"`` turns a rotation rigidly), ending at M · (the matrix when the play starts)."""
+        return MatrixTo(self._need_value(), M, mode or self.mode, compose=True, ease=ease)
+
+    def reset(self, mode: str | None = None, ease=None) -> Animation:
+        """Back to the identity."""
+        return self.to(np.eye(2), mode, ease)
+
+    # -- geometry
+    def pt(self, v) -> np.ndarray:
+        """Data point(s) → pt."""
+        v = np.asarray(v, float)
+        return np.stack([self.P.X(v[..., 0] + self.origin[0]), self.P.Y(v[..., 1] + self.origin[1])], -1)
+
+    def column_level(self, j: int) -> float:
+        lvl = getattr(self.src, "column_level", None)
+        return float(lvl(j)) if lvl is not None else 0.0
+
+    # -- drawing
+    def draw_cell(self, M):
+        t = T()
+        d = float(np.linalg.det(M))
+        sq = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float) @ M.T
+        col = t.pos if d >= 0 else t.neg
+        if abs(d) > 1e-9:
+            _draw.poly(self.pt(sq), True, fill=col, stroke=None, opacity=22)
+        _draw.poly(self.pt(sq), True, fill=None, stroke=col, width=0.8, opacity=70)
+
+    def draw_basis(self, M):
+        t = T()
+        o = self.pt(np.zeros(2))
+        for j, col, name in ((0, t.i, r"$\hat\imath$"), (1, t.j, r"$\hat\jmath$")):
+            tip = self.pt(M[:, j])
+            glow = self.column_level(j)
+            if glow > 0.01:
+                vector(o, tip, col, self.arrow_width * (1 + 2.2 * glow), 7.0 + 4 * glow, opacity=35 * glow)
+            vector(o, tip, col, self.arrow_width * (1 + 0.4 * glow), 7.0 + 1.5 * glow)
+            if self.labels:
+                d = tip - o
+                L = float(np.hypot(*d))
+                if L > 8:
+                    q = tip + d / L * 9 + np.array([0, self.size * 0.35])
+                    _label(name, float(q[0]), float(q[1]), self.size, col, anchor="center")
+
+    def draw_det(self, M):
+        if not self.det:
+            return
+        from ..anim.timeline import decimal
+        t = T()
+        d = float(np.linalg.det(M))
+        if self.det is True:
+            x, y = self.P.x0 + 8, self.P.y0 + 8 + self.size
+        else:
+            x, y = self.det
+        decimal(d, x, y, self.size, digits=2, color=t.pos if d >= 0 else t.neg, prefix=r"$\det = $")
+
+    def __call__(self):
+        M = self.matrix()
+        if self.ghost:
+            self.grid0()
+        if self.show_plane:
+            self.plane.draw(M)
+        if self.cell:
+            self.draw_cell(M)
+        for f in self.extras:
+            f(self, M)
+        if self.basis:
+            self.draw_basis(M)
+        self.draw_det(M)

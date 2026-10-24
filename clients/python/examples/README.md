@@ -74,3 +74,4 @@ figures and showcases (several make the README's images).
 ## math
 
 - [`math/fplot_poles.py`](math/fplot_poles.py): Adaptive function plots with clean cuts: tan x, 1/x and sin(1/x), drawn left to right on the dark palette.
+- [`math/linear_map.py`](math/linear_map.py): A linear map of the plane: the grid bends under [[2, 1], [1, 1]] with î, ĵ and the unit cell (area det = 1), a rigid quarter turn composes on top, a reflection turns the cell violet, then home.
