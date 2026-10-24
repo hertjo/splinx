@@ -4678,6 +4678,7 @@ dependencies = [
  "splinx-doc",
  "splinx-geom",
  "subsetter",
+ "tempfile",
  "write-fonts",
 ]
 

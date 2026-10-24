@@ -103,8 +103,7 @@ fn export_writes_the_sheet_and_rasterized_art() {
 fn export_to_a_path_puts_the_pictures_next_to_the_sheet() {
     let mut s = session();
     run(&mut s, "shape.star", json!({"cx": 100, "cy": 100, "radius1": 40, "radius2": 20}));
-    let dir = std::env::temp_dir().join(format!("sx-css-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("css");
     let path = dir.join("site.css");
     let r = run(&mut s, "css.export", json!({"path": path.to_string_lossy(), "rasterize": true}));
     let written = std::fs::read_to_string(&path).unwrap();

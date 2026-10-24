@@ -111,7 +111,8 @@ fn density_buckets_go_into_sub_folders() {
 #[test]
 fn sub_folders_are_made_in_the_export_folder() {
     let mut s = session(1);
-    let dir = std::env::temp_dir().join(format!("sx-screens-sub-{}", std::process::id()));
+    let tmp = splinx_testkit::temp_dir("screens-sub");
+    let dir = tmp.join("out");
     let folder = dir.to_string_lossy().replace('\\', "/");
     let r = export(&mut s, json!({"folder": folder, "preset": "mobile"}));
     let written: Vec<&str> = r["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap()).collect();
@@ -124,7 +125,8 @@ fn sub_folders_are_made_in_the_export_folder() {
 #[test]
 fn a_zip_is_written_into_the_folder() {
     let mut s = session(1);
-    let dir = std::env::temp_dir().join(format!("sx-screens-zip-{}", std::process::id()));
+    let tmp = splinx_testkit::temp_dir("screens-zip");
+    let dir = tmp.join("out");
     let folder = dir.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/");
     let r = export(&mut s, json!({"folder": folder, "zip": true, "formats": [{"format": "png"}, {"format": "svg"}]}));
     let zip = std::fs::read(r["path"].as_str().unwrap()).unwrap();

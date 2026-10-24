@@ -30,11 +30,60 @@ pub use splinx_engine::{Session, doc::NodeId};
 /// Re-exports so dependents without direct dependencies (e.g. app test crates) can use them.
 pub use {splinx_doc as doc, splinx_format as format, splinx_render as render, splinx_svg as svg};
 
-/// A per-process temporary directory for test output (created on first use).
-pub fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("splinx-testkit-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+/// A fresh temporary directory for test output, removed again (with everything in it) when the
+/// returned guard is dropped, also when the test panics. Every call gets its own directory, so
+/// tests running in parallel never share or delete each other's folders.
+pub fn temp_dir(tag: &str) -> TempDir {
+    TempDir::new(&format!("splinx-testkit-{tag}"))
+}
+
+/// A temporary directory that is deleted on drop. Derefs to [`Path`](std::path::Path), so it can be
+/// used wherever a path is expected (`dir.join(..)`, `&dir`, `dir.display()`).
+#[derive(Debug)]
+pub struct TempDir(std::path::PathBuf);
+
+impl TempDir {
+    /// Create `$TMPDIR/<prefix>-<pid>-<n>` (a new, empty directory per call).
+    pub fn new(prefix: &str) -> Self {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("{prefix}-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        Self(dir)
+    }
+
+    /// The directory's path.
+    pub fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    /// Keep the directory (it is not deleted) and return its path, e.g. for files a failing test
+    /// leaves behind for inspection.
+    pub fn keep(self) -> std::path::PathBuf {
+        let dir = self.0.clone();
+        std::mem::forget(self);
+        dir
+    }
+}
+
+impl std::ops::Deref for TempDir {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl AsRef<std::path::Path> for TempDir {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 thread_local! {

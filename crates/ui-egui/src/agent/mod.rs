@@ -958,8 +958,7 @@ mod tests {
     #[test]
     fn a_terminal_sign_in_runs_in_the_panel_and_takes_the_pasted_code() {
         use std::os::unix::fs::PermissionsExt as _;
-        let dir = std::env::temp_dir().join(format!("sx-fake-login-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("fake-login");
         let cli = dir.join("fake-cli");
         std::fs::write(
             &cli,

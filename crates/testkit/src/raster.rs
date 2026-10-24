@@ -166,7 +166,8 @@ pub fn assert_similar(a: &Image, b: &Image, tol: f64, max_bad_fraction: f64) {
     let st = perceptual_diff(a, b, tol);
     let frac = st.bad_pixels as f64 / st.pixels.max(1) as f64;
     if frac > max_bad_fraction {
-        let dir = crate::temp_dir("raster");
+        // Kept on purpose: the images are there to be looked at after the failure.
+        let dir = crate::temp_dir("raster").keep();
         a.save_png(&dir.join("a.png"));
         b.save_png(&dir.join("b.png"));
         panic!("images differ: {st:?} ({:.3}% bad > {:.3}%), saved to {}", frac * 100.0, max_bad_fraction * 100.0, dir.display());

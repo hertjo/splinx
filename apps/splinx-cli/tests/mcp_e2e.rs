@@ -103,8 +103,9 @@ impl Drop for Mcp {
     }
 }
 
-fn tmp(name: &str) -> String {
-    splinx_testkit::temp_dir("cli-mcp-e2e").join(name).to_string_lossy().to_string()
+/// `name` in `dir` (a test's temporary folder).
+fn tmp(dir: &std::path::Path, name: &str) -> String {
+    dir.join(name).to_string_lossy().to_string()
 }
 
 #[test]
@@ -181,10 +182,11 @@ fn draw_inspect_batch_undo_redo() {
 
 #[test]
 fn screenshot_is_a_decodable_png() {
+    let tmpdir = splinx_testkit::temp_dir("cli-mcp-e2e");
     let mut m = Mcp::spawn();
     m.initialize();
     m.tool("draw_shape", json!({"shape": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100, "fill": "#ff0000", "stroke": "none"}));
-    let path = tmp("shot.png");
+    let path = tmp(&tmpdir, "shot.png");
     let r = m.tool("screenshot", json!({"scale": 0.5, "path": path}));
     let img = r["content"].as_array().unwrap().iter().find(|c| c["type"] == "image").expect("image content").clone();
     assert_eq!(img["mimeType"], "image/png");
@@ -206,6 +208,7 @@ fn screenshot_is_a_decodable_png() {
 
 #[test]
 fn export_formats_and_reopen() {
+    let tmpdir = splinx_testkit::temp_dir("cli-mcp-e2e");
     let mut m = Mcp::spawn();
     m.initialize();
     m.tool("draw_shape", json!({"shape": "ellipse", "x": 50, "y": 50, "width": 200, "height": 120, "fill": "#3366ff"}));
@@ -213,10 +216,10 @@ fn export_formats_and_reopen() {
     let original = m.document();
     let n = m.art_count();
 
-    let native_path = tmp("e2e.splinx");
-    let svg = tmp("e2e.svg");
-    let pdf = tmp("e2e.pdf");
-    let png = tmp("e2e.png");
+    let native_path = tmp(&tmpdir, "e2e.splinx");
+    let svg = tmp(&tmpdir, "e2e.svg");
+    let pdf = tmp(&tmpdir, "e2e.pdf");
+    let png = tmp(&tmpdir, "e2e.png");
     m.tool("export", json!({"format": "splinx", "path": native_path}));
     m.tool("export", json!({"path": svg}));
     m.tool("export", json!({"path": png, "scale": 0.25}));
@@ -236,7 +239,7 @@ fn export_formats_and_reopen() {
     assert!(docs.is_object());
 
     // save_file writes the native format to a new path and it loads.
-    let saved = tmp("saved.splinx");
+    let saved = tmp(&tmpdir, "saved.splinx");
     m.tool("save_file", json!({"path": saved}));
     let d = splinx_testkit::format::load(&std::fs::read(&saved).unwrap()).unwrap();
     splinx_testkit::invariants::check_document(&d).unwrap();

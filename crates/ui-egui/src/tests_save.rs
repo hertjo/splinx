@@ -21,11 +21,8 @@ fn app() -> SplinxApp {
 }
 
 /// A fresh folder for one test.
-fn dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-ui-save-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn dir(tag: &str) -> splinx_testkit::TempDir {
+    splinx_testkit::temp_dir(&format!("ui-save-{tag}"))
 }
 
 fn rect(app: &mut SplinxApp) {

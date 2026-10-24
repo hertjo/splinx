@@ -13,8 +13,11 @@ use splinx_testkit::strategies::{junk_params, junk_values, param_keys};
 
 /// Commands that replace/close the active document or touch the filesystem are fine to call, but a
 /// few need their paths redirected into a temp dir (handled by `junk_params`).
-fn safe_path() -> String {
-    splinx_testkit::temp_dir("sweep").join("out.bin").to_string_lossy().to_string()
+/// The guard keeps the folder until the test ends.
+fn safe_path() -> (splinx_testkit::TempDir, String) {
+    let dir = splinx_testkit::temp_dir("sweep");
+    let path = dir.join("out.bin").to_string_lossy().to_string();
+    (dir, path)
 }
 
 /// Run one call; returns a failure description or None.
@@ -141,7 +144,7 @@ fn heavy(id: &str) -> bool {
 
 #[test]
 fn every_command_with_junk_params() {
-    let path = safe_path();
+    let (_tmp, path) = safe_path();
     let mut failures = vec![];
     let mut calls = 0usize;
     for fx in Fixture::ALL {
@@ -310,7 +313,7 @@ fn structured_junk() {
 /// After a successful fuzzed call, the document still round-trips and exports.
 #[test]
 fn fuzzed_calls_keep_documents_serializable() {
-    let path = safe_path();
+    let (_tmp, path) = safe_path();
     let mut failures = vec![];
     for c in command_specs() {
         if heavy(c.id) || c.id.starts_with("file.") {
@@ -382,7 +385,7 @@ fn recovery_commands_with_a_damaged_store_and_junk_params() {
     ] {
         store.write(name, bytes).unwrap();
     }
-    let path = safe_path();
+    let (_tmp, path) = safe_path();
     for fx in Fixture::ALL {
         for id in ["file.recovery.save", "file.recovery.list", "file.recovery.restore", "file.recovery.discard", "file.recovery.clean"] {
             let spec = command_specs().iter().find(|c| c.id == id).unwrap();
@@ -402,7 +405,7 @@ fn recovery_commands_with_a_damaged_store_and_junk_params() {
 /// interaction or a broken tree.
 #[test]
 fn envelope_commands_with_junk_params_on_envelopes() {
-    let path = safe_path();
+    let (_tmp, path) = safe_path();
     let makes: [(&str, Value); 3] = [
         ("object.envelope.makeWithWarp", json!({"style": "twist", "bend": 80})),
         ("object.envelope.makeWithMesh", json!({"rows": 2, "cols": 3})),

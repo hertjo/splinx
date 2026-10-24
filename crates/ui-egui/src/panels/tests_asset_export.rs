@@ -189,8 +189,8 @@ fn the_rows_are_the_shared_export_settings() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn export_writes_into_the_picked_folder() {
-    let dir = std::env::temp_dir().join(format!("sx-asset-panel-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = splinx_testkit::temp_dir("asset-panel");
+    let dir = tmp.join("asset-panel");
     let folder = dir.to_string_lossy().replace('\\', "/");
     let (mut app, _, [a, _]) = app(false);
     let picked = folder.clone();

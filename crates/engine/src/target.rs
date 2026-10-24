@@ -161,8 +161,7 @@ mod tests {
 
     #[test]
     fn names_titles_paths_and_file_names_find_a_document() {
-        let dir = std::env::temp_dir().join(format!("sx-doc-target-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("doc-target");
         let path = dir.join("figure.splinx").to_string_lossy().to_string();
         let (mut s, a, _) = two_docs();
         s.in_document(Some(&json!(a)), |s| s.execute("document.save", &json!({"path": path}))).unwrap().unwrap();

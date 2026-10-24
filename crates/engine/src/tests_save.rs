@@ -1,8 +1,6 @@
 //! The save pipeline: Save writes a document's own format, Save As / a Copy / as Template, Revert,
 //! templates, converted legacy files, the saved view and the single Document Color Mode command.
 
-use std::path::PathBuf;
-
 use serde_json::{Value, json};
 use splinx_doc::SavedView;
 use splinx_geom::Point;
@@ -21,11 +19,8 @@ fn rect(s: &mut Session) {
 }
 
 /// A fresh folder for one test.
-fn dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-save-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn dir(tag: &str) -> splinx_testkit::TempDir {
+    splinx_testkit::temp_dir(&format!("save-{tag}"))
 }
 
 fn path(d: &std::path::Path, name: &str) -> String {

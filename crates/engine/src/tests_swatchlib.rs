@@ -130,11 +130,11 @@ fn reset_defaults_restores_missing_swatches_or_replaces_them() {
     assert_eq!(s.paint.fill, Paint::solid(Color::from_hex("#abcdef").unwrap()), "the default fill is unlinked too");
 }
 
-/// A fresh scratch folder for one test.
-fn temp_dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("sx-swatchlib-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    d
+/// A fresh scratch folder for one test (not created yet) and the guard that removes it.
+fn temp_dir(name: &str) -> (splinx_testkit::TempDir, std::path::PathBuf) {
+    let tmp = splinx_testkit::temp_dir(&format!("swatchlib-{name}"));
+    let d = tmp.join("lib");
+    (tmp, d)
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn save_and_load_round_trip_keeps_cmyk_spot_and_groups() {
 
 #[test]
 fn libraries_saved_in_the_user_folder_are_user_defined() {
-    let dir = temp_dir("user");
+    let (_tmp, dir) = temp_dir("user");
     let mut s = session();
     s.swatch_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
     let r = run(&mut s, "swatch.library.save", json!({"user": true, "name": "My: Greys", "format": "gpl", "names": ["Grays"]}));

@@ -62,11 +62,8 @@ fn keep_permissions(_: &Path, _: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("sx-atomic-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+    fn dir(name: &str) -> splinx_testkit::TempDir {
+        splinx_testkit::temp_dir(&format!("atomic-{name}"))
     }
 
     /// The other files in `d` besides `keep`.

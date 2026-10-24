@@ -121,8 +121,7 @@ fn the_manager_adds_edits_and_deletes_presets_through_the_editor() {
 
 #[test]
 fn presets_files_import_and_export() {
-    let dir = std::env::temp_dir().join(format!("sx-printpresets-ui-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = splinx_testkit::temp_dir("printpresets-ui");
     let file = dir.join("mine.sxprintpresets").to_string_lossy().to_string();
     let picked = file.clone();
     let services = crate::Services {

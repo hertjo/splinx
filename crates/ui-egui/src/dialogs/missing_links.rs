@@ -163,10 +163,8 @@ mod tests {
 
     /// A document with two placed linked files, saved to a fresh folder; the files are then
     /// deleted → (app, folder, document path).
-    fn opened_without_links(name: &str) -> (SplinxApp, std::path::PathBuf, String) {
-        let dir = std::env::temp_dir().join(format!("splinx-missing-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    fn opened_without_links(name: &str) -> (SplinxApp, splinx_testkit::TempDir, String) {
+        let dir = splinx_testkit::temp_dir(&format!("missing-{name}"));
         let mut app = SplinxApp::new(Session::new(), Default::default());
         app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
@@ -234,8 +232,7 @@ mod tests {
 
     #[test]
     fn modified_links_are_offered_for_update_when_the_preference_asks() {
-        let dir = std::env::temp_dir().join(format!("splinx-modified-ui-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = splinx_testkit::temp_dir("modified-ui");
         let mut app = SplinxApp::new(Session::new(), Default::default());
         app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
