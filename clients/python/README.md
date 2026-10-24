@@ -149,6 +149,35 @@ the frames it occurs in (`[frames 3-5]`). Pass options as a dict: `check={"scale
 - **Quiet output**: one line per call (`wrote anim: 72 frames (1 drawn, 71 unchanged, 0.8s, 4 workers)`);
   `sx.QUIET = True` silences it.
 
+## Text in ordinary fonts
+
+`sx.text` sets text in any bundled or installed font (Manim's `Text`, beside `sx.tex` for LaTeX, Manim's
+`MathTex`). The engine's own type engine lays it out (shaping, kerning, ligatures, fallback fonts for missing
+glyphs) and it is drawn as glyph outlines. It therefore animates like LaTeX: `sx.Write` traces the glyphs,
+`sx.FadeIn(…, lag=…)` and `sx.Type` go glyph by glyph, and `sx.Transform` pairs the same glyphs between two
+texts (an anagram's letters fly to their new places).
+
+```python
+w = sx.text("Gradient flow", 20, 40, 18, "#ECE9FF", font="Inter", weight="semibold")   # → width; y = baseline
+sx.text("caption", 240, 200, 11, anchor="center", valign="middle", font="Source Serif 4", italic=True)
+b = sx.textbox("Gradient flow", 18, font="Inter")      # {w, h, ascent, descent}: measure, then place
+sx.fonts(); sx.fonts("Inter")                          # families there are; one family's styles
+```
+
+- `weight` is "thin" … "black" or 100–900, matched to the family's nearest style, or pass `style=` with an exact
+  style name. `italic=True` picks an italic style.
+- `tracking` is in 1/1000 em. `features` takes OpenType features (`["smcp", "-liga"]`). `"\n"` starts a new line.
+- `maxw` shrinks the text to fit, and `bg` puts a plate behind it.
+- Metrics are the font's: `ascent` and `descent` are its line metrics, and `w` is the advance width. The layout
+  check (`sx.check()`) sees the box.
+- Inter, Source Serif 4, Source Sans 3 and JetBrains Mono are bundled; any installed family works too.
+- The layout comes from a headless engine of its own and is cached per string and style. Drawing the same label
+  every frame then costs one path transform (a cached lookup takes about 1 µs; a new string takes ~5 ms, plus the
+  engine's start once).
+
+`examples/anim/plain_text.py`: a title written in Inter SemiBold, an anagram morph in Source Serif 4, a line typed
+in JetBrains Mono.
+
 ## Help on one screen, and LaTeX that fails clearly
 
 - `sx.help()` prints the core of the drawing API, its conventions, its gotchas and the list of packs in under 100
