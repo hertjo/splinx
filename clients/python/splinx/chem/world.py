@@ -26,6 +26,7 @@ import numpy as np
 from .. import check as _check
 from .. import draw as _d
 from .render import _BANDS, _LAYERS, _LIGHT2D, _Geom, _hex, _rgb, _shade
+from .proteins import MAIN_CHAIN
 from .structures import Molecule
 
 __all__ = ["Eye", "World", "eye_path", "turn"]  # add_reaction → ReactionItem, add_trajectory / add_surface → …Item
@@ -822,7 +823,7 @@ class World:
         """Residue r's side chain from its Cα (heavy atoms) as a Molecule; None for glycine."""
         at_ = np.arange(p.res_atoms[r].start, p.res_atoms[r].stop)
         els = np.array([p.elements[i] for i in at_.tolist()])
-        at_ = at_[~np.isin(p.names[at_], ["N", "C", "O", "OXT"]) & (els != "H")]
+        at_ = at_[~np.isin(p.names[at_], MAIN_CHAIN) & (els != "H")]
         return p.atoms_molecule(at_) if len(at_) >= 2 else None
 
     def time(self, t: float):
