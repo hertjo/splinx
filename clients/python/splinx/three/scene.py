@@ -11,6 +11,7 @@ given by azimuth / elevation in degrees::
     S.mesh(X, Y, Z)                 # grid lines, visible parts only
     S.lines([(xs, ys, zs)], col)    # any curves, visible parts only
     S.axes_labels("$x$", "$y$", "$z$")
+    S.axes(planes="xy")             # ThreeDAxes: lines with cone tips, ticks, numbers, names; after place()
     S.arrows(starts, ends, color)   # 3D arrows (shaft + cone): z-buffered before place(), render="vector" after
 
 For an animation, build the scene from a camera: ``Scene3D(W, H, camera=orbit(t), box=…, fit="sphere")``.
@@ -505,6 +506,22 @@ class Scene3D:
         side(yl, (fx, y0, z0), (fx, y1, z0))
         if zl:
             self.label(zl, bx, by, z1, size, col, dy=-5)
+
+    # -- axes
+    def axes(self, step=None, origin=(0.0, 0.0, 0.0), ticks=None, numbers=True, labels=("$x$", "$y$", "$z$"),
+             planes=(), tips=True, color=None, width=0.7, size=6.0, tick=3.0, fmt="{:g}", backing=None, **kw) -> int:
+        """Axes through ``origin`` (Manim's ThreeDAxes), after :meth:`place`: axis lines with cone tips, tick marks
+        every ``step`` (one or per axis; default the steps of :func:`~splinx.three.axes3d.ThreeDAxes`, else 1) or
+        at ``ticks`` (``{"x": [...]}`` / three lists), numbers (``fmt``: format string or v ↦ label; the origin's
+        left out unless ``exclude_origin=False``), axis names at the tips, grid lines on ``planes`` ("xy",
+        ("xy", "xz") or ``{"xy": level}``). Lines are cut where hidden; numbers and names are upright billboards,
+        left out when their point is hidden, drawn far to near (``backing``: a plate colour behind each). Sizes in
+        pt (``size``, ``tick``, ``tip``, ``tip_width``, ``gap``, ``label_size``); ``grid_color``, ``grid_width``;
+        ``text(s, x, y, size, col)``: another label function (centred at x, y; e.g. a plain font). Returns the
+        number of shapes."""
+        from .axes3d import axes
+        return axes(self, step, origin, ticks, numbers, labels, planes, tips, color, width, size, tick, fmt=fmt,
+                    backing=backing, **kw)
 
     # -- 3D arrows
     def arrow(self, start, end, color="#1EAAF3", width=1.6, tip=7.0, tip_width=5.0, render="image", **kw):

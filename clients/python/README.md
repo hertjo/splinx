@@ -612,6 +612,29 @@ cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while 
 `frames`, `Anim.frames` or `Anim.mp4`; `Anim.web()` can't record images, so there only line drawings work (no
 `place()`). It needs only numpy.
 
+### 3D axes with ticks
+
+`sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range=…, z_range=…, camera=…)` is a `Scene3D` whose box is the ranges,
+one unit as long on every axis; after `place()`, `S.axes()` draws Manim's ThreeDAxes: axis lines through `origin`
+with cone tips, tick marks at the ranges' steps (or `step=`, `ticks={"x": [...]}`), numbers (`fmt`), the axis names
+at the tips and optional grid planes (`planes="xy"`, `("xy", "xz")` or `{"xy": -2}` for a floor).
+
+```python
+S = sx.ThreeDAxes(400, 280, x_range=(-3, 3, 1), y_range=(-3, 3, 1), z_range=(-2.5, 2.5, 1), camera=cam)
+S.sphere((0, 0, 0), 1.2)
+S.place()
+S.axes(planes="xy", color="#ECE9FF", grid_color="#3A3878", size=7.5)
+```
+
+The z-buffer decides what shows: axis and grid lines are cut where a surface hides them, and ticks, numbers and
+names whose point is hidden are left out. Numbers and names are billboards (upright, facing the viewer, sized in
+pt) beside their axis on the side away from the other two axes. They are kept nearest first, only where they are
+clear of the labels already kept and of the other axes, so a crowded view thins out instead of piling up, and
+they are drawn far to near (`backing="#08072A"` puts a plate behind each). An axis seen end-on gets no ticks,
+numbers or name. `text=` takes another label function, e.g. a plain font.
+
+`examples/three/axes3d.py`: the axes through a sphere with a helix around it, under a moving camera.
+
 ### 3D arrows
 
 `S.arrow(start, end)` and `S.arrows(starts, ends | vectors=…)` draw arrows with a round shaft and a cone tip
