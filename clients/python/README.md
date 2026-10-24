@@ -117,7 +117,7 @@ one of their names is first used. `sx.help("<pack>")` prints a pack's sheet.
 | `splinx.cs` | syntax-coloured code blocks, graphs (networks) with layouts | the drawing API table (code, graphs) |
 | `splinx.physics` | vector fields, evenly spaced stream lines, a flow along them | [Flow along a vector field](#flow-along-a-vector-field) |
 | `splinx.chem` | molecules by name, PubChem CID or SMILES; XYZ, SDF / MOL and PDB files; selections; 3D ball and stick, space filling, sticks, wireframe; molecular surfaces, .cube files and orbitals (hydrogen-like, Hückel); proteins from the PDB | [Chemistry](#chemistry) |
-| `splinx.math` | `import splinx.math as sm` (or `sx.math`): adaptive function plots cut at poles, linear maps of the plane and space, eigenlines, animated matrices; dark lecture palette | [Math](#math) |
+| `splinx.math` | `import splinx.math as sm` (or `sx.math`): adaptive function plots cut at poles, linear maps of the plane and space, eigenlines, animated matrices, complex analysis; dark lecture palette | [Math](#math) |
 
 Every pack has short runnable demos in `examples/<pack>/`; [`examples/README.md`](examples/README.md) lists all
 examples by pack.
@@ -756,6 +756,11 @@ and to the polar path (rotation and stretch, never singular between matrices of 
 shrinking) otherwise, saying why in `path.note`; an explicit `mode=` always wins. A `Matrix` driving a map blends
 entry by entry by default; `M.to(B, path="polar")` moves it along that path instead (a rotation turns, a flip folds
 across one line), its entries ticking to the matrix shown.
+
+Complex analysis: `ConformalGrid` bends a grid under a complex function (refined once to 0.25 pt, cut at poles and
+branch cuts, clipped to the window) with right-angle marks that stay square wherever f′ ≠ 0 and open to the true angle
+at critical points (`G.to(lambda z: z**2, path=sm.power_path(2))`: the angle at 0 doubles evenly);
+`ApplyConformal` bends any drawing the same way.
 
 ## Chemistry
 

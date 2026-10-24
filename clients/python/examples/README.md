@@ -82,3 +82,4 @@ figures and showcases (several make the README's images).
 - [`math/gauss_jordan.py`](math/gauss_jordan.py): Gauss–Jordan step by step: [A | I], row operations with their arithmetic shown, pivots lit, A⁻¹ sliding out, then transposed.
 - [`math/products_determinants.py`](math/products_determinants.py): A matrix product entry by entry, then determinants: the 2×2 cross rule, Sarrus' diagonals and a cofactor expansion with each minor lit.
 - [`math/factorizations.py`](math/factorizations.py): A = P D P⁻¹ and A = U Σ Vᵀ told on the plane, each factor lit while it acts; the unit circle becomes the ellipse of singular values.
+- [`math/conformal_grid.py`](math/conformal_grid.py): A conformal grid: z^(1+u) fans the plane open and closes it at z², right-angle marks stay square except at 0, where the angle doubles; then 1/z, cut cleanly at the pole.

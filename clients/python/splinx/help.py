@@ -86,7 +86,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   physics  vector fields, stream lines, flows
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
            proteins, cartoons and folding: sx.help("protein")
-  math     import splinx.math as sm (or sx.math): adaptive plots, linear maps, eigenlines, animated matrices
+  math     import splinx.math as sm (or sx.math): adaptive plots, linear maps, matrices, complex analysis
 """
 
 PACK_SHEETS = {
@@ -132,6 +132,13 @@ MATRICES  (M = sm.Matrix(entries, x, y, size=14, brackets="["|"("|"|"|"||"|"", a
 FACTORISATIONS  (the equation at (x, y) with its matrices; F.steps(): factors applied to L right to left, the acting one lit)
   sm.EigenDecomposition(L, A, x, y) A = P D P⁻¹, eigenvectors drawn moving   sm.SVD(L, A, x, y) A = U Σ Vᵀ, circle → ellipse
   sm.Factorization(L, A, [(name, F), …], x, y, modes=None)  any product; .P .D .Pinv / .U .S .Vt
+COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
+  G = sm.ConformalGrid(P, f=None, domain=None, step=0.5, minor=2, marks=[z, …], critical=True)  sx.add(G)
+    lines x = c sky, y = c violet, refined once (tol 0.25 pt), cut at poles and branch cuts, clipped to the window
+    marks stay square where f′ ≠ 0, open to the true angle (lilac) at critical points; critical points dotted
+  G.to(g, path=None)  G.apply(g) (g of what is there)  G.reset()   animations, played in the order made
+  sm.power_path(k): z^(1+(k−1)u), angles at 0 grow evenly   sm.ApplyConformal(G | drawing, f, P, path=None)
+  sm.critical_points(f, box) → zeros of f′   sm.cderiv(f, z)   G.map_now()(z)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
