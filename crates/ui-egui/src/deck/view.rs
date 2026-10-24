@@ -295,7 +295,7 @@ fn error_card(app: &mut SplinxApp, ui: &mut Ui, stage: Rect, t: &Tokens) {
     }
 }
 
-/// The editor pane: the main `.tex` (LaTeX colours), Save (⌘S) rebuilds, × closes.
+/// The editor pane: the frame's `.tex` (LaTeX colours), Save (⌘S) rebuilds, × closes.
 fn editor_pane(app: &mut SplinxApp, ui: &mut Ui, pane: Rect, t: &Tokens) {
     let Some(v) = app.decks.open.as_mut() else { return };
     let error_line = v.build_error.as_ref().and_then(|e| e.line);

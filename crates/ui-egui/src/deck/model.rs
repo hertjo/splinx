@@ -1,6 +1,7 @@
 //! A deck folder as the viewer reads it (no TeX run): `deck.json`, the presentation PDF
 //! (`build/<slug>.pdf`), the theme's page map (`<job>.pagemap`: "page frame anim" per page), the
-//! frames of `main.tex` (where each one's source starts) and the animations the frames show
+//! frames of `main.tex` and of the files it `\input`s (where each one's source is) and the
+//! animations the frames show
 //! (`figs/<base>.slides.json` from `Anim.beamer`: frame count, rate, key frames, the script).
 //!
 //! An animation frame of the presentation PDF has one page per key frame of its `\janim` call:
@@ -15,6 +16,10 @@ use serde_json::Value;
 pub const MAX_PAGES: usize = 5000;
 /// Bytes of a `main.tex`, page map or manifest read, at most.
 const MAX_TEXT: u64 = 8 << 20;
+/// `\input`s followed into files that `\input` more, at most; files and lines read in all.
+const MAX_INPUT_DEPTH: usize = 8;
+const MAX_INPUT_FILES: usize = 500;
+const MAX_SOURCE_LINES: usize = 500_000;
 
 /// One page of the presentation PDF.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +36,9 @@ pub struct Frame {
     /// Its first page (0-based) and how many pages it has.
     pub first: usize,
     pub pages: usize,
-    /// The 1-based line of its `\begin{frame}` in the main file, and of its `\end{frame}`.
+    /// The file its source is in (the main file or one it `\input`s), the 1-based line of its
+    /// `\begin{frame}` there, and of its `\end{frame}`.
+    pub file: Option<PathBuf>,
     pub line: Option<usize>,
     pub end_line: Option<usize>,
     /// Its title as the source writes it (may hold TeX).
@@ -87,7 +94,7 @@ pub struct Deck {
 pub enum EditTarget {
     /// An animation's script.
     Script(PathBuf),
-    /// The main file at a 1-based line.
+    /// A TeX file of the deck (the main file or one it `\input`s) at a 1-based line.
     Tex(PathBuf, usize),
 }
 
@@ -122,12 +129,19 @@ impl Deck {
         if let Some(script) = f.anim.and_then(|a| self.anims.get(a)).and_then(|a| a.script.clone()) {
             return Some(EditTarget::Script(script));
         }
-        Some(EditTarget::Tex(self.tex_path(), f.line.unwrap_or(1)))
+        match (&f.file, f.line) {
+            (Some(file), Some(line)) => Some(EditTarget::Tex(file.clone(), line)),
+            _ => Some(EditTarget::Tex(self.tex_path(), 1)),
+        }
     }
 
-    /// The page shown for a 1-based TeX line (the first page of the frame holding it).
-    pub fn page_of_line(&self, line: usize) -> Option<usize> {
-        self.frames.iter().find(|f| f.line.is_some_and(|a| a <= line) && f.end_line.is_none_or(|b| line <= b)).map(|f| f.first)
+    /// The page shown for a 1-based line of the TeX file `file` (the first page of the frame
+    /// holding it).
+    pub fn page_of_line(&self, file: &Path, line: usize) -> Option<usize> {
+        self.frames
+            .iter()
+            .find(|f| f.file.as_deref() == Some(file) && f.line.is_some_and(|a| a <= line) && f.end_line.is_none_or(|b| line <= b))
+            .map(|f| f.first)
     }
 }
 
@@ -239,13 +253,140 @@ pub fn parse_pagemap(text: &str) -> Vec<(usize, usize, bool)> {
         .collect()
 }
 
-/// A frame's source: its lines, title and text.
+/// A frame's source: its file, its lines there, title and text. `numbered` is false for a frame
+/// that doesn't count (`noframenumbering`): the page map gives its pages the previous frame's number.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameSrc {
+    pub file: PathBuf,
     pub line: usize,
     pub end_line: Option<usize>,
     pub title: String,
     pub text: String,
+    pub numbered: bool,
+}
+
+/// A line of the document with its `\input`s spliced in (comments dropped): the file it is in
+/// (index into the files read) and its 1-based line there.
+#[derive(Clone, Debug, PartialEq)]
+struct SrcLine {
+    file: usize,
+    line: usize,
+    text: String,
+}
+
+/// The `\input{…}` / `\include{…}` calls in a line (comments dropped): each one's name and the
+/// byte offset just past it.
+fn inputs(line: &str) -> Vec<(&str, usize)> {
+    let mut out = vec![];
+    let mut from = 0;
+    while let Some(at) = line[from..].find('\\').map(|i| from + i) {
+        let rest = &line[at + 1..];
+        let cmd = ["input", "include"]
+            .into_iter()
+            .find(|c| rest.starts_with(c) && !rest[c.len()..].chars().next().is_some_and(|ch| ch.is_ascii_alphabetic()));
+        from = at + 1;
+        let Some(cmd) = cmd else { continue };
+        let after = &rest[cmd.len()..];
+        let Some(name) = group(after) else { continue };
+        // past the closing brace
+        let skipped = after.len() - after.trim_start().len();
+        let end = at + 1 + cmd.len() + skipped + name.len() + 2;
+        out.push((name.trim(), end));
+        from = end;
+    }
+    out
+}
+
+/// The file `\input{name}` reads: relative to the deck folder (as TeX runs there), else to the
+/// including file's folder; `.tex` added when the name has no extension.
+fn resolve_input(dir: &Path, including: &Path, name: &str) -> Option<PathBuf> {
+    if name.is_empty() || name.contains('#') || name.contains('\\') {
+        return None;
+    }
+    let join = |base: &Path| name.split('/').filter(|c| !c.is_empty() && *c != ".").fold(base.to_path_buf(), |p, c| p.join(c));
+    let bases: Vec<PathBuf> = if Path::new(name).is_absolute() {
+        vec![PathBuf::from(name)]
+    } else {
+        let mut b = vec![join(dir)];
+        if let Some(parent) = including.parent().filter(|p| *p != dir) {
+            b.push(join(parent));
+        }
+        b
+    };
+    let has_ext = Path::new(name).extension().is_some();
+    for base in bases {
+        let mut tex = base.clone().into_os_string();
+        tex.push(".tex");
+        let candidates = if has_ext { vec![base] } else { vec![PathBuf::from(tex), base] };
+        if let Some(p) = candidates.into_iter().find(|p| p.is_file()) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// The lines of `path` with the files it `\input`s spliced in where they're read, recursively (a
+/// missing or unreadable file is left out).
+fn expand_into(dir: &Path, path: &Path, depth: usize, files: &mut Vec<PathBuf>, stack: &mut Vec<PathBuf>, out: &mut Vec<SrcLine>) {
+    let Some(text) = read_text(path) else { return };
+    let file = files.len();
+    files.push(path.to_path_buf());
+    stack.push(path.to_path_buf());
+    for (i, raw) in text.lines().enumerate() {
+        if out.len() >= MAX_SOURCE_LINES {
+            break;
+        }
+        let line = uncomment(raw);
+        let mut from = 0;
+        for (name, end) in inputs(line) {
+            out.push(SrcLine { file, line: i + 1, text: line[from..end].to_string() });
+            from = end;
+            if depth < MAX_INPUT_DEPTH
+                && files.len() < MAX_INPUT_FILES
+                && let Some(p) = resolve_input(dir, path, name)
+                && !stack.contains(&p)
+            {
+                expand_into(dir, &p, depth + 1, files, stack, out);
+            }
+        }
+        out.push(SrcLine { file, line: i + 1, text: line[from..].to_string() });
+    }
+    stack.pop();
+}
+
+/// Whether the deck's theme or preamble makes a frame at each `\section` (and `\subsection`):
+/// its last `\AtBeginSection{…}` holds a frame (the Splinx theme's, unless `section slides=false`).
+fn section_frames(dir: &Path, preamble: &str) -> (bool, bool) {
+    // The theme first: the preamble loads it, then may set the hook again.
+    let mut texts = vec![];
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        let mut stys: Vec<PathBuf> = rd
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                p.extension().is_some_and(|x| x == "sty") && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("beamertheme"))
+            })
+            .collect();
+        stys.sort();
+        texts.extend(stys.iter().take(20).filter_map(|p| read_text(p)).map(|t| t.lines().map(uncomment).collect::<Vec<_>>().join("\n")));
+    }
+    texts.push(preamble.to_string());
+    let makes = |hook: &str| {
+        let last = texts.iter().flat_map(|t| t.match_indices(hook).filter_map(|(at, _)| group(options(t.get(at + hook.len()..)?).1))).last();
+        last.is_some_and(|body| body.contains("\\begin{frame}") || body.contains("\\frame"))
+    };
+    let squashed: String = preamble.chars().filter(|c| !c.is_whitespace()).collect();
+    let off = squashed.contains("sectionslides=false");
+    (makes("\\AtBeginSection") && !off, makes("\\AtBeginSubsection") && !off)
+}
+
+/// The frames of the deck's main file `main` in `dir` and of the files it `\input`s, in document
+/// order, each with its own file and lines.
+pub fn read_frames(dir: &Path, main: &str) -> Vec<FrameSrc> {
+    let (mut files, mut out) = (vec![], vec![]);
+    expand_into(dir, &dir.join(main), 0, &mut files, &mut vec![], &mut out);
+    let preamble: String = out.iter().take_while(|l| !l.text.contains("\\begin{document}")).map(|l| format!("{}\n", l.text)).collect();
+    let sections = section_frames(dir, &preamble);
+    parse_lines(&out, &files, sections)
 }
 
 /// `line` without its TeX comment.
@@ -283,18 +424,50 @@ fn group(s: &str) -> Option<&str> {
 }
 
 /// The frames of a Beamer source, in order: `\begin{frame}` … `\end{frame}` after
-/// `\begin{document}` (outside comments).
+/// `\begin{document}` (outside comments), and the frames the Splinx theme's macros make.
 pub fn parse_frames(tex: &str) -> Vec<FrameSrc> {
+    let lines: Vec<SrcLine> = tex.lines().enumerate().map(|(i, l)| SrcLine { file: 0, line: i + 1, text: uncomment(l).to_string() }).collect();
+    parse_lines(&lines, &[PathBuf::new()], (false, false))
+}
+
+/// Where `line` calls the macro `name` (not one whose name only starts so).
+fn calls(line: &str, name: &str) -> Option<usize> {
+    line.match_indices(name)
+        .find(|(at, _)| !line[at + name.len()..].chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '@'))
+        .map(|(at, _)| at)
+}
+
+/// `rest` past its `<…>` and `[…]` options (as many as there are): the options and what follows.
+fn options(mut rest: &str) -> (String, &str) {
+    let mut opts = String::new();
+    loop {
+        let t = rest.trim_start();
+        let Some((a, b)) = [('<', '>'), ('[', ']')].into_iter().find(|(a, _)| t.starts_with(*a)) else { return (opts, rest) };
+        match t[a.len_utf8()..].split_once(b) {
+            Some((o, r)) => {
+                opts.push_str(o);
+                opts.push(',');
+                rest = r;
+            }
+            None => return (opts, ""),
+        }
+    }
+}
+
+/// The frames in `lines` (see [`parse_frames`]); `sections`: whether each `\section` /
+/// `\subsection` makes a frame.
+fn parse_lines(lines: &[SrcLine], files: &[PathBuf], sections: (bool, bool)) -> Vec<FrameSrc> {
     let mut out: Vec<FrameSrc> = vec![];
-    let mut in_doc = !tex.contains("\\begin{document}");
-    let mut open: Option<FrameSrc> = None;
-    for (i, raw) in tex.lines().enumerate() {
-        let line = uncomment(raw);
+    let mut in_doc = !lines.iter().any(|l| l.text.contains("\\begin{document}"));
+    let mut open: Option<(usize, FrameSrc)> = None;
+    let path = |f: usize| files.get(f).cloned().unwrap_or_default();
+    for l in lines {
+        let line = l.text.as_str();
         if !in_doc {
             in_doc = line.contains("\\begin{document}");
             continue;
         }
-        if let Some(f) = open.as_mut() {
+        if let Some((file, f)) = open.as_mut() {
             f.text.push_str(line);
             f.text.push('\n');
             if f.title.is_empty()
@@ -303,36 +476,55 @@ pub fn parse_frames(tex: &str) -> Vec<FrameSrc> {
                 f.title = group(&line[at + "\\frametitle".len()..]).unwrap_or_default().to_string();
             }
             if line.contains("\\end{frame}") {
-                f.end_line = Some(i + 1);
-                out.extend(open.take());
+                // (an end in another file than its begin: no end line)
+                f.end_line = (l.file == *file).then_some(l.line);
+                out.extend(open.take().map(|(_, f)| f));
             }
             continue;
         }
+        let one = |title: String, numbered: bool| FrameSrc {
+            file: path(l.file),
+            line: l.line,
+            end_line: Some(l.line),
+            title,
+            text: format!("{line}\n"),
+            numbered,
+        };
         if let Some(at) = line.find("\\begin{frame}") {
             // \begin{frame}<…>[…]{Title}{Subtitle}
-            let mut rest = &line[at + "\\begin{frame}".len()..];
-            for (a, b) in [('<', '>'), ('[', ']')] {
-                if let Some(r) = rest.trim_start().strip_prefix(a) {
-                    rest = r.split_once(b).map_or("", |(_, r)| r);
-                }
-            }
+            let (opts, rest) = options(&line[at + "\\begin{frame}".len()..]);
             let title = group(rest).unwrap_or_default().to_string();
-            let mut f = FrameSrc { line: i + 1, end_line: None, title, text: format!("{}\n", &line[at..]) };
+            let numbered = !opts.contains("noframenumbering");
+            let mut f = FrameSrc { file: path(l.file), line: l.line, end_line: None, title, text: format!("{}\n", &line[at..]), numbered };
             if f.text.contains("\\end{frame}") {
-                f.end_line = Some(i + 1);
+                f.end_line = Some(l.line);
                 out.push(f);
             } else {
-                open = Some(f);
+                open = Some((l.file, f));
             }
-            if out.len() >= MAX_PAGES {
-                break;
+        } else if let Some(at) = calls(line, "\\tocframe") {
+            let (opts, _) = options(&line[at + "\\tocframe".len()..]);
+            let title = opts.trim_end_matches(',');
+            out.push(one(if title.is_empty() { "Contents".into() } else { title.to_string() }, true));
+        } else if calls(line, "\\closingslide").is_some() || calls(line, "\\thanksslide").is_some() {
+            out.push(one(String::new(), false));
+        } else if let Some((at, name)) = [("\\section", sections.0), ("\\subsection", sections.1)]
+            .into_iter()
+            .filter(|(_, on)| *on)
+            .find_map(|(name, _)| calls(line, name).map(|at| (at, name)))
+        {
+            // \section[short]{Title} (\section* makes none)
+            let rest = &line[at + name.len()..];
+            if !rest.trim_start().starts_with('*') {
+                let (_, rest) = options(rest);
+                out.push(one(group(rest).unwrap_or_default().to_string(), true));
             }
         }
-        if line.contains("\\end{document}") {
+        if out.len() >= MAX_PAGES || line.contains("\\end{document}") {
             break;
         }
     }
-    out.extend(open);
+    out.extend(open.map(|(_, f)| f));
     out
 }
 
@@ -435,16 +627,23 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
     let job = main.strip_suffix(".tex").unwrap_or(&main).to_string();
     let pdf = pdf_path(dir);
     let map = read_text(&dir.join(format!("{job}.pagemap"))).map(|t| parse_pagemap(&t)).unwrap_or_default();
-    let srcs = read_text(&dir.join(&main)).map(|t| parse_frames(&t)).unwrap_or_default();
+    let all = read_frames(dir, &main);
     let anims = read_anims(dir);
     let n = page_count.unwrap_or(map.len()).min(MAX_PAGES);
     // The page map only describes the PDF it was written with; without one, the frames' pages are
     // guessed from the source when the count adds up (an animation: a page per key frame; any other
     // frame: one page).
-    let map = if map.len() == n { map } else { guess_map(&srcs, &anims, n) };
+    let (map, srcs): (_, Vec<&FrameSrc>) = if map.len() == n {
+        // The page map numbers frames as Beamer does: a `noframenumbering` one shares the number
+        // before it (its pages count with that frame's).
+        (map, all.iter().filter(|s| s.numbered).collect())
+    } else {
+        (guess_map(&all, &anims, n), all.iter().collect())
+    };
     let mut pages = Vec::with_capacity(n);
     let mut frames: Vec<Frame> = vec![];
     let mut last: Option<usize> = None;
+    let mut src_of: Vec<Option<&FrameSrc>> = vec![];
     for i in 0..n {
         let (number, anim) = match map.get(i) {
             Some(&(_, f, a)) => (Some(f), a),
@@ -454,10 +653,14 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
         let new = number.is_none() || number != last;
         last = number;
         if new {
-            let src = srcs.get(frames.len());
+            // The frame numbered n is the n-th one of the source (without a map: page by page).
+            let at = number.map_or(frames.len(), |f| f.saturating_sub(1));
+            let src = srcs.get(at).copied();
+            src_of.push(src);
             frames.push(Frame {
                 first: i,
                 pages: 0,
+                file: src.map(|s| s.file.clone()),
                 line: src.map(|s| s.line),
                 end_line: src.and_then(|s| s.end_line),
                 title: src.map(|s| s.title.clone()).unwrap_or_default(),
@@ -474,7 +677,7 @@ pub fn load(dir: &Path, page_count: Option<usize>) -> Deck {
     }
     for (i, f) in frames.iter_mut().enumerate() {
         if f.anim.is_some() {
-            f.anim = srcs.get(i).and_then(|s| match_anim(&s.text, &anims, f.pages));
+            f.anim = src_of.get(i).copied().flatten().and_then(|s| match_anim(&s.text, &anims, f.pages));
         }
     }
     Deck { dir: dir.to_path_buf(), title, slug, main, pdf, pages, frames, anims }
@@ -580,8 +783,9 @@ mod tests {
         assert_eq!(d.edit_target(3), Some(EditTarget::Script(dir.join("figs/step1.py"))));
         assert_eq!(d.edit_target(1), Some(EditTarget::Tex(dir.join("main.tex"), 8)));
         assert_eq!(d.edit_target(0), Some(EditTarget::Tex(dir.join("main.tex"), 4)));
-        assert_eq!(d.page_of_line(9), Some(1));
-        assert_eq!(d.page_of_line(12), Some(2));
+        assert_eq!(d.page_of_line(&dir.join("main.tex"), 9), Some(1));
+        assert_eq!(d.page_of_line(&dir.join("main.tex"), 12), Some(2));
+        assert_eq!(d.page_of_line(&dir.join("other.tex"), 12), None);
         // Without a page map, the source's frames when they add up to the PDF's pages.
         std::fs::remove_file(dir.join("main.pagemap")).unwrap();
         let d = load(&dir, Some(7));
@@ -615,5 +819,148 @@ mod tests {
         assert_eq!((d.main.as_str(), d.pdf.clone()), ("lecture.tex", dir.join("lecture.pdf")));
         assert_eq!(d.frames[0].line, Some(3));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A temporary deck folder holding `files` (relative paths with `/`).
+    fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sx-deck-inputs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (rel, text) in files {
+            let path = rel.split('/').fold(dir.clone(), |p, c| p.join(c));
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        dir
+    }
+
+    const MANIFEST: &str = r#"{"frames": 50, "fps": 25, "keyframes": [20, 50], "width": 480, "height": 290}"#;
+
+    /// Frames in a file the main one `\input`s: found with their own file and lines, the
+    /// animation a macro names matched, Edit going to that file.
+    #[test]
+    fn frames_in_input_files() {
+        let dir = folder(
+            "input",
+            &[
+                (
+                    "main.tex",
+                    "\\documentclass{beamer}\n\\input{preamble}\n\\begin{document}\n\\begin{frame}[plain]\\titlepage\\end{frame}\n\\input{slides/x}\n\\end{document}\n",
+                ),
+                ("preamble.tex", "\\newcommand{\\anim}[2]{\\input{figs/#1-slides}}\n"),
+                (
+                    "slides/x.tex",
+                    "% slides\n\\begin{frame}{Text}\n  Hello\n\\end{frame}\n\n\\begin{frame}{Moving}\n  \\anim{a05}{0.76\\linewidth}\n\\end{frame}\n",
+                ),
+                ("figs/a05.slides.json", MANIFEST),
+                ("figs/a05.py", "x = 1"),
+                ("main.pagemap", "1 1 0\n2 2 0\n3 3 1\n4 3 1\n"),
+            ],
+        );
+        let x = dir.join("slides").join("x.tex");
+        let srcs = read_frames(&dir, "main.tex");
+        let got: Vec<(PathBuf, usize, Option<usize>, &str)> = srcs.iter().map(|f| (f.file.clone(), f.line, f.end_line, f.title.as_str())).collect();
+        assert_eq!(got, [(dir.join("main.tex"), 4, Some(4), ""), (x.clone(), 2, Some(4), "Text"), (x.clone(), 6, Some(8), "Moving")]);
+        let d = load(&dir, Some(4));
+        assert_eq!(d.frames.len(), 3);
+        assert_eq!(d.frames[2].anim, Some(0), "\\anim{{a05}} in the input file");
+        assert_eq!(d.segment(2), Some((0, 1, 20)));
+        assert_eq!(d.edit_target(1), Some(EditTarget::Tex(x.clone(), 2)));
+        assert_eq!(d.edit_target(2), Some(EditTarget::Script(dir.join("figs").join("a05.py"))));
+        assert_eq!(d.page_of_line(&x, 7), Some(2));
+        assert_eq!(d.page_of_line(&dir.join("main.tex"), 7), None);
+        // Without the page map, the pages are guessed from the expanded source.
+        std::fs::remove_file(dir.join("main.pagemap")).unwrap();
+        let d = load(&dir, Some(4));
+        assert_eq!(d.frames.iter().map(|f| (f.first, f.pages, f.anim)).collect::<Vec<_>>(), [(0, 1, None), (1, 1, None), (2, 2, Some(0))]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Inputs inside inputs (with or without `.tex`, `\include` too), one in the middle of a line;
+    /// a missing file or one that inputs itself is left out.
+    #[test]
+    fn nested_and_missing_inputs() {
+        let dir = folder(
+            "nested",
+            &[
+                (
+                    "main.tex",
+                    "\\documentclass{beamer}\n\\begin{document}\n\\input{missing/file}\n\\include{parts/a}\n\\input{loop.tex}\n\\end{document}\n",
+                ),
+                ("parts/a.tex", "\\begin{frame}{A}\\end{frame}\n\\input{parts/b}\n"),
+                ("parts/b.tex", "\\begin{frame}{B} \\input{parts/c} \\end{frame}\n"),
+                ("parts/c.tex", "\\anim{deep}{3cm}\n"),
+                ("loop.tex", "\\begin{frame}{Loop}\\end{frame}\n\\input{loop}\n"),
+                ("figs/deep.slides.json", MANIFEST),
+            ],
+        );
+        let srcs = read_frames(&dir, "main.tex");
+        let b = dir.join("parts").join("b.tex");
+        let got: Vec<(&str, PathBuf, usize, Option<usize>)> = srcs.iter().map(|f| (f.title.as_str(), f.file.clone(), f.line, f.end_line)).collect();
+        assert_eq!(got, [("A", dir.join("parts").join("a.tex"), 1, Some(1)), ("B", b, 1, Some(1)), ("Loop", dir.join("loop.tex"), 1, Some(1))]);
+        assert!(srcs[1].text.contains("{deep}"), "{}", srcs[1].text);
+        let anims = read_anims(&dir);
+        assert_eq!(match_anim(&srcs[1].text, &anims, 2), Some(0));
+        // No main file at all: no frames, no panic.
+        assert!(read_frames(&dir, "nothing.tex").is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The Splinx theme's frames that aren't `\begin{frame}`s: \tocframe, a section slide per
+    /// \section (not \section*), \closingslide (unnumbered: its pages share the frame before).
+    #[test]
+    fn theme_frames_keep_the_page_map_in_step() {
+        let sty = "\\AtBeginSection[]{\\ifsplinx@sections\n  \\begin{frame}[plain]\\insertsectionhead\\end{frame}\\fi}\n";
+        let main = "\\documentclass{beamer}\n\\usetheme{splinx}\n\\begin{document}\n\\begin{frame}\\titlepage\\end{frame}\n\\tocframe\n\\input{slides/s1}\n\\end{document}\n";
+        let s1 = "\\section{First}\n\\begin{frame}{Moving}\\anim{a05}{3cm}\\end{frame}\n\\section*{Summary}\n\\begin{frame}{End}\\end{frame}\n\\closingslide[Thanks]{figs/hero}\n";
+        let dir = folder(
+            "theme",
+            &[
+                ("beamerthemesplinx.sty", sty),
+                ("main.tex", main),
+                ("slides/s1.tex", s1),
+                ("figs/a05.slides.json", MANIFEST),
+                ("main.pagemap", "1 1 0\n2 2 0\n3 3 0\n4 4 1\n5 4 1\n6 5 0\n7 5 0\n"),
+            ],
+        );
+        let srcs = read_frames(&dir, "main.tex");
+        let got: Vec<(&str, bool)> = srcs.iter().map(|f| (f.title.as_str(), f.numbered)).collect();
+        assert_eq!(got, [("", true), ("Contents", true), ("First", true), ("Moving", true), ("End", true), ("", false)]);
+        let d = load(&dir, Some(7));
+        assert_eq!(
+            d.frames.iter().map(|f| (f.title.as_str(), f.pages, f.anim)).collect::<Vec<_>>(),
+            [("", 1, None), ("Contents", 1, None), ("First", 1, None), ("Moving", 2, Some(0)), ("End", 2, None)]
+        );
+        // Section slides switched off: no frame per \section.
+        std::fs::write(dir.join("main.tex"), main.replace("\\usetheme{splinx}", "\\usetheme{splinx}\n\\splinxset{section slides=false}")).unwrap();
+        assert!(read_frames(&dir, "main.tex").iter().all(|f| f.title != "First"));
+        // Or the preamble setting the hook again, without a frame.
+        std::fs::write(dir.join("main.tex"), main.replace("\\usetheme{splinx}", "\\usetheme{splinx}\n\\AtBeginSection[]{}")).unwrap();
+        assert!(read_frames(&dir, "main.tex").iter().all(|f| f.title != "First"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A lecture deck with its frames in `\input` files, read-only: every page the page map marks
+    /// as animated finds its animation. `cargo test -p splinx-ui-egui real_lecture -- --ignored`
+    /// (`SPLINX_DECK_INPUTS=<deck>`, else ~/Desktop/diffgeo-lectures/lecture-1).
+    #[test]
+    #[ignore = "reads a deck outside the repository"]
+    fn a_real_lecture_deck_finds_its_animations() {
+        let dir = match std::env::var_os("SPLINX_DECK_INPUTS") {
+            Some(d) => PathBuf::from(d),
+            None => {
+                let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) else { return };
+                PathBuf::from(home).join("Desktop").join("diffgeo-lectures").join("lecture-1")
+            }
+        };
+        let Some(map) = read_text(&dir.join("main.pagemap")).map(|t| parse_pagemap(&t)) else { return };
+        let d = load(&dir, None);
+        let anim_pages = map.iter().filter(|p| p.2).count();
+        let found_pages: usize = d.frames.iter().filter(|f| f.anim.is_some()).map(|f| f.pages).sum();
+        println!("{} frames, {anim_pages} animation pages in the map, {found_pages} with an animation found", d.frames.len());
+        assert!(anim_pages > 0);
+        assert_eq!(found_pages, anim_pages, "every page the map marks as animated has its animation");
+        for f in d.frames.iter().filter(|f| f.anim.is_some()) {
+            assert!(f.file.as_ref().is_some_and(|p| p.starts_with(dir.join("slides"))), "{f:?}");
+        }
     }
 }

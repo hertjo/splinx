@@ -1,6 +1,7 @@
 //! Editing on the spot: Edit on an animation slide opens its script in the Script panel (a run
 //! there renders the animation's frames into the deck again and rebuilds); on a text slide it
-//! opens the main `.tex` at the frame's line in the view's editor pane. Saving rebuilds the PDF in
+//! opens the frame's `.tex` (the main file or the one it `\input`s the frame from) at the frame's
+//! line in the view's editor pane. Saving rebuilds the PDF in
 //! the background (debounced), and only the pages that changed are drawn again; the slide shown
 //! stays.
 
@@ -18,7 +19,7 @@ use crate::SplinxApp;
 /// A save rebuilds after this pause (ms), so saves in a row build once.
 pub const REBUILD_DELAY_MS: f64 = 700.0;
 
-/// The main file open in the view's editor pane.
+/// The deck's TeX file open in the view's editor pane.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TexEditor {
     pub path: PathBuf,
@@ -63,11 +64,15 @@ pub fn edit(app: &mut SplinxApp) -> Result<Value, String> {
     }
 }
 
-/// Open the main file in the editor pane at `line` (an edited one stays as it is).
+/// Open a TeX file of the deck in the editor pane at `line` (the file open there stays as it is;
+/// another one with unsaved changes is saved first).
 pub fn open_tex(v: &mut DeckView, path: &Path, line: usize) -> Result<(), String> {
     match v.editor.as_mut().filter(|e| e.path == path) {
         Some(e) => e.goto = Some(line),
         None => {
+            if v.editor.as_ref().is_some_and(TexEditor::dirty) {
+                save(v)?;
+            }
             let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             v.editor = Some(TexEditor { path: path.to_path_buf(), saved: text.clone(), text, goto: Some(line), reveal: None });
         }
@@ -226,7 +231,9 @@ pub fn reload(v: &mut DeckView) {
         pages.regions.extend(keep_regions);
     }
     if let Some(e) = v.editor.as_mut()
-        && let Some(line) = v.deck.frames.get(v.deck.pages.get(v.current).map_or(0, |p| p.frame)).and_then(|f| f.line)
+        && let Some(f) = v.deck.frames.get(v.deck.pages.get(v.current).map_or(0, |p| p.frame))
+        && f.file.as_deref() == Some(e.path.as_path())
+        && let Some(line) = f.line
     {
         e.reveal = Some(line);
     }
