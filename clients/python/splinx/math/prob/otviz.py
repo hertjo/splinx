@@ -1,5 +1,5 @@
 """Transport plans, drawn: coupling lines, McCann's displacement interpolation, the plan as a matrix, Sinkhorn's
-annealing and Kantorovich potentials.
+annealing, Kantorovich potentials, 1D quantile functions and the Gaussian Brenier map.
 
     plan = sp.ot_exact(mu, nu)
     lines = sp.CouplingLines(P, plan)        # a line per atom of the plan, ≤ 6 opacity classes by mass (≤ 6 paths)
@@ -10,6 +10,8 @@ annealing and Kantorovich potentials.
     sx.add(sp.CouplingMatrix(plan, x, y, w, h))   # cells on the density ramp, run-merged: ≤ levels paths
     A = sp.SinkhornAnneal(mu, nu)            # entropic plans from ε = max C down, precomputed; A.to(1) anneals
     sx.add(sp.CouplingMatrix(A.P, …), A.lines(P), sp.KantorovichPotentials(P1, A))
+    q = sp.QuantileView(P, x, y)             # F⁻¹ and G⁻¹, the area between them is W₁; q.to(1) mixes them
+    gb = sp.GaussianBrenier(P, m1, S1, m2, S2)   # ellipses, samples on the Brenier map, the W₂ geodesic; gb.to(1)
 
 Both read ``plan.X``, ``plan.Y`` (a plan from clouds) and the plan's support: an exact plan has at most n + m − 1
 atoms, a permutation exactly n.
@@ -22,7 +24,8 @@ from ... import draw as _draw
 from ...anim.timeline import Animation, Value
 from ..theme import T
 
-__all__ = ["CouplingLines", "McCann", "mass_classes", "CouplingMatrix", "SinkhornAnneal", "KantorovichPotentials"]
+__all__ = ["CouplingLines", "McCann", "mass_classes", "CouplingMatrix", "SinkhornAnneal", "KantorovichPotentials",
+           "QuantileView", "GaussianBrenier", "ellipse_points"]
 
 
 def mass_classes(m, k: int = 6) -> np.ndarray:
@@ -357,3 +360,144 @@ class KantorovichPotentials:
         ok = (pts[:, 1] >= box[1]) & (pts[:, 1] <= box[3])
         if ok.any():
             _draw.dots(pts[ok], 1.8, t.sky)
+
+
+# ---------------------------------------------------------------- 1D: quantile functions
+class QuantileView:
+    """Optimal transport on a line, seen through quantile functions: F⁻¹ (sky) and G⁻¹ (violet) of two 1D measures
+    as step curves over s ∈ [0, 1] on the plot ``P`` (x: s, y: the value), the region between them shaded — for
+    p = 1 its area is W₁ (``p``: the readout shows W_p, the area of |F⁻¹ − G⁻¹|^p being W_p^p). ``t`` (a Value)
+    moves a lilac curve (1 − t) F⁻¹ + t G⁻¹: the displacement interpolation, which in 1D is the quantile mix
+    (t = 0 the first measure, 1 the second)."""
+
+    def __init__(self, P, x, y, a=None, b=None, p: float = 1, shade: bool = True, t: float = 0.0):
+        self.P = P
+        self.x, self.y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
+        self.a = np.full(len(self.x), 1 / len(self.x)) if a is None else np.asarray(a, float) / np.sum(a)
+        self.b = np.full(len(self.y), 1 / len(self.y)) if b is None else np.asarray(b, float) / np.sum(b)
+        self.p, self.shade = p, shade
+        self.t = Value(float(t))
+        ox, oy = np.argsort(self.x, kind="stable"), np.argsort(self.y, kind="stable")
+        xs, ws, ys, vs = self.x[ox], self.a[ox], self.y[oy], self.b[oy]
+        ca, cb = np.cumsum(ws), np.cumsum(vs)
+        self.s = np.unique(np.r_[0.0, ca, cb].clip(0, 1))
+        mid = 0.5 * (self.s[1:] + self.s[:-1])
+        self.qx = xs[np.minimum(np.searchsorted(ca, mid), len(xs) - 1)]
+        self.qy = ys[np.minimum(np.searchsorted(cb, mid), len(ys) - 1)]
+        self.__name__ = "QuantileView"
+
+    def to(self, t: float = 1.0, ease=None) -> Animation:
+        return self.t.to(float(t), ease)
+
+    def distance(self) -> float:
+        """W_p from the quantile functions (exact)."""
+        return float((np.diff(self.s) * np.abs(self.qx - self.qy) ** self.p).sum() ** (1 / self.p))
+
+    def _steps(self, q):
+        s = self.s
+        xs = np.repeat(s, 2)[1:-1]
+        ys = np.repeat(q, 2)
+        return np.c_[self.P.X(xs), self.P.Y(ys)]
+
+    def __call__(self):
+        t = T()
+        A, B = self._steps(self.qx), self._steps(self.qy)
+        if self.shade:
+            _draw.poly(np.vstack([A, B[::-1]]), closed=True, fill=t.lilac, stroke=None, opacity=22)
+        _draw.poly(A, stroke=t.sky, width=1.6, fill=None)
+        _draw.poly(B, stroke=t.violet, width=1.6, fill=None)
+        u = float(self.t())
+        if 0 < u < 1:
+            _draw.poly(self._steps((1 - u) * self.qx + u * self.qy), stroke=t.lilac, width=1.3, fill=None,
+                       dash=[3, 2])
+
+
+# ---------------------------------------------------------------- Gaussians: the Brenier map
+def ellipse_points(m, S, r: float = 1.0, n: int = 96) -> np.ndarray:
+    """The ellipse {x : (x − m)ᵀ S⁻¹ (x − m) = r²} of a 2D Gaussian, as n points (closed)."""
+    from .ot import sqrtm_psd
+    th = np.linspace(0, 2 * np.pi, n + 1)
+    return np.asarray(m, float) + r * np.c_[np.cos(th), np.sin(th)] @ sqrtm_psd(S).T
+
+
+class GaussianBrenier:
+    """The optimal transport map between two 2D Gaussians N(m1, S1) → N(m2, S2), shown on the plot ``P``: the
+    1σ and 2σ ellipses of both (sky, violet), ``n`` samples moved by the Brenier map T(x) = A x + b (A symmetric
+    positive definite) along McCann's interpolation x_t = (1 − t) x + t T(x), and the 2σ ellipse of the law of x_t
+    (lilac, dashed: for the Brenier map N(m_t, S_t) on the W₂ geodesic). Time convention: t = 0 the source, 1 the target; ``t`` is a Value (``gb.to(1)``).
+
+    ``map=(M, c)``: move the samples by another affine map x ↦ M x + c that also pushes the source onto the target
+    (a rotation in it, say) to compare costs: ``gb.cost()`` is E|T(x) − x|² of the map in use (closed form) and
+    ``gb.w2²`` the optimum. ``gb.empirical(k)`` matches k samples exactly (the assignment problem) to k independent
+    samples of the target: an empirical plan that agrees with T as k grows."""
+
+    def __init__(self, P, m1, S1, m2, S2, n: int = 400, seed=0, map=None, t: float = 0.0, r: float = 1.3,
+                 ellipses: bool = True):
+        from .ot import brenier_gaussian, w2_gaussian
+        self.P = P
+        self.m1, self.S1 = np.asarray(m1, float), np.asarray(S1, float)
+        self.m2, self.S2 = np.asarray(m2, float), np.asarray(S2, float)
+        self.A, self.b = brenier_gaussian(self.m1, self.S1, self.m2, self.S2)
+        self.w2 = w2_gaussian(self.m1, self.S1, self.m2, self.S2)
+        self.M, self.c = (self.A, self.b) if map is None else (np.asarray(map[0], float), np.asarray(map[1], float))
+        from ._rng import substream
+        self.z = substream(seed, "brenier").standard_normal((int(n), 2))
+        self.x = self.m1 + self.z @ np.linalg.cholesky(self.S1).T
+        self.t = Value(float(t))
+        self.r, self.ellipses = r, ellipses
+        self._emp = {}
+        self.__name__ = "GaussianBrenier"
+
+    def to(self, t: float = 1.0, ease=None) -> Animation:
+        return self.t.to(float(t), ease)
+
+    def use(self, map=None):
+        """Switch the map moving the samples (None: the Brenier map)."""
+        self.M, self.c = (self.A, self.b) if map is None else (np.asarray(map[0], float), np.asarray(map[1], float))
+
+    def cost(self) -> float:
+        """E|T(x) − x|² for x ~ N(m1, S1) and the map in use: |(M − I) m1 + c|² + tr((M − I) S1 (M − I)ᵀ)."""
+        D = self.M - np.eye(2)
+        d = D @ self.m1 + self.c
+        return float(d @ d + np.trace(D @ self.S1 @ D.T))
+
+    def positions(self, t=None) -> np.ndarray:
+        t = float(self.t()) if t is None else float(t)
+        return (1 - t) * self.x + t * (self.x @ self.M.T + self.c)
+
+    def empirical(self, k: int = 200, seed=1):
+        """(x, y): k source samples and the target samples the exact empirical plan sends them to."""
+        if k not in self._emp:
+            from ._rng import substream
+            from .ot import ot_exact
+            x = self.x[:k]
+            y = self.m2 + substream(seed, "brenier-target").standard_normal((k, 2)) @ np.linalg.cholesky(self.S2).T
+            plan = ot_exact(x, y)
+            i, j, _ = plan.support()
+            o = np.argsort(i)
+            self._emp[k] = (x[i[o]], y[j[o]])
+        return self._emp[k]
+
+    def __call__(self):
+        from ..sampling import clip_polyline
+        from .bands import particles
+        th = T()
+        P = self.P
+        box = (P.x0, P.y0, P.x0 + P.w, P.y0 + P.h)
+        u = float(self.t())
+        if self.ellipses:
+            for m, S, col in ((self.m1, self.S1, th.sky), (self.m2, self.S2, th.violet)):
+                runs = []
+                for r in (1.0, 2.0):
+                    E = ellipse_points(m, S, r)
+                    runs += clip_polyline(np.c_[P.X(E[:, 0]), P.Y(E[:, 1])], box)
+                _draw.multi(runs, stroke=col, width=0.9, fill=None, opacity=55)
+            if 0 < u < 1:
+                # the law of x_t: for the Brenier map the W₂ geodesic, for another map its own pushforward
+                Mt = (1 - u) * np.eye(2) + u * self.M
+                mt = (1 - u) * self.m1 + u * (self.M @ self.m1 + self.c)
+                E = ellipse_points(mt, Mt @ self.S1 @ Mt.T, 2.0)
+                _draw.multi(clip_polyline(np.c_[P.X(E[:, 0]), P.Y(E[:, 1])], box), stroke=th.lilac, width=1.1,
+                            fill=None, dash=[3, 2])
+        from ...anim.morphs import lerp_color
+        particles(P, self.positions(u), r=self.r, color=lerp_color(th.sky, th.violet, float(np.clip(u, 0, 1))))
