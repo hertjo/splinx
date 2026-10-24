@@ -748,9 +748,10 @@ Conventions: the pack keeps the name `splinx.math` (inside it `import math` is t
 itself over to the real `math` if a script beside it ever imports it under that name); it draws in the dark lecture
 palette (bg `#08072A`, ink `#ECE9FF`, soft `#9C9AE8`, sky `#1EAAF3`, violet `#6B67EE`, lilac `#C9C6FF`, no orange or
 red), overridable with `sm.math_theme(...)`; sky marks positive orientation and determinants, violet negative ones;
-`MatrixPath` and the maps' animations default to the straight path when it stays invertible and switch to the polar
-path (rotation and stretch, never singular between matrices of the same orientation) when it doesn't, saying so in
-`path.note`; an explicit `mode=` always wins.
+`MatrixPath` and the maps' animations default (`"auto"`) to turning rigidly (the exp path) when the move is a
+rotation, to the straight path when it stays invertible and doesn't shrink the plane on the way (shears, stretches),
+and to the polar path (rotation and stretch, never singular between matrices of the same orientation, never
+shrinking) otherwise, saying why in `path.note`; an explicit `mode=` always wins.
 
 ## Chemistry
 
