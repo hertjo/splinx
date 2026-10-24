@@ -24,6 +24,7 @@ The module-level :func:`play`, :func:`wait`, :func:`add` and :func:`remove` buil
 from __future__ import annotations
 
 import math
+import os
 from contextlib import contextmanager
 
 import numpy as np
@@ -34,7 +35,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background", "inset", "slide", "next_slide",
+    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration",
 ]
 
 
@@ -1854,6 +1855,37 @@ class Sequence:
 
     next_slide = slide
 
+    def sound(self, path: str, volume: float = 1.0, offset: float = 0.0):
+        """Play the audio file ``path`` from now (``offset`` seconds into the file), at ``volume`` (1: as recorded).
+        It doesn't change the timing: what follows starts now too. MP4, MOV and WebM exports mix every sound into
+        the video's audio track; :attr:`sounds` lists them."""
+        path = _audio_file(path)
+        if not (volume >= 0 and math.isfinite(volume)) or not (offset >= 0 and math.isfinite(offset)):
+            raise ValueError(f"sound(): volume and offset must be finite numbers ≥ 0, not {volume!r}, {offset!r}")
+        return self._push(("sound", path, float(volume), float(offset), None))
+
+    @contextmanager
+    def voiceover(self, path: str, text: str | None = None, volume: float = 1.0):
+        """Narration: the audio file ``path`` plays from now, the animations in the ``with`` block run while it
+        speaks, and the sequence then waits until it has finished (no wait when they outlast it). ``text``: what
+        it says (kept with :attr:`sounds`, for captions). Yields the clip's length in seconds, to time the block's
+        animations by::
+
+            with seq.voiceover("vo/01-intro.m4a", "A circle of radius r.") as d:
+                seq.play(sx.Create(circle), duration=d / 2)
+        """
+        path = _audio_file(path)
+        if not (volume >= 0 and math.isfinite(volume)):
+            raise ValueError(f"voiceover(): volume must be a finite number ≥ 0, not {volume!r}")
+        if text is not None and not isinstance(text, str):
+            raise TypeError(f"voiceover text must be text, not {type(text).__name__}")
+        length = audio_duration(path)
+        self._push(("sound", path, float(volume), 0.0, text))
+        key = object()
+        self._push(("voice", key, None))
+        yield length
+        self._push(("voice", key, length))
+
     # ------------------------------------------------------------ compiling
     def _compile(self) -> list:
         if self._steps is not None:
@@ -1877,6 +1909,8 @@ class Sequence:
 
         zs: dict = {}  # each drawing's z as of now
         marks: list = []  # (seconds, label, loop) of each slide mark
+        sounds: list = []  # {"path", "start", "volume", "offset", "text"} of each sound
+        voices: dict = {}  # when each open voiceover began
 
         def put(scr, e):
             """Insert ``e`` after every entry with the same z or lower (drawing order within a z: order added)."""
@@ -1910,6 +1944,19 @@ class Sequence:
                         screen.remove(e)
             elif op[0] == "slide":
                 marks.append((t, op[1], op[2]))
+            elif op[0] == "sound":
+                sounds.append({"path": op[1], "start": t, "volume": op[2], "offset": op[3], "text": op[4]})
+            elif op[0] == "voice":
+                if op[2] is None:
+                    voices[op[1]] = t
+                else:
+                    pad = voices.pop(op[1]) + op[2] - t
+                    if pad > 1e-9:  # the narration outlasts its animations: hold until it ends
+                        st = _Step("wait", t, t + pad, "voiceover")
+                        st.before = st.after = list(screen)
+                        st.cam0 = st.cam1 = cam
+                        steps.append(st)
+                        t += pad
             elif op[0] == "wait":
                 st = _Step("wait", t, t + op[1], op[2] or "wait")
                 st.before = st.after = list(screen)
@@ -1950,6 +1997,7 @@ class Sequence:
         final.cam0 = final.cam1 = cam
         steps.append(final)
         self._marks = marks
+        self._sounds = sounds
         self._steps = steps
         return steps
 
@@ -1957,6 +2005,13 @@ class Sequence:
     def duration(self) -> float:
         """Seconds from the first segment's start to the last one's end."""
         return self._compile()[-1].start
+
+    @property
+    def sounds(self) -> list[dict]:
+        """``[{"path", "start", "end", "volume", "offset", "text"}]``: the sounds and voiceovers placed with
+        :meth:`sound` and :meth:`voiceover` (seconds; ``end``: where the clip stops playing)."""
+        self._compile()
+        return [{**s, "end": s["start"] + max(0.0, audio_duration(s["path"]) - s["offset"])} for s in self._sounds]
 
     @property
     def segments(self) -> list[dict]:
@@ -2224,6 +2279,47 @@ def _slide_frames(slides: list, n: int, duration: float, loop: bool = False) -> 
 def inset(region, window, **kw):
     """A magnifying inset in the default sequence (see :meth:`Sequence.inset`)."""
     return _DEFAULT.inset(region, window, **kw)
+
+
+def _audio_file(path) -> str:
+    """``path`` as an absolute path to an audio file that exists."""
+    if not isinstance(path, (str, os.PathLike)):
+        raise TypeError(f"an audio file's path, not {type(path).__name__}")
+    p = os.path.abspath(os.fspath(path))
+    if not os.path.isfile(p):
+        raise FileNotFoundError(f"no audio file {path!r}")
+    return p
+
+
+_DURATIONS: dict = {}
+
+
+def audio_duration(path: str) -> float:
+    """The length of the audio file ``path`` in seconds (read with ffprobe; remembered per file and change)."""
+    p = _audio_file(path)
+    key = (p, os.path.getmtime(p), os.path.getsize(p))
+    if key not in _DURATIONS:
+        import shutil
+        import subprocess
+        if not shutil.which("ffprobe"):
+            raise RuntimeError("sounds need ffprobe (part of ffmpeg) to read their length")
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p],
+                           capture_output=True, text=True)
+        try:
+            _DURATIONS[key] = float(r.stdout.strip())
+        except ValueError:
+            raise ValueError(f"can't read the length of {path!r} as audio: {r.stderr.strip() or 'no duration'}") from None
+    return _DURATIONS[key]
+
+
+def sound(path: str, volume: float = 1.0, offset: float = 0.0) -> Sequence:
+    """:meth:`Sequence.sound` on the default sequence."""
+    return _DEFAULT.sound(path, volume, offset)
+
+
+def voiceover(path: str, text: str | None = None, volume: float = 1.0):
+    """:meth:`Sequence.voiceover` on the default sequence."""
+    return _DEFAULT.voiceover(path, text, volume)
 
 
 def background(color: str):
