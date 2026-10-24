@@ -111,6 +111,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Render"));
         render_mode(app, ui, index, &p);
+        export_button(app, ui);
         return;
     }
     if id == THREE_D_MODEL {
@@ -131,6 +132,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Render"));
         render_mode(app, ui, index, &p);
+        export_button(app, ui);
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Simulation"));
         simulation(app, ui, index, &p);
@@ -638,6 +640,18 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         app.status(e);
     }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
+}
+
+/// Export 3D…: the selection as a glTF or OBJ file for other 3D apps.
+fn export_button(app: &mut SplinxApp, ui: &mut Ui) {
+    if widgets::secondary_button(ui, tl!("Export 3D…"))
+        .on_hover_text(tl!("Save the 3D solids as a glTF (.glb, .gltf) or OBJ file for other 3D apps"))
+        .clicked()
+        && let Err(e) = app.run("threeD.exportFile", json!({}))
+        && e != "cancelled"
+    {
+        app.status(e);
+    }
 }
 
 /// A lit sphere of radius `r` at `c` as one smooth mesh: rings packed towards the rim (where the
