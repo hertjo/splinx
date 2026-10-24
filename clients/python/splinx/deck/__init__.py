@@ -12,7 +12,25 @@ from .palettes import DEFAULT, PALETTES, DeckPalette, derive, infer, logo_colors
 from .theme_use import current, use
 
 __all__ = ["palette", "DeckPalette", "PALETTES", "DEFAULT", "derive", "infer", "logo_colors", "named", "use",
-           "current", "contrast", "mix", "oklch", "oklch_hex", "preview"]
+           "current", "contrast", "mix", "oklch", "oklch_hex", "preview", "theme_file", "install_theme"]
+
+THEME = "beamerthemesplinx.sty"
+
+
+def theme_file() -> str:
+    """The path of the Beamer theme (``beamerthemesplinx.sty``) inside the package."""
+    import os
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "tex", THEME)
+
+
+def install_theme(dir: str) -> str:
+    """Copy the Beamer theme into ``dir`` (a deck's folder) so the deck builds without Splinx; returns the copy."""
+    import os
+    import shutil
+    os.makedirs(dir, exist_ok=True)
+    dest = os.path.join(dir, THEME)
+    shutil.copyfile(theme_file(), dest)
+    return dest
 
 
 def preview(p, path: str, title: str | None = None) -> str:
