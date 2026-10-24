@@ -95,6 +95,7 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
+  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus")
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -158,6 +159,17 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   C = sm.ContourIntegral(P, f, γ, panel=Q, poles=[…], family=False)  sx.add(C); C.trace() → I(s) in Q, ends at
     2πi Σ Res (ringed); γ(t, λ) with family=True: C.deform(λ), jumps by 2πi·Res as a pole is swept   C.expected()
 """,
+    "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
+  sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when
+    f takes complex numbers, else 5-point stencil + Richardson; n=2: f″; arrays of x too
+  tg = sm.Tangent(P, f, x=0, h=1, curve=True, readout=True)  secant through x, x+h (violet) → tangent (sky) as h → 0
+    run / rise dashed, slope readout; tg.approach(h=0) tg.move(x) animations; tg.slope(x=None, h=None); tg.x tg.h Values
+  ed = sm.EpsilonDelta(P, f, a, L=None, eps=0.5, delta_max=None)  ε band (sky), δ band (violet), δ = δ(ε) computed,
+    graph over the δ band lit; "no δ" at a jump; ed.shrink(eps) ed.delta(eps) ed.no_delta() ed.L (default: the limit)
+    ed.lens((x, y, w, h), pad=2.6) an inset following the bands in, redrawn crisply at its scale; sx.add(ed, lens)
+  sm.epsilon_delta(f, a, eps, L=None, delta_max=1) → the largest δ (0.0: none)
+"""
+,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)

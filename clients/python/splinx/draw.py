@@ -1098,7 +1098,7 @@ _PACK_NAMES = {
     ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
     ".math.theme": ('Theme', 'math_theme', 'phase_colors',),
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
-    ".math.calculus": ('fplot',),
+    ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta',),
     ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe', 'MatVec',
                      'ChangeOfBasis',),
     ".math.space3d": ('LinearSpace3D',),
