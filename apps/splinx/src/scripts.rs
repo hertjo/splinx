@@ -5,7 +5,9 @@
 //! `uv run --no-project --with numpy --with pillow python <script>` runs it (uv provides the
 //! packages). Its `PATH` is `splinx_engine::search_path::child_path` (the inherited one plus
 //! Homebrew, TeX and per-user tool folders: an app opened from the Finder has a short PATH, and
-//! scripts run `tectonic`). Its output streams back line by line; Stop kills it.
+//! scripts run `tectonic`). Its output streams back line by line; Stop kills it and everything it started
+//! (a video's render workers and their engines): the script leads a process group of its own (on Windows, its
+//! process tree).
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
@@ -77,6 +79,12 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         // No console window flashing up for the script.
         cmd.creation_flags(0x0800_0000);
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        // A process group of its own: Stop reaches what the script started (render workers and their engines).
+        cmd.process_group(0);
+    }
     let mut child = cmd.spawn().map_err(|e| format!("can't run {program}: {e} (set Preferences › Performance & Storage › Python Interpreter)"))?;
     let (tx, rx) = channel();
     let readers = [
@@ -100,8 +108,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     });
     let stop = move || {
         if let Ok(mut c) = child.lock() {
-            // Already ended: nothing to kill.
-            let _ = c.kill();
+            kill_tree(&mut c);
         }
     };
     Ok(ScriptRun { path: path.to_string_lossy().to_string(), events: rx, stop: Box::new(stop) })
@@ -124,6 +131,25 @@ pub fn python_command(job: &ScriptJob) -> PythonCommand {
         env.push(("PYTHONPATH".to_string(), pp.to_string_lossy().into_owned()));
     }
     PythonCommand { program, args: args.into_iter().map(|a| a.to_string_lossy().into_owned()).collect(), env }
+}
+
+/// End the script and every process it started. A video renders in parallel workers, each with a headless
+/// engine; killing only the script left them rendering on, orphaned. On Unix the script leads its own process
+/// group, so the group goes (also when the script itself has already ended and left workers behind); on Windows,
+/// its process tree.
+fn kill_tree(c: &mut Child) {
+    #[cfg(unix)]
+    {
+        // kill(1) with a negative pid signals the process group the script leads (no unsafe libc call)
+        let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", c.id())]).stderr(Stdio::null()).output();
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        let _ = Command::new("taskkill").args(["/PID", &c.id().to_string(), "/T", "/F"]).creation_flags(0x0800_0000).output();
+    }
+    // Already ended: nothing to kill.
+    let _ = c.kill();
 }
 
 /// Poll the child until it ends (polling keeps the lock free for Stop). Its exit code; none when a
@@ -501,6 +527,28 @@ mod tests {
         (run.stop)();
         let end = run.events.recv_timeout(Duration::from_secs(20)).unwrap();
         assert!(matches!(end, ScriptEvent::Exit(c) if c != Some(0)), "{end:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_also_ends_what_the_script_started() {
+        // a script that starts a long-running child (as a video's render workers start engines), then waits
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let code = "import subprocess, time\np = subprocess.Popen(['sleep', '60'])\nprint(p.pid, flush=True)\ntime.sleep(60)\n";
+        let mut run = run(&job(code, None, false)).unwrap();
+        let ScriptEvent::Stdout(line) = run.events.recv_timeout(Duration::from_secs(20)).unwrap() else { panic!("no pid") };
+        let pid: i32 = line.trim().parse().unwrap();
+        (run.stop)();
+        finish(&run);
+        // the child is gone too (no orphan left sleeping), within a moment
+        let alive = |pid: i32| Command::new("kill").args(["-0", &pid.to_string()]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let gone = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            !alive(pid)
+        });
+        assert!(gone, "the script's child {pid} outlived Stop");
     }
 
     /// The run folders of `n` finished runs: at most [`RUNS_KEPT`], none with a scratch folder left.
