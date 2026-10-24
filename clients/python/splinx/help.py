@@ -193,8 +193,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
 """,
     "chem": r"""CHEMISTRY  (from splinx import chem; coordinates in Å)
   m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
-  chem.molecule("aspirin")  chem.molecule(cid=2244)  chem.molecule(smiles="CC(=O)Oc1ccccc1C(=O)O")
-    PubChem's 3D conformer with bond orders, cached in ~/.cache/splinx/chem ($SPLINX_CHEM_CACHE); refresh=True
+  chem.molecule("aspirin"|cid=2244|smiles="CC(=O)O…")  PubChem's 3D conformer + orders, cached ($SPLINX_CHEM_CACHE)
   chem.molecule("ligand.sdf")   files: sx.read_xyz (multi-frame → list), sx.read_sdf (V2000, orders), sx.read_pdb
   chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS {el: (r_cov, r_vdw, col)}
   sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
@@ -202,18 +201,14 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices
   chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe"|"skeletal"|"structural",
     camera=sx.orbit(t), highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
-    scale=1, extent=None, render="vector"|"image")  → Scene3D;  m.draw(x, y, size, …) the same
-    vector: shaded discs and bands back to front (sx.FadeIn, every export); image: z-buffered spheres (one image)
+    scale=1, extent=None, render="vector" (shaded discs, every export)|"image" (z-buffered)) → Scene3D; m.draw(…)
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
-  2D: skeletal (carbons as corners, N / O… letters with their H, H on C hidden, ring double bonds inside) or
-    structural (every atom); 2D: m.coords2d (PubChem's depiction), else m.layout2d() (best plane); ink="#…"
+  2D: skeletal (corners, letters with their H, ring double bonds inside)|structural; m.coords2d else m.layout2d()
   U = sx.Unfold(m, x, y, size, style="ball-and-stick", camera=sx.Camera(-90, 50), start="skeletal",
-    reverse=False, ink=None)  2D drawing → 3D (chem.to_3d / to_2d; chem.align2d: Kabsch, mirrored if closer):
-    lines → sticks, corners and letters → balls, hydrogens grow out, ink → element colours, the camera tilts back
+    reverse=False, ink=None)  2D → 3D (chem.to_3d / to_2d; chem.align2d: Kabsch): lines → sticks, letters → balls,
+    H grow out, ink → element colours;  U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions
   sx.add(U.flat); sx.wait(1); sx.play(U, duration=3); sx.play(U.orbit(turns=1), duration=4, ease="linear")
-    U.figure(camera) the 3D end; U.frame(v) any state; U.state(v) → positions, radii (Å)
-  m.with_drawing({atom: (x, y)}, wedges=[(narrow, wide)])  a copy drawn as placed (bond lengths, y up; the rest
-    keep their place), never redrawn: hand-drawn schemes; wedges solid / hashed from the conformer's chirality
+  m.with_drawing({atom: (x, y)}, wedges=[(narrow, wide)])  a copy drawn as placed, never redrawn (hand-drawn schemes)
   d = chem.drawing(m, x, y, size, style="skeletal", lone_pairs=False, hydrogens=(), ink=None)  → Drawing2D: the
     placed 2D drawing schemes use (positions pt, letters, written-out H, charges, lone pairs; d() draws it);
     rxn.product(i).drawing() / rxn.reactant(i).drawing() the scheme's own (same picture, one renderer)
@@ -230,10 +225,9 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     conditions: H2SO4 / H₂SO₄ / Fe³⁺ / Δ as LaTeX; charges from SDF (m.charges, m.charge); lone pairs as dots
   rxn.before / rxn.after  fixed drawings (reactants; whole scheme)   rxn.reactant(i) / rxn.product(i) placed:
     .atom(j) .bond(i, j) .lone_pair(j) .xy(j);  rxn.changes() → {"broken", "formed", "order"}
-  sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, lane=None), duration=5)  in place: reactants
-    slide together, bonds break / form / change order, letters and charges cross-fade; then the product glides
-    in a lane below (or above) the arrow as it draws in, the reactants return; ends on rxn.after
-    (keep=False: rxn.result); rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs)
+  sx.add(rxn.before); sx.play(rxn.animate(keep=True, arrow=True, lane=None), duration=5)  in place: bonds break /
+    form, letters cross-fade, the product glides in a lane by the arrow; ends on rxn.after (keep=False: rxn.result)
+    rxn.mapping {(reactant, atom): (product, atom)} (mapping={…} fixes pairs)
   c = chem.curly(m.lone_pair(i) | m.bond(i, j) | m.atom(i), m.atom(j) | m.bond(i, j) | (a, b), kind="pair"|"single",
     side=None, bend=1, color=None)  → Curly, m = rxn.reactant(k); Bézier outside the molecules, clear of letters;
     callable (sx.Create(c), sx.FadeOut(c)); sx.play(c.animate()) draws it in; lone_pairs=[m.atom(i)] on chosen atoms
@@ -245,8 +239,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     w.add(m, at=(x, y, z), turn=chem.turn(axis, deg), scale=1, opacity=1, detail="auto"|"full") → item (.at .turn
     .scale .opacity: change them per frame); w.stars(n, radius) tiny atoms around; w.floor(z, extent, step) a grid
     chem.Eye(target=(x, y, z), az, el, scale=pt per Å, distance=None (orthographic) | Å (perspective), shift)
-    chem.eye_path([(u0, eye0), (u1, eye1), …], u) smooth fly-through; far / small molecules: few grouped shapes
-    sx.remove(U.figure); sx.play(sx.Animate(lambda u: w.draw(0, 0, W, H, chem.eye_path(keys, u))), duration=20)
+    chem.eye_path([(u0, eye0), …], u) fly-through: sx.play(sx.Animate(lambda u: w.draw(0, 0, W, H, eye_path(keys, u))))
   r = chem.reaction3d(rxn, apart=7, contact=2.3, twist=35, meet=0.5, done=0.8) atom for atom in 3D (endo stays endo)
     r.positions(u) (n,3); r.sticks(u) → a, b, radius, off (bonds forming grow in); r.orders(u); r.molecule_at(u)
   w.add_reaction(r, at=p | [p per cycle], turn, phase, period, every, repeat=None, fade, hold, spin=(axis, °/s),
@@ -260,6 +253,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
     translucent, banded Lambert + rim, back faces culled, depth-sorted with atoms;  s.draw(x, y, size, camera=cam)
   o = chem.orbital("2p_z"|"3d_xy"|"3d_z2"|(n, l, m), Z=1) hydrogen-like on a grid; o.surface() ± lobes, 90 % of ψ²
   h = chem.huckel(m) Hückel π MOs: h.mos (lowest first; .x: E = α + xβ; .nodes) h.homo h.lumo; mo.surface(level)
+  p = chem.protein("1UBQ"|"x.cif"|"x.pdb", model=1) RCSB mmCIF (else PDB) once, then ~/.cache/splinx/chem/pdb → Protein
+    p.chains  len(p)  p.sequence()  p.ss (H, G 3₁₀, E, C: the file's records, else p.assign_ss(): DSSP-like H-bonds)
+    p.ligands [Ligand(name, chain, number, atoms, molecule)]  p.waters  p.label(k) "Lys48"  p.ca  p.elements_ss()
+    p.select("chain A and resi 10-20"|"resn HIS"|"byres (protein and within 4.5 of ligand)") → atoms; p.pocket()
 """,
 }
 
