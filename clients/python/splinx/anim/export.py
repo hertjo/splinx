@@ -41,6 +41,8 @@ import re
 import shutil
 import subprocess
 
+import numpy as np
+
 from .. import scratch
 from ..client import Pending, Session, SplinxError
 
@@ -106,7 +108,8 @@ def _rect_d(x, y, w, h, r=0):
 
 
 class _Recorder:
-    """Stands in for a Session while a scene runs: keeps each shape as a path and its look."""
+    """Stands in for a Session while a scene runs: keeps each shape as a path and its look, and each raster image
+    (``sx.image``) by reference into :attr:`images` (each distinct image once, as a PNG)."""
 
     kind = "recorder"
 
@@ -115,6 +118,34 @@ class _Recorder:
         self._queue: list = []
         self.prelude = None
         self.requests = 0
+        self.images: list[bytes] = []  # PNG bytes, by index
+        self.smooth: list[bool] = []
+        self._image_keys: dict = {}
+
+    def _done(self):
+        h = Pending(self, "engine.execute", {}, "?")
+        h.done = True
+        h._result = {"id": len(self.ops)}
+        return h
+
+    def _image(self, key, png: bytes, smooth: bool) -> int:
+        i = self._image_keys.get(key)
+        if i is None:
+            i = self._image_keys[key] = len(self.images)
+            self.images.append(png)
+            self.smooth.append(smooth)
+        return i
+
+    def place_array(self, arr, x, y, w, h, smooth=False):
+        """``sx.image`` while recording: the array at its own size (the player scales it, crisp or smooth)."""
+        import hashlib
+        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}".encode(), digest_size=16)
+        hb.update(memoryview(arr).cast("B"))
+        key = hb.digest()
+        png = None if key in self._image_keys else _png_bytes(arr)
+        i = self._image(key, png, bool(smooth))
+        self.ops.append({"img": i, "r": [round(float(v), 2) for v in (x, y, w, h)]})
+        return self._done()
 
     def queue(self, command, **p):
         ap = p.get("appearance") or {}
@@ -126,18 +157,22 @@ class _Recorder:
             d = _rect_d(p["x"], p["y"], p["width"], p["height"], p.get("radius", 0))
         elif command == "transparency.set":
             d = None
+        elif command == "file.place" and p.get("dataBase64") and p.get("rect"):
+            import base64
+            import hashlib
+            png = base64.b64decode(p["dataBase64"])
+            i = self._image(hashlib.blake2b(png, digest_size=16).digest(), png, True)
+            self.ops.append({"img": i, "r": [round(float(v), 2) for v in p["rect"]]})
+            return self._done()
         else:
-            raise NotImplementedError(f"Anim.web() can't record `{command}` (images and other commands need frames()/mp4())")
+            raise NotImplementedError(f"Anim.web() can't record `{command}` (such commands need frames()/mp4())")
         if d:
             self.ops.append({"d": d, "fill": ap.get("fill"), "stroke": ap.get("stroke"), "w": ap.get("width", 1.0) if ap.get("stroke") else 0,
                              "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "op": ap.get("opacity", 100)})
-        h = Pending(self, "engine.execute", {"command": command, "params": p}, "?")
-        h.done = True
-        h._result = {"id": len(self.ops)}
-        return h
+        return self._done()
 
     def ex(self, command, **p):
-        raise NotImplementedError(f"Anim.web() can't record `{command}` (images need frames()/mp4())")
+        raise NotImplementedError(f"Anim.web() can't record `{command}` (it needs frames()/mp4())")
 
     def call(self, method, params=None):
         raise NotImplementedError(f"Anim.web() can't record `{method}`")
@@ -147,6 +182,47 @@ class _Recorder:
 
     def _run_prelude(self):
         pass
+
+
+def _png_bytes(arr) -> bytes:
+    """An RGB(A) uint8 array as PNG bytes, at its own size."""
+    import io
+
+    from PIL import Image
+    a = np.asarray(arr)
+    if a.dtype != np.uint8:
+        a = np.clip(a, 0, 255).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(a).save(buf, format="PNG", compress_level=6)
+    return buf.getvalue()
+
+
+def _fit_images(images: list, cap: float) -> tuple[list, int]:
+    """The PNGs halved in size, largest first, until they add up to at most ``cap`` bytes (or are all tiny);
+    returns them and how many were shrunk."""
+    import io
+
+    from PIL import Image
+    images = list(images)
+    shrunk = set()
+    while sum(len(b) for b in images) > cap:
+        order = sorted(range(len(images)), key=lambda i: -len(images[i]))
+        changed = False
+        for i in order:
+            im = Image.open(io.BytesIO(images[i]))
+            if max(im.size) <= 24:
+                continue
+            im = im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="PNG", compress_level=9)
+            images[i] = buf.getvalue()
+            shrunk.add(i)
+            changed = True
+            if sum(len(b) for b in images) <= cap:
+                break
+        if not changed:
+            break
+    return images, len(shrunk)
 
 
 def _slide_marks(slides) -> list | None:
@@ -636,7 +712,11 @@ class Anim:
 
     # ---------------------------------------------------------------- web
     def record(self, n: int) -> list[list[dict]]:
-        """The drawing calls of n key frames, as path ops."""
+        """The drawing calls of n key frames, as path ops (and image ops, ``{"img": index, "r": [x, y, w, h]}``)."""
+        return self._record_web(n)[0]
+
+    def _record_web(self, n: int):
+        """(frames of ops, the recorder holding their images)."""
         self._prepare()
         rec = _Recorder()
         saved = draw._S
@@ -650,52 +730,45 @@ class Anim:
                 frames.append(rec.ops)
         finally:
             draw._S = saved
-        return frames
+        return frames, rec
 
     def web(self, path: str | None = None, keyframes: int | None = None, lerp: bool = True, bg: str | None = None,
-            title: str | None = None) -> str:
-        """A standalone HTML canvas player (and its JSON) for the animation.
+            title: str | None = None, slides: bool = False, max_images_mb: float = 40.0) -> str:
+        """A standalone HTML canvas player (and its JSON) for the animation, working offline.
 
         ``keyframes`` (default duration × fps) is how many moments are recorded; with ``lerp`` the player
         interpolates the numbers of slots whose path structure stays the same, so even few key frames play
-        smoothly. Static shapes are stored once.
+        smoothly. Static shapes are stored once. Raster images (``sx.image``: a domain colouring, a density) are
+        embedded as PNG data, each distinct image once; when they add up to more than ``max_images_mb`` the
+        largest are halved in size until they fit.
+
+        ``slides=True``: a presentation of the slides (``sx.slide``; none marked: the whole animation is one).
+        Each slide plays on → / Space / PageDown / a click and holds its last frame (a ``loop`` slide repeats);
+        ← / PageUp jump back to the slide before's end, Home to the start, End to the last slide, a number then
+        Enter to that slide; F full screen, B blanks the screen. Progress dots below; ``name.html?slide=3`` opens
+        on slide 3 (held).
         """
         if self._skip():
             return ""
         self._auto_preview()
         n = keyframes or self.n_frames()
-        frames = self.record(n)
-        counts = {len(f) for f in frames}
-        slots = []
-        if len(counts) == 1:
-            keys = ("fill", "stroke", "w", "dash", "cap", "op")
-            for i in range(counts.pop()):
-                seq = [f[i] for f in frames]
-                looks = [{k: o[k] for k in keys} for o in seq]
-                slot: dict = {}
-                if all(lk == looks[0] for lk in looks):
-                    slot["look"] = looks[0]
-                elif all({k: v for k, v in lk.items() if k != "op"} == {k: v for k, v in looks[0].items() if k != "op"} for lk in looks):
-                    slot["look"] = looks[0]
-                    slot["alpha"] = [lk["op"] for lk in looks]  # only the opacity changes: interpolated
-                else:
-                    slot["looks"] = looks
-                if all(o["d"] == seq[0]["d"] for o in seq):
-                    slot["d"] = seq[0]["d"]
-                else:
-                    parts = [_split(o["d"]) for o in seq]
-                    if lerp and all(p[0] == parts[0][0] for p in parts):
-                        slot["tmpl"] = parts[0][0].split("{}")
-                        slot["nums"] = [[round(x, 2) for x in p[1]] for p in parts]
-                    else:
-                        slot["ds"] = [o["d"] for o in seq]
-                slots.append(slot)
-            data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
-                    "bg": bg, "slots": slots}
+        frames, rec = self._record_web(n)
+        data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
+                "bg": bg}
+        runs = _runs(frames, lerp)
+        if len(runs) == 1:
+            data["slots"] = runs[0]["slots"]
+        elif len(runs) <= max(1, n // 2):
+            data["runs"] = runs  # the shapes change between runs of key frames: each run its own slots
         else:
-            # The number of shapes changes between frames: store whole frames (stepped).
-            data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
-                    "bg": bg, "frames": frames}
+            data["frames"] = frames  # they change nearly every frame: whole frames (stepped)
+        images, shrunk = _fit_images(rec.images, max_images_mb * 1e6)
+        if images:
+            import base64
+            data["images"] = ["data:image/png;base64," + base64.b64encode(b).decode() for b in images]
+            data["smooth"] = rec.smooth
+        if slides:
+            data["slides"] = [{k: sl[k] for k in ("label", "start", "end", "loop")} for sl in self._deck(n)]
         folder = self._folder()
         os.makedirs(folder, exist_ok=True)
         path = path or os.path.join(folder, f"{self.name}.html")
@@ -703,12 +776,73 @@ class Anim:
         with open(os.path.splitext(path)[0] + ".json", "w") as fh:
             fh.write(js)
         with open(path, "w") as fh:
-            fh.write(_PLAYER.replace("__TITLE__", title or self.name).replace("__DATA__", js))
+            fh.write(_PLAYER.replace("__TITLE__", _html_text(title or self.name)).replace("__DATA__", js.replace("</", "<\\/")))
         if not draw.QUIET:
-            kinds = {"static": sum("d" in s for s in slots), "interpolated": sum("tmpl" in s for s in slots),
-                     "stepped": sum("ds" in s for s in slots)} if slots else {"stepped frames": n}
-            print(f"wrote {path} ({n} key frames; " + ", ".join(f"{v} {k}" for k, v in kinds.items()) + ")", flush=True)
+            slots = [sl for r in runs for sl in r["slots"]] if "frames" not in data else []
+            kinds = {"static": sum("d" in s or "img" in s for s in slots),
+                     "interpolated": sum("tmpl" in s or "rs" in s for s in slots),
+                     "stepped": sum("ds" in s or "imgs" in s for s in slots)} if slots else {"stepped frames": n}
+            extra = f"; {len(images)} image{'s' if len(images) != 1 else ''}" if images else ""
+            extra += f" ({shrunk} shrunk to fit {max_images_mb:g} MB)" if shrunk else ""
+            extra += f"; {len(data['slides'])} slides" if slides else ""
+            print(f"wrote {path} ({n} key frames; " + ", ".join(f"{v} {k}" for k, v in kinds.items()) + extra + ")",
+                  flush=True)
         return path
+
+
+def _html_text(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+_LOOK = ("fill", "stroke", "w", "dash", "cap", "op")
+
+
+def _slot(seq: list, lerp: bool) -> dict:
+    """One slot (the i-th op of each frame of a run, all paths or all images) stored as compactly as it plays."""
+    slot: dict = {}
+    if "img" in seq[0]:
+        ims = [o["img"] for o in seq]
+        if all(i == ims[0] for i in ims):
+            slot["img"] = ims[0]
+        else:
+            slot["imgs"] = ims
+        rs = [o["r"] for o in seq]
+        if all(r == rs[0] for r in rs):
+            slot["r"] = rs[0]
+        else:
+            slot["rs"] = rs  # interpolated
+        return slot
+    looks = [{k: o[k] for k in _LOOK} for o in seq]
+    if all(lk == looks[0] for lk in looks):
+        slot["look"] = looks[0]
+    elif all({k: v for k, v in lk.items() if k != "op"} == {k: v for k, v in looks[0].items() if k != "op"} for lk in looks):
+        slot["look"] = looks[0]
+        slot["alpha"] = [lk["op"] for lk in looks]  # only the opacity changes: interpolated
+    else:
+        slot["looks"] = looks
+    if all(o["d"] == seq[0]["d"] for o in seq):
+        slot["d"] = seq[0]["d"]
+    else:
+        parts = [_split(o["d"]) for o in seq]
+        if lerp and all(p[0] == parts[0][0] for p in parts):
+            slot["tmpl"] = parts[0][0].split("{}")
+            slot["nums"] = [[round(x, 2) for x in p[1]] for p in parts]
+        else:
+            slot["ds"] = [o["d"] for o in seq]
+    return slot
+
+
+def _runs(frames: list, lerp: bool) -> list[dict]:
+    """Key frames grouped into runs that draw the same kinds of ops in the same order: ``[{"a", "b", "slots"}]``
+    (first and last key frame, 0-based; each slot's per-frame lists count from ``a``)."""
+    sig = [tuple("img" in o for o in f) for f in frames]
+    runs, a = [], 0
+    for k in range(1, len(frames) + 1):
+        if k == len(frames) or sig[k] != sig[a]:
+            part = frames[a:k]
+            runs.append({"a": a, "b": k - 1, "slots": [_slot([f[i] for f in part], lerp) for i in range(len(sig[a]))]})
+            a = k
+    return runs
 
 
 _MP4_JOB = None
@@ -838,19 +972,39 @@ def _mp4_worker(ks):
 
 
 # A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
-# key frames where the path structure allows), pauses when off screen.
+# key frames where the path structure allows), pauses when off screen; with slides, a presentation (keys, dots).
 _PLAYER = r"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__</title>
-<style>html,body{margin:0;height:100%}body{display:grid;place-items:center}canvas{width:min(100vw,100%);max-height:100vh}</style>
+<style>html,body{margin:0;height:100%}body{display:grid;place-items:center}canvas{width:min(100vw,100%);max-height:100vh}
+body.deck{background:#111;overflow:hidden;cursor:pointer;user-select:none}body.deck canvas{max-width:none;max-height:none}
+#blank{position:fixed;inset:0;background:#000;display:none;z-index:3}
+#bar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:9px;align-items:center;
+padding:6px 12px;border-radius:14px;background:#0009;font:13px system-ui,sans-serif;color:#ddd;z-index:2;transition:opacity .5s}
+#bar.idle{opacity:0}
+#bar button{width:10px;height:10px;border-radius:50%;border:0;padding:0;background:#4a4a4a;cursor:pointer}
+#bar button.seen{background:#8a8a8a}#bar button.on{background:#f2f2f2;transform:scale(1.25)}
+#bar span{margin-left:6px}
+#num{position:fixed;top:12px;right:16px;font:600 22px system-ui,sans-serif;color:#eee;background:#000a;padding:4px 10px;
+border-radius:6px;display:none;z-index:4}</style>
 </head><body><canvas id="c"></canvas>
 <script>
 const A = __DATA__;
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const Q = new URLSearchParams(location.search);
+// ?t=0.25 shows that moment (0..1) and stops: a poster, or a deterministic check
+const fixed = Q.get("t");
+const S = fixed === null && A.slides && A.slides.length ? A.slides : null;
+let dirty = true;
+const IM = (A.images || []).map(src => { const im = new Image();
+  im.onload = () => { dirty = true; if (fixed !== null) requestAnimationFrame(frame); }; im.src = src; return im; });
 cv.style.aspectRatio = A.W + " / " + A.H;
-function fit() { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3);
-  cv.width = Math.max(2, Math.round(r.width * d)); cv.height = Math.max(2, Math.round(r.width * d * A.H / A.W)); }
+function layout() { if (!S) return; const k = Math.min(innerWidth / A.W, innerHeight / A.H);
+  cv.style.width = Math.floor(A.W * k) + "px"; cv.style.height = Math.floor(A.H * k) + "px"; }
+function fit() { layout(); const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3);
+  cv.width = Math.max(2, Math.round(r.width * d)); cv.height = Math.max(2, Math.round(r.width * d * A.H / A.W)); dirty = true; }
 new ResizeObserver(() => { fit(); if (fixed !== null) requestAnimationFrame(frame); }).observe(cv); fit();
+addEventListener("resize", fit);
 function paint(o, d, alpha) {
   const p = new Path2D(d);
   ctx.globalAlpha = (alpha == null ? (o.op == null ? 100 : o.op) : alpha) / 100;
@@ -858,28 +1012,112 @@ function paint(o, d, alpha) {
   if (o.stroke && o.w > 0) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.w; ctx.lineCap = o.cap || "butt";
     ctx.lineJoin = "round"; ctx.setLineDash(o.dash || []); ctx.stroke(p); }
 }
+function picture(i, r) { const im = IM[i]; if (!im || !im.complete || !im.naturalWidth) return;
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = !!(A.smooth && A.smooth[i]); ctx.drawImage(im, r[0], r[1], r[2], r[3]); }
 function lerpD(t, a, b, u) { let s = t[0]; for (let i = 0; i < a.length; i++) s += (a[i] + (b[i] - a[i]) * u).toFixed(2) + t[i + 1]; return s; }
-let visible = true;
-new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(cv);
-// ?t=0.25 shows that moment (0..1) and stops: a poster, or a deterministic check
-const fixed = new URLSearchParams(location.search).get("t");
-function frame(now) {
-  if (fixed === null) requestAnimationFrame(frame);
-  if (!visible && fixed === null) return;
-  const n = A.n, tt = fixed !== null ? Math.max(0, Math.min(1, +fixed)) : null;
-  const pos = tt !== null ? (A.loop ? tt * n % n : tt * (n - 1))
-    : A.loop ? ((now / 1000) / A.duration * n) % n : Math.min(n - 1, ((now / 1000) % (A.duration + 1)) / A.duration * (n - 1));
-  const i = Math.floor(pos), j = A.loop ? (i + 1) % n : Math.min(i + 1, n - 1), u = pos - i;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (A.bg) { ctx.fillStyle = A.bg; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(cv.width / A.W, 0, 0, cv.height / A.H, 0, 0);
-  if (A.frames) { for (const o of A.frames[i]) paint(o, o.d); return; }
-  for (const s of A.slots) {
+const lerpA = (a, b, u) => a.map((x, k) => x + (b[k] - x) * u);
+function slots(L, i, j, u) {
+  for (const s of L) {
+    if (s.img != null || s.imgs) { picture(s.img != null ? s.img : s.imgs[i], s.r || lerpA(s.rs[i], s.rs[j], u)); continue; }
     const look = s.look || s.looks[i];
     const alpha = s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : null;
     const d = s.d || (s.tmpl ? lerpD(s.tmpl, s.nums[i], s.nums[j], u) : s.ds[i]);
     paint(look, d, alpha);
   }
+}
+let run = 0;
+// pos: a key frame position, 0 .. n - 1 (fractional)
+function draw(pos) {
+  const n = A.n, i = Math.max(0, Math.min(n - 1, Math.floor(pos))), u = pos - i;
+  const j = A.loop ? (i + 1) % n : Math.min(i + 1, n - 1);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (A.bg) { ctx.fillStyle = A.bg; ctx.fillRect(0, 0, cv.width, cv.height); }
+  else if (S) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(cv.width / A.W, 0, 0, cv.height / A.H, 0, 0);
+  if (A.frames) { for (const o of A.frames[i]) { if (o.img != null) picture(o.img, o.r); else paint(o, o.d); } return; }
+  if (A.slots) return slots(A.slots, i, j, u);
+  const R = A.runs;
+  if (!(R[run].a <= i && i <= R[run].b)) run = Math.max(0, R.findIndex(r => r.a <= i && i <= r.b));
+  const r = R[run], jj = j >= r.a && j <= r.b ? j : i;
+  slots(r.slots, i - r.a, jj - r.a, jj === i ? 0 : u);
+}
+const posOf = sec => A.loop ? ((sec / A.duration * A.n) % A.n + A.n) % A.n : Math.max(0, Math.min(A.n - 1, sec / A.duration * (A.n - 1)));
+let visible = true;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(cv);
+// ---- slides: each plays on a click and holds its end (a loop slide repeats its span)
+let k = 0, phase = "held", t0 = 0, p0 = 0, typed = "";
+const seen = new Set();
+function sec(now) {
+  if (phase !== "playing") return p0;
+  const s = S[k]; let t = p0 + (now - t0) / 1000;
+  if (t >= s.end) {
+    if (s.loop && s.end > s.start) t = s.start + (t - s.start) % (s.end - s.start);
+    else { t = s.end; phase = "held"; p0 = t; }
+  }
+  return t;
+}
+// how: "play" from its start, "hold" at its end (a loop slide plays on), "ready" at its start, waiting for a click
+function go(i, how) {
+  k = Math.max(0, Math.min(S.length - 1, i)); const s = S[k];
+  if (how === "ready") { phase = "ready"; p0 = s.start; }
+  else if (how === "hold" && !s.loop) { phase = "held"; p0 = s.end; }
+  else { phase = "playing"; p0 = s.start; t0 = performance.now(); }
+  seen.add(k); dirty = true; bar();
+  try { history.replaceState(null, "", "?slide=" + (k + 1)); } catch (e) { /* file:// in some browsers */ }
+}
+function next() {
+  if (phase === "ready") go(k, "play");
+  else if (phase === "playing" && !S[k].loop) { phase = "held"; p0 = S[k].end; dirty = true; }
+  else if (k < S.length - 1) go(k + 1, "play");
+}
+function back() { if (k > 0) go(k - 1, "hold"); else go(0, "ready"); }
+const blank = document.createElement("div"), num = document.createElement("div"), dots = document.createElement("div");
+let idle = 0;
+function bar() {
+  dots.querySelectorAll("button").forEach((b, i) => { b.className = i === k ? "on" : seen.has(i) ? "seen" : ""; });
+  dots.lastChild.textContent = (k + 1) + " / " + S.length;
+  wake();
+}
+function wake() { dots.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => dots.classList.add("idle"), 2500); }
+function full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+if (S) {
+  document.body.className = "deck"; layout();
+  blank.id = "blank"; num.id = "num"; dots.id = "bar";
+  S.forEach((s, i) => { const b = document.createElement("button"); b.title = (i + 1) + ". " + s.label; b.setAttribute("aria-label", b.title);
+    b.onclick = e => { e.stopPropagation(); go(i, "hold"); }; dots.appendChild(b); });
+  dots.appendChild(document.createElement("span"));
+  document.body.append(blank, num, dots);
+  cv.addEventListener("click", next);
+  cv.addEventListener("contextmenu", e => { e.preventDefault(); back(); });
+  addEventListener("mousemove", wake);
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key;
+    if (/^[0-9]$/.test(key)) { typed = (typed + key).slice(-4); num.textContent = typed; num.style.display = "block"; return; }
+    if (typed && (key === "Enter" || key === "Escape" || key === "Backspace")) {
+      if (key === "Enter" && +typed > 0) go(+typed - 1, "hold");
+      typed = key === "Backspace" ? typed.slice(0, -1) : ""; num.textContent = typed; num.style.display = typed ? "block" : "none";
+      e.preventDefault(); return; }
+    if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter", "n", "N"].includes(key)) next();
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"].includes(key)) back();
+    else if (key === "Home") go(0, "ready");
+    else if (key === "End") go(S.length - 1, "hold");
+    else if (key === "f" || key === "F") full();
+    else if (key === "b" || key === "B" || key === ".") blank.style.display = blank.style.display === "block" ? "none" : "block";
+    else return;
+    e.preventDefault();
+  });
+  const want = parseInt(Q.get("slide"), 10);
+  if (want > 0) go(want - 1, "hold"); else go(0, "play");
+  window.deck = { next, back, go, get slide() { return k + 1; }, get phase() { return phase; }, get count() { return S.length; } };
+}
+function frame(now) {
+  if (fixed === null) requestAnimationFrame(frame);
+  if (fixed !== null) { const tt = Math.max(0, Math.min(1, +fixed)); draw(A.loop ? tt * A.n % A.n : tt * (A.n - 1)); return; }
+  if (S) { if (phase !== "playing" && !dirty) return; dirty = false; draw(posOf(sec(now))); return; }
+  if (!visible) return;
+  const n = A.n;
+  draw(A.loop ? ((now / 1000) / A.duration * n) % n : Math.min(n - 1, ((now / 1000) % (A.duration + 1)) / A.duration * (n - 1)));
 }
 requestAnimationFrame(frame);
 </script></body></html>

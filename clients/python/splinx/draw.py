@@ -678,6 +678,9 @@ def image(arr, x, y, w, h, name="img", smooth=False):
     arr = np.ascontiguousarray(arr)
     _check.add(_check.Item("image", (x, y, x + w, y + h), _origin()))
     s = session()
+    place = getattr(s, "place_array", None)
+    if place is not None:  # a recording (Anim.web): the pixels as they are, no request
+        return place(arr, x, y, w, h, smooth)
     params = {"name": f"{name}.png", "rect": [x, y, w, h], "stretch": True, "link": False}
     keys, digest = _IMAGES, None
     if keys is not None:
