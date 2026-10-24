@@ -751,7 +751,9 @@ red), overridable with `sm.math_theme(...)`; sky marks positive orientation and 
 `MatrixPath` and the maps' animations default (`"auto"`) to turning rigidly (the exp path) when the move is a
 rotation, to the straight path when it stays invertible and doesn't shrink the plane on the way (shears, stretches),
 and to the polar path (rotation and stretch, never singular between matrices of the same orientation, never
-shrinking) otherwise, saying why in `path.note`; an explicit `mode=` always wins.
+shrinking) otherwise, saying why in `path.note`; an explicit `mode=` always wins. A `Matrix` driving a map blends
+entry by entry by default; `M.to(B, path="polar")` moves it along that path instead (a rotation turns, a flip folds
+across one line), its entries ticking to the matrix shown.
 
 ## Chemistry
 
