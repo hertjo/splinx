@@ -38,7 +38,7 @@ def test_every_pack_name_is_also_on_sx():
         skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
                 "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",
                 "layout", "levels", "rasterize", "svg_splat", "covariances", "ellipse_path", "polar", "implicit",
-                "streamlines", "ELEMENTS", "Atom", "infer_bonds", "example", "from_smiles", "draw", "drawing", "align2d",
+                "streamlines", "ELEMENTS", "PALETTE_ELEMENTS", "COLOR_SCHEMES", "Atom", "infer_bonds", "example", "from_smiles", "draw", "drawing", "align2d",
                 "to_2d", "to_3d", "turn", "Surface", "Volume", "cube", "density", "surface", "write_cube", "AtomicOrbital", "Huckel",
                 "MolecularOrbital", "huckel", "orbital", "Ligand", "read_structure",
                 "CARTOON_COLORS", "ProteinItem", "cartoon_colors"}

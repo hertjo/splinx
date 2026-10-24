@@ -208,12 +208,12 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
   chem.molecule("aspirin"|cid=2244|smiles="CC(=O)O…")  PubChem's 3D conformer + orders, cached ($SPLINX_CHEM_CACHE)
   chem.molecule("ligand.sdf")   files: sx.read_xyz (multi-frame → list), sx.read_sdf (V2000, orders), sx.read_pdb
-  chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS {el: (r_cov, r_vdw, col)}
+  chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS, chem.PALETTE_ELEMENTS
   sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
   m.atoms [Atom(index, element, xyz)]  m.bonds (B, 2)  m.orders (1, 2, 3, 4 aromatic)  m.formula()  m.ring_atoms()
   m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices
   chem.draw(m, x, y, size, style="ball-and-stick"|"spacefill"|"sticks"|"wireframe"|"skeletal"|"structural",
-    camera=sx.orbit(t), highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|{el: col}|col,
+    camera=sx.orbit(t), highlight=m.select("N"), labels=None|"heavy"|"all"|[i]|{i: text}, color="element"|"palette"|{el: col}|col,
     scale=1, extent=None, render="vector" (shaded discs, every export)|"image" (z-buffered)) → Scene3D; m.draw(…)
   sx.play(sx.Camera3D(lambda cam: chem.draw(m, 20, 20, 200, camera=cam), lambda u: sx.orbit(u)), duration=6)
   2D: skeletal (corners, letters with their H, ring double bonds inside)|structural; m.coords2d else m.layout2d()
@@ -272,7 +272,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   p.draw(x, y, size, camera=cam, color="ss"|"chain"|"rainbow"|f(k), helix="ribbon"|"tube", upto=k) the cartoon: Cα
     spline, C=O-guided ribbons, arrows N→C;  sx.play(p.grow(x, y, size, camera=f(u)), duration=8);  w.add(p) (.upto)
     ligands=True (ball and stick), sticks=p.pocket(), labels="resi 48", highlight=[47], surface="vdw"|p.surface()
-    w.add(p, highlight=[24], highlight_sticks=True|"ball-and-stick" (side chains too), labels=…, label_atom="tip")
+    w.add(p, highlight=[24], highlight_sticks=True (side chains too), labels=…, label_atom="tip", atom_color="palette")
 """,
 }
 
