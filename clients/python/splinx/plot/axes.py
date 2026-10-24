@@ -20,10 +20,11 @@ class NumberLine:
     False or a list of values; ``fmt`` turns a value into LaTeX), an arrow tip at the far end with ``tip=True``.
     Callable: ``sx.add(L)`` shows it; :meth:`n2p` maps a number to its point, :meth:`p2n` back."""
 
-    def __init__(self, x0, y, length, span, step=1.0, numbers=True, tip=False, size=8.0, col=_draw.INK, w=1.0,
+    def __init__(self, x0, y, length, span, step=1.0, numbers=True, tip=False, size=None, col=_draw.INK, w=1.0,
                  tick=4.0, vertical=False, fmt=None):
         self.x0, self.y, self.length = float(x0), float(y), float(length)
         self.a, self.b = map(float, span)
+        size = _draw.label_size(size, 8.0)
         self.step, self.numbers, self.tip, self.size, self.col, self.w = step, numbers, tip, size, col, w
         self.tick, self.vertical = tick, vertical
         self.fmt = fmt or (lambda v: f"${v:g}$")
@@ -71,9 +72,10 @@ class NumberLine:
                 _draw.tex(self.fmt(v), p[0], p[1] + self.tick / 2 + 3, self.size, self.col, anchor="center", valign="top")
 
 
-def polar(P, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5, density=120):
+def polar(P, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=None, density=120):
     """A polar grid about the data origin of plot ``P``: ``rings`` circles out to ``rmax`` (default: the window's
     half-width), ``spokes`` rays; ``labels``: the angle of each ray in degrees (``"pi"``: in multiples of π)."""
+    size = _draw.label_size(size)
     rmax = rmax if rmax is not None else min(P.xb - P.xa, P.yb - P.ya) / 2
     t = np.linspace(0, 2 * np.pi, density)
     rings_ = [P.P(r * np.cos(t), r * np.sin(t)) for r in np.linspace(rmax / rings, rmax, rings)]

@@ -65,7 +65,7 @@ def _fmt(v, fmt):
 
 
 def axes(S, step=None, origin=(0.0, 0.0, 0.0), ticks=None, numbers=True, labels=("$x$", "$y$", "$z$"), planes=(),
-         tips=True, color=None, width=0.7, size=6.0, tick=3.0, gap=2.5, fmt="{:g}", exclude_origin=True,
+         tips=True, color=None, width=0.7, size=None, tick=3.0, gap=2.5, fmt="{:g}", exclude_origin=True,
          grid_color=None, grid_width=0.35, backing=None, tip=6.0, tip_width=4.2, hidden=True, eps=0.012,
          label_size=None, text=None) -> int:
     """Draw the axes (see the module docs); returns the number of shapes drawn."""
@@ -73,6 +73,7 @@ def axes(S, step=None, origin=(0.0, 0.0, 0.0), ticks=None, numbers=True, labels=
 
     col = color or _d.INK
     gcol = grid_color or _d.HAIR
+    size = _d.label_size(size, 6.0)
     lsize = label_size or size * 1.25
     o = np.asarray(origin, float)
     box = np.array(S.box, float)
