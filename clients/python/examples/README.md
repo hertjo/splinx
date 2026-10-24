@@ -67,3 +67,4 @@ figures and showcases (several make the README's images).
 - [`chem/caffeine_2d_to_3d.py`](chem/caffeine_2d_to_3d.py): Caffeine's skeletal formula unfolds into the 3D molecule, which then turns once.
 - [`chem/sn2_to_3d.py`](chem/sn2_to_3d.py): The SN2 textbook reaction plays, then the scheme it ends on unfolds into 3D without a cut: methanol and bromide turn in place.
 - [`chem/protein_cartoon.py`](chem/protein_cartoon.py): Ubiquitin (PDB 1UBQ) built as a cartoon from the N terminus to the C terminus, turning once, then its translucent surface fading in.
+- [`chem/protein_pocket.py`](chem/protein_pocket.py): HIV-1 protease (PDB 1HSG) grown by chain, then a flight into its binding pocket: indinavir in ball and stick, the pocket as sticks, both catalytic Asp25 lit and labelled, an orbit.
