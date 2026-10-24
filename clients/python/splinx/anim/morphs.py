@@ -290,6 +290,28 @@ class Item:
         return path_d(self.subs)
 
 
+class ImageRef:
+    """A captured raster (``sx.image``): its pixels, smoothing and digest. An :class:`Item` with ``meta["image"]``
+    is an image placed in its outline's box (a rectangle: moves and scales carry it along, opacity fades it); the
+    pixels are never encoded again, the digest names the image already sent."""
+
+    __slots__ = ("arr", "smooth", "digest", "name")
+
+    def __init__(self, arr, smooth=False, digest=None, name="img"):
+        self.arr, self.smooth, self.name = arr, bool(smooth), name
+        self.digest = digest or _draw._image_digest(arr, smooth)
+
+    def __repr__(self):
+        return f"ImageRef({self.digest.hex()})"
+
+    __str__ = __repr__
+
+
+def _image(it: Item):
+    """The :class:`ImageRef` of an image item, else None."""
+    return it.meta.get("image") if it.meta else None
+
+
 class Drawing:
     """Captured items; calling it draws them again (so it can stand wherever a drawing function can)."""
 
@@ -401,8 +423,21 @@ class _Capture:
         h._result = {"id": len(self.items)}
         return h
 
+    def place_array(self, arr, x, y, w, h, smooth=False, opacity=None, digest=None, name="img"):
+        """``sx.image`` in a capture: an image item, its box as its outline (no encoding)."""
+        from .export import _rect_d
+        x, y, w, h = float(x), float(y), float(w), float(h)
+        look = {"fill": None, "stroke": None, "width": 0.0, "dash": None, "cap": "butt",
+                "opacity": 100 if opacity is None else opacity}
+        meta = {"image": ImageRef(arr, smooth, digest, name or "img")}
+        self.items.append(Item(_parsed(_rect_d(x, y, w, h)), look, "/".join(_KEYS) or None, meta, source()))
+        h_ = Pending(self, "engine.execute", {"command": "file.place", "params": {}}, "?")
+        h_.done = True
+        h_._result = {"id": len(self.items)}
+        return h_
+
     def ex(self, command, **p):
-        raise NotImplementedError(f"transitions can't capture `{command}` (images and read-backs); draw it with "
+        raise NotImplementedError(f"transitions can't capture `{command}` (read-backs); draw it with "
                                   "sx.add() instead")
 
     def call(self, method, params=None):
@@ -461,6 +496,17 @@ def emit(items):
 
     for it in items:
         if not it.subs or (it.look.get("opacity", 100) or 0) <= 0:
+            continue
+        ref = _image(it)
+        if ref is not None:
+            # an image, in its box: drawn in its place among the paths (by its digest: no encoding)
+            flush()
+            run, run_look, run_src = [], None, None
+            x0, y0, x1, y1 = it.bbox()
+            op = it.look.get("opacity", 100)
+            with source_of(it.src):
+                _draw.image(ref.arr, x0, y0, x1 - x0, y1 - y0, ref.name, smooth=ref.smooth,
+                            opacity=None if op is None or op >= 100 else op, _digest=ref.digest)
             continue
         if not (it.look.get("fill") or it.look.get("stroke")):
             continue
@@ -614,6 +660,12 @@ class _Pair:
         sa = max(ba[2] - ba[0], ba[3] - ba[1], 1e-6)
         sb = max(bb[2] - bb[0], bb[3] - bb[1], 1e-6)
         self.sa, self.sb = sa, sb
+        ia, ib = _image(a), _image(b)
+        self.image = None if ia is None and ib is None else ("same" if ia is not None and ib is not None and
+                                                             ia.digest == ib.digest else "cross")
+        if self.image:
+            self.subs = []
+            return
         filled = bool(a.look.get("fill") or b.look.get("fill"))
         A = [(s - self.ca, c) for s, c in a.subs]
         B = [(s - self.cb, c) for s, c in b.subs]
@@ -686,6 +738,8 @@ class _Pair:
         if s == 1:
             return [] if self.fade == "out" else [self.b]
         c = _arc_point(self.ca, self.cb, s, self.arc if arc is None else arc)
+        if self.image:
+            return self._image_at(s, c)
         if self.fade:
             # an extra glyph keeps its own outline: it flies into (out of) its partner, resized to it, fading
             it, own, other = (self.a, self.sa, self.sb) if self.fade == "out" else (self.b, self.sb, self.sa)
@@ -699,6 +753,31 @@ class _Pair:
         subs = [((1 - s) * a + s * b + c, closed) for a, b, closed in self.subs]
         end = self.b if s >= 0.5 else self.a
         return [Item(subs, look, end.key, None, end.src) for look, _ in _mix_looks(self.a.look, self.b.look, s)]
+
+    def _image_at(self, s: float, c) -> list:
+        """An image's in-between: its box travels (centre on the path, size blended) and its opacity blends; two
+        different images (or an image and a shape) cross-fade in that box, the new one over the old."""
+        ba, bb = self.a.bbox(), self.b.bbox()
+        w = (ba[2] - ba[0]) * (1 - s) + (bb[2] - bb[0]) * s
+        h = (ba[3] - ba[1]) * (1 - s) + (bb[3] - bb[1]) * s
+        box = (c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2)
+        oa, ob = self.a.look.get("opacity", 100) or 0, self.b.look.get("opacity", 100) or 0
+        if self.image == "same":
+            it = _boxed(self.b if s >= 0.5 else self.a, box)
+            it.look["opacity"] = oa + (ob - oa) * s
+            return [it]
+        # the old one stays opaque under the new one until half way (no dip in the middle), then goes
+        u = min(1.0, max(0.0, s))
+        return [x for x in (_faded(_boxed(self.a, box), min(1.0, 2 * (1 - u))), _faded(_boxed(self.b, box), u))
+                if (x.look.get("opacity", 100) or 0) > 0]
+
+
+def _boxed(it: Item, box) -> Item:
+    """The item scaled and moved so its bounding box is ``box``."""
+    x0, y0, x1, y1 = it.bbox()
+    kx = (box[2] - box[0]) / (x1 - x0) if x1 - x0 > 1e-9 else 1.0
+    ky = (box[3] - box[1]) / (y1 - y0) if y1 - y0 > 1e-9 else 1.0
+    return it.transformed([[kx, 0, box[0] - kx * x0], [0, ky, box[1] - ky * y0]])
 
 
 def _faded(it: Item, k: float) -> Item:

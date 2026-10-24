@@ -493,7 +493,7 @@ class Write(FadeIn):
         self.lag, self.width, self.ease = lag, width, ease
 
     def draw(self, u):
-        from .morphs import Item, emit, partial
+        from .morphs import Item, _faded, _image, emit, partial
         items = self.drawing().items
         n = len(items)
         lag = self.lag if self.lag is not None else min(0.2, 4.0 / max(n, 1))
@@ -505,6 +505,9 @@ class Write(FadeIn):
                 continue
             if v >= 1:
                 out.append(it)
+                continue
+            if _image(it) is not None:  # an image has no outline to trace: it fades in
+                out.append(_faded(it, v))
                 continue
             look = it.look
             fill, stroke = look.get("fill"), look.get("stroke")
@@ -536,7 +539,7 @@ class Create(FadeIn):
         self.lag, self.ease = lag, ease
 
     def _at(self, u):
-        from .morphs import Item, partial
+        from .morphs import Item, _faded, _image, partial
         items = self.drawing().items
         n, out = len(items), []
         for i, it in enumerate(items):
@@ -545,6 +548,9 @@ class Create(FadeIn):
                 continue
             if v >= 1:
                 out.append(it)
+                continue
+            if _image(it) is not None:  # an image has no outline to grow along: it fades in
+                out.append(_faded(it, v))
                 continue
             subs = [(partial(sg, v), False) for sg, _ in it.subs]
             subs = [(sg, c) for sg, c in subs if len(sg)]
