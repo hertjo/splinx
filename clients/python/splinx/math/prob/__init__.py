@@ -19,7 +19,8 @@ from .sde import *  # noqa: F401,F403
 from .catdiff import *  # noqa: F401,F403
 from .diffusion import *  # noqa: F401,F403
 from .flowmatch import *  # noqa: F401,F403
-from . import _rng, bands, catdiff, dbtm, diffusion, flowmatch, fluxes, graphs, measures, ot, otviz, sde, simplex
+from .bridge import *  # noqa: F401,F403
+from . import _rng, bands, bridge, catdiff, dbtm, diffusion, flowmatch, fluxes, graphs, measures, ot, otviz, sde, simplex
 
 __all__ = (_rng.__all__ + measures.__all__ + bands.__all__ + ot.__all__ + otviz.__all__ + graphs.__all__
-           + fluxes.__all__ + simplex.__all__ + dbtm.__all__ + sde.__all__ + catdiff.__all__ + diffusion.__all__ + flowmatch.__all__)
+           + fluxes.__all__ + simplex.__all__ + dbtm.__all__ + sde.__all__ + catdiff.__all__ + diffusion.__all__ + flowmatch.__all__ + bridge.__all__)
