@@ -373,6 +373,14 @@ fn fake_app() -> (String, std::thread::JoinHandle<Vec<Value>>) {
                 "document.inspect" => json!({"ok": true, "result": {"title": "Remote", "layers": []}}),
                 "engine.execute" => json!({"ok": true, "result": {"echo": msg["params"]}}),
                 "ui.inspect" => json!({"ok": true, "result": {"tool": "selection"}}),
+                // The app runs a batch itself: one reply for all its calls.
+                "batch" => match msg["params"]["calls"].as_array() {
+                    Some(c) if !c.is_empty() => json!({"ok": true, "result": {
+                        "results": c.iter().map(|_| json!({"ok": true, "result": null})).collect::<Vec<_>>(),
+                        "completed": c.len(),
+                    }}),
+                    _ => json!({"ok": false, "error": "missing `calls` (an array of {method, params})"}),
+                },
                 _ => json!({"ok": false, "error": "nope"}),
             };
             let mut reply = reply;
@@ -403,6 +411,29 @@ fn remote_forwards_methods() {
     let methods: Vec<&str> = seen.iter().map(|m| m["method"].as_str().unwrap()).collect();
     assert_eq!(methods, ["document.inspect", "engine.execute", "ui.inspect", "ui.set"]);
     assert_eq!(seen[1]["params"], json!({"command": "object.group", "params": {}}));
+}
+
+#[test]
+fn remote_batch_is_one_request() {
+    use crate::control_lines::reply;
+    let (addr, h) = fake_app();
+    let mut remote = Remote::connect(&addr).unwrap();
+    let rect =
+        |x: f64| json!({"method": "engine.execute", "params": {"command": "shape.rectangle", "params": {"x": x, "y": 0, "width": 5, "height": 5}}});
+    let params = json!({"calls": [rect(0.0), rect(10.0), rect(20.0)], "label": "Figure", "doc": "a"});
+    let r = reply(&mut remote, "batch", params.clone());
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["result"]["completed"], 3);
+    assert_eq!(r["result"]["results"].as_array().unwrap().len(), 3);
+    // An error from the app comes back as the batch's error, as from a local batch.
+    let r = reply(&mut remote, "batch", json!({}));
+    assert_eq!(r, json!({"ok": false, "error": "missing `calls` (an array of {method, params})"}));
+    drop(remote);
+    let seen = h.join().unwrap();
+    let methods: Vec<&str> = seen.iter().map(|m| m["method"].as_str().unwrap()).collect();
+    // One round trip per batch, its calls untouched: the app's transactional handler runs them.
+    assert_eq!(methods, ["batch", "batch"]);
+    assert_eq!(seen[0]["params"], params);
 }
 
 #[test]
