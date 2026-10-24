@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import inspect
 
-SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down); sx.help(obj): one signature
+SHEET = r"""splinx.draw as sx: figures as vector PDFs (units: pt, origin top-left, y down); sx.help(obj | "Name"): one signature, any pack
 
 DOCUMENTS
   sx.OUT = "figs"                         output folder
@@ -591,9 +591,109 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
 }
 
 
+# The packs a help topic's name is looked up in (in this order), and the short names scripts import them as.
+PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "math.prob", "deck")
+ALIASES = {"sx": "splinx.draw", "draw": "splinx.draw", "sm": "splinx.math", "sp": "splinx.math.prob",
+           "chem": "splinx.chem", "deck": "splinx.deck"}
+
+
+def _module(name: str):
+    import importlib
+    return importlib.import_module(name)
+
+
+def _public(pack: str) -> dict:
+    """``{name: module}`` of a pack's public names: its own, and its modules' ``__all__``."""
+    import pkgutil
+    mod = _module("splinx." + pack)
+    out = {n: mod.__name__ for n in getattr(mod, "__all__", ()) or ()}
+    for m in pkgutil.iter_modules(getattr(mod, "__path__", [])):
+        if m.name.startswith("_") or m.ispkg:
+            continue
+        try:
+            sub = _module(f"{mod.__name__}.{m.name}")
+        except Exception:  # noqa: BLE001 - a module needing an optional dependency
+            continue
+        for n in getattr(sub, "__all__", ()) or ():
+            out.setdefault(n, sub.__name__)
+    return out
+
+
+def packs_with(name: str) -> list:
+    """The packs (``"chem"``, ``"math.prob"`` …) that have a public ``name``."""
+    found = []
+    for p in PACKS:
+        try:
+            mod = _module("splinx." + p)
+        except Exception:  # noqa: BLE001
+            continue
+        if hasattr(mod, name) and not inspect.ismodule(getattr(mod, name)) or name in _public(p):
+            found.append(p)
+    return found
+
+
+def resolve(topic: str):
+    """The object a help topic names, found wherever it lives: ``"FoldFunnel"`` (a pack's name, not on sx),
+    ``"sx.Plot.heat"``, ``"sm.domain_color"``, ``"chem.FoldFunnel.draw"``, ``"splinx.math.prob.sinkhorn"``.
+    The first part is looked up on sx, then as a module or alias, then among every pack's public names; the
+    rest are attributes. Raises LookupError saying where the lookup stopped, the closest names there and the
+    packs that have the missing name."""
+    import difflib
+    from . import draw as sx
+    t = str(topic).strip()
+    for pre in ("splinx.draw.", "sx."):
+        if t.startswith(pre):
+            t = t[len(pre):]
+            break
+    parts = [p for p in t.split(".") if p]
+    if not parts:
+        raise LookupError("an empty help topic")
+    head, rest = parts[0], parts[1:]
+    obj = None
+    if head == "splinx":
+        obj, head, rest = _module("splinx"), None, rest
+    elif head in ALIASES and rest:
+        obj = _module(ALIASES[head])
+    else:
+        try:
+            obj = getattr(sx, head)
+        except AttributeError:
+            for p in PACKS:
+                where = _public(p).get(head)
+                if where is not None:
+                    obj = getattr(_module(where), head)
+                    break
+    if obj is None:
+        names = sorted(set(dir(sx)) | {n for p in PACKS for n in _public(p)})
+        close = difflib.get_close_matches(head, names, 6, 0.6)
+        raise LookupError(f"No `{head}` in splinx (sx or any pack)." + (
+            f" Closest: {', '.join(f'`{c}`' for c in close)}." if close else ""))
+    at = getattr(obj, "__name__", head)
+    for part in rest:
+        try:
+            nxt = getattr(obj, part)
+        except AttributeError:
+            nxt = None
+            if inspect.ismodule(obj):  # a package's module not imported yet
+                try:
+                    nxt = _module(f"{obj.__name__}.{part}")
+                except ImportError:
+                    nxt = None
+            if nxt is None:
+                close = difflib.get_close_matches(part, [n for n in dir(obj) if not n.startswith("_")], 6, 0.6)
+                packs = packs_with(part)
+                raise LookupError(f"No `{part}` in {at}." + (
+                    f" Closest: {', '.join(f'`{c}`' for c in close)}." if close else "") + (
+                    f" `{part}` is in {', '.join('splinx.' + p for p in packs)}." if packs else "")) from None
+        obj = nxt
+        at = obj.__name__ if inspect.ismodule(obj) else f"{at}.{part}"
+    return obj
+
+
 def help(obj=None) -> str:  # noqa: A001 - sx.help, not the builtin
     """Print the core API sheet (with the list of packs), a pack's sheet (``sx.help("anim")``; ``"all"``: every
-    sheet), or one object's signature and docstring; return the text."""
+    sheet), or one object's signature and docstring (an object, or its name: ``sx.help("FoldFunnel")`` finds it in
+    whichever pack has it, see :func:`resolve`); return the text."""
     if obj is None:
         text = SHEET
     elif isinstance(obj, str) and obj in PACK_SHEETS:
@@ -601,11 +701,20 @@ def help(obj=None) -> str:  # noqa: A001 - sx.help, not the builtin
     elif obj == "all":
         text = SHEET + "".join("\n" + t for t in PACK_SHEETS.values())
     else:
+        if isinstance(obj, str):
+            try:
+                obj = resolve(obj)
+            except LookupError as e:
+                text = f"{e}\n"
+                print(text, end="")
+                return text
         try:
             sig = str(inspect.signature(obj))
         except (TypeError, ValueError):
             sig = ""
         name = getattr(obj, "__qualname__", getattr(obj, "__name__", repr(obj)))
+        if inspect.ismodule(obj):
+            sig = ""
         text = f"{name}{sig}\n{inspect.getdoc(obj) or '(no docstring)'}\n"
     print(text, end="")
     return text
