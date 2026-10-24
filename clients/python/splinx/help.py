@@ -138,7 +138,7 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
     marks stay square where f′ ≠ 0, open to the true angle (lilac) at critical points; critical points dotted
   G.to(g, path=None)  G.apply(g) (g of what is there)  G.reset()   animations, played in the order made
   sm.power_path(k): z^(1+(k−1)u), angles at 0 grow evenly   sm.ApplyConformal(G | drawing, f, P, path=None)
-  sm.critical_points(f, box) → zeros of f′   sm.cderiv(f, z)   G.map_now()(z)
+  sm.critical_points(f, box) → zeros of f′   sm.cderiv(f, z)   G.map_now()(z)   G.lines_data(kind) G.style()
   sm.domain_color(P, f, res="auto", modulus="lines"|"shade"|None, phase_lines=0)  phase → colour (sky lilac violet
     deep; arg 0 = sky), |f| = 2^k lines; one smooth image, ~6 ms/frame   sm.domain_rgb(P, f, …) → uint8 pixels
   sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
@@ -148,6 +148,7 @@ SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 
   R = sm.RiemannSphere(x, y, w, h, f=None, az=-60, el=22, unit=None, lift=1, grid=True)  sx.add(R)
     per-pixel sphere (u = 1) / plane (u = 0) with the phase colours of f; hidden-line grid; R.turn(az=…, el=…)
     sm.LiftToSphere(R): every point slides along its ray from N (R.lift 0 → 1)   R.rays(zs)  R.add_curves(fn, col)
+    R.opacity (a Value) fades the surface; curve / ray opacities may be callables
     az=-90, el=90, unit=pt per unit: straight down, matching a 2D plot centred on 0
   sm.SphereMap(x, y, w, h, f, net=True)  f painted on the sphere with its net, ∞ included
   fl = sm.MobiusFlow(R | P, a=-1, b=1, kind="elliptic"|"hyperbolic"|"loxodromic")  sx.add(fl); fl.run(T)  fl.map(z, t)
