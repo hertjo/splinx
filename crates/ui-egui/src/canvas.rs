@@ -1649,7 +1649,8 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
         }
         resp.on_hover_text(tl!("Drag to turn it in 3D; Shift-drag about the view axis"));
     });
-    if flat {
+    // no light to move: a Rotate effect, or a render lit by its environment alone (the lights are off)
+    if flat || splinx_effects::three_d_lights_replaced(&p) {
         return;
     }
     // the light: a bulb on the ring, its angle round the object and its height (nearer the centre is higher)
