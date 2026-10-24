@@ -260,6 +260,18 @@ figs`. Slides marked `loop=True` repeat while they are shown. Example:
 [`examples/anim/slides.py`](clients/python/examples/anim/slides.py); details in the
 [package README](clients/python/README.md#slides-and-presentations).
 
+### Decks
+
+`sx.deck` makes the whole lecture deck around those figures. `python -m splinx deck new talk --title … --presenter …
+--logo lab.svg --palette infer` writes a ready-to-build Beamer project with a lecture theme (`beamerthemesplinx.sty`:
+band or rule frame titles, numbered theorem cards, a full-proof layout, a closing figure and a thanks slide, logos,
+footers, light or dark, every setting a key) and a sample animation. `python -m splinx deck build talk` makes the PDF,
+the handout, a web deck (vector slides, animations as video) and a single offline HTML file. Palettes are derived in
+OKLab with WCAG contrast checks: from one colour, from an organisation's brand colours
+(`python -m splinx deck palette --brand … --colors …` prints a table and draws a swatch card), from logo images, or by
+name. The same palette colours the figures (`sx.deck.use`) and the HTML presentations
+(`a.web(slides=True, deck="talk")`). Details are in the [package README](clients/python/README.md#decks-palettes).
+
 <details>
 <summary>Checking a layout without looking at it</summary>
 
