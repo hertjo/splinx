@@ -31,3 +31,4 @@ from .trajectories import *  # noqa: F401,F403
 from .surfaces import *  # noqa: F401,F403
 from .orbitals import *  # noqa: F401,F403
 from .proteins import *  # noqa: F401,F403
+from .cartoon import *  # noqa: F401,F403

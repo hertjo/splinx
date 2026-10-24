@@ -864,6 +864,29 @@ residue). `p.assign_ss()` assigns it anyway; `p.ss_source` says which. Selection
 `resi 10-20` (or `5+8+10-12`), `resn HIS+LYS`, `name CA`, `element N`, `protein`, `ligand`, `water`, `backbone`,
 `sidechain`, `helix`, `strand`, `coil`, `all`, `within 4.5 of …`, `byres …`, with `and`, `or`, `not` and brackets.
 
+```python
+p.draw(20, 20, 400, camera=sx.Camera(-60, 20), color="ss")  # the cartoon; "chain", "rainbow" or f(residue) too
+sx.play(p.grow(20, 20, 400, camera=lambda u: sx.Camera(-80 + 60 * u, 20)), duration=8)   # built from N to C
+it = world.add(p)                                           # in a chem.World: it.upto, it.at, it.turn per frame
+```
+
+`p.draw` is the textbook cartoon. The backbone is a Catmull–Rom spline through the Cα atoms (through neighbour
+averages in strands, which irons out the pleat); its ribbons are turned by guide vectors from each residue's C=O,
+made perpendicular to the curve and flipped when they point against the previous one, so a ribbon never makes a
+half twist (in a helix the broad face looks out from the axis, in a sheet it lies in the sheet). Helices are flat
+ribbons (`helix="tube"`: round tubes), strands broad arrows ending in an arrowhead at their C-terminal residue,
+loops thin tubes, the cross-sections changing smoothly between them; 3₁₀ helices are drawn as helices, helices
+under three and strands under two residues as loops. Colours: `"ss"` (helix `#1EAAF3`, strand `#6B67EE`, loop
+`#C9C6FF`), `"chain"`, `"rainbow"` (N → C, blues to violet), one colour, a dict by code or a function of the residue.
+
+It is drawn as vectors without a shape per triangle: the closed ribbon mesh is one piece per residue; each frame the
+triangles facing away are dropped, the rest are cut along the light into a few nested bands (plus a shade and a dark
+rim along the outline), and every band of every piece is outlined into one subpath. Pieces are depth-sorted (with
+the atoms of a World), and pieces that do not overlap on screen share their compound shapes: ubiquitin at 600 pt is
+about 75 shapes and 13 ms of Python per frame, 8 ms at 300 pt. Fewer spline samples (and, for big proteins or small
+pictures, several residues per piece and fewer bands) are used when residues are small on screen; GroEL–GroES
+(8015 residues) at 600 pt takes about 250 ms.
+
 ### Reactions
 
 ```python
