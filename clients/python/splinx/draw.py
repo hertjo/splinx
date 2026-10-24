@@ -1043,7 +1043,7 @@ _PACK_NAMES = {
     ".three.axes3d": ('ThreeDAxes',),
     ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
                        'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',
-                       'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'Value', 'decimal',
+                       'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'slide', 'next_slide', 'Value', 'decimal',
                        'PlotLine', 'PlotArea', 'Riemann', 'Warp', 'ApplyMatrix', 'ApplyComplex', 'Homotopy',
                        'TracedPath', 'Circumscribe', 'CrossFade', 'squish', 'background', 'inset', 'Create',
                        'Uncreate', 'Unwrite', 'Grow', 'GrowArrow', 'SpinIn', 'Shrink', 'Rotate', 'Scale',
