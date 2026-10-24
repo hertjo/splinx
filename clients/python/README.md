@@ -765,6 +765,11 @@ loop sky → lilac → violet → deep, arg 0 sky; modulus as contour lines |f| 
 None) as one smooth raster, cheap enough to redraw every frame; `mode="vector"` gives crisp phase sectors for stills
 and PDFs (wedges cut from a quadtree triangle mesh by nested half-plane clips, painted one over another so no
 hairline shows between neighbours), and `phase_net` the isochromatic rays and modulus lines as vector lines.
+The Riemann sphere (`RiemannSphere`, `SphereMap`) is traced per pixel with the phase colours of f, ∞ included, and
+`LiftToSphere` raises the plane onto it, every point sliding along its projection ray; `MobiusFlow` runs elliptic,
+hyperbolic and loxodromic flows. Conventions: stereographic projection from N = (0, 0, 1) onto the equatorial plane
+(0 at the south pole, the unit circle the equator, ∞ at N); the phase loop runs sky → lilac → violet → deep
+counter-clockwise with arg 0 (the positive reals) sky; modulus as contour lines by default.
 
 ## Chemistry
 

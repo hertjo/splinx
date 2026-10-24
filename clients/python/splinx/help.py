@@ -92,7 +92,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
 PACK_SHEETS = {
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)
-  sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep)
+  sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
@@ -143,6 +143,14 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
     deep; arg 0 = sky), |f| = 2^k lines; one smooth image, ~6 ms/frame   sm.domain_rgb(P, f, …) → uint8 pixels
   sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
   sm.phase_net(P, f, n=12, color=None)  rays arg f = θ_k + circles |f| = 2^k (vector)   sm.phase_sectors(P, f, n)
+SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 0 = S, |z| = 1 the equator, ∞ = N)
+  sm.stereo(P3) → z   sm.stereo_inv(z) → P3 (∞ allowed)   sm.mobius(M, z) on the extended plane
+  R = sm.RiemannSphere(x, y, w, h, f=None, az=-60, el=22, unit=None, lift=1, grid=True)  sx.add(R)
+    per-pixel sphere (u = 1) / plane (u = 0) with the phase colours of f; hidden-line grid; R.turn(az=…, el=…)
+    sm.LiftToSphere(R): every point slides along its ray from N (R.lift 0 → 1)   R.rays(zs)  R.add_curves(fn, col)
+    az=-90, el=90, unit=pt per unit: straight down, matching a 2D plot centred on 0
+  sm.SphereMap(x, y, w, h, f, net=True)  f painted on the sphere with its net, ∞ included
+  fl = sm.MobiusFlow(R | P, a=-1, b=1, kind="elliptic"|"hyperbolic"|"loxodromic")  sx.add(fl); fl.run(T)  fl.map(z, t)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
