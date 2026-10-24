@@ -13,7 +13,8 @@ from .ot import *  # noqa: F401,F403
 from .otviz import *  # noqa: F401,F403
 from .graphs import *  # noqa: F401,F403
 from .fluxes import *  # noqa: F401,F403
-from . import _rng, bands, fluxes, graphs, measures, ot, otviz
+from .simplex import *  # noqa: F401,F403
+from . import _rng, bands, fluxes, graphs, measures, ot, otviz, simplex
 
 __all__ = (_rng.__all__ + measures.__all__ + bands.__all__ + ot.__all__ + otviz.__all__ + graphs.__all__
-           + fluxes.__all__)
+           + fluxes.__all__ + simplex.__all__)

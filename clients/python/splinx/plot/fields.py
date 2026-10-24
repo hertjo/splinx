@@ -15,7 +15,7 @@ import numpy as np
 
 from .. import draw as _draw
 
-__all__ = ["iso_bands", "iso_band_paths", "quiver"]
+__all__ = ["iso_bands", "iso_band_paths", "mesh_band_paths", "quiver"]
 
 
 # ---------------------------------------------------------------- iso-bands
@@ -36,7 +36,7 @@ def iso_band_paths(F, xs, ys, levels, P=None, tol: float = 0.3, min_area: float 
     (a :class:`~splinx.draw.Plot`) the data are mapped to points; otherwise ``xs``, ``ys`` are already points.
     ``tol``: points closer than this along a loop are merged; loops enclosing less than ``min_area`` are left out.
     Returns one string per level ("" where the set is empty)."""
-    from ..three.iso import boundary, clip, outline, outline_d
+    from ..three.iso import boundary
     F = np.asarray(F, float)
     xs, ys = np.asarray(xs, float), np.asarray(ys, float)
     ny, nx = F.shape
@@ -50,8 +50,13 @@ def iso_band_paths(F, xs, ys, levels, P=None, tol: float = 0.3, min_area: float 
     X, Y = np.meshgrid(xs, ys)
     if P is not None:
         X, Y = P.X(X), P.Y(Y)
-    v = np.nan_to_num(F.ravel(), nan=-np.inf)
-    A = np.column_stack([X.ravel(), Y.ravel(), np.where(np.isfinite(v), v, -1e300)])
+    return _bands(np.c_[X.ravel(), Y.ravel()], F.ravel(), T, B, levels, tol, min_area)
+
+
+def _bands(xy, values, T, B, levels, tol, min_area) -> list:
+    from ..three.iso import clip, outline, outline_d
+    v = np.nan_to_num(np.asarray(values, float), nan=-np.inf)
+    A = np.column_stack([xy, np.where(np.isfinite(v), v, -1e300)])
     out = []
     for lev in levels:
         if len(T):
@@ -62,6 +67,16 @@ def iso_band_paths(F, xs, ys, levels, P=None, tol: float = 0.3, min_area: float 
         order, starts = outline(T, len(A), B)
         out.append(outline_d(A[:, :2], order, starts, min_points=3, tol=tol, min_area=min_area))
     return out
+
+
+def mesh_band_paths(xy, faces, values, levels, tol: float = 0.3, min_area: float = 0.4) -> list:
+    """:func:`iso_band_paths` on any triangle mesh: points ``xy`` (n, 2) in pt, triangles ``faces`` (m, 3) (one
+    orientation), a value per point; the superlevel sets {value ≥ level} for the increasing ``levels``, nested,
+    one SVG path string each. For fields on a triangle (a simplex), a disc, any domain you can triangulate."""
+    from ..three.iso import boundary
+    T = np.asarray(faces, np.int64).reshape(-1, 3)
+    xy = np.asarray(xy, float)
+    return _bands(xy, values, T, boundary(T, len(xy)), levels, tol, min_area)
 
 
 def iso_bands(P, F, levels, colors, xs=None, ys=None, n: int = 96, opacity=None, stroke=None, width: float = 0.5,

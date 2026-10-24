@@ -821,6 +821,9 @@ On graphs, `beckmann(G, mu, nu)` solves Beckmann's problem — the cheapest flux
 admissible, spread out, dearer). `BeckmannFlow` draws it (widths ∝ |J| in at most six classes, chevrons, sources sky,
 sinks violet, a conservation readout) and `MassPackets` sends mass along its routes. Graphs: `TransportGraph`,
 `grid_graph`, `knn_graph`, `complete_graph` (the simplex's skeleton), `path_graph`.
+The simplex: `Ternary` draws Δ² (vertex k is the point mass e_k) with grid lines, densities as nested vector bands
+on a refined triangle mesh (`sx.mesh_band_paths` bands any triangulated domain), points and curves; `Dirichlet`
+has its exact density, moments and samples.
 
 ## Chemistry
 

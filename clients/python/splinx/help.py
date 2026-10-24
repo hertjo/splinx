@@ -242,6 +242,11 @@ BECKMANN ON GRAPHS  (edge (a, b) points a → b; div J = out − in; masses on n
     res.J .cost .W1 .plan .routes [(i, j, m, nodes)] .phi (1-Lipschitz certificate) .conservation_error()
   sp.divergence(G, J)   flow = sp.BeckmannFlow(P, res, classes=6, max_width=6) widths ∝ |J|, chevrons, sources sky,
     sinks violet; flow.grow(); flow.readout(x, y)   pk = sp.MassPackets(P, res, per_route=3, r=2.4); pk.run(loops)
+SIMPLICES  (vertex k = the point mass e_k; Δ²: e₁ bottom left, e₂ bottom right, e₃ on top)
+  T = sp.Ternary(cx, cy, side, labels=None, grid=4); sx.add(T)  T.pt(p) (…, 3) → pt  T.bary(xy)  T.grid_lines(n)
+    T.bands(f(p), levels=8, n=48, vmax=None, gamma=1.6) nested vector bands  T.points(p, r)  T.curve(ps)  T.mesh(n)
+  d = sp.Dirichlet(α): d.pdf(p) d.logpdf(p) d.sample(n, seed) d.mean d.var   V, F = sp.simplex_mesh(n)
+  sp.simplex_lattice(n)  sp.barycentric(xy, verts)  sx.mesh_band_paths(xy, faces, values, levels) bands on any mesh
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
