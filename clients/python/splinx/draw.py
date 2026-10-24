@@ -1187,7 +1187,7 @@ _PACK_NAMES = {
     ".math.matops": ('Determinant', 'MatMul',),
     ".math.factor": ('EigenDecomposition', 'Factorization', 'SVD',),
     ".math.conformal": ('ConformalGrid', 'ApplyConformal', 'power_path', 'critical_points', 'cderiv',),
-    ".math.domain": ('domain_color', 'domain_rgb', 'domain_color_vector', 'phase_sectors', 'phase_net',),
+    ".math.domain": ('domain_color', 'domain_rgb', 'domain_color_vector', 'phase_sectors', 'phase_net', 'colouring',),
     ".math.sphere": ('stereo', 'stereo_inv', 'RiemannSphere', 'LiftToSphere', 'SphereMap', 'MobiusFlow', 'mobius',),
     ".math.contour": ('contour_integral', 'residue', 'winding_number', 'circle_contour', 'ellipse_contour',
                       'ContourIntegral',),

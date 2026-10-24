@@ -17,7 +17,63 @@ import numpy as np
 from .. import draw as _draw
 from .theme import T, _hex_rgb, phase_lut
 
-__all__ = ["domain_color", "domain_rgb", "domain_color_vector", "phase_sectors", "phase_net"]
+__all__ = ["domain_color", "domain_rgb", "domain_color_vector", "phase_sectors", "phase_net", "colouring"]
+
+# The colouring options every domain colouring takes (domain_color / domain_rgb, RiemannSphere, SphereMap,
+# PowerSeriesDisc), with domain_color's defaults.
+COLOURING = {"stops": None, "modulus": "lines", "base": 2.0, "line_width": 1.1, "strength": 0.55,
+             "phase_lines": 0, "brightness": 0.92}
+
+
+def colouring(**options) -> dict:
+    """A colouring spec to share: ``colouring=sm.colouring(stops=[…], strength=0.3)`` gives domain_color,
+    RiemannSphere, SphereMap and PowerSeriesDisc the same look. The options (any of them; the rest stay each
+    picture's own default): ``stops`` the phase loop's colours (arg 0 the first; default the theme's sky, lilac,
+    violet, deep); ``modulus`` "lines" (|f| = base^k, ``line_width`` px, darkened by ``strength`` 0–1), "shade" or
+    None; ``base``; ``phase_lines`` n lines arg f = 2πk/n; ``brightness`` of the phase colours."""
+    return _norm(options, "colouring")
+
+
+def _same(a, b) -> bool:
+    try:
+        return bool(a == b) if not isinstance(a, np.ndarray) else False
+    except (TypeError, ValueError):
+        return False
+
+
+def _norm(spec, where: str) -> dict:
+    """A colouring spec checked: known keys, modulus "lines" | "shade" | None (False / "none": None), stops a
+    list of hex colours (at least two)."""
+    if spec is None:
+        return {}
+    if not isinstance(spec, dict):
+        raise TypeError(f"{where}: colouring is a dict of {', '.join(COLOURING)} (sm.colouring(…)), "
+                        f"not {type(spec).__name__}")
+    bad = [k for k in spec if k not in COLOURING]
+    if bad:
+        raise TypeError(f"{where}: unknown colouring option {bad[0]!r} (the options: {', '.join(COLOURING)})")
+    out = dict(spec)
+    if "modulus" in out:
+        m = out["modulus"]
+        if m is False or (isinstance(m, str) and m.lower() == "none"):
+            m = None
+        if m not in (None, "lines", "shade"):
+            raise ValueError(f'{where}: modulus is "lines", "shade" or None, not {m!r}')
+        out["modulus"] = m
+    if out.get("stops") is not None:
+        st = out["stops"]
+        if isinstance(st, str) or len(st) < 2 or not all(isinstance(c, str) and c.startswith("#") for c in st):
+            raise ValueError(f"{where}: stops is a list of at least two #rrggbb colours, not {st!r}")
+        out["stops"] = tuple(st)
+    return out
+
+
+def colouring_options(where: str, defaults: dict | None = None, spec=None, **given) -> dict:
+    """All seven options for a picture: ``COLOURING`` ← its own ``defaults`` ← the ``colouring=`` spec ← the
+    options given directly (those not None; ``modulus=False`` turns the lines off)."""
+    out = {**COLOURING, **(defaults or {}), **_norm(spec, where)}
+    out.update(_norm({k: v for k, v in given.items() if v is not None}, where))
+    return out
 
 _GRIDS: dict = {}
 
@@ -47,12 +103,22 @@ def _auto_res() -> float:
 
 def domain_rgb(P, f, res: float | str = "auto", modulus: str | None = "lines", base: float = 2.0,
                line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0, brightness: float = 0.92,
-               stops=None) -> np.ndarray:
+               stops=None, colouring=None) -> np.ndarray:
     """The domain colouring of ``f`` over ``P``'s window as an RGB uint8 array (rows top to bottom), ``res``
     pixels per pt ("auto": 1 while previewing, the render's scale up to 2.5 for a file). ``modulus``: "lines"
     (|f| = base^k darkened toward the background, ``line_width`` px wide, ``strength`` 0–1), "shade" (a sawtooth
     brightening from one level to the next), or None. ``phase_lines``: n > 0 adds lines where arg f is a multiple
-    of 2π/n. ``stops``: the phase loop's colours (default the theme's sky, lilac, violet, deep)."""
+    of 2π/n. ``stops``: the phase loop's colours (default the theme's sky, lilac, violet, deep). ``colouring``:
+    a shared spec (:func:`colouring`); options given here that differ from their defaults override it."""
+    if colouring is not None:
+        own = {"stops": stops, "modulus": modulus, "base": base, "line_width": line_width, "strength": strength,
+               "phase_lines": phase_lines, "brightness": brightness}
+        o = colouring_options("domain_rgb", None, colouring,
+                              **{k: v for k, v in own.items() if not _same(v, COLOURING[k])})
+        stops, modulus, base, line_width = o["stops"], o["modulus"], o["base"], o["line_width"]
+        strength, phase_lines, brightness = o["strength"], o["phase_lines"], o["brightness"]
+    else:
+        modulus = _norm({"modulus": modulus}, "domain_rgb")["modulus"]
     if res == "auto":
         res = _auto_res()
     nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
@@ -121,11 +187,19 @@ def _coverage(d, gl, width):
 
 def domain_color(P, f, mode: str = "raster", res: float | str = "auto", modulus: str | None = "lines",
                  base: float = 2.0, line_width: float = 1.1, strength: float = 0.55, phase_lines: int = 0,
-                 brightness: float = 0.92, stops=None, name: str = "domain", **vector):
+                 brightness: float = 0.92, stops=None, name: str = "domain", colouring=None, **vector):
     """Paint the domain colouring of ``f`` (numpy complex arrays in, out) over ``P``'s window. ``mode="raster"``:
     one image, smooth (the renderer blends its pixels), quick enough for every frame of an animation (see
-    :func:`domain_rgb` for the options). ``mode="vector"``: crisp phase sectors as paths, for stills and PDFs (see
+    :func:`domain_rgb` for the options; ``colouring=sm.colouring(…)`` shares them with RiemannSphere, SphereMap
+    and PowerSeriesDisc). ``mode="vector"``: crisp phase sectors as paths, for stills and PDFs (see
     :func:`domain_color_vector`; ``n=`` sectors). Returns what was placed."""
+    if colouring is not None:
+        own = {"stops": stops, "modulus": modulus, "base": base, "line_width": line_width, "strength": strength,
+               "phase_lines": phase_lines, "brightness": brightness}
+        o = colouring_options("domain_color", None, colouring,
+                              **{k: v for k, v in own.items() if not _same(v, COLOURING[k])})
+        stops, modulus, base, line_width = o["stops"], o["modulus"], o["base"], o["line_width"]
+        strength, phase_lines, brightness = o["strength"], o["phase_lines"], o["brightness"]
     if mode == "vector":
         return domain_color_vector(P, f, modulus=modulus, base=base, stops=stops, **vector)
     if mode != "raster":

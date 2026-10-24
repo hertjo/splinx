@@ -144,18 +144,18 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
   G.to(g, path=None)  G.apply(g) (g of what is there)  G.reset()   animations, played in the order made
   sm.power_path(k): z^(1+(k−1)u), angles at 0 grow evenly   sm.ApplyConformal(G | drawing, f, P, path=None)
   sm.critical_points(f, box) → zeros of f′   sm.cderiv(f, z)   G.map_now()(z)   G.lines_data(kind) G.style()
-  sm.domain_color(P, f, res="auto", modulus="lines"|"shade"|None, phase_lines=0)  phase → colour (sky lilac violet
-    deep; arg 0 = sky), |f| = 2^k lines; one smooth image, ~6 ms/frame   sm.domain_rgb(P, f, …) → uint8 pixels
+  sm.domain_color(P, f, res="auto", stops=None, modulus="lines"|"shade"|None, base=2, line_width=1.1, strength=0.55,
+    brightness=0.92, phase_lines=0)  phase → colour (stops: the loop, default sky lilac violet deep; arg 0 = first),
+    |f| = base^k lines; one smooth image ~6 ms/frame; sm.domain_rgb(P, f, …) → uint8; colouring=sm.colouring(…) shares them
   sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
   sm.phase_net(P, f, n=12, color=None)  rays arg f = θ_k + circles |f| = 2^k (vector)   sm.phase_sectors(P, f, n)
 SPHERE  (stereographic projection from N = (0, 0, 1) onto the equatorial plane: 0 = S, |z| = 1 the equator, ∞ = N)
   sm.stereo(P3) → z   sm.stereo_inv(z) → P3 (∞ allowed)   sm.mobius(M, z) on the extended plane
-  R = sm.RiemannSphere(x, y, w, h, f=None, az=-60, el=22, unit=None, lift=1, grid=True)  sx.add(R)
+  R = sm.RiemannSphere(x, y, w, h, f=None, az=-60, el=22, unit=None, lift=1, grid=True)  sx.add(R); stops=, colouring=, … as domain_color
     per-pixel sphere (u = 1) / plane (u = 0) with the phase colours of f; hidden-line grid; R.turn(az=…, el=…)
     sm.LiftToSphere(R): every point slides along its ray from N (R.lift 0 → 1)   R.rays(zs)  R.add_curves(fn, col)
-    R.opacity (a Value) fades the surface; curve / ray opacities may be callables
-    az=-90, el=90, unit=pt per unit: straight down, matching a 2D plot centred on 0
-  sm.SphereMap(x, y, w, h, f, net=True)  f painted on the sphere with its net, ∞ included
+    R.opacity (Value) fades the surface, curve / ray opacities may be callables; az=-90, el=90: straight down, a 2D plot
+  sm.SphereMap(x, y, w, h, f, net=True)  f painted on the sphere with its net, ∞ included; stops=, brightness=, … too
   fl = sm.MobiusFlow(R | P, a=-1, b=1, kind="elliptic"|"hyperbolic"|"loxodromic")  sx.add(fl); fl.run(T)  fl.map(z, t)
 CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral / Chebyshev; polylines too)
   sm.contour_integral(f, γ, n=256) trapezoid on closed curves (exponential), Gauss–Legendre on open   sm.residue(f, z0, r)
@@ -178,7 +178,7 @@ TAYLOR AND POWER SERIES  (f analytic near a and taking complex numbers: exact; e
   ts = sm.TaylorSeries(P, f, a=0, order=0, n_max=40, R=None, poles=None)  f (ink), T_n (sky), (a − R, a + R) shaded
     ts.to(n) terms join one by one (coefficients lerp in)  ts.poly(s) → T_s(x), complex too  ts.tex(n, terms=4) LaTeX
   sm.PowerSeriesDisc(Q, f, a=0, poles=[…], series=ts)  complex plane: disc |z − a| < R, poles ringed, radius
-    dashed; domain colouring of f, or of T_n following ts (settles inside, swirls outside)
+    dashed; domain colouring of f, or of T_n following ts (settles inside, swirls outside); stops=, colouring=, …
 INTEGRALS
   sm.integrate(f, a, b, tol=1e-12) adaptive Gauss–Legendre (kinks, steps found by splitting)
   acc = sm.Accumulation(P, f, a=0, panel=Q, F0=0)  signed area a → x (sky above, violet below), F traced in Q with
