@@ -546,6 +546,92 @@ class Anim:
         n = n or self.n_frames()
         return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
 
+    # ---------------------------------------------------------------- slides
+    def _slide_times(self, which) -> list[tuple[str, float]]:
+        """(label, seconds) of each moment ``keyframes`` / ``beamer`` show: every slide's end or start, or the
+        given seconds."""
+        if isinstance(which, str):
+            if which not in ("ends", "starts"):
+                raise ValueError(f'which must be "ends", "starts" or a list of seconds, not {which!r}')
+            key = "end" if which == "ends" else "start"
+            return [(sl["label"], float(sl[key])) for sl in self._deck()]
+        out = []
+        for x in which:
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= self.duration + 1e-9:
+                raise ValueError(f"keyframes: moments are seconds from 0 to {self.duration:g}, not {x!r}")
+            out.append((f"{x:g} s", float(x)))
+        if not out:
+            raise ValueError("keyframes: no moments given")
+        return out
+
+    def _at(self, sec: float) -> float:
+        """The scene's t for ``sec`` seconds in."""
+        return min(1.0, max(0.0, sec / self.duration)) if self.duration > 0 else 0.0
+
+    def keyframes(self, path: str | None = None, which="ends", per_slide: bool = False):
+        """The slides as one PDF, a page (an artboard) per slide showing the moment it holds: ``which="ends"``
+        (default: each slide's last frame, as a talk shows it), ``"starts"``, or a list of seconds. Without
+        marked slides, the end of the animation. Written to ``path`` (default ``<OUT>/<name>-keyframes.pdf``);
+        returns it. ``per_slide=True`` (also the fallback if the multi-page document can't be made) writes
+        ``<name>-slide-1.pdf …`` instead and returns their paths."""
+        if self._skip():
+            return ""
+        self._auto_preview()
+        self._prepare()
+        times = self._slide_times(which)
+        folder = self._folder()
+        os.makedirs(folder, exist_ok=True)
+        if not per_slide:
+            path = os.path.expanduser(path or os.path.join(folder, f"{self.name}-keyframes.pdf"))
+            try:
+                data = self._pages([t for _, t in times])
+            except SplinxError as e:
+                if not draw.QUIET:
+                    print(f"keyframes: one PDF failed ({e}); writing a PDF per slide", flush=True)
+            else:
+                with open(path, "wb") as fh:
+                    fh.write(data)
+                if not draw.QUIET:
+                    print(f"wrote {path} ({len(times)} pages)", flush=True)
+                return path
+        paths = []
+        for i, (_, sec) in enumerate(times, 1):
+            draw.single(f"{self.name}-slide-{i}", self.W, self.H, lambda sec=sec: self.scene(self._at(sec)), folder)
+            paths.append(os.path.join(folder, f"{self.name}-slide-{i}.pdf"))
+        return paths
+
+    def _pages(self, secs: list) -> bytes:
+        """A PDF with a page per moment: one document with an artboard each, in a headless engine of its own (the
+        app's documents are never touched). Each moment is drawn on the first artboard and everything drawn so
+        far moved one artboard down, last moment first, so the drawing code needs no offsets."""
+        import base64
+        saved = draw._S
+        s = draw._S = Session()
+        try:
+            n = len(secs)
+            s.ex("file.new", name=f"{self.name}-keyframes", width=self.W, height=self.H, units="Points",
+                 backgroundContents="transparent", artboards=n,
+                 artboardLayout={"layout": "column", "spacing": max(40.0, 0.25 * self.H)})
+            boards = s.ex("document.inspect")["artboards"]
+            step = boards[1]["y"] - boards[0]["y"] if n > 1 else 0.0
+            for i in range(n - 1, -1, -1):
+                draw._check.begin(self.W, self.H)
+                self.scene(self._at(secs[i]))
+                s.flush()
+                if i > 0:
+                    s.ex("select.all")
+                    try:
+                        s.ex("object.move", dx=0, dy=step)
+                    except SplinxError:
+                        pass  # nothing drawn yet (an empty last moment): nothing to move
+            s.ex("select.none")
+            return base64.b64decode(s.ex("document.export", format="pdf")["dataBase64"])
+        finally:
+            try:
+                s.close()
+            finally:
+                draw._S = saved
+
     # ---------------------------------------------------------------- video
     def _render(self, n: int, scale: float, tmp: str, workers: int, ks: list | None = None):
         """Render frames ``ks`` (default 1..n) of n with the engine into ``tmp/f-00001.png`` … (transparent)."""

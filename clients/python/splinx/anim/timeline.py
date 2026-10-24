@@ -1880,7 +1880,12 @@ class Sequence:
                 i -= 1
             scr.insert(i, e)
 
-        for op in self._ops:
+        for oi, op in enumerate(self._ops):
+            if op[0] in ("add", "remove") and oi > 0 and self._ops[oi - 1][0] == "slide" and t > 0:
+                import warnings
+                warnings.warn(f"sx.{op[0]} right after sx.slide at {t:g} s already shows on the slide before's last "
+                              "frame: bring it in with an animation (sx.FadeIn …) or put it before the mark",
+                              stacklevel=2)
             if op[0] == "add":
                 for o in op[1]:
                     zs[id(o)] = op[2]
