@@ -83,3 +83,4 @@ figures and showcases (several make the README's images).
 - [`math/products_determinants.py`](math/products_determinants.py): A matrix product entry by entry, then determinants: the 2×2 cross rule, Sarrus' diagonals and a cofactor expansion with each minor lit.
 - [`math/factorizations.py`](math/factorizations.py): A = P D P⁻¹ and A = U Σ Vᵀ told on the plane, each factor lit while it acts; the unit circle becomes the ellipse of singular values.
 - [`math/conformal_grid.py`](math/conformal_grid.py): A conformal grid: z^(1+u) fans the plane open and closes it at z², right-angle marks stay square except at 0, where the angle doubles; then 1/z, cut cleanly at the pole.
+- [`math/domain_coloring.py`](math/domain_coloring.py): A phase portrait in motion: a simple and a double zero swirl about each other as a coefficient goes round a circle; modulus lines |f| = 2^k on top.

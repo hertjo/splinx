@@ -248,6 +248,8 @@ class Anim:
             return None
         # The frames go into one document: an image drawn again is placed by its key, not sent again.
         draw._IMAGES = {}
+        fast = draw._FAST_PNG
+        draw._FAST_PNG = True
         k = 0
         issues: dict = {}
         report = None
@@ -266,6 +268,7 @@ class Anim:
             raise
         finally:
             draw._IMAGES = None
+            draw._FAST_PNG = fast
             s._queue.clear()
             if report is None:
                 ex("script.timeline.end")
@@ -767,8 +770,9 @@ def _mp4_worker(ks):
     anim, n, scale, tmp = _MP4_JOB
     # Frames are rendered by a headless engine of their own, also when the script draws in the app: the app's
     # documents are never used (or flooded) for them, and parallel workers can't close each other's.
-    saved = draw._S
+    saved, fast = draw._S, draw._FAST_PNG
     s = draw._S = Session()
+    draw._FAST_PNG = True
     try:
         for k in ks:
             r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
@@ -783,7 +787,7 @@ def _mp4_worker(ks):
         try:
             s.close()
         finally:
-            draw._S = saved
+            draw._S, draw._FAST_PNG = saved, fast
 
 
 # A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
