@@ -95,6 +95,8 @@ impl Server {
             }
             output.flush()?;
         }
+        // The last calls' log lines are written before the process ends.
+        crate::agent_log::flush(std::time::Duration::from_millis(500));
         Ok(())
     }
 
@@ -179,7 +181,10 @@ impl Server {
             "tools/call" => {
                 let name = params.get("name").and_then(Value::as_str).ok_or((INVALID_PARAMS, "missing tool `name`".to_string()))?;
                 let args = params.get("arguments").cloned().unwrap_or(Value::Null);
-                Ok(call_tool(self.backend.as_mut(), name, &args).to_value())
+                let (started, clock) = (crate::agent_log::now_ms(), std::time::Instant::now());
+                let result = call_tool(self.backend.as_mut(), name, &args);
+                crate::agent_log::record(name, &args, started, clock.elapsed(), &result);
+                Ok(result.to_value())
             }
             "resources/list" => Ok(resources::list()),
             "resources/templates/list" => Ok(resources::templates()),
