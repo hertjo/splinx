@@ -111,6 +111,11 @@ def test_dark_four_by_three_with_options(tmp_path):
     t = _text(pdf)
     assert "Satz 1 (existence)" in t and "Custom footer" in t
     assert "3/3" not in t.replace(" ", ""), "slide numbers=n shows the number alone"
+    # the frame title starts right of the logos on the left (two logos, 0.62 cm high, 2.5:1)
+    bbox = subprocess.run([PDFTOTEXT, "-bbox", "-f", "2", "-l", "2", str(pdf), "-"], capture_output=True, text=True).stdout
+    import re
+    x = float(re.search(r'<word xMin="([\d.]+)"[^>]*>Cards</word>', bbox).group(1))
+    assert x > (1.25 + 2 * 1.55 + 0.32) / 2.54 * 72, x
     # the dark background really is the palette's
     if shutil.which("pdftoppm"):
         subprocess.run(["pdftoppm", "-png", "-r", "20", "-f", "2", "-l", "2", "-singlefile", str(pdf),
