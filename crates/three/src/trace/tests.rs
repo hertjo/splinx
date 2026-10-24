@@ -866,3 +866,35 @@ mod environment_light {
         assert!(under > 0.05 && far < 0.02, "beside the ball {under:.3}, far {far:.3}");
     }
 }
+
+#[test]
+fn glass_focuses_light_onto_the_page_itself() {
+    use super::photons::PhotonMap;
+    // a glass ball before the page, no floor: lit from straight in front, its focus (about 30 behind its centre)
+    // falls on the page, which catches the photons
+    let mut b = crate::revolve(
+        &(0..=32)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                [20.0 * a.cos(), 20.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        48,
+    );
+    b.smooth(60.0);
+    let cz = b.center()[2];
+    let scene = TraceScene::new(&[TraceSolid { mesh: b, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![] }]);
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0; 3], 200.0);
+    let lighting = Lighting { ambient: 0.2, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+    let lights = TraceLights::new(&lighting, &view);
+    let page = ([0.0, 0.0, cz - 30.0], [0.0, 0.0, 1.0]);
+    let map = PhotonMap::build_in(&scene, &lights, None, Some(page), 200_000, 0).expect("photons on the page");
+    let n = [0.0, 0.0, 1.0];
+    let (focus, beside) = (map.irradiance([0.0, 0.0, cz - 30.0], n)[1], map.irradiance([45.0, 0.0, cz - 30.0], n)[1]);
+    let sun = lights.suns[0].irradiance[1];
+    assert!(focus > 2.0 * sun && beside < 0.05 * sun, "focus {focus:.3}, beside {beside:.3}, sun {sun:.3}");
+}

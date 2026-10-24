@@ -222,7 +222,7 @@ fn follow(
             && let Some(c) = options.catcher
             && let Some(at) = catcher_hit(&c, &ray, hit.as_ref().map_or(far, |h| h.0))
         {
-            let shade = shadow_on(scene, lights, &c, at, eps, far, s, dim);
+            let shade = shadow_on(scene, lights, &c, at, (eps, far), options.caustics.as_deref(), s, dim);
             let depth = dot(crate::sub(at, ray.o), ray.d);
             return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }));
         }
@@ -657,8 +657,19 @@ fn catcher_hit(c: &Catcher, ray: &Ray, before: f64) -> Option<crate::V3> {
 
 /// How much of the lights' light a point of the catcher misses (0: fully lit, 1: in full shadow), each light
 /// weighted by how much it lights the wall, through one shadow ray to a point of its disc (soft edges).
+/// With `caustics`, glass and water block the light like any solid and the photons they focus onto the page give it
+/// back: a glass's shadow with its bright caustic inside.
 #[allow(clippy::too_many_arguments)]
-fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3, eps: f64, far: f64, s: &Sampler, mut dim: u32) -> f64 {
+fn shadow_on(
+    scene: &TraceScene,
+    lights: &TraceLights,
+    c: &Catcher,
+    p: crate::V3,
+    (eps, far): (f64, f64),
+    caustics: Option<&PhotonMap>,
+    s: &Sampler,
+    mut dim: u32,
+) -> f64 {
     let o = add(p, scale(c.normal, eps * 4.0));
     let lum = |e: [f64; 3]| 0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2];
     let total: f64 =
@@ -666,6 +677,10 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
     if total <= 0.0 {
         return 0.0;
     }
+    // what of the light passes the solids: with caustics, glass blocks it too (its focused light comes as photons)
+    let through = |r: &Ray| {
+        if caustics.is_some() { if scene.bvh.occluded(r, eps, far) { [0.0; 3] } else { [1.0; 3] } } else { scene.transmittance(r, eps, far) }
+    };
     let mut missed = 0.0;
     for sun in &lights.suns {
         let (u, v) = s.pair(dim);
@@ -675,7 +690,7 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
         if facing <= 0.0 {
             continue;
         }
-        let pass = scene.transmittance(&Ray { o, d: wi }, eps, far);
+        let pass = through(&Ray { o, d: wi });
         missed += lum(sun.irradiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0));
     }
     // the environment's light: a direction drawn in proportion to it, what the solids keep of it from there
@@ -686,10 +701,14 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
         {
             let facing = dot(wi, c.normal);
             if facing > 0.0 {
-                let pass = scene.transmittance(&Ray { o, d: wi }, eps, far);
+                let pass = through(&Ray { o, d: wi });
                 missed += lum(radiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0)) / pe;
             }
         }
+    }
+    // the light glass and metal focus onto the page here
+    if let Some(map) = caustics {
+        missed -= lum(map.irradiance(p, c.normal));
     }
     (missed / total).clamp(0.0, 1.0)
 }

@@ -881,6 +881,7 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     }
     crate::script_params::poll(app, ctx);
     crate::script_timeline::poll(app, ctx);
+    crate::video::poll(app, ctx);
     crate::present::poll(app, ctx);
     crate::script_source::poll(app);
 }
