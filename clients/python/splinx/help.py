@@ -141,6 +141,8 @@ COMPLEX  (f takes numpy complex arrays; P = sx.Plot(…) the window, data units)
   sm.critical_points(f, box) → zeros of f′   sm.cderiv(f, z)   G.map_now()(z)
   sm.domain_color(P, f, res="auto", modulus="lines"|"shade"|None, phase_lines=0)  phase → colour (sky lilac violet
     deep; arg 0 = sky), |f| = 2^k lines; one smooth image, ~6 ms/frame   sm.domain_rgb(P, f, …) → uint8 pixels
+  sm.domain_color(P, f, mode="vector", n=12)  crisp sectors (nested wedges, seam-free) + modulus lines; stills/PDF
+  sm.phase_net(P, f, n=12, color=None)  rays arg f = θ_k + circles |f| = 2^k (vector)   sm.phase_sectors(P, f, n)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

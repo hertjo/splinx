@@ -139,3 +139,116 @@ def test_resolution_follows_the_render():
         assert sm.domain_rgb(P, np.sin).shape == (400, 400, 3)
     finally:
         export._MP4_JOB = None
+
+
+# ---------------------------------------------------------------- vector
+def _tri_area(V, F):
+    a, b = V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]
+    return 0.5 * (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+
+
+@pytest.mark.parametrize("f", [lambda z: z**3 - 1, lambda z: (z - 0.5) / (z**2 + 0.3j), np.exp])
+def test_sector_areas_add_up_to_the_window(f):
+    P = _P(1.5)
+    secs = sm.phase_sectors(P, f, 12)
+    areas = [_tri_area(V, F).sum() for V, F in secs]
+    assert sum(areas) == pytest.approx(9.0, rel=1e-9)
+    assert all(a >= -1e-12 for a in areas) and all((_tri_area(V, F) >= -1e-12).all() for V, F in secs)
+
+
+def _sector_of(secs, pts):
+    """Which sector holds each point (barycentric test over its triangles)."""
+    out = np.full(len(pts), -1)
+    for k, (V, F) in enumerate(secs):
+        if not len(F):
+            continue
+        a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+        d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+        real = np.abs(d) > 1e-14  # (clipping through a vertex leaves slivers of no area)
+        a, b, c, d = a[real], b[real], c[real], d[real]
+        for i, p in enumerate(pts):
+            w1 = ((b[:, 0] - p[0]) * (c[:, 1] - p[1]) - (c[:, 0] - p[0]) * (b[:, 1] - p[1])) / d
+            w2 = ((c[:, 0] - p[0]) * (a[:, 1] - p[1]) - (a[:, 0] - p[0]) * (c[:, 1] - p[1])) / d
+            if ((w1 >= -1e-9) & (w2 >= -1e-9) & (1 - w1 - w2 >= -1e-9)).any():
+                out[i] = k
+    return out
+
+
+@pytest.mark.parametrize("f, k", [(lambda z: z**3, 3), (lambda z: z**-2, -2), (lambda z: z * (z - 1.2), 1)])
+def test_sector_order_cycles_k_times_around_a_zero(f, k):
+    P = _P(1.5)
+    n = 8
+    secs = sm.phase_sectors(P, f, n)
+    th = np.linspace(0, 2 * np.pi, 241)[:-1] + 0.013
+    idx = _sector_of(secs, np.c_[0.4 * np.cos(th), 0.4 * np.sin(th)])
+    assert (idx >= 0).all()
+    step = (np.diff(np.r_[idx, idx[0]]) + n // 2) % n - n // 2
+    assert set(np.abs(step)) <= {0, 1}, "neighbouring sectors in turn"
+    assert step.sum() == n * k
+
+
+def test_vector_painting_is_seam_free_and_true_to_the_phase(engine):
+    P = sx.Plot(0, 0, 160, 120, (-1.6, 1.6), (-1.2, 1.2))
+    f = lambda z: (z - 0.5) * (z + 0.4 + 0.3j) ** 2
+    s = sx.session()
+    r = s.ex("file.new", name="v", width=160, height=120, units="Points", backgroundContents="transparent")
+    sx.rect(0, 0, 160, 120, fill="#FF00FF", stroke=None)  # anything showing through would be magenta
+    got = sm.domain_color(P, f, mode="vector", n=12, modulus=None, cache=False)
+    s.flush()
+    path = str(engine / "v.png")
+    s.call("ui.render", {"path": path, "scale": 2, "transparent": True})
+    s.ex("file.close", index=r["index"])
+    img = np.asarray(Image.open(path).convert("RGB")).astype(int)[2:-2, 2:-2]
+    magenta = (img[..., 0] > 200) & (img[..., 1] < 60) & (img[..., 2] > 200)
+    assert magenta.sum() == 0, "no hairline between neighbouring sectors"
+    ys, xs = np.mgrid[2:238, 2:318]
+    z = (P.xa + (xs + 0.5) / 2 / 160 * 3.2) + 1j * (P.yb - (ys + 0.5) / 2 / 120 * 2.4)
+    k = (np.floor((np.angle(f(z)) + np.pi) / (2 * np.pi / 12)).astype(int)) % 12
+    cols = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in got["sectors"]])
+    inner = np.ones(k.shape, bool)  # pixels whose neighbours all lie in their sector (not on an edge)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            inner &= np.roll(np.roll(k, dy, 0), dx, 1) == k
+    match = (np.abs(img - cols[k]).max(-1) <= 6)[inner].mean()
+    assert match > 0.995, match
+
+
+def test_phase_net_lines_lie_on_their_levels():
+    P = _P(1.5)
+    f = lambda z: (z**2 - 0.5) * np.exp(z / 2)
+    from splinx.math.domain import _Mesh, _attrs, _modulus_segments, _segments_at
+    M = _Mesh(P, f, n=8)
+    A = _attrs(M, 2.0)
+    V = M.pt(A[:, :2])
+    k = 200 / 3  # pt per data unit
+
+    def data(p):
+        return P.xa + p[..., 0] / k + 1j * (P.yb - p[..., 1] / k)
+
+    def grad(z):  # |∇ ln|f|| = |∇ arg f| = |f′/f| per pt
+        return np.abs(sm.cderiv(f, z) / f(z)) / k
+    S = _modulus_segments(M, A, None, 2.5)
+    z = data(S)
+    L = np.log2(np.abs(f(z)))
+    off = np.abs(L - np.round(L)) * np.log(2) / grad(z)
+    assert len(S) and off.max() < 0.3, "within 0.3 pt of |f| = 2^k"
+    t = 2 * np.pi / 8
+    s = A[:, 3] * np.cos(t) - A[:, 2] * np.sin(t)
+    c = A[:, 2] * np.cos(t) + A[:, 3] * np.sin(t)
+    S = _segments_at(V, M.F, s, 0.0, c)
+    z = data(S)
+    off = np.abs(np.angle(f(z) * np.exp(-1j * t))) / grad(z)
+    assert len(S) and off.max() < 0.3, "within 0.3 pt of the ray arg f = θ"
+
+
+def test_vector_paths_are_cached_and_drawn_in_few_paths(monkeypatch):
+    fake = _Fake()
+    monkeypatch.setattr(sx, "session", lambda: fake)
+    P = _P(1.5)
+    f = lambda z: z**2 - 1
+    a = sm.domain_color(P, f, mode="vector", n=12)
+    b = sm.domain_color(P, f, mode="vector", n=12)
+    assert a is b, "the same still: computed once"
+    assert len(fake.calls) == 2 * 13 and all(c == "path.create" for c, _ in fake.calls)
+    sm.phase_net(P, f, n=12)
+    assert len(fake.calls) == 2 * 13 + 13
