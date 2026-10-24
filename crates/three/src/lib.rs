@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 mod detail;
+mod export;
 mod liquid;
 mod map;
 mod material;
@@ -27,6 +28,7 @@ mod unwrap;
 mod view;
 
 pub use detail::{Detail, Pattern};
+pub use export::{ExportOptions, ExportSolid, METRES_PER_POINT, to_glb, to_gltf, to_obj};
 pub use liquid::{fill_volume, liquid_surface};
 pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};

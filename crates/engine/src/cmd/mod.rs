@@ -60,6 +60,7 @@ pub mod rasterfx;
 mod recolor;
 pub mod recovery;
 mod select;
+mod three_export;
 pub(crate) mod slices;
 pub mod source;
 mod splats;
@@ -187,6 +188,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(clipboard::specs());
         v.extend(recolor::specs());
         v.extend(fileio::specs());
+        v.extend(three_export::specs());
         v.extend(create::specs());
         v.extend(object::specs());
         v.extend(path::specs());
