@@ -108,6 +108,9 @@ EIGEN
   sm.eigen2(M) → sm.Eigen2: .kind "distinct"|"defective"|"scalar"|"complex", .values, .vectors, .lines [(λ, v)], .r, .theta
   sm.LinearMap(P, eigen=True, readout=True)  eigenlines glow (sky λ > 0, violet λ < 0) with λ; L.show_eigen() / L.hide_eigen()
   sm.EigenProbe(L, n=24, r=1)  ring of unit vectors v and images Mv; those staying on their line glow; sx.add(probe)
+PRODUCTS AND BASES  (drawing functions to sx.add; their steps are animations to play one by one)
+  mv = sm.MatVec(L, v, A=None, eq=(x, y))  A v = v₁a₁ + v₂a₂ tip to tail; mv.steps() → 4; mv.result()
+  cb = sm.ChangeOfBasis(L, A, B, eq=(x, y))  basis b₁ b₂ + its grid (cb.show()); cb.steps() → B, A, B⁻¹; cb.matrix = B⁻¹AB
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

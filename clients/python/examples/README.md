@@ -76,3 +76,4 @@ figures and showcases (several make the README's images).
 - [`math/fplot_poles.py`](math/fplot_poles.py): Adaptive function plots with clean cuts: tan x, 1/x and sin(1/x), drawn left to right on the dark palette.
 - [`math/linear_map.py`](math/linear_map.py): A linear map of the plane: the grid bends under [[2, 1], [1, 1]] with î, ĵ and the unit cell (area det = 1), a rigid quarter turn composes on top, a reflection turns the cell violet, then home.
 - [`math/eigen_probe.py`](math/eigen_probe.py): Eigenvectors, seen: a ring of unit vectors and their images under a shear (one line survives), a symmetric matrix (two, stretched 3 and 1) and a rotation (none).
+- [`math/matvec_basis.py`](math/matvec_basis.py): A matrix times a vector built column by column, tip to tail, then a change of basis played as B, A, B⁻¹.
