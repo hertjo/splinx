@@ -227,3 +227,24 @@ def test_labels_hide_behind_the_eye_fade_in_fog_and_stay_on_the_panel(monkeypatc
     seen.clear()
     capture(lambda: w.draw(0, 0, 500, 300, eye))
     assert "here" not in [s for s, *_ in seen]
+
+
+def test_highlighted_residues_show_their_side_chains_in_the_highlight_colour():
+    p = chem.protein(os.path.join(DATA, "1hsg.cif.gz"))
+    asp = [p.residue("A", 25), p.residue("B", 25)]
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(p, color="chain", ligands=False, sticks=p.pocket(), highlight=asp, highlight_sticks=True,
+               highlight_color="#ECE9FF")
+    assert len(it.highlight_items) == 2 and all(hi in w.items for hi in it.highlight_items)
+    assert sorted(it.highlight_items[0].molecule.elements) == ["C", "C", "C", "O", "O"], "Asp: CA CB CG OD1 OD2"
+    assert np.allclose(it.highlight_items[0].G.base, [236, 233, 255]), "every atom in the highlight colour"
+    stuck = {tuple(np.round(si.molecule.coords[0], 3)) for si in it.stick_items}
+    assert not stuck & {tuple(np.round(hi.molecule.coords[0], 3)) for hi in it.highlight_items}, "not twice"
+    it.at = np.array([5.0, 0.0, 0.0])
+    it.sync()
+    assert np.allclose(it.highlight_items[0].at, it.at), "they follow the cartoon"
+    eye = chem.Eye(tuple(p.ca[asp[0]]), -60, 20, 20.0)
+    d = capture(lambda: w.draw(0, 0, 500, 500, eye))
+    assert len(d.items) > 0
+    with pytest.raises(ValueError):
+        w.add(p, highlight=asp, highlight_sticks="spheres")
