@@ -100,3 +100,22 @@ def test_maxw_shrinks_and_the_layout_check_sees_it(engine):
         assert any("overlap" in m and "left" in m for m in msgs), msgs
 
     sx.single("checked", 200, 100, draw)
+
+
+def test_parts_of_plain_text_are_coloured_tagged_and_paired_by_key_map(engine):
+    from splinx.morph import Morph
+    from splinx.annotate import part
+    f = lambda: sx.text("speed = distance / time", 0, 40, 20, colors={"distance": "#1EAAF3", "time": "#6B67EE"})  # noqa: E731
+    d = capture(f).items
+    assert [it.meta["tag"] for it in d].count("distance") == 8 and [it.meta["tag"] for it in d].count("time") == 4
+    assert {it.look["fill"] for it in d if it.meta["tag"] == "time"} == {"#6B67EE"}
+    assert len(part(f, "distance").items) == 8, "a coloured part is a part, as in LaTeX"
+    a = lambda: sx.text("area = w * h", 20, 40, 24)  # noqa: E731
+    b = lambda: sx.text("A = w * h", 20, 90, 24)  # noqa: E731
+    plain = Morph(a, b, unmatched="fade")
+    keyed = Morph(a, b, unmatched="fade", match={"area": "A"})
+    assert len(plain.gone) == 4 and len(plain.new) == 1, "area fades out and A fades in"
+    assert not keyed.gone and not keyed.new, "with the key map the word merges into the letter"
+    from splinx.transitions import TransformMatchingTex
+    q = Sequence().add(a).play(TransformMatchingTex(a, b, key_map={"area": "A"}), duration=1, ease="linear")
+    assert np.allclose(bbox(capture(lambda: q.at(1)).items), bbox(capture(b).items), atol=0.05)

@@ -183,6 +183,26 @@ def _glyph_id(subs, font: str, style: str) -> str:
     return "font:" + hashlib.sha1(key.encode()).hexdigest()[:12]
 
 
+def _tags(L, s: str, parts, font, style, tracking, features) -> list:
+    """A tag per glyph of the layout ``L`` of ``s``: for each ``(part, tag)`` (longer parts first), the glyphs of
+    every occurrence of the part, found as the part's own run of glyph ids (laid out alone: the ids don't depend on
+    where a glyph stands, so this holds across kerning and lines); untagged glyphs get None."""
+    ids = [gid for _, gid in L["paths"]]
+    tags: list = [None] * len(ids)
+    for part, tag in sorted(parts, key=lambda pt: -len(pt[0])):
+        if not part or part not in s:
+            continue
+        run = [gid for _, gid in _layout(part, font, style, tracking, features)["paths"]]
+        n, i = len(run), 0
+        while n and i + n <= len(ids):
+            if ids[i:i + n] == run and all(t is None for t in tags[i:i + n]):
+                tags[i:i + n] = [tag] * n
+                i += n
+            else:
+                i += 1
+    return tags
+
+
 def textbox(s, size, font: str | None = None, weight="regular", italic: bool = False, style: str | None = None,
             tracking: float = 0.0, features=None) -> dict:
     """The box ``text(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: the font's
@@ -200,12 +220,14 @@ def textw(s, size, **kw) -> float:
 
 def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font: str | None = None, weight="regular",
          italic: bool = False, style: str | None = None, tracking: float = 0.0, features=None, bg=None, maxw=None,
-         min_size=None, opacity=None) -> float:
+         min_size=None, opacity=None, colors=None) -> float:
     """Text in a font at (x, y); returns its width. ``font``: a family (default Inter, bundled; any installed one,
     see :func:`fonts`), ``weight`` "thin" … "black" or 100–900 (the family's nearest), ``italic``, or ``style``: an
     exact style name. ``tracking`` in 1/1000 em; ``features``: OpenType features (``["smcp", "-liga"]``).
     ``anchor``: left | center | right at x; ``valign``: baseline (default) | top | middle | bottom at y. ``maxw``:
     shrink to fit (down to ``min_size``, default 60 %). ``bg``: a plate behind it. ``"\\n"`` starts a new line.
+    ``colors={"word": "#1EAAF3"}``: every occurrence of those parts in its colour (a part is also a tag for
+    morphs and :func:`splinx.annotate.part`, as in :func:`splinx.draw.tex`).
 
     Drawn as one compound path of glyph outlines (in a transition: one shape per glyph, so ``sx.Write`` traces
     them and ``sx.Transform`` pairs the same glyphs between two texts)."""
@@ -235,11 +257,28 @@ def text(s, x, y, size=12.0, color=None, anchor="left", valign="baseline", font:
     ap = {"fill": color, "stroke": None}
     if opacity is not None:
         ap["opacity"] = opacity
-    if getattr(ses, "kind", "") == "capture":
+    capturing = getattr(ses, "kind", "") == "capture"
+    hints = list(getattr(ses, "hints", []) or []) if capturing else []
+    parts = hints + [(p, p) for p in (colors or {})]
+    tags = _tags(L, s, parts, font, st, tracking, features) if parts else [None] * len(L["paths"])
+    hint_parts = {t: p for p, t in hints}
+
+    def ink(tag):
+        if not colors or tag is None:
+            return color
+        return colors.get(tag) or colors.get(hint_parts.get(tag), color)
+    if capturing:
         group = ses.next_group()
-        for i, (d, gid) in enumerate(L["paths"]):
-            ses.queue("path.create", d=xform(d, k, 0, 0, k, tx, base), closed=True, appearance=dict(ap),
-                      _meta={"glyph": gid, "tag": None, "group": group, "index": i, "size": size})
+        for i, ((d, gid), tag) in enumerate(zip(L["paths"], tags)):
+            ses.queue("path.create", d=xform(d, k, 0, 0, k, tx, base), closed=True, appearance={**ap, "fill": ink(tag)},
+                      _meta={"glyph": gid, "tag": tag, "group": group, "index": i, "size": size})
+        return w
+    if colors and L["paths"]:
+        by: dict = {}
+        for (dd, _), tag in zip(L["paths"], tags):
+            by.setdefault(ink(tag), []).append(xform(dd, k, 0, 0, k, tx, base))
+        for col, ds in by.items():
+            ses.queue("path.create", d=" ".join(ds), closed=True, appearance={**ap, "fill": col})
         return w
     if L["paths"]:
         d = " ".join(xform(dd, k, 0, 0, k, tx, base) for dd, _ in L["paths"])
