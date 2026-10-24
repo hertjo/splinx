@@ -99,6 +99,9 @@ pub fn ask(b: &mut dyn Backend, a: &Args, wait: f64) -> Result<Value, String> {
         if state != "open" {
             return Ok(outcome(id, state, &st));
         }
+        if crate::call_ctx::cancelled() {
+            return Err(format!("cancelled: the questions stay open; ask_user {{\"wait_id\": {id}}} waits for them again"));
+        }
         if started.elapsed().as_secs_f64() >= wait.min(timeout) {
             return Ok(json!({
                 "state": "waiting",

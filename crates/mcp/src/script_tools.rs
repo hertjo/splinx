@@ -245,6 +245,12 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         if !matches!(state, "running" | "findingPython") {
             break st;
         }
+        if crate::call_ctx::cancelled() {
+            // The client gave up on the call (the user stopped the turn): so does the run.
+            exec(b, "script.stop", json!({}))?;
+            return Err("cancelled: the run was stopped".into());
+        }
+        run_progress(&st, started.elapsed().as_secs_f64());
         if started.elapsed().as_secs_f64() > timeout {
             let mut s = summary(&st);
             s["note"] = json!("Still running: check again with script_status (script.stop stops it).");
@@ -269,6 +275,26 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
     Ok(s)
+}
+
+/// Progress of a run for a client that asked for it: the seconds so far, and the frames an
+/// animation recorded (its progress then, out of its length when known).
+fn run_progress(st: &Value, seconds: f64) {
+    // The animation being recorded: a new one, or the next take of the one shown.
+    let tl = st.get("timeline").filter(|t| t.is_object());
+    let tl = tl.and_then(|t| t.get("rerecording").filter(|r| r.is_object())).or_else(|| tl.filter(|t| t["recording"] == true));
+    let recorded = tl.and_then(|t| t.get("recorded")).and_then(Value::as_f64);
+    let total = tl.and_then(|t| t.get("frames")).and_then(Value::as_f64).filter(|t| *t > 0.0);
+    let message = match (st.get("state").and_then(Value::as_str), recorded) {
+        (Some("findingPython"), _) => format!("finding Python ({seconds:.0} s)"),
+        (_, Some(r)) if r > 0.0 => format!("running {seconds:.0} s, {r:.0} frames recorded"),
+        _ => format!("running {seconds:.0} s"),
+    };
+    // Seconds keep it increasing before any frame; frames take over once they come.
+    match recorded.filter(|r| *r > 0.0) {
+        Some(r) => crate::call_ctx::progress(r, total, &message),
+        None => crate::call_ctx::progress(seconds.floor(), None, &message),
+    }
 }
 
 /// The last `n` output lines of a run, stderr lines marked `! `.
@@ -666,6 +692,11 @@ fn run_captured(mut c: Command, timeout: Duration) -> Result<(Option<i32>, Strin
                 // Already ended (a race with the timeout): nothing to kill.
                 let _ = child.kill();
                 return Err(format!("timed out after {} s", timeout.as_secs()));
+            }
+            Ok(None) if crate::call_ctx::cancelled() => {
+                // Already ended (a race with the cancellation): nothing to kill.
+                let _ = child.kill();
+                return Err("cancelled".into());
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(25)),
             Err(e) => return Err(e.to_string()),

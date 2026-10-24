@@ -103,30 +103,41 @@ crate that installed one would override whatever logger an embedder had already 
 `splinx-mcp` directly means calling `splinx_mcp::logging::install()` yourself if you want
 log records to reach your client.
 
+### Concurrency, cancellation and progress
+
+The server reads requests while it runs others. Calls that change a document, the timeline or the
+app (`script_run`, drawing, commands, `ask_user`…) run one at a time, in the order they came. The
+tools that only read, look things up or wait on work the app does in the background run beside
+them, each on a connection of its own to the app (at most 4 at once; the app answers every
+connection between frames): `python_help`, `find_examples`, `get_example`, `list_commands`,
+`inspect_document`, `inspect_ui`, `screenshot`, `script_status`, `script_get`,
+`timeline_contact_sheet`, `check_animation`, `script_profile` and `timeline_export`
+(`splinx_mcp::CONCURRENT_TOOLS`). So a lookup or a status read answers in its own time while a
+`script_run` records for a minute; before, it waited for the run to end. Headless, only the first
+three (which need no document) run beside others. Sent together with a call that changes the
+document, a read may see the state before or after it: a client that needs the order waits for
+the reply first.
+
+- **`ping`** is answered as soon as it is read.
+- **`notifications/cancelled`** stops the call it names, and no reply is sent for it: `script_run`
+  stops the run (`script.stop`), `script_profile` and `python_help` kill their Python,
+  `timeline_export` and `ask_user` stop waiting (the export goes on in the app and the card stays
+  open; call again with `wait_id`). A request still queued is dropped.
+- **`notifications/progress`** goes out for a request with `_meta.progressToken`: `script_run`
+  reports the seconds so far and the frames an animation recorded (out of its length),
+  `timeline_export` the frames rendered.
+
 ### Not implemented
 
-Everything below needs the same thing first: the server reads one line at a time and answers it with
-one reply, so **while a `tools/call` is running it neither reads an incoming line nor writes an
-outgoing one.** Progress and cancellation are therefore both meaningless as they stand, and a
-subscription could only ever be checked between calls — which is not what a client asking to be told
-about a change expects.
-
-- **`resources/subscribe` / `notifications/resources/updated`.** It would also have to be honest about
+- **`resources/subscribe` / `notifications/resources/updated`.** It would have to be honest about
   *whose* edits it sees: comparing the undo history's length misses edits made in the app window,
   which is the main reason to run against a live document. `document.inspect`'s `revision` is the
   right signal — it is monotonic and already bumped when a document is replaced — but noticing an
   edit still means someone asking.
-- **`notifications/progress`.** It would have to be written *before* the reply it belongs to, since a
-  progress token stops meaning anything once the request has completed.
-- **`notifications/cancelled`.** It would have to be read *during* the call it cancels.
-- **`sampling/createMessage` and `elicitation/create`.** Both are server→client requests, blocked by
-  the same one-line-one-reply loop. Supporting them means being able to suspend a tool call
-  mid-flight, which is what the `2026-07-28` revision's input-requests mechanism exists for.
+- **`sampling/createMessage` and `elicitation/create`.** Both are server→client requests; supporting
+  them means suspending a tool call mid-flight until the client answers, which is what the
+  `2026-07-28` revision's input-requests mechanism exists for.
 - **Streamable HTTP / SSE.** stdio only.
-
-`completion/complete` covers the "what could I pass here" half of the same problem, which is why it
-is here and subscriptions are not. The fix for the rest is a reader thread (or an event loop) around
-the transport — a design change rather than a feature, so it is not in this crate yet.
 
 ## Agent log
 

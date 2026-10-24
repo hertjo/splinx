@@ -1,10 +1,14 @@
 //! JSON-RPC 2.0 framing and the MCP lifecycle / tools / resources / prompts methods.
 
+use std::collections::HashMap;
 use std::io::{BufRead, Write};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 
 use serde_json::{Value, json};
 
-use crate::backend::Backend;
+use crate::backend::{Backend, Detached, Forker};
+use crate::call_ctx::{self, CallCtx};
 use crate::prompts;
 use crate::resources;
 use crate::tools::{call_tool, tool_definitions};
@@ -34,6 +38,124 @@ splinx://swatch/{name} read one thing at a time instead of the whole document.";
 fn instructions(backend: &dyn Backend) -> String {
     let base = format!("{INSTRUCTIONS} Backend: {}.", backend.describe());
     if backend.has_ui() { format!("{base}\n\n{}", splinx_engine::AGENT_GUIDE) } else { base }
+}
+
+/// Tools that may run beside the call in progress: they read, look things up or wait on work the
+/// app does in the background, and change no document. Everything else keeps its order.
+pub const CONCURRENT_TOOLS: &[&str] = &[
+    "python_help",
+    "find_examples",
+    "get_example",
+    "list_commands",
+    "inspect_document",
+    "inspect_ui",
+    "screenshot",
+    "script_status",
+    "script_get",
+    "timeline_contact_sheet",
+    "check_animation",
+    "script_profile",
+    "timeline_export",
+];
+
+/// Of those, the ones that need no app or document (they run beside others even headless).
+const LOCAL_TOOLS: &[&str] = &["python_help", "find_examples", "get_example"];
+
+/// Calls running beside the serial one, at most (each holds a connection to the app).
+const MAX_PARALLEL: usize = 4;
+
+/// The requests not answered yet, by id (its JSON text), with their cancellation flags.
+type Inflight = Mutex<HashMap<String, Arc<AtomicBool>>>;
+
+/// A line for the serial side: a message to handle in order, or a line [`Server::handle_line`]
+/// answers (a batch, or something that isn't a JSON object).
+enum Job {
+    Line(String),
+    Msg(Value, CallCtx),
+}
+
+/// What the reader does with one line: `None` when it answered it itself (`ping`) or it was a
+/// cancellation; else the job, with the request registered in `inflight`.
+fn route(line: String, out: &mpsc::Sender<String>, inflight: &Inflight) -> Option<Job> {
+    let t = line.trim();
+    if t.is_empty() {
+        return None;
+    }
+    let msg = match serde_json::from_str::<Value>(t) {
+        Ok(v @ Value::Object(_)) => v,
+        _ => return Some(Job::Line(line)),
+    };
+    let method = msg.get("method").and_then(Value::as_str);
+    let id = msg.get("id").filter(|i| i.is_string() || i.is_number()).cloned();
+    match (method, id) {
+        (Some("notifications/cancelled"), None) => {
+            if let Some(rid) = msg.pointer("/params/requestId")
+                && let Some(flag) = inflight.lock().ok().and_then(|m| m.get(&rid.to_string()).cloned())
+            {
+                flag.store(true, Ordering::SeqCst);
+            }
+            None
+        }
+        (Some("ping"), Some(id)) => {
+            let _ = out.send(response(id, json!({})).to_string());
+            None
+        }
+        (Some(_), Some(id)) => {
+            let ctx = CallCtx { cancelled: Arc::default(), progress: call_ctx::progress_token(&msg).map(|t| (out.clone(), t)) };
+            if let Ok(mut m) = inflight.lock() {
+                m.insert(id.to_string(), Arc::clone(&ctx.cancelled));
+            }
+            Some(Job::Msg(msg, ctx))
+        }
+        _ => Some(Job::Msg(msg, CallCtx::default())),
+    }
+}
+
+/// The request is answered: it leaves `inflight`, and a cancelled one gets no reply.
+fn finish(inflight: &Inflight, msg: &Value, ctx: &CallCtx, reply: Option<Value>) -> Option<Value> {
+    if let Some(id) = msg.get("id")
+        && let Ok(mut m) = inflight.lock()
+    {
+        m.remove(&id.to_string());
+    }
+    reply.filter(|_| !ctx.cancelled.load(Ordering::SeqCst))
+}
+
+/// A `tools/call` run beside the serial calls.
+fn concurrent_call(b: &mut dyn Backend, msg: &Value) -> Value {
+    let id = msg.get("id").cloned().unwrap_or(Value::Null);
+    let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    let r = splinx_engine::guard::catch_panic(|| tools_call(b, &params))
+        .unwrap_or_else(|m| Err((INTERNAL_ERROR, format!("internal error in `tools/call`: {m} (please report this bug)"))));
+    match r {
+        Ok(r) => response(id, r),
+        Err((code, m)) => error(id, code, m),
+    }
+}
+
+/// `tools/call`: run the tool and log it.
+fn tools_call(b: &mut dyn Backend, params: &Value) -> Result<Value, (i64, String)> {
+    let name = params.get("name").and_then(Value::as_str).ok_or((INVALID_PARAMS, "missing tool `name`".to_string()))?;
+    let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+    let (started, clock) = (crate::agent_log::now_ms(), std::time::Instant::now());
+    let result = call_tool(b, name, &args);
+    crate::agent_log::record(name, &args, started, clock.elapsed(), &result);
+    Ok(result.to_value())
+}
+
+/// Write each line as it comes, until every sender is gone. After a failed write the rest are
+/// dropped (the client is gone) and the error is returned at the end.
+fn write_lines<W: Write>(rx: mpsc::Receiver<String>, mut out: W) -> std::io::Result<()> {
+    let mut failed = None;
+    for line in rx {
+        if failed.is_some() {
+            continue;
+        }
+        if let Err(e) = out.write_all(line.as_bytes()).and_then(|()| out.write_all(b"\n")).and_then(|()| out.flush()) {
+            failed = Some(e);
+        }
+    }
+    failed.map_or(Ok(()), Err)
 }
 
 /// An MCP server bound to one backend.
@@ -84,20 +206,102 @@ impl Server {
 
     /// Serve newline-delimited JSON-RPC until `input` closes. Logs go to stderr only (stdout is
     /// the protocol stream).
-    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-        for line in input.lines() {
-            let line = line?;
-            let reply = self.handle_line(&line);
-            let notes = self.take_notifications();
-            for line in reply.iter().chain(notes.iter()) {
-                output.write_all(line.as_bytes())?;
-                output.write_all(b"\n")?;
+    ///
+    /// Requests are read while others run. Calls that change a document, the timeline or the
+    /// app run one at a time in the order they came ([`Server::handle`]); the tools in
+    /// [`CONCURRENT_TOOLS`] (reads, local lookups, waiting on an export or a profile) run beside
+    /// them on a backend of their own ([`Backend::forker`]), so a lookup never waits behind a
+    /// long `script_run`. `ping` is answered at once, `notifications/cancelled` stops the call it
+    /// names (no reply is sent for it) and a request with `_meta.progressToken` gets
+    /// `notifications/progress` from the tools that report it.
+    pub fn serve<R: BufRead + Send, W: Write + Send>(&mut self, input: R, output: W) -> std::io::Result<()> {
+        let (out_tx, out_rx) = mpsc::channel::<String>();
+        let (job_tx, job_rx) = mpsc::channel::<Job>();
+        let inflight = Inflight::default();
+        let forker = self.backend.forker();
+        let pool: Mutex<Vec<Box<dyn Backend + Send>>> = Mutex::new(vec![]);
+        let running = AtomicUsize::new(0);
+        let result = std::thread::scope(|scope| {
+            let writer = scope.spawn(move || write_lines(out_rx, output));
+            let reader = {
+                let out_tx = out_tx.clone();
+                let (inflight, pool, running) = (&inflight, &pool, &running);
+                scope.spawn(move || -> std::io::Result<()> {
+                    for line in input.lines() {
+                        let line = line?;
+                        let job = route(line, &out_tx, inflight);
+                        let Some(Job::Msg(msg, ctx)) = job else {
+                            if let Some(job) = job {
+                                // The serial side is gone only when serve is ending.
+                                let _ = job_tx.send(job);
+                            }
+                            continue;
+                        };
+                        let name = (msg.get("method").and_then(Value::as_str) == Some("tools/call"))
+                            .then(|| msg.pointer("/params/name").and_then(Value::as_str))
+                            .flatten()
+                            .filter(|n| CONCURRENT_TOOLS.contains(n));
+                        let make: Option<Forker> = match (name, &forker) {
+                            (Some(_), Some(f)) => Some(f.clone()),
+                            (Some(n), None) if LOCAL_TOOLS.contains(&n) => Some(Arc::new(|| Box::new(Detached) as Box<dyn Backend + Send>)),
+                            _ => None,
+                        };
+                        let Some(make) = make.filter(|_| {
+                            running.fetch_add(1, Ordering::SeqCst) < MAX_PARALLEL || {
+                                running.fetch_sub(1, Ordering::SeqCst);
+                                false
+                            }
+                        }) else {
+                            let _ = job_tx.send(Job::Msg(msg, ctx));
+                            continue;
+                        };
+                        let out_tx = out_tx.clone();
+                        let pooled = forker.is_some();
+                        scope.spawn(move || {
+                            let taken = if pooled { pool.lock().ok().and_then(|mut p| p.pop()) } else { None };
+                            let mut b = taken.unwrap_or_else(|| make());
+                            let reply = {
+                                let _call = call_ctx::enter(ctx.clone());
+                                concurrent_call(b.as_mut(), &msg)
+                            };
+                            if pooled && let Ok(mut p) = pool.lock() {
+                                p.push(b);
+                            }
+                            running.fetch_sub(1, Ordering::SeqCst);
+                            if let Some(reply) = finish(inflight, &msg, &ctx, Some(reply)) {
+                                let _ = out_tx.send(reply.to_string());
+                            }
+                        });
+                    }
+                    Ok(())
+                })
+            };
+            // The calls that keep their order, here, until the reader is done.
+            for job in job_rx {
+                let reply = match job {
+                    Job::Line(line) => self.handle_line(&line),
+                    Job::Msg(msg, ctx) => {
+                        let reply = if ctx.cancelled.load(Ordering::SeqCst) {
+                            None
+                        } else {
+                            let _call = call_ctx::enter(ctx.clone());
+                            self.handle(msg.clone())
+                        };
+                        finish(&inflight, &msg, &ctx, reply).map(|r| r.to_string())
+                    }
+                };
+                for line in reply.into_iter().chain(self.take_notifications()) {
+                    let _ = out_tx.send(line);
+                }
             }
-            output.flush()?;
-        }
+            drop(out_tx);
+            let read = reader.join().unwrap_or_else(|_| Err(std::io::Error::other("the request reader stopped")));
+            let wrote = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the reply writer stopped")));
+            read.and(wrote)
+        });
         // The last calls' log lines are written before the process ends.
         crate::agent_log::flush(std::time::Duration::from_millis(500));
-        Ok(())
+        result
     }
 
     /// Handle one line; returns the reply line (None for notifications and blank lines).
@@ -178,14 +382,7 @@ impl Server {
             }
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tool_definitions()})),
-            "tools/call" => {
-                let name = params.get("name").and_then(Value::as_str).ok_or((INVALID_PARAMS, "missing tool `name`".to_string()))?;
-                let args = params.get("arguments").cloned().unwrap_or(Value::Null);
-                let (started, clock) = (crate::agent_log::now_ms(), std::time::Instant::now());
-                let result = call_tool(self.backend.as_mut(), name, &args);
-                crate::agent_log::record(name, &args, started, clock.elapsed(), &result);
-                Ok(result.to_value())
-            }
+            "tools/call" => tools_call(self.backend.as_mut(), params),
             "resources/list" => Ok(resources::list()),
             "resources/templates/list" => Ok(resources::templates()),
             "resources/read" => {

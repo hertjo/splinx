@@ -86,6 +86,15 @@ pub fn export(b: &mut dyn Backend, a: &Args, wait: f64) -> Result<Value, String>
             "idle" => return Err(format!("No export {id}: it ended before (look at script_status) or never started")),
             _ => return Ok(st),
         }
+        if crate::call_ctx::cancelled() {
+            // Only the waiting stops: the export goes on in the app (its Export button cancels it).
+            return Err(format!("cancelled: the export goes on; timeline_export {{\"wait_id\": {id}}} follows it again"));
+        }
+        if let Some(done) = st.get("frames").and_then(Value::as_f64) {
+            let total = st.get("total").and_then(Value::as_f64);
+            let of = total.map_or(String::new(), |t| format!(" of {t:.0}"));
+            crate::call_ctx::progress(done, total, &format!("rendered {done:.0}{of} frames"));
+        }
         if since.elapsed().as_secs_f64() >= wait {
             let mut out = st.clone();
             out["state"] = json!("waiting");
