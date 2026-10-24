@@ -157,7 +157,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "get_example",
             "Get example",
-            "The full text of one of the `splinx` package's example scripts, by the path find_examples gave (e.g. \"chem/sn2.py\").",
+            "The full text of one of the `splinx` package's example scripts, by the path find_examples gave (e.g. \"chem/sn2.py\") or its file name (\"sn2.py\").",
             json!({"path": {"type": "string", "description": "The example's path relative to the examples folder"}}),
             &["path"],
         ),
@@ -444,10 +444,16 @@ fn safe(path: &str) -> Option<PathBuf> {
 }
 
 fn get(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
-    let path = a.get("path").and_then(Value::as_str).ok_or("missing string argument `path`")?;
+    // agents often call it by the example's file name; a bare name is looked up under the examples folder
+    let path = ["path", "name", "example"]
+        .iter()
+        .find_map(|k| a.get(*k).and_then(Value::as_str))
+        .ok_or("missing string argument `path` (an example's path as find_examples gives it)")?;
+    let root = examples_dir(b).ok_or("the `splinx` package's examples folder wasn't found (set $SPLINX_EXAMPLES)")?;
+    let path = if path.contains('/') { path.to_string() } else { find_by_name(&root, path).unwrap_or_else(|| path.to_string()) };
+    let path = path.as_str();
     let rel = safe(path.trim_start_matches("examples/"))
         .ok_or("path: an example's .py path relative to the examples folder (as find_examples gives it)")?;
-    let root = examples_dir(b).ok_or("the `splinx` package's examples folder wasn't found (set $SPLINX_EXAMPLES)")?;
     let file = root.join(&rel);
     if std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0) > MAX_FILE {
         return Err(format!("{path} is too long to read here"));
@@ -455,6 +461,24 @@ fn get(b: &mut dyn Backend, a: &Args) -> Result<String, String> {
     std::fs::read_to_string(&file)
         .map(|t| format!("# examples/{}\n{t}", rel.to_string_lossy()))
         .map_err(|_| format!("no example {path} (find_examples lists them)"))
+}
+
+/// The path, relative to `root`, of the one example named `name` (with or without `.py`) in any folder.
+fn find_by_name(root: &Path, name: &str) -> Option<String> {
+    let want = if name.ends_with(".py") { name.to_string() } else { format!("{name}.py") };
+    let mut found = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d).ok()?.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.file_name().is_some_and(|f| f == want.as_str()) {
+                found.push(p.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    (found.len() == 1).then(|| found.remove(0))
 }
 
 #[cfg(test)]
@@ -557,6 +581,12 @@ mod tests {
         assert!(text.contains("## chem/sn2.py") && text.contains("chem.textbook(\"sn2\")"), "{text}");
         let r = dispatch(&mut h, "get_example", &args(json!({"path": "chem/sn2.py"}))).unwrap().unwrap();
         assert!(r.content[0]["text"].as_str().unwrap().starts_with("# examples/chem/sn2.py\n\"\"\"SN2"));
+        // by its file name too, as agents often ask (the key `name` or `path`, with or without `.py`)
+        for a in [json!({"name": "sn2.py"}), json!({"path": "sn2"})] {
+            let r = dispatch(&mut h, "get_example", &args(a)).unwrap().unwrap();
+            assert!(r.content[0]["text"].as_str().unwrap().starts_with("# examples/chem/sn2.py\n"));
+        }
+        assert!(dispatch(&mut h, "get_example", &args(json!({"name": "no_such_example"}))).unwrap().is_err());
         for bad in ["../README.md", "/etc/passwd", "chem/../../x.py", "chem/sn2.txt"] {
             assert!(dispatch(&mut h, "get_example", &args(json!({"path": bad}))).unwrap().is_err(), "{bad}");
         }
