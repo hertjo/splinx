@@ -161,6 +161,7 @@ class Matrix:
     vertical middle. ``brackets``: ``"["``, ``"("``, ``"|"`` (a determinant), ``"||"`` or ``""``. ``aug``: a bar
     before that column (an augmented matrix). Numbers show as integers, fractions (denominators up to ``max_den``)
     or decimals with ``digits``; ``exact`` keeps integer arithmetic exact (Fractions) in row operations.
+    ``reserve``: entries whose room is kept (blank cells filled in later leave the brackets where they are).
 
     Live (at the moment drawn): ``M.numeric()`` (the values, ticking with the animation), ``M.center(i, j)``,
     ``M.cell_box(i, j)``, ``M.row_box(i)``, ``M.column_box(j)``, ``M.bbox()``. As built so far: ``M.shape``,
@@ -168,7 +169,7 @@ class Matrix:
 
     def __init__(self, entries, x: float = 0.0, y: float = 0.0, size: float = 14.0, brackets: str = "[",
                  anchor: str = "left", color: str | None = None, digits: int = 2, fractions: bool = True,
-                 max_den: int = 12, aug: int | None = None, exact: bool = True):
+                 max_den: int = 12, aug: int | None = None, exact: bool = True, reserve=None):
         if brackets not in _BRACKETS:
             raise ValueError(f"brackets: one of {', '.join(repr(b) for b in _BRACKETS)}")
         if anchor not in ("left", "center", "right"):
@@ -180,6 +181,15 @@ class Matrix:
         self._ops: list = []
         self.version = Value(0.0)
         self._hl: list = []  # highlights: dicts with kind, index, color, style, value
+        self._reserve = None
+        if reserve is not None:
+            # room kept for these entries (blank cells filled in later keep the brackets still)
+            k = self.size / 10.0
+            rr = self._rows(reserve)
+            arts = [[self._art(_exact(v, exact)) for v in r] for r in rr]
+            self._reserve = (np.array([max([a.w * k for a in col if a is not None] + [0.0]) for col in zip(*arts)]),
+                             np.array([max([a.asc * k for a in r if a is not None] + [0.0]) for r in arts]),
+                             np.array([max([a.desc * k for a in r if a is not None] + [0.0]) for r in arts]))
         self.__name__ = "Matrix"
 
     # ------------------------------------------------------------ building
@@ -263,6 +273,10 @@ class Matrix:
                          for j in range(m)])
         asc = np.array([max([a.asc * k for a in arts[i] if a is not None] + [s * 0.70]) for i in range(n)])
         desc = np.array([max([a.desc * k for a in arts[i] if a is not None] + [s * 0.22]) for i in range(n)])
+        if self._reserve is not None and self._reserve[0].shape == colw.shape and self._reserve[1].shape == asc.shape:
+            colw = np.maximum(colw, self._reserve[0])
+            asc = np.maximum(asc, self._reserve[1])
+            desc = np.maximum(desc, self._reserve[2])
         sep = s * 1.0
         gaps = np.full(max(0, m - 1), sep)
         if st.aug is not None and 0 < st.aug < m:
@@ -705,15 +719,16 @@ class Matrix:
         b = _State(rows, aug)
         return self._push(b, _Op("to", a, b, style=style), label or "matrix")
 
-    def set(self, i: int, j: int, value, style: str = "pop", color: str | None = None) -> Animation:
-        """Change entry (i, j) (``style`` as in :meth:`to`; blank cells fill in), optionally recolouring it."""
+    def set(self, i: int, j: int, value, style: str = "pop", color: str | None = None, window=(0.0, 1.0)) -> Animation:
+        """Change entry (i, j) (``style`` as in :meth:`to`; blank cells fill in), optionally recolouring it;
+        ``window``: the part of the play it happens in."""
         a = self.state
         b = a.copy()
         c = b.rows[i][j]
         c.value = _exact(value, self.exact)
         if color is not None:
             c.color = color
-        return self._push(b, _Op("set", a, b, style=style), f"entry {i + 1},{j + 1}")
+        return self._push(b, _Op("set", a, b, style=style, window=window), f"entry {i + 1},{j + 1}")
 
     def recolor(self, cells, color: str | None) -> Animation:
         """Entries ``[(i, j), …]`` (or "all") turn ``color`` (None: back to the matrix's ink)."""
