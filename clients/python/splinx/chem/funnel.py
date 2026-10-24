@@ -69,16 +69,42 @@ class _Plain:
         _text(s, x, y, size, col, "center", valign="middle", font=self.font, weight=self.weight, opacity=op)
 
 
+def _clip(P, col: int, level: float, keep_above: bool):
+    """Polygon P (k, m) clipped to where its linear attribute ``col`` is ≥ ``level`` (``keep_above``) or < it
+    (Sutherland–Hodgman; every attribute interpolated)."""
+    if not np.isfinite(level) or not len(P):
+        return P
+    v = P[:, col] - level
+    ins = v >= 0 if keep_above else v < 0
+    if ins.all():
+        return P
+    if not ins.any():
+        return P[:0]
+    out = []
+    k = len(P)
+    for i in range(k):
+        j = (i + 1) % k
+        if ins[i]:
+            out.append(P[i])
+        if ins[i] != ins[j]:
+            u = v[i] / (v[i] - v[j])
+            out.append(P[i] + (P[j] - P[i]) * u)
+    return np.array(out)
+
+
 class FoldFunnel:
     """The energy surface of a folding over (Q, RMSD) (see the module). ``grid``: cells per axis; ``bandwidth``:
     the kernel's width as a share of each axis's range; ``smooth``: frames of smoothing for the path.
     ``Q``, ``R`` (grid, grid) the grid, ``E`` its heights (ε), ``support`` (grid, grid) 0–1 how much of the height
     comes from sampled frames (cells below ``trim`` are left out: the surface covers where the run went, with a
-    faded margin); ``path`` (F, 3) the run's (Q, RMSD, E on the surface) per frame."""
+    faded margin; ``zlim`` (lo, hi): heights clipped into it, e.g. (0, the frames' highest) for a free energy
+    whose fit would run below its minimum where nothing was sampled); ``path`` (F, 3) the run's (Q, RMSD, E on the
+    surface) per frame."""
 
     def __init__(self, f, grid: int = 40, bandwidth: float = 0.07, smooth: float = 2.0, rmsd_max: float | None = None,
-                 trim: float = 0.0):
+                 trim: float = 0.0, zlim=None):
         q, r, e = np.asarray(f.q, float), np.asarray(f.rmsd, float), np.asarray(f.energy, float)
+        self.zlim = None if zlim is None else (float(zlim[0]), float(zlim[1]))
         lo, hi = np.percentile(e, [1, 99])
         keep = (e >= lo) & (e <= hi)
         self.folding = f
@@ -94,10 +120,13 @@ class FoldFunnel:
         A = np.c_[np.ones(keep.sum()), q[keep], r[keep] / rmax, q[keep] ** 2, (r[keep] / rmax) ** 2,
                   q[keep] * r[keep] / rmax]
         coef, *_ = np.linalg.lstsq(A, e[keep], rcond=None)
+        self._fit = (q[keep], r[keep], e[keep], hq, hr, rmax, coef)
         Qf, Rf = self.Q.reshape(-1), self.R.reshape(-1) / rmax
         quad = np.c_[np.ones_like(Qf), Qf, Rf, Qf ** 2, Rf ** 2, Qf * Rf] @ coef
         lam = 0.6
         E = (w @ e[keep] + lam * quad) / (ws + lam)
+        if self.zlim is not None:
+            E = np.clip(E, *self.zlim)
         self.E = E.reshape(self.Q.shape)
         self.support = (ws / (ws + lam)).reshape(self.Q.shape)
         self.rmsd_max = rmax
@@ -108,6 +137,174 @@ class FoldFunnel:
         self.elim = (float(np.floor(e0 / self.estep) * self.estep), float(np.ceil(e1 / self.estep) * self.estep))
         qp, rp = _gauss1(q, smooth), np.clip(_gauss1(r, smooth), 0, rmax)
         self.path = np.c_[qp, rp, self.energy_at(qp, rp)]
+
+    def field(self, q, r):
+        """(heights, support) of the estimator (see the module) at points (q, r) (any shape): the surface at any
+        resolution."""
+        qk, rk, ek, hq, hr, rmax, coef = self._fit
+        Qf, Rf = np.asarray(q, float).reshape(-1), np.asarray(r, float).reshape(-1)
+        E, sup = np.empty(len(Qf)), np.empty(len(Qf))
+        lam = 0.6
+        step = max(1, 2_000_000 // max(len(qk), 1))
+        for a in range(0, len(Qf), step):
+            qa, ra = Qf[a:a + step], Rf[a:a + step]
+            dq = (qa[:, None] - qk[None]) / hq
+            dr = (ra[:, None] - rk[None]) / hr
+            w = np.exp(-0.5 * (dq * dq + dr * dr))
+            ws = w.sum(1)
+            rr = ra / rmax
+            quad = np.c_[np.ones_like(qa), qa, rr, qa ** 2, rr ** 2, qa * rr] @ coef
+            E[a:a + step] = (w @ ek + lam * quad) / (ws + lam)
+            if self.zlim is not None:
+                E[a:a + step] = np.clip(E[a:a + step], *self.zlim)
+            sup[a:a + step] = ws / (ws + lam)
+        shp = np.shape(q)
+        return E.reshape(shp), sup.reshape(shp)
+
+    # -------------------------------------------------------- the smooth surface: iso-energy bands
+    def _bands(self, fine: int = 64, bands: int = 28, every: int = 4):
+        """View-independent geometry of the smooth surface, made once: the fine grid's triangles cut along
+        iso-energy levels and support levels (a linear field per triangle, so the cuts are the exact piecewise
+        linear contours), as polygons with their band and ring; the iso-lines as segments."""
+        got = getattr(self, "_bands_cache", None)
+        if got is not None and got["key"] == (fine, bands, every):
+            return got
+        qs, rs = np.linspace(0, 1, fine), np.linspace(0, self.rmsd_max, fine)
+        Qg, Rg = np.meshgrid(qs, rs, indexing="xy")
+        Eg, Sg = self.field(Qg, Rg)
+        shown = Sg >= self.trim
+        e0, e1 = float(Eg[shown].min()), float(Eg[shown].max())
+        lev = np.linspace(e0, e1, bands + 1)
+        lev[0], lev[-1] = -np.inf, np.inf
+        t0 = self.trim + 0.04
+        ring = np.r_[self.trim, t0 + (0.75 - self.trim) * np.array([0.0, 1 / 3, 2 / 3, 1.0]), np.inf]
+        ring[0] = -np.inf if self.trim <= 0 else self.trim
+        mids = np.r_[0.0, 1 / 6, 0.5, 5 / 6, 1.0]
+        alpha = 0.1 + 0.9 * mids * mids * (3 - 2 * mids)
+        V4 = np.stack([Qg, Rg, Eg, Sg], -1)
+        # the cells' two triangles (corners 00-01-11, 00-11-10)
+        a, b, c, d = V4[:-1, :-1], V4[:-1, 1:], V4[1:, 1:], V4[1:, :-1]
+        T = np.concatenate([np.stack([a, b, c], 2), np.stack([a, c, d], 2)], 0).reshape(-1, 3, 4)
+        bi = np.digitize(T[..., 2], lev[1:-1])
+        ri = np.digitize(T[..., 3], ring[1:-1])
+        whole = (bi.min(1) == bi.max(1)) & (ri.min(1) == ri.max(1))
+        if self.trim > 0:
+            gone = (T[..., 3] < self.trim).all(1)
+            whole &= ~((T[..., 3] < self.trim).any(1))
+        else:
+            gone = np.zeros(len(T), bool)
+        polys, pb, pr = [P for P in T[whole, :, :3]], bi[whole, 0].tolist(), ri[whole, 0].tolist()
+        for k in np.flatnonzero(~whole & ~gone).tolist():
+            P = T[k]
+            for bb in range(int(bi[k].min()), int(bi[k].max()) + 1):
+                Pb = _clip(_clip(P, 2, lev[bb], True), 2, lev[bb + 1], False)
+                if len(Pb) < 3:
+                    continue
+                lo_r = max(int(ri[k].min()), 0)
+                for rr in range(lo_r, int(ri[k].max()) + 1):
+                    Pr = _clip(_clip(Pb, 3, ring[rr], True), 3, ring[rr + 1], False)
+                    if len(Pr) >= 3 and (self.trim <= 0 or rr >= 0):
+                        polys.append(Pr[:, :3])
+                        pb.append(bb)
+                        pr.append(rr)
+        n = np.array([len(P) for P in polys], int)
+        V = np.concatenate(polys) if polys else np.zeros((0, 3))
+        # iso-lines: per triangle, the segment where it crosses each inner level (where the run went)
+        seg = []
+        for L in lev[every:-1:every]:
+            e = T[..., 2] - L
+            s_ = np.sign(e)
+            cross = (s_.min(1) < 0) & (s_.max(1) > 0) & (T[..., 3] >= max(self.trim, 0.0)).all(1)
+            for k in np.flatnonzero(cross).tolist():
+                P, ek = T[k], e[k]
+                pts = []
+                for i, j in ((0, 1), (1, 2), (2, 0)):
+                    if (ek[i] < 0) != (ek[j] < 0):
+                        u = ek[i] / (ek[i] - ek[j])
+                        pts.append(P[i, :3] + (P[j, :3] - P[i, :3]) * u)
+                if len(pts) == 2:
+                    seg.append(np.r_[pts[0], pts[1]])
+        got = dict(key=(fine, bands, every), V=V, n=n, start=np.r_[0, np.cumsum(n)[:-1]].astype(int),
+                   band=np.array(pb, int), ring=np.array(pr, int), alpha=alpha, nb=bands,
+                   levels=lev, seg=np.array(seg).reshape(-1, 6), grid=(Qg, Rg, Eg, Sg), view=None)
+        self._bands_cache = got
+        return got
+
+    def _smooth(self, S, opacity, view, light=(-0.35, 0.65, 0.65), slabs: int = 7, low=SKY, high=VIOLET,
+                lines: bool = True, line_color: str = SOFT):
+        """The smooth surface: iso-energy bands as compound shapes per depth slab (back to front), each band one
+        colour lit by its mean slope, the support's rings fading it smoothly towards where the run never went, the
+        iso-lines over it. The shapes' outlines are cached per view (``view``: everything the projection depends
+        on): a still camera costs only their drawing."""
+        B = self._bands()
+        if B["view"] is None or B["view"][0] != view:
+            V = B["V"]
+            px, py, d = S.proj(V[:, 0], V[:, 1], V[:, 2])
+            st, n = B["start"], B["n"]
+            depth = np.add.reduceat(d, st) / n if len(st) else np.zeros(0)
+            lo, hi = (float(depth.min()), float(depth.max())) if len(depth) else (0.0, 1.0)
+            slab = np.minimum(((depth - lo) / max(hi - lo, 1e-9) * slabs).astype(int), slabs - 1)
+            XY = np.c_[px, py]
+            parts = {}
+            for k in range(len(n)):
+                key = (int(slab[k]), int(B["band"][k]), int(B["ring"][k]))
+                pts = XY[st[k]:st[k] + n[k]]
+                parts.setdefault(key, []).append(("M%.2f,%.2f" + "L%.2f,%.2f" * (len(pts) - 1) + "Z")
+                                                 % tuple(pts.ravel().tolist()))
+            # lighting per band: the mean of its cells' (normal · light), the light turning with the camera
+            Qg, Rg, Eg, Sg = B["grid"]
+            Pn = S.norm(Qg, Rg, Eg)
+            a_, b_ = Pn[1:, 1:] - Pn[:-1, :-1], Pn[:-1, 1:] - Pn[1:, :-1]
+            N = np.cross(a_, b_)
+            N /= np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-12)
+            N *= np.where(N @ S.D < 0, -1.0, 1.0)[..., None]
+            L = light[0] * S.R + light[1] * S.U + light[2] * S.D
+            L /= np.linalg.norm(L)
+            lam = np.clip(N @ L, 0, 1).reshape(-1)
+            Ec = 0.25 * (Eg[1:, 1:] + Eg[:-1, :-1] + Eg[:-1, 1:] + Eg[1:, :-1]).reshape(-1)
+            cb = np.digitize(Ec, B["levels"][1:-1])
+            cnt = np.bincount(cb, minlength=B["nb"])
+            lam_b = np.bincount(cb, lam, minlength=B["nb"]) / np.maximum(cnt, 1)
+            lam_b[cnt == 0] = float(lam.mean()) if len(lam) else 0.6
+            sx_, sy_, sd = S.proj(B["seg"][:, 0], B["seg"][:, 1], B["seg"][:, 2])
+            ex_, ey_, ed = S.proj(B["seg"][:, 3], B["seg"][:, 4], B["seg"][:, 5])
+            sslab = np.minimum((((sd + ed) / 2 - lo) / max(hi - lo, 1e-9) * slabs).astype(int), slabs - 1)
+            segs = {}
+            for k in range(len(sx_)):
+                segs.setdefault(int(np.clip(sslab[k], 0, slabs - 1)), []).append(
+                    "M%.2f,%.2fL%.2f,%.2f" % (sx_[k], sy_[k], ex_[k], ey_[k]))
+            bb = (float(px.min()), float(py.min()), float(px.max()), float(py.max())) if len(px) else (0, 0, 0, 0)
+            B["view"] = (view, parts, lam_b, segs, bb)
+        _, parts, lam_b, segs, bb = B["view"]
+        c_lo, c_hi, bg, ln = _rgb([low, high, BG, line_color])
+        top = c_hi + (bg - c_hi) * 0.45
+        nb = B["nb"]
+        t = (np.arange(nb) + 0.5) / nb
+        base = np.where((t < 0.5)[:, None], c_lo + (c_hi - c_lo) * (t / 0.5)[:, None],
+                        c_hi + (top - c_hi) * ((t - 0.5) / 0.5)[:, None])
+        col = base * (0.42 + 0.58 * lam_b[:, None]) + 255 * 0.14 * lam_b[:, None] ** 12
+        o = float(np.clip(opacity, 0, 1))
+        alpha = B["alpha"]
+        lcol = _hex((bg + (ln - bg) * 0.3 * o)[None])[0]
+        s = _d.session()
+        from .. import check as _check
+        _check.add(_check.Item("shape", tuple(float(v) for v in bb), _d._origin()))
+        for sl in range(slabs):
+            keys = sorted(k for k in parts if k[0] == sl)
+            for key in keys:
+                _, b_, r_ = key
+                c = bg + (col[b_] - bg) * alpha[max(r_, 0)] * o
+                h = _hex(c[None])[0]
+                P = parts[key]
+                for i in range(0, len(P), 600):
+                    s.queue("path.create", d="".join(P[i:i + 600]), closed=True,
+                            appearance={"fill": h, "stroke": h, "width": 0.5, "cap": "round", "join": "round"})
+            if lines and sl in segs:
+                P = segs[sl]
+                for i in range(0, len(P), 800):
+                    s.queue("path.create", d="".join(P[i:i + 800]), closed=False,
+                            appearance={"fill": None, "stroke": lcol, "width": 0.4, "cap": "round",
+                                        "join": "round"})
 
     def energy_at(self, q, r) -> np.ndarray:
         """The surface's height at (q, r) (bilinear in the grid)."""
@@ -188,23 +385,31 @@ class FoldFunnel:
              zoom: float = 1.0, shift=(0.0, 0.0), opacity: float = 1.0, axes: bool = True, mesh: bool = True,
              path: bool = True, ball: bool = True, font: str | None = None, size: float = 8.5,
              labels=None, color: str = SKY,
-             glow: float = 1.0):
+             glow: float = 1.0, style: str = "smooth", margin: float = 40.0):
         """The surface in the panel (x, y, W, H) seen from (``az``, ``el``, ``zoom``), at frame ``k``: its axes
         (``labels``), faint grid lines (``mesh``), the run's path (bright up to now, faint after) and the state now
-        as a glowing ball (``glow``: its halo's strength, e.g. a flash on lock-in). ``opacity`` 0–1. Returns the
-        ball's (x, y) on the panel."""
+        as a glowing ball (``glow``: its halo's strength, e.g. a flash on lock-in). ``opacity`` 0–1. ``style``
+        "smooth" (iso-energy bands with smooth contours, a smooth fade to the unsampled, iso-lines as the mesh) or
+        "cells" (the grid's cells shaded one by one); ``margin`` (pt) kept free around the axes inside the panel
+        (smaller for an inset). Returns the ball's (x, y) on the panel."""
+        if style not in ("smooth", "cells"):
+            raise ValueError(f'style is "smooth" or "cells", not {style!r}')
         if labels is None:
             f = self.folding
             unit = getattr(f, "energy_unit", "ε")
             name = getattr(f, "energy_label", "energy")
             labels = ("Q  (native contacts)", "RMSD to native  (Å)", f"{name}  ({unit})" if unit else name)
-        S = self.scene(x, y, W, H, az, el, zoom, shift)
+        S = self.scene(x, y, W, H, az, el, zoom, shift, margin=margin)
         o = float(opacity)
         if o <= 0.004:
             return None
-        self._cells(S, o)
         soft = _hex(_rgb([BG])[0] + (_rgb([SOFT])[0] - _rgb([BG])[0]) * 0.35 * o)[0]
-        if mesh:
+        if style == "smooth":
+            self._smooth(S, o, (round(x, 2), round(y, 2), round(W, 2), round(H, 2), round(az, 3), round(el, 3),
+                                round(zoom, 4), tuple(round(v, 2) for v in shift), round(margin, 2)), lines=mesh)
+        else:
+            self._cells(S, o)
+        if mesh and style == "cells":
             n, m = self.Q.shape
             step = max(n // 6, 1)
             on = self.support >= self.trim
