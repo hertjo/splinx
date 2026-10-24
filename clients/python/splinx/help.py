@@ -251,6 +251,13 @@ SIMPLICES  (vertex k = the point mass e_k; Δ²: e₁ bottom left, e₂ bottom r
     hidden edges dashed; tet.turn(deg) tet.sweep(c) the slice {p₄ = c}; tet.pt(p (…, 4)) → (pt, depth)
   X = sp.ProductSimplex((2, 2) square | (3, 2) prism | (3, 3) duoprism, cx, cy, scale, az, el) the paper's layouts;
     skeleton = product of complete graphs; X.pt(x) X.xyz(x) X.cluster_triangle(a) X.turn(deg)   sp.View3(cx, cy, s, az, el)
+COARSE-TO-FINE BECKMANN TRANSPORT  (Herter, products of simplices; α_k(t) = (1 − t)^{a_k}, prior N(0, diag σ_k²))
+  code = sp.HierarchicalCode((3, 3), words) code.vertex(w) code.code(w) code.decode(x)
+  F = sp.DBTMField((3, 3), a=(5, 1), sigma=0.55, weights=None|code, ts=200) exact field (Prop. 3.3): F.b(x)
+    F.M(x) F.pbar(x) (b = a_k M (p̄ − x)) F.flow(x0, ds) → {s, X, tau, end} F.streamline(x0) F.project(x)
+    F.commit_times() t*_k (Thm. 4.5) F.flow_times() ς*_k F.posterior(x, t) F.posterior_entropy(ts) F.snr(t)
+  view = sp.CoarseToFine(X, F, n=60, seed, tol=0.05) prior particles: soft → violet (cluster) → sky (word);
+    view.run(s) view.readout(x, y)   sp.CommitmentPlot(P, F, t=None) H / log v per level with t*_k dotted
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
