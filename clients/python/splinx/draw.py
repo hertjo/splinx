@@ -971,33 +971,15 @@ class Plot:
             else:
                 tex(lab, cx, yy + 2 if up else yy - 2, size, "#FFFFFF", "center", valign="top" if up else "bottom")
 
-    def quiver(self, X, Y, U, V, col=INK, w=0.6, scale=None, head=3.0, min_len=0.6) -> float:
+    def quiver(self, X, Y, U, V, col=INK, w=0.6, scale=None, head=3.0, min_len=0.6, compress=None, cap=None,
+               colors=None, opacity=None) -> float:
         """Arrows (U, V) at (X, Y), all data units. ``scale`` (pt per data unit of the vector) defaults to the
         longest arrow ≈ 0.9 × the arrow spacing; returns it, so other frames can reuse it. Arrows shorter than
-        ``min_len`` pt are left out. Two engine calls in total (shafts, heads)."""
-        X, Y, U, V = (np.asarray(a, float).ravel() for a in (X, Y, U, V))
-        du = U * self.w / (self.xb - self.xa)
-        dv = -V * self.h / (self.yb - self.ya)
-        L = np.hypot(du, dv)
-        ok = np.isfinite(L) & np.isfinite(X) & np.isfinite(Y)
-        if scale is None:
-            spacing = np.sqrt(self.w * self.h / max(int(ok.sum()), 1))
-            top = L[ok].max() if ok.any() else 0.0
-            scale = 0.9 * spacing / top if top > 0 else 1.0
-        shafts, heads = [], []
-        for x, y, ux, uy, l in zip(self.X(X[ok]), self.Y(Y[ok]), du[ok], dv[ok], L[ok]):
-            ln = l * scale
-            if ln < min_len:
-                continue
-            d = np.array([ux, uy]) / l
-            nrm = np.array([-d[1], d[0]])
-            hd = min(head, 0.45 * ln)
-            a, b = np.array([x, y]), np.array([x, y]) + d * ln
-            shafts.append([a, b - d * hd * 0.6])
-            heads.append([b, b - d * hd + nrm * hd * 0.42, b - d * hd - nrm * hd * 0.42])
-        multi(shafts, stroke=col, width=w, fill=None)
-        multi(heads, closed=True, fill=col, stroke=None)
-        return scale
+        ``min_len`` pt are left out. Two engine calls in total (shafts, heads), per colour. ``compress="tanh"``
+        draws an arrow of ℓ pt cap·tanh(ℓ / cap) long; ``colors=[…]`` splits them by length into colour classes
+        (see :func:`splinx.plot.fields.quiver`)."""
+        from .plot.fields import quiver
+        return quiver(self, X, Y, U, V, col, w, scale, head, min_len, compress, cap, colors, opacity)
 
     def cells(self, M, lo, hi, stops=SEQ, fmt=None, size=6.0, gap=0.0):
         """A heat map of vector cells filling the window: ``M[i, j]`` with i along y (bottom row first). ``fmt``
@@ -1073,6 +1055,7 @@ _PACK_NAMES = {
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),
+    ".plot.fields": ('iso_bands', 'iso_band_paths', 'quiver',),
     ".cs.codeblock": ('code',),
     ".cs.graphs": ('Graph',),
     ".physics.flows": ('Flow', 'vector_field',),
@@ -1096,7 +1079,7 @@ _PACK_NAMES = {
     ".geo.shapes": ('angle', 'annulus', 'arc', 'ellipse', 'polygon', 'sector', 'star',),
     ".layout": ('align_to', 'arrange', 'grid', 'group', 'move_to', 'next_to', 'rotate', 'scale', 'shift', 'to_edge',),
     ".anim.morphs": ('Drawing', 'capture', 'key', 'lerp_color', 'morph',),
-    ".math.theme": ('Theme', 'math_theme', 'phase_colors',),
+    ".math.theme": ('Theme', 'math_theme', 'phase_colors', 'density_lut', 'density_colors',),
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
     ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta', 'taylor_coeffs',
                        'convergence_radius', 'TaylorSeries', 'integrate', 'Accumulation', 'darboux', 'Darboux',),
@@ -1112,6 +1095,10 @@ _PACK_NAMES = {
     ".math.sphere": ('stereo', 'stereo_inv', 'RiemannSphere', 'LiftToSphere', 'SphereMap', 'MobiusFlow', 'mobius',),
     ".math.contour": ('contour_integral', 'residue', 'winding_number', 'circle_contour', 'ellipse_contour',
                       'ContourIntegral',),
+    # splinx.math.prob (a subpackage of math)
+    ".math.prob._rng": ('substream', 'brownian_table',),
+    ".math.prob.measures": ('Cloud', 'GMM',),
+    ".math.prob.bands": ('density', 'density_levels', 'density_raster', 'particles', 'trails',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
