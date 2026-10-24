@@ -467,6 +467,24 @@ video_height=2160, fonts=None)` from Python; `make` or `python build.py` inside 
 The web build needs poppler, ffmpeg and pikepdf (`pip install splinx[deck]`). If one is missing, that output is
 skipped with a message and the rest still builds.
 
+## Decks: animations in the deck's look
+
+The same palette drives the figures and the HTML presentation of an animation:
+
+```python
+sx.deck.use(sx.deck.palette("talk/palette.json"))      # figures: ink, grids, math roles in the deck's colours
+a = sx.Anim("talk", 480, 270, fps=25)
+a.web(slides=True, deck="talk")                         # styled like the Beamer deck made in talk/
+a.web(slides=True, deck={"palette": "forest", "title": "Flow Matching", "presenter": "Ada", "logo": "mark.png"})
+```
+
+`deck=` takes `True` (the palette in use), a deck folder (`sx.deck.new`: its title, presenter, palette and logos), a
+palette, or a dict (`palette`, `title`, `subtitle`, `presenter`, `affiliation`, `event`, `date`, `logo`,
+`title_logo`, `numbers`, `header`, `footer`). The presentation opens on a title slide, then shows each slide inside
+a 16:9 frame with a header bar in the palette's band colour (the slide's label and the logo), the footer and
+"k / N", on the palette's background. ← on the first slide returns to the title. From the command line:
+`python -m splinx slides talk.py --html --deck talk/` (or `--deck forest`).
+
 ## Transitions
 
 (Examples: `examples/morph_demo.py`, three classic equation morphs; `examples/readme_transitions.py`, the README's
