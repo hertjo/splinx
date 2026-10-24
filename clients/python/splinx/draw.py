@@ -1250,6 +1250,7 @@ _PACK_NAMES = {
     ".math.manifold.gauss": ('gauss_curvature', 'total_curvature', 'normal_patch', 'angle_defects',
                              'euler_characteristic',),
     ".math.manifold.degree": ('circle_degree', 'preimages', 'SignedPreimages',),
+    ".math.manifold.moser": ('MoserFlow', 'MoserView',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}

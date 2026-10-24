@@ -355,7 +355,12 @@ CURVATURE AND DEGREE
   mf.circle_degree(f) for a lift f of a circle map   mf.preimages(f, q) → [(θ, ±1)]
   sp = mf.SignedPreimages(cx, cy, r, f, q) ω near q below, f*ω above (signed); sp.pull(1) sp.move(q)
     sp.signed_integral() = circle_degree(f) · sp.integral()
-EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py, degree.py
+MOSER
+  m = mf.MoserFlow(f, n=64) flat torus, ω₁ = f dx∧dy (mean 1): Δφ = f − 1 by FFT, X_t = −∇φ / ((1 − t) + t f)
+    m.positions(P0, t) ψ_t   m.X(x, y, t)   m.density(x, y, t)   m.cell_masses(t, k) all 1/k² (ψ_t*ω_t = ω₀)
+  view = mf.MoserView(P, m, k=10) density raster, a k×k grid carried by ψ_t; view.run(1)
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py, degree.py,
+  moser.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
