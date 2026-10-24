@@ -1251,6 +1251,7 @@ _PACK_NAMES = {
                              'euler_characteristic',),
     ".math.manifold.degree": ('circle_degree', 'preimages', 'SignedPreimages',),
     ".math.manifold.moser": ('MoserFlow', 'MoserView',),
+    ".math.manifold.cohomology": ('Diagram', 'DiagramToken', 'FibreIntegral',),
 }
 _PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "deck")
 _LAZY = {name: module for module, names in _PACK_NAMES.items() for name in names}
