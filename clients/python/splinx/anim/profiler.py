@@ -13,9 +13,9 @@ document, ``requests`` its round trips. Nothing of this runs unless asked for: t
 from __future__ import annotations
 
 import os
-import tempfile
 import time
 
+from .. import scratch
 from ..client import Session
 
 __all__ = ["profile", "Profile"]
@@ -103,7 +103,7 @@ def profile_anim(anim, frames=None, count: int | None = None, scale: float = 1.0
     try:
         raw("engine.execute", {"command": "document.list", "params": {}})  # the engine is up
         setup = time.perf_counter() - t0
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             for k in ks:
                 index = untimed("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points",
                                 backgroundContents="transparent")["index"]

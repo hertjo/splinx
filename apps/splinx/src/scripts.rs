@@ -22,7 +22,10 @@ const MAX_LINE: u64 = 64 * 1024;
 
 /// Start `job`.
 pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
-    let path = script_file(job)?;
+    let dir = run_dir();
+    let path = script_file(job, &dir)?;
+    // The run's scratch folder (export frames): removed when the run ends, however it ends.
+    let scratch = dir.join("tmp");
     let cwd = working_dir(job.path.as_deref());
     let interpreter = job.interpreter.clone().unwrap_or_else(|| python(&job.python, std::env::var("SPLINX_PYTHON").ok()));
     let package = package_dir(&job.python_path, std::env::current_exe().ok().as_deref());
@@ -37,6 +40,7 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         .env("PATH", splinx_engine::search_path::child_path())
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
+        .env("SPLINX_TMP", &scratch)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -83,6 +87,10 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
         for r in readers.into_iter().flatten() {
             let _ = r.join();
         }
+        // Best effort (a file still open on Windows): the next launch sweeps what's left.
+        let _ = std::fs::remove_dir_all(&scratch);
+        // A run of a saved script leaves no folder (fails, harmlessly, while it holds a copy).
+        let _ = std::fs::remove_dir(&dir);
         // The panel may be gone (the app quitting): nobody to tell.
         let _ = tx.send(ScriptEvent::Exit(code));
     });
@@ -155,22 +163,31 @@ fn reader(stream: impl Read + Send + 'static, tx: Sender<ScriptEvent>, wrap: fn(
     })
 }
 
-/// The file Python runs: the script's own when it holds the editor's text, else a copy of the text
-/// in a temporary folder, named like the script.
-fn script_file(job: &ScriptJob) -> Result<PathBuf, String> {
-    if let Some(p) = job.path.as_deref().filter(|_| job.saved) {
-        return Ok(PathBuf::from(p));
-    }
-    // A folder per run (a run still going keeps its file); older runs' folders go.
+/// Run folders kept: the last runs' copies of unsaved scripts stay a while (the output names them).
+const RUNS_KEPT: u64 = 8;
+
+/// A folder per run, `splinx-scripts-<pid>/<n>` in the temporary folder (not created here): an
+/// unsaved script's copy and the run's scratch folder go in it. The folder of the run
+/// [`RUNS_KEPT`] runs ago goes; the app's next launch removes the rest once this process is gone
+/// (`splinx_engine::temp_sweep`).
+fn run_dir() -> PathBuf {
     static RUNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let base = std::env::temp_dir().join(format!("splinx-scripts-{}", std::process::id()));
-    if let Some(old) = n.checked_sub(8) {
-        // Best effort: a leftover folder in the temporary folder harms nothing.
+    if let Some(old) = n.checked_sub(RUNS_KEPT) {
+        // Best effort: what's left is swept at the next launch.
         let _ = std::fs::remove_dir_all(base.join(old.to_string()));
     }
-    let dir = base.join(n.to_string());
-    std::fs::create_dir_all(&dir).map_err(|e| format!("can't write the script to {}: {e}", dir.display()))?;
+    base.join(n.to_string())
+}
+
+/// The file Python runs: the script's own when it holds the editor's text, else a copy of the text
+/// in the run's folder `dir`, named like the script.
+fn script_file(job: &ScriptJob, dir: &Path) -> Result<PathBuf, String> {
+    if let Some(p) = job.path.as_deref().filter(|_| job.saved) {
+        return Ok(PathBuf::from(p));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("can't write the script to {}: {e}", dir.display()))?;
     let name = job.path.as_deref().and_then(|p| Path::new(p).file_name()).map_or_else(|| OsString::from("untitled.py"), |n| n.to_os_string());
     let file = dir.join(name);
     std::fs::write(&file, job.text.as_bytes()).map_err(|e| format!("can't write the script to {}: {e}", file.display()))?;
@@ -366,11 +383,13 @@ mod tests {
 
     #[test]
     fn unsaved_text_runs_from_a_copy_named_like_the_script() {
-        let f = script_file(&job("print(1)\n", Some("/somewhere/fig.py"), false)).unwrap();
+        let dir = run_dir();
+        let f = script_file(&job("print(1)\n", Some("/somewhere/fig.py"), false), &dir).unwrap();
         assert_eq!(f.file_name().unwrap(), "fig.py");
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "print(1)\n");
-        assert_eq!(script_file(&job("x", Some("/somewhere/fig.py"), true)).unwrap(), PathBuf::from("/somewhere/fig.py"));
-        assert_eq!(script_file(&job("x", None, false)).unwrap().file_name().unwrap(), "untitled.py");
+        assert_eq!(script_file(&job("x", Some("/somewhere/fig.py"), true), &dir).unwrap(), PathBuf::from("/somewhere/fig.py"));
+        assert_eq!(script_file(&job("x", None, false), &dir).unwrap().file_name().unwrap(), "untitled.py");
+        std::fs::remove_dir_all(&dir).unwrap();
         assert!(working_dir(Some("/no/such/folder/fig.py")).is_dir(), "falls back to the home folder");
     }
 
@@ -454,5 +473,51 @@ mod tests {
         (run.stop)();
         let end = run.events.recv_timeout(Duration::from_secs(20)).unwrap();
         assert!(matches!(end, ScriptEvent::Exit(c) if c != Some(0)), "{end:?}");
+    }
+
+    /// The run folders of `n` finished runs: at most [`RUNS_KEPT`], none with a scratch folder left.
+    fn run_folders() -> Vec<PathBuf> {
+        let base = std::env::temp_dir().join(format!("splinx-scripts-{}", std::process::id()));
+        std::fs::read_dir(base).map(|r| r.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+    }
+
+    /// Runs until `Exit`.
+    fn finish(run: &ScriptRun) -> ScriptEvent {
+        loop {
+            let e = run.events.recv_timeout(Duration::from_secs(30)).unwrap();
+            if matches!(e, ScriptEvent::Exit(_)) {
+                return e;
+            }
+        }
+    }
+
+    #[test]
+    fn many_runs_leave_a_few_copies_and_no_scratch() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let script = "import os\nd = os.environ['SPLINX_TMP']\nos.makedirs(d, exist_ok=True)\nopen(os.path.join(d, 'frame.png'), 'w').write('x')\n";
+        for _ in 0..12 {
+            let r = run(&job(script, None, false)).unwrap();
+            assert_eq!(finish(&r), ScriptEvent::Exit(Some(0)));
+        }
+        let folders = run_folders();
+        assert!(folders.len() as u64 <= RUNS_KEPT, "{folders:?}");
+        assert!(folders.iter().all(|f| !f.join("tmp").exists()), "every run's scratch folder went with it");
+    }
+
+    #[test]
+    fn a_stopped_run_leaves_no_scratch() {
+        if Command::new("python3").arg("--version").output().is_err() {
+            return;
+        }
+        let script = "import os, time\nd = os.environ['SPLINX_TMP']\nos.makedirs(d, exist_ok=True)\n\
+                      open(os.path.join(d, 'frame.png'), 'w').write('x')\nprint(d, flush=True)\ntime.sleep(60)\n";
+        let mut r = run(&job(script, None, false)).unwrap();
+        let ScriptEvent::Stdout(d) = r.events.recv_timeout(Duration::from_secs(20)).unwrap() else { panic!() };
+        assert!(Path::new(&d).join("frame.png").is_file());
+        (r.stop)();
+        finish(&r);
+        assert!(!Path::new(&d).exists(), "killed exports leave no frames behind");
     }
 }

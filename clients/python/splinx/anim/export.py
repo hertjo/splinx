@@ -40,8 +40,8 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 
+from .. import scratch
 from ..client import Pending, Session, SplinxError
 
 __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
@@ -365,7 +365,7 @@ class Anim:
         from PIL import Image
         self._prepare()
         files, ims = [], []
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             self._render(n, scale, tmp, workers, ks)
             for k in ks:
                 im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
@@ -390,7 +390,7 @@ class Anim:
         self._prepare()
         os.makedirs(folder, exist_ok=True)
         n = self.n_frames(fps)
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             self._render(n, scale, tmp, workers)
             for k in range(1, n + 1):
                 src, dst = os.path.join(tmp, f"f-{k:05d}.png"), os.path.join(folder, f"{self.name}-{k:05d}.png")
@@ -451,7 +451,7 @@ class Anim:
         n = self.n_frames(fps)
         path = path or os.path.join(self._folder(), f"{self.name}.mp4")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             self._render(n, scale, tmp, workers)
             w = int(math.ceil(self.W * scale)) // 2 * 2
             h = int(math.ceil(self.H * scale)) // 2 * 2
@@ -468,7 +468,7 @@ class Anim:
         """Render the frames and yield them as Pillow images over ``bg``."""
         from PIL import Image
         n = self.n_frames(fps)
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             self._render(n, scale, tmp, workers)
             for k in range(1, n + 1):
                 im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
@@ -570,7 +570,7 @@ class Anim:
         w = int(math.ceil(self.W * scale)) // 2 * 2
         h = int(math.ceil(self.H * scale)) // 2 * 2
         keep = bg is not None if keep_background is None else keep_background
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch.tempdir() as tmp:
             with _backdrops(keep):
                 self._render(n, scale, tmp, workers)
             src = ["-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png")]

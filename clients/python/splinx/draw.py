@@ -22,13 +22,13 @@ import json
 import multiprocessing as mp
 import os
 import subprocess
-import tempfile
 import time
 from contextlib import contextmanager
 
 import numpy as np
 
 from . import check as _check
+from . import scratch
 from .help import help  # noqa: A004 - sx.help()
 from .palette import Palette, style_profile
 from .client import SplinxError, Pending, Session, _origin, find_cli
@@ -395,7 +395,7 @@ def sheet(name: str, frames=None, out: str | None = None, dpi: int = 60, cols: i
         if k in have and k not in pick:
             pick.append(k)
     tiles = []
-    with tempfile.TemporaryDirectory() as tmp:
+    with scratch.tempdir() as tmp:
         for k in pick:
             stem = os.path.join(tmp, str(k))
             try:
