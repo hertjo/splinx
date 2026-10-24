@@ -40,7 +40,7 @@ hair and skin as a contour of its own) and ``"hair_quiet"`` (inside the hair, on
 fourier_lines.py. The hint is shown where it acts.
 
 In the app's Script panel (or with --live-port), ``--preview 3`` (or ``3-5``) plays those chapters of the first part
-in the panel's timeline (``--preview fourier``: the second part), at most 1000 frames (``--preview-fps``).
+in the panel's timeline (``--preview fourier``: the second part), at most 5400 frames (``--preview-fps``).
 """
 import argparse
 import base64

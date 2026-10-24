@@ -82,8 +82,9 @@ def export_spec() -> dict | None:
 def _progress(**kv):
     print(PROGRESS_PREFIX + json.dumps(kv), flush=True)
 
-# Frames the app's timeline holds at most (the Script panel's limit).
-MAX_PREVIEW_FRAMES = 1000
+# Frames the app's timeline holds at most (the Script panel's limit: three minutes at 30 fps); an older app with a
+# lower limit says so, and the preview takes that many.
+MAX_PREVIEW_FRAMES = 5400
 
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
@@ -382,6 +383,14 @@ class Anim:
             # where the presentation stops (an app without Present mode ignores them)
             params["slides"] = slides
         r = ex("script.timeline.begin", **params)
+        limit = re.search(r"frames must be 1 to (\d+)", str(r.get("error") or "")) if not r.get("ok") else None
+        if limit and int(limit.group(1)) < n:
+            # an older app holds fewer frames: the same duration in as many as it takes
+            n = int(limit.group(1))
+            params.update(frames=n, fps=n / self.duration if self.duration > 0 else self.fps)
+            if slides:
+                params["slides"] = self.slides_at(n)
+            r = ex("script.timeline.begin", **params)
         self._previewed = True
         if not (r.get("ok") and (r.get("result") or {}).get("rerecording")):
             # A first recording (or an app that doesn't keep showing the last one while recording again): the

@@ -14,8 +14,8 @@ from splinx import draw as sx
 class TimelineApp:
     """Wraps a headless Session's wire: script.timeline.* requests (alone or in a batch) are handled here."""
 
-    def __init__(self, s: Session, supported=True, clears=False):
-        self.s, self.supported, self.clears = s, supported, clears
+    def __init__(self, s: Session, supported=True, clears=False, max_frames=None):
+        self.s, self.supported, self.clears, self.max_frames = s, supported, clears, max_frames
         # what the page held after each batch (what the canvas would show between batches)
         self.shown = []
         self.raw = s._send
@@ -39,6 +39,8 @@ class TimelineApp:
         if not self.supported:
             return {"ok": False, "error": f"unknown command `{cmd}`"}
         if cmd == "script.timeline.begin":
+            if self.max_frames and p["frames"] > self.max_frames:
+                return {"ok": False, "error": f"frames must be 1 to {self.max_frames}"}
             self.begun = p
             if self.clears:
                 return {"ok": True, "result": {"frames": p["frames"], "clears": True}}
@@ -108,6 +110,19 @@ def test_preview_keeps_every_frame_for_the_timeline(live):
     assert all(len(f) == 2 for f in app.frames.values()), "the document emptied between frames"
     docs = live.ex("document.list")
     assert [d["name"] for d in docs].count("dot") == 1, "drawn into the document named after the animation"
+
+
+def test_a_long_animation_previews_whole_up_to_the_apps_limit(live):
+    # 2 minutes at 30 fps: every frame fits the timeline now
+    assert A.MAX_PREVIEW_FRAMES >= 3600
+    a = sx.Anim("long", 200, 100, scene, duration=120, fps=30)
+    assert min(a.n_frames(), A.MAX_PREVIEW_FRAMES) == 3600
+    # an older app that holds fewer frames: the same duration in as many as it takes, not no preview at all
+    app = TimelineApp(live, max_frames=6)
+    a = sx.Anim("dot", 200, 100, scene, duration=1, fps=12)
+    assert a.preview() == 6
+    assert app.begun["frames"] == 6 and app.begun["fps"] == pytest.approx(6.0) and app.begun["duration"] == 1
+    assert sorted(app.frames) == [1, 2, 3, 4, 5, 6]
 
 
 def test_an_app_that_clears_first_never_shows_an_empty_page(live):
