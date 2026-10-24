@@ -842,6 +842,10 @@ the same draws of p₁ with the exact score (jittery against smooth paths, the s
 `path_energy`, and `FlowPaths` draws the paths. Bridges: `brownian_bridge`, `SchrodingerBridge` (entropic OT with
 ε = 2σ² for a Brownian reference, joined by Brownian bridges; it tightens into the OT plan as σ → 0) and `I2SBToy`
 (degraded observations restored by bridges to draws of the exact posterior, in place of a trained network).
+Three flagships put it together: [`flagship_mit.py`](examples/math/prob/flagship_mit.py) (noise and back),
+[`flagship_dartmouth.py`](examples/math/prob/flagship_dartmouth.py) (transport on simplices, coarse to fine) and
+[`flagship_eth.py`](examples/math/prob/flagship_eth.py) (restoring from an observation). Every example stays under
+20 ms of Python a frame (p95, 480 × 270).
 Coarse-to-fine Beckmann transport (J. Herter, "Discrete Beckmann Transport on Products of Simplices"), exactly as in
 the paper: a `HierarchicalCode` writes each word as a vertex of a product of simplices, each level interpolating on its
 own schedule (1 − t)^{a_k}; `DBTMField` evaluates the exact autonomous field (Prop. 3.3, in the form b = a_k M (p̄ − x)

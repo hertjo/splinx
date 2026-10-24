@@ -289,6 +289,8 @@ BRIDGES  (μ at t = 0, ν at t = 1; the I2SB toy: clean at 0, degraded at 1)
     sb.s (0 → 1 lowers σ) sb.to(1) sb.sigma() sb.plan() sb.pairs() sb.paths(ts) sb.lines(P) sb.bridges(P, n=40)
   toy = sp.I2SBToy(clean_gmm, tau=0.5, sigma=0.25) toy.degrade(n) → (x, y) toy.posterior(y) (exact GMMs)
     toy.posterior_sample(y) toy.posterior_mean(y) toy.paths(y, x0, ts)
+EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flagship_dartmouth.py (simplices,
+  coarse-to-fine), flagship_eth.py (I2SB toy, Schrödinger bridge) and one per tool
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
