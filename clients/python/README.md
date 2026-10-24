@@ -784,7 +784,9 @@ by one with the interval of convergence shaded, and `PowerSeriesDisc` shows why 
 complex plane, with T_n's colouring settling inside the disc and swirling outside. `integrate` is adaptive Gauss–Legendre;
 `Accumulation` draws the signed area from a to x (sky above the axis, violet below) and traces F(x) in a second plot
 with its tangent of slope f(x); `darboux` / `Darboux` give lower and upper sums on `Plot.riemann`'s keyed
-rectangles, every cell splitting in two as they refine.
+rectangles, every cell splitting in two as they refine. Series: `PartialSums` hops along a number line (forwards
+in sky, back in violet, the limit ticked) and `GeometricSquares` fills a square with 1/2 + 1/4 + … (or shares it
+in three colours with 1/4 + 1/16 + …).
 
 ## Chemistry
 
