@@ -87,6 +87,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
            proteins, cartoons and folding: sx.help("protein")
   math     import splinx.math as sm (or sx.math): adaptive plots, linear maps, matrices, complex analysis
+  deck     sx.deck: slide-deck palettes (OKLab, WCAG, inferred from logos), figures matching the deck
 """
 
 PACK_SHEETS = {
@@ -291,6 +292,18 @@ BRIDGES  (μ at t = 0, ν at t = 1; the I2SB toy: clean at 0, degraded at 1)
     toy.posterior_sample(y) toy.posterior_mean(y) toy.paths(y, x0, ts)
 EXAMPLES  examples/math/prob/: flagship_mit.py (diffusion, flow matching), flagship_dartmouth.py (simplices,
   coarse-to-fine), flagship_eth.py (I2SB toy, Schrödinger bridge) and one per tool
+""",
+    "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
+  p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
+  sx.deck.palette(main="#B94700", theme="light"|"dark")   derived in OKLCh around main, text pushed to WCAG contrast
+  sx.deck.palette("ember")   named: sx.deck.PALETTES (splinx lilac ember forest crimson navy mono teal slate plum)
+  sx.deck.palette("infer", logos=["a.svg", "b.png"], main=None)   logo colours (k-means in OKLab) → main, accent
+  sx.deck.palette(["#main", "#accent", "#title"])  |  ({"main": …, "title": …})  |  ("palette.json")
+  roles: p.bg p.ink p.muted p.hair p.main p.title p.accent p.band (header) p.header (header text) p.figure [series]
+  p.check() → [{pair, ratio, needed, ok}]  p.ok()  p.notes (what fix moved)  p.swatches (logo colours, weights)
+  p.preview("sheet.png" | ".pdf")   p.tex() → \splinxset{…}   p.css()   p.as_palette()   p.save / DeckPalette.load
+  sx.deck.logo_colors(paths) → [(hex, weight)]   sx.deck.contrast(a, b)   sx.deck.mix(a, b, t)
+  with sx.deck.use(p): …   sx.INK / MUTED / HAIR, default colours, sm.math_theme roles follow p (restored after)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
