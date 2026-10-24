@@ -770,6 +770,9 @@ The Riemann sphere (`RiemannSphere`, `SphereMap`) is traced per pixel with the p
 hyperbolic and loxodromic flows. Conventions: stereographic projection from N = (0, 0, 1) onto the equatorial plane
 (0 at the south pole, the unit circle the equator, ∞ at N); the phase loop runs sky → lilac → violet → deep
 counter-clockwise with arg 0 (the positive reals) sky; modulus as contour lines by default.
+Contour integrals (`contour_integral`: the trapezoid rule on closed curves, converging exponentially; `residue`,
+`winding_number`) and `ContourIntegral`, which traces I(s) in a panel as the contour is walked, ending at 2πi Σ Res,
+and jumps by 2πi·Res when a deforming contour sweeps over a pole.
 
 ## Chemistry
 
