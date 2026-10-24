@@ -374,6 +374,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     progress dots; deck.html?slide=3 opens there; sx.image rasters embedded once each (max_images_mb=40)
   a.keyframes(path=None, which="ends"|"starts"|[seconds], per_slide=False)  one PDF, a page per slide's held
     moment (<name>-keyframes.pdf); per_slide (and the fallback): <name>-slide-1.pdf …
+  a.beamer("figs", base=None, width=r"\linewidth", fps=None, height=False, overlays="boundaries", stops=True)
+    figs/<base>-1.pdf … -n.pdf, <base>.slides.json and <base>-slides.tex: \janim[w]{figs/base}{n}{30 stops=…}{1,…,n}
+    (keys = slide boundaries; overlays="slides": overlay k = slide k; height: \janimh; stops: the web build pauses)
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes

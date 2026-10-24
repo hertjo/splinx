@@ -246,3 +246,58 @@ def test_an_add_right_after_a_mark_warns():
     q = Sequence().play(FadeIn(dot()), duration=1).slide().add(dot(40)).wait(1)
     with pytest.warns(UserWarning, match="slide before's last frame"):
         q.slides
+
+
+# ---------------------------------------------------------------- Beamer
+# A deck's \janim (and \janimh) as Beamer decks define it: a dense animation prefix-1 … prefix-n; the PDF steps
+# through the key frames only (a list ending in n), the handout shows frame n.
+JANIM = r"""\usepackage{pgffor}
+\makeatletter
+\newcommand{\herter@keys}[4]{\xdef\herter@animframe{\insertframenumber}%
+  \foreach[count=\j]\k in{#4}{\ifnum\k=#3\relax\only<\j-|handout:1>{#1{#2-\k}}\else\only<\j|handout:0>{#1{#2-\k}}\fi}}
+\newcommand{\janim}[5][\linewidth]{\herter@keys{\includegraphics[width=#1]}{#2}{#3}{#5}}
+\newcommand{\janimh}[5][\textheight]{\herter@keys{\includegraphics[height=#1]}{#2}{#3}{#5}}
+\makeatother
+"""
+
+
+def test_beamer_writes_frames_the_call_and_the_manifest(engine):
+    import json
+    a = sx.Anim("bars", 100, 50, _bar_deck(), fps=10, out=str(engine))
+    m = a.beamer(str(engine / "figs"), "bars")
+    figs = engine / "figs"
+    assert sorted(p.name for p in figs.glob("bars-*.pdf")) == sorted(f"bars-{k}.pdf" for k in range(1, 16))
+    assert m["frames"] == 15 and m["keyframes"] == [1, 6, 10, 15] and m["stops"] == [6, 10]
+    assert m["janim"] == r"\janim[\linewidth]{figs/bars}{15}{10 stops=6,10}{1,6,10,15}"
+    assert m["variant"] == r"\janim[\linewidth]{figs/bars}{15}{10 stops=6,10}{6,10,15}"
+    tex = (figs / "bars-slides.tex").read_text()
+    assert m["janim"] + "%\n" in tex and "% " + m["variant"] in tex
+    assert json.loads((figs / "bars.slides.json").read_text())["slides"][1]["hold_frame"] == 10
+
+
+def test_beamer_options(engine):
+    a = sx.Anim("bars", 100, 50, _bar_deck(), fps=10, out=str(engine))
+    m = a.beamer(str(engine / "art"), "b2", height="4.6cm", overlays="slides", stops=False, tex_dir="figs/x", fps=4)
+    assert m["janim"] == r"\janimh[4.6cm]{figs/x/b2}{6}{4}{3,4,6}"
+    assert a.beamer(str(engine / "art"), "b3", height=True, fps=4)["janim"].startswith(r"\janimh[\textheight]{art/b3}")
+    with pytest.raises(ValueError):
+        a.beamer(str(engine / "art"), "has space")
+    with pytest.raises(ValueError):
+        a.beamer(str(engine / "art"), "b", overlays="every")
+
+
+def test_beamer_output_compiles_with_the_macro(engine):
+    import shutil
+    import subprocess
+    if not shutil.which("tectonic"):
+        pytest.skip("needs tectonic")
+    sx.Anim("bars", 100, 50, _bar_deck(), fps=10, out=str(engine)).beamer(str(engine / "figs"), "bars")
+    (engine / "deck.tex").write_text("\\documentclass[aspectratio=169]{beamer}\n" + JANIM + "\\begin{document}\n"
+                                     "\\begin{frame}{Bars}\\input{figs/bars-slides}\\end{frame}\n\\end{document}\n")
+    r = subprocess.run(["tectonic", "deck.tex"], cwd=engine, capture_output=True, text=True)
+    if r.returncode and "network" in (r.stderr + r.stdout).lower():
+        pytest.skip("tectonic can't fetch its bundle")
+    assert r.returncode == 0, r.stderr[-2000:]
+    if shutil.which("pdfinfo"):  # TeX writes compressed object streams: ask poppler
+        info = subprocess.run(["pdfinfo", str(engine / "deck.pdf")], capture_output=True, text=True).stdout
+        assert "Pages:           4" in info, "one overlay per key frame"
