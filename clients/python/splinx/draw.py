@@ -1099,7 +1099,7 @@ _PACK_NAMES = {
     ".math.theme": ('Theme', 'math_theme', 'phase_colors',),
     ".math.sampling": ('clip_polyline', 'clip_segments', 'sample_function',),
     ".math.calculus": ('fplot', 'derivative', 'Tangent', 'EpsilonDelta', 'epsilon_delta', 'taylor_coeffs',
-                       'convergence_radius', 'TaylorSeries',),
+                       'convergence_radius', 'TaylorSeries', 'integrate', 'Accumulation', 'darboux', 'Darboux',),
     ".math.series": ('PowerSeriesDisc',),
     ".math.linalg": ('LinearMap', 'LinearPlane', 'MatrixPath', 'Eigen2', 'eigen2', 'EigenProbe', 'MatVec',
                      'ChangeOfBasis',),
