@@ -550,7 +550,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 try:
-    from splinx.deck.build import main
+    from splinx.deck.builder import main
 except ImportError:
     main = None
 if main is not None:

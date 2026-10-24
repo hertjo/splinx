@@ -12,6 +12,7 @@ dependencies = ["numpy", "pillow"]
 
 [project.optional-dependencies]
 test = ["pytest"]
+deck = ["pikepdf"]  # the web deck build (page fingerprints) and the animated PDF
 
 [tool.setuptools.packages.find]
 include = ["splinx*"]
