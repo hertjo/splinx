@@ -405,7 +405,7 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
     }
 }
 
-/// Most calls one `batch` request may carry (a request line is at most 4 MiB anyway).
+/// Most calls one `batch` request may carry (a request line is at most 256 MiB).
 pub const MAX_BATCH: usize = 100_000;
 
 /// Methods a batch can't run: another batch, and those whose reply needs later frames or ends the app.
