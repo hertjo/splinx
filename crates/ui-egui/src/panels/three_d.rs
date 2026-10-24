@@ -431,6 +431,7 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     if !materials {
         return;
     }
+    preset_row(app, ui, p);
     let materials = ["plastic", "matte", "metal", "glass", "jelly", "water"];
     let labels = ["Plastic", "Matte", "Metal", "Glass", "Jelly", "Water"];
     let current = p.get("material").and_then(Value::as_str).unwrap_or("plastic");
@@ -656,6 +657,27 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         app.status(e);
     }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
+}
+
+/// Preset: a named material (chrome, hammered copper, frosted glass, oak, marble, neon…) in one pick: its options and,
+/// where it has one, its colour (`threeD.applyMaterial`). Shows the preset the solid matches, else Custom.
+fn preset_row(app: &mut SplinxApp, ui: &mut Ui, p: &Value) {
+    let presets = splinx_effects::material_presets();
+    let matches = |preset: &splinx_effects::MaterialPreset| {
+        let want = splinx_effects::preset_params(preset);
+        want.as_object().is_some_and(|w| w.iter().all(|(k, v)| p.get(k).unwrap_or(&Value::Null) == v || (v.is_null() && k == "material")))
+    };
+    let shown = presets.iter().find(|q| matches(q)).map_or("Custom", |q| q.name);
+    let names: Vec<&str> = presets.iter().map(|q| q.name).collect();
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Preset"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-material-preset", shown, &names, 130.0);
+    });
+    if let Some(q) = pick.and_then(|i| presets.get(i))
+        && let Err(e) = app.run("threeD.applyMaterial", json!({"preset": q.id}))
+    {
+        app.status(e);
+    }
 }
 
 /// Export 3D…: the selection as a glTF or OBJ file for other 3D apps.

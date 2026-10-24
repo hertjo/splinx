@@ -898,3 +898,38 @@ fn glass_focuses_light_onto_the_page_itself() {
     let sun = lights.suns[0].irradiance[1];
     assert!(focus > 2.0 * sun && beside < 0.05 * sun, "focus {focus:.3}, beside {beside:.3}, sun {sun:.3}");
 }
+
+#[test]
+fn dispersive_glass_lets_the_page_through_like_plain_glass() {
+    // a glass ball alone over the page, seen through its middle and off it: the page shows through about as much
+    // with dispersion as without (each colour's path once counted as covering the page: the ball came out white)
+    let mut ball = crate::revolve(
+        &(0..=32)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                [30.0 * a.cos(), 30.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        64,
+    );
+    ball.smooth(60.0);
+    let cz = ball.center()[2];
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0, 0.0, cz], 100.0);
+    let lights = TraceLights::new(&Lighting { ambient: 0.3, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] }, &view);
+    let coverage = |dispersion: f64| {
+        let glass = Material { dispersion, ..Material::of(crate::MaterialKind::Glass) };
+        let scene = TraceScene::new(&[TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![] }]);
+        let mut film = Film::new(Region { x0: -20.0, y0: -4.0, px: 4.0, w: 10, h: 2 });
+        film.denoise = false;
+        render(&scene, &view, &lights, &TraceOptions { bounces: 4, ..Default::default() }, &mut film, 32);
+        let n = f64::from(film.samples);
+        film.sum.iter().map(|p| f64::from(p.light[3]) / n).sum::<f64>() / film.sum.len() as f64
+    };
+    let (plain, fire) = (coverage(0.0), coverage(0.6));
+    assert!(plain < 0.5, "plain glass mostly lets the page through: {plain:.2}");
+    assert!((fire - plain).abs() < 0.15, "dispersive {fire:.2} against plain {plain:.2}");
+}

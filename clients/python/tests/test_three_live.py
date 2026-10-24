@@ -179,3 +179,21 @@ def test_a_plane_ray_traced_and_exported(tmp_path):
         doc = json.loads((tmp_path / "plane.gltf").read_text())
         assert doc["materials"][0]["pbrMetallicRoughness"]["metallicFactor"] == 1
         assert doc["materials"][0]["doubleSided"] is True, "an open surface: both sides"
+
+
+def test_material_presets_from_python():
+    from splinx import Session
+    from splinx import draw as sx
+
+    with Session() as s:
+        s.call("engine.execute", {"command": "file.new", "params": {"width": 300, "height": 200}})
+        sx.use(s)
+        names = {p["id"] for p in sx.material_presets()}
+        assert {"chrome", "hammered-copper", "frosted-glass", "oak", "neon"} <= names
+        a = sx.extrude("M40,40 L120,40 L120,100 L40,100 Z", depth=20, preset="hammered-copper")
+        b = sx.revolve("M200,40 L240,40 L240,120 L200,120 Z")
+        b.preset("Frosted Glass")
+        s.flush()
+        applied = {x["id"]: x["effects"][0]["params"] for x in s.ex("effect.list", ids=[a.id, b.id])["applied"]}
+        assert applied[a.id]["detail"]["pattern"] == "hammered" and applied[a.id]["material"] == "metal"
+        assert applied[b.id]["material"] == "glass" and applied[b.id]["roughness"] == 22
