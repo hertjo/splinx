@@ -506,43 +506,83 @@ class Protein:
 
 
     # -------------------------------------------------------- drawing
-    def world(self, color="ss", helix: str = "ribbon", background: str = "#08072A", detail: str = "auto"):
-        """A :class:`~splinx.chem.World` holding this protein (``w.proteins[0]``): what :meth:`draw` draws, made
-        once for the same arguments and kept."""
-        key = repr((color if not callable(color) else id(color), helix, background, detail))
+    def world(self, color="ss", helix: str = "ribbon", ligands: bool = True, sticks=None, highlight=None,
+              surface=None, surface_opacity: float = 1.0, background: str = "#08072A", detail: str = "auto", **kw):
+        """A :class:`~splinx.chem.World` holding this protein (``w.proteins[0]``; its surface ``w.surfaces``):
+        what :meth:`draw` draws, made once for the same arguments and kept."""
+        key = repr((color if not callable(color) else id(color), helix, ligands, _key(sticks), _key(highlight),
+                    surface if isinstance(surface, (str, type(None))) else id(surface), background, detail,
+                    sorted(kw.items())))
         hit = self._cache.get("world")
         if hit is not None and hit[0] == key:
             return hit[1]
         from .world import World
         w = World(background=background, fog=(1e6, 2e6))
-        w.add_protein(self, color=color, helix=helix, detail=detail)
+        it = w.add_protein(self, color=color, helix=helix, ligands=ligands, sticks=sticks, highlight=highlight,
+                           detail=detail)
+        if surface is not None:
+            s = self.surface(surface) if isinstance(surface, str) else surface
+            look = dict(colors="#9A93F5", alpha=0.2, bands=2, rim=False)  # calm over a cartoon
+            look.update(kw)
+            w.add_surface(s, follow=it, opacity=surface_opacity, **look)
         self._cache["world"] = (key, w)
         return w
 
+    def surface(self, kind: str = "vdw", resolution: float | None = None, atoms=None, blob: float = 1.2, **kw):
+        """The molecular surface (``chem.surface``: "vdw" or "sas") of the polymer's heavy atoms (``atoms``: a
+        query or indices instead), smooth and on a grid coarse enough for a protein: soft blobs (``blob`` κ = 1.2,
+        the crevices between side chains filled) and ``resolution`` Å by default 1.0 under 5000 atoms, 1.5 under
+        20000, else 2.0. Cavities under 2 % of the outer surface's area are left out. Kept for the same
+        arguments."""
+        from .surfaces import surface as _surface
+        at = self.select(atoms or "protein and not element H") if not isinstance(atoms, (list, np.ndarray)) \
+            else np.asarray(atoms, int)
+        res = resolution or (1.0 if len(at) < 5000 else 1.5 if len(at) < 20000 else 2.0)
+        key = ("surface", kind, res, blob, _key(at), repr(sorted(kw.items())))
+        if key not in self._cache:
+            m = Molecule([self.elements[i] for i in at], self.coords[at], np.zeros((0, 2), int), name=self.name)
+            s = _surface(m, kind, resolution=res, blob=blob, **kw)
+            big = max((q.area for q in s.parts), default=0.0)
+            s.parts = [q for q in s.parts if q.area >= 0.02 * big]  # no specks of cavities inside
+            self._cache[key] = s
+        return self._cache[key]
+
     def frame(self):
-        """(centre, radius Å) that holds the cartoon from every angle."""
-        P = self.ca if len(self) else self.coords
+        """(centre, radius Å) that holds the cartoon and its ligands from every angle."""
+        P = np.vstack([self.ca] + [lg.molecule.coords for lg in self.ligands]) if len(self) else self.coords
         c = (P.min(0) + P.max(0)) / 2
         return c, float(np.linalg.norm(P - c, axis=1).max()) + 2.5
 
     def draw(self, x: float, y: float, size: float, camera=None, color="ss", helix: str = "ribbon",
-             extent: float | None = None, center=None, upto=None, background: str = "#08072A"):
+             ligands: bool = True, sticks=None, highlight=None, labels=None, surface=None,
+             surface_opacity: float = 1.0, extent: float | None = None, center=None, upto=None,
+             background: str = "#08072A", label_size: float | None = None, ink: str = "#ECE9FF", **kw):
         """Draw the cartoon in the square (x, y, size, size) seen from ``camera`` (an ``sx.Camera``; default az
         −60°, el 20°), fitted at every angle (``extent``: the radius in Å it shows, about ``center``).
 
         ``color``: "ss", "chain", "rainbow", a colour, {"H": …, "E": …, "C": …} or f(residue index) → colour;
-        ``helix``: "ribbon" or "tube"; ``upto``: grown from the N terminus to that residue. Returns the world."""
+        ``helix``: "ribbon" or "tube"; ``ligands`` in ball and stick; ``sticks``: side chains as sticks (a query,
+        e.g. ``"byres (protein and within 4.5 of ligand)"``, or residue indices such as :meth:`pocket`);
+        ``highlight``: residues in ink; ``labels``: residues (indices or a query) named "Lys48" beside their Cα, or
+        {residue: text}; ``surface``: "vdw" / "sas" (:meth:`surface`) or a Surface, translucent over the cartoon
+        (lavender, ``alpha`` 0.2, two bands, no rim; ``**kw``: as ``World.add_surface``); ``upto``: grown from the N terminus to that residue.
+        Returns the world."""
         from ..three.scene import Camera
         from .world import Eye
 
         cam = camera if camera is not None else Camera(-60, 20)
-        w = self.world(color, helix, background)
-        w.proteins[0].upto = upto
+        w = self.world(color, helix, ligands, sticks, highlight, surface, surface_opacity, background, **kw)
+        it = w.proteins[0]
+        it.upto = upto
+        if surface is not None and w.surfaces:
+            w.surfaces[0].opacity = surface_opacity
         c0, R0 = self.frame()
         c = c0 if center is None else np.asarray(center, float)
         R = extent or R0
         eye = Eye(tuple(c), cam.az, cam.el, size / (2 * R) * cam.zoom, None, tuple(cam.shift))
         w.draw(x, y, size, size, eye)
+        if labels is not None:
+            self._labels(labels, w, eye, x, y, size, label_size or float(np.clip(size / 32, 6, 11)), ink, upto)
         return w
 
     def grow(self, x: float, y: float, size: float, camera=None, **kw) -> "Growth":
@@ -550,6 +590,31 @@ class Protein:
         ``sx.play(p.grow(20, 20, 400, camera=lambda u: sx.Camera(-60 + 90 * u, 20)), duration=8)``. ``camera``: a
         Camera or a function of u; ``**kw`` as :meth:`draw`. It ends on the whole cartoon (it stays)."""
         return Growth(self, x, y, size, camera, kw)
+
+    def _labels(self, labels, w, eye, x, y, size, lsize, ink, upto=None):
+        from .. import draw as _d
+        if isinstance(labels, dict):
+            items = {int(k): str(v) for k, v in labels.items()}
+        else:
+            r = self.residues_of(labels) if isinstance(labels, str) else np.asarray(labels, int).reshape(-1)
+            items = {int(k): self.label(int(k)) for k in r}
+        if upto is not None:
+            items = {k: v for k, v in items.items() if k <= upto}
+        if not items:
+            return
+        proj = w._projector(x, y, size, size, eye)
+        it = w.proteins[0]
+        R, t, s = it.transform()
+        ks = np.array(sorted(items))
+        P = self.ca[ks] @ R.T * s + t
+        ax, ay, _, kf, _ = proj(P)
+        c = np.array([x + size / 2, y + size / 2])
+        for k, px, py, kk in zip(ks.tolist(), ax.tolist(), ay.tolist(), kf.tolist()):
+            d = np.array([px, py]) - c
+            d = d / max(float(np.linalg.norm(d)), 1e-9)
+            off = 2.2 * kk * s + lsize * 0.4
+            _d.tex(rf"\textsf{{{items[k]}}}", px + d[0] * off, py + d[1] * off + lsize * 0.35, lsize, ink,
+                   anchor="left" if d[0] > 0.3 else "right" if d[0] < -0.3 else "center")
 
 
 class Growth(Animation):
@@ -573,6 +638,13 @@ class Growth(Animation):
 
     def draw(self, u):
         self.show(u)
+
+
+def _key(v):
+    if v is None or isinstance(v, str):
+        return v
+    a = np.asarray(v).reshape(-1)
+    return (len(a), hash(a.tobytes()))
 
 
 def _element_of(name: str, resn: str = "") -> str:

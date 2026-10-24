@@ -120,10 +120,28 @@ def test_colours_by_chain_rainbow_and_function():
     assert (f[p.res_num == 25] == C._rgb(["#ECE9FF"])[0]).all()
 
 
+def test_a_protein_in_a_world_with_its_ligand_and_pocket():
+    p = chem.protein(os.path.join(DATA, "1hsg.cif.gz"))
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(p, color="chain", sticks=p.pocket())
+    assert isinstance(it, chem.ProteinItem) and len(it.ligand_items) == 1
+    assert len(it.stick_items) == sum(p.res_name[r] != "GLY" for r in p.pocket())  # one per side chain
+    it.turn = chem.turn((0, 0, 1), 90)
+    it.at = np.array([5.0, 0.0, 0.0])
+    eye = chem.Eye(tuple(p.frame()[0] + [5.0, 0, 0]), -60, 20, 6.0)
+    d = capture(lambda: w.draw(0, 0, 500, 500, eye))
+    lig = it.ligand_items[0]
+    R, t, s = it.transform()
+    assert np.allclose(lig.positions(), lig.coords @ R.T * s + t)  # the ligand moves with the cartoon
+    fills = {x.look["fill"].upper() for x in d.items}
+    assert not fills & {"#E8862A", "#FFA500"}
+    assert len(d.items) < 600
+
+
 def test_a_protein_in_a_world_moves_and_turns():
     p = chem.protein(os.path.join(DATA, "1hsg.cif.gz"))
     w = chem.World(fog=(1e6, 2e6))
-    it = w.add(p, color="chain")
+    it = w.add(p, color="chain", ligands=False)
     assert isinstance(it, chem.ProteinItem) and w.proteins == [it]
     eye = chem.Eye(tuple(p.frame()[0]), -60, 20, 6.0)
     d0 = capture(lambda: w.draw(0, 0, 500, 500, eye))
@@ -133,3 +151,23 @@ def test_a_protein_in_a_world_moves_and_turns():
     shift = np.mean([x.center()[0] for x in d1.items]) - np.mean([x.center()[0] for x in d0.items])
     assert shift == pytest.approx(10.0 * R[0] * 6.0, rel=0.1)  # moved 10 Å along x on screen
     assert len(d0.items) < 400
+
+
+def test_labels_and_highlight(ubq, monkeypatch):
+    seen = []
+    from splinx import draw as _d
+    monkeypatch.setattr(_d, "tex", lambda s, *a, **k: seen.append(s) or 0.0)
+    d = capture(lambda: ubq.draw(0, 0, 400, labels="resi 48", highlight=[47]))
+    assert seen == [r"\textsf{Lys48}"]
+    assert "#ECE9FF" in {x.look["fill"].upper() for x in d.items}
+
+
+def test_a_translucent_surface_over_the_cartoon(ubq):
+    s = ubq.surface("vdw")
+    assert s is ubq.surface("vdw") and len(s.parts) == 1 and 20_000 < len(s.mesh) < 80_000  # kept, smooth, coarse
+    d0 = capture(lambda: ubq.draw(0, 0, 400))
+    d1 = capture(lambda: ubq.draw(0, 0, 400, surface=s))
+    extra = len(d1.items) - len(d0.items)
+    assert 1 <= extra <= 8
+    last = d1.items[-1]
+    assert (last.look.get("opacity") or 100) < 99  # the surface is drawn over the cartoon, translucent
