@@ -136,19 +136,20 @@ def _lse(M, axis):
 
 
 def sinkhorn(mu, nu, eps=None, C=None, p: float = 2, scaling: float = 0.5, eps0=None, tol: float = 1e-9,
-             max_iter: int = 5000, history: bool = False) -> OTPlan:
+             max_iter: int = 5000, history: bool = False, init=None) -> OTPlan:
     """The entropic plan P_ε = argmin ⟨P, C⟩ − ε H(P) between ``mu`` and ``nu`` (as :func:`ot_exact`), by Sinkhorn
     iterations in the log domain (stable for small ε) with ε-scaling: ε runs from ``eps0`` (default max C) down
     to ``eps`` (default 0.01·max C) by the factor ``scaling``, each stage warm-started from the last. The plan is
     P_ij = a_i b_j exp((f_i + g_j − C_ij)/ε); ``plan.u, plan.v`` are f, g (they tend to Kantorovich potentials as
     ε → 0). ``history=True`` keeps every stage (eps, P, cost, err, f, g): an annealing to animate. ``tol``: the
-    marginal error |P1 − a|₁ at the final ε."""
+    marginal error |P1 − a|₁ at the final ε. ``init``: potentials (f, g) to start from (a warm start; then ``eps0``
+    defaults to ``eps``)."""
     X, Y, a, b, C = _setup(mu, nu, C, p)
     scale = float(np.abs(C).max()) or 1.0
     eps = 0.01 * scale if eps is None else float(eps)
     if not eps > 0:
         raise ValueError("sinkhorn: eps > 0 (use ot_exact for ε = 0)")
-    e = max(eps, scale if eps0 is None else float(eps0))
+    e = max(eps, (scale if init is None else eps) if eps0 is None else float(eps0))
     stages = []
     while e > eps * (1 + 1e-12):
         stages.append(e)
@@ -156,8 +157,8 @@ def sinkhorn(mu, nu, eps=None, C=None, p: float = 2, scaling: float = 0.5, eps0=
     stages.append(eps)
     with np.errstate(divide="ignore"):
         la, lb = np.log(a), np.log(b)
-    f = np.zeros(len(a))
-    g = np.zeros(len(b))
+    f = np.zeros(len(a)) if init is None else np.asarray(init[0], float).copy()
+    g = np.zeros(len(b)) if init is None else np.asarray(init[1], float).copy()
     hist = []
     err = np.inf
     for k, e in enumerate(stages):
