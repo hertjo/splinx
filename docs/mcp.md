@@ -128,6 +128,72 @@ about a change expects.
 is here and subscriptions are not. The fix for the rest is a reader thread (or an event loop) around
 the transport — a design change rather than a feature, so it is not in this crate yet.
 
+## Agent log
+
+The MCP server keeps a local log of the agent panel's tool calls, so failed calls, API names that
+don't exist, weak example searches and slow tools can be reviewed and turned into better tool
+descriptions, aliases, docs and examples. It is model-agnostic (recorded in the server, whichever
+ACP client drives the session), stays on this machine and is never sent anywhere.
+
+- **Where:** `agent-log/YYYY-MM-DD.jsonl` (UTC days) in Splinx's data folder:
+  `~/Library/Application Support/Splinx` (macOS), `%APPDATA%\Splinx` (Windows),
+  `$XDG_DATA_HOME/splinx` or `~/.local/share/splinx` (Linux). `$SPLINX_AGENT_LOG_DIR` overrides;
+  `splinx-cli agent-log path` prints it.
+- **Who records:** servers the app starts for the agent panel (it sets `SPLINX_AGENT`). Another
+  client opts in with `SPLINX_AGENT_LOG=1`; a bare `splinx-cli mcp` (tests, scripts) records nothing.
+- **Off:** `SPLINX_AGENT_LOG=0`, or `splinx-cli agent-log off` (a `disabled` file in the folder;
+  `agent-log on` removes it).
+- **Kept:** 30 days and 50 MB at most (the oldest days are deleted when a server starts), 10 MB per day.
+- **Privacy:** no scripts, file contents or prompts: a script is kept as its length, line count,
+  hash and first line (60 characters); long strings likewise; a failure keeps the one line of code
+  of its innermost frame.
+- **Cost:** the call's thread only copies the arguments to a background writer (about 0.001 ms per
+  call, checked by `crates/mcp/tests/agent_log.rs`).
+
+### Review routine
+
+```sh
+splinx-cli agent-log report --since 7d            # Markdown: clusters, misses, slow tools, sessions
+splinx-cli agent-log report --since 7d --suggest  # plus a pointer per failure cluster
+splinx-cli agent-log report --since all --json    # the data
+splinx-cli agent-log import TRANSCRIPTS...        # add past sessions (JSON-lines transcripts)
+```
+
+The report groups failures by signature, with counts, sessions, first/last seen, how often the
+model retried and how often the retry worked, and one example each; then python_help topics that
+don't exist (candidates for aliases or new functions), find_examples queries with weak matches
+(candidates for new examples or tags), tools by time taken, silent stretches (no tool call for over
+a minute) and the script-run failure rate per session. It only reads the log; nothing acts on it.
+
+### Record schema (v1)
+
+One JSON object per line. Fields are added over time; a field that changes meaning or goes away
+raises `v`.
+
+| field | meaning |
+|---|---|
+| `v` | schema version (1) |
+| `ts` | call start, ISO 8601 UTC with milliseconds |
+| `session` | one MCP server process (`<start ms hex>-<pid hex>`), or the transcript's session id for imports |
+| `seq` | the call's position in its session, from 1 |
+| `client` | the client the app started the session for (`SPLINX_AGENT`), if known |
+| `src` | `"import"` for records added by `agent-log import` |
+| `tool` | the MCP tool |
+| `args` | argument summary: numbers, flags and short strings as given; long strings and every `code` as `{len, lines, hash, head}`; lists and objects by size |
+| `ms` | duration in milliseconds; `slow: true` from 30 s (`SPLINX_AGENT_LOG_SLOW_MS`) |
+| `outcome` | `ok`, `error` (the tool returned an error), `failed_run` (`script_run` ran and failed), `timeout` (still running at the timeout), `stopped`, `miss` (python_help on a name that doesn't exist) |
+| `error.type` | exception class (`AttributeError`), or `ToolError` / `RunFailed` without a traceback |
+| `error.message` | the message (home folder written `~`, at most 300 characters) |
+| `error.category` | `missing_attribute`, `method_not_called`, `not_callable`, `unexpected_kwarg`, `missing_argument`, `wrong_arguments`, `missing_module`, `name_error`, `exception`, `tool_error` |
+| `error.symbol` | the API name involved when it can be told: `splinx.draw.line`, `Eye.axes`, `eye.axes`, `circle(r=)` |
+| `error.norm` | the message with numbers, long quoted values and object reprs taken out |
+| `error.sig` | the clustering key: `type\|category\|symbol`, or the normalised message without a symbol |
+| `error.frame` / `error.lib_frame` | innermost frame in the script (`file:line in func: code`) / in the splinx package |
+| `error.py_suggestion` | Python's own `Did you mean` |
+| `retry_of` | the previous call of the same tool in the session failed or missed: `{seq, sig, after_ms, same_args}` |
+| `help_miss` | python_help topic that doesn't exist: `{topic, at, missing, close, packs}` |
+| `weak_search` | find_examples query with no hit or under half its words matched: `{query, hits, matched, words, top}` |
+
 ## Tools
 
 Connected to the desktop app, `initialize`'s instructions also carry the guide to working in Splinx

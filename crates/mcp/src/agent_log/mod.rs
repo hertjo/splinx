@@ -19,8 +19,10 @@
 //! embedders don't write into the user's folder.
 
 pub mod pyerr;
+pub mod report;
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -33,6 +35,8 @@ use serde_json::{Map, Value, json};
 
 use crate::tools::ToolResult;
 
+/// The record schema's version (`v`), raised when a field changes meaning or goes away.
+pub const SCHEMA: u64 = 1;
 /// Days of logs kept.
 pub const KEEP_DAYS: u64 = 30;
 /// Bytes of logs kept, all days together.
@@ -214,6 +218,7 @@ fn writer(dir: &Path, rx: &Receiver<Msg>) {
     let _ = std::fs::create_dir_all(dir);
     prune(dir, now_ms(), KEEP_DAYS, MAX_TOTAL);
     let mut open: Option<(String, File, u64)> = None;
+    let mut seq = Sequencer::default();
     for msg in rx {
         let call = match msg {
             Msg::Call(c) => c,
@@ -225,7 +230,8 @@ fn writer(dir: &Path, rx: &Receiver<Msg>) {
                 continue;
             }
         };
-        let rec = build_record(&call);
+        let mut rec = build_record(&call);
+        seq.apply(&mut rec);
         let day = day_of(call.ts_ms);
         if open.as_ref().is_none_or(|(d, _, _)| *d != day) {
             let path = dir.join(format!("{day}.jsonl"));
@@ -380,6 +386,7 @@ fn tilde(s: &str) -> String {
 /// The JSON line for one call.
 pub fn build_record(c: &Call) -> Value {
     let mut r = Map::new();
+    r.insert("v".into(), json!(SCHEMA));
     r.insert("ts".into(), json!(iso(c.ts_ms)));
     r.insert("session".into(), json!(c.session));
     if let Some(client) = &c.client {
@@ -429,6 +436,11 @@ pub fn build_record(c: &Call) -> Value {
         if let Some(m) = err.get_mut("message").and_then(|m| m.as_str().map(tilde)) {
             err["message"] = json!(m);
         }
+        let text = |k: &str| err.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let message = text("message");
+        let sig = signature_of(&text("type"), &text("category"), err.get("symbol").and_then(Value::as_str), &message);
+        err["norm"] = json!(pyerr::normalise(&message));
+        err["sig"] = json!(sig);
         r.insert("error".into(), err);
     }
     for (k, v) in notes {
@@ -437,9 +449,87 @@ pub fn build_record(c: &Call) -> Value {
     Value::Object(r)
 }
 
+/// A failure's signature, the key failures group by: `type|category|symbol`, or the normalised
+/// message in place of the symbol when there is none
+/// (`AttributeError|missing_attribute|splinx.draw.line`).
+pub fn signature_of(kind: &str, category: &str, symbol: Option<&str>, message: &str) -> String {
+    let what = symbol.filter(|s| !s.is_empty()).map_or_else(|| pyerr::normalise(message), str::to_string);
+    format!("{kind}|{category}|{what}")
+}
+
+/// The last unanswered failure of one tool in a session: its `seq`, signature, end and argument hash.
+struct Failed {
+    seq: u64,
+    sig: String,
+    end_ms: u64,
+    args: u64,
+}
+
+/// Numbers the calls of each session (`seq`, from 1) and links a call to the failure it retries
+/// (`retry_of`: the previous call of the same tool failed or missed), so what the model did next
+/// after a failure can be read back.
+#[derive(Default)]
+pub struct Sequencer {
+    sessions: HashMap<String, (u64, HashMap<String, Failed>)>,
+}
+
+impl Sequencer {
+    /// Add `seq` and, for a retry, `retry_of` to a record from [`build_record`].
+    pub fn apply(&mut self, rec: &mut Value) {
+        let get = |k: &str| rec.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let (session, tool, outcome) = (get("session"), get("tool"), get("outcome"));
+        let start = parse_iso(&get("ts")).unwrap_or(0);
+        let end = start + rec.get("ms").and_then(Value::as_f64).filter(|m| m.is_finite() && *m >= 0.0).unwrap_or(0.0) as u64;
+        let args = fnv1a(rec.get("args").map(Value::to_string).unwrap_or_default().as_bytes());
+        let (count, failed) = self.sessions.entry(session).or_default();
+        *count += 1;
+        rec["seq"] = json!(*count);
+        if let Some(f) = failed.get(&tool) {
+            rec["retry_of"] = json!({"seq": f.seq, "sig": f.sig, "after_ms": start.saturating_sub(f.end_ms), "same_args": f.args == args});
+        }
+        if matches!(outcome.as_str(), "error" | "failed_run" | "timeout" | "miss") {
+            let sig = rec.pointer("/error/sig").and_then(Value::as_str).map_or_else(|| format!("{tool}|{outcome}"), str::to_string);
+            failed.insert(tool, Failed { seq: *count, sig, end_ms: end, args });
+        } else {
+            failed.remove(&tool);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calls_are_numbered_and_retries_link_back() {
+        let mut seq = Sequencer::default();
+        let mut recs: Vec<Value> = [
+            ("script_run", "failed_run", "a"),
+            ("python_help", "ok", "b"),
+            ("script_run", "failed_run", "a"),
+            ("script_run", "ok", "c"),
+            ("script_run", "ok", "c"),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, (tool, outcome, args))| {
+            let mut r = json!({"session": "s", "tool": tool, "outcome": outcome, "args": {"code": args}, "ts": iso(1000 * i as u64), "ms": 100.0});
+            if outcome != &"ok" {
+                r["error"] = json!({"sig": "TypeError|x|y"});
+            }
+            r
+        })
+        .collect();
+        for r in &mut recs {
+            seq.apply(r);
+        }
+        assert_eq!(recs.iter().map(|r| r["seq"].as_u64().unwrap()).collect::<Vec<_>>(), vec![1, 2, 3, 4, 5]);
+        assert!(recs[1].get("retry_of").is_none());
+        assert_eq!(recs[2]["retry_of"], json!({"seq": 1, "sig": "TypeError|x|y", "after_ms": 1900, "same_args": true}));
+        assert_eq!(recs[3]["retry_of"]["seq"], 3);
+        assert_eq!(recs[3]["retry_of"]["same_args"], false);
+        assert!(recs[4].get("retry_of").is_none(), "a success ends the chain");
+    }
 
     #[test]
     fn dates_round_trip() {
@@ -471,6 +561,8 @@ mod tests {
         assert_eq!(r["outcome"], "failed_run");
         assert_eq!(r["error"]["type"], "TypeError");
         assert_eq!(r["error"]["symbol"], "eye.axes");
+        assert_eq!(r["error"]["sig"], "TypeError|method_not_called|eye.axes");
+        assert_eq!(r["v"], SCHEMA);
         let ok = build_record(&Call { tool: "screenshot".into(), ..Default::default() });
         assert_eq!(ok["outcome"], "ok");
         assert!(ok.get("error").is_none());
