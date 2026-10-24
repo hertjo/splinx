@@ -201,6 +201,7 @@ TWO VARIABLES  (f(x, y) takes numpy arrays; fields (x, y) → (u, v))
 """
 ,
     "math-prob": r"""PROBABILITY & TRANSPORT  (import splinx.math.prob as sp, or sm.prob; every name also sx.<name>)
+  diffusion models, score fields, flow matching, bridges: sx.help("math-diffusion")
   sp.substream(seed, *keys) → numpy Generator (same draws in every frame and worker)
   sp.brownian_table(seed, ts, (n, d)) → increments (len(ts) − 1, n, d), cached
   sm.density_colors(v) → hex (v ∈ [0, 1]: bg → deep → violet → sky → lilac)   sm.density_lut(n) → uint8 n×3
@@ -265,6 +266,13 @@ COARSE-TO-FINE BECKMANN TRANSPORT  (Herter, products of simplices; α_k(t) = (1 
     F.commit_times() t*_k (Thm. 4.5) F.flow_times() ς*_k F.posterior(x, t) F.posterior_entropy(ts) F.snr(t)
   view = sp.CoarseToFine(X, F, n=60, seed, tol=0.05) prior particles: soft → violet (cluster) → sky (word);
     view.run(s) view.readout(x, y)   sp.CommitmentPlot(P, F, t=None) H / log v per level with t*_k dotted
+""",
+    "math-diffusion": r"""DIFFUSION  (import splinx.math.prob as sp; t = 0 data, t = 1 noise; exact for GMM data)
+  S = sp.Schedule.vp_linear(beta_min=0.1, beta_max=20) | .vp_cosine(s=0.008) | .ve_geometric(sigma_min, sigma_max)
+    x_t = α(t) x₀ + σ(t) ε;  S.alpha(t) S.sigma(t) S.f(t) (d log α/dt) S.g2(t) = dσ²/dt − 2fσ² S.g(t)
+  D = sp.Diffusion(gmm | cloud, S, kde=0.06, t_min=1e-3) D.marginal(t) (a GMM) D.score(x, t) D.pf_velocity(x, t)
+    D.drift(x, t) (reverse SDE: f x − g² score) D.sample_prior(n)
+  fw = sp.ForwardNoising(P, D, n=1500, seed, bands=True, levels=8, vmax=None) coherent x_t = αx₀ + σε; fw.to(1)
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
   a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)

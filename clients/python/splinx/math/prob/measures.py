@@ -155,6 +155,11 @@ class GMM:
         self._chol = np.linalg.cholesky(S)
         self._inv = np.linalg.inv(S)
         self._logdet = 2 * np.log(np.diagonal(self._chol, axis1=1, axis2=2)).sum(1)
+        diag = S[:, np.arange(d), np.arange(d)]
+        off = S - diag[:, :, None] * np.eye(d)[None]
+        # isotropic components (σ_k² I): distances by one matrix product, much faster for many components
+        self._iso = bool(np.allclose(off, 0) and np.allclose(diag, diag[:, :1]))
+        self._s2 = diag[:, 0].copy()
 
     def __repr__(self):
         return f"GMM(K={self.K}, d={self.d})"
@@ -197,8 +202,16 @@ class GMM:
         return cls(cloud.w, cloud.x, std ** 2)
 
     # ---------------------------------------------------------------- evaluation
+    def _iso_lp(self, X):
+        d2 = (X ** 2).sum(1)[:, None] - 2 * X @ self.mu.T + (self.mu ** 2).sum(1)[None]
+        d2 = np.maximum(d2, 0.0)
+        return np.log(np.maximum(self.w, 1e-300))[None] - 0.5 * (d2 / self._s2[None] + self._logdet[None]
+                                                                 + self.d * np.log(2 * np.pi))
+
     def _parts(self, X):
         """log w_k + log N(x; μ_k, Σ_k) (N, K) and the whitened differences, for X (N, d)."""
+        if self._iso:
+            return self._iso_lp(X), None
         diff = X[:, None, :] - self.mu[None]  # (N, K, d)
         m = np.einsum("nki,kij,nkj->nk", diff, self._inv, diff)
         lp = np.log(np.maximum(self.w, 1e-300))[None] - 0.5 * (m + self._logdet[None] + self.d * np.log(2 * np.pi))
@@ -236,6 +249,10 @@ class GMM:
         lp -= lp.max(1, keepdims=True)
         r = np.exp(lp)
         r /= r.sum(1, keepdims=True)
+        if diff is None:
+            q = r / self._s2[None]
+            g = q @ self.mu - q.sum(1, keepdims=True) * Xf
+            return g.reshape(sh + (self.d,))
         g = -np.einsum("nk,kij,nkj->ni", r, self._inv, diff)
         return g.reshape(sh + (self.d,))
 
