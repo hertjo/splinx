@@ -565,8 +565,16 @@ class LinearMap:
 
     # -- state
     def matrix(self) -> np.ndarray:
-        """The matrix now (as the timeline stands at the moment being drawn)."""
-        return _as_numeric(self.src)
+        """The matrix now (as the timeline stands at the moment being drawn); from a bigger matrix (an augmented
+        one) its leading 2×2 block."""
+        M = _as_numeric(self.src)
+        if M.shape != (2, 2):
+            out = np.eye(2)
+            r, c = min(2, M.shape[0]), min(2, M.shape[1]) if M.ndim == 2 else 0
+            if M.ndim == 2:
+                out[:r, :c] = M[:r, :c]
+            M = out
+        return M
 
     def _need_value(self):
         if self.value is None or self.src is not self.value:

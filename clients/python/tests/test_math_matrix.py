@@ -229,3 +229,23 @@ def test_transpose_and_shape_changes():
     assert N.state.aug == 2 and N.shape == (2, 4)
     N.take_columns(2, 4)
     assert N.values() == [[1, 0], [0, 1]] and N.state.aug is None
+
+
+def test_labels_placement_and_the_leading_block():
+    with pytest.raises(ValueError):
+        sm.Matrix([[1]], labels="left")
+    M = sm.Matrix([[2, 1], [1, 1]], 50, 60, labels="below")
+    seq = sx.Sequence()
+    seq.add(M)
+    seq.play(M.scale_row(0, Fraction(1, 2)))
+    seq._update_values(0.5)
+    x0, y0, x1, y1 = M.bbox()
+    below = [it for it in sx.capture(M).items if it.bbox()[1] > y1]
+    assert below, "the operation is written under the matrix"
+    # an augmented matrix drives the plane with its leading block
+    P = sx.Plot(0, 0, 300, 200, (-3, 3), (-2, 2))
+    N = sm.Matrix([[2, 1, 1, 0], [1, 1, 0, 1]])
+    L = sm.LinearMap(P, N)
+    assert np.allclose(L.matrix(), [[2, 1], [1, 1]])
+    S = sm.LinearSpace3D(0, 0, 300, 200, N)
+    assert np.allclose(S.matrix(), [[2, 1, 1], [1, 1, 0], [0, 0, 1]])

@@ -162,6 +162,7 @@ class Matrix:
     before that column (an augmented matrix). Numbers show as integers, fractions (denominators up to ``max_den``)
     or decimals with ``digits``; ``exact`` keeps integer arithmetic exact (Fractions) in row operations.
     ``reserve``: entries whose room is kept (blank cells filled in later leave the brackets where they are).
+    ``labels``: where row operations write what they do — "right" of the row, "below" the matrix, or "none".
 
     Live (at the moment drawn): ``M.numeric()`` (the values, ticking with the animation), ``M.center(i, j)``,
     ``M.cell_box(i, j)``, ``M.row_box(i)``, ``M.column_box(j)``, ``M.bbox()``. As built so far: ``M.shape``,
@@ -169,7 +170,11 @@ class Matrix:
 
     def __init__(self, entries, x: float = 0.0, y: float = 0.0, size: float = 14.0, brackets: str = "[",
                  anchor: str = "left", color: str | None = None, digits: int = 2, fractions: bool = True,
-                 max_den: int = 12, aug: int | None = None, exact: bool = True, reserve=None):
+                 max_den: int = 12, aug: int | None = None, exact: bool = True, reserve=None,
+                 labels: str = "right"):
+        if labels not in ("right", "below", "none"):
+            raise ValueError("labels: 'right', 'below' or 'none'")
+        self.labels = labels
         if brackets not in _BRACKETS:
             raise ValueError(f"brackets: one of {', '.join(repr(b) for b in _BRACKETS)}")
         if anchor not in ("left", "center", "right"):
@@ -675,7 +680,13 @@ class Matrix:
         lv = min(_win(u, 0.0, 0.15), 1 - _win(u, 0.88, 1.0))
         if lv <= 0.01:
             return
+        if self.labels == "none":
+            return
         art = tex_art(op.label)
+        if self.labels == "below":
+            painter.place(art, (L.box[0] + L.box[2]) / 2, L.box[3] + self.size * 1.25, self.size * 0.8, t.soft,
+                          100 * lv, anchor="center")
+            return
         i = op.label_row if op.label_row is not None else None
         y = float(L.ys[i]) if i is not None and i < len(L.ys) else (L.box[1] + L.box[3]) / 2 + self.size * 0.3
         painter.place(art, L.box[2] + self.size * 0.9, y, self.size * 0.8, t.soft, 100 * lv, anchor="left")
