@@ -19,6 +19,7 @@ LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0
 
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
+  sx.line(x1, y1, x2, y2) | sx.line(a, b)   sx.polyline(P) (open)   sx.dot(x, y, r)   color= is the stroke
   sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)

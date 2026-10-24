@@ -62,3 +62,14 @@ def test_angle_marks():
     sq, = one(lambda: sx.angle((0, 0), (10, 0), (0, -10), r=8))
     assert len(sq.subs[0][0]) == 2, "a right angle: two straight sides of a square"
     assert list(bbox([sq])) == pytest.approx([0, -5.66, 5.66, 0], abs=0.01)
+
+
+def test_line_polyline_and_dot_are_thin_paths():
+    a, = one(lambda: sx.line(10, 20, 30, 40, stroke="#1EAAF3", width=2, opacity=50))
+    b, = one(lambda: sx.line((10, 20), (30, 40), color="#1EAAF3", width=2, opacity=50))
+    assert list(bbox([a])) == list(bbox([b])) == [10, 20, 30, 40]
+    assert a.look["stroke"] == b.look["stroke"] == "#1EAAF3" and a.look["fill"] is None
+    p, = one(lambda: sx.polyline([(0, 0), (10, 0), (10, 10)], col="#ECE9FF"))
+    assert not p.subs[0][1] and p.look["stroke"] == "#ECE9FF", "open, stroked"
+    d, = one(lambda: sx.dot(5, 5, 2, color="#9C9AE8"))
+    assert list(bbox([d])) == [3, 3, 7, 7]

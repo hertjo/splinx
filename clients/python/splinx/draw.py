@@ -38,7 +38,7 @@ from .tex import render, xform
 
 __all__ = [
     "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
-    "poly", "multi", "circle", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
+    "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
     "slider", "checkbox", "color", "EASINGS", "ease", "squish", "Sequence", "sequence", "play", "wait", "add", "remove", "background", "inset",
@@ -500,6 +500,31 @@ def multi(paths, closed=False, **look) -> Pending | None:
         _record_paths(paths, ap)
         return session().queue("path.create", d=" ".join(_d(P, closed) for P in paths), closed=closed, appearance=ap)
     return None
+
+
+def _stroke_alias(look: dict) -> dict:
+    """``color=`` / ``col=`` as the stroke of a line (the names other libraries use)."""
+    for k in ("color", "col"):
+        if k in look:
+            look.setdefault("stroke", look.pop(k))
+    return look
+
+
+def line(x1, y1, x2=None, y2=None, **look) -> Pending | None:
+    """A straight segment: ``line(x1, y1, x2, y2)`` or ``line((x1, y1), (x2, y2))``; the look as :func:`poly`
+    (stroke=, width=, dash=, cap=, opacity=; ``color=`` is the stroke)."""
+    P = [(x1, y1), (x2, y2)] if x2 is not None else [x1, y1]
+    return poly(P, **_stroke_alias(look))
+
+
+def polyline(P, **look) -> Pending | None:
+    """An open polyline through the points ``P`` (n×2): :func:`poly` without closing; ``color=`` is the stroke."""
+    return poly(P, False, **_stroke_alias(look))
+
+
+def dot(x, y, r=1.6, col=INK, opacity=None, color=None):
+    """One filled dot (:func:`dots` for many)."""
+    dots([(x, y)], r, color or col, opacity)
 
 
 def circle(x, y, r, **look) -> Pending:
