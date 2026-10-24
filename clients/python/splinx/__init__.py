@@ -11,7 +11,7 @@ __all__ = ["SplinxError", "Pending", "Session", "find_cli"]
 __version__ = "0.1.0"
 
 # The packs (subpackages), imported when first used: ``splinx.plot.NumberLine`` works after ``import splinx``.
-PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem")
+PACKS = ("anim", "plot", "geo", "three", "cs", "physics", "chem", "math")
 
 
 def __getattr__(name):
