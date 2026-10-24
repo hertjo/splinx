@@ -50,6 +50,7 @@ rm -rf "$WORK"
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
 install -Dm755 "$BIN/splinx" "$STAGE/usr/bin/splinx"
 install -Dm755 "$BIN/splinx-cli" "$STAGE/usr/bin/splinx-cli"
+copy_python_package "$STAGE/usr/share/splinx/python"
 strip "$STAGE/usr/bin/splinx" "$STAGE/usr/bin/splinx-cli" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
