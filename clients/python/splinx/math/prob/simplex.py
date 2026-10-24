@@ -1,5 +1,5 @@
 """The probability simplex, drawn: barycentric coordinates, the ternary plot Δ², triangle meshes with density bands,
-and the Dirichlet distribution.
+the Dirichlet distribution, the tetrahedron Δ³ and products of simplices (square, prism, duoprism).
 
     T = sp.Ternary(240, 135, 200, labels=("$e_1$", "$e_2$", "$e_3$"))   # centre and side length in pt
     sx.add(T)                                   # outline and grid (``grid=n`` lines per family)
@@ -8,6 +8,8 @@ and the Dirichlet distribution.
     T.points(p) T.curve(ps)
     d = sp.Dirichlet([0.5, 0.5, 0.5]);  d.pdf(p) d.logpdf(p) d.sample(n, seed) d.mean d.var
     V, F = sp.simplex_mesh(n)                   # the barycentric lattice i + j + k = n and its triangles
+    tet = sp.Tetrahedron(240, 135, 180, slice=0.0); sx.play(tet.turn(360), tet.sweep(1))
+    X = sp.ProductSimplex((3, 2))               # the prism Δ² × Δ¹; (2, 2) the square, (3, 3) the duoprism
 
 Convention: vertex k of the drawn triangle is the point mass e_k; the first two sit at the bottom (left, right), the
 third on top. p ∈ Δ² is drawn at Σ p_k v_k.
@@ -21,7 +23,8 @@ import numpy as np
 from ... import draw as _draw
 from ..theme import T as _T
 
-__all__ = ["Ternary", "Dirichlet", "simplex_mesh", "simplex_lattice", "barycentric"]
+__all__ = ["Ternary", "Dirichlet", "simplex_mesh", "simplex_lattice", "barycentric", "View3", "Tetrahedron",
+           "ProductSimplex"]
 
 
 def simplex_lattice(n: int) -> np.ndarray:
@@ -202,3 +205,183 @@ class Dirichlet:
         g = seed if isinstance(seed, np.random.Generator) else substream(seed, "dirichlet")
         x = g.gamma(self.alpha, size=(int(n), self.K))
         return x / x.sum(1, keepdims=True)
+
+
+# ---------------------------------------------------------------- 3D views (orthographic, vector)
+class View3:
+    """An orthographic view of 3D points onto the page: turn ``az`` degrees about the vertical axis, tilt the
+    vertical by ``el`` degrees towards the viewer, scale by ``scale`` pt per unit and centre at (cx, cy).
+    ``proj(X)`` → (pt (…, 2), depth (…); larger is farther)."""
+
+    def __init__(self, cx: float, cy: float, scale: float, az: float = -30.0, el: float = 20.0):
+        self.cx, self.cy, self.scale, self.az, self.el = cx, cy, scale, az, el
+
+    def proj(self, X, az=None, el=None):
+        X = np.asarray(X, float)
+        a, e = np.radians(self.az if az is None else az), np.radians(self.el if el is None else el)
+        x = np.cos(a) * X[..., 0] - np.sin(a) * X[..., 1]
+        y = np.sin(a) * X[..., 0] + np.cos(a) * X[..., 1]
+        z = X[..., 2]
+        up = z * np.cos(e) - y * np.sin(e)
+        depth = y * np.cos(e) + z * np.sin(e)
+        return np.stack([self.cx + self.scale * x, self.cy - self.scale * up], -1), depth
+
+
+_TET = np.array([[-np.sqrt(2 / 3), -np.sqrt(2) / 3, -1 / 3], [np.sqrt(2 / 3), -np.sqrt(2) / 3, -1 / 3],
+                 [0.0, 2 * np.sqrt(2) / 3, -1 / 3], [0.0, 0.0, 1.0]])
+
+
+class Tetrahedron:
+    """The simplex Δ³ as a regular tetrahedron (vertex k = e_k, e₄ on top), seen orthographically and turning:
+    ``az`` and ``el`` are Values (degrees; ``tet.turn(360)`` spins it). Faces translucent (painted back to front),
+    back edges dashed. ``slice`` (a Value in [0, 1], or None): the triangle {p ∈ Δ³ : p₄ = c} — a copy of Δ²
+    scaled by 1 − c — sweeping from the base to the apex. ``tet.points(p)`` draws barycentric points (n, 4) between
+    the back and the front faces when passed as ``points=`` (a function returning (p, colours…)) — or call
+    :meth:`pt` and draw them yourself."""
+
+    def __init__(self, cx: float, cy: float, size: float, az: float = -30.0, el: float = 18.0, labels=None,
+                 slice=None, face_opacity: float = 10, points=None, size_label: float = 10.0):
+        self.view = View3(cx, cy, size / 2)
+        self.az, self.el = Value_(az), Value_(el)
+        self.slice = None if slice is None else Value_(slice)
+        self.labels, self.face_opacity, self.points_fn, self.size_label = labels, face_opacity, points, size_label
+        self.__name__ = "Tetrahedron"
+
+    def turn(self, by: float = 360.0, ease=None):
+        return self.az.by(float(by), ease)
+
+    def sweep(self, to: float = 1.0, ease=None):
+        if self.slice is None:
+            raise ValueError("Tetrahedron: made without slice=")
+        return self.slice.to(float(to), ease)
+
+    def xyz(self, p) -> np.ndarray:
+        """Barycentric (…, 4) → 3D."""
+        return np.asarray(p, float) @ _TET
+
+    def pt(self, p):
+        """Barycentric (…, 4) → (pt (…, 2), depth)."""
+        return self.view.proj(self.xyz(p), self.az(), self.el())
+
+    def slice_points(self, c: float) -> np.ndarray:
+        """The corners of {p₄ = c} in barycentric coordinates (3, 4)."""
+        Q = np.zeros((3, 4))
+        Q[np.arange(3), np.arange(3)] = 1 - c
+        Q[:, 3] = c
+        return Q
+
+    def __call__(self):
+        t = _T()
+        V, dep = self.view.proj(_TET, self.az(), self.el())
+        faces = [(0, 1, 2), (0, 1, 3), (1, 2, 3), (0, 2, 3)]
+        # a face is at the back if the vertex not on it is nearer the viewer than the face's centre
+        other = [3, 2, 0, 1]
+        back = [dep[o] < dep[list(f)].mean() for f, o in zip(faces, other)]
+        edges = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+        # an edge is hidden when both faces through it are back faces
+        hidden = [all(back[k] for k, f in enumerate(faces) if i in f and j in f) for i, j in edges]
+        for k, f in enumerate(faces):
+            if back[k]:
+                _draw.poly(V[list(f)], closed=True, fill=t.violet, stroke=None, opacity=self.face_opacity * 0.6)
+        hid = [V[[i, j]] for (i, j), h in zip(edges, hidden) if h]
+        if hid:
+            _draw.multi(hid, stroke=t.soft, width=0.7, fill=None, dash=[3, 3], opacity=60)
+        if self.slice is not None:
+            c = float(self.slice())
+            S, _ = self.pt(self.slice_points(c))
+            _draw.poly(S, closed=True, fill=t.lilac, stroke=t.lilac, width=1.0, opacity=28)
+        if self.points_fn is not None:
+            self.points_fn(self)
+        for k, f in enumerate(faces):
+            if not back[k]:
+                _draw.poly(V[list(f)], closed=True, fill=t.sky, stroke=None, opacity=self.face_opacity)
+        vis = [V[[i, j]] for (i, j), h in zip(edges, hidden) if not h]
+        _draw.multi(vis, stroke=t.soft, width=1.1, fill=None)
+        if self.labels:
+            ctr = V.mean(0)
+            for k in range(4):
+                d = V[k] - ctr
+                d = d / (np.linalg.norm(d) or 1)
+                x, y = V[k] + d * (self.size_label * 1.1) + [0, self.size_label * 0.35]
+                _draw.tex(self.labels[k], float(x), float(y), self.size_label, t.ink, "center")
+
+
+def Value_(v):
+    from ...anim.timeline import Value
+    return Value(float(v))
+
+
+# ---------------------------------------------------------------- products of simplices
+_TRI = np.array([[0.0, 1.0], [-0.866, -0.5], [0.866, -0.5]])  # the triangle of the paper's figures
+
+
+class ProductSimplex:
+    """A product of simplices Δ^{v₁−1} × Δ^{v₂−1}, drawn as in the figures of Herter, "Discrete Beckmann Transport
+    on Products of Simplices": ``sizes`` (2, 2) — the square; (3, 2) — the prism Δ² × Δ¹ (the triangle in the
+    plane, the second factor as height, 1.25 high); (3, 3) — the 3-3 duoprism Δ² × Δ², through the linear map
+    (p, q) ↦ (pᵀΘ, 0) + β (qᵀΘ)[u₁ u₂]ᵀ (Θ the triangle, β = 0.55, u₁, u₂ tilted directions turned by ``phi``),
+    in which every vertex of the first factor carries a small copy of the second (the word triangle of a cluster).
+    A point x = (p | q) has ``sum(sizes)`` coordinates. ``az``, ``el`` (Values) turn the 3D view; ``pt(x)`` → pt.
+    Drawn: the 1-skeleton (the product of the two complete graphs: vertices (i, j), an edge where one index
+    changes), faint faces for the prism, the vertices."""
+
+    def __init__(self, sizes=(3, 2), cx: float = 240, cy: float = 135, scale: float = 80, az: float = -25.0,
+                 el: float = 22.0, phi: float = 0.4, beta: float = 0.55, height: float = 1.25):
+        self.sizes = tuple(int(s) for s in sizes)
+        if self.sizes not in ((2, 2), (3, 2), (3, 3)):
+            raise ValueError("ProductSimplex: sizes (2, 2), (3, 2) or (3, 3)")
+        self.view = View3(cx, cy, scale)
+        self.az, self.el = Value_(az), Value_(el)
+        self.phi, self.beta, self.height = phi, beta, height
+        v1, v2 = self.sizes
+        self.vertices = np.array([np.r_[np.eye(v1)[i], np.eye(v2)[j]] for i in range(v1) for j in range(v2)])
+        self.edges = [(a, b) for a in range(len(self.vertices)) for b in range(a + 1, len(self.vertices))
+                      if (self.vertices[a] != self.vertices[b]).sum() == 2]
+        self.__name__ = "ProductSimplex"
+
+    def turn(self, by: float = 360.0, ease=None):
+        return self.az.by(float(by), ease)
+
+    def xyz(self, x) -> np.ndarray:
+        """Ambient (…, v₁ + v₂) → 3D, the paper's layouts."""
+        x = np.asarray(x, float)
+        v1, v2 = self.sizes
+        p, q = x[..., :v1], x[..., v1:]
+        if self.sizes == (2, 2):
+            return np.stack([2 * p[..., 1] - 1, 2 * q[..., 1] - 1, np.zeros(p.shape[:-1])], -1)
+        if self.sizes == (3, 2):
+            P = p @ _TRI
+            return np.concatenate([P, ((q[..., 1] - 0.5) * self.height)[..., None]], -1)
+        c, s = np.cos(self.phi), np.sin(self.phi)
+        u1 = np.array([0.7 * c, 0.7 * s, 0.45])
+        u2 = np.array([-0.7 * s, 0.7 * c, 0.45 * 0.35])
+        P, Q = p @ _TRI, q @ _TRI
+        return np.concatenate([P, np.zeros(P.shape[:-1] + (1,))], -1) + self.beta * (
+            Q[..., 0:1] * u1 + Q[..., 1:2] * u2)
+
+    def pt(self, x):
+        """Ambient (…, v₁ + v₂) → (pt (…, 2), depth)."""
+        return self.view.proj(self.xyz(x), self.az(), self.el())
+
+    def cluster_triangle(self, a: int, q=None) -> np.ndarray:
+        """Ambient points of {e_a} × Δ² (duoprism) or {e_a} × Δ¹: the face of cluster a; its corners by default."""
+        v1, v2 = self.sizes
+        q = np.eye(v2) if q is None else np.asarray(q, float)
+        return np.c_[np.tile(np.eye(v1)[a], (len(q), 1)), q]
+
+    def __call__(self):
+        t = _T()
+        V, dep = self.pt(self.vertices)
+        if self.sizes == (3, 2):
+            v2 = 2
+            tri = [[i * v2 + j for i in range(3)] for j in range(v2)]
+            sides = [[i * v2, i * v2 + 1, ((i + 1) % 3) * v2 + 1, ((i + 1) % 3) * v2] for i in range(3)]
+            for f in sorted(tri + sides, key=lambda f: -dep[f].mean()):
+                _draw.poly(V[f], closed=True, fill=t.violet, stroke=None, opacity=7)
+        if self.sizes == (3, 3):
+            for a in range(3):
+                C, _ = self.pt(self.cluster_triangle(a))
+                _draw.poly(C, closed=True, fill=t.violet, stroke=None, opacity=10)
+        segs = [V[[a, b]] for a, b in self.edges]
+        _draw.multi(segs, stroke=t.soft, width=0.9, fill=None, opacity=75)
+        _draw.dots(V, 2.2, t.ink)
