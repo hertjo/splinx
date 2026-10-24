@@ -375,6 +375,10 @@ The Python package finds `splinx-cli` through `$SPLINX_CLI`, the PATH, or this r
 LaTeX labels need `tectonic` and `pdftocairo`; MP4 export needs `ffmpeg`. Build options (fonts, graphics
 processor) are in [`docs/development.md`](docs/development.md).
 
+**Storage:** Splinx keeps what it can make again (LaTeX labels, molecules, proteins) in the platform's cache folder
+(`~/Library/Caches/Splinx`, `%LOCALAPPDATA%\Splinx\cache`, `~/.cache/splinx`; `$SPLINX_CACHE_DIR` moves it).
+What it stores where: [`docs/storage.md`](docs/storage.md).
+
 ## Automation
 
 | Interface | Usage |
