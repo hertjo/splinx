@@ -61,6 +61,12 @@ def _new(a):
             opts[k] = _bool_or(opts[k])
     if "palette" in opts and isinstance(opts["palette"], str) and "," in opts["palette"]:
         opts["palette"] = [c.strip() for c in opts["palette"].split(",") if c.strip()]
+    if isinstance(opts.get("slides"), str):
+        import json
+        import os
+        src = opts["slides"]
+        opts["slides"] = json.load(open(os.path.expanduser(src))) if os.path.isfile(os.path.expanduser(src)) \
+            else json.loads(src)
     if a.font_main or a.font_mono:
         opts["fonts"] = {"main": a.font_main, "mono": a.font_mono}
     r = new(a.dir, **opts)
@@ -68,6 +74,9 @@ def _new(a):
     print(f"palette: {r['palette']!r}")
     print("sample animation: " + (f"rendered ({r['sample_frames']} frames)" if r["sample_rendered"]
                                  else "not rendered (run python figs/intro.py in the deck)"))
+    for s in r.get("slides") or []:
+        if s.get("janim"):
+            print(f"animation: figs/{s['base']} ({s['frames']} frames)")
     print(f"build: python -m splinx deck build {r['dir']}")
 
 

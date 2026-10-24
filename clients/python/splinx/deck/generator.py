@@ -94,6 +94,10 @@ OPTIONS = {
     "language": ("en", "en | de | fr | es | it: card and slide names, hyphenation"),
     "sample": (True, "a sample animation (figs/intro.py: sx.slide + Anim.beamer)"),
     "render_sample": (True, "render the sample now (needs the Splinx engine; else run figs/intro.py later)"),
+    "slides": (None, "the deck's content after the title slide: a list, each a frame title or {title, body (text or a "
+                     "list of bullets), figure (a PDF/PNG), animation (an sx.Anim or its script, rendered with "
+                     "Anim.beamer), base, section}; with it, the sample frames, sample animation, closing and thanks "
+                     "slides are left out unless asked for (CLI: a JSON list or a .json file)"),
     "overwrite": (False, "write into a folder that already has a main.tex"),
 }
 
@@ -212,6 +216,13 @@ def new(dir: str, **opts) -> dict:
         raise TypeError(f"deck.new: unknown options {sorted(unknown)}; see sx.deck.OPTIONS")
     o = {k: v[0] for k, v in OPTIONS.items()}
     o.update(opts)
+    if o["slides"] is not None:
+        if isinstance(o["slides"], (str, dict)):
+            raise TypeError("deck.new: slides is a list of frames (titles or dicts), e.g. "
+                            "[{'title': 'Spirals', 'animation': 'spiral.py'}]")
+        for k in ("sample", "closing", "thanks"):
+            if k not in opts:
+                o[k] = False
     deck = os.path.abspath(os.path.expanduser(str(dir)))
     if os.path.exists(os.path.join(deck, "main.tex")) and not o["overwrite"]:
         raise FileExistsError(f"{deck} already has a main.tex (overwrite=True to replace the generated files)")
@@ -310,13 +321,17 @@ def new(dir: str, **opts) -> dict:
         if o["render_sample"]:
             rendered, frames = _render_sample(deck)
     closing_fig = "figs/intro-final.pdf" if rendered else None
-    if not rendered:
+    if not rendered and o["slides"] is None:
         _placeholder(os.path.join(deck, "figs", "placeholder.pdf"), p)
 
     # main.tex
     names_all = {"contents": "Contents", "references": "References", **names}
     main = _main_tex(o, ASPECTS[o["aspect"]], closing_fig, bib, names_all)
     _write(deck, "main.tex", main)
+    added = []
+    if o["slides"]:
+        from .frames import add_slides
+        added = add_slides(deck, o["slides"])
 
     # build settings, Makefile, build.py, .gitignore
     cfg = {"main": "main.tex", "slug": _slug(o["title"]), "title": o["title"], "subtitle": o["subtitle"],
@@ -332,7 +347,7 @@ def new(dir: str, **opts) -> dict:
     files = sorted(os.path.relpath(os.path.join(r, f), deck) for r, _, fs in os.walk(deck) for f in fs
                    if ".splinx" not in r)
     return {"dir": deck, "files": files, "palette": p, "logos": cfg["logos"], "sample_rendered": rendered,
-            "sample_frames": frames, "config": cfg}
+            "sample_frames": frames, "config": cfg, "slides": added}
 
 
 def _write(deck, rel, text):
@@ -388,7 +403,12 @@ def _main_tex(o, aspect, closing_fig, bib, names) -> str:
     if o["toc"]:
         T.append("")
         T.append(r"\tocframe")
-    T.append(r"""
+    from .frames import MARKER
+    if o["slides"] is not None:
+        T.append("")
+        T.append(MARKER)
+    else:
+        T.append(r"""
 % ------------------------------------------------------------------ the one idea
 \begin{frame}{The one idea of this lecture}
   \begin{columns}[c,onlytextwidth]
@@ -444,7 +464,9 @@ def _main_tex(o, aspect, closing_fig, bib, names) -> str:
     \end{derivation}
   \end{prooflayout}
 \end{frame}""")
-    T[-1] = T[-1].replace("__FIG__", closing_fig or "figs/placeholder.pdf")
+        T[-1] = T[-1].replace("__FIG__", closing_fig or "figs/placeholder.pdf")
+        T.append("")
+        T.append(MARKER)
     if bib:
         T.append(rf"""
 \begin{{frame}}{{{names['references']}}}
