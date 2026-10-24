@@ -181,8 +181,10 @@ CHARTS  (ticks="auto" in P.frame uses sx.nice_ticks(a, b, n=5) → [(v, "$v$")];
   sx.polygon(x, y, r, n=6)  sx.star(x, y, r, n=5, inner=0.42)  sx.ellipse(x, y, rx, ry)  sx.annulus(x, y, r, inner)
   sx.arc(x, y, r, start, end)  sx.sector(x, y, r, start, end, inner=0)   degrees anticlockwise from 3 o'clock
   sx.angle(vertex, a, b, r=14, label=None, right=None (auto at 90°))  an angle mark with an optional label
-  sx.union(a, b, …, fill=…)  sx.intersection  sx.difference (first minus the rest)  sx.exclusion → drawing functions
-    (exact, by the engine's Pathfinder on a headless engine; cached)
+  sx.union(a, b, …, fill=…)  sx.intersection  sx.difference (first minus the rest)  sx.exclusion → sx.Boolean
+    (drawing functions; also sx.Union …): exact, by the engine's Pathfinder (cached); the first operand's look unless
+    given; operands nest and may read values (worked out again per frame); results morph, trace and inset like any
+    shape; b.d() path data, b.drawing(), b.bbox()
   Warps of drawings are animations: sx.Warp, sx.ApplyMatrix, sx.ApplyComplex, sx.Homotopy (anim)
 """,
     "three": r"""3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)

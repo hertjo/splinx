@@ -3,10 +3,17 @@ engine's Pathfinder on a headless engine of its own (shared, started on first us
 
     a = lambda: sx.circle(60, 60, 40)
     b = lambda: sx.rect(60, 30, 70, 60)
-    lens = sx.intersection(a, b, fill="#3B5BDB")     # a drawing function
+    lens = sx.intersection(a, b, fill="#1EAAF3")     # a drawing function (a Boolean)
     sx.add(sx.difference(a, b, fill="#6B67EE"), lens)
+
+Operands are drawing functions, Drawings or other Booleans; a result is worked out again whenever what its operands
+draw changes (operands reading values follow them, frame by frame), and is drawn in the first operand's look unless
+``fill=`` / ``stroke=`` … say otherwise. Results are shapes like any other: ``sx.Transform(union, lens)`` morphs one
+into the other, ``sx.Write`` / ``sx.Create`` trace them, an inset magnifies them.
 """
 from __future__ import annotations
+
+import os
 
 import numpy as np
 
@@ -14,7 +21,8 @@ from .. import draw as _draw
 from ..client import SplinxError
 from ..anim.morphs import Drawing, capture, path_d
 
-__all__ = ["union", "intersection", "difference", "exclusion", "boolean"]
+__all__ = ["union", "intersection", "difference", "exclusion", "boolean", "Boolean", "Union", "Intersection",
+           "Difference", "Exclusion"]
 
 _OPS = {"union": "object.pathfinder.unite", "intersection": "object.pathfinder.intersect",
         "difference": "object.pathfinder.minusFront", "exclusion": "object.pathfinder.exclude"}
@@ -23,12 +31,15 @@ _CACHE: dict = {}
 
 
 def _engine():
-    if not _ENGINE:
+    """The headless engine doing the operations (one per process: a forked export worker starts its own, so
+    workers never share one pipe)."""
+    pid = os.getpid()
+    if not _ENGINE or _ENGINE[0][0] != pid:
         from ..client import Session
         s = Session()
         s.sources = False
-        _ENGINE.append(s)
-    return _ENGINE[0]
+        _ENGINE[:] = [(pid, s)]
+    return _ENGINE[0][1]
 
 
 def _node_d(node) -> str:
@@ -93,35 +104,78 @@ def boolean(op: str, *objs) -> str:
     return out
 
 
+def _first_look(obj) -> dict:
+    """The look (as ``sx`` keywords) of the first shape an operand draws."""
+    items = (obj if isinstance(obj, Drawing) else capture(obj)).items
+    if not items:
+        return {}
+    lk = items[0].look
+    out = {"fill": lk.get("fill"), "stroke": lk.get("stroke")}
+    if lk.get("stroke"):
+        out.update(width=lk.get("width", 1.0), dash=lk.get("dash"), cap=lk.get("cap") or "butt")
+    if lk.get("opacity", 100) not in (None, 100):
+        out["opacity"] = lk["opacity"]
+    return out
+
+
+class Boolean:
+    """The result of a boolean operation as a drawing function: calling it draws it (worked out by the engine's
+    Pathfinder for what the operands draw then, cached by content). ``look``: ``fill=``, ``stroke=``, ``width=``…;
+    none given: the first operand's look. :meth:`d` its path data, :meth:`drawing` a Drawing, :meth:`bbox`."""
+
+    def __init__(self, op: str, objs, look: dict):
+        if op not in _OPS:
+            raise ValueError(f"boolean: one of {', '.join(_OPS)}, not {op!r}")
+        self.op, self.objs, self.look = op, tuple(objs), dict(look)
+        self.__name__ = op
+
+    def d(self) -> str:
+        return boolean(self.op, *self.objs)
+
+    def drawing(self) -> Drawing:
+        return capture(self)
+
+    def bbox(self) -> tuple:
+        return self.drawing().bbox()
+
+    def __call__(self):
+        d = self.d()
+        if not d:
+            return None
+        ap = _draw._look(**(self.look or _first_look(self.objs[0])))
+        from ..anim.morphs import parse_path
+        subs = parse_path(d)
+        if subs:
+            _draw._record_paths([np.concatenate([s[:, 0], s[-1:, 3]]) for s, _ in subs], ap)
+        return _draw.session().queue("path.create", d=d, closed=True, appearance=ap)
+
+    def __repr__(self):
+        return f"{type(self).__name__}({self.op}, {len(self.objs)} operands)"
+
+
 def _drawing(op, objs, look):
-    def draw():
-        d = boolean(op, *objs)
-        if d:
-            ap = _draw._look(**look)
-            from ..anim.morphs import parse_path
-            subs = parse_path(d)
-            if subs:
-                _draw._record_paths([np.concatenate([s[:, 0], s[-1:, 3]]) for s, _ in subs], ap)
-            _draw.session().queue("path.create", d=d, closed=True, appearance=ap)
-    draw.__name__ = op
-    return draw
+    return Boolean(op, objs, look)
 
 
-def union(*objs, **look):
-    """A drawing function of the union of drawings (look: ``fill=``, ``stroke=``…)."""
+def union(*objs, **look) -> Boolean:
+    """The union of drawings (look: ``fill=``, ``stroke=``…; default the first one's), as a drawing function."""
     return _drawing("union", objs, look)
 
 
-def intersection(*objs, **look):
-    """A drawing function of what the drawings have in common."""
+def intersection(*objs, **look) -> Boolean:
+    """What the drawings have in common, as a drawing function."""
     return _drawing("intersection", objs, look)
 
 
-def difference(*objs, **look):
-    """A drawing function of the first drawing with the others taken away."""
+def difference(*objs, **look) -> Boolean:
+    """The first drawing with the others taken away, as a drawing function."""
     return _drawing("difference", objs, look)
 
 
-def exclusion(*objs, **look):
-    """A drawing function of where an odd number of the drawings overlap."""
+def exclusion(*objs, **look) -> Boolean:
+    """Where an odd number of the drawings overlap, as a drawing function."""
     return _drawing("exclusion", objs, look)
+
+
+# the familiar capitalised names
+Union, Intersection, Difference, Exclusion = union, intersection, difference, exclusion
