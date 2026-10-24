@@ -29,7 +29,15 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "check_animation",
     "find_examples",
     "get_example",
+    // These only change what the app shows (a panel, the timeline's frame or playback), never a
+    // document: a card for them only made the agent wait (194 s for the first `open_panel`).
+    "open_panel",
+    "timeline_control",
 ];
+
+/// Splinx tools a session allows once the user allowed another one for it: `script_profile`
+/// runs the Script panel's script (the one `script_run` put there) headless, touching nothing.
+const ALLOWED_WITH: &[(&str, &str)] = &[("script_profile", "script_run")];
 
 /// Characters of one attached context, at most.
 const MAX_CONTEXT: usize = 60_000;
@@ -132,6 +140,15 @@ pub fn display_title(title: &str) -> String {
 /// Whether a permission request may be granted without asking: a Splinx tool that only reads.
 pub fn auto_allowed(name: Option<&str>, title: &str) -> bool {
     name.or(Some(title)).and_then(splinx_tool).is_some_and(|t| READ_ONLY_TOOLS.contains(&t))
+}
+
+/// Whether the session's allowed tools (their [`session_key`]s) cover this one: it is among them,
+/// or it is allowed together with one of them ([`ALLOWED_WITH`]).
+pub fn session_allows(allowed: &std::collections::HashSet<String>, key: &str) -> bool {
+    allowed.contains(key)
+        || splinx_tool(key).is_some_and(|t| {
+            ALLOWED_WITH.iter().filter(|(tool, _)| *tool == t).any(|(_, with)| allowed.iter().any(|k| splinx_tool(k) == Some(*with)))
+        })
 }
 
 /// What identifies "the same tool" for Allow for session: its name, else its title.
@@ -247,6 +264,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn script_profile_is_allowed_with_script_run() {
+        let mut allowed = std::collections::HashSet::new();
+        assert!(!session_allows(&allowed, "mcp__splinx__script_profile"));
+        allowed.insert("mcp__splinx__script_run".to_string());
+        assert!(session_allows(&allowed, "mcp__splinx__script_run"));
+        assert!(session_allows(&allowed, "mcp__splinx__script_profile"), "it runs the script script_run put in the panel");
+        assert!(!session_allows(&allowed, "mcp__splinx__draw_shape"));
+        assert!(!session_allows(&allowed, "Bash"));
+        // Only that way round: allowing the profile doesn't allow running scripts in the app.
+        let profile_only: std::collections::HashSet<String> = ["mcp__splinx__script_profile".to_string()].into();
+        assert!(!session_allows(&profile_only, "mcp__splinx__script_run"));
+    }
+
+    #[test]
     fn splinx_tools_are_recognised_and_read_only_ones_run_freely() {
         assert_eq!(splinx_tool("mcp__splinx__draw_shape"), Some("draw_shape"));
         assert_eq!(splinx_tool("Bash"), None);
@@ -259,6 +290,9 @@ mod tests {
         assert!(auto_allowed(Some("mcp__splinx__find_examples"), "Find examples"));
         assert!(auto_allowed(Some("mcp__splinx__get_example"), "Get example"));
         assert!(!auto_allowed(Some("mcp__splinx__script_run"), "Run script"), "running a script changes the canvas: it asks");
+        assert!(auto_allowed(Some("mcp__splinx__open_panel"), "Open panel"), "showing a panel needs no approval");
+        assert!(auto_allowed(Some("mcp__splinx__timeline_control"), "Timeline control"));
+        assert!(!auto_allowed(Some("mcp__splinx__script_profile"), "Profile script"), "it runs code: asked unless script_run is allowed");
         assert!(!auto_allowed(Some("Bash"), "ls"));
         assert_eq!(session_key(Some("mcp__splinx__draw_shape"), "Draw a star"), "mcp__splinx__draw_shape");
         assert_eq!(session_key(None, "touch x"), "touch x");
