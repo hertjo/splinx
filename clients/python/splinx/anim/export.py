@@ -52,7 +52,7 @@ __all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
 EXPORT_ENV = "SPLINX_EXPORT"
 # Without $SPLINX_EXPORT: render a contact sheet of the animation instead of previewing it (no app needed).
 HEADLESS_ENV = "SPLINX_HEADLESS"
-FORMATS = ("mp4", "gif", "webp", "frames", "mov", "webm", "stills", "profile")
+FORMATS = ("mp4", "gif", "webp", "frames", "mov", "webm", "stills", "profile", "slides")
 # Formats that keep an alpha channel (transparent unless a background colour is asked for).
 ALPHA_FORMATS = ("webp", "frames", "mov", "webm")
 # Progress lines the app reads.
@@ -431,6 +431,8 @@ class Anim:
             scale = float((1.0 if fmt in ("gif", "stills", "profile") else 2.0) if scale is None else scale)
         if not 0 < scale <= 64:
             raise SplinxError(f"export scale must be above 0 and at most 64, not {scale}")
+        if fmt == "slides":
+            return self._export_slides(spec)
         if fmt == "profile":
             prof = self.profile(spec.get("frames"), spec.get("count"), scale, fps, spec.get("raster", True))
             _progress(done={"format": fmt, "profile": prof.data})
@@ -484,6 +486,37 @@ class Anim:
         _progress(done={"path": out, "format": fmt, "frames": n, "fps": fps, "width": w, "height": h,
                         "duration": self.duration, "size": size})
         return out
+
+    def _export_slides(self, spec: dict) -> str:
+        """Export mode ``{"format": "slides", "html": path | true, "pdf": path | true, "beamer": dir, "dir": folder
+        for the defaults, "base", "overlays", "height", "width", "fps", "stops", "workers"}``: the presentation
+        outputs asked for (``python -m splinx slides``)."""
+        global _EXPORTING
+        folder = os.path.expanduser(str(spec.get("dir") or self._folder()))
+        done: dict = {"format": "slides", "name": self.name, "duration": self.duration,
+                      "slides": [{k: sl[k] for k in ("label", "start", "end", "hold_frame", "loop")} for sl in self._deck()]}
+        _progress(total=1, name=self.name, format="slides")
+        _EXPORTING = True
+        try:
+            def where(v, default):
+                return os.path.expanduser(str(v)) if isinstance(v, str) and v else os.path.join(folder, default)
+            if spec.get("html"):
+                done["html"] = self.web(where(spec["html"], f"{self.name}.html"), slides=True)
+            if spec.get("pdf"):
+                done["pdf"] = self.keyframes(where(spec["pdf"], f"{self.name}-keyframes.pdf"))
+            if spec.get("beamer"):
+                fps = spec.get("fps")
+                m = self.beamer(os.path.expanduser(str(spec["beamer"])), spec.get("base"),
+                                width=spec.get("width") or r"\linewidth", fps=fps, height=spec.get("height") or False,
+                                overlays=spec.get("overlays") or "boundaries", stops=spec.get("stops", True),
+                                tex_dir=spec.get("tex_dir"), workers=int(spec.get("workers") or 1))
+                done["beamer"] = {"dir": os.path.expanduser(str(spec["beamer"])), "janim": m["janim"],
+                                  "frames": m["frames"], "tex": os.path.join(os.path.expanduser(str(spec["beamer"])),
+                                                                             f"{spec.get('base') or self.name}-slides.tex")}
+        finally:
+            _EXPORTING = False
+        _progress(done=done)
+        return done.get("html") or done.get("pdf") or ""
 
     def _stills(self, ks: list, n: int, folder: str | None, sheet, scale: float, workers: int, bg, cols=None):
         """Frames ``ks`` of n as ``<folder>/<name>-00120.png`` … (when ``folder``) and/or one contact sheet of
@@ -580,9 +613,9 @@ class Anim:
         self._prepare()
         times = self._slide_times(which)
         folder = self._folder()
-        os.makedirs(folder, exist_ok=True)
         if not per_slide:
             path = os.path.expanduser(path or os.path.join(folder, f"{self.name}-keyframes.pdf"))
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             try:
                 data = self._pages([t for _, t in times])
             except SplinxError as e:
@@ -923,9 +956,8 @@ class Anim:
             data["smooth"] = rec.smooth
         if slides:
             data["slides"] = [{k: sl[k] for k in ("label", "start", "end", "loop")} for sl in self._deck(n)]
-        folder = self._folder()
-        os.makedirs(folder, exist_ok=True)
-        path = path or os.path.join(folder, f"{self.name}.html")
+        path = path or os.path.join(self._folder(), f"{self.name}.html")
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         js = json.dumps(data, separators=(",", ":"))
         with open(os.path.splitext(path)[0] + ".json", "w") as fh:
             fh.write(js)

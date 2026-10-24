@@ -377,6 +377,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   a.beamer("figs", base=None, width=r"\linewidth", fps=None, height=False, overlays="boundaries", stops=True)
     figs/<base>-1.pdf … -n.pdf, <base>.slides.json and <base>-slides.tex: \janim[w]{figs/base}{n}{30 stops=…}{1,…,n}
     (keys = slide boundaries; overlays="slides": overlay k = slide k; height: \janimh; stops: the web build pauses)
+  no app: python -m splinx slides talk.py --html [f] --pdf [f] --beamer deck/figs [--base --overlays --height --out]
 """,
     "plot": r"""PLOT  (P = sx.Plot(…) in the core sheet)
   P.complex_plane(dx=1, dy=1): the plane with 1, 2 … and i, 2i … on its axes
