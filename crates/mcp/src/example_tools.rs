@@ -25,8 +25,22 @@ const TAGS: &[(&str, &str)] = &[
     ("chem/sn2.py", "sn2 substitution nucleophilic mechanism reaction curly arrows backside attack walden inversion transition state organic"),
     ("chem/diels_alder.py", "diels alder cycloaddition pericyclic mechanism reaction curly arrows ring organic"),
     ("chem/diels_alder_orbitals.py", "frontier molecular orbitals homo lumo huckel lobes overlap phase symmetry allowed woodward hoffmann"),
-    ("chem/protein_pocket.py", "protein binding pocket ligand drug inhibitor fly into camera active site residue highlight label hiv protease 1hsg indinavir surface chain orbit"),
-    ("chem/protein_cartoon.py", "protein cartoon ribbon helix sheet strand arrows fold ubiquitin pdb structure secondary surface biochemistry"),
+    (
+        "chem/protein_pocket.py",
+        "protein binding pocket ligand drug inhibitor fly into camera active site residue highlight label hiv protease 1hsg indinavir surface chain orbit",
+    ),
+    (
+        "chem/protein_folding.py",
+        "protein folding fold folds random coil unfolded native state go model structure based langevin dynamics simulation hydrogen bonds hbonds contacts contact map hydrophobic collapse burial water transition state lock in folding nucleus settled rmsd hairpin protein g b1 1pga ghost",
+    ),
+    (
+        "chem/folding_funnel.py",
+        "folding funnel energy surface landscape 3d axes progress coordinates q rmsd path ball rolling down protein g b1 fold",
+    ),
+    (
+        "chem/protein_cartoon.py",
+        "protein cartoon ribbon helix helices sheet strand arrows fold ubiquitin pdb structure secondary surface biochemistry",
+    ),
     ("chem/acid_base.py", "acid base proton transfer mechanism reaction curly arrows deprotonation"),
     ("chem/caffeine_2d_to_3d.py", "unfold 2d 3d skeletal formula molecule structure rotate"),
     ("chem/caffeine.py", "molecule 3d ball stick rotate orbit highlight atoms"),
@@ -409,6 +423,12 @@ mod tests {
         assert_eq!(top(&all, "HOMO and LUMO orbital lobes overlapping", None)[0], "chem/diels_alder_orbitals.py");
         assert_eq!(top(&all, "a protein cartoon with helices and sheets", None)[0], "chem/protein_cartoon.py");
         assert_eq!(top(&all, "fly into the binding pocket of a protein with its drug", None)[0], "chem/protein_pocket.py");
+        assert_eq!(top(&all, "HIV protease with its inhibitor bound", Some("chem"))[0], "chem/protein_pocket.py");
+        assert_eq!(top(&all, "a protein folding from a random coil", None)[0], "chem/protein_folding.py");
+        assert_eq!(top(&all, "folding with hydrogen bonds snapping in and the folding nucleus", None)[0], "chem/protein_folding.py");
+        assert_eq!(top(&all, "a folding funnel: the energy surface in 3D with a ball rolling down", None)[0], "chem/folding_funnel.py");
+        assert_eq!(top(&all, "protein folding energy landscape", Some("chem"))[0], "chem/folding_funnel.py");
+        assert_eq!(top(&all, "protein G folds into its native structure", Some("chem"))[0], "chem/protein_folding.py");
         assert_eq!(top(&all, "morph one equation into another", None)[0], "morph_demo.py");
         assert_eq!(top(&all, "a vector field with stream lines", None)[0], "physics/phase_flow.py");
         assert_eq!(top(&all, "graph network layouts", Some("cs"))[0], "cs/graph_layouts.py");
