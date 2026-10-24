@@ -94,6 +94,9 @@ pub enum Saved {
         #[serde(default)]
         card: Option<String>,
         markdown: String,
+        /// The brand's own colours: (name, may be empty; hex).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        brand: Vec<(String, String)>,
     },
 }
 
@@ -147,7 +150,13 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 },
             },
             Entry::Notice { text, error } => Saved::Notice { text: text.clone(), error: *error },
-            Entry::Palette(p) => Saved::Palette { name: p.name.clone(), mode: p.mode.clone(), card: p.card.clone(), markdown: p.markdown.clone() },
+            Entry::Palette(p) => Saved::Palette {
+                name: p.name.clone(),
+                mode: p.mode.clone(),
+                card: p.card.clone(),
+                markdown: p.markdown.clone(),
+                brand: p.brand.clone(),
+            },
             Entry::SignIn { agent, .. } => Saved::Notice { text: format!("{} wasn't signed in", agent.label()), error: true },
         })
         .collect()
@@ -216,8 +225,8 @@ pub fn load_entries(saved: Vec<Saved>) -> Vec<Entry> {
                 }))
             }
             Saved::Notice { text, error } => Entry::Notice { text, error },
-            Saved::Palette { name, mode, card, markdown } => {
-                Entry::Palette(Box::new(super::palette::PaletteCard { tool: String::new(), name, mode, card, markdown }))
+            Saved::Palette { name, mode, card, markdown, brand } => {
+                Entry::Palette(Box::new(super::palette::PaletteCard { tool: String::new(), name, mode, card, markdown, brand, open: false }))
             }
         })
         .collect()

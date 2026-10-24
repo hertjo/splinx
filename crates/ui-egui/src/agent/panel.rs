@@ -693,6 +693,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 Some(Entry::Tool(tool)) => tool.open = !tool.open,
                 Some(Entry::Thought { open, .. }) => *open = !*open,
                 Some(Entry::Shell(b)) => b.open = !b.open,
+                Some(Entry::Palette(p)) => p.open = !p.open,
                 _ => {}
             },
             view::Action::Answer { request, option, name } => {
@@ -1251,13 +1252,31 @@ mod tests {
 
     /// Previews of the panel at three widths, dark and light, rendered without a window (the
     /// screen may be locked): `SPLINX_PREVIEW_DIR=dir cargo test -p splinx-ui-egui previews --
-    /// --ignored` writes `agent-<state>-<theme>-<width>.png` there.
+    /// --ignored` writes `agent-<state>-<theme>-<width>.png` there (`SPLINX_PREVIEW_ONLY=state`:
+    /// that state alone).
     #[test]
     #[ignore = "writes preview images; needs a GPU adapter"]
     fn previews() {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
-        let states: [(&str, Setup); 8] = [
+        let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
+        let states: [(&str, Setup); 9] = [
+            ("palette", |app| {
+                use crate::agent::palette::{PaletteCard, STANFORD};
+                app.agent.push(Entry::User { text: "Use Stanford's colours for the deck".into(), chips: vec![] });
+                app.agent.push(Entry::Agent {
+                    text: "Adjusted for contrast:\n\n- primary (title, main): #8C1515 → #CD564C for 4.5:1 contrast on #1C0907\n- accent2: #4D4F53 → #5E6064 for 3:1 contrast on #1C0907\n\n| Role | Hex |\n|---|---|\n| main | `#CD564C` |\n| grid | #442320 |\n".into(),
+                });
+                app.agent.push(Entry::Palette(Box::new(PaletteCard {
+                    tool: "t1".into(),
+                    name: "Stanford".into(),
+                    mode: "dark".into(),
+                    markdown: STANFORD.into(),
+                    brand: vec![("Cardinal Red".into(), "#8C1515".into()), ("Cool Grey".into(), "#4D4F53".into())],
+                    open: false,
+                    ..Default::default()
+                })));
+            }),
             ("activity", |app| {
                 app.run("agent.demo", json!({"activity": true})).unwrap();
             }),
@@ -1312,6 +1331,9 @@ mod tests {
             }),
         ];
         for (name, setup) in states {
+            if only.as_deref().is_some_and(|o| o != name) {
+                continue;
+            }
             for dark in [true, false] {
                 for width in [280.0, 360.0, 520.0] {
                     let mut app = SplinxApp::new(Session::new(), Default::default());
