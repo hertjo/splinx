@@ -45,6 +45,10 @@ It runs on macOS, Windows and Linux.
 
 <p align="center"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
 
+### A neural network at work
+
+<p align="center"><img src="docs/images/network-forward-pass.webp" alt="A trained 784–128–10 network classifying three handwritten digits: the pixels of each digit flow into the 784 inputs, the weighted sums and ReLU of one hidden unit are tabulated beside the network, the hidden units light up and move the digit through a 2D view of the hidden space, and the ten outputs pick the digit" width="100%"></p>
+
 ## From our talks
 
 Animations from lecture and seminar slides, each drawn frame by frame with Splinx from a short Python script.
