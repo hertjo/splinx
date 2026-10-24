@@ -123,6 +123,8 @@ pub enum Entry {
     },
     /// The agent asks the user questions ([`super::question`]).
     Question(Box<super::question::Card>),
+    /// A palette the agent proposed (`propose_palette`): its swatch card and table ([`super::palette`]).
+    Palette(Box<super::palette::PaletteCard>),
     /// The agent needs a login: Sign in…, Use API key instead, Retry ([`super::signin`]).
     SignIn {
         agent: super::AgentKind,
@@ -155,6 +157,7 @@ impl Entry {
                 "answer": answer,
             }),
             Entry::Question(c) => c.to_json(),
+            Entry::Palette(p) => json!({"kind": "palette", "tool": p.tool, "name": p.name, "mode": p.mode, "card": p.card, "markdown": p.markdown}),
             Entry::SignIn { agent, resolved } => json!({
                 "kind": "signIn",
                 "agent": agent.id(),
@@ -229,6 +232,8 @@ pub struct Runtime {
     pub auth_needed: bool,
     /// Tool calls that asked questions: their card stands for them (no tool card).
     pub question_tools: std::collections::HashSet<String>,
+    /// `propose_palette` calls: their palette card follows once they finish ([`super::palette`]).
+    pub palette_tools: std::collections::HashSet<String>,
     /// The running agent session ([`super::session`]).
     pub connection: Option<super::session::Connection>,
     /// The UI's context, for the session to wake it when events arrive.
