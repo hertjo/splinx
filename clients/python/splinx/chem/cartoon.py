@@ -438,6 +438,7 @@ class ProteinItem:
             self.colors[r] = _rgb([highlight_color])[0]
         self.upto = None
         self.ligand_items, self.stick_items = [], []
+        self.labels = []  # World.add(p, labels=…): their Labels
         self._lod: dict = {}
         self._geo = None  # (what the outlines depend on, the outlines) from the last frame
         self.last_pieces = 0
@@ -455,6 +456,15 @@ class ProteinItem:
         """(R, t, s): world = local @ R.T × s + t."""
         R, s = self.turn, self.scale
         return R, self.pivot * s + self.at - (self.pivot @ R.T) * s, s
+
+    def positions(self, atoms=None) -> np.ndarray:
+        """The protein's atoms (all, indices or a query) where they are in the world now (Å): to aim an eye at a
+        residue or project it (``eye.project``)."""
+        p = self.protein
+        idx = slice(None) if atoms is None else p.select(atoms) if isinstance(atoms, str) else \
+            np.asarray(atoms, int)
+        R, t, s = self.transform()
+        return p.coords[idx] @ R.T * s + t
 
     def ribbon(self, k: float) -> Ribbon:
         """The mesh for ``k`` pt per Å on screen."""
