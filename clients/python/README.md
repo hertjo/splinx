@@ -612,6 +612,24 @@ cameras smoothly, easing in and out. `fit="sphere"` keeps the scale fixed while 
 `frames`, `Anim.frames` or `Anim.mp4`; `Anim.web()` can't record images, so there only line drawings work (no
 `place()`). It needs only numpy.
 
+### 3D arrows
+
+`S.arrow(start, end)` and `S.arrows(starts, ends | vectors=…)` draw arrows with a round shaft and a cone tip
+(Manim's `Arrow3D` / `Vector`), shaded by the same camera-fixed light as the solids. Thickness and tip are in pt, so
+an arrow looks the same whatever the box's units; one too short for its tip shrinks with it. By default they go
+into the z-buffer (before `place()`), all arrows in one vectorized pass, so they hide and are hidden by surfaces,
+solids and each other per pixel; `render="vector"` (after `place()`) draws each as its projected silhouette
+(shaft, cone, the cone's base when it points away), far to near, crisp at any zoom (2–3 shapes an arrow).
+
+```python
+S.arrow((0, 0, 0), (1, 1, 0.5), color="#1EAAF3", width=1.6, tip=7, tip_width=5)
+S.arrows(P, vectors=V, color=["#1EAAF3", "#9C9AE8", …])     # (n, 3) each; one colour or one per arrow
+S.field(lambda X, Y, Z: (-Y, X, 0.3 * Z), n=4)               # a 3D vector field: 4×4×4 arrows coloured by length
+```
+
+`examples/three/arrows3d.py`: a field of 64 arrows around a sphere under an orbiting camera (about 30 ms of python
+for the arrows and 3 shapes a frame: the image, the floor, the background).
+
 ## Gaussian splats
 
 ```python

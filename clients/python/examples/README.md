@@ -43,6 +43,7 @@ figures and showcases (several make the README's images).
 
 ## three
 
+- [`three/arrows3d.py`](three/arrows3d.py): 3D arrows: a vector field of shaded arrows (shaft and cone, z-buffered) around a sphere, under an orbiting camera.
 - [`three/solids.py`](three/solids.py): Shaded solids seen from an orbiting camera: a sphere, a torus, a cylinder, a cone and a cube.
 - [`klein_heat.py`](klein_heat.py): Heat flow on a Klein bottle: a shaded, meshed bottle coloured by the heat kernel from a point source, with a
 - [`alexander.py`](alexander.py): The Alexander horned sphere, grown level by level: a wireframe that fills in as the camera dives into the clasps.

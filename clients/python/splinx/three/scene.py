@@ -11,6 +11,7 @@ given by azimuth / elevation in degrees::
     S.mesh(X, Y, Z)                 # grid lines, visible parts only
     S.lines([(xs, ys, zs)], col)    # any curves, visible parts only
     S.axes_labels("$x$", "$y$", "$z$")
+    S.arrows(starts, ends, color)   # 3D arrows (shaft + cone): z-buffered before place(), render="vector" after
 
 For an animation, build the scene from a camera: ``Scene3D(W, H, camera=orbit(t), box=…, fit="sphere")``.
 ``fit="sphere"`` scales by the box's bounding sphere, so the size stays put while the camera turns (the default
@@ -504,6 +505,27 @@ class Scene3D:
         side(yl, (fx, y0, z0), (fx, y1, z0))
         if zl:
             self.label(zl, bx, by, z1, size, col, dy=-5)
+
+    # -- 3D arrows
+    def arrow(self, start, end, color="#1EAAF3", width=1.6, tip=7.0, tip_width=5.0, render="image", **kw):
+        """One 3D arrow from ``start`` to ``end`` (data units): a round shaft and a cone tip, shaded. Sizes in pt;
+        ``render="image"`` (z-buffered, before :meth:`place`) or ``"vector"`` (after it). See :meth:`arrows`."""
+        from .arrows import arrows
+        return arrows(self, [start], [end], color=color, width=width, tip=tip, tip_width=tip_width, render=render, **kw)
+
+    def arrows(self, starts, ends=None, vectors=None, color="#1EAAF3", width=1.6, tip=7.0, tip_width=5.0,
+               render="image", n=16, hidden=True, eps=0.012, stroke=None):
+        """Many 3D arrows at once, ``starts`` (n, 3) to ``ends`` or along ``vectors``; ``color``: one or one per
+        arrow. ``render="image"``: triangles in the z-buffer (exact occlusion; before :meth:`place`);
+        ``"vector"``: projected silhouettes drawn far to near (after it). See :mod:`splinx.three.arrows`."""
+        from .arrows import arrows
+        return arrows(self, starts, ends, vectors, color, width, tip, tip_width, render, n, hidden, eps, stroke)
+
+    def field(self, f, n=5, scale=None, stops=None, color=None, **kw):
+        """Arrows of a 3D vector field ``f(X, Y, Z) → (U, V, W)`` on an n × n × n grid in the box, centred on the
+        grid points and coloured by length (``stops``) unless ``color``; returns the scale (data per field unit)."""
+        from .arrows import field
+        return field(self, f, n, scale, stops, color, **kw)
 
     # -- Gaussian splats
     def project_splats(self, means3d, covs3d):
