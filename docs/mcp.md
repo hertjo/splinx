@@ -111,7 +111,7 @@ tools that only read, look things up or wait on work the app does in the backgro
 them, each on a connection of its own to the app (at most 4 at once; the app answers every
 connection between frames): `python_help`, `find_examples`, `get_example`, `list_commands`,
 `inspect_document`, `inspect_ui`, `screenshot`, `script_status`, `script_get`,
-`timeline_contact_sheet`, `check_animation`, `script_profile` and `timeline_export`
+`timeline_contact_sheet`, `check_animation`, `script_profile`, `timeline_export` and `propose_palette`
 (`splinx_mcp::CONCURRENT_TOOLS`). So a lookup or a status read answers in its own time while a
 `script_run` records for a minute; before, it waited for the run to end. Headless, only the first
 three (which need no document) run beside others. Sent together with a call that changes the
@@ -182,7 +182,7 @@ A live record's `ms` is the server's own time for the call. An imported record's
 `tool_use` to the `tool_result` in the transcript, so it also holds everything the agent waited for
 before the call reached the server, mostly **the Agent panel's permission card**. The panel answers
 cards itself for the tools in `READ_ONLY_TOOLS` (`crates/ui-egui/src/agent/canvas.rs`: the read-only
-tools, `ask_user`, `open_panel`, `timeline_control`) and for tools allowed for the session
+tools, `ask_user`, `propose_palette`, `open_panel`, `timeline_control`) and for tools allowed for the session
 (`script_profile` counts as allowed once `script_run` is); every other tool waits for a click, and
 while a card is open a request for attention goes to the window (Dock bounce, taskbar flash or
 urgency hint). The ACP client also holds back the other calls of the same turn while it waits.
@@ -274,6 +274,7 @@ objects' fills or strokes differ (`fillMixed` / `strokeMixed`, drawn as a "?" pr
 | `timeline_control` | `{play?, loop?, speed?, seek_frame? \| seek_t? \| segment?}` | Desktop app: drives the Script panel's animation timeline (`script.timeline.*`) → its state. |
 | `python_help` | `{topic?}` | The `splinx` package's help, printed by the Python scripts run with (`script.python`; without the app, `python3`): `sx.help()`, a pack's sheet (`anim`, `plot`, …, `all`) or one name's signature and docstring. Cached per topic. |
 | `ask_user` | `{questions: [{header?, question, options: [{label, description?}], multiSelect?}], timeout?, wait_id?}` | Desktop app: shows 1–4 structured questions as a card in the Agent panel (`agent.ask`) and waits for the user → `{state: answered|skipped|cancelled|expired, answers, summary, note}`. Agents whose MCP client cancels slow tools (`SPLINX_AGENT` other than `claude`: Codex) get `state: "waiting"` with an `id` after 50 s and call again with `wait_id`. Read-only: the panel never asks permission for it. |
+| `propose_palette` | `{name, colors: ["#RRGGBB"…], sources?: [url…], mode?: light\|dark}` | A slide-deck palette from an organisation's brand colours (primary first; 2–5 is best), computed by `python -m splinx deck palette` with the Python scripts run with (`script.python`; without the app, `python3`) → text `{palette, markdown, json, card, next}` (the palette JSON, its role / hex / RGB table, the JSON file `sx.deck.use(path)` reads, the swatch card PNG in a temporary folder) and the card as an image. Only computes: auto-allowed in the Agent panel, which shows the card with the table under it in the chat. The agent then confirms with `ask_user` (Yes / Adjust / Try darker / Use default). The brand colours come from the agent's own web search (prefer brand-guideline pages, cited in `sources`); Splinx never fetches logos. |
 
 Targeting a document: every tool that acts on a document (`run_command`, `invoke_menu`, `inspect_document`,
 `pointer_gesture`, `draw_path`, `draw_shape`, `set_paint`, `screenshot`, `save_file`, `export`, `add_text`,

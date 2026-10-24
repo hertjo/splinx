@@ -23,6 +23,7 @@ mod example_tools;
 mod export_tool;
 mod headless;
 pub mod logging;
+mod palette_tool;
 mod prompts;
 mod resources;
 mod script_tools;
