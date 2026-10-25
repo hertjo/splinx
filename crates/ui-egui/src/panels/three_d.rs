@@ -236,16 +236,10 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
             ..Light::default()
         }],
     };
-    let ball = egui::Rect::from_center_size(c, vec2(2.0 * r, 2.0 * r));
     let base = [f64::from(t.accent.r()) / 255.0, f64::from(t.accent.g()) / 255.0, f64::from(t.accent.b()) / 255.0];
-    let mesh = widgets::color_mesh(ball, (40, 40), &|u, v| {
-        let (x, y) = (f64::from(u) * 2.0 - 1.0, f64::from(v) * 2.0 - 1.0);
-        let rr = x * x + y * y;
-        if rr > 1.0 {
-            return Color32::TRANSPARENT;
-        }
-        let s = shade(base, [x, y, (1.0 - rr).sqrt()], [0.0, 0.0, 1.0], &lighting);
-        Color32::from_rgb((s[0] * 255.0) as u8, (s[1] * 255.0) as u8, (s[2] * 255.0) as u8)
+    let mesh = sphere_mesh(c, r, &|n| {
+        let s = shade(base, n, [0.0, 0.0, 1.0], &lighting);
+        [s[0], s[1], s[2]]
     });
     let painter = ui.painter_at(rect);
     painter.add(mesh);
@@ -293,4 +287,54 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();
     }
+}
+
+/// A lit sphere of radius `r` at `c` as one smooth mesh: rings packed towards the rim (where the
+/// shading changes fastest) times 128 slices, a colour at every vertex from `color_at(normal)`
+/// blended across the triangles, the outer ring exactly on the circle and a one-pixel feathered
+/// edge for anti-aliasing.
+fn sphere_mesh(c: egui::Pos2, r: f32, color_at: &dyn Fn([f64; 3]) -> [f64; 3]) -> egui::Shape {
+    const RINGS: u32 = 48;
+    const SLICES: u32 = 128;
+    let rgb = |v: [f64; 3], a: u8| {
+        let q = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+        Color32::from_rgba_unmultiplied(q(v[0]), q(v[1]), q(v[2]), a)
+    };
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(c, rgb(color_at([0.0, 0.0, 1.0]), 255));
+    let ring_r = |k: u32| {
+        // even steps in the sphere's polar angle: dense near the rim
+        let t = f64::from(k) / f64::from(RINGS) * std::f64::consts::FRAC_PI_2;
+        t.sin()
+    };
+    for k in 1..=RINGS {
+        let rho = ring_r(k);
+        for j in 0..SLICES {
+            let a = f64::from(j) / f64::from(SLICES) * std::f64::consts::TAU;
+            let (x, y) = (rho * a.cos(), rho * a.sin());
+            let z = (1.0 - rho * rho).max(0.0).sqrt();
+            mesh.colored_vertex(egui::pos2(c.x + x as f32 * r, c.y + y as f32 * r), rgb(color_at([x, y, z]), 255));
+        }
+    }
+    // the feather: the rim's colours fading to nothing one pixel further out
+    let rim = 1 + (RINGS - 1) * SLICES;
+    for j in 0..SLICES {
+        let a = f64::from(j) / f64::from(SLICES) * std::f64::consts::TAU;
+        let v = mesh.vertices[(rim + j) as usize].color;
+        let p = egui::pos2(c.x + a.cos() as f32 * (r + 1.0), c.y + a.sin() as f32 * (r + 1.0));
+        mesh.colored_vertex(p, Color32::from_rgba_unmultiplied(v.r(), v.g(), v.b(), 0));
+    }
+    let at = |k: u32, j: u32| 1 + (k - 1) * SLICES + (j % SLICES);
+    for j in 0..SLICES {
+        mesh.add_triangle(0, at(1, j), at(1, j + 1));
+    }
+    for k in 1..=RINGS {
+        for j in 0..SLICES {
+            let (a, b) = (at(k, j), at(k, j + 1));
+            let (c2, d) = if k < RINGS { (at(k + 1, j), at(k + 1, j + 1)) } else { (rim + SLICES + j, rim + SLICES + (j + 1) % SLICES) };
+            mesh.add_triangle(a, b, c2);
+            mesh.add_triangle(b, d, c2);
+        }
+    }
+    egui::Shape::mesh(mesh)
 }

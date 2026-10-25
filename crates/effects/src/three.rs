@@ -267,7 +267,7 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
     let fresh = || {
         // one even grid over the union of the drawn faces (a point is water if any face covers it):
         // the faces overlap, so seeding each would pack the water far too densely
-        let mut f = splinx_three::Fluid::from_region(&[], 4.0, -1e5, 1e5, 1e5);
+        let mut f = splinx_three::Fluid::from_region(&[], 2.5, -1e5, 1e5, 1e5);
         let inside = |q: P2, c: &[P2]| {
             let n = c.len();
             let mut odd = false;
@@ -284,7 +284,7 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
             .iter()
             .flatten()
             .fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), q| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
-        let mut h = 4.0;
+        let mut h = num(p, "waterSpacing", 2.5).clamp(1.0, 40.0);
         while ((x1 - x0) / h) * ((y1 - y0) / h) > (splinx_three::MAX_PARTICLES * 3) as f64 {
             h *= 1.25;
         }

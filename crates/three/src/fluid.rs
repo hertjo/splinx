@@ -16,7 +16,7 @@
 use crate::{Lighting, P2, V3, dot, unit};
 
 /// At most this many particles (untrusted sizes are capped).
-pub const MAX_PARTICLES: usize = 12_000;
+pub const MAX_PARTICLES: usize = 40_000;
 
 /// A body of water.
 #[derive(Clone, Debug)]
@@ -306,15 +306,19 @@ pub struct WaterShape {
     pub alpha: f64,
 }
 
-/// The water drawn as shapes, back to front: its body as nested levels of the smoothed density
-/// (thin water clear, thick water deeper in `tint`), then highlights where the surface's normal
-/// catches a light, and a bright rim along the edge (Fresnel).
+/// The water drawn as shapes, back to front. The particles' smoothed density is read as the
+/// water's thickness and as a height field for its surface normal; each point of the surface gets
+/// a colour from light passing through (Beer–Lambert: thin water nearly clear, thick water deep in
+/// `tint`), the surroundings it reflects (Fresnel: more at grazing angles) and the lights' sharp
+/// highlights. That shading is drawn as stacked tonal bands (each band one flat colour, so the
+/// result stays plain vector shapes), then foam: white droplets where the water moves fast or
+/// breaks into spray.
 pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterShape> {
     let n = fluid.pos.len();
     if n == 0 {
         return vec![];
     }
-    let cell = fluid.spacing * 0.6;
+    let cell = fluid.spacing * 0.7;
     let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     for p in &fluid.pos {
         x0 = x0.min(p[0]);
@@ -324,10 +328,9 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterSha
     }
     let pad = 3.0 * fluid.spacing;
     let (x0, y0) = (x0 - pad, y0 - pad);
-    let (nx, ny) = ((((x1 + pad - x0) / cell).ceil() as usize + 1).min(900), (((y1 + pad - y0) / cell).ceil() as usize + 1).min(900));
-    // a smooth density field: each particle a soft disc
+    let (nx, ny) = ((((x1 + pad - x0) / cell).ceil() as usize + 1).min(1600), (((y1 + pad - y0) / cell).ceil() as usize + 1).min(1600));
     let mut f = vec![0.0f64; nx * ny];
-    let r = 2.6 * fluid.spacing;
+    let r = 2.4 * fluid.spacing;
     let rc = (r / cell).ceil() as i64;
     for p in &fluid.pos {
         let (ci, cj) = (((p[0] - x0) / cell).round() as i64, ((p[1] - y0) / cell).round() as i64);
@@ -345,11 +348,11 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterSha
             }
         }
     }
-    // in units of water at rest: a particle in a full grid of `spacing`
+    // in units of water at rest
     let rest = {
         let mut s = 0.0;
-        for i in -4i32..=4 {
-            for j in -4i32..=4 {
+        for i in -5i32..=5 {
+            for j in -5i32..=5 {
                 let q = ((f64::from(i) * fluid.spacing).powi(2) + (f64::from(j) * fluid.spacing).powi(2)) / (r * r);
                 if q < 1.0 {
                     s += (1.0 - q).powi(3);
@@ -361,52 +364,151 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterSha
     for v in &mut f {
         *v /= rest;
     }
-    let at = |i: usize, j: usize| f[j.min(ny - 1) * nx + i.min(nx - 1)];
-    let mut shapes = vec![];
-    let lighten = |t: f64| [0usize, 1, 2].map(|k| tint[k] + (1.0 - tint[k]) * t);
-    // the body: nested levels of thickness, thin water clear and pale, thick water deeper
-    for (iso, alpha, light) in [(0.42, 0.24, 0.55), (0.66, 0.22, 0.28), (0.86, 0.2, 0.1)] {
-        let contours = marching_squares(&f, nx, ny, iso, x0, y0, cell);
-        if !contours.is_empty() {
-            shapes.push(WaterShape { contours, rgb: lighten(light), alpha });
-        }
-    }
-    // the rim: where the surface turns away from the eye it reflects most (Fresnel), a bright band
-    // between the outer edge and a little inside it
-    let (outer, inner) = (marching_squares(&f, nx, ny, 0.42, x0, y0, cell), marching_squares(&f, nx, ny, 0.6, x0, y0, cell));
-    if !outer.is_empty() {
-        shapes.push(WaterShape { contours: outer.into_iter().chain(inner).collect(), rgb: lighten(0.85), alpha: 0.32 });
-    }
-    // highlights: where the surface's normal (from the field's slope, read as a height) mirrors a
-    // light into the eye
-    let view: V3 = [0.0, 0.0, 1.0];
-    for l in &lighting.lights {
-        let Some(dir) = unit(l.dir) else { continue };
-        let half = unit([dir[0] + view[0], dir[1] + view[1], dir[2] + view[2]]).unwrap_or(view);
-        let mut spec = vec![0.0f64; nx * ny];
-        for j in 1..ny.saturating_sub(1) {
-            for i in 1..nx.saturating_sub(1) {
-                if at(i, j) < 0.4 {
-                    continue;
+    // a smooth surface: the field blurred (three box passes ≈ a Gaussian) for the normals, as fluid
+    // renderers smooth their depth; the edge itself stays where the raw field puts it
+    let mut smooth = f.clone();
+    let rad = ((fluid.spacing * 2.2) / cell).round().max(1.0) as usize;
+    for _ in 0..3 {
+        let src = smooth.clone();
+        for j in 0..ny {
+            let row = &src[j * nx..(j + 1) * nx];
+            let mut acc: f64 = row.iter().take(rad + 1).sum();
+            for i in 0..nx {
+                let lo = i.saturating_sub(rad);
+                let hi = (i + rad).min(nx - 1);
+                smooth[j * nx + i] = acc / (hi - lo + 1) as f64;
+                if i + rad + 1 < nx {
+                    acc += row[i + rad + 1];
                 }
-                let gx = (at(i + 1, j) - at(i - 1, j)) / 2.0;
-                let gy = (at(i, j + 1) - at(i, j - 1)) / 2.0;
-                let Some(nrm) = unit([-gx * 5.0, -gy * 5.0, 1.0]) else { continue };
-                spec[j * nx + i] = dot(nrm, half).max(0.0).powf(40.0) * l.highlight.clamp(0.0, 1.0).max(0.6);
+                if i >= rad {
+                    acc -= row[i - rad];
+                }
             }
         }
-        for (iso, alpha) in [(0.25, 0.35), (0.6, 0.85)] {
-            let c = marching_squares(&spec, nx, ny, iso, x0, y0, cell);
-            if !c.is_empty() {
-                shapes.push(WaterShape { contours: c, rgb: [1.0, 1.0, 1.0], alpha });
+        let src = smooth.clone();
+        for i in 0..nx {
+            let mut acc = 0.0;
+            for j in 0..(rad + 1).min(ny) {
+                acc += src[j * nx + i];
+            }
+            for j in 0..ny {
+                let lo = j.saturating_sub(rad);
+                let hi = (j + rad).min(ny - 1);
+                smooth[j * nx + i] = acc / (hi - lo + 1) as f64;
+                if j + rad + 1 < ny {
+                    acc += src[(j + rad + 1) * nx + i];
+                }
+                if j >= rad {
+                    acc -= src[(j - rad) * nx + i];
+                }
             }
         }
+    }
+    let at = |i: usize, j: usize| f[j.min(ny - 1) * nx + i.min(nx - 1)];
+    let sm = |i: usize, j: usize| smooth[j.min(ny - 1) * nx + i.min(nx - 1)];
+    const EDGE: f64 = 0.42;
+    // the shading at each cell inside the water: brightness 0..1 and opacity
+    let view: V3 = [0.0, 0.0, 1.0];
+    let lights: Vec<(V3, V3, f64)> = lighting
+        .lights
+        .iter()
+        .filter_map(|l| {
+            let d = unit(l.dir)?;
+            Some((d, unit([d[0] + view[0], d[1] + view[1], d[2] + view[2]]).unwrap_or(view), l.highlight.clamp(0.0, 1.0).max(0.7)))
+        })
+        .collect();
+    let mut lum = vec![-1.0f64; nx * ny];
+    let mut col = vec![[0.0f64; 4]; nx * ny];
+    for j in 1..ny.saturating_sub(1) {
+        for i in 1..nx.saturating_sub(1) {
+            let t = at(i, j);
+            if t < EDGE {
+                continue;
+            }
+            // the surface as a height field: thicker water stands higher, its edges slope away
+            let gx = (sm(i + 1, j) - sm(i - 1, j)) / (2.0 * cell);
+            let gy = (sm(i, j + 1) - sm(i, j - 1)) / (2.0 * cell);
+            let k = 9.0 * fluid.spacing;
+            let nrm = unit([-gx * k, -gy * k, 1.0]).unwrap_or(view);
+            let ndv = dot(nrm, view).clamp(0.0, 1.0);
+            let fres = 0.02 + 0.98 * (1.0 - ndv).powi(5);
+            // reflected surroundings: slopes facing up mirror a bright sky, the others the darker room
+            let sky = (0.35 - 1.6 * nrm[1] + 0.4 * nrm[0].abs()).clamp(0.12, 1.0);
+            let mut spec = 0.0;
+            for (_, h, s) in &lights {
+                spec += s * dot(nrm, *h).max(0.0).powf(140.0) + 0.25 * s * dot(nrm, *h).max(0.0).powf(18.0);
+            }
+            // light through the water: absorption grows with thickness
+            let absorb = 1.0 - (-0.9 * (sm(i, j) - EDGE).max(0.0)).exp();
+            let body = [0usize, 1, 2].map(|c| 0.85 * (1.0 - absorb) + tint[c] * absorb);
+            let c = [0usize, 1, 2].map(|c| (body[c] * (1.0 - fres) + sky * fres + spec).clamp(0.0, 1.0));
+            // clear water: little of the body shows, the reflections and highlights carry it
+            let alpha = (0.07 + 0.28 * absorb + 0.85 * fres * sky + 1.2 * spec).clamp(0.0, 0.95);
+            lum[j * nx + i] = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+            col[j * nx + i] = [c[0], c[1], c[2], alpha];
+        }
+    }
+    let inside: Vec<f64> = lum.iter().map(|v| if *v >= 0.0 { 1.0 } else { 0.0 }).collect();
+    let mut shapes = vec![];
+    // stacked tonal bands: band k covers every cell at least as bright as its level, in the mean
+    // colour of the cells in [level, next level)
+    let (lo, hi) = lum.iter().filter(|v| **v >= 0.0).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+    if lo <= hi {
+        let bands = 14;
+        for k in 0..bands {
+            let level = lo + (hi - lo) * k as f64 / bands as f64;
+            let next = lo + (hi - lo) * (k + 1) as f64 / bands as f64;
+            let (mut sum, mut cnt) = ([0.0; 4], 0.0);
+            for (v, c) in lum.iter().zip(&col) {
+                if *v >= level && (*v < next || k == bands - 1) {
+                    for q in 0..4 {
+                        sum[q] += c[q];
+                    }
+                    cnt += 1.0;
+                }
+            }
+            if cnt == 0.0 {
+                continue;
+            }
+            let field: Vec<f64> = if k == 0 { inside.clone() } else { lum.iter().map(|v| if *v >= level { 1.0 } else { 0.0 }).collect() };
+            let contours = marching_squares(&field, nx, ny, 0.5, x0, y0, cell);
+            if contours.is_empty() {
+                continue;
+            }
+            // each band paints over the ones below: its own opacity, relative to what is beneath
+            let a = (sum[3] / cnt).clamp(0.0, 1.0);
+            shapes.push(WaterShape {
+                contours,
+                rgb: [sum[0] / cnt, sum[1] / cnt, sum[2] / cnt],
+                alpha: if k == 0 { a } else { (a * 0.55).min(0.85) },
+            });
+        }
+    }
+    // foam and spray: fast or lonely particles as small white droplets
+    let mut drops = vec![];
+    for (i, p) in fluid.pos.iter().enumerate() {
+        let v = fluid.vel.get(i).copied().unwrap_or([0.0, 0.0]);
+        let speed = (v[0] * v[0] + v[1] * v[1]).sqrt();
+        let (ci, cj) = (((p[0] - x0) / cell).round() as usize, ((p[1] - y0) / cell).round() as usize);
+        let thin = at(ci, cj) < 0.7;
+        if (thin && speed > 120.0) || speed > 520.0 {
+            let rr = fluid.spacing * if thin { 0.55 } else { 0.4 };
+            drops.push(
+                (0..8)
+                    .map(|k| {
+                        let t = k as f64 / 8.0 * std::f64::consts::TAU;
+                        [p[0] + rr * t.cos(), p[1] + rr * t.sin()]
+                    })
+                    .collect::<Vec<P2>>(),
+            );
+        }
+    }
+    if !drops.is_empty() {
+        shapes.push(WaterShape { contours: drops, rgb: [0.97, 0.99, 1.0], alpha: 0.7 });
     }
     shapes
 }
 
-/// Closed contours of `field` at `iso` (marching squares, joined into loops; the grid's border
-/// counts as below the level so every loop closes).
 /// A grid edge: (i, j, 0) runs from (i, j) to (i + 1, j), (i, j, 1) from (i, j) to (i, j + 1).
 type Edge = (i64, i64, u8);
 
