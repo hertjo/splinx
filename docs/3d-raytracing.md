@@ -632,3 +632,23 @@ $R = 2.5 s$; the water's surface is where $\phi(\mathbf{x}) = \sum_i k_i(\mathbf
 wide by marching tetrahedra (each cube cut into six tetrahedra round its diagonal; in each, the level cuts a triangle
 where one or three corners are inside, a quad where two are), each vertex normal $-\nabla\phi / \lVert \nabla\phi \rVert$
 with $\nabla k_i = -\frac{6}{R^2}(1 - r^2/R^2)^2 (\mathbf{x} - \mathbf{p}_i)$.
+
+**Bumps that follow the water** (Yu and Turk 2013). A falling stream speeds up and thins until it is narrower than the
+particles' spacing; with round bumps it then shows as a string of beads, and a resting surface shows every particle's
+jitter. So each particle's bump takes the shape of its neighbourhood. Its neighbours $j$ within $h = 5s$, weighted
+$w_j = 1 - (r_j/h)^3$, give a mean and a covariance
+
+$$\bar{\mathbf{d}} = \frac{\sum_j w_j \mathbf{d}_j}{\sum_j w_j}, \qquad C = \frac{\sum_j w_j \mathbf{d}_j \mathbf{d}_j^{\mathsf T}}{\sum_j w_j} - \bar{\mathbf{d}}\bar{\mathbf{d}}^{\mathsf T}, \qquad \mathbf{d}_j = \mathbf{p}_j - \mathbf{p}_i .$$
+
+$C = V \operatorname{diag}(\lambda_1, \lambda_2, \lambda_3) V^{\mathsf T}$ (Jacobi rotations) says which way the neighbours spread: along a
+stream, $\lambda_1$ is large and the others small; at a flat surface one is small (across it); inside, all are alike.
+The bump is the ball of radius $R$ stretched along $V$'s axes by $\ell_k \propto \sqrt{\lambda_k}$, the shortest at
+least a third of the longest, and scaled so $\ell_1 \ell_2 \ell_3 = 1$ (the same volume, so the water keeps its size):
+
+$$k_i(\mathbf{x}) = \left(1 - \lVert \mathbf{u} \rVert^2\right)^3, \qquad \mathbf{u} = \operatorname{diag}\!\left(\tfrac{1}{R\ell_1}, \tfrac{1}{R\ell_2}, \tfrac{1}{R\ell_3}\right) V^{\mathsf T} (\mathbf{x} - \bar{\mathbf{p}}_i).$$
+
+A stream's beads become one smooth column (in the test, a stream with particles $3.6s$ apart: radius $0.63$–$3.09$ with
+round bumps, $2.82$–$3.01$ stretched). With fewer than three neighbours the bump stays round. Its centre
+$\bar{\mathbf{p}}_i$ is moved $90\%$ of the way to its neighbours' mean within $2s$, which takes out the jitter. Each bump
+is added to the grid points it reaches (threads taking slabs of the grid), and the normals come from the grid's central
+differences: for 22 700 particles, 61 ms instead of 523 ms.
