@@ -125,7 +125,23 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     widgets::divider(ui);
     widgets::section_header(ui, tl!("Rotation"));
     rotation(app, ui, index, &p);
-    if id != THREE_D_ROTATE {
+    if id == THREE_D_ROTATE {
+        // a plane: the art itself turned (vector), or a lit surface with a material (ray traced); its light and
+        // material only show where they do something
+        let traced = p.get("render").and_then(Value::as_str) == Some("raytraced");
+        if traced {
+            widgets::divider(ui);
+            widgets::section_header(ui, tl!("Lighting"));
+            lighting(app, ui, index, &p, true);
+        }
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Render"));
+        render_mode(app, ui, index, &p);
+        if !traced {
+            dim_label(ui, tl!("Vector: the art itself, turned. Ray traced: a lit surface with a material."));
+        }
+        export_button(app, ui);
+    } else {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Lighting"));
         lighting(app, ui, index, &p, true);

@@ -160,3 +160,22 @@ def test_export_3d_writes_a_gltf_of_the_scene(tmp_path):
         assert "KHR_materials_transmission" in doc["extensionsUsed"]
         r = sx.export_3d(str(tmp_path / "scene.obj"), scene, units="mm")
         assert (tmp_path / "scene.mtl").exists() and r["files"][1].endswith("scene.mtl")
+
+
+def test_a_plane_ray_traced_and_exported(tmp_path):
+    import json
+
+    from splinx import Session
+    from splinx import draw as sx
+
+    with Session() as s:
+        s.call("engine.execute", {"command": "file.new", "params": {"width": 300, "height": 200}})
+        sx.use(s)
+        p = sx.plane("M40,40 L160,40 L160,120 L40,120 Z", fill="#E9A23B", turn=(-25, -30, 0), render="raytraced",
+                     material="metal", roughness=30)
+        assert p.effect == "threeD.rotate" and p.params["material"] == "metal"
+        r = sx.export_3d(str(tmp_path / "plane.gltf"), p)
+        assert r["solids"] == 1
+        doc = json.loads((tmp_path / "plane.gltf").read_text())
+        assert doc["materials"][0]["pbrMetallicRoughness"]["metallicFactor"] == 1
+        assert doc["materials"][0]["doubleSided"] is True, "an open surface: both sides"
