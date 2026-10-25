@@ -164,3 +164,35 @@ def test_water_is_pushed_out_of_the_core(run):
     d = capture(lambda: w.draw(0, 0, 400, 400, eye))
     dots = [x for x in d.items if (x.look.get("fill") or "").upper().startswith("#1E")]
     assert sum(len(x.subs) for x in dots) >= 60 and len(dots) <= 4 * 8  # few shapes: slabs of depth
+
+
+# ---------------------------------------------------------------- contacts in 3D, linked with the map
+def test_contacts_held_and_flash(run):
+    h = run.contacts_held()
+    assert h.shape == run.formed.shape and h is run.contacts_held()
+    onsets = lambda a: int((a[1:] & ~a[:-1]).sum())  # noqa: E731
+    assert onsets(h) < onsets(run.formed) or onsets(run.formed) == 0  # the flicker gone
+    fl = run.contact_flash(8.0)
+    k, c = np.argwhere(h[1:] & ~h[:-1])[0]
+    assert fl[k + 1, c] > 0.8 and 0 <= fl.min() and fl.max() <= 1
+
+
+def test_contact_lines_and_map_flash_together(run):
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run, contacts=dict(color="#1EAAF3", flash_color="#ECE9FF"))
+    cl = it.contacts
+    assert isinstance(cl, V.ContactLines) and cl.marks in w.marks and chem.World().add(run).contacts is None
+    assert cl.flash is run.contact_flash(8.0)  # one pulse for the lines and the map
+    h = run.contacts_held()
+    k, c = np.argwhere(h[1:] & ~h[:-1])[0]
+    it.show((k + 1) / (len(run) - 1))
+    s, fl = cl.now()
+    assert fl[c] > 0.8
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 14.0)
+    d = capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert len(d.items) > 0
+    m0 = capture(lambda: chem.contact_map(run, 0, 0, 120, k + 1))
+    m1 = capture(lambda: chem.contact_map(run, 0, 0, 120, k + 1, flash=True))
+    assert _subs(m1, "#ECE9FF") >= 1 and _subs(m1, "#ECE9FF") > _subs(m0, "#ECE9FF")
+    cl.opacity = 0.0
+    assert cl.marks.pieces(w, eye._projector(0, 0, 400, 400), eye, (0, 0, 400, 400)) == []
