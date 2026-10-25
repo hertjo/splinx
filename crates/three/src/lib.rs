@@ -23,7 +23,7 @@ mod view;
 
 pub use fluid::{Fluid, MAX_PARTICLES, WaterShape, water};
 pub use material::{Material, MaterialKind, shade_material};
-pub use mesh::{Bevel, Face, MAX_FACES, Mesh, Part, extrude, extrude_bevelled, flat, inflate, revolve};
+pub use mesh::{Bevel, Face, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, revolve};
 pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_with, shade};
 
 /// A point in the art plane.

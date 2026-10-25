@@ -58,6 +58,16 @@ impl Projector {
 }
 
 impl Camera {
+    /// A direction fixed to the viewer (a light's) in the solid's own space: the camera's turn undone.
+    pub fn to_object(&self, v: V3) -> V3 {
+        let m = self.matrix();
+        [
+            m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+            m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+            m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+        ]
+    }
+
     /// The projection of a solid centred at `center` whose bounding sphere has diameter `size`:
     /// with perspective, the eye stands far enough that the solid fills the field of view.
     pub fn projector(&self, center: V3, size: f64) -> Projector {
