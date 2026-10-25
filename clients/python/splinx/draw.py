@@ -1156,6 +1156,8 @@ _PACK_NAMES = {
     ".three.gaussians": ('splats',),
     ".three.iso": ('Grid', 'Mesh', 'isosurface',),
     ".three.axes3d": ('ThreeDAxes',),
+    ".three.live": ('Solid', 'extrude', 'revolve', 'inflate', 'model', 'solids', 'checker', 'decal', 'obj_text',
+                    'MATERIALS', 'LIGHTS', 'BEVELS', 'UNWRAPS', 'ISLANDS',),
     ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
                        'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',
                        'add', 'camera', 'ease', 'play', 'remove', 'sequence', 'view', 'wait', 'slide', 'next_slide', 'Value', 'decimal',
