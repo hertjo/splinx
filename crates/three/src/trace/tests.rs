@@ -584,3 +584,37 @@ fn dispersive_glass_over_a_plain_wall_leaves_no_colour_grain() {
     // left pixels four fifths off grey
     assert!(worst < 0.35, "a pixel's colour strays {:.0} % from grey", worst * 100.0);
 }
+
+#[test]
+fn a_white_wall_under_an_environment_shows_the_light_it_gathers_from_all_round() {
+    // a white matte wall facing the viewer, lit by nothing but the sunset surrounding (its low sun included)
+    let wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+    let scene = TraceScene::new(&[TraceSolid { mesh: wall, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] }]);
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0; 3], 200.0);
+    let mut lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+    let env = std::sync::Arc::new(Environment::preset("sunset").unwrap());
+    lights.environment = Some(env.clone());
+    // what it should show: (1/π) ∫ L(ω) max(0, ω · n) dω over the sphere, n towards the viewer
+    let n = view.scene_to_view([0.0, 0.0, 1.0]);
+    let (nt, np) = (600, 1200);
+    let mut e = 0.0;
+    for t in 0..nt {
+        let theta = std::f64::consts::PI * (f64::from(t) + 0.5) / f64::from(nt);
+        for p in 0..np {
+            let phi = 2.0 * std::f64::consts::PI * (f64::from(p) + 0.5) / f64::from(np);
+            let d = [theta.sin() * phi.sin(), -theta.cos(), theta.sin() * phi.cos()];
+            let c = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+            if c > 0.0 {
+                e += env.radiance(d)[1] * c * theta.sin() * (std::f64::consts::PI / f64::from(nt)) * (2.0 * std::f64::consts::PI / f64::from(np));
+            }
+        }
+    }
+    let expect = e / std::f64::consts::PI;
+    let options = TraceOptions { bounces: 1, ..Default::default() };
+    let mut film = Film::new(Region { x0: -0.5, y0: -0.5, px: 1.0, w: 1, h: 1 });
+    film.denoise = false;
+    render(&scene, &view, &lights, &options, &mut film, 1024);
+    let got = f64::from(film.sum[0].light[1]) / f64::from(film.samples);
+    assert!((got - expect).abs() < 0.04 * expect, "wall {got:.4}, expected {expect:.4}");
+}

@@ -223,7 +223,15 @@ fn follow(
                 alpha = 1.0 - least;
                 light = [0, 1, 2].map(|k| light[k].max(0.0) + (throughput[k] - least).max(0.0));
             } else {
-                light = add(light, clamp_bounced(mul(throughput, lights.sky(ray.d)), rough));
+                // the surroundings; an environment's light weighed against the shadow rays sent to it, unless only a
+                // mirror or glass could have led here
+                let w = if specular || lights.environment.is_none() {
+                    1.0
+                } else {
+                    let pe = lights.environment_pdf(ray.d);
+                    last_pdf * last_pdf / (last_pdf * last_pdf + pe * pe).max(1e-300)
+                };
+                light = add(light, clamp_bounced(scale(mul(throughput, lights.sky(ray.d)), w), rough));
             }
             if depth == 0 && passes == 0 {
                 alpha = 0.0;
@@ -477,6 +485,31 @@ fn direct(
             scene.transmittance(&shadow, eps, far)
         };
         light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
+    }
+    // the environment: a direction drawn in proportion to its light, weighed against the surface finding it itself
+    if let Some(pdf) = pdf
+        && lights.environment.is_some()
+    {
+        let (a, b) = s.pair(*dim);
+        *dim += 1;
+        if let Some((wi, radiance, pe)) = lights.sample_environment(a, b)
+            && pe > 0.0
+            && dot(surf.ng, wi) > 0.0
+        {
+            let f = eval(wi);
+            if f.iter().any(|c| *c > 0.0) {
+                let shadow = Ray { o: origin, d: wi };
+                let pass = if options.caustics.is_some() {
+                    if scene.bvh.occluded(&shadow, eps, far) { [0.0; 3] } else { [1.0; 3] }
+                } else {
+                    scene.transmittance(&shadow, eps, far)
+                };
+                let pb = pdf(wi);
+                let w = pe * pe / (pe * pe + pb * pb).max(1e-300);
+                let e = mul(mul(f, radiance), pass).map(|c| c * w / pe);
+                light = add(light, clamp_bounced(mul(throughput, e), rough));
+            }
+        }
     }
     if let Some(pdf) = pdf
         && !scene.emitters.is_empty()

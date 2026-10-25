@@ -211,6 +211,13 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let view = TraceView::new(&camera, center, size);
     let mut lights = TraceLights::new(&lighting, &view);
     lights.softboxes = p.get("lights").and_then(Value::as_str) == Some("studio");
+    // a whole surrounding's light (it replaces the lights unless keepLights)
+    if let Some((env, keep)) = environment_of(&p) {
+        lights.environment = Some(env);
+        if !keep {
+            lights.clear_lights();
+        }
+    }
     let quality = p.get("quality").and_then(Value::as_str).unwrap_or("good");
     let (samples, bounces) = match quality {
         "draft" => (16, 2),
@@ -266,6 +273,44 @@ pub fn ray_image(n: &Node, ppi: f64) -> Option<(splinx_doc::ImageBlob, u32, u32,
     splinx_three::trace::render(&job.scene, &job.view, &job.lights, &job.options, &mut film, job.samples);
     let blob = splinx_doc::ImageBlob::from_rgba(w, h, film.rgba8_straight())?;
     Some((blob, w, h, splinx_geom::Affine::translate((b.x0, b.y0)) * splinx_geom::Affine::scale(px)))
+}
+
+/// The environment an effect's `environment` option asks for: {preset: "studio"|"sunset"|"day"|"overcast"|"night"}
+/// or {file: a Radiance .hdr path}, with rotate (°), strength (%, 100) and keepLights (false); kept for the latest
+/// few. → it, and whether the scene's own lights stay on.
+fn environment_of(p: &Value) -> Option<(Arc<splinx_three::trace::Environment>, bool)> {
+    use splinx_three::trace::Environment;
+    let e = p.get("environment").filter(|v| v.is_object())?;
+    let preset = e.get("preset").and_then(Value::as_str);
+    let file = e.get("file").and_then(Value::as_str);
+    let source = match (preset, file) {
+        (_, Some(f)) => {
+            let stamp = std::fs::metadata(f).and_then(|m| m.modified()).ok().map(|t| format!("{t:?}")).unwrap_or_default();
+            format!("file:{f}:{stamp}")
+        }
+        (Some(name), None) => format!("preset:{name}"),
+        (None, None) => return None,
+    };
+    let rotate = num(e, "rotate", 0.0).to_radians();
+    let strength = (num(e, "strength", 100.0) / 100.0).clamp(0.0, 100.0);
+    let keep = e.get("keepLights").and_then(Value::as_bool).unwrap_or(false);
+    let key = format!("{source}:{:x}:{:x}", rotate.to_bits(), strength.to_bits());
+    static KEPT: Mutex<Vec<(String, Arc<Environment>)>> = Mutex::new(Vec::new());
+    if let Some(hit) = KEPT.lock().ok().and_then(|k| k.iter().find(|(k, _)| *k == key).map(|(_, e)| e.clone())) {
+        return Some((hit, keep));
+    }
+    let base = match (preset, file) {
+        (_, Some(f)) => Environment::from_hdr(&std::fs::read(f).ok()?)?,
+        (Some(name), None) => Environment::preset(name)?,
+        (None, None) => return None,
+    };
+    let env = Arc::new(base.turned(rotate, strength));
+    if let Ok(mut k) = KEPT.lock() {
+        k.retain(|(k, _)| *k != key);
+        k.insert(0, (key, env.clone()));
+        k.truncate(3);
+    }
+    Some((env, keep))
 }
 
 /// The photon map kept for view `key`, else made (and kept) by `make`.
