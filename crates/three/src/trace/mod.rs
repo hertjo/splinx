@@ -26,6 +26,7 @@ mod media;
 mod photons;
 mod sampler;
 mod scene;
+mod subsurface;
 mod texture;
 mod view;
 

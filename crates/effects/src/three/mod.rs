@@ -470,6 +470,12 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(r) = p.get("roughness").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.roughness = Some((r / 100.0).clamp(0.0, 1.0));
     }
+    if let Some(v) = p.get("subsurface").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.subsurface = (v / 100.0).clamp(0.0, 1.0);
+    }
+    if let Some(d) = p.get("scatterDistance").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.scatter = d.clamp(0.01, 10_000.0);
+    }
     Built { mesh, rest, material, base: base_color(n), water, time, p }
 }
 

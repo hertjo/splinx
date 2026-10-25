@@ -320,3 +320,61 @@ fn rough_plastic_in_the_vector_drawing_has_a_broader_dimmer_highlight() {
     assert!(rough_peak < sharp_peak, "dimmer at the peak: {rough_peak:.3} vs {sharp_peak:.3}");
     assert!(rough_peak - rough_off < sharp_peak - sharp_off, "broader: it falls off less away from the peak");
 }
+
+mod subsurface_walk {
+    use super::sampler::Sampler;
+    use super::subsurface::walk;
+    use super::*;
+    use crate::{Material, extrude};
+
+    /// A slab `w` wide and `h` thick (its top at y = 0, y down: the body below), and the surface where light from
+    /// straight above enters its top's middle.
+    fn slab(w: f64, h: f64) -> (TraceScene, scene::Surface) {
+        let mesh = extrude(&[vec![[-w / 2.0, 0.0], [w / 2.0, 0.0], [w / 2.0, h], [-w / 2.0, h]]], w, true);
+        let scene = TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::default(), maps: vec![] }]);
+        let (lo, hi) = scene.bounds;
+        let z = (lo[2] + hi[2]) / 2.0;
+        let (_, entry) = scene.hit(&Ray { o: [0.0, -100.0, z], d: [0.0, 1.0, 0.0] }, 1e-6, 1e9).unwrap();
+        (scene, entry)
+    }
+
+    /// Walks from the slab's top: (mean weight per channel leaving through the top, share of weight leaving through
+    /// the bottom, mean distance from the entry where they leave the top).
+    fn walks(w: f64, h: f64, color: [f64; 3], d: f64) -> ([f64; 3], f64, f64) {
+        let (scene, entry) = slab(w, h);
+        let n = 4000;
+        let (mut top, mut bottom, mut dist, mut count) = ([0.0; 3], 0.0, 0.0, 0.0f64);
+        for i in 0..n {
+            let s = Sampler::new(i, 0, 0, 11);
+            let mut dim = 0;
+            let Some(out) = walk(&scene, &entry, color, d, &s, &mut dim, 1e-6) else { continue };
+            if out.exit.p[1] < 1e-3 {
+                top = [0, 1, 2].map(|k| top[k] + out.weight[k]);
+                dist += (out.exit.p[0].powi(2) + (out.exit.p[2] - entry.p[2]).powi(2)).sqrt();
+                count += 1.0;
+            } else if out.exit.p[1] > h - 1e-3 {
+                bottom += out.weight[1];
+            }
+        }
+        (top.map(|v| v / f64::from(n)), bottom / f64::from(n), dist / count.max(1.0))
+    }
+
+    #[test]
+    fn a_thick_translucent_body_gives_back_about_its_colour_near_where_light_went_in() {
+        for a in [0.8, 0.5] {
+            let (top, bottom, dist) = walks(2000.0, 2000.0, [a; 3], 10.0);
+            assert!((top[0] - a).abs() < 0.05, "colour {a}: gave back {:.3}", top[0]);
+            assert!(bottom < 1e-3, "nothing through 200 scatter distances: {bottom}");
+            assert!(dist > 2.0 && dist < 60.0, "left {dist:.1} pt from the entry (scatter distance 10)");
+        }
+    }
+
+    #[test]
+    fn a_thin_translucent_slab_lets_light_through_and_a_red_body_glows_red() {
+        let (_, thin, _) = walks(2000.0, 10.0, [0.8; 3], 10.0);
+        let (_, thick, _) = walks(2000.0, 80.0, [0.8; 3], 10.0);
+        assert!(thin > 0.2 && thick < 0.5 * thin, "through: thin {thin:.3}, thick {thick:.3}");
+        let (top, _, _) = walks(2000.0, 2000.0, [0.8, 0.2, 0.15], 10.0);
+        assert!(top[0] > 2.5 * top[1] && top[0] > 2.5 * top[2], "{top:?}");
+    }
+}

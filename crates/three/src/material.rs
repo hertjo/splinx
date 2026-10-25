@@ -46,17 +46,20 @@ impl MaterialKind {
 /// A material: its kind, how opaque its body is (0–1; glass about 0.15, jelly about 0.7; ignored by the opaque kinds)
 /// and, when set, how rough its surface is (0 a mirror-smooth polish, 1 fully rough: frosted glass, brushed or satin
 /// metal, matt plastic; unset, plastic and metal take their gloss from the lighting's highlight and glass, water and
-/// jelly are smooth).
+/// jelly are smooth), and how much of the light that enters it scatters inside before it leaves (`subsurface`,
+/// 0–1, plastic and matte: wax, jade, marble, skin, milk), light going about `scatter` points in it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
     pub kind: MaterialKind,
     pub opacity: f64,
     pub roughness: Option<f64>,
+    pub subsurface: f64,
+    pub scatter: f64,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None }
+        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0 }
     }
 }
 
@@ -69,7 +72,16 @@ impl Material {
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
-        Material { kind, opacity, roughness: None }
+        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0 }
+    }
+
+    /// How much of the light entering scatters inside (0–1), for the kinds that can (plastic and matte).
+    pub fn translucent(&self) -> f64 {
+        if matches!(self.kind, MaterialKind::Plastic | MaterialKind::Matte) && self.subsurface.is_finite() {
+            self.subsurface.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     /// The surface's roughness, if set (0–1).
@@ -161,8 +173,12 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
                 Some(_) => shine(400.0),
                 None => (None, 1.0),
             };
-            let (d, s) = lit(0.0, shin, strength * k);
-            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + s[k])), 1.0)
+            // a translucent body: light wraps round the terminator, and the side turned away glows in a deeper
+            // shade of the colour, the light that scattered through from the lit side
+            let w = material.translucent();
+            let (d, s) = lit(0.6 * w, shin, strength * k);
+            let deep = base.map(|b| b * b.sqrt());
+            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + w * 0.3 * deep[k] * (1.0 - d[k].min(1.0)) + s[k])), 1.0)
         }
         MaterialKind::Metal => {
             let (shin, k) = shine(120.0);
