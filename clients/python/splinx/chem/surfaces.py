@@ -54,8 +54,15 @@ class Part:
     def lod(self, target: float) -> Mesh:
         """The mesh with about ``target`` triangles or more: the full mesh, or a coarser one made once and kept —
         cut again from every k-th sample of its field (closed like the full mesh), else decimated."""
+        return self.level(self.level_for(target))
+
+    def level_for(self, target: float) -> int:
+        """Which level :meth:`lod` gives for ``target`` triangles: 1 the full mesh, k every k-th sample."""
         full = len(self.mesh)
-        k = int(np.clip(np.floor(np.sqrt(full / max(target, 1.0))), 1, 4)) if full >= 400 else 1
+        return int(np.clip(np.floor(np.sqrt(full / max(target, 1.0))), 1, 4)) if full >= 400 else 1
+
+    def level(self, k: int) -> Mesh:
+        """The mesh at level ``k`` (1: the full mesh), made once and kept."""
         if k <= 1:
             return self.mesh
         m = self._lods.get(k)
