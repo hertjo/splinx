@@ -398,6 +398,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if !app.session.tool_busy() && app.ui.screen_mode < 3 {
         three_d_gizmo(app, ui, &xf);
+        uv_highlight(app, ui, &xf);
     }
     // Cursor.
     if resp.hovered() {
@@ -1520,6 +1521,58 @@ fn upload(app: &mut SplinxApp, ctx: &egui::Context, img: &splinx_render::Rendere
     match &mut app.canvas.texture {
         Some(tex) => tex.set(color, egui::TextureOptions::LINEAR),
         None => app.canvas.texture = Some(ctx.load_texture("canvas", color, egui::TextureOptions::LINEAR)),
+    }
+}
+
+/// The part of a solid picked in the UV Map panel, drawn over the solid where it shows (its faces turned
+/// away from the viewer left out), while the solid or the scene it is in is selected.
+fn uv_highlight(app: &SplinxApp, ui: &Ui, xf: &Xf) {
+    use std::cell::RefCell;
+    type Outlines = std::rc::Rc<Vec<Vec<[f64; 2]>>>;
+    // (document, revision, selected object, solid, faces) → outlines on the page
+    type Cached = Option<((u64, u64, u64, u64, u64), Outlines)>;
+    thread_local! {
+        static CACHE: RefCell<Cached> = const { RefCell::new(None) };
+    }
+    let Some(h) = app.canvas.uv_highlight.as_ref() else { return };
+    let Some(st) = app.session.active().filter(|st| st.uid == h.doc) else { return };
+    let Some(root) = st.selection.objects.first().and_then(|id| st.doc.node(*id)) else { return };
+    let faces_key = {
+        use std::hash::{Hash, Hasher};
+        let mut k = std::collections::hash_map::DefaultHasher::new();
+        h.faces.hash(&mut k);
+        k.finish()
+    };
+    let key = (st.uid, st.revision, root.id.0, h.solid.0, faces_key);
+    let outlines = CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        match c.as_ref() {
+            Some((k, o)) if *k == key => o.clone(),
+            _ => {
+                let o = std::rc::Rc::new(splinx_effects::faces_on_page(root, h.solid, &h.faces));
+                *c = Some((key, o.clone()));
+                o
+            }
+        }
+    });
+    if outlines.is_empty() {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let painter = ui.painter_at(xf.rect);
+    let fill = egui::Color32::from_rgba_unmultiplied(t.accent.r(), t.accent.g(), t.accent.b(), 80);
+    let edge = egui::Stroke::new(1.0, t.accent);
+    let mut rings = vec![];
+    for ring in outlines.iter() {
+        let pts: Vec<Pos2> = ring.iter().map(|q| xf.to_screen(Point::new(q[0], q[1]))).collect();
+        if pts.len() >= 3 {
+            rings.push(pts);
+        }
+    }
+    crate::panels::uv_map::fill_faces(&painter, &rings, fill);
+    // the part's border only, edge by edge (strokes along many tiny faces would spike at their sharp corners)
+    for [a, b] in crate::panels::uv_map::boundary(&rings) {
+        painter.line_segment([a, b], edge);
     }
 }
 
