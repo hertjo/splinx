@@ -421,7 +421,12 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 crate::place::paint_cursor(app, ui.ctx(), &painter, hp);
             }
             // Caps Lock gives precise (crosshair) cursors, like Illustrator; env opt-out for system cursors.
-            let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none();
+            // The painted cursor stands in for the system one, which is only hidden while the window has
+            // focus, and only where the user's mouse is: in a window in the background, or at a position
+            // an agent moved the pointer to, painting it would show two cursors. There the system cursor of
+            // the same kind is shown instead.
+            let focused = ui.input(|i| i.focused);
+            let custom = std::env::var_os("SPLINX_SYSTEM_CURSORS").is_none() && focused && !app.pointer_synthetic;
             match ui.input(|i| i.pointer.hover_pos()) {
                 Some(hp) if custom && crate::cursors::paint(&painter, c, hp) => egui::CursorIcon::None,
                 _ => cursor_icon(c),
