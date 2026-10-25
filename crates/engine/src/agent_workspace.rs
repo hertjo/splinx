@@ -23,6 +23,68 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
     ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
 ];
+/// The workspace's Claude Code settings: the searches that would walk the user's protected folders (each one a
+/// macOS permission dialog in Splinx's name) and the private data folders figures never need are denied.
+pub const SETTINGS: &str = r#"{
+  "permissions": {
+    "deny": [
+      "Bash(find / :*)",
+      "Bash(find /Users :*)",
+      "Bash(find /Users/ :*)",
+      "Bash(find /System/Volumes/Data :*)",
+      "Bash(find /Volumes :*)",
+      "Bash(find ~ :*)",
+      "Bash(find ~/ :*)",
+      "Bash(find $HOME :*)",
+      "Bash(mdfind:*)",
+      "Bash(locate:*)",
+      "Bash(ls -R ~:*)",
+      "Bash(du ~:*)",
+      "Read(~/Music/**)",
+      "Read(~/Pictures/Photos Library.photoslibrary/**)",
+      "Read(~/Library/Mail/**)",
+      "Read(~/Library/Messages/**)",
+      "Read(~/Library/Calendars/**)",
+      "Read(~/Library/Application Support/AddressBook/**)",
+      "Read(~/Library/Safari/**)",
+      "Read(~/Library/Mobile Documents/**)"
+    ]
+  }
+}
+"#;
+
+/// Where Splinx's own files are on this computer, for the project instructions (so an agent never has to search
+/// for them): the `splinx` Python package, the command the Script panel runs Python with, and `splinx-cli`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Machine {
+    pub package: Option<String>,
+    pub python: Option<String>,
+    pub cli: Option<String>,
+}
+
+impl Machine {
+    /// The project instructions' "This computer" section.
+    pub fn markdown(&self) -> String {
+        let mut out = String::new();
+        match &self.package {
+            Some(p) => out += &format!(
+                "- The `splinx` Python package: `{p}`; its examples: `{p}/examples` (`find_examples` and `get_example` \
+                 search and read them).\n"
+            ),
+            None => out += "- `find_examples`, `get_example` and `python_help` reach the `splinx` package and its examples.\n",
+        }
+        if let Some(py) = &self.python {
+            let pp = self.package.as_deref().map(|p| format!("PYTHONPATH=\"{p}\" ")).unwrap_or_default();
+            out += &format!("- Python, as the Script panel runs it: `{pp}{py}` (prefer `script_run`).\n");
+        }
+        if let Some(cli) = &self.cli {
+            out += &format!("- The headless engine: `{cli}` (set `SPLINX_CLI` to it when running Python yourself).\n");
+        }
+        out += "- Your working folder is this workspace: keep scripts, data and outputs here.";
+        out
+    }
+}
+
 /// The workspace's folder name in the support folder.
 pub const WORKSPACE: &str = "Agent Workspace";
 /// The house style's file name in the support folder.
@@ -122,16 +184,23 @@ pub fn style_markdown(style: &Value) -> String {
     out
 }
 
-/// The project instructions with this house style.
-pub fn project_markdown(style: &Value, style_path: &str) -> String {
-    PROJECT.replace("{{STYLE_PATH}}", style_path).replace("{{STYLE}}", style_markdown(style).trim_end())
+/// The project instructions with this house style and this computer's paths.
+pub fn project_markdown(style: &Value, style_path: &str, machine: &Machine) -> String {
+    PROJECT
+        .replace("{{STYLE_PATH}}", style_path)
+        .replace("{{STYLE}}", style_markdown(style).trim_end())
+        .replace("{{MACHINE}}", &machine.markdown())
 }
 
 /// Every file the workspace holds, relative to it: `CLAUDE.md`, `AGENTS.md` (the same text, for
-/// agents that read that name) and each skill's `.claude/skills/<name>/SKILL.md`.
-pub fn workspace_files(style: &Value, style_path: &str) -> Vec<(PathBuf, String)> {
-    let project = project_markdown(style, style_path);
-    let mut files = vec![(PathBuf::from("CLAUDE.md"), project.clone()), (PathBuf::from("AGENTS.md"), project)];
+/// agents that read that name), the settings ([`SETTINGS`]) and each skill's `.claude/skills/<name>/SKILL.md`.
+pub fn workspace_files(style: &Value, style_path: &str, machine: &Machine) -> Vec<(PathBuf, String)> {
+    let project = project_markdown(style, style_path, machine);
+    let mut files = vec![
+        (PathBuf::from("CLAUDE.md"), project.clone()),
+        (PathBuf::from("AGENTS.md"), project),
+        (PathBuf::from(".claude/settings.json"), SETTINGS.to_string()),
+    ];
     for (name, text) in SKILLS {
         files.push((Path::new(".claude/skills").join(name).join("SKILL.md"), text.to_string()));
     }
@@ -140,9 +209,9 @@ pub fn workspace_files(style: &Value, style_path: &str) -> Vec<(PathBuf, String)
 
 /// Create the workspace in `dir` (when missing) and bring its generated files up to date with the
 /// house style in `style_path`; files already up to date aren't written.
-pub fn ensure_workspace(dir: &Path, style_path: &Path) -> Result<(), String> {
+pub fn ensure_workspace(dir: &Path, style_path: &Path, machine: &Machine) -> Result<(), String> {
     let style = load_style(style_path);
-    for (rel, text) in workspace_files(&style, &style_path.to_string_lossy()) {
+    for (rel, text) in workspace_files(&style, &style_path.to_string_lossy(), machine) {
         let path = dir.join(&rel);
         if std::fs::read_to_string(&path).is_ok_and(|old| old == text) {
             continue;
@@ -162,7 +231,7 @@ mod tests {
     #[test]
     fn the_default_style_is_rendered_into_the_project_instructions() {
         let style: Value = serde_json::from_str(DEFAULT_STYLE).unwrap();
-        let md = project_markdown(&style, "/s/style.json");
+        let md = project_markdown(&style, "/s/style.json", &Machine::default());
         for needle in ["`navy` #0500B5", "`violet` #6B67EE", "`deep` #2B1A7D", "#0B0A1F", "#08072A", "orange", "AI text slop", "/s/style.json"] {
             assert!(md.contains(needle), "{needle}");
         }
@@ -176,6 +245,33 @@ mod tests {
         for needle in ["chem.Unfold", "chem.textbook", "sm.Matrix", "script_run", "timeline_export", "ask_user", "(Recommended)"] {
             assert!(md.contains(needle), "{needle}");
         }
+    }
+
+    #[test]
+    fn the_workspace_knows_where_things_are_and_never_searches_the_disk() {
+        let m = Machine {
+            package: Some("/A/Splinx.app/Contents/Resources/python".into()),
+            python: Some("uv run --with numpy --with pillow python".into()),
+            cli: Some("/A/Splinx.app/Contents/MacOS/splinx-cli".into()),
+        };
+        let md = project_markdown(&Value::Null, "/s/style.json", &m);
+        for needle in [
+            "`/A/Splinx.app/Contents/Resources/python/examples`",
+            "PYTHONPATH=\"/A/Splinx.app/Contents/Resources/python\" uv run",
+            "`/A/Splinx.app/Contents/MacOS/splinx-cli`",
+            "no `find /`",
+            "`ask_user`",
+        ] {
+            assert!(md.contains(needle), "{needle} in {md}");
+        }
+        assert!(!project_markdown(&Value::Null, "/s", &Machine::default()).contains("{{"));
+        let settings: Value = serde_json::from_str(SETTINGS).unwrap();
+        let deny: Vec<&str> = settings["permissions"]["deny"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        for rule in ["Bash(find / :*)", "Bash(find ~ :*)", "Bash(mdfind:*)", "Read(~/Music/**)", "Read(~/Library/Mail/**)"] {
+            assert!(deny.contains(&rule), "{rule}");
+        }
+        let files = workspace_files(&Value::Null, "/s", &m);
+        assert!(files.iter().any(|(p, t)| p == Path::new(".claude/settings.json") && t == SETTINGS));
     }
 
     #[test]
@@ -370,7 +466,7 @@ mod tests {
         let dir = tmp.join("ws");
         let style = dir.join("style.json");
         let ws = dir.join(WORKSPACE);
-        ensure_workspace(&ws, &style).unwrap();
+        ensure_workspace(&ws, &style, &Machine::default()).unwrap();
         assert_eq!(std::fs::read_to_string(&style).unwrap(), DEFAULT_STYLE, "a missing style starts as the default");
         let claude = std::fs::read_to_string(ws.join("CLAUDE.md")).unwrap();
         assert!(claude.contains("#0500B5"));
@@ -380,7 +476,7 @@ mod tests {
         }
         // A new style shows the next time.
         std::fs::write(&style, r##"{"palette": {"ink": "#112233"}}"##).unwrap();
-        ensure_workspace(&ws, &style).unwrap();
+        ensure_workspace(&ws, &style, &Machine::default()).unwrap();
         let claude = std::fs::read_to_string(ws.join("CLAUDE.md")).unwrap();
         assert!(claude.contains("`ink` #112233") && !claude.contains("#0500B5"));
         std::fs::remove_dir_all(&dir).unwrap();

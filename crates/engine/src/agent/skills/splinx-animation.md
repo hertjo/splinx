@@ -5,17 +5,16 @@ description: Animations in Splinx (explainers, equation morphs, geometry in moti
 
 # Animations in Splinx
 
-An animation is a Python script run with `script_run`: it records into the Script panel's timeline and plays in
-the app. Never export frames, GIFs or videos elsewhere; export with `timeline_export`.
+An animation is a Python script run with `script_run`; it records into the Script panel's timeline. Export only
+with `timeline_export`.
 
 ## Workflow: storyboard → build → review → refine
 
-1. **Storyboard.** Write the beats as a short list (what appears, what changes, what holds), one idea per beat.
-   Ask one question card when style, length or content is open; recommend about 6–12 s.
+1. **Storyboard** the beats (what appears, changes, holds), one idea each. Ask one question card when style,
+   length or content is open; recommend about 6–12 s.
 2. **Call `find_examples`** with the request first and adapt the closest example (`get_example` reads one).
-   **Build** a sequence: drawing functions per part, then one `sx.play` or `sx.wait` per beat, each `label=`ed
-   (labels become the timeline's segments). **Check layout fast:** `script_run` `quick: true` (every 3rd frame,
-   half resolution), then one full run.
+   **Build** a sequence: drawing functions per part, one `label=`ed `sx.play` or `sx.wait` per beat (labels
+   become timeline segments). Check layout fast with `script_run` `quick: true`, then one full run.
 
 ```python
 from splinx import draw as sx
@@ -36,15 +35,12 @@ sx.wait(1.5)
 sx.Anim("pythagoras", W, H, fps=30).preview()
 ```
 
-3. **Review** (required before you finish): `timeline_contact_sheet` shows 8–12 frames side by side;
-   `check_animation` reports overlaps, off-canvas or tiny labels per frame range and one-frame flicker, and with
-   `compare_to` the last frame against a reference image. Keep frame counts modest: images cost context.
-   The timeline holds up to 5400 frames (three minutes at 30 fps); a longer animation previews fewer frames over
-   the same duration, while its export (mp4, gif…) still renders every frame at the script's fps, so never lower
-   `fps` for the timeline's sake. Frames beyond what it shows: `python -m splinx render script.py --frames
-   1,900,last --sheet /tmp/sheet.png` (headless). Slow frames: `python -m splinx profile script.py`.
-4. **Refine** timing and layout, run again, review again until both are clean. For one moment in detail:
-   `timeline_control` (`segment`, `seek_frame`) and `screenshot`.
+3. **Review** (required): `timeline_contact_sheet` (8–12 frames side by side) and `check_animation` (overlaps,
+   off-canvas or tiny labels, flicker; `compare_to` a reference). Keep frame counts modest: images cost context.
+   The timeline holds 5400 frames; longer animations preview fewer but export every frame, so never lower `fps`
+   for it. Headless stills: `python -m splinx render script.py --frames 1,900,last --sheet /tmp/s.png`.
+4. **Refine** and review again until clean. One moment in detail: `timeline_control` (`seek_frame`) and
+   `screenshot`.
 
 ## Building blocks
 
@@ -57,13 +53,9 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Values: `x = sx.Value(0)`; a drawing reads `x()`; `sx.play(x.to(3))`. Numbers: `sx.decimal`.
 - Camera: `sx.camera(center=, zoom=, rotation=, duration=)`; 3D: `sx.Camera3D` with `sx.orbit`.
 - A scene as a function of time instead: `sx.Anim(name, W, H, scene, duration=4)`, `scene(t)` with t in [0, 1).
-- Narration and sound: `with sx.voiceover("vo/01.m4a", "what it says") as d:` plays a recorded line from now,
-  the block's animations run while it speaks (time them by `d`, its length) and the sequence waits until it ends;
-  `sx.sound(path)` places a sound effect; `sx.Anim(…, audio=path)` adds a soundtrack. MP4, MOV and WebM exports
-  carry them all in their audio track. The app's timeline plays silently. Give each voiceover its `text`: it
-  becomes the captions (a subtitle track in the exports, `a.srt()`, or `captions=True` drawn on the frames).
-  Without a recording, `sx.voiceover(text="…")` speaks the line in the computer's voice: draft every narrated
-  explainer this way so its timing is real, and say the user can swap in recorded files later.
+- Narration: `with sx.voiceover(text="…") as d:` runs the block while the line plays (`d`: its length), then
+  waits for its end; the text becomes captions. Without a file the computer's voice speaks it, a draft the user
+  can replace with a recording. Sounds, soundtracks, captions: `python_help("sound")`.
 
 ## Craft
 
@@ -72,6 +64,5 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Holds: `sx.wait(0.6–1.5)` after every beat so it can be read; longer before the end.
 - Text: reveal at reading speed (a short equation ~1–1.5 s with `sx.Write`), never several labels at once.
 - No overlaps at any moment: old parts leave or move before new ones take their place.
-- Exact end frame when the user specifies the final picture: build the last beat to land on it and keep
-  `loop=False` (a sequence's default); compare the last frame with a screenshot.
+- A final picture the user specifies: land the last beat on it (`loop=False`) and compare the last frame.
 - 30 fps; most beats 0.6–2 s.
