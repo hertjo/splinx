@@ -177,7 +177,8 @@ The panels above: [`examples/readme_math.py`](clients/python/examples/readme_mat
 
 <p><a href="docs/images/splinx-scripting.mp4"><img src="docs/images/splinx-scripting.webp" alt="The Script panel: a script is typed, Run records it on the timeline, and the animation plays on the canvas" width="100%"></a></p>
 
-The script from the video:
+<details>
+<summary><b>The script from the video</b></summary>
 
 ```python
 from splinx import draw as sx
@@ -204,6 +205,8 @@ sx.play(flow.run(3), R.turn(az=30, el=18),
         duration=5.0, ease="linear")
 sx.Anim("riemann", W, H, fps=24).preview()
 ```
+
+</details>
 
 - `.preview()` records into the Script panel's timeline when run from the app; `.mp4()`, `.frames()` (vector PDF
   frames) and `.web()` (web player) write files from plain Python.
