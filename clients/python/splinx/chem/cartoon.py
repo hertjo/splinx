@@ -29,7 +29,7 @@ import numpy as np
 from ..three.iso import boundary, clip
 from .render import _hex, _rgb
 
-__all__ = ["CARTOON_COLORS", "ProteinItem", "cartoon_colors"]
+__all__ = ["CARTOON_COLORS", "ProteinItem", "cartoon_colors", "hydropathy_colors"]
 
 SKY, CORNFLOWER, VIOLET, LAV, PERI, PALE, FROST, ICE = ("#1EAAF3", "#5D9CEC", "#6B67EE", "#9A93F5", "#9C9AE8",
                                                         "#C9C6FF", "#ECE9FF", "#BFDCEA")
@@ -55,8 +55,11 @@ _RIM = (0.22, 0.5)  # (facing below, opacity of the background colour): a dark r
 def cartoon_colors(p, color="ss") -> np.ndarray:
     """(n_residues, 3) RGB of the residues: ``color`` "ss" (helix blue, strand lavender, coil pale; a dict
     {"H": …, "E": …, "C": …} overrides), "chain", "rainbow" (N → C, blues to violet, over each chain), one
-    colour for all, or a function of the residue index (``p.res_num[k]``, ``p.ss[k]`` …) giving a colour."""
+    colour for all, "hydropathy" (Kyte–Doolittle: polar residues sky, hydrophobic ones violet, blended in
+    between), or a function of the residue index (``p.res_num[k]``, ``p.ss[k]`` …) giving a colour."""
     n = len(p)
+    if isinstance(color, str) and color == "hydropathy":
+        return hydropathy_colors(p.hydropathy())
     if callable(color):
         return _rgb([color(k) for k in range(n)])
     if isinstance(color, dict) or color == "ss":
@@ -80,6 +83,15 @@ def cartoon_colors(p, color="ss") -> np.ndarray:
     if isinstance(color, str):
         return np.repeat(_rgb([color]), n, 0)
     raise ValueError(f'color is "ss", "chain", "rainbow", a colour, a dict or a function, not {color!r}')
+
+
+def hydropathy_colors(h, polar: str = SKY, hydrophobic: str = VIOLET) -> np.ndarray:
+    """(n, 3) RGB for Kyte–Doolittle hydropathies ``h``: −2 and below ``polar``, +2 and above ``hydrophobic``,
+    blended (OKLab) in between."""
+    from .render import _from_lab, _to_lab
+    u = np.clip((np.asarray(h, float).reshape(-1) + 2.0) / 4.0, 0.0, 1.0)[:, None]
+    la, lb = _to_lab(_rgb([polar, hydrophobic]))
+    return np.clip(_from_lab(la + (lb - la) * u), 0, 255)
 
 
 # ---------------------------------------------------------------- geometry
