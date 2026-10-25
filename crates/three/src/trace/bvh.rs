@@ -295,12 +295,15 @@ fn intersect(ray: &Ray, t: &[V3; 3], tmin: f64, tmax: f64) -> Option<(f64, f64, 
     let inv = 1.0 / det;
     let s = sub(ray.o, t[0]);
     let u = dot(s, p) * inv;
-    if !(0.0..=1.0).contains(&u) {
+    // a hair of tolerance on the edges: neighbouring triangles overlap by it, so a ray through a shared edge or a
+    // fan's apex can't slip between them through rounding
+    const EDGE: f64 = 1e-7;
+    if !(-EDGE..=1.0 + EDGE).contains(&u) {
         return None;
     }
     let q = cross(s, e1);
     let v = dot(ray.d, q) * inv;
-    if v < 0.0 || u + v > 1.0 {
+    if v < -EDGE || u + v > 1.0 + EDGE {
         return None;
     }
     let d = dot(e2, q) * inv;

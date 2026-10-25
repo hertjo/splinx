@@ -102,6 +102,13 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         grow(*q);
         back = back.min(q[2]);
     }
+    // a pour's stream starts at its nozzle, maybe above everything
+    if let Some((pour, spacing, _)) = p.get("pour").filter(|v| v.is_object()).and_then(pour_of) {
+        let r = pour.radius + 2.0 * spacing;
+        for (dx, dy) in [(-r, -r), (r, r)] {
+            grow([pour.at[0] + dx, pour.at[1] + dy, pour.at[2]]);
+        }
+    }
     // the wall behind (as the vector drawing's soft shadow): the page, shadowDistance behind the solids
     let catcher = p.get("shadow").and_then(Value::as_bool).unwrap_or(false).then(|| Catcher {
         point: [center[0], center[1], back - num(&p, "shadowDistance", 30.0).max(0.0)],
@@ -150,9 +157,9 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     }
     let scene_key = h.finish();
     let focusing = solids.iter().any(|(s, _)| s.material.transparent() || s.material.kind == MaterialKind::Metal);
-    let scene = scene_for(scene_key, || {
-        // the maps laid out (their textures are painted once, here)
-        let solids: Vec<TraceSolid> = solids
+    // the maps laid out (their textures are painted once, when a scene is made)
+    let with_maps = |solids: Vec<(TraceSolid, Option<Value>)>| -> Vec<TraceSolid> {
+        solids
             .into_iter()
             .map(|(mut s, maps)| {
                 if let Some(maps) = maps {
@@ -160,9 +167,29 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                 }
                 s
             })
-            .collect();
-        TraceScene::new(&solids)
-    });
+            .collect()
+    };
+    // a pour: water simulated in 3D into the scene's solids, its surface traced as water with them
+    let pour = p.get("pour").filter(|v| v.is_object()).and_then(pour_of);
+    let scene = match pour {
+        None => scene_for(scene_key, || TraceScene::new(&with_maps(solids))),
+        Some((pour, spacing, color)) => {
+            let solids_too = solids.clone();
+            let obstacles = scene_for(scene_key, || TraceScene::new(&with_maps(solids_too)));
+            let time = num(&p, "time", 0.0);
+            let water = liquid_at(scene_key, &pour, spacing, time, &obstacles);
+            let mut h = DefaultHasher::new();
+            (scene_key, water.len(), water.iter().map(|q| q.map(f64::to_bits)).collect::<Vec<_>>()).hash(&mut h);
+            scene_for(h.finish(), || {
+                let mut all = with_maps(solids);
+                let mesh = splinx_three::liquid_surface(&water, spacing);
+                if !mesh.faces.is_empty() {
+                    all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![] });
+                }
+                TraceScene::new(&all)
+            })
+        }
+    };
     let view = TraceView::new(&camera, center, size);
     let mut lights = TraceLights::new(&lighting, &view);
     lights.softboxes = p.get("lights").and_then(Value::as_str) == Some("studio");
@@ -238,6 +265,75 @@ fn photons_for(key: u64, make: impl FnOnce() -> Option<PhotonMap>) -> Option<Arc
     map
 }
 
+/// A pour's settings from the scene's `pour` option: {at: [x, y, z], dir: [x, y, z] (default straight down),
+/// radius (8), speed (120 pt/s), start (0 s), stop (1.5 s), spacing (3.5 pt between particles), color}.
+fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
+    let triple = |k: &str| -> Option<[f64; 3]> {
+        let a = v.get(k)?.as_array()?;
+        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(Value::as_f64).unwrap_or(0.0)])
+    };
+    let at = triple("at")?;
+    let dir = triple("dir").unwrap_or([0.0, 1.0, 0.0]);
+    let pour = splinx_sim::Pour {
+        at,
+        dir,
+        radius: num(v, "radius", 8.0).clamp(0.5, 200.0),
+        speed: num(v, "speed", 120.0).clamp(0.0, 5000.0),
+        start: num(v, "start", 0.0),
+        stop: num(v, "stop", 1.5),
+    };
+    let color = v.get("color").and_then(Value::as_str).and_then(super::hex_rgb).unwrap_or([0.75, 0.88, 0.95]);
+    Some((pour, num(v, "spacing", 3.5).clamp(1.0, 50.0), color))
+}
+
+/// The scene's solids as obstacles the water can't pass into.
+struct Obstacles<'a>(&'a TraceScene);
+
+impl splinx_sim::Collider for Obstacles<'_> {
+    fn sweep(&self, from: [f64; 3], to: [f64; 3]) -> Option<([f64; 3], [f64; 3])> {
+        self.0.sweep(from, to)
+    }
+}
+
+/// Snapshots kept per pour: one every this many simulated seconds, so going back in time doesn't start over.
+const SNAPSHOT: f64 = 0.25;
+
+/// The pour's particles at `time`, simulated into `obstacles` (kept with snapshots for the latest few pours).
+fn liquid_at(scene_key: u64, pour: &splinx_sim::Pour, spacing: f64, time: f64, obstacles: &TraceScene) -> Vec<[f64; 3]> {
+    type Run = (u64, Vec<splinx_sim::Liquid>);
+    static RUNS: Mutex<Vec<Run>> = Mutex::new(Vec::new());
+    let mut h = DefaultHasher::new();
+    (scene_key, format!("{pour:?}"), spacing.to_bits()).hash(&mut h);
+    let key = h.finish();
+    let time = if time.is_finite() { time.clamp(0.0, 60.0) } else { 0.0 };
+    // the latest snapshot at or before `time`, else a fresh liquid
+    let mut liquid = RUNS
+        .lock()
+        .ok()
+        .and_then(|runs| runs.iter().find(|(k, _)| *k == key).and_then(|(_, snaps)| snaps.iter().rev().find(|l| l.time() <= time + 1e-9).cloned()))
+        .unwrap_or_else(|| splinx_sim::Liquid::new(*pour, spacing, 700.0));
+    let mut kept = vec![];
+    while liquid.time() + SNAPSHOT <= time + 1e-9 {
+        let next = ((liquid.time() / SNAPSHOT).floor() + 1.0) * SNAPSHOT;
+        liquid.advance_to(next, &Obstacles(obstacles));
+        kept.push(liquid.clone());
+    }
+    liquid.advance_to(time, &Obstacles(obstacles));
+    if let Ok(mut runs) = RUNS.lock() {
+        let pos = runs.iter().position(|(k, _)| *k == key);
+        let mut snaps = pos.map(|i| runs.remove(i).1).unwrap_or_default();
+        for l in kept {
+            if !snaps.iter().any(|s| s.ticks == l.ticks) {
+                snaps.push(l);
+            }
+        }
+        snaps.sort_by_key(|s| s.ticks);
+        runs.insert(0, (key, snaps));
+        runs.truncate(2);
+    }
+    liquid.pos
+}
+
 /// The scene kept for `key`, else made (and kept) by `make`.
 fn scene_for(key: u64, make: impl FnOnce() -> TraceScene) -> Arc<TraceScene> {
     static KEPT: Mutex<Vec<(u64, Arc<TraceScene>)>> = Mutex::new(Vec::new());
@@ -296,5 +392,40 @@ mod tests {
         turned.appearance.effects[0].params["rotateY"] = json!(40);
         let other = ray_job(&turned).unwrap();
         assert!(Arc::ptr_eq(&job.scene, &other.scene) && job.signature != other.signature);
+    }
+}
+
+#[cfg(test)]
+mod pour_tests {
+    use super::*;
+
+    /// A glass cup: a closed profile of its wall (out from the axis x = 0, y down, its floor at y = 100) turned round.
+    fn cup() -> TraceScene {
+        let wall: Vec<[f64; 2]> = vec![[0.0, 100.0], [40.0, 100.0], [42.0, 96.0], [42.0, 0.0], [38.0, 0.0], [38.0, 92.0], [0.0, 92.0]];
+        let mesh = splinx_three::revolve(&wall, true, 0.0, 360.0, 64);
+        TraceScene::new(&[TraceSolid { mesh, color: [1.0; 3], material: Material::of(MaterialKind::Glass), maps: vec![] }])
+    }
+
+    #[test]
+    fn water_poured_into_a_cup_stays_in_it() {
+        let scene = cup();
+        let (lo, hi) = scene_bounds(&scene);
+        let cz = (lo[2] + hi[2]) / 2.0;
+        let pour = splinx_sim::Pour { at: [0.0, -40.0, cz], dir: [0.0, 1.0, 0.0], radius: 10.0, speed: 150.0, start: 0.0, stop: 1.0 };
+        let mut l = splinx_sim::Liquid::new(pour, 4.0, 700.0);
+        l.advance_to(2.0, &Obstacles(&scene));
+        let outside = l.pos.iter().filter(|p| (p[0].powi(2) + (p[2] - cz).powi(2)).sqrt() > 38.5 || p[1] > 92.5).count();
+        assert_eq!(outside, 0, "{outside} of {} outside the cup", l.pos.len());
+        // settled on the cup's floor (y = 92 inside), not still falling
+        let top = l.pos.iter().map(|p| p[1]).fold(f64::MAX, f64::min);
+        assert!(top > 70.0, "the water rests low in the cup: its top at y = {top:.1}");
+    }
+
+    /// The cup's bounds (its wall is 42 across the axis; its depth is where the revolve put it).
+    fn scene_bounds(s: &TraceScene) -> ([f64; 3], [f64; 3]) {
+        // the far and near sides of the cup along z, found by rays through its middle
+        let front = s.sweep([0.0, 50.0, 1e4], [0.0, 50.0, -1e4]).map_or(42.0, |h| h.0[2]);
+        let back = s.sweep([0.0, 50.0, -1e4], [0.0, 50.0, 1e4]).map_or(-42.0, |h| h.0[2]);
+        ([-42.0, 0.0, back], [42.0, 100.0, front])
     }
 }

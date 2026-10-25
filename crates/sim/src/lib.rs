@@ -3,6 +3,8 @@
 //! - [`Fluid`]: a 2D liquid simulated with Position Based Fluids (an incompressible, slightly viscous
 //!   liquid with swirls kept), poured into a box, onto a shelf or into any closed outline, carrying
 //!   dye that blends where colours meet; [`water`] draws its surface as shaded, translucent shapes.
+//! - [`Liquid`]: a 3D liquid (Position Based Fluids in space) poured from a nozzle ([`Pour`]) and kept out of
+//!   solids by a [`Collider`]: water filling a glass, for the ray tracer to draw.
 //! - [`jelly_state`]: a dropped jelly as a small mass–spring model: it falls, bounces, squashes and
 //!   wobbles as it settles.
 //!
@@ -11,9 +13,11 @@
 #![forbid(unsafe_code)]
 
 mod fluid;
+mod fluid3d;
 mod jelly;
 
 pub use fluid::{CLEAR, Fluid, MAX_PARTICLES, SurfaceLight, WaterShape, dye, dye_colour, water};
+pub use fluid3d::{Collider, Liquid, MAX_PARTICLES as MAX_LIQUID_PARTICLES, Nothing, Pour, TICK as LIQUID_TICK};
 pub use jelly::{JellyState, jelly_state};
 
 /// A point in the plane.
