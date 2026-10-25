@@ -73,7 +73,7 @@ pub fn round_corners(path: &PathData, radius: f64) -> PathData {
     PathData::new(subs)
 }
 
-fn flatten(path: &PathData) -> Vec<Vec<Point>> {
+pub(crate) fn flatten(path: &PathData) -> Vec<Vec<Point>> {
     let mut polys: Vec<Vec<Point>> = vec![];
     kurbo::flatten(path.to_bezpath(), 0.25, |el| match el {
         kurbo::PathEl::MoveTo(p) => polys.push(vec![p]),

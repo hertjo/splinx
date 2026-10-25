@@ -363,6 +363,18 @@ fn expand_node(d: &mut Document, id: NodeId, brushes: &[splinx_brush::Brush], ou
     }
     // (A symbol instance has become its art, a group.)
     let container = is_container(&n);
+    // 3D: the group of the solid's faces, plain paths.
+    if let Some(mut m) = effects::three_d_art(&n) {
+        let mut seen = std::collections::HashSet::from([id]);
+        for c in m.children_mut().into_iter().flatten() {
+            effects::fresh_ids(d, Arc::make_mut(c), &mut seen);
+        }
+        if let Some(slot) = d.node_mut(id) {
+            *slot = m;
+            out.push(id);
+        }
+        return;
+    }
     // Crop Marks: a group of the object and its marks, then the object expands on its own.
     if let Some(mut m) = effects::crop_marks_art(&n) {
         let mut seen = std::collections::HashSet::from([id]);
@@ -466,6 +478,23 @@ mod tests {
 
     fn node(s: &Session, id: NodeId) -> splinx_doc::Node {
         s.doc().unwrap().doc.node(id).cloned().unwrap()
+    }
+
+    #[test]
+    fn extruded_type_is_made_of_its_characters_colour_and_expands() {
+        let (mut s, _) = session_with_rect();
+        let r = s.execute("text.create", &json!({"x": 10, "y": 80, "text": "Hi", "size": 60, "color": "#0000ff"})).unwrap();
+        let id = NodeId(r["id"].as_u64().unwrap());
+        s.execute("effect.apply", &json!({"effect": "threeD.extrude", "ids": [id.0]})).unwrap();
+        let art = splinx_render::effects::three_d_art(&node(&s, id)).unwrap();
+        let rgb = art.children().unwrap().last().unwrap().appearance.fill().unwrap().paint.color().unwrap().to_rgb();
+        assert!(rgb[2] > 0.3 && rgb[0] < 0.2 && rgb[1] < 0.2, "{rgb:?}");
+        // Expand Appearance: a group of plain faces
+        s.execute("select.set", &json!({"ids": [id.0]})).unwrap();
+        s.execute("effect.expandAppearance", &json!({})).unwrap();
+        let g = node(&s, id);
+        assert!(matches!(g.kind, splinx_doc::NodeKind::Group { .. }) && g.children().unwrap().len() > 2);
+        assert!(!splinx_render::effects::has_three_d(&g));
     }
 
     #[test]

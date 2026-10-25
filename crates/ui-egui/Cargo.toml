@@ -18,6 +18,7 @@ splinx-tools = { workspace = true }
 splinx-engine = { workspace = true }
 splinx-svg = { workspace = true }
 splinx-effects = { workspace = true }
+splinx-three = { workspace = true }
 splinx-plugins = { workspace = true }
 splinx-pdf = { workspace = true }
 splinx-cad = { workspace = true }

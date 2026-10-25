@@ -13,8 +13,8 @@
 
 use std::borrow::Cow;
 
+use crate::hit3d::hit_test;
 use serde_json::{Value, json};
-use splinx_doc::hit::hit_test;
 use splinx_doc::{AnchorRef, Node, NodeId, NodeKind};
 use splinx_geom::{PathData, Point, Rect};
 

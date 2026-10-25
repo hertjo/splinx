@@ -2765,6 +2765,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Compact Menu", "window.compactMenu"),
                 c("Quiet Status Bar", "window.quietChrome"),
                 Sep,
+                panel("3D and Materials", crate::panels::three_d::ID),
                 panel("Actions", "actions"),
                 c("Agent", "agent.panel"),
                 panel("Align", "align"),
