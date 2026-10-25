@@ -139,13 +139,36 @@ ln -sfn /Applications "$STAGE/Applications"
 # A first-run guide beside the app: installing, the tools scripts use, what to try.
 cp "$HERE/Start Here.html" "$STAGE/Start Here.html"
 rm -f "$DMG" "$WORK/raw.dmg"
+# The window people see when they open it: a background with the mark and an arrow to Applications, the icons in
+# place and the Splinx icon on the volume (dmgbuild writes the layout itself, no Finder scripting). Without
+# dmgbuild (or Pillow): a plain DMG with the same files.
+DMGBUILD=()
+if command -v uv >/dev/null; then
+  DMGBUILD=(uv run --quiet --no-project --with dmgbuild --with pillow)
+elif python3 -c "import dmgbuild, PIL" 2>/dev/null; then
+  DMGBUILD=(env)
+fi
+built=0
+if [ "${#DMGBUILD[@]}" -gt 0 ]; then
+  BG="$WORK/dmg-background"
+  if "${DMGBUILD[@]}" python3 "$HERE/dmg_background.py" "$BG" &&
+    tiffutil -cathidpicheck "$BG.png" "$BG@2x.png" -out "$BG.tiff" &&
+    "${DMGBUILD[@]}" python3 -m dmgbuild -s "$HERE/dmg_settings.py" -D app="$STAGE/Splinx.app" \
+      -D guide="$STAGE/Start Here.html" -D background="$BG.tiff" -D icon="$ROOT/assets/app-icon/splinx.icns" \
+      "Splinx" "$DMG"; then
+    built=1
+  else
+    warn "macOS: dmgbuild failed; building a plain DMG"
+    rm -f "$DMG"
+  fi
+fi
 # `create -srcfolder` keeps the files as they are. makehybrid builds the image without attaching a device
 # (`create` is flaky on CI runners, "Resource busy", and hangs in sandboxed sessions) but adds Finder info to
 # some files, which breaks the signature of the bundled splinx-cli: a fallback only.
-if ! hdiutil create -volname "Splinx $VERSION" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG"; then
+if [ "$built" = 0 ] && ! hdiutil create -volname "Splinx" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG"; then
   warn "macOS: hdiutil create failed; building the DMG with makehybrid"
   rm -f "$DMG"
-  hdiutil makehybrid -hfs -hfs-volume-name "Splinx $VERSION" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+  hdiutil makehybrid -hfs -hfs-volume-name "Splinx" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
   hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
   rm -f "$WORK/raw.dmg"
   xattr -cr "$STAGE"
