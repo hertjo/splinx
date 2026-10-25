@@ -4700,6 +4700,7 @@ dependencies = [
  "serde_json",
  "splinx-color",
  "splinx-doc",
+ "splinx-effects",
  "splinx-geom",
  "splinx-pathops",
  "splinx-text",

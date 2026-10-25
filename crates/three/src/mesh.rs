@@ -14,6 +14,8 @@ pub enum Part {
     Back,
     /// A side wall of an extrusion, or the swept surface of a revolve.
     Side,
+    /// A facet of a bevel between a cap and the walls.
+    Bevel,
 }
 
 /// One flat face: one or more closed contours in a plane (several for a cap with holes, filled
@@ -106,18 +108,73 @@ fn inside(p: P2, c: &[P2]) -> bool {
     odd
 }
 
+/// The edge of an extrusion's caps: a profile from the wall (0, 0) to the cap (1, 1) in
+/// fractions of `width` (inset into the art) and `height` (along the depth), applied at both ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bevel {
+    pub profile: Vec<P2>,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Bevel {
+    /// A straight 45° chamfer (for equal width and height).
+    pub fn classic(width: f64, height: f64) -> Self {
+        Bevel { profile: vec![[0.0, 0.0], [1.0, 1.0]], width, height }
+    }
+    /// A rounded edge (a quarter ellipse bulging outwards) in `steps` facets.
+    pub fn round(width: f64, height: f64, steps: usize) -> Self {
+        let n = steps.clamp(2, 32);
+        let profile = (0..=n)
+            .map(|i| {
+                let t = i as f64 / n as f64 * std::f64::consts::FRAC_PI_2;
+                [1.0 - t.cos(), t.sin()]
+            })
+            .collect();
+        Bevel { profile, width, height }
+    }
+    /// A hollowed edge (a quarter ellipse curving inwards) in `steps` facets.
+    pub fn cove(width: f64, height: f64, steps: usize) -> Self {
+        let n = steps.clamp(2, 32);
+        let profile = (0..=n)
+            .map(|i| {
+                let t = i as f64 / n as f64 * std::f64::consts::FRAC_PI_2;
+                [t.sin(), 1.0 - t.cos()]
+            })
+            .collect();
+        Bevel { profile, width, height }
+    }
+    /// Two terraces.
+    pub fn steps(width: f64, height: f64) -> Self {
+        Bevel { profile: vec![[0.0, 0.0], [0.0, 0.5], [0.5, 0.5], [0.5, 1.0], [1.0, 1.0]], width, height }
+    }
+}
+
 /// Extrude closed `contours` (the art's outline, holes included, as polygons) by `depth` (points)
 /// away from the viewer: the front cap at z = 0, the back cap at z = −depth, and a wall along each
 /// edge. `caps: false` leaves the ends open (a hollow tube). A non-positive or non-finite depth,
 /// or no usable contour, gives an empty mesh.
 pub fn extrude(contours: &[Vec<P2>], depth: f64, caps: bool) -> Mesh {
+    extrude_bevelled(contours, depth, caps, None)
+}
+
+/// [`extrude`] with a `bevel` on both caps' edges: each cap is inset by the bevel's width and the
+/// profile's facets join it to the walls. The bevel's height is at most half the depth; its width
+/// is clamped so that insets stay finite (very wide bevels on thin art fold over, as in other
+/// apps). Without caps there is nothing to bevel.
+pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Option<&Bevel>) -> Mesh {
     let contours: Vec<Vec<P2>> = contours.iter().filter_map(|c| clean(c)).collect();
-    let contours = thin(contours, MAX_FACES.saturating_sub(2));
+    let budget = MAX_FACES.saturating_sub(2) / bevel.map_or(1, |b| 2 * b.profile.len().max(1) + 1);
+    let contours = thin(contours, budget);
     if contours.is_empty() || !depth.is_finite() || depth <= 0.0 {
         return Mesh::default();
     }
-    let (z0, z1) = (0.0, -depth);
+    let bevel = bevel.filter(|b| caps && b.profile.len() >= 2 && b.width.is_finite() && b.height.is_finite() && b.width > 0.0 && b.height > 0.0);
+    let (bw, bh) = bevel.map_or((0.0, 0.0), |b| (b.width, b.height.min(depth / 2.0)));
     let mut faces = Vec::new();
+    // per contour: its outward edge normals and its rings (profile points from wall to cap)
+    let mut front_cap: Vec<Vec<V3>> = Vec::new();
+    let mut back_cap: Vec<Vec<V3>> = Vec::new();
     for (i, c) in contours.iter().enumerate() {
         // A contour inside an odd number of others is a hole: the solid is on its other side.
         let nested = contours.iter().enumerate().filter(|(j, o)| *j != i && inside(c[0], o)).count();
@@ -125,24 +182,74 @@ pub fn extrude(contours: &[Vec<P2>], depth: f64, caps: bool) -> Mesh {
         // Shoelace: positive area ⇒ the filled side is to the left of each edge (−dy, dx).
         let flip = (area2(c) > 0.0) != hole;
         let n = c.len();
-        for k in 0..n {
-            let (a, b) = (c[k], c[(k + 1) % n]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let out = if flip { [dy, -dx, 0.0] } else { [-dy, dx, 0.0] };
-            let Some(normal) = unit(out) else { continue };
-            faces.push(Face {
-                contours: vec![vec![[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]]],
-                normal,
-                part: Part::Side,
-            });
+        let normals: Vec<[f64; 2]> = (0..n)
+            .map(|k| {
+                let (a, b) = (c[k], c[(k + 1) % n]);
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let o = if flip { [dy, -dx, 0.0] } else { [-dy, dx, 0.0] };
+                unit(o).map_or([0.0, 0.0], |u| [u[0], u[1]])
+            })
+            .collect();
+        // the miter direction at each vertex: moving `d` along it moves both edges `d` inwards
+        let miter: Vec<[f64; 2]> = (0..n)
+            .map(|k| {
+                let (p, q) = (normals[(k + n - 1) % n], normals[k]);
+                let s = 1.0 + p[0] * q[0] + p[1] * q[1];
+                let m = if s > 1e-6 { [(p[0] + q[0]) / s, (p[1] + q[1]) / s] } else { q };
+                let l = (m[0] * m[0] + m[1] * m[1]).sqrt();
+                if l > 4.0 { [m[0] * 4.0 / l, m[1] * 4.0 / l] } else { m }
+            })
+            .collect();
+        let ring = |inset: f64, z: f64| -> Vec<V3> { (0..n).map(|k| [c[k][0] - inset * miter[k][0], c[k][1] - inset * miter[k][1], z]).collect() };
+        let quads = |faces: &mut Vec<Face>, r0: &[V3], r1: &[V3], cap_dir: f64| {
+            for k in 0..n {
+                let q = vec![r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]];
+                let want = [normals[k][0], normals[k][1], cap_dir];
+                let Some(mut nv) = unit(newell(&q)) else { continue };
+                if nv[0] * want[0] + nv[1] * want[1] + nv[2] * want[2] < 0.0 {
+                    nv = [-nv[0], -nv[1], -nv[2]];
+                }
+                faces.push(Face { contours: vec![q], normal: nv, part: if cap_dir == 0.0 { Part::Side } else { Part::Bevel } });
+            }
+        };
+        // the walls between the bevels
+        quads(&mut faces, &ring(0.0, -bh), &ring(0.0, -depth + bh), 0.0);
+        match bevel {
+            Some(b) => {
+                let front: Vec<Vec<V3>> = b.profile.iter().map(|q| ring(bw * q[0], -bh + bh * q[1])).collect();
+                let back: Vec<Vec<V3>> = b.profile.iter().map(|q| ring(bw * q[0], -depth + bh - bh * q[1])).collect();
+                for w in front.windows(2) {
+                    quads(&mut faces, &w[0], &w[1], 1.0);
+                }
+                for w in back.windows(2) {
+                    quads(&mut faces, &w[0], &w[1], -1.0);
+                }
+                front_cap.extend(front.last().cloned());
+                back_cap.extend(back.last().cloned());
+            }
+            None => {
+                front_cap.push(ring(0.0, 0.0));
+                back_cap.push(ring(0.0, -depth));
+            }
         }
     }
     if caps {
-        let at = |z: f64| contours.iter().map(|c| c.iter().map(|p| [p[0], p[1], z]).collect()).collect();
-        faces.push(Face { contours: at(z0), normal: [0.0, 0.0, 1.0], part: Part::Front });
-        faces.push(Face { contours: at(z1), normal: [0.0, 0.0, -1.0], part: Part::Back });
+        faces.push(Face { contours: front_cap, normal: [0.0, 0.0, 1.0], part: Part::Front });
+        faces.push(Face { contours: back_cap, normal: [0.0, 0.0, -1.0], part: Part::Back });
     }
     Mesh { faces, closed: caps }
+}
+
+/// The (unnormalized) normal of a planar or nearly planar polygon (Newell's method).
+pub(crate) fn newell(q: &[V3]) -> V3 {
+    let mut n = [0.0; 3];
+    for (k, a) in q.iter().enumerate() {
+        let b = q[(k + 1) % q.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    n
 }
 
 /// Sweep `profile` (an open or closed polyline) by `angle` degrees (clamped to 0–360) around the
@@ -183,4 +290,123 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
     }
     let full = (angle - std::f64::consts::TAU).abs() < 1e-9;
     Mesh { faces, closed: closed && full }
+}
+
+/// Flat art turned in space (3D Rotate): the outline as one face without depth, shown from both
+/// sides.
+pub fn flat(contours: &[Vec<P2>]) -> Mesh {
+    let contours: Vec<Vec<V3>> = contours.iter().filter_map(|c| clean(c)).map(|c| c.iter().map(|p| [p[0], p[1], 0.0]).collect()).collect();
+    if contours.is_empty() {
+        return Mesh::default();
+    }
+    Mesh { faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front }], closed: false }
+}
+
+/// Distance from `p` to the segment `a`–`b`.
+fn seg_dist(p: P2, a: P2, b: P2) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let (x, y) = (a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+    (x * x + y * y).sqrt()
+}
+
+/// The part of the closed polygon `poly` inside the axis-aligned box (Sutherland–Hodgman: the
+/// box is convex, so each contour clips on its own and holes stay holes under even-odd fill).
+fn clip_box(poly: &[P2], lo: P2, hi: P2) -> Vec<P2> {
+    let mut out: Vec<P2> = poly.to_vec();
+    for (axis, bound, keep_below) in [(0, lo[0], false), (0, hi[0], true), (1, lo[1], false), (1, hi[1], true)] {
+        let input = std::mem::take(&mut out);
+        let n = input.len();
+        let ins = |p: &P2| if keep_below { p[axis] <= bound } else { p[axis] >= bound };
+        for k in 0..n {
+            let (a, b) = (input[(k + n - 1) % n], input[k]);
+            let cross = |a: P2, b: P2| {
+                let t = (bound - a[axis]) / (b[axis] - a[axis]);
+                [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+            };
+            match (ins(&a), ins(&b)) {
+                (true, true) => out.push(b),
+                (true, false) => out.push(cross(a, b)),
+                (false, true) => {
+                    out.push(cross(a, b));
+                    out.push(b);
+                }
+                (false, false) => {}
+            }
+        }
+        if out.is_empty() {
+            break;
+        }
+    }
+    out
+}
+
+/// Inflate the art (closed contours, holes included) into a cushion: each side rises by up to
+/// `depth`, rounded like a quarter circle from the outline to where the art is widest, in a grid
+/// of about `resolution` cells across (8–96). `both_sides: false` keeps the back flat.
+pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: usize) -> Mesh {
+    let contours: Vec<Vec<P2>> = contours.iter().filter_map(|c| clean(c)).collect();
+    let contours = thin(contours, 800);
+    if contours.is_empty() || !depth.is_finite() || depth <= 0.0 {
+        return Mesh::default();
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in contours.iter().flatten() {
+        lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+        hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+    }
+    let res = resolution.clamp(8, 96) as f64;
+    let cell = ((hi[0] - lo[0]).max(hi[1] - lo[1]) / res).max(1e-6);
+    let (nx, ny) = (((hi[0] - lo[0]) / cell).ceil() as usize + 1, ((hi[1] - lo[1]) / cell).ceil() as usize + 1);
+    let dist = |p: P2| -> f64 {
+        let edges = contours.iter().flat_map(|c| (0..c.len()).map(move |k| (c[k], c[(k + 1) % c.len()])));
+        edges.map(|(a, b)| seg_dist(p, a, b)).fold(f64::INFINITY, f64::min)
+    };
+    let filled = |p: P2| contours.iter().filter(|c| inside(p, c)).count() % 2 == 1;
+    // how far the outline lets the art rise: its widest point
+    let mut reach: f64 = 0.0;
+    for j in 0..ny {
+        for i in 0..nx {
+            let p = [lo[0] + i as f64 * cell, lo[1] + j as f64 * cell];
+            if filled(p) {
+                reach = reach.max(dist(p));
+            }
+        }
+    }
+    let reach = reach.max(cell);
+    let height = |p: P2| {
+        let u = (1.0 - (dist(p) / reach).min(1.0)).max(0.0);
+        depth * (1.0 - u * u).max(0.0).sqrt()
+    };
+    let mut faces = Vec::new();
+    for j in 0..ny {
+        for i in 0..nx {
+            if faces.len() + 2 > MAX_FACES {
+                break;
+            }
+            let (a, b) = ([lo[0] + i as f64 * cell, lo[1] + j as f64 * cell], [lo[0] + (i + 1) as f64 * cell, lo[1] + (j + 1) as f64 * cell]);
+            let pieces: Vec<Vec<P2>> = contours.iter().map(|c| clip_box(c, a, b)).filter(|c| c.len() >= 3).collect();
+            // a cell no outline crosses is all filled or all empty (inside a hole, or outside)
+            let whole = pieces.iter().all(|c| (area2(c).abs() / 2.0 - cell * cell).abs() <= 1e-9 * cell * cell);
+            if pieces.is_empty() || whole && !filled([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]) {
+                continue;
+            }
+            let pieces = if whole { vec![vec![a, [b[0], a[1]], b, [a[0], b[1]]]] } else { pieces };
+            let front: Vec<Vec<V3>> = pieces.iter().map(|c| c.iter().map(|p| [p[0], p[1], height(*p)]).collect()).collect();
+            let Some(first) = front.first() else { continue };
+            let n = newell(first);
+            let n = unit(if n[2] < 0.0 { [-n[0], -n[1], -n[2]] } else { n }).unwrap_or([0.0, 0.0, 1.0]);
+            if both_sides {
+                let back: Vec<Vec<V3>> = front.iter().map(|c| c.iter().map(|p| [p[0], p[1], -p[2]]).collect()).collect();
+                faces.push(Face { contours: back, normal: [n[0], n[1], -n[2]], part: Part::Side });
+            }
+            faces.push(Face { contours: front, normal: n, part: Part::Side });
+        }
+    }
+    if !both_sides {
+        let back: Vec<Vec<V3>> = contours.iter().map(|c| c.iter().map(|p| [p[0], p[1], 0.0]).collect()).collect();
+        faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side });
+    }
+    Mesh { faces, closed: true }
 }

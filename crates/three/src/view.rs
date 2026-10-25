@@ -34,6 +34,39 @@ impl Camera {
     }
 }
 
+/// A camera fixed on a centre: turns points about it and projects them to the art plane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Projector {
+    center: V3,
+    m: [[f64; 3]; 3],
+    /// The eye's distance from the centre (perspective), or `None`.
+    eye: Option<f64>,
+}
+
+impl Projector {
+    /// `p` turned and projected: its place in the art plane and its depth (larger is nearer).
+    pub fn project(&self, p: V3) -> (P2, f64) {
+        let c = self.center;
+        let q = apply(&self.m, sub(p, c));
+        let s = match self.eye {
+            Some(d) => d / (d - q[2]).max(1e-6),
+            None => 1.0,
+        };
+        ([c[0] + q[0] * s, c[1] + q[1] * s], q[2])
+    }
+}
+
+impl Camera {
+    /// The projection of a solid centred at `center` whose bounding sphere has diameter `size`:
+    /// with perspective, the eye stands far enough that the solid fills the field of view.
+    pub fn projector(&self, center: V3, size: f64) -> Projector {
+        let fov = if self.perspective.is_finite() { self.perspective.clamp(0.0, 160.0) } else { 0.0 };
+        let size = if size.is_finite() { size.max(1e-6) } else { 1.0 };
+        let eye = (fov > 0.0).then(|| (size / 2.0) / (fov.to_radians() / 2.0).tan() + size / 2.0);
+        Projector { center, m: self.matrix(), eye }
+    }
+}
+
 fn mul(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
     let mut m = [[0.0; 3]; 3];
     for (i, row) in m.iter_mut().enumerate() {
@@ -128,19 +161,9 @@ pub struct DrawnFace {
 /// surface shows its inside lit as its outside. The extrusion's caps are painted after its walls:
 /// the walls lie behind the plane of the cap that faces the viewer, so they never cover it.
 pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -> Vec<DrawnFace> {
-    let c = mesh.center();
-    let m = camera.matrix();
-    let fov = if camera.perspective.is_finite() { camera.perspective.clamp(0.0, 160.0) } else { 0.0 };
-    // the eye on the z axis, far enough that the solid fills the field of view
-    let eye = (fov > 0.0).then(|| (mesh.size().max(1e-6) / 2.0) / (fov.to_radians() / 2.0).tan() + mesh.size() / 2.0);
-    let project = |p: V3| -> (P2, f64) {
-        let q = apply(&m, sub(p, c));
-        let s = match eye {
-            Some(d) => d / (d - q[2]).max(1e-6),
-            None => 1.0,
-        };
-        ([c[0] + q[0] * s, c[1] + q[1] * s], q[2])
-    };
+    let pr = camera.projector(mesh.center(), mesh.size());
+    let (c, m, eye) = (pr.center, pr.m, pr.eye);
+    let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
     for f in &mesh.faces {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
@@ -171,7 +194,7 @@ pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -
             })
             .collect();
         let depth = sum / count.max(1) as f64;
-        let rank = u8::from(mesh.closed && f.part != Part::Side);
+        let rank = u8::from(mesh.closed && matches!(f.part, Part::Front | Part::Back));
         out.push((rank, DrawnFace { contours, rgb: shade(base, n, view, lighting), part: f.part, depth }));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));

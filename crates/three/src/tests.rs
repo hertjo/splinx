@@ -131,3 +131,67 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn bevelled_square_has_facets_and_smaller_caps() {
+    let b = Bevel::round(3.0, 3.0, 6);
+    let m = extrude_bevelled(&[square(0.0, 0.0, 20.0)], 10.0, true, Some(&b));
+    assert!(m.closed);
+    assert_eq!(m.faces.iter().filter(|f| f.part == Part::Bevel).count(), 2 * 6 * 4);
+    let front = m.faces.iter().find(|f| f.part == Part::Front).unwrap();
+    let c: Vec<P2> = front.contours[0].iter().map(|p| [p[0], p[1]]).collect();
+    // the cap is inset 3 on each side: 14 × 14
+    assert!((ring_area(&c).abs() - 196.0).abs() < 1e-6, "{}", ring_area(&c));
+    // front bevel facets face the viewer side, back ones away
+    for f in m.faces.iter().filter(|f| f.part == Part::Bevel) {
+        let z = f.contours[0].iter().map(|p| p[2]).sum::<f64>() / 4.0;
+        assert!(if z > -5.0 { f.normal[2] > 0.0 } else { f.normal[2] < 0.0 }, "{f:?}");
+    }
+    // a turned bevelled box still paints a cap last
+    let faces = draw(&m, &Camera::default(), &Lighting::default(), [0.5; 3]);
+    assert_eq!(faces.last().map(|f| f.part), Some(Part::Front));
+}
+
+#[test]
+fn bevel_height_is_at_most_half_the_depth() {
+    let m = extrude_bevelled(&[square(0.0, 0.0, 20.0)], 4.0, true, Some(&Bevel::classic(2.0, 50.0)));
+    assert!(m.faces.iter().flat_map(|f| f.contours.iter().flatten()).all(|p| (-4.0 - 1e-9..=1e-9).contains(&p[2])));
+}
+
+#[test]
+fn inflated_square_bulges_most_in_the_middle() {
+    let m = inflate(&[square(0.0, 0.0, 40.0)], 10.0, true, 20);
+    assert!(m.closed && !m.faces.is_empty());
+    let top = m.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|p| p[2]).fold(f64::MIN, f64::max);
+    assert!((top - 10.0).abs() < 1.5, "{top}");
+    // the outline stays in the art plane
+    let edge = m.faces.iter().flat_map(|f| f.contours.iter().flatten()).filter(|p| p[0].abs() < 1e-9).map(|p| p[2].abs()).fold(0.0, f64::max);
+    assert!(edge < 1e-6, "{edge}");
+    // a front view sees only front-facing (upper) faces, all lit
+    assert!(!draw(&m, &Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 }, &Lighting::default(), [0.5; 3]).is_empty());
+}
+
+#[test]
+fn inflate_keeps_holes_open() {
+    let hole: Vec<P2> = square(15.0, 15.0, 10.0).into_iter().rev().collect();
+    let m = inflate(&[square(0.0, 0.0, 40.0), hole], 8.0, true, 24);
+    // nothing is drawn over the middle of the hole
+    let covers = m.faces.iter().filter(|f| f.normal[2] > 0.0).any(|f| {
+        let c: Vec<P2> = f.contours.iter().flatten().map(|p| [p[0], p[1]]).collect();
+        let (x0, x1) = c.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+        let (y0, y1) = c.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
+        x0 > 17.0 && x1 < 23.0 && y0 > 17.0 && y1 < 23.0
+    });
+    assert!(!covers);
+}
+
+#[test]
+fn flat_art_turns_without_depth() {
+    let m = flat(&[square(0.0, 0.0, 10.0)]);
+    let faces = draw(&m, &Camera { x: 0.0, y: 60.0, z: 0.0, perspective: 0.0 }, &Lighting::default(), [1.0; 3]);
+    assert_eq!(faces.len(), 1);
+    // turned 60° about the vertical axis: half as wide
+    assert!((ring_area(&faces[0].contours[0]).abs() - 50.0).abs() < 1e-6);
+    // seen from behind it still shows
+    assert_eq!(draw(&m, &Camera { x: 0.0, y: 150.0, z: 0.0, perspective: 0.0 }, &Lighting::default(), [1.0; 3]).len(), 1);
+}

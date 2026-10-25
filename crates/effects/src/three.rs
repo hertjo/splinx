@@ -9,16 +9,20 @@ use serde_json::Value;
 use splinx_doc::color::{Color, Paint};
 use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLayer};
 use splinx_geom::{FillRule, PathData, Point, SubPath};
-use splinx_three::{Camera, Light, Lighting, Mesh, P2};
+use splinx_three::{Bevel, Camera, Light, Lighting, Mesh, P2};
 
 /// Effect → 3D and Materials → Extrude & Bevel.
 pub const EXTRUDE: &str = "threeD.extrude";
 /// Effect → 3D and Materials → Revolve.
 pub const REVOLVE: &str = "threeD.revolve";
+/// Effect → 3D and Materials → Inflate.
+pub const INFLATE: &str = "threeD.inflate";
+/// Effect → 3D and Materials → Rotate: the art itself turned in space, without depth.
+pub const ROTATE: &str = "threeD.rotate";
 
 /// Is `id` a 3D effect?
 pub fn is_three_d(id: &str) -> bool {
-    id == EXTRUDE || id == REVOLVE
+    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE)
 }
 
 /// Does `n` carry a visible 3D effect?
@@ -45,7 +49,10 @@ fn outline(n: &Node) -> Vec<(PathData, FillRule)> {
 /// The colour the solid is made of: the object's fill, else its stroke, else a light grey.
 fn base_color(n: &Node) -> [f64; 3] {
     let solid = |p: &Paint| p.color().map(|c| c.to_rgb());
-    let c = n.appearance.fill().and_then(|f| solid(&f.paint)).or_else(|| n.appearance.stroke().and_then(|s| solid(&s.paint)));
+    let own = |n: &Node| n.appearance.fill().and_then(|f| solid(&f.paint)).or_else(|| n.appearance.stroke().and_then(|s| solid(&s.paint)));
+    // type paints its characters: the first run's colour (its outline's first piece)
+    let first_run = || crate::reshape::outline_text(n).and_then(|o| o.children().and_then(|c| c.first().and_then(|c| own(c))).or_else(|| own(&o)));
+    let c = own(n).or_else(|| matches!(n.kind, NodeKind::Text(_)).then(first_run).flatten());
     let [r, g, b] = c.unwrap_or([0.8, 0.8, 0.8]);
     [f64::from(r), f64::from(g), f64::from(b)]
 }
@@ -84,10 +91,22 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
             mesh.faces.extend(m.faces);
         }
         if mesh.faces.is_empty() { Mesh::default() } else { mesh }
+    } else if id == INFLATE {
+        let rings: Vec<Vec<P2>> = polys.iter().map(|(c, _)| c.clone()).collect();
+        let both = p.get("bothSides").and_then(Value::as_bool).unwrap_or(true);
+        splinx_three::inflate(&rings, num(p, "depth", 20.0), both, num(p, "resolution", 40.0).clamp(8.0, 96.0) as usize)
     } else {
         let rings: Vec<Vec<P2>> = polys.iter().map(|(c, _)| c.clone()).collect();
         let caps = p.get("cap").and_then(Value::as_bool).unwrap_or(true);
-        splinx_three::extrude(&rings, num(p, "depth", 50.0), caps)
+        let (w, h) = (num(p, "bevelWidth", 4.0), num(p, "bevelHeight", 4.0));
+        let bevel = match p.get("bevel").and_then(Value::as_str).unwrap_or("none") {
+            "classic" => Some(Bevel::classic(w, h)),
+            "round" => Some(Bevel::round(w, h, 8)),
+            "cove" => Some(Bevel::cove(w, h, 8)),
+            "steps" => Some(Bevel::steps(w, h)),
+            _ => None,
+        };
+        splinx_three::extrude_bevelled(&rings, num(p, "depth", 50.0), caps, bevel.as_ref())
     }
 }
 
@@ -98,6 +117,9 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
 pub fn three_d_art(n: &Node) -> Option<Node> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     let p = crate::merged_params(&fx.id, &fx.params);
+    if fx.id == ROTATE {
+        return rotated_art(n, &p);
+    }
     let polys: Vec<(Vec<P2>, bool)> = outline(n)
         .iter()
         .flat_map(|(path, _)| crate::stylize::flatten(path))
@@ -129,11 +151,55 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     (g.visible, g.locked) = (n.visible, n.locked);
     g.name = n.name.clone();
     g.opacity = n.opacity;
-    g.blend = n.blend.clone();
+    g.blend = n.blend;
     g.isolate = n.isolate;
     g.mask = n.mask.clone();
     g.attrs = n.attrs.clone();
     Some(g)
+}
+
+/// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
+/// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
+fn rotated_art(n: &Node, p: &Value) -> Option<Node> {
+    let b = n.geometric_bounds()?;
+    let center = [(b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, 0.0];
+    let size = (b.width().powi(2) + b.height().powi(2)).sqrt();
+    let (camera, _) = view(p);
+    let pr = camera.projector(center, size);
+    fn map(n: &Node, pr: &splinx_three::Projector) -> Option<Node> {
+        let mut out = n.clone();
+        out.appearance.effects.retain(|e| !is_three_d(&e.id));
+        match &mut out.kind {
+            NodeKind::Path { path, live, .. } => {
+                *live = None;
+                let subs: Vec<SubPath> = path
+                    .subpaths
+                    .iter()
+                    .filter_map(|sp| {
+                        let one = PathData::single(sp.clone());
+                        let ring = crate::stylize::flatten(&one).into_iter().next()?;
+                        let pts: Vec<Point> = ring
+                            .iter()
+                            .map(|q| {
+                                let (r, _) = pr.project([q.x, q.y, 0.0]);
+                                Point::new(r[0], r[1])
+                            })
+                            .collect();
+                        Some(SubPath::polyline(&pts, sp.closed))
+                    })
+                    .collect();
+                *path = PathData::new(subs);
+                Some(out)
+            }
+            NodeKind::Compound { children, .. } | NodeKind::Group { children, .. } => {
+                *children = children.iter().filter_map(|c| map(c, pr).map(Arc::new)).collect();
+                Some(out)
+            }
+            NodeKind::Text(_) => crate::reshape::outline_text(&out).and_then(|o| map(&o, pr)),
+            _ => None,
+        }
+    }
+    map(n, &pr)
 }
 
 #[cfg(test)]
@@ -189,5 +255,18 @@ mod tests {
         assert!(three_d_art(&n).is_none());
         let empty = Node::group(NodeId(1), vec![]);
         assert!(three_d_art(&empty).is_none());
+    }
+
+    #[test]
+    fn inflate_and_rotate_draw_art() {
+        let n = square_with(INFLATE, json!({"resolution": 16}));
+        assert!(three_d_art(&n).unwrap().children().unwrap().len() > 16);
+        let r = square_with(ROTATE, json!({"rotateX": 0.0, "rotateY": 60.0, "rotateZ": 0.0}));
+        let art = three_d_art(&r).unwrap();
+        // the square itself, half as wide, keeping its blue fill
+        let b = art.visual_bounds().unwrap();
+        assert!((b.width() - 50.0).abs() < 1.0 && (b.height() - 100.0).abs() < 1.0, "{b:?}");
+        assert_eq!(art.appearance.fill().and_then(|f| f.paint.color()), Some(Color::rgb(0.2, 0.4, 0.9)));
+        assert!(art.appearance.effects.is_empty());
     }
 }
