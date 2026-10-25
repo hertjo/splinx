@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use crate::dot;
 use crate::*;
 
 fn square(x: f64, y: f64, s: f64) -> Vec<P2> {
@@ -194,4 +195,28 @@ fn flat_art_turns_without_depth() {
     assert!((ring_area(&faces[0].contours[0]).abs() - 50.0).abs() < 1e-6);
     // seen from behind it still shows
     assert_eq!(draw(&m, &Camera { x: 0.0, y: 150.0, z: 0.0, perspective: 0.0 }, &Lighting::default(), [1.0; 3]).len(), 1);
+}
+
+#[test]
+fn smooth_shading_shares_normals_across_shallow_edges_only() {
+    // a 32-gon: its walls meet at 11.25°, smoothed; the caps meet the walls at 90°, kept sharp
+    let ring: Vec<P2> = (0..32)
+        .map(|i| {
+            let t = i as f64 / 32.0 * std::f64::consts::TAU;
+            [t.cos() * 50.0, t.sin() * 50.0]
+        })
+        .collect();
+    let mut m = extrude(&[ring], 30.0, true);
+    m.smooth(40.0);
+    assert_eq!(m.vertex_normals.len(), m.faces.len());
+    let wall = m.faces.iter().position(|f| f.part == Part::Side).unwrap();
+    let vn = &m.vertex_normals[wall][0];
+    // the vertex normals at a wall's two edges point radially (z = 0) and differ from the face normal
+    assert!(vn.iter().all(|n| n[2].abs() < 1e-9));
+    assert!(dot(vn[0], m.faces[wall].normal) < 0.999);
+    let faces = draw(&m, &Camera::default(), &Lighting::default(), [0.4, 0.4, 0.9]);
+    let g = faces.iter().filter(|f| f.part == Part::Side).filter_map(|f| f.gradient()).count();
+    assert!(g > 4, "walls are drawn as gradients: {g}");
+    // caps stay flat
+    assert!(faces.iter().filter(|f| f.part == Part::Front).all(|f| f.gradient().is_none()));
 }

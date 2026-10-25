@@ -154,6 +154,80 @@ pub struct DrawnFace {
     pub rgb: [f64; 3],
     pub part: Part,
     pub depth: f64,
+    /// With smooth shading: the colour at each vertex (same shape as `contours`).
+    pub vertex_rgb: Option<Vec<Vec<[f64; 3]>>>,
+}
+
+/// A linear gradient across a face: from `start` (colour `from`) to `end` (colour `to`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceGradient {
+    pub start: P2,
+    pub end: P2,
+    pub from: [f64; 3],
+    pub to: [f64; 3],
+}
+
+impl DrawnFace {
+    /// The linear gradient that best fits the vertex colours (least squares over the face), or
+    /// `None` without vertex colours or when the colour hardly changes across the face (fill it
+    /// with [`Self::rgb`]).
+    pub fn gradient(&self) -> Option<FaceGradient> {
+        let cols = self.vertex_rgb.as_ref()?;
+        let pts: Vec<(P2, [f64; 3])> = self.contours.iter().flatten().copied().zip(cols.iter().flatten().copied()).collect();
+        let n = pts.len() as f64;
+        if pts.len() < 3 {
+            return None;
+        }
+        let m = pts.iter().fold([0.0; 2], |a, (p, _)| [a[0] + p[0] / n, a[1] + p[1] / n]);
+        let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
+        for (p, _) in &pts {
+            let (x, y) = (p[0] - m[0], p[1] - m[1]);
+            sxx += x * x;
+            sxy += x * y;
+            syy += y * y;
+        }
+        let det = sxx * syy - sxy * sxy;
+        if !det.is_finite() || det.abs() <= 1e-12 {
+            return None;
+        }
+        // per channel: c ≈ mean + gx·(x − mx) + gy·(y − my)
+        let mut mean = [0.0; 3];
+        let mut g = [[0.0; 2]; 3];
+        for k in 0..3 {
+            let (mut sxc, mut syc, mut mc) = (0.0, 0.0, 0.0);
+            for (p, c) in &pts {
+                let (x, y) = (p[0] - m[0], p[1] - m[1]);
+                sxc += x * c[k];
+                syc += y * c[k];
+                mc += c[k] / n;
+            }
+            mean[k] = mc;
+            g[k] = [(syy * sxc - sxy * syc) / det, (sxx * syc - sxy * sxc) / det];
+        }
+        // the direction in which the brightness changes most
+        let w = [0.3, 0.59, 0.11];
+        let d = [w[0] * g[0][0] + w[1] * g[1][0] + w[2] * g[2][0], w[0] * g[0][1] + w[1] * g[1][1] + w[2] * g[2][1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        if !l.is_finite() || l <= 1e-12 {
+            return None;
+        }
+        let d = [d[0] / l, d[1] / l];
+        let ts = pts.iter().map(|(p, _)| (p[0] - m[0]) * d[0] + (p[1] - m[1]) * d[1]);
+        let (t0, t1) = ts.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), t| (a.min(t), b.max(t)));
+        let at = |t: f64| -> [f64; 3] {
+            let mut c = [0.0; 3];
+            for k in 0..3 {
+                c[k] = (mean[k] + (g[k][0] * d[0] + g[k][1] * d[1]) * t).clamp(0.0, 1.0);
+            }
+            c
+        };
+        let (from, to) = (at(t0), at(t1));
+        // under half a level of 8-bit colour across the face: a flat fill looks the same
+        if (0..3).all(|k| (from[k] - to[k]).abs() < 0.5 / 255.0) {
+            return None;
+        }
+        Some(FaceGradient { start: [m[0] + d[0] * t0, m[1] + d[1] * t0], end: [m[0] + d[0] * t1, m[1] + d[1] * t1], from, to })
+    }
 }
 
 /// The visible faces of `mesh` seen through `camera`, lit by `lighting`, coloured `base`, in paint
@@ -165,7 +239,7 @@ pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
-    for f in &mesh.faces {
+    for (fi, f) in mesh.faces.iter().enumerate() {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
         let n = apply(&m, f.normal);
         let p0 = apply(&m, sub(*first, c));
@@ -195,7 +269,22 @@ pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -
             .collect();
         let depth = sum / count.max(1) as f64;
         let rank = u8::from(mesh.closed && matches!(f.part, Part::Front | Part::Back));
-        out.push((rank, DrawnFace { contours, rgb: shade(base, n, view, lighting), part: f.part, depth }));
+        // smooth shading: each vertex lit with its own normal, turned to the viewer's side like the face's
+        let vertex_rgb = mesh.vertex_normals.get(fi).map(|rings| {
+            rings
+                .iter()
+                .map(|ring| {
+                    ring.iter()
+                        .map(|vn| {
+                            let vn = apply(&m, *vn);
+                            let vn = if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn };
+                            shade(base, vn, view, lighting)
+                        })
+                        .collect()
+                })
+                .collect()
+        });
+        out.push((rank, DrawnFace { contours, rgb: shade(base, n, view, lighting), part: f.part, depth, vertex_rgb }));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
     out.into_iter().map(|(_, f)| f).collect()

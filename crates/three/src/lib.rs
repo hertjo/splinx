@@ -20,7 +20,7 @@ mod mesh;
 mod view;
 
 pub use mesh::{Bevel, Face, MAX_FACES, Mesh, Part, extrude, extrude_bevelled, flat, inflate, revolve};
-pub use view::{Camera, DrawnFace, Light, Lighting, Projector, draw, shade};
+pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, shade};
 
 /// A point in the art plane.
 pub type P2 = [f64; 2];

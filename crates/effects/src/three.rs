@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use splinx_doc::color::{Color, Paint};
+use splinx_doc::color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
 use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLayer};
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Mesh, P2};
@@ -62,7 +62,11 @@ fn view(p: &Value) -> (Camera, Lighting) {
     let camera =
         Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) };
     let pct = |key, d| num(p, key, d) / 100.0;
+    // where the light comes from: its angle round the object as seen on screen (0° from the
+    // right, counter-clockwise) and its height above the art plane (90° straight from the viewer)
+    let (a, h) = (num(p, "lightAngle", 130.0).to_radians(), num(p, "lightHeight", 45.0).clamp(-90.0, 90.0).to_radians());
     let light = Light {
+        dir: [h.cos() * a.cos(), -h.cos() * a.sin(), h.sin()],
         intensity: pct("lightIntensity", 100.0),
         highlight: pct("highlight", 60.0),
         highlight_size: pct("highlightSize", 90.0),
@@ -84,7 +88,7 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
         let axis = if right { hi + num(p, "offset", 0.0) } else { lo - num(p, "offset", 0.0) };
         let angle = num(p, "angle", 360.0);
         let segments = num(p, "segments", 64.0).clamp(3.0, 360.0) as usize;
-        let mut mesh = Mesh { faces: vec![], closed: true };
+        let mut mesh = Mesh { faces: vec![], closed: true, vertex_normals: vec![] };
         for (c, closed) in polys {
             let m = splinx_three::revolve(c, *closed, axis, angle, segments);
             mesh.closed &= m.closed;
@@ -128,14 +132,33 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
             (ring.iter().map(|q| [q.x, q.y]).collect(), closed)
         })
         .collect();
-    let mesh = solid(&fx.id, &p, &polys);
+    let mut mesh = solid(&fx.id, &p, &polys);
+    if p.get("smooth").and_then(Value::as_bool).unwrap_or(true) {
+        mesh.smooth(40.0);
+    }
     let (camera, lighting) = view(&p);
     let faces = splinx_three::draw(&mesh, &camera, &lighting, base_color(n));
     let children: Vec<Arc<Node>> = faces
         .into_iter()
         .map(|f| {
             let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
-            let paint = Paint::solid(Color::rgb(f.rgb[0] as f32, f.rgb[1] as f32, f.rgb[2] as f32));
+            let rgb = |c: [f64; 3]| Color::rgb(c[0] as f32, c[1] as f32, c[2] as f32);
+            let paint = match f.gradient() {
+                Some(g) => {
+                    let mut gp = GradientPaint::new(Gradient {
+                        kind: GradientKind::Linear,
+                        stops: vec![GradientStop::new(0.0, rgb(g.from)), GradientStop::new(1.0, rgb(g.to))],
+                    });
+                    gp.geom = Some(GradientGeom {
+                        start: Point::new(g.start[0], g.start[1]),
+                        end: Point::new(g.end[0], g.end[1]),
+                        aspect: 1.0,
+                        focal: None,
+                    });
+                    Paint::Gradient(Box::new(gp))
+                }
+                None => Paint::solid(rgb(f.rgb)),
+            };
             let ap = Appearance {
                 items: vec![AppearanceItem::Fill(FillLayer::new(paint.clone())), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))],
                 ..Appearance::default()

@@ -33,9 +33,59 @@ pub struct Face {
 pub struct Mesh {
     pub faces: Vec<Face>,
     pub closed: bool,
+    /// After [`Mesh::smooth`]: a normal per vertex of each face (same shape as its contours),
+    /// shared with the neighbouring faces that meet it at a shallow angle.
+    pub vertex_normals: Vec<Vec<Vec<V3>>>,
 }
 
 impl Mesh {
+    /// Smooth shading: each vertex of a face gets the average normal of the faces around that
+    /// point whose normals lie within `crease` degrees of the face's own (sharper edges stay
+    /// sharp). Caps keep their flat normal.
+    pub fn smooth(&mut self, crease: f64) {
+        use std::collections::HashMap;
+        let key = |p: &V3| ((p[0] * 1e3).round() as i64, (p[1] * 1e3).round() as i64, (p[2] * 1e3).round() as i64);
+        let mut around: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+        for (i, f) in self.faces.iter().enumerate() {
+            if matches!(f.part, Part::Front | Part::Back) {
+                continue;
+            }
+            for p in f.contours.iter().flatten() {
+                let v = around.entry(key(p)).or_default();
+                if v.last() != Some(&i) {
+                    v.push(i);
+                }
+            }
+        }
+        let cos = crease.clamp(0.0, 180.0).to_radians().cos();
+        self.vertex_normals = self
+            .faces
+            .iter()
+            .map(|f| {
+                f.contours
+                    .iter()
+                    .map(|ring| {
+                        ring.iter()
+                            .map(|p| {
+                                if matches!(f.part, Part::Front | Part::Back) {
+                                    return f.normal;
+                                }
+                                let mut sum = [0.0; 3];
+                                for &j in around.get(&key(p)).into_iter().flatten() {
+                                    let n = self.faces[j].normal;
+                                    if crate::dot(n, f.normal) >= cos {
+                                        sum = [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]];
+                                    }
+                                }
+                                unit(sum).unwrap_or(f.normal)
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect();
+    }
+
     /// The centre of the solid's bounding box (what the camera turns it about).
     pub fn center(&self) -> V3 {
         let mut lo = [f64::INFINITY; 3];
@@ -237,7 +287,7 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
         faces.push(Face { contours: front_cap, normal: [0.0, 0.0, 1.0], part: Part::Front });
         faces.push(Face { contours: back_cap, normal: [0.0, 0.0, -1.0], part: Part::Back });
     }
-    Mesh { faces, closed: caps }
+    Mesh { faces, closed: caps, vertex_normals: vec![] }
 }
 
 /// The (unnormalized) normal of a planar or nearly planar polygon (Newell's method).
@@ -289,7 +339,7 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
         }
     }
     let full = (angle - std::f64::consts::TAU).abs() < 1e-9;
-    Mesh { faces, closed: closed && full }
+    Mesh { faces, closed: closed && full, vertex_normals: vec![] }
 }
 
 /// Flat art turned in space (3D Rotate): the outline as one face without depth, shown from both
@@ -299,7 +349,7 @@ pub fn flat(contours: &[Vec<P2>]) -> Mesh {
     if contours.is_empty() {
         return Mesh::default();
     }
-    Mesh { faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front }], closed: false }
+    Mesh { faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front }], closed: false, vertex_normals: vec![] }
 }
 
 /// Distance from `p` to the segment `a`–`b`.
@@ -408,5 +458,5 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
         let back: Vec<Vec<V3>> = contours.iter().map(|c| c.iter().map(|p| [p[0], p[1], 0.0]).collect()).collect();
         faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side });
     }
-    Mesh { faces, closed: true }
+    Mesh { faces, closed: true, vertex_normals: vec![] }
 }
