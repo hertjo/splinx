@@ -11,6 +11,7 @@ figures and showcases (several make the README's images).
 - [`readme_figures.py`](readme_figures.py): The README's figures, drawn with Splinx: python examples/readme_figures.py [out_dir] (default docs/images).
 - [`readme_hero.py`](readme_hero.py): The README's hero figure: four panels on one artboard (two plots, two 3D figures), drawn with Splinx.
 - [`readme_packs.py`](readme_packs.py): The README's grid of packs: one tile per pack of the Python package, each with a small animation drawn by Splinx.
+- [`readme_math.py`](readme_math.py): The README's tour of the math pack (`splinx.math`): five panels playing at once, each a few lines of the pack.
 - [`readme_banner.py`](readme_banner.py): README banner drawn in Splinx: Hopf fibers, a heat-colored cobordism, an Enneper surface, and a trefoil.
 
 ## anim

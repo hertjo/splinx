@@ -316,6 +316,10 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/readme-banner.png` | Splinx contributors | PNG rendering of the same original banner, rasterized from its SVG with resvg on a transparent canvas | MIT | Raster preview of `readme-banner.svg` |
 | `docs/images/splinx-build.webp` | Johannes Herter | Screen recording of Splinx itself building the app icon (control-channel driven), encoded with cwebp/webpmux | MIT |  |
 | `docs/images/readme-packs.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_packs.py` (1440 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/readme-math.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_math.py` (1280 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/splinx-scripting.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (a short Riemann-sphere script after `clients/python/examples/math/riemann_sphere.py` typed into the Script panel, run, and its timeline played zoomed in), sped up, encoded with cwebp/webpmux | MIT |  |
+| `docs/images/splinx-scripting.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
+| `docs/images/deck-view.png` | Johannes Herter | Screenshot of Splinx itself showing the Deck view with the owner's lecture deck on integration on manifolds (drawn with Splinx and `sx.deck`) | MIT | The ETH Zürich logo on the slide belongs to ETH Zürich and is shown as part of the owner's lecture slide |
 | `docs/images/click-to-source.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (the figure drawn by `clients/python/examples/maurer_rose.py` in the Script panel; selecting shapes and moving the editor's cursor), encoded with img2webp | MIT |  |
 | `docs/images/live-equations.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (the scene drawn by `clients/python/examples/klein_heat.py`; inline editing, Equation Settings and the Edit Equation window), played about 4x faster, encoded with cwebp/webpmux | MIT |  |
 | `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
@@ -334,6 +338,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-splats.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/alexander-horned-sphere.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/alexander.py` (RES=3.2; 1440 px frames encoded with img2webp) | MIT |  |
+| `docs/images/network-forward-pass.webp` | Johannes Herter | Rendered by Splinx from an animation script by the author (kept outside this repository) | MIT |  |
 | `docs/images/app-hero.png` | Johannes Herter | Screenshot of Splinx itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT |  |
 | `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
 | `docs/images/app-score3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
