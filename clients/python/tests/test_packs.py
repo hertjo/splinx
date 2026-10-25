@@ -44,7 +44,9 @@ def test_every_pack_name_is_also_on_sx():
                 "CARTOON_COLORS", "ProteinItem", "cartoon_colors", "FoldItem", "NativeGhost",
                 "FoldHBonds", "HBondMarks", "Marks", "BurialGlow", "WaterCloud", "hydropathy_colors", "ContactLines", "LockInGlow", "FoldClock",
                 "Transition", "fold_transition", "FoldFunnel",
-                "nucleus_colors", "nucleus_reveal", "nucleus_strip"}
+                "nucleus_colors", "nucleus_reveal", "nucleus_strip",
+                "DCDFile", "TRRFile", "TrajectoryFile", "XTCFile", "load_topology", "open_trajectory", "write_dcd",
+                "write_trr", "write_xtc"}
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__
