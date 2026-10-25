@@ -396,6 +396,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if app.ui.task_bar && !app.session.tool_busy() && app.ui.screen_mode < 3 && app.equations.editor.is_none() {
         task_bar(app, ui, &xf);
     }
+    if !app.session.tool_busy() && app.ui.screen_mode < 3 {
+        three_d_gizmo(app, ui, &xf);
+    }
     // Cursor.
     if resp.hovered() {
         let m = ui.input(|i| i.modifiers);
@@ -1516,6 +1519,111 @@ fn upload(app: &mut SplinxApp, ctx: &egui::Context, img: &splinx_render::Rendere
 }
 
 /// The Contextual Task Bar: a floating pill under the selection with the most likely next actions.
+/// On-canvas 3D controls for one selected object with a 3D effect (or a 3D scene): a light bulb on a
+/// faint ring round the object, dragged round the ring to move the light (towards the centre to raise
+/// it, Alt to put it behind), and an orbit puck at the object's top right, dragged to turn the object
+/// (Shift: about the view axis). Each drag previews live and is one undo step, like the 3D panel.
+fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
+    use crate::panels::live_run;
+    use crate::widgets::Live;
+    let t = Tokens::get(ui.ctx());
+    let Some(st) = app.session.active() else { return };
+    if st.selection.len() != 1 || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
+        return;
+    }
+    let Some(n) = st.selection.objects.first().and_then(|id| st.doc.node(*id)) else { return };
+    let Some((index, e)) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| e.visible && splinx_effects::is_three_d(&e.id)) else {
+        return;
+    };
+    let p = splinx_effects::merged_params(&e.id, &e.params);
+    let flat = e.id == splinx_effects::THREE_D_ROTATE;
+    let Some(b) = st.doc.bounds_of(&st.selection.objects, true) else { return };
+    let num = |k: &str, d: f64| p.get(k).and_then(serde_json::Value::as_f64).unwrap_or(d);
+    let c = xf.to_screen(b.center());
+    let (w, h) = (b.width() * xf.zoom, b.height() * xf.zoom);
+    let ring = ((w.max(h) as f32) * 0.62 + 28.0).clamp(60.0, 900.0);
+    let set = |app: &mut SplinxApp, label: &str, params: serde_json::Value, phase: Live| {
+        live_run(app, label, "effect.setParams", json!({"index": index, "item": null, "params": params}), phase);
+    };
+    // the orbit puck: a little cube turned like the object
+    let (rx, ry, rz) = (num("rotateX", -18.0), num("rotateY", -26.0), num("rotateZ", 8.0));
+    let puck_c = pos2(c.x + ring * 0.72, c.y - ring * 0.72);
+    let pr = splinx_three::Camera { x: rx, y: ry, z: rz, perspective: 0.0 }.projector([0.0; 3], 2.0);
+    egui::Area::new(egui::Id::new("three-d-orbit")).order(egui::Order::Middle).fixed_pos(puck_c - vec2(20.0, 20.0)).show(ui.ctx(), |ui| {
+        let (r, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::drag());
+        let pt = ui.painter();
+        let hot = resp.hovered() || resp.dragged();
+        pt.circle_filled(r.center(), 19.0, t.panel);
+        pt.circle_stroke(r.center(), 19.0, Stroke::new(1.0, if hot { t.accent } else { t.divider }));
+        let corner = |i: usize| [if i & 1 == 0 { -0.5 } else { 0.5 }, if i & 2 == 0 { -0.5 } else { 0.5 }, if i & 4 == 0 { -0.5 } else { 0.5 }];
+        let at = |v: [f64; 3]| {
+            let (q, d) = pr.project(v);
+            (pos2(r.center().x + q[0] as f32 * 15.0, r.center().y + q[1] as f32 * 15.0), d)
+        };
+        for (a, bb) in [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)] {
+            let ((pa, da), (pb, db)) = (at(corner(a)), at(corner(bb)));
+            let front = da + db > 0.0;
+            pt.line_segment([pa, pb], Stroke::new(if front { 1.4 } else { 0.7 }, if front { t.accent } else { t.text_disabled }));
+        }
+        if resp.dragged() || resp.drag_stopped() {
+            let d = resp.drag_delta();
+            let phase = if resp.drag_stopped() { Live::Released } else { Live::Dragging };
+            let params = if ui.input(|i| i.modifiers.shift) {
+                json!({"rotateZ": ((rz + f64::from(d.x) * 0.4) * 10.0).round() / 10.0})
+            } else {
+                json!({"rotateX": ((rx - f64::from(d.y) * 0.4) * 10.0).round() / 10.0, "rotateY": ((ry + f64::from(d.x) * 0.4) * 10.0).round() / 10.0})
+            };
+            set(app, "3D Rotation", params, phase);
+        }
+        resp.on_hover_text(tl!("Drag to turn it in 3D; Shift-drag about the view axis"));
+    });
+    if flat {
+        return;
+    }
+    // the light: a bulb on the ring, its angle round the object and its height (nearer the centre is higher)
+    let (a, hgt) = (num("lightAngle", 130.0).to_radians(), num("lightHeight", 45.0).to_radians());
+    let reach = ring * hgt.cos().abs() as f32;
+    let bulb = pos2(c.x + reach * a.cos() as f32, c.y - reach * a.sin() as f32);
+    let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("three-d-light-ring")));
+    let dash = egui::Shape::dashed_line(
+        &(0..=96)
+            .map(|k| {
+                let u = k as f32 / 96.0 * std::f32::consts::TAU;
+                pos2(c.x + ring * u.cos(), c.y + ring * u.sin())
+            })
+            .collect::<Vec<_>>(),
+        Stroke::new(1.0, t.accent.gamma_multiply(0.45)),
+        4.0,
+        4.0,
+    );
+    fg.extend(dash);
+    fg.line_segment([c, bulb], Stroke::new(1.0, t.accent.gamma_multiply(0.55)));
+    egui::Area::new(egui::Id::new("three-d-light")).order(egui::Order::Middle).fixed_pos(bulb - vec2(13.0, 13.0)).show(ui.ctx(), |ui| {
+        let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::drag());
+        let pt = ui.painter();
+        let hot = resp.hovered() || resp.dragged();
+        if hot {
+            pt.circle_filled(r.center(), 12.0, Color32::from_rgba_unmultiplied(255, 244, 200, 60));
+        }
+        let behind = hgt < 0.0;
+        if behind {
+            pt.circle_stroke(r.center(), 7.0, Stroke::new(1.6, t.text));
+        } else {
+            pt.circle_filled(r.center(), 7.0, Color32::from_rgb(255, 244, 200));
+            pt.circle_stroke(r.center(), 7.0, Stroke::new(1.4, Color32::from_rgb(40, 36, 80)));
+        }
+        if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.drag_stopped()) {
+            let (dx, dy) = (f64::from((pos.x - c.x) / ring), f64::from((pos.y - c.y) / ring));
+            let d = (dx * dx + dy * dy).sqrt().min(1.0);
+            let angle = (-dy).atan2(dx).to_degrees().rem_euclid(360.0);
+            let height = d.acos().to_degrees() * if ui.input(|i| i.modifiers.alt) { -1.0 } else { 1.0 };
+            let phase = if resp.drag_stopped() { Live::Released } else { Live::Dragging };
+            set(app, "3D Light", json!({"lightAngle": (angle * 10.0).round() / 10.0, "lightHeight": (height * 10.0).round() / 10.0}), phase);
+        }
+        resp.on_hover_text(tl!("Drag the light round the object; towards the centre raises it; Alt puts it behind"));
+    });
+}
+
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else { return };
