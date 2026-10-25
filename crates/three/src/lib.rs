@@ -1,0 +1,49 @@
+//! Splinx 3D: flat art turned into solids and drawn back as vector art (Effect › 3D and Materials).
+//!
+//! - **Solids** ([`Mesh`]): [`extrude`] pushes closed contours back into depth (front and back caps,
+//!   side walls), [`revolve`] sweeps a profile around a vertical axis.
+//! - **View** ([`Camera`]): a rotation (X, Y, Z in degrees, about the solid's centre) and an
+//!   optional perspective (field of view).
+//! - **Light** ([`Lighting`]): ambient light plus directional lights with a diffuse term and a
+//!   highlight, applied to the object's colour ([`shade`]).
+//! - **Drawing** ([`draw`]): every visible face projected to the art plane and shaded, in paint
+//!   order (back to front), as polygons the caller turns into filled paths. A cap keeps its holes:
+//!   it is one face with several contours, filled even-odd.
+//!
+//! Coordinates follow the document: x to the right, y down, z towards the viewer. The art lies in
+//! the plane z = 0 before the camera turns it. Everything is plain `f64` maths with no
+//! dependencies, so the renderer, every exporter, Expand Appearance and the web build draw the
+//! same faces. Input is untrusted: non-finite points are dropped and counts are capped.
+#![forbid(unsafe_code)]
+
+mod fluid;
+mod material;
+mod mesh;
+mod view;
+
+pub use fluid::{Fluid, MAX_PARTICLES, WaterShape, water};
+pub use material::{Material, MaterialKind, shade_material};
+pub use mesh::{Bevel, Face, MAX_FACES, Mesh, Part, extrude, extrude_bevelled, flat, inflate, revolve};
+pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_with, shade};
+
+/// A point in the art plane.
+pub type P2 = [f64; 2];
+/// A point or direction in space.
+pub type V3 = [f64; 3];
+
+pub(crate) fn sub(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+pub(crate) fn dot(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// `a` scaled to length 1, or `None` for a (nearly) zero or non-finite vector.
+pub(crate) fn unit(a: V3) -> Option<V3> {
+    let l = dot(a, a).sqrt();
+    (l.is_finite() && l > 1e-12).then(|| [a[0] / l, a[1] / l, a[2] / l])
+}
+
+#[cfg(test)]
+mod tests;

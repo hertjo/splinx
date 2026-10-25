@@ -39,6 +39,7 @@ pub mod swatches;
 pub mod symbols;
 pub mod tabs;
 pub mod text_styles;
+pub mod three_d;
 pub mod transform;
 pub mod transparency;
 
@@ -100,6 +101,7 @@ pub fn show_icon_panel(app: &mut SplinxApp, ui: &mut Ui, id: &str) {
         links::ID => links::show(app, ui),
         asset_export::ID => asset_export::show(app, ui),
         css_properties::ID => css_properties::show(app, ui),
+        three_d::ID => three_d::show(app, ui),
         _ => {
             dim_label(ui, tl!("This panel is on the roadmap (see the parity plan)."));
         }
@@ -480,5 +482,7 @@ mod tests_strokedepth;
 mod tests_strokeux;
 #[cfg(test)]
 mod tests_style_libraries;
+#[cfg(test)]
+mod tests_three_d;
 #[cfg(test)]
 mod tests_units;

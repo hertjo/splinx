@@ -1,0 +1,12 @@
+[package]
+name = "splinx-three"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Splinx 3D: solids from flat art (extrude, revolve), a camera, lights and materials, drawn as vector faces"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+proptest = { workspace = true }

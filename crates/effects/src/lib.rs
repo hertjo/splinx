@@ -40,6 +40,7 @@ mod raster;
 mod reshape;
 pub mod stroke;
 mod stylize;
+mod three;
 mod util;
 mod warp;
 
@@ -63,6 +64,10 @@ pub use live::{expand_live, expand_live_deep, expanded_live_group, text_outliner
 pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use raster::{RasterFx, outset, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
+pub use three::{
+    EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, has_three_d, is_three_d,
+    three_d_art,
+};
 pub use warp::{WarpStyle, warp_point};
 
 /// Catalogue entry for one effect.
@@ -122,6 +127,9 @@ fn lengths_of(id: &str) -> Lengths {
         "stylize.scribble" => always(&["overlap", "strokeWidth", "spacing", "variation"]),
         "stylize.dropShadow" => always(&["x", "y", "blur"]),
         "stylize.innerGlow" | "stylize.outerGlow" => always(&["blur"]),
+        three::EXTRUDE => always(&["depth", "bevelWidth", "bevelHeight"]),
+        three::REVOLVE => always(&["offset"]),
+        three::INFLATE => always(&["depth"]),
         _ => Lengths::default(),
     }
 }
@@ -134,6 +142,7 @@ const SHAPE: &[&str] = &["Effect", "Convert to Shape"];
 const STYLIZE: &[&str] = &["Effect", "Stylize"];
 const WARP: &[&str] = &["Effect", "Warp"];
 const BLUR: &[&str] = &["Effect", "Blur"];
+const THREE_D: &[&str] = &["Effect", "3D and Materials"];
 const PATHFINDER: &[&str] = &["Effect", "Pathfinder"];
 const PLUGINS: &[&str] = &["Effect", "Plug-ins"];
 const ADJUST: &[&str] = &["Effect", "Color Adjustments"];
@@ -334,6 +343,34 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         v.push(g(id, label, PATHFINDER, "{} (groups and layers: live Pathfinder over the members)", json!({})));
     }
     v.push(g(
+        three::EXTRUDE,
+        "Extrude & Bevel…",
+        THREE_D,
+        "{depth: pt (50), cap: bool (true: closed ends; false: a hollow tube), bevel: \"none\"|\"classic\"|\"round\"|\"cove\"|\"steps\" (none) on both caps' edges, bevelWidth: pt (4), bevelHeight: pt (4), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water melts the solid into a simulated liquid), opacity: % (the body's opacity for glass and jelly; default 14 and 72), time: s (seconds since the jelly was set swaying or the water melted), jiggle: pt (jelly's sway, 0), shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline pushed back into a lit solid, drawn as shaded vector faces",
+        json!({"depth": 50.0, "cap": true, "bevel": "none", "bevelWidth": 4.0, "bevelHeight": 4.0, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "material": "plastic", "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
+    ));
+    v.push(g(
+        three::REVOLVE,
+        "Revolve…",
+        THREE_D,
+        "{angle: ° (360), from: \"left\"|\"right\" edge the axis runs along (left), offset: pt (0, the axis's distance from that edge), segments: 3..360 (64), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water melts the solid into a simulated liquid), opacity: % (the body's opacity for glass and jelly; default 14 and 72), time: s (seconds since the jelly was set swaying or the water melted), jiggle: pt (jelly's sway, 0), shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline swept round a vertical axis into a lit solid",
+        json!({"angle": 360.0, "from": "left", "offset": 0.0, "segments": 64, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "material": "plastic", "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
+    ));
+    v.push(g(
+        three::INFLATE,
+        "Inflate…",
+        THREE_D,
+        "{depth: pt (20, how far each side rises), bothSides: bool (true; false keeps the back flat), resolution: 8..96 (40 cells across), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), material: \"plastic\"|\"matte\"|\"metal\"|\"glass\"|\"jelly\"|\"water\" (plastic; water melts the solid into a simulated liquid), opacity: % (the body's opacity for glass and jelly; default 14 and 72), time: s (seconds since the jelly was set swaying or the water melted), jiggle: pt (jelly's sway, 0), shelfX0, shelfX1, shelfY, floorY: pt (where the water lands and pours off), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline puffed up into a cushion",
+        json!({"depth": 20.0, "bothSides": true, "resolution": 40, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "material": "plastic", "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
+    ));
+    v.push(g(
+        three::ROTATE,
+        "Rotate…",
+        THREE_D,
+        "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0)} the art itself turned in space, without depth, keeping its fills and strokes",
+        json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0}),
+    ));
+    v.push(g(
         CROP_MARKS,
         "Crop Marks",
         &["Effect"],
@@ -438,6 +475,7 @@ pub fn is_geometry(id: &str) -> bool {
         && !is_pathfinder(id)
         && !is_adjustment(id)
         && id != CROP_MARKS
+        && !is_three_d(id)
         && (catalog_index().contains_key(id) || splinx_plugins::effect::plugin_id(id).is_some())
 }
 

@@ -235,6 +235,30 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
             ctx.request_repaint();
             ok(Value::Null)
         }
+        "ui.press" | "ui.release" => {
+            // A held mouse button: press, then `ui.move` as often as wanted (each move is a frame
+            // of a real drag), then release. Lets a client capture every frame of a drag.
+            let f = |k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            let pos = egui::pos2(f("x"), f("y"));
+            let button = match s("button") {
+                Some("right") | Some("secondary") => egui::PointerButton::Secondary,
+                _ => egui::PointerButton::Primary,
+            };
+            let b = |n: &str| p.get(n).and_then(Value::as_bool).unwrap_or(false);
+            let modifiers = egui::Modifiers {
+                alt: b("alt"),
+                ctrl: b("ctrl"),
+                shift: b("shift"),
+                mac_cmd: b("cmd") && cfg!(target_os = "macos"),
+                command: b("cmd"),
+            };
+            if req.method == "ui.press" {
+                app.synthetic.push(egui::Event::PointerMoved(pos));
+            }
+            app.synthetic.push(egui::Event::PointerButton { pos, button, pressed: req.method == "ui.press", modifiers });
+            ctx.request_repaint();
+            ok(Value::Null)
+        }
         "ui.click" | "ui.drag" => {
             // Screen-space (egui points) pointer input through egui itself: reaches every widget.
             let f = |k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;

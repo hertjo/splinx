@@ -1,0 +1,154 @@
+//! What a solid is made of ([`Material`]): how light reflects from it and how much shows through.
+//!
+//! - **Plastic** (the default): the colour lit by the lights, with a white highlight.
+//! - **Matte**: the same without the highlight.
+//! - **Metal**: the colour reflects its surroundings (a soft studio sky above, a dark floor below)
+//!   with a sharp highlight.
+//! - **Glass**: nearly clear, tinted by the colour; it reflects more and becomes opaque at grazing
+//!   angles (Fresnel, Schlick's approximation), shows its surroundings and a sharp highlight, and
+//!   its far side shows through.
+//! - **Jelly**: coloured and translucent; light wraps round it (a soft, subsurface look) with a
+//!   wide, gentle sheen.
+//!
+//! [`shade_material`] gives a colour and an opacity per point; [`Material::transparent`] tells
+//! the drawing to keep the faces turned away (seen through the front).
+
+use crate::{Lighting, V3, dot, unit};
+
+/// The kinds of material.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MaterialKind {
+    #[default]
+    Plastic,
+    Matte,
+    Metal,
+    Glass,
+    Jelly,
+}
+
+impl MaterialKind {
+    /// Parse a name (`plastic`, `matte`, `metal`, `glass`, `jelly`; any case).
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s.to_ascii_lowercase().as_str() {
+            "plastic" => Self::Plastic,
+            "matte" => Self::Matte,
+            "metal" => Self::Metal,
+            "glass" => Self::Glass,
+            "jelly" => Self::Jelly,
+            _ => return None,
+        })
+    }
+}
+
+/// A material: its kind and how opaque its body is (0–1; glass about 0.15, jelly about 0.7;
+/// ignored by the opaque kinds).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Material {
+    pub kind: MaterialKind,
+    pub opacity: f64,
+}
+
+impl Default for Material {
+    fn default() -> Self {
+        Material { kind: MaterialKind::Plastic, opacity: 1.0 }
+    }
+}
+
+impl Material {
+    /// The kind with its usual opacity.
+    pub fn of(kind: MaterialKind) -> Self {
+        let opacity = match kind {
+            MaterialKind::Glass => 0.14,
+            MaterialKind::Jelly => 0.72,
+            _ => 1.0,
+        };
+        Material { kind, opacity }
+    }
+    /// Does the far side show through?
+    pub fn transparent(&self) -> bool {
+        matches!(self.kind, MaterialKind::Glass | MaterialKind::Jelly)
+    }
+}
+
+fn clamp01(v: f64) -> f64 {
+    if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 }
+}
+
+fn mix(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+/// The surroundings a shiny surface reflects in direction `r` (y down): a soft bright sky above
+/// fading to a dark floor below, with a light horizon band.
+fn environment(r: V3) -> [f64; 3] {
+    let up = -r[1]; // y points down
+    let sky = [0.92, 0.95, 1.0];
+    let horizon = [0.78, 0.8, 0.84];
+    let floor = [0.12, 0.13, 0.15];
+    if up >= 0.0 { mix(horizon, sky, up.powf(0.6)) } else { mix(horizon, floor, (-up).powf(0.5)) }
+}
+
+/// The colour (RGB, 0–1) and opacity (0–1) of a surface made of `material`, of colour `base`, with
+/// normal `n`, seen from `view` (both unit, on the viewer's side).
+pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, material: &Material) -> ([f64; 3], f64) {
+    let base = [clamp01(base[0]), clamp01(base[1]), clamp01(base[2])];
+    let amb = clamp01(lighting.ambient);
+    let ndv = dot(n, view).clamp(0.0, 1.0);
+    // the reflected view direction and Schlick's Fresnel term
+    let r = {
+        let k = 2.0 * dot(n, view);
+        [k * n[0] - view[0], k * n[1] - view[1], k * n[2] - view[2]]
+    };
+    let fresnel = |f0: f64| f0 + (1.0 - f0) * (1.0 - ndv).powi(5);
+    // diffuse (optionally wrapped round the terminator) and a Blinn–Phong highlight of a set sharpness
+    let lit = |wrap: f64, shininess: Option<f64>, strength: f64| -> ([f64; 3], [f64; 3]) {
+        let (mut d, mut s) = ([0.0; 3], [0.0; 3]);
+        for l in &lighting.lights {
+            let Some(dir) = unit(l.dir) else { continue };
+            let ndl = ((dot(n, dir) + wrap) / (1.0 + wrap)).max(0.0);
+            let size = clamp01(l.highlight_size);
+            let shin = shininess.unwrap_or(4.0 + (1.0 - size).powi(2) * 400.0 + (1.0 - size) * 40.0);
+            let h = unit([dir[0] + view[0], dir[1] + view[1], dir[2] + view[2]]).unwrap_or(view);
+            let sp = if dot(n, dir) > -wrap { strength * clamp01(l.highlight) * dot(n, h).max(0.0).powf(shin) } else { 0.0 };
+            for k in 0..3 {
+                let c = clamp01(l.color[k]);
+                d[k] += clamp01(l.intensity) * ndl * c;
+                s[k] += sp * c;
+            }
+        }
+        (d, s)
+    };
+    let out = |c: [f64; 3]| [clamp01(c[0]), clamp01(c[1]), clamp01(c[2])];
+    match material.kind {
+        MaterialKind::Plastic | MaterialKind::Matte => {
+            let strength = if material.kind == MaterialKind::Matte { 0.0 } else { 1.0 };
+            let (d, s) = lit(0.0, None, strength);
+            (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + s[k])), 1.0)
+        }
+        MaterialKind::Metal => {
+            let (d, s) = lit(0.0, Some(120.0), 1.2);
+            let env = environment(r);
+            let f = fresnel(0.6);
+            (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), 1.0)
+        }
+        MaterialKind::Glass => {
+            let (d, s) = lit(0.0, Some(300.0), 1.6);
+            let env = environment(r);
+            let f = fresnel(0.04);
+            // the body: the tint, faintly lit; the surface: the surroundings, mostly at grazing angles
+            let body = [0usize, 1, 2].map(|k| base[k] * (0.55 + 0.45 * d[k].min(1.0)));
+            let c = [0usize, 1, 2].map(|k| body[k] * (1.0 - f) + env[k] * f + s[k]);
+            let a = clamp01(material.opacity + (1.0 - material.opacity) * (0.85 * f) + s.iter().fold(0.0f64, |m, v| m.max(*v)));
+            (out(c), a)
+        }
+        MaterialKind::Jelly => {
+            let (d, s) = lit(0.6, Some(24.0), 0.7);
+            let env = environment(r);
+            let f = fresnel(0.03);
+            // light scattered inside: a little of the colour glows even where no light falls
+            let c = [0usize, 1, 2].map(|k| base[k] * (0.32 + 0.58 * d[k].min(1.0)) + 0.12 * base[k] + env[k] * 0.35 * f + s[k]);
+            let a = clamp01(material.opacity + (1.0 - material.opacity) * f + 0.5 * s.iter().fold(0.0f64, |m, v| m.max(*v)));
+            (out(c), a)
+        }
+    }
+}

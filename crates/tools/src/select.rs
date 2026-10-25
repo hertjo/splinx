@@ -6,7 +6,9 @@
 //! scaling its type: the text reflows at its size.
 
 use serde_json::{Value, json};
-use splinx_doc::hit::{hit_test, marquee};
+use splinx_doc::hit::marquee;
+
+use crate::hit3d::hit_test;
 use splinx_doc::{NodeId, OrientedBox};
 use splinx_geom::{Affine, Point, Rect};
 

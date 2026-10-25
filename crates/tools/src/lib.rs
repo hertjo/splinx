@@ -17,6 +17,7 @@ pub mod distort;
 pub mod draw2;
 pub mod extra;
 pub mod guides;
+pub mod hit3d;
 pub mod meshblend;
 pub mod meshedit;
 pub mod params;
