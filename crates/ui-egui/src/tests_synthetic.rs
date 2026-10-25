@@ -133,3 +133,18 @@ fn an_agent_moved_pointer_is_marked_until_the_mouse_moves() {
     app.raw_input_hook(&mut raw);
     assert!(!app.pointer_synthetic);
 }
+
+#[test]
+fn input_sent_before_the_first_drawn_frame_waits_for_it() {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    let ctx = egui::Context::default();
+    let at = egui::pos2(100.0, 100.0);
+    let press = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE };
+    app.synthetic.push(press.clone());
+    // the very first frame installs the fonts and draws nothing: the press it carried is queued again
+    let mut raw = egui::RawInput::default();
+    app.raw_input_hook(&mut raw);
+    assert!(raw.events.contains(&press));
+    let _ = ctx.run_ui(raw, |ui| app.ui(ui));
+    assert_eq!(app.synthetic, vec![press], "kept for the first frame that draws");
+}
