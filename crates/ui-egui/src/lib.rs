@@ -324,6 +324,9 @@ pub struct SplinxApp {
     screenshot_token: u64,
     /// Synthetic input events (from the control channel) injected one step per frame.
     pub synthetic: Vec<egui::Event>,
+    /// The pointer's position came from synthetic input (an agent or script moving it over the
+    /// control channel), not the mouse: the canvas then doesn't paint its own cursor there.
+    pub pointer_synthetic: bool,
     styled: bool,
     fonts_ready: bool,
     /// Installed fonts added to the UI's for characters its own fonts lack (CJK names…).
@@ -427,6 +430,7 @@ impl SplinxApp {
             queued_screenshots: vec![],
             screenshot_token: 0,
             synthetic: vec![],
+            pointer_synthetic: false,
             styled: false,
             fonts_ready: false,
             ui_fonts: Default::default(),
@@ -906,6 +910,10 @@ impl SplinxApp {
                 _ => {}
             }
         }
+        // the mouse moved: the pointer is the user's again
+        if raw.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. })) {
+            self.pointer_synthetic = false;
+        }
         let Some(first) = self.synthetic.first() else {
             if std::mem::take(&mut self.synthetic_modifiers) {
                 raw.events.push(egui::Event::ModifiersChanged(self.host_modifiers));
@@ -920,6 +928,7 @@ impl SplinxApp {
         };
         if let egui::Event::PointerMoved(p) | egui::Event::PointerButton { pos: p, .. } = first {
             raw.events.push(egui::Event::PointerMoved(*p));
+            self.pointer_synthetic = true;
         }
         let (now, later) = self.synthetic.split_at(n.min(self.synthetic.len()));
         // This frame's key or button, else the button a drag holds down (released later).
