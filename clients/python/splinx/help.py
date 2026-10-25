@@ -303,6 +303,10 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   fun = chem.FoldFunnel(f, grid=40) energy over (Q, RMSD): the run's frames kernel-smoothed (not a free energy),
     faded where unsampled; fun.draw(x, y, W, H, k, az, el, zoom, opacity, glow=) on ThreeDAxes: shaded vector cells,
     axes, the path (bright up to k) and a glowing ball; fun.energy_at(q, r), fun.at(k), fun.path (F, 3)
+  f.settled(level=0.6) (n,) the frame each residue settled (its contacts + native helix/strand held from then on);
+    chem.nucleus_colors(f) early bright sky → late deep violet; it.overlay = (rgb (n,3), chem.nucleus_reveal(f, u))
+    reveals them residue by residue in settling order (overlay: per-residue colours over the cartoon's);
+    chem.nucleus_strip(f, x, y, w, reveal=…) bars along the chain with an early → late legend (τ)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
     m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;

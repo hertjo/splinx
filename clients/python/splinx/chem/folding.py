@@ -9,6 +9,7 @@ native structure, simulated offline in numpy in seconds::
     f.formed                           # (F, n_contacts) which native contacts are formed
     f.hbonds()                         # the native backbone hydrogen bonds and which are made per frame
     f.burial()                         # (F, n) neighbours of each residue's Cα within 10 Å per frame
+    f.settled()                        # (n,) the frame each residue settled into its native place
 
 The model (Clementi, Nymeyer and Onuchic, J. Mol. Biol. 298, 937 (2000)) keeps one bead per residue at its Cα. Its
 energy is built from the native structure: bonds and bond angles as harmonic springs about their native values,
@@ -427,6 +428,44 @@ class Folding:
         if key not in got:
             from .foldview import _onset_pulse
             got[key] = _onset_pulse(self.contacts_held(), key)
+        return got[key]
+
+    def settled(self, level: float = 0.6, smooth: float = 4.0, near: float = 4.0) -> np.ndarray:
+        """(n,) the frame at which each residue settled into its native place: from then on (to the end) its
+        nativeness stays at or above ``level``. Nativeness per frame is the mean of what applies to the residue: the
+        share of its native contacts formed (:meth:`contacts_held`) and whether its secondary structure is its
+        native helix or strand (:attr:`ss`); a residue with neither: whether its Cα lies within ``near`` Å of its
+        native place (frames are aligned onto the native structure). Smoothed over ``smooth`` frames. Early-settling residues form the
+        folding nucleus."""
+        key = (round(float(level), 4), round(float(smooth), 4), round(float(near), 4))
+        got = self.__dict__.setdefault("_settled", {})
+        if key not in got:
+            F, n = self.ca.shape[:2]
+            parts, count = np.zeros((F, n)), np.zeros(n)
+            if len(self.contacts):
+                held = self.contacts_held().astype(float)
+                M = np.zeros((len(self.contacts), n))
+                M[np.arange(len(self.contacts)), self.contacts[:, 0]] = 1
+                M[np.arange(len(self.contacts)), self.contacts[:, 1]] = 1
+                k = M.sum(0)
+                has = k > 0
+                parts[:, has] += (held @ M)[:, has] / k[has]
+                count += has
+            el = np.isin(self.native_ss, ["H", "E"])
+            parts[:, el] += (self.ss[:, el] == self.native_ss[el][None]).astype(float)
+            count += el
+            alone = count == 0  # neither contacts nor helix / strand: its place, then
+            parts[:, alone] += (np.linalg.norm(self.ca[:, alone] - self.native[None, alone], axis=-1)
+                                < near).astype(float)
+            count += alone
+            score = parts / count
+            if smooth > 0 and F > 2:
+                from .trajectories import _gauss
+                score = _gauss(score, float(smooth), False)
+            # the last frame below the level, plus one (0: native-like throughout; F − 1 at most)
+            below = score < level
+            last = np.where(below.any(0), F - 1 - np.argmax(below[::-1], axis=0), -1)
+            got[key] = np.minimum(last + 1, F - 1).astype(int)
         return got[key]
 
     def burial(self, radius: float = 10.0) -> np.ndarray:

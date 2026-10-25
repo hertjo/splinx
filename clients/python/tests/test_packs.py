@@ -43,7 +43,8 @@ def test_every_pack_name_is_also_on_sx():
                 "MolecularOrbital", "huckel", "orbital", "Ligand", "read_structure",
                 "CARTOON_COLORS", "ProteinItem", "cartoon_colors", "FoldItem", "NativeGhost",
                 "FoldHBonds", "HBondMarks", "Marks", "BurialGlow", "WaterCloud", "hydropathy_colors", "ContactLines", "LockInGlow", "FoldClock",
-                "Transition", "fold_transition", "FoldFunnel"}
+                "Transition", "fold_transition", "FoldFunnel",
+                "nucleus_colors", "nucleus_reveal", "nucleus_strip"}
         missing = sorted(n for n in public - skip if not hasattr(sx, n))
         assert not missing, f"{p}: {missing}"
     assert splinx.__version__

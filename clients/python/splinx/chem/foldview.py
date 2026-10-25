@@ -38,7 +38,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "HBondMarks", "NativeGhost", "WaterCloud"]
+__all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "nucleus_colors", "nucleus_reveal", "HBondMarks", "NativeGhost", "WaterCloud"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -140,13 +140,18 @@ class FoldItem(ProteinItem):
         return len(self.frames)
 
     def sync(self):
-        """Move the ghost (and any followers) with the cartoon; tint it by ``tint`` (a colour, ``tint_amount``
-        0–1: how far every residue's colour has turned to it, e.g. a flash)."""
+        """Move the ghost (and any followers) with the cartoon; colour it by ``overlay`` ((n, 3) RGB, (n,)
+        amounts 0–1: how far each residue has turned to its colour; None: off), then tint it by ``tint`` (a colour,
+        ``tint_amount`` 0–1: how far every residue's colour has turned to it, e.g. a flash)."""
         lk = getattr(self, "lockin", None)
         if lk is not None:
             self.tint_amount = lk.strength * lk.now()
         a = float(getattr(self, "tint_amount", 0.0))
         base = getattr(self, "_base_colors", None)
+        ov = getattr(self, "overlay", None)
+        if base is not None and ov is not None:  # per-residue colours over the cartoon's, by their amounts
+            rgb, amt = ov
+            base = base + (np.asarray(rgb, float) - base) * np.clip(np.asarray(amt, float), 0, 1).reshape(-1, 1)
         if base is not None:
             self.colors = base if a <= 1e-4 else base + (_rgb([getattr(self, "tint", "#ECE9FF")])[0] - base) * min(a, 1.0)
         super().sync()
@@ -488,3 +493,41 @@ class LockInGlow:
         p = self.now()
         if p > 0.01:
             m.dots(self.item.chain.ca, 0.7, self.halo, 0.0, halo=0.4 * p, bins=4, bias=2.0)
+
+
+NUCLEUS = ("#8FD3FA", "#1EAAF3", "#6B67EE", "#2E2B86")  # early → late: bright sky, sky, violet, deep violet
+
+
+def nucleus_colors(f, stops=NUCLEUS, **kw) -> np.ndarray:
+    """(n, 3) RGB of each residue by when it settled (:meth:`Folding.settled`, ``**kw`` its options): the earliest
+    the first of ``stops`` (bright sky), the latest the last (deep violet), in between through the others, by time
+    (:func:`nucleus_range`: residues settling after the fold locked in, or never, count as the latest)."""
+    from .render import _from_lab, _to_lab
+    s = np.asarray(f.settled(**kw), float)
+    lo, hi = nucleus_range(f, **kw)
+    s = np.clip(s, lo, hi)
+    u = (s - lo) / max(hi - lo, 1e-9) * (len(stops) - 1)
+    i = np.minimum(u.astype(int), len(stops) - 2)
+    t = (u - i)[:, None]
+    lab = _to_lab(_rgb(list(stops)))
+    return np.clip(_from_lab(lab[i] + (lab[i + 1] - lab[i]) * t), 0, 255)
+
+
+def nucleus_range(f, **kw) -> tuple:
+    """(first, last) frames of the settling times the nucleus colours span: the earliest residue's, and the fold's
+    lock-in (:func:`~splinx.chem.fold_transition`) or the latest residue's if that comes first."""
+    from .foldtime import fold_transition
+    s = np.asarray(f.settled(**kw), float)
+    lo = float(s.min())
+    hi = min(float(s.max()), float(fold_transition(f).end))
+    return lo, max(hi, lo + 1.0)
+
+
+def nucleus_reveal(f, u: float, spread: float = 0.25, **kw) -> np.ndarray:
+    """(n,) 0–1 per residue: how far it has turned to its nucleus colour at u (0 → 1) when the residues reveal in
+    the order they settled, each over ``spread`` of the way (smoothly)."""
+    s = np.asarray(f.settled(**kw), float)
+    order = np.argsort(np.argsort(s, kind="stable"), kind="stable") / max(len(s) - 1, 1)  # 0 first … 1 last
+    start = order * (1 - spread)
+    x = np.clip((float(u) - start) / max(spread, 1e-9), 0, 1)
+    return x * x * (3 - 2 * x)

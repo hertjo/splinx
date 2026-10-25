@@ -260,3 +260,31 @@ def test_fold_funnel(run):
     fills = {(x.look.get("fill") or "").upper() for x in d.items}
     assert "#ECE9FF" in fills  # the ball
     assert not fills & {"#E8862A", "#FFA500", "#FF0000"}
+
+
+# ---------------------------------------------------------------- the folding nucleus
+def test_settled_and_nucleus(run):
+    s = run.settled()
+    assert s.shape == (len(run.native),) and s is run.settled() and (s >= 0).all() and (s < len(run)).all()
+    assert s.min() < len(run) - 1  # something settled before the end
+    cols = chem.nucleus_colors(run)
+    lo, hi = V.nucleus_range(run)
+    first, last = np.argmin(s), np.argmax(np.minimum(s, hi))
+    sky, deep = chem.render._rgb([V.NUCLEUS[0], V.NUCLEUS[-1]])
+    assert np.allclose(cols[first], sky, atol=2) and np.allclose(cols[last], deep, atol=2)
+    r0, r1 = chem.nucleus_reveal(run, 0.0), chem.nucleus_reveal(run, 1.0)
+    assert r0.max() < 0.01 and r1.min() > 0.99
+    mid = chem.nucleus_reveal(run, 0.5)
+    assert mid[first] >= mid[last]  # in the order they settled
+    w = chem.World(fog=(1e6, 2e6))
+    it = w.add(run)
+    it.show(1.0)
+    eye = chem.Eye(tuple(run.native.mean(0)), -60, 20, 14.0)
+    it.overlay = (cols, np.ones(len(cols)))
+    capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert np.allclose(it.colors, cols)
+    it.overlay = None
+    capture(lambda: w.draw(0, 0, 400, 400, eye))
+    assert np.allclose(it.colors, it._base_colors)
+    d = capture(lambda: chem.nucleus_strip(run, 0, 40, 200, reveal=mid))
+    assert len(d.items) >= 5
