@@ -334,7 +334,14 @@ SURFACES AND METRICS
     s.normal(U, V)  s.frame_along(us, vs) → points, e1, e2, n (continuous; flips round a Möbius band)
   mf.tissot(P, g, n=9, r) unit ellipses of g(x, y) → (…, 2, 2)  mf.metric_ellipse(G, r)
   mf.blend_metrics([g1, g2], weights) Σ ρ_i g_i (positive definite)
-EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py
+STOKES
+  cells = mf.CellCirculation(P, region(u, v) → (x, y), u_range, v_range, nu, nv, periodic_v, curl=f) cells
+    tinted by dω with their own loops; cells.grow(1) loops to the edges, cells.cancel(1) inner edges fade
+    cells.circulations(alpha) → (per cell ∮, boundary ∮)   mf.line_integral(alpha, pts)
+  mf.oriented_boundary(P, curves, arrows=5, normals=True) outer ccw, holes cw; outward normals (n, t) positive
+  col = mf.ColumnCollapse(P, f, x_edge=0) rows of H² = {x ≤ 0} integrate ∂ₓf onto the edge; col.sweep(1)
+  pl = mf.Planimeter(P, curve) swept signed triangles, pl.trace(1), pl.area() → the enclosed area
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
