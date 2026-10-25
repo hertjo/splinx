@@ -286,6 +286,91 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
     Mesh { faces, closed: true, vertex_normals: normals }
 }
 
+/// Particles filling the closed `mesh`, `spacing` apart on a grid: water standing where a solid was, ready to
+/// flow (a solid melting into water). Each grid column along z is cut by the mesh's faces, and the points between
+/// each entry and exit are inside (the columns set a little off the grid's lines, so they don't run along edges).
+pub fn fill_volume(mesh: &Mesh, spacing: f64) -> Vec<V3> {
+    if !(spacing.is_finite() && spacing > 0.0) || mesh.faces.is_empty() {
+        return vec![];
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for q in mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()) {
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    if !(lo.iter().chain(&hi).all(|v| v.is_finite())) {
+        return vec![];
+    }
+    let n = [0, 1].map(|k| ((hi[k] - lo[k]) / spacing).floor() as usize + 1);
+    if (n[0] * n[1]) as f64 * ((hi[2] - lo[2]) / spacing + 1.0) > 4.0e6 {
+        return vec![];
+    }
+    // columns at (x, y), a fraction of a spacing in from the grid's corner
+    let col = |i: usize, j: usize| [lo[0] + (i as f64 + 0.5013) * spacing, lo[1] + (j as f64 + 0.4987) * spacing];
+    // each face listed under the columns its outline spans
+    let mut under: HashMap<(usize, usize), Vec<u32>> = HashMap::new();
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        if f.normal[2].abs() < 1e-9 {
+            continue;
+        }
+        let (mut a, mut b) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        for q in f.contours.iter().flatten() {
+            a = [a[0].min(q[0]), a[1].min(q[1])];
+            b = [b[0].max(q[0]), b[1].max(q[1])];
+        }
+        let range = |k: usize| {
+            let first = ((a[k] - lo[k]) / spacing - 0.5).ceil().max(0.0) as usize;
+            let last = (((b[k] - lo[k]) / spacing - 0.5).floor().max(-1.0) + 1.0) as usize;
+            first..last.min(n[k])
+        };
+        for i in range(0) {
+            for j in range(1) {
+                under.entry((i, j)).or_default().push(fi as u32);
+            }
+        }
+    }
+    let mut out = vec![];
+    for ((i, j), faces) in &under {
+        let [x, y] = col(*i, *j);
+        // where the column crosses each face: inside its outline (even-odd over its contours), on its plane
+        let mut zs: Vec<f64> = faces
+            .iter()
+            .filter_map(|&fi| {
+                let f = &mesh.faces[fi as usize];
+                let mut inside = false;
+                for c in &f.contours {
+                    for k in 0..c.len() {
+                        let (p, q) = (c[k], c[(k + 1) % c.len()]);
+                        if (p[1] > y) != (q[1] > y) && x < p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0]) {
+                            inside = !inside;
+                        }
+                    }
+                }
+                let v = f.contours.first()?.first()?;
+                inside.then(|| v[2] - (f.normal[0] * (x - v[0]) + f.normal[1] * (y - v[1])) / f.normal[2])
+            })
+            .collect();
+        zs.sort_by(f64::total_cmp);
+        for pair in zs.as_chunks::<2>().0 {
+            let first = ((pair[0] - lo[2]) / spacing - 0.5).ceil().max(0.0) as i64;
+            let mut k = first;
+            loop {
+                let z = lo[2] + (k as f64 + 0.5) * spacing;
+                if z >= pair[1] {
+                    break;
+                }
+                out.push([x, y, z]);
+                k += 1;
+            }
+        }
+    }
+    // the same order whatever the map's: the water is the same each time
+    out.sort_by(|a, b| a[2].total_cmp(&b[2]).then(a[1].total_cmp(&b[1])).then(a[0].total_cmp(&b[0])));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,5 +436,19 @@ mod tests {
         let radii: Vec<f64> = slices.iter().filter(|e| e.1 > 0.0).map(|e| e.0 / e.1).collect();
         let (rmin, rmax) = radii.iter().fold((f64::MAX, 0.0f64), |(a, b), r| (a.min(*r), b.max(*r)));
         assert!(radii.len() > 40 && rmin > 0.25 * s && rmax < 1.6 * rmin, "{} slices, radius {rmin:.2}..{rmax:.2}", radii.len());
+    }
+
+    #[test]
+    fn a_closed_solid_is_filled_with_particles_inside_it_only() {
+        // a 40 × 30 × 20 box and a ring (a square with a square hole), 2 apart: 20 × 15 × 10 particles in the box
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        let solid = crate::mesh::extrude(&[rect(0.0, 0.0, 40.0, 30.0)], 20.0, true);
+        let pts = fill_volume(&solid, 2.0);
+        assert_eq!(pts.len(), 20 * 15 * 10, "{}", pts.len());
+        let ring = crate::mesh::extrude(&[rect(0.0, 0.0, 40.0, 40.0), rect(10.0, 10.0, 30.0, 30.0)], 10.0, true);
+        let pts = fill_volume(&ring, 2.0);
+        // nothing in the hole, and about the ring's volume (1200 × 10 / 8 = 1500)
+        assert!(pts.iter().all(|p| !(p[0] > 10.0 && p[0] < 30.0 && p[1] > 10.0 && p[1] < 30.0)));
+        assert!((1300..=1700).contains(&pts.len()), "{}", pts.len());
     }
 }

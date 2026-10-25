@@ -25,7 +25,7 @@ pub mod trace;
 mod unwrap;
 mod view;
 
-pub use liquid::liquid_surface;
+pub use liquid::{fill_volume, liquid_surface};
 pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};
 pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, newell, revolve};
