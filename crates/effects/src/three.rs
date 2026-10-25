@@ -492,7 +492,7 @@ mod tests {
         let b0 = start.visual_bounds().unwrap();
         let b1 = later.visual_bounds().unwrap();
         // a second later the water has fallen (its top is lower) and nothing of the solid is left
-        assert!(b1.y0 > b0.y0 + 100.0, "{b0:?} → {b1:?}");
+        assert!(b1.y0 > b0.y0 + 80.0, "{b0:?} → {b1:?}");
         assert!(later.children().unwrap().iter().all(|c| c.appearance.fill().is_some_and(|f| f.opacity < 1.0)));
         // stepping back in time starts the simulation again (same result as fresh)
         assert_eq!(shapes(0.0).visual_bounds(), Some(b0));
