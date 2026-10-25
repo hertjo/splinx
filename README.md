@@ -326,6 +326,17 @@ presets.
 
 </details>
 
+<details>
+<summary><b>3D and Materials</b></summary>
+
+<p><a href="docs/images/splinx-3d-materials.mp4"><img src="docs/images/splinx-3d-materials.webp" alt="A 3D scene in Splinx: the word Splinx and a torus over a rounded panel, turned and relit with the mouse, then glass, a bouncing jelly and water that melts and splashes into the panel" width="100%"></a></p>
+
+- Effect › 3D and Materials: `threeD.extrude` (bevels), `threeD.revolve`, `threeD.inflate`, `threeD.rotate`, and `threeD.scene` on a group (one camera and lights for all its solids, soft cast shadows).
+- Window › 3D and Materials, and on the canvas: an orbit puck and a light bulb to drag; light presets (`lights`: standard, studio, soft, dramatic).
+- Materials: plastic, matte, metal, glass, jelly (`dropHeight` bounce) and water (`material: "water"`, a particle simulation kept inside a `box` outline). Everything stays vector.
+
+</details>
+
 ## Quick start
 
 ```sh
