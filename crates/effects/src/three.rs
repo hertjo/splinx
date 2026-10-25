@@ -230,6 +230,9 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
 /// jelly bounce applied), material and colour, and the effect's parameters.
 struct Built {
     mesh: Mesh,
+    /// The solid's bounds at rest (before a jelly's drop or bounce moves it): a scene turns about these,
+    /// so an animated member doesn't move the camera.
+    rest: ([f64; 3], [f64; 3]),
     material: Material,
     base: [f64; 3],
     water: bool,
@@ -276,6 +279,9 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
             [(q[0] - cx) * (sx - 1.0) + sway, -(hi - q[1]) * (sy - 1.0) - hop, 0.0]
         });
     }
+    let rest = mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), q| {
+        ([lo[0].min(q[0]), lo[1].min(q[1]), lo[2].min(q[2])], [hi[0].max(q[0]), hi[1].max(q[1]), hi[2].max(q[2])])
+    });
     // jelly dropped onto what lies below it (along the depth): it falls from dropHeight, lands and
     // bounces lower each time (restitution 0.45), squashes flat on each landing and stretches as it
     // leaves, then wobbles as it settles (time in seconds since the drop)
@@ -305,7 +311,7 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(o) = p.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.opacity = (o / 100.0).clamp(0.0, 1.0);
     }
-    Built { mesh, material, base: base_color(n), water, time, p }
+    Built { mesh, rest, material, base: base_color(n), water, time, p }
 }
 
 /// The pivot an effect's parameters name, if any (pivotX, pivotY, pivotZ, pivotSize).
@@ -385,7 +391,7 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
 
 /// One member of a scene: a solid, or flat art turned with the scene.
 enum Member<'a> {
-    Solid(&'a Node, Built),
+    Solid(&'a Node, Box<Built>),
     Flat(&'a Node),
 }
 
@@ -400,7 +406,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 continue;
             }
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
-                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, build(c, fx))),
+                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, Box::new(build(c, fx)))),
                 Some(_) => out.push(Member::Flat(c)),
                 None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, out),
                 None => out.push(Member::Flat(c)),
@@ -422,7 +428,10 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     };
     for m in &members {
         match m {
-            Member::Solid(_, b) => b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).for_each(|q| grow(*q)),
+            Member::Solid(_, b) => {
+                grow(b.rest.0);
+                grow(b.rest.1);
+            }
             Member::Flat(c) => {
                 if let Some(r) = c.geometric_bounds() {
                     grow([r.x0, r.y0, 0.0]);
@@ -475,7 +484,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             .iter()
             .enumerate()
             .filter_map(|(i, m)| match m {
-                Member::Solid(_, b) if !b.water => Some((i, b)),
+                Member::Solid(_, b) if !b.water => Some((i, &**b)),
                 _ => None,
             })
             .collect();
@@ -661,22 +670,37 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
             .iter()
             .flatten()
             .fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), q| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
-        let mut h = num(p, "waterSpacing", 2.5).clamp(1.0, 40.0);
-        while ((x1 - x0) / h) * ((y1 - y0) / h) > (splinx_three::MAX_PARTICLES * 3) as f64 {
-            h *= 1.25;
-        }
-        let mut pts = vec![];
-        let mut y = y0 + h / 2.0;
-        while y < y1 && pts.len() < splinx_three::MAX_PARTICLES {
-            let mut x = x0 + h / 2.0;
-            while x < x1 && pts.len() < splinx_three::MAX_PARTICLES {
-                if covered([x, y]) {
-                    pts.push([x, y]);
-                }
-                x += h;
+        let h = num(p, "waterSpacing", 2.5).clamp(1.0, 40.0);
+        // more water than the shape holds (waterVolume > 1): the shape swollen outwards, cell by cell, until
+        // it holds that much more, at the water's own density (packing it tighter would burst)
+        let volume = num(p, "waterVolume", 1.0).clamp(0.5, 4.0);
+        let margin = if volume > 1.0 { 24 } else { 0 };
+        let (gx0, gy0) = (x0 - margin as f64 * h, y0 - margin as f64 * h);
+        let (nx, ny) = (((x1 - x0) / h).ceil() as usize + 1 + 2 * margin, ((y1 - y0) / h).ceil() as usize + 1 + 2 * margin);
+        let mut cells = vec![false; nx * ny];
+        for j in margin..ny.saturating_sub(margin) {
+            for i in margin..nx.saturating_sub(margin) {
+                cells[j * nx + i] = covered([gx0 + (i as f64 + 0.5) * h, gy0 + (j as f64 + 0.5) * h]);
             }
-            y += h;
         }
+        let want = (cells.iter().filter(|c| **c).count() as f64 * volume) as usize;
+        for _ in 0..margin {
+            if cells.iter().filter(|c| **c).count() >= want {
+                break;
+            }
+            let prev = cells.clone();
+            for j in 1..ny.saturating_sub(1) {
+                for i in 1..nx.saturating_sub(1) {
+                    let k = j * nx + i;
+                    if !prev[k] && (prev[k - 1] || prev[k + 1] || prev[k - nx] || prev[k + nx]) {
+                        cells[k] = true;
+                    }
+                }
+            }
+        }
+        let mut pts: Vec<P2> =
+            (0..nx * ny).filter(|k| cells[*k]).map(|k| [gx0 + ((k % nx) as f64 + 0.5) * h, gy0 + ((k / nx) as f64 + 0.5) * h]).collect();
+        pts.truncate(splinx_three::MAX_PARTICLES);
         f.spacing = h;
         f.vel = vec![[0.0; 2]; pts.len()];
         f.pos = pts;
@@ -926,5 +950,18 @@ mod tests {
         let one = three_d_art(&chip).unwrap();
         let first = one.children().unwrap().first().unwrap();
         assert!(first.appearance.fill().is_some_and(|f| f.opacity < 0.5));
+    }
+
+    #[test]
+    fn more_water_volume_makes_more_water_and_stays_put() {
+        let count = |v: f64| {
+            let n = square_with(EXTRUDE, json!({"material": "water", "time": 1.0, "waterVolume": v, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+            let art = three_d_art(&n).unwrap();
+            art.visual_bounds().unwrap()
+        };
+        let (one, two) = (count(1.0), count(2.0));
+        // the bigger pool is wider or taller, and nothing flew far away
+        assert!(two.area() > one.area(), "{one:?} {two:?}");
+        assert!(two.width() < 600.0 && two.height() < 600.0, "{two:?}");
     }
 }
