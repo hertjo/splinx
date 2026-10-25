@@ -15,13 +15,14 @@ fn main() {
     // the plate's bottom edge: the water falls down its face, splashes there and pours off its ends
     f.shelf = Some((110.0, 790.0, 780.0));
     f.floor = 3000.0;
+    f.tint([0.45, 0.72, 0.85]);
     eprintln!("{} particles", f.pos.len());
     let light = [SurfaceLight { dir: [-0.45, -0.55, 0.7], highlight: 0.6 }];
     for k in 0..frames {
         let mut s = String::from(
             "<svg xmlns='http://www.w3.org/2000/svg' viewBox='100 100 700 700' width='700' height='700'><rect x='100' y='100' width='700' height='700' fill='#0c2a1f'/>",
         );
-        for w in water(&f, [0.45, 0.72, 0.85], &light) {
+        for w in water(&f, &light) {
             let d: String = w
                 .contours
                 .iter()

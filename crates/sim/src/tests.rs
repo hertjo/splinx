@@ -22,14 +22,15 @@ fn water_falls_splashes_and_stays_in_its_box() {
     // it spread out over the floor instead of staying a column
     let (lo, hi) = f.pos.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
     assert!(hi - lo > 90.0, "spread {}", hi - lo);
-    let shapes = water(&f, [0.2, 0.5, 0.9], &LIGHT);
+    f.tint([0.2, 0.5, 0.9]);
+    let shapes = water(&f, &LIGHT);
     assert!(!shapes.is_empty() && shapes.iter().all(|s| s.contours.iter().flatten().all(|p| p[0].is_finite())));
 }
 
 #[test]
 fn degenerate_water_is_empty() {
     let f = Fluid::from_region(&[], 4.0, 0.0, 100.0, 100.0);
-    assert!(f.pos.is_empty() && water(&f, [0.0; 3], &LIGHT).is_empty());
+    assert!(f.pos.is_empty() && water(&f, &LIGHT).is_empty());
     let mut g = Fluid::from_region(&[square(0.0, 0.0, 10.0)], f64::NAN, 0.0, 100.0, 100.0);
     g.step(f64::NAN);
     g.step(0.1);
@@ -65,4 +66,89 @@ fn a_dropped_jelly_falls_lands_squashes_and_settles() {
     assert!(landed > 0.15, "{landed}");
     let late = jelly_state(200.0, 6.0);
     assert!(late.lift == 0.0 && late.squash.abs() < 0.02 && late.sway.iter().all(|s| s.abs() < 0.02), "settled: {late:?}");
+}
+
+/// Two waters side by side in a box: the left half dyed `a`, the right `b`.
+fn two_colours(a: [f64; 3], b: [f64; 3]) -> Fluid {
+    let mut f = Fluid::from_region(&[vec![[100.0, 100.0], [300.0, 100.0], [300.0, 200.0], [100.0, 200.0]]], 4.0, 100.0, 300.0, 200.0);
+    f.dye = f.pos.iter().map(|p| dye(if p[0] < 200.0 { a } else { b })).collect();
+    f
+}
+
+fn hue_of(rgb: [f64; 3]) -> &'static str {
+    let [r, g, b] = rgb;
+    if r > g + 0.08 && b > g + 0.08 && (r - b).abs() < 0.25 {
+        "purple"
+    } else if r > g + 0.08 && r > b + 0.08 {
+        "red"
+    } else if b > r + 0.08 && b > g + 0.04 {
+        "blue"
+    } else if g > r + 0.04 && g > b + 0.04 {
+        "green"
+    } else if r > b + 0.08 && g > b + 0.08 {
+        "yellow"
+    } else {
+        "grey"
+    }
+}
+
+#[test]
+fn dye_mixes_like_dyed_water() {
+    // absorption averages: yellow and blue make green, red and blue purple; one colour stays itself
+    let mix = |a: [f64; 3], b: [f64; 3]| dye_colour([0, 1, 2].map(|c| (dye(a)[c] + dye(b)[c]) / 2.0));
+    assert_eq!(hue_of(mix([1.0, 0.85, 0.15], [0.15, 0.45, 1.0])), "green");
+    assert_eq!(hue_of(mix([1.0, 0.2, 0.3], [0.2, 0.4, 1.0])), "purple");
+    let same = mix([0.3, 0.6, 0.9], [0.3, 0.6, 0.9]);
+    assert!((0..3).all(|c| (same[c] - [0.3, 0.6, 0.9][c]).abs() < 1e-9));
+    // untrusted colours give finite dye
+    assert!(dye([f64::NAN, -1.0, 9.0]).iter().all(|v| v.is_finite() && *v >= 0.0));
+}
+
+#[test]
+fn colours_flow_and_blend_only_where_they_meet() {
+    let (red, blue) = ([1.0, 0.2, 0.3], [0.2, 0.4, 1.0]);
+    let mut f = two_colours(red, blue);
+    let total = |f: &Fluid| f.dye.iter().fold([0.0; 3], |s, d| [s[0] + d[0], s[1] + d[1], s[2] + d[2]]);
+    let before = total(&f);
+    for _ in 0..30 {
+        f.step(1.0 / 30.0);
+    }
+    // no dye made or lost
+    let after = total(&f);
+    assert!((0..3).all(|c| (after[c] - before[c]).abs() < 1e-6 * before[c].max(1.0)), "{before:?} → {after:?}");
+    // the far walls keep their colour, the middle has blended
+    let at = |x0: f64, x1: f64| {
+        let ds: Vec<[f64; 3]> = f.pos.iter().zip(&f.dye).filter(|(p, _)| (x0..x1).contains(&p[0])).map(|(_, d)| *d).collect();
+        dye_colour([0, 1, 2].map(|c| ds.iter().map(|d| d[c]).sum::<f64>() / ds.len() as f64))
+    };
+    assert_eq!(hue_of(at(100.0, 125.0)), "red");
+    assert_eq!(hue_of(at(275.0, 300.0)), "blue");
+    assert_eq!(hue_of(at(192.0, 208.0)), "purple");
+    // with mixing off, every particle keeps its own dye exactly
+    let mut g = two_colours(red, blue);
+    g.mixing = 0.0;
+    let start = g.dye.clone();
+    for _ in 0..10 {
+        g.step(1.0 / 30.0);
+    }
+    assert_eq!(g.dye, start);
+}
+
+#[test]
+fn water_of_several_colours_is_drawn_in_each() {
+    let mut f = two_colours([1.0, 0.85, 0.15], [0.15, 0.45, 1.0]);
+    for _ in 0..20 {
+        f.step(1.0 / 30.0);
+    }
+    let shapes = water(&f, &LIGHT);
+    // the thick body of each side shows its colour; the middle, mixed, is green
+    let hues: Vec<&str> = shapes.iter().filter(|s| s.alpha < 0.69).map(|s| hue_of(s.rgb)).collect();
+    for want in ["yellow", "blue", "green"] {
+        assert!(hues.contains(&want), "{want} in {hues:?}");
+    }
+    // one colour: a single region, banded as before
+    let mut one = Fluid::from_region(&[square(100.0, 100.0, 60.0)], 4.0, 0.0, 400.0, 400.0);
+    one.tint([0.2, 0.5, 0.9]);
+    let n = water(&one, &LIGHT).len();
+    assert!((2..=15).contains(&n), "{n} shapes");
 }

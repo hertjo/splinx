@@ -6,9 +6,13 @@
 //!   constraint (incompressibility, with an artificial pressure term against clumping), collisions
 //!   with a floor and two walls, then velocities from the moved positions, XSPH viscosity and
 //!   vorticity confinement (the swirls numerical damping would smear away).
+//! - Each particle carries its dye ([`Fluid::dye`]): how strongly it absorbs red, green and blue. The
+//!   flow carries it along and where waters of different colours touch it diffuses between neighbours,
+//!   so colours stream, swirl and blend where they meet. Mixing averages absorption, as with real dyed
+//!   water (yellow and blue make green), not the colours themselves.
 //! - [`water`] contours the particles' smoothed density into nested shapes and shades them like water:
-//!   a thin film is clear, thicker water deepens to the tint; normals from the field's gradient give
-//!   Fresnel reflections and sharp highlights from the lights.
+//!   a thin film is clear, thicker water deepens to the local dye's colour; normals from the field's
+//!   gradient give Fresnel reflections and sharp highlights from the lights.
 //!
 //! Units are points and seconds, y down. Everything is deterministic (no randomness beyond a fixed
 //! hash for the initial jitter).
@@ -25,6 +29,20 @@ pub struct SurfaceLight {
 
 /// At most this many particles (untrusted sizes are capped).
 pub const MAX_PARTICLES: usize = 40_000;
+
+/// The colour of water nobody dyed: clear with a faint blue.
+pub const CLEAR: [f64; 3] = [0.75, 0.88, 0.96];
+
+/// The dye that makes water `rgb` (0–1 per channel): how much of red, green and blue a unit of it
+/// absorbs (optical density, −ln of the light it lets through). Very dark colours are capped.
+pub fn dye(rgb: [f64; 3]) -> [f64; 3] {
+    rgb.map(|c| -(if c.is_finite() { c } else { 1.0 }).clamp(0.03, 1.0).ln())
+}
+
+/// The colour a unit of water with dye `d` shows: the light it lets through.
+pub fn dye_colour(d: [f64; 3]) -> [f64; 3] {
+    d.map(|v| (-(if v.is_finite() { v } else { 0.0 }).max(0.0)).exp())
+}
 
 /// A body of water.
 #[derive(Clone, Debug)]
@@ -44,6 +62,11 @@ pub struct Fluid {
     pub container: Option<Vec<P2>>,
     pub gravity: f64,
     pub time: f64,
+    /// Each particle's dye (see [`dye`]); particles past its end are [`CLEAR`].
+    pub dye: Vec<[f64; 3]>,
+    /// How fast dye spreads where colours touch (per second; 0: colours only move with the water, never
+    /// blend).
+    pub mixing: f64,
 }
 
 fn hash(i: usize) -> f64 {
@@ -113,6 +136,8 @@ impl Fluid {
             container: None,
             gravity: 900.0,
             time: 0.0,
+            dye: vec![],
+            mixing: 1.0,
         };
         let Some((x0, x1, y0, y1)) = pts.iter().fold(None, |acc: Option<(f64, f64, f64, f64)>, p| {
             Some(acc.map_or((p[0], p[0], p[1], p[1]), |(a, b, c, d)| (a.min(p[0]), b.max(p[0]), c.min(p[1]), d.max(p[1]))))
@@ -144,7 +169,17 @@ impl Fluid {
         }
         fluid.spacing = h;
         fluid.vel = vec![[0.0; 2]; fluid.pos.len()];
+        fluid.tint(CLEAR);
         fluid
+    }
+
+    /// All the water dyed `rgb`.
+    pub fn tint(&mut self, rgb: [f64; 3]) {
+        self.dye = vec![dye(rgb); self.pos.len()];
+    }
+
+    fn dye_at(&self, i: usize) -> [f64; 3] {
+        self.dye.get(i).copied().unwrap_or_else(|| dye(CLEAR))
     }
 
     fn radius(&self) -> f64 {
@@ -185,11 +220,31 @@ impl Fluid {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
-        let n = (dt * 240.0).ceil().clamp(1.0, 64.0) as usize;
+        // substeps of at most 1/240 s however long the step (fewer would under-resolve the fall and the
+        // pressure); a minute at most per call
+        let dt = dt.min(60.0);
+        let n = (dt * 240.0).ceil().max(1.0) as usize;
         for _ in 0..n {
             self.substep(dt / n as f64);
         }
         self.time += dt;
+    }
+
+    /// Advance to `time` seconds on a fixed clock of 1/240 s substeps (the time rounded down to one):
+    /// the water at a moment is the same however it got there, a frame at a time or in one jump. At
+    /// most a minute per call.
+    pub fn advance_to(&mut self, time: f64) {
+        if !time.is_finite() {
+            return;
+        }
+        const TICK: f64 = 1.0 / 240.0;
+        let mut tick = (self.time / TICK).round() as i64;
+        let target = ((time.min(self.time + 60.0) / TICK) + 1e-6).floor() as i64;
+        while tick < target {
+            self.substep(TICK);
+            tick += 1;
+        }
+        self.time = self.time.max(tick as f64 * TICK);
     }
 
     fn substep(&mut self, dt: f64) {
@@ -350,6 +405,28 @@ impl Fluid {
                 *v = [v[0] * max / s, v[1] * max / s];
             }
         }
+        // dye: each particle's relaxes towards its neighbours' (diffusion, so colours blend only where they
+        // touch; the flow's stirring spreads them further). Exchanged pairwise and symmetrically, so no dye
+        // is made or lost.
+        // (water of one colour has nothing to blend)
+        let one_colour = self.dye.len() == n && self.dye.iter().all(|d| *d == self.dye[0]);
+        if self.mixing > 0.0 && self.mixing.is_finite() && !one_colour {
+            let old_dye: Vec<[f64; 3]> = (0..n).map(|i| self.dye_at(i)).collect();
+            let rate = (self.mixing * dt).min(0.5);
+            self.dye = (0..n)
+                .map(|i| {
+                    let mut d = old_dye[i];
+                    for &j in &nb[i] {
+                        let r = [pred[i][0] - pred[j][0], pred[i][1] - pred[j][1]];
+                        let k = rate * w(r[0] * r[0] + r[1] * r[1]) / rho0;
+                        for c in 0..3 {
+                            d[c] += k * (old_dye[j][c] - old_dye[i][c]);
+                        }
+                    }
+                    d
+                })
+                .collect();
+        }
         self.pos = pred;
         self.vel = vel;
     }
@@ -366,11 +443,12 @@ pub struct WaterShape {
 /// The water drawn as shapes, back to front. The particles' smoothed density is read as the
 /// water's thickness and as a height field for its surface normal; each point of the surface gets
 /// a colour from light passing through (Beer–Lambert: thin water nearly clear, thick water deep in
-/// `tint`), the surroundings it reflects (Fresnel: more at grazing angles) and the lights' sharp
-/// highlights. That shading is drawn as stacked tonal bands (each band one flat colour, so the
-/// result stays plain vector shapes), then foam: white droplets where the water moves fast or
+/// the colour of the dye there), the surroundings it reflects (Fresnel: more at grazing angles) and
+/// the lights' sharp highlights. The surface is split into regions of like colour (one for water of
+/// one colour) and each region's shading drawn as stacked tonal bands (each band one flat colour, so
+/// the result stays plain vector shapes), then foam: white droplets where the water moves fast or
 /// breaks into spray.
-pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<WaterShape> {
+pub fn water(fluid: &Fluid, lights: &[SurfaceLight]) -> Vec<WaterShape> {
     let n = fluid.pos.len();
     if n == 0 {
         return vec![];
@@ -387,9 +465,19 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
     let (x0, y0) = (x0 - pad, y0 - pad);
     let (nx, ny) = ((((x1 + pad - x0) / cell).ceil() as usize + 1).min(1600), (((y1 + pad - y0) / cell).ceil() as usize + 1).min(1600));
     let mut f = vec![0.0f64; nx * ny];
+    // the dye at each cell: the particles' dye, weighted like the density (water of one colour: that dye
+    // everywhere, nothing to blend)
+    let one = fluid
+        .dye
+        .first()
+        .copied()
+        .filter(|d0| fluid.dye.len() == n && fluid.dye.iter().all(|d| d == d0))
+        .or_else(|| fluid.dye.is_empty().then(|| dye(CLEAR)));
+    let mut dyes = if one.is_some() { vec![] } else { vec![[0.0f64; 3]; nx * ny] };
     let r = 2.4 * fluid.spacing;
     let rc = (r / cell).ceil() as i64;
-    for p in &fluid.pos {
+    for (k, p) in fluid.pos.iter().enumerate() {
+        let d = fluid.dye_at(k);
         let (ci, cj) = (((p[0] - x0) / cell).round() as i64, ((p[1] - y0) / cell).round() as i64);
         for dj in -rc..=rc {
             for di in -rc..=rc {
@@ -400,7 +488,13 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
                 let (gx, gy) = (x0 + i as f64 * cell, y0 + j as f64 * cell);
                 let q = ((gx - p[0]).powi(2) + (gy - p[1]).powi(2)) / (r * r);
                 if q < 1.0 {
-                    f[j as usize * nx + i as usize] += (1.0 - q).powi(3);
+                    let (cell, wt) = (j as usize * nx + i as usize, (1.0 - q).powi(3));
+                    f[cell] += wt;
+                    if let Some(sum) = dyes.get_mut(cell) {
+                        for c in 0..3 {
+                            sum[c] += wt * d[c];
+                        }
+                    }
                 }
             }
         }
@@ -421,6 +515,12 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
     for v in &mut f {
         *v /= rest;
     }
+    // the dye at a cell (its weighted sum over the weights, which are now in units of water at rest)
+    let cell_dye = |k: usize| match one {
+        Some(d) => d,
+        None if f[k] > 1e-12 => dyes[k].map(|v| v / (f[k] * rest)),
+        None => dye(CLEAR),
+    };
     // a smooth surface: the field blurred (three box passes ≈ a Gaussian) for the normals, as fluid
     // renderers smooth their depth; the edge itself stays where the raw field puts it
     let mut smooth = f.clone();
@@ -494,31 +594,58 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
             for (_, h, s) in &lights {
                 spec += s * dot(nrm, *h).max(0.0).powf(140.0) + 0.25 * s * dot(nrm, *h).max(0.0).powf(18.0);
             }
-            // light through the water: absorption grows with thickness
-            let absorb = 1.0 - (-0.9 * (sm(i, j) - EDGE).max(0.0)).exp();
-            let body = [0usize, 1, 2].map(|c| 0.85 * (1.0 - absorb) + tint[c] * absorb);
+            // light through the water (Beer–Lambert, per channel): the deeper the water and the stronger its
+            // dye, the less of each colour comes through; clear water stays nearly clear, dyed water shows
+            // its colour, deeper where it pools
+            let depth = 1.6 * (sm(i, j) - EDGE).max(0.0) + 0.25;
+            let d = cell_dye(j * nx + i);
+            let body = [0usize, 1, 2].map(|c| 0.9 * (-(d[c] * depth)).exp());
+            // how much of the light the water took out
+            let absorb = (1.0 - (body[0] + body[1] + body[2]) / 2.7).clamp(0.0, 1.0);
             let c = [0usize, 1, 2].map(|c| (body[c] * (1.0 - fres) + sky * fres + spec).clamp(0.0, 1.0));
             // clear water: little of the body shows, the reflections and highlights carry it
-            let alpha = (0.07 + 0.28 * absorb + 0.85 * fres * sky + 1.2 * spec).clamp(0.0, 0.95);
+            let alpha = (0.07 + 0.55 * absorb + 0.85 * fres * sky + 1.2 * spec).clamp(0.0, 0.95);
             lum[j * nx + i] = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
             col[j * nx + i] = [c[0], c[1], c[2], alpha];
         }
     }
-    let inside: Vec<f64> = lum.iter().map(|v| if *v >= 0.0 { 1.0 } else { 0.0 }).collect();
     let mut shapes = vec![];
-    // stacked tonal bands: band k covers every cell at least as bright as its level, in the mean
-    // colour of the cells in [level, next level)
-    let (lo, hi) = lum.iter().filter(|v| **v >= 0.0).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
-    if lo <= hi {
-        let bands = 14;
+    // regions of like colour (water of one colour is one region), each banded on its own so colours
+    // don't average across the surface
+    let region: Vec<Option<usize>> = if one.is_some() {
+        lum.iter().map(|v| (*v >= 0.0).then_some(0)).collect()
+    } else {
+        // the colour of a unit of water at each cell
+        regions(&lum, &(0..nx * ny).map(|k| dye_colour(cell_dye(k))).collect::<Vec<_>>())
+    };
+    let count = region.iter().filter_map(|r| *r).max().map_or(0, |m| m + 1);
+    let bands = if count <= 1 { 14 } else { (14 / count).max(6) };
+    let wet = soften(&lum.iter().map(|v| if *v >= 0.0 { 1.0 } else { 0.0 }).collect::<Vec<_>>(), nx, ny);
+    for g in 0..count {
+        // the region's base: inside the water's outline, where this colour has most of the water nearby (its
+        // share; the regions' shares add up to one, so they tile the water without gaps or overlaps)
+        let base: Vec<f64> = if count == 1 {
+            wet.clone()
+        } else {
+            let share = soften(&region.iter().map(|r| if *r == Some(g) { 1.0 } else { 0.0 }).collect::<Vec<_>>(), nx, ny);
+            wet.iter().zip(&share).map(|(w, s)| if *w > 1e-9 { w.min(s / w) } else { 0.0 }).collect()
+        };
+        let mine = |k: usize| region[k] == Some(g);
+        let (lo, hi) = (0..lum.len()).filter(|k| mine(*k)).fold((f64::MAX, f64::MIN), |(a, b), k| (a.min(lum[k]), b.max(lum[k])));
+        if lo > hi {
+            continue;
+        }
+        // stacked tonal bands: band k covers every cell of the region at least as bright as its level, in
+        // the mean colour of the cells in [level, next level)
         for k in 0..bands {
             let level = lo + (hi - lo) * k as f64 / bands as f64;
             let next = lo + (hi - lo) * (k + 1) as f64 / bands as f64;
             let (mut sum, mut cnt) = ([0.0; 4], 0.0);
-            for (v, c) in lum.iter().zip(&col) {
-                if *v >= level && (*v < next || k == bands - 1) {
-                    for q in 0..4 {
-                        sum[q] += c[q];
+            for q in (0..lum.len()).filter(|q| mine(*q)) {
+                let v = lum[q];
+                if v >= level && (v < next || k == bands - 1) {
+                    for c in 0..4 {
+                        sum[c] += col[q][c];
                     }
                     cnt += 1.0;
                 }
@@ -526,8 +653,12 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
             if cnt == 0.0 {
                 continue;
             }
-            let field: Vec<f64> = if k == 0 { inside.clone() } else { lum.iter().map(|v| if *v >= level { 1.0 } else { 0.0 }).collect() };
-            let contours = marching_squares(&field, nx, ny, 0.5, x0, y0, cell);
+            let contours = if k == 0 {
+                marching_squares(&base, nx, ny, 0.5, x0, y0, cell)
+            } else {
+                let field: Vec<f64> = (0..lum.len()).map(|q| if mine(q) && lum[q] >= level { 1.0 } else { 0.0 }).collect();
+                marching_squares(&field, nx, ny, 0.5, x0, y0, cell)
+            };
             if contours.is_empty() {
                 continue;
             }
@@ -563,6 +694,86 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<Wate
         shapes.push(WaterShape { contours: drops, rgb: [0.97, 0.99, 1.0], alpha: 0.7 });
     }
     shapes
+}
+
+/// `field` (`nx` × `ny`) blurred with a 3 × 3 binomial filter, so an on/off field contours into smooth
+/// curves instead of cell steps. Linear: fields that add up to one still do, so neighbouring regions
+/// keep meeting on one line.
+fn soften(field: &[f64], nx: usize, ny: usize) -> Vec<f64> {
+    let mut across = vec![0.0; field.len()];
+    for (src, dst) in field.chunks_exact(nx).zip(across.chunks_exact_mut(nx)) {
+        for i in 0..nx {
+            let left = if i > 0 { src[i - 1] } else { 0.0 };
+            let right = if i + 1 < nx { src[i + 1] } else { 0.0 };
+            dst[i] = 0.25 * left + 0.5 * src[i] + 0.25 * right;
+        }
+    }
+    let mut out = vec![0.0; field.len()];
+    for j in 0..ny {
+        let row = j * nx;
+        for i in 0..nx {
+            let up = if j > 0 { across[row - nx + i] } else { 0.0 };
+            let down = if j + 1 < ny { across[row + nx + i] } else { 0.0 };
+            out[row + i] = 0.25 * up + 0.5 * across[row + i] + 0.25 * down;
+        }
+    }
+    out
+}
+
+/// The water's cells (those with `lum` ≥ 0) grouped by colour: at most eight groups of like `tints`
+/// (farthest-point seeds, then a few rounds of k-means), `None` for cells without water. Water of one
+/// colour, or of colours closer than a just visible step, is one group.
+fn regions(lum: &[f64], tints: &[[f64; 3]]) -> Vec<Option<usize>> {
+    const MAX: usize = 8;
+    const STEP: f64 = 0.06;
+    let wet: Vec<usize> = (0..lum.len()).filter(|k| lum[*k] >= 0.0).collect();
+    let mut out = vec![None; lum.len()];
+    if wet.is_empty() {
+        return out;
+    }
+    let dist = |a: [f64; 3], b: [f64; 3]| (0..3).map(|c| (a[c] - b[c]).powi(2)).sum::<f64>().sqrt();
+    // a sample is enough to place the seeds
+    let stride = (wet.len() / 4000).max(1);
+    let sample: Vec<[f64; 3]> = wet.iter().step_by(stride).map(|k| tints[*k]).collect();
+    let mean = sample.iter().fold([0.0; 3], |m, t| [m[0] + t[0], m[1] + t[1], m[2] + t[2]]).map(|v| v / sample.len() as f64);
+    let mut centres = vec![mean];
+    while centres.len() < MAX {
+        let far = sample
+            .iter()
+            .map(|t| (centres.iter().map(|c| dist(*t, *c)).fold(f64::MAX, f64::min), *t))
+            .fold((0.0, mean), |a, b| if b.0 > a.0 { b } else { a });
+        if far.0 < STEP {
+            break;
+        }
+        centres.push(far.1);
+    }
+    let nearest = |t: [f64; 3], cs: &[[f64; 3]]| (0..cs.len()).min_by(|a, b| dist(t, cs[*a]).total_cmp(&dist(t, cs[*b]))).unwrap_or(0);
+    for _ in 0..4 {
+        let mut acc = vec![([0.0; 3], 0.0); centres.len()];
+        for t in &sample {
+            let g = nearest(*t, &centres);
+            let (sum, count) = &mut acc[g];
+            *sum = [sum[0] + t[0], sum[1] + t[1], sum[2] + t[2]];
+            *count += 1.0;
+        }
+        for (g, (s, n)) in acc.iter().enumerate() {
+            if *n > 0.0 {
+                centres[g] = s.map(|v| v / n);
+            }
+        }
+    }
+    // numbered in order of use, without gaps
+    let mut used = vec![None; centres.len()];
+    let mut next = 0;
+    for k in wet {
+        let g = nearest(tints[k], &centres);
+        let id = *used[g].get_or_insert_with(|| {
+            next += 1;
+            next - 1
+        });
+        out[k] = Some(id);
+    }
+    out
 }
 
 /// A grid edge: (i, j, 0) runs from (i, j) to (i + 1, j), (i, j, 1) from (i, j) to (i, j + 1).
