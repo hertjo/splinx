@@ -467,6 +467,9 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(o) = p.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.opacity = (o / 100.0).clamp(0.0, 1.0);
     }
+    if let Some(r) = p.get("roughness").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.roughness = Some((r / 100.0).clamp(0.0, 1.0));
+    }
     Built { mesh, rest, material, base: base_color(n), water, time, p }
 }
 
