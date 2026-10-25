@@ -18,13 +18,49 @@ pub enum Part {
     Bevel,
 }
 
+/// Which piece of a solid's UV layout a face is mapped in (art is placed on one island, or on all).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Island {
+    /// The front: an extrusion's front cap, an inflated cushion's front, flat art.
+    Front,
+    /// The back: an extrusion's back cap, a cushion's back; mapped so art reads the right way round
+    /// from behind.
+    Back,
+    /// The sides: an extrusion's walls and bevels unrolled into one strip, a revolve's swept surface.
+    Sides,
+}
+
+impl Island {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "front" => Some(Self::Front),
+            "back" => Some(Self::Back),
+            "sides" | "side" | "walls" | "surface" => Some(Self::Sides),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Front => "front",
+            Self::Back => "back",
+            Self::Sides => "sides",
+        }
+    }
+}
+
 /// One flat face: one or more closed contours in a plane (several for a cap with holes, filled
-/// even-odd), with the normal pointing out of the solid.
+/// even-odd), with the normal pointing out of the solid, and its texture coordinates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
     pub contours: Vec<Vec<V3>>,
     pub normal: V3,
     pub part: Part,
+    /// Texture (UV) coordinates of each vertex, the same shape as `contours`, in points: art placed at
+    /// (u, v) on the island lands there, at its own size where the surface isn't stretched. Mapped
+    /// the right way round: seen from outside, u runs to the right and v down, as in the art plane.
+    pub uv: Vec<Vec<P2>>,
+    pub island: Island,
 }
 
 /// A solid: its faces, and whether it is closed (then faces turned away from the viewer are
@@ -246,6 +282,8 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
     // per contour: its outward edge normals and its rings (profile points from wall to cap)
     let mut front_cap: Vec<Vec<V3>> = Vec::new();
     let mut back_cap: Vec<Vec<V3>> = Vec::new();
+    // where the next contour's strip starts along u
+    let mut strip = 0.0;
     for (i, c) in contours.iter().enumerate() {
         // A contour inside an odd number of others is a hole: the solid is on its other side.
         let nested = contours.iter().enumerate().filter(|(j, o)| *j != i && inside(c[0], o)).count();
@@ -272,7 +310,23 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
             })
             .collect();
         let ring = |inset: f64, z: f64| -> Vec<V3> { (0..n).map(|k| [c[k][0] - inset * miter[k][0], c[k][1] - inset * miter[k][1], z]).collect() };
-        let quads = |faces: &mut Vec<Face>, r0: &[V3], r1: &[V3], cap_dir: f64| {
+        // The walls and bevels unroll into one strip: u is the distance along the outline (the contours
+        // side by side), v the distance from the front cap's edge down the profile. Seen from outside, u
+        // must run to the right with v down (towards the back): (∂P/∂u × ∂P/∂v) · n > 0, where ∂P/∂v
+        // points to −z, so the edge direction e must satisfy (−e_y, e_x) · n > 0.
+        let mut along = vec![0.0; n + 1];
+        for k in 0..n {
+            let (a, b) = (c[k], c[(k + 1) % n]);
+            along[k + 1] = along[k] + ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+        }
+        let length = along[n];
+        let forward = {
+            let (a, b) = (c[0], c[1 % n]);
+            let e = [b[0] - a[0], b[1] - a[1]];
+            -e[1] * normals[0][0] + e[0] * normals[0][1] > 0.0
+        };
+        let u_at = |k: usize| strip + if forward { along[k] } else { length - along[k] };
+        let quads = |faces: &mut Vec<Face>, (r0, v0): (&[V3], f64), (r1, v1): (&[V3], f64), cap_dir: f64| {
             for k in 0..n {
                 let q = vec![r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]];
                 let want = [normals[k][0], normals[k][1], cap_dir];
@@ -280,20 +334,34 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
                 if nv[0] * want[0] + nv[1] * want[1] + nv[2] * want[2] < 0.0 {
                     nv = [-nv[0], -nv[1], -nv[2]];
                 }
-                faces.push(Face { contours: vec![q], normal: nv, part: if cap_dir == 0.0 { Part::Side } else { Part::Bevel } });
+                // the closing edge ends at the strip's far end, not back at its start
+                let (ua, ub) = (u_at(k), u_at(k + 1));
+                let uv = vec![vec![[ua, v0], [ub, v0], [ub, v1], [ua, v1]]];
+                let part = if cap_dir == 0.0 { Part::Side } else { Part::Bevel };
+                faces.push(Face { contours: vec![q], normal: nv, part, uv, island: Island::Sides });
             }
         };
+        // distances down the profile: across the front bevel (cap edge to wall), the wall, the back bevel
+        let profile: Vec<[f64; 2]> = bevel.map_or(vec![], |b| b.profile.iter().map(|q| [bw * q[0], bh * q[1]]).collect());
+        let mut front_v = vec![0.0; profile.len()];
+        for j in (0..profile.len().saturating_sub(1)).rev() {
+            let (a, b) = (profile[j], profile[j + 1]);
+            front_v[j] = front_v[j + 1] + ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+        }
+        let wall_top = front_v.first().copied().unwrap_or(0.0);
+        let wall_bottom = wall_top + (depth - 2.0 * bh);
         // the walls between the bevels
-        quads(&mut faces, &ring(0.0, -bh), &ring(0.0, -depth + bh), 0.0);
+        quads(&mut faces, (&ring(0.0, -bh), wall_top), (&ring(0.0, -depth + bh), wall_bottom), 0.0);
         match bevel {
             Some(b) => {
                 let front: Vec<Vec<V3>> = b.profile.iter().map(|q| ring(bw * q[0], -bh + bh * q[1])).collect();
                 let back: Vec<Vec<V3>> = b.profile.iter().map(|q| ring(bw * q[0], -depth + bh - bh * q[1])).collect();
-                for w in front.windows(2) {
-                    quads(&mut faces, &w[0], &w[1], 1.0);
+                for j in 0..front.len().saturating_sub(1) {
+                    quads(&mut faces, (&front[j], front_v[j]), (&front[j + 1], front_v[j + 1]), 1.0);
                 }
-                for w in back.windows(2) {
-                    quads(&mut faces, &w[0], &w[1], -1.0);
+                for j in 0..back.len().saturating_sub(1) {
+                    let (vj, vk) = (wall_bottom + wall_top - front_v[j], wall_bottom + wall_top - front_v[j + 1]);
+                    quads(&mut faces, (&back[j], vj), (&back[j + 1], vk), -1.0);
                 }
                 front_cap.extend(front.last().cloned());
                 back_cap.extend(back.last().cloned());
@@ -303,12 +371,26 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
                 back_cap.push(ring(0.0, -depth));
             }
         }
+        strip += length;
     }
     if caps {
-        faces.push(Face { contours: front_cap, normal: [0.0, 0.0, 1.0], part: Part::Front });
-        faces.push(Face { contours: back_cap, normal: [0.0, 0.0, -1.0], part: Part::Back });
+        let (front_uv, back_uv) = (planar_uv(&front_cap, false, art_mid(&contours)), planar_uv(&back_cap, true, art_mid(&contours)));
+        faces.push(Face { contours: front_cap, normal: [0.0, 0.0, 1.0], part: Part::Front, uv: front_uv, island: Island::Front });
+        faces.push(Face { contours: back_cap, normal: [0.0, 0.0, -1.0], part: Part::Back, uv: back_uv, island: Island::Back });
     }
     Mesh { faces, closed: caps, vertex_normals: vec![] }
+}
+
+/// The middle of the art's width (a back face is mirrored about it).
+fn art_mid(contours: &[Vec<P2>]) -> f64 {
+    let (lo, hi) = contours.iter().flatten().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+    if lo <= hi { (lo + hi) / 2.0 } else { 0.0 }
+}
+
+/// Planar texture coordinates: a point's own x and y (the art plane), or for a face seen from behind
+/// x mirrored about `mid`, so art reads the right way round from there.
+fn planar_uv(contours: &[Vec<V3>], back: bool, mid: f64) -> Vec<Vec<P2>> {
+    contours.iter().map(|c| c.iter().map(|p| if back { [2.0 * mid - p[0], p[1]] } else { [p[0], p[1]] }).collect()).collect()
 }
 
 /// The (unnormalized) normal of a planar or nearly planar polygon (Newell's method).
@@ -345,6 +427,14 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
     // Each profile edge's normal in the art plane, out of a closed profile (as for extrude); an
     // open profile's surface shows both sides, so either side will do.
     let flip = closed && area2(&pts) > 0.0;
+    // Cylindrical texture coordinates: u the distance around at the widest radius (art there keeps its
+    // size; nearer the axis it narrows with the surface), v the distance down the profile.
+    let widest = pts.iter().map(|p| (p[0] - axis).abs()).fold(0.0, f64::max).max(1e-9);
+    let mut down = vec![0.0; pts.len() + 1];
+    for k in 0..pts.len() {
+        let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+        down[k + 1] = down[k] + ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+    }
     let mut faces = Vec::with_capacity(edges * segments);
     for s in 0..segments {
         let (t0, t1) = (angle * s as f64 / segments as f64, angle * (s + 1) as f64 / segments as f64);
@@ -356,11 +446,41 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
             // the edge's normal turned with the sweep (the radial direction is (cos t, 0, −sin t))
             let Some(normal) = unit([nx * tm.cos(), ny, -nx * tm.sin()]) else { continue };
             let q = [at(a, t0), at(b, t0), at(b, t1), at(a, t1)];
-            faces.push(Face { contours: vec![q.to_vec()], normal, part: Part::Side });
+            let uv = vec![vec![[t0 * widest, down[k]], [t0 * widest, down[k + 1]], [t1 * widest, down[k + 1]], [t1 * widest, down[k]]]];
+            faces.push(Face { contours: vec![q.to_vec()], normal, part: Part::Side, uv, island: Island::Sides });
+        }
+    }
+    // seen from outside, u must run to the right: mirror it where it runs the other way
+    if let Some(f) = faces.first()
+        && !right_handed(f)
+    {
+        let span = angle * widest;
+        for f in &mut faces {
+            f.uv.iter_mut().flatten().for_each(|t| t[0] = span - t[0]);
         }
     }
     let full = (angle - std::f64::consts::TAU).abs() < 1e-9;
     Mesh { faces, closed: closed && full, vertex_normals: vec![] }
+}
+
+/// Does the face's texture run the right way round seen from outside (u right, v down, as in the art
+/// plane): (∂P/∂u × ∂P/∂v) · n > 0, from its first three vertices? Degenerate faces count as yes.
+pub(crate) fn right_handed(f: &Face) -> bool {
+    let (Some(p), Some(t)) = (f.contours.first(), f.uv.first()) else { return true };
+    if p.len() < 3 || t.len() < 3 {
+        return true;
+    }
+    let (e1, e2) = (sub(p[1], p[0]), sub(p[2], p[0]));
+    let (d1, d2) = ([t[1][0] - t[0][0], t[1][1] - t[0][1]], [t[2][0] - t[0][0], t[2][1] - t[0][1]]);
+    let det = d1[0] * d2[1] - d2[0] * d1[1];
+    if det.abs() < 1e-12 {
+        return true;
+    }
+    // [∂P/∂u ∂P/∂v] = [e1 e2] · [d1 d2]⁻¹
+    let du = [0, 1, 2].map(|i| (e1[i] * d2[1] - e2[i] * d1[1]) / det);
+    let dv = [0, 1, 2].map(|i| (-e1[i] * d2[0] + e2[i] * d1[0]) / det);
+    let cross = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
+    crate::dot(cross, f.normal) >= 0.0
 }
 
 /// Flat art turned in space (3D Rotate): the outline as one face without depth, shown from both
@@ -370,7 +490,12 @@ pub fn flat(contours: &[Vec<P2>]) -> Mesh {
     if contours.is_empty() {
         return Mesh::default();
     }
-    Mesh { faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front }], closed: false, vertex_normals: vec![] }
+    let uv = planar_uv(&contours, false, 0.0);
+    Mesh {
+        faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front, uv, island: Island::Front }],
+        closed: false,
+        vertex_normals: vec![],
+    }
 }
 
 /// Distance from `p` to the segment `a`–`b`.
@@ -446,6 +571,7 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
         }
     }
     let reach = reach.max(cell);
+    let mid = art_mid(&contours);
     let height = |p: P2| {
         let u = (1.0 - (dist(p) / reach).min(1.0)).max(0.0);
         depth * (1.0 - u * u).max(0.0).sqrt()
@@ -468,16 +594,20 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
             let Some(first) = front.first() else { continue };
             let n = newell(first);
             let n = unit(if n[2] < 0.0 { [-n[0], -n[1], -n[2]] } else { n }).unwrap_or([0.0, 0.0, 1.0]);
+            // planar texture coordinates (a decal projected straight on, as for a cap)
             if both_sides {
                 let back: Vec<Vec<V3>> = front.iter().map(|c| c.iter().map(|p| [p[0], p[1], -p[2]]).collect()).collect();
-                faces.push(Face { contours: back, normal: [n[0], n[1], -n[2]], part: Part::Side });
+                let uv = planar_uv(&back, true, mid);
+                faces.push(Face { contours: back, normal: [n[0], n[1], -n[2]], part: Part::Side, uv, island: Island::Back });
             }
-            faces.push(Face { contours: front, normal: n, part: Part::Side });
+            let uv = planar_uv(&front, false, mid);
+            faces.push(Face { contours: front, normal: n, part: Part::Side, uv, island: Island::Front });
         }
     }
     if !both_sides {
         let back: Vec<Vec<V3>> = contours.iter().map(|c| c.iter().map(|p| [p[0], p[1], 0.0]).collect()).collect();
-        faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side });
+        let uv = planar_uv(&back, true, mid);
+        faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side, uv, island: Island::Back });
     }
     Mesh { faces, closed: true, vertex_normals: vec![] }
 }
