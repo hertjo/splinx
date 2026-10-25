@@ -481,3 +481,57 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
     }
     Mesh { faces, closed: true, vertex_normals: vec![] }
 }
+
+/// The shadow `mesh` casts onto the plane z = `plane` (in the solid's own space) from a light in
+/// direction `light` (towards the light, unit, object space), as closed polygons in that plane:
+/// outer outlines anticlockwise and holes clockwise, so that filling them all with the non-zero rule
+/// gives the union of the shadows of several slices (holes stay open where every slice has one).
+/// An extrusion casts the shadow of its outline at a few depths; other solids the shadows of all
+/// their faces. Nothing is cast when the light grazes or comes from behind the plane.
+pub fn cast_shadow(mesh: &Mesh, light: V3, plane: f64) -> Vec<Vec<V3>> {
+    if !light[2].is_finite() || light[2] <= 0.08 || !plane.is_finite() {
+        return vec![];
+    }
+    let drop = |p: &V3| {
+        let t = (p[2] - plane) / light[2];
+        [p[0] - t * light[0], p[1] - t * light[1], plane]
+    };
+    let signed = |c: &[V3]| {
+        let n = c.len();
+        (0..n).map(|i| c[i][0] * c[(i + 1) % n][1] - c[(i + 1) % n][0] * c[i][1]).sum::<f64>()
+    };
+    let orient = |c: Vec<V3>, outer: bool| -> Vec<V3> {
+        // y points down: anticlockwise on screen is a negative shoelace sum here
+        let ccw = signed(&c) < 0.0;
+        if ccw == outer { c } else { c.into_iter().rev().collect() }
+    };
+    let caps: Vec<&Face> = mesh.faces.iter().filter(|f| matches!(f.part, Part::Front | Part::Back)).collect();
+    let mut out = vec![];
+    if caps.len() >= 2 {
+        let (front, back) = (caps[0], caps[caps.len() - 1]);
+        let z_of = |f: &Face| f.contours.iter().flatten().map(|p| p[2]).sum::<f64>() / f.contours.iter().map(Vec::len).sum::<usize>().max(1) as f64;
+        let (zf, zb) = (z_of(front), z_of(back));
+        for k in 0..=4 {
+            let z = zf + (zb - zf) * f64::from(k) / 4.0;
+            let rings: Vec<Vec<P2>> = front.contours.iter().map(|c| c.iter().map(|p| [p[0], p[1]]).collect()).collect();
+            for (i, c) in rings.iter().enumerate() {
+                let Some(first) = c.first() else { continue };
+                let nested = rings.iter().enumerate().filter(|(j, o)| *j != i && inside(*first, o)).count();
+                let ring: Vec<V3> = c.iter().map(|q| drop(&[q[0], q[1], z])).collect();
+                if ring.len() >= 3 {
+                    out.push(orient(ring, nested % 2 == 0));
+                }
+            }
+        }
+    } else {
+        for f in &mesh.faces {
+            for c in &f.contours {
+                let ring: Vec<V3> = c.iter().map(drop).collect();
+                if ring.len() >= 3 && signed(&ring).abs() > 1e-9 {
+                    out.push(orient(ring, true));
+                }
+            }
+        }
+    }
+    out
+}

@@ -306,6 +306,41 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     row(app, ui, index, "Ambient", "ambient", (num(p, "ambient", 50.0), "%", 5.0));
     row(app, ui, index, "Highlight", "highlight", (num(p, "highlight", 60.0), "%", 5.0));
     row(app, ui, index, "Highlight Size", "highlightSize", (num(p, "highlightSize", 90.0), "%", 5.0));
+    // light presets: the key light (the bulb) plus a fill, a rim or soft top light
+    let presets = ["standard", "studio", "soft", "dramatic"];
+    let preset_labels = ["Standard", "Studio", "Soft", "Dramatic"];
+    let current = p.get("lights").and_then(Value::as_str).unwrap_or("standard");
+    let shown = presets.iter().position(|x| *x == current).and_then(|i| preset_labels.get(i)).copied().unwrap_or("Standard");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Lights"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-lights", shown, &preset_labels, 110.0);
+    });
+    if let Some(v) = pick.and_then(|i| presets.get(i)) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"lights": v}})).ok();
+    }
+    let colors = [("White", "#ffffff"), ("Warm", "#fff1d6"), ("Cool", "#dbe8ff"), ("Sky", "#bfeaff"), ("Violet", "#e2dcff")];
+    let current = p.get("lightColor").and_then(Value::as_str).unwrap_or("#ffffff");
+    let shown = colors.iter().find(|(_, h)| h.eq_ignore_ascii_case(current)).map_or("Custom", |(n, _)| *n);
+    let names: Vec<&str> = colors.iter().map(|(n, _)| *n).collect();
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Light Colour"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-light-colour", shown, &names, 110.0);
+    });
+    if let Some((_, h)) = pick.and_then(|i| colors.get(i)) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"lightColor": h}})).ok();
+    }
+    // shadows: a scene's solids shadow its main face (on by default); a single solid its wall (off)
+    let key = if materials { "shadow" } else { "shadows" };
+    let on = p.get(key).and_then(Value::as_bool).unwrap_or(!materials);
+    if widgets::check(ui, tl!("Cast shadows"), on, true) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {key: !on}})).ok();
+    }
+    if on {
+        row(app, ui, index, "Shadow", "shadowDarkness", (num(p, "shadowDarkness", 45.0), "%", 5.0));
+        if materials {
+            row(app, ui, index, "Wall Distance", "shadowDistance", (num(p, "shadowDistance", 30.0), " pt", 5.0));
+        }
+    }
     if !materials {
         return;
     }
