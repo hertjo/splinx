@@ -12,7 +12,9 @@ perpendicular to the curve, each turned over when it points against the previous
 half twist between residues: in a helix the broad face looks outwards from the axis, in a sheet the ribbon lies in
 the sheet's plane (the C=O groups point across to the neighbouring strands). Cross-sections change smoothly between
 elements; a strand's last residue is an arrowhead. 3₁₀ helices are drawn as helices; ``helix="tube"`` draws helices
-as round tubes.
+as round tubes. A :class:`Ribbon` also takes its guides from elsewhere (``guides``: a Cα trace's, from
+:func:`~splinx.chem.foldview.ca_guides`) and blended elements (``weights`` per residue of coil, helix and strand,
+``arrow``: arrowhead strengths), for cartoons whose structure forms while they play.
 
 Drawing (vector, every export): the ribbon is a closed triangle mesh, one piece per residue. Per frame its triangles
 facing away are dropped, the rest are cut along the light (N·L) into a few nested bands, and each band of each
@@ -106,7 +108,8 @@ class Ribbon:
     per vertex its residue parameter ``vt`` and piece (``vp``); per piece its residue ``res`` and ``centre``;
     per sample ``width_dirs`` (the ribbon's broad direction) at ``width_t``."""
 
-    def __init__(self, p, S: int = 8, K: int = 12, helix: str = "ribbon", chunk: int = 1, colors=None):
+    def __init__(self, p, S: int = 8, K: int = 12, helix: str = "ribbon", chunk: int = 1, colors=None, guides=None,
+                 weights=None, arrow=None):
         self.S, self.K = S, K
         Vs, Ns, Fs, vts, vps, Ws, wts = [], [], [], [], [], [], []
         res, cen = [], []
@@ -117,16 +120,24 @@ class Ribbon:
             R = b - a
             if R < 2:
                 continue
-            ss = np.array([("H" if c == "G" else c) for c in p.ss[a:b].tolist()])
-            ss = _clean(ss)
             CA = p.ca[a:b]
             ctrl = CA.copy()
-            st = ss == "E"
-            inner = np.flatnonzero(st[1:-1]) + 1
-            ctrl[inner] = (CA[inner - 1] + 2 * CA[inner] + CA[inner + 1]) / 4
-            # guides: C → O, perpendicular to the curve, turned to agree with the previous one
-            Cc, Oo = p._bb["C"][a:b], p._bb["O"][a:b]
-            G = np.where(((Cc >= 0) & (Oo >= 0))[:, None], p.coords[Oo] - p.coords[Cc], 0.0)
+            if weights is None:
+                ss = np.array([("H" if c == "G" else c) for c in p.ss[a:b].tolist()])
+                ss = _clean(ss)
+                st = ss == "E"
+                inner = np.flatnonzero(st[1:-1]) + 1
+                ctrl[inner] = (CA[inner - 1] + 2 * CA[inner] + CA[inner + 1]) / 4
+            else:  # blended elements (forming over frames): strand-ness irons out the pleat by degrees
+                Wt = np.asarray(weights, float)[a:b]
+                ctrl[1:-1] += Wt[1:-1, 2:3] * ((CA[:-2] + 2 * CA[1:-1] + CA[2:]) / 4 - CA[1:-1])
+            # guides: C → O (or given, e.g. from the Cα trace), perpendicular to the curve, turned to agree with the
+            # previous one
+            if guides is not None:
+                G = np.asarray(guides, float)[a:b].copy()
+            else:
+                Cc, Oo = p._bb["C"][a:b], p._bb["O"][a:b]
+                G = np.where(((Cc >= 0) & (Oo >= 0))[:, None], p.coords[Oo] - p.coords[Cc], 0.0)
             _, D0 = _catmull(ctrl, np.arange(R, dtype=float))
             T0 = _unit(D0)
             G = G - (G * T0).sum(1, keepdims=True) * T0
@@ -139,9 +150,16 @@ class Ribbon:
                 if G[k] @ G[k - 1] < 0:
                     G[k] = -G[k]
             # cross-section per residue (half width, half thickness, power)
-            prof = np.array([_TUBE if (helix == "tube" and s == "H") else _HELIX if s == "H" else
-                             _STRAND if s == "E" else _COIL for s in ss.tolist()], float)
-            arrows = [k for k in range(R) if st[k] and (k == R - 1 or not st[k + 1])]
+            if weights is None:
+                prof = np.array([_TUBE if (helix == "tube" and s == "H") else _HELIX if s == "H" else
+                                 _STRAND if s == "E" else _COIL for s in ss.tolist()], float)
+                arrows = [k for k in range(R) if st[k] and (k == R - 1 or not st[k + 1])]
+                strength = np.ones(R)
+            else:  # cross-sections blended by the weights (coil, helix, strand); arrowheads by their strength
+                hx = np.array(_TUBE if helix == "tube" else _HELIX, float)
+                prof = Wt[:, 0:1] * np.array(_COIL) + Wt[:, 1:2] * hx + Wt[:, 2:3] * np.array(_STRAND)
+                strength = np.clip(np.asarray(arrow, float)[a:b], 0, 1) if arrow is not None else np.zeros(R)
+                arrows = [k for k in range(R) if strength[k] > 0.01]
             for k, k1 in _chunks(R, chunk, arrows, None if colors is None else colors[a:b]):
                 # one piece per residue (or a few when small on screen): t from k − ½ to k1 + ½, clamped at the ends
                 t0, t1 = max(k - 0.5 - _SEAM, 0.0), min(k1 + 0.5 + _SEAM, R - 1.0)
@@ -172,6 +190,7 @@ class Ribbon:
                 Bv = _unit(Bv - (Bv * T).sum(1, keepdims=True) * T)
                 Nv = np.cross(T, Bv)
                 pr = prof[i] + (prof[i + 1] - prof[i]) * _smooth(f)
+                pr0 = pr.copy()
                 for e in arrows:  # the arrowhead: from the base (e − ½) to the tip (e + ½), down to a coil
                     lo, hi = max(e - 0.5, 0.0), min(e + 0.5, R - 1.0)
                     m = ((k == e) | (k == e + 1)) & (t <= e + 1.0)
@@ -182,9 +201,10 @@ class Ribbon:
                     w = np.where(t[m] > hi + 1e-9, _COIL[0], w)
                     th = np.where(t[m] > hi + 1e-9, _COIL[1], _STRAND[1] + (_COIL[1] - _STRAND[1]) * g ** 3)
                     pw = np.where(t[m] > hi + 1e-9, 1.0, _STRAND[2])
-                    pr[m] = np.c_[w, th, pw]
-                    if pre.any():
-                        pr[pre & m] = _STRAND
+                    al = strength[e]
+                    pr[m] = al * np.c_[w, th, pw] + (1 - al) * pr[m]
+                    if pre.any():  # the shoulder: the cross-section just before the arrowhead
+                        pr[pre & m] = _STRAND if weights is None else pr0[pre & m]
                 if first_cap:
                     pr[0] = 0.0
                     pr[0, 2] = 1.0
@@ -479,8 +499,11 @@ class ProteinItem:
         key = (S, K, n)
         rb = self._lod.get(key)
         if rb is None:
-            rb = self._lod[key] = Ribbon(self.protein, S, K, self.helix, n, self.colors)
+            rb = self._lod[key] = self._build(S, K, n)
         return rb
+
+    def _build(self, S, K, n) -> Ribbon:
+        return Ribbon(self.protein, S, K, self.helix, n, self.colors)
 
     def _geometry(self, world, proj, eye, box, rb, R, t, sc, kc):
         """(pieces, their depths, boxes' corners, outlines of the base, bands, shade and rim) for this eye; None:
