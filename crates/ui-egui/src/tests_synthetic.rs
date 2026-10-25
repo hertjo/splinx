@@ -116,3 +116,20 @@ fn a_shift_click_on_a_layers_selection_square_adds_to_the_selection() {
     run_synthetic(&mut app, &ctx, crate::panels::layers::show);
     assert_eq!(app.session.active().unwrap().selection.objects, vec![a, b], "added, not replaced");
 }
+
+#[test]
+fn an_agent_moved_pointer_is_marked_until_the_mouse_moves() {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    // an agent moves the pointer: the frame that carries it marks the pointer synthetic
+    app.synthetic.push(egui::Event::PointerMoved(egui::pos2(100.0, 100.0)));
+    let mut raw = egui::RawInput::default();
+    app.raw_input_hook(&mut raw);
+    assert!(app.pointer_synthetic);
+    // frames without input keep it so
+    app.raw_input_hook(&mut egui::RawInput::default());
+    assert!(app.pointer_synthetic);
+    // the user's mouse moves: the pointer is theirs again (and the canvas paints its cursor)
+    let mut raw = egui::RawInput { events: vec![egui::Event::PointerMoved(egui::pos2(300.0, 200.0))], ..Default::default() };
+    app.raw_input_hook(&mut raw);
+    assert!(!app.pointer_synthetic);
+}
