@@ -294,7 +294,7 @@ pub(crate) fn tab_title(d: &splinx_engine::DocState, zoom: f64, outline: bool) -
 /// single document is open (the top bar names it).
 pub fn doc_tabs(app: &mut SplinxApp, ui: &mut Ui) {
     if app.ui.quiet_chrome {
-        if app.session.documents().len() > 1 {
+        if app.session.documents().len() + usize::from(app.decks.open.is_some()) > 1 {
             crate::tab_strip::show(app, ui, crate::tab_strip::Look::Quiet);
         }
     } else {
@@ -311,6 +311,7 @@ pub(crate) fn switch_tabs(app: &mut SplinxApp, activate: Option<usize>, close: O
         }
     } else if let Some(i) = activate {
         app.ui.home = None;
+        app.decks.shown = false;
         app.session.set_active(i);
     }
 }

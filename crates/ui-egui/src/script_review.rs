@@ -51,7 +51,7 @@ fn glyph(c: char) -> Option<[u8; 5]> {
 }
 
 /// Write `text` at (x, y) in pixels `k` × the font's.
-fn label(img: &mut RgbaImage, x: u32, y: u32, text: &str, k: u32, colour: Rgba<u8>) {
+pub(crate) fn label(img: &mut RgbaImage, x: u32, y: u32, text: &str, k: u32, colour: Rgba<u8>) {
     let mut cx = x;
     for c in text.chars() {
         let Some(rows) = glyph(c) else { continue };

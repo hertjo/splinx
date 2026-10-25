@@ -839,6 +839,8 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
                     crate::script_params::run_ended(app, code, secs);
                     // An animation's frames redraw the whole figure: no outlines of what changed.
                     let animated = crate::script_timeline::run_ended(app, code);
+                    // A deck animation's script: its frames in the deck again ([`crate::deck`]).
+                    crate::deck::edit::script_ended(app, code);
                     if !app.script.params.quiet_run && !animated {
                         crate::script_changes::run_ended(app);
                     }
@@ -904,6 +906,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 linked: &app.script.source.linked,
                 reveal: app.script.source.reveal.take(),
                 counts: app.script.source.counts.as_ref().map(|c| &c.1),
+                latex: false,
             };
             code_editor::show(ui, "script", &mut text, &markers, goto, &decor)
         })
