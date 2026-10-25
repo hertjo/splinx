@@ -65,17 +65,126 @@ fn view(p: &Value) -> (Camera, Lighting) {
     let camera =
         Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) };
     let pct = |key, d| num(p, key, d) / 100.0;
-    // where the light comes from: its angle round the object as seen on screen (0° from the
-    // right, counter-clockwise) and its height above the art plane (90° straight from the viewer)
-    let (a, h) = (num(p, "lightAngle", 130.0).to_radians(), num(p, "lightHeight", 45.0).clamp(-90.0, 90.0).to_radians());
-    let light = Light {
-        dir: [h.cos() * a.cos(), -h.cos() * a.sin(), h.sin()],
+    // the key light: its angle round the object as seen on screen (0° from the right, counter-clockwise)
+    // and its height above the art plane (90° straight from the viewer); the preset adds the others
+    let (a, h) = (num(p, "lightAngle", 130.0), num(p, "lightHeight", 45.0).clamp(-90.0, 90.0));
+    let dir = |a: f64, h: f64| {
+        let (a, h) = (a.to_radians(), h.to_radians());
+        [h.cos() * a.cos(), -h.cos() * a.sin(), h.sin()]
+    };
+    let color = p.get("lightColor").and_then(Value::as_str).and_then(hex_rgb).unwrap_or([1.0; 3]);
+    let key = Light {
+        dir: dir(a, h),
         intensity: pct("lightIntensity", 100.0),
         highlight: pct("highlight", 60.0),
         highlight_size: pct("highlightSize", 90.0),
-        ..Light::default()
+        color,
     };
-    (camera, Lighting { ambient: pct("ambient", 50.0), lights: vec![light] })
+    let mut ambient = pct("ambient", 50.0);
+    let cool = [0.82, 0.88, 1.0];
+    let mut lights = vec![key];
+    match p.get("lights").and_then(Value::as_str).unwrap_or("standard") {
+        // key, a cool fill from the other side, and a rim light from behind that edges the silhouette
+        "studio" => {
+            lights.push(Light { dir: dir(a + 150.0, 15.0), intensity: 0.45, highlight: 0.15, highlight_size: 0.9, color: cool });
+            lights.push(Light { dir: dir(a + 200.0, -20.0), intensity: 0.8, highlight: 0.9, highlight_size: 0.6, color: [1.0; 3] });
+        }
+        // a softer key, a fill opposite and light from above: few shadows, gentle contrast
+        "soft" => {
+            lights[0].intensity *= 0.7;
+            lights[0].highlight *= 0.6;
+            lights.push(Light { dir: dir(a + 180.0, 30.0), intensity: 0.5, highlight: 0.1, highlight_size: 0.95, color: cool });
+            lights.push(Light { dir: dir(90.0, 80.0), intensity: 0.35, highlight: 0.1, highlight_size: 0.95, color: [1.0; 3] });
+            ambient = (ambient + 0.1).min(1.0);
+        }
+        // the key alone with little ambient light and a hard highlight
+        "dramatic" => {
+            ambient *= 0.35;
+            lights[0].highlight = (lights[0].highlight * 1.4).min(1.0);
+            lights[0].highlight_size *= 0.6;
+        }
+        _ => {}
+    }
+    (camera, Lighting { ambient, lights })
+}
+
+/// `#rrggbb` as RGB 0–1.
+fn hex_rgb(s: &str) -> Option<[f64; 3]> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let c = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok().map(|v| f64::from(v) / 255.0);
+    Some([c(0)?, c(2)?, c(4)?])
+}
+
+/// Soft shadows of `casters` on the plane z = `plane` (object space) from the key light, projected with
+/// `pr`: a core and two wider, fainter passes from slightly moved lights (a penumbra), each one
+/// path filled with the non-zero rule so overlapping parts don't darken twice. With `clip`, the
+/// shadows are clipped to those outlines (the faces that receive them).
+/// How a shadow is seen: the camera and lights, the projection, and its darkness (0–1).
+struct ShadowView<'a> {
+    camera: &'a Camera,
+    lighting: &'a Lighting,
+    pr: &'a splinx_three::Projector,
+    darkness: f64,
+}
+
+fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: f64, v: &ShadowView, clip: Option<Vec<Vec<P2>>>) -> Vec<Arc<Node>> {
+    let ShadowView { camera, lighting, pr, darkness } = *v;
+    let Some(key) = lighting.lights.first() else { return vec![] };
+    let mut passes = vec![];
+    for (spread, alpha) in [(0.0, 0.5), (0.07, 0.25), (-0.07, 0.25)] {
+        let d = key.dir;
+        let d = [d[0] + spread, d[1] - spread * 0.6, d[2]];
+        let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        if !l.is_finite() || l <= 0.0 {
+            continue;
+        }
+        let obj = camera.to_object([d[0] / l, d[1] / l, d[2] / l]);
+        let subs: Vec<SubPath> = casters
+            .iter()
+            .flat_map(|m| splinx_three::cast_shadow(m, obj, plane))
+            .map(|ring| {
+                SubPath::polyline(
+                    &ring
+                        .iter()
+                        .map(|q| {
+                            let (s, _) = pr.project(*q);
+                            Point::new(s[0], s[1])
+                        })
+                        .collect::<Vec<_>>(),
+                    true,
+                )
+            })
+            .collect();
+        if subs.is_empty() {
+            continue;
+        }
+        let mut fill = FillLayer::new(Paint::solid(Color::rgb(0.02, 0.02, 0.06)));
+        fill.opacity = (alpha * darkness) as f32;
+        let mut node = Node::path(id, PathData::new(subs), Appearance { items: vec![AppearanceItem::Fill(fill)], ..Appearance::default() });
+        if let NodeKind::Path { rule, .. } = &mut node.kind {
+            *rule = FillRule::NonZero;
+        }
+        passes.push(Arc::new(node));
+    }
+    match clip {
+        Some(rings) if !passes.is_empty() => {
+            let subs = rings.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+            let mut path = Node::path(id, PathData::new(subs), Appearance::default());
+            if let NodeKind::Path { rule, clipping, .. } = &mut path.kind {
+                *rule = FillRule::EvenOdd;
+                *clipping = true;
+            }
+            let mut g = Node::group(id, std::iter::once(Arc::new(path)).chain(passes).collect());
+            if let NodeKind::Group { clip, .. } = &mut g.kind {
+                *clip = true;
+            }
+            vec![Arc::new(g)]
+        }
+        _ => passes,
+    }
 }
 
 /// The solid an effect makes of the object's outline polygons.
@@ -215,7 +324,23 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     let b = build(n, fx);
     let (camera, lighting) = view(&b.p);
     let pivot = pivot_of(&b.p);
-    Some(group_like(n, draw_built(n, &b, &camera, &lighting, pivot)))
+    let mut art = vec![];
+    // a single solid can throw a soft shadow on the wall just behind it
+    if b.p.get("shadow").and_then(Value::as_bool).unwrap_or(false) && !b.water {
+        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        let pr = camera.projector(c, size);
+        let back = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]).fold(f64::INFINITY, f64::min);
+        let gap = num(&b.p, "shadowDistance", 30.0).max(0.0);
+        art.extend(shadow_nodes(
+            n.id,
+            &[&b.mesh],
+            back - gap,
+            &ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness: num(&b.p, "shadowDarkness", 45.0) / 100.0 },
+            None,
+        ));
+    }
+    art.extend(draw_built(n, &b, &camera, &lighting, pivot));
+    Some(group_like(n, art))
 }
 
 /// One member of a scene: a solid, or flat art turned with the scene.
@@ -275,25 +400,81 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     let (camera, lighting) = view(p);
     let pr = camera.projector(center, size);
     // each member's art and its depth (the mean depth of its points: larger is nearer)
-    let mut layers: Vec<(f64, Vec<Arc<Node>>)> = vec![];
-    for m in &members {
+    // (depth, art, the member it draws)
+    let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
+    for (mi, m) in members.iter().enumerate() {
         match m {
             Member::Solid(c, b) => {
                 let pts = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
                 let (sum, cnt) = pts.fold((0.0, 0usize), |(s, k), q| (s + pr.project(*q).1, k + 1));
                 let depth = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
-                layers.push((depth, draw_built(c, b, &camera, &lighting, pivot)));
+                layers.push((depth, draw_built(c, b, &camera, &lighting, pivot), Some(mi)));
             }
             Member::Flat(c) => {
                 let depth = c.geometric_bounds().map_or(0.0, |r| pr.project([(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, 0.0]).1);
                 if let Some(art) = rotated_art(c, p, pivot) {
-                    layers.push((depth, vec![Arc::new(art)]));
+                    layers.push((depth, vec![Arc::new(art)], Some(mi)));
                 }
             }
         }
     }
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Some(group_like(n, layers.into_iter().flat_map(|(_, l)| l).collect()))
+    // cast shadows: solids standing in front of the scene's main front face (the largest, e.g. a logo's
+    // plate) shadow it, clipped to the faces at that depth. The order is then: what lies behind, the
+    // receiving faces, their shadows, and the solids standing on them, each part back to front.
+    if p.get("shadows").and_then(Value::as_bool).unwrap_or(true) {
+        let front_of = |b: &Built| -> Option<(f64, f64)> {
+            let f = b.mesh.faces.iter().find(|f| f.part == splinx_three::Part::Front)?;
+            let pts = || f.contours.iter().flatten();
+            let z = pts().map(|q| q[2]).fold(f64::NEG_INFINITY, f64::max);
+            let (x0, x1, y0, y1) =
+                pts().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), q| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
+            Some((z, (x1 - x0) * (y1 - y0)))
+        };
+        let solids: Vec<(usize, &Built)> = members
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| match m {
+                Member::Solid(_, b) if !b.water => Some((i, b)),
+                _ => None,
+            })
+            .collect();
+        let plane = solids.iter().filter_map(|(_, b)| front_of(b)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|f| f.0);
+        if let Some(plane) = plane {
+            let receivers: Vec<usize> =
+                solids.iter().filter(|(_, b)| front_of(b).is_some_and(|f| (f.0 - plane).abs() < 0.75)).map(|(i, _)| *i).collect();
+            let casters: Vec<usize> = solids
+                .iter()
+                .filter(|(i, b)| {
+                    !receivers.contains(i)
+                        && b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|q| q[2]).fold(f64::INFINITY, f64::min) >= plane - 0.5
+                })
+                .map(|(i, _)| *i)
+                .collect();
+            let built = |i: usize| match members.get(i) {
+                Some(Member::Solid(_, b)) => Some(b),
+                _ => None,
+            };
+            let meshes: Vec<&Mesh> = casters.iter().filter_map(|i| built(*i)).map(|b| &b.mesh).collect();
+            if !meshes.is_empty() {
+                let clip: Vec<Vec<P2>> = receivers
+                    .iter()
+                    .filter_map(|i| built(*i))
+                    .flat_map(|b| b.mesh.faces.iter().filter(|f| f.part == splinx_three::Part::Front))
+                    .flat_map(|f| f.contours.iter().map(|c| c.iter().map(|q| pr.project(*q).0).collect::<Vec<P2>>()))
+                    .collect();
+                let darkness = num(p, "shadowDarkness", 45.0) / 100.0;
+                let shade = shadow_nodes(n.id, &meshes, plane, &ShadowView { camera: &camera, lighting: &lighting, pr: &pr, darkness }, Some(clip));
+                let (front, rest): (Vec<_>, Vec<_>) = layers.into_iter().partition(|l| l.2.is_some_and(|i| casters.contains(&i)));
+                let last_receiver = rest.iter().rposition(|l| l.2.is_some_and(|i| receivers.contains(&i)));
+                let mut ordered = rest;
+                ordered.insert(last_receiver.map_or(0, |k| k + 1), (0.0, shade, None));
+                ordered.extend(front);
+                layers = ordered;
+            }
+        }
+    }
+    Some(group_like(n, layers.into_iter().flat_map(|(_, l, _)| l).collect()))
 }
 
 /// The faces as filled paths (see [`three_d_art`]).
@@ -627,11 +808,37 @@ mod tests {
         g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": -20, "rotateY": 30}), visible: true });
         let art = three_d_art(&g).unwrap();
         let faces = art.children().unwrap();
-        // each box shows its front and two walls
-        assert_eq!(faces.len(), 6);
+        // each box shows its front and two walls (plus the chip's shadow on the plate)
+        assert_eq!(faces.iter().filter(|f| !matches!(f.kind, NodeKind::Group { clip: true, .. })).count(), 6);
         // the chip, in front of the plate, is painted after it whatever their order in the group
         let first_chip = faces.iter().position(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] > 0.5)).unwrap();
         let last_plate = faces.iter().rposition(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] < 0.3)).unwrap();
         assert!(first_chip > last_plate, "{first_chip} vs {last_plate}");
+    }
+
+    #[test]
+    fn a_scene_shadows_its_plate_and_a_solid_its_wall() {
+        let sq = |x: f64, y: f64, s: f64| {
+            PathData::single(SubPath::polyline(&[Point::new(x, y), Point::new(x + s, y), Point::new(x + s, y + s), Point::new(x, y + s)], true))
+        };
+        let mut plate = Node::path(NodeId(2), sq(0.0, 0.0, 200.0), Appearance::basic(Paint::solid(Color::rgb(0.1, 0.3, 0.2)), Paint::None, 0.0));
+        plate.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 40}), visible: true });
+        let mut chip = Node::path(NodeId(3), sq(80.0, 80.0, 40.0), Appearance::basic(Paint::solid(Color::rgb(0.9, 0.9, 0.9)), Paint::None, 0.0));
+        chip.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 20, "offsetZ": 30}), visible: true });
+        let mut g = Node::group(NodeId(1), vec![Arc::new(chip.clone()), Arc::new(plate)]);
+        g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": -10, "rotateY": 10, "lights": "studio"}), visible: true });
+        let art = three_d_art(&g).unwrap();
+        // a clip group (the plate's face) holding the shadow passes
+        let clipped = art.children().unwrap().iter().find(|c| matches!(c.kind, NodeKind::Group { clip: true, .. })).cloned();
+        let clipped = clipped.expect("a clipped shadow");
+        assert!(clipped.children().unwrap().len() >= 2);
+        // shadows off: none
+        g.appearance.effects[0].params = json!({"shadows": false});
+        assert!(!three_d_art(&g).unwrap().children().unwrap().iter().any(|c| matches!(c.kind, NodeKind::Group { clip: true, .. })));
+        // a single solid with a shadow on its wall: shadow passes first, then its faces
+        chip.appearance.effects[0].params = json!({"depth": 20, "shadow": true});
+        let one = three_d_art(&chip).unwrap();
+        let first = one.children().unwrap().first().unwrap();
+        assert!(first.appearance.fill().is_some_and(|f| f.opacity < 0.5));
     }
 }

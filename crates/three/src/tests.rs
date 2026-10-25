@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
-use crate::dot;
 use crate::*;
+use crate::{dot, unit};
 
 fn square(x: f64, y: f64, s: f64) -> Vec<P2> {
     vec![[x, y], [x + s, y], [x + s, y + s], [x, y + s]]
@@ -269,4 +269,18 @@ fn degenerate_water_is_empty() {
     g.step(f64::NAN);
     g.step(0.1);
     assert!(g.pos.iter().all(|p| p[0].is_finite()));
+}
+
+#[test]
+fn a_square_standing_off_a_wall_casts_its_shadow_beside_it() {
+    let mut m = extrude(&[square(0.0, 0.0, 10.0)], 4.0, true);
+    m.translate([0.0, 0.0, 20.0]); // its back 16 in front of the wall z = 0
+    let light = unit([1.0, 0.0, 1.0]).unwrap(); // from the right, 45° up
+    let s = cast_shadow(&m, light, 0.0);
+    assert!(!s.is_empty());
+    // shifted left by the height above the wall (16 to 20)
+    let xs: Vec<f64> = s.iter().flatten().map(|p| p[0]).collect();
+    let (lo, hi) = xs.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+    assert!((lo + 20.0).abs() < 1e-6 && (hi + 6.0).abs() < 1e-6, "{lo} {hi}");
+    assert!(cast_shadow(&m, [0.0, 0.0, -1.0], 0.0).is_empty(), "no shadow from behind");
 }
