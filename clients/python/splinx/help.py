@@ -328,7 +328,13 @@ CHARTS
     and its cell in step, filled by the sign of the Jacobian; cp.move(p) cp.det()
   mf.chart_grid_3d(S3, chart, radius, step) the chart's grid on a Scene3D sphere (after S3.place)
   bars = mf.IntegralBars(x, y, w, h, values, colors) bars.fill(k) one by one, bars.stack(1) into one column
-EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py
+SURFACES AND METRICS
+  s = mf.ParamSurface(f, u_range, v_range) | .torus(R, r) | .sphere(r) | .moebius(R, width) | .peanut()
+    s.grid(nu, nv) → X, Y, Z  s.metric(U, V) → E, F, G  s.area_density(U, V) = √(EG − F²)  s.area()
+    s.normal(U, V)  s.frame_along(us, vs) → points, e1, e2, n (continuous; flips round a Möbius band)
+  mf.tissot(P, g, n=9, r) unit ellipses of g(x, y) → (…, 2, 2)  mf.metric_ellipse(G, r)
+  mf.blend_metrics([g1, g2], weights) Σ ρ_i g_i (positive definite)
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
