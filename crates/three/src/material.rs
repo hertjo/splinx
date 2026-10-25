@@ -142,12 +142,18 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             (out(c), a)
         }
         MaterialKind::Jelly => {
-            let (d, s) = lit(0.6, Some(24.0), 0.7);
+            let (d, s_broad) = lit(0.7, Some(18.0), 0.35);
+            let (_, s_sharp) = lit(0.0, Some(220.0), 1.3);
             let env = environment(r);
-            let f = fresnel(0.03);
-            // light scattered inside: a little of the colour glows even where no light falls
-            let c = [0usize, 1, 2].map(|k| base[k] * (0.32 + 0.58 * d[k].min(1.0)) + 0.12 * base[k] + env[k] * 0.35 * f + s[k]);
-            let a = clamp01(material.opacity + (1.0 - material.opacity) * f + 0.5 * s.iter().fold(0.0f64, |m, v| m.max(*v)));
+            let f = fresnel(0.04);
+            // light scattered inside: the body glows in its colour even away from the light, brightest
+            // where it is thin (at grazing angles, near the rim), with a broad sheen and a sharp glint
+            let thin = (1.0 - ndv).powf(1.5);
+            let glow = [0usize, 1, 2].map(|k| (base[k] * 1.25).min(1.0));
+            let c =
+                [0usize, 1, 2].map(|k| base[k] * (0.22 + 0.55 * d[k].min(1.0)) + glow[k] * 0.45 * thin + env[k] * 0.3 * f + s_broad[k] + s_sharp[k]);
+            let peak = s_sharp.iter().chain(s_broad.iter()).fold(0.0f64, |m, v| m.max(*v));
+            let a = clamp01(material.opacity + (1.0 - material.opacity) * (0.6 * thin + f) + 0.6 * peak);
             (out(c), a)
         }
     }

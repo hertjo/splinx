@@ -276,6 +276,25 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
             [(q[0] - cx) * (sx - 1.0) + sway, -(hi - q[1]) * (sy - 1.0) - hop, 0.0]
         });
     }
+    // jelly dropped onto what lies below it (along the depth): it falls from dropHeight, lands and
+    // bounces lower each time (restitution 0.45), squashes flat on each landing and stretches as it
+    // leaves, then wobbles as it settles (time in seconds since the drop)
+    let drop = num(&p, "dropHeight", 0.0);
+    if drop > 0.0 && time >= 0.0 {
+        let (z, squash, wobble) = jelly_drop(drop, time);
+        let pts = || mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
+        let (zlo, zhi) = pts().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[2]), b.max(q[2])));
+        let (xlo, xhi, ylo, yhi) =
+            pts().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), q| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
+        let (cx, cy, span) = ((xlo + xhi) / 2.0, (ylo + yhi) / 2.0, (xhi - xlo).max(yhi - ylo).max(1.0));
+        let sz = 1.0 - squash + 0.5 * wobble;
+        let sxy = 1.0 + 0.55 * squash - 0.25 * wobble;
+        mesh.warp(|q| {
+            // the wobble also ripples across the body
+            let ripple = 0.06 * wobble.abs() * ((q[0] - cx) / span * 9.0 + (q[1] - cy) / span * 5.0 + time * 14.0).sin() * (zhi - zlo);
+            [(q[0] - cx) * (sxy - 1.0), (q[1] - cy) * (sxy - 1.0), (q[2] - zlo) * (sz - 1.0) + z + ripple]
+        });
+    }
     let water = p.get("material").and_then(Value::as_str) == Some("water");
     let kind = p.get("material").and_then(Value::as_str).and_then(MaterialKind::parse).unwrap_or(if water {
         MaterialKind::Jelly
@@ -302,7 +321,28 @@ fn pivot_of(p: &Value) -> Option<([f64; 3], f64)> {
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
     let faces = splinx_three::draw_with(&b.mesh, camera, lighting, b.base, pivot, &b.material);
     if b.water {
-        return water_art(n, &b.p, &faces, lighting, b.time);
+        // water poured into a box: the box's opening (object space) projected gives the walls, the floor
+        // and the outline the water is clipped to
+        let opening: Vec<P2> = b.p.get("box").and_then(Value::as_array).map_or(vec![], |pts| {
+            let z = num(&b.p, "boxZ", 0.0);
+            let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+            let pr = camera.projector(c, size);
+            pts.iter().filter_map(|q| Some(pr.project([q.get(0)?.as_f64()?, q.get(1)?.as_f64()?, z]).0)).collect()
+        });
+        let art = water_art(n, &b.p, &faces, lighting, b.time, (opening.len() >= 3).then_some(&opening[..]));
+        if opening.len() < 3 {
+            return art;
+        }
+        let subs = vec![SubPath::polyline(&opening.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)];
+        let mut path = Node::path(n.id, PathData::new(subs), Appearance::default());
+        if let NodeKind::Path { clipping, .. } = &mut path.kind {
+            *clipping = true;
+        }
+        let mut g = Node::group(n.id, std::iter::once(Arc::new(path)).chain(art).collect());
+        if let NodeKind::Group { clip, .. } = &mut g.kind {
+            *clip = true;
+        }
+        return vec![Arc::new(g)];
     }
     face_nodes(n, faces, b.material.transparent())
 }
@@ -524,6 +564,46 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
         .collect()
 }
 
+/// A dropped jelly `time` seconds after release from `height`: its height above where it lands, how
+/// much it is squashed (0–0.4) and its wobble (a damped oscillation, ±).
+fn jelly_drop(height: f64, time: f64) -> (f64, f64, f64) {
+    const G: f64 = 2600.0;
+    const E: f64 = 0.45;
+    const CONTACT: f64 = 0.09;
+    let t0 = (2.0 * height / G).sqrt();
+    if time < t0 {
+        // falling, stretched a little by its speed
+        return (height - 0.5 * G * time * time, -0.06 * (time / t0), 0.0);
+    }
+    let (mut tt, mut v, v0) = (time - t0, E * G * t0, G * t0);
+    let mut squash = 0.0;
+    let mut since_first = time - t0;
+    loop {
+        // contact: squashed flat for a moment, harder the faster it came down
+        if tt < CONTACT {
+            squash = 0.4 * (v / E / v0).min(1.0) * (std::f64::consts::PI * tt / CONTACT).sin();
+            return (0.0, squash, wobble_at(since_first));
+        }
+        tt -= CONTACT;
+        let flight = 2.0 * v / G;
+        if v < 25.0 || tt < flight {
+            let z = if v < 25.0 { 0.0 } else { (v * tt - 0.5 * G * tt * tt).max(0.0) };
+            let stretch = if v < 25.0 { 0.0 } else { -0.08 * (v / v0) * (1.0 - (tt / flight - 0.5).abs() * 2.0) };
+            let _ = squash;
+            since_first = since_first.max(0.0);
+            return (z, stretch, wobble_at(since_first));
+        }
+        tt -= flight;
+        v *= E;
+        squash = 0.0;
+    }
+}
+
+/// A settling jelly's wobble, `t` seconds after it first landed.
+fn wobble_at(t: f64) -> f64 {
+    0.16 * (-2.6 * t).exp() * (17.0 * t).sin()
+}
+
 /// A group of `children` that takes over `n`'s identity, name and transparency.
 fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
     let mut g = Node::group(n.id, children);
@@ -541,7 +621,7 @@ fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
 /// drawn (`faces`). The simulation is kept between calls, keyed by the object and everything but
 /// the time, and stepped forward, so playing the time forward costs one step per frame. Params:
 /// `shelfX0`, `shelfX1`, `shelfY` (a ledge the water lands on and pours off), `floorY`.
-fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &Lighting, time: f64) -> Vec<Arc<Node>> {
+fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &Lighting, time: f64, opening: Option<&[P2]>) -> Vec<Arc<Node>> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_three::Fluid)>>> = OnceLock::new();
@@ -601,6 +681,11 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
         f.vel = vec![[0.0; 2]; pts.len()];
         f.pos = pts;
         f.floor = num(p, "floorY", bottom + 600.0);
+        // in a box: its opening's sides are the walls and its bottom the floor
+        if let Some(o) = opening {
+            let (x0, x1, y1) = o.iter().fold((f64::MAX, f64::MIN, f64::MIN), |(a, b, c), q| (a.min(q[0]), b.max(q[0]), c.max(q[1])));
+            (f.left, f.right, f.floor) = (x0, x1, y1);
+        }
         if let (Some(x0), Some(x1), Some(y)) =
             (p.get("shelfX0").and_then(Value::as_f64), p.get("shelfX1").and_then(Value::as_f64), p.get("shelfY").and_then(Value::as_f64))
         {
