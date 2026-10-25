@@ -65,8 +65,8 @@ pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use raster::{RasterFx, outset, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 pub use three::{
-    EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, has_three_d, is_three_d,
-    three_d_art,
+    EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, SCENE as THREE_D_SCENE,
+    has_three_d, is_three_d, three_d_art,
 };
 pub use warp::{WarpStyle, warp_point};
 
@@ -369,6 +369,13 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         THREE_D,
         "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0)} the art itself turned in space, without depth, keeping its fills and strokes",
         json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0}),
+    ));
+    v.push(g(
+        three::SCENE,
+        "Scene…",
+        THREE_D,
+        "{rotateX, rotateY, rotateZ, perspective, ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} on a group: its members' 3D solids (and its flat art, turned) share this camera and light, turn about the centre of them all, and nearer solids cover farther ones",
+        json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
     ));
     v.push(g(
         CROP_MARKS,

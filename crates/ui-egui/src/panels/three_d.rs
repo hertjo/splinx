@@ -7,7 +7,7 @@
 use egui::{Color32, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Map, Value, json};
 use splinx_doc::Node;
-use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_REVOLVE, THREE_D_ROTATE, is_three_d, merged_params};
+use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, is_three_d, merged_params};
 use splinx_three::{Camera, Light, Lighting, shade};
 
 use super::{first_selected, live_run};
@@ -69,17 +69,47 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         dim_label(ui, tl!("Select an object to turn it into 3D."));
         return;
     };
-    let Some((index, id, p)) = target(&n) else {
+    let several = super::selection_len(app) > 1;
+    let group = matches!(n.kind, splinx_doc::NodeKind::Group { .. });
+    let Some((index, id, p)) = target(&n).filter(|_| !several) else {
         dim_label(ui, tl!("Make the selection 3D:"));
-        ui.horizontal_wrapped(|ui| {
-            for (label, effect) in KINDS {
-                if widgets::flat_button(ui, tl!(label), 64.0).clicked() {
-                    app.run("effect.apply", json!({"effect": effect, "item": null})).ok();
+        if !several {
+            ui.horizontal_wrapped(|ui| {
+                for (label, effect) in KINDS {
+                    if widgets::flat_button(ui, tl!(label), 64.0).clicked() {
+                        app.run("effect.apply", json!({"effect": effect, "item": null})).ok();
+                    }
                 }
+            });
+        }
+        // several objects, or a group: one scene that turns and lights them together
+        if (several || group) && widgets::flat_button(ui, tl!("Make 3D Scene"), 140.0).clicked() {
+            if several {
+                app.run("object.group", json!({})).ok();
             }
-        });
+            app.run("effect.apply", json!({"effect": THREE_D_SCENE, "item": null})).ok();
+        }
         return;
     };
+    if id == THREE_D_SCENE {
+        // a scene: its members keep their own shapes and materials; the scene turns and lights them all
+        let solids = scene_solids(&n);
+        dim_label(
+            ui,
+            &format!(
+                "{} {solids} {}",
+                tl!("3D scene:"),
+                if solids == 1 { tl!("solid, turned and lit together") } else { tl!("solids, turned and lit together") }
+            ),
+        );
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Rotation"));
+        rotation(app, ui, index, &p);
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Lighting"));
+        lighting(app, ui, index, &p, false);
+        return;
+    }
     // the kind: switching keeps the view and the light
     let current = KINDS.iter().position(|(_, e)| *e == id).unwrap_or(0);
     let labels: Vec<&str> = KINDS.iter().map(|(l, _)| tl!(l)).collect();
@@ -96,8 +126,17 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     if id != THREE_D_ROTATE {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Lighting"));
-        lighting(app, ui, index, &p);
+        lighting(app, ui, index, &p, true);
     }
+}
+
+/// How many members of a scene group are 3D solids (in nested groups too).
+fn scene_solids(n: &Node) -> usize {
+    n.children()
+        .into_iter()
+        .flatten()
+        .map(|c| if c.appearance.effects.iter().any(|e| e.visible && is_three_d(&e.id)) { 1 } else { scene_solids(c) })
+        .sum()
 }
 
 /// A number row: label, field; commits merge `key` into the effect.
@@ -216,7 +255,7 @@ fn rotation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     row(app, ui, index, "Perspective", "perspective", (num(p, "perspective", 0.0), "°", 5.0));
 }
 
-fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials: bool) {
     let t = Tokens::get(ui.ctx());
     let (a, h) = (num(p, "lightAngle", 130.0), num(p, "lightHeight", 45.0));
     // The light ball: a sphere lit as the object is; drag the bulb to move the light (the centre
@@ -267,6 +306,9 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     row(app, ui, index, "Ambient", "ambient", (num(p, "ambient", 50.0), "%", 5.0));
     row(app, ui, index, "Highlight", "highlight", (num(p, "highlight", 60.0), "%", 5.0));
     row(app, ui, index, "Highlight Size", "highlightSize", (num(p, "highlightSize", 90.0), "%", 5.0));
+    if !materials {
+        return;
+    }
     let materials = ["plastic", "matte", "metal", "glass", "jelly", "water"];
     let labels = ["Plastic", "Matte", "Metal", "Glass", "Jelly", "Water"];
     let current = p.get("material").and_then(Value::as_str).unwrap_or("plastic");
