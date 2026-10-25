@@ -284,3 +284,23 @@ fn a_square_standing_off_a_wall_casts_its_shadow_beside_it() {
     assert!((lo + 20.0).abs() < 1e-6 && (hi + 6.0).abs() < 1e-6, "{lo} {hi}");
     assert!(cast_shadow(&m, [0.0, 0.0, -1.0], 0.0).is_empty(), "no shadow from behind");
 }
+
+#[test]
+fn water_in_a_round_container_follows_its_curve() {
+    // a circle of radius 100: water dropped in settles inside it, nothing outside
+    let ring: Vec<P2> = (0..96)
+        .map(|i| {
+            let t = i as f64 / 96.0 * std::f64::consts::TAU;
+            [200.0 + 100.0 * t.cos(), 200.0 + 100.0 * t.sin()]
+        })
+        .collect();
+    let mut f = Fluid::from_region(&[square(170.0, 120.0, 60.0)], 4.0, 0.0, 400.0, 400.0);
+    f.container = Some(ring);
+    for _ in 0..45 {
+        f.step(1.0 / 30.0);
+    }
+    assert!(f.pos.iter().all(|p| ((p[0] - 200.0).powi(2) + (p[1] - 200.0).powi(2)).sqrt() <= 100.0 + 1e-6));
+    // it pooled in the bottom of the circle, so the lowest water sits near its curve at the centre
+    let low = f.pos.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+    assert!(low > 290.0, "{low}");
+}
