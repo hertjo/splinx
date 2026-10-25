@@ -87,6 +87,23 @@ def test_eye_path_and_turn():
     assert np.allclose(chem.turn((0, 0, 1), 90) @ [1, 0, 0], [0, 1, 0])
 
 
+
+def test_eye_path_holds_between_equal_keys():
+    a = chem.Eye((0, 0, 0), -90, 30, 20, None)
+    b = chem.Eye((8, 2, 0), -20, 15, 30, 60)
+    keys = [(0, a), (0.3, b), (0.6, b), (1, a)]
+    for u in np.linspace(0.3, 0.6, 31):
+        assert chem.eye_path(keys, u) == b, "a hold is exactly the key, no drift"
+    # one value held while others move: the held value doesn't wander
+    c = chem.Eye((8, 2, 0), -20, 15, 50, 60)
+    keys = [(0, a), (0.4, b), (1, c)]
+    assert all(chem.eye_path(keys, u).az == pytest.approx(-20) for u in np.linspace(0.4, 1, 13))
+    # the default still overshoots a turning key a little; monotone never leaves the keys' range
+    d = chem.Eye((0, 0, 0), 0, 30, 20, None)
+    keys = [(0, a), (0.5, chem.Eye((0, 0, 0), -10, 30, 20, None)), (1, d)]
+    az = [chem.eye_path(keys, u, monotone=True).az for u in np.linspace(0, 1, 101)]
+    assert min(az) >= -90 - 1e-9 and max(az) <= 0 + 1e-9 and np.all(np.diff(az) >= -1e-9)
+
 # ---------------------------------------------------------------- reactions happening in the world
 def _da():
     import os

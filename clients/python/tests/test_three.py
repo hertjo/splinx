@@ -71,6 +71,19 @@ def test_camera_path_passes_through_keys_smoothly():
     assert sx.camera_path(keys, -1).az == -60 and sx.camera_path(keys, 2).az == 90
 
 
+
+def test_camera_path_holds_between_equal_keys():
+    a, b = sx.Camera(-60, 20), sx.Camera(30, 40, 1.5)
+    keys = [(0, a), (0.3, b), (0.7, b), (1, a)]
+    for t in np.linspace(0.3, 0.7, 41):
+        assert np.allclose(sx.camera_path(keys, t)._vec(), b._vec(), atol=1e-12), "no drift in a hold"
+    # keys without equal neighbours keep their path
+    keys = [(0, sx.Camera(-60, 20)), (0.4, sx.Camera(0, 40, 1.5)), (1, sx.Camera(90, 10))]
+    assert sx.camera_path(keys, 0.7).az == pytest.approx(56.25)
+    m = [sx.camera_path([(0, sx.Camera(0)), (0.5, sx.Camera(80)), (1, sx.Camera(90))], t, monotone=True).az
+         for t in np.linspace(0, 1, 101)]
+    assert max(m) <= 90 + 1e-9 and np.all(np.diff(m) >= -1e-9), "monotone: no overshoot"
+
 def test_box_blur_matches_a_direct_mean():
     a = np.random.default_rng(0).random((7, 9))
     got = _box_blur(a, (3, 1))

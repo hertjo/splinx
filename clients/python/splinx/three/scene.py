@@ -47,11 +47,40 @@ def _cam(v) -> Camera:
     return Camera(float(v[0]), float(v[1]), float(v[2]), (float(v[3]), float(v[4])))
 
 
-def camera_path(keys, t: float) -> Camera:
+def key_spline(ts, P, t: float, monotone: bool = False) -> np.ndarray:
+    """The value at ``t`` (ts[0] < t < ts[-1]) on a cubic Hermite curve through keys ``P[j]`` (rows) at times
+    ``ts[j]``: cardinal (Catmull–Rom) tangents for uneven key times, zero at the first and last key. Each component
+    holds exactly between two keys where it is equal (its tangents there are zero, so it doesn't drift). With
+    ``monotone``, every component also stops at keys where it turns and its tangents are limited (Fritsch–Carlson),
+    so it never overshoots a key between two others."""
+    i = int(np.searchsorted(ts, t, side="right") - 1)
+    n = len(ts)
+
+    def tangent(j):
+        if j == 0 or j == n - 1:
+            return np.zeros(P.shape[1])
+        m = (P[j + 1] - P[j - 1]) / (ts[j + 1] - ts[j - 1])
+        a, b = P[j] - P[j - 1], P[j + 1] - P[j]
+        m = np.where((a == 0) | (b == 0), 0.0, m)  # a hold on either side: no drift into it
+        if monotone:
+            da, db = a / (ts[j] - ts[j - 1]), b / (ts[j + 1] - ts[j])
+            m = np.where(da * db <= 0, 0.0, np.sign(m) * np.minimum(np.abs(m), 3 * np.minimum(np.abs(da), np.abs(db))))
+        return m
+
+    h = ts[i + 1] - ts[i]
+    s = (t - ts[i]) / h
+    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+    return h00 * P[i] + h10 * h * tangent(i) + h01 * P[i + 1] + h11 * h * tangent(i + 1)
+
+
+def camera_path(keys, t: float, monotone: bool = False) -> Camera:
     """The camera at time t on a smooth path through key cameras ``[(t0, Camera), (t1, Camera), …]``.
 
     The path passes through every key, with continuous velocity in between and zero velocity at the first and last
-    key (it eases in and out). Azimuths are not wrapped: -60 → 300 turns a full circle.
+    key (it eases in and out). Two equal keys in a row hold the camera still between them (each value equal on
+    both sides of a key holds on its own: an azimuth can stay while the zoom changes). ``monotone``: no value
+    overshoots a key either (it stops at keys where it turns). Azimuths are not wrapped: -60 → 300 turns a full
+    circle.
     """
     keys = sorted(keys, key=lambda k: k[0])
     if not keys:
@@ -62,17 +91,7 @@ def camera_path(keys, t: float) -> Camera:
         return _cam(P[0])
     if t >= ts[-1]:
         return _cam(P[-1])
-    i = int(np.searchsorted(ts, t, side="right") - 1)
-    # cardinal (Catmull–Rom) tangents for uneven key times; zero at the ends
-    def tangent(j):
-        if j == 0 or j == len(ts) - 1:
-            return np.zeros(5)
-        return (P[j + 1] - P[j - 1]) / (ts[j + 1] - ts[j - 1])
-
-    h = ts[i + 1] - ts[i]
-    s = (t - ts[i]) / h
-    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
-    return _cam(h00 * P[i] + h10 * h * tangent(i) + h01 * P[i + 1] + h11 * h * tangent(i + 1))
+    return _cam(key_spline(ts, P, t, monotone))
 
 
 def orbit(t: float, az0: float = -60.0, turns: float = 1.0, el: float = 25.0, bob: float = 0.0, zoom: float = 1.0) -> Camera:
