@@ -312,7 +312,15 @@ FORMS
   g = mf.PullbackGrid(P, F, n=12, cells=True, fold=True) grid bent by (1 − s)·id + s·F as g.to(1); cells by
     sign and size of det DH, the fold det = 0 in ink; g.H(X, Y) g.det(X, Y)
   sq = mf.CirculationSquare(P, alpha, c, h=1) traced square, arrows; sq.shrink(h) sq.ratio() → sq.limit = dα
-EXAMPLES  examples/math/manifold/: forms.py
+BUMPS AND PARTITIONS OF UNITY
+  mf.flat_exp(t) e^(−1/t) (0 for t ≤ 0)  mf.smooth_step(t) 0 → 1 on [0, 1]  mf.radial_bump(r, r0, r1)
+  mf.standard_bump(s) exp(1 − 1/(1 − s²)) on |s| < 1
+  pu = mf.PartitionOfUnity.circle(k, half_width) | .interval(c, w) | .plane(c, r) | .sphere(centres, radius)
+    pu.raw(x) (n, k) pu.weights(x) ρ_i (Σ = 1; NaN off the cover) pu.blend(x, colors) RGB pu.supports
+    mf.PartitionOfUnity.tetrahedral() four cap centres for S²
+  ring = mf.StackedBumps(cx, cy, r, pu, colors, h) bands stacked on a circle; ring.rise(1) ring.normalise(1)
+  b = mf.BumpBuild(P) b.to(1) e^(−1/t), b.to(2) with its mirror, b.to(3) the smooth step
+EXAMPLES  examples/math/manifold/: forms.py, partition.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
