@@ -77,7 +77,9 @@ def test_chart_pair_draws_both_windows_cheaply(rec):
     assert time.perf_counter() - t0 < 0.03
     paths = rec.paths()
     assert len(paths) <= 16
-    assert any(p["appearance"].get("fill") == sm.math_theme().neg for p in paths)
+    fills = [p["appearance"].get("fill") for p in paths]
+    assert sm.math_theme().neg in fills, "the image cell is reversed"
+    assert sm.math_theme().pos in fills, "the source cell is a positive square"
 
 
 def test_bars_fill_and_stack(rec):
