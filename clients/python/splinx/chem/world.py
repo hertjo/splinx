@@ -534,6 +534,7 @@ class World:
         self.proteins: list = []
         self.backdrops: list[_Backdrop] = []
         self.labels: list[Label] = []
+        self.marks: list = []
         self.bg = _rgb([background])[0]
         self.fog, self.haze, self.near = fog, float(haze), float(near)
 
@@ -675,14 +676,16 @@ class World:
 
     def add_folding(self, f, at=(0.0, 0.0, 0.0), turn=None, scale: float = 1.0, opacity: float = 1.0,
                     detail: str = "auto", color="ss", helix: str = "ribbon", smooth: float = 1.0, blend: float = 3.0,
-                    ghost: float = 0.0, ghost_color: str = "#9C9AE8"):
+                    ghost: float = 0.0, ghost_color: str = "#9C9AE8", hbonds=False):
         """Place a :func:`~splinx.chem.fold` trajectory as a cartoon that forms while it plays (built from the Cα
         trace; ``color`` "ss" blends with the elements as they form, or "rainbow", "chain", a colour, f(residue));
         returns the :class:`~splinx.chem.FoldItem` (``item.show(u)`` per frame; ``smooth`` / ``blend``: frames of
         smoothing for the positions / the elements forming). ``ghost``: the native structure drawn over it as a
         faint cartoon of this opacity in ``ghost_color`` (``item.ghost``, a :class:`~splinx.chem.NativeGhost`: change
-        its ``opacity`` per frame); 0: none (``item.ghost`` is None)."""
-        from .foldview import FoldItem, NativeGhost
+        its ``opacity`` per frame); 0: none (``item.ghost`` is None). ``hbonds``: True (or a dict of its options) adds
+        the backbone hydrogen bonds as dashes that snap in as they form (``item.hbonds``, a
+        :class:`~splinx.chem.HBondMarks`; else None)."""
+        from .foldview import FoldItem, HBondMarks, NativeGhost
         it = FoldItem(f, at, turn, scale, opacity, color, helix, detail, smooth, blend)
         it.ghost = None
         if ghost > 0:
@@ -690,7 +693,17 @@ class World:
             self.proteins.append(it.ghost)
         self.proteins.append(it)
         it.sync()
+        it.hbonds = HBondMarks(self, it, **(hbonds if isinstance(hbonds, dict) else {})) if hbonds else None
         return it
+
+    def add_marks(self, follow=None, opacity: float = 1.0):
+        """A layer of lines and dots (a :class:`~splinx.chem.Marks`: ``m.lines(A, B, …)``, ``m.dots(P, …)``, refilled
+        per frame) drawn depth-sorted with the molecules and cartoons; ``follow``: an item whose own coordinates
+        the marks are given in (they move and fade with it)."""
+        from .marks import Marks
+        m = Marks(follow, opacity)
+        self.marks.append(m)
+        return m
 
     def label(self, target, text=None, residue=None, atom=None, offset=28.0, size: float = 11.0,
               color: str = "#ECE9FF", leader: bool = True, mark: str | None = "dot", opacity: float = 1.0,
@@ -862,6 +875,8 @@ class World:
                 entries.append((cz, 2, (it, ax, ay, w, e, rpt, heavy)))
         for pr in self.proteins:
             entries += pr.pieces(self, proj, eye, box)
+        for mk in self.marks:
+            entries += mk.pieces(self, proj, eye, box)
         entries.sort(key=lambda t: (t[0], t[1]))
         pieces = []
         for s in self.surfaces:
@@ -876,11 +891,14 @@ class World:
                 self._bond(*pay)
             elif kind == 2:
                 self._small(*pay, box)
-            else:
+            else:  # a surface's piece (3) or marks (5)
                 for d, col, op, bb in pay["shapes"]:
                     _path(d, col, op, bb)
 
         ordered = self._weave(entries, pieces)
+        if self.marks:
+            from .marks import merge_runs
+            ordered = merge_runs(ordered)
         if self.proteins:
             from .cartoon import draw_groups
             draw_groups(self, ordered, other, box)
@@ -1050,7 +1068,7 @@ class World:
                     pts[k] = pay[0], pay[1]
                 elif kind == 1:
                     pts[k] = (pay[0] + pay[1]) / 2
-                elif kind == 4:
+                elif kind in (4, 5):
                     b = pay["box"]
                     pts[k] = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
                 else:
