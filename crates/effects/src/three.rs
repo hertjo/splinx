@@ -137,7 +137,13 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
         mesh.smooth(40.0);
     }
     let (camera, lighting) = view(&p);
-    let faces = splinx_three::draw(&mesh, &camera, &lighting, base_color(n));
+    // a solid can stand in front of the art plane (offsetZ) and turn about a shared pivot
+    mesh.translate([0.0, 0.0, num(&p, "offsetZ", 0.0)]);
+    let pivot = match (p.get("pivotX").and_then(Value::as_f64), p.get("pivotY").and_then(Value::as_f64)) {
+        (Some(x), Some(y)) => Some(([x, y, num(&p, "pivotZ", 0.0)], num(&p, "pivotSize", 0.0))),
+        _ => None,
+    };
+    let faces = splinx_three::draw_about(&mesh, &camera, &lighting, base_color(n), pivot);
     let children: Vec<Arc<Node>> = faces
         .into_iter()
         .map(|f| {

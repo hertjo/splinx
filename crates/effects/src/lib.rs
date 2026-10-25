@@ -346,21 +346,21 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         three::EXTRUDE,
         "Extrude & Bevel…",
         THREE_D,
-        "{depth: pt (50), cap: bool (true: closed ends; false: a hollow tube), bevel: \"none\"|\"classic\"|\"round\"|\"cove\"|\"steps\" (none) on both caps' edges, bevelWidth: pt (4), bevelHeight: pt (4), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline pushed back into a lit solid, drawn as shaded vector faces",
+        "{depth: pt (50), cap: bool (true: closed ends; false: a hollow tube), bevel: \"none\"|\"classic\"|\"round\"|\"cove\"|\"steps\" (none) on both caps' edges, bevelWidth: pt (4), bevelHeight: pt (4), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline pushed back into a lit solid, drawn as shaded vector faces",
         json!({"depth": 50.0, "cap": true, "bevel": "none", "bevelWidth": 4.0, "bevelHeight": 4.0, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
     ));
     v.push(g(
         three::REVOLVE,
         "Revolve…",
         THREE_D,
-        "{angle: ° (360), from: \"left\"|\"right\" edge the axis runs along (left), offset: pt (0, the axis's distance from that edge), segments: 3..360 (64), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline swept round a vertical axis into a lit solid",
+        "{angle: ° (360), from: \"left\"|\"right\" edge the axis runs along (left), offset: pt (0, the axis's distance from that edge), segments: 3..360 (64), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline swept round a vertical axis into a lit solid",
         json!({"angle": 360.0, "from": "left", "offset": 0.0, "segments": 64, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
     ));
     v.push(g(
         three::INFLATE,
         "Inflate…",
         THREE_D,
-        "{depth: pt (20, how far each side rises), bothSides: bool (true; false keeps the back flat), resolution: 8..96 (40 cells across), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline puffed up into a cushion",
+        "{depth: pt (20, how far each side rises), bothSides: bool (true; false keeps the back flat), resolution: 8..96 (40 cells across), rotateX, rotateY, rotateZ, perspective, smooth: bool (true: curved surfaces shaded smoothly), offsetZ: pt (0; moves the solid towards the viewer), pivotX, pivotY, pivotZ, pivotSize: pt (optional: turn about this point instead of the solid's centre; solids sharing a pivot turn as one), ambient, lightAngle, lightHeight, lightIntensity, highlight, highlightSize} the outline puffed up into a cushion",
         json!({"depth": 20.0, "bothSides": true, "resolution": 40, "rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0, "smooth": true, "ambient": 50.0, "lightAngle": 130.0, "lightHeight": 45.0, "lightIntensity": 100.0, "highlight": 60.0, "highlightSize": 90.0}),
     ));
     v.push(g(

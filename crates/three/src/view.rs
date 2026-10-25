@@ -235,7 +235,14 @@ impl DrawnFace {
 /// surface shows its inside lit as its outside. The extrusion's caps are painted after its walls:
 /// the walls lie behind the plane of the cap that faces the viewer, so they never cover it.
 pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -> Vec<DrawnFace> {
-    let pr = camera.projector(mesh.center(), mesh.size());
+    draw_about(mesh, camera, lighting, base, None)
+}
+
+/// [`draw`] about a given `pivot` (centre and size) instead of the solid's own: solids drawn
+/// about the same pivot turn together, like one object (a logo's letters on its plate).
+pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3], pivot: Option<(V3, f64)>) -> Vec<DrawnFace> {
+    let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
+    let pr = camera.projector(center, size);
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());

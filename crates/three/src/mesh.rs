@@ -39,6 +39,16 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Move the solid by `d` (e.g. towards the viewer, to stand on another solid's face).
+    pub fn translate(&mut self, d: V3) {
+        if !d.iter().all(|v| v.is_finite()) {
+            return;
+        }
+        for p in self.faces.iter_mut().flat_map(|f| f.contours.iter_mut().flatten()) {
+            *p = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+        }
+    }
+
     /// Smooth shading: each vertex of a face gets the average normal of the faces around that
     /// point whose normals lie within `crease` degrees of the face's own (sharper edges stay
     /// sharp). Caps keep their flat normal.

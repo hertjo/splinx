@@ -220,3 +220,23 @@ fn smooth_shading_shares_normals_across_shallow_edges_only() {
     // caps stay flat
     assert!(faces.iter().filter(|f| f.part == Part::Front).all(|f| f.gradient().is_none()));
 }
+
+#[test]
+fn solids_sharing_a_pivot_turn_together() {
+    // a small square standing 10 in front of a big one's face: turned about the big one's centre,
+    // the small one stays over the same spot of the big face (its projected centre moves with it)
+    let big = extrude(&[square(0.0, 0.0, 100.0)], 20.0, true);
+    let mut small = extrude(&[square(40.0, 40.0, 20.0)], 10.0, true);
+    small.translate([0.0, 0.0, 10.0]);
+    let cam = Camera { x: 0.0, y: 40.0, z: 0.0, perspective: 0.0 };
+    let pivot = Some(([50.0, 50.0, -10.0], 150.0));
+    let centre = |faces: &[DrawnFace]| {
+        let pts: Vec<P2> = faces.iter().flat_map(|f| f.contours.iter().flatten().copied()).collect();
+        pts.iter().fold([0.0; 2], |a, p| [a[0] + p[0] / pts.len() as f64, a[1] + p[1] / pts.len() as f64])
+    };
+    let s = centre(&draw_about(&small, &cam, &Lighting::default(), [1.0; 3], pivot));
+    let alone = centre(&draw(&small, &cam, &Lighting::default(), [1.0; 3]));
+    // standing in front of the plate, turning right moves it right of where it would turn alone
+    assert!(s[0] > alone[0] + 5.0, "{s:?} vs {alone:?}");
+    assert!(!draw_about(&big, &cam, &Lighting::default(), [1.0; 3], pivot).is_empty());
+}
