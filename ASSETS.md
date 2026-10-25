@@ -338,6 +338,7 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/fig-themes.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/fig-splats.png` | Johannes Herter | Rendered by Splinx with `clients/python/examples/readme_figures.py` | MIT |  |
 | `docs/images/alexander-horned-sphere.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/alexander.py` (RES=3.2; 1440 px frames encoded with img2webp) | MIT |  |
+| `docs/images/network-forward-pass.webp` | Johannes Herter | Rendered by Splinx from an animation script by the author (kept outside this repository) | MIT |  |
 | `docs/images/app-hero.png` | Johannes Herter | Screenshot of Splinx itself showing the figure drawn by `clients/python/examples/readme_hero.py` | MIT |  |
 | `docs/images/app-nodal.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
 | `docs/images/app-score3d.png` | Johannes Herter | Screenshot of Splinx itself, showing a figure from the owner's talk slides (drawn with Splinx) | MIT |  |
