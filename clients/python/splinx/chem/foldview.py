@@ -38,7 +38,7 @@ from .cartoon import CARTOON_COLORS, ProteinItem, Ribbon, _clean, cartoon_colors
 from .render import _rgb
 from .trajectories import _gauss
 
-__all__ = ["BurialGlow", "ContactLines", "FoldItem", "HBondMarks", "NativeGhost", "WaterCloud"]
+__all__ = ["BurialGlow", "ContactLines", "FoldItem", "LockInGlow", "HBondMarks", "NativeGhost", "WaterCloud"]
 
 
 def ca_guides(X) -> np.ndarray:
@@ -140,7 +140,15 @@ class FoldItem(ProteinItem):
         return len(self.frames)
 
     def sync(self):
-        """Move the ghost (and any followers) with the cartoon."""
+        """Move the ghost (and any followers) with the cartoon; tint it by ``tint`` (a colour, ``tint_amount``
+        0–1: how far every residue's colour has turned to it, e.g. a flash)."""
+        lk = getattr(self, "lockin", None)
+        if lk is not None:
+            self.tint_amount = lk.strength * lk.now()
+        a = float(getattr(self, "tint_amount", 0.0))
+        base = getattr(self, "_base_colors", None)
+        if base is not None:
+            self.colors = base if a <= 1e-4 else base + (_rgb([getattr(self, "tint", "#ECE9FF")])[0] - base) * min(a, 1.0)
         super().sync()
         g = getattr(self, "ghost", None)
         if g is not None:
@@ -165,7 +173,8 @@ class FoldItem(ProteinItem):
         G = lerp(self.guides)
         self._state = (G / np.maximum(np.linalg.norm(G, axis=-1, keepdims=True), 1e-9), lerp(self.weights),
                        lerp(self.arrows))
-        self.colors = self._state[1] @ self._ss_rgb if self._fixed is None else self._fixed
+        self._base_colors = self._state[1] @ self._ss_rgb if self._fixed is None else self._fixed
+        self.colors = self._base_colors
         self._lod.clear()
 
     def ss_now(self) -> np.ndarray:
@@ -448,3 +457,34 @@ class ContactLines:
         cols = base + (hot - base) * f[:, None]
         op = np.clip(np.maximum(s[sel], f) * (0.75 + 0.25 * f), 0, 1)
         m.lines(CA[i], CA[j], cols, self.width * (1 + 1.6 * f), op, split=5.0)
+
+
+class LockInGlow:
+    """A brief glow as a :class:`FoldItem` locks into its native fold (``world.add(f, lockin=True)``:
+    ``item.lockin``): at frame ``frame`` (default the end of the transition, :func:`~splinx.chem.fold_transition`)
+    the cartoon's colours flash towards ``color`` (``strength``) and a soft halo blooms over every Cα, up within
+    ``rise`` frames and fading over ``tau``. ``pulse`` (F,) is the glow per frame; set ``opacity`` between frames."""
+
+    def __init__(self, world, item, frame: float | None = None, color: str = "#ECE9FF", strength: float = 0.45,
+                 tau: float = 14.0, rise: float = 2.5, opacity: float = 1.0, halo: str = "#C9C6FF"):
+        f = item.folding
+        if frame is None:
+            from .foldtime import fold_transition
+            frame = fold_transition(f).end
+        self.item, self.frame, self.color, self.halo = item, float(frame), color, halo
+        self.strength, self.opacity = float(strength), float(opacity)
+        k = np.arange(len(f), dtype=float) - self.frame
+        self.pulse = np.where(k < 0, np.exp(-0.5 * (k / max(rise, 1e-6)) ** 2), np.exp(-k / max(tau, 1e-6)))
+        item.tint = color
+        self.marks = world.add_marks(follow=item)
+        self.marks.update = self._update
+
+    def now(self) -> float:
+        return float(_lerp_frame(self.pulse, max(self.item.frame, 0.0))) * self.opacity
+
+    def _update(self):
+        m = self.marks
+        m.clear()
+        p = self.now()
+        if p > 0.01:
+            m.dots(self.item.chain.ca, 0.9, self.halo, 0.0, halo=0.55 * p, bins=4, bias=2.0)

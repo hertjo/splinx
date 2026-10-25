@@ -295,6 +295,11 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   w.add(f, contacts=True|dict(color, flash_color, width, tau=8)) native contacts as Cα–Cα lines lighting up as they
     form, flashing as each is made; sx.contact_map(…, flash=True, tau=8) flashes the same contacts' cells with them
     (f.contacts_held() formed without flicker, f.contact_flash(tau) the shared pulse)
+  ts = chem.fold_transition(f) → .start .peak (transition state) .end (lock-in) .plateau .final (from Q)
+  clock = chem.FoldClock(f, duration, start=0, fast=8, slow=0.25, ramp=10) fast-forwards the plateau, slows through
+    the transition, smoothly: k = clock.frame(t); fold.show(clock.u(t)); clock.label(t) "8×"; clock.at(frame) → s
+  sx.fold_series(…, spans=[(ts.start, ts.end, "transition state", ts.peak)]) a marked band; w.add(f, lockin=True)
+    a brief glow on lock-in (it.lockin: colours flash to ink, halos over the Cα; frame=, tau=, strength=)
   m = w.add_marks(follow=it) lines and dots depth-sorted with the cartoon, refilled per frame: m.clear();
     m.lines(A, B, color, width=Å, opacity, dash=(on, off) Å); m.dots(P, radius=Å, color, opacity, halo=0–1, bins=None)
   panels at frame k (= u·(len(f)−1)): sx.fold_series(f, "q"|"rmsd"|"rg"|"energy", x, y, w, h, k) curve + cursor;

@@ -16,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..plaintext import text as _text
+from ..plaintext import textw as _textw
 from .. import draw as _d
 
 __all__ = ["fold_series", "contact_map", "fold_landscape"]
@@ -47,11 +48,13 @@ def _limits(v, key):
 
 def fold_series(f, key: str, x: float, y: float, w: float, h: float, k: float, color: str = SKY,
                 title: str | None = None, smooth: float = 1.5, ylim=None, size: float = 9.0, font: str | None = None,
-                ticks=None, opacity: float = 1.0):
+                ticks=None, opacity: float = 1.0, spans=()):
     """One observable of ``f`` over time in the box (x, y, w, h), drawn up to frame ``k`` (the rest faint) with a
     cursor: ``key`` "q", "rmsd", "rg" or "energy" (or an array, one value per frame, with ``title``). ``smooth``:
     Gaussian σ in frames for the curve (the value shown is the frame's own); ``ylim`` (default: 0–1 for Q, else from
-    the data); ``ticks``: values marked at the left (default the ends)."""
+    the data); ``ticks``: values marked at the left (default the ends); ``spans``: stretches of frames marked as
+    faint bands, each (k0, k1, label) or (k0, k1, label, k_mark) with a thin line at k_mark (e.g. the transition
+    state: ``ts = chem.fold_transition(f); spans=[(ts.start, ts.end, "transition state", ts.peak)]``)."""
     opacity = 100.0 * float(opacity)  # 0–1 here, percent for the shapes
     if isinstance(key, str):
         v = np.asarray(getattr(f, key), float)
@@ -69,6 +72,16 @@ def fold_series(f, key: str, x: float, y: float, w: float, h: float, k: float, c
     m = int(np.floor(k)) + 1
     cx, cy = _at(X, k), _at(Y, k)
     _d.line(x, y + h, x + w, y + h, stroke=SOFT, width=0.5, opacity=0.5 * opacity)
+    for sp in spans:
+        x0, x1 = _at(X, sp[0]), _at(X, sp[1])
+        _d.rect(x0, y, max(x1 - x0, 0.8), h, fill=LAV, stroke=None, opacity=0.13 * opacity)
+        if len(sp) > 3 and sp[3] is not None:
+            xm = _at(X, sp[3])
+            _d.line(xm, y, xm, y + h, stroke=LAV, width=0.6, opacity=0.6 * opacity)
+        if sp[2]:
+            right = x1 + 4 + _textw(sp[2], size - 1.5, font=font) <= x + w
+            _text(sp[2], x1 + 4 if right else x0 - 4, y + size, size - 1.5, LAV, "left" if right else "right",
+                  font=font, opacity=opacity)
     tk = ticks if ticks is not None else ((lo, hi) if key != "q" else (0.0, 0.5, 1.0))
     for t in tk:
         ty = y + h * (1 - (t - lo) / max(hi - lo, 1e-9))
