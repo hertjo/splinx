@@ -2,7 +2,7 @@
 //! visible faces in paint order ([`draw`]).
 
 use crate::material::{Material, shade_material};
-use crate::{Mesh, P2, Part, V3, dot, sub, unit};
+use crate::{MapArt, Mesh, P2, Part, V3, dot, sub, unit};
 
 /// How the solid is turned and projected. Angles are degrees about the solid's centre, applied
 /// X, then Y, then Z. `perspective` is the field of view in degrees (0 draws without perspective;
@@ -171,6 +171,11 @@ pub struct DrawnFace {
     pub alpha: f64,
     /// With smooth shading: the opacity at each vertex.
     pub vertex_alpha: Option<Vec<Vec<f64>>>,
+    /// Map Art on the face before it (not a face of the solid): drawn without a seam hairline.
+    pub mapped: bool,
+    /// For mapped art on a face that isn't convex (a cap): the face's outline, which clips it (fill
+    /// even-odd).
+    pub clip: Option<Vec<Vec<P2>>>,
 }
 
 /// A linear gradient across a face: from `start` (colour `from`) to `end` (colour `to`).
@@ -283,6 +288,20 @@ pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64;
 /// [`draw_about`] for a solid made of `material`. A transparent material keeps the faces turned
 /// away (its far side, seen through the near one, fainter) and paints everything back to front.
 pub fn draw_with(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3], pivot: Option<(V3, f64)>, material: &Material) -> Vec<DrawnFace> {
+    draw_mapped(mesh, camera, lighting, base, pivot, material, &[])
+}
+
+/// [`draw_with`] with art mapped onto the faces ([`MapArt`]): each face's pieces follow it in paint
+/// order (in its depth slot), so whatever covers the face covers its art.
+pub fn draw_mapped(
+    mesh: &Mesh,
+    camera: &Camera,
+    lighting: &Lighting,
+    base: [f64; 3],
+    pivot: Option<(V3, f64)>,
+    material: &Material,
+    maps: &[MapArt],
+) -> Vec<DrawnFace> {
     let see_through = material.transparent();
     let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
     let pr = camera.projector(center, size);
@@ -348,7 +367,40 @@ pub fn draw_with(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 
             ),
             None => (None, None),
         };
-        out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha }));
+        // the art mapped onto it: right after it (the sort below keeps equal keys in order)
+        let pieces = if maps.is_empty() { vec![] } else { crate::map::pieces(f, maps) };
+        let host = (!pieces.is_empty()).then(|| contours.clone());
+        out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
+        // art is lit like a printed (plastic) surface, opaque whatever the solid's material
+        let ink = Material::default();
+        let turn = |vn: V3| {
+            let vn = apply(&m, vn);
+            if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn }
+        };
+        for piece in pieces {
+            let contours: Vec<Vec<P2>> = piece.contours.iter().map(|ring| ring.iter().map(|p| project(*p).0).collect()).collect();
+            let alpha = if far { piece.alpha * 0.55 } else { piece.alpha };
+            let (rgb, vertex_rgb) = if !piece.shade {
+                (piece.rgb, None)
+            } else if mesh.vertex_normals.get(fi).is_some() {
+                let vn = mesh.vertex_normals.get(fi);
+                let cols: Vec<Vec<[f64; 3]>> = piece
+                    .uv
+                    .iter()
+                    .map(|ring| {
+                        ring.iter().map(|t| shade_material(piece.rgb, turn(crate::map::normal_at(f, vn, *t)), view, lighting, &ink).0).collect()
+                    })
+                    .collect();
+                let n = cols.iter().map(Vec::len).sum::<usize>().max(1) as f64;
+                let mean = cols.iter().flatten().fold([0.0; 3], |a, c| [a[0] + c[0] / n, a[1] + c[1] / n, a[2] + c[2] / n]);
+                (mean, Some(cols))
+            } else {
+                (shade_material(piece.rgb, n, view, lighting, &ink).0, None)
+            };
+            let vertex_alpha = vertex_rgb.as_ref().map(|v: &Vec<Vec<[f64; 3]>>| v.iter().map(|r| vec![alpha; r.len()]).collect());
+            let clip = if piece.clipped { host.clone() } else { None };
+            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip }));
+        }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
     out.into_iter().map(|(_, f)| f).collect()

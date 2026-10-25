@@ -398,3 +398,148 @@ fn islands_parse_by_name() {
     assert_eq!(Island::parse("lid"), None);
     assert_eq!(Island::Sides.name(), "sides");
 }
+
+// ---------------------------------------------------------------- map art
+
+fn art(island: Option<Island>, contours: Vec<Vec<P2>>, rgb: [f64; 3], shade: bool) -> MapArt {
+    MapArt { island, shapes: vec![MapShape { contours, rgb, alpha: 1.0 }], shade }
+}
+
+fn bounds2(cs: &[Vec<P2>]) -> (P2, P2) {
+    cs.iter()
+        .flatten()
+        .fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])]))
+}
+
+const FRONT: Camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+
+#[test]
+fn art_on_the_front_lands_where_it_was_drawn_right_after_its_face() {
+    let m = extrude(&[square(0.0, 0.0, 100.0)], 20.0, true);
+    let label = art(Some(Island::Front), vec![square(20.0, 30.0, 40.0)], [1.0, 0.0, 0.0], false);
+    let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [0.2, 0.4, 0.9], None, &Material::default(), &[label]);
+    let i = faces.iter().position(|f| f.mapped).expect("a mapped piece");
+    assert_eq!(faces.iter().filter(|f| f.mapped).count(), 1);
+    // drawn just after the front cap, over it, in the label's own colours (unshaded)
+    assert_eq!(faces[i - 1].part, Part::Front);
+    assert_eq!(faces[i].rgb, [1.0, 0.0, 0.0]);
+    // seen straight on, at the size and place it was drawn (the view is centred on the solid: compare to the cap)
+    let (clo, chi) = bounds2(&faces[i - 1].contours);
+    let (lo, hi) = bounds2(&faces[i].contours);
+    let sx = (chi[0] - clo[0]) / 100.0;
+    assert!(((hi[0] - lo[0]) - 40.0 * sx).abs() < 1e-6 && ((lo[0] - clo[0]) - 20.0 * sx).abs() < 1e-6, "{lo:?} {hi:?} {clo:?} {chi:?}");
+}
+
+#[test]
+fn art_on_the_sides_wraps_across_the_walls_in_pieces_that_meet() {
+    let m = extrude(&[square(0.0, 0.0, 100.0)], 40.0, true);
+    // a band 120 pt long across the strip (u 40..160): two walls' worth, starting mid-wall
+    let band = art(Some(Island::Sides), vec![vec![[40.0, 10.0], [160.0, 10.0], [160.0, 30.0], [40.0, 30.0]]], [0.0, 0.6, 0.2], true);
+    let cam = Camera { x: -25.0, y: 35.0, z: 0.0, perspective: 0.0 };
+    let faces = draw_mapped(&m, &cam, &Lighting::default(), [0.8, 0.8, 0.8], None, &Material::default(), &[band]);
+    let pieces: Vec<&DrawnFace> = faces.iter().filter(|f| f.mapped).collect();
+    // the walls facing the viewer carry their part of the band (two at most are visible from here)
+    assert!(!pieces.is_empty() && pieces.len() <= 3, "{}", pieces.len());
+    for w in faces.windows(2) {
+        if w[1].mapped {
+            assert!(w[0].mapped || matches!(w[0].part, Part::Side), "a piece follows its wall");
+        }
+    }
+    // lit like the surface: not the art's own colour
+    assert!(pieces.iter().all(|p| p.rgb != [0.0, 0.6, 0.2]));
+}
+
+#[test]
+fn art_on_a_face_turned_away_is_hidden_with_it() {
+    let m = extrude(&[square(0.0, 0.0, 100.0)], 20.0, true);
+    let on_back = art(Some(Island::Back), vec![square(20.0, 20.0, 40.0)], [1.0, 0.0, 0.0], true);
+    let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [1.0; 3], None, &Material::default(), std::slice::from_ref(&on_back));
+    assert!(!faces.iter().any(|f| f.mapped));
+    // turned round, it shows
+    let behind = Camera { x: 0.0, y: 180.0, z: 0.0, perspective: 0.0 };
+    let faces = draw_mapped(&m, &behind, &Lighting::default(), [1.0; 3], None, &Material::default(), &[on_back]);
+    assert_eq!(faces.iter().filter(|f| f.mapped).count(), 1);
+}
+
+#[test]
+fn art_on_a_cap_that_is_not_convex_is_clipped_to_it() {
+    // an L: the label overhangs the notch, so the cap's outline must clip it
+    let l = vec![[0.0, 0.0], [100.0, 0.0], [100.0, 40.0], [40.0, 40.0], [40.0, 100.0], [0.0, 100.0]];
+    let m = extrude(&[l], 20.0, true);
+    let label = art(Some(Island::Front), vec![square(10.0, 10.0, 80.0)], [1.0, 0.0, 0.0], false);
+    let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [1.0; 3], None, &Material::default(), &[label]);
+    let piece = faces.iter().find(|f| f.mapped).unwrap();
+    let clip = piece.clip.as_ref().expect("clipped to the cap");
+    assert_eq!(clip.len(), 1);
+    assert_eq!(clip[0].len(), 6);
+}
+
+#[test]
+fn art_outside_its_island_or_off_every_face_draws_nothing() {
+    let m = extrude(&[square(0.0, 0.0, 100.0)], 20.0, true);
+    let far_away = art(Some(Island::Front), vec![square(500.0, 500.0, 10.0)], [1.0, 0.0, 0.0], true);
+    let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [1.0; 3], None, &Material::default(), &[far_away]);
+    assert!(!faces.iter().any(|f| f.mapped));
+    assert_eq!(m.island_bounds(Some(Island::Front)), Some(([0.0, 0.0], [100.0, 100.0])));
+    assert!(extrude(&[square(0.0, 0.0, 10.0)], 5.0, false).island_bounds(Some(Island::Front)).is_none());
+}
+
+#[test]
+fn art_on_a_smooth_revolve_is_shaded_smoothly() {
+    let mut m = revolve(&[[90.0, 0.0], [90.0, 80.0]], false, 40.0, 360.0, 48);
+    m.smooth(40.0);
+    let (lo, hi) = m.island_bounds(Some(Island::Sides)).unwrap();
+    let mid = (lo[0] + hi[0]) / 2.0;
+    let label =
+        art(Some(Island::Sides), vec![vec![[mid - 60.0, 20.0], [mid + 60.0, 20.0], [mid + 60.0, 60.0], [mid - 60.0, 60.0]]], [0.9, 0.9, 0.9], true);
+    let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [0.3, 0.3, 0.3], None, &Material::default(), &[label]);
+    let pieces: Vec<&DrawnFace> = faces.iter().filter(|f| f.mapped).collect();
+    assert!(pieces.len() > 3, "{}", pieces.len());
+    assert!(pieces.iter().all(|p| p.vertex_rgb.is_some()), "per-vertex colours from the surface's normals");
+}
+
+#[test]
+fn a_bottle_revolved_from_half_its_silhouette_runs_from_pole_to_pole() {
+    // drawn against the axis x = 0: top centre, shoulder, body, bottom centre, back up the axis
+    let half = [[0.0, 0.0], [20.0, 0.0], [20.0, 30.0], [50.0, 60.0], [50.0, 200.0], [0.0, 200.0]];
+    let m = revolve(&half, true, 0.0, 360.0, 36);
+    // no faces swept by the edge on the axis
+    assert!(m.faces.iter().all(|f| f.contours[0].iter().any(|p| p[0].abs() > 1e-6 || p[2].abs() > 1e-6)));
+    // v from the top's centre (0) to the bottom's (20 + √(30² + 30²)… + 140 + 50), the body in the middle
+    let (lo, hi) = m.island_bounds(Some(Island::Sides)).unwrap();
+    let length = 20.0 + 30.0 + (30.0f64.powi(2) + 30.0f64.powi(2)).sqrt() + 140.0 + 50.0;
+    assert!(lo[1].abs() < 1e-9 && (hi[1] - length).abs() < 1e-9, "{lo:?} {hi:?}");
+    let body = 20.0 + 30.0 + (30.0f64.powi(2) + 30.0f64.powi(2)).sqrt();
+    assert!(((lo[1] + hi[1]) / 2.0) > body && ((lo[1] + hi[1]) / 2.0) < body + 140.0, "the island's middle is on the body");
+}
+
+#[test]
+fn art_on_the_front_stays_put_on_its_cap_at_every_angle() {
+    let mut m = extrude_bevelled(&[square(0.0, 0.0, 100.0)], 60.0, true, Some(&Bevel::round(8.0, 8.0, 4)));
+    m.smooth(40.0);
+    // a logo off centre (centred at (30, 40)) so a slide would show
+    let logo = art(Some(Island::Front), vec![square(20.0, 30.0, 20.0)], [1.0, 0.8, 0.2], true);
+    for y in (0..360).step_by(10) {
+        for x in [-30.0, 0.0, 25.0] {
+            let cam = Camera { x, y: f64::from(y), z: 0.0, perspective: 30.0 };
+            let faces = draw_mapped(&m, &cam, &Lighting::default(), [0.2, 0.3, 0.5], None, &Material::default(), std::slice::from_ref(&logo));
+            let cap = faces.iter().position(|f| f.part == Part::Front && !f.mapped);
+            let piece = faces.iter().position(|f| f.mapped);
+            assert_eq!(cap.is_some(), piece.is_some(), "x {x} y {y}: the logo shows exactly when its cap does");
+            let (Some(c), Some(p)) = (cap, piece) else { continue };
+            assert_eq!(p, c + 1, "right after its cap");
+            // where it sits on the cap: map the cap's projected corners back with a bilinear fit
+            let cap_pts = &faces[c].contours[0];
+            let mid = |pts: &[P2]| pts.iter().fold([0.0; 2], |a, q| [a[0] + q[0] / pts.len() as f64, a[1] + q[1] / pts.len() as f64]);
+            let logo_mid = mid(&faces[p].contours[0]);
+            // the cap's art-plane centre (50, 50) and the logo's (30, 40): in projection, logo − cap centre must
+            // be the image of (−20, −10) under the cap's own (affine, orthographic-ish) map, so its direction
+            // matches the projected direction from the cap's centre towards its corner (0, 0) side
+            let (a, b) = (cap_pts[0], cap_pts[cap_pts.len() / 2]);
+            let cap_mid = mid(cap_pts);
+            let span = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+            let off = ((logo_mid[0] - cap_mid[0]).powi(2) + (logo_mid[1] - cap_mid[1]).powi(2)).sqrt();
+            assert!(off < span, "x {x} y {y}: the logo left its cap ({off} vs {span})");
+        }
+    }
+}
