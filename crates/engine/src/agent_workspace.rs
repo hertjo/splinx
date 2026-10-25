@@ -196,6 +196,14 @@ mod tests {
     }
 
     #[test]
+    fn the_animation_skill_checks_layout_with_a_quick_run_first() {
+        let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-animation").expect("splinx-animation is bundled");
+        let quick = text.find("`quick: true`").expect("the quick preview");
+        assert!(quick < text.find("3. **Review**").unwrap(), "before the review");
+        assert!(text[quick..].contains("then one full run"));
+    }
+
+    #[test]
     fn the_slides_skill_has_the_brand_palette_flow() {
         let (_, text) = SKILLS.iter().find(|(n, _)| *n == "splinx-slides").expect("splinx-slides is bundled");
         let flow = text.split_once("## Brand palette").map(|(_, f)| f.split("\n## ").next().unwrap_or(f)).expect("a Brand palette section");

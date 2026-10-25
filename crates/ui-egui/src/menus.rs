@@ -478,7 +478,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.run",
         "Run Script",
         "Cmd+Enter",
-        "{} run the Script panel's script with Python against this app (desktop): it draws into a document named after the figure, replaced on every run; starts the control server on a free localhost port when none runs; returns {running, path, port} (the shortcut works while the panel shows or its editor has the keyboard)",
+        "{quick?: false (a quick preview for this run: SPLINX_QUICK=1, every 3rd frame recorded, rasters at half resolution)} run the Script panel's script with Python against this app (desktop): it draws into a document named after the figure, replaced on every run; starts the control server on a free localhost port when none runs; returns {running, path, port} (the shortcut works while the panel shows or its editor has the keyboard)",
     ),
     ("script.stop", "Stop Script", "", "{} stop the running script (kills its process)"),
     ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
