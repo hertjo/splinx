@@ -348,7 +348,14 @@ FLOWS AND HOMOTOPIES
     rib.difference() = ∫γ_t α − ∫γ₀ α = rib.swept()   mf.loop_integral(alpha, pts)
   mf.ray_potential(alpha, X, Y, centre) ∫₀¹ α along rays: a primitive of a closed form on a star-shaped set
   cube = mf.CubeLemma(P, f) f with ∫f = 0 on [0,1]²: cube.to(1) column integrals, to(2) balanced, to(3) primitive u
-EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py
+CURVATURE AND DEGREE
+  mf.gauss_curvature(s, U, V) (LN − M²)/(EG − F²) = det dν   mf.total_curvature(s) ∫K dA (4π sphere, 0 torus)
+  pts, nrm = mf.normal_patch(s, u0, v0, du, dv, n) a patch and its Gauss image on S²
+  mf.angle_defects(V, F) discrete K per vertex (sum 2πχ)   mf.euler_characteristic(V, F)
+  mf.circle_degree(f) for a lift f of a circle map   mf.preimages(f, q) → [(θ, ±1)]
+  sp = mf.SignedPreimages(cx, cy, r, f, q) ω near q below, f*ω above (signed); sp.pull(1) sp.move(q)
+    sp.signed_integral() = circle_degree(f) · sp.integral()
+EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.py, stokes.py, flows.py, degree.py
 """,
     "deck": r"""DECKS  (sx.deck: palettes for slide decks; the figures match the deck)
   p = sx.deck.palette()                       the default: Splinx's lecture colours, dark (bg #08072A, ink #ECE9FF)
