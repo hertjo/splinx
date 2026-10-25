@@ -184,3 +184,20 @@ def test_protein_ligands_and_side_chains_in_the_palette():
     assert np.allclose(side.G.base[sel], _rgb(["#9C9AE8"])), "side-chain carbons soft"
     with pytest.raises(ValueError):
         w.add(p, atom_color="cpk")
+
+
+def test_default_colours_stay_cool_and_cpk_is_a_scheme():
+    import colorsys
+    from splinx.chem.render import _colors, _rgb
+    for el, (_, _, col) in chem.ELEMENTS.items():
+        r, g, b = (int(col[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        assert s < 0.12 or 0.5 <= h <= 0.84, f"{el} {col}: no orange, red, yellow or green by default"
+    main = _rgb([chem.ELEMENTS[e][2] for e in ("C", "H", "N", "O", "S", "P", "F", "Cl", "Br", "I")])
+    gaps = np.linalg.norm(main[:, None] - main[None], axis=2)[np.triu_indices(len(main), 1)]
+    assert gaps.min() > 30, "the common elements stay apart"
+    m = chem.molecule("caffeine")
+    assert np.allclose(_colors(m, "cpk"), _rgb([chem.CPK_ELEMENTS[e] for e in m.elements]))
+    from splinx import annotate
+    import inspect
+    assert inspect.signature(annotate.underline).parameters["color"].default == "#1EAAF3"

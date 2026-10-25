@@ -141,7 +141,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.ChangeSpeed(anim, {0: 1, 0.4: 0.2, 0.6: 0.2, 1: 1}): relative speeds through its play
   sx.FadeIn(fn, lag=0.3): shape by shape (glyph by glyph)   sx.Wave(fn, amplitude=6): a ripple across it
   sx.MoveAlongPath(fn, path, rotate=False)  centre follows points / u ↦ (x, y) / a drawn outline; stays at its end
-  sx.Indicate(fn, scale=1.2, color="#F2A03D")  swells and tints, then back   sx.Circumscribe(fn, shape="box"|"circle")
+  sx.Indicate(fn, scale=1.2, color="#1EAAF3")  swells and tints, then back   sx.Circumscribe(fn, shape="box"|"circle")
   sx.PassingFlash(fn, color, width=3, length=0.25)  light runs along its outlines   sx.Wiggle(fn, angle=8, scale=1.1, n=4)
   sx.Flash(point|fn, color, n=12, radius=24)  a burst of rays   sx.Broadcast(point|fn, n=4, radius=60)  spreading rings
   sx.FocusOn(point|fn, radius=220)  a spotlight closes in   (these leave nothing behind)
@@ -209,7 +209,7 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
   chem.molecule("aspirin"|cid=2244|smiles="CC(=O)O…")  PubChem's 3D conformer + orders, cached ($SPLINX_CHEM_CACHE)
   chem.molecule("ligand.sdf")   files: sx.read_xyz (multi-frame → list), sx.read_sdf (V2000, orders), sx.read_pdb
-  chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS, chem.PALETTE_ELEMENTS
+  chem.from_smiles(s)  local 3D embedding (needs RDKit)   chem.example(name)   chem.ELEMENTS, chem.PALETTE_ELEMENTS, chem.CPK_ELEMENTS (color="cpk")
   sx.Molecule(elements, coords, bonds=None, orders=None)  bonds inferred: d < r_i + r_j + 0.4 Å (chem.infer_bonds)
   m.atoms [Atom(index, element, xyz)]  m.bonds (B, 2)  m.orders (1, 2, 3, 4 aromatic)  m.formula()  m.ring_atoms()
   m.select("N")  m.select("C", "O")  m.select("heavy")  m.select([0, 3])  m.select(ring=True)  → indices

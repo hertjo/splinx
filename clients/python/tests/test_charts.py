@@ -100,7 +100,7 @@ def test_cells_colours(engine):
         seen.extend(p.params["params"]["appearance"]["fill"] for p in sx.session()._queue)
     sx.single("cells", 100, 50, draw)
     assert seen[0] == "#FFFFFF" and seen[1] == "#1F1F1F", "light cell, dark label"
-    assert seen[2] == "#7A2E00" and seen[3] == "#FFFFFF", "dark cell, white label"
+    assert seen[2] == "#29377F" and seen[3] == "#FFFFFF", "dark cell, white label"
 
 
 def test_colorbar_vertical_and_horizontal():

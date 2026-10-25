@@ -768,7 +768,7 @@ class MoveTo(_Captured):
 class Indicate(_Captured):
     """A brief highlight: ``obj`` swells to ``scale`` × its size and takes on ``color``, then goes back."""
 
-    def __init__(self, obj, scale: float = 1.2, color: str = "#F2A03D", ease=None):
+    def __init__(self, obj, scale: float = 1.2, color: str = "#1EAAF3", ease=None):
         super().__init__(obj)
         self.scale, self.color, self.ease = scale, color, ease
 
@@ -1236,7 +1236,7 @@ class Circumscribe(_Captured):
     """A box (``shape="circle"``: an ellipse) traced around ``obj`` (``pad`` pt out, in ``color``), then fading
     away: a highlight that leaves nothing behind."""
 
-    def __init__(self, obj, color: str = "#F2A03D", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
+    def __init__(self, obj, color: str = "#1EAAF3", pad: float = 4.0, width: float = 1.6, radius: float = 3.0,
                  shape: str = "box", ease=None):
         if shape not in ("box", "circle"):
             raise ValueError(f"Circumscribe: shape is 'box' or 'circle', not {shape!r}")
@@ -1309,7 +1309,7 @@ class PassingFlash(_Captured):
     """A stretch of light runs along ``obj``'s outlines (``length``: its share of each outline) in ``color``;
     ``obj`` itself stays as it is."""
 
-    def __init__(self, obj, color: str = "#F2A03D", width: float = 3.0, length: float = 0.25, ease=None):
+    def __init__(self, obj, color: str = "#1EAAF3", width: float = 3.0, length: float = 0.25, ease=None):
         super().__init__(obj)
         self.color, self.width, self.length, self.ease = color, width, length, ease
 
@@ -1354,7 +1354,7 @@ class Flash(Animation):
     """A burst of ``n`` short rays from ``target`` (a point, or a drawing's centre) out to ``radius``: each ray
     shoots out and vanishes at its far end; nothing stays."""
 
-    def __init__(self, target, color: str = "#F2A03D", n: int = 12, radius: float = 24.0, width: float = 2.0,
+    def __init__(self, target, color: str = "#1EAAF3", n: int = 12, radius: float = 24.0, width: float = 2.0,
                  ease=None):
         self.target, self.color, self.n, self.radius, self.width, self.ease = target, color, n, radius, width, ease
         if ease is None:

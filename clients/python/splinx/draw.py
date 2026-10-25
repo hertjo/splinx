@@ -63,8 +63,8 @@ def use_palette(pal: Palette | None):
     global _PALETTE
     _PALETTE = pal
 INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
-SEQ = [(0, "#FFFFFF"), (0.35, "#F6D58A"), (0.7, "#E07B2E"), (1, "#7A2E00")]
-DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#B94700")]
+SEQ = [(0, "#FFFFFF"), (0.35, "#C9C6FF"), (0.7, "#6B67EE"), (1, "#29377F")]  # paper, lilac, violet, navy
+DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#7A3EB1")]  # steel blue, paper, violet
 
 _S: Session | None = None
 _STYLE: dict = {"fill": None, "stroke": INK, "width": 1.0, "dash": None, "cap": "round"}

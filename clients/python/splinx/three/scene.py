@@ -191,7 +191,7 @@ class Scene3D:
         cx, cy, cz = center
         self._solid(cx + r * np.cos(u) * np.sin(v), cy + r * np.sin(u) * np.sin(v), cz + r * np.cos(v), color, **kw)
 
-    def torus(self, center=(0, 0, 0), R=1.0, r=0.35, color="#E8862A", n=48, **kw):
+    def torus(self, center=(0, 0, 0), R=1.0, r=0.35, color="#6B67EE", n=48, **kw):
         """A shaded torus about the z axis through ``center``: tube radius ``r`` around a circle of radius ``R``."""
         u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 2 * n), np.linspace(0, 2 * np.pi, n))
         cx, cy, cz = center
@@ -216,7 +216,7 @@ class Scene3D:
         """A shaded upright cone standing on ``center``."""
         self.cylinder(center, r, h, color, n, top_r=0.0, **kw)
 
-    def cuboid(self, center=(0, 0, 0), size=(1, 1, 1), color="#2E7D32", **kw):
+    def cuboid(self, center=(0, 0, 0), size=(1, 1, 1), color="#5D9CEC", **kw):
         """A shaded box centred at ``center`` with sides ``size`` (a number: a cube)."""
         sz = np.broadcast_to(np.asarray(size, float), (3,)) / 2
         c = np.asarray(center, float)
