@@ -595,3 +595,45 @@ fn opacity_mask_exports_as_luminosity_soft_mask() {
     assert!(text.contains("/SMask"), "soft mask in an ExtGState");
     assert!(text.contains("/Luminosity"));
 }
+
+/// `clip_rects` finds a rectangular clip where it sits on the page (y down), not an elliptical one.
+#[test]
+fn clip_rects_are_found_in_page_space() {
+    let mut d = doc(300.0, 200.0);
+    for (shape, fill) in [
+        (shapes::rectangle(Rect::new(40.0, 30.0, 160.0, 90.0)), Color::rgb(1.0, 0.0, 0.0)),
+        (shapes::ellipse(Rect::new(200.0, 100.0, 260.0, 160.0)), Color::rgb(0.0, 0.0, 1.0)),
+    ] {
+        let mut clip = Node::new(NodeId(0), NodeKind::Path { path: shape, rule: FillRule::NonZero, live: None, clipping: true, guide: false });
+        clip.id = d.alloc_id();
+        let mut a = rect_node(Rect::new(0.0, 0.0, 300.0, 200.0), fill);
+        a.id = d.alloc_id();
+        add(&mut d, Node::new(NodeId(0), NodeKind::Group { children: vec![Arc::new(clip), Arc::new(a)], clip: true }));
+    }
+    let bytes = export(&d, &PdfOptions::uncompressed()).unwrap();
+    let rects = clip_rects(&bytes, 0).unwrap();
+    assert!(rects.iter().any(|r| close(*r, Rect::new(40.0, 30.0, 160.0, 90.0), 0.05)), "{rects:?}");
+    assert!(!rects.iter().any(|r| close(*r, Rect::new(200.0, 100.0, 260.0, 160.0), 0.05)), "the ellipse isn't a rectangle: {rects:?}");
+    assert!(matches!(clip_rects(&bytes, 3), Err(PdfError::BadPage(4, 1))));
+}
+
+/// Equal pages have equal fingerprints; a changed page a different one.
+#[test]
+fn page_fingerprints_tell_changed_pages() {
+    let mut d = doc(100.0, 100.0);
+    d.artboards.push(Artboard {
+        id: 9,
+        name: "2".into(),
+        rect: Rect::new(200.0, 0.0, 300.0, 100.0),
+        show_center_mark: false,
+        show_cross_hairs: false,
+    });
+    add(&mut d, rect_node(Rect::new(10.0, 10.0, 50.0, 50.0), Color::rgb(1.0, 0.0, 0.0)));
+    let a = page_fingerprints(&export(&d, &PdfOptions::default()).unwrap()).unwrap();
+    add(&mut d, rect_node(Rect::new(210.0, 10.0, 250.0, 50.0), Color::rgb(0.0, 0.0, 1.0)));
+    let b = page_fingerprints(&export(&d, &PdfOptions::default()).unwrap()).unwrap();
+    assert_eq!(a.len(), 2);
+    assert_eq!(a[0], b[0], "page 1 is the same");
+    assert_ne!(a[1], b[1], "page 2 changed");
+    assert!(page_fingerprints(b"not a pdf").is_err());
+}

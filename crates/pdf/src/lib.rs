@@ -68,7 +68,7 @@ pub use editing::{EDITING_FILE, Editing, editing, editing_with};
 pub use encrypt::Encryption;
 pub use export::{export, export_with_report, page_areas};
 pub use import::{import, import_with_report};
-pub use pages::{PageInfo, PdfInfo, info, is_postscript};
+pub use pages::{PageInfo, PdfInfo, clip_rects, info, is_postscript, page_fingerprints};
 pub use post::{THUMBNAIL_SIZE, Thumbnail};
 pub use presets::*;
 pub use print::*;

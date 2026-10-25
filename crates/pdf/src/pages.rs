@@ -136,3 +136,90 @@ pub(crate) fn has_private_data(page: &Page<'_>) -> bool {
     }
     page.raw().get::<Dict<'_>>(b"PieceInfo").is_some_and(|d| walk(&d, 0))
 }
+
+/// Records the rectangles a page clips to (forms clip to their box), in page space.
+struct ClipRects(Vec<Rect>);
+
+impl<'a> hayro_interpret::Device<'a> for ClipRects {
+    fn set_soft_mask(&mut self, _: Option<hayro_interpret::SoftMask<'a>>) {}
+    fn set_blend_mode(&mut self, _: hayro_interpret::BlendMode) {}
+    fn draw_path(&mut self, _: &kurbo::BezPath, _: Affine, _: &hayro_interpret::Paint<'a>, _: &hayro_interpret::PathDrawMode) {}
+    fn push_clip_path(&mut self, clip: &hayro_interpret::ClipPath) {
+        use kurbo::{PathEl, Shape};
+        // A rectangle: a move, three or four lines (and a close), all axis-aligned.
+        let els = clip.path.elements();
+        let lines = els.iter().filter(|e| matches!(e, PathEl::LineTo(_))).count();
+        let simple =
+            els.len() <= 6 && (3..=4).contains(&lines) && els.iter().all(|e| matches!(e, PathEl::MoveTo(_) | PathEl::LineTo(_) | PathEl::ClosePath));
+        let bb = clip.path.bounding_box();
+        let axis = |a: kurbo::Point, b: kurbo::Point| (a.x - b.x).abs() < 0.01 || (a.y - b.y).abs() < 0.01;
+        let pts: Vec<kurbo::Point> = els.iter().filter_map(|e| if let PathEl::MoveTo(p) | PathEl::LineTo(p) = e { Some(*p) } else { None }).collect();
+        if simple && bb.is_finite() && bb.area() > 0.0 && pts.windows(2).all(|w| axis(w[0], w[1])) && self.0.len() < 4096 {
+            self.0.push(bb);
+        }
+    }
+    fn push_transparency_group(&mut self, _: f32, _: Option<hayro_interpret::SoftMask<'a>>, _: hayro_interpret::BlendMode) {}
+    fn draw_glyph(
+        &mut self,
+        _: &hayro_interpret::font::Glyph<'a>,
+        _: Affine,
+        _: Affine,
+        _: &hayro_interpret::Paint<'a>,
+        _: &hayro_interpret::GlyphDrawMode,
+    ) {
+    }
+    fn draw_image(&mut self, _: hayro_interpret::Image<'a, '_>, _: Affine) {}
+    fn pop_clip_path(&mut self) {}
+    fn pop_transparency_group(&mut self) {}
+}
+
+/// The axis-aligned rectangles page `page` (0-based) clips to, in paint order, in y-down page
+/// space with the crop box's corner at the origin (points). Every form XObject (a placed PDF page,
+/// e.g. a figure a TeX deck includes) clips to its box, so its placement is among them.
+pub fn clip_rects(bytes: &[u8], page: usize) -> Result<Vec<Rect>, PdfError> {
+    let pdf = open(bytes, None)?;
+    let pages = pdf.pages();
+    let p = pages.get(page).ok_or(PdfError::BadPage(page.saturating_add(1), pages.len()))?;
+    let (init, frame) = frame(p, CropTo::Crop);
+    let xf = Affine::translate((-frame.x0, -frame.y0)) * init;
+    let cache = hayro_interpret::InterpreterCache::new();
+    let settings = hayro_interpret::InterpreterSettings { render_annotations: false, ..Default::default() };
+    let mut ctx = hayro_interpret::Context::new(xf, Rect::new(0.0, 0.0, frame.width(), frame.height()), &cache, pdf.xref(), settings);
+    let mut dev = ClipRects(vec![]);
+    hayro_interpret::interpret_page(p, &mut ctx, &mut dev);
+    Ok(dev.0)
+}
+
+/// A fingerprint of each page's content: its content stream and the data of the XObjects
+/// (images, placed pages) it uses, nested ones too. Pages with equal fingerprints draw the same
+/// (a rebuilt deck redraws only the pages whose fingerprint changed).
+pub fn page_fingerprints(bytes: &[u8]) -> Result<Vec<u64>, PdfError> {
+    use std::hash::{Hash, Hasher};
+    fn xobjects(res: &Dict<'_>, h: &mut std::collections::hash_map::DefaultHasher, depth: u32) {
+        let Some(xo) = res.get::<Dict<'_>>(b"XObject") else { return };
+        for k in xo.keys().take(4096) {
+            k.as_ref().hash(h);
+            if let Some(s) = xo.get::<hayro_syntax::object::Stream<'_>>(k.as_ref()) {
+                s.raw_data().hash(h);
+                if depth < 4
+                    && let Some(r) = s.dict().get::<Dict<'_>>(b"Resources")
+                {
+                    xobjects(&r, h, depth + 1);
+                }
+            }
+        }
+    }
+    let pdf = open(bytes, None)?;
+    Ok(pdf
+        .pages()
+        .iter()
+        .map(|p| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            p.page_stream().unwrap_or_default().hash(&mut h);
+            if let Some(res) = p.raw().get::<Dict<'_>>(b"Resources") {
+                xobjects(&res, &mut h, 0);
+            }
+            h.finish()
+        })
+        .collect())
+}
