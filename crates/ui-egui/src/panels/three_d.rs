@@ -1,0 +1,280 @@
+//! 3D and Materials panel: the selected object's 3D effect (Effect › 3D and Materials) edited
+//! live. The object's kind (Plane, Extrude, Revolve, Inflate) and its options; a trackball that
+//! turns it as it is dragged (Shift: about the view axis) with X/Y/Z fields and view presets; and
+//! a light ball whose bulb is dragged to move the light, with the light's strength, the ambient
+//! light and the highlight. Every drag previews live and is one undo step.
+
+use egui::{Color32, Sense, Stroke, Ui, pos2, vec2};
+use serde_json::{Map, Value, json};
+use splinx_doc::Node;
+use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_REVOLVE, THREE_D_ROTATE, is_three_d, merged_params};
+use splinx_three::{Camera, Light, Lighting, shade};
+
+use super::{first_selected, live_run};
+use crate::SplinxApp;
+use crate::theme::Tokens;
+use crate::widgets::{self, Live, dim_label, pointer_phase};
+
+/// The panel id (Window › 3D and Materials).
+pub const ID: &str = "threeD";
+
+/// The object's kinds, as the panel's buttons show them.
+const KINDS: [(&str, &str); 4] =
+    [("Plane", THREE_D_ROTATE), ("Extrude", THREE_D_EXTRUDE), ("Revolve", THREE_D_REVOLVE), ("Inflate", THREE_D_INFLATE)];
+
+/// View presets: name and X, Y, Z rotation.
+const PRESETS: [(&str, [f64; 3]); 7] = [
+    ("Front", [0.0, 0.0, 0.0]),
+    ("Off-Axis Front", [-18.0, -26.0, 8.0]),
+    ("Isometric Left", [-35.26, -45.0, 0.0]),
+    ("Isometric Right", [-35.26, 45.0, 0.0]),
+    ("Isometric Top", [-55.0, -45.0, 0.0]),
+    ("Left", [0.0, -90.0, 0.0]),
+    ("Top", [-90.0, 0.0, 0.0]),
+];
+
+/// The view parameters a kind keeps when it changes to another.
+const VIEW_KEYS: [&str; 11] = [
+    "rotateX",
+    "rotateY",
+    "rotateZ",
+    "perspective",
+    "ambient",
+    "lightAngle",
+    "lightHeight",
+    "lightIntensity",
+    "highlight",
+    "highlightSize",
+    "smooth",
+];
+
+/// The selected object's 3D effect: its index in the object's effects, id and parameters (with
+/// the defaults filled in).
+fn target(n: &Node) -> Option<(usize, String, Value)> {
+    let (k, e) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| is_three_d(&e.id))?;
+    Some((k, e.id.clone(), merged_params(&e.id, &e.params)))
+}
+
+fn num(p: &Value, key: &str, default: f64) -> f64 {
+    p.get(key).and_then(Value::as_f64).unwrap_or(default)
+}
+
+/// Merge `params` into the effect at `index` of the selected objects (live while dragging).
+fn set(app: &mut SplinxApp, label: &str, index: usize, params: Value, phase: Live) {
+    live_run(app, label, "effect.setParams", json!({"index": index, "item": null, "params": params}), phase);
+}
+
+pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
+    let Some(n) = first_selected(app) else {
+        dim_label(ui, tl!("Select an object to turn it into 3D."));
+        return;
+    };
+    let Some((index, id, p)) = target(&n) else {
+        dim_label(ui, tl!("Make the selection 3D:"));
+        ui.horizontal_wrapped(|ui| {
+            for (label, effect) in KINDS {
+                if widgets::flat_button(ui, tl!(label), 64.0).clicked() {
+                    app.run("effect.apply", json!({"effect": effect, "item": null})).ok();
+                }
+            }
+        });
+        return;
+    };
+    // the kind: switching keeps the view and the light
+    let current = KINDS.iter().position(|(_, e)| *e == id).unwrap_or(0);
+    let labels: Vec<&str> = KINDS.iter().map(|(l, _)| tl!(l)).collect();
+    if let Some((_, effect)) = widgets::tab_bar(ui, &labels, current).filter(|i| *i != current).and_then(|i| KINDS.get(i)) {
+        let keep: Map<String, Value> = VIEW_KEYS.iter().filter_map(|k| p.get(*k).map(|v| ((*k).to_string(), v.clone()))).collect();
+        app.run("effect.remove", json!({"index": index, "item": null})).ok();
+        app.run("effect.apply", json!({"effect": effect, "params": keep, "item": null})).ok();
+    }
+    widgets::divider(ui);
+    object_options(app, ui, index, &id, &p);
+    widgets::divider(ui);
+    widgets::section_header(ui, tl!("Rotation"));
+    rotation(app, ui, index, &p);
+    if id != THREE_D_ROTATE {
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Lighting"));
+        lighting(app, ui, index, &p);
+    }
+}
+
+/// A number row: label, field; commits merge `key` into the effect.
+/// `field`: the value, its suffix and the arrows' step.
+fn row(app: &mut SplinxApp, ui: &mut Ui, index: usize, label: &str, key: &str, field: (f64, &str, f64)) {
+    let (value, suffix, step) = field;
+    let mut out = None;
+    widgets::label_row(ui, tl!(label), 92.0, |ui| {
+        out = widgets::spin_plain(ui, ("3d", key), (value * 10.0).round() / 10.0, suffix, 1, 64.0, step, f64::MIN, &[]);
+    });
+    if let Some(v) = out {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {key: v}})).ok();
+    }
+}
+
+fn object_options(app: &mut SplinxApp, ui: &mut Ui, index: usize, id: &str, p: &Value) {
+    match id {
+        THREE_D_EXTRUDE => {
+            row(app, ui, index, "Depth", "depth", (num(p, "depth", 50.0), " pt", 1.0));
+            let bevels = ["none", "classic", "round", "cove", "steps"];
+            let current = p.get("bevel").and_then(Value::as_str).unwrap_or("none");
+            let mut pick = None;
+            widgets::label_row(ui, tl!("Bevel"), 92.0, |ui| {
+                let labels = ["None", "Classic", "Round", "Cove", "Steps"];
+                let shown = bevels.iter().position(|b| *b == current).and_then(|i| labels.get(i)).copied().unwrap_or("None");
+                pick = widgets::dropdown(ui, "3d-bevel", shown, &labels, 110.0);
+            });
+            if let Some(b) = pick.and_then(|i| bevels.get(i)) {
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"bevel": b}})).ok();
+            }
+            if current != "none" {
+                row(app, ui, index, "Bevel Width", "bevelWidth", (num(p, "bevelWidth", 4.0), " pt", 0.5));
+                row(app, ui, index, "Bevel Height", "bevelHeight", (num(p, "bevelHeight", 4.0), " pt", 0.5));
+            }
+            let cap = p.get("cap").and_then(Value::as_bool).unwrap_or(true);
+            if widgets::check(ui, tl!("Cap ends"), cap, true) {
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"cap": !cap}})).ok();
+            }
+        }
+        THREE_D_REVOLVE => {
+            row(app, ui, index, "Angle", "angle", (num(p, "angle", 360.0), "°", 5.0));
+            row(app, ui, index, "Offset", "offset", (num(p, "offset", 0.0), " pt", 1.0));
+            let right = p.get("from").and_then(Value::as_str) == Some("right");
+            let mut pick = None;
+            widgets::label_row(ui, tl!("Axis"), 92.0, |ui| {
+                pick = widgets::dropdown(ui, "3d-axis", if right { "Right Edge" } else { "Left Edge" }, &["Left Edge", "Right Edge"], 110.0);
+            });
+            if let Some(i) = pick {
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"from": if i == 1 { "right" } else { "left" }}})).ok();
+            }
+        }
+        THREE_D_INFLATE => {
+            row(app, ui, index, "Depth", "depth", (num(p, "depth", 20.0), " pt", 1.0));
+            let both = p.get("bothSides").and_then(Value::as_bool).unwrap_or(true);
+            if widgets::check(ui, tl!("Inflate both sides"), both, true) {
+                app.run("effect.setParams", json!({"index": index, "item": null, "params": {"bothSides": !both}})).ok();
+            }
+        }
+        _ => {
+            dim_label(ui, tl!("The art turns in space, keeping its own look."));
+        }
+    }
+}
+
+fn rotation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let t = Tokens::get(ui.ctx());
+    let (x, y, z) = (num(p, "rotateX", -18.0), num(p, "rotateY", -26.0), num(p, "rotateZ", 8.0));
+    // The trackball: a cube turned like the object. Drag to turn it; Shift-drag turns it about the
+    // view axis.
+    let size = 132.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), size), Sense::click_and_drag());
+    let c = rect.center();
+    let r = size * 0.46;
+    let painter = ui.painter_at(rect);
+    painter.circle_filled(c, r, t.input);
+    painter.circle_stroke(c, r, Stroke::new(1.0, t.input_border));
+    let cam = Camera { x, y, z, perspective: 0.0 };
+    let pr = cam.projector([0.0; 3], 2.0);
+    let corner = |i: usize| [if i & 1 == 0 { -0.5 } else { 0.5 }, if i & 2 == 0 { -0.5 } else { 0.5 }, if i & 4 == 0 { -0.5 } else { 0.5 }];
+    let at = |v: [f64; 3]| {
+        let (q, d) = pr.project(v);
+        (pos2(c.x + q[0] as f32 * r * 0.95, c.y + q[1] as f32 * r * 0.95), d)
+    };
+    for (a, b) in [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)] {
+        let ((pa, da), (pb, db)) = (at(corner(a)), at(corner(b)));
+        let front = da + db > 0.0;
+        painter.line_segment([pa, pb], Stroke::new(if front { 1.6 } else { 0.8 }, if front { t.accent } else { t.text_disabled }));
+    }
+    // the front face's centre: where the art faces
+    let (f, _) = at([0.0, 0.0, 0.5]);
+    painter.circle_filled(f, 3.0, t.accent);
+    if resp.dragged() || resp.drag_stopped() {
+        let d = resp.drag_delta();
+        let shift = ui.input(|i| i.modifiers.shift);
+        let params = if shift {
+            json!({"rotateZ": ((z + f64::from(d.x) * 0.6) * 10.0).round() / 10.0})
+        } else {
+            json!({"rotateX": ((x - f64::from(d.y) * 0.6) * 10.0).round() / 10.0, "rotateY": ((y + f64::from(d.x) * 0.6) * 10.0).round() / 10.0})
+        };
+        set(app, "3D Rotation", index, params, if resp.drag_stopped() { Live::Released } else { Live::Dragging });
+    }
+    resp.on_hover_text(tl!("Drag to turn the object; Shift-drag to turn it about the view axis"));
+    row(app, ui, index, "X", "rotateX", (x, "°", 1.0));
+    row(app, ui, index, "Y", "rotateY", (y, "°", 1.0));
+    row(app, ui, index, "Z", "rotateZ", (z, "°", 1.0));
+    let mut pick = None;
+    widgets::label_row(ui, tl!("View"), 92.0, |ui| {
+        let names: Vec<&str> = PRESETS.iter().map(|(n, _)| *n).collect();
+        let current =
+            PRESETS.iter().find(|(_, v)| (v[0] - x).abs() < 0.05 && (v[1] - y).abs() < 0.05 && (v[2] - z).abs() < 0.05).map_or("Custom", |(n, _)| *n);
+        pick = widgets::dropdown(ui, "3d-view", current, &names, 130.0);
+    });
+    if let Some((_, v)) = pick.and_then(|i| PRESETS.get(i)) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"rotateX": v[0], "rotateY": v[1], "rotateZ": v[2]}})).ok();
+    }
+    row(app, ui, index, "Perspective", "perspective", (num(p, "perspective", 0.0), "°", 5.0));
+}
+
+fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let t = Tokens::get(ui.ctx());
+    let (a, h) = (num(p, "lightAngle", 130.0), num(p, "lightHeight", 45.0));
+    // The light ball: a sphere lit as the object is; drag the bulb to move the light (the centre
+    // is straight from the viewer, the rim is the light grazing the art plane).
+    let size = 120.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), size), Sense::click_and_drag());
+    let c = rect.center();
+    let r = size * 0.44;
+    let (ar, hr) = (a.to_radians(), h.to_radians());
+    let lighting = Lighting {
+        ambient: num(p, "ambient", 50.0) / 100.0,
+        lights: vec![Light {
+            dir: [hr.cos() * ar.cos(), -hr.cos() * ar.sin(), hr.sin()],
+            intensity: num(p, "lightIntensity", 100.0) / 100.0,
+            highlight: num(p, "highlight", 60.0) / 100.0,
+            highlight_size: num(p, "highlightSize", 90.0) / 100.0,
+            ..Light::default()
+        }],
+    };
+    let ball = egui::Rect::from_center_size(c, vec2(2.0 * r, 2.0 * r));
+    let base = [f64::from(t.accent.r()) / 255.0, f64::from(t.accent.g()) / 255.0, f64::from(t.accent.b()) / 255.0];
+    let mesh = widgets::color_mesh(ball, (40, 40), &|u, v| {
+        let (x, y) = (f64::from(u) * 2.0 - 1.0, f64::from(v) * 2.0 - 1.0);
+        let rr = x * x + y * y;
+        if rr > 1.0 {
+            return Color32::TRANSPARENT;
+        }
+        let s = shade(base, [x, y, (1.0 - rr).sqrt()], [0.0, 0.0, 1.0], &lighting);
+        Color32::from_rgb((s[0] * 255.0) as u8, (s[1] * 255.0) as u8, (s[2] * 255.0) as u8)
+    });
+    let painter = ui.painter_at(rect);
+    painter.add(mesh);
+    painter.circle_stroke(c, r, Stroke::new(1.0, t.input_border));
+    let bulb = pos2(c.x + (hr.cos() * ar.cos()) as f32 * r, c.y - (hr.cos() * ar.sin()) as f32 * r);
+    let behind = h < 0.0;
+    painter.line_segment([c, bulb], Stroke::new(1.0, t.text_disabled));
+    if behind {
+        painter.circle_stroke(bulb, 6.0, Stroke::new(1.5, t.text));
+    } else {
+        painter.circle_filled(bulb, 6.0, Color32::from_rgb(255, 244, 200));
+        painter.circle_stroke(bulb, 6.0, Stroke::new(1.5, t.text));
+    }
+    if let Some((pos, phase)) = pointer_phase(&resp) {
+        let (u, v) = (f64::from((pos.x - c.x) / r), f64::from((pos.y - c.y) / r));
+        let d = (u * u + v * v).sqrt().min(1.0);
+        let angle = (-v).atan2(u).to_degrees().rem_euclid(360.0);
+        // Alt: move the light behind the object
+        let back = ui.input(|i| i.modifiers.alt);
+        let height = d.acos().to_degrees() * if back { -1.0 } else { 1.0 };
+        set(app, "3D Light", index, json!({"lightAngle": (angle * 10.0).round() / 10.0, "lightHeight": (height * 10.0).round() / 10.0}), phase);
+    }
+    resp.on_hover_text(tl!("Drag the light; Alt-drag puts it behind the object"));
+    row(app, ui, index, "Light", "lightIntensity", (num(p, "lightIntensity", 100.0), "%", 5.0));
+    row(app, ui, index, "Ambient", "ambient", (num(p, "ambient", 50.0), "%", 5.0));
+    row(app, ui, index, "Highlight", "highlight", (num(p, "highlight", 60.0), "%", 5.0));
+    row(app, ui, index, "Highlight Size", "highlightSize", (num(p, "highlightSize", 90.0), "%", 5.0));
+    let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);
+    if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();
+    }
+}

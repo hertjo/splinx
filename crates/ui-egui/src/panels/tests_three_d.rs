@@ -1,0 +1,94 @@
+//! Headless frames of the 3D and Materials panel: dragging the trackball turns the object, dragging
+//! the light ball moves the light, the kind tabs switch the effect keeping the view.
+
+use egui::{Event, Modifiers, PointerButton, Pos2, Rect, vec2};
+use serde_json::{Value, json};
+use splinx_engine::Session;
+
+use super::*;
+
+fn app() -> SplinxApp {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    run(&mut app, "file.new", json!({"width": 300, "height": 300}));
+    run(&mut app, "shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 60}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.extrude"}));
+    app
+}
+
+fn run(app: &mut SplinxApp, id: &str, p: Value) -> Value {
+    app.session.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+fn params(app: &SplinxApp) -> (String, Value) {
+    let n = first_selected(app).expect("selected");
+    let e = n.appearance.effects.last().expect("a 3D effect").clone();
+    (e.id, e.params)
+}
+
+fn frame(ctx: &egui::Context, app: &mut SplinxApp, events: Vec<Event>) -> Vec<(String, Pos2)> {
+    fn texts(s: &egui::Shape, out: &mut Vec<(String, Pos2)>) {
+        match s {
+            egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos + t.galley.rect.center().to_vec2())),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+            _ => {}
+        }
+    }
+    let input = egui::RawInput { events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(280.0, 1200.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| three_d::show(app, ui));
+    out.textures_delta.clear();
+    let mut v = vec![];
+    out.shapes.iter().for_each(|c| texts(&c.shape, &mut v));
+    v
+}
+
+fn at(texts: &[(String, Pos2)], s: &str) -> Pos2 {
+    texts.iter().find(|(t, _)| t.eq_ignore_ascii_case(s)).unwrap_or_else(|| panic!("`{s}` not drawn: {texts:?}")).1
+}
+
+/// Press at `from`, move to `to` over several frames, release.
+fn drag(ctx: &egui::Context, app: &mut SplinxApp, from: Pos2, to: Pos2) {
+    let b = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(ctx, app, vec![Event::PointerMoved(from), b(from, true)]);
+    for i in 1..=6 {
+        frame(ctx, app, vec![Event::PointerMoved(from + (to - from) * (i as f32 / 6.0))]);
+    }
+    frame(ctx, app, vec![b(to, false)]);
+    frame(ctx, app, vec![]);
+}
+
+#[test]
+fn trackball_light_and_kind_tabs_edit_the_effect() {
+    let mut app = app();
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let texts = frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![]);
+    // the trackball sits between the Rotation header and the X field, centred in the panel
+    let (head, x) = (at(&texts, "Rotation"), at(&texts, "X"));
+    let ball = Pos2::new(140.0, (head.y + x.y) / 2.0);
+    let undo_before = app.session.doc().map(|d| d.history.undo.len()).unwrap_or(0);
+    drag(&ctx, &mut app, ball, ball + vec2(40.0, 0.0));
+    let (_, p) = params(&app);
+    let y = p["rotateY"].as_f64().unwrap();
+    assert!(y > -26.0 + 10.0, "dragging right turns about Y: {p}");
+    assert_eq!(app.session.doc().map(|d| d.history.undo.len()).unwrap_or(0), undo_before + 1, "one undo step per drag");
+    // the light ball sits between the Lighting header and the Light field
+    let texts = frame(&ctx, &mut app, vec![]);
+    let (head, light) = (at(&texts, "Lighting"), at(&texts, "Light"));
+    let centre = Pos2::new(140.0, (head.y + light.y) / 2.0);
+    drag(&ctx, &mut app, centre + vec2(-20.0, -20.0), centre + vec2(30.0, 0.0));
+    let (_, p) = params(&app);
+    let a = p["lightAngle"].as_f64().unwrap();
+    assert!(!(100.0..=160.0).contains(&a), "the light moved to the right: {p}");
+    // switching to Inflate keeps the view
+    let texts = frame(&ctx, &mut app, vec![]);
+    let tab = at(&texts, "Inflate");
+    let b = |pressed| Event::PointerButton { pos: tab, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut app, vec![Event::PointerMoved(tab), b(true)]);
+    frame(&ctx, &mut app, vec![b(false)]);
+    frame(&ctx, &mut app, vec![]);
+    let (id, q) = params(&app);
+    assert_eq!(id, "threeD.inflate");
+    assert_eq!(q["rotateY"], p["rotateY"]);
+    assert_eq!(q["lightAngle"], p["lightAngle"]);
+}
