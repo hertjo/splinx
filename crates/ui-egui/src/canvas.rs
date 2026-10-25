@@ -258,6 +258,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         hidden: vec![],
         rot: v.rotation,
         compare: comparing,
+        refine: app.canvas.refine,
     };
     if !app.canvas.worker_started {
         app.canvas.worker_started = true;
@@ -273,13 +274,23 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         app.canvas.key = Some(done.key);
         app.perf.render_ms = done.ms;
         app.canvas.last_ms = done.ms;
+        if done.refining {
+            app.canvas.refine += 1;
+            ui.ctx().request_repaint();
+        }
     }
     if app.canvas.key.as_ref() != Some(&key) || app.canvas.texture.is_none() {
         let view = Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
             * Affine::rotate(v.rotation.to_radians())
             * Affine::scale(v.zoom * ppp as f64)
             * Affine::translate(-v.center.to_vec2());
-        let opts = splinx_render::RenderOptions { outline: app.ui.view.outline, background: None, artboards: false, ..Default::default() };
+        let opts = splinx_render::RenderOptions {
+            outline: app.ui.view.outline,
+            background: None,
+            artboards: false,
+            progressive: true,
+            ..Default::default()
+        };
         let opts = splinx_render::RenderOptions {
             proof: splinx_render::proof::active_proof(),
             overprint_preview: splinx_render::proof::overprint_preview_on(),
@@ -305,6 +316,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 app.canvas.key = Some(key.clone());
                 app.perf.render_ms = now_ms() - t0;
                 app.canvas.last_ms = app.perf.render_ms;
+                if app.canvas.renderer.stats.refining {
+                    app.canvas.refine += 1;
+                    ui.ctx().request_repaint();
+                }
             }
         }
     }

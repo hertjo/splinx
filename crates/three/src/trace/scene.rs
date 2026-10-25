@@ -1,0 +1,242 @@
+//! The scene: solids as triangles, each with its colour, material, shading normals and texture coordinates.
+
+use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
+
+use super::bvh::{Bvh, Hit};
+use super::{Ray, cross, linear};
+use crate::mesh::inside;
+use crate::{Material, Mesh, P2, V3, dot, newell, sub, unit};
+
+/// One solid in a scene: its mesh (already where it stands in the scene), its colour (sRGB, 0–1) and material.
+#[derive(Clone, Debug)]
+pub struct TraceSolid {
+    pub mesh: Mesh,
+    pub color: [f64; 3],
+    pub material: Material,
+}
+
+/// What a triangle carries for shading.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tri {
+    /// Its corners' shading normals (smooth), and its geometric normal.
+    pub normals: [V3; 3],
+    pub geometric: V3,
+    pub uv: [P2; 3],
+    pub solid: u32,
+}
+
+/// Solids ready to be traced: their triangles in a bounding volume hierarchy.
+pub struct TraceScene {
+    pub(crate) bvh: Bvh,
+    pub(crate) tris: Vec<Tri>,
+    /// Per solid: its colour as linear light, its material, and (see-through ones) how strongly its body absorbs
+    /// each channel per unit of distance.
+    pub(crate) solids: Vec<([f64; 3], Material, [f64; 3])>,
+    /// The scene's bounds (lowest and highest corner), to place rays and the eye.
+    pub(crate) bounds: (V3, V3),
+}
+
+/// A surface point a ray reached.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Surface {
+    pub p: V3,
+    /// The geometric normal and the shading normal, both on the side the ray came from.
+    pub ng: V3,
+    pub ns: V3,
+    /// Did the ray arrive from the front (outside) of the surface? (Refraction reads it.)
+    #[allow(dead_code)]
+    pub front: bool,
+    /// Where on the texture it is (textures read it).
+    #[allow(dead_code)]
+    pub uv: P2,
+    pub solid: usize,
+}
+
+impl TraceScene {
+    pub fn new(solids: &[TraceSolid]) -> TraceScene {
+        let mut corners: Vec<[V3; 3]> = Vec::new();
+        let mut tris: Vec<Tri> = Vec::new();
+        for (si, s) in solids.iter().enumerate() {
+            for (fi, f) in s.mesh.faces.iter().enumerate() {
+                let smooth = s.mesh.vertex_normals.get(fi);
+                for (c, t) in triangles(f, smooth) {
+                    let g = unit(cross(sub(c[1], c[0]), sub(c[2], c[0])));
+                    let Some(g) = g else { continue };
+                    // the face's normal says which side is outside
+                    let (c, t, g) = if dot(g, f.normal) < 0.0 {
+                        ([c[0], c[2], c[1]], ([t.0[0], t.0[2], t.0[1]], [t.1[0], t.1[2], t.1[1]]), [-g[0], -g[1], -g[2]])
+                    } else {
+                        (c, t, g)
+                    };
+                    corners.push(c);
+                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32 });
+                }
+            }
+        }
+        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for p in corners.iter().flatten() {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        if lo[0] > hi[0] {
+            (lo, hi) = ([0.0; 3], [0.0; 3]);
+        }
+        // A see-through body takes on its colour over a quarter of the scene's size (more for an opaque-ish
+        // material: jelly is denser than glass).
+        let reach = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9) * 0.25;
+        let absorb = |s: &TraceSolid| {
+            if !s.material.transparent() {
+                return [0.0; 3];
+            }
+            let density = 0.5 + 4.0 * s.material.opacity.clamp(0.0, 1.0);
+            linear(s.color).map(|c| -c.clamp(0.02, 1.0).ln() * density / reach)
+        };
+        let solids = solids.iter().map(|s| (linear(s.color), s.material, absorb(s))).collect();
+        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi) }
+    }
+
+    /// How many triangles.
+    pub fn len(&self) -> usize {
+        self.tris.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tris.is_empty()
+    }
+
+    /// The nearest surface `ray` reaches beyond `tmin`.
+    pub(crate) fn hit(&self, ray: &Ray, tmin: f64, tmax: f64) -> Option<(f64, Surface)> {
+        let h = self.bvh.closest(ray, tmin, tmax)?;
+        Some((h.t, self.surface(ray, &h)))
+    }
+
+    /// How much light gets along `ray` from `tmin` to `tmax`: nothing past an opaque surface; through see-through
+    /// solids, what their bodies let pass (their surfaces' reflection aside, a shadow's usual approximation).
+    pub(crate) fn transmittance(&self, ray: &Ray, tmin: f64, tmax: f64) -> [f64; 3] {
+        if !self.solids.iter().any(|s| s.1.transparent()) {
+            return if self.bvh.occluded(ray, tmin, tmax) { [0.0; 3] } else { [1.0; 3] };
+        }
+        let mut pass = [1.0; 3];
+        let (mut t0, mut entered): (f64, Option<f64>) = (tmin, None);
+        for _ in 0..16 {
+            let Some(h) = self.bvh.closest(ray, t0, tmax) else { break };
+            let solid = self.tris[h.tri].solid as usize;
+            let (_, material, absorb) = self.solids[solid];
+            if !material.transparent() {
+                return [0.0; 3];
+            }
+            let into = dot(ray.d, self.tris[h.tri].geometric) < 0.0;
+            match (into, entered) {
+                (true, _) => entered = Some(h.t),
+                (false, Some(at)) => {
+                    let d = h.t - at;
+                    pass = [0, 1, 2].map(|k| pass[k] * (-absorb[k] * d).exp());
+                    entered = None;
+                }
+                (false, None) => {}
+            }
+            t0 = h.t + (h.t.abs() + 1.0) * 1e-9;
+        }
+        pass
+    }
+
+    fn surface(&self, ray: &Ray, h: &Hit) -> Surface {
+        let t = &self.tris[h.tri];
+        let w = [1.0 - h.u - h.v, h.u, h.v];
+        let ns = unit([0, 1, 2].map(|k| w[0] * t.normals[0][k] + w[1] * t.normals[1][k] + w[2] * t.normals[2][k])).unwrap_or(t.geometric);
+        let uv = [0, 1].map(|k| w[0] * t.uv[0][k] + w[1] * t.uv[1][k] + w[2] * t.uv[2][k]);
+        let front = dot(ray.d, t.geometric) < 0.0;
+        let flip = |v: V3| if front { v } else { [-v[0], -v[1], -v[2]] };
+        let ng = flip(t.geometric);
+        // a shading normal turned away from the ray's side (smoothing across a sharp silhouette) is pulled back
+        let ns = flip(ns);
+        let ns = if dot(ns, ng) <= 0.0 { ng } else { ns };
+        Surface { p: ray.at(h.t), ng, ns, front, uv, solid: t.solid as usize }
+    }
+}
+
+/// A triangle's corners, and per corner its shading normal and UV.
+type Corners = ([V3; 3], ([V3; 3], [P2; 3]));
+
+/// The triangles of face `f`: corners, and per corner its shading normal and UV. A convex face with one
+/// contour is a fan; anything else (holes, concave outlines) is triangulated in its plane.
+fn triangles(f: &crate::Face, smooth: Option<&Vec<Vec<V3>>>) -> Vec<Corners> {
+    let normal_of = |ri: usize, vi: usize| smooth.and_then(|s| s.get(ri)).and_then(|r| r.get(vi)).copied().unwrap_or(f.normal);
+    let uv_of = |ri: usize, vi: usize| f.uv.get(ri).and_then(|r| r.get(vi)).copied().unwrap_or([0.0, 0.0]);
+    let mut out = Vec::new();
+    let Some(first) = f.contours.first() else { return out };
+    if first.len() < 3 {
+        return out;
+    }
+    let n = unit(newell(first)).unwrap_or(f.normal);
+    let (ax, ay) = super::basis(n);
+    let flat = |p: &V3| -> P2 { [dot(*p, ax), dot(*p, ay)] };
+    let convex = |c: &[V3]| {
+        let q: Vec<P2> = c.iter().map(flat).collect();
+        let m = q.len();
+        let mut sign = 0.0;
+        (0..m).all(|i| {
+            let (a, b, c) = (q[i], q[(i + 1) % m], q[(i + 2) % m]);
+            let z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+            if z.abs() < 1e-12 {
+                return true;
+            }
+            if sign == 0.0 {
+                sign = z.signum();
+            }
+            z.signum() == sign
+        })
+    };
+    if f.contours.len() == 1 && convex(first) {
+        for k in 1..first.len() - 1 {
+            out.push((
+                [first[0], first[k], first[k + 1]],
+                ([normal_of(0, 0), normal_of(0, k), normal_of(0, k + 1)], [uv_of(0, 0), uv_of(0, k), uv_of(0, k + 1)]),
+            ));
+        }
+        return out;
+    }
+    // in the face's plane: a constrained triangulation of its outlines, the triangles inside kept (even-odd)
+    let mut cdt: ConstrainedDelaunayTriangulation<Point2<f64>> = ConstrainedDelaunayTriangulation::new();
+    let mut at: Vec<Option<(usize, usize)>> = Vec::new();
+    let rings: Vec<Vec<P2>> = f.contours.iter().map(|c| c.iter().map(flat).collect()).collect();
+    for (ri, ring) in rings.iter().enumerate() {
+        let mut handles = Vec::new();
+        for (vi, q) in ring.iter().enumerate() {
+            let Ok(h) = cdt.insert(Point2::new(q[0], q[1])) else { continue };
+            if h.index() >= at.len() {
+                at.resize(h.index() + 1, None);
+            }
+            at[h.index()].get_or_insert((ri, vi));
+            handles.push(h);
+        }
+        for k in 0..handles.len() {
+            let (a, b) = (handles[k], handles[(k + 1) % handles.len()]);
+            if a != b {
+                cdt.add_constraint_and_split(a, b, |p| p);
+            }
+        }
+    }
+    let plane = dot(first[0], n);
+    let filled = |q: P2| rings.iter().filter(|r| inside(q, r)).count() % 2 == 1;
+    for face in cdt.inner_faces() {
+        let vs = face.vertices();
+        let q = vs.map(|v| [v.position().x, v.position().y]);
+        if !filled([(q[0][0] + q[1][0] + q[2][0]) / 3.0, (q[0][1] + q[1][1] + q[2][1]) / 3.0]) {
+            continue;
+        }
+        let corner = |i: usize| -> (V3, V3, P2) {
+            let p = [0, 1, 2].map(|k| ax[k] * q[i][0] + ay[k] * q[i][1] + n[k] * plane);
+            match at.get(vs[i].fix().index()).copied().flatten() {
+                Some((ri, vi)) => (f.contours[ri][vi], normal_of(ri, vi), uv_of(ri, vi)),
+                // a point where crossing outlines were split: on the plane, the face's normal
+                None => (p, f.normal, [0.0, 0.0]),
+            }
+        };
+        let (a, b, c) = (corner(0), corner(1), corner(2));
+        out.push(([a.0, b.0, c.0], ([a.1, b.1, c.1], [a.2, b.2, c.2])));
+    }
+    out
+}

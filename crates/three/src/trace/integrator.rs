@@ -1,0 +1,202 @@
+//! The path tracer: from the eye into the scene, at each surface light gathered from the lights directly (with
+//! a shadow ray each) and the path continued in a direction its material chooses, until it leaves for the sky,
+//! is absorbed, or reaches the bounce limit.
+
+use super::bsdf::Bsdf;
+use super::film::{Film, Region};
+use super::light::TraceLights;
+use super::sampler::Sampler;
+use super::scene::TraceScene;
+use super::view::TraceView;
+use super::{Ray, add, mul, neg, scale};
+use crate::dot;
+
+/// How a render runs.
+#[derive(Clone, Copy, Debug)]
+pub struct TraceOptions {
+    /// Light bounces after the first surface (0: direct light only).
+    pub bounces: u32,
+    /// Varies the noise pattern; the same seed gives the same pixels.
+    pub seed: u64,
+    /// Worker threads (0: one per core but one, at least one).
+    pub threads: usize,
+}
+
+impl Default for TraceOptions {
+    fn default() -> Self {
+        TraceOptions { bounces: 3, seed: 0, threads: 0 }
+    }
+}
+
+/// Rows rendered as one piece of work.
+const BAND: usize = 8;
+
+/// Add `samples` more samples per pixel to `film`.
+pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, options: &TraceOptions, film: &mut Film, samples: u32) {
+    let region = film.region;
+    let (w, first) = (region.w as usize, film.samples);
+    if w == 0 || samples == 0 {
+        return;
+    }
+    let threads = match options.threads {
+        0 if cfg!(target_arch = "wasm32") => 1,
+        0 => std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)),
+        n => n,
+    };
+    let bands: Vec<(usize, &mut [[f32; 4]])> = film.sum.chunks_mut(BAND * w).enumerate().collect();
+    let work = |band: usize, rows: &mut [[f32; 4]]| {
+        for (i, px) in rows.iter_mut().enumerate() {
+            let (x, y) = ((i % w) as u32, (band * BAND + i / w) as u32);
+            for k in 0..samples {
+                let s = Sampler::new(x, y, first + k, options.seed);
+                let c = radiance(scene, view, lights, options, &region, x, y, &s);
+                for (a, b) in px.iter_mut().zip(c) {
+                    *a += b as f32;
+                }
+            }
+        }
+    };
+    if threads <= 1 || bands.len() <= 1 {
+        for (band, rows) in bands {
+            work(band, rows);
+        }
+    } else {
+        let queue = std::sync::Mutex::new(bands);
+        std::thread::scope(|scope| {
+            for _ in 0..threads.min(64) {
+                scope.spawn(|| {
+                    loop {
+                        let next = queue.lock().ok().and_then(|mut q| q.pop());
+                        let Some((band, rows)) = next else { break };
+                        work(band, rows);
+                    }
+                });
+            }
+        });
+    }
+    film.samples += samples;
+}
+
+/// One path's light (linear RGB) and coverage for pixel (`x`, `y`). Coverage is what of the background the
+/// pixel hides: a path that only ever passed straight through see-through solids and left the scene shows the
+/// page behind (less coverage), tinted paths elsewhere show what they met.
+#[allow(clippy::too_many_arguments)]
+fn radiance(
+    scene: &TraceScene,
+    view: &TraceView,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    region: &Region,
+    x: u32,
+    y: u32,
+    s: &Sampler,
+) -> [f64; 4] {
+    let (jx, jy) = s.pair(0);
+    let mut ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
+    let (lo, hi) = scene.bounds;
+    let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9);
+    let eps = extent * 1e-7;
+    let far = 1e3 * extent + 1e9 * eps;
+    let mut throughput = [1.0f64; 3];
+    let mut light = [0.0f64; 3];
+    let mut alpha = 0.0;
+    // still on a straight path through see-through solids from the eye (the page shows where it leaves)
+    let mut straight = true;
+    // the body the path is inside, if any: its absorption
+    let mut inside: Option<[f64; 3]> = None;
+    let mut dim = 1;
+    // see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
+    let mut passes = 0;
+    let mut depth = 0;
+    while depth <= options.bounces {
+        let Some((t, surf)) = scene.hit(&ray, eps, far) else {
+            if straight {
+                // The page behind shows through, tinted by the glass: over a white page the pixel should show
+                // `throughput` itself. Premultiplied, that is coverage 1 − min(throughput) and light
+                // throughput − min(throughput) (exact over white, close over light pages).
+                let least = throughput.iter().fold(1.0f64, |m, v| m.min(*v)).clamp(0.0, 1.0);
+                alpha = 1.0 - least;
+                light = [0, 1, 2].map(|k| light[k].max(0.0) + (throughput[k] - least).max(0.0));
+            } else {
+                light = add(light, mul(throughput, lights.sky(ray.d)));
+            }
+            if depth == 0 && passes == 0 {
+                alpha = 0.0;
+            }
+            break;
+        };
+        if let Some(absorb) = inside {
+            throughput = [0, 1, 2].map(|k| throughput[k] * (-absorb[k] * t).exp());
+        }
+        if depth == 0 && passes == 0 {
+            alpha = 1.0;
+        }
+        let (base, material, absorb) = scene.solids[surf.solid];
+        let bsdf = Bsdf::new(&material, base, lights.gloss);
+        let wo = neg(ray.d);
+        if bsdf.ior().is_some() {
+            // a see-through surface: reflect or refract, and carry on
+            let (choice, _) = s.pair(dim);
+            dim += 1;
+            let Some(next) = bsdf.sample_dielectric(surf.ns, wo, surf.front, choice) else { break };
+            let through = dot(next.wi, surf.ng) < 0.0;
+            if through {
+                inside = if surf.front { Some(absorb) } else { None };
+                passes += 1;
+                if passes > 8 {
+                    break;
+                }
+            } else {
+                straight = false;
+                depth += 1;
+            }
+            let side = if through { neg(surf.ng) } else { surf.ng };
+            ray = Ray { o: add(surf.p, scale(side, eps * 4.0)), d: next.wi };
+            continue;
+        }
+        straight = false;
+        let origin = add(surf.p, scale(surf.ng, eps * 4.0));
+        // the lights, each through a shadow ray to a point of its disc
+        for sun in &lights.suns {
+            let (u, v) = s.pair(dim);
+            dim += 1;
+            let wi = TraceLights::toward(sun, u, v);
+            if dot(surf.ng, wi) <= 0.0 {
+                continue;
+            }
+            let f = bsdf.eval(surf.ns, wo, wi);
+            if f.iter().all(|c| *c <= 0.0) {
+                continue;
+            }
+            let pass = scene.transmittance(&Ray { o: origin, d: wi }, eps, far);
+            light = add(light, mul(throughput, mul(mul(f, sun.irradiance), pass)));
+        }
+        if depth == options.bounces {
+            break;
+        }
+        // on: a direction the material chooses
+        let (lobe, _) = s.pair(dim);
+        let (u, v) = s.pair(dim + 1);
+        dim += 2;
+        let Some(next) = bsdf.sample(surf.ns, wo, lobe, u, v) else { break };
+        if dot(next.wi, surf.ng) <= 0.0 {
+            break;
+        }
+        throughput = mul(throughput, next.weight);
+        // Russian roulette after the first bounces: dim paths end early, the survivors count for more
+        if depth >= 2 {
+            let p = throughput.iter().fold(0.0f64, |m, v| m.max(*v)).min(0.95);
+            let (r, _) = s.pair(dim);
+            dim += 1;
+            if r >= p {
+                break;
+            }
+            throughput = scale(throughput, 1.0 / p);
+        }
+        ray = Ray { o: origin, d: next.wi };
+        depth += 1;
+    }
+    let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
+    // premultiplied: the light already is what the covered part adds
+    [light[0], light[1], light[2], alpha]
+}

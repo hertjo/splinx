@@ -11,6 +11,9 @@ use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLa
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
+mod trace;
+pub use trace::{RayJob, is_raytraced, ray_job};
+
 /// Effect → 3D and Materials → Extrude & Bevel.
 pub const EXTRUDE: &str = "threeD.extrude";
 /// Effect → 3D and Materials → Revolve.

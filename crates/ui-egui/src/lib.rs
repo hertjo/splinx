@@ -257,6 +257,8 @@ pub struct CanvasCache {
     pub texture: Option<egui::TextureHandle>,
     pub key: Option<CacheKey>,
     pub last_ms: f64,
+    /// Frames drawn while a ray-traced solid was refining (see [`CacheKey::refine`]).
+    pub refine: u64,
     pub worker: Option<render_worker::Worker>,
     pub worker_started: bool,
     /// The slices as laid out for (document uid, revision): the canvas draws them every frame.
@@ -302,6 +304,8 @@ pub struct CacheKey {
     pub rot: f64,
     /// Drawn as the previous script run left it ([`script_changes`]).
     pub compare: bool,
+    /// Counts the frames a ray-traced solid refined in: while it refines, each frame draws again.
+    pub refine: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -423,6 +427,7 @@ impl SplinxApp {
                 texture: None,
                 key: None,
                 last_ms: 0.0,
+                refine: 0,
                 worker: None,
                 worker_started: false,
                 slices: None,

@@ -20,6 +20,7 @@ mod map;
 mod material;
 mod mesh;
 mod model;
+pub mod trace;
 mod unwrap;
 mod view;
 

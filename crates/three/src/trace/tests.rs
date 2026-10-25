@@ -1,0 +1,105 @@
+use super::bvh::{Bvh, brute_force};
+use super::*;
+use crate::{Camera, Lighting, Material, Mesh, extrude};
+use proptest::prelude::*;
+
+fn cube(at: [f64; 2], size: f64) -> Mesh {
+    let mut m = extrude(&[vec![at, [at[0] + size, at[1]], [at[0] + size, at[1] + size], [at[0], at[1] + size]]], size, true);
+    m.smooth(40.0);
+    m
+}
+
+proptest! {
+    #[test]
+    fn the_bvh_finds_what_brute_force_finds(seed in 0u64..400, ox in -2.0f64..2.0, oy in -2.0f64..2.0, dx in -1.0f64..1.0, dy in -1.0f64..1.0) {
+        // a cloud of random triangles
+        let mut h = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+        let mut r = || { h ^= h << 13; h ^= h >> 7; h ^= h << 17; (h % 10_000) as f64 / 5000.0 - 1.0 };
+        let tris: Vec<[crate::V3; 3]> = (0..200).map(|_| {
+            let c = [r() * 3.0, r() * 3.0, r() * 3.0];
+            [0, 1, 2].map(|_| [c[0] + r() * 0.4, c[1] + r() * 0.4, c[2] + r() * 0.4])
+        }).collect();
+        let bvh = Bvh::build(&tris);
+        let d = crate::unit([dx, dy, -1.0]).unwrap();
+        let ray = Ray { o: [ox, oy, 5.0], d };
+        let (a, b) = (bvh.closest(&ray, 1e-9, 1e9), brute_force(&tris, &ray, 1e-9, 1e9));
+        prop_assert_eq!(a.map(|h| h.tri), b.map(|h| h.tri));
+        if let (Some(a), Some(b)) = (a, b) { prop_assert!((a.t - b.t).abs() < 1e-9); }
+        prop_assert_eq!(bvh.occluded(&ray, 1e-9, 1e9), b.is_some());
+    }
+}
+
+#[test]
+fn a_rays_hit_is_where_the_vector_drawing_puts_the_point() {
+    let m = cube([0.0, 0.0], 100.0);
+    for camera in [Camera::default(), Camera { x: 20.0, y: -50.0, z: 10.0, perspective: 40.0 }] {
+        let (c, s) = (m.center(), m.size());
+        let view = TraceView::new(&camera, c, s);
+        let pr = camera.projector(c, s);
+        let scene = TraceScene::new(&[TraceSolid { mesh: m.clone(), color: [1.0; 3], material: Material::default() }]);
+        // the front cap's centre and a corner region point: the ray through its projection meets it
+        for p in [[50.0, 50.0, 0.0], [20.0, 70.0, 0.0]] {
+            let (q, _) = pr.project(p);
+            let ray = view.ray(q[0], q[1]);
+            let (t, hit) = scene.hit(&ray, 1e-9, 1e9).expect("hits the cube");
+            let d = (0..3).map(|k| (hit.p[k] - p[k]).powi(2)).sum::<f64>().sqrt();
+            assert!(d < 1e-6, "{camera:?}: hit {:?}, expected {p:?} (t {t})", hit.p);
+        }
+    }
+}
+
+#[test]
+fn rendering_is_the_same_whatever_the_threads_and_in_steps() {
+    let scene = TraceScene::new(&[TraceSolid { mesh: cube([0.0, 0.0], 50.0), color: [0.8, 0.3, 0.2], material: Material::default() }]);
+    let camera = Camera::default();
+    let view = TraceView::new(&camera, [25.0, 25.0, -25.0], 90.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let region = Region { x0: -20.0, y0: -20.0, px: 2.0, w: 48, h: 40 };
+    let run = |threads: usize, steps: &[u32]| {
+        let mut film = Film::new(region);
+        for &k in steps {
+            render(&scene, &view, &lights, &TraceOptions { threads, ..Default::default() }, &mut film, k);
+        }
+        film.rgba8()
+    };
+    let one = run(1, &[8]);
+    assert_eq!(one, run(4, &[8]), "threads don't change the pixels");
+    assert_eq!(one, run(3, &[3, 5]), "nor does rendering in steps");
+    // something was drawn, and the background stayed clear
+    assert!(one.chunks(4).any(|p| p[3] == 255) && one.chunks(4).any(|p| p[3] == 0));
+}
+
+#[test]
+fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
+    // no lights, a white matte plane facing the viewer, ambient 1: what it reflects is (at most) the sky's light
+    let plane = extrude(&[vec![[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, 1000.0], [-1000.0, 1000.0]]], 1.0, true);
+    let scene = TraceScene::new(&[TraceSolid { mesh: plane, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte) }]);
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0; 3], 10.0);
+    let lights = TraceLights::new(&Lighting { ambient: 1.0, lights: vec![] }, &view);
+    let mut film = Film::new(Region { x0: -2.0, y0: -2.0, px: 1.0, w: 4, h: 4 });
+    render(&scene, &view, &lights, &TraceOptions { bounces: 1, ..Default::default() }, &mut film, 256);
+    let n = film.samples as f32;
+    for s in &film.sum {
+        let c = s[0] / n;
+        // facing the viewer, half the sky above and half below the horizon: between the floor and the sky's light
+        assert!(c > 0.3 && c <= 1.0 + 1e-3, "{c}");
+    }
+}
+
+#[test]
+fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
+    let slab = |color: [f64; 3]| TraceSolid { mesh: cube([0.0, 0.0], 40.0), color, material: Material::of(crate::MaterialKind::Glass) };
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [20.0, 20.0, -20.0], 70.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let mut film = Film::new(Region { x0: 15.0, y0: 15.0, px: 1.0, w: 10, h: 10 });
+    render(&TraceScene::new(&[slab([1.0; 3])]), &view, &lights, &TraceOptions::default(), &mut film, 64);
+    let a = film.sum.iter().map(|s| s[3]).sum::<f32>() / (film.sum.len() as f32 * film.samples as f32);
+    // seen straight on, clear glass reflects about 8 % (two surfaces) and lets the rest of the page through
+    assert!(a < 0.2, "coverage {a}");
+    // a shadow ray through red glass keeps red and loses the rest
+    let scene = TraceScene::new(&[slab([0.9, 0.1, 0.1])]);
+    let pass = scene.transmittance(&Ray { o: [20.0, 20.0, 50.0], d: [0.0, 0.0, -1.0] }, 1e-9, 1e9);
+    assert!(pass[0] > 2.0 * pass[1] && pass[1] < 0.5 && pass[0] > 0.2, "{pass:?}");
+}

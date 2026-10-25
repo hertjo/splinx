@@ -1,0 +1,411 @@
+# Ray-traced 3D rendering: design and plan
+
+Status: in progress (branch `three/raytrace`). This page is the plan; it is updated as each part lands.
+
+## Goal
+
+A second way to draw every live 3D solid and scene: **ray traced**. It gives real shadows (soft, from area lights,
+cast between solids and onto the floor or wall), real reflections (metal), real refraction (glass, water and
+jelly bend and tint what is behind them, with Fresnel and absorption), soft light bouncing between surfaces, and
+textures (`maps`) sampled on the surface. It is as close as we can get to a photograph of the solid.
+
+The vector mode stays the default and stays as it is: it is editable, exact at any zoom and tiny in a PDF. Ray
+tracing is chosen per solid or scene (`render: "raytraced"`) and gives pixels.
+
+Principles, as everywhere in Splinx:
+
+- **Never lag.** The canvas shows a first, noisy frame at once and refines it over the next frames while the
+  view is still. Turning a solid restarts the refinement from a cheap preview. Rendering runs on every core.
+- **Deterministic.** The same document gives the same pixels on every machine and every run: a seeded
+  low-discrepancy sampler, no time or thread-order dependence. Exports are reproducible.
+- **Same look.** The ray tracer reads the same camera, lights, materials and colours as the vector mode. Switching
+  modes changes the realism, not the composition.
+- **Pure and portable.** The core is plain Rust maths with no I/O and no platform code, so the desktop app, the
+  web build, the CLI, the exporters and Python all render alike on macOS, Windows and Linux. Threads are
+  `std::thread::scope` (a single thread on wasm32).
+
+## Where the code goes
+
+| Part | Crate and file | What it does |
+|---|---|---|
+| Ray tracer core | `crates/three/src/trace/` (module of `splinx-three`) | everything that is maths: BVH, rays, materials as BSDFs, lights, sampler, integrator, film |
+| ↳ `bvh.rs` | | triangles to a binned-SAH bounding volume hierarchy; closest hit and any hit |
+| ↳ `sampler.rs` | | deterministic per pixel, sample and dimension (hashed, Owen-scrambled R2) |
+| ↳ `scene.rs` | | `TraceScene`: the solids' triangles in a shared space, each with shading normals, UVs, a material and a colour; built from `Mesh`es |
+| ↳ `view.rs` | | the camera as rays: the exact inverse of `Projector` (orthographic or perspective), so a pixel's ray lands where the vector mode draws the face |
+| ↳ `light.rs` | | the `Lighting` presets as lights with a size (soft shadows) and an environment (the sky and floor the vector mode's `environment` already sketches) |
+| ↳ `bsdf.rs` | | plastic (diffuse + GGX coat), matte, metal (GGX conductor tinted by the colour), glass and water (smooth dielectrics, IOR 1.5 / 1.33, Beer absorption from the colour), jelly (rough dielectric with strong absorption and scattering) |
+| ↳ `integrator.rs` | | a path tracer: next-event estimation with multiple importance sampling, Russian roulette, a bounce limit |
+| ↳ `film.rs` | | progressive accumulation (linear, premultiplied f32), tone mapping matched to the vector colours, sRGB, alpha (transparent background) |
+| ↳ `texture.rs` | | `maps` art rasterised once per island into textures (even-odd, anti-aliased) and sampled at a hit's UV |
+| 3D effect → ray scene | `crates/effects/src/three/trace.rs` (`three.rs` becomes `three/mod.rs` with the existing code; it is already long) | `trace_scene(node)`: the solid or scene's meshes, camera, lights and materials, from the same `build` / `scene_members` / `view` the vector mode uses; the BVH cached per mesh signature like the solids are |
+| Canvas drawing | `crates/render/src/trace.rs` | a ray-traced object drawn at device resolution: only its visible pixels, refined frame by frame within a time budget; the accumulation kept per (scene signature, view); `FrameStats::refining` tells the canvas to draw again |
+| Canvas loop | `crates/ui-egui/src/canvas.rs` | while the last frame was refining, repaint (a `refine` count in the canvas key) |
+| Export | `crates/effects/src/bake.rs` | a ray-traced object becomes an image in the exported copy (PDF, SVG, EPS, clipboard), rendered to convergence at the document's raster effects resolution (Effect › Document Raster Effects Settings, at least 150 ppi) |
+| Options and UI | effect catalog (`crates/effects/src/lib.rs`), 3D panel (`crates/ui-egui/src/panels/three_d.rs`) | `render: "vector"\|"raytraced"`, `quality: "draft"\|"good"\|"best"`, `bounces`; a Render toggle, a Quality menu and progress in the panel |
+| Script and agent | `clients/python/splinx/three/live.py`, `crates/engine/src/agent/skills/splinx-3d.md` | the new options on `sx.extrude` and friends; the skill says when ray tracing is worth its pixels |
+
+## Parts, one PR each
+
+1. **Core: geometry and light.** `trace/` with the BVH, sampler, camera rays, lights with soft shadows, plastic and
+   matte, film and threads. Tests check the BVH against brute force, determinism, that the camera matches
+   `Projector` exactly, and energy conservation (a white furnace). A bench shows the bunny at 800×800 px.
+2. **Materials.** Metal, glass, water and jelly as physical BSDFs, and the environment.
+3. **In the app.** The effect option, the canvas's progressive drawing, the refinement loop and export as an
+   image.
+4. **Scenes and textures.** Shared scenes (solids shadowing one another, the floor and wall planes) and `maps`
+   sampled as textures.
+5. **UI, script and agent.** The 3D panel controls, Python options and agent docs.
+6. **Speed and polish.** An edge-aware denoiser, adaptive sampling and a wider BVH where profiling says so.
+
+## Numbers to hold
+
+- First frame of a turning solid on the canvas: within the frame budget (about 16 ms at preview resolution).
+- The bunny (8000 triangles) at 800×800 px: 1 sample per pixel well under 50 ms on 4 threads.
+- Export at 300 ppi: converged and deterministic.
+
+## The maths
+
+Everything below is what the code in `crates/three/src/trace/` computes, written out. Vectors are bold
+($\mathbf{n}$ a unit normal, $\boldsymbol{\omega}$ a unit direction), $\langle \mathbf{a}, \mathbf{b} \rangle$ is the
+dot product, and all colours are linear light per channel (R, G, B) unless they say sRGB.
+
+### 1. What a pixel shows: the rendering equation
+
+The light leaving a surface point $\mathbf{x}$ towards the eye, $\boldsymbol{\omega}_o$, is the light arriving from
+every direction $\boldsymbol{\omega}_i$ of the hemisphere $\Omega$ above it, weighted by how the material scatters it
+(the BSDF $f$) and by the cosine of the angle of arrival (light at a grazing angle spreads over more surface):
+
+$$
+L_o(\mathbf{x}, \boldsymbol{\omega}_o) = \int_{\Omega} f(\mathbf{x}, \boldsymbol{\omega}_i, \boldsymbol{\omega}_o)\,
+L_i(\mathbf{x}, \boldsymbol{\omega}_i)\, \langle \mathbf{n}, \boldsymbol{\omega}_i \rangle \, d\boldsymbol{\omega}_i
+$$
+
+$L_i$ is itself the $L_o$ of whatever the ray from $\mathbf{x}$ in direction $\boldsymbol{\omega}_i$ meets first, so
+the equation is recursive. A pixel's value is the average of $L_o$ over the pixel's area.
+
+### 2. Monte Carlo: estimating the integral by sampling
+
+No closed form exists, so we estimate it. Pick a direction $\boldsymbol{\omega}_i$ at random with probability density
+$p(\boldsymbol{\omega}_i)$; then
+
+$$
+\hat{L}_o = \frac{f(\boldsymbol{\omega}_i, \boldsymbol{\omega}_o)\, L_i(\boldsymbol{\omega}_i)\,
+\langle \mathbf{n}, \boldsymbol{\omega}_i \rangle}{p(\boldsymbol{\omega}_i)}
+$$
+
+has the right average ($\mathbb{E}[\hat{L}_o] = L_o$). Averaging $N$ such samples, the noise (standard deviation)
+falls as $1/\sqrt{N}$: four times the samples, half the noise. That is why the canvas refines progressively.
+
+Following one sampled direction per bounce gives a **path**. Along it we keep the **throughput**
+$\boldsymbol{\beta}$, the product of the factors so far:
+
+$$
+\boldsymbol{\beta}_{k+1} = \boldsymbol{\beta}_k \cdot \frac{f\, \langle \mathbf{n}, \boldsymbol{\omega}_i \rangle}{p(\boldsymbol{\omega}_i)}
+$$
+
+(`Sample::weight` in `bsdf.rs` is exactly that fraction).
+
+### 3. The camera: a ray for each point of the art plane
+
+The vector drawing projects a point $\mathbf{p}$ of the solid with the camera's rotation $M$ (rows: the view's axes)
+about the centre $\mathbf{c}$:
+
+$$
+\mathbf{q} = M(\mathbf{p} - \mathbf{c}), \qquad
+\text{screen} = \mathbf{c}_{xy} + s\,\mathbf{q}_{xy}, \qquad
+s = \begin{cases} 1 & \text{orthographic} \\ \dfrac{d}{d - q_z} & \text{perspective, eye at distance } d \end{cases}
+$$
+
+with $d = \dfrac{\text{size}/2}{\tan(\text{fov}/2)} + \dfrac{\text{size}}{2}$. The ray tracer inverts it. $M$ is a
+rotation, so $M^{-1} = M^{\top}$. For a screen point $(x, y)$, in view space:
+
+- orthographic: origin $(x - c_x,\; y - c_y,\; 2\,\text{size})$, direction $(0, 0, -1)$;
+- perspective: origin $(0, 0, d)$ (the eye), direction
+  $\dfrac{(x - c_x,\; y - c_y,\; -d)}{\lVert (x - c_x,\; y - c_y,\; -d) \rVert}$.
+
+Both are taken back into the scene's space with $\mathbf{o} = \mathbf{c} + M^{\top}\mathbf{o}_{\text{view}}$ and
+$\boldsymbol{\omega} = M^{\top}\boldsymbol{\omega}_{\text{view}}$. The perspective ray passes through
+$(x - c_x, y - c_y, 0)$ at $q_z = 0$, where $s = 1$, so it meets the surface exactly where the vector drawing paints
+it (a test checks this to $10^{-6}$).
+
+Each sample's ray goes through a random point of its pixel (the first sample pair, `pair(0)`), which anti-aliases
+edges for free.
+
+### 4. Finding what a ray hits
+
+**Ray–triangle (Möller–Trumbore).** A point on ray $\mathbf{o} + t\boldsymbol{\omega}$ equals a point of triangle
+$(\mathbf{v}_0, \mathbf{v}_1, \mathbf{v}_2)$ when
+
+$$
+\mathbf{o} + t\boldsymbol{\omega} = (1 - u - v)\,\mathbf{v}_0 + u\,\mathbf{v}_1 + v\,\mathbf{v}_2 .
+$$
+
+With $\mathbf{e}_1 = \mathbf{v}_1 - \mathbf{v}_0$, $\mathbf{e}_2 = \mathbf{v}_2 - \mathbf{v}_0$, $\mathbf{s} = \mathbf{o} - \mathbf{v}_0$,
+$\mathbf{P} = \boldsymbol{\omega} \times \mathbf{e}_2$, $\mathbf{Q} = \mathbf{s} \times \mathbf{e}_1$ and
+$\det = \langle \mathbf{e}_1, \mathbf{P} \rangle$ (Cramer's rule):
+
+$$
+u = \frac{\langle \mathbf{s}, \mathbf{P} \rangle}{\det}, \qquad
+v = \frac{\langle \boldsymbol{\omega}, \mathbf{Q} \rangle}{\det}, \qquad
+t = \frac{\langle \mathbf{e}_2, \mathbf{Q} \rangle}{\det}.
+$$
+
+It is a hit when $u \ge 0$, $v \ge 0$, $u + v \le 1$ and $t_{\min} < t < t_{\max}$. $u, v$ also interpolate the
+corners' smooth normals and UVs:
+$\mathbf{n}_s = \text{normalise}\big((1 - u - v)\mathbf{n}_0 + u\,\mathbf{n}_1 + v\,\mathbf{n}_2\big)$.
+
+**Ray–box (slabs).** A box is the overlap of three slabs $lo_k \le x_k \le hi_k$. The ray is inside slab $k$ for $t$
+between $(lo_k - o_k)/\omega_k$ and $(hi_k - o_k)/\omega_k$; it meets the box if the three intervals overlap:
+
+$$
+t_{\text{enter}} = \max_k \min(t_{k,lo}, t_{k,hi}), \qquad t_{\text{exit}} = \min_k \max(t_{k,lo}, t_{k,hi}), \qquad
+\text{hit} \iff t_{\text{enter}} \le t_{\text{exit}} .
+$$
+
+**The hierarchy (BVH, surface area heuristic).** Triangles are grouped into nested boxes, so a ray tests a few
+dozen boxes instead of every triangle. To split a box's $N$ triangles in two, we pick the cut (out of 12 bins of
+the centroids, on each axis) with the lowest expected cost. The chance that a random ray through the parent box also
+crosses a child box is the ratio of their surface areas $A$, so
+
+$$
+C(\text{split}) = A(B_L)\, N_L + A(B_R)\, N_R, \qquad \text{kept as a leaf when } C(\text{split}) \ge A(B)\, N
+$$
+
+(for $N \le 16$; larger sets always split). Traversal visits the nearer child first and skips any box farther than
+the closest hit found so far.
+
+### 5. Deterministic sampling: the R2 sequence
+
+Random numbers would make every render different. Instead, sample $i$ of a pixel uses the R2 low-discrepancy
+sequence (Roberts 2018), built on the plastic number $g \approx 1.3247$ (the real root of $x^3 = x + 1$):
+
+$$
+\mathbf{u}_i = \big(\{ s_1 + i\,a_1 \},\; \{ s_2 + i\,a_2 \}\big), \qquad a_1 = \frac{1}{g}, \quad a_2 = \frac{1}{g^2},
+$$
+
+where $\{\cdot\}$ is the fractional part. Successive points fill the unit square evenly, much more evenly than random
+points, so the noise drops faster than $1/\sqrt{N}$ in practice. The shift $(s_1, s_2)$ (a Cranley–Patterson rotation)
+comes from a hash of the pixel, the seed and the "dimension" (which decision in the path the pair is for: pixel
+jitter, light 1, light 2, the bounce direction, …), so neighbouring pixels don't share a pattern. It depends only on
+those numbers, never on time or threads: the same pixels on every machine.
+
+### 6. The lights
+
+**A light is a distant disc** (like the sun) of angular radius $\theta_{\max} = 3.5°$, so shadows have soft edges.
+A direction towards it is picked uniformly within the cone (uniform in $\cos\theta$):
+
+$$
+\cos\theta = 1 - u\,(1 - \cos\theta_{\max}), \qquad \varphi = 2\pi v, \qquad
+\boldsymbol{\omega} = \sin\theta\cos\varphi\,\mathbf{t} + \sin\theta\sin\varphi\,\mathbf{b} + \cos\theta\,\boldsymbol{\ell},
+$$
+
+with $(\mathbf{t}, \mathbf{b}, \boldsymbol{\ell})$ an orthonormal frame around the light's direction $\boldsymbol{\ell}$ (built
+branch-free, Duff et al. 2017).
+
+**Brightness matches the vector mode.** The vector mode shades plastic as
+$\text{colour} \cdot \big(a + (1 - a)\, I \langle \mathbf{n}, \boldsymbol{\ell} \rangle\big)$ with ambient $a$ and light
+intensity $I$. A matte surface of colour $\rho$ has BSDF $\rho/\pi$; under a light of irradiance $E$ it shows
+$\frac{\rho}{\pi} E \langle \mathbf{n}, \boldsymbol{\ell} \rangle$. So each light gets
+
+$$
+E = \pi\, (1 - a)\, I \cdot \text{colour}_{\text{light}} ,
+$$
+
+and the sky (below) has radiance about $a$: under a uniform sky of radiance $a$ a matte surface shows
+$\frac{\rho}{\pi} \cdot \pi a = \rho\,a$, the vector mode's ambient term, now with real occlusion in corners and under
+objects.
+
+**The sky** (ambient light, and what shiny surfaces reflect): with $h = -\omega_y^{\text{view}}$ how far the direction
+points up (y points down on the page),
+
+$$
+L_{\text{sky}}(\boldsymbol{\omega}) = a \cdot \begin{cases}
+\text{lerp}\big(\text{horizon}, \text{sky}, h^{0.6}\big) & h \ge 0 \\
+\text{lerp}\big(\text{horizon}, \text{floor}, (-h)^{0.5}\big) & h < 0
+\end{cases}
+$$
+
+with sky $= 1$, horizon $\approx 0.87$, floor $\approx 0.32$: bright above, dark below, like a studio.
+
+**Light from the lights (next-event estimation).** At each opaque surface, every light gets one shadow ray to a
+sampled point of its disc. Its contribution is
+
+$$
+\boldsymbol{\beta} \cdot f(\boldsymbol{\omega}_\ell, \boldsymbol{\omega}_o)\,\langle \mathbf{n}, \boldsymbol{\omega}_\ell \rangle \cdot E \cdot T(\boldsymbol{\omega}_\ell),
+$$
+
+where $T$ is the transmittance along the shadow ray: $0$ behind anything opaque, and through see-through solids the
+light their bodies let pass (section 9). Sampling the lights directly rather than hoping a bounce hits one is what
+makes soft shadows clean at a few samples.
+
+### 7. Materials (BSDFs)
+
+**Diffuse (Lambert):** $f_d = \rho / \pi$ (the $\pi$ makes it reflect at most all the light it gets).
+
+**Glossy (GGX microfacets).** The surface is modelled as tiny mirrors whose normals $\mathbf{h}$ follow the GGX
+distribution with roughness $\alpha$:
+
+$$
+D(\mathbf{h}) = \frac{\alpha^2}{\pi\big(\langle \mathbf{n}, \mathbf{h} \rangle^2 (\alpha^2 - 1) + 1\big)^2}, \qquad
+\mathbf{h} = \frac{\boldsymbol{\omega}_i + \boldsymbol{\omega}_o}{\lVert \boldsymbol{\omega}_i + \boldsymbol{\omega}_o \rVert}.
+$$
+
+Some mirrors hide others (masking and shadowing, Smith's form for GGX):
+
+$$
+G_1(\boldsymbol{\omega}) = \frac{2\,\langle \mathbf{n}, \boldsymbol{\omega} \rangle}{\langle \mathbf{n}, \boldsymbol{\omega} \rangle
++ \sqrt{\alpha^2 + (1 - \alpha^2)\,\langle \mathbf{n}, \boldsymbol{\omega} \rangle^2}}, \qquad
+G = G_1(\boldsymbol{\omega}_i)\, G_1(\boldsymbol{\omega}_o).
+$$
+
+How much a mirror reflects depends on the angle (Fresnel, Schlick's approximation) with $F_0$ the reflectance
+head-on:
+
+$$
+F(\theta) = F_0 + (1 - F_0)(1 - \cos\theta)^5, \qquad \cos\theta = \langle \boldsymbol{\omega}_o, \mathbf{h} \rangle .
+$$
+
+The glossy BSDF is then
+
+$$
+f_s = \frac{D\, G\, F}{4\, \langle \mathbf{n}, \boldsymbol{\omega}_i \rangle \langle \mathbf{n}, \boldsymbol{\omega}_o \rangle} .
+$$
+
+**Plastic** is a diffuse base under a clear coat of strength $k$ (the light's "highlight", 0–1), $F_0 = 0.04$:
+$f = \frac{\rho}{\pi}(1 - kF) + k\, f_s$. **Matte** is $k = 0$. **Metal** is all coat, tinted: $F_0 = \rho$ (gold
+reflects yellow), sharper ($\alpha$ scaled by 0.35).
+
+**Roughness from the vector mode's highlight size.** The vector mode uses a Blinn–Phong exponent
+$s = 4 + 400(1 - \text{size})^2 + 40(1 - \text{size})$. The usual equivalence between Phong exponents and GGX gives
+
+$$
+\alpha = \sqrt{\frac{2}{s + 2}} .
+$$
+
+**Choosing the next direction (importance sampling).** Diffuse bounces are drawn proportional to the cosine,
+which cancels it out of the estimator:
+
+$$
+p_d(\boldsymbol{\omega}) = \frac{\langle \mathbf{n}, \boldsymbol{\omega} \rangle}{\pi}, \qquad
+\boldsymbol{\omega} = \big(\sqrt{u}\cos 2\pi v,\; \sqrt{u}\sin 2\pi v,\; \sqrt{1 - u}\big) \text{ in the frame of } \mathbf{n}.
+$$
+
+Glossy bounces draw a mirror normal from $D$ and reflect about it:
+
+$$
+\cos\theta_h = \sqrt{\frac{1 - u}{1 + (\alpha^2 - 1)\,u}}, \quad \varphi = 2\pi v, \qquad
+\boldsymbol{\omega}_i = 2\langle \boldsymbol{\omega}_o, \mathbf{h} \rangle\,\mathbf{h} - \boldsymbol{\omega}_o, \qquad
+p_s(\boldsymbol{\omega}_i) = \frac{D(\mathbf{h})\,\langle \mathbf{n}, \mathbf{h} \rangle}{4\,\langle \boldsymbol{\omega}_o, \mathbf{h} \rangle}.
+$$
+
+A plastic surface picks the glossy lobe with probability $q = \min(k/2, 0.9)$ (metal: always), and the density of
+the choice is the mixture $p = q\,p_s + (1 - q)\,p_d$, which keeps the estimator unbiased whichever lobe was drawn.
+
+### 8. Glass, water and jelly (smooth dielectrics)
+
+**Refractive index** $\eta$: glass 1.5, water 1.333, jelly 1.38. Going from a medium of index $\eta_1$ into $\eta_2$
+the ratio is $e = \eta_1/\eta_2$ ($1/\eta$ entering the body, $\eta$ leaving it).
+
+**Snell's law** bends the ray: $\sin\theta_t = e\,\sin\theta_i$. With $c_i = \langle \mathbf{n}, \boldsymbol{\omega}_o \rangle$
+and $\sin^2\theta_t = e^2(1 - c_i^2)$:
+
+- if $\sin^2\theta_t \ge 1$, no refracted ray exists: **total internal reflection** (why a glass edge looks bright);
+- otherwise $c_t = \sqrt{1 - \sin^2\theta_t}$ and the refracted direction is
+  $$\boldsymbol{\omega}_t = -e\,\boldsymbol{\omega}_o + (e\,c_i - c_t)\,\mathbf{n}.$$
+
+**How much reflects (exact Fresnel, unpolarised light):**
+
+$$
+r_s = \frac{e\,c_i - c_t}{e\,c_i + c_t}, \qquad r_p = \frac{c_i - e\,c_t}{c_i + e\,c_t}, \qquad
+F = \tfrac{1}{2}\big(r_s^2 + r_p^2\big).
+$$
+
+Head-on, glass reflects $F \approx 4\%$ per surface; at grazing angles nearly everything, which is why glass looks
+like a mirror at its silhouette. A path reflects with probability $F$ and refracts with $1 - F$; since that choice
+is drawn with the very probability the physics gives, the throughput stays unchanged ($\boldsymbol{\beta}$ is
+multiplied by $F/F = 1$).
+
+### 9. Colour through the body: Beer–Lambert absorption
+
+Light travelling a distance $d$ through a tinted body loses a fixed fraction per unit length, channel by channel:
+
+$$
+T(d) = e^{-\sigma d}.
+$$
+
+We choose $\sigma$ so the body shows its colour $\rho$ (linear) over a set length $\ell$, a quarter of the scene's
+size, more strongly the more opaque the material ($o$ its opacity: glass 0.14, water 0.22, jelly 0.72):
+
+$$
+\sigma = \frac{-\ln \rho \cdot (0.5 + 4\,o)}{\ell} \qquad (\rho \text{ clamped to } [0.02, 1]).
+$$
+
+A white body ($\rho = 1$) absorbs nothing; thick parts get deeper in colour than thin parts, as real glass does.
+A path inside a body multiplies its throughput by $T(t)$ for each stretch $t$ it travels there. A shadow ray through
+see-through solids multiplies the $T$ of each stretch it spends inside them (their surfaces' reflections aside, the
+usual approximation for shadows; true caustics need part 6's methods).
+
+### 10. Ending paths: Russian roulette
+
+After two bounces a path continues with probability $q = \min(\max_c \beta_c, 0.95)$ and, if it survives, its
+throughput is divided by $q$:
+
+$$
+\boldsymbol{\beta} \leftarrow \boldsymbol{\beta} / q .
+$$
+
+On average nothing changes (the expectation stays exact), but dim paths, which add little, stop early and the time
+goes to the bright ones.
+
+### 11. Coverage: seeing the page through glass
+
+Each sample also returns a coverage $\alpha$: 1 if the eye's ray hit something, 0 if it hit nothing (the page shows).
+A path that only ever went straight through see-through solids and then left the scene doesn't hide the page fully:
+
+the page should show tinted by $\boldsymbol{\beta}$. The canvas composites a premultiplied pixel $(\mathbf{C}, \alpha)$
+over the page $\mathbf{B}$ as $\mathbf{C} + (1 - \alpha)\mathbf{B}$, one $\alpha$ for all channels, so an exact
+per-channel tint is impossible in general. Over a white page ($\mathbf{B} = 1$) we want $\boldsymbol{\beta}$, which
+$$
+\alpha = 1 - \min_c \beta_c, \qquad C_c = \beta_c - \min_c \beta_c
+$$
+gives exactly ($C_c + \min_c\beta_c = \beta_c$), and close on any light page. Clear glass
+($\boldsymbol{\beta} \approx 0.92$ after two surfaces) covers about 8 % and the document shows through it; blue glass
+shows the page blue. The film keeps light premultiplied by coverage, so averaging samples is plain
+addition.
+
+### 12. From light to pixels: tone and sRGB
+
+The film averages the samples: $\bar{L} = \frac{1}{N}\sum L$, $\bar{\alpha} = \frac{1}{N}\sum \alpha$. The colour of
+the covered part, $C = \bar{L}/\bar{\alpha}$, is tone mapped with a soft shoulder above a knee $k = 0.8$ (highlights
+roll off instead of clipping):
+
+$$
+\text{tone}(x) = \begin{cases} x & x \le k \\ k + (1 - k)\,\dfrac{x - k}{(x - k) + (1 - k)} & x > k \end{cases}
+$$
+
+then encoded as sRGB, the inverse of how colours were read in:
+
+$$
+\text{sRGB}(x) = \begin{cases} 12.92\,x & x \le 0.0031308 \\ 1.055\,x^{1/2.4} - 0.055 & \text{otherwise} \end{cases}
+\qquad
+\text{linear}(c) = \begin{cases} c / 12.92 & c \le 0.04045 \\ \left(\dfrac{c + 0.055}{1.055}\right)^{2.4} & \text{otherwise} \end{cases}
+$$
+
+and premultiplied by $\bar{\alpha}$ again for the canvas.
+
+### 13. Meshing a face for the ray tracer
+
+Faces of the vector mesh can be polygons with holes (a letter's cap). A convex face with one outline becomes a fan
+of triangles $(\mathbf{v}_0, \mathbf{v}_k, \mathbf{v}_{k+1})$. Any other face is flattened into its own plane, with
+axes $(\mathbf{t}, \mathbf{b})$ around its Newell normal
+
+$$
+\mathbf{n} \propto \sum_i \mathbf{v}_i \times \mathbf{v}_{i+1}
+$$
+
+(the sum is twice the polygon's area times its normal, robust even for slightly non-planar outlines),
+
+triangulated there by a constrained Delaunay triangulation of its outlines (crossing outlines split where they
+cross), and the triangles whose centroid is inside by the even–odd rule are kept. Each triangle is wound so its
+geometric normal agrees with the face's, which tells a ray whether it is entering a body or leaving it.
