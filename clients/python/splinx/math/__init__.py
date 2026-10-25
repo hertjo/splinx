@@ -40,7 +40,7 @@ else:
     from .contour import *  # noqa: F401,F403
 
     def __getattr__(name):
-        if name == "prob":  # the subpackage, loaded when first used
+        if name in ("prob", "manifold"):  # the subpackages, loaded when first used
             import importlib
-            return importlib.import_module(".prob", __name__)
+            return importlib.import_module("." + name, __name__)
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
