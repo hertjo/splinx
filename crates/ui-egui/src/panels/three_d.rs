@@ -438,10 +438,54 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     }
     // glowing in its own colour (ray traced, it lights the scene)
     row(app, ui, index, "Glow", "emission", (num(p, "emission", 0.0), "", 0.1));
+    detail_rows(app, ui, index, p);
     let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();
     }
+}
+
+/// The surface's fine detail (ray traced): a pattern, and its size, bump, roughness and colour variation.
+fn detail_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let detail = p.get("detail").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
+    let patterns = ["none", "noise", "brushed", "hammered", "wood"];
+    let labels = ["None", "Noise", "Brushed", "Hammered", "Wood"];
+    let current = detail.get("pattern").and_then(Value::as_str).unwrap_or("none");
+    let shown = patterns.iter().position(|q| *q == current).and_then(|i| labels.get(i)).copied().unwrap_or("None");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Detail"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-detail", shown, &labels, 110.0);
+    });
+    if let Some(q) = pick.and_then(|i| patterns.get(i)) {
+        let value = if *q == "none" {
+            Value::Null
+        } else {
+            let mut d = detail.clone();
+            d["pattern"] = json!(q);
+            d
+        };
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"detail": value}})).ok();
+    }
+    if current == "none" {
+        return;
+    }
+    // one of the detail's numbers, set within the detail object
+    let field = |app: &mut SplinxApp, ui: &mut Ui, label: &str, key: &str, default: f64, suffix: &str, step: f64| {
+        let value = num(&detail, key, default);
+        let mut out = None;
+        widgets::label_row(ui, tl!(label), 92.0, |ui| {
+            out = widgets::spin_plain(ui, ("3d-detail", key), (value * 10.0).round() / 10.0, suffix, 1, 64.0, step, 0.0, &[]);
+        });
+        if let Some(v) = out {
+            let mut d = detail.clone();
+            d[key] = json!(v);
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"detail": d}})).ok();
+        }
+    };
+    field(app, ui, "Detail size", "scale", 6.0, "pt", 0.5);
+    field(app, ui, "Bump", "bump", 50.0, "%", 5.0);
+    field(app, ui, "Rough variation", "roughness", 0.0, "%", 5.0);
+    field(app, ui, "Colour variation", "color", 0.0, "%", 5.0);
 }
 
 /// How the solid or scene is drawn: as vector faces (editable, exact at any zoom) or ray traced (a photographic

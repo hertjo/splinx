@@ -16,6 +16,7 @@
 //! same faces. Input is untrusted: non-finite points are dropped and counts are capped.
 #![forbid(unsafe_code)]
 
+mod detail;
 mod liquid;
 mod map;
 mod material;
@@ -25,6 +26,7 @@ pub mod trace;
 mod unwrap;
 mod view;
 
+pub use detail::{Detail, Pattern};
 pub use liquid::{fill_volume, liquid_surface};
 pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};

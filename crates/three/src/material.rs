@@ -50,7 +50,8 @@ impl MaterialKind {
 /// 0–1, plastic and matte: wax, jade, marble, skin, milk), light going about `scatter` points in it, and how
 /// brightly it glows in its own colour (`emission`: 0 none, 1 as bright as white paper in full light; a glowing
 /// solid lights the scene round it: neon, lamps, screens), and how much a see-through one splits white light into
-/// its colours (`dispersion`, 0–1: 0 none, 0.2 about crown glass, 1 a diamond's fire).
+/// its colours (`dispersion`, 0–1: 0 none, 0.2 about crown glass, 1 a diamond's fire), and its surface's fine
+/// [`Detail`](crate::Detail) (brushed, hammered, wood, grain), if any.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
     pub kind: MaterialKind,
@@ -60,11 +61,21 @@ pub struct Material {
     pub scatter: f64,
     pub emission: f64,
     pub dispersion: f64,
+    pub detail: Option<crate::Detail>,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0, dispersion: 0.0 }
+        Material {
+            kind: MaterialKind::Plastic,
+            opacity: 1.0,
+            roughness: None,
+            subsurface: 0.0,
+            scatter: 10.0,
+            emission: 0.0,
+            dispersion: 0.0,
+            detail: None,
+        }
     }
 }
 
@@ -77,7 +88,7 @@ impl Material {
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
-        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0, dispersion: 0.0 }
+        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0, dispersion: 0.0, detail: None }
     }
 
     /// Does it split light into colours (a see-through material with dispersion)?
