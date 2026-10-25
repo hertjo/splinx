@@ -6,8 +6,8 @@ Draw by hand, script it from Python, or drive it from an agent: one engine, vect
 <p align="center">
 <a href="#quick-start">Build from source</a> &nbsp; / &nbsp;
 <a href="#figures-from-python">Python</a> &nbsp; / &nbsp;
-<a href="#made-in-splinx">Made in Splinx</a> &nbsp; / &nbsp;
-<a href="#from-our-talks">Animations</a> &nbsp; / &nbsp;
+<a href="#the-math-pack">Math</a> &nbsp; / &nbsp;
+<a href="#from-my-talks">Animations</a> &nbsp; / &nbsp;
 <a href="#status">Status</a>
 </p>
 
@@ -15,7 +15,7 @@ Draw by hand, script it from Python, or drive it from an agent: one engine, vect
 
 <table>
 <tr>
-<td width="33%" valign="top"><h3>Draw by hand</h3><p>Pen, Direct Selection, Pathfinder, Appearance, Layers and live effects.</p><a href="#the-editor">The editor</a></td>
+<td width="33%" valign="top"><h3>Draw by hand</h3><p>Pen, Direct Selection, Pathfinder, Appearance, Layers and live effects.</p><a href="#in-the-app">In the app</a></td>
 <td width="34%" valign="top"><h3>Figures from Python</h3><p>Plots, charts, 3D surfaces and LaTeX labels, exported as vector PDFs.</p><a href="#figures-from-python">Drawing API and examples</a></td>
 <td width="33%" valign="top"><h3>Automate</h3><p>Every tool and menu item is a command. Run it through JSON, MCP or a headless engine.</p><a href="#automation">Control channels</a></td>
 </tr>
@@ -39,21 +39,32 @@ It runs on macOS, Windows and Linux.
 
 <p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), an equation whose glyphs fly into its expansion (Animation), a Maurer rose drawing its chords on a polar grid (Plots), a triangle constructed with its circumcircle, incircle, angle marks and Euler line while a vertex glides (Geometry), a turning Klein bottle (3D), a random walk on a graph laid out anew beside the code typing it (Computer science), a flow along stream lines (Physics), the Diels–Alder scheme of cyclopentadiene and maleic anhydride unfolding into 3D, the diene's HOMO and the dienophile's LUMO blooming as lobes on the reactants and the two new bonds lighting up in the bridged adduct (Chemistry) and HIV-1 protease growing as a cartoon, its two chains in two blues, then turning with the drug indinavir in its pocket (Protein structures)" width="100%"></p>
 
-## Made in Splinx
+## From my talks
 
-### The Alexander horned sphere
-
-<p align="center"><img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%"></p>
-
-### A neural network at work
-
-<p align="center"><img src="docs/images/network-forward-pass.webp" alt="A trained 784–128–10 network classifying three handwritten digits: the pixels of each digit flow into the 784 inputs, the weighted sums and ReLU of one hidden unit are tabulated beside the network, the hidden units light up and move the digit through a 2D view of the hidden space, and the ten outputs pick the digit" width="100%"></p>
-
-## From our talks
-
-Animations from lecture and seminar slides, each drawn frame by frame with Splinx from a short Python script.
+Animations from my lecture and seminar slides, and a few other figures, each drawn frame by frame with Splinx from a
+short Python script.
 
 <table>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/alexander-horned-sphere.webp" alt="The Alexander horned sphere: a wireframe ball grows horns that clasp recursively; the camera zooms into the clasps while the grid fills with a shaded blue surface; a formula block sits top right" width="100%">
+  <p><b>The Alexander horned sphere</b><br><sub>a ball grows horns that clasp recursively while the camera zooms into the clasps</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/network-forward-pass.webp" alt="A trained 784–128–10 network classifying three handwritten digits: the pixels of each digit flow into the 784 inputs, the weighted sums and ReLU of one hidden unit are tabulated beside the network, the hidden units light up and move the digit through a 2D view of the hidden space, and the ten outputs pick the digit" width="100%">
+  <p><b>A neural network at work</b><br><sub>a trained 784–128–10 network classifies three handwritten digits, one hidden unit tabulated beside it</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/fig-fourier-portrait.webp" alt="A profile portrait drawn as one line by 1,601 rotating vectors: a Fourier series grows term by term, the formula making room for each new term as its vector appears, then the vectors turn, the terms slide together into a single sum, the sum is truncated to N terms while the spectrum of the coefficients and a shrinking error counter show the drawing sharpen, the error turns into Parseval's identity, then every vector draws the full portrait with a magnified view of the tip, a slow-motion close-up of the smallest vectors at the tip and a camera flight, and the series ends as its limit" width="100%">
+  <p><b>A Fourier portrait</b><br><sub>a profile drawn as one line by 1,601 rotating vectors, the series growing term by term into its limit</sub></p>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/fig-splats.png" alt="Left: two interleaved moons and a blob fitted by fourteen Gaussians, drawn as stacked translucent ellipses with their one-sigma outlines over the data points. Right: elongated soft splats along a trefoil torus knot in a 3D box, oriented along the curve, with a soft shadow on the floor" width="100%">
+  <p><b>Gaussian splats</b><br><sub>two moons fitted by fourteen Gaussians, and soft splats along a trefoil knot (<code>sx.splats</code>, <code>Scene3D.splats</code>)</sub></p>
+</td>
+</tr>
 <tr>
 <td width="50%" valign="top">
   <img src="docs/images/talk-ode-vs-sde-3d.webp" alt="ODE vs SDE in 3D: the same noise carried to the data by smooth probability-flow paths and by jittery SDE paths" width="100%">
@@ -84,12 +95,6 @@ Animations from lecture and seminar slides, each drawn frame by frame with Splin
   <p><b>A network of networks</b><br><sub>a computation graph built from ReLU blocks with identity paths collapses into a block diagram</sub></p>
 </td>
 </tr>
-</table>
-
-<details>
-<summary><b>Diffusion and transport</b> — 4 more animations</summary>
-
-<table>
 <tr>
 <td width="50%" valign="top">
   <img src="docs/images/talk-bridge-density-3d.webp" alt="Diffusion bridge density: from sharp degraded peaks through a blur to the clean data distribution" width="100%">
@@ -110,14 +115,6 @@ Animations from lecture and seminar slides, each drawn frame by frame with Splin
   <p><b>Langevin dynamics</b><br><sub>particles spread from one corner over the peaks of a density landscape</sub></p>
 </td>
 </tr>
-</table>
-
-</details>
-
-<details>
-<summary><b>Geometry and topology</b> — 4 more animations</summary>
-
-<table>
 <tr>
 <td width="50%" valign="top">
   <img src="docs/images/talk-torus-degeneration.webp" alt="A degenerating torus: a vanishing cycle shrinks until the torus fibre pinches into a node" width="100%">
@@ -138,14 +135,6 @@ Animations from lecture and seminar slides, each drawn frame by frame with Splin
   <p><b>The flow of an ODE</b><br><sub>a square grid bent by a swirling vector field: space warps but never tears or folds</sub></p>
 </td>
 </tr>
-</table>
-
-</details>
-
-<details>
-<summary><b>Fields and numerical methods</b> — 4 more animations</summary>
-
-<table>
 <tr>
 <td width="50%" valign="top">
   <img src="docs/images/talk-eddy-field.webp" alt="An eddy field: particles swirl through a divergence-free field beside a map of its curl" width="100%">
@@ -156,90 +145,59 @@ Animations from lecture and seminar slides, each drawn frame by frame with Splin
   <p><b>Burgers' equation</b><br><sub>a smooth bump steepens into a shock, with its characteristics</sub></p>
 </td>
 </tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/talk-shock-rarefaction-3d.webp" alt="Shock and rarefaction: the two solutions of the Riemann problem as turning space-time surfaces" width="100%">
-  <p><b>Shock and rarefaction</b><br><sub>the two solutions of the Riemann problem as turning space-time surfaces</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/talk-rk-stability-3d.webp" alt="Stability of time steppers: Euler, trapezoidal and RK4 stability surfaces as the time step grows" width="100%">
-  <p><b>Stability of time steppers</b><br><sub>Euler, trapezoidal and RK4 stability surfaces as the time step grows</sub></p>
-</td>
-</tr>
 </table>
 
-</details>
+## The math pack
+
+<p align="center"><img src="docs/images/readme-math.webp" alt="Five panels of the math pack playing at once on a dark background: the phase colouring of (z²−1)/(z²+1) rises from the plane onto the Riemann sphere along the rays of the stereographic projection and a loxodromic Möbius flow spirals from −1 to 1 while the sphere turns; a square grid bent by z ↦ z² and z ↦ 1/z with its right-angle marks; a tumbling torus coloured by its Gaussian curvature, sky outside and navy inside, with the two circles where K = 0; a grid pulled back by a fold map, cells shaded by the sign of the Jacobian and the fold drawn in white; and particles carried by flow matching from a Gaussian to a ring of eight Gaussians over their density bands" width="100%"></p>
+
+`splinx.math` (`sx.math`) draws mathematics on a dark lecture palette: function plots, linear maps of the plane and
+of space, animated matrices and factorisations, and complex analysis (conformal grids, domain colouring, the Riemann
+sphere, Möbius flows, contour integrals). `splinx.math.manifold` adds differential forms, pullbacks, charts and
+transition maps, parametrised surfaces, curvature and the Gauss map, flows and Stokes' theorem;
+`splinx.math.prob` adds measures, densities, optimal transport, diffusion and flow matching. Each panel above is a
+few lines of the pack: [`examples/readme_math.py`](clients/python/examples/readme_math.py); more in
+[`examples/math`](clients/python/examples/math).
 
 ## Figures from Python
 
-<p><img src="docs/images/fig-plot.png" alt="A damped oscillation with its envelope, a shaded band, sample points, a legend and a small heat map, all labels typeset in LaTeX" width="100%"></p>
+<p><a href="docs/images/splinx-scripting.mp4"><img src="docs/images/splinx-scripting.webp" alt="The Script panel of Splinx, sped up: a short script is typed line by line, Run records an animation on the panel's timeline, then the view zooms in on the canvas and the animation plays: a phase-coloured plane tilts, rises onto the Riemann sphere and a Möbius flow spirals over it" width="100%"></a></p>
 
-<details>
-<summary>Python source for the plot</summary>
+The script typed in the Script panel above. Run from the app, it draws in a document of the app and records the
+animation on the panel's timeline, where it plays, scrubs and exports. Ending it with `.mp4()`, `.frames()` or
+`.web()` instead of `.preview()` also writes the video, vector PDF frames or a web player when it runs with plain
+Python:
 
 ```python
-import numpy as np
 from splinx import draw as sx
+import splinx.math as sm
 
-def figure():
-    x = np.linspace(0, 4 * np.pi, 400)
-    P = sx.Plot(46, 26, 250, 140, (0, 4 * np.pi), (-1.25, 1.25))
-    P.frame(xt=[(k * np.pi, s) for k, s in enumerate(["$0$", r"$\pi$", r"$2\pi$", r"$3\pi$", r"$4\pi$"])],
-            yt="auto", xl="$t$", yl="$u(t)$")
-    P.area(x, -np.exp(-x / 8), np.exp(-x / 8), "#A9C6DD", 45)
-    P.line(x, np.exp(-x / 8) * np.cos(2 * x), "#0500b5", 1.4)
+W, H = 480, 300
+t = sm.math_theme()
+f = lambda z: (z**2 - 1) / (z**2 + 1)
 
-sx.single("damped", 440, 200, figure, check=True)    # figs/damped.pdf, plus a layout report
+# the plane, coloured by the phase of f
+R = sm.RiemannSphere(0, 0, W, H, f=f,
+        az=-90, el=90, lift=0.0, unit=105,
+        plane_extent=1.35, modulus="lines")
+flow = sm.MobiusFlow(R, a=-1, b=1, n=140)
+
+sx.background(t.bg)
+sx.add(R)
+sx.wait(0.4)
+sx.play(R.turn(az=-60, el=24), duration=1.6)
+# every point rises along its ray from N
+sx.play(sm.LiftToSphere(R), duration=2.6)
+sx.add(flow)
+sx.play(flow.run(3), R.turn(az=30, el=18),
+        duration=5.0, ease="linear")
+sx.Anim("riemann", W, H, fps=24).preview()
 ```
-
-</details>
 
 Each frame goes to a headless engine as one batched request, so a figure takes milliseconds, and
 `frames(..., workers=N)` renders animations in parallel. Labels are real LaTeX (tectonic, cached), placed as
-outlines, so the PDFs need no fonts.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<h3>Charts</h3>
-<img src="docs/images/fig-charts.png" alt="Grouped bars with value labels and a legend, a rotating vector field, a heat map with values and a colour bar, and bars on a cut y axis" width="100%">
-<p>Bars with value labels placed for you (above, below, or inside when there's no room), grouped bars, quiver plots,
-vector heat maps with values in contrasting ink, colour bars, round tick values (<code>yt="auto"</code>) and cut y axes.</p>
-</td>
-<td width="50%" valign="top">
-<h3>3D surfaces with hidden lines</h3>
-<img src="docs/images/fig-surface.png" alt="Two views of a shaded surface with a white mesh and a curve on it; the parts of the curve and mesh behind the bump are hidden" width="100%">
-<p><code>sx.Scene3D</code> rasterizes shaded surfaces into a z-buffer but keeps mesh lines, curves and the axis box as vector
-paths, cut where they're hidden. Axis labels move clear of their edges at any angle.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>Gaussian splats</h3>
-<img src="docs/images/fig-splats.png" alt="Left: two interleaved moons and a blob fitted by fourteen Gaussians, drawn as stacked translucent ellipses with their one-sigma outlines over the data points. Right: elongated soft splats along a trefoil torus knot in a 3D box, oriented along the curve, with a soft shadow on the floor" width="100%">
-<p><code>sx.splats</code> draws anisotropic 2D Gaussians as vector contour stacks (layer opacities solved so every ring shows the
-Gaussian's alpha, so they stay vector in PDF and SVG) or as a soft raster; <code>Scene3D.splats</code> projects 3D Gaussians
-with the camera and draws them far to near.</p>
-</td>
-<td width="50%" valign="top">
-<h3>Light and dark</h3>
-<img src="docs/images/fig-themes.png" alt="The same three curves on a white background and on a dark background with lighter colours" width="100%">
-<p><code>sx.Palette</code> maps named colours to light and dark variants, and <code>doc(..., svg=True)</code> writes SVGs whose colours
-are <code>var(--c-name)</code> and whose ink is <code>currentColor</code>, so one file follows a web page's theme.</p>
-</td>
-</tr>
-</table>
-
-<details>
-<summary>Gaussian splat example</summary>
-
-```python
-sx.splats(means, covs, colors, opacity=0.8, outline=True)          # (n, 2) pt, (n, 2, 2) pt², hex colours
-S = sx.Scene3D(232, 196, -58, 30, box=((-1.5, 1.5), (-1.5, 1.5), (-0.7, 0.7)))
-S.splats(means3d, covs3d, colors, style="soft")                    # projected Σ₂ = J Σ₃ Jᵀ, z-buffered
-```
-
-</details>
+outlines, so the PDFs need no fonts. Besides animations the package draws plots, charts with value labels placed for
+you, 3D surfaces with hidden lines, Gaussian splats, and SVGs whose colours follow a web page's light or dark theme.
 
 ### Animation
 
@@ -249,8 +207,6 @@ One `scene(t)` exports as PDF frames, an MP4, or a web player. Cameras orbit or 
 <p align="center"><img src="docs/images/fig-orbit.webp" alt="The camera orbits the surface while the bump in the middle rises and falls" width="60%"></p>
 
 ### Transitions
-
-<p><img src="docs/images/fig-fourier-portrait.webp" alt="A profile portrait drawn as one line by 1,601 rotating vectors: a Fourier series grows term by term, the formula making room for each new term as its vector appears, then the vectors turn, the terms slide together into a single sum, the sum is truncated to N terms while the spectrum of the coefficients and a shrinking error counter show the drawing sharpen, the error turns into Parseval's identity, then every vector draws the full portrait with a magnified view of the tip, a slow-motion close-up of the smallest vectors at the tip and a camera flight, and the series ends as its limit" width="100%"></p>
 
 <p><img src="docs/images/fig-transitions.webp" alt="Euler's formula built up with transitions: the formula is written with its cosine and sine parts coloured and braced, a point turns around the unit circle while its sine is traced beside it and the view zooms in and out, the formula morphs glyph by glyph to e to the i pi equals minus one and then to e to the i pi plus one equals zero, which is circled, and the complex plane turns" width="100%"></p>
 
@@ -281,8 +237,9 @@ strip and the slide large, → / Space to click through (animations play in plac
 and E to edit on the spot: an animation's script opens in the Script panel, a text slide's frame in a LaTeX editor
 beside the slide. Saving rebuilds the PDF in the background and only the changed slides redraw.
 
-<details>
-<summary>Checking a layout without looking at it</summary>
+<p align="center"><img src="docs/images/deck-view.png" alt="The Deck view in Splinx: a lecture deck on integration on manifolds open with its thumbnail strip on the left and the slide &quot;Two charts on the sphere&quot; large: a sphere with a chart's grid, the two stereographic chart windows and the determinant of the transition map" width="100%"></p>
+
+### Checking a layout without looking at it
 
 `check=True` reports layout problems as short text, each naming the script line that drew the items:
 
@@ -295,17 +252,12 @@ check legend_bug: 3 issues
 
 Unchanged animation frames are skipped (`INCREMENTAL`), `sx.sheet()` puts the first, middle and last frame on one
 small PNG, and `sx.help()` prints the whole API on one screen. The package is documented in
-[`clients/python/README.md`](clients/python/README.md); every image in this README comes from
-[`clients/python/examples/readme_figures.py`](clients/python/examples/readme_figures.py).
+[`clients/python/README.md`](clients/python/README.md); the scripts behind this README's figures are in
+[`clients/python/examples`](clients/python/examples).
 
-</details>
+## In the app
 
-## The editor
-
-Pathfinder booleans on exact curves, gradients, live Blends, Repeat, Envelope Distort and live effects, all
-editable afterwards, and all reachable from scripts:
-
-<p align="center"><img src="docs/images/fig-vector.png" alt="A Venn diagram whose lens is an exact Pathfinder intersection with a gradient, a radial Repeat of one petal, a 12-step Blend between two curves, and striped bands warped into a flag with a drop shadow" width="100%"></p>
+Every tool, panel and menu item is also a command, so scripts and agents reach all of it.
 
 - **Drawing:** Pen, Curvature, Pencil, shapes, Shape Builder, Width tool, brushes, symbols, Perspective Grid.
 - **Paint:** swatches, gradients (linear, radial, freeform), Gradient Mesh, Appearance with several fills and
@@ -322,7 +274,8 @@ editable afterwards, and all reachable from scripts:
 
 <p align="center"><img src="docs/images/live-equations.webp" alt="A Klein bottle coloured by a heat kernel with LaTeX annotations in Splinx: a label is double-clicked and edited inline, a typo shows a LaTeX error and is fixed, the title&#39;s size and colour change in the Inspector, a macro is added in Equation Settings and used in a label, a font switch re-typesets every equation, and the heat-kernel expansion is written as an aligned equation in the Edit Equation window with its live preview beside the source" width="100%"></p>
 
-### Agent panel
+<details>
+<summary><b>Agent panel</b></summary>
 
 Chat with a coding agent beside the canvas (⌘E or Window › Agent): Claude Code or Codex through their Agent Client
 Protocol adapters, or any ACP command, with their own logins. The agent reads the document and, after you approve
@@ -332,56 +285,24 @@ chats are kept. Details: [docs/development.md › Agent panel](docs/development.
 
 <p align="center"><img src="docs/images/agent-panel.gif" alt="The Agent panel beside the canvas: a request to make the selected star a warm sunset gradient is typed with an @selection chip, Claude Code looks up Splinx's tools, asks to run Set paint with its parameters shown, is allowed once, the star turns into a purple-to-gold gradient and the agent sums up what it did" width="100%"></p>
 
-### Click to source
-
-<p align="center"><img src="docs/images/click-to-source.webp" alt="A Maurer rose drawn by a script in the Script panel: clicking a dot, the rose, the walk, the label and the backdrop on the canvas highlights the script lines that drew them, then moving the cursor down the code outlines on the canvas the shapes each line drew, with the gutter counting them" width="100%"></p>
+</details>
 
 <details>
-<summary>More figures in the editor — six screenshots</summary>
+<summary><b>Click to source</b></summary>
 
-Figures from talk slides open in the editor as ordinary vector art: every curve, label and surface patch can be selected and edited.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/app-nodal.png" alt="The conic xy = ε as a wireframe, its vanishing cycle shrinking as ε → 0" width="100%">
-  <p align="center"><sub>The conic xy = ε as a wireframe, its vanishing cycle shrinking as ε → 0</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/app-score3d.png" alt="A two-peaked density with its score field ∇log q on the floor" width="100%">
-  <p align="center"><sub>A two-peaked density with its score field ∇log q on the floor</sub></p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/app-curl3d.png" alt="The curl magnitude of a 2D velocity field as a shaded surface" width="100%">
-  <p align="center"><sub>The curl magnitude of a 2D velocity field as a shaded surface</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/app-growth.png" alt="Great circles cut the sphere of classifier parameters into one cell per labelling" width="100%">
-  <p align="center"><sub>Great circles cut the sphere of classifier parameters into one cell per labelling</sub></p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-  <img src="docs/images/app-tube.png" alt="Schrödinger-bridge sample paths filling a Gaussian band between two endpoints" width="100%">
-  <p align="center"><sub>Schrödinger-bridge sample paths filling a Gaussian band between two endpoints</sub></p>
-</td>
-<td width="50%" valign="top">
-  <img src="docs/images/app-dynamics.png" alt="A paper figure: particles on a simplex, hitting times with streamlines, posterior mass" width="100%">
-  <p align="center"><sub>A paper figure: particles on a simplex, hitting times with streamlines, posterior mass</sub></p>
-</td>
-</tr>
-</table>
+<p align="center"><img src="docs/images/click-to-source.webp" alt="A Maurer rose drawn by a script in the Script panel: clicking a dot, the rose, the walk, the label and the backdrop on the canvas highlights the script lines that drew them, then moving the cursor down the code outlines on the canvas the shapes each line drew, with the gutter counting them" width="100%"></p>
 
 </details>
 
 <details>
-<summary><b>Image Trace</b> — a whiteboard photo and a flat-colour landscape, traced</summary>
+<summary><b>Image Trace</b></summary>
 
-<p align="center"><img src="docs/images/trace-whiteboard.png" alt="A photo of a whiteboard full of marker maths next to its Image Trace result: a white board with clean vector strokes in the ink colours; below, a zoomed formula in pixels and as vector paths" width="100%"></p>
+Image Trace turns photos and flat artwork into vector paths: here a whiteboard photo with the `Whiteboard and Scan`
+preset and a flat-colour landscape with `16 Colors`.
 
-<p align="center"><img src="docs/images/trace-landscape.png" alt="A flat-colour landscape next to its Image Trace result with smooth layered silhouettes; below, a pine tip zoomed in pixels and as vector paths" width="100%"></p>
+<p align="center"><img src="docs/images/trace-whiteboard.png" alt="A photo of a whiteboard full of marker maths next to its Image Trace result, a white board with clean vector strokes in the ink colours; the formula at the top is outlined on both and zoomed below, in pixels and as vector paths" width="100%"></p>
+
+<p align="center"><img src="docs/images/trace-landscape.png" alt="A flat-colour landscape next to its Image Trace result with smooth layered silhouettes; the tips of two pines are outlined on both and zoomed below, in pixels and as vector paths" width="100%"></p>
 
 </details>
 
