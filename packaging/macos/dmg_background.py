@@ -4,6 +4,7 @@ Applications folder. Writes `<out>.png` (1x) and `<out>@2x.png`; package.sh join
 Usage: python dmg_background.py <out-stem>   (needs Pillow)
 Light on purpose: Finder writes the icons' names in black on top of it.
 """
+import math
 import os
 import sys
 
@@ -75,11 +76,14 @@ def render(scale):
     d.text((118 * scale, (GUIDE[1] + 30) * scale), "Read me!", font=hand(26 * scale), fill=NAVY, anchor="mm")
     tip = (gx - 64 * scale, gy - 6 * scale)
     pts = curve((150 * scale, gy + 12 * scale), (190 * scale, gy - 40 * scale), tip)
-    d.line(pts, fill=NAVY, width=3 * scale, joint="curve")
     (ax, ay), (bx, by) = pts[-4], pts[-1]
-    import math
     ang = math.atan2(by - ay, bx - ax)
-    head = [(bx, by)] + [(bx - 15 * scale * math.cos(ang + s_), by - 15 * scale * math.sin(ang + s_)) for s_ in (0.45, -0.45)]
+    ux, uy = math.cos(ang), math.sin(ang)
+    # the line stops inside the head, and the head reaches a little past the curve's end, so no line shows at the tip
+    line = [p for p in pts if (bx - p[0]) * ux + (by - p[1]) * uy > 8 * scale]
+    d.line(line, fill=NAVY, width=3 * scale, joint="curve")
+    hx, hy = bx + 3 * scale * ux, by + 3 * scale * uy
+    head = [(hx, hy)] + [(hx - 16 * scale * math.cos(ang + s_), hy - 16 * scale * math.sin(ang + s_)) for s_ in (0.42, -0.42)]
     d.polygon(head, fill=NAVY)
     return img
 
