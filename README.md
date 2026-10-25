@@ -39,18 +39,6 @@ It runs on macOS, Windows and Linux.
 
 <p align="center"><img src="docs/images/readme-packs.webp" alt="A grid of tiles, one per pack of the Python package, each with a small animation drawn by Splinx: a Bézier curve being edited (Core), an equation whose glyphs fly into its expansion (Animation), a Maurer rose drawing its chords on a polar grid (Plots), a triangle constructed with its circumcircle, incircle, angle marks and Euler line while a vertex glides (Geometry), a turning Klein bottle (3D), a random walk on a graph laid out anew beside the code typing it (Computer science), a flow along stream lines (Physics), the Diels–Alder scheme of cyclopentadiene and maleic anhydride unfolding into 3D, the diene's HOMO and the dienophile's LUMO blooming as lobes on the reactants and the two new bonds lighting up in the bridged adduct (Chemistry) and HIV-1 protease growing as a cartoon, its two chains in two blues, then turning with the drug indinavir in its pocket (Protein structures)" width="100%"></p>
 
-## The math pack
-
-<p align="center"><img src="docs/images/readme-math.webp" alt="Five panels of the math pack playing at once on a dark background: the phase colouring of (z²−1)/(z²+1) rises from the plane onto the Riemann sphere along the rays of the stereographic projection and a loxodromic Möbius flow spirals from −1 to 1 while the sphere turns; a square grid bent by z ↦ z² and z ↦ 1/z with its right-angle marks; a tumbling torus coloured by its Gaussian curvature, sky outside and navy inside, with the two circles where K = 0; a grid pulled back by a fold map, cells shaded by the sign of the Jacobian and the fold drawn in white; and particles carried by flow matching from a Gaussian to a ring of eight Gaussians over their density bands" width="100%"></p>
-
-`splinx.math` (`sx.math`) draws mathematics on a dark lecture palette: function plots, linear maps of the plane and
-of space, animated matrices and factorisations, and complex analysis (conformal grids, domain colouring, the Riemann
-sphere, Möbius flows, contour integrals). `splinx.math.manifold` adds differential forms, pullbacks, charts and
-transition maps, parametrised surfaces, curvature and the Gauss map, flows and Stokes' theorem;
-`splinx.math.prob` adds measures, densities, optimal transport, diffusion and flow matching. Each panel above is a
-few lines of the pack: [`examples/readme_math.py`](clients/python/examples/readme_math.py); more in
-[`examples/math`](clients/python/examples/math).
-
 ## From my talks
 
 Animations from my lecture and seminar slides, and a few other figures, each drawn frame by frame with Splinx from a
@@ -158,6 +146,18 @@ short Python script.
 </td>
 </tr>
 </table>
+
+## The math pack
+
+<p align="center"><img src="docs/images/readme-math.webp" alt="Five panels of the math pack playing at once on a dark background: the phase colouring of (z²−1)/(z²+1) rises from the plane onto the Riemann sphere along the rays of the stereographic projection and a loxodromic Möbius flow spirals from −1 to 1 while the sphere turns; a square grid bent by z ↦ z² and z ↦ 1/z with its right-angle marks; a tumbling torus coloured by its Gaussian curvature, sky outside and navy inside, with the two circles where K = 0; a grid pulled back by a fold map, cells shaded by the sign of the Jacobian and the fold drawn in white; and particles carried by flow matching from a Gaussian to a ring of eight Gaussians over their density bands" width="100%"></p>
+
+`splinx.math` (`sx.math`) draws mathematics on a dark lecture palette: function plots, linear maps of the plane and
+of space, animated matrices and factorisations, and complex analysis (conformal grids, domain colouring, the Riemann
+sphere, Möbius flows, contour integrals). `splinx.math.manifold` adds differential forms, pullbacks, charts and
+transition maps, parametrised surfaces, curvature and the Gauss map, flows and Stokes' theorem;
+`splinx.math.prob` adds measures, densities, optimal transport, diffusion and flow matching. Each panel above is a
+few lines of the pack: [`examples/readme_math.py`](clients/python/examples/readme_math.py); more in
+[`examples/math`](clients/python/examples/math).
 
 ## Figures from Python
 
@@ -274,7 +274,8 @@ Every tool, panel and menu item is also a command, so scripts and agents reach a
 
 <p align="center"><img src="docs/images/live-equations.webp" alt="A Klein bottle coloured by a heat kernel with LaTeX annotations in Splinx: a label is double-clicked and edited inline, a typo shows a LaTeX error and is fixed, the title&#39;s size and colour change in the Inspector, a macro is added in Equation Settings and used in a label, a font switch re-typesets every equation, and the heat-kernel expansion is written as an aligned equation in the Edit Equation window with its live preview beside the source" width="100%"></p>
 
-### Agent panel
+<details>
+<summary><b>Agent panel</b></summary>
 
 Chat with a coding agent beside the canvas (⌘E or Window › Agent): Claude Code or Codex through their Agent Client
 Protocol adapters, or any ACP command, with their own logins. The agent reads the document and, after you approve
@@ -284,18 +285,26 @@ chats are kept. Details: [docs/development.md › Agent panel](docs/development.
 
 <p align="center"><img src="docs/images/agent-panel.gif" alt="The Agent panel beside the canvas: a request to make the selected star a warm sunset gradient is typed with an @selection chip, Claude Code looks up Splinx's tools, asks to run Set paint with its parameters shown, is allowed once, the star turns into a purple-to-gold gradient and the agent sums up what it did" width="100%"></p>
 
-### Click to source
+</details>
+
+<details>
+<summary><b>Click to source</b></summary>
 
 <p align="center"><img src="docs/images/click-to-source.webp" alt="A Maurer rose drawn by a script in the Script panel: clicking a dot, the rose, the walk, the label and the backdrop on the canvas highlights the script lines that drew them, then moving the cursor down the code outlines on the canvas the shapes each line drew, with the gutter counting them" width="100%"></p>
 
-### Image Trace
+</details>
+
+<details>
+<summary><b>Image Trace</b></summary>
 
 Image Trace turns photos and flat artwork into vector paths: here a whiteboard photo with the `Whiteboard and Scan`
 preset and a flat-colour landscape with `16 Colors`.
 
-<p align="center"><img src="docs/images/trace-whiteboard.png" alt="A photo of a whiteboard full of marker maths next to its Image Trace result: a white board with clean vector strokes in the ink colours; below, a zoomed formula in pixels and as vector paths" width="100%"></p>
+<p align="center"><img src="docs/images/trace-whiteboard.png" alt="A photo of a whiteboard full of marker maths next to its Image Trace result, a white board with clean vector strokes in the ink colours; the formula at the top is outlined on both and zoomed below, in pixels and as vector paths" width="100%"></p>
 
-<p align="center"><img src="docs/images/trace-landscape.png" alt="A flat-colour landscape next to its Image Trace result with smooth layered silhouettes; below, a pine tip zoomed in pixels and as vector paths" width="100%"></p>
+<p align="center"><img src="docs/images/trace-landscape.png" alt="A flat-colour landscape next to its Image Trace result with smooth layered silhouettes; the tips of two pines are outlined on both and zoomed below, in pixels and as vector paths" width="100%"></p>
+
+</details>
 
 ## Quick start
 
