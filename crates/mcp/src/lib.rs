@@ -19,6 +19,7 @@ mod ask_tool;
 mod backend;
 pub mod call_ctx;
 pub mod control_lines;
+mod deck_tools;
 mod example_tools;
 mod export_tool;
 mod headless;
