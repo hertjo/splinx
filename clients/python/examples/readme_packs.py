@@ -412,49 +412,71 @@ _TR: dict = {}
 
 
 def _transport_data():
-    """The transport tile's paths, computed once: McCann from a crescent to a ring, the ring noised (VP, coherent),
-    then the probability-flow ODE back to the crescent; the next loop's McCann starts where the ODE ended."""
+    """The transport tile's data, computed once: N points of the word "Splinx" and N points of the Splinx logo (the
+    sphinx of the app icon, sampled where it is drawn, with its colours), matched by the exact optimal plan."""
     if not _TR:
         import splinx.math.prob as sp
-        ring = sp.Cloud.ring(220, 1.0, 0.05, center=(0.9, 0.0), seed=5)
-        crescent = sp.Cloud.crescent(220, 1.1, center=(-1.0, 0.0), seed=4)
-        D = sp.Diffusion(crescent, sp.Schedule.vp_linear(), kde=0.07)
-        eps = sp.substream(3, "tile").standard_normal((220, 2))
-        x1 = D.schedule.alpha(1.0) * ring.x + D.schedule.sigma(1.0) * eps
-        back = sp.integrate(x1, lambda x, t: D.pf_velocity(x, t), 0.0,
-                            D.t_min + (1 - D.t_min) * np.linspace(1, 0, 161) ** 2, method="heun")
-        plan = sp.ot_exact(back[-1], ring.x)
+        icon = Image.open(os.path.join(ROOT, "assets", "app-icon", "splinx-1024.png")).convert("RGB").resize((256, 256))
+        a = np.asarray(icon, float) / 255
+        bg = a[8, 128]                                   # the icon's ground, just inside its rounded square
+        ink = np.linalg.norm(a - bg, axis=2)
+        yy, xx = np.mgrid[0:256, 0:256]
+        inside = (xx > 14) & (xx < 242) & (yy > 14) & (yy < 242)
+        lum = a @ [0.3, 0.5, 0.2]
+        edge = np.hypot(np.diff(lum, axis=0, append=lum[-1:]), np.diff(lum, axis=1, append=lum[:, -1:]))
+        on = inside & (ink > 0.22)
+        w = np.where(on, ink + 6 * np.minimum(edge, 0.12), 0).ravel()   # the contours carry the shape: weigh them up
+        rng = np.random.default_rng(11)
+        n = 1500
+        pick = rng.choice(w.size, n, replace=False, p=w / w.sum())
+        py, px = np.divmod(pick, 256)
+        jit = rng.uniform(-0.5, 0.5, (n, 2))
+        logo = np.c_[(px + jit[:, 0] - 128) / 92, (128 - py - jit[:, 1]) / 92]  # about ±1.3 wide, y up
+        cols = a[py, px]
+        # 7 colour groups of the logo's blues (a few k-means steps), drawn as one path each
+        cent = cols[rng.choice(n, 7, replace=False)]
+        for _ in range(12):
+            g = np.argmin(((cols[:, None] - cent[None]) ** 2).sum(2), 1)
+            cent = np.array([cols[g == k].mean(0) if (g == k).any() else cent[k] for k in range(7)])
+        hexes = ["#%02x%02x%02x" % tuple((np.clip(c, 0, 1) * 255).astype(int)) for c in cent]
+        # the word "Splinx" in the app's own typeface (Source Sans 3, bundled), sampled the same way
+        from PIL import ImageDraw, ImageFont
+        font = ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", "SourceSans3-Bold.ttf"), 200)
+        word = Image.new("L", (900, 300), 0)
+        ImageDraw.Draw(word).text((450, 150), "Splinx", font=font, fill=255, anchor="mm")
+        v = np.asarray(word, float) / 255
+        ve = np.hypot(np.diff(v, axis=0, append=v[-1:]), np.diff(v, axis=1, append=v[:, -1:]))
+        wv = (v + 1.5 * np.minimum(ve, 0.5)).ravel()
+        pick = rng.choice(wv.size, n, replace=False, p=wv / wv.sum())
+        qy, qx = np.divmod(pick, 900)
+        jit = rng.uniform(-0.5, 0.5, (n, 2))
+        word = np.c_[(qx + jit[:, 0] - 450) / 200, (150 - qy - jit[:, 1]) / 200]  # about ±1.9 wide
+        plan = sp.ot_exact(word, logo)
         i, j, _ = plan.support()
         o = np.argsort(i)
-        _TR.update(start=back[-1][i[o]], ring=ring.x[j[o]], eps=eps[j[o]], back=back[:, j[o]], D=D)
+        _TR.update(word=word[i[o]], logo=logo[j[o]], group=g[j[o]], colors=hexes)
     return _TR
 
 
 def transport(t, x, y, w, h):
-    """Transport: particles flow along McCann paths, melt into noise, and return along curved probability-flow
-    trails."""
+    """Transport: the word "Splinx" flows along the exact optimal plan into the Splinx sphinx, each particle taking
+    the logo's colour where it lands, holds, and flows back into the word (straight McCann paths)."""
     import splinx.math.prob as sp
     d = _transport_data()
-    P = sx.Plot(x, y, w, h, (-1.55 * w / h, 1.55 * w / h), (-1.55, 1.55))
-    smooth = sx.ease("in_out")
+    P = sx.Plot(x, y, w, h, (-1.4 * w / h, 1.4 * w / h), (-1.4, 1.4))
+    smooth = sx.ease("in_out_cubic")
     k = t % 7.4  # the whole story fits the time a tile is on screen
-    if k < 2.0:  # McCann: crescent → ring
-        u = smooth(k / 2.0)
-        Z = (1 - u) * d["start"] + u * d["ring"]
-        col = sx.lerp_color(SKY, VIOLET, u)
-    elif k < 3.6:  # noising the ring (VP, coherent)
-        tt = smooth((k - 2.0) / 1.6)
-        sch = d["D"].schedule
-        Z = sch.alpha(tt) * d["ring"] + sch.sigma(tt) * d["eps"]
-        col = sx.lerp_color(VIOLET, PERI, tt)
-    else:  # back along the probability-flow ODE, with trails
-        u = min(1.0, (k - 3.6) / 3.2)
-        kk = smooth(u) * (len(d["back"]) - 1)
-        sp.trails(P, d["back"], kk, length=40, color=LAV, width=0.5, opacity=55, every=2)
-        i0 = min(int(kk), len(d["back"]) - 2)
-        Z = d["back"][i0] + (d["back"][i0 + 1] - d["back"][i0]) * (kk - i0)
-        col = sx.lerp_color(PERI, SKY, u)
-    sp.particles(P, Z, r=1.3, color=col)
+    if k < 1.0:      # the word
+        u = 0.0
+    elif k < 3.4:    # into the sphinx
+        u = smooth((k - 1.0) / 2.4)
+    elif k < 5.2:    # the sphinx
+        u = 1.0
+    else:            # back into the word
+        u = 1.0 - smooth((k - 5.2) / 2.2)
+    Z = (1 - u) * d["word"] + u * d["logo"]
+    cols = [sx.lerp_color(SKY, c, u) for c in d["colors"]]
+    sp.particles(P, Z, r=0.85 + 0.2 * u, groups=d["group"], colors=cols)
 
 
 # ---------------------------------------------------------------- the grid
