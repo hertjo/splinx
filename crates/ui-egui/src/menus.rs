@@ -553,6 +553,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{frame: 1-based, clear?} keep the active document's art as that frame of the timeline (shared, no copy); clear: then empty the document for the next frame → {frame, recorded}",
     ),
     (
+        "script.timeline.clear",
+        "Clear Script Timeline Frame",
+        "",
+        "{} empty the recording's document for the next frame (sent first in each frame's batch, so the canvas never shows an empty page; nothing to clear, or a rerecording: does nothing) → {}",
+    ),
+    (
         "script.timeline.end",
         "End Script Timeline",
         "",

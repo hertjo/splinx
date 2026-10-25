@@ -237,14 +237,14 @@ impl Fluid {
         if !time.is_finite() {
             return;
         }
-        const TICK: f64 = 1.0 / 240.0;
-        let mut tick = (self.time / TICK).round() as i64;
-        let target = ((time.min(self.time + 60.0) / TICK) + 1e-6).floor() as i64;
+        let mut tick = (self.time * 240.0).round() as i64;
+        let target = ((time.min(self.time + 60.0) * 240.0) + 1e-6).floor() as i64;
         while tick < target {
-            self.substep(TICK);
+            self.substep(1.0 / 240.0);
             tick += 1;
         }
-        self.time = self.time.max(tick as f64 * TICK);
+        // (a division, so whole seconds come out exact: 720 / 240 is 3, 720 × (1/240) is not)
+        self.time = self.time.max(tick as f64 / 240.0);
     }
 
     fn substep(&mut self, dt: f64) {
@@ -829,9 +829,49 @@ fn marching_squares(field: &[f64], nx: usize, ny: usize, iso: f64, x0: f64, y0: 
                 break;
             }
         }
+        // the traced outline has a point on every cell edge it crosses: straight runs need far fewer (less to
+        // keep and to draw, the same shape to within a fifth of a cell)
+        let ring = simplify_ring(&ring, 0.2 * cell);
         if ring.len() >= 3 {
             loops.push(ring);
         }
     }
     loops
+}
+
+/// The closed polyline `ring` with the points that lie within `tol` of the line through their neighbours
+/// left out (Douglas–Peucker, split at the two points farthest apart).
+fn simplify_ring(ring: &[P2], tol: f64) -> Vec<P2> {
+    let n = ring.len();
+    if n < 8 {
+        return ring.to_vec();
+    }
+    // the point farthest from the first: the ring splits into two open runs between them
+    let d2 = |a: P2, b: P2| (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2);
+    let far = (1..n).max_by(|i, j| d2(ring[0], ring[*i]).total_cmp(&d2(ring[0], ring[*j]))).unwrap_or(n / 2);
+    let mut keep = vec![false; n];
+    keep[0] = true;
+    keep[far] = true;
+    let mut stack = vec![(0, far), (far, n)];
+    while let Some((a, b)) = stack.pop() {
+        if b <= a + 1 {
+            continue;
+        }
+        let (p, q) = (ring[a], ring[b % n]);
+        let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+        let len = (dx * dx + dy * dy).sqrt();
+        let (mut worst, mut at) = (0.0, a);
+        for (i, r) in ring.iter().enumerate().take(b).skip(a + 1) {
+            let d = if len > 1e-12 { ((r[0] - p[0]) * dy - (r[1] - p[1]) * dx).abs() / len } else { d2(*r, p).sqrt() };
+            if d > worst {
+                (worst, at) = (d, i);
+            }
+        }
+        if worst > tol {
+            keep[at] = true;
+            stack.push((a, at));
+            stack.push((at, b));
+        }
+    }
+    ring.iter().zip(&keep).filter(|(_, k)| **k).map(|(r, _)| *r).collect()
 }

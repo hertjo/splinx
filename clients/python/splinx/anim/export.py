@@ -389,6 +389,10 @@ class Anim:
         if not r.get("ok"):
             # An app without the timeline (or a headless engine): the script runs on all the same.
             return None
+        # Each frame is one batch. The app empties the page at the start of the next frame's batch, so the canvas
+        # goes straight from one frame to the next (an older app empties it after each frame instead, showing an
+        # empty page in between).
+        clears = bool((r.get("result") or {}).get("clears"))
         # The frames go into one document: an image drawn again is placed by its key, not sent again.
         draw._IMAGES = {}
         fast = draw._FAST_PNG
@@ -400,9 +404,14 @@ class Anim:
         try:
             for k in range(1, n + 1):
                 draw._check.begin(self.W, self.H)
+                if clears and k > 1:
+                    s.queue("script.timeline.clear")
                 self.scene(self.t(k, n))
                 issues[k] = _frame_check()
-                s.queue("script.timeline.frame", frame=k, clear=k < n)
+                if clears:
+                    s.queue("script.timeline.frame", frame=k)
+                else:
+                    s.queue("script.timeline.frame", frame=k, clear=k < n)
                 s.flush()
             report = _check_report(issues)
         except SplinxError as e:

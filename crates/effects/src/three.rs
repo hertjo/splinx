@@ -33,6 +33,30 @@ pub fn has_three_d(n: &Node) -> bool {
     n.appearance.effects.iter().any(|e| e.visible && is_three_d(&e.id))
 }
 
+/// Does this 3D effect's solid melt into simulated water?
+fn melts(p: &Value) -> bool {
+    p.get("melt").and_then(Value::as_bool).unwrap_or_else(|| p.get("material").and_then(Value::as_str) == Some("water"))
+}
+
+/// Evaluate the 3D art in `n` now when it simulates water (its outermost 3D objects, as they are drawn), so
+/// drawing the same objects later (an animation's frames played back or scrubbed to) reuses the water
+/// simulated here instead of simulating it again. Other 3D art is cheap to draw and left alone.
+pub fn bake_three_d(n: &Node) {
+    fn simulates(n: &Node) -> bool {
+        n.appearance.effects.iter().any(|e| e.visible && is_three_d(&e.id) && melts(&e.params))
+            || n.children().is_some_and(|c| c.iter().any(|c| simulates(c)))
+    }
+    if has_three_d(n) {
+        if simulates(n) {
+            let _ = three_d_art(n);
+        }
+        return;
+    }
+    for c in n.children().into_iter().flatten() {
+        bake_three_d(c);
+    }
+}
+
 fn num(p: &Value, key: &str, default: f64) -> f64 {
     p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(default)
 }
@@ -307,7 +331,7 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     }
     // melting into water is a simulation, not a look: `melt` runs it (time, gravity, box). The water
     // material on its own is still water; documents made before `melt` existed melt as they did.
-    let water = p.get("melt").and_then(Value::as_bool).unwrap_or_else(|| p.get("material").and_then(Value::as_str) == Some("water"));
+    let water = melts(&p);
     let kind = p.get("material").and_then(Value::as_str).and_then(MaterialKind::parse).unwrap_or(if water {
         MaterialKind::Water
     } else {
@@ -641,10 +665,29 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
     use std::sync::{Mutex, OnceLock};
     // the last few bodies of water, keyed by what they are (shape, parameters, colours) rather than by
     // object, so art rebuilt each frame (an animation script) still steps forward instead of starting
-    // over; the value: when it was last used, and the water
-    static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_sim::Fluid)>>> = OnceLock::new();
+    // over: when each was last used, the water, and snapshots of it on the way (going back in time starts
+    // from the latest one before, not from the beginning)
+    static CACHE: OnceLock<Mutex<HashMap<u64, Body>>> = OnceLock::new();
+    // the water drawn at a moment, per object: frames played back or scrubbed to (kept from a recording, so
+    // the same objects) are drawn again without simulating; the value: when it was last used, its size in
+    // bytes, the shapes
+    type Drawn = (HashMap<u64, (u64, usize, Vec<Arc<Node>>)>, usize);
+    static DRAWN: OnceLock<Mutex<Drawn>> = OnceLock::new();
     static USE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     const KEPT: usize = 8;
+    const DRAWN_BYTES: usize = 256 << 20;
+    // a snapshot every this many ticks (1/240 s) of water, at most SNAPSHOTS of them (then every other one
+    // goes and the spacing doubles)
+    const SNAPSHOT_EVERY: i64 = 240;
+    const SNAPSHOTS: usize = 12;
+    struct Body {
+        used: u64,
+        fluid: splinx_sim::Fluid,
+        snapshots: Vec<splinx_sim::Fluid>,
+        every: i64,
+    }
+    // a moment in whole ticks, as `Fluid::advance_to` rounds it
+    let ticks = |t: f64| ((t.max(0.0) * 240.0) + 1e-6).floor() as i64;
     let faces: Vec<&splinx_three::DrawnFace> = sources.iter().flat_map(|s| s.faces.iter()).collect();
     let shape: Vec<Vec<P2>> = faces.iter().flat_map(|f| f.contours.iter().cloned()).collect();
     let sig = {
@@ -665,6 +708,27 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         }
         h.finish()
     };
+    // the moment on the water's clock (whole 1/240 s), as `Fluid::advance_to` rounds it
+    let tick = ticks(time);
+    let time = tick as f64 / 240.0;
+    let lights: Vec<splinx_sim::SurfaceLight> =
+        lighting.lights.iter().map(|l| splinx_sim::SurfaceLight { dir: l.dir, highlight: l.highlight }).collect();
+    let drawn_key = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (sig, n.id.0, tick).hash(&mut h);
+        for l in &lights {
+            l.dir.map(f64::to_bits).hash(&mut h);
+            l.highlight.to_bits().hash(&mut h);
+        }
+        h.finish()
+    };
+    if let Ok(mut d) = DRAWN.get_or_init(|| Mutex::new((HashMap::new(), 0))).lock()
+        && let Some(hit) = d.0.get_mut(&drawn_key)
+    {
+        hit.0 = USE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return hit.2.clone();
+    }
     let bottom = shape.iter().flatten().fold(f64::MIN, |m, q| m.max(q[1]));
     let fresh = || {
         // one even grid over the union of the drawn faces (a point is water if any face covers it):
@@ -751,19 +815,37 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         let now = USE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if !cache.contains_key(&sig)
             && cache.len() >= KEPT
-            && let Some(oldest) = cache.iter().min_by_key(|(_, (used, _))| *used).map(|(k, _)| *k)
+            && let Some(oldest) = cache.iter().min_by_key(|(_, b)| b.used).map(|(k, _)| *k)
         {
             cache.remove(&oldest);
         }
-        let entry = cache.entry(sig).or_insert_with(|| (now, fresh()));
-        entry.0 = now;
-        if entry.1.time > time + 1e-9 {
-            entry.1 = fresh();
+        let body = cache.entry(sig).or_insert_with(|| Body { used: now, fluid: fresh(), snapshots: vec![], every: SNAPSHOT_EVERY });
+        body.used = now;
+        if body.fluid.time > time + 1e-9 {
+            // back in time: from the latest snapshot at or before it
+            body.fluid = body.snapshots.iter().rev().find(|f| f.time <= time + 1e-9).cloned().unwrap_or_else(&fresh);
         }
-        // at most 20 s of catching up per call
-        let to = time.min(entry.1.time + 20.0);
-        entry.1.advance_to(to);
-        entry.1.clone()
+        // at most 20 s of catching up per call, keeping a snapshot at each whole step of `every` ticks
+        let mut at = ticks(body.fluid.time);
+        let to = tick.min(at + 20 * 240);
+        loop {
+            let next = (at / body.every + 1) * body.every;
+            if next > to {
+                break;
+            }
+            body.fluid.advance_to(next as f64 / 240.0);
+            at = next;
+            if body.snapshots.last().is_none_or(|f| ticks(f.time) < at) {
+                body.snapshots.push(body.fluid.clone());
+                if body.snapshots.len() > SNAPSHOTS {
+                    body.every *= 2;
+                    let every = body.every;
+                    body.snapshots.retain(|f| ticks(f.time) % every == 0);
+                }
+            }
+        }
+        body.fluid.advance_to(to as f64 / 240.0);
+        body.fluid.clone()
     };
     let mut out: Vec<Arc<Node>> = vec![];
     // the solid fades out in the first quarter second as the water takes its place
@@ -781,8 +863,6 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         }
     }
     let grow = 1.0 - fade;
-    let lights: Vec<splinx_sim::SurfaceLight> =
-        lighting.lights.iter().map(|l| splinx_sim::SurfaceLight { dir: l.dir, highlight: l.highlight }).collect();
     for w in splinx_sim::water(&fluid, &lights) {
         let subs = w.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
         let mut fill = FillLayer::new(Paint::solid(Color::rgb(w.rgb[0] as f32, w.rgb[1] as f32, w.rgb[2] as f32)));
@@ -793,7 +873,33 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         }
         out.push(Arc::new(shape));
     }
+    // kept for drawing this moment again, the least recently used going first past the budget
+    if let Ok(mut d) = DRAWN.get_or_init(|| Mutex::new((HashMap::new(), 0))).lock() {
+        let bytes = 256 + out.iter().map(|n| 512 + path_bytes(n)).sum::<usize>();
+        let (map, total) = &mut *d;
+        while *total + bytes > DRAWN_BYTES {
+            let Some(oldest) = map.iter().min_by_key(|(_, e)| e.0).map(|(k, _)| *k) else { break };
+            if let Some(e) = map.remove(&oldest) {
+                *total -= e.1;
+            }
+        }
+        if bytes <= DRAWN_BYTES {
+            let used = USE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if let Some(old) = map.insert(drawn_key, (used, bytes, out.clone())) {
+                *total -= old.1;
+            }
+            *total += bytes;
+        }
+    }
     out
+}
+
+/// About how many bytes a drawn path's geometry takes.
+fn path_bytes(n: &Node) -> usize {
+    match &n.kind {
+        NodeKind::Path { path, .. } => path.subpaths.iter().map(|s| 32 + std::mem::size_of::<splinx_geom::Anchor>() * s.anchors.len()).sum(),
+        _ => 0,
+    }
 }
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
@@ -1051,5 +1157,27 @@ mod tests {
         let _ = shapes(5000, 0.0);
         let jumped = shapes(5001, 1.5);
         assert_eq!(played, jumped);
+    }
+
+    #[test]
+    fn played_back_frames_reuse_their_water_and_going_back_starts_from_a_snapshot() {
+        let at = |id: u64, t: f64| {
+            let mut n = square_with(EXTRUDE, json!({"melt": true, "time": t, "gravity": 651.25, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+            n.id = NodeId(id);
+            three_d_art(&n).unwrap().children().unwrap().to_vec()
+        };
+        // recorded: each frame its own object
+        let frames: Vec<Vec<Arc<Node>>> = (1..=40u32).map(|k| at(2000 + u64::from(k), f64::from(k) / 30.0)).collect();
+        // played back (the same objects): the very shapes drawn while recording, nothing simulated again
+        for k in [5usize, 1, 33, 12] {
+            let again = at(2000 + k as u64 + 1, (k + 1) as f64 / 30.0);
+            assert!(again.iter().zip(&frames[k]).all(|(a, b)| Arc::ptr_eq(a, b)), "frame {k}");
+        }
+        // another object at an earlier moment (back in time, from a snapshot): the same water as from the start
+        let bounds = |v: &[Arc<Node>]| v.iter().map(|c| c.visual_bounds().map(|b| [b.x0, b.y0, b.x1, b.y1])).collect::<Vec<_>>();
+        let back = at(3000, 1.2);
+        let _ = at(3001, 0.0);
+        let from_start = at(3002, 1.2);
+        assert_eq!(bounds(&back), bounds(&from_start));
     }
 }

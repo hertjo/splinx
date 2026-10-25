@@ -527,6 +527,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "script.params" | "script.param.set" | "script.param.reset" => return crate::script_params::command(app, id, p),
         "script.timeline.begin"
         | "script.timeline.frame"
+        | "script.timeline.clear"
         | "script.timeline.end"
         | "script.timeline.seek"
         | "script.timeline.play"
