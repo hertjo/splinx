@@ -39,6 +39,17 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Move every vertex by `f(p)` (a jiggle, a bend): the normals stay as they were, so keep the
+    /// moves small.
+    pub fn warp(&mut self, f: impl Fn(V3) -> V3) {
+        for p in self.faces.iter_mut().flat_map(|f| f.contours.iter_mut().flatten()) {
+            let d = f(*p);
+            if d.iter().all(|v| v.is_finite()) {
+                *p = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+            }
+        }
+    }
+
     /// Move the solid by `d` (e.g. towards the viewer, to stand on another solid's face).
     pub fn translate(&mut self, d: V3) {
         if !d.iter().all(|v| v.is_finite()) {

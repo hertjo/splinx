@@ -9,7 +9,7 @@ use serde_json::Value;
 use splinx_doc::color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
 use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLayer};
 use splinx_geom::{FillRule, PathData, Point, SubPath};
-use splinx_three::{Bevel, Camera, Light, Lighting, Mesh, P2};
+use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
 /// Effect → 3D and Materials → Extrude & Bevel.
 pub const EXTRUDE: &str = "threeD.extrude";
@@ -143,7 +143,43 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
         (Some(x), Some(y)) => Some(([x, y, num(&p, "pivotZ", 0.0)], num(&p, "pivotSize", 0.0))),
         _ => None,
     };
-    let faces = splinx_three::draw_about(&mesh, &camera, &lighting, base_color(n), pivot);
+    // jelly bounces: it hops (higher first, then settling), squashes as it lands and stretches as
+    // it leaves, and sways; time in seconds, jiggle the hop's height in points
+    let (jiggle, time) = (num(&p, "jiggle", 0.0), num(&p, "time", 0.0));
+    if jiggle != 0.0 && time > 0.0 {
+        let pts = || mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
+        let (lo, hi) = pts().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[1]), b.max(q[1])));
+        let (l, r) = pts().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[0]), b.max(q[0])));
+        let (span, cx) = ((hi - lo).max(1.0), (l + r) / 2.0);
+        let decay = (-1.3 * time).exp();
+        let phase = 7.0 * time;
+        // hop: |sin| arcs; squash: largest at each landing (where the hop passes zero)
+        let hop = jiggle * decay * phase.sin().abs();
+        let squash = 0.16 * decay * (2.0 * phase).cos().max(0.0).powi(3) * (1.0 - phase.sin().abs());
+        let stretch = 0.08 * decay * phase.sin().abs();
+        let sy = 1.0 - squash + stretch;
+        let sx = 1.0 + 0.7 * squash - 0.5 * stretch;
+        mesh.warp(|q| {
+            let up = (hi - q[1]) / span;
+            let sway = 0.25 * jiggle * decay * (11.0 * time).sin() * up;
+            [(q[0] - cx) * (sx - 1.0) + sway, -(hi - q[1]) * (sy - 1.0) - hop, 0.0]
+        });
+    }
+    let water = p.get("material").and_then(Value::as_str) == Some("water");
+    let kind = p.get("material").and_then(Value::as_str).and_then(MaterialKind::parse).unwrap_or(if water {
+        MaterialKind::Jelly
+    } else {
+        MaterialKind::default()
+    });
+    let mut material = Material::of(kind);
+    if let Some(o) = p.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.opacity = (o / 100.0).clamp(0.0, 1.0);
+    }
+    let see_through = material.transparent();
+    let faces = splinx_three::draw_with(&mesh, &camera, &lighting, base_color(n), pivot, &material);
+    if water {
+        return Some(group_like(n, water_art(n, &p, &faces, &lighting, time)));
+    }
     let children: Vec<Arc<Node>> = faces
         .into_iter()
         .map(|f| {
@@ -153,7 +189,10 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
                 Some(g) => {
                     let mut gp = GradientPaint::new(Gradient {
                         kind: GradientKind::Linear,
-                        stops: vec![GradientStop::new(0.0, rgb(g.from)), GradientStop::new(1.0, rgb(g.to))],
+                        stops: vec![
+                            GradientStop { opacity: g.from_alpha as f32, ..GradientStop::new(0.0, rgb(g.from)) },
+                            GradientStop { opacity: g.to_alpha as f32, ..GradientStop::new(1.0, rgb(g.to)) },
+                        ],
                     });
                     gp.geom = Some(GradientGeom {
                         start: Point::new(g.start[0], g.start[1]),
@@ -165,10 +204,19 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
                 }
                 None => Paint::solid(rgb(f.rgb)),
             };
-            let ap = Appearance {
-                items: vec![AppearanceItem::Fill(FillLayer::new(paint.clone())), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))],
-                ..Appearance::default()
+            let gradient = matches!(paint, Paint::Gradient(_));
+            // a see-through face: its opacity on the fill (a gradient carries it in its stops), and no
+            // seam hairline (overlapping translucent edges would show as darker lines)
+            let mut fill = FillLayer::new(paint.clone());
+            if !gradient {
+                fill.opacity = f.alpha as f32;
+            }
+            let items = if see_through {
+                vec![AppearanceItem::Fill(fill)]
+            } else {
+                vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))]
             };
+            let ap = Appearance { items, ..Appearance::default() };
             let mut face = Node::path(n.id, PathData::new(subs), ap);
             if let NodeKind::Path { rule, .. } = &mut face.kind {
                 *rule = FillRule::EvenOdd;
@@ -176,6 +224,11 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
             Arc::new(face)
         })
         .collect();
+    Some(group_like(n, children))
+}
+
+/// A group of `children` that takes over `n`'s identity, name and transparency.
+fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
     let mut g = Node::group(n.id, children);
     (g.visible, g.locked) = (n.visible, n.locked);
     g.name = n.name.clone();
@@ -184,7 +237,123 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     g.isolate = n.isolate;
     g.mask = n.mask.clone();
     g.attrs = n.attrs.clone();
-    Some(g)
+    g
+}
+
+/// The water a solid melts into, `time` seconds after it melted, simulated from where the solid is
+/// drawn (`faces`). The simulation is kept between calls, keyed by the object and everything but
+/// the time, and stepped forward, so playing the time forward costs one step per frame. Params:
+/// `shelfX0`, `shelfX1`, `shelfY` (a ledge the water lands on and pours off), `floorY`.
+fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &Lighting, time: f64) -> Vec<Arc<Node>> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_three::Fluid)>>> = OnceLock::new();
+    let mut key_params = p.clone();
+    if let Some(m) = key_params.as_object_mut() {
+        m.remove("time");
+    }
+    let shape: Vec<Vec<P2>> = faces.iter().flat_map(|f| f.contours.iter().cloned()).collect();
+    let sig = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        key_params.to_string().hash(&mut h);
+        for q in shape.iter().flatten() {
+            q[0].to_bits().hash(&mut h);
+            q[1].to_bits().hash(&mut h);
+        }
+        h.finish()
+    };
+    let bottom = shape.iter().flatten().fold(f64::MIN, |m, q| m.max(q[1]));
+    let fresh = || {
+        // one even grid over the union of the drawn faces (a point is water if any face covers it):
+        // the faces overlap, so seeding each would pack the water far too densely
+        let mut f = splinx_three::Fluid::from_region(&[], 4.0, -1e5, 1e5, 1e5);
+        let inside = |q: P2, c: &[P2]| {
+            let n = c.len();
+            let mut odd = false;
+            for i in 0..n {
+                let (a, b) = (c[i], c[(i + n - 1) % n]);
+                if (a[1] > q[1]) != (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0] {
+                    odd = !odd;
+                }
+            }
+            odd
+        };
+        let covered = |q: P2| faces.iter().any(|face| face.contours.iter().filter(|c| inside(q, c)).count() % 2 == 1);
+        let (x0, x1, y0, y1) = shape
+            .iter()
+            .flatten()
+            .fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |(a, b, c, d), q| (a.min(q[0]), b.max(q[0]), c.min(q[1]), d.max(q[1])));
+        let mut h = 4.0;
+        while ((x1 - x0) / h) * ((y1 - y0) / h) > (splinx_three::MAX_PARTICLES * 3) as f64 {
+            h *= 1.25;
+        }
+        let mut pts = vec![];
+        let mut y = y0 + h / 2.0;
+        while y < y1 && pts.len() < splinx_three::MAX_PARTICLES {
+            let mut x = x0 + h / 2.0;
+            while x < x1 && pts.len() < splinx_three::MAX_PARTICLES {
+                if covered([x, y]) {
+                    pts.push([x, y]);
+                }
+                x += h;
+            }
+            y += h;
+        }
+        f.spacing = h;
+        f.vel = vec![[0.0; 2]; pts.len()];
+        f.pos = pts;
+        f.floor = num(p, "floorY", bottom + 600.0);
+        if let (Some(x0), Some(x1), Some(y)) =
+            (p.get("shelfX0").and_then(Value::as_f64), p.get("shelfX1").and_then(Value::as_f64), p.get("shelfY").and_then(Value::as_f64))
+        {
+            f.shelf = Some((x0, x1, y));
+        }
+        f.gravity = num(p, "gravity", 700.0);
+        f
+    };
+    let key = n.id.0;
+    let fluid = {
+        let Ok(mut cache) = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock() else { return vec![] };
+        let entry = cache.entry(key).or_insert_with(|| (sig, fresh()));
+        if entry.0 != sig || entry.1.time > time + 1e-9 {
+            *entry = (sig, fresh());
+        }
+        let ahead = time - entry.1.time;
+        if ahead > 0.0 {
+            // at most 20 s of catching up per call
+            entry.1.step(ahead.min(20.0));
+        }
+        entry.1.clone()
+    };
+    let tint = base_color(n);
+    let mut out: Vec<Arc<Node>> = vec![];
+    // the solid fades out in the first quarter second as the water takes its place
+    let fade = (1.0 - time / 0.25).clamp(0.0, 1.0);
+    if fade > 0.0 {
+        for f in faces {
+            let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+            let mut fill = FillLayer::new(Paint::solid(Color::rgb(f.rgb[0] as f32, f.rgb[1] as f32, f.rgb[2] as f32)));
+            fill.opacity = (f.alpha * fade) as f32;
+            let mut face = Node::path(n.id, PathData::new(subs), Appearance { items: vec![AppearanceItem::Fill(fill)], ..Appearance::default() });
+            if let NodeKind::Path { rule, .. } = &mut face.kind {
+                *rule = FillRule::EvenOdd;
+            }
+            out.push(Arc::new(face));
+        }
+    }
+    let grow = 1.0 - fade;
+    for w in splinx_three::water(&fluid, tint, lighting) {
+        let subs = w.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+        let mut fill = FillLayer::new(Paint::solid(Color::rgb(w.rgb[0] as f32, w.rgb[1] as f32, w.rgb[2] as f32)));
+        fill.opacity = (w.alpha * grow) as f32;
+        let mut shape = Node::path(n.id, PathData::new(subs), Appearance { items: vec![AppearanceItem::Fill(fill)], ..Appearance::default() });
+        if let NodeKind::Path { rule, .. } = &mut shape.kind {
+            *rule = FillRule::EvenOdd;
+        }
+        out.push(Arc::new(shape));
+    }
+    out
 }
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
@@ -297,5 +466,35 @@ mod tests {
         assert!((b.width() - 50.0).abs() < 1.0 && (b.height() - 100.0).abs() < 1.0, "{b:?}");
         assert_eq!(art.appearance.fill().and_then(|f| f.paint.color()), Some(Color::rgb(0.2, 0.4, 0.9)));
         assert!(art.appearance.effects.is_empty());
+    }
+
+    #[test]
+    fn glass_is_see_through_and_keeps_its_far_side() {
+        let opaque = three_d_art(&square_with(EXTRUDE, json!({}))).unwrap().children().unwrap().len();
+        let glass = three_d_art(&square_with(EXTRUDE, json!({"material": "glass"}))).unwrap();
+        let faces = glass.children().unwrap();
+        assert!(faces.len() > opaque, "the far faces show through: {} vs {opaque}", faces.len());
+        // translucent fills (opacity on the fill or in the gradient's stops), no seam strokes
+        let see_through = faces.iter().any(|f| {
+            let fill = f.appearance.fill().unwrap();
+            fill.opacity < 0.9 || matches!(&fill.paint, Paint::Gradient(g) if g.gradient.stops.iter().any(|s| s.opacity < 0.9))
+        });
+        assert!(see_through);
+        assert!(faces.iter().all(|f| f.appearance.stroke().is_none()));
+    }
+
+    #[test]
+    fn water_melts_and_falls_as_time_runs() {
+        let shapes =
+            |t: f64| three_d_art(&square_with(EXTRUDE, json!({"material": "water", "time": t, "rotateX": 0, "rotateY": 0, "rotateZ": 0}))).unwrap();
+        let start = shapes(0.0);
+        let later = shapes(1.0);
+        let b0 = start.visual_bounds().unwrap();
+        let b1 = later.visual_bounds().unwrap();
+        // a second later the water has fallen (its top is lower) and nothing of the solid is left
+        assert!(b1.y0 > b0.y0 + 100.0, "{b0:?} → {b1:?}");
+        assert!(later.children().unwrap().iter().all(|c| c.appearance.fill().is_some_and(|f| f.opacity < 1.0)));
+        // stepping back in time starts the simulation again (same result as fresh)
+        assert_eq!(shapes(0.0).visual_bounds(), Some(b0));
     }
 }

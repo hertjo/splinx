@@ -193,9 +193,9 @@ fn rotation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         let d = resp.drag_delta();
         let shift = ui.input(|i| i.modifiers.shift);
         let params = if shift {
-            json!({"rotateZ": ((z + f64::from(d.x) * 0.6) * 10.0).round() / 10.0})
+            json!({"rotateZ": ((z + f64::from(d.x) * 0.4) * 10.0).round() / 10.0})
         } else {
-            json!({"rotateX": ((x - f64::from(d.y) * 0.6) * 10.0).round() / 10.0, "rotateY": ((y + f64::from(d.x) * 0.6) * 10.0).round() / 10.0})
+            json!({"rotateX": ((x - f64::from(d.y) * 0.4) * 10.0).round() / 10.0, "rotateY": ((y + f64::from(d.x) * 0.4) * 10.0).round() / 10.0})
         };
         set(app, "3D Rotation", index, params, if resp.drag_stopped() { Live::Released } else { Live::Dragging });
     }
@@ -273,6 +273,22 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     row(app, ui, index, "Ambient", "ambient", (num(p, "ambient", 50.0), "%", 5.0));
     row(app, ui, index, "Highlight", "highlight", (num(p, "highlight", 60.0), "%", 5.0));
     row(app, ui, index, "Highlight Size", "highlightSize", (num(p, "highlightSize", 90.0), "%", 5.0));
+    let materials = ["plastic", "matte", "metal", "glass", "jelly", "water"];
+    let labels = ["Plastic", "Matte", "Metal", "Glass", "Jelly", "Water"];
+    let current = p.get("material").and_then(Value::as_str).unwrap_or("plastic");
+    let shown = materials.iter().position(|m| *m == current).and_then(|i| labels.get(i)).copied().unwrap_or("Plastic");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Material"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-material", shown, &labels, 110.0);
+    });
+    if let Some(m) = pick.and_then(|i| materials.get(i)) {
+        // a new material starts at its own opacity
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"material": m, "opacity": null}})).ok();
+    }
+    if matches!(current, "glass" | "jelly") {
+        let default = if current == "glass" { 14.0 } else { 72.0 };
+        row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", default), "%", 2.0));
+    }
     let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();

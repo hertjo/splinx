@@ -1,6 +1,7 @@
 //! Looking at a solid: the camera ([`Camera`]), the lights ([`Lighting`], [`shade`]) and the
 //! visible faces in paint order ([`draw`]).
 
+use crate::material::{Material, shade_material};
 use crate::{Mesh, P2, Part, V3, dot, sub, unit};
 
 /// How the solid is turned and projected. Angles are degrees about the solid's centre, applied
@@ -156,6 +157,10 @@ pub struct DrawnFace {
     pub depth: f64,
     /// With smooth shading: the colour at each vertex (same shape as `contours`).
     pub vertex_rgb: Option<Vec<Vec<[f64; 3]>>>,
+    /// The face's opacity (1 for opaque materials).
+    pub alpha: f64,
+    /// With smooth shading: the opacity at each vertex.
+    pub vertex_alpha: Option<Vec<Vec<f64>>>,
 }
 
 /// A linear gradient across a face: from `start` (colour `from`) to `end` (colour `to`).
@@ -165,15 +170,29 @@ pub struct FaceGradient {
     pub end: P2,
     pub from: [f64; 3],
     pub to: [f64; 3],
+    /// The opacity at `start` and at `end`.
+    pub from_alpha: f64,
+    pub to_alpha: f64,
 }
 
 impl DrawnFace {
-    /// The linear gradient that best fits the vertex colours (least squares over the face), or
-    /// `None` without vertex colours or when the colour hardly changes across the face (fill it
-    /// with [`Self::rgb`]).
+    /// The linear gradient that best fits the vertex colours and opacities (least squares over the
+    /// face), or `None` without vertex colours or when neither changes visibly across the face (fill
+    /// it with [`Self::rgb`] at [`Self::alpha`]).
     pub fn gradient(&self) -> Option<FaceGradient> {
         let cols = self.vertex_rgb.as_ref()?;
-        let pts: Vec<(P2, [f64; 3])> = self.contours.iter().flatten().copied().zip(cols.iter().flatten().copied()).collect();
+        let alphas: Vec<f64> = match &self.vertex_alpha {
+            Some(v) => v.iter().flatten().copied().collect(),
+            None => vec![self.alpha; cols.iter().map(Vec::len).sum()],
+        };
+        let pts: Vec<(P2, [f64; 4])> = self
+            .contours
+            .iter()
+            .flatten()
+            .copied()
+            .zip(cols.iter().flatten().copied().zip(alphas))
+            .map(|(p, (c, a))| (p, [c[0], c[1], c[2], a]))
+            .collect();
         let n = pts.len() as f64;
         if pts.len() < 3 {
             return None;
@@ -190,10 +209,10 @@ impl DrawnFace {
         if !det.is_finite() || det.abs() <= 1e-12 {
             return None;
         }
-        // per channel: c ≈ mean + gx·(x − mx) + gy·(y − my)
-        let mut mean = [0.0; 3];
-        let mut g = [[0.0; 2]; 3];
-        for k in 0..3 {
+        // per channel (red, green, blue, opacity): c ≈ mean + gx·(x − mx) + gy·(y − my)
+        let mut mean = [0.0; 4];
+        let mut g = [[0.0; 2]; 4];
+        for k in 0..4 {
             let (mut sxc, mut syc, mut mc) = (0.0, 0.0, 0.0);
             for (p, c) in &pts {
                 let (x, y) = (p[0] - m[0], p[1] - m[1]);
@@ -204,9 +223,9 @@ impl DrawnFace {
             mean[k] = mc;
             g[k] = [(syy * sxc - sxy * syc) / det, (sxx * syc - sxy * sxc) / det];
         }
-        // the direction in which the brightness changes most
-        let w = [0.3, 0.59, 0.11];
-        let d = [w[0] * g[0][0] + w[1] * g[1][0] + w[2] * g[2][0], w[0] * g[0][1] + w[1] * g[1][1] + w[2] * g[2][1]];
+        // the direction in which brightness and opacity change most
+        let w = [0.3, 0.59, 0.11, 0.6];
+        let d = [(0..4).map(|k| w[k] * g[k][0]).sum::<f64>(), (0..4).map(|k| w[k] * g[k][1]).sum::<f64>()];
         let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
         if !l.is_finite() || l <= 1e-12 {
             return None;
@@ -214,19 +233,26 @@ impl DrawnFace {
         let d = [d[0] / l, d[1] / l];
         let ts = pts.iter().map(|(p, _)| (p[0] - m[0]) * d[0] + (p[1] - m[1]) * d[1]);
         let (t0, t1) = ts.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), t| (a.min(t), b.max(t)));
-        let at = |t: f64| -> [f64; 3] {
-            let mut c = [0.0; 3];
-            for k in 0..3 {
+        let at = |t: f64| -> [f64; 4] {
+            let mut c = [0.0; 4];
+            for k in 0..4 {
                 c[k] = (mean[k] + (g[k][0] * d[0] + g[k][1] * d[1]) * t).clamp(0.0, 1.0);
             }
             c
         };
         let (from, to) = (at(t0), at(t1));
-        // under half a level of 8-bit colour across the face: a flat fill looks the same
-        if (0..3).all(|k| (from[k] - to[k]).abs() < 0.5 / 255.0) {
+        // under half a level of 8-bit colour and opacity across the face: a flat fill looks the same
+        if (0..4).all(|k| (from[k] - to[k]).abs() < 0.5 / 255.0) {
             return None;
         }
-        Some(FaceGradient { start: [m[0] + d[0] * t0, m[1] + d[1] * t0], end: [m[0] + d[0] * t1, m[1] + d[1] * t1], from, to })
+        Some(FaceGradient {
+            start: [m[0] + d[0] * t0, m[1] + d[1] * t0],
+            end: [m[0] + d[0] * t1, m[1] + d[1] * t1],
+            from: [from[0], from[1], from[2]],
+            to: [to[0], to[1], to[2]],
+            from_alpha: from[3],
+            to_alpha: to[3],
+        })
     }
 }
 
@@ -241,6 +267,13 @@ pub fn draw(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3]) -
 /// [`draw`] about a given `pivot` (centre and size) instead of the solid's own: solids drawn
 /// about the same pivot turn together, like one object (a logo's letters on its plate).
 pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3], pivot: Option<(V3, f64)>) -> Vec<DrawnFace> {
+    draw_with(mesh, camera, lighting, base, pivot, &Material::default())
+}
+
+/// [`draw_about`] for a solid made of `material`. A transparent material keeps the faces turned
+/// away (its far side, seen through the near one, fainter) and paints everything back to front.
+pub fn draw_with(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64; 3], pivot: Option<(V3, f64)>, material: &Material) -> Vec<DrawnFace> {
+    let see_through = material.transparent();
     let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
     let pr = camera.projector(center, size);
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
@@ -255,9 +288,11 @@ pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64;
             None => [0.0, 0.0, 1.0],
         };
         let facing = dot(n, view);
-        if mesh.closed && facing <= 1e-9 {
+        if mesh.closed && facing <= 1e-9 && !see_through {
             continue;
         }
+        // the far side of a transparent solid shows dimmer through the near side
+        let far = see_through && mesh.closed && facing < 0.0;
         let n = if facing < 0.0 { [-n[0], -n[1], -n[2]] } else { n };
         let (mut sum, mut count) = (0.0, 0usize);
         let contours: Vec<Vec<P2>> = f
@@ -275,7 +310,11 @@ pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64;
             })
             .collect();
         let depth = sum / count.max(1) as f64;
-        let rank = u8::from(mesh.closed && matches!(f.part, Part::Front | Part::Back));
+        let rank = u8::from(mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
+        let lit = |vn: V3| {
+            let (c, a) = shade_material(base, vn, view, lighting, material);
+            (c, if far { a * 0.55 } else { a })
+        };
         // smooth shading: each vertex lit with its own normal, turned to the viewer's side like the face's
         let vertex_rgb = mesh.vertex_normals.get(fi).map(|rings| {
             rings
@@ -285,13 +324,21 @@ pub fn draw_about(mesh: &Mesh, camera: &Camera, lighting: &Lighting, base: [f64;
                         .map(|vn| {
                             let vn = apply(&m, *vn);
                             let vn = if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn };
-                            shade(base, vn, view, lighting)
+                            lit(vn)
                         })
-                        .collect()
+                        .collect::<Vec<_>>()
                 })
-                .collect()
+                .collect::<Vec<_>>()
         });
-        out.push((rank, DrawnFace { contours, rgb: shade(base, n, view, lighting), part: f.part, depth, vertex_rgb }));
+        let (rgb, alpha) = lit(n);
+        let (vertex_rgb, vertex_alpha) = match vertex_rgb {
+            Some(v) => (
+                Some(v.iter().map(|r| r.iter().map(|(c, _)| *c).collect()).collect()),
+                Some(v.iter().map(|r| r.iter().map(|(_, a)| *a).collect()).collect()),
+            ),
+            None => (None, None),
+        };
+        out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha }));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
     out.into_iter().map(|(_, f)| f).collect()

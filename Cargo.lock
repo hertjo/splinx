@@ -4748,6 +4748,7 @@ dependencies = [
  "splinx-svg",
  "splinx-testkit",
  "splinx-text",
+ "splinx-three",
  "splinx-tools",
  "wat",
 ]

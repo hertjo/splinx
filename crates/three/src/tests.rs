@@ -240,3 +240,33 @@ fn solids_sharing_a_pivot_turn_together() {
     assert!(s[0] > alone[0] + 5.0, "{s:?} vs {alone:?}");
     assert!(!draw_about(&big, &cam, &Lighting::default(), [1.0; 3], pivot).is_empty());
 }
+
+#[test]
+fn water_falls_splashes_and_stays_in_its_box() {
+    let mut f = Fluid::from_region(&[square(100.0, 100.0, 60.0)], 4.0, 0.0, 400.0, 400.0);
+    let n = f.pos.len();
+    assert!(n > 150, "{n} particles");
+    let mean_y = |f: &Fluid| f.pos.iter().map(|p| p[1]).sum::<f64>() / f.pos.len() as f64;
+    let y0 = mean_y(&f);
+    for _ in 0..60 {
+        f.step(1.0 / 30.0);
+    }
+    assert_eq!(f.pos.len(), n);
+    assert!(mean_y(&f) > y0 + 150.0, "it fell: {} → {}", y0, mean_y(&f));
+    assert!(f.pos.iter().all(|p| p[0].is_finite() && p[1].is_finite() && (0.0..=400.0).contains(&p[0]) && p[1] <= 400.0));
+    // it spread out over the floor instead of staying a column
+    let (lo, hi) = f.pos.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+    assert!(hi - lo > 90.0, "spread {}", hi - lo);
+    let shapes = water(&f, [0.2, 0.5, 0.9], &Lighting::default());
+    assert!(!shapes.is_empty() && shapes.iter().all(|s| s.contours.iter().flatten().all(|p| p[0].is_finite())));
+}
+
+#[test]
+fn degenerate_water_is_empty() {
+    let f = Fluid::from_region(&[], 4.0, 0.0, 100.0, 100.0);
+    assert!(f.pos.is_empty() && water(&f, [0.0; 3], &Lighting::default()).is_empty());
+    let mut g = Fluid::from_region(&[square(0.0, 0.0, 10.0)], f64::NAN, 0.0, 100.0, 100.0);
+    g.step(f64::NAN);
+    g.step(0.1);
+    assert!(g.pos.iter().all(|p| p[0].is_finite()));
+}
