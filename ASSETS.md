@@ -323,8 +323,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/click-to-source.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (the figure drawn by `clients/python/examples/maurer_rose.py` in the Script panel; selecting shapes and moving the editor's cursor), encoded with img2webp | MIT |  |
 | `docs/images/live-equations.webp` | Johannes Herter | Screen recording of Splinx itself, control-channel driven (the scene drawn by `clients/python/examples/klein_heat.py`; inline editing, Equation Settings and the Edit Equation window), played about 4x faster, encoded with cwebp/webpmux | MIT |  |
 | `docs/images/splinx-build.mp4` | Johannes Herter | The same recording as H.264 video (ffmpeg) | MIT |  |
-| `docs/images/trace-whiteboard.png` | Johannes Herter | Owner's whiteboard photo next to its Image Trace result (Splinx, `Whiteboard and Scan` preset), composed with Pillow | MIT |  |
-| `docs/images/trace-landscape.png` | Johannes Herter | Owner's landscape illustration next to its Image Trace result (Splinx, `16 Colors` preset), composed with Pillow | MIT |  |
+| `docs/images/trace-whiteboard.png` | Johannes Herter | Owner's whiteboard photo next to its Image Trace result (Splinx, `Whiteboard and Scan` preset), composed with Pillow on night panels with a zoom inset of the formula | MIT |  |
+| `docs/images/trace-landscape.png` | Johannes Herter | Owner's landscape illustration next to its Image Trace result (Splinx, `16 Colors` preset), composed with Pillow on night panels with a zoom inset of the pine tips | MIT |  |
 | `docs/images/dusk-poster.png` | Splinx contributors | Rendered by Splinx from `examples/dusk-poster.splinx` | MIT |  |
 | `examples/dusk-poster.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
 | `examples/dusk-poster.svg` | Splinx contributors | SVG export of the above | MIT |  |
