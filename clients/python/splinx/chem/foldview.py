@@ -487,4 +487,4 @@ class LockInGlow:
         m.clear()
         p = self.now()
         if p > 0.01:
-            m.dots(self.item.chain.ca, 0.9, self.halo, 0.0, halo=0.55 * p, bins=4, bias=2.0)
+            m.dots(self.item.chain.ca, 0.7, self.halo, 0.0, halo=0.4 * p, bins=4, bias=2.0)
