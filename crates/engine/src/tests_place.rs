@@ -98,6 +98,29 @@ fn stretch_fills_the_rect_exactly() {
 }
 
 #[test]
+fn opacity_is_set_in_the_same_step() {
+    let mut s = session();
+    let r = place(&mut s, "dot.png", &png(4, 2, [255, 0, 0, 255], None), json!({"rect": [0, 0, 8, 4], "stretch": true, "opacity": 40}));
+    assert_eq!(r["opacity"], json!(40.0));
+    assert!((node(&s, &r["ids"][0]).opacity - 0.4).abs() < 1e-6);
+    // Placed again by its key, faded too; one undo takes the placement and its opacity back together.
+    let again = s.execute("file.place", &json!({"image": r["image"], "rect": [20, 0, 8, 4], "stretch": true, "opacity": 0})).unwrap();
+    assert_eq!(node(&s, &again["ids"][0]).opacity, 0.0);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(top_children(&s).len(), 1);
+    assert!((top_children(&s)[0].opacity - 0.4).abs() < 1e-6);
+    // Without it: opaque, and no `opacity` in the result.
+    let plain = place(&mut s, "dot.png", &png(4, 2, [255, 0, 0, 255], None), json!({}));
+    assert!(plain.get("opacity").is_none());
+    assert_eq!(node(&s, &plain["ids"][0]).opacity, 1.0);
+    for bad in [json!(-1), json!(100.5), json!("50")] {
+        let mut p = file("dot.png", &png(1, 1, [0; 4], None));
+        p["opacity"] = bad.clone();
+        assert!(s.execute("file.place", &p).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn an_image_the_document_holds_is_placed_again_by_its_key() {
     let mut s = session();
     let r = place(&mut s, "dot.png", &png(4, 2, [255, 0, 0, 255], None), json!({"rect": [0, 0, 8, 4], "stretch": true}));
