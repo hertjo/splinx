@@ -283,7 +283,11 @@ each change, edits it live through Splinx's own MCP tools. Answers render as Mar
 coloured code, tool calls show as cards with diffs, `!command` runs a shell command in a terminal block, and past
 chats are kept. Details: [docs/development.md › Agent panel](docs/development.md#agent-panel).
 
-<p align="center"><img src="docs/images/agent-panel.gif" alt="The Agent panel beside the canvas: a request to make the selected star a warm sunset gradient is typed with an @selection chip, Claude Code looks up Splinx's tools, asks to run Set paint with its parameters shown, is allowed once, the star turns into a purple-to-gold gradient and the agent sums up what it did" width="100%"></p>
+The recording (sped up where nothing happens) opens on a phase portrait drawn by a script: the agent explains it with
+typeset formulas, `!ls` runs beside the chat, then it tags the moving zeros in the script and, after a question card,
+writes and runs a new animation of the argument principle.
+
+<p align="center"><a href="docs/images/agent-panel.mp4"><img src="docs/images/agent-panel.webp" alt="The Agent panel beside an animated phase portrait, sped up where nothing happens: asked with an @script chip why the colours swirl, the agent answers in three bullets with typeset formulas; a !ls command runs in a terminal block; asked to tag the zeros and the pole and slow the swirl, it edits the script with approval cards, fixes its own failed attempts, reruns it and checks the animation; asked for a new animation of the argument principle, it asks three questions in a card, the recommended answers are picked, and it writes and runs a script whose contour swallows the zeros one by one while the counter of the winding number climbs to 4 and drops to 3 at the pole" width="100%"></a></p>
 
 </details>
 
