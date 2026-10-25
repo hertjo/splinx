@@ -31,6 +31,9 @@ pub struct Fluid {
     pub floor: f64,
     /// A ledge the water can rest on and pour off: from x0 to x1 at height y.
     pub shelf: Option<(f64, f64, f64)>,
+    /// A closed outline the water stays inside (a rounded panel): particles that leave it are put back
+    /// just inside its nearest edge, so the water runs along curved walls and corners.
+    pub container: Option<Vec<P2>>,
     pub gravity: f64,
     pub time: f64,
 }
@@ -55,13 +58,54 @@ fn inside(p: P2, c: &[P2]) -> bool {
     odd
 }
 
+/// Put `p` back inside the closed outline `c`, `margin` in from its nearest edge, if it has left it or
+/// come closer than `margin` to an edge.
+fn contain(p: &mut P2, c: &[P2], margin: f64) {
+    let n = c.len();
+    let (mut best, mut q, mut normal) = (f64::INFINITY, *p, [0.0, 0.0]);
+    for i in 0..n {
+        let (a, b) = (c[i], c[(i + 1) % n]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l2 = dx * dx + dy * dy;
+        if l2 <= 0.0 {
+            continue;
+        }
+        let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0);
+        let r = [a[0] + t * dx, a[1] + t * dy];
+        let d = (p[0] - r[0]).powi(2) + (p[1] - r[1]).powi(2);
+        if d < best {
+            let l = l2.sqrt();
+            (best, q, normal) = (d, r, [-dy / l, dx / l]);
+        }
+    }
+    let outside = !inside(*p, c);
+    if !outside && best >= margin * margin {
+        return;
+    }
+    // the edge's normal pointing into the outline
+    let mid = [q[0] + normal[0] * 1e-3, q[1] + normal[1] * 1e-3];
+    let into = if inside(mid, c) { normal } else { [-normal[0], -normal[1]] };
+    *p = [q[0] + into[0] * margin, q[1] + into[1] * margin];
+}
+
 impl Fluid {
     /// Water filling `contours` (even-odd: holes stay empty), particles `spacing` apart, between
     /// walls `left`/`right` above `floor`. The spacing grows if the region would need more than
     /// [`MAX_PARTICLES`].
     pub fn from_region(contours: &[Vec<P2>], spacing: f64, left: f64, right: f64, floor: f64) -> Self {
         let pts: Vec<P2> = contours.iter().flatten().copied().filter(|p| p[0].is_finite() && p[1].is_finite()).collect();
-        let mut fluid = Fluid { pos: vec![], vel: vec![], spacing: spacing.max(0.5), left, right, floor, shelf: None, gravity: 900.0, time: 0.0 };
+        let mut fluid = Fluid {
+            pos: vec![],
+            vel: vec![],
+            spacing: spacing.max(0.5),
+            left,
+            right,
+            floor,
+            shelf: None,
+            container: None,
+            gravity: 900.0,
+            time: 0.0,
+        };
         let Some((x0, x1, y0, y1)) = pts.iter().fold(None, |acc: Option<(f64, f64, f64, f64)>, p| {
             Some(acc.map_or((p[0], p[0], p[1], p[1]), |(a, b, c, d)| (a.min(p[0]), b.max(p[0]), c.min(p[1]), d.max(p[1]))))
         }) else {
@@ -200,6 +244,11 @@ impl Fluid {
             p[0] = p[0].clamp(s.left + m, s.right - m);
             if p[1] > s.floor - m {
                 p[1] = s.floor - m;
+            }
+            if let Some(c) = s.container.as_deref()
+                && c.len() >= 3
+            {
+                contain(p, c, m);
             }
             // the shelf holds what was above it
             if let Some((x0, x1, y)) = s.shelf

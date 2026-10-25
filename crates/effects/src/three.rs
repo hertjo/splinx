@@ -685,6 +685,7 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
         if let Some(o) = opening {
             let (x0, x1, y1) = o.iter().fold((f64::MAX, f64::MIN, f64::MIN), |(a, b, c), q| (a.min(q[0]), b.max(q[0]), c.max(q[1])));
             (f.left, f.right, f.floor) = (x0, x1, y1);
+            f.container = Some(o.to_vec());
         }
         if let (Some(x0), Some(x1), Some(y)) =
             (p.get("shelfX0").and_then(Value::as_f64), p.get("shelfX1").and_then(Value::as_f64), p.get("shelfY").and_then(Value::as_f64))
