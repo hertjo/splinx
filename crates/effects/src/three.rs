@@ -19,10 +19,13 @@ pub const REVOLVE: &str = "threeD.revolve";
 pub const INFLATE: &str = "threeD.inflate";
 /// Effect → 3D and Materials → Rotate: the art itself turned in space, without depth.
 pub const ROTATE: &str = "threeD.rotate";
+/// Effect → 3D and Materials → Scene (on a group): its members share one camera and lights and hide
+/// each other by depth.
+pub const SCENE: &str = "threeD.scene";
 
 /// Is `id` a 3D effect?
 pub fn is_three_d(id: &str) -> bool {
-    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE)
+    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE)
 }
 
 /// Does `n` carry a visible 3D effect?
@@ -114,16 +117,20 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
     }
 }
 
-/// The art of an object with a 3D effect: a group (with the object's id, name and transparency)
-/// of the solid's visible faces as filled paths, back to front. Each face is filled with its
-/// shaded colour and edged with a hairline of the same colour, so neighbouring faces meet without
-/// a seam. `None` without a visible 3D effect or without an outline to turn into a solid.
-pub fn three_d_art(n: &Node) -> Option<Node> {
-    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+/// A solid built from an object's 3D effect, ready to draw: its mesh (with its depth offset and any
+/// jelly bounce applied), material and colour, and the effect's parameters.
+struct Built {
+    mesh: Mesh,
+    material: Material,
+    base: [f64; 3],
+    water: bool,
+    time: f64,
+    p: Value,
+}
+
+/// The solid `n`'s 3D effect `fx` (not Rotate or Scene) makes of it.
+fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     let p = crate::merged_params(&fx.id, &fx.params);
-    if fx.id == ROTATE {
-        return rotated_art(n, &p);
-    }
     let polys: Vec<(Vec<P2>, bool)> = outline(n)
         .iter()
         .flat_map(|(path, _)| crate::stylize::flatten(path))
@@ -136,13 +143,8 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     if p.get("smooth").and_then(Value::as_bool).unwrap_or(true) {
         mesh.smooth(40.0);
     }
-    let (camera, lighting) = view(&p);
-    // a solid can stand in front of the art plane (offsetZ) and turn about a shared pivot
+    // a solid can stand in front of the art plane (offsetZ)
     mesh.translate([0.0, 0.0, num(&p, "offsetZ", 0.0)]);
-    let pivot = match (p.get("pivotX").and_then(Value::as_f64), p.get("pivotY").and_then(Value::as_f64)) {
-        (Some(x), Some(y)) => Some(([x, y, num(&p, "pivotZ", 0.0)], num(&p, "pivotSize", 0.0))),
-        _ => None,
-    };
     // jelly bounces: it hops (higher first, then settling), squashes as it lands and stretches as
     // it leaves, and sways; time in seconds, jiggle the hop's height in points
     let (jiggle, time) = (num(&p, "jiggle", 0.0), num(&p, "time", 0.0));
@@ -175,12 +177,128 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     if let Some(o) = p.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.opacity = (o / 100.0).clamp(0.0, 1.0);
     }
-    let see_through = material.transparent();
-    let faces = splinx_three::draw_with(&mesh, &camera, &lighting, base_color(n), pivot, &material);
-    if water {
-        return Some(group_like(n, water_art(n, &p, &faces, &lighting, time)));
+    Built { mesh, material, base: base_color(n), water, time, p }
+}
+
+/// The pivot an effect's parameters name, if any (pivotX, pivotY, pivotZ, pivotSize).
+fn pivot_of(p: &Value) -> Option<([f64; 3], f64)> {
+    match (p.get("pivotX").and_then(Value::as_f64), p.get("pivotY").and_then(Value::as_f64)) {
+        (Some(x), Some(y)) => Some(([x, y, num(p, "pivotZ", 0.0)], num(p, "pivotSize", 0.0))),
+        _ => None,
     }
-    let children: Vec<Arc<Node>> = faces
+}
+
+/// A built solid drawn through `camera` and `lighting` (about `pivot`, else its own centre), as nodes
+/// back to front.
+fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
+    let faces = splinx_three::draw_with(&b.mesh, camera, lighting, b.base, pivot, &b.material);
+    if b.water {
+        return water_art(n, &b.p, &faces, lighting, b.time);
+    }
+    face_nodes(n, faces, b.material.transparent())
+}
+
+/// The art of an object with a 3D effect: a group (with the object's id, name and transparency)
+/// of the solid's visible faces as filled paths, back to front. Each face is filled with its
+/// shaded colour and edged with a hairline of the same colour, so neighbouring faces meet without
+/// a seam. A group with a Scene effect draws its members' solids (and its flat art, turned) through
+/// the scene's camera and lights, nearer solids over farther ones. `None` without a visible 3D
+/// effect or without an outline to turn into a solid.
+pub fn three_d_art(n: &Node) -> Option<Node> {
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    if fx.id == SCENE {
+        return scene_art(n, &crate::merged_params(&fx.id, &fx.params));
+    }
+    if fx.id == ROTATE {
+        return rotated_art(n, &crate::merged_params(&fx.id, &fx.params), None);
+    }
+    let b = build(n, fx);
+    let (camera, lighting) = view(&b.p);
+    let pivot = pivot_of(&b.p);
+    Some(group_like(n, draw_built(n, &b, &camera, &lighting, pivot)))
+}
+
+/// One member of a scene: a solid, or flat art turned with the scene.
+enum Member<'a> {
+    Solid(&'a Node, Built),
+    Flat(&'a Node),
+}
+
+/// A 3D scene: the group's members (in groups too) share the scene's camera and lights, turn about
+/// the centre of them all and are painted back to front by their depth, so a nearer solid covers a
+/// farther one. Members keep their own kind, size, bevel, material and depth offset; their own view
+/// and light settings give way to the scene's. Members without a 3D effect turn as flat art.
+fn scene_art(n: &Node, p: &Value) -> Option<Node> {
+    fn collect<'a>(n: &'a Node, out: &mut Vec<Member<'a>>) {
+        for c in n.children().into_iter().flatten() {
+            if !c.visible {
+                continue;
+            }
+            match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
+                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, build(c, fx))),
+                Some(_) => out.push(Member::Flat(c)),
+                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, out),
+                None => out.push(Member::Flat(c)),
+            }
+        }
+    }
+    let mut members = vec![];
+    collect(n, &mut members);
+    if members.is_empty() {
+        return None;
+    }
+    // the scene's centre and size: everything in it
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    let mut grow = |q: [f64; 3]| {
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    };
+    for m in &members {
+        match m {
+            Member::Solid(_, b) => b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten()).for_each(|q| grow(*q)),
+            Member::Flat(c) => {
+                if let Some(r) = c.geometric_bounds() {
+                    grow([r.x0, r.y0, 0.0]);
+                    grow([r.x1, r.y1, 0.0]);
+                }
+            }
+        }
+    }
+    if lo[0] > hi[0] {
+        return None;
+    }
+    let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0];
+    let size = ((hi[0] - lo[0]).powi(2) + (hi[1] - lo[1]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt();
+    let pivot = Some((center, size));
+    let (camera, lighting) = view(p);
+    let pr = camera.projector(center, size);
+    // each member's art and its depth (the mean depth of its points: larger is nearer)
+    let mut layers: Vec<(f64, Vec<Arc<Node>>)> = vec![];
+    for m in &members {
+        match m {
+            Member::Solid(c, b) => {
+                let pts = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
+                let (sum, cnt) = pts.fold((0.0, 0usize), |(s, k), q| (s + pr.project(*q).1, k + 1));
+                let depth = if cnt > 0 { sum / cnt as f64 } else { 0.0 };
+                layers.push((depth, draw_built(c, b, &camera, &lighting, pivot)));
+            }
+            Member::Flat(c) => {
+                let depth = c.geometric_bounds().map_or(0.0, |r| pr.project([(r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0, 0.0]).1);
+                if let Some(art) = rotated_art(c, p, pivot) {
+                    layers.push((depth, vec![Arc::new(art)]));
+                }
+            }
+        }
+    }
+    layers.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Some(group_like(n, layers.into_iter().flat_map(|(_, l)| l).collect()))
+}
+
+/// The faces as filled paths (see [`three_d_art`]).
+fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) -> Vec<Arc<Node>> {
+    faces
         .into_iter()
         .map(|f| {
             let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
@@ -216,15 +334,13 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
             } else {
                 vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))]
             };
-            let ap = Appearance { items, ..Appearance::default() };
-            let mut face = Node::path(n.id, PathData::new(subs), ap);
+            let mut face = Node::path(n.id, PathData::new(subs), Appearance { items, ..Appearance::default() });
             if let NodeKind::Path { rule, .. } = &mut face.kind {
                 *rule = FillRule::EvenOdd;
             }
             Arc::new(face)
         })
-        .collect();
-    Some(group_like(n, children))
+        .collect()
 }
 
 /// A group of `children` that takes over `n`'s identity, name and transparency.
@@ -358,10 +474,9 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
 
 /// 3D Rotate: the object's own art (fills, strokes, type as outlines) with every point turned and
 /// projected, so it keeps its look and only tilts in space. Curves are flattened finely first.
-fn rotated_art(n: &Node, p: &Value) -> Option<Node> {
+fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<Node> {
     let b = n.geometric_bounds()?;
-    let center = [(b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, 0.0];
-    let size = (b.width().powi(2) + b.height().powi(2)).sqrt();
+    let (center, size) = pivot.unwrap_or(([(b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, 0.0], (b.width().powi(2) + b.height().powi(2)).sqrt()));
     let (camera, _) = view(p);
     let pr = camera.projector(center, size);
     fn map(n: &Node, pr: &splinx_three::Projector) -> Option<Node> {
@@ -496,5 +611,27 @@ mod tests {
         assert!(later.children().unwrap().iter().all(|c| c.appearance.fill().is_some_and(|f| f.opacity < 1.0)));
         // stepping back in time starts the simulation again (same result as fresh)
         assert_eq!(shapes(0.0).visual_bounds(), Some(b0));
+    }
+
+    #[test]
+    fn a_scene_draws_its_members_together_nearest_last() {
+        // a plate and a small square standing in front of it, in a group with a Scene
+        let sq = |x: f64, y: f64, s: f64| {
+            PathData::single(SubPath::polyline(&[Point::new(x, y), Point::new(x + s, y), Point::new(x + s, y + s), Point::new(x, y + s)], true))
+        };
+        let mut plate = Node::path(NodeId(2), sq(0.0, 0.0, 200.0), Appearance::basic(Paint::solid(Color::rgb(0.1, 0.3, 0.2)), Paint::None, 0.0));
+        plate.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 40}), visible: true });
+        let mut chip = Node::path(NodeId(3), sq(80.0, 80.0, 40.0), Appearance::basic(Paint::solid(Color::rgb(0.9, 0.9, 0.9)), Paint::None, 0.0));
+        chip.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"depth": 20, "offsetZ": 20}), visible: true });
+        let mut g = Node::group(NodeId(1), vec![Arc::new(chip), Arc::new(plate)]);
+        g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": -20, "rotateY": 30}), visible: true });
+        let art = three_d_art(&g).unwrap();
+        let faces = art.children().unwrap();
+        // each box shows its front and two walls
+        assert_eq!(faces.len(), 6);
+        // the chip, in front of the plate, is painted after it whatever their order in the group
+        let first_chip = faces.iter().position(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] > 0.5)).unwrap();
+        let last_plate = faces.iter().rposition(|f| f.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb()[0] < 0.3)).unwrap();
+        assert!(first_chip > last_plate, "{first_chip} vs {last_plate}");
     }
 }
