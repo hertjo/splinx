@@ -366,6 +366,8 @@ Generated-in-code art is original and has no file to list. This covers the defau
 | `docs/images/talk-rk-stability-3d.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
 | `docs/images/talk-relu-regions.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
 | `docs/images/talk-network-to-blocks.webp` | Johannes Herter | Animation from the owner's talk slides, drawn with Splinx (1080 px frames encoded with cwebp and webpmux) | MIT |  |
+| `docs/images/chem-protein-folding.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/chem/protein_folding.py` (1080 px frames at 10 fps encoded with img2webp) | MIT |  |
+| `docs/images/chem-diels-alder-world.webp` | Johannes Herter | Rendered by Splinx with `clients/python/examples/chem/diels_alder_world_reactions.py` (1080 px frames at 10 fps encoded with img2webp) | MIT |  |
 | `examples/neon-drive.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
 | `examples/ribbons.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
 | `examples/feature-sheet.splinx` | Splinx contributors | Original artwork built through the Splinx command API | MIT |  |
