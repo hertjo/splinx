@@ -41,6 +41,7 @@ fn clear_item_effects(item: &mut AppearanceItem) {
 pub fn needs_bake(n: &Node) -> bool {
     has_adjustment(n)
         || has_crop_marks(n)
+        || crate::has_three_d(n)
         || has_pathfinder(n)
         || has_own_paint(n)
         || has_geometry(&n.appearance.effects)
@@ -90,6 +91,10 @@ fn bake_node(d: &mut Document, n: &Node) -> Option<Node> {
     }
     // Crop marks: the object and its marks.
     if let Some(m) = crop_marks_art(n) {
+        return Some(bake_pieces(d, m));
+    }
+    // 3D: the solid's shaded faces.
+    if let Some(m) = crate::three_d_art(n) {
         return Some(bake_pieces(d, m));
     }
     // Type, images, symbol instances and live objects: reshaped through their outlines.

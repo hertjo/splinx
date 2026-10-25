@@ -363,6 +363,18 @@ fn expand_node(d: &mut Document, id: NodeId, brushes: &[splinx_brush::Brush], ou
     }
     // (A symbol instance has become its art, a group.)
     let container = is_container(&n);
+    // 3D: the group of the solid's faces, plain paths.
+    if let Some(mut m) = effects::three_d_art(&n) {
+        let mut seen = std::collections::HashSet::from([id]);
+        for c in m.children_mut().into_iter().flatten() {
+            effects::fresh_ids(d, Arc::make_mut(c), &mut seen);
+        }
+        if let Some(slot) = d.node_mut(id) {
+            *slot = m;
+            out.push(id);
+        }
+        return;
+    }
     // Crop Marks: a group of the object and its marks, then the object expands on its own.
     if let Some(mut m) = effects::crop_marks_art(&n) {
         let mut seen = std::collections::HashSet::from([id]);

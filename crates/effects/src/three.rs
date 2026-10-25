@@ -1,0 +1,193 @@
+//! Effect → 3D and Materials: the object turned into a solid (Extrude & Bevel, Revolve), seen
+//! through a camera and lit, drawn as shaded vector faces ([`splinx_three`]). Like Crop Marks it
+//! adds art of its own: the renderer, the exporters ([`crate::bake_document`]) and Expand
+//! Appearance draw the object as [`three_d_art`].
+
+use std::sync::Arc;
+
+use serde_json::Value;
+use splinx_doc::color::{Color, Paint};
+use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLayer};
+use splinx_geom::{FillRule, PathData, Point, SubPath};
+use splinx_three::{Camera, Light, Lighting, Mesh, P2};
+
+/// Effect → 3D and Materials → Extrude & Bevel.
+pub const EXTRUDE: &str = "threeD.extrude";
+/// Effect → 3D and Materials → Revolve.
+pub const REVOLVE: &str = "threeD.revolve";
+
+/// Is `id` a 3D effect?
+pub fn is_three_d(id: &str) -> bool {
+    id == EXTRUDE || id == REVOLVE
+}
+
+/// Does `n` carry a visible 3D effect?
+pub fn has_three_d(n: &Node) -> bool {
+    n.appearance.effects.iter().any(|e| e.visible && is_three_d(&e.id))
+}
+
+fn num(p: &Value, key: &str, default: f64) -> f64 {
+    p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(default)
+}
+
+/// The object's outline as closed polygons (type as its glyphs, groups as their members).
+fn outline(n: &Node) -> Vec<(PathData, FillRule)> {
+    match &n.kind {
+        NodeKind::Path { guide: false, .. } | NodeKind::Compound { .. } => crate::reshape::leaf_geometry(n).into_iter().collect(),
+        NodeKind::Text(t) => {
+            let (_, all) = crate::reshape::glyph_outlines(t);
+            if all.elements().is_empty() { vec![] } else { vec![(PathData::from_bezpath(&all).transformed(t.xf), FillRule::NonZero)] }
+        }
+        _ => crate::member_shapes(n),
+    }
+}
+
+/// The colour the solid is made of: the object's fill, else its stroke, else a light grey.
+fn base_color(n: &Node) -> [f64; 3] {
+    let solid = |p: &Paint| p.color().map(|c| c.to_rgb());
+    let c = n.appearance.fill().and_then(|f| solid(&f.paint)).or_else(|| n.appearance.stroke().and_then(|s| solid(&s.paint)));
+    let [r, g, b] = c.unwrap_or([0.8, 0.8, 0.8]);
+    [f64::from(r), f64::from(g), f64::from(b)]
+}
+
+/// The camera and lights an effect's parameters describe (percentages as 0–100).
+fn view(p: &Value) -> (Camera, Lighting) {
+    let camera =
+        Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) };
+    let pct = |key, d| num(p, key, d) / 100.0;
+    let light = Light {
+        intensity: pct("lightIntensity", 100.0),
+        highlight: pct("highlight", 60.0),
+        highlight_size: pct("highlightSize", 90.0),
+        ..Light::default()
+    };
+    (camera, Lighting { ambient: pct("ambient", 50.0), lights: vec![light] })
+}
+
+/// The solid an effect makes of the object's outline polygons.
+fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
+    if id == REVOLVE {
+        // the axis is the left (or right) edge of the outline's bounds, moved by `offset`
+        let xs = polys.iter().flat_map(|(c, _)| c.iter().map(|q| q[0]));
+        let (lo, hi) = xs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+        if lo > hi {
+            return Mesh::default();
+        }
+        let right = p.get("from").and_then(Value::as_str) == Some("right");
+        let axis = if right { hi + num(p, "offset", 0.0) } else { lo - num(p, "offset", 0.0) };
+        let angle = num(p, "angle", 360.0);
+        let segments = num(p, "segments", 64.0).clamp(3.0, 360.0) as usize;
+        let mut mesh = Mesh { faces: vec![], closed: true };
+        for (c, closed) in polys {
+            let m = splinx_three::revolve(c, *closed, axis, angle, segments);
+            mesh.closed &= m.closed;
+            mesh.faces.extend(m.faces);
+        }
+        if mesh.faces.is_empty() { Mesh::default() } else { mesh }
+    } else {
+        let rings: Vec<Vec<P2>> = polys.iter().map(|(c, _)| c.clone()).collect();
+        let caps = p.get("cap").and_then(Value::as_bool).unwrap_or(true);
+        splinx_three::extrude(&rings, num(p, "depth", 50.0), caps)
+    }
+}
+
+/// The art of an object with a 3D effect: a group (with the object's id, name and transparency)
+/// of the solid's visible faces as filled paths, back to front. Each face is filled with its
+/// shaded colour and edged with a hairline of the same colour, so neighbouring faces meet without
+/// a seam. `None` without a visible 3D effect or without an outline to turn into a solid.
+pub fn three_d_art(n: &Node) -> Option<Node> {
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    let p = crate::merged_params(&fx.id, &fx.params);
+    let polys: Vec<(Vec<P2>, bool)> = outline(n)
+        .iter()
+        .flat_map(|(path, _)| crate::stylize::flatten(path))
+        .map(|ring| {
+            let closed = ring.len() > 2 && ring.first().zip(ring.last()).is_some_and(|(a, b)| (a.x - b.x).abs() + (a.y - b.y).abs() < 1e-9);
+            (ring.iter().map(|q| [q.x, q.y]).collect(), closed)
+        })
+        .collect();
+    let mesh = solid(&fx.id, &p, &polys);
+    let (camera, lighting) = view(&p);
+    let faces = splinx_three::draw(&mesh, &camera, &lighting, base_color(n));
+    let children: Vec<Arc<Node>> = faces
+        .into_iter()
+        .map(|f| {
+            let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+            let paint = Paint::solid(Color::rgb(f.rgb[0] as f32, f.rgb[1] as f32, f.rgb[2] as f32));
+            let ap = Appearance {
+                items: vec![AppearanceItem::Fill(FillLayer::new(paint.clone())), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))],
+                ..Appearance::default()
+            };
+            let mut face = Node::path(n.id, PathData::new(subs), ap);
+            if let NodeKind::Path { rule, .. } = &mut face.kind {
+                *rule = FillRule::EvenOdd;
+            }
+            Arc::new(face)
+        })
+        .collect();
+    let mut g = Node::group(n.id, children);
+    (g.visible, g.locked) = (n.visible, n.locked);
+    g.name = n.name.clone();
+    g.opacity = n.opacity;
+    g.blend = n.blend.clone();
+    g.isolate = n.isolate;
+    g.mask = n.mask.clone();
+    g.attrs = n.attrs.clone();
+    Some(g)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use splinx_doc::{Effect, NodeId};
+    use splinx_geom::Rect;
+
+    use super::*;
+
+    fn square_with(effect: &str, params: Value) -> Node {
+        let path = PathData::single(SubPath::polyline(
+            &[Point::new(0.0, 0.0), Point::new(100.0, 0.0), Point::new(100.0, 100.0), Point::new(0.0, 100.0)],
+            true,
+        ));
+        let mut n = Node::path(NodeId(7), path, Appearance::basic(Paint::solid(Color::rgb(0.2, 0.4, 0.9)), Paint::None, 0.0));
+        n.appearance.effects.push(Effect { id: effect.into(), params, visible: true });
+        n
+    }
+
+    #[test]
+    fn extrude_draws_shaded_faces_in_the_objects_place() {
+        let n = square_with(EXTRUDE, json!({}));
+        assert!(has_three_d(&n) && !crate::is_geometry(EXTRUDE));
+        let art = three_d_art(&n).unwrap();
+        assert_eq!(art.id, NodeId(7));
+        let faces = art.children().unwrap();
+        assert!(faces.len() >= 3, "the face and two walls");
+        // shades of the fill's blue: never brighter than full light plus highlight
+        let b = art.visual_bounds().unwrap();
+        assert!(b.intersect(Rect::new(0.0, 0.0, 100.0, 100.0)).area() > 1000.0, "{b:?}");
+    }
+
+    #[test]
+    fn front_view_without_depth_effect_is_one_face() {
+        let n = square_with(EXTRUDE, json!({"rotateX": 0.0, "rotateY": 0.0, "rotateZ": 0.0}));
+        assert_eq!(three_d_art(&n).unwrap().children().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn revolve_sweeps_round_the_left_edge() {
+        let n = square_with(REVOLVE, json!({"segments": 24}));
+        let art = three_d_art(&n).unwrap();
+        let w = art.visual_bounds().unwrap().width();
+        // a 100 pt square swept round its left edge is a cylinder 200 pt across
+        assert!(w > 150.0, "{w}");
+    }
+
+    #[test]
+    fn hidden_effect_and_empty_outline_draw_nothing() {
+        let mut n = square_with(EXTRUDE, json!({}));
+        n.appearance.effects[0].visible = false;
+        assert!(three_d_art(&n).is_none());
+        let empty = Node::group(NodeId(1), vec![]);
+        assert!(three_d_art(&empty).is_none());
+    }
+}

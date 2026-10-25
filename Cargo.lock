@@ -4427,6 +4427,7 @@ dependencies = [
  "splinx-pathops",
  "splinx-plugins",
  "splinx-text",
+ "splinx-three",
 ]
 
 [[package]]
