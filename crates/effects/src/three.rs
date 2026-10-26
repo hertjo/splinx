@@ -389,8 +389,73 @@ fn water_nodes(key: &Node, sources: &[WaterSource], camera: &Camera, pivot: ([f6
     vec![Arc::new(g)]
 }
 
+/// At most this many shapes of mapped art per solid (untrusted documents).
+const MAX_MAP_SHAPES: usize = 2000;
+
+/// The art a 3D effect maps onto its solid (`maps`: [{art: [{d, fill, opacity?}], island, x, y, scale,
+/// rotate, align, shade}]), in UV coordinates. Art is placed about its own centre: scaled, turned
+/// (degrees, clockwise as on screen), then moved so that its centre lands where it is in the document
+/// (align "art", the default on the front and the back: art drawn over the solid's front lands where it
+/// was drawn) or at the island's centre (align "center", the default on the sides and on every face),
+/// plus (x, y).
+fn map_arts(p: &Value, mesh: &Mesh) -> Vec<splinx_three::MapArt> {
+    let Some(list) = p.get("maps").and_then(Value::as_array) else { return vec![] };
+    let mut budget = MAX_MAP_SHAPES;
+    list.iter()
+        .filter_map(|m| {
+            let island = match m.get("island").and_then(Value::as_str).unwrap_or("front") {
+                "all" => None,
+                s => Some(splinx_three::Island::parse(s)?),
+            };
+            let mut shapes: Vec<splinx_three::MapShape> = m
+                .get("art")
+                .and_then(Value::as_array)?
+                .iter()
+                .filter_map(|a| {
+                    let bp = splinx_geom::BezPath::from_svg(a.get("d")?.as_str()?).ok()?;
+                    let contours: Vec<Vec<P2>> = crate::stylize::flatten(&PathData::from_bezpath(&bp))
+                        .into_iter()
+                        .map(|r| r.iter().map(|q| [q.x, q.y]).filter(|q| q[0].is_finite() && q[1].is_finite()).collect::<Vec<P2>>())
+                        .filter(|r| r.len() >= 3)
+                        .collect();
+                    let rgb = a.get("fill").and_then(Value::as_str).and_then(hex_rgb)?;
+                    let alpha = a.get("opacity").and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(1.0, |o| (o / 100.0).clamp(0.0, 1.0));
+                    (!contours.is_empty()).then_some(splinx_three::MapShape { contours, rgb, alpha })
+                })
+                .take(budget)
+                .collect();
+            budget -= shapes.len();
+            let (lo, hi) =
+                shapes.iter().flat_map(|s| s.contours.iter().flatten()).fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
+                    ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
+                });
+            if lo[0] > hi[0] {
+                return None;
+            }
+            let centre = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+            let on_island = match m.get("align").and_then(Value::as_str) {
+                Some("art") => false,
+                Some("center" | "centre") => true,
+                _ => !matches!(island, Some(splinx_three::Island::Front | splinx_three::Island::Back)),
+            };
+            let target =
+                if on_island { mesh.island_bounds(island).map_or(centre, |(a, b)| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]) } else { centre };
+            let (scale, turn) = (num(m, "scale", 1.0).clamp(0.01, 100.0), num(m, "rotate", 0.0).to_radians());
+            let (sin, cos) = turn.sin_cos();
+            let (dx, dy) = (target[0] + num(m, "x", 0.0), target[1] + num(m, "y", 0.0));
+            for q in shapes.iter_mut().flat_map(|s| s.contours.iter_mut().flatten()) {
+                let (x, y) = ((q[0] - centre[0]) * scale, (q[1] - centre[1]) * scale);
+                *q = [x * cos - y * sin + dx, x * sin + y * cos + dy];
+            }
+            let shade = m.get("shade").and_then(Value::as_bool).unwrap_or(true);
+            Some(splinx_three::MapArt { island, shapes, shade })
+        })
+        .collect()
+}
+
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
-    let faces = splinx_three::draw_with(&b.mesh, camera, lighting, b.base, pivot, &b.material);
+    let maps = if b.water { vec![] } else { map_arts(&b.p, &b.mesh) };
+    let faces = splinx_three::draw_mapped(&b.mesh, camera, lighting, b.base, pivot, &b.material, &maps);
     if b.water {
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
@@ -626,7 +691,8 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
             if !gradient {
                 fill.opacity = f.alpha as f32;
             }
-            let items = if see_through {
+            // (mapped art overlaps its neighbours a hair already: no hairline, which would fatten it)
+            let items = if see_through || f.mapped {
                 vec![AppearanceItem::Fill(fill)]
             } else {
                 vec![AppearanceItem::Fill(fill), AppearanceItem::Stroke(StrokeLayer::new(paint, 0.3))]
@@ -634,6 +700,19 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
             let mut face = Node::path(n.id, PathData::new(subs), Appearance { items, ..Appearance::default() });
             if let NodeKind::Path { rule, .. } = &mut face.kind {
                 *rule = FillRule::EvenOdd;
+            }
+            // art on a face that isn't convex: clipped to the face's outline
+            if let Some(outline) = &f.clip {
+                let subs = outline.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
+                let mut mask = Node::path(n.id, PathData::new(subs), Appearance::default());
+                if let NodeKind::Path { clipping, rule, .. } = &mut mask.kind {
+                    (*clipping, *rule) = (true, FillRule::EvenOdd);
+                }
+                let mut g = Node::group(n.id, vec![Arc::new(mask), Arc::new(face)]);
+                if let NodeKind::Group { clip, .. } = &mut g.kind {
+                    *clip = true;
+                }
+                return Arc::new(g);
             }
             Arc::new(face)
         })
@@ -1179,5 +1258,27 @@ mod tests {
         let _ = at(3001, 0.0);
         let from_start = at(3002, 1.2);
         assert_eq!(bounds(&back), bounds(&from_start));
+    }
+
+    #[test]
+    fn maps_put_art_on_the_front_and_round_the_sides() {
+        let count = |params: Value| three_d_art(&square_with(EXTRUDE, params)).unwrap().children().unwrap().len();
+        let plain = count(json!({"depth": 30, "rotateX": -20, "rotateY": 30, "rotateZ": 0}));
+        let label = json!({"island": "front", "art": [{"d": "M 20 20 L 80 20 L 80 50 L 20 50 Z", "fill": "#ff0000"}]});
+        let band = json!({"island": "sides", "art": [{"d": "M 0 0 L 300 0 L 300 10 L 0 10 Z", "fill": "#00aa44"}], "shade": false});
+        // one piece on the front; the band in pieces on the walls in view
+        assert_eq!(count(json!({"depth": 30, "rotateX": -20, "rotateY": 30, "rotateZ": 0, "maps": [label.clone()]})), plain + 1);
+        assert!(count(json!({"depth": 30, "rotateX": -20, "rotateY": 30, "rotateZ": 0, "maps": [band]})) >= plain + 2);
+        // unknown islands, bad path data and missing colours are skipped
+        let junk = json!([{"island": "lid", "art": [{"d": "M 0 0 L 9 9 Z", "fill": "#fff"}]}, {"art": [{"d": "nonsense", "fill": "#ffffff"}]}, {"art": [{"d": "M 0 0 L 9 0 L 9 9 Z"}]}]);
+        assert_eq!(count(json!({"depth": 30, "rotateX": -20, "rotateY": 30, "rotateZ": 0, "maps": junk})), plain);
+        // the unshaded band keeps its colour exactly
+        let art = three_d_art(&square_with(
+            EXTRUDE,
+            json!({"depth": 30, "rotateX": -20, "rotateY": 30, "rotateZ": 0, "maps": [{"island": "sides", "align": "center", "art": [{"d": "M 0 0 L 300 0 L 300 10 L 0 10 Z", "fill": "#00aa44"}], "shade": false}]}),
+        ))
+        .unwrap();
+        let green = Color::rgb(0.0, 170.0 / 255.0, 68.0 / 255.0).to_rgb();
+        assert!(art.children().unwrap().iter().any(|c| c.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb() == green)));
     }
 }

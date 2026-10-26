@@ -418,7 +418,14 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
     let edges = if closed { pts.len() } else { pts.len() - 1 };
     // keep within the face budget: fewer profile points before fewer steps around
     let step = edges.div_ceil((MAX_FACES / segments).max(1)).max(1);
-    let pts: Vec<P2> = pts.iter().step_by(step).copied().collect();
+    let mut pts: Vec<P2> = pts.iter().step_by(step).copied().collect();
+    // a closed profile drawn against the axis (half a silhouette) has an edge on the axis, which sweeps
+    // no surface: start right after it, so the profile (and v) runs from one pole to the other
+    let on_axis = |p: P2| (p[0] - axis).abs() < 1e-6;
+    if closed && let Some(k) = (0..pts.len()).find(|&k| on_axis(pts[k]) && on_axis(pts[(k + 1) % pts.len()])) {
+        let n = pts.len();
+        pts.rotate_left((k + 1) % n);
+    }
     let edges = if closed { pts.len() } else { pts.len().saturating_sub(1) };
     let at = |p: P2, t: f64| -> V3 {
         let r = p[0] - axis;
@@ -441,6 +448,9 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
         let tm = (t0 + t1) / 2.0;
         for k in 0..edges {
             let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+            if on_axis(a) && on_axis(b) {
+                continue;
+            }
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
             let (nx, ny) = if flip { (dy, -dx) } else { (-dy, dx) };
             // the edge's normal turned with the sweep (the radial direction is (cos t, 0, −sin t))
