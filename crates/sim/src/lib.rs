@@ -1,8 +1,8 @@
 //! Splinx simulations, independent of how they are drawn or what drives them.
 //!
 //! - [`Fluid`]: a 2D liquid simulated with Position Based Fluids (an incompressible, slightly viscous
-//!   liquid with swirls kept), poured into a box, onto a shelf or into any closed outline; [`water`]
-//!   draws its surface as shaded, translucent shapes.
+//!   liquid with swirls kept), poured into a box, onto a shelf or into any closed outline, carrying
+//!   dye that blends where colours meet; [`water`] draws its surface as shaded, translucent shapes.
 //! - [`jelly_state`]: a dropped jelly as a small mass–spring model: it falls, bounces, squashes and
 //!   wobbles as it settles.
 //!
@@ -13,7 +13,7 @@
 mod fluid;
 mod jelly;
 
-pub use fluid::{Fluid, MAX_PARTICLES, SurfaceLight, WaterShape, water};
+pub use fluid::{CLEAR, Fluid, MAX_PARTICLES, SurfaceLight, WaterShape, dye, dye_colour, water};
 pub use jelly::{JellyState, jelly_state};
 
 /// A point in the plane.

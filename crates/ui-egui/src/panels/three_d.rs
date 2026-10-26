@@ -153,6 +153,8 @@ fn simulation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     }
     if melt {
         row(app, ui, index, "Gravity", "gravity", (num(p, "gravity", 700.0), "", 50.0));
+        // how fast the colours of solids melting together blend where they meet
+        row(app, ui, index, "Mixing", "mixing", (num(p, "mixing", 1.0), "", 0.1));
     }
 }
 
