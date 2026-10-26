@@ -1612,9 +1612,8 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let flat = e.id == splinx_effects::THREE_D_ROTATE;
     let Some(b) = st.doc.bounds_of(&st.selection.objects, true) else { return };
     let num = |k: &str, d: f64| p.get(k).and_then(serde_json::Value::as_f64).unwrap_or(d);
-    let c = xf.to_screen(b.center());
     let (w, h) = (b.width() * xf.zoom, b.height() * xf.zoom);
-    let ring = ((w.max(h) as f32) * 0.62 + 28.0).clamp(60.0, 900.0);
+    let (c, ring) = gizmo_frame(xf.to_screen(b.center()), (w.max(h) as f32) * 0.62 + 28.0, ui.clip_rect());
     let set = |app: &mut SplinxApp, label: &str, params: serde_json::Value, phase: Live| {
         live_run(app, label, "effect.setParams", json!({"index": index, "item": null, "params": params}), phase);
     };
@@ -1695,6 +1694,18 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
         }
         resp.on_hover_text(tl!("Drag the light round the object; towards the centre raises it; Alt puts it behind"));
     });
+}
+
+/// Where the 3D gizmo goes: its centre and ring radius, from the object's centre on screen and the ring it would
+/// like, kept inside the canvas `view` with room for the puck and the bulb. A solid larger than the view (a
+/// scene's table, a far zoom) still gets a ring the pointer can reach: at most about half the view's smaller side,
+/// its centre pulled in so the whole ring shows.
+fn gizmo_frame(centre: egui::Pos2, wanted: f32, view: egui::Rect) -> (egui::Pos2, f32) {
+    let room = view.shrink(30.0);
+    let ring = wanted.min(0.46 * room.width().min(room.height())).max(40.0);
+    let fit = |v: f32, lo: f32, hi: f32| if lo <= hi { v.clamp(lo, hi) } else { (lo + hi) / 2.0 };
+    let c = pos2(fit(centre.x, room.left() + ring, room.right() - ring), fit(centre.y, room.top() + ring, room.bottom() - ring));
+    (c, ring)
 }
 
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
@@ -1784,6 +1795,24 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_3d_gizmo_stays_inside_the_canvas_for_a_solid_larger_than_the_view() {
+        let view = egui::Rect::from_min_size(pos2(0.0, 40.0), vec2(1474.0, 844.0));
+        // a scene's table 2800 pt wide at 120 %: the ring it would like is far wider than the window
+        let (c, ring) = super::gizmo_frame(pos2(700.0, 500.0), 0.62 * 3400.0 + 28.0, view);
+        let room = view.shrink(30.0);
+        assert!(ring <= 0.46 * room.width().min(room.height()) + 1e-3, "{ring}");
+        // the whole ring, the orbit puck on it and the light bulb anywhere on it are inside the canvas
+        assert!(room.contains(pos2(c.x - ring, c.y - ring)) && room.contains(pos2(c.x + ring, c.y + ring)), "{c:?} {ring}");
+        // a small solid keeps its own ring, round its own centre
+        let (c2, r2) = super::gizmo_frame(pos2(700.0, 450.0), 150.0, view);
+        assert_eq!((c2, r2), (pos2(700.0, 450.0), 150.0));
+        // a solid near the edge: the ring moves in instead of leaving the window
+        let (c3, r3) = super::gizmo_frame(pos2(20.0, 60.0), 150.0, view);
+        assert!(room.contains(pos2(c3.x - r3, c3.y - r3)));
+    }
+
     use super::*;
     use splinx_engine::Session;
 
