@@ -77,7 +77,9 @@ pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, option
     film.samples += samples;
 }
 
-/// One path's light (linear RGB) and coverage for pixel (`x`, `y`).
+/// One path's light (linear RGB) and coverage for pixel (`x`, `y`). Coverage is what of the background the
+/// pixel hides: a path that only ever passed straight through see-through solids and left the scene shows the
+/// page behind (less coverage), tinted paths elsewhere show what they met.
 #[allow(clippy::too_many_arguments)]
 fn radiance(
     scene: &TraceScene,
@@ -98,20 +100,59 @@ fn radiance(
     let mut throughput = [1.0f64; 3];
     let mut light = [0.0f64; 3];
     let mut alpha = 0.0;
+    // still on a straight path through see-through solids from the eye (the page shows where it leaves)
+    let mut straight = true;
+    // the body the path is inside, if any: its absorption
+    let mut inside: Option<[f64; 3]> = None;
     let mut dim = 1;
-    for depth in 0..=options.bounces {
-        let Some((_, surf)) = scene.hit(&ray, eps, far) else {
-            if depth > 0 {
+    // see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
+    let mut passes = 0;
+    let mut depth = 0;
+    while depth <= options.bounces {
+        let Some((t, surf)) = scene.hit(&ray, eps, far) else {
+            if straight {
+                // the page behind shows through, by how much light got through
+                let seen = (throughput[0] + throughput[1] + throughput[2]) / 3.0;
+                alpha = (1.0 - seen).clamp(0.0, 1.0);
+                light = light.map(|c| c.max(0.0));
+            } else {
                 light = add(light, mul(throughput, lights.sky(ray.d)));
+            }
+            if depth == 0 && passes == 0 {
+                alpha = 0.0;
             }
             break;
         };
-        if depth == 0 {
+        if let Some(absorb) = inside {
+            throughput = [0, 1, 2].map(|k| throughput[k] * (-absorb[k] * t).exp());
+        }
+        if depth == 0 && passes == 0 {
             alpha = 1.0;
         }
-        let (base, material) = scene.solids[surf.solid];
+        let (base, material, absorb) = scene.solids[surf.solid];
         let bsdf = Bsdf::new(&material, base, lights.gloss);
         let wo = neg(ray.d);
+        if bsdf.ior().is_some() {
+            // a see-through surface: reflect or refract, and carry on
+            let (choice, _) = s.pair(dim);
+            dim += 1;
+            let Some(next) = bsdf.sample_dielectric(surf.ns, wo, surf.front, choice) else { break };
+            let through = dot(next.wi, surf.ng) < 0.0;
+            if through {
+                inside = if surf.front { Some(absorb) } else { None };
+                passes += 1;
+                if passes > 8 {
+                    break;
+                }
+            } else {
+                straight = false;
+                depth += 1;
+            }
+            let side = if through { neg(surf.ng) } else { surf.ng };
+            ray = Ray { o: add(surf.p, scale(side, eps * 4.0)), d: next.wi };
+            continue;
+        }
+        straight = false;
         let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // the lights, each through a shadow ray to a point of its disc
         for sun in &lights.suns {
@@ -122,10 +163,11 @@ fn radiance(
                 continue;
             }
             let f = bsdf.eval(surf.ns, wo, wi);
-            if f.iter().all(|c| *c <= 0.0) || scene.occluded(&Ray { o: origin, d: wi }, eps, far) {
+            if f.iter().all(|c| *c <= 0.0) {
                 continue;
             }
-            light = add(light, mul(throughput, mul(f, sun.irradiance)));
+            let pass = scene.transmittance(&Ray { o: origin, d: wi }, eps, far);
+            light = add(light, mul(throughput, mul(mul(f, sun.irradiance), pass)));
         }
         if depth == options.bounces {
             break;
@@ -150,7 +192,9 @@ fn radiance(
             throughput = scale(throughput, 1.0 / p);
         }
         ray = Ray { o: origin, d: next.wi };
+        depth += 1;
     }
     let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
-    [light[0] * alpha, light[1] * alpha, light[2] * alpha, alpha]
+    // premultiplied: the light already is what the covered part adds
+    [light[0], light[1], light[2], alpha]
 }

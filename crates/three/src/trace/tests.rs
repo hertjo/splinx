@@ -86,3 +86,20 @@ fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
         assert!(c > 0.3 && c <= 1.0 + 1e-3, "{c}");
     }
 }
+
+#[test]
+fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
+    let slab = |color: [f64; 3]| TraceSolid { mesh: cube([0.0, 0.0], 40.0), color, material: Material::of(crate::MaterialKind::Glass) };
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [20.0, 20.0, -20.0], 70.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let mut film = Film::new(Region { x0: 15.0, y0: 15.0, px: 1.0, w: 10, h: 10 });
+    render(&TraceScene::new(&[slab([1.0; 3])]), &view, &lights, &TraceOptions::default(), &mut film, 64);
+    let a = film.sum.iter().map(|s| s[3]).sum::<f32>() / (film.sum.len() as f32 * film.samples as f32);
+    // seen straight on, clear glass reflects about 8 % (two surfaces) and lets the rest of the page through
+    assert!(a < 0.2, "coverage {a}");
+    // a shadow ray through red glass keeps red and loses the rest
+    let scene = TraceScene::new(&[slab([0.9, 0.1, 0.1])]);
+    let pass = scene.transmittance(&Ray { o: [20.0, 20.0, 50.0], d: [0.0, 0.0, -1.0] }, 1e-9, 1e9);
+    assert!(pass[0] > 2.0 * pass[1] && pass[1] < 0.5 && pass[0] > 0.2, "{pass:?}");
+}

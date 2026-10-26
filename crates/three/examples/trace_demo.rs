@@ -35,7 +35,27 @@ fn main() {
         .collect();
     let mut vase = revolve(&profile, false, 430.0, 360.0, 64);
     vase.smooth(40.0);
-    solids.push(TraceSolid { mesh: vase, color: [0.23, 0.36, 0.86], material: Material::default() });
+    let kind = |name: &str| splinx_three::MaterialKind::parse(&std::env::var(name).unwrap_or_default());
+    solids.push(TraceSolid {
+        mesh: vase,
+        color: [0.55, 0.75, 0.95],
+        material: Material::of(kind("VASE").unwrap_or(splinx_three::MaterialKind::Glass)),
+    });
+    // a ball: a half circle turned about its flat side
+    let ball: Vec<[f64; 2]> = (0..=32)
+        .map(|k| {
+            let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+            [560.0 + 34.0 * a.cos(), 266.0 + 34.0 * a.sin()]
+        })
+        .collect();
+    let mut ball = revolve(&ball, false, 560.0, 360.0, 48);
+    ball.translate([0.0, 0.0, 80.0]);
+    ball.smooth(60.0);
+    solids.push(TraceSolid {
+        mesh: ball,
+        color: [0.95, 0.75, 0.35],
+        material: Material::of(kind("BALL").unwrap_or(splinx_three::MaterialKind::Metal)),
+    });
     let scene = TraceScene::new(&solids);
 
     let camera = Camera { x: -16.0, y: 24.0, z: 0.0, perspective: 0.0 };

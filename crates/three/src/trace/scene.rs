@@ -29,8 +29,9 @@ pub(crate) struct Tri {
 pub struct TraceScene {
     pub(crate) bvh: Bvh,
     pub(crate) tris: Vec<Tri>,
-    /// Per solid: its colour as linear light, and its material.
-    pub(crate) solids: Vec<([f64; 3], Material)>,
+    /// Per solid: its colour as linear light, its material, and (see-through ones) how strongly its body absorbs
+    /// each channel per unit of distance.
+    pub(crate) solids: Vec<([f64; 3], Material, [f64; 3])>,
     /// The scene's bounds (lowest and highest corner), to place rays and the eye.
     pub(crate) bounds: (V3, V3),
 }
@@ -82,7 +83,18 @@ impl TraceScene {
         if lo[0] > hi[0] {
             (lo, hi) = ([0.0; 3], [0.0; 3]);
         }
-        TraceScene { bvh: Bvh::build(&corners), tris, solids: solids.iter().map(|s| (linear(s.color), s.material)).collect(), bounds: (lo, hi) }
+        // A see-through body takes on its colour over a quarter of the scene's size (more for an opaque-ish
+        // material: jelly is denser than glass).
+        let reach = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9) * 0.25;
+        let absorb = |s: &TraceSolid| {
+            if !s.material.transparent() {
+                return [0.0; 3];
+            }
+            let density = 0.5 + 4.0 * s.material.opacity.clamp(0.0, 1.0);
+            linear(s.color).map(|c| -c.clamp(0.02, 1.0).ln() * density / reach)
+        };
+        let solids = solids.iter().map(|s| (linear(s.color), s.material, absorb(s))).collect();
+        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi) }
     }
 
     /// How many triangles.
@@ -100,8 +112,34 @@ impl TraceScene {
         Some((h.t, self.surface(ray, &h)))
     }
 
-    pub(crate) fn occluded(&self, ray: &Ray, tmin: f64, tmax: f64) -> bool {
-        self.bvh.occluded(ray, tmin, tmax)
+    /// How much light gets along `ray` from `tmin` to `tmax`: nothing past an opaque surface; through see-through
+    /// solids, what their bodies let pass (their surfaces' reflection aside, a shadow's usual approximation).
+    pub(crate) fn transmittance(&self, ray: &Ray, tmin: f64, tmax: f64) -> [f64; 3] {
+        if !self.solids.iter().any(|s| s.1.transparent()) {
+            return if self.bvh.occluded(ray, tmin, tmax) { [0.0; 3] } else { [1.0; 3] };
+        }
+        let mut pass = [1.0; 3];
+        let (mut t0, mut entered): (f64, Option<f64>) = (tmin, None);
+        for _ in 0..16 {
+            let Some(h) = self.bvh.closest(ray, t0, tmax) else { break };
+            let solid = self.tris[h.tri].solid as usize;
+            let (_, material, absorb) = self.solids[solid];
+            if !material.transparent() {
+                return [0.0; 3];
+            }
+            let into = dot(ray.d, self.tris[h.tri].geometric) < 0.0;
+            match (into, entered) {
+                (true, _) => entered = Some(h.t),
+                (false, Some(at)) => {
+                    let d = h.t - at;
+                    pass = [0, 1, 2].map(|k| pass[k] * (-absorb[k] * d).exp());
+                    entered = None;
+                }
+                (false, None) => {}
+            }
+            t0 = h.t + (h.t.abs() + 1.0) * 1e-9;
+        }
+        pass
     }
 
     fn surface(&self, ray: &Ray, h: &Hit) -> Surface {

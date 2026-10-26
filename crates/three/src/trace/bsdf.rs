@@ -1,6 +1,7 @@
-//! How surfaces scatter light: a diffuse base under a glossy coat (plastic; matte has no coat) and a glossy
-//! conductor (metal), with the GGX microfacet distribution. Glass, water and jelly come with refraction; until
-//! then they scatter like plastic.
+//! How surfaces scatter light: a diffuse base under a glossy coat (plastic; matte has no coat), a glossy
+//! conductor (metal), both with the GGX microfacet distribution, and smooth dielectrics (glass, water, jelly)
+//! that reflect and refract by Fresnel's equations. A dielectric's colour tints the light passing through its
+//! body (absorption, applied by the integrator along the path inside).
 
 use super::{add, neg, scale, to_world};
 use crate::{Material, MaterialKind, V3, dot, unit};
@@ -25,6 +26,40 @@ pub(crate) struct Bsdf {
 }
 
 impl Bsdf {
+    /// The refractive index of a see-through material (glass, water, jelly), or `None` for an opaque one.
+    pub fn ior(&self) -> Option<f64> {
+        match self.kind {
+            MaterialKind::Glass => Some(1.5),
+            MaterialKind::Water => Some(1.333),
+            MaterialKind::Jelly => Some(1.38),
+            _ => None,
+        }
+    }
+
+    /// Reflect or refract at a smooth dielectric surface with normal `n` (on the side `wo` is), entering the body
+    /// when `entering`; `s` chooses between the two by the Fresnel reflectance.
+    pub fn sample_dielectric(&self, n: V3, wo: V3, entering: bool, s: f64) -> Option<Sample> {
+        let ior = self.ior()?;
+        let eta = if entering { 1.0 / ior } else { ior };
+        let cos_i = dot(n, wo).clamp(0.0, 1.0);
+        let sin2_t = eta * eta * (1.0 - cos_i * cos_i);
+        let reflect = add(neg(wo), scale(n, 2.0 * cos_i));
+        if sin2_t >= 1.0 {
+            // total internal reflection
+            return Some(Sample { wi: reflect, weight: [1.0; 3] });
+        }
+        let cos_t = (1.0 - sin2_t).sqrt();
+        // Fresnel for unpolarised light
+        let rs = (eta * cos_i - cos_t) / (eta * cos_i + cos_t);
+        let rp = (cos_i - eta * cos_t) / (cos_i + eta * cos_t);
+        let f = 0.5 * (rs * rs + rp * rp);
+        if s < f {
+            return Some(Sample { wi: reflect, weight: [1.0; 3] });
+        }
+        let wi = add(scale(neg(wo), eta), scale(n, eta * cos_i - cos_t));
+        unit(wi).map(|wi| Sample { wi, weight: [1.0; 3] })
+    }
+
     pub fn new(material: &Material, base: [f64; 3], gloss: (f64, f64)) -> Bsdf {
         let (coat, alpha) = match material.kind {
             MaterialKind::Matte => (0.0, 1.0),
