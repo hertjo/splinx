@@ -5,7 +5,7 @@ use super::{Ray, cross};
 use crate::{V3, dot, sub};
 
 /// At most this many triangles in a leaf.
-const LEAF: usize = 4;
+const LEAF: usize = 2;
 /// Centroid bins per split.
 const BINS: usize = 12;
 /// Traversal stack depth: the build stops splitting before a branch gets deeper.
@@ -36,22 +36,6 @@ impl Aabb {
         let d = sub(self.hi, self.lo);
         if d[0] < 0.0 { 0.0 } else { 2.0 * (d[0] * d[1] + d[1] * d[2] + d[2] * d[0]) }
     }
-
-    /// Where `ray` (with `inv` its direction's reciprocal) enters the box within (0, `tmax`).
-    fn hit(&self, ray: &Ray, inv: V3, tmax: f64) -> Option<f64> {
-        let (mut t0, mut t1) = (0.0f64, tmax);
-        for (k, inv) in inv.iter().enumerate() {
-            let (a, b) = ((self.lo[k] - ray.o[k]) * inv, (self.hi[k] - ray.o[k]) * inv);
-            let (a, b) = if a <= b { (a, b) } else { (b, a) };
-            // NaN (0 × ∞ for a ray along a face of the box) leaves the bounds as they are
-            t0 = if a > t0 { a } else { t0 };
-            t1 = if b < t1 { b } else { t1 };
-            if t0 > t1 {
-                return None;
-            }
-        }
-        Some(t0)
-    }
 }
 
 /// A node: a leaf holds `count` triangles from `first`; an inner node has its left child next and its right
@@ -74,10 +58,47 @@ pub(crate) struct Hit {
 }
 
 pub(crate) struct Bvh {
-    nodes: Vec<Node>,
-    /// The triangles in leaf order, and each one's index in the input.
+    nodes: Vec<Packed>,
+    /// The triangles in leaf order as (first corner, first edge, second edge), and each one's index in the input.
     tris: Vec<[V3; 3]>,
     ids: Vec<u32>,
+}
+
+/// A node as traversal reads it: 32 bytes, its box in single precision rounded outward (it never misses a hit; the
+/// triangles are still tested in double precision).
+#[derive(Clone, Copy, Debug)]
+struct Packed {
+    lo: [f32; 3],
+    first: u32,
+    hi: [f32; 3],
+    count: u32,
+}
+
+impl Packed {
+    fn of(n: &Node) -> Packed {
+        let down = |v: f64| {
+            let f = v as f32;
+            if f64::from(f) > v { f.next_down() } else { f }
+        };
+        let up = |v: f64| {
+            let f = v as f32;
+            if f64::from(f) < v { f.next_up() } else { f }
+        };
+        Packed { lo: n.bounds.lo.map(down), first: n.first, hi: n.bounds.hi.map(up), count: n.count }
+    }
+
+    /// Where a ray from `o` with reciprocal direction `inv` enters the box within (0, `tmax`).
+    #[inline]
+    fn hit(&self, o: [f32; 3], inv: [f32; 3], tmax: f32) -> Option<f32> {
+        let (mut t0, mut t1) = (0.0f32, tmax);
+        for k in 0..3 {
+            let (a, b) = ((self.lo[k] - o[k]) * inv[k], (self.hi[k] - o[k]) * inv[k]);
+            let (a, b) = if a <= b { (a, b) } else { (b, a) };
+            t0 = if a > t0 { a } else { t0 };
+            t1 = if b < t1 { b } else { t1 };
+        }
+        (t0 <= t1).then_some(t0)
+    }
 }
 
 impl Bvh {
@@ -98,7 +119,12 @@ impl Bvh {
             let n = items.len();
             split(&mut nodes, &mut items, 0, n, 0);
         }
-        Bvh { nodes, tris: items.iter().map(|(i, _, _)| tris[*i as usize]).collect(), ids: items.iter().map(|(i, _, _)| *i).collect() }
+        let pre = |t: &[V3; 3]| [t[0], sub(t[1], t[0]), sub(t[2], t[0])];
+        Bvh {
+            nodes: nodes.iter().map(Packed::of).collect(),
+            tris: items.iter().map(|(i, _, _)| pre(&tris[*i as usize])).collect(),
+            ids: items.iter().map(|(i, _, _)| *i).collect(),
+        }
     }
 
     /// The nearest triangle `ray` meets within (`tmin`, `tmax`).
@@ -128,23 +154,26 @@ impl Bvh {
     }
 
     /// Visit the triangles in the leaves `ray` reaches, nearest box first; `visit` returns the distance still
-    /// worth searching (below zero: stop).
+    /// worth searching (below zero: stop). Each child's entry distance goes on the stack with it, so a box beyond
+    /// the nearest hit found since is skipped when it comes up, without being tested again.
     fn walk(&self, ray: &Ray, tmax: f64, mut visit: impl FnMut(usize, &[V3; 3]) -> f64) {
         let Some(root) = self.nodes.first() else { return };
-        let inv = ray.d.map(|v| 1.0 / v);
+        let o = ray.o.map(|v| v as f32);
+        let inv = ray.d.map(|v| (1.0 / v) as f32);
+        // a little slack: the box test runs in single precision
+        let slack = |t: f64| (t as f32) * (1.0 + 4.0 * f32::EPSILON) + 1e-6;
         let mut far = tmax;
-        if root.bounds.hit(ray, inv, far).is_none() {
-            return;
-        }
-        let mut stack = [0u32; DEPTH];
+        let Some(t_root) = root.hit(o, inv, slack(far)) else { return };
+        let mut stack = [(0u32, 0.0f32); DEPTH];
+        stack[0] = (0, t_root);
         let mut top = 1;
         while top > 0 {
             top -= 1;
-            let at = stack[top];
-            let node = self.nodes[at as usize];
-            if node.bounds.hit(ray, inv, far).is_none() {
+            let (at, t_in) = stack[top];
+            if t_in > slack(far) {
                 continue;
             }
+            let node = self.nodes[at as usize];
             if node.count > 0 {
                 for k in node.first..node.first + node.count {
                     far = visit(self.ids[k as usize] as usize, &self.tris[k as usize]);
@@ -155,21 +184,22 @@ impl Bvh {
                 continue;
             }
             let (l, r) = (at + 1, node.first);
-            let (dl, dr) = (self.nodes[l as usize].bounds.hit(ray, inv, far), self.nodes[r as usize].bounds.hit(ray, inv, far));
+            let limit = slack(far);
+            let (dl, dr) = (self.nodes[l as usize].hit(o, inv, limit), self.nodes[r as usize].hit(o, inv, limit));
             // the nearer child is searched first (pushed last)
             match (dl, dr) {
                 (Some(a), Some(b)) if top + 2 <= DEPTH => {
-                    let (near, farther) = if a <= b { (l, r) } else { (r, l) };
+                    let (near, farther) = if a <= b { ((l, a), (r, b)) } else { ((r, b), (l, a)) };
                     stack[top] = farther;
                     stack[top + 1] = near;
                     top += 2;
                 }
-                (Some(_), _) if top < DEPTH => {
-                    stack[top] = l;
+                (Some(a), _) if top < DEPTH => {
+                    stack[top] = (l, a);
                     top += 1;
                 }
-                (_, Some(_)) if top < DEPTH => {
-                    stack[top] = r;
+                (_, Some(b)) if top < DEPTH => {
+                    stack[top] = (r, b);
                     top += 1;
                 }
                 _ => {}
@@ -250,9 +280,11 @@ fn split(nodes: &mut Vec<Node>, items: &mut [(u32, V3, Aabb)], start: usize, end
     me
 }
 
-/// Möller–Trumbore: where `ray` meets triangle `t` within (`tmin`, `tmax`), as (distance, u, v).
+/// Möller–Trumbore: where `ray` meets the triangle `t` = (first corner, first edge, second edge) within
+/// (`tmin`, `tmax`), as (distance, u, v).
+#[inline]
 fn intersect(ray: &Ray, t: &[V3; 3], tmin: f64, tmax: f64) -> Option<(f64, f64, f64)> {
-    let (e1, e2) = (sub(t[1], t[0]), sub(t[2], t[0]));
+    let (e1, e2) = (t[1], t[2]);
     let p = cross(ray.d, e2);
     let det = dot(e1, p);
     if det.abs() < 1e-14 * (dot(e1, e1) * dot(e2, e2)).sqrt().max(1e-300) {
@@ -277,7 +309,7 @@ fn intersect(ray: &Ray, t: &[V3; 3], tmin: f64, tmax: f64) -> Option<(f64, f64, 
 pub(crate) fn brute_force(tris: &[[V3; 3]], ray: &Ray, tmin: f64, tmax: f64) -> Option<Hit> {
     let mut best: Option<Hit> = None;
     for (i, t) in tris.iter().enumerate() {
-        if let Some((d, u, v)) = intersect(ray, t, tmin, best.map_or(tmax, |b| b.t)) {
+        if let Some((d, u, v)) = intersect(ray, &[t[0], sub(t[1], t[0]), sub(t[2], t[0])], tmin, best.map_or(tmax, |b| b.t)) {
             best = Some(Hit { t: d, tri: i, u, v });
         }
     }
