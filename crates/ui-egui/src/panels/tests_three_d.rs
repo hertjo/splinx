@@ -92,3 +92,33 @@ fn trackball_light_and_kind_tabs_edit_the_effect() {
     assert_eq!(q["rotateY"], p["rotateY"]);
     assert_eq!(q["lightAngle"], p["lightAngle"]);
 }
+
+#[test]
+fn the_uv_map_panel_draws_the_islands_of_the_selected_solid() {
+    let ctx = egui::Context::default();
+    let mut app = app();
+    let shapes = |ctx: &egui::Context, app: &mut SplinxApp| {
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| uv_map::show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &egui::Shape, texts: &mut Vec<String>, lines: &mut usize) {
+            match s {
+                egui::Shape::Text(t) => texts.push(t.galley.text().to_string()),
+                egui::Shape::Path(_) | egui::Shape::LineSegment { .. } => *lines += 1,
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, texts, lines)),
+                _ => {}
+            }
+        }
+        let (mut texts, mut lines) = (vec![], 0);
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts, &mut lines));
+        (texts, lines)
+    };
+    let (texts, lines) = shapes(&ctx, &mut app);
+    // the extruded rectangle: front and back caps and the four walls, each island labelled
+    assert!(["Front", "Back", "Sides"].iter().all(|l| texts.iter().any(|t| t == l)), "{texts:?}");
+    assert!(lines >= 6, "{lines}");
+    // nothing 3D selected: a hint instead
+    run(&mut app, "select.none", json!({}));
+    let (texts, _) = shapes(&ctx, &mut app);
+    assert!(texts.iter().any(|t| t.contains("Select a 3D solid")), "{texts:?}");
+}

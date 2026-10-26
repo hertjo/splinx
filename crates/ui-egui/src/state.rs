@@ -136,6 +136,7 @@ pub const ICON_PANELS: &[(&str, &str, &str)] = &[
     (crate::panels::asset_export::ID, "Asset Export", "share-2"),
     (crate::panels::css_properties::ID, "CSS Properties", "globe"),
     (crate::panels::three_d::ID, "3D and Materials", "sx-cube"),
+    (crate::panels::uv_map::ID, "UV Map", "sx-cube"),
 ];
 
 /// Groups of icon panels separated by dividers in the collapsed column.

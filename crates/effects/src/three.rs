@@ -469,6 +469,18 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
 /// a seam. A group with a Scene effect draws its members' solids (and its flat art, turned) through
 /// the scene's camera and lights, nearer solids over farther ones. `None` without a visible 3D
 /// effect or without an outline to turn into a solid.
+/// The solid `n`'s 3D effect makes, as its mesh in UV space: each face's outline at its texture
+/// coordinates, with the island it is on (the UV map Map Art places art through). `None` without a solid
+/// (no 3D effect, or a scene or 3D Rotate).
+pub fn uv_map(n: &Node) -> Option<Vec<(splinx_three::Island, Vec<Vec<P2>>)>> {
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    if fx.id == SCENE || fx.id == ROTATE {
+        return None;
+    }
+    let b = build(n, fx);
+    Some(b.mesh.faces.into_iter().map(|f| (f.island, f.uv)).collect())
+}
+
 pub fn three_d_art(n: &Node) -> Option<Node> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     if fx.id == SCENE {
@@ -1280,5 +1292,18 @@ mod tests {
         .unwrap();
         let green = Color::rgb(0.0, 170.0 / 255.0, 68.0 / 255.0).to_rgb();
         assert!(art.children().unwrap().iter().any(|c| c.appearance.fill().and_then(|f| f.paint.color()).is_some_and(|c| c.to_rgb() == green)));
+    }
+
+    #[test]
+    fn the_uv_map_is_the_solid_s_faces_at_their_texture_coordinates() {
+        let map = uv_map(&square_with(EXTRUDE, json!({"depth": 30}))).unwrap();
+        // four walls on the sides strip (100 pt each, 30 deep), the two caps on their islands
+        let sides: Vec<_> = map.iter().filter(|(i, _)| *i == splinx_three::Island::Sides).collect();
+        assert_eq!(sides.len(), 4);
+        assert_eq!(map.iter().filter(|(i, _)| *i == splinx_three::Island::Front).count(), 1);
+        let (lo, hi) = sides.iter().flat_map(|(_, r)| r.iter().flatten()).fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[0]), b.max(q[0])));
+        assert!((hi - lo - 400.0).abs() < 1e-6, "{lo} {hi}");
+        // nothing to unwrap on a scene or a turned flat object
+        assert!(uv_map(&square_with(ROTATE, json!({}))).is_none());
     }
 }

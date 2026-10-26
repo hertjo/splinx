@@ -2835,6 +2835,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                         panel("Tabs", "tabs"),
                     ],
                 ),
+                panel("UV Map", crate::panels::uv_map::ID),
                 todo("Variables"),
                 Sep,
                 sub("Brush Libraries", library_placeholders()),
