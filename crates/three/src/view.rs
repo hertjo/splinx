@@ -33,6 +33,26 @@ impl Camera {
         let rz = [[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]];
         mul(rz, mul(ry, rx))
     }
+
+    /// This camera with the solid first spun `degrees` about its own vertical axis (before the camera's turn: a
+    /// turntable, the tilt staying put as it goes round), as the same three angles: the rotation Rz·Ry·Rx·Rspin read
+    /// back as Rz·Ry·Rx (y = asin(−m₂₀), x = atan2(m₂₁, m₂₂), z = atan2(m₁₀, m₀₀)).
+    pub fn spun(self, degrees: f64) -> Camera {
+        if !degrees.is_finite() || degrees == 0.0 {
+            return self;
+        }
+        let (s, c) = degrees.to_radians().sin_cos();
+        let spin = [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]];
+        let m = mul(self.matrix(), spin);
+        let y = (-m[2][0]).clamp(-1.0, 1.0).asin();
+        let (x, z) = if m[2][0].abs() < 1.0 - 1e-9 {
+            (m[2][1].atan2(m[2][2]), m[1][0].atan2(m[0][0]))
+        } else {
+            // looking straight along the spin axis: x and z turn about the same axis; all of it in x
+            ((-m[1][2]).atan2(m[1][1]), 0.0)
+        };
+        Camera { x: x.to_degrees(), y: y.to_degrees(), z: z.to_degrees(), perspective: self.perspective }
+    }
 }
 
 /// A camera fixed on a centre: turns points about it and projects them to the art plane.
@@ -416,4 +436,27 @@ pub fn draw_mapped_with(
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
     out.into_iter().map(|(_, f)| f).collect()
+}
+
+#[cfg(test)]
+mod spin_tests {
+    use super::*;
+
+    #[test]
+    fn a_spun_camera_turns_the_solid_about_its_own_axis_and_keeps_the_tilt() {
+        let tilted = Camera { x: -14.0, y: 20.0, z: 5.0, perspective: 24.0 };
+        for deg in [0.0, 37.0, 135.0, 180.0, 290.0] {
+            let spun = tilted.spun(deg);
+            let (s, c) = f64::to_radians(deg).sin_cos();
+            let expect = mul(tilted.matrix(), [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]]);
+            let got = spun.matrix();
+            for i in 0..3 {
+                for j in 0..3 {
+                    assert!((got[i][j] - expect[i][j]).abs() < 1e-9, "{deg}°: {got:?} vs {expect:?}");
+                }
+            }
+            // the solid's up axis keeps its tilt towards the viewer all the way round
+            assert!((got[1][1] - tilted.matrix()[1][1]).abs() < 1e-9 && (got[2][1] - tilted.matrix()[2][1]).abs() < 1e-9);
+        }
+    }
 }
