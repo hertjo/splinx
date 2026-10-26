@@ -23,7 +23,7 @@ impl Default for Camera {
 }
 
 impl Camera {
-    fn matrix(&self) -> [[f64; 3]; 3] {
+    pub(crate) fn matrix(&self) -> [[f64; 3]; 3] {
         let f = |a: f64| if a.is_finite() { a.to_radians() } else { 0.0 };
         let (sx, cx) = f(self.x).sin_cos();
         let (sy, cy) = f(self.y).sin_cos();
@@ -38,10 +38,10 @@ impl Camera {
 /// A camera fixed on a centre: turns points about it and projects them to the art plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Projector {
-    center: V3,
-    m: [[f64; 3]; 3],
+    pub(crate) center: V3,
+    pub(crate) m: [[f64; 3]; 3],
     /// The eye's distance from the centre (perspective), or `None`.
-    eye: Option<f64>,
+    pub(crate) eye: Option<f64>,
 }
 
 impl Projector {

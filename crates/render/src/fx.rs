@@ -386,6 +386,13 @@ impl Renderer {
 
     /// What [`Self::draw_object_fx`] draws inside the object's transparency group.
     fn draw_object_fx_art(&mut self, ctx: &mut RenderContext, f: &Frame, a: &Arc<Node>, cache: bool) {
+        // a ray-traced 3D solid: pixels at the output's resolution, refined over the frames
+        if !f.opts.outline
+            && let Some(job) = effects::ray_job(a)
+        {
+            self.draw_traced(ctx, f, a, &job);
+            return;
+        }
         let art = self.fx_art(f.doc, a, cache);
         // With Crop Marks, the object inside the art paints its own raster effects.
         let rfx = if effects::has_crop_marks(a) { vec![] } else { effects::raster_effects(&a.appearance.effects) };

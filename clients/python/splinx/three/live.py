@@ -36,7 +36,8 @@ ISLANDS = ("all", "front", "back", "sides", "surface")
 # The parameters each effect reads (camelCase, as the engine names them), from its catalog entry (effect.list).
 _COMMON = ("rotateX", "rotateY", "rotateZ", "perspective", "smooth", "material", "opacity", "offsetZ", "pivotX",
            "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
-           "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap")
+           "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap",
+           "render", "quality")
 _SIM = ("melt", "time", "gravity", "box", "boxZ", "shelfX0", "shelfX1", "shelfY", "floorY", "waterVolume", "mixing",
         "dropHeight", "jiggle")
 _PARAMS = {
@@ -48,7 +49,8 @@ _PARAMS = {
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
                      "highlightSize", "shadows"),
 }
-_CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right")}
+_CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right"),
+            "render": ("vector", "raytraced"), "quality": ("draft", "good", "best")}
 
 
 def _camel(name: str) -> str:

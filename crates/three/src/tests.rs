@@ -202,7 +202,7 @@ fn an_inflated_star_is_flat_triangles_with_smooth_normals_and_an_edge_on_rim() {
         // wound to face its own side, and inside the star
         assert!(crate::dot(newell(&f.contours[0]), f.normal) > 0.0);
         let c = f.contours[0].iter().fold([0.0; 2], |a, p| [a[0] + p[0] / 3.0, a[1] + p[1] / 3.0]);
-        assert!(crate::mesh::inside_for_tests(c, &star));
+        assert!(crate::mesh::inside(c, &star));
         for (p, n) in f.contours[0].iter().zip(&normals[0]) {
             assert!((crate::dot(*n, *n) - 1.0).abs() < 1e-9);
             // on the outline the surface stands upright: its normal lies in the art plane

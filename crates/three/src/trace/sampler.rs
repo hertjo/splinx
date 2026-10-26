@@ -1,0 +1,40 @@
+//! Deterministic sample points: the R2 low-discrepancy sequence (Roberts, 2018), shifted per pixel and per
+//! dimension by a hash so neighbouring pixels don't repeat one another's pattern. Any pixel, sample and
+//! dimension gives the same number on every machine, in any order and on any thread.
+
+/// The plastic constant's powers for R2 (golden ratio's generalisation to two dimensions).
+const A1: f64 = 0.754_877_666_246_692_7;
+const A2: f64 = 0.569_840_290_998_053_3;
+
+/// A well-mixed 64-bit hash (SplitMix64's finaliser).
+fn mix(mut z: u64) -> u64 {
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+fn unit(h: u64) -> f64 {
+    (h >> 11) as f64 * (1.0 / (1u64 << 53) as f64)
+}
+
+/// The samples of one pixel: `pair(d)` is the `d`-th pair of numbers in [0, 1) of sample `index`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Sampler {
+    pixel: u64,
+    index: u64,
+}
+
+impl Sampler {
+    pub fn new(x: u32, y: u32, index: u32, seed: u64) -> Sampler {
+        Sampler { pixel: mix(seed ^ mix((u64::from(y) << 32) | u64::from(x))), index: u64::from(index) }
+    }
+
+    /// The `dim`-th pair of this sample: R2 at the sample's index, shifted by the pixel's and the dimension's
+    /// hash (Cranley–Patterson rotation).
+    pub fn pair(&self, dim: u32) -> (f64, f64) {
+        let h = mix(self.pixel ^ mix(u64::from(dim).wrapping_add(0x9e37_79b9_7f4a_7c15)));
+        let (s1, s2) = (unit(h), unit(mix(h)));
+        let n = self.index as f64;
+        ((s1 + A1 * n).fract(), (s2 + A2 * n).fract())
+    }
+}
