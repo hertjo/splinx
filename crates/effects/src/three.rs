@@ -630,15 +630,21 @@ fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
 }
 
 /// The water a solid melts into, `time` seconds after it melted, simulated from where the solid is
-/// drawn (`faces`). The simulation is kept between calls, keyed by the object and everything but
-/// the time, and stepped forward, so playing the time forward costs one step per frame. Params:
+/// drawn (`faces`), each source's water dyed its colour. The simulation is kept between calls, keyed
+/// by everything but the time, and stepped forward, so playing the time forward costs one step per
+/// frame (also when the art is rebuilt each frame). Params:
 /// `shelfX0`, `shelfX1`, `shelfY` (a ledge the water lands on and pours off), `floorY`.
 fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, opening: Option<&[P2]>) -> Vec<Arc<Node>> {
     let Some(first) = sources.first() else { return vec![] };
     let p = first.p;
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
+    // the last few bodies of water, keyed by what they are (shape, parameters, colours) rather than by
+    // object, so art rebuilt each frame (an animation script) still steps forward instead of starting
+    // over; the value: when it was last used, and the water
     static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_sim::Fluid)>>> = OnceLock::new();
+    static USE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    const KEPT: usize = 8;
     let faces: Vec<&splinx_three::DrawnFace> = sources.iter().flat_map(|s| s.faces.iter()).collect();
     let shape: Vec<Vec<P2>> = faces.iter().flat_map(|f| f.contours.iter().cloned()).collect();
     let sig = {
@@ -650,7 +656,8 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
                 m.remove("time");
             }
             key_params.to_string().hash(&mut h);
-            s.node.id.0.hash(&mut h);
+            // its colour dyes the water from the start
+            base_color(s.node).map(f64::to_bits).hash(&mut h);
         }
         for q in shape.iter().flatten() {
             q[0].to_bits().hash(&mut h);
@@ -674,7 +681,8 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
             }
             odd
         };
-        let covered = |q: P2| faces.iter().any(|face| face.contours.iter().filter(|c| inside(q, c)).count() % 2 == 1);
+        // which source's water a point is: the first whose drawn faces cover it
+        let covered = |q: P2| sources.iter().position(|s| s.faces.iter().any(|face| face.contours.iter().filter(|c| inside(q, c)).count() % 2 == 1));
         let (x0, x1, y0, y1) = shape
             .iter()
             .flatten()
@@ -686,33 +694,43 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         let margin = if volume > 1.0 { 24 } else { 0 };
         let (gx0, gy0) = (x0 - margin as f64 * h, y0 - margin as f64 * h);
         let (nx, ny) = (((x1 - x0) / h).ceil() as usize + 1 + 2 * margin, ((y1 - y0) / h).ceil() as usize + 1 + 2 * margin);
-        let mut cells = vec![false; nx * ny];
+        let mut cells: Vec<Option<usize>> = vec![None; nx * ny];
         for j in margin..ny.saturating_sub(margin) {
             for i in margin..nx.saturating_sub(margin) {
                 cells[j * nx + i] = covered([gx0 + (i as f64 + 0.5) * h, gy0 + (j as f64 + 0.5) * h]);
             }
         }
-        let want = (cells.iter().filter(|c| **c).count() as f64 * volume) as usize;
+        let want = (cells.iter().flatten().count() as f64 * volume) as usize;
         for _ in 0..margin {
-            if cells.iter().filter(|c| **c).count() >= want {
+            if cells.iter().flatten().count() >= want {
                 break;
             }
             let prev = cells.clone();
             for j in 1..ny.saturating_sub(1) {
                 for i in 1..nx.saturating_sub(1) {
                     let k = j * nx + i;
-                    if !prev[k] && (prev[k - 1] || prev[k + 1] || prev[k - nx] || prev[k + nx]) {
-                        cells[k] = true;
+                    if prev[k].is_none() {
+                        // the swollen water takes its neighbour's colour
+                        cells[k] = prev[k - 1].or(prev[k + 1]).or(prev[k - nx]).or(prev[k + nx]);
                     }
                 }
             }
         }
-        let mut pts: Vec<P2> =
-            (0..nx * ny).filter(|k| cells[*k]).map(|k| [gx0 + ((k % nx) as f64 + 0.5) * h, gy0 + ((k / nx) as f64 + 0.5) * h]).collect();
-        pts.truncate(splinx_sim::MAX_PARTICLES);
+        let dyes: Vec<[f64; 3]> = sources.iter().map(|s| splinx_sim::dye(base_color(s.node))).collect();
+        let (mut pts, mut dye) = (vec![], vec![]);
+        for (k, c) in cells.iter().enumerate() {
+            if let Some(src) = c
+                && pts.len() < splinx_sim::MAX_PARTICLES
+            {
+                pts.push([gx0 + ((k % nx) as f64 + 0.5) * h, gy0 + ((k / nx) as f64 + 0.5) * h]);
+                dye.push(dyes[*src]);
+            }
+        }
         f.spacing = h;
         f.vel = vec![[0.0; 2]; pts.len()];
         f.pos = pts;
+        f.dye = dye;
+        f.mixing = num(p, "mixing", 1.0).clamp(0.0, 20.0);
         f.floor = num(p, "floorY", bottom + 600.0);
         // in a box: its opening's sides are the walls and its bottom the floor
         if let Some(o) = opening {
@@ -728,36 +746,25 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         f.gravity = num(p, "gravity", 700.0);
         f
     };
-    let key = n.id.0;
     let fluid = {
         let Ok(mut cache) = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock() else { return vec![] };
-        let entry = cache.entry(key).or_insert_with(|| (sig, fresh()));
-        if entry.0 != sig || entry.1.time > time + 1e-9 {
-            *entry = (sig, fresh());
+        let now = USE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if !cache.contains_key(&sig)
+            && cache.len() >= KEPT
+            && let Some(oldest) = cache.iter().min_by_key(|(_, (used, _))| *used).map(|(k, _)| *k)
+        {
+            cache.remove(&oldest);
         }
-        let ahead = time - entry.1.time;
-        if ahead > 0.0 {
-            // at most 20 s of catching up per call
-            entry.1.step(ahead.min(20.0));
+        let entry = cache.entry(sig).or_insert_with(|| (now, fresh()));
+        entry.0 = now;
+        if entry.1.time > time + 1e-9 {
+            entry.1 = fresh();
         }
+        // at most 20 s of catching up per call
+        let to = time.min(entry.1.time + 20.0);
+        entry.1.advance_to(to);
         entry.1.clone()
     };
-    // several colours poured together blend, each weighted by how much water it brings (its drawn area)
-    let area = |fs: &[splinx_three::DrawnFace]| {
-        fs.iter()
-            .flat_map(|f| f.contours.iter())
-            .map(|c| (0..c.len()).map(|i| c[i][0] * c[(i + 1) % c.len()][1] - c[(i + 1) % c.len()][0] * c[i][1]).sum::<f64>().abs() / 2.0)
-            .sum::<f64>()
-    };
-    let (mut tint, mut weight) = ([0.0; 3], 0.0);
-    for s in sources {
-        let (w, c) = (area(&s.faces).max(1e-9), base_color(s.node));
-        for k in 0..3 {
-            tint[k] += c[k] * w;
-        }
-        weight += w;
-    }
-    let tint = tint.map(|v| v / weight.max(1e-9));
     let mut out: Vec<Arc<Node>> = vec![];
     // the solid fades out in the first quarter second as the water takes its place
     let fade = (1.0 - time / 0.25).clamp(0.0, 1.0);
@@ -776,7 +783,7 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
     let grow = 1.0 - fade;
     let lights: Vec<splinx_sim::SurfaceLight> =
         lighting.lights.iter().map(|l| splinx_sim::SurfaceLight { dir: l.dir, highlight: l.highlight }).collect();
-    for w in splinx_sim::water(&fluid, tint, &lights) {
+    for w in splinx_sim::water(&fluid, &lights) {
         let subs = w.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
         let mut fill = FillLayer::new(Paint::solid(Color::rgb(w.rgb[0] as f32, w.rgb[1] as f32, w.rgb[2] as f32)));
         fill.opacity = (w.alpha * grow) as f32;
@@ -981,7 +988,7 @@ mod tests {
     #[test]
     fn more_water_volume_makes_more_water_and_stays_put() {
         let count = |v: f64| {
-            let n = square_with(EXTRUDE, json!({"material": "water", "time": 1.0, "waterVolume": v, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+            let n = square_with(EXTRUDE, json!({"material": "water", "time": 0.3, "waterVolume": v, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
             let art = three_d_art(&n).unwrap();
             art.visual_bounds().unwrap()
         };
@@ -1005,11 +1012,12 @@ mod tests {
         g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}), visible: true });
         let art = three_d_art(&g).unwrap();
         let shapes = art.children().unwrap();
-        // one body of water (no solid faces left), every shape drawn for the scene, coloured by both inputs
+        // one body of water (no solid faces left), every shape drawn for the scene
         assert!(!shapes.is_empty() && shapes.iter().all(|c| c.id == NodeId(1)), "{:?}", shapes.iter().map(|c| c.id).collect::<Vec<_>>());
-        let deep =
-            shapes.iter().filter_map(|c| c.appearance.fill().and_then(|f| f.paint.color())).map(|c| c.to_rgb()).find(|c| c[0] > 0.1 && c[2] > 0.1);
-        assert!(deep.is_some(), "red and blue water blend to a violet");
+        // each solid's water keeps its own colour (dye carried by the water), not one averaged tint
+        let colours: Vec<[f32; 3]> = shapes.iter().filter_map(|c| c.appearance.fill().and_then(|f| f.paint.color())).map(|c| c.to_rgb()).collect();
+        assert!(colours.iter().any(|c| c[0] > c[2] + 0.1), "red water: {colours:?}");
+        assert!(colours.iter().any(|c| c[2] > c[0] + 0.1), "blue water: {colours:?}");
     }
 
     #[test]
@@ -1024,5 +1032,24 @@ mod tests {
         assert!(bounds(json!({"material": "glass", "melt": true, "time": 1.0, "rotateX": 0, "rotateY": 0, "rotateZ": 0})).y0 > 80.0);
         // older documents: the water material alone still melts
         assert!(bounds(json!({"material": "water", "time": 1.0, "rotateX": 0, "rotateY": 0, "rotateZ": 0})).y0 > 80.0);
+    }
+
+    #[test]
+    fn water_played_frame_by_frame_is_the_water_jumped_to_and_survives_rebuilt_art() {
+        let shapes = |id: u64, t: f64| {
+            let mut n = square_with(EXTRUDE, json!({"melt": true, "time": t, "gravity": 650.5, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+            n.id = NodeId(id);
+            let art = three_d_art(&n).unwrap();
+            art.children().unwrap().iter().map(|c| c.visual_bounds().map(|b| [b.x0, b.y0, b.x1, b.y1])).collect::<Vec<_>>()
+        };
+        // played forward a frame at a time, each frame a new object (as an animation script rebuilds its art)
+        let mut played = vec![];
+        for k in 1..=45u32 {
+            played = shapes(1000 + u64::from(k), f64::from(k) / 30.0);
+        }
+        // the same moment from a fresh start (back in time first, so the water starts over)
+        let _ = shapes(5000, 0.0);
+        let jumped = shapes(5001, 1.5);
+        assert_eq!(played, jumped);
     }
 }
