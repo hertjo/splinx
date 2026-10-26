@@ -5,6 +5,9 @@
 //! `script.timeline.begin {name, frames, fps, duration, loop}` before the first frame, then
 //! `script.timeline.frame {frame, clear?}` after drawing frame `frame` (1-based), which keeps that
 //! document's layers (shared `Arc`s: no copy of the art) and, with `clear`, empties the document
+//! (newer packages instead send `script.timeline.clear` at the start of the next frame's batch, so the
+//! canvas goes straight from one frame to the next and never shows the empty page in between; `begin`
+//! answers `clears: true` when the app has it)
 //! for the next frame, and `script.timeline.end` after the last.
 //!
 //! A recording is bound to the document it began in: frames keep that document's layers whichever
@@ -423,6 +426,19 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
     Some(match id {
         "script.timeline.begin" => begin(app, p),
         "script.timeline.frame" => frame(app, p),
+        "script.timeline.clear" => {
+            // a first recording's document only: a rerecording draws over the frame shown and takes its new
+            // objects back out after each frame itself
+            let tl = &app.script.timeline;
+            if tl.recording && tl.next.is_none() {
+                in_recording_doc(app, |app| {
+                    if app.run("select.all", json!({})).is_ok() {
+                        let _ = app.run("edit.clear", json!({}));
+                    }
+                });
+            }
+            Ok(json!({}))
+        }
         "script.timeline.end" => {
             let check = p.get("check").filter(|c| c.is_object()).cloned();
             let tl = &mut app.script.timeline;
@@ -516,7 +532,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             Arc::make_mut(&mut st.doc).layers = Vec::new();
         }
         let _ = show_frame(app, k);
-        return Ok(json!({"frames": n, "rerecording": true}));
+        return Ok(json!({"frames": n, "rerecording": true, "clears": true}));
     }
     let old = std::mem::take(&mut app.script.timeline);
     // The same animation again: the frame shown (at the same moment), and playing on.
@@ -544,7 +560,7 @@ fn begin(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         }
     }
     app.script.timeline = tl;
-    Ok(json!({"frames": n}))
+    Ok(json!({"frames": n, "clears": true}))
 }
 
 /// `quick: {stride, scale, full_frames}`: a quick preview (anything else, or none: a full recording;
@@ -630,6 +646,9 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     let k = usize::try_from(k).ok().filter(|k| (1..=tl.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))?;
     // The recording's own document, whichever is active (the user may have switched tabs).
     let layers = recording_doc(app)?.doc.layers.clone();
+    // Simulations (melting water) are run now, frame by frame as recorded, so playing the frames back draws
+    // what was computed here instead of simulating again (which can't keep up in real time).
+    layers.iter().for_each(|l| splinx_effects::bake_three_d(l));
     if let Some(slot) = app.script.timeline.frames.get_mut(k - 1) {
         *slot = Some(layers);
     }
@@ -706,6 +725,7 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
     let moment = tl.t(tl.current);
     // The recording's own document, whichever is active.
     let drawn = beyond(&recording_doc(app)?.doc.layers, &base);
+    drawn.iter().for_each(|l| splinx_effects::bake_three_d(l));
     let (recorded, shown) = {
         let Some(next) = app.script.timeline.next.as_mut() else { return Err("no animation is being recorded".into()) };
         if let Some(slot) = next.frames.get_mut(k - 1) {
@@ -1543,5 +1563,27 @@ mod tests {
         app.run("file.close", json!({"index": i})).unwrap();
         poll(&mut app, &egui::Context::default());
         assert!(status(&app).is_null());
+    }
+
+    #[test]
+    fn clearing_at_the_start_of_each_frame_never_leaves_the_page_empty() {
+        let mut app = app();
+        let r = app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false})).unwrap();
+        assert_eq!(r["clears"], true);
+        // clearing an empty page is fine
+        app.run("script.timeline.clear", json!({})).unwrap();
+        for k in 1..=3u32 {
+            // one batch per frame: clear what the last frame left, draw, keep
+            app.run("script.timeline.clear", json!({})).unwrap();
+            app.run("shape.rectangle", json!({"x": 10 * k, "y": 10, "width": 5, "height": 5})).unwrap();
+            app.run("script.timeline.frame", json!({"frame": k})).unwrap();
+            // between batches the page shows the frame just drawn, not an empty page
+            assert_eq!(objects(&app), 1);
+        }
+        app.run("script.timeline.end", json!({})).unwrap();
+        assert_eq!(frame_counts(&app), [1, 1, 1]);
+        // nothing is recording: a no-op
+        app.run("script.timeline.clear", json!({})).unwrap();
+        assert!(objects(&app) >= 1);
     }
 }

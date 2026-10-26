@@ -14,8 +14,10 @@ from splinx import draw as sx
 class TimelineApp:
     """Wraps a headless Session's wire: script.timeline.* requests (alone or in a batch) are handled here."""
 
-    def __init__(self, s: Session, supported=True):
-        self.s, self.supported = s, supported
+    def __init__(self, s: Session, supported=True, clears=False):
+        self.s, self.supported, self.clears = s, supported, clears
+        # what the page held after each batch (what the canvas would show between batches)
+        self.shown = []
         self.raw = s._send
         self.begun = None
         self.frames = {}
@@ -38,6 +40,12 @@ class TimelineApp:
             return {"ok": False, "error": f"unknown command `{cmd}`"}
         if cmd == "script.timeline.begin":
             self.begun = p
+            if self.clears:
+                return {"ok": True, "result": {"frames": p["frames"], "clears": True}}
+        elif cmd == "script.timeline.clear":
+            if self.objects(doc):
+                self.raw("engine.execute", {"command": "select.all", "params": {}, **target})
+                self.raw("engine.execute", {"command": "edit.clear", "params": {}, **target})
         elif cmd == "script.timeline.frame":
             self.frames[p["frame"]] = self.objects(doc)
             if p.get("clear"):
@@ -64,6 +72,9 @@ class TimelineApp:
                 results.append(r)
                 if not r.get("ok"):
                     break  # stopOnError, as the app does
+            page = self.raw("document.inspect", {})
+            if page.get("ok"):
+                self.shown.append(len(page["result"]["layers"][0]["children"]))
             return {"ok": True, "result": {"results": results, "completed": len(results)}}
         return self.raw(method, params)
 
@@ -97,6 +108,15 @@ def test_preview_keeps_every_frame_for_the_timeline(live):
     assert all(len(f) == 2 for f in app.frames.values()), "the document emptied between frames"
     docs = live.ex("document.list")
     assert [d["name"] for d in docs].count("dot") == 1, "drawn into the document named after the animation"
+
+
+def test_an_app_that_clears_first_never_shows_an_empty_page(live):
+    app = TimelineApp(live, clears=True)
+    a = sx.Anim("dot", 200, 100, scene, duration=1, fps=4)
+    assert a.preview() == 4
+    assert all(len(app.frames[k]) == 2 for k in range(1, 5)), "each frame kept on its own"
+    # after every frame's batch the page holds that frame (two shapes), never an empty page
+    assert app.shown and all(n == 2 for n in app.shown), app.shown
 
 
 def test_the_recording_ends_with_the_layout_check_per_frame(live):
