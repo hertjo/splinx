@@ -96,6 +96,7 @@ fn trackball_light_and_kind_tabs_edit_the_effect() {
 #[test]
 fn the_uv_map_panel_draws_the_islands_of_the_selected_solid() {
     let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
     let mut app = app();
     let shapes = |ctx: &egui::Context, app: &mut SplinxApp| {
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() };
@@ -117,6 +118,15 @@ fn the_uv_map_panel_draws_the_islands_of_the_selected_solid() {
     // the extruded rectangle: front and back caps and the four walls, each island labelled
     assert!(["Front", "Back", "Sides"].iter().all(|l| texts.iter().any(|t| t == l)), "{texts:?}");
     assert!(lines >= 6, "{lines}");
+    // a scene: its solids as tabs, the first one's UV map shown
+    run(&mut app, "shape.ellipse", json!({"x": 20, "y": 20, "width": 40, "height": 40}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.revolve"}));
+    run(&mut app, "select.all", json!({}));
+    run(&mut app, "object.group", json!({}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.scene"}));
+    let (texts, lines) = shapes(&ctx, &mut app);
+    assert!(texts.iter().any(|t| t == "Extrude 1") && texts.iter().any(|t| t == "Revolve 2"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Front") && lines >= 6, "{texts:?}");
     // nothing 3D selected: a hint instead
     run(&mut app, "select.none", json!({}));
     let (texts, _) = shapes(&ctx, &mut app);

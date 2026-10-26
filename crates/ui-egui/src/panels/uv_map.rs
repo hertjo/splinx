@@ -8,7 +8,7 @@ use splinx_doc::Node;
 use super::first_selected;
 use crate::SplinxApp;
 use crate::theme::Tokens;
-use crate::widgets::dim_label;
+use crate::widgets::{self, dim_label};
 
 /// The panel id (Window › UV Map).
 pub const ID: &str = "uvMap";
@@ -18,19 +18,63 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         dim_label(ui, tl!("Select a 3D solid to see its UV map."));
         return;
     };
-    if splinx_effects::uv_map(&n).is_none() {
-        let scene = n.appearance.effects.iter().any(|e| e.visible && e.id == splinx_effects::THREE_D_SCENE);
-        dim_label(
-            ui,
-            if scene {
-                tl!("A scene: select one of its solids (Direct Selection) to see its UV map.")
-            } else {
-                tl!("Select a 3D solid (Extrude, Revolve or Inflate) to see its UV map.")
-            },
-        );
+    if splinx_effects::uv_map(&n).is_some() {
+        uv_view(app, ui, &n);
         return;
     }
-    uv_view(app, ui, &n);
+    // a scene: its solids as tabs (clicking one on the canvas selects the whole scene)
+    let solids = solids_in(&n);
+    if solids.is_empty() {
+        dim_label(ui, tl!("Select a 3D solid (Extrude, Revolve or Inflate) to see its UV map."));
+        return;
+    }
+    let id = egui::Id::new(("uv-map-member", n.id.0));
+    let current = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0).min(solids.len() - 1);
+    let labels: Vec<String> = solids.iter().enumerate().map(|(k, s)| label(s, k)).collect();
+    let chosen = if solids.len() <= 4 {
+        widgets::tab_bar(ui, &labels.iter().map(String::as_str).collect::<Vec<_>>(), current)
+    } else {
+        let mut pick = None;
+        egui::ComboBox::from_id_salt(id).selected_text(&labels[current]).show_ui(ui, |ui| {
+            for (k, l) in labels.iter().enumerate() {
+                if ui.selectable_label(k == current, l).clicked() {
+                    pick = Some(k);
+                }
+            }
+        });
+        pick
+    };
+    let current = chosen.unwrap_or(current);
+    ui.data_mut(|d| d.insert_temp(id, current));
+    ui.add_space(4.0);
+    uv_view(app, ui, &solids[current]);
+}
+
+/// The solids in a scene (its members with a 3D solid, in nested groups too), in paint order.
+fn solids_in(n: &Node) -> Vec<Node> {
+    let mut out = vec![];
+    for c in n.children().into_iter().flatten() {
+        if splinx_effects::uv_map(c).is_some() {
+            out.push((**c).clone());
+        } else if c.children().is_some() {
+            out.extend(solids_in(c));
+        }
+    }
+    out
+}
+
+/// A solid's tab: its name, else its kind and number.
+fn label(n: &Node, k: usize) -> String {
+    if let Some(name) = n.name.as_deref().filter(|s| !s.trim().is_empty()) {
+        return name.to_string();
+    }
+    let kind = n.appearance.effects.iter().rev().find(|e| e.visible && splinx_effects::is_three_d(&e.id)).map_or("Solid", |e| match e.id.as_str() {
+        splinx_effects::THREE_D_EXTRUDE => "Extrude",
+        splinx_effects::THREE_D_REVOLVE => "Revolve",
+        splinx_effects::THREE_D_INFLATE => "Inflate",
+        _ => "Solid",
+    });
+    format!("{} {}", tl!(kind), k + 1)
 }
 
 /// The solid's mesh in UV space: every face's edges at its texture coordinates, the islands (front,
