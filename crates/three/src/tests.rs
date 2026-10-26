@@ -254,3 +254,147 @@ fn a_square_standing_off_a_wall_casts_its_shadow_beside_it() {
     assert!((lo + 20.0).abs() < 1e-6 && (hi + 6.0).abs() < 1e-6, "{lo} {hi}");
     assert!(cast_shadow(&m, [0.0, 0.0, -1.0], 0.0).is_empty(), "no shadow from behind");
 }
+
+// ---------------------------------------------------------------- texture coordinates
+
+fn len3(a: V3, b: V3) -> f64 {
+    dot(sub(a, b), sub(a, b)).sqrt()
+}
+
+fn len2(a: P2, b: P2) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+fn solids() -> Vec<(&'static str, Mesh)> {
+    let ring: Vec<P2> = (0..40)
+        .map(|i| {
+            let t = f64::from(i) / 40.0 * std::f64::consts::TAU;
+            [50.0 + 30.0 * t.cos(), 50.0 + 20.0 * t.sin()]
+        })
+        .collect();
+    let mut hole = square(40.0, 40.0, 10.0);
+    hole.reverse();
+    vec![
+        ("square", extrude(&[square(0.0, 0.0, 40.0)], 20.0, true)),
+        ("clockwise", extrude(&[square(0.0, 0.0, 40.0).into_iter().rev().collect()], 20.0, true)),
+        ("bevelled ring with a hole", extrude_bevelled(&[ring, hole], 30.0, true, Some(&Bevel::round(4.0, 4.0, 4)))),
+        ("revolve", revolve(&[[60.0, 0.0], [80.0, 30.0], [70.0, 90.0]], false, 40.0, 360.0, 48)),
+        ("left of the axis", revolve(&[[20.0, 0.0], [5.0, 50.0]], false, 40.0, 270.0, 24)),
+        ("inflate", inflate(&[square(0.0, 0.0, 40.0)], 15.0, true, 16)),
+        ("flat", flat(&[square(0.0, 0.0, 40.0)])),
+    ]
+}
+
+#[test]
+fn every_face_has_finite_texture_coordinates_shaped_like_its_contours() {
+    for (name, m) in solids() {
+        assert!(!m.faces.is_empty(), "{name}");
+        for f in &m.faces {
+            assert_eq!(f.uv.len(), f.contours.len(), "{name}");
+            for (t, c) in f.uv.iter().zip(&f.contours) {
+                assert_eq!(t.len(), c.len(), "{name}");
+                assert!(t.iter().flatten().all(|v| v.is_finite()), "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn art_reads_the_right_way_round_on_every_face_seen_from_outside() {
+    for (name, m) in solids() {
+        for f in &m.faces {
+            assert!(crate::mesh::right_handed(f), "{name}: {:?} face mirrored: {:?} {:?}", f.island, f.contours[0], f.uv[0]);
+            // and the check does catch a mirrored one
+            let mut mirrored = f.clone();
+            mirrored.uv.iter_mut().flatten().for_each(|t| t[0] = -t[0]);
+            let flat = {
+                let t = &f.uv[0];
+                t.len() < 3 || ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])).abs() < 1e-12
+            };
+            assert!(flat || !crate::mesh::right_handed(&mirrored), "{name}");
+        }
+    }
+}
+
+#[test]
+fn caps_map_the_art_plane_and_the_back_mirrors_it() {
+    let m = extrude(&[square(10.0, 20.0, 40.0)], 20.0, true);
+    let front = m.faces.iter().find(|f| f.island == Island::Front).unwrap();
+    for (p, t) in front.contours[0].iter().zip(&front.uv[0]) {
+        assert_eq!([p[0], p[1]], *t);
+    }
+    // seen from behind, the art's left (x = 10) is on the right: u runs from 50 back to 10
+    let back = m.faces.iter().find(|f| f.island == Island::Back).unwrap();
+    for (p, t) in back.contours[0].iter().zip(&back.uv[0]) {
+        assert_eq!(*t, [60.0 - p[0], p[1]]);
+    }
+}
+
+#[test]
+fn walls_unroll_into_one_seamless_strip_at_their_own_size() {
+    let m = extrude(&[square(0.0, 0.0, 40.0)], 20.0, true);
+    let walls: Vec<&Face> = m.faces.iter().filter(|f| f.island == Island::Sides).collect();
+    assert_eq!(walls.len(), 4);
+    for f in &walls {
+        // no stretching: each edge as long in the strip as on the solid
+        let (c, t) = (&f.contours[0], &f.uv[0]);
+        for k in 0..4 {
+            assert!((len3(c[k], c[(k + 1) % 4]) - len2(t[k], t[(k + 1) % 4])).abs() < 1e-9, "{c:?} {t:?}");
+        }
+        // v: 0 at the front, the depth at the back
+        let vs: Vec<f64> = t.iter().map(|t| t[1]).collect();
+        assert!(vs.iter().all(|v| *v == 0.0 || (*v - 20.0).abs() < 1e-9));
+    }
+    // the strip is the perimeter long, and neighbouring walls meet where their edges meet
+    let (lo, hi) = walls.iter().flat_map(|f| f.uv[0].iter()).fold((f64::MAX, f64::MIN), |(a, b), t| (a.min(t[0]), b.max(t[0])));
+    assert!((lo - 0.0).abs() < 1e-9 && (hi - 160.0).abs() < 1e-9, "{lo} {hi}");
+    let mut spans: Vec<(f64, f64)> = walls
+        .iter()
+        .map(|f| {
+            let us: Vec<f64> = f.uv[0].iter().map(|t| t[0]).collect();
+            (us.iter().copied().fold(f64::MAX, f64::min), us.iter().copied().fold(f64::MIN, f64::max))
+        })
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for w in spans.windows(2) {
+        assert!((w[0].1 - w[1].0).abs() < 1e-9, "{spans:?}");
+    }
+}
+
+#[test]
+fn a_bevel_continues_the_strip_from_the_front_edge_to_the_back() {
+    let m = extrude_bevelled(&[square(0.0, 0.0, 40.0)], 30.0, true, Some(&Bevel::classic(4.0, 3.0)));
+    let side: Vec<&Face> = m.faces.iter().filter(|f| f.island == Island::Sides).collect();
+    let v = |f: &Face| f.uv[0].iter().map(|t| t[1]).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+    // the classic bevel's slant: 5 pt (a 3–4–5 triangle) at each end, the wall 30 − 2·3 between
+    let front_bevel = side.iter().filter(|f| f.part == Part::Bevel && f.normal[2] > 0.0).map(|f| v(f)).collect::<Vec<_>>();
+    let walls = side.iter().filter(|f| f.part == Part::Side).map(|f| v(f)).collect::<Vec<_>>();
+    let back_bevel = side.iter().filter(|f| f.part == Part::Bevel && f.normal[2] < 0.0).map(|f| v(f)).collect::<Vec<_>>();
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
+    assert!(front_bevel.iter().all(|r| close(*r, (0.0, 5.0))), "{front_bevel:?}");
+    assert!(walls.iter().all(|r| close(*r, (5.0, 29.0))), "{walls:?}");
+    assert!(back_bevel.iter().all(|r| close(*r, (29.0, 34.0))), "{back_bevel:?}");
+}
+
+#[test]
+fn a_revolve_keeps_art_at_its_size_around_the_widest_part() {
+    // a cylinder of radius 50: a full turn is 2π·50 around, the profile 80 down
+    let m = revolve(&[[90.0, 0.0], [90.0, 80.0]], false, 40.0, 360.0, 180);
+    let (lo, hi) = m.faces.iter().flat_map(|f| f.uv[0].iter()).fold((f64::MAX, f64::MIN), |(a, b), t| (a.min(t[0]), b.max(t[0])));
+    assert!((hi - lo - std::f64::consts::TAU * 50.0).abs() < 1e-6, "{lo} {hi}");
+    for f in &m.faces {
+        let (c, t) = (&f.contours[0], &f.uv[0]);
+        // around: the arc between two steps (the chord a hair shorter), down: exactly the profile
+        assert!((len3(c[1], c[2]) - len2(t[1], t[2])).abs() < 0.01);
+        assert!((len3(c[0], c[1]) - len2(t[0], t[1])).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn islands_parse_by_name() {
+    for (s, i) in [("front", Island::Front), ("Back", Island::Back), ("sides", Island::Sides), ("walls", Island::Sides)] {
+        assert_eq!(Island::parse(s), Some(i));
+    }
+    assert_eq!(Island::parse("lid"), None);
+    assert_eq!(Island::Sides.name(), "sides");
+}
