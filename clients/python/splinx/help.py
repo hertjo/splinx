@@ -83,7 +83,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   anim     timeline, transitions, morphs, camera, values; exports (frames, mp4, gif, webp, mov / webm with alpha, web)
   plot     charts, number lines, polar / complex planes, implicit curves, matrices and tables
   geo      polygons, stars, arcs, sectors, rings, angle marks, exact booleans
-  three    Scene3D: shaded surfaces and solids, hidden lines, cameras and orbits; Gaussian splats
+  three    live solids (extrude, revolve, models, UV maps); Scene3D: shaded surfaces, hidden lines, orbits; splats
   cs       syntax-coloured code blocks, graphs with layouts
   physics  vector fields, stream lines, flows
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
@@ -511,7 +511,21 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
     shape; b.d() path data, b.drawing(), b.bbox()
   Warps of drawings are animations: sx.Warp, sx.ApplyMatrix, sx.ApplyComplex, sx.Homotopy (anim)
 """,
-    "three": r"""3D  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
+    "three": r"""LIVE SOLIDS  (the app's 3D effects: editable objects in the 3D and UV Map panels, vector faces in every export)
+  s = sx.extrude(shape, depth=50, bevel=None|"classic"|"round"|"cove"|"steps", x=0, y=0, fill=None, turn=(x, y, z))
+    shape: a drawn object (sx.rect(...), its id) or n×2 points / an SVG path drawn at x, y with fill; cap=False: a tube
+  sx.revolve(profile, angle=360, axis="left"|"right", offset=0, segments=64)  an open profile turned like a lathe
+  sx.inflate(shape, depth=20, both_sides=True, resolution=40)  puffed up like a balloon
+  sx.model(path | bytes | sx.Mesh | (V, F), x, y, w, h, detail=8000, unwrap="auto")  OBJ/PLY fitted in the box
+  sx.solids(a, b, ..., turn=, lights=, shadows=True) → Solid  one scene: one camera and light, nearer covers farther
+  options: turn, perspective, material="plastic"|"matte"|"metal"|"glass"|"jelly"|"water", opacity, lights="standard"|
+    "studio"|"soft"|"dramatic", light_color, ambient, shadow, offset_z, pivot_x/y/z, smooth, unwrap="smart"|"box"|
+    "spherical"|"cylindrical"|"planar", maps=[...]  (snake_case or camelCase; a misspelt option raises)
+  maps: sx.checker(size=20, colors=(a, b), island="all")  sx.decal([(path | points, fill, opacity%)], island="front"|
+    "back"|"sides"|"surface"|"all", scale=1, rotate=0, x=0, y=0, align="center"|"art")  art printed through the UV map
+  s.turn(x, y, z)  s.set(**options)  s.id  (one effect.setParams; per frame in an animation)
+
+3D SCENES  (orthographic; surfaces rasterized with a z-buffer, lines kept vector and cut where hidden)
   S = sx.Scene3D(W, H, az, el, box=((x0,x1),(y0,y1),(z0,z1)), ox=, oy=, camera=None, fit="box"|"sphere")
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ, two_sided=(front, back))  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines

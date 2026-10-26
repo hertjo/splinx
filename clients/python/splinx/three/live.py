@@ -1,0 +1,276 @@
+"""Live 3D solids: the app's own 3D effects (Extrude & Bevel, Revolve, Inflate, 3D Model, Scene) from a script.
+
+Unlike :class:`~splinx.three.scene.Scene3D` (drawn here, in Python), these are the document's live solids. Each
+stays an ordinary object with a 3D effect on it, so the 3D panel, the UV Map panel and the agent can edit it
+afterwards. It renders as shaded vector faces in every export::
+
+    s = sx.extrude(sx.rect(40, 40, 120, 80, fill="#3b5bdb"), depth=40, bevel="round", turn=(-20, 30, 0))
+    s.turn(-20, 45, 0)                       # change it later (one effect.setParams)
+    sx.revolve([(0, 0), (30, 0), (24, 60), (8, 90), (0, 90)], x=220, y=40, material="glass")
+    sx.model("bunny.obj", 300, 40, 200, 200, maps=[sx.checker(12)])   # OBJ/PLY file, bytes, or an sx.Mesh
+    sx.solids(a, b, turn=(-15, 25, 0), lights="studio")   # one camera and light for several solids
+
+The look of a solid is its object's fill. Keyword options are the effect's parameters (``sx.help("three")``). Write
+them in snake_case (``bevel_width``, ``light_color``) or in the engine's camelCase. ``turn=(x, y, z)`` sets the
+rotation in degrees. ``maps=[…]`` lays art on the surface (:func:`checker`, :func:`decal`) through the solid's UV
+layout, which ``unwrap=`` chooses.
+"""
+from __future__ import annotations
+
+import base64
+import re
+
+import numpy as np
+
+from ..client import Pending
+
+__all__ = ["Solid", "extrude", "revolve", "inflate", "model", "solids", "checker", "decal", "obj_text",
+           "MATERIALS", "LIGHTS", "BEVELS", "UNWRAPS", "ISLANDS"]
+
+MATERIALS = ("plastic", "matte", "metal", "glass", "jelly", "water")
+LIGHTS = ("standard", "studio", "soft", "dramatic")
+BEVELS = ("none", "classic", "round", "cove", "steps")
+UNWRAPS = ("auto", "smart", "box", "spherical", "cylindrical", "planar")
+ISLANDS = ("all", "front", "back", "sides", "surface")
+
+# The parameters each effect reads (camelCase, as the engine names them), from its catalog entry (effect.list).
+_COMMON = ("rotateX", "rotateY", "rotateZ", "perspective", "smooth", "material", "opacity", "offsetZ", "pivotX",
+           "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
+           "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap")
+_SIM = ("melt", "time", "gravity", "box", "boxZ", "shelfX0", "shelfX1", "shelfY", "floorY", "waterVolume", "mixing",
+        "dropHeight", "jiggle")
+_PARAMS = {
+    "threeD.extrude": _COMMON + _SIM + ("depth", "cap", "bevel", "bevelWidth", "bevelHeight"),
+    "threeD.revolve": _COMMON + _SIM + ("angle", "from", "offset", "segments"),
+    "threeD.inflate": _COMMON + _SIM + ("depth", "bothSides", "resolution"),
+    "threeD.model": _COMMON + ("key", "detail"),
+    "threeD.scene": ("rotateX", "rotateY", "rotateZ", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
+                     "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
+                     "highlightSize", "shadows"),
+}
+_CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right")}
+
+
+def _camel(name: str) -> str:
+    head, *rest = name.split("_")
+    return head + "".join(w[:1].upper() + w[1:] for w in rest)
+
+
+def _params(effect: str, turn, opts: dict) -> dict:
+    """The effect's parameters from keyword options: snake_case names to camelCase, ``turn`` to rotateX/Y/Z, names
+    and choices checked here (the engine ignores a key it doesn't know, so a typo would pass silently)."""
+    known = _PARAMS[effect]
+    out = {}
+    if turn is not None:
+        rx, ry, rz = (tuple(turn) + (0, 0, 0))[:3]
+        out.update(rotateX=float(rx), rotateY=float(ry), rotateZ=float(rz))
+    for k, v in opts.items():
+        if v is None:
+            continue
+        key = _camel(k)
+        if key not in known:
+            near = [n for n in known if n.lower().startswith(key.lower()[:3])]
+            hint = f" (did you mean {', '.join(near)}?)" if near else ""
+            raise TypeError(f"{effect.split('.')[1]}: no option {k!r}{hint}")
+        if key in _CHOICES and v not in _CHOICES[key]:
+            raise ValueError(f"{k}={v!r}: one of {', '.join(_CHOICES[key])}")
+        if isinstance(v, np.generic):
+            v = v.item()
+        out[key] = v
+    return out
+
+
+def _session():
+    from ..draw import session
+    return session()
+
+
+class Solid:
+    """A live 3D solid in the document: an object (or a group, for :func:`solids`) with a 3D effect on it.
+
+    ``s.id`` is the object's id, ``s.effect`` the effect's id, ``s.params`` what was set. ``s.set(**opts)`` changes
+    any option and ``s.turn(x, y, z)`` the rotation, both as one ``effect.setParams``.
+    """
+
+    __slots__ = ("effect", "params", "_applied", "_index")
+
+    def __init__(self, effect: str, params: dict, applied: Pending, index: int | None = None):
+        self.effect, self.params, self._applied, self._index = effect, params, applied, index
+
+    @property
+    def id(self) -> int | None:
+        r = self._applied.result or {}
+        ids = r.get("ids") or ([r["id"]] if "id" in r else [])
+        return ids[0] if ids else None
+
+    @property
+    def index(self) -> int:
+        """The effect's place in the object's effect list."""
+        if self._index is not None:
+            return self._index
+        return int((self._applied.result or {}).get("index", 0))
+
+    def set(self, turn=None, **opts) -> "Solid":
+        p = _params(self.effect, turn, opts)
+        if p:
+            self.params.update(p)
+            _session().queue("effect.setParams", ids=[self.id], index=self.index, params=p)
+        return self
+
+    def turn(self, x: float, y: float = 0.0, z: float = 0.0) -> "Solid":
+        """Turn it to ``x``, ``y``, ``z`` degrees (about its centre, or the scene's)."""
+        return self.set(turn=(x, y, z))
+
+    def __repr__(self):
+        return f"<Solid {self.effect.split('.')[1]} {self.id}>"
+
+
+def _shape(shape, x: float, y: float, fill, closed: bool) -> Pending | int:
+    """The object a solid is made of: an object drawn already (a handle or an id) or points / an SVG path, drawn here
+    at ``x``, ``y``."""
+    from ..draw import _d, _look
+    if isinstance(shape, Pending):
+        return shape.id
+    if isinstance(shape, (int, np.integer)):
+        return int(shape)
+    if isinstance(shape, str):
+        d = shape
+    else:
+        P = np.asarray(shape, float)
+        if P.ndim != 2 or P.shape[1] != 2 or len(P) < 2:
+            raise ValueError("a solid's shape: a drawn object, its id, an SVG path or n×2 points")
+        d = _d(P + (x, y), closed)
+    return _session().queue("path.create", d=d, closed=closed, appearance=_look(fill=fill, stroke=None))
+
+
+def _apply(effect: str, shape, x, y, fill, closed, turn, opts) -> Solid:
+    p = _params(effect, turn, opts)
+    s = _session()
+    made = _shape(shape, x, y, fill, closed)
+    if isinstance(made, Pending):
+        # a new object is the selection: the effect goes on it in the same batch
+        applied = s.queue("effect.apply", effect=effect, params=p)
+    else:
+        applied = s.queue("effect.apply", effect=effect, params=p, ids=[made])
+    return Solid(effect, p, applied)
+
+
+def extrude(shape, depth: float = 50, bevel: str | None = None, x: float = 0, y: float = 0, fill=None, turn=None,
+            **opts) -> Solid:
+    """Extrude & Bevel: ``shape`` pushed back ``depth`` points into a solid with caps (``cap=False``: a hollow tube)
+    and an optional ``bevel`` on the caps' edges (``bevel_width``, ``bevel_height``). ``shape`` is a drawn object
+    (``sx.rect(…)``, its id) or points / an SVG path drawn here at ``x``, ``y`` with ``fill``."""
+    return _apply("threeD.extrude", shape, x, y, fill, True, turn, dict(opts, depth=depth, bevel=bevel))
+
+
+def revolve(profile, angle: float = 360, axis: str = "left", x: float = 0, y: float = 0, fill=None, turn=None,
+            **opts) -> Solid:
+    """Revolve: ``profile`` turned ``angle`` degrees about a vertical axis along its ``axis`` ("left" or "right")
+    edge (``offset``: the axis that far out), like a lathe (``segments`` round). An open profile (a polyline from the
+    axis out and back) makes a closed body: a vase, a bottle, a glass."""
+    closed = isinstance(profile, (Pending, int, str))
+    return _apply("threeD.revolve", profile, x, y, fill, closed, turn, dict(opts, angle=angle, **{"from": axis}))
+
+
+def inflate(shape, depth: float = 20, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid:
+    """Inflate: ``shape`` puffed up ``depth`` points like a balloon (``both_sides=False`` keeps the back flat;
+    ``resolution`` cells across)."""
+    return _apply("threeD.inflate", shape, x, y, fill, True, turn, dict(opts, depth=depth))
+
+
+def obj_text(vertices, faces) -> str:
+    """A Wavefront OBJ of a triangle (or polygon) mesh: ``vertices`` n×3, ``faces`` rows of vertex indices from 0."""
+    V = np.asarray(vertices, float)
+    lines = ["v %.6g %.6g %.6g" % tuple(v) for v in V.tolist()]
+    lines += ["f " + " ".join(str(int(i) + 1) for i in f) for f in np.asarray(faces).tolist()]
+    return "\n".join(lines) + "\n"
+
+
+def model(source, x: float, y: float, w: float, h: float, detail: int = 8000, unwrap: str = "auto", fill=None,
+          turn=None, name: str | None = None, **opts) -> Solid:
+    """A 3D model fitted inside the box ``x``, ``y``, ``w``, ``h`` (aspect kept), drawn as shaded vector faces.
+
+    ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…) or ``(vertices, faces)``.
+    The file goes into the document once (placing it again reuses it). ``detail``: at most this many triangles
+    (100…20000; a finer model is simplified). ``unwrap``: its UV layout for ``maps`` ("auto": the file's own UVs,
+    else "smart")."""
+    if isinstance(source, (bytes, bytearray)):
+        data, fname = bytes(source), name or "model.obj"
+    elif isinstance(source, tuple) and len(source) == 2:
+        data, fname = obj_text(*source).encode(), name or "mesh.obj"
+    elif hasattr(source, "V") and hasattr(source, "F"):
+        data, fname = obj_text(source.V, source.F).encode(), name or "mesh.obj"
+    else:
+        path = str(source)
+        if not re.search(r"\.(obj|ply)$", path, re.I):
+            raise ValueError(f"{path}: a 3D model is an .obj or .ply file")
+        with open(path, "rb") as f:
+            data = f.read()
+        fname = name or path.replace("\\", "/").rsplit("/", 1)[-1]
+    p = _params("threeD.model", turn, dict(opts, detail=detail, unwrap=unwrap))
+    s = _session()
+    placed = s.queue("file.place", name=fname, dataBase64=base64.b64encode(data).decode(), rect=[x, y, w, h])
+    if fill is not None:
+        s.queue("paint.setFill", color=fill)
+    # the placed object carries the model effect: its options go on it (the selection, still)
+    s.queue("effect.setParams", index=0, params=p)
+    return Solid("threeD.model", p, placed, index=0)
+
+
+def solids(*items, turn=None, **opts) -> Solid:
+    """One scene: the solids (and flat art) ``items`` grouped under one camera and light. They turn together about
+    the centre of them all, nearer ones cover farther ones, and with ``shadows`` (on by default) they shadow the
+    largest face behind them. Options: the camera and light ones (``turn``, ``perspective``, ``lights``,
+    ``light_color``, ``ambient``…)."""
+    if len(items) == 1 and isinstance(items[0], (list, tuple)):
+        items = tuple(items[0])
+    ids = []
+    for it in items:
+        i = it.id if isinstance(it, (Solid, Pending)) else int(it)
+        if i is None:
+            raise ValueError(f"{it!r}: not an object")
+        ids.append(i)
+    p = _params("threeD.scene", turn, opts)
+    s = _session()
+    s.queue("select.set", ids=ids)
+    s.queue("object.group")
+    applied = s.queue("effect.apply", effect="threeD.scene", params=p)
+    return Solid("threeD.scene", p, applied)
+
+
+def checker(size: float = 20, colors=None, island: str = "all", shade: bool = True) -> dict:
+    """A UV checker for ``maps=``: squares of ``size`` points in two colours (default ink and paper) over the UV
+    layout. It is the 3D artist's test texture: even squares show an even unwrap, and stretched ones show
+    distortion."""
+    if island not in ISLANDS:
+        raise ValueError(f"island={island!r}: one of {', '.join(ISLANDS)}")
+    c = {"size": float(size)}
+    if colors:
+        c["colors"] = list(colors)
+    return {"checker": c, "island": island, "shade": shade}
+
+
+def decal(art, island: str = "front", scale: float = 1.0, rotate: float = 0.0, x: float = 0.0, y: float = 0.0,
+          align: str = "center", shade: bool = True) -> dict:
+    """Flat art for ``maps=``, printed onto the surface through its UV layout: a label on a bottle, a logo on a box.
+
+    ``art``: a list of ``(shape, fill)`` or ``(shape, fill, opacity %)``, where a shape is an SVG path or n×2 points
+    in points about its own centre. It is centred on the ``island``, then scaled, turned ``rotate`` degrees and
+    moved ``x``, ``y`` (points, in the island's UV space). ``align="art"`` instead keeps front or back art where its
+    coordinates put it on the page, which suits art traced over the drawn shape."""
+    from ..draw import _d
+    if island not in ISLANDS:
+        raise ValueError(f"island={island!r}: one of {', '.join(ISLANDS)}")
+    shapes = []
+    for item in art:
+        shape, fill, *rest = item
+        d = shape if isinstance(shape, str) else _d(np.asarray(shape, float), True)
+        a = {"d": d, "fill": fill}
+        if rest:
+            a["opacity"] = float(rest[0])
+        shapes.append(a)
+    m = {"art": shapes, "island": island, "scale": scale, "rotate": rotate, "x": x, "y": y, "shade": shade}
+    if align not in ("center", "art"):
+        raise ValueError(f"align={align!r}: \"center\" or \"art\"")
+    m["align"] = align
+    return m

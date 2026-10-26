@@ -42,7 +42,10 @@ sx.single("sine", W, H, figure, check=True)
 - `sx.tex` puts the baseline at y; `anchor="center"` centres it.
 - Plots: `sx.Plot(x0, y0, w, h, xlim, ylim)`; data coordinates inside are y up. Number lines `sx.NumberLine`,
   matrices `sx.matrix`, tables `sx.Table`, shapes from the geo pack (`sx.polygon`, `sx.angle`, `sx.union`).
-- 3D stills: `sx.Scene3D` with `S.surface`, solids and `sx.Camera`.
+- 3D objects that stay editable (a 3D logo, a box, a bottle, a model, textures): `splinx-3d` (`sx.extrude`,
+  `sx.revolve`, `sx.model`, `sx.solids`).
+- Mathematical 3D (surfaces, graphs of f(x, y), level sets, vector fields): `sx.Scene3D` with `S.surface`, solids
+  and `sx.Camera`.
 
 ## Checklist
 
