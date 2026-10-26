@@ -127,6 +127,32 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Lighting"));
         lighting(app, ui, index, &p, true);
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Simulation"));
+        simulation(app, ui, index, &p);
+    }
+}
+
+/// The solid's simulations: melting into water that falls and pours, and a drop that makes it bounce
+/// and wobble; Time scrubs through them (the scripts and the timeline animate it).
+fn simulation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let melt = p.get("melt").and_then(Value::as_bool).unwrap_or_else(|| p.get("material").and_then(Value::as_str) == Some("water"));
+    if widgets::check(ui, tl!("Melt into water"), melt, true) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"melt": !melt}})).ok();
+    }
+    let drop = num(p, "dropHeight", 0.0);
+    let dropping = drop > 0.0;
+    if widgets::check(ui, tl!("Drop and bounce"), dropping, true) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"dropHeight": if dropping { 0.0 } else { 220.0 }}})).ok();
+    }
+    if dropping {
+        row(app, ui, index, "Drop Height", "dropHeight", (drop, " pt", 10.0));
+    }
+    if melt || dropping {
+        row(app, ui, index, "Time", "time", (num(p, "time", 0.0), " s", 0.1));
+    }
+    if melt {
+        row(app, ui, index, "Gravity", "gravity", (num(p, "gravity", 700.0), "", 50.0));
     }
 }
 
@@ -356,8 +382,12 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
         // a new material starts at its own opacity
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"material": m, "opacity": null}})).ok();
     }
-    if matches!(current, "glass" | "jelly") {
-        let default = if current == "glass" { 14.0 } else { 72.0 };
+    if matches!(current, "glass" | "jelly" | "water") {
+        let default = match current {
+            "glass" => 14.0,
+            "water" => 22.0,
+            _ => 72.0,
+        };
         row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", default), "%", 2.0));
     }
     let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);

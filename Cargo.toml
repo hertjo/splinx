@@ -35,6 +35,7 @@ splinx-metafile = { path = "crates/metafile" }
 splinx-plugins = { path = "crates/plugins" }
 splinx-splat = { path = "crates/splat" }
 splinx-three = { path = "crates/three" }
+splinx-sim = { path = "crates/sim" }
 splinx-agent = { path = "crates/agent" }
 
 # foundation

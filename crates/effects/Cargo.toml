@@ -15,6 +15,7 @@ splinx-pathops = { workspace = true }
 splinx-text = { workspace = true }
 splinx-plugins = { workspace = true }
 splinx-three = { workspace = true }
+splinx-sim = { workspace = true }
 kurbo = { workspace = true }
 serde_json = { workspace = true }
 
