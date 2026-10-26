@@ -92,3 +92,66 @@ fn trackball_light_and_kind_tabs_edit_the_effect() {
     assert_eq!(q["rotateY"], p["rotateY"]);
     assert_eq!(q["lightAngle"], p["lightAngle"]);
 }
+
+#[test]
+fn the_uv_map_panel_draws_the_islands_of_the_selected_solid() {
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let mut app = app();
+    let shapes = |ctx: &egui::Context, app: &mut SplinxApp| {
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| uv_map::show(app, ui));
+        out.textures_delta.clear();
+        fn walk(s: &egui::Shape, texts: &mut Vec<String>, lines: &mut usize) {
+            match s {
+                egui::Shape::Text(t) => texts.push(t.galley.text().to_string()),
+                // the map itself: a rendered image
+                egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => *lines += 1,
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, texts, lines)),
+                _ => {}
+            }
+        }
+        let (mut texts, mut lines) = (vec![], 0);
+        out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts, &mut lines));
+        (texts, lines)
+    };
+    let (texts, lines) = shapes(&ctx, &mut app);
+    // the extruded rectangle: its three islands labelled over the rendered map
+    assert!(["Front", "Back", "Sides"].iter().all(|l| texts.iter().any(|t| t == l)), "{texts:?}");
+    assert_eq!(lines, 1);
+    // a scene: its solids as tabs, the first one's UV map shown
+    run(&mut app, "shape.ellipse", json!({"x": 20, "y": 20, "width": 40, "height": 40}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.revolve"}));
+    run(&mut app, "select.all", json!({}));
+    run(&mut app, "object.group", json!({}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.scene"}));
+    let (texts, lines) = shapes(&ctx, &mut app);
+    assert!(texts.iter().any(|t| t == "Extrude 1") && texts.iter().any(|t| t == "Revolve 2"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Front") && lines == 1, "{texts:?}");
+    // nothing 3D selected: a hint instead
+    run(&mut app, "select.none", json!({}));
+    let (texts, _) = shapes(&ctx, &mut app);
+    assert!(texts.iter().any(|t| t.contains("Select a 3D solid")), "{texts:?}");
+}
+
+#[test]
+fn the_uv_map_lays_front_and_back_on_top_and_the_sides_below() {
+    let mut app = app();
+    run(
+        &mut app,
+        "effect.setParams",
+        json!({"index": 0, "item": null, "params": {"maps": [{"island": "front", "art": [{"d": "M 110 110 L 150 110 L 150 140 Z", "fill": "#ff0000"}]}]}}),
+    );
+    let n = first_selected(&app).unwrap();
+    let map = splinx_effects::uv_map(&n).unwrap();
+    assert_eq!(map.art.len(), 1, "the mapped art comes with the map");
+    let placed = uv_map::layout_for_tests(&map, 400.0, 300.0).unwrap();
+    let at = |i| placed.iter().find(|p| p.0 == i).unwrap().2;
+    let (front, back, sides) = (at(splinx_three::Island::Front), at(splinx_three::Island::Back), at(splinx_three::Island::Sides));
+    assert_eq!(front[1], back[1]);
+    assert!(back[0] > front[0] && sides[1] > front[1], "{front:?} {back:?} {sides:?}");
+    // the whole fits the view
+    let doc = uv_map::doc_for_tests(&map, &placed, 400.0, 300.0);
+    let b = doc.layers[0].visual_bounds().unwrap();
+    assert!(b.x0 >= 0.0 && b.y0 >= 0.0 && b.x1 <= 400.0 && b.y1 <= 300.0, "{b:?}");
+}
