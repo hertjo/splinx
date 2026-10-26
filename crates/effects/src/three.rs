@@ -328,31 +328,46 @@ fn pivot_of(p: &Value) -> Option<([f64; 3], f64)> {
 
 /// A built solid drawn through `camera` and `lighting` (about `pivot`, else its own centre), as nodes
 /// back to front.
+/// One object melting into water: the object (its colour), its effect's parameters and its drawn faces.
+struct WaterSource<'a> {
+    node: &'a Node,
+    p: &'a Value,
+    faces: Vec<splinx_three::DrawnFace>,
+}
+
+/// The water of `sources` (one object, or every melting solid of a scene), simulated together as one
+/// body of water keyed by `key`; poured into a `box` (the first source's, object space, projected
+/// about `pivot`) it is clipped to that outline.
+fn water_nodes(key: &Node, sources: &[WaterSource], camera: &Camera, pivot: ([f64; 3], f64), lighting: &Lighting, time: f64) -> Vec<Arc<Node>> {
+    let Some(first) = sources.first() else { return vec![] };
+    // water poured into a box: the box's opening (object space) projected gives the walls, the floor
+    // and the outline the water is clipped to
+    let opening: Vec<P2> = first.p.get("box").and_then(Value::as_array).map_or(vec![], |pts| {
+        let z = num(first.p, "boxZ", 0.0);
+        let pr = camera.projector(pivot.0, pivot.1);
+        pts.iter().filter_map(|q| Some(pr.project([q.get(0)?.as_f64()?, q.get(1)?.as_f64()?, z]).0)).collect()
+    });
+    let art = water_art(key, sources, lighting, time, (opening.len() >= 3).then_some(&opening[..]));
+    if opening.len() < 3 {
+        return art;
+    }
+    let subs = vec![SubPath::polyline(&opening.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)];
+    let mut path = Node::path(key.id, PathData::new(subs), Appearance::default());
+    if let NodeKind::Path { clipping, .. } = &mut path.kind {
+        *clipping = true;
+    }
+    let mut g = Node::group(key.id, std::iter::once(Arc::new(path)).chain(art).collect());
+    if let NodeKind::Group { clip, .. } = &mut g.kind {
+        *clip = true;
+    }
+    vec![Arc::new(g)]
+}
+
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
     let faces = splinx_three::draw_with(&b.mesh, camera, lighting, b.base, pivot, &b.material);
     if b.water {
-        // water poured into a box: the box's opening (object space) projected gives the walls, the floor
-        // and the outline the water is clipped to
-        let opening: Vec<P2> = b.p.get("box").and_then(Value::as_array).map_or(vec![], |pts| {
-            let z = num(&b.p, "boxZ", 0.0);
-            let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
-            let pr = camera.projector(c, size);
-            pts.iter().filter_map(|q| Some(pr.project([q.get(0)?.as_f64()?, q.get(1)?.as_f64()?, z]).0)).collect()
-        });
-        let art = water_art(n, &b.p, &faces, lighting, b.time, (opening.len() >= 3).then_some(&opening[..]));
-        if opening.len() < 3 {
-            return art;
-        }
-        let subs = vec![SubPath::polyline(&opening.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)];
-        let mut path = Node::path(n.id, PathData::new(subs), Appearance::default());
-        if let NodeKind::Path { clipping, .. } = &mut path.kind {
-            *clipping = true;
-        }
-        let mut g = Node::group(n.id, std::iter::once(Arc::new(path)).chain(art).collect());
-        if let NodeKind::Group { clip, .. } = &mut g.kind {
-            *clip = true;
-        }
-        return vec![Arc::new(g)];
+        let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
+        return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
     }
     face_nodes(n, faces, b.material.transparent())
 }
@@ -457,6 +472,8 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     let mut layers: Vec<(f64, Vec<Arc<Node>>, Option<usize>)> = vec![];
     for (mi, m) in members.iter().enumerate() {
         match m {
+            // melting solids are poured into one body of water below
+            Member::Solid(_, b) if b.water => {}
             Member::Solid(c, b) => {
                 let pts = b.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
                 let (sum, cnt) = pts.fold((0.0, 0usize), |(s, k), q| (s + pr.project(*q).1, k + 1));
@@ -470,6 +487,26 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
                 }
             }
         }
+    }
+    // every melting solid of the scene in one simulation: their waters meet, push and merge
+    let waters: Vec<(usize, WaterSource)> = members
+        .iter()
+        .enumerate()
+        .filter_map(|(mi, m)| match m {
+            Member::Solid(c, b) if b.water => {
+                Some((mi, WaterSource { node: c, p: &b.p, faces: splinx_three::draw_with(&b.mesh, &camera, &lighting, b.base, pivot, &b.material) }))
+            }
+            _ => None,
+        })
+        .collect();
+    if let Some(&(mi, _)) = waters.first() {
+        let time = members.iter().find_map(|m| match m {
+            Member::Solid(_, b) if b.water => Some(b.time),
+            _ => None,
+        });
+        let sources: Vec<WaterSource> = waters.into_iter().map(|(_, s)| s).collect();
+        let art = water_nodes(n, &sources, &camera, (center, size), &lighting, time.unwrap_or(0.0));
+        layers.push((f64::INFINITY, art, Some(mi)));
     }
     layers.sort_by(|a, b| a.0.total_cmp(&b.0));
     // cast shadows: solids standing in front of the scene's main front face (the largest, e.g. a logo's
@@ -642,19 +679,25 @@ fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
 /// drawn (`faces`). The simulation is kept between calls, keyed by the object and everything but
 /// the time, and stepped forward, so playing the time forward costs one step per frame. Params:
 /// `shelfX0`, `shelfX1`, `shelfY` (a ledge the water lands on and pours off), `floorY`.
-fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &Lighting, time: f64, opening: Option<&[P2]>) -> Vec<Arc<Node>> {
+fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, opening: Option<&[P2]>) -> Vec<Arc<Node>> {
+    let Some(first) = sources.first() else { return vec![] };
+    let p = first.p;
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_three::Fluid)>>> = OnceLock::new();
-    let mut key_params = p.clone();
-    if let Some(m) = key_params.as_object_mut() {
-        m.remove("time");
-    }
+    let faces: Vec<&splinx_three::DrawnFace> = sources.iter().flat_map(|s| s.faces.iter()).collect();
     let shape: Vec<Vec<P2>> = faces.iter().flat_map(|f| f.contours.iter().cloned()).collect();
     let sig = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        key_params.to_string().hash(&mut h);
+        for s in sources {
+            let mut key_params = s.p.clone();
+            if let Some(m) = key_params.as_object_mut() {
+                m.remove("time");
+            }
+            key_params.to_string().hash(&mut h);
+            s.node.id.0.hash(&mut h);
+        }
         for q in shape.iter().flatten() {
             q[0].to_bits().hash(&mut h);
             q[1].to_bits().hash(&mut h);
@@ -745,12 +788,27 @@ fn water_art(n: &Node, p: &Value, faces: &[splinx_three::DrawnFace], lighting: &
         }
         entry.1.clone()
     };
-    let tint = base_color(n);
+    // several colours poured together blend, each weighted by how much water it brings (its drawn area)
+    let area = |fs: &[splinx_three::DrawnFace]| {
+        fs.iter()
+            .flat_map(|f| f.contours.iter())
+            .map(|c| (0..c.len()).map(|i| c[i][0] * c[(i + 1) % c.len()][1] - c[(i + 1) % c.len()][0] * c[i][1]).sum::<f64>().abs() / 2.0)
+            .sum::<f64>()
+    };
+    let (mut tint, mut weight) = ([0.0; 3], 0.0);
+    for s in sources {
+        let (w, c) = (area(&s.faces).max(1e-9), base_color(s.node));
+        for k in 0..3 {
+            tint[k] += c[k] * w;
+        }
+        weight += w;
+    }
+    let tint = tint.map(|v| v / weight.max(1e-9));
     let mut out: Vec<Arc<Node>> = vec![];
     // the solid fades out in the first quarter second as the water takes its place
     let fade = (1.0 - time / 0.25).clamp(0.0, 1.0);
     if fade > 0.0 {
-        for f in faces {
+        for f in &faces {
             let subs = f.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
             let mut fill = FillLayer::new(Paint::solid(Color::rgb(f.rgb[0] as f32, f.rgb[1] as f32, f.rgb[2] as f32)));
             fill.opacity = (f.alpha * fade) as f32;
@@ -975,5 +1033,26 @@ mod tests {
         // the bigger pool is wider or taller, and nothing flew far away
         assert!(two.area() > one.area(), "{one:?} {two:?}");
         assert!(two.width() < 600.0 && two.height() < 600.0, "{two:?}");
+    }
+
+    #[test]
+    fn a_scenes_melting_solids_pour_into_one_water() {
+        let sq = |x: f64, y: f64, s: f64| {
+            PathData::single(SubPath::polyline(&[Point::new(x, y), Point::new(x + s, y), Point::new(x + s, y + s), Point::new(x, y + s)], true))
+        };
+        let solid = |id: u64, x: f64, c: Color| {
+            let mut n = Node::path(NodeId(id), sq(x, 0.0, 60.0), Appearance::basic(Paint::solid(c), Paint::None, 0.0));
+            n.appearance.effects.push(Effect { id: EXTRUDE.into(), params: json!({"material": "water", "time": 0.6}), visible: true });
+            Arc::new(n)
+        };
+        let mut g = Node::group(NodeId(1), vec![solid(2, 0.0, Color::rgb(1.0, 0.0, 0.0)), solid(3, 100.0, Color::rgb(0.0, 0.0, 1.0))]);
+        g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}), visible: true });
+        let art = three_d_art(&g).unwrap();
+        let shapes = art.children().unwrap();
+        // one body of water (no solid faces left), every shape drawn for the scene, coloured by both inputs
+        assert!(!shapes.is_empty() && shapes.iter().all(|c| c.id == NodeId(1)), "{:?}", shapes.iter().map(|c| c.id).collect::<Vec<_>>());
+        let deep =
+            shapes.iter().filter_map(|c| c.appearance.fill().and_then(|f| f.paint.color())).map(|c| c.to_rgb()).find(|c| c[0] > 0.1 && c[2] > 0.1);
+        assert!(deep.is_some(), "red and blue water blend to a violet");
     }
 }
