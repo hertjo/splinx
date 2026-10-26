@@ -8,5 +8,8 @@ description = "Splinx 3D: solids from flat art (extrude, revolve), a camera, lig
 [lints]
 workspace = true
 
+[dependencies]
+spade = { workspace = true }
+
 [dev-dependencies]
 proptest = { workspace = true }
