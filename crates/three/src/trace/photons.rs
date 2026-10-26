@@ -52,6 +52,14 @@ const MAX_BOUNCES: u32 = 16;
 impl PhotonMap {
     /// Trace `count` photons from `lights` into `scene` (none when nothing there focuses light).
     pub fn build(scene: &TraceScene, lights: &TraceLights, count: u32, seed: u64) -> Option<PhotonMap> {
+        Self::build_in(scene, lights, None, count, seed)
+    }
+
+    /// [`Self::build`] through `fog`, if any (photons dimmed by the air they cross). The lights' suns and the
+    /// environment share the photons in proportion to their light: an environment's photons leave in directions drawn
+    /// in proportion to its light (as its shadow rays are), each carrying L · A / (p n) for the area A it is spread
+    /// over, so a sunset's sun focuses through glass like a light's.
+    pub fn build_in(scene: &TraceScene, lights: &TraceLights, fog: Option<super::Fog>, count: u32, seed: u64) -> Option<PhotonMap> {
         // the solids that focus light, and their bounds
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for (look, b) in scene.solids.iter().zip(&scene.solid_bounds) {
@@ -64,19 +72,24 @@ impl PhotonMap {
                 hi[k] = hi[k].max(b.1[k]);
             }
         }
-        if lo[0] > hi[0] || lights.suns.is_empty() || count == 0 {
+        let env_power = lights.environment.as_ref().map_or(0.0, |e| e.power() / std::f64::consts::PI);
+        if lo[0] > hi[0] || (lights.suns.is_empty() && env_power <= 0.0) || count == 0 {
             return None;
         }
+        let lum = |c: [f64; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        let total_power = lights.suns.iter().map(|l| lum(l.irradiance)).sum::<f64>() + env_power;
+        let share_of = |p: f64| ((f64::from(count) * p / total_power.max(1e-300)).round() as u32).max(1);
         let (slo, shi) = scene.bounds;
         let extent = (0..3).map(|k| shi[k] - slo[k]).fold(0.0, f64::max).max(1e-9);
         let threads =
             if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)) };
         let mut photons = Vec::new();
         let mut area_total = 0.0;
-        for (li, sun) in lights.suns.iter().enumerate() {
-            // the focusing solids' bounds seen from the light: a rectangle on the plane facing it
-            let (u, v) = basis(sun.dir);
-            let corners: Vec<V3> = (0..8).map(|c| [0, 1, 2].map(|k| if c >> k & 1 == 1 { hi[k] } else { lo[k] })).collect();
+        let corners: Vec<V3> = (0..8).map(|c| [0, 1, 2].map(|k| if c >> k & 1 == 1 { hi[k] } else { lo[k] })).collect();
+        // the focusing solids' bounds seen from direction `dir`: a rectangle on the plane facing it, its axes, extent
+        // and where photons start (beyond the solids)
+        let facing = |dir: V3| {
+            let (u, v) = basis(dir);
             let (mut a0, mut a1, mut b0, mut b1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
             for c in &corners {
                 a0 = a0.min(dot(*c, u));
@@ -84,10 +97,14 @@ impl PhotonMap {
                 b0 = b0.min(dot(*c, v));
                 b1 = b1.max(dot(*c, v));
             }
-            let start = corners.iter().map(|c| dot(*c, sun.dir)).fold(f64::NEG_INFINITY, f64::max) + 0.1 * extent;
+            let start = corners.iter().map(|c| dot(*c, dir)).fold(f64::NEG_INFINITY, f64::max) + 0.1 * extent;
+            (u, v, [a0, a1, b0, b1], start)
+        };
+        for (li, sun) in lights.suns.iter().enumerate() {
+            let (u, v, [a0, a1, b0, b1], start) = facing(sun.dir);
             let area = (a1 - a0) * (b1 - b0);
             area_total += area;
-            let n = count / lights.suns.len() as u32;
+            let n = share_of(lum(sun.irradiance));
             let share = scale(sun.irradiance, area / f64::from(n.max(1)));
             let chunk = n.div_ceil(threads as u32).max(1);
             let found: Vec<Vec<Photon>> = std::thread::scope(|sc| {
@@ -101,7 +118,7 @@ impl PhotonMap {
                                 let (du, dv) = s.pair(1);
                                 let o = add(add(scale(u, a0 + x * (a1 - a0)), scale(v, b0 + y * (b1 - b0))), scale(sun.dir, start));
                                 let d = neg(TraceLights::toward(sun, du, dv));
-                                trace(scene, Ray { o, d }, share, extent, &s, &mut out);
+                                trace(scene, Ray { o, d }, share, extent, fog, &s, &mut out);
                             }
                             out
                         })
@@ -110,6 +127,41 @@ impl PhotonMap {
                 jobs.into_iter().map(|j| j.join().unwrap_or_default()).collect()
             });
             photons.extend(found.into_iter().flatten());
+        }
+        // the environment's photons: each from a direction drawn in proportion to its light
+        if env_power > 0.0 {
+            let n = share_of(env_power);
+            let chunk = n.div_ceil(threads as u32).max(1);
+            let facing = &facing;
+            let found: Vec<(Vec<Photon>, f64)> = std::thread::scope(|sc| {
+                let jobs: Vec<_> = (0..threads as u32)
+                    .map(|t| {
+                        sc.spawn(move || {
+                            let (mut out, mut areas) = (Vec::new(), 0.0);
+                            for i in (t * chunk)..((t + 1) * chunk).min(n) {
+                                let s = Sampler::new(i, 0xe11, 0, seed ^ 0x5eed_c0de);
+                                let (a, b) = s.pair(0);
+                                let Some((wi, radiance, pe)) = lights.sample_environment(a, b) else { continue };
+                                if pe <= 0.0 {
+                                    continue;
+                                }
+                                let (u, v, [a0, a1, b0, b1], start) = facing(wi);
+                                let area = (a1 - a0) * (b1 - b0);
+                                areas += area;
+                                let (x, y) = s.pair(1);
+                                let o = add(add(scale(u, a0 + x * (a1 - a0)), scale(v, b0 + y * (b1 - b0))), scale(wi, start));
+                                let power = scale(radiance, area / (pe * f64::from(n)));
+                                trace(scene, Ray { o, d: neg(wi) }, power, extent, fog, &s, &mut out);
+                            }
+                            (out, areas)
+                        })
+                    })
+                    .collect();
+                jobs.into_iter().map(|j| j.join().unwrap_or_default()).collect()
+            });
+            let mean_area: f64 = found.iter().map(|f| f.1).sum::<f64>() / f64::from(n);
+            area_total += mean_area;
+            photons.extend(found.into_iter().flat_map(|f| f.0));
         }
         if photons.is_empty() {
             return None;
@@ -170,8 +222,9 @@ impl PhotonMap {
     }
 }
 
-/// Follow one photon of `power` from `ray`; keep it where it lands on a matte surface after a focusing one.
-fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: &Sampler, out: &mut Vec<Photon>) {
+/// Follow one photon of `power` from `ray` (through `fog`, dimmed by it); keep it where it lands on a matte surface
+/// after a focusing one.
+fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, fog: Option<super::Fog>, s: &Sampler, out: &mut Vec<Photon>) {
     let eps = extent * 1e-7;
     let far = 4.0 * extent + 1.0;
     let mut media = Media::default();
@@ -179,6 +232,9 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
     let mut channel: Option<usize> = None;
     for bounce in 0..MAX_BOUNCES {
         let Some((t, surf)) = scene.hit(&ray, eps, far) else { return };
+        if let Some(f) = fog {
+            power = power.map(|c| c * f.transmittance(&ray, eps, t));
+        }
         if let Some(m) = media.top() {
             let a = scene.solids[m].absorb;
             power = [0, 1, 2].map(|k| power[k] * (-a[k] * t).exp());

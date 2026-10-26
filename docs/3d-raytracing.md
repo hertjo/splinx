@@ -932,3 +932,19 @@ plain `rotateY` turns about the viewer's vertical axis after the tilt, and half 
 underside; with `spin`, the rotation is $R_z R_y R_x R_{\text{spin}}$, read back as the same three angles
 ($y = \arcsin(-m_{20})$, $x = \operatorname{atan2}(m_{21}, m_{22})$, $z = \operatorname{atan2}(m_{10}, m_{00})$), and
 the tilt stays as it is all the way round.
+
+**Environment light in caustics and on the page.** With caustics on, shadow rays treat glass as opaque and the light
+through it arrives as photons; so an environment sends photons too. The scene's lights and the environment share the
+photon budget by their light (the environment's counted as $\frac{1}{\pi}\int L\,d\omega$). An environment photon
+leaves in a direction $\omega$ drawn in proportion to its light (as its shadow rays are), from the rectangle facing
+$\omega$ that covers the glass and metal, carrying
+
+$$\Phi = \frac{L(\omega)\,A(\omega)}{p(\omega)\,n},$$
+
+for the rectangle's area $A$; a sunset's sun then focuses through glass like a light's. Photons crossing fog are dimmed
+by it, $e^{-\sigma_t \ell}$ per stretch. The page's shadow catcher takes the environment too: its unshadowed light on
+the page, $E = \int L(\omega)\max(0, \omega\cdot\mathbf{n})\,d\omega$, is summed once over the image, and each sample adds
+what the solids keep of a drawn direction's light, $L\,(\omega\cdot\mathbf{n})(1 - T)/p$, so the page shows the soft
+shadows of an overcast sky or a studio. In the tests, an environment's small bright disc alone focuses through a glass
+ball into a caustic over twice as bright as its direct light, and an even sky alone shades the page beside a ball and
+not far from it.

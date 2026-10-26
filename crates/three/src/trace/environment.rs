@@ -129,6 +129,32 @@ impl Environment {
         Some(EnvSample { dir, radiance: self.radiance(dir), pdf: self.pdf(dir) })
     }
 
+    /// The light it gives a surface facing `n` (viewer's frame, unit): ∫ L(ω) max(0, ω · n) dω over its pixels.
+    pub(crate) fn irradiance(&self, n: V3) -> [f64; 3] {
+        let mut sum = [0.0; 3];
+        let d_omega = (2.0 * PI / self.w as f64) * (PI / self.h as f64);
+        for y in 0..self.h {
+            let v = (y as f64 + 0.5) / self.h as f64;
+            let sin = (v * PI).sin();
+            for x in 0..self.w {
+                let d = self.direction((x as f64 + 0.5) / self.w as f64, v);
+                let c = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+                if c > 0.0 {
+                    let p = self.px[y * self.w + x];
+                    for k in 0..3 {
+                        sum[k] += f64::from(p[k]) * c * sin * d_omega;
+                    }
+                }
+            }
+        }
+        sum.map(|v| v * self.strength)
+    }
+
+    /// Its total light over the sphere (luminance × solid angle), to share photons between it and the lights.
+    pub(crate) fn power(&self) -> f64 {
+        self.total() / (self.w * self.h) as f64 * 2.0 * PI * PI * self.strength
+    }
+
     /// One of the built-in surroundings: "studio", "sunset", "day", "overcast" or "night".
     pub fn preset(name: &str) -> Option<Environment> {
         let (w, h) = (1024usize, 512usize);
