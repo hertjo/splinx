@@ -857,3 +857,21 @@ mirror or glass, all of it). In the test, a white wall under the sunset, sun inc
 $\frac{1}{\pi}\int L(\omega)\max(0, \omega\cdot\mathbf{n})\,d\omega$ to within 4 %, and $\int p\,d\omega = 1$.
 
 Caustic photons and the shadow catcher still come from the scene's lights.
+
+### 27. Depth of field
+
+A real lens keeps only one depth sharp. With an `aperture`, the camera is a thin lens: each eye ray starts at a
+point of a lens disc instead of the eye, aimed through the point its pinhole ray meets on the focal plane (at
+`focus`, points from the scene's centre towards the viewer). That plane stays sharp; a point $\Delta$ off it is
+spread over a disc $2R\,\Delta / D$ across, for a lens of radius $R$ a distance $D$ from the focal plane.
+
+The aperture is given as the blur itself, not the lens: a point one scene size $S$ off the focal plane spreads over
+$a$ points, so
+
+$$R = \frac{a\,D}{2S},$$
+
+whatever the camera's distance (an orthographic camera's lens sits at its front plane, $2S$ in front of the centre).
+The lens point is uniform over the disc, $(r, \varphi) = (R\sqrt{u}, 2\pi v)$, drawn from independent hashed numbers
+rather than R2 (where it would move together with the ray's place in the pixel). In the test, rays through one
+point meet to within $10^{-9}$ on the focal plane and part by about $a$ one scene size off it, for orthographic and
+perspective cameras alike.
