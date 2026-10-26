@@ -22,10 +22,13 @@ pub const ROTATE: &str = "threeD.rotate";
 /// Effect → 3D and Materials → Scene (on a group): its members share one camera and lights and hide
 /// each other by depth.
 pub const SCENE: &str = "threeD.scene";
+/// An imported 3D model (OBJ, PLY) fitted to the object's bounds: `key` names its file in the document's
+/// blobs ([`register_model`]).
+pub const MODEL: &str = "threeD.model";
 
 /// Is `id` a 3D effect?
 pub fn is_three_d(id: &str) -> bool {
-    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE)
+    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE | MODEL)
 }
 
 /// Does `n` carry a visible 3D effect?
@@ -258,6 +261,105 @@ struct Built {
     p: Value,
 }
 
+// ---------------------------------------------------------------- models
+
+/// Models by the key of their file in a document's blobs (the key names its content, so one registry
+/// serves every document): parsed once, simplified once per detail, unwrapped once per layout and size.
+struct Models {
+    parsed: std::collections::HashMap<String, Arc<splinx_three::Model>>,
+    /// (key, detail) → simplified
+    simplified: std::collections::HashMap<(String, usize), Arc<splinx_three::Model>>,
+    /// the last solids made, by everything that shapes them; when each was last used
+    solids: std::collections::HashMap<u64, (u64, Arc<Mesh>)>,
+    clock: u64,
+}
+
+fn models() -> &'static std::sync::Mutex<Models> {
+    static M: std::sync::OnceLock<std::sync::Mutex<Models>> = std::sync::OnceLock::new();
+    M.get_or_init(|| {
+        std::sync::Mutex::new(Models { parsed: Default::default(), simplified: Default::default(), solids: Default::default(), clock: 0 })
+    })
+}
+
+/// Make the model file `bytes` (OBJ or PLY) known under `key` (its blob's key in the document), so solids
+/// naming it can be drawn. Parsing happens once per key; an unreadable file is an error.
+pub fn register_model(key: &str, bytes: &[u8]) -> Result<(), String> {
+    if has_model(key) {
+        return Ok(());
+    }
+    let m = splinx_three::Model::parse(bytes)?;
+    if let Ok(mut r) = models().lock() {
+        r.parsed.insert(key.to_string(), Arc::new(m));
+    }
+    Ok(())
+}
+
+/// Is a model known under `key`?
+pub fn has_model(key: &str) -> bool {
+    models().lock().is_ok_and(|r| r.parsed.contains_key(key))
+}
+
+/// The size of the model under `key` (width, height, depth, in its own units), to frame it.
+pub fn model_size(key: &str) -> Option<[f64; 3]> {
+    let r = models().lock().ok()?;
+    let (lo, hi) = r.parsed.get(key)?.bounds()?;
+    Some([hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]])
+}
+
+/// Default and limit of a model's detail (triangles).
+const MODEL_DETAIL: usize = 8000;
+
+/// The solid an imported model makes: simplified to `detail` triangles, fitted inside the object's bounds
+/// (centred, its depth about the art plane), laid out in UV space (`unwrap`: the file's own coordinates,
+/// else smart charts).
+fn model_solid(n: &Node, p: &Value) -> Mesh {
+    let Some(key) = p.get("key").and_then(Value::as_str) else { return Mesh::default() };
+    let Some(frame) = n.geometric_bounds() else { return Mesh::default() };
+    let detail = (num(p, "detail", MODEL_DETAIL as f64) as usize).clamp(100, splinx_three::MAX_FACES);
+    let method = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse).unwrap_or_default();
+    let sig = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (key, detail, method.name()).hash(&mut h);
+        [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h);
+        h.finish()
+    };
+    let Ok(mut r) = models().lock() else { return Mesh::default() };
+    r.clock += 1;
+    let now = r.clock;
+    if let Some(hit) = r.solids.get_mut(&sig) {
+        hit.0 = now;
+        return (*hit.1).clone();
+    }
+    let Some(full) = r.parsed.get(key).cloned() else { return Mesh::default() };
+    let model = match r.simplified.get(&(key.to_string(), detail)) {
+        Some(m) => m.clone(),
+        None => {
+            let mut m = (*full).clone();
+            m.simplify(detail);
+            let m = Arc::new(m);
+            r.simplified.insert((key.to_string(), detail), m.clone());
+            m
+        }
+    };
+    let Some((lo, hi)) = model.bounds() else { return Mesh::default() };
+    let scale = (frame.width() / (hi[0] - lo[0]).max(1e-12)).min(frame.height() / (hi[1] - lo[1]).max(1e-12));
+    let center = [(frame.x0 + frame.x1) / 2.0, (frame.y0 + frame.y1) / 2.0, 0.0];
+    let mut mesh = model.mesh(scale, center);
+    let own = model.uvs.is_some() && method == splinx_three::Unwrap::Auto;
+    if !own {
+        mesh.unwrap(if method == splinx_three::Unwrap::Auto { splinx_three::Unwrap::Smart } else { method });
+    }
+    // the last few solids kept (a model turned or relit draws again without rebuilding it)
+    if r.solids.len() >= 8
+        && let Some(oldest) = r.solids.iter().min_by_key(|(_, e)| e.0).map(|(k, _)| *k)
+    {
+        r.solids.remove(&oldest);
+    }
+    r.solids.insert(sig, (now, Arc::new(mesh.clone())));
+    mesh
+}
+
 /// The solid `n`'s 3D effect `fx` (not Rotate or Scene) makes of it.
 fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     let p = crate::merged_params(&fx.id, &fx.params);
@@ -269,7 +371,13 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
             (ring.iter().map(|q| [q.x, q.y]).collect(), closed)
         })
         .collect();
-    let mut mesh = solid(&fx.id, &p, &polys);
+    let mut mesh = if fx.id == MODEL { model_solid(n, &p) } else { solid(&fx.id, &p, &polys) };
+    // laid out again in UV space when asked (a model's own layout is chosen with its mesh, and kept)
+    if fx.id != MODEL
+        && let Some(method) = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse)
+    {
+        mesh.unwrap(method);
+    }
     if p.get("smooth").and_then(Value::as_bool).unwrap_or(true) {
         mesh.smooth(40.0);
     }
@@ -403,10 +511,15 @@ fn map_arts(p: &Value, mesh: &Mesh) -> Vec<splinx_three::MapArt> {
     let mut budget = MAX_MAP_SHAPES;
     list.iter()
         .filter_map(|m| {
-            let island = match m.get("island").and_then(Value::as_str).unwrap_or("front") {
+            // a checker covers every face unless told otherwise; art goes on the front
+            let checker = m.get("checker").filter(|c| c.is_object());
+            let island = match m.get("island").and_then(Value::as_str).unwrap_or(if checker.is_some() { "all" } else { "front" }) {
                 "all" => None,
                 s => Some(splinx_three::Island::parse(s)?),
             };
+            if let Some(c) = checker {
+                return checker_art(c, island, mesh, m.get("shade").and_then(Value::as_bool).unwrap_or(true));
+            }
             let mut shapes: Vec<splinx_three::MapShape> = m
                 .get("art")
                 .and_then(Value::as_array)?
@@ -451,6 +564,41 @@ fn map_arts(p: &Value, mesh: &Mesh) -> Vec<splinx_three::MapArt> {
             Some(splinx_three::MapArt { island, shapes, shade })
         })
         .collect()
+}
+
+/// At most this many squares in a checker (larger squares past it).
+const MAX_CHECKER_SQUARES: f64 = 40_000.0;
+
+/// A UV checker (the test texture of 3D work): squares of `size` points in two colours over the island's
+/// UV bounds (or every face's), the grid starting at their top left corner. One shape per colour: the
+/// first colour under everything, the second's squares on it.
+fn checker_art(c: &Value, island: Option<splinx_three::Island>, mesh: &Mesh, shade: bool) -> Option<splinx_three::MapArt> {
+    let (lo, hi) = mesh.island_bounds(island)?;
+    let (w, h) = ((hi[0] - lo[0]).max(1e-9), (hi[1] - lo[1]).max(1e-9));
+    let size = num(c, "size", 20.0).max(0.01).max((w * h / MAX_CHECKER_SQUARES).sqrt());
+    let colors: Vec<[f64; 3]> =
+        c.get("colors").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().and_then(hex_rgb)).collect()).unwrap_or_default();
+    let (a, b) = match colors.as_slice() {
+        [a, b, ..] => (*a, *b),
+        [a] => (*a, [1.0, 1.0, 1.0]),
+        [] => ([0.15, 0.15, 0.18], [0.92, 0.92, 0.94]),
+    };
+    let (nx, ny) = ((w / size).ceil() as usize, (h / size).ceil() as usize);
+    let square = |i: usize, j: usize| {
+        let (x, y) = (lo[0] + i as f64 * size, lo[1] + j as f64 * size);
+        vec![[x, y], [x + size, y], [x + size, y + size], [x, y + size]]
+    };
+    let under = vec![vec![[lo[0] - size, lo[1] - size], [hi[0] + size, lo[1] - size], [hi[0] + size, hi[1] + size], [lo[0] - size, hi[1] + size]]];
+    let squares: Vec<Vec<P2>> =
+        (0..ny).flat_map(|j| (0..nx).filter(move |i| (i + j) % 2 == 1).map(move |i| (i, j))).map(|(i, j)| square(i, j)).collect();
+    Some(splinx_three::MapArt {
+        island,
+        shapes: vec![
+            splinx_three::MapShape { contours: under, rgb: a, alpha: 1.0 },
+            splinx_three::MapShape { contours: squares, rgb: b, alpha: 1.0 },
+        ],
+        shade,
+    })
 }
 
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {

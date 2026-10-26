@@ -81,8 +81,10 @@ fn label(n: &Node, k: usize) -> String {
 /// it. Front and back side by side on top, the sides' strip across below, each island at its own
 /// coordinates (art reaching past an island is cut at its edge), drawn by the renderer so art keeps its
 /// holes, and kept until the document changes.
-fn uv_view(app: &SplinxApp, ui: &mut Ui, n: &Node) {
+fn uv_view(app: &mut SplinxApp, ui: &mut Ui, n: &Node) {
     use splinx_three::Island;
+    controls(app, ui, n);
+    ui.add_space(4.0);
     let t = Tokens::get(ui.ctx());
     let w = ui.available_width();
     let h = ui.available_height().max(140.0);
@@ -116,8 +118,61 @@ fn uv_view(app: &SplinxApp, ui: &mut Ui, n: &Node) {
             Island::Front => tl!("Front"),
             Island::Back => tl!("Back"),
             Island::Sides => tl!("Sides"),
+            Island::Surface => tl!("Surface"),
         };
         painter_text(ui, rect.min + vec2(at[0] as f32, at[1] as f32 - LABEL + 2.0), name, t.text_dim);
+    }
+}
+
+/// The unwrap method and the UV checker, set on the solid shown (by id: in a scene it isn't selected).
+fn controls(app: &mut SplinxApp, ui: &mut Ui, n: &Node) {
+    use splinx_three::Unwrap;
+    let Some((index, e)) = n.appearance.effects.iter().enumerate().rev().find(|(_, e)| e.visible && splinx_effects::is_three_d(&e.id)) else {
+        return;
+    };
+    let p = &e.params;
+    let set = |app: &mut SplinxApp, params: serde_json::Value| {
+        app.run("effect.setParams", serde_json::json!({"index": index, "item": null, "ids": [n.id.0], "params": params})).ok();
+    };
+    let current = p.get("unwrap").and_then(serde_json::Value::as_str).and_then(Unwrap::parse).unwrap_or_default();
+    let labels: Vec<&str> = Unwrap::ALL.iter().map(|u| unwrap_label(*u)).collect();
+    ui.horizontal(|ui| {
+        widgets::dim_label(ui, tl!("Unwrap"));
+        if let Some(k) = widgets::dropdown(ui, ("uv-unwrap", n.id.0), unwrap_label(current), &labels, 130.0) {
+            set(app, serde_json::json!({"unwrap": Unwrap::ALL[k].name()}));
+        }
+        // the checker: a map of its own, added or taken away (other maps stay)
+        let maps: Vec<serde_json::Value> = p.get("maps").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+        let on = maps.iter().any(|m| m.get("checker").is_some());
+        if widgets::check(ui, tl!("UV Checker"), on, true) {
+            let mut maps: Vec<serde_json::Value> = maps.into_iter().filter(|m| m.get("checker").is_none()).collect();
+            if !on {
+                // squares about a sixteenth of the layout across
+                let size = splinx_effects::uv_map(n)
+                    .and_then(|m| {
+                        let pts = m.faces.iter().flat_map(|(_, r)| r.iter().flatten());
+                        let (lo, hi) = pts.fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
+                            ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
+                        });
+                        (lo[0] <= hi[0]).then(|| ((hi[0] - lo[0]).max(hi[1] - lo[1]) / 16.0).max(1.0))
+                    })
+                    .unwrap_or(20.0);
+                maps.push(serde_json::json!({"checker": {"size": (size * 10.0).round() / 10.0}}));
+            }
+            set(app, serde_json::json!({"maps": maps}));
+        }
+    });
+}
+
+fn unwrap_label(u: splinx_three::Unwrap) -> &'static str {
+    use splinx_three::Unwrap;
+    match u {
+        Unwrap::Auto => tl!("Automatic"),
+        Unwrap::Smart => tl!("Smart (conformal)"),
+        Unwrap::Box => tl!("Box"),
+        Unwrap::Spherical => tl!("Spherical"),
+        Unwrap::Cylindrical => tl!("Cylindrical"),
+        Unwrap::Planar => tl!("Planar"),
     }
 }
 
@@ -143,21 +198,24 @@ fn layout(map: &splinx_effects::UvMap, w: f64, h: f64) -> Option<Vec<Placed>> {
     };
     let top: Vec<(Island, [f64; 2], [f64; 2])> =
         [Island::Front, Island::Back].into_iter().filter_map(|i| bounds(i).map(|(lo, hi)| (i, lo, hi))).collect();
-    let sides = bounds(Island::Sides);
-    if top.is_empty() && sides.is_none() {
+    // the long islands, one row each: the sides' strip, a whole surface's packed charts
+    let below: Vec<(Island, [f64; 2], [f64; 2])> =
+        [Island::Sides, Island::Surface].into_iter().filter_map(|i| bounds(i).map(|(lo, hi)| (i, lo, hi))).collect();
+    if top.is_empty() && below.is_empty() {
         return None;
     }
     let size = |lo: [f64; 2], hi: [f64; 2]| [(hi[0] - lo[0]).max(1e-6), (hi[1] - lo[1]).max(1e-6)];
     let top_w: f64 = top.iter().map(|(_, lo, hi)| size(*lo, *hi)[0]).sum();
     let top_h = top.iter().map(|(_, lo, hi)| size(*lo, *hi)[1]).fold(0.0, f64::max);
-    let (sides_w, sides_h) = sides.map_or((0.0, 0.0), |(lo, hi)| (size(lo, hi)[0], size(lo, hi)[1]));
+    let below_w = below.iter().map(|(_, lo, hi)| size(*lo, *hi)[0]).fold(0.0, f64::max);
+    let below_h: f64 = below.iter().map(|(_, lo, hi)| size(*lo, *hi)[1]).sum();
     // gaps and labels are in view points, so the scale solves around them
     let (margin, gap, label) = (10.0, 14.0, f64::from(LABEL));
-    let rows = usize::from(!top.is_empty()) + usize::from(sides.is_some());
+    let rows = usize::from(!top.is_empty()) + below.len();
     let room_w = (w - 2.0 * margin).max(1.0);
     let room_h = (h - 2.0 * margin - rows as f64 * label - (rows.saturating_sub(1)) as f64 * gap).max(1.0);
     let top_room = room_w - gap * (top.len().saturating_sub(1)) as f64;
-    let scale = [top_room / top_w.max(1e-6), room_w / sides_w.max(1e-6), room_h / (top_h + sides_h).max(1e-6)]
+    let scale = [top_room / top_w.max(1e-6), room_w / below_w.max(1e-6), room_h / (top_h + below_h).max(1e-6)]
         .into_iter()
         .filter(|s| s.is_finite() && *s > 0.0)
         .fold(f64::INFINITY, f64::min);
@@ -171,8 +229,9 @@ fn layout(map: &splinx_effects::UvMap, w: f64, h: f64) -> Option<Vec<Placed>> {
     if !top.is_empty() {
         y += top_h * scale + gap + label;
     }
-    if let Some((lo, _)) = sides {
-        out.push((Island::Sides, lo, [margin, y], scale));
+    for (i, lo, hi) in &below {
+        out.push((*i, *lo, [margin, y], scale));
+        y += size(*lo, *hi)[1] * scale + gap + label;
     }
     Some(out)
 }

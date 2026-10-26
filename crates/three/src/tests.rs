@@ -543,3 +543,237 @@ fn art_on_the_front_stays_put_on_its_cap_at_every_angle() {
         }
     }
 }
+
+// ---------------------------------------------------------------- models and unwrapping
+
+const CUBE_OBJ: &str = "v -1 -1 -1\nv 1 -1 -1\nv 1 1 -1\nv -1 1 -1\nv -1 -1 1\nv 1 -1 1\nv 1 1 1\nv -1 1 1\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n\
+f 1/1 4/4 3/3 2/2\nf 5/1 6/2 7/3 8/4\nf 1/1 2/2 6/3 5/4\nf 4/1 8/4 7/3 3/2\nf 1/1 5/2 8/3 4/4\nf -7/1 -6/2 -2/3 -3/4\n";
+
+/// A UV sphere (y up, as model files are), `rings` × `segments`, outward winding (counter-clockwise seen
+/// from outside, y up).
+fn sphere_model(rings: usize, segments: usize) -> Model {
+    let mut positions = vec![[0.0, 1.0, 0.0]];
+    for i in 1..rings {
+        let t = std::f64::consts::PI * i as f64 / rings as f64;
+        for j in 0..segments {
+            let p = std::f64::consts::TAU * j as f64 / segments as f64;
+            positions.push([t.sin() * p.cos(), t.cos(), t.sin() * p.sin()]);
+        }
+    }
+    positions.push([0.0, -1.0, 0.0]);
+    let at = |i: usize, j: usize| 1 + (i - 1) * segments + j % segments;
+    let last = positions.len() - 1;
+    let mut triangles = vec![];
+    for j in 0..segments {
+        triangles.push([0, at(1, j + 1), at(1, j)]);
+        triangles.push([last, at(rings - 1, j), at(rings - 1, j + 1)]);
+    }
+    for i in 1..rings - 1 {
+        for j in 0..segments {
+            triangles.push([at(i, j), at(i, j + 1), at(i + 1, j + 1)]);
+            triangles.push([at(i, j), at(i + 1, j + 1), at(i + 1, j)]);
+        }
+    }
+    Model { positions, triangles, uvs: None }
+}
+
+#[test]
+fn obj_files_are_read_with_quads_fanned_negative_indices_and_texture_coordinates() {
+    let m = Model::parse(CUBE_OBJ.as_bytes()).unwrap();
+    assert_eq!((m.positions.len(), m.triangles.len()), (8, 12));
+    let uvs = m.uvs.as_ref().expect("every corner has a vt");
+    assert_eq!(uvs.len(), 12);
+    // the last face (negative indices) is the +x side: vertices 2, 3, 7, 6 (1-based)
+    assert_eq!(m.triangles[10], [1, 2, 6]);
+    assert!(Model::parse(b"v 0 0 0\nv 1 0 0\n").is_err(), "no faces");
+    assert!(Model::parse(&[0xff, 0xfe, 0x00]).is_err());
+}
+
+fn cube_ply(binary: bool) -> Vec<u8> {
+    let v = [
+        [-1.0f32, -1.0, -1.0],
+        [1.0, -1.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [-1.0, 1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [1.0, -1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 1.0, 1.0],
+    ];
+    let f: [[u32; 4]; 6] = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]];
+    let fmt = if binary { "binary_little_endian" } else { "ascii" };
+    let mut out = format!("ply\nformat {fmt} 1.0\ncomment a cube\nelement vertex 8\nproperty float x\nproperty float y\nproperty float z\nelement face 6\nproperty list uchar int vertex_indices\nend_header\n").into_bytes();
+    if binary {
+        for p in v {
+            p.iter().for_each(|x| out.extend(x.to_le_bytes()));
+        }
+        for q in f {
+            out.push(4);
+            q.iter().for_each(|i| out.extend((*i as i32).to_le_bytes()));
+        }
+    } else {
+        for p in v {
+            out.extend(format!("{} {} {}\n", p[0], p[1], p[2]).bytes());
+        }
+        for q in f {
+            out.extend(format!("4 {} {} {} {}\n", q[0], q[1], q[2], q[3]).bytes());
+        }
+    }
+    out
+}
+
+#[test]
+fn ply_files_read_the_same_as_text_and_binary() {
+    let (a, b) = (Model::parse(&cube_ply(false)).unwrap(), Model::parse(&cube_ply(true)).unwrap());
+    assert_eq!(a, b);
+    assert_eq!((a.positions.len(), a.triangles.len()), (8, 12));
+    // a file cut short is an error, not a panic
+    let mut short = cube_ply(true);
+    short.truncate(short.len() - 7);
+    assert!(Model::parse(&short).is_err());
+}
+
+#[test]
+fn a_model_becomes_a_solid_with_every_face_facing_out_whatever_its_winding() {
+    let mut cube = Model::parse(CUBE_OBJ.as_bytes()).unwrap();
+    for flip in [false, true] {
+        if flip {
+            cube.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        let m = cube.mesh(50.0, [100.0, 100.0, 0.0]);
+        assert_eq!(m.faces.len(), 12);
+        assert!(m.closed);
+        for f in &m.faces {
+            let c = f.contours[0].iter().fold([0.0; 3], |a, p| [a[0] + p[0] / 3.0, a[1] + p[1] / 3.0, a[2] + p[2] / 3.0]);
+            assert!(dot(f.normal, sub(c, [100.0, 100.0, 0.0])) > 0.0, "flip {flip}: {f:?}");
+            assert_eq!(f.island, Island::Surface);
+        }
+        // the model's up (+y) is the page's up (smaller y)
+        let top = m.faces.iter().flat_map(|f| f.contours[0].iter()).map(|p| p[1]).fold(f64::INFINITY, f64::min);
+        assert!((top - 50.0).abs() < 1e-9, "{top}");
+    }
+}
+
+#[test]
+fn simplifying_keeps_the_shape_within_the_budget() {
+    let mut m = sphere_model(40, 60);
+    let before = m.triangles.len();
+    m.simplify(500);
+    assert!(before > 4000 && m.triangles.len() <= 500 && m.triangles.len() > 300, "{before} → {}", m.triangles.len());
+    // still a sphere of radius 1: every vertex near the surface, the bounds kept
+    assert!(m.positions.iter().all(|p| (dot(*p, *p).sqrt() - 1.0).abs() < 0.08));
+    let (lo, hi) = m.bounds().unwrap();
+    assert!((0..3).all(|k| hi[k] - lo[k] > 1.8), "{lo:?} {hi:?}");
+    // no degenerate triangles, and still closed: every edge shared by two triangles
+    assert!(m.triangles.iter().all(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]));
+    let mut edges = std::collections::HashMap::new();
+    for t in &m.triangles {
+        for k in 0..3 {
+            let (a, b) = (t[k], t[(k + 1) % 3]);
+            *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    assert!(edges.values().all(|n| *n == 2), "closed");
+    // nothing to do under the budget
+    let mut small = sphere_model(6, 8);
+    let n = small.triangles.len();
+    small.simplify(1000);
+    assert_eq!(small.triangles.len(), n);
+}
+
+fn angles(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> [f64; 3] {
+    let ang = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        let (u, v) = ([q[0] - p[0], q[1] - p[1]], [r[0] - p[0], r[1] - p[1]]);
+        ((u[0] * v[0] + u[1] * v[1]) / ((u[0] * u[0] + u[1] * u[1]).sqrt() * (v[0] * v[0] + v[1] * v[1]).sqrt())).clamp(-1.0, 1.0).acos()
+    };
+    [ang(a, b, c), ang(b, c, a), ang(c, a, b)]
+}
+
+#[test]
+fn the_smart_unwrap_keeps_angles_and_area_without_mirroring_or_overlap() {
+    let mut m = sphere_model(24, 36).mesh(100.0, [0.0; 3]);
+    m.unwrap(Unwrap::Smart);
+    let (mut err, mut count, mut a3, mut a2) = (0.0, 0.0, 0.0, 0.0);
+    for f in &m.faces {
+        assert_eq!(f.island, Island::Surface);
+        assert!(crate::mesh::right_handed(f), "mirrored: {f:?}");
+        let (c, t) = (&f.contours[0], &f.uv[0]);
+        // the triangle in its own plane against its UVs
+        let e1 = sub(c[1], c[0]);
+        let e2 = sub(c[2], c[0]);
+        let x = unit(e1).unwrap();
+        let n = crate::mesh::newell(c);
+        let y = unit([n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]]).unwrap();
+        let flat = [[0.0, 0.0], [dot(e1, x), dot(e1, y)], [dot(e2, x), dot(e2, y)]];
+        let (p, q) = (angles(flat[0], flat[1], flat[2]), angles(t[0], t[1], t[2]));
+        for k in 0..3 {
+            err += (p[k] - q[k]).abs();
+            count += 1.0;
+        }
+        a3 += dot(n, n).sqrt() / 2.0;
+        a2 += ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])).abs() / 2.0;
+    }
+    let mean = (err / count).to_degrees();
+    assert!(mean < 3.0, "mean angle distortion {mean}°");
+    assert!((a2 / a3 - 1.0).abs() < 0.1, "area {a2} vs {a3}");
+    // the charts' bounds don't overlap: they were packed apart
+    let (lo, hi) = m.island_bounds(Some(Island::Surface)).unwrap();
+    assert!(hi[0] > lo[0] && hi[1] > lo[1]);
+}
+
+#[test]
+fn every_unwrap_method_gives_finite_coordinates_on_every_kind_of_solid() {
+    let solids = [
+        extrude_bevelled(&[square(0.0, 0.0, 80.0)], 30.0, true, Some(&Bevel::round(5.0, 5.0, 3))),
+        revolve(&[[0.0, 0.0], [30.0, 0.0], [30.0, 60.0], [0.0, 60.0]], true, 0.0, 360.0, 32),
+        sphere_model(12, 16).mesh(60.0, [0.0; 3]),
+    ];
+    for solid in &solids {
+        for method in Unwrap::ALL {
+            let mut m = solid.clone();
+            m.unwrap(method);
+            assert!(
+                m.faces.iter().all(|f| f.uv.len() == f.contours.len() && f.uv.iter().flatten().all(|t| t[0].is_finite() && t[1].is_finite())),
+                "{method:?}"
+            );
+            assert_eq!(Unwrap::parse(method.name()), Some(method));
+        }
+    }
+    // a cap with a hole is a chart of its own, laid flat exactly (its shape kept)
+    let mut m = extrude(&[square(0.0, 0.0, 80.0), square(30.0, 30.0, 20.0).into_iter().rev().collect()], 30.0, true);
+    m.unwrap(Unwrap::Smart);
+    let cap = m.faces.iter().find(|f| f.part == Part::Front).unwrap();
+    let side = |t: &[P2], k: usize| len2(t[k], t[(k + 1) % t.len()]);
+    assert!((0..4).all(|k| (side(&cap.uv[0], k) - 80.0).abs() < 1e-6), "{:?}", cap.uv[0]);
+}
+
+#[test]
+fn art_never_reaches_far_past_its_face_whatever_the_unwrap() {
+    // a sphere unwrapped round its axis has slivers at the poles and along the seam: the art on every face
+    // must stay on (or within a hair of) that face as drawn
+    let model = sphere_model(16, 24);
+    for method in [Unwrap::Spherical, Unwrap::Cylindrical, Unwrap::Box, Unwrap::Smart] {
+        let mut m = model.mesh(100.0, [0.0; 3]);
+        m.unwrap(method);
+        let (lo, hi) = m.island_bounds(None).unwrap();
+        let checker: Vec<Vec<P2>> = (0..40)
+            .flat_map(|j| (0..40).filter(move |i| (i + j) % 2 == 1).map(move |i| (i, j)))
+            .map(|(i, j)| {
+                let (w, h) = ((hi[0] - lo[0]) / 40.0, (hi[1] - lo[1]) / 40.0);
+                let (x, y) = (lo[0] + f64::from(i) * w, lo[1] + f64::from(j) * h);
+                vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+            })
+            .collect();
+        let maps = [art(None, checker, [0.0; 3], false)];
+        let faces = draw_mapped(&m, &FRONT, &Lighting::default(), [1.0; 3], None, &Material::default(), &maps);
+        // every piece lies within the solid's drawn bounds (grown a hair)
+        let (slo, shi) = bounds2(&faces.iter().filter(|f| !f.mapped).flat_map(|f| f.contours.clone()).collect::<Vec<_>>());
+        for p in faces.iter().filter(|f| f.mapped) {
+            let (plo, phi) = bounds2(&p.contours);
+            assert!(
+                plo[0] >= slo[0] - 1.0 && plo[1] >= slo[1] - 1.0 && phi[0] <= shi[0] + 1.0 && phi[1] <= shi[1] + 1.0,
+                "{method:?}: a piece flew off: {plo:?} {phi:?} vs {slo:?} {shi:?}"
+            );
+        }
+    }
+}
