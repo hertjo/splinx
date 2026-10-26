@@ -187,6 +187,51 @@ fn inflate_keeps_holes_open() {
 }
 
 #[test]
+fn an_inflated_star_is_flat_triangles_with_smooth_normals_and_an_edge_on_rim() {
+    let star: Vec<P2> = (0..10)
+        .map(|k| {
+            let (a, r) = (std::f64::consts::PI / 2.0 + f64::from(k) * std::f64::consts::PI / 5.0, if k % 2 == 0 { 50.0 } else { 22.0 });
+            [r * a.cos(), -r * a.sin()]
+        })
+        .collect();
+    let m = inflate(std::slice::from_ref(&star), 12.0, true, 40);
+    assert_eq!(m.vertex_normals.len(), m.faces.len(), "every face shaded smoothly");
+    for (f, normals) in m.faces.iter().zip(&m.vertex_normals) {
+        // triangles: flat, so no face folds over itself when seen edge-on
+        assert_eq!((f.contours.len(), f.contours[0].len()), (1, 3));
+        // wound to face its own side, and inside the star
+        assert!(crate::dot(newell(&f.contours[0]), f.normal) > 0.0);
+        let c = f.contours[0].iter().fold([0.0; 2], |a, p| [a[0] + p[0] / 3.0, a[1] + p[1] / 3.0]);
+        assert!(crate::mesh::inside_for_tests(c, &star));
+        for (p, n) in f.contours[0].iter().zip(&normals[0]) {
+            assert!((crate::dot(*n, *n) - 1.0).abs() < 1e-9);
+            // on the outline the surface stands upright: its normal lies in the art plane
+            if p[2].abs() < 1e-9 {
+                assert!(n[2].abs() < 1e-9, "{n:?}");
+            } else {
+                // elsewhere it faces its own side
+                assert!(n[2] * f.normal[2] > 0.0, "{n:?}");
+            }
+        }
+    }
+    // the star's sharp tips are kept: the outline is meshed exactly
+    let reach = m.faces.iter().flat_map(|f| f.contours.iter().flatten()).map(|p| (p[0] * p[0] + p[1] * p[1]).sqrt()).fold(0.0, f64::max);
+    assert!((reach - 50.0).abs() < 1e-9, "{reach}");
+    // smooth shading keeps the normals the cushion was made with
+    let mut kept = m.clone();
+    kept.smooth(40.0);
+    assert_eq!(kept.vertex_normals, m.vertex_normals);
+}
+
+#[test]
+fn art_that_crosses_itself_still_inflates() {
+    let bow = vec![[0.0, 0.0], [40.0, 40.0], [40.0, 0.0], [0.0, 40.0]];
+    let m = inflate(&[bow], 6.0, false, 24);
+    assert!(m.faces.len() > 20);
+    assert!(m.faces.iter().flat_map(|f| f.contours.iter().flatten()).all(|p| p.iter().all(|v| v.is_finite())));
+}
+
+#[test]
 fn flat_art_turns_without_depth() {
     let m = flat(&[square(0.0, 0.0, 10.0)]);
     let faces = draw(&m, &Camera { x: 0.0, y: 60.0, z: 0.0, perspective: 0.0 }, &Lighting::default(), [1.0; 3]);

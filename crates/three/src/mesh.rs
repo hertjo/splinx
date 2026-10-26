@@ -103,9 +103,13 @@ impl Mesh {
 
     /// Smooth shading: each vertex of a face gets the average normal of the faces around that
     /// point whose normals lie within `crease` degrees of the face's own (sharper edges stay
-    /// sharp). Caps keep their flat normal.
+    /// sharp). Caps keep their flat normal. A mesh made with exact normals keeps them.
     pub fn smooth(&mut self, crease: f64) {
         use std::collections::HashMap;
+        // made with its own exact normals (an inflated cushion): kept
+        if !self.vertex_normals.is_empty() && self.vertex_normals.len() == self.faces.len() {
+            return;
+        }
         let key = |p: &V3| ((p[0] * 1e3).round() as i64, (p[1] * 1e3).round() as i64, (p[2] * 1e3).round() as i64);
         let mut around: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
         for (i, f) in self.faces.iter().enumerate() {
@@ -208,6 +212,11 @@ fn area2(c: &[P2]) -> f64 {
 }
 
 /// Even-odd containment of `p` in contour `c`.
+#[cfg(test)]
+pub(crate) fn inside_for_tests(p: P2, c: &[P2]) -> bool {
+    inside(p, c)
+}
+
 fn inside(p: P2, c: &[P2]) -> bool {
     let n = c.len();
     let mut odd = false;
@@ -513,50 +522,20 @@ pub fn flat(contours: &[Vec<P2>]) -> Mesh {
     }
 }
 
-/// Distance from `p` to the segment `a`–`b`.
-fn seg_dist(p: P2, a: P2, b: P2) -> f64 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let l2 = dx * dx + dy * dy;
-    let t = if l2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    let (x, y) = (a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
-    (x * x + y * y).sqrt()
-}
+/// Rounds of neighbour averaging that soften the crease along an inflated shape's middle.
+const SMOOTHING_ROUNDS: usize = 6;
 
-/// The part of the closed polygon `poly` inside the axis-aligned box (Sutherland–Hodgman: the
-/// box is convex, so each contour clips on its own and holes stay holes under even-odd fill).
-fn clip_box(poly: &[P2], lo: P2, hi: P2) -> Vec<P2> {
-    let mut out: Vec<P2> = poly.to_vec();
-    for (axis, bound, keep_below) in [(0, lo[0], false), (0, hi[0], true), (1, lo[1], false), (1, hi[1], true)] {
-        let input = std::mem::take(&mut out);
-        let n = input.len();
-        let ins = |p: &P2| if keep_below { p[axis] <= bound } else { p[axis] >= bound };
-        for k in 0..n {
-            let (a, b) = (input[(k + n - 1) % n], input[k]);
-            let cross = |a: P2, b: P2| {
-                let t = (bound - a[axis]) / (b[axis] - a[axis]);
-                [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
-            };
-            match (ins(&a), ins(&b)) {
-                (true, true) => out.push(b),
-                (true, false) => out.push(cross(a, b)),
-                (false, true) => {
-                    out.push(cross(a, b));
-                    out.push(b);
-                }
-                (false, false) => {}
-            }
-        }
-        if out.is_empty() {
-            break;
-        }
-    }
-    out
-}
+/// The rings of points just inside an inflated outline, in cells from it.
+const RIM_RINGS: [f64; 2] = [0.25, 0.7];
 
 /// Inflate the art (closed contours, holes included) into a cushion: each side rises by up to
-/// `depth`, rounded like a quarter circle from the outline to where the art is widest, in a grid
-/// of about `resolution` cells across (8–96). `both_sides: false` keeps the back flat.
+/// `depth`, rounded like a quarter circle from the outline to where the art is widest. The art is
+/// meshed as triangles (a constrained Delaunay triangulation of the outline, kept exact, and a grid of
+/// about `resolution` points across inside it, 8–96), shaded smoothly through vertex normals; its rim
+/// turns edge-on at the outline, like a balloon's.
+/// `both_sides: false` keeps the back flat.
 pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: usize) -> Mesh {
+    use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
     let contours: Vec<Vec<P2>> = contours.iter().filter_map(|c| clean(c)).collect();
     let contours = thin(contours, 800);
     if contours.is_empty() || !depth.is_finite() || depth <= 0.0 {
@@ -570,61 +549,196 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
     let res = resolution.clamp(8, 96) as f64;
     let cell = ((hi[0] - lo[0]).max(hi[1] - lo[1]) / res).max(1e-6);
     let (nx, ny) = (((hi[0] - lo[0]) / cell).ceil() as usize + 1, ((hi[1] - lo[1]) / cell).ceil() as usize + 1);
-    let dist = |p: P2| -> f64 {
-        let edges = contours.iter().flat_map(|c| (0..c.len()).map(move |k| (c[k], c[(k + 1) % c.len()])));
-        edges.map(|(a, b)| seg_dist(p, a, b)).fold(f64::INFINITY, f64::min)
+    let edges: Vec<(P2, P2)> = contours.iter().flat_map(|c| (0..c.len()).map(move |k| (c[k], c[(k + 1) % c.len()]))).collect();
+    // the nearest point of the outline: its distance, and the direction from it into the art
+    let nearest = |p: P2| -> (f64, P2) {
+        let mut best = (f64::INFINITY, [0.0, 0.0]);
+        for &(a, b) in &edges {
+            let ab = [b[0] - a[0], b[1] - a[1]];
+            let l2 = ab[0] * ab[0] + ab[1] * ab[1];
+            let t = if l2 > 0.0 { (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let q = [a[0] + t * ab[0], a[1] + t * ab[1]];
+            let d = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
+            if d < best.0 {
+                best = (d, [(p[0] - q[0]) / d.max(1e-300), (p[1] - q[1]) / d.max(1e-300)]);
+            }
+        }
+        best
     };
     let filled = |p: P2| contours.iter().filter(|c| inside(p, c)).count() % 2 == 1;
-    // how far the outline lets the art rise: its widest point
-    let mut reach: f64 = 0.0;
+    // the outline, in steps of at most a cell, each point with the direction into the art there
+    let mut cdt: ConstrainedDelaunayTriangulation<Point2<f64>> = ConstrainedDelaunayTriangulation::new();
+    // per vertex (by handle index): its distance in from the outline (None: on it) and the direction into the art
+    let mut info: Vec<(Option<f64>, P2)> = Vec::new();
+    let put = |cdt: &mut ConstrainedDelaunayTriangulation<Point2<f64>>, info: &mut Vec<(Option<f64>, P2)>, p: P2, at: (Option<f64>, P2)| {
+        let h = cdt.insert(Point2::new(p[0], p[1])).ok()?;
+        if h.index() >= info.len() {
+            info.resize(h.index() + 1, (None, [0.0, 0.0]));
+        }
+        // a point already there keeps what it was (an outline point stays on the outline)
+        if info[h.index()].0.is_some() || info[h.index()].1 == [0.0, 0.0] {
+            info[h.index()] = at;
+        }
+        Some(h)
+    };
+    let inward = |a: P2, b: P2| -> P2 {
+        let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt().max(1e-300);
+        let perp = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+        let m = [(a[0] + b[0]) / 2.0 + perp[0] * cell * 1e-3, (a[1] + b[1]) / 2.0 + perp[1] * cell * 1e-3];
+        if filled(m) { perp } else { [-perp[0], -perp[1]] }
+    };
+    for c in &contours {
+        let n = c.len();
+        let ins: Vec<P2> = (0..n).map(|k| inward(c[k], c[(k + 1) % n])).collect();
+        let mut ring = Vec::new();
+        for k in 0..n {
+            let (a, b) = (c[k], c[(k + 1) % n]);
+            // at a corner, the two sides' directions blended
+            let g = ins[k];
+            let gc = unit([ins[(k + n - 1) % n][0] + g[0], ins[(k + n - 1) % n][1] + g[1], 0.0]).map_or(g, |v| [v[0], v[1]]);
+            ring.extend(put(&mut cdt, &mut info, a, (None, gc)));
+            let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+            let steps = (len / cell).ceil().min(10_000.0) as usize;
+            for s in 1..steps {
+                let t = s as f64 / steps as f64;
+                ring.extend(put(&mut cdt, &mut info, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], (None, g)));
+            }
+        }
+        for k in 0..ring.len() {
+            let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+            if a != b {
+                // crossing outlines (art that overlaps itself) are split where they cross
+                cdt.add_constraint_and_split(a, b, |p| p);
+            }
+        }
+    }
+    // Just inside the outline, rings of points at set distances: the rim rises steeply, so it needs
+    // points at even distances all round, or its silhouette wobbles. Where the art is too narrow for a
+    // ring (a sharp corner, a thin stroke) the ring leaves its points out.
+    let rim: Vec<(P2, P2)> = cdt
+        .vertices()
+        .filter_map(|v| {
+            let k = v.fix().index();
+            let (d, g) = *info.get(k)?;
+            d.is_none().then_some(([v.position().x, v.position().y], g))
+        })
+        .collect();
+    let mut fixed: Vec<bool> = Vec::new();
+    for &depth_in in &RIM_RINGS {
+        let delta = depth_in * cell;
+        for &(p, g) in &rim {
+            let q = [p[0] + g[0] * delta, p[1] + g[1] * delta];
+            if filled(q) {
+                let (d, gq) = nearest(q);
+                if d >= 0.8 * delta
+                    && let Some(h) = put(&mut cdt, &mut info, q, (Some(d), gq))
+                {
+                    fixed.resize(fixed.len().max(h.index() + 1), false);
+                    fixed[h.index()] = true;
+                }
+            }
+        }
+    }
+    // inside: a grid of points, clear of the rings
+    let clear = RIM_RINGS[RIM_RINGS.len() - 1] + 0.6;
     for j in 0..ny {
         for i in 0..nx {
             let p = [lo[0] + i as f64 * cell, lo[1] + j as f64 * cell];
             if filled(p) {
-                reach = reach.max(dist(p));
+                let (d, g) = nearest(p);
+                if d > clear * cell {
+                    put(&mut cdt, &mut info, p, (Some(d), g));
+                }
             }
         }
     }
-    let reach = reach.max(cell);
-    let mid = art_mid(&contours);
-    let height = |p: P2| {
-        let u = (1.0 - (dist(p) / reach).min(1.0)).max(0.0);
-        depth * (1.0 - u * u).max(0.0).sqrt()
-    };
-    let mut faces = Vec::new();
-    for j in 0..ny {
-        for i in 0..nx {
-            if faces.len() + 2 > MAX_FACES {
-                break;
-            }
-            let (a, b) = ([lo[0] + i as f64 * cell, lo[1] + j as f64 * cell], [lo[0] + (i + 1) as f64 * cell, lo[1] + (j + 1) as f64 * cell]);
-            let pieces: Vec<Vec<P2>> = contours.iter().map(|c| clip_box(c, a, b)).filter(|c| c.len() >= 3).collect();
-            // a cell no outline crosses is all filled or all empty (inside a hole, or outside)
-            let whole = pieces.iter().all(|c| (area2(c).abs() / 2.0 - cell * cell).abs() <= 1e-9 * cell * cell);
-            if pieces.is_empty() || whole && !filled([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]) {
-                continue;
-            }
-            let pieces = if whole { vec![vec![a, [b[0], a[1]], b, [a[0], b[1]]]] } else { pieces };
-            let front: Vec<Vec<V3>> = pieces.iter().map(|c| c.iter().map(|p| [p[0], p[1], height(*p)]).collect()).collect();
-            let Some(first) = front.first() else { continue };
-            let n = newell(first);
-            let n = unit(if n[2] < 0.0 { [-n[0], -n[1], -n[2]] } else { n }).unwrap_or([0.0, 0.0, 1.0]);
-            // planar texture coordinates (a decal projected straight on, as for a cap)
-            if both_sides {
-                let back: Vec<Vec<V3>> = front.iter().map(|c| c.iter().map(|p| [p[0], p[1], -p[2]]).collect()).collect();
-                let uv = planar_uv(&back, true, mid);
-                faces.push(Face { contours: back, normal: [n[0], n[1], -n[2]], part: Part::Side, uv, island: Island::Back });
-            }
-            let uv = planar_uv(&front, false, mid);
-            faces.push(Face { contours: front, normal: n, part: Part::Side, uv, island: Island::Front });
+    fixed.resize(cdt.num_vertices(), false);
+    // points the splitting of crossed outlines added lie on the outline
+    info.resize(cdt.num_vertices(), (None, [0.0, 0.0]));
+    for v in cdt.vertices() {
+        let k = v.fix().index();
+        if info[k].0.is_none() && info[k].1 == [0.0, 0.0] {
+            info[k].1 = nearest([v.position().x, v.position().y]).1;
         }
+    }
+    // The distance to the outline has a crease along the art's middle (where the nearest side changes): a
+    // few rounds of averaging with the neighbours round it off, the outline and the rim's rings kept.
+    let mut dist: Vec<f64> = info.iter().map(|(d, _)| d.unwrap_or(0.0)).collect();
+    let around: Vec<Vec<usize>> = cdt.vertices().map(|v| v.out_edges().map(|e| e.to().fix().index()).collect()).collect();
+    for _ in 0..SMOOTHING_ROUNDS {
+        let next: Vec<f64> = (0..dist.len())
+            .map(|k| match info[k].0 {
+                None => 0.0,
+                Some(_) if around[k].is_empty() || fixed[k] => dist[k],
+                Some(_) => 0.5 * dist[k] + 0.5 * around[k].iter().map(|&n| dist[n]).sum::<f64>() / around[k].len() as f64,
+            })
+            .collect();
+        dist = next;
+    }
+    // how far the outline lets the art rise: its widest point
+    let reach = dist.iter().copied().fold(0.0, f64::max).max(cell);
+    // a quarter circle: vertical at the outline, flat where the art is widest
+    let height = |d: f64| depth * (1.0 - (1.0 - d / reach).clamp(0.0, 1.0).powi(2)).max(0.0).sqrt();
+    let top = |k: usize, p: P2| -> V3 { [p[0], p[1], height(dist[k])] };
+    let mid = art_mid(&contours);
+    // the front's triangles (anticlockwise seen from the front), vertex indices and corners
+    let mut tris: Vec<([usize; 3], [V3; 3])> = Vec::new();
+    for f in cdt.inner_faces() {
+        if 2 * tris.len() + 2 > MAX_FACES {
+            break;
+        }
+        let vs = f.vertices();
+        let ids = vs.map(|v| v.fix().index());
+        let pts = vs.map(|v| [v.position().x, v.position().y]);
+        let centroid = [(pts[0][0] + pts[1][0] + pts[2][0]) / 3.0, (pts[0][1] + pts[1][1] + pts[2][1]) / 3.0];
+        if area2(&pts).abs() <= 1e-12 * cell * cell || !filled(centroid) {
+            continue;
+        }
+        let corners = [top(ids[0], pts[0]), top(ids[1], pts[1]), top(ids[2], pts[2])];
+        if newell(&corners)[2] < 0.0 {
+            tris.push(([ids[0], ids[2], ids[1]], [corners[0], corners[2], corners[1]]));
+        } else {
+            tris.push((ids, corners));
+        }
+    }
+    // Vertex normals: inside, the area-weighted normals of the triangles around (the smoothed surface's);
+    // on the outline, straight out from the art, so the rim shades round and meets the back edge-on.
+    let mut sums = vec![[0.0; 3]; dist.len()];
+    for (ids, corners) in &tris {
+        let n = newell(corners);
+        for &k in ids {
+            sums[k] = [sums[k][0] + n[0], sums[k][1] + n[1], sums[k][2] + n[2]];
+        }
+    }
+    let normal_at = |k: usize| -> V3 {
+        match info[k].0 {
+            None => [-info[k].1[0], -info[k].1[1], 0.0],
+            Some(_) => unit(sums[k]).unwrap_or([0.0, 0.0, 1.0]),
+        }
+    };
+    let mut faces = Vec::with_capacity(2 * tris.len() + 1);
+    let mut vertex_normals = Vec::with_capacity(2 * tris.len() + 1);
+    for (ids, corners) in &tris {
+        let n = unit(newell(corners)).unwrap_or([0.0, 0.0, 1.0]);
+        let normals: Vec<V3> = ids.iter().map(|&k| normal_at(k)).collect();
+        let front = corners.to_vec();
+        if both_sides {
+            let back: Vec<V3> = front.iter().rev().map(|p| [p[0], p[1], -p[2]]).collect();
+            let uv = planar_uv(std::slice::from_ref(&back), true, mid);
+            vertex_normals.push(vec![normals.iter().rev().map(|n| [n[0], n[1], -n[2]]).collect()]);
+            faces.push(Face { contours: vec![back], normal: [n[0], n[1], -n[2]], part: Part::Side, uv, island: Island::Back });
+        }
+        let uv = planar_uv(std::slice::from_ref(&front), false, mid);
+        vertex_normals.push(vec![normals]);
+        faces.push(Face { contours: vec![front], normal: n, part: Part::Side, uv, island: Island::Front });
     }
     if !both_sides {
         let back: Vec<Vec<V3>> = contours.iter().map(|c| c.iter().map(|p| [p[0], p[1], 0.0]).collect()).collect();
         let uv = planar_uv(&back, true, mid);
+        vertex_normals.push(back.iter().map(|r| vec![[0.0, 0.0, -1.0]; r.len()]).collect());
         faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side, uv, island: Island::Back });
     }
-    Mesh { faces, closed: true, vertex_normals: vec![] }
+    Mesh { faces, closed: true, vertex_normals }
 }
 
 /// The shadow `mesh` casts onto the plane z = `plane` (in the solid's own space) from a light in

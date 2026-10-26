@@ -390,7 +390,10 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     {
         mesh.unwrap(method);
     }
-    if fx.id != MODEL && smoothed(&p) {
+    if !smoothed(&p) {
+        // faceted, as asked (a mesh made with smooth normals drops them)
+        mesh.vertex_normals.clear();
+    } else if fx.id != MODEL {
         mesh.smooth(SMOOTH_CREASE);
     }
     // a solid can stand in front of the art plane (offsetZ)
