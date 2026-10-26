@@ -29,7 +29,7 @@ mod view;
 mod tests;
 
 pub use film::{Film, Region};
-pub use integrator::{TraceOptions, render};
+pub use integrator::{Catcher, TraceOptions, render};
 pub use light::TraceLights;
 pub use scene::{TraceScene, TraceSolid};
 pub use view::TraceView;

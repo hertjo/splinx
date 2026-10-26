@@ -63,7 +63,7 @@ impl Renderer {
         if entry.image.as_ref().is_none_or(|(n, _)| *n != samples) {
             let bytes = entry.film.rgba8();
             let px: Vec<vello_cpu::color::PremulRgba8> =
-                bytes.chunks_exact(4).map(|p| vello_cpu::color::PremulRgba8 { r: p[0], g: p[1], b: p[2], a: p[3] }).collect();
+                bytes.as_chunks::<4>().0.iter().map(|&[r, g, b, a]| vello_cpu::color::PremulRgba8 { r, g, b, a }).collect();
             entry.image = Some((samples, Arc::new(Pixmap::from_parts(px, area.w as u16, area.h as u16))));
         }
         let Some((_, pm)) = &entry.image else { return };

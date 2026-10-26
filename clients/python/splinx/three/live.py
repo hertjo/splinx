@@ -47,7 +47,7 @@ _PARAMS = {
     "threeD.model": _COMMON + ("key", "detail"),
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
-                     "highlightSize", "shadows"),
+                     "highlightSize", "shadows", "render", "quality"),
 }
 _CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right"),
             "render": ("vector", "raytraced"), "quality": ("draft", "good", "best")}
