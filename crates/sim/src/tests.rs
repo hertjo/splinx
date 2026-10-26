@@ -152,3 +152,16 @@ fn water_of_several_colours_is_drawn_in_each() {
     let n = water(&one, &LIGHT).len();
     assert!((2..=15).contains(&n), "{n} shapes");
 }
+
+#[test]
+fn the_fixed_clock_lands_exactly_on_whole_seconds() {
+    let mut f = Fluid::from_region(&[square(100.0, 100.0, 20.0)], 4.0, 0.0, 400.0, 400.0);
+    for k in 1..=3 {
+        f.advance_to(f64::from(k));
+        assert_eq!(f.time, f64::from(k));
+    }
+    // asking again for the same moment does nothing
+    let before = f.pos.clone();
+    f.advance_to(3.0);
+    assert_eq!(f.pos, before);
+}
