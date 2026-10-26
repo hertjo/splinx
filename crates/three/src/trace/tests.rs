@@ -36,7 +36,7 @@ fn a_rays_hit_is_where_the_vector_drawing_puts_the_point() {
         let (c, s) = (m.center(), m.size());
         let view = TraceView::new(&camera, c, s);
         let pr = camera.projector(c, s);
-        let scene = TraceScene::new(&[TraceSolid { mesh: m.clone(), color: [1.0; 3], material: Material::default() }]);
+        let scene = TraceScene::new(&[TraceSolid { mesh: m.clone(), color: [1.0; 3], material: Material::default(), maps: vec![] }]);
         // the front cap's centre and a corner region point: the ray through its projection meets it
         for p in [[50.0, 50.0, 0.0], [20.0, 70.0, 0.0]] {
             let (q, _) = pr.project(p);
@@ -50,7 +50,7 @@ fn a_rays_hit_is_where_the_vector_drawing_puts_the_point() {
 
 #[test]
 fn rendering_is_the_same_whatever_the_threads_and_in_steps() {
-    let scene = TraceScene::new(&[TraceSolid { mesh: cube([0.0, 0.0], 50.0), color: [0.8, 0.3, 0.2], material: Material::default() }]);
+    let scene = TraceScene::new(&[TraceSolid { mesh: cube([0.0, 0.0], 50.0), color: [0.8, 0.3, 0.2], material: Material::default(), maps: vec![] }]);
     let camera = Camera::default();
     let view = TraceView::new(&camera, [25.0, 25.0, -25.0], 90.0);
     let lights = TraceLights::new(&Lighting::default(), &view);
@@ -73,7 +73,7 @@ fn rendering_is_the_same_whatever_the_threads_and_in_steps() {
 fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
     // no lights, a white matte plane facing the viewer, ambient 1: what it reflects is (at most) the sky's light
     let plane = extrude(&[vec![[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, 1000.0], [-1000.0, 1000.0]]], 1.0, true);
-    let scene = TraceScene::new(&[TraceSolid { mesh: plane, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte) }]);
+    let scene = TraceScene::new(&[TraceSolid { mesh: plane, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] }]);
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [0.0; 3], 10.0);
     let lights = TraceLights::new(&Lighting { ambient: 1.0, lights: vec![] }, &view);
@@ -89,7 +89,7 @@ fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
 
 #[test]
 fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
-    let slab = |color: [f64; 3]| TraceSolid { mesh: cube([0.0, 0.0], 40.0), color, material: Material::of(crate::MaterialKind::Glass) };
+    let slab = |color: [f64; 3]| TraceSolid { mesh: cube([0.0, 0.0], 40.0), color, material: Material::of(crate::MaterialKind::Glass), maps: vec![] };
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, [20.0, 20.0, -20.0], 70.0);
     let lights = TraceLights::new(&Lighting::default(), &view);
@@ -102,4 +102,33 @@ fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
     let scene = TraceScene::new(&[slab([0.9, 0.1, 0.1])]);
     let pass = scene.transmittance(&Ray { o: [20.0, 20.0, 50.0], d: [0.0, 0.0, -1.0] }, 1e-9, 1e9);
     assert!(pass[0] > 2.0 * pass[1] && pass[1] < 0.5 && pass[0] > 0.2, "{pass:?}");
+}
+
+#[test]
+fn map_art_paints_into_a_texture_and_reads_back_where_it_was_drawn() {
+    use super::texture::Texture;
+    use crate::{MapArt, MapShape};
+    // a 100 × 100 red square with a 40 × 40 hole, half opaque blue over its right half
+    let square = vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]];
+    let hole = vec![[30.0, 30.0], [70.0, 30.0], [70.0, 70.0], [30.0, 70.0]];
+    let right = vec![[50.0, 0.0], [100.0, 0.0], [100.0, 100.0], [50.0, 100.0]];
+    let map = MapArt {
+        island: None,
+        shapes: vec![
+            MapShape { contours: vec![square, hole], rgb: [1.0, 0.0, 0.0], alpha: 1.0 },
+            MapShape { contours: vec![right], rgb: [0.0, 0.0, 1.0], alpha: 0.5 },
+        ],
+        shade: true,
+    };
+    let t = Texture::paint(&map).expect("painted");
+    let at = |x: f64, y: f64| t.sample([x, y]);
+    assert!((at(10.0, 10.0)[0] - 1.0).abs() < 1e-3 && at(10.0, 10.0)[3] > 0.999, "red, opaque");
+    assert!(at(40.0, 50.0)[3] < 1e-3, "the hole is clear (even-odd)");
+    let mixed = at(80.0, 10.0);
+    assert!((mixed[3] - 1.0).abs() < 1e-3 && (mixed[0] - 0.5).abs() < 1e-2 && (mixed[2] - 0.5).abs() < 1e-2, "{mixed:?}");
+    assert!((at(60.0, 50.0)[3] - 0.5).abs() < 1e-2, "blue alone over the hole");
+    assert_eq!(at(-50.0, 10.0), [0.0; 4], "nothing outside");
+    // an edge through the middle of a texel covers it by half (anti-aliased)
+    let edge = at(30.0, 50.0)[3];
+    assert!(edge > 0.4 && edge < 0.9, "{edge}");
 }

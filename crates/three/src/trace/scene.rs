@@ -3,16 +3,42 @@
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::bvh::{Bvh, Hit};
+use super::texture::Texture;
 use super::{Ray, cross, linear};
 use crate::mesh::inside;
-use crate::{Material, Mesh, P2, V3, dot, newell, sub, unit};
+use crate::{Island, MapArt, Material, Mesh, P2, V3, dot, newell, sub, unit};
 
-/// One solid in a scene: its mesh (already where it stands in the scene), its colour (sRGB, 0–1) and material.
+/// One solid in a scene: its mesh (already where it stands in the scene), its colour (sRGB, 0–1), material, and
+/// the art mapped onto it through its UVs (painted into textures once, when the scene is made).
 #[derive(Clone, Debug)]
 pub struct TraceSolid {
     pub mesh: Mesh,
     pub color: [f64; 3],
     pub material: Material,
+    pub maps: Vec<MapArt>,
+}
+
+/// How a solid looks: its colour (linear), material, how its body absorbs (see-through ones), and its maps.
+#[derive(Clone, Debug)]
+pub(crate) struct Look {
+    pub base: [f64; 3],
+    pub material: Material,
+    pub absorb: [f64; 3],
+    pub textures: Vec<Texture>,
+}
+
+impl Look {
+    /// The colour at UV point `uv` of a face on `island`: the maps over the solid's colour, in order.
+    pub fn color_at(&self, island: Island, uv: P2) -> [f64; 3] {
+        let mut c = self.base;
+        for t in self.textures.iter().filter(|t| t.island.is_none_or(|i| i == island)) {
+            let s = t.sample(uv);
+            if s[3] > 0.0 {
+                c = [0, 1, 2].map(|k| s[k] + c[k] * (1.0 - s[3]));
+            }
+        }
+        c
+    }
 }
 
 /// What a triangle carries for shading.
@@ -23,15 +49,15 @@ pub(crate) struct Tri {
     pub geometric: V3,
     pub uv: [P2; 3],
     pub solid: u32,
+    pub island: Island,
 }
 
 /// Solids ready to be traced: their triangles in a bounding volume hierarchy.
 pub struct TraceScene {
     pub(crate) bvh: Bvh,
     pub(crate) tris: Vec<Tri>,
-    /// Per solid: its colour as linear light, its material, and (see-through ones) how strongly its body absorbs
-    /// each channel per unit of distance.
-    pub(crate) solids: Vec<([f64; 3], Material, [f64; 3])>,
+    /// Per solid: how it looks.
+    pub(crate) solids: Vec<Look>,
     /// The scene's bounds (lowest and highest corner), to place rays and the eye.
     pub(crate) bounds: (V3, V3),
 }
@@ -46,9 +72,9 @@ pub(crate) struct Surface {
     /// Did the ray arrive from the front (outside) of the surface? (Refraction reads it.)
     #[allow(dead_code)]
     pub front: bool,
-    /// Where on the texture it is (textures read it).
-    #[allow(dead_code)]
+    /// Where on the texture it is, and the island its face is on.
     pub uv: P2,
+    pub island: Island,
     pub solid: usize,
 }
 
@@ -69,7 +95,7 @@ impl TraceScene {
                         (c, t, g)
                     };
                     corners.push(c);
-                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32 });
+                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island });
                 }
             }
         }
@@ -93,7 +119,15 @@ impl TraceScene {
             let density = 0.5 + 4.0 * s.material.opacity.clamp(0.0, 1.0);
             linear(s.color).map(|c| -c.clamp(0.02, 1.0).ln() * density / reach)
         };
-        let solids = solids.iter().map(|s| (linear(s.color), s.material, absorb(s))).collect();
+        let solids = solids
+            .iter()
+            .map(|s| Look {
+                base: linear(s.color),
+                material: s.material,
+                absorb: absorb(s),
+                textures: s.maps.iter().filter_map(Texture::paint).collect(),
+            })
+            .collect();
         TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi) }
     }
 
@@ -120,7 +154,7 @@ impl TraceScene {
     /// How much light gets along `ray` from `tmin` to `tmax`: nothing past an opaque surface; through see-through
     /// solids, what their bodies let pass (their surfaces' reflection aside, a shadow's usual approximation).
     pub(crate) fn transmittance(&self, ray: &Ray, tmin: f64, tmax: f64) -> [f64; 3] {
-        if !self.solids.iter().any(|s| s.1.transparent()) {
+        if !self.solids.iter().any(|s| s.material.transparent()) {
             return if self.bvh.occluded(ray, tmin, tmax) { [0.0; 3] } else { [1.0; 3] };
         }
         let mut pass = [1.0; 3];
@@ -128,7 +162,7 @@ impl TraceScene {
         for _ in 0..16 {
             let Some(h) = self.bvh.closest(ray, t0, tmax) else { break };
             let solid = self.tris[h.tri].solid as usize;
-            let (_, material, absorb) = self.solids[solid];
+            let (material, absorb) = (self.solids[solid].material, self.solids[solid].absorb);
             if !material.transparent() {
                 return [0.0; 3];
             }
@@ -158,7 +192,7 @@ impl TraceScene {
         // a shading normal turned away from the ray's side (smoothing across a sharp silhouette) is pulled back
         let ns = flip(ns);
         let ns = if dot(ns, ng) <= 0.0 { ng } else { ns };
-        Surface { p: ray.at(h.t), ng, ns, front, uv, solid: t.solid as usize }
+        Surface { p: ray.at(h.t), ng, ns, front, uv, island: t.island, solid: t.solid as usize }
     }
 }
 

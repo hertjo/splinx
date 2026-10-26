@@ -435,3 +435,32 @@ $$
 $$
 
 is projected to the page, and the render's bounds include them all.
+
+### 15. Textures: map art at a hit
+
+Each map's shapes are painted once into a texture over their UV extent, with texel size
+$h = \max\!\big(\tfrac{\text{extent}}{2048},\, 0.2\,\text{pt}\big)$.
+
+**Coverage.** Each texel row is sampled on $S = 4$ sub-scanlines at $y_j = (j + \tfrac12)/S$. On a sub-scanline the
+outline's edges crossing it give sorted crossings $x_1 < x_2 < \dots$; the even–odd rule fills $[x_1, x_2]$,
+$[x_3, x_4]$, … (holes stay clear). A span adds to texel $i$ the part of it it covers, so edges are anti-aliased in $x$
+by the exact fraction and in $y$ by the sub-scanlines:
+
+$$
+\text{cover}_i = \frac{1}{S} \sum_{j} \sum_{\text{spans } [a, b]} \max\!\big(0,\; \min(b, i + 1) - \max(a, i)\big).
+$$
+
+Edges are listed under the first sub-scanline they cross, so each row only meets the edges crossing it.
+
+**Painting.** Shapes go on in order with premultiplied "over": a shape of colour $\mathbf{c}$ (linear) and opacity
+$o$ at coverage $k$ has $s = k\,o$, and
+
+$$
+\mathbf{P} \leftarrow s\,\mathbf{c} + (1 - s)\,\mathbf{P}, \qquad A \leftarrow s + (1 - s)\,A .
+$$
+
+**Lookup.** At a hit, the UV comes from the triangle's corners, $\mathbf{u} = (1 - u - v)\,\mathbf{u}_0 + u\,\mathbf{u}_1 +
+v\,\mathbf{u}_2$, and the texture is read with bilinear filtering of the four nearest texels. Maps on the hit's island
+(or on all) go over the solid's colour in order, $\boldsymbol{\rho} \leftarrow \mathbf{P} + (1 - A)\,\boldsymbol{\rho}$,
+and the result is the albedo the materials of section 7 use, so the art is lit, shadowed and reflected like the
+surface.
