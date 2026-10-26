@@ -671,3 +671,20 @@ fn lens_points_spread_evenly_and_apart_from_the_pixel_jitter() {
     let corr = (sxy / 64.0 - sx * sy / 4096.0) / (1.0 / 12.0);
     assert!(corr.abs() < 0.35, "lens and jitter correlate {corr:.2}");
 }
+
+#[test]
+fn a_bladed_aperture_fills_its_polygon_evenly() {
+    // six blades: every point inside the hexagon inscribed in the unit circle, spread over all six of its triangles
+    let mut sectors = [0u32; 6];
+    for i in 0..600 {
+        let (u, v) = ((f64::from(i) + 0.5) / 600.0, (f64::from(i) * 0.618_034) % 1.0);
+        let (x, y) = super::view::lens_point_for_test(6, u, v);
+        let a = y.atan2(x).rem_euclid(2.0 * std::f64::consts::PI);
+        let k = ((a / (std::f64::consts::PI / 3.0)) as usize).min(5);
+        // inside the hexagon: its apothem cos 30° along the sector's middle
+        let mid = (k as f64 + 0.5) * std::f64::consts::PI / 3.0;
+        assert!(x * mid.cos() + y * mid.sin() <= (std::f64::consts::PI / 6.0).cos() + 1e-9, "({x}, {y}) outside");
+        sectors[k] += 1;
+    }
+    assert!(sectors.iter().all(|n| (85..=115).contains(n)), "{sectors:?}");
+}
