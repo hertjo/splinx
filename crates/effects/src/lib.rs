@@ -66,7 +66,7 @@ pub use raster::{RasterFx, outset, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 pub use three::{
     EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, MODEL as THREE_D_MODEL, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE,
-    SCENE as THREE_D_SCENE, UvMap, bake_three_d, has_model, has_three_d, is_three_d, model_size, register_model, three_d_art, uv_map,
+    SCENE as THREE_D_SCENE, UvMap, bake_three_d, faces_on_page, has_model, has_three_d, is_three_d, model_size, register_model, three_d_art, uv_map,
 };
 pub use warp::{WarpStyle, warp_point};
 

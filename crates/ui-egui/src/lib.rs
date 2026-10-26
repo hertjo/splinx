@@ -265,6 +265,19 @@ pub struct CanvasCache {
     pub print_tiling: Option<PrintTilingCache>,
     /// [`SplinxApp::selection_box`] for (document uid, revision, Use Preview Bounds).
     pub selection_box: Option<((u64, u64, bool), Option<splinx_doc::OrientedBox>)>,
+    /// Part of a solid picked in the UV Map panel, highlighted on the canvas too.
+    pub uv_highlight: Option<UvHighlight>,
+}
+
+/// Faces of a solid picked in the UV Map panel (one chart of its UV layout): highlighted there and on the
+/// solid on the canvas.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UvHighlight {
+    /// the document and the solid
+    pub doc: u64,
+    pub solid: splinx_doc::NodeId,
+    /// the faces, as indices into the mesh the solid makes (`splinx_effects::uv_map`)
+    pub faces: Vec<usize>,
 }
 
 /// [`CanvasCache::slices`]: the layout of the slices of (document uid, revision).
@@ -412,6 +425,7 @@ impl SplinxApp {
                 slices: None,
                 print_tiling: None,
                 selection_box: None,
+                uv_highlight: None,
             },
             perf: Perf::default(),
             integrated_titlebar: false,

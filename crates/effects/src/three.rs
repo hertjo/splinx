@@ -676,7 +676,8 @@ enum Member<'a> {
 /// the centre of them all and are painted back to front by their depth, so a nearer solid covers a
 /// farther one. Members keep their own kind, size, bevel, material and depth offset; their own view
 /// and light settings give way to the scene's. Members without a 3D effect turn as flat art.
-fn scene_art(n: &Node, p: &Value) -> Option<Node> {
+/// A scene's members (its solids built, its flat art as is), in nested groups too.
+fn scene_members(n: &Node) -> Vec<Member<'_>> {
     fn collect<'a>(n: &'a Node, out: &mut Vec<Member<'a>>) {
         for c in n.children().into_iter().flatten() {
             if !c.visible {
@@ -692,10 +693,11 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     }
     let mut members = vec![];
     collect(n, &mut members);
-    if members.is_empty() {
-        return None;
-    }
-    // the scene's centre and size: everything in it
+    members
+}
+
+/// What a scene turns about: the centre and size of everything in it (solids at rest).
+fn scene_frame(members: &[Member]) -> Option<([f64; 3], f64)> {
     let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     let mut grow = |q: [f64; 3]| {
         for k in 0..3 {
@@ -703,7 +705,7 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
             hi[k] = hi[k].max(q[k]);
         }
     };
-    for m in &members {
+    for m in members {
         match m {
             Member::Solid(_, b) => {
                 grow(b.rest.0);
@@ -722,6 +724,48 @@ fn scene_art(n: &Node, p: &Value) -> Option<Node> {
     }
     let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0];
     let size = ((hi[0] - lo[0]).powi(2) + (hi[1] - lo[1]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt();
+    Some((center, size))
+}
+
+/// Faces `faces` (indices into the mesh the solid `solid` makes, as in [`uv_map`]) where they are drawn
+/// on the page: their outlines projected through the view of `root` (the solid itself, or the scene it
+/// is in), faces turned away from the viewer left out. For highlighting part of a solid.
+pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) -> Vec<Vec<P2>> {
+    let Some(fx) = root.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) else { return vec![] };
+    let (mesh, camera, (center, size)) = if fx.id == SCENE {
+        let p = crate::merged_params(&fx.id, &fx.params);
+        let members = scene_members(root);
+        let Some(frame) = scene_frame(&members) else { return vec![] };
+        let Some(b) = members.into_iter().find_map(|m| match m {
+            Member::Solid(c, b) if c.id == solid => Some(b),
+            _ => None,
+        }) else {
+            return vec![];
+        };
+        (b.mesh, view(&p).0, frame)
+    } else if root.id == solid && fx.id != ROTATE {
+        let b = build(root, fx);
+        let frame = pivot_of(&b.p).unwrap_or((b.mesh.center(), b.mesh.size()));
+        (b.mesh, view(&b.p).0, frame)
+    } else {
+        return vec![];
+    };
+    let pr = camera.projector(center, size);
+    let toward = camera.to_object([0.0, 0.0, 1.0]);
+    faces
+        .iter()
+        .filter_map(|i| mesh.faces.get(*i))
+        .filter(|f| !mesh.closed || f.normal[0] * toward[0] + f.normal[1] * toward[1] + f.normal[2] * toward[2] > 0.0)
+        .flat_map(|f| f.contours.iter().map(|c| c.iter().map(|q| pr.project(*q).0).collect::<Vec<P2>>()).collect::<Vec<_>>())
+        .collect()
+}
+
+fn scene_art(n: &Node, p: &Value) -> Option<Node> {
+    let members = scene_members(n);
+    if members.is_empty() {
+        return None;
+    }
+    let (center, size) = scene_frame(&members)?;
     let pivot = Some((center, size));
     let (camera, lighting) = view(p);
     let pr = camera.projector(center, size);
@@ -1460,5 +1504,27 @@ mod tests {
         assert!((hi - lo - 400.0).abs() < 1e-6, "{lo} {hi}");
         // nothing to unwrap on a scene or a turned flat object
         assert!(uv_map(&square_with(ROTATE, json!({}))).is_none());
+    }
+
+    #[test]
+    fn faces_on_the_page_are_where_the_solid_draws_them_and_hidden_when_turned_away() {
+        let n = square_with(EXTRUDE, json!({"depth": 30, "rotateX": 0, "rotateY": 0, "rotateZ": 0}));
+        let map = uv_map(&n).unwrap();
+        let front = map.faces.iter().position(|(i, _)| *i == splinx_three::Island::Front).unwrap();
+        let back = map.faces.iter().position(|(i, _)| *i == splinx_three::Island::Back).unwrap();
+        let on = faces_on_page(&n, n.id, &[front]);
+        assert_eq!(on.len(), 1);
+        assert_eq!(on[0].len(), 4);
+        // seen straight on, the front cap covers what the solid draws
+        let art = three_d_art(&n).unwrap().visual_bounds().unwrap();
+        let (lo, hi) =
+            on[0].iter().fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), q| ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])]));
+        assert!((lo[0] - art.x0).abs() < 1.0 && (hi[0] - art.x1).abs() < 1.0, "{lo:?} {hi:?} {art:?}");
+        assert!(faces_on_page(&n, n.id, &[back]).is_empty(), "the back is turned away");
+        // a solid in a scene: through the scene's view
+        let mut g = Node::group(NodeId(1), vec![Arc::new(n.clone())]);
+        g.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0}), visible: true });
+        assert_eq!(faces_on_page(&g, n.id, &[front]).len(), 1);
+        assert!(faces_on_page(&g, NodeId(999), &[front]).is_empty());
     }
 }
