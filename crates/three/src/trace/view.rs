@@ -25,7 +25,7 @@ impl TraceView {
     }
 
     /// A direction in view space (x right, y down, z towards the viewer) in the scene's space.
-    pub(crate) fn from_view(&self, v: V3) -> V3 {
+    pub(crate) fn view_to_scene(self, v: V3) -> V3 {
         let m = &self.m;
         [
             m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
@@ -35,7 +35,7 @@ impl TraceView {
     }
 
     /// A direction in the scene's space in view space.
-    pub(crate) fn to_view(&self, v: V3) -> V3 {
+    pub(crate) fn scene_to_view(self, v: V3) -> V3 {
         let m = &self.m;
         [0, 1, 2].map(|r| m[r][0] * v[0] + m[r][1] * v[1] + m[r][2] * v[2])
     }
@@ -47,7 +47,7 @@ impl TraceView {
             Some(e) => ([0.0, 0.0, e], unit([x - c[0], y - c[1], -e]).unwrap_or([0.0, 0.0, -1.0])),
             None => ([x - c[0], y - c[1], self.front], [0.0, 0.0, -1.0]),
         };
-        let o = self.from_view(q);
-        Ray { o: [c[0] + o[0], c[1] + o[1], c[2] + o[2]], d: self.from_view(d) }
+        let o = self.view_to_scene(q);
+        Ray { o: [c[0] + o[0], c[1] + o[1], c[2] + o[2]], d: self.view_to_scene(d) }
     }
 }

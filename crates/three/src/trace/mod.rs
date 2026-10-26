@@ -25,6 +25,9 @@ mod sampler;
 mod scene;
 mod view;
 
+#[cfg(test)]
+mod tests;
+
 pub use film::{Film, Region};
 pub use integrator::{TraceOptions, render};
 pub use light::TraceLights;

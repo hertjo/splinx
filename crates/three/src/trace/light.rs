@@ -36,7 +36,7 @@ impl TraceLights {
             .lights
             .iter()
             .filter_map(|l| {
-                let dir = unit(view.from_view(unit(l.dir)?))?;
+                let dir = unit(view.view_to_scene(unit(l.dir)?))?;
                 let k = (1.0 - amb) * if l.intensity.is_finite() { l.intensity.clamp(0.0, 4.0) } else { 0.0 };
                 Some(Sun { dir, irradiance: scale(linear(l.color), k * std::f64::consts::PI), cos_max: SUN_RADIUS.to_radians().cos() })
             })
@@ -52,7 +52,7 @@ impl TraceLights {
 
     /// The sky's light arriving from direction `d` (in the scene's space).
     pub(crate) fn sky(&self, d: V3) -> [f64; 3] {
-        let up = -self.view.to_view(d)[1]; // y points down
+        let up = -self.view.scene_to_view(d)[1]; // y points down
         let mix = |a: [f64; 3], b: [f64; 3], t: f64| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t);
         let (sky, horizon, floor) = ([1.0, 1.0, 1.0], [0.86, 0.87, 0.9], [0.32, 0.32, 0.34]);
         let c = if up >= 0.0 { mix(horizon, sky, up.powf(0.6)) } else { mix(horizon, floor, (-up).powf(0.5)) };

@@ -79,7 +79,16 @@ pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, option
 
 /// One path's light (linear RGB) and coverage for pixel (`x`, `y`).
 #[allow(clippy::too_many_arguments)]
-fn radiance(scene: &TraceScene, view: &TraceView, lights: &TraceLights, options: &TraceOptions, region: &Region, x: u32, y: u32, s: &Sampler) -> [f64; 4] {
+fn radiance(
+    scene: &TraceScene,
+    view: &TraceView,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    region: &Region,
+    x: u32,
+    y: u32,
+    s: &Sampler,
+) -> [f64; 4] {
     let (jx, jy) = s.pair(0);
     let mut ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
     let (lo, hi) = scene.bounds;

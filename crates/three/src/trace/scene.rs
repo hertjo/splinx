@@ -42,8 +42,11 @@ pub(crate) struct Surface {
     /// The geometric normal and the shading normal, both on the side the ray came from.
     pub ng: V3,
     pub ns: V3,
-    /// Did the ray arrive from the front (outside) of the surface?
+    /// Did the ray arrive from the front (outside) of the surface? (Refraction reads it.)
+    #[allow(dead_code)]
     pub front: bool,
+    /// Where on the texture it is (textures read it).
+    #[allow(dead_code)]
     pub uv: P2,
     pub solid: usize,
 }
@@ -116,9 +119,12 @@ impl TraceScene {
     }
 }
 
+/// A triangle's corners, and per corner its shading normal and UV.
+type Corners = ([V3; 3], ([V3; 3], [P2; 3]));
+
 /// The triangles of face `f`: corners, and per corner its shading normal and UV. A convex face with one
 /// contour is a fan; anything else (holes, concave outlines) is triangulated in its plane.
-fn triangles(f: &crate::Face, smooth: Option<&Vec<Vec<V3>>>) -> Vec<([V3; 3], ([V3; 3], [P2; 3]))> {
+fn triangles(f: &crate::Face, smooth: Option<&Vec<Vec<V3>>>) -> Vec<Corners> {
     let normal_of = |ri: usize, vi: usize| smooth.and_then(|s| s.get(ri)).and_then(|r| r.get(vi)).copied().unwrap_or(f.normal);
     let uv_of = |ri: usize, vi: usize| f.uv.get(ri).and_then(|r| r.get(vi)).copied().unwrap_or([0.0, 0.0]);
     let mut out = Vec::new();

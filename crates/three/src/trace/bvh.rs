@@ -21,9 +21,9 @@ impl Aabb {
     const EMPTY: Aabb = Aabb { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3] };
 
     fn grow(&mut self, p: V3) {
-        for k in 0..3 {
-            self.lo[k] = self.lo[k].min(p[k]);
-            self.hi[k] = self.hi[k].max(p[k]);
+        for ((lo, hi), v) in self.lo.iter_mut().zip(self.hi.iter_mut()).zip(p) {
+            *lo = lo.min(v);
+            *hi = hi.max(v);
         }
     }
 
@@ -40,8 +40,8 @@ impl Aabb {
     /// Where `ray` (with `inv` its direction's reciprocal) enters the box within (0, `tmax`).
     fn hit(&self, ray: &Ray, inv: V3, tmax: f64) -> Option<f64> {
         let (mut t0, mut t1) = (0.0f64, tmax);
-        for k in 0..3 {
-            let (a, b) = ((self.lo[k] - ray.o[k]) * inv[k], (self.hi[k] - ray.o[k]) * inv[k]);
+        for (k, inv) in inv.iter().enumerate() {
+            let (a, b) = ((self.lo[k] - ray.o[k]) * inv, (self.hi[k] - ray.o[k]) * inv);
             let (a, b) = if a <= b { (a, b) } else { (b, a) };
             // NaN (0 × ∞ for a ray along a face of the box) leaves the bounds as they are
             t0 = if a > t0 { a } else { t0 };
