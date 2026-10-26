@@ -23,6 +23,7 @@ mod film;
 mod integrator;
 mod light;
 mod media;
+mod photons;
 mod sampler;
 mod scene;
 mod texture;
@@ -34,6 +35,7 @@ mod tests;
 pub use film::{Film, Region};
 pub use integrator::{Catcher, TraceOptions, render};
 pub use light::TraceLights;
+pub use photons::PhotonMap;
 pub use scene::{TraceScene, TraceSolid};
 pub use view::TraceView;
 

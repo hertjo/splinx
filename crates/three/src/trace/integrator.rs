@@ -6,6 +6,7 @@ use super::bsdf::Bsdf;
 use super::film::{Film, Px, Region};
 use super::light::TraceLights;
 use super::media::{Media, priority};
+use super::photons::PhotonMap;
 use super::sampler::Sampler;
 use super::scene::TraceScene;
 use super::view::TraceView;
@@ -13,7 +14,7 @@ use super::{Ray, add, mul, neg, scale};
 use crate::dot;
 
 /// How a render runs.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct TraceOptions {
     /// Light bounces after the first surface (0: direct light only).
     pub bounces: u32,
@@ -23,11 +24,14 @@ pub struct TraceOptions {
     pub threads: usize,
     /// A wall that shows only the shadows falling on it (the page behind the solids).
     pub catcher: Option<Catcher>,
+    /// Light focused by glass, water and metal ([`PhotonMap::build`]): with it, shadow rays treat see-through
+    /// solids as opaque and the photons bring the light that passes through them.
+    pub caustics: Option<std::sync::Arc<PhotonMap>>,
 }
 
 impl Default for TraceOptions {
     fn default() -> Self {
-        TraceOptions { bounces: 3, seed: 0, threads: 0, catcher: None }
+        TraceOptions { bounces: 3, seed: 0, threads: 0, catcher: None, caustics: None }
     }
 }
 
@@ -232,8 +236,21 @@ fn radiance(
             if f.iter().all(|c| *c <= 0.0) {
                 continue;
             }
-            let pass = scene.transmittance(&Ray { o: origin, d: wi }, eps, far);
+            let shadow = Ray { o: origin, d: wi };
+            let pass = if options.caustics.is_some() {
+                if scene.bvh.occluded(&shadow, eps, far) { [0.0; 3] } else { [1.0; 3] }
+            } else {
+                scene.transmittance(&shadow, eps, far)
+            };
             light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
+        }
+        // caustics: the focused light photons brought here, as the surface's diffuse part sees it
+        if let Some(map) = &options.caustics
+            && !matches!(material.kind, crate::MaterialKind::Metal)
+        {
+            let e = map.irradiance(surf.p, surf.ng);
+            let diffuse = base.map(|b| b / std::f64::consts::PI);
+            light = add(light, mul(throughput, mul(diffuse, e)));
         }
         if depth == options.bounces {
             break;
