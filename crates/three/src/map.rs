@@ -229,6 +229,50 @@ pub(crate) struct Piece {
     pub alpha: f64,
     pub shade: bool,
     pub clipped: bool,
+    /// the surface normal at each point (object space) when the face is smooth-shaded
+    pub normals: Option<Vec<Vec<V3>>>,
+    /// it covers the whole face (art spanning past it all round): the face itself needn't be drawn
+    pub covers: bool,
+}
+
+/// Map art laid onto a mesh: the pieces of every face, worked out once and drawn from any view
+/// (turning the solid only projects and shades them).
+pub struct MapPieces {
+    pub(crate) faces: Vec<Vec<Piece>>,
+}
+
+impl MapPieces {
+    /// How many pieces in all.
+    pub fn len(&self) -> usize {
+        self.faces.iter().map(Vec::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Lays `maps` onto `mesh`, ready to draw from any camera (see [`crate::draw_mapped_with`]).
+pub fn map_pieces(mesh: &Mesh, maps: &[MapArt]) -> MapPieces {
+    if maps.is_empty() {
+        return MapPieces { faces: vec![] };
+    }
+    let prepared = prepare(maps);
+    let faces = mesh
+        .faces
+        .iter()
+        .enumerate()
+        .map(|(fi, f)| {
+            let mut pieces = pieces(f, &prepared);
+            if let Some(vn) = mesh.vertex_normals.get(fi) {
+                for piece in pieces.iter_mut().filter(|p| p.shade) {
+                    piece.normals = Some(piece.uv.iter().map(|ring| ring.iter().map(|t| normal_at(f, Some(vn), *t)).collect()).collect());
+                }
+            }
+            pieces
+        })
+        .collect();
+    MapPieces { faces }
 }
 
 /// Map art made ready for many faces: each contour's UV bounds, worked out once.
@@ -279,13 +323,19 @@ pub(crate) fn pieces(f: &Face, prepared: &Prepared) -> Vec<Piece> {
     for (map, boxes) in prepared.maps.iter().zip(&prepared.boxes).filter(|(m, _)| m.island.is_none_or(|i| i == f.island)) {
         for (shape, boxes) in map.shapes.iter().zip(boxes) {
             // only the contours that reach the face (one that doesn't can't change what is filled on it)
+            let mut covers = false;
             let uv: Vec<Vec<P2>> = shape
                 .contours
                 .iter()
                 .zip(boxes)
                 .filter(|(_, b)| !misses(b))
                 .map(|(c, _)| match &clip {
-                    Some(k) => clip_convex(c, k),
+                    Some(k) => {
+                        let cut = clip_convex(c, k);
+                        // clipped to all of the face: this contour spans it
+                        covers |= shape.contours.len() == 1 && area2(&cut).abs() >= area2(k).abs() * (1.0 - 1e-9);
+                        cut
+                    }
                     None => c.clone(),
                 })
                 .filter(|c| c.len() >= 3 && area2(c).abs() > 1e-12)
@@ -307,8 +357,9 @@ pub(crate) fn pieces(f: &Face, prepared: &Prepared) -> Vec<Piece> {
                 Some(last) if last.rgb == shape.rgb && last.alpha == alpha && last.shade == map.shade => {
                     last.contours.extend(contours);
                     last.uv.extend(uv);
+                    last.covers |= covers;
                 }
-                _ => out.push(Piece { contours, uv, rgb: shape.rgb, alpha, shade: map.shade, clipped: clip.is_none() }),
+                _ => out.push(Piece { contours, uv, rgb: shape.rgb, alpha, shade: map.shade, clipped: clip.is_none(), normals: None, covers }),
             }
         }
     }

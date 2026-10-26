@@ -317,10 +317,11 @@ fn model_solid(n: &Node, p: &Value) -> Mesh {
     let Some(frame) = n.geometric_bounds() else { return Mesh::default() };
     let detail = (num(p, "detail", MODEL_DETAIL as f64) as usize).clamp(100, splinx_three::MAX_FACES);
     let method = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse).unwrap_or_default();
+    let smooth = smoothed(p);
     let sig = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (key, detail, method.name()).hash(&mut h);
+        (key, detail, method.name(), smooth).hash(&mut h);
         [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h);
         h.finish()
     };
@@ -350,6 +351,10 @@ fn model_solid(n: &Node, p: &Value) -> Mesh {
     if !own {
         mesh.unwrap(if method == splinx_three::Unwrap::Auto { splinx_three::Unwrap::Smart } else { method });
     }
+    // smoothed once here, with the mesh kept (thousands of faces: too slow for every frame of a turn)
+    if smooth {
+        mesh.smooth(SMOOTH_CREASE);
+    }
     // the last few solids kept (a model turned or relit draws again without rebuilding it)
     if r.solids.len() >= 8
         && let Some(oldest) = r.solids.iter().min_by_key(|(_, e)| e.0).map(|(k, _)| *k)
@@ -358,6 +363,13 @@ fn model_solid(n: &Node, p: &Value) -> Mesh {
     }
     r.solids.insert(sig, (now, Arc::new(mesh.clone())));
     mesh
+}
+
+/// Faces meeting at less than this (degrees) are shaded as one smooth surface.
+const SMOOTH_CREASE: f64 = 40.0;
+
+fn smoothed(p: &Value) -> bool {
+    p.get("smooth").and_then(Value::as_bool).unwrap_or(true)
 }
 
 /// The solid `n`'s 3D effect `fx` (not Rotate or Scene) makes of it.
@@ -378,8 +390,8 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     {
         mesh.unwrap(method);
     }
-    if p.get("smooth").and_then(Value::as_bool).unwrap_or(true) {
-        mesh.smooth(40.0);
+    if fx.id != MODEL && smoothed(&p) {
+        mesh.smooth(SMOOTH_CREASE);
     }
     // a solid can stand in front of the art plane (offsetZ)
     mesh.translate([0.0, 0.0, num(&p, "offsetZ", 0.0)]);
@@ -601,9 +613,41 @@ fn checker_art(c: &Value, island: Option<splinx_three::Island>, mesh: &Mesh, sha
     })
 }
 
+/// The map art laid on a solid, kept for its few latest (mesh, maps): turning a mapped solid only
+/// reprojects its pieces instead of laying the art again (a checkered model's tens of thousands of squares).
+fn laid_maps(p: &Value, mesh: &Mesh) -> Arc<splinx_three::MapPieces> {
+    use std::hash::{Hash, Hasher};
+    const KEEP: usize = 4;
+    static LAID: std::sync::Mutex<Vec<(u64, Arc<splinx_three::MapPieces>)>> = std::sync::Mutex::new(Vec::new());
+    let Some(maps) = p.get("maps").filter(|m| !m.is_null()) else { return Arc::new(splinx_three::map_pieces(mesh, &[])) };
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    maps.to_string().hash(&mut h);
+    for f in &mesh.faces {
+        f.island.hash(&mut h);
+        for q in f.contours.iter().flatten() {
+            q.map(f64::to_bits).hash(&mut h);
+        }
+        for t in f.uv.iter().flatten() {
+            t.map(f64::to_bits).hash(&mut h);
+        }
+    }
+    mesh.vertex_normals.len().hash(&mut h);
+    let key = h.finish();
+    if let Some(hit) = LAID.lock().ok().and_then(|l| l.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return hit;
+    }
+    let laid = Arc::new(splinx_three::map_pieces(mesh, &map_arts(p, mesh)));
+    if let Ok(mut l) = LAID.lock() {
+        l.retain(|(k, _)| *k != key);
+        l.insert(0, (key, laid.clone()));
+        l.truncate(KEEP);
+    }
+    laid
+}
+
 fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: Option<([f64; 3], f64)>) -> Vec<Arc<Node>> {
-    let maps = if b.water { vec![] } else { map_arts(&b.p, &b.mesh) };
-    let faces = splinx_three::draw_mapped(&b.mesh, camera, lighting, b.base, pivot, &b.material, &maps);
+    let laid = if b.water { Arc::new(splinx_three::map_pieces(&b.mesh, &[])) } else { laid_maps(&b.p, &b.mesh) };
+    let faces = splinx_three::draw_mapped_with(&b.mesh, camera, lighting, b.base, pivot, &b.material, &laid);
     if b.water {
         let (c, size) = pivot.unwrap_or((b.mesh.center(), b.mesh.size()));
         return water_nodes(n, &[WaterSource { node: n, p: &b.p, faces }], camera, (c, size), lighting, b.time);
