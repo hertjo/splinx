@@ -730,3 +730,55 @@ mod fog_render {
         assert!(haze > 0.05, "{haze}");
     }
 }
+
+#[test]
+fn a_lamp_in_fog_glows_as_much_as_single_scattering_says() {
+    // a small glowing ball (radius 2, radiance 400) in fog, a black wall behind; the ray of one pixel passes 10 to the
+    // side of the ball and ends on the wall: its light is the lamp's, scattered once towards the eye along the way,
+    // ∫ σs e^{−σt s} p(θ) Le π r₀² / r² e^{−σt r} ds
+    let mut ball = crate::revolve(
+        &(0..=24)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 24.0 - 0.5);
+                [2.0 * a.cos(), 2.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        48,
+    );
+    ball.smooth(60.0);
+    let c = ball.center();
+    let mut wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+    wall.translate([0.0, 0.0, c[2] - 100.0]);
+    let glow = Material { emission: 400.0, ..Material::of(crate::MaterialKind::Matte) };
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![] },
+        TraceSolid { mesh: wall, color: [0.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+    ]);
+    let wall_z = scene.hit(&Ray { o: [0.0, 50.0, 1e4], d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).unwrap().1.p[2];
+    let fog = Fog { sigma_t: 0.004, albedo: [0.9; 3], g: 0.4, lo: [-300.0, -300.0, wall_z], hi: [300.0, 300.0, c[2] + 150.0] };
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, c, 200.0);
+    let lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+    let options = TraceOptions { bounces: 0, fog: Some(fog), ..Default::default() };
+    let mut film = Film::new(Region { x0: c[0] - 0.05, y0: c[1] + 9.95, px: 0.1, w: 1, h: 1 });
+    film.denoise = false;
+    render(&scene, &view, &lights, &options, &mut film, 4096);
+    let got = f64::from(film.sum[0].light[1]) / f64::from(film.samples);
+    // the integral, along the ray from where it enters the fog to the wall (z falling), the ball 10 off it
+    let (z0, z1) = (c[2] + 150.0, wall_z);
+    let n = 200_000;
+    let mut expect = 0.0;
+    for i in 0..n {
+        let z = z0 + (z1 - z0) * (f64::from(i) + 0.5) / f64::from(n);
+        let s = z0 - z;
+        let to = [0.0, -10.0, c[2] - z];
+        let r = (to[1] * to[1] + to[2] * to[2]).sqrt();
+        let cos = -to[2] / r; // the ray goes along −z: cos θ = (towards the ball) · (−z)
+        let irradiance = 400.0 * std::f64::consts::PI * 4.0 / (r * r) * (-0.004 * r).exp();
+        expect += 0.9 * 0.004 * (-0.004 * s).exp() * fog.phase(cos) * irradiance * (z0 - z1) / f64::from(n);
+    }
+    assert!((got - expect).abs() < 0.06 * expect, "glow {got:.4}, expected {expect:.4}");
+}

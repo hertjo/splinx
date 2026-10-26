@@ -81,6 +81,21 @@ impl Fog {
         to_world([sin * phi.cos(), sin * phi.sin(), cos], d)
     }
 
+    /// A point along `ray`'s span (t0, t1) drawn by angle as seen from `light` (equiangular sampling, Kulla and
+    /// Fajardo 2012): uniform in the angle the span subtends there, so densest where the ray passes the light,
+    /// where its scattered light peaks. → (t, its density per unit length).
+    pub(crate) fn equiangular(ray: &Ray, (t0, t1): (f64, f64), light: V3, xi: f64) -> (f64, f64) {
+        let to = [light[0] - ray.o[0], light[1] - ray.o[1], light[2] - ray.o[2]];
+        let delta = to[0] * ray.d[0] + to[1] * ray.d[1] + to[2] * ray.d[2];
+        let near = [to[0] - delta * ray.d[0], to[1] - delta * ray.d[1], to[2] - delta * ray.d[2]];
+        let d = (near[0] * near[0] + near[1] * near[1] + near[2] * near[2]).sqrt().max(1e-9);
+        let (a, b) = (((t0 - delta) / d).atan(), ((t1 - delta) / d).atan());
+        let theta = a + xi * (b - a);
+        let t = delta + d * theta.tan();
+        let pdf = d / ((b - a).max(1e-12) * (d * d + (t - delta) * (t - delta)));
+        (t.clamp(t0, t1), pdf)
+    }
+
     /// Where along a ray's span (t0, t1) through the fog it first scatters, by `xi`: t0 + an exponential flight
     /// (density σₜ e^{−σₜ s}); None when the flight reaches past t1 (the light crosses unscattered, which happens
     /// with probability e^{−σₜ (t1 − t0)}).
@@ -114,6 +129,24 @@ mod tests {
                 / f64::from(m);
             assert!((mean - g).abs() < 0.02, "g {g}: mean cos {mean:.3}");
         }
+    }
+
+    #[test]
+    fn equiangular_points_crowd_near_the_light_and_their_density_matches_their_spacing() {
+        // a ray along x passing 5 below a light at x = 10; the span from t = 50 to 400 (the light abreast at t = 210)
+        let ray = Ray { o: [-200.0, 0.0, 0.0], d: [1.0, 0.0, 0.0] };
+        let (light, span) = ([10.0, 5.0, 0.0], (50.0, 400.0));
+        let n = 20000u32;
+        let draws: Vec<(f64, f64)> = (0..n).map(|i| Fog::equiangular(&ray, span, light, (f64::from(i) + 0.5) / f64::from(n))).collect();
+        // draws evenly spaced in ξ are 1/(n · pdf) apart in t: the density is what the sampler says
+        for w in draws.windows(2).step_by(997) {
+            let gap = w[1].0 - w[0].0;
+            let expect = 1.0 / (f64::from(n) * w[0].1);
+            assert!((gap - expect).abs() < 0.02 * expect, "gap {gap:.5} vs {expect:.5}");
+        }
+        // most draws within 20 of the point abreast of the light (6 % of the span)
+        let near = draws.iter().filter(|(t, _)| (t - 210.0).abs() < 20.0).count();
+        assert!(near > n as usize / 2, "{near} near the light");
     }
 
     #[test]
