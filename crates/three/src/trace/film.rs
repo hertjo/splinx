@@ -12,19 +12,40 @@ pub struct Region {
     pub h: u32,
 }
 
+/// What a pixel has gathered: the summed light (linear RGB, premultiplied) and coverage, and for the denoiser,
+/// summed over the samples that hit something: the surface's colour, its normal, its distance, and how many.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Px {
+    pub light: [f32; 4],
+    pub albedo: [f32; 3],
+    pub normal: [f32; 3],
+    pub depth: f32,
+    pub hits: f32,
+}
+
 /// What has been rendered of a region.
 #[derive(Clone, Debug)]
 pub struct Film {
     pub region: Region,
-    /// Per pixel: the summed light (linear RGB) and coverage.
-    pub(crate) sum: Vec<[f32; 4]>,
+    pub(crate) sum: Vec<Px>,
     /// How many samples every pixel holds.
     pub samples: u32,
+    /// Smooth the noise away while the samples are few (on by default; fades out as they add up).
+    pub denoise: bool,
 }
 
 impl Film {
     pub fn new(region: Region) -> Film {
-        Film { region, sum: vec![[0.0; 4]; region.w as usize * region.h as usize], samples: 0 }
+        Film { region, sum: vec![Px::default(); region.w as usize * region.h as usize], samples: 0, denoise: true }
+    }
+
+    /// Every pixel's light and coverage, averaged (linear, premultiplied), denoised when [`Self::denoise`].
+    pub(crate) fn averaged(&self) -> Vec<[f32; 4]> {
+        if self.denoise {
+            return super::denoise::denoised(self);
+        }
+        let n = self.samples.max(1) as f32;
+        self.sum.iter().map(|p| p.light.map(|v| v / n)).collect()
     }
 
     /// The image as 8-bit RGBA with straight (not premultiplied) alpha, as image files store it.
@@ -43,12 +64,12 @@ impl Film {
 
     /// The image as 8-bit RGBA, premultiplied by coverage (transparent where nothing was hit), in sRGB.
     pub fn rgba8(&self) -> Vec<u8> {
-        let n = self.samples.max(1) as f32;
-        let mut out = Vec::with_capacity(self.sum.len() * 4);
-        for s in &self.sum {
-            let a = (s[3] / n).clamp(0.0, 1.0);
+        let avg = self.averaged();
+        let mut out = Vec::with_capacity(avg.len() * 4);
+        for s in &avg {
+            let a = s[3].clamp(0.0, 1.0);
             // the colour the covered part shows, tone mapped and encoded, then premultiplied again
-            let colour = |c: f32| if a > 0.0 { encode(tone(c / n / a)) * a } else { 0.0 };
+            let colour = |c: f32| if a > 0.0 { encode(tone(c / a)) * a } else { 0.0 };
             out.extend([colour(s[0]), colour(s[1]), colour(s[2]), a].map(|v| (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8));
         }
         out

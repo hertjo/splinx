@@ -81,7 +81,7 @@ fn a_white_matte_surface_under_the_sky_alone_shows_the_sky() {
     render(&scene, &view, &lights, &TraceOptions { bounces: 1, ..Default::default() }, &mut film, 256);
     let n = film.samples as f32;
     for s in &film.sum {
-        let c = s[0] / n;
+        let c = s.light[0] / n;
         // facing the viewer, half the sky above and half below the horizon: between the floor and the sky's light
         assert!(c > 0.3 && c <= 1.0 + 1e-3, "{c}");
     }
@@ -95,7 +95,7 @@ fn clear_glass_shows_the_page_behind_and_coloured_glass_tints_its_shadow() {
     let lights = TraceLights::new(&Lighting::default(), &view);
     let mut film = Film::new(Region { x0: 15.0, y0: 15.0, px: 1.0, w: 10, h: 10 });
     render(&TraceScene::new(&[slab([1.0; 3])]), &view, &lights, &TraceOptions::default(), &mut film, 64);
-    let a = film.sum.iter().map(|s| s[3]).sum::<f32>() / (film.sum.len() as f32 * film.samples as f32);
+    let a = film.sum.iter().map(|s| s.light[3]).sum::<f32>() / (film.sum.len() as f32 * film.samples as f32);
     // seen straight on, clear glass reflects about 8 % (two surfaces) and lets the rest of the page through
     assert!(a < 0.2, "coverage {a}");
     // a shadow ray through red glass keeps red and loses the rest
@@ -131,4 +131,41 @@ fn map_art_paints_into_a_texture_and_reads_back_where_it_was_drawn() {
     // an edge through the middle of a texel covers it by half (anti-aliased)
     let edge = at(30.0, 50.0)[3];
     assert!(edge > 0.4 && edge < 0.9, "{edge}");
+}
+
+#[test]
+fn denoising_a_few_samples_comes_closer_to_the_converged_render() {
+    let mut ball = crate::revolve(
+        &(0..=24)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 24.0 - 0.5);
+                [30.0 * a.cos(), 30.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        32,
+    );
+    ball.smooth(60.0);
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: cube([-60.0, 10.0], 40.0), color: [0.8, 0.3, 0.2], material: Material::default(), maps: vec![] },
+        TraceSolid { mesh: ball, color: [0.3, 0.5, 0.9], material: Material::default(), maps: vec![] },
+    ]);
+    let camera = Camera::default();
+    let view = TraceView::new(&camera, [0.0, 20.0, -20.0], 140.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let region = Region { x0: -80.0, y0: -40.0, px: 2.0, w: 80, h: 50 };
+    let run = |spp: u32, denoise: bool| {
+        let mut film = Film::new(region);
+        film.denoise = denoise;
+        render(&scene, &view, &lights, &TraceOptions::default(), &mut film, spp);
+        film.averaged()
+    };
+    let reference = run(256, false);
+    let err = |img: &[[f32; 4]]| -> f64 {
+        img.iter().zip(&reference).map(|(a, b)| (0..3).map(|k| f64::from(a[k] - b[k]).powi(2)).sum::<f64>()).sum::<f64>().sqrt()
+    };
+    let (raw, smooth) = (err(&run(4, false)), err(&run(4, true)));
+    assert!(smooth < 0.7 * raw, "denoised error {smooth:.3} vs raw {raw:.3}");
 }
