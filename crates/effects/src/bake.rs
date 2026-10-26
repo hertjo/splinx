@@ -93,6 +93,17 @@ fn bake_node(d: &mut Document, n: &Node) -> Option<Node> {
     if let Some(m) = crop_marks_art(n) {
         return Some(bake_pieces(d, m));
     }
+    // 3D ray traced: the render, as an image at the document's raster effects resolution (at least 150 ppi)
+    if crate::is_raytraced(n)
+        && let Some((blob, width, height, xf)) = crate::ray_image(n, d.raster_effects_ppi.max(150.0))
+    {
+        let key = blob.content_key();
+        d.images.entry(key.clone()).or_insert(blob);
+        let image = splinx_doc::ImageObject { key, width, height, xf, link: None, placement: Default::default() };
+        let mut m = Node::new(n.id, NodeKind::Image(image));
+        (m.visible, m.locked, m.opacity, m.blend, m.name) = (n.visible, n.locked, n.opacity, n.blend, n.name.clone());
+        return Some(m);
+    }
     // 3D: the solid's shaded faces.
     if let Some(m) = crate::three_d_art(n) {
         return Some(bake_pieces(d, m));
@@ -358,6 +369,28 @@ mod tests {
         let l = d.layers[0].id;
         d.insert(Some(l), 0, n).unwrap();
         d
+    }
+
+    #[test]
+    fn a_raytraced_solid_exports_as_its_render() {
+        let mut n = Node::path(
+            NodeId(9),
+            shapes::rectangle(Rect::new(0.0, 0.0, 40.0, 30.0)),
+            Appearance::basic(splinx_doc::color::Paint::solid(splinx_doc::color::Color::rgb(0.2, 0.4, 0.9)), splinx_doc::color::Paint::None, 0.0),
+        );
+        n.appearance.effects.push(fx(crate::THREE_D_EXTRUDE, json!({"depth": 10, "render": "raytraced", "quality": "draft"})));
+        let mut d = doc_with(n);
+        d.raster_effects_ppi = 72.0;
+        let baked = bake_document(&d).expect("baked");
+        let NodeKind::Image(im) = &baked.layers[0].children().unwrap()[0].kind else { panic!("an image") };
+        // at least 150 ppi: about two pixels a point, over the solid's projection
+        assert!(im.width > 60 && im.height > 40, "{} × {}", im.width, im.height);
+        let blob = baked.images.get(&im.key).expect("its pixels are in the document");
+        assert_eq!(blob.mime, "image/png");
+        // the render covers its middle and is clear in a corner
+        let (w, h) = (f64::from(im.width), f64::from(im.height));
+        assert!(blob.sample(w / 2.0, h / 2.0, 1).is_some_and(|p| p[3] == 255));
+        assert!(blob.sample(0.5, 0.5, 1).is_none_or(|p| p[3] < 40));
     }
 
     #[test]

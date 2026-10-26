@@ -183,6 +183,27 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     })
 }
 
+/// At most this many pixels in an exported render (a larger one renders at a lower resolution).
+const MAX_EXPORT_PIXELS: f64 = 16.0e6;
+
+/// A ray-traced solid or scene rendered to the end for export, at `ppi` (pixels per inch): the image (PNG, straight
+/// alpha) and where it goes on the page (its pixels mapped by `xf`).
+pub fn ray_image(n: &Node, ppi: f64) -> Option<(splinx_doc::ImageBlob, u32, u32, splinx_geom::Affine)> {
+    let job = ray_job(n)?;
+    let b = job.bounds;
+    let mut px = 72.0 / ppi.clamp(36.0, 1200.0);
+    let count = (b.width() / px).ceil() * (b.height() / px).ceil();
+    if count > MAX_EXPORT_PIXELS {
+        px *= (count / MAX_EXPORT_PIXELS).sqrt();
+    }
+    let (w, h) = ((b.width() / px).ceil().max(1.0) as u32, (b.height() / px).ceil().max(1.0) as u32);
+    let region = splinx_three::trace::Region { x0: b.x0, y0: b.y0, px, w, h };
+    let mut film = splinx_three::trace::Film::new(region);
+    splinx_three::trace::render(&job.scene, &job.view, &job.lights, &job.options, &mut film, job.samples);
+    let blob = splinx_doc::ImageBlob::from_rgba(w, h, film.rgba8_straight())?;
+    Some((blob, w, h, splinx_geom::Affine::translate((b.x0, b.y0)) * splinx_geom::Affine::scale(px)))
+}
+
 /// The scene kept for `key`, else made (and kept) by `make`.
 fn scene_for(key: u64, make: impl FnOnce() -> TraceScene) -> Arc<TraceScene> {
     static KEPT: Mutex<Vec<(u64, Arc<TraceScene>)>> = Mutex::new(Vec::new());
