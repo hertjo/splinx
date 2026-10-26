@@ -16,13 +16,15 @@
 //! same faces. Input is untrusted: non-finite points are dropped and counts are capped.
 #![forbid(unsafe_code)]
 
+mod map;
 mod material;
 mod mesh;
 mod view;
 
+pub use map::{MapArt, MapShape};
 pub use material::{Material, MaterialKind, shade_material};
 pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, revolve};
-pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_with, shade};
+pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_with, shade};
 
 /// A point in the art plane.
 pub type P2 = [f64; 2];
