@@ -48,6 +48,7 @@ impl Renderer {
         if entry.signature != job.signature || entry.film.region != area {
             *entry = Traced { signature: job.signature, film: Film::new(area), image: None };
         }
+        entry.film.denoise = job.denoise;
         let t0 = crate::now();
         while entry.film.samples < job.samples {
             render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, 1);
