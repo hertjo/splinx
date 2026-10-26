@@ -688,3 +688,45 @@ fn a_bladed_aperture_fills_its_polygon_evenly() {
     }
     assert!(sectors.iter().all(|n| (85..=115).contains(n)), "{sectors:?}");
 }
+
+mod fog_render {
+    use super::*;
+
+    /// A wall of colour `c` facing the viewer, lit only by a light straight from the front, seen through `fog` (or
+    /// none): the light of the pixel at its middle.
+    fn wall_through(c: f64, fog: Option<Fog>) -> f64 {
+        let wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+        let scene = TraceScene::new(&[TraceSolid { mesh: wall, color: [c; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] }]);
+        let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+        let view = TraceView::new(&camera, [0.0; 3], 200.0);
+        let lighting = Lighting { ambient: 0.0, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+        let lights = TraceLights::new(&lighting, &view);
+        let options = TraceOptions { bounces: 2, fog, ..Default::default() };
+        let mut film = Film::new(Region { x0: -0.5, y0: -0.5, px: 1.0, w: 1, h: 1 });
+        film.denoise = false;
+        render(&scene, &view, &lights, &options, &mut film, 2048);
+        f64::from(film.sum[0].light[1]) / f64::from(film.samples)
+    }
+
+    /// A slab of fog 100 thick in front of the wall (its front at z = 2: the box from z = 10 to 110).
+    fn slab(sigma_t: f64, albedo: f64) -> Fog {
+        Fog { sigma_t, albedo: [albedo; 3], g: 0.0, lo: [-1000.0, -1000.0, 10.0], hi: [1000.0, 1000.0, 110.0] }
+    }
+
+    #[test]
+    fn absorbing_fog_dims_the_light_both_ways_by_beer_lambert() {
+        // light goes through the slab to the wall and back to the eye: e^{−2 σ 100}
+        let clear = wall_through(1.0, None);
+        let fogged = wall_through(1.0, Some(slab(0.005, 0.0)));
+        let expect = clear * (-2.0f64 * 0.005 * 100.0).exp();
+        assert!((fogged - expect).abs() < 0.03 * expect, "fogged {fogged:.4}, expected {expect:.4} (clear {clear:.4})");
+    }
+
+    #[test]
+    fn scattering_fog_makes_the_light_in_the_air_visible() {
+        // a black wall shows nothing by itself; through lit haze it shows the light the fog scatters back
+        assert!(wall_through(0.0, None) < 1e-9);
+        let haze = wall_through(0.0, Some(slab(0.005, 0.9)));
+        assert!(haze > 0.05, "{haze}");
+    }
+}

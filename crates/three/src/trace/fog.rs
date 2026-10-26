@@ -1,0 +1,134 @@
+//! Fog: air that scatters light (haze, mist, smoke). Light crossing it fades, and some of it is turned towards the
+//! eye on the way, so lights glow, distant things soften and, where light passes through gaps, beams of it stand in
+//! the air with shadow between them (light rays, "god rays"): single scattering of the lights through a
+//! participating medium.
+//!
+//! The fog is uniform inside a box round the scene: an extinction σₜ (per point of distance), an albedo (the share of
+//! the light it stops that it scatters rather than absorbs, per channel: its tint) and a Henyey–Greenstein phase
+//! function of asymmetry g (how strongly light keeps going forward: g > 0 makes the beams bright looking towards
+//! the light). A path's flight through it is drawn from the exponential free-flight distribution; where it scatters,
+//! the lights are gathered through shadow rays and the path goes on in a direction the phase function draws.
+
+use super::{Ray, to_world};
+use crate::V3;
+
+const PI: f64 = std::f64::consts::PI;
+
+/// A uniform fog in an axis-aligned box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fog {
+    /// Extinction per point of distance.
+    pub sigma_t: f64,
+    /// The scattered share of what it stops, per channel (linear).
+    pub albedo: [f64; 3],
+    /// Henyey–Greenstein asymmetry (−0.95 … 0.95; 0: every direction alike).
+    pub g: f64,
+    /// The box it fills.
+    pub lo: V3,
+    pub hi: V3,
+}
+
+impl Fog {
+    /// The part of `ray` inside the fog's box, between `tmin` and `tmax`, as (t0, t1), if any.
+    pub(crate) fn span(&self, ray: &Ray, tmin: f64, tmax: f64) -> Option<(f64, f64)> {
+        let (mut t0, mut t1) = (tmin, tmax);
+        for k in 0..3 {
+            let inv = 1.0 / ray.d[k];
+            let (mut a, mut b) = ((self.lo[k] - ray.o[k]) * inv, (self.hi[k] - ray.o[k]) * inv);
+            if a > b {
+                std::mem::swap(&mut a, &mut b);
+            }
+            if a.is_nan() || b.is_nan() {
+                // along the slab's plane: inside it or not at all
+                if ray.o[k] < self.lo[k] || ray.o[k] > self.hi[k] {
+                    return None;
+                }
+                continue;
+            }
+            t0 = t0.max(a);
+            t1 = t1.min(b);
+        }
+        (t1 > t0).then_some((t0, t1))
+    }
+
+    /// The share of light that crosses the fog along `ray` from `tmin` to `tmax` (Beer–Lambert): e^{−σₜ ℓ} for the
+    /// length ℓ inside the box.
+    pub(crate) fn transmittance(&self, ray: &Ray, tmin: f64, tmax: f64) -> f64 {
+        self.span(ray, tmin, tmax).map_or(1.0, |(a, b)| (-self.sigma_t * (b - a)).exp())
+    }
+
+    /// The Henyey–Greenstein phase function for light turning by angle θ (cos θ = `cos`, between the direction it
+    /// travels and the one it leaves in): (1 − g²) / (4π (1 + g² − 2g cos θ)^{3/2}). It integrates to 1 over the
+    /// sphere.
+    pub(crate) fn phase(&self, cos: f64) -> f64 {
+        let g = self.g.clamp(-0.95, 0.95);
+        let d = 1.0 + g * g - 2.0 * g * cos;
+        (1.0 - g * g) / (4.0 * PI * d * d.sqrt().max(1e-12))
+    }
+
+    /// A direction to scatter into from light travelling along `d`, drawn by (`u`, `v`) in proportion to the phase
+    /// function (its density is then [`Self::phase`] of the angle).
+    pub(crate) fn sample_phase(&self, d: V3, u: f64, v: f64) -> V3 {
+        let g = self.g.clamp(-0.95, 0.95);
+        let cos = if g.abs() < 1e-3 {
+            1.0 - 2.0 * u
+        } else {
+            let s = (1.0 - g * g) / (1.0 - g + 2.0 * g * u);
+            ((1.0 + g * g - s * s) / (2.0 * g)).clamp(-1.0, 1.0)
+        };
+        let sin = (1.0 - cos * cos).max(0.0).sqrt();
+        let phi = 2.0 * PI * v;
+        to_world([sin * phi.cos(), sin * phi.sin(), cos], d)
+    }
+
+    /// Where along a ray's span (t0, t1) through the fog it first scatters, by `xi`: t0 + an exponential flight
+    /// (density σₜ e^{−σₜ s}); None when the flight reaches past t1 (the light crosses unscattered, which happens
+    /// with probability e^{−σₜ (t1 − t0)}).
+    pub(crate) fn flight(&self, (t0, t1): (f64, f64), xi: f64) -> Option<f64> {
+        let s = -(1.0 - xi).max(1e-300).ln() / self.sigma_t.max(1e-300);
+        (t0 + s < t1).then_some(t0 + s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fog(g: f64) -> Fog {
+        Fog { sigma_t: 0.01, albedo: [0.9; 3], g, lo: [-100.0; 3], hi: [100.0; 3] }
+    }
+
+    #[test]
+    fn the_phase_function_integrates_to_one_and_its_samples_follow_it() {
+        for g in [0.0, 0.5, -0.3, 0.85] {
+            let f = fog(g);
+            // ∫ p dω = 2π ∫ p(cos) d(cos)
+            let n = 20000;
+            let total: f64 =
+                (0..n).map(|i| -1.0 + 2.0 * (f64::from(i) + 0.5) / f64::from(n)).map(|c| f.phase(c) * 2.0 * PI * 2.0 / f64::from(n)).sum();
+            assert!((total - 1.0).abs() < 1e-3, "g {g}: ∫ = {total}");
+            // the mean cosine of drawn directions is g
+            let d = [0.0, 0.0, 1.0];
+            let m = 4000;
+            let mean: f64 = (0..m).map(|i| f.sample_phase(d, (f64::from(i) + 0.5) / f64::from(m), (f64::from(i) * 0.618_034) % 1.0)[2]).sum::<f64>()
+                / f64::from(m);
+            assert!((mean - g).abs() < 0.02, "g {g}: mean cos {mean:.3}");
+        }
+    }
+
+    #[test]
+    fn light_fades_by_the_fog_it_crosses_and_flights_stop_inside_it() {
+        let f = fog(0.0);
+        let ray = Ray { o: [-300.0, 0.0, 0.0], d: [1.0, 0.0, 0.0] };
+        // 200 points of fog: e^{−2}
+        assert_eq!(f.span(&ray, 0.0, 1e9), Some((200.0, 400.0)));
+        assert!((f.transmittance(&ray, 0.0, 1e9) - (-2.0f64).exp()).abs() < 1e-12);
+        // outside the box: nothing
+        assert_eq!(f.transmittance(&Ray { o: [-300.0, 500.0, 0.0], d: [1.0, 0.0, 0.0] }, 0.0, 1e9), 1.0);
+        // the share of flights that stop inside is 1 − e^{−2}
+        let n = 10000;
+        let stopped = (0..n).filter(|i| f.flight((200.0, 400.0), (f64::from(*i) + 0.5) / f64::from(n)).is_some()).count();
+        let expect = 1.0 - (-2.0f64).exp();
+        assert!((stopped as f64 / f64::from(n) - expect).abs() < 0.005, "{stopped}");
+    }
+}
