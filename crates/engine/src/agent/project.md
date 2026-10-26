@@ -38,7 +38,7 @@ All names are `sx.<name>` too; each pack loads when first used. Math: `import sp
 | anim | the timeline: plays, waits, transitions, morphs, camera, values | `sx.play`, `sx.wait`, `sx.add`, `sx.Anim`, `sx.Transform`, `sx.Write`, `sx.FadeIn`, `sx.Create`, `sx.camera`, `sx.Value`, `sx.Sequence` |
 | plot | plots, number lines, polar and complex planes, charts, matrices, tables | `sx.Plot`, `sx.NumberLine`, `sx.matrix`, `sx.Table`, `sx.colorbar`, `sx.legend` |
 | geo | polygons, stars, arcs, sectors, angle marks, exact booleans | `sx.polygon`, `sx.star`, `sx.sector`, `sx.angle`, `sx.union`, `sx.difference` |
-| three | shaded 3D surfaces and solids with hidden lines, camera orbits, splats | `sx.Scene3D`, `sx.orbit`, `sx.Camera`, `sx.Camera3D`, `sx.splats` |
+| three | live 3D solids the user can edit (extrude, revolve, inflate, OBJ/PLY models, scenes, textures through UV maps); shaded 3D surfaces with hidden lines, camera orbits, splats | `sx.extrude`, `sx.revolve`, `sx.inflate`, `sx.model`, `sx.solids`, `sx.checker`, `sx.decal`, `sx.Scene3D`, `sx.orbit`, `sx.Camera`, `sx.splats` |
 | cs | syntax-coloured code, graphs with layouts | `sx.code`, `sx.Graph` |
 | physics | vector fields, stream lines, flows | `sx.vector_field`, `sx.Flow` |
 | math | linear maps of the plane and of space, eigenvectors, animated matrices (row operations, products, determinants, factorisations); complex analysis; calculus; probability, optimal transport, simplices and diffusion (`sp`) | `sm.LinearMap`, `sm.Matrix`, `sm.SVD`, `sm.ConformalGrid`, `sm.TaylorSeries`, `sm.GradientFlow`, `sp.ot_exact`, `sp.McCann`, `sp.Ternary`, `sp.Diffusion` |
@@ -57,7 +57,8 @@ mechanism with `.place(…)` and `.play(…)`. After a scheme or `.play()`, `rxn
 Read the matching skill before you start: `splinx-figures` (static figures), `splinx-animation` (animations),
 `splinx-chemistry` (molecules and reactions), `splinx-math` (linear algebra, matrices, complex analysis, calculus; math scenes),
 `splinx-math-prob` (probability, optimal transport, simplices, diffusion),
-`splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`).
+`splinx-slides` (any deck, talk or lecture: always the lecture template, `sx.deck.new`),
+`splinx-3d` (live 3D solids, models, materials and textures).
 
 ## Quality checklist
 

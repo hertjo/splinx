@@ -21,6 +21,7 @@ pub const SKILLS: &[(&str, &str)] = &[
     ("splinx-math", include_str!("agent/skills/splinx-math.md")),
     ("splinx-math-prob", include_str!("agent/skills/splinx-math-prob.md")),
     ("splinx-slides", include_str!("agent/skills/splinx-slides.md")),
+    ("splinx-3d", include_str!("agent/skills/splinx-3d.md")),
 ];
 /// The workspace's folder name in the support folder.
 pub const WORKSPACE: &str = "Agent Workspace";

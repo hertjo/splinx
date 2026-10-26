@@ -1,0 +1,123 @@
+"""Live 3D solids from a script (splinx.three.live): the app's 3D effects on real objects in a headless engine."""
+import numpy as np
+import pytest
+
+from splinx import Session
+from splinx import draw as sx
+from splinx.three import live as so
+
+
+@pytest.fixture
+def s():
+    with Session() as s:
+        s.ex("file.new", width=600, height=400)
+        sx.use(s)
+        yield s
+
+
+def effects_of(s, oid):
+    s.ex("select.set", ids=[oid])
+    return s.ex("effect.list")["applied"][0]["effects"]
+
+
+def test_options_are_checked_and_named_as_the_engine_names_them():
+    p = so._params("threeD.extrude", (-10, 20), {"bevel_width": 6, "light_color": "#ffeedd", "depth": np.float64(30)})
+    assert p == {"rotateX": -10.0, "rotateY": 20.0, "rotateZ": 0.0, "bevelWidth": 6, "lightColor": "#ffeedd",
+                 "depth": 30.0}
+    assert isinstance(p["depth"], float), "numpy numbers go out as plain ones"
+    with pytest.raises(TypeError, match="did you mean bevel"):
+        so._params("threeD.extrude", None, {"bevl": 3})
+    with pytest.raises(ValueError, match="plastic, matte"):
+        so._params("threeD.revolve", None, {"material": "wood"})
+    with pytest.raises(TypeError):
+        so._params("threeD.scene", None, {"depth": 3})  # a scene has a camera and light, no depth
+
+
+def test_a_solid_drawn_from_points_is_one_round_trip(s):
+    before = s.requests
+    b = sx.extrude([(0, 0), (60, 0), (60, 40)], x=10, y=10, fill="#3b5bdb", depth=20, bevel="round", turn=(-10, 20, 0))
+    assert s.requests == before, "queued, not sent"
+    s.flush()
+    assert s.requests == before + 1
+    (fx,) = effects_of(s, b.id)
+    assert fx["id"] == "threeD.extrude"
+    assert (fx["params"]["depth"], fx["params"]["bevel"], fx["params"]["rotateY"]) == (20, "round", 20.0)
+
+
+def test_a_drawn_object_becomes_a_solid_and_turns_later(s):
+    r = sx.rect(100, 100, 80, 50, fill="#e64980")
+    c = sx.circle(300, 100, 30, fill="#2f9e44")
+    solid = sx.inflate(r, depth=15)  # not the latest object: named by its id
+    s.flush()
+    assert solid.id == r.id and effects_of(s, c.id) == []
+    solid.turn(5, 60, 0)
+    solid.set(material="metal")
+    s.flush()
+    p = effects_of(s, r.id)[0]["params"]
+    assert (p["rotateX"], p["rotateY"], p["material"], p["depth"]) == (5.0, 60.0, "metal", 15)
+
+
+def test_an_open_profile_revolves_into_a_body(s):
+    v = sx.revolve([(0, 0), (40, 0), (30, 80), (0, 80)], angle=270, x=200, y=50, segments=48, fill="#1971c2")
+    s.flush()
+    p = effects_of(s, v.id)[0]["params"]
+    assert (p["angle"], p["from"], p["segments"]) == (270, "left", 48)
+    node = next(n for n in s.call("document.inspect")["layers"][0]["children"] if n["id"] == v.id)
+    assert node["closed"] is False, "the profile stays an open path"
+
+
+def test_a_mesh_from_numpy_is_placed_as_a_model_with_maps(s):
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float)
+    F = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    m = sx.model((V, F), 50, 50, 120, 120, detail=500, unwrap="box", fill="#f08c00", turn=(0, 30, 0),
+                 maps=[sx.checker(8, colors=("#222222", "#ffffff"))])
+    s.flush()
+    (fx,) = effects_of(s, m.id)
+    assert fx["id"] == "threeD.model"
+    p = fx["params"]
+    assert (p["detail"], p["unwrap"], p["rotateY"]) == (500, "box", 30.0)
+    assert p["maps"] == [{"checker": {"size": 8.0, "colors": ["#222222", "#ffffff"]}, "island": "all", "shade": True}]
+    assert p["key"].startswith("model-"), "the file went into the document's blobs"
+
+
+def test_solids_share_one_scene(s):
+    a = sx.extrude(sx.rect(20, 20, 60, 60, fill="#7048e8"), depth=30)
+    b = sx.extrude(sx.circle(200, 50, 30, fill="#f08c00"), depth=30)
+    sc = sx.solids(a, b, turn=(-25, 35, 0), lights="studio")
+    s.flush()
+    (fx,) = effects_of(s, sc.id)
+    assert (fx["id"], fx["params"]["lights"]) == ("threeD.scene", "studio")
+    group = next(n for n in s.call("document.inspect")["layers"][0]["children"] if n["id"] == sc.id)
+    assert sorted(c["id"] for c in group["children"]) == sorted([a.id, b.id])
+
+
+def test_maps_art_and_checks():
+    d = sx.decal([("M0,-10 L10,10 L-10,10 Z", "#ffd43b"), ([(0, 0), (4, 0), (4, 4)], "#000000", 50)], scale=2)
+    assert d["island"] == "front" and d["align"] == "center" and d["scale"] == 2
+    assert d["art"][1] == {"d": "M0.00,0.00 L4.00,0.00 L4.00,4.00 Z", "fill": "#000000", "opacity": 50.0}
+    with pytest.raises(ValueError, match="island"):
+        sx.checker(island="top")
+    with pytest.raises(ValueError, match="align"):
+        sx.decal([], align="middle")
+    assert sx.obj_text([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]) == "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+
+
+def test_a_model_needs_a_model_file():
+    with pytest.raises(ValueError, match=r"\.obj or \.ply"):
+        sx.model("logo.png", 0, 0, 10, 10)
+
+
+def test_the_3d_skill_example_runs(s, tmp_path):
+    """The agent's splinx-3d skill shows code that works (its model file swapped for a small one)."""
+    import re
+    from pathlib import Path
+    skill = Path(__file__).resolve().parents[3] / "crates/engine/src/agent/skills/splinx-3d.md"
+    (code,) = re.findall(r"```python\n(.*?)```", skill.read_text(), re.S)
+    obj = tmp_path / "tetra.obj"
+    obj.write_text(sx.obj_text([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]))
+    exec(code.replace('"bunny.obj"', repr(str(obj))), {"sx": sx})
+    s.flush()
+    kinds = []
+    for n in s.call("document.inspect")["layers"][0]["children"]:
+        kinds += [fx["id"] for fx in effects_of(s, n["id"])]
+    assert sorted(kinds) == ["threeD.extrude", "threeD.inflate", "threeD.model", "threeD.revolve"]
