@@ -28,6 +28,9 @@ pub enum Island {
     Back,
     /// The sides: an extrusion's walls and bevels unrolled into one strip, a revolve's swept surface.
     Sides,
+    /// One packed layout of the whole surface: an imported model, or any solid unwrapped by charts or by
+    /// a projection round it ([`crate::Unwrap`]).
+    Surface,
 }
 
 impl Island {
@@ -35,7 +38,8 @@ impl Island {
         match s.trim().to_ascii_lowercase().as_str() {
             "front" => Some(Self::Front),
             "back" => Some(Self::Back),
-            "sides" | "side" | "walls" | "surface" => Some(Self::Sides),
+            "sides" | "side" | "walls" => Some(Self::Sides),
+            "surface" => Some(Self::Surface),
             _ => None,
         }
     }
@@ -45,6 +49,7 @@ impl Island {
             Self::Front => "front",
             Self::Back => "back",
             Self::Sides => "sides",
+            Self::Surface => "surface",
         }
     }
 }
@@ -394,7 +399,7 @@ fn planar_uv(contours: &[Vec<V3>], back: bool, mid: f64) -> Vec<Vec<P2>> {
 }
 
 /// The (unnormalized) normal of a planar or nearly planar polygon (Newell's method).
-pub(crate) fn newell(q: &[V3]) -> V3 {
+pub fn newell(q: &[V3]) -> V3 {
     let mut n = [0.0; 3];
     for (k, a) in q.iter().enumerate() {
         let b = q[(k + 1) % q.len()];

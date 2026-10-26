@@ -7,7 +7,7 @@
 use egui::{Color32, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Map, Value, json};
 use splinx_doc::Node;
-use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, is_three_d, merged_params};
+use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_MODEL, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, is_three_d, merged_params};
 use splinx_three::{Camera, Light, Lighting, shade};
 
 use super::{first_selected, live_run};
@@ -110,16 +110,14 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         lighting(app, ui, index, &p, false);
         return;
     }
-    // the kind: switching keeps the view and the light
-    let current = KINDS.iter().position(|(_, e)| *e == id).unwrap_or(0);
-    let labels: Vec<&str> = KINDS.iter().map(|(l, _)| tl!(l)).collect();
-    if let Some((_, effect)) = widgets::tab_bar(ui, &labels, current).filter(|i| *i != current).and_then(|i| KINDS.get(i)) {
-        let keep: Map<String, Value> = VIEW_KEYS.iter().filter_map(|k| p.get(*k).map(|v| ((*k).to_string(), v.clone()))).collect();
-        app.run("effect.remove", json!({"index": index, "item": null})).ok();
-        app.run("effect.apply", json!({"effect": effect, "params": keep, "item": null})).ok();
+    if id == THREE_D_MODEL {
+        // an imported model: its file stays what it is (no kind to switch to); how finely it is drawn
+        dim_label(ui, &format!("{} {}", tl!("3D model:"), n.name.as_deref().unwrap_or(tl!("untitled"))));
+        widgets::divider(ui);
+        row(app, ui, index, "Detail", "detail", (num(&p, "detail", 8000.0), " ▲", 500.0));
+    } else {
+        kind_and_options(app, ui, index, &id, &p);
     }
-    widgets::divider(ui);
-    object_options(app, ui, index, &id, &p);
     widgets::divider(ui);
     widgets::section_header(ui, tl!("Rotation"));
     rotation(app, ui, index, &p);
@@ -138,6 +136,20 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
         }
     }
+}
+
+/// The solid's kind (Plane, Extrude, Revolve, Inflate) and its options; switching keeps the view and
+/// the light.
+fn kind_and_options(app: &mut SplinxApp, ui: &mut Ui, index: usize, id: &str, p: &Value) {
+    let current = KINDS.iter().position(|(_, e)| *e == id).unwrap_or(0);
+    let labels: Vec<&str> = KINDS.iter().map(|(l, _)| tl!(l)).collect();
+    if let Some((_, effect)) = widgets::tab_bar(ui, &labels, current).filter(|i| *i != current).and_then(|i| KINDS.get(i)) {
+        let keep: Map<String, Value> = VIEW_KEYS.iter().filter_map(|k| p.get(*k).map(|v| ((*k).to_string(), v.clone()))).collect();
+        app.run("effect.remove", json!({"index": index, "item": null})).ok();
+        app.run("effect.apply", json!({"effect": effect, "params": keep, "item": null})).ok();
+    }
+    widgets::divider(ui);
+    object_options(app, ui, index, id, p);
 }
 
 /// The solid's simulations: melting into water that falls and pours, and a drop that makes it bounce

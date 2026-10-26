@@ -231,33 +231,64 @@ pub(crate) struct Piece {
     pub clipped: bool,
 }
 
-/// The pieces of `maps` on face `f`.
-pub(crate) fn pieces(f: &Face, maps: &[MapArt]) -> Vec<Piece> {
-    let mut out = Vec::new();
+/// Map art made ready for many faces: each contour's UV bounds, worked out once.
+pub(crate) struct Prepared<'a> {
+    maps: &'a [MapArt],
+    /// per map, per shape, per contour: (min, max)
+    boxes: Vec<Vec<Vec<(P2, P2)>>>,
+}
+
+pub(crate) fn prepare(maps: &[MapArt]) -> Prepared<'_> {
+    let bounds = |c: &Vec<P2>| {
+        c.iter().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
+            ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
+        })
+    };
+    Prepared { maps, boxes: maps.iter().map(|m| m.shapes.iter().map(|s| s.contours.iter().map(bounds).collect()).collect()).collect() }
+}
+
+/// The pieces of the prepared map art on face `f`: per colour, one piece holding every bit of art of
+/// that colour on the face (a checker's squares, a logo's parts), so a face carries a piece or two
+/// whatever the art.
+pub(crate) fn pieces(f: &Face, prepared: &Prepared) -> Vec<Piece> {
+    let mut out: Vec<Piece> = Vec::new();
     let Some(t) = f.uv.first() else { return out };
     let (lo, hi) =
         f.uv.iter().flatten().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
             ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
         });
     let Some(mapping) = Mapping::of(f) else { return out };
-    let clip = (f.uv.len() == 1 && convex(t)).then(|| grow(t, BLEED));
+    // How far a piece reaches past the face, in UV terms: BLEED points on the surface, through the face's
+    // own scale from UV to space, and never more than a tenth of the face's own size in UV. A face whose
+    // UVs have collapsed (a sliver at a projection's pole or seam) carries no art: any art on it would be
+    // stretched across the canvas.
+    let surface = f.contours.first().map_or(0.0, |c| {
+        let n = crate::mesh::newell(c);
+        crate::dot(n, n).sqrt() / 2.0
+    });
+    let flat = area2(t).abs() / 2.0;
+    if surface <= 0.0 || flat <= 1e-6 * surface {
+        return out;
+    }
+    let perimeter: f64 =
+        (0..t.len()).map(|k| ((t[(k + 1) % t.len()][0] - t[k][0]).powi(2) + (t[(k + 1) % t.len()][1] - t[k][1]).powi(2)).sqrt()).sum();
+    let bleed = (BLEED * (flat / surface).sqrt()).min(0.1 * 2.0 * flat / perimeter.max(1e-12));
+    let clip = (f.uv.len() == 1 && convex(t)).then(|| grow(t, bleed));
+    let misses = |(clo, chi): &(P2, P2)| chi[0] < lo[0] - bleed || clo[0] > hi[0] + bleed || chi[1] < lo[1] - bleed || clo[1] > hi[1] + bleed;
     let mut points = 0;
-    for map in maps.iter().filter(|m| m.island.is_none_or(|i| i == f.island)) {
-        for shape in &map.shapes {
-            let (slo, shi) = shape.contours.iter().flatten().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
-                ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
-            });
-            if shi[0] < lo[0] - BLEED || slo[0] > hi[0] + BLEED || shi[1] < lo[1] - BLEED || slo[1] > hi[1] + BLEED {
-                continue;
-            }
+    for (map, boxes) in prepared.maps.iter().zip(&prepared.boxes).filter(|(m, _)| m.island.is_none_or(|i| i == f.island)) {
+        for (shape, boxes) in map.shapes.iter().zip(boxes) {
+            // only the contours that reach the face (one that doesn't can't change what is filled on it)
             let uv: Vec<Vec<P2>> = shape
                 .contours
                 .iter()
-                .map(|c| match &clip {
+                .zip(boxes)
+                .filter(|(_, b)| !misses(b))
+                .map(|(c, _)| match &clip {
                     Some(k) => clip_convex(c, k),
                     None => c.clone(),
                 })
-                .filter(|c| c.len() >= 3)
+                .filter(|c| c.len() >= 3 && area2(c).abs() > 1e-12)
                 .map(|c| match mapping.step() {
                     Some(s) => subdivide(&c, s),
                     None => c,
@@ -268,8 +299,17 @@ pub(crate) fn pieces(f: &Face, maps: &[MapArt]) -> Vec<Piece> {
                 continue;
             }
             points += n;
-            let contours = uv.iter().map(|c| c.iter().map(|q| mapping.at(*q)).collect()).collect();
-            out.push(Piece { contours, uv, rgb: shape.rgb, alpha: shape.alpha.clamp(0.0, 1.0), shade: map.shade, clipped: clip.is_none() });
+            let contours: Vec<Vec<V3>> = uv.iter().map(|c| c.iter().map(|q| mapping.at(*q)).collect()).collect();
+            let alpha = shape.alpha.clamp(0.0, 1.0);
+            // the same colour as a piece already on this face: one piece (the shapes are drawn in order, so
+            // only the latest piece may take it, or a later colour would be covered)
+            match out.last_mut() {
+                Some(last) if last.rgb == shape.rgb && last.alpha == alpha && last.shade == map.shade => {
+                    last.contours.extend(contours);
+                    last.uv.extend(uv);
+                }
+                _ => out.push(Piece { contours, uv, rgb: shape.rgb, alpha, shade: map.shade, clipped: clip.is_none() }),
+            }
         }
     }
     out

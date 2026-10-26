@@ -308,6 +308,7 @@ pub fn draw_mapped(
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
+    let prepared = crate::map::prepare(maps);
     for (fi, f) in mesh.faces.iter().enumerate() {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
         let n = apply(&m, f.normal);
@@ -368,7 +369,7 @@ pub fn draw_mapped(
             None => (None, None),
         };
         // the art mapped onto it: right after it (the sort below keeps equal keys in order)
-        let pieces = if maps.is_empty() { vec![] } else { crate::map::pieces(f, maps) };
+        let pieces = if maps.is_empty() { vec![] } else { crate::map::pieces(f, &prepared) };
         let host = (!pieces.is_empty()).then(|| contours.clone());
         out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
         // art is lit like a printed (plastic) surface, opaque whatever the solid's material

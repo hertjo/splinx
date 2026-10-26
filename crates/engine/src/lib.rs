@@ -1143,6 +1143,18 @@ impl Session {
     }
 
     /// Execute a command by id. This is THE entry point for every frontend.
+    /// The 3D models in the active document's blobs made known to the 3D effects, which draw models by
+    /// their blob's key: a document just opened, or art pasted or placed into it, may carry model files
+    /// they haven't read yet. (A model file that can't be read leaves its solid empty.)
+    fn sync_models(&self) {
+        let Some(d) = self.active() else { return };
+        for (key, blob) in d.doc.images.iter().filter(|(_, b)| b.mime.starts_with("model/")) {
+            if !splinx_render::effects::has_model(key) {
+                let _ = splinx_render::effects::register_model(key, &blob.bytes);
+            }
+        }
+    }
+
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
         let spec = find_command(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         if let Err(why) = (spec.enabled)(self) {
@@ -1172,6 +1184,9 @@ impl Session {
             styled?;
         } else if self.depth == 0 {
             self.inherit_new_art();
+        }
+        if self.depth == 0 {
+            self.sync_models();
         }
         if spec.journal && self.depth == 0 && self.active().is_none_or(|d| d.interaction.is_none()) {
             let p = self.noted(params);
@@ -1747,6 +1762,8 @@ mod tests_live;
 mod tests_maskview;
 #[cfg(test)]
 mod tests_menucmds;
+#[cfg(test)]
+mod tests_models;
 #[cfg(test)]
 mod tests_nativefile;
 #[cfg(test)]

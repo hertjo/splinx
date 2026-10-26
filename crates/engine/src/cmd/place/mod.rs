@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use splinx_color::Paint;
-use splinx_doc::{Appearance, Document, ImageObject, LinkInfo, Node, NodeId, NodeKind, Scaling};
+use splinx_doc::{Appearance, Document, ImageBlob, ImageObject, LinkInfo, Node, NodeId, NodeKind, Scaling};
 use splinx_geom::{Affine, Point, Rect, shapes};
 use splinx_pdf::CropTo;
 
@@ -89,9 +89,31 @@ pub fn specs() -> Vec<CommandSpec> {
 
 // ---------- reading the file ----------
 
+pub(super) const MODEL_FORMAT: fileio::Format = fileio::Format {
+    id: "model",
+    label: "3D Model",
+    extensions: fileio::MODEL_EXTS,
+    mime: "model/obj",
+    read: true,
+    write: false,
+    raster: false,
+    options: &[],
+};
+
+/// A placed model's natural size: its longer side (seen from the front) this many points.
+const MODEL_SIZE: f64 = 288.0;
+
+/// The colour a placed model starts in (its frame's fill).
+const MODEL_COLOR: (f32, f32, f32) = (0.78, 0.8, 0.85);
+
 /// A file's art at its natural size, before it joins a document.
 enum Art {
     Image(RasterImage),
+    /// A 3D model file, kept whole in the document's blobs under `key` (its content's hash).
+    Model {
+        key: String,
+        blob: ImageBlob,
+    },
     /// A text file's text, placed as area type filling the natural box.
     Text(String),
     Vector {
@@ -135,6 +157,17 @@ fn load(p: &Value, cmd: &str, board: Option<Rect>) -> Result<Loaded> {
             return Err(bad(cmd, format!("`{name}` has no text to place")));
         }
         return Ok(Loaded { name, format: &text::FORMAT, art: Art::Text(text), natural: TEXT_FRAME, warnings: vec![], link: None, board: None });
+    }
+    if fileio::MODEL_EXTS.contains(&fileio::extension(src.name).as_str()) || src.bytes.starts_with(b"ply\n") || src.bytes.starts_with(b"ply\r\n") {
+        // the file is read now (an unreadable one is refused) and kept whole: the effect draws it from the blob
+        let key = format!("model-{}", splinx_doc::links::hash_bytes(&src.bytes));
+        splinx_render::effects::register_model(&key, &src.bytes).map_err(|e| bad(cmd, format!("{name}: {e}")))?;
+        let size = splinx_render::effects::model_size(&key).ok_or_else(|| bad(cmd, format!("`{name}` has no art to place")))?;
+        let scale = MODEL_SIZE / size[0].max(size[1]).max(1e-12);
+        let natural = Rect::new(0.0, 0.0, (size[0] * scale).max(1.0), (size[1] * scale).max(1.0));
+        let mime = if src.bytes.starts_with(b"ply") { "model/ply" } else { "model/obj" };
+        let blob = ImageBlob::new(mime, src.bytes.to_vec());
+        return Ok(Loaded { name, format: &MODEL_FORMAT, art: Art::Model { key, blob }, natural, warnings: vec![], link: None, board: None });
     }
     let format = fileio::detect(src.name, &src.bytes)
         .ok_or_else(|| bad(cmd, format!("can't place `{name}`: not a format Splinx reads (see document.formats)")))?;
@@ -243,6 +276,22 @@ fn build(d: &mut Document, l: Loaded, link: Option<LinkInfo>) -> Node {
             Node::new(d.alloc_id(), NodeKind::Image(im))
         }
         Art::Text(t) => Node::new(d.alloc_id(), NodeKind::Text(Box::new(text::area_text(t, l.natural)))),
+        Art::Model { key, blob } => {
+            // the model's frame: a rectangle its solid fits inside, in the model's colour
+            d.images.entry(key.clone()).or_insert(blob);
+            let (r, g, b) = MODEL_COLOR;
+            let mut frame = Node::path(
+                d.alloc_id(),
+                shapes::rectangle(l.natural),
+                Appearance::basic(Paint::solid(splinx_doc::color::Color::rgb(r, g, b)), Paint::None, 0.0),
+            );
+            frame.appearance.effects.push(splinx_doc::Effect {
+                id: splinx_render::effects::THREE_D_MODEL.into(),
+                params: serde_json::json!({"key": key}),
+                visible: true,
+            });
+            frame
+        }
         Art::Vector { src, mut nodes, clip } => {
             adopt::adopt(d, &src, &mut nodes);
             let mut children: Vec<Arc<Node>> = nodes.iter().map(|n| Arc::new(d.reid(n))).collect();

@@ -617,7 +617,12 @@ pub const PLACE_EXTS: &[&str] = &[
     "wmf",
     "eps",
     "txt",
+    "obj",
+    "ply",
 ];
+
+/// 3D model files, placed as a 3D Model solid (File › Place).
+pub const MODEL_EXTS: &[&str] = &["obj", "ply"];
 
 /// One dialog filter per readable format.
 fn format_filters() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
@@ -638,7 +643,10 @@ pub fn open_filters() -> impl Iterator<Item = (&'static str, &'static [&'static 
 
 /// File → Place dialog filters: "All placeable files", then one per readable format, then text.
 pub fn place_filters() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
-    std::iter::once(("All placeable files", PLACE_EXTS)).chain(format_filters()).chain(std::iter::once(("Text", TEXT_EXTS)))
+    std::iter::once(("All placeable files", PLACE_EXTS))
+        .chain(format_filters())
+        .chain(std::iter::once(("Text", TEXT_EXTS)))
+        .chain(std::iter::once(("3D models", MODEL_EXTS)))
 }
 
 /// A format by id or extension (any case, leading dot allowed; `jpeg` finds `jpg`).
