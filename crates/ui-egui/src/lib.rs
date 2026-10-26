@@ -337,6 +337,9 @@ pub struct SplinxApp {
     screenshot_token: u64,
     /// Synthetic input events (from the control channel) injected one step per frame.
     pub synthetic: Vec<egui::Event>,
+    /// The synthetic events the latest frame carried: queued again if that frame drew nothing
+    /// (the very first, while the fonts install), so an agent's first click isn't lost.
+    injected: Vec<egui::Event>,
     /// The pointer's position came from synthetic input (an agent or script moving it over the
     /// control channel), not the mouse: the canvas then doesn't paint its own cursor there.
     pub pointer_synthetic: bool,
@@ -444,6 +447,7 @@ impl SplinxApp {
             queued_screenshots: vec![],
             screenshot_token: 0,
             synthetic: vec![],
+            injected: vec![],
             pointer_synthetic: false,
             styled: false,
             fonts_ready: false,
@@ -928,6 +932,7 @@ impl SplinxApp {
         if raw.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. })) {
             self.pointer_synthetic = false;
         }
+        self.injected.clear();
         let Some(first) = self.synthetic.first() else {
             if std::mem::take(&mut self.synthetic_modifiers) {
                 raw.events.push(egui::Event::ModifiersChanged(self.host_modifiers));
@@ -964,7 +969,8 @@ impl SplinxApp {
             None if std::mem::take(&mut self.synthetic_modifiers) => raw.events.push(egui::Event::ModifiersChanged(self.host_modifiers)),
             None => {}
         }
-        raw.events.extend(self.synthetic.drain(..n));
+        self.injected = self.synthetic.drain(..n).collect();
+        raw.events.extend(self.injected.iter().cloned());
     }
 
     /// Lay out the whole window.
@@ -977,6 +983,9 @@ impl SplinxApp {
     fn ui_frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if !self.fonts_ready {
+            // nothing is drawn yet: the synthetic input this frame carried waits for the next
+            let missed = std::mem::take(&mut self.injected);
+            self.synthetic.splice(0..0, missed);
             ctx.request_repaint();
             return;
         }

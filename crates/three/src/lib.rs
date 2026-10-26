@@ -23,12 +23,12 @@ mod model;
 mod unwrap;
 mod view;
 
-pub use map::{MapArt, MapShape};
+pub use map::{MapArt, MapPieces, MapShape, map_pieces};
 pub use material::{Material, MaterialKind, shade_material};
 pub use mesh::{Bevel, Face, Island, MAX_FACES, Mesh, Part, cast_shadow, extrude, extrude_bevelled, flat, inflate, newell, revolve};
 pub use model::{MAX_READ, Model};
 pub use unwrap::Unwrap;
-pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_with, shade};
+pub use view::{Camera, DrawnFace, FaceGradient, Light, Lighting, Projector, draw, draw_about, draw_mapped, draw_mapped_with, draw_with, shade};
 
 /// A point in the art plane.
 pub type P2 = [f64; 2];

@@ -302,13 +302,26 @@ pub fn draw_mapped(
     material: &Material,
     maps: &[MapArt],
 ) -> Vec<DrawnFace> {
+    draw_mapped_with(mesh, camera, lighting, base, pivot, material, &crate::map::map_pieces(mesh, maps))
+}
+
+/// [`draw_mapped`] with the art already laid on the mesh ([`crate::map_pieces`]): keep the pieces while
+/// only the camera moves, and each view just projects and shades them.
+pub fn draw_mapped_with(
+    mesh: &Mesh,
+    camera: &Camera,
+    lighting: &Lighting,
+    base: [f64; 3],
+    pivot: Option<(V3, f64)>,
+    material: &Material,
+    laid: &crate::map::MapPieces,
+) -> Vec<DrawnFace> {
     let see_through = material.transparent();
     let (center, size) = pivot.filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((mesh.center(), mesh.size()));
     let pr = camera.projector(center, size);
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
-    let prepared = crate::map::prepare(maps);
     for (fi, f) in mesh.faces.iter().enumerate() {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
         let n = apply(&m, f.normal);
@@ -369,9 +382,13 @@ pub fn draw_mapped(
             None => (None, None),
         };
         // the art mapped onto it: right after it (the sort below keeps equal keys in order)
-        let pieces = if maps.is_empty() { vec![] } else { crate::map::pieces(f, &prepared) };
+        let pieces: &[crate::map::Piece] = laid.faces.get(fi).map_or(&[], Vec::as_slice);
         let host = (!pieces.is_empty()).then(|| contours.clone());
-        out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
+        // art covering all of the face, opaque, hides it: only the art is drawn
+        let hidden = !see_through && pieces.first().is_some_and(|p| p.covers && p.alpha >= 1.0);
+        if !hidden {
+            out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
+        }
         // art is lit like a printed (plastic) surface, opaque whatever the solid's material
         let ink = Material::default();
         let turn = |vn: V3| {
@@ -383,15 +400,9 @@ pub fn draw_mapped(
             let alpha = if far { piece.alpha * 0.55 } else { piece.alpha };
             let (rgb, vertex_rgb) = if !piece.shade {
                 (piece.rgb, None)
-            } else if mesh.vertex_normals.get(fi).is_some() {
-                let vn = mesh.vertex_normals.get(fi);
-                let cols: Vec<Vec<[f64; 3]>> = piece
-                    .uv
-                    .iter()
-                    .map(|ring| {
-                        ring.iter().map(|t| shade_material(piece.rgb, turn(crate::map::normal_at(f, vn, *t)), view, lighting, &ink).0).collect()
-                    })
-                    .collect();
+            } else if let Some(normals) = &piece.normals {
+                let cols: Vec<Vec<[f64; 3]>> =
+                    normals.iter().map(|ring| ring.iter().map(|vn| shade_material(piece.rgb, turn(*vn), view, lighting, &ink).0).collect()).collect();
                 let n = cols.iter().map(Vec::len).sum::<usize>().max(1) as f64;
                 let mean = cols.iter().flatten().fold([0.0; 3], |a, c| [a[0] + c[0] / n, a[1] + c[1] / n, a[2] + c[2] / n]);
                 (mean, Some(cols))
