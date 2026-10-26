@@ -363,12 +363,15 @@ goes to the bright ones.
 Each sample also returns a coverage $\alpha$: 1 if the eye's ray hit something, 0 if it hit nothing (the page shows).
 A path that only ever went straight through see-through solids and then left the scene doesn't hide the page fully:
 
+the page should show tinted by $\boldsymbol{\beta}$. The canvas composites a premultiplied pixel $(\mathbf{C}, \alpha)$
+over the page $\mathbf{B}$ as $\mathbf{C} + (1 - \alpha)\mathbf{B}$, one $\alpha$ for all channels, so an exact
+per-channel tint is impossible in general. Over a white page ($\mathbf{B} = 1$) we want $\boldsymbol{\beta}$, which
 $$
-\alpha = 1 - \tfrac{1}{3}(\beta_R + \beta_G + \beta_B),
+\alpha = 1 - \min_c \beta_c, \qquad C_c = \beta_c - \min_c \beta_c
 $$
-
-so clear glass ($\boldsymbol{\beta} \approx 0.92$ after two surfaces) covers about 8 % and the document shows through
-it, as with the vector glass. The film keeps light premultiplied by coverage, so averaging samples is plain
+gives exactly ($C_c + \min_c\beta_c = \beta_c$), and close on any light page. Clear glass
+($\boldsymbol{\beta} \approx 0.92$ after two surfaces) covers about 8 % and the document shows through it; blue glass
+shows the page blue. The film keeps light premultiplied by coverage, so averaging samples is plain
 addition.
 
 ### 12. From light to pixels: tone and sRGB

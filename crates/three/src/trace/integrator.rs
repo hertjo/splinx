@@ -111,10 +111,12 @@ fn radiance(
     while depth <= options.bounces {
         let Some((t, surf)) = scene.hit(&ray, eps, far) else {
             if straight {
-                // the page behind shows through, by how much light got through
-                let seen = (throughput[0] + throughput[1] + throughput[2]) / 3.0;
-                alpha = (1.0 - seen).clamp(0.0, 1.0);
-                light = light.map(|c| c.max(0.0));
+                // The page behind shows through, tinted by the glass: over a white page the pixel should show
+                // `throughput` itself. Premultiplied, that is coverage 1 − min(throughput) and light
+                // throughput − min(throughput) (exact over white, close over light pages).
+                let least = throughput.iter().fold(1.0f64, |m, v| m.min(*v)).clamp(0.0, 1.0);
+                alpha = 1.0 - least;
+                light = [0, 1, 2].map(|k| light[k].max(0.0) + (throughput[k] - least).max(0.0));
             } else {
                 light = add(light, mul(throughput, lights.sky(ray.d)));
             }

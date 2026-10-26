@@ -16,6 +16,7 @@ mod live;
 mod paint;
 mod pattern;
 pub mod proof;
+mod trace;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -96,6 +97,9 @@ pub struct RenderOptions {
     pub highlight_substitutions: bool,
     /// Edge smoothing (raster export option).
     pub anti_alias: AntiAlias,
+    /// Ray-traced 3D solids refine over several frames ([`FrameStats::refining`] says when another frame would
+    /// show more) instead of rendering to the end in this one: the canvas sets it, exports leave it off.
+    pub progressive: bool,
 }
 
 /// How edges are rasterized (raster export option).
@@ -160,6 +164,7 @@ impl Default for RenderOptions {
             mask_view: None,
             highlight_substitutions: false,
             anti_alias: AntiAlias::Art,
+            progressive: false,
         }
     }
 }
@@ -310,6 +315,8 @@ pub struct Renderer {
     shape_of: usize,
     /// The art drawn for objects with effects that apply through it (see `fx::has_object_fx`).
     fx_arts: PtrMap<usize, (Arc<Node>, Arc<Node>)>,
+    /// Ray-traced solids being refined, per object (see `trace`).
+    traced: trace::TraceCache,
     /// Layers open around the drawing point in the current context: a non-isolated group can copy
     /// its backdrop only when there are none (see [`Self::group`]).
     nested: u32,
@@ -340,6 +347,8 @@ pub struct FrameStats {
     pub drawn: usize,
     pub culled: usize,
     pub micros: u64,
+    /// A ray-traced solid is still refining: drawing again shows it with less noise.
+    pub refining: bool,
 }
 
 impl Default for Renderer {
@@ -401,6 +410,7 @@ impl Renderer {
             knockout: false,
             shape_of: 0,
             fx_arts: PtrMap::default(),
+            traced: trace::TraceCache::default(),
             nested: 0,
             backdrop: None,
             blends: PtrMap::default(),
