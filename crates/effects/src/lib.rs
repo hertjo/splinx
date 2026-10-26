@@ -65,7 +65,7 @@ pub use marks::{CROP_MARKS, crop_marks_art, has_crop_marks};
 pub use raster::{RasterFx, outset, raster_effects};
 pub use reshape::{expand_outlined, needs_outline, outline_art, outline_text, reshape};
 pub use three::{
-    EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, SCENE as THREE_D_SCENE,
+    EXTRUDE as THREE_D_EXTRUDE, INFLATE as THREE_D_INFLATE, REVOLVE as THREE_D_REVOLVE, ROTATE as THREE_D_ROTATE, SCENE as THREE_D_SCENE, UvMap,
     bake_three_d, has_three_d, is_three_d, three_d_art, uv_map,
 };
 pub use warp::{WarpStyle, warp_point};

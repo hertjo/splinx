@@ -2,7 +2,7 @@
 //! edges at its texture coordinates. The islands (front, back, sides) are side by side, each at its own
 //! coordinates, so one sees where art placed on an island (Map Art) lands on the solid.
 
-use egui::{Sense, Stroke, Ui, pos2, vec2};
+use egui::{Sense, Ui, pos2, vec2};
 use splinx_doc::Node;
 
 use super::first_selected;
@@ -77,88 +77,169 @@ fn label(n: &Node, k: usize) -> String {
     format!("{} {}", tl!(kind), k + 1)
 }
 
-/// The solid's mesh in UV space: every face's edges at its texture coordinates, the islands (front,
-/// back, sides) side by side, each at its own coordinates, so one sees where art placed on an island
-/// lands on the solid.
+/// The solid's mesh in UV space: every face's edges at its texture coordinates, over the art mapped onto
+/// it. Front and back side by side on top, the sides' strip across below, each island at its own
+/// coordinates (art reaching past an island is cut at its edge), drawn by the renderer so art keeps its
+/// holes, and kept until the document changes.
 fn uv_view(app: &SplinxApp, ui: &mut Ui, n: &Node) {
-    use std::cell::RefCell;
-    type Map = Vec<(splinx_three::Island, Vec<Vec<[f64; 2]>>)>;
-    type Cached = Option<((u64, u64, u64), std::rc::Rc<Map>)>;
-    thread_local! {
-        // the last mesh shown, by document, revision and object (rebuilt only after an edit)
-        static CACHE: RefCell<Cached> = const { RefCell::new(None) };
-    }
-    let key = (app.session.active().map_or(0, |d| d.uid), app.session.active().map_or(0, |d| d.revision), n.id.0);
-    let map = CACHE.with(|c| {
-        let mut c = c.borrow_mut();
-        match c.as_ref() {
-            Some((k, m)) if *k == key => Some(m.clone()),
-            _ => {
-                let m = std::rc::Rc::new(splinx_effects::uv_map(n)?);
-                *c = Some((key, m.clone()));
-                Some(m)
-            }
-        }
+    use splinx_three::Island;
+    let t = Tokens::get(ui.ctx());
+    let w = ui.available_width();
+    let h = ui.available_height().max(140.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    ui.painter().rect_filled(rect, 3.0, t.input);
+    let key = format!("uvmap:{}:{}:{}", app.session.active().map_or(0, |d| d.uid), app.session.active().map_or(0, |d| d.revision), n.id.0);
+    let line = t.text;
+    let labels = std::cell::RefCell::new(Vec::new());
+    let tex = widgets::doc_preview(ui, &key, rect.size(), |w, h| {
+        let map = splinx_effects::uv_map(n)?;
+        let layout = layout(&map, w, h)?;
+        *labels.borrow_mut() = layout.iter().map(|(i, _, at, _)| (*i, *at)).collect();
+        Some(uv_doc(&map, &layout, w, h, line))
     });
-    let Some(map) = map.filter(|m| !m.is_empty()) else {
+    let Some(tex) = tex else {
         dim_label(ui, tl!("No UV map: this solid has no faces."));
         return;
     };
-    // each island's bounds, then the islands left to right with a gap
-    let islands = [splinx_three::Island::Front, splinx_three::Island::Back, splinx_three::Island::Sides];
-    let bounds: Vec<(splinx_three::Island, [f64; 2], [f64; 2])> = islands
-        .iter()
-        .filter_map(|i| {
-            let pts = map.iter().filter(|(j, _)| j == i).flat_map(|(_, r)| r.iter().flatten());
-            let (lo, hi) = pts.fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
-                ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
-            });
-            (lo[0] <= hi[0]).then_some((*i, lo, hi))
-        })
-        .collect();
-    let tall = bounds.iter().map(|(_, lo, hi)| hi[1] - lo[1]).fold(1.0, f64::max);
-    let gap = 0.12 * tall;
-    let mut x = 0.0;
-    let placed: Vec<(splinx_three::Island, [f64; 2], f64)> = bounds
-        .iter()
-        .map(|(i, lo, hi)| {
-            let at = x;
-            x += (hi[0] - lo[0]) + gap;
-            (*i, *lo, at)
-        })
-        .collect();
-    let width = (x - gap).max(1.0);
-    let t = Tokens::get(ui.ctx());
-    // the panel's whole room
-    let w = ui.available_width();
-    let label_h = 14.0;
-    let h = ui.available_height().max(120.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-    let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 3.0, t.input);
-    let inner = rect.shrink2(vec2(8.0, 8.0));
-    let area = egui::Rect::from_min_max(pos2(inner.left(), inner.top() + label_h), inner.max);
-    let scale = (area.width() as f64 / width).min(area.height() as f64 / tall);
-    let stroke = Stroke::new(0.6, t.text);
-    for (island, lo, at) in &placed {
-        let to = |q: &[f64; 2]| pos2(area.left() + ((at + q[0] - lo[0]) * scale) as f32, area.top() + ((q[1] - lo[1]) * scale) as f32);
-        painter.text(pos2(to(lo).x, inner.top()), egui::Align2::LEFT_TOP, tl!(island_label(*island)), egui::FontId::proportional(10.0), t.text_dim);
-        for (_, rings) in map.iter().filter(|(j, _)| j == island) {
-            for ring in rings {
-                let mut pts: Vec<egui::Pos2> = ring.iter().map(to).collect();
-                if let Some(first) = pts.first().copied() {
-                    pts.push(first);
-                }
-                painter.add(egui::Shape::line(pts, stroke));
-            }
-        }
+    ui.painter().image(tex.id(), rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+    // the islands' names (worked out again when the texture came from the cache)
+    let placed = if labels.borrow().is_empty() {
+        splinx_effects::uv_map(n)
+            .and_then(|m| layout(&m, rect.width() as f64, rect.height() as f64))
+            .map(|l| l.iter().map(|(i, _, at, _)| (*i, *at)).collect())
+            .unwrap_or_default()
+    } else {
+        labels.take()
+    };
+    for (island, at) in placed {
+        let name = match island {
+            Island::Front => tl!("Front"),
+            Island::Back => tl!("Back"),
+            Island::Sides => tl!("Sides"),
+        };
+        painter_text(ui, rect.min + vec2(at[0] as f32, at[1] as f32 - LABEL + 2.0), name, t.text_dim);
     }
 }
 
-fn island_label(i: splinx_three::Island) -> &'static str {
-    match i {
-        splinx_three::Island::Front => "Front",
-        splinx_three::Island::Back => "Back",
-        splinx_three::Island::Sides => "Sides",
+fn painter_text(ui: &Ui, at: egui::Pos2, text: &str, color: egui::Color32) {
+    ui.painter().text(at, egui::Align2::LEFT_TOP, text, egui::FontId::proportional(10.0), color);
+}
+
+/// Room for an island's name above it (points).
+const LABEL: f32 = 13.0;
+
+/// Where each island goes in a `w` × `h` view: (island, its UV bounds' top-left, where that lands in the
+/// view, the scale). Front and back side by side on top, the sides below, the whole fitted with margins.
+type Placed = (splinx_three::Island, [f64; 2], [f64; 2], f64);
+
+fn layout(map: &splinx_effects::UvMap, w: f64, h: f64) -> Option<Vec<Placed>> {
+    use splinx_three::Island;
+    let bounds = |i: Island| {
+        let pts = map.faces.iter().filter(|(j, _)| *j == i).flat_map(|(_, r)| r.iter().flatten());
+        let (lo, hi) = pts.fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
+            ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
+        });
+        (lo[0] <= hi[0]).then_some((lo, hi))
+    };
+    let top: Vec<(Island, [f64; 2], [f64; 2])> =
+        [Island::Front, Island::Back].into_iter().filter_map(|i| bounds(i).map(|(lo, hi)| (i, lo, hi))).collect();
+    let sides = bounds(Island::Sides);
+    if top.is_empty() && sides.is_none() {
+        return None;
     }
+    let size = |lo: [f64; 2], hi: [f64; 2]| [(hi[0] - lo[0]).max(1e-6), (hi[1] - lo[1]).max(1e-6)];
+    let top_w: f64 = top.iter().map(|(_, lo, hi)| size(*lo, *hi)[0]).sum();
+    let top_h = top.iter().map(|(_, lo, hi)| size(*lo, *hi)[1]).fold(0.0, f64::max);
+    let (sides_w, sides_h) = sides.map_or((0.0, 0.0), |(lo, hi)| (size(lo, hi)[0], size(lo, hi)[1]));
+    // gaps and labels are in view points, so the scale solves around them
+    let (margin, gap, label) = (10.0, 14.0, f64::from(LABEL));
+    let rows = usize::from(!top.is_empty()) + usize::from(sides.is_some());
+    let room_w = (w - 2.0 * margin).max(1.0);
+    let room_h = (h - 2.0 * margin - rows as f64 * label - (rows.saturating_sub(1)) as f64 * gap).max(1.0);
+    let top_room = room_w - gap * (top.len().saturating_sub(1)) as f64;
+    let scale = [top_room / top_w.max(1e-6), room_w / sides_w.max(1e-6), room_h / (top_h + sides_h).max(1e-6)]
+        .into_iter()
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .fold(f64::INFINITY, f64::min);
+    let mut out = vec![];
+    let mut y = margin + label;
+    let mut x = margin;
+    for (i, lo, hi) in &top {
+        out.push((*i, *lo, [x, y], scale));
+        x += size(*lo, *hi)[0] * scale + gap;
+    }
+    if !top.is_empty() {
+        y += top_h * scale + gap + label;
+    }
+    if let Some((lo, _)) = sides {
+        out.push((Island::Sides, lo, [margin, y], scale));
+    }
+    Some(out)
+}
+
+/// The view as a document: per island, the art mapped onto it (cut at the island's bounds) under its
+/// faces' edges.
+fn uv_doc(map: &splinx_effects::UvMap, layout: &[Placed], w: f64, h: f64, line: egui::Color32) -> splinx_doc::Document {
+    use splinx_doc::color::{Color, Paint};
+    use splinx_doc::{Appearance, Document, NodeKind};
+    use splinx_geom::{FillRule, PathData, Point, SubPath};
+    use std::sync::Arc;
+    let mut doc = Document::new(w, h);
+    let layer = doc.layers[0].id;
+    let poly = |rings: &[Vec<[f64; 2]>], to: &dyn Fn([f64; 2]) -> Point| {
+        PathData::new(rings.iter().map(|r| SubPath::polyline(&r.iter().map(|q| to(*q)).collect::<Vec<_>>(), true)).collect())
+    };
+    let edge = Color::rgb(f32::from(line.r()) / 255.0, f32::from(line.g()) / 255.0, f32::from(line.b()) / 255.0);
+    for (island, lo, at, scale) in layout {
+        let to = |q: [f64; 2]| Point::new(at[0] + (q[0] - lo[0]) * scale, at[1] + (q[1] - lo[1]) * scale);
+        let faces: Vec<&Vec<Vec<[f64; 2]>>> = map.faces.iter().filter(|(i, _)| i == island).map(|(_, r)| r).collect();
+        let (blo, bhi) = faces.iter().flat_map(|r| r.iter().flatten()).fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| {
+            ([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])])
+        });
+        // the art, cut at the island's bounds
+        let mut art: Vec<Arc<splinx_doc::Node>> = vec![];
+        let mut clip =
+            splinx_doc::Node::path(doc.alloc_id(), poly(&[vec![blo, [bhi[0], blo[1]], bhi, [blo[0], bhi[1]]]], &to), Appearance::default());
+        if let NodeKind::Path { clipping, .. } = &mut clip.kind {
+            *clipping = true;
+        }
+        art.push(Arc::new(clip));
+        for (_, shapes) in map.art.iter().filter(|(i, _)| i.is_none_or(|i| i == *island)) {
+            for s in shapes {
+                let mut ap = Appearance::basic(Paint::solid(Color::rgb(s.rgb[0] as f32, s.rgb[1] as f32, s.rgb[2] as f32)), Paint::None, 0.0);
+                if let Some(f) = ap.fill_mut() {
+                    f.opacity = s.alpha as f32;
+                }
+                let mut node = splinx_doc::Node::path(doc.alloc_id(), poly(&s.contours, &to), ap);
+                if let NodeKind::Path { rule, .. } = &mut node.kind {
+                    *rule = FillRule::EvenOdd;
+                }
+                art.push(Arc::new(node));
+            }
+        }
+        if art.len() > 1 {
+            let mut g = splinx_doc::Node::group(doc.alloc_id(), art);
+            if let NodeKind::Group { clip, .. } = &mut g.kind {
+                *clip = true;
+            }
+            let _ = doc.insert(Some(layer), usize::MAX, g);
+        }
+        // the faces' edges on top
+        for rings in faces {
+            let ap = Appearance::basic(Paint::None, Paint::solid(edge), 0.6);
+            let id = doc.alloc_id();
+            let _ = doc.insert(Some(layer), usize::MAX, splinx_doc::Node::path(id, poly(rings, &to), ap));
+        }
+    }
+    doc
+}
+
+#[cfg(test)]
+pub(crate) fn layout_for_tests(map: &splinx_effects::UvMap, w: f64, h: f64) -> Option<Vec<Placed>> {
+    layout(map, w, h)
+}
+
+#[cfg(test)]
+pub(crate) fn doc_for_tests(map: &splinx_effects::UvMap, placed: &[Placed], w: f64, h: f64) -> splinx_doc::Document {
+    uv_doc(map, placed, w, h, egui::Color32::WHITE)
 }

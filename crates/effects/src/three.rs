@@ -469,16 +469,23 @@ fn draw_built(n: &Node, b: &Built, camera: &Camera, lighting: &Lighting, pivot: 
 /// a seam. A group with a Scene effect draws its members' solids (and its flat art, turned) through
 /// the scene's camera and lights, nearer solids over farther ones. `None` without a visible 3D
 /// effect or without an outline to turn into a solid.
-/// The solid `n`'s 3D effect makes, as its mesh in UV space: each face's outline at its texture
-/// coordinates, with the island it is on (the UV map Map Art places art through). `None` without a solid
-/// (no 3D effect, or a scene or 3D Rotate).
-pub fn uv_map(n: &Node) -> Option<Vec<(splinx_three::Island, Vec<Vec<P2>>)>> {
+/// A solid's UV map: its faces at their texture coordinates, with their islands, and the art mapped onto
+/// it (`maps`), in the same coordinates (`None` island: on every face).
+pub struct UvMap {
+    pub faces: Vec<(splinx_three::Island, Vec<Vec<P2>>)>,
+    pub art: Vec<(Option<splinx_three::Island>, Vec<splinx_three::MapShape>)>,
+}
+
+/// The solid `n`'s 3D effect makes, as its mesh in UV space with the art mapped onto it. `None` without
+/// a solid (no 3D effect, or a scene or 3D Rotate).
+pub fn uv_map(n: &Node) -> Option<UvMap> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     if fx.id == SCENE || fx.id == ROTATE {
         return None;
     }
     let b = build(n, fx);
-    Some(b.mesh.faces.into_iter().map(|f| (f.island, f.uv)).collect())
+    let art = map_arts(&b.p, &b.mesh).into_iter().map(|m| (m.island, m.shapes)).collect();
+    Some(UvMap { faces: b.mesh.faces.into_iter().map(|f| (f.island, f.uv)).collect(), art })
 }
 
 pub fn three_d_art(n: &Node) -> Option<Node> {
@@ -1296,7 +1303,7 @@ mod tests {
 
     #[test]
     fn the_uv_map_is_the_solid_s_faces_at_their_texture_coordinates() {
-        let map = uv_map(&square_with(EXTRUDE, json!({"depth": 30}))).unwrap();
+        let map = uv_map(&square_with(EXTRUDE, json!({"depth": 30}))).unwrap().faces;
         // four walls on the sides strip (100 pt each, 30 deep), the two caps on their islands
         let sides: Vec<_> = map.iter().filter(|(i, _)| *i == splinx_three::Island::Sides).collect();
         assert_eq!(sides.len(), 4);
