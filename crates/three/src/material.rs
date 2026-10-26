@@ -23,6 +23,8 @@ pub enum MaterialKind {
     Matte,
     Metal,
     Glass,
+    /// Still water: nearly clear and lightly tinted, mirror-like at grazing angles, with a sharp glint.
+    Water,
     Jelly,
 }
 
@@ -34,6 +36,7 @@ impl MaterialKind {
             "matte" => Self::Matte,
             "metal" => Self::Metal,
             "glass" => Self::Glass,
+            "water" => Self::Water,
             "jelly" => Self::Jelly,
             _ => return None,
         })
@@ -59,6 +62,7 @@ impl Material {
     pub fn of(kind: MaterialKind) -> Self {
         let opacity = match kind {
             MaterialKind::Glass => 0.14,
+            MaterialKind::Water => 0.22,
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
@@ -66,7 +70,7 @@ impl Material {
     }
     /// Does the far side show through?
     pub fn transparent(&self) -> bool {
-        matches!(self.kind, MaterialKind::Glass | MaterialKind::Jelly)
+        matches!(self.kind, MaterialKind::Glass | MaterialKind::Jelly | MaterialKind::Water)
     }
 }
 
@@ -130,6 +134,17 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let env = environment(r);
             let f = fresnel(0.6);
             (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), 1.0)
+        }
+        MaterialKind::Water => {
+            let (d, s) = lit(0.0, Some(260.0), 1.5);
+            let env = environment(r);
+            let f = fresnel(0.02);
+            // the body: the tint deepening with the light that passes through; the surface: the sky, mostly
+            // at grazing angles, and a sharp glint
+            let body = [0usize, 1, 2].map(|k| base[k] * (0.45 + 0.35 * d[k].min(1.0)));
+            let c = [0usize, 1, 2].map(|k| body[k] * (1.0 - f) + env[k] * f * 1.1 + s[k]);
+            let a = clamp01(material.opacity + (1.0 - material.opacity) * (0.9 * f) + s.iter().fold(0.0f64, |m, v| m.max(*v)));
+            (out(c), a)
         }
         MaterialKind::Glass => {
             let (d, s) = lit(0.0, Some(300.0), 1.6);

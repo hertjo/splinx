@@ -281,7 +281,7 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     // leaves, then wobbles as it settles (time in seconds since the drop)
     let drop = num(&p, "dropHeight", 0.0);
     if drop > 0.0 && time >= 0.0 {
-        let st = jelly_state(drop, time);
+        let st = splinx_sim::jelly_state(drop, time);
         let pts = || mesh.faces.iter().flat_map(|f| f.contours.iter().flatten());
         let (zlo, zhi) = pts().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[2]), b.max(q[2])));
         let (xlo, xhi, ylo, yhi) =
@@ -305,9 +305,11 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
             [(q[0] - cx) * 0.22 * bulge + sx, (q[1] - cy) * 0.22 * bulge + sy, dz]
         });
     }
-    let water = p.get("material").and_then(Value::as_str) == Some("water");
+    // melting into water is a simulation, not a look: `melt` runs it (time, gravity, box). The water
+    // material on its own is still water; documents made before `melt` existed melt as they did.
+    let water = p.get("melt").and_then(Value::as_bool).unwrap_or_else(|| p.get("material").and_then(Value::as_str) == Some("water"));
     let kind = p.get("material").and_then(Value::as_str).and_then(MaterialKind::parse).unwrap_or(if water {
-        MaterialKind::Jelly
+        MaterialKind::Water
     } else {
         MaterialKind::default()
     });
@@ -614,54 +616,6 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
         .collect()
 }
 
-/// A dropped jelly's state: how high its bottom is above where it lands, how squashed it is (positive
-/// flat, negative stretched) and how far its top sways (fractions of its size, x and y).
-struct JellyState {
-    lift: f64,
-    squash: f64,
-    sway: [f64; 2],
-}
-
-/// A jelly dropped from `height`, `time` seconds after release: a small mass–spring model stepped at
-/// 1/600 s. The body falls, stretched by its speed; each landing stores the impact in the squash
-/// spring (and kicks the sway springs), bounces back a little, and the springs ring down slowly, so
-/// it keeps wobbling well after it has stopped bouncing.
-fn jelly_state(height: f64, time: f64) -> JellyState {
-    const G: f64 = 2600.0;
-    const DT: f64 = 1.0 / 600.0;
-    let (mut z, mut v) = (height, 0.0f64);
-    let (mut sq, mut sqv) = (0.0f64, 0.0f64);
-    let (mut sw, mut swv) = ([0.0f64; 2], [0.0f64; 2]);
-    let v_ref = (2.0 * G * height.max(1.0)).sqrt();
-    let steps = (time.clamp(0.0, 30.0) / DT) as usize;
-    for _ in 0..steps {
-        // flight: falling stretches it (the squash spring pulled towards a slight stretch)
-        let target = if z > 0.0 { -0.12 * (v.abs() / v_ref).min(1.0) } else { 0.0 };
-        let sqa = -170.0 * (sq - target) - 3.2 * sqv;
-        sqv += sqa * DT;
-        sq += sqv * DT;
-        for k in 0..2 {
-            let a = -95.0 * sw[k] - 2.2 * swv[k];
-            swv[k] += a * DT;
-            sw[k] += swv[k] * DT;
-        }
-        if z > 0.0 || v > 0.0 {
-            v -= G * DT;
-            z += v * DT;
-        }
-        if z <= 0.0 && v < 0.0 {
-            // landing: the impact squashes it and sets it swaying; it bounces back softly
-            let hit = (-v / v_ref).min(1.0);
-            sqv += 9.0 * hit;
-            swv[0] += 1.1 * hit;
-            swv[1] -= 0.7 * hit;
-            v = if -v > 0.12 * v_ref { -v * 0.28 } else { 0.0 };
-            z = 0.0;
-        }
-    }
-    JellyState { lift: z.max(0.0), squash: sq.clamp(-0.3, 0.55), sway: [sw[0].clamp(-0.25, 0.25), sw[1].clamp(-0.25, 0.25)] }
-}
-
 /// A group of `children` that takes over `n`'s identity, name and transparency.
 fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
     let mut g = Node::group(n.id, children);
@@ -684,7 +638,7 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
     let p = first.p;
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_three::Fluid)>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<HashMap<u64, (u64, splinx_sim::Fluid)>>> = OnceLock::new();
     let faces: Vec<&splinx_three::DrawnFace> = sources.iter().flat_map(|s| s.faces.iter()).collect();
     let shape: Vec<Vec<P2>> = faces.iter().flat_map(|f| f.contours.iter().cloned()).collect();
     let sig = {
@@ -708,7 +662,7 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
     let fresh = || {
         // one even grid over the union of the drawn faces (a point is water if any face covers it):
         // the faces overlap, so seeding each would pack the water far too densely
-        let mut f = splinx_three::Fluid::from_region(&[], 2.5, -1e5, 1e5, 1e5);
+        let mut f = splinx_sim::Fluid::from_region(&[], 2.5, -1e5, 1e5, 1e5);
         let inside = |q: P2, c: &[P2]| {
             let n = c.len();
             let mut odd = false;
@@ -755,7 +709,7 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         }
         let mut pts: Vec<P2> =
             (0..nx * ny).filter(|k| cells[*k]).map(|k| [gx0 + ((k % nx) as f64 + 0.5) * h, gy0 + ((k / nx) as f64 + 0.5) * h]).collect();
-        pts.truncate(splinx_three::MAX_PARTICLES);
+        pts.truncate(splinx_sim::MAX_PARTICLES);
         f.spacing = h;
         f.vel = vec![[0.0; 2]; pts.len()];
         f.pos = pts;
@@ -820,7 +774,9 @@ fn water_art(n: &Node, sources: &[WaterSource], lighting: &Lighting, time: f64, 
         }
     }
     let grow = 1.0 - fade;
-    for w in splinx_three::water(&fluid, tint, lighting) {
+    let lights: Vec<splinx_sim::SurfaceLight> =
+        lighting.lights.iter().map(|l| splinx_sim::SurfaceLight { dir: l.dir, highlight: l.highlight }).collect();
+    for w in splinx_sim::water(&fluid, tint, &lights) {
         let subs = w.contours.iter().map(|c| SubPath::polyline(&c.iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<_>>(), true)).collect();
         let mut fill = FillLayer::new(Paint::solid(Color::rgb(w.rgb[0] as f32, w.rgb[1] as f32, w.rgb[2] as f32)));
         fill.opacity = (w.alpha * grow) as f32;
@@ -1054,5 +1010,19 @@ mod tests {
         let deep =
             shapes.iter().filter_map(|c| c.appearance.fill().and_then(|f| f.paint.color())).map(|c| c.to_rgb()).find(|c| c[0] > 0.1 && c[2] > 0.1);
         assert!(deep.is_some(), "red and blue water blend to a violet");
+    }
+
+    #[test]
+    fn water_is_a_look_and_melting_a_simulation() {
+        let faces = |params: Value| three_d_art(&square_with(EXTRUDE, params)).unwrap().children().unwrap().len();
+        // still water: a solid drawn as clear water, the same faces at any time
+        let still = json!({"material": "water", "melt": false, "time": 1.0});
+        assert_eq!(faces(still.clone()), faces(json!({"material": "water", "melt": false})));
+        let bounds = |params: Value| three_d_art(&square_with(EXTRUDE, params)).unwrap().visual_bounds().unwrap();
+        assert!(bounds(still).y0 < 10.0, "still water stays put");
+        // melting any material makes water that falls
+        assert!(bounds(json!({"material": "glass", "melt": true, "time": 1.0, "rotateX": 0, "rotateY": 0, "rotateZ": 0})).y0 > 80.0);
+        // older documents: the water material alone still melts
+        assert!(bounds(json!({"material": "water", "time": 1.0, "rotateX": 0, "rotateY": 0, "rotateZ": 0})).y0 > 80.0);
     }
 }

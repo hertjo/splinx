@@ -4426,6 +4426,7 @@ dependencies = [
  "splinx-geom",
  "splinx-pathops",
  "splinx-plugins",
+ "splinx-sim",
  "splinx-text",
  "splinx-three",
 ]
@@ -4618,6 +4619,10 @@ dependencies = [
  "vello_cpu 0.2.0",
  "weezl",
 ]
+
+[[package]]
+name = "splinx-sim"
+version = "0.4.0"
 
 [[package]]
 name = "splinx-splat"

@@ -13,7 +13,15 @@
 //! Units are points and seconds, y down. Everything is deterministic (no randomness beyond a fixed
 //! hash for the initial jitter).
 
-use crate::{Lighting, P2, V3, dot, unit};
+use crate::{P2, V3, dot, unit};
+
+/// A light shining on the water's surface: its direction (towards the light) and how strong its
+/// highlight is (0–1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceLight {
+    pub dir: V3,
+    pub highlight: f64,
+}
 
 /// At most this many particles (untrusted sizes are capped).
 pub const MAX_PARTICLES: usize = 40_000;
@@ -362,7 +370,7 @@ pub struct WaterShape {
 /// highlights. That shading is drawn as stacked tonal bands (each band one flat colour, so the
 /// result stays plain vector shapes), then foam: white droplets where the water moves fast or
 /// breaks into spray.
-pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterShape> {
+pub fn water(fluid: &Fluid, tint: [f64; 3], lights: &[SurfaceLight]) -> Vec<WaterShape> {
     let n = fluid.pos.len();
     if n == 0 {
         return vec![];
@@ -458,8 +466,7 @@ pub fn water(fluid: &Fluid, tint: [f64; 3], lighting: &Lighting) -> Vec<WaterSha
     const EDGE: f64 = 0.42;
     // the shading at each cell inside the water: brightness 0..1 and opacity
     let view: V3 = [0.0, 0.0, 1.0];
-    let lights: Vec<(V3, V3, f64)> = lighting
-        .lights
+    let lights: Vec<(V3, V3, f64)> = lights
         .iter()
         .filter_map(|l| {
             let d = unit(l.dir)?;
