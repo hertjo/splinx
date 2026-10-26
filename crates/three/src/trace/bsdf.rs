@@ -36,11 +36,10 @@ impl Bsdf {
         }
     }
 
-    /// Reflect or refract at a smooth dielectric surface with normal `n` (on the side `wo` is), entering the body
-    /// when `entering`; `s` chooses between the two by the Fresnel reflectance.
-    pub fn sample_dielectric(&self, n: V3, wo: V3, entering: bool, s: f64) -> Option<Sample> {
-        let ior = self.ior()?;
-        let eta = if entering { 1.0 / ior } else { ior };
+    /// Reflect or refract at a smooth interface with normal `n` (on the side `wo` is), `eta` the ratio of the
+    /// refractive indices (the side `wo` is on over the far side); `s` chooses between the two by the Fresnel
+    /// reflectance.
+    pub fn sample_interface(n: V3, wo: V3, eta: f64, s: f64) -> Option<Sample> {
         let cos_i = dot(n, wo).clamp(0.0, 1.0);
         let sin2_t = eta * eta * (1.0 - cos_i * cos_i);
         let reflect = add(neg(wo), scale(n, 2.0 * cos_i));

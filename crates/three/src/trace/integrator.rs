@@ -5,6 +5,7 @@
 use super::bsdf::Bsdf;
 use super::film::{Film, Px, Region};
 use super::light::TraceLights;
+use super::media::{Media, priority};
 use super::sampler::Sampler;
 use super::scene::TraceScene;
 use super::view::TraceView;
@@ -129,8 +130,8 @@ fn radiance(
     let mut alpha = 0.0;
     // still on a straight path through see-through solids from the eye (the page shows where it leaves)
     let mut straight = true;
-    // the body the path is inside, if any: its absorption
-    let mut inside: Option<[f64; 3]> = None;
+    // the see-through bodies the path is inside (the one filling where it is absorbs)
+    let mut media = Media::default();
     let mut dim = 1;
     // see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
     let mut passes = 0;
@@ -164,30 +165,48 @@ fn radiance(
             }
             break;
         };
-        if let Some(absorb) = inside {
+        if let Some(m) = media.top() {
+            let absorb = scene.solids[m].absorb;
             throughput = [0, 1, 2].map(|k| throughput[k] * (-absorb[k] * t).exp());
         }
         if depth == 0 && passes == 0 {
             alpha = 1.0;
         }
         let look = &scene.solids[surf.solid];
-        let (base, material, absorb) = (look.color_at(surf.island, surf.uv), look.material, look.absorb);
+        let (base, material) = (look.color_at(surf.island, surf.uv), look.material);
         if depth == 0 && passes == 0 {
             guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
         }
         let bsdf = Bsdf::new(&material, base, lights.gloss);
         let wo = neg(ray.d);
-        if bsdf.ior().is_some() {
-            // a see-through surface: reflect or refract, and carry on
+        if let Some(ior) = bsdf.ior() {
+            let prio = priority(&material);
+            passes += 1;
+            if passes > 24 {
+                break;
+            }
+            // inside a body that outranks this one: no surface here, only a note that the path went in or out
+            if !media.is_interface(surf.solid, prio, surf.front) {
+                if surf.front {
+                    media.enter(surf.solid, prio);
+                } else {
+                    media.leave(surf.solid);
+                }
+                ray = Ray { o: add(surf.p, scale(neg(surf.ng), eps * 4.0)), d: ray.d };
+                continue;
+            }
+            // a real surface: the indices on its two sides
+            let n_here = if surf.front { media.top().map_or(1.0, |m| ior_of(scene, m)) } else { ior };
+            let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, |m| ior_of(scene, m));
             let (choice, _) = s.pair(dim);
             dim += 1;
-            let Some(next) = bsdf.sample_dielectric(surf.ns, wo, surf.front, choice) else { break };
+            let Some(next) = Bsdf::sample_interface(surf.ns, wo, n_here / n_there, choice) else { break };
             let through = dot(next.wi, surf.ng) < 0.0;
             if through {
-                inside = if surf.front { Some(absorb) } else { None };
-                passes += 1;
-                if passes > 8 {
-                    break;
+                if surf.front {
+                    media.enter(surf.solid, prio);
+                } else {
+                    media.leave(surf.solid);
                 }
             } else {
                 straight = false;
@@ -277,4 +296,10 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
         missed += lum(sun.irradiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0));
     }
     missed / total
+}
+
+/// The refractive index of see-through solid `m`.
+fn ior_of(scene: &TraceScene, m: usize) -> f64 {
+    let look = &scene.solids[m];
+    Bsdf::new(&look.material, look.base, (0.0, 0.5)).ior().unwrap_or(1.0)
 }
