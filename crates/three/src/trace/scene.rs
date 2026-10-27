@@ -167,6 +167,19 @@ impl TraceScene {
         self.tris.is_empty()
     }
 
+    /// Where a move from `from` to `to` first meets a surface, and the surface's normal facing the side the move
+    /// came from (for a simulated liquid to stay out of the solids).
+    pub fn sweep(&self, from: V3, to: V3) -> Option<(V3, V3)> {
+        let d = sub(to, from);
+        let len = dot(d, d).sqrt();
+        if !(len > 1e-12 && len.is_finite()) {
+            return None;
+        }
+        let ray = Ray { o: from, d: [d[0] / len, d[1] / len, d[2] / len] };
+        let (_, s) = self.hit(&ray, 1e-9, len)?;
+        Some((s.p, s.ng))
+    }
+
     /// How many solids.
     pub fn solids(&self) -> usize {
         self.solids.len()

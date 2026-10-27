@@ -54,7 +54,9 @@ def figure(model):
     return sx.revolve(profile(800, vase), fill="#f1ece4", offset_z=-330, segments=96)
 
 
-def build(s, model=None, samples=None, denoise=True, quality="best", turn=(-13, -4, 0)):
+def build(s, model=None, samples=None, denoise=True, quality="best", turn=(-13, -4, 0), pour=None):
+    """The still life; with ``pour`` (seconds), the carafe starts empty and water pours into it from above, shown
+    that many seconds in (a 3D liquid simulation)."""
     sx.use(s)
     sx.rect(0, 0, W, H, fill="#f3f1ee", stroke=None)
     table = sx.extrude(sx.rect(-900, TOP, W + 1800, 10, fill="#cdbfae", stroke=None), depth=1150, bevel="round",
@@ -68,7 +70,8 @@ def build(s, model=None, samples=None, denoise=True, quality="best", turn=(-13, 
         table,
         wall,
         sx.revolve(c_glass, fill="#f4f8fb", material="glass", opacity=6, offset_z=-300, segments=96),
-        sx.revolve(c_water, fill="#b9dcef", material="water", melt=False, opacity=16, offset_z=-300, segments=96),
+        *([] if pour is not None else
+          [sx.revolve(c_water, fill="#b9dcef", material="water", melt=False, opacity=16, offset_z=-300, segments=96)]),
         sx.revolve(t_glass, fill="#f4f8fb", material="glass", opacity=6, offset_z=-160, segments=96),
         sx.revolve(t_water, fill="#b9dcef", material="water", melt=False, opacity=16, offset_z=-160, segments=96),
         sx.revolve(sphere(655, 36), fill="#e3b14d", material="metal", offset_z=-130, segments=72),
@@ -77,6 +80,11 @@ def build(s, model=None, samples=None, denoise=True, quality="best", turn=(-13, 
     opts = dict(turn=turn, perspective=22, lights="studio", light_angle=145, light_height=32, ambient=38, render="raytraced", quality=quality, denoise=denoise)
     if samples:
         opts["samples"] = samples
+    if pour is not None:
+        # a stream through the carafe's neck from above its rim
+        opts["pour"] = {"at": [330, TOP - 300, -300], "radius": 12, "speed": 220, "stop": 3.4, "spacing": 5.0,
+                        "color": "#c4e2f2"}
+        opts["time"] = pour
     return sx.solids(*parts, **opts)
 
 

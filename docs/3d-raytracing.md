@@ -592,3 +592,43 @@ from its own samples, so the map is the same every time.
 box's face it made $0 \cdot \infty = \text{NaN}$ and missed the box, so such directions now get a huge finite reciprocal.
 And a solid whose faces point inwards (a profile drawn the other way round) is turned outwards from the sign of its
 volume, $V = \frac16 \sum \mathbf{v}_0 \cdot (\mathbf{v}_1 \times \mathbf{v}_2)$, since refraction must know in from out.
+
+### 20. True 3D liquids
+
+A scene's `pour` option fills it with water simulated in 3D (`crates/sim/src/fluid3d.rs`), whose surface the ray
+tracer draws as water among the solids, refracting, nested in glass (section 17) and casting caustics (section 19).
+
+**Position-based fluids** (Macklin and Müller 2013). Particles $\mathbf{p}_i$, $s$ apart at rest, carry the water. Each
+tick ($\Delta t = 1/240$ s) predicts $\mathbf{v}_i \mathrel{+}= \mathbf{g}\,\Delta t$, $\mathbf{p}^*_i = \mathbf{p}_i + \mathbf{v}_i \Delta t$, then
+corrects the predictions so the density round each particle returns to the rest density $\rho_0$:
+
+$$
+\rho_i = \sum_j W(\mathbf{p}^*_i - \mathbf{p}^*_j), \qquad C_i = \frac{\rho_i}{\rho_0} - 1, \qquad
+\lambda_i = -\frac{C_i}{\sum_k \lVert \nabla_{\mathbf{p}_k} C_i \rVert^2 + \varepsilon},
+$$
+
+$$
+\Delta \mathbf{p}_i = \frac{1}{\rho_0} \sum_j \left(\lambda_i + \lambda_j + s_{\text{corr}}\right) \nabla W_{\text{spiky}}(\mathbf{p}^*_i - \mathbf{p}^*_j),
+\qquad s_{\text{corr}} = -0.01 \left(\frac{W(\mathbf{r})}{W(0.2h)}\right)^4,
+$$
+
+with the poly6 kernel $W(\mathbf{r}) = \frac{315}{64\pi h^9}(h^2 - r^2)^3$, the spiky kernel's gradient
+$\nabla W_{\text{spiky}} = -\frac{45}{\pi h^6}(h - r)^2 \hat{\mathbf{r}}$, $h = 2s$, and $\rho_0$ the density of a cubic lattice of spacing
+$s$. Only crowding is corrected ($C_i > 0$: water doesn't pull itself into blobs), eight passes a tick, each moving a
+particle at most $s/20$ (a crowded spot spreads over a few ticks instead of flinging a splash). The velocity is the move,
+$\mathbf{v}_i = (\mathbf{p}^*_i - \mathbf{p}_i)/\Delta t$, leaning towards its neighbours' by XSPH viscosity:
+$\mathbf{v}_i \mathrel{+}= 0.12 \sum_j (\mathbf{v}_j - \mathbf{v}_i) W_{ij}/\rho_0$.
+
+**Solids.** Every move is swept against the scene's triangles (the ray tracer's hierarchy): a particle that would pass
+into a surface stops a tenth of a spacing off it and slides along it; at the end of each tick the whole move, from where
+the particle was, is swept once more, so no correction can carry it through a thin glass wall.
+
+**The pour.** A nozzle of radius $a$ at $\mathbf{x}_0$ sends water along $\mathbf{d}$ at speed $u$, so
+$\pi a^2 u / s^3$ particles a second, placed on the nozzle's disc by the golden angle. Time runs in fixed ticks and the
+state is kept every 0.25 s, so any time gives the same water, and scrubbing back doesn't start over.
+
+**The surface.** Each particle spreads a bump $k(\mathbf{x}) = (1 - \lVert \mathbf{x} - \mathbf{p}_i \rVert^2 / R^2)^3$ out to
+$R = 2.5 s$; the water's surface is where $\phi(\mathbf{x}) = \sum_i k_i(\mathbf{x}) = 0.66$, extracted on a grid of cells $0.55 s$
+wide by marching tetrahedra (each cube cut into six tetrahedra round its diagonal; in each, the level cuts a triangle
+where one or three corners are inside, a quad where two are), each vertex normal $-\nabla\phi / \lVert \nabla\phi \rVert$
+with $\nabla k_i = -\frac{6}{R^2}(1 - r^2/R^2)^2 (\mathbf{x} - \mathbf{p}_i)$.
