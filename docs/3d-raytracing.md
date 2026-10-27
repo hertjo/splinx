@@ -510,3 +510,22 @@ $$
 
 fully denoised at one sample, half at 64, faint by 512, so the converged render keeps its full detail. On a test scene
 at 4 samples the denoised image is more than 30 % closer to the 256-sample reference than the raw one.
+
+### 17. Water in glass: nested dielectrics
+
+Water poured into a glass touches it: light crossing the inner wall goes from glass ($\eta = 1.5$) straight into water
+($\eta = 1.333$), with no air between. Modelling two surfaces exactly on top of each other is fragile, so the water is
+modelled reaching a hair into the wall, and overlaps are settled by priority (Schmidt and Budge 2002): glass 3, jelly 2,
+water 1. A path keeps the stack of bodies it is inside; the body filling a point is the one of highest priority there.
+
+At a surface of body $B$ (priority $p_B$), met going in or out:
+
+- if a body of higher priority fills that place (going in: $\max_{\text{stack}} p > p_B$; going out: another body in
+  the stack outranks $B$), the surface is not there: the path notes it entered or left $B$ and carries on unchanged;
+- otherwise it is a real interface between the body filling this side and the body filling the far side (the stack
+  with $B$ added or removed), and Fresnel and Snell's law use their ratio
+  $$e = \frac{\eta_{\text{this side}}}{\eta_{\text{far side}}}, \qquad \text{e.g. } e = \tfrac{1.5}{1.333} \text{ at the glass's inner wall.}$$
+
+Absorption along each stretch is the filling body's, $T = e^{-\sigma_{\text{top}} d}$, and shadow rays walk the same
+stack. Without this, the thin film of air between glass and water reflects totally at grazing angles and draws bright
+silver bands along the walls that real water in a glass doesn't have.

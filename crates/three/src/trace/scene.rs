@@ -3,6 +3,7 @@
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::bvh::{Bvh, Hit};
+use super::media::{Media, priority};
 use super::texture::Texture;
 use super::{Ray, cross, linear};
 use crate::mesh::inside;
@@ -157,25 +158,28 @@ impl TraceScene {
         if !self.solids.iter().any(|s| s.material.transparent()) {
             return if self.bvh.occluded(ray, tmin, tmax) { [0.0; 3] } else { [1.0; 3] };
         }
+        // through each stretch, the body filling it absorbs (nested bodies as the eye's rays see them)
         let mut pass = [1.0; 3];
-        let (mut t0, mut entered): (f64, Option<f64>) = (tmin, None);
-        for _ in 0..16 {
+        let mut media = Media::default();
+        let mut t0 = tmin;
+        let mut last = tmin;
+        for _ in 0..24 {
             let Some(h) = self.bvh.closest(ray, t0, tmax) else { break };
             let solid = self.tris[h.tri].solid as usize;
-            let (material, absorb) = (self.solids[solid].material, self.solids[solid].absorb);
-            if !material.transparent() {
+            let look = &self.solids[solid];
+            if !look.material.transparent() {
                 return [0.0; 3];
             }
-            let into = dot(ray.d, self.tris[h.tri].geometric) < 0.0;
-            match (into, entered) {
-                (true, _) => entered = Some(h.t),
-                (false, Some(at)) => {
-                    let d = h.t - at;
-                    pass = [0, 1, 2].map(|k| pass[k] * (-absorb[k] * d).exp());
-                    entered = None;
-                }
-                (false, None) => {}
+            if let Some(m) = media.top() {
+                let a = self.solids[m].absorb;
+                pass = [0, 1, 2].map(|k| pass[k] * (-a[k] * (h.t - last)).exp());
             }
+            if dot(ray.d, self.tris[h.tri].geometric) < 0.0 {
+                media.enter(solid, priority(&look.material));
+            } else {
+                media.leave(solid);
+            }
+            last = h.t;
             t0 = h.t + (h.t.abs() + 1.0) * 1e-9;
         }
         pass
