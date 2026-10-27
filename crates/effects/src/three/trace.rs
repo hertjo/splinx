@@ -13,7 +13,7 @@ use splinx_geom::Rect;
 use splinx_three::trace::{Catcher, TraceLights, TraceOptions, TraceScene, TraceSolid, TraceView};
 use splinx_three::{Material, MaterialKind};
 
-use super::{Member, ROTATE, SCENE, base_color, build, is_three_d, num, outline, pivot_of, scene_frame, scene_members, view};
+use super::{Member, ROTATE, SCENE, base_color, build, is_three_d, map_arts, num, outline, pivot_of, scene_frame, scene_members, view};
 
 /// Scenes kept for the latest few solids (a turn only moves the camera: the scene stays).
 const KEEP: usize = 4;
@@ -54,10 +54,12 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let (solids, (center, size)) = if fx.id == SCENE {
         let members = scene_members(n);
         let frame = scene_frame(&members)?;
-        let solids: Vec<TraceSolid> = members
+        let solids: Vec<(TraceSolid, Option<Value>)> = members
             .iter()
             .filter_map(|m| match m {
-                Member::Solid(_, b) if !b.water => Some(TraceSolid { mesh: b.mesh.clone(), color: b.base, material: b.material }),
+                Member::Solid(_, b) if !b.water => {
+                    Some((TraceSolid { mesh: b.mesh.clone(), color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned()))
+                }
                 Member::Solid(..) => None,
                 // flat art in the scene: a thin matte sheet of its colour (it catches and casts shadows)
                 Member::Flat(c) => {
@@ -67,7 +69,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                         .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
                         .collect();
                     let mesh = splinx_three::flat(&rings);
-                    (!mesh.faces.is_empty()).then(|| TraceSolid { mesh, color: base_color(c), material: Material::of(MaterialKind::Matte) })
+                    (!mesh.faces.is_empty())
+                        .then(|| (TraceSolid { mesh, color: base_color(c), material: Material::of(MaterialKind::Matte), maps: vec![] }, None))
                 }
             })
             .collect();
@@ -79,9 +82,9 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         }
         let frame =
             pivot_of(&b.p).filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((b.mesh.center(), b.mesh.size()));
-        (vec![TraceSolid { mesh: b.mesh, color: b.base, material: b.material }], frame)
+        (vec![(TraceSolid { mesh: b.mesh, color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned())], frame)
     };
-    if solids.iter().all(|s| s.mesh.faces.is_empty()) {
+    if solids.iter().all(|(s, _)| s.mesh.faces.is_empty()) {
         return None;
     }
     let (camera, lighting) = view(&p);
@@ -93,7 +96,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         lo = [lo[0].min(s[0]), lo[1].min(s[1])];
         hi = [hi[0].max(s[0]), hi[1].max(s[1])];
     };
-    for q in solids.iter().flat_map(|s| s.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
+    for q in solids.iter().flat_map(|(s, _)| s.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
         grow(*q);
         back = back.min(q[2]);
     }
@@ -106,7 +109,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     if let Some(c) = &catcher {
         // where the shadows fall: the scene's corners cast along each light onto the wall
         let (mut blo, mut bhi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-        for q in solids.iter().flat_map(|s| s.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
+        for q in solids.iter().flat_map(|(s, _)| s.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
             for k in 0..3 {
                 blo[k] = blo[k].min(q[k]);
                 bhi[k] = bhi[k].max(q[k]);
@@ -131,7 +134,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     }
     // the scene: by its meshes, colours and materials (the camera doesn't change it)
     let mut h = DefaultHasher::new();
-    for s in &solids {
+    for (s, maps) in &solids {
         for f in &s.mesh.faces {
             for q in f.contours.iter().flatten() {
                 q.map(f64::to_bits).hash(&mut h);
@@ -140,9 +143,23 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         s.mesh.vertex_normals.len().hash(&mut h);
         s.color.map(f64::to_bits).hash(&mut h);
         format!("{:?}", s.material).hash(&mut h);
+        // the maps follow from their parameters and the mesh
+        maps.as_ref().map(Value::to_string).hash(&mut h);
     }
     let scene_key = h.finish();
-    let scene = scene_for(scene_key, || TraceScene::new(&solids));
+    let scene = scene_for(scene_key, || {
+        // the maps laid out (their textures are painted once, here)
+        let solids: Vec<TraceSolid> = solids
+            .into_iter()
+            .map(|(mut s, maps)| {
+                if let Some(maps) = maps {
+                    s.maps = map_arts(&serde_json::json!({ "maps": maps }), &s.mesh);
+                }
+                s
+            })
+            .collect();
+        TraceScene::new(&solids)
+    });
     let view = TraceView::new(&camera, center, size);
     let lights = TraceLights::new(&lighting, &view);
     let quality = p.get("quality").and_then(Value::as_str).unwrap_or("good");
