@@ -106,6 +106,11 @@ impl TraceScene {
         self.tris.is_empty()
     }
 
+    /// How many solids.
+    pub fn solids(&self) -> usize {
+        self.solids.len()
+    }
+
     /// The nearest surface `ray` reaches beyond `tmin`.
     pub(crate) fn hit(&self, ray: &Ray, tmin: f64, tmax: f64) -> Option<(f64, Surface)> {
         let h = self.bvh.closest(ray, tmin, tmax)?;

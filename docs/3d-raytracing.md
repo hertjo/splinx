@@ -409,3 +409,29 @@ $$
 triangulated there by a constrained Delaunay triangulation of its outlines (crossing outlines split where they
 cross), and the triangles whose centroid is inside by the even–odd rule are kept. Each triangle is wound so its
 geometric normal agrees with the face's, which tells a ray whether it is entering a body or leaving it.
+
+### 14. Shadows on the page: the shadow catcher
+
+With `shadow` on, the ray tracer puts an invisible wall behind the solids, as the vector mode's soft shadow does: the
+plane $z = z_{\text{back}} - d$ in the solid's own space ($z_{\text{back}}$ its farthest point, $d$ the
+`shadowDistance`), facing the viewer ($\mathbf{n} = (0, 0, 1)$). Where the eye's ray reaches the wall before any solid,
+the pixel shows only the shadow there: no colour, coverage
+
+$$
+\alpha = k \cdot \frac{\sum_\ell w_\ell \,(1 - T_\ell)}{\sum_\ell w_\ell}, \qquad
+w_\ell = Y(E_\ell)\,\langle \boldsymbol{\omega}_\ell, \mathbf{n} \rangle ,
+$$
+
+with $k$ the `shadowDarkness`, $Y$ the luminance $0.2126R + 0.7152G + 0.0722B$, $E_\ell$ each light's irradiance and
+$T_\ell$ the transmittance of one shadow ray to a point of the light's disc (so the shadow's edge is soft, and glass
+casts a lighter shadow). Composited over the page, the page darkens by $\alpha$: the shadow falls on the document
+itself.
+
+The render covers the shadow wherever it falls: each corner $\mathbf{q}$ of the scene's bounds, cast along each light
+direction $\boldsymbol{\ell}$ (in the solid's space) onto the wall,
+
+$$
+\mathbf{q}' = \mathbf{q} - \frac{q_z - z_{\text{wall}}}{\ell_z}\,\boldsymbol{\ell},
+$$
+
+is projected to the page, and the render's bounds include them all.
