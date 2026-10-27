@@ -23,11 +23,46 @@ const KEEP: usize = 16;
 /// The side of a pixmap is a u16.
 const MAX_SIDE: f64 = 4096.0;
 
-/// A solid's render so far.
+/// A solid's render so far. On the canvas a moving view renders coarse enough that a pass takes about [`PASS`];
+/// once still, after [`COARSE_SAMPLES`] samples, the full resolution takes over. The picture before stays up until
+/// a new film can take over (its first sample while turning; six for the full resolution).
 struct Traced {
     signature: u64,
     film: Film,
     image: Option<(u32, Arc<Pixmap>)>,
+    preview: Option<(Region, Arc<Pixmap>)>,
+    /// The samples the film needs before it replaces the picture before.
+    takes_over: u32,
+    /// How much coarser than the output the film is (1: full resolution).
+    level: f64,
+    /// What a sample of a pixel has cost lately, in microseconds (sets the level of the next view).
+    cost: f64,
+}
+
+/// A pass over a moving view's film should take about this long (microseconds): a turn redraws at once.
+const PASS: f64 = 120_000.0;
+/// Samples a coarse film collects before the full-resolution one takes over.
+const COARSE_SAMPLES: u32 = 8;
+
+/// `area` made `level` times coarser.
+fn coarser(area: &Region, level: f64) -> Region {
+    if level <= 1.0 {
+        return *area;
+    }
+    Region {
+        px: area.px * level,
+        w: (f64::from(area.w) / level).ceil().max(1.0) as u32,
+        h: (f64::from(area.h) / level).ceil().max(1.0) as u32,
+        ..*area
+    }
+}
+
+/// The film as a pixmap the canvas can paint.
+fn pixmap(film: &Film) -> Arc<Pixmap> {
+    let bytes = film.rgba8();
+    let px: Vec<vello_cpu::color::PremulRgba8> =
+        bytes.as_chunks::<4>().0.iter().map(|&[r, g, b, a]| vello_cpu::color::PremulRgba8 { r, g, b, a }).collect();
+    Arc::new(Pixmap::from_parts(px, film.region.w as u16, film.region.h as u16))
 }
 
 /// The renders kept, per object.
@@ -44,35 +79,76 @@ impl Renderer {
         if self.traced.kept.len() >= KEEP && !self.traced.kept.contains_key(&a.id) {
             self.traced.kept.clear();
         }
-        let entry = self.traced.kept.entry(a.id).or_insert_with(|| Traced { signature: job.signature, film: Film::new(area), image: None });
-        if entry.signature != job.signature || entry.film.region != area {
-            *entry = Traced { signature: job.signature, film: Film::new(area), image: None };
+        let progressive = f.opts.progressive;
+        let known = self.traced.kept.get(&a.id).map(|e| e.cost);
+        // a new view on the canvas starts as coarse as a pass of PASS allows, from what samples cost lately
+        let level_for = |cost: f64| if progressive { ((f64::from(area.w) * f64::from(area.h) * cost) / PASS).sqrt().clamp(1.0, 6.0) } else { 1.0 };
+        let fresh = |cost: f64| {
+            let level = level_for(cost);
+            Traced { signature: job.signature, film: Film::new(coarser(&area, level)), image: None, preview: None, takes_over: 1, level, cost }
+        };
+        let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or(1.5)));
+        if entry.signature != job.signature || coarser(&area, entry.level) != entry.film.region {
+            let (cost, old) = (entry.cost, entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
+            *entry = fresh(cost);
+            // the last picture stays up until the new one has a couple of samples
+            entry.preview = old;
+        }
+        // still and coarse enough for a while: the full resolution takes over
+        if entry.level > 1.0 && entry.film.samples >= COARSE_SAMPLES {
+            let old = entry.image.take().map(|(_, pm)| (entry.film.region, pm));
+            entry.film = Film::new(area);
+            entry.level = 1.0;
+            entry.preview = old;
+            // the sharp film replaces the coarse picture once it is about as clean
+            entry.takes_over = 6;
         }
         entry.film.denoise = job.denoise;
         let t0 = crate::now();
+        let pixels = f64::from(entry.film.region.w) * f64::from(entry.film.region.h);
+        let mut passes = 0u32;
         while entry.film.samples < job.samples {
             render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, 1);
+            passes += 1;
             // the canvas: as many passes as fit the frame (one where time can't be read)
-            if f.opts.progressive && (t0 == 0 || crate::now().saturating_sub(t0) > BUDGET) {
+            if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > BUDGET) {
                 break;
             }
         }
-        if entry.film.samples < job.samples {
+        let spent = crate::now().saturating_sub(t0) as f64;
+        if t0 != 0 && passes > 0 && pixels > 0.0 {
+            entry.cost = 0.5 * entry.cost + 0.5 * spent / (pixels * f64::from(passes));
+        }
+        if entry.film.samples < job.samples || entry.level > 1.0 {
             self.stats.refining = true;
         }
         let samples = entry.film.samples;
-        if entry.image.as_ref().is_none_or(|(n, _)| *n != samples) {
-            let bytes = entry.film.rgba8();
-            let px: Vec<vello_cpu::color::PremulRgba8> =
-                bytes.as_chunks::<4>().0.iter().map(|&[r, g, b, a]| vello_cpu::color::PremulRgba8 { r, g, b, a }).collect();
-            entry.image = Some((samples, Arc::new(Pixmap::from_parts(px, area.w as u16, area.h as u16))));
+        // the picture before stays until the new film can take over
+        if samples < entry.takes_over
+            && let Some((quick, pm)) = &entry.preview
+        {
+            paint(ctx, f, quick, Some(pm.clone()));
+            return;
         }
-        let Some((_, pm)) = &entry.image else { return };
-        ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm.clone()), sampler: vello_cpu::peniko::ImageSampler::default() });
-        ctx.set_transform(f.view * Affine::translate((area.x0, area.y0)) * Affine::scale(area.px));
-        ctx.fill_rect(&Rect::new(0.0, 0.0, f64::from(area.w), f64::from(area.h)));
-        ctx.set_transform(Affine::IDENTITY);
+        entry.preview = None;
+        // the image again (denoised) at 1, 2, 3, 4, 6, 8, 12, 16 … samples and at the end: steps of about 1.5×,
+        // so refining spends its time on samples rather than on redrawing
+        let due = |n: u32| n == job.samples || n <= 2 || n.is_power_of_two() || (n.is_multiple_of(3) && (n / 3).is_power_of_two());
+        if entry.image.is_none() || (entry.image.as_ref().is_some_and(|(n, _)| *n != samples) && due(samples)) {
+            entry.image = Some((samples, pixmap(&entry.film)));
+        }
+        let shown = entry.film.region;
+        paint(ctx, f, &shown, entry.image.as_ref().map(|i| i.1.clone()));
     }
+}
+
+/// Paint `pm` over the pixels of `area`.
+fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Option<Arc<Pixmap>>) {
+    let Some(pm) = pm else { return };
+    ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler: vello_cpu::peniko::ImageSampler::default() });
+    ctx.set_transform(f.view * Affine::translate((area.x0, area.y0)) * Affine::scale(area.px));
+    ctx.fill_rect(&Rect::new(0.0, 0.0, f64::from(area.w), f64::from(area.h)));
+    ctx.set_transform(Affine::IDENTITY);
 }
 
 /// The pixels to render for a solid showing in `bounds`: all of it at the output's resolution when that's not

@@ -137,6 +137,8 @@ fn radiance(
     let mut passes = 0;
     let mut depth = 0;
     let mut guide = None;
+    // the path has scattered off a matte or glossy surface (not only through glass and off mirrors)
+    let mut rough = false;
     while depth <= options.bounces {
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
@@ -158,7 +160,7 @@ fn radiance(
                 alpha = 1.0 - least;
                 light = [0, 1, 2].map(|k| light[k].max(0.0) + (throughput[k] - least).max(0.0));
             } else {
-                light = add(light, mul(throughput, lights.sky(ray.d)));
+                light = add(light, clamp_bounced(mul(throughput, lights.sky(ray.d)), rough));
             }
             if depth == 0 && passes == 0 {
                 alpha = 0.0;
@@ -231,7 +233,7 @@ fn radiance(
                 continue;
             }
             let pass = scene.transmittance(&Ray { o: origin, d: wi }, eps, far);
-            light = add(light, mul(throughput, mul(mul(f, sun.irradiance), pass)));
+            light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
         }
         if depth == options.bounces {
             break;
@@ -245,6 +247,7 @@ fn radiance(
             break;
         }
         throughput = mul(throughput, next.weight);
+        rough = true;
         // Russian roulette after the first bounces: dim paths end early, the survivors count for more
         if depth >= 2 {
             let p = throughput.iter().fold(0.0f64, |m, v| m.max(*v)).min(0.95);
@@ -302,4 +305,20 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
 fn ior_of(scene: &TraceScene, m: usize) -> f64 {
     let look = &scene.solids[m];
     Bsdf::new(&look.material, look.base, (0.0, 0.5)).ior().unwrap_or(1.0)
+}
+
+/// Light a single path brings after scattering off a matte or glossy surface at most this bright (linear, per channel's largest).
+/// A rare path that finds a softbox or the sun's disc through a bounce would otherwise paint a lone bright pixel (a
+/// "firefly") that thousands of samples take to average away; clamping it trades a trace of the brightest indirect
+/// light for a clean image, as production renderers do. Paths that only went through glass and off mirrors aren't
+/// clamped: their highlights stay as bright as they are.
+const BOUNCED_MAX: f64 = 1.5;
+
+fn clamp_bounced(c: [f64; 3], rough: bool) -> [f64; 3] {
+    let m = c.iter().fold(0.0f64, |m, v| m.max(*v));
+    if !rough || m <= BOUNCED_MAX || !m.is_finite() {
+        return c;
+    }
+    let k = BOUNCED_MAX / m;
+    c.map(|v| v * k)
 }

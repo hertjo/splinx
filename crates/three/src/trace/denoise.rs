@@ -70,12 +70,19 @@ pub(crate) fn denoised(film: &Film) -> Vec<[f32; 4]> {
                         }
                         let nq = normal[j];
                         let wn = (np[0] * nq[0] + np[1] * nq[1] + np[2] * nq[2]).max(0.0).powi(32);
-                        let wz = (-(zp - depth[j]).abs() / (4.0 * px * step as f32 + 1e-6)).exp();
-                        let da = [0, 1, 2].iter().map(|&k| (ap[k] - albedo[j][k]).powi(2)).sum::<f32>();
-                        let wa = (-da / 0.02).exp();
+                        if wn < 1e-4 {
+                            continue;
+                        }
+                        // the distance, colour and lighting weights in one exponential
+                        let ez = (zp - depth[j]).abs() / (4.0 * px * step as f32 + 1e-6);
+                        let ea = [0, 1, 2].iter().map(|&k| (ap[k] - albedo[j][k]).powi(2)).sum::<f32>() / 0.02;
                         let dl = lp - lum(&cur[j]);
-                        let wl = (-(dl * dl) / (sigma_l * sigma_l * (lp + 0.05) + 1e-6)).exp();
-                        let wgt = ky * kx * wn * wz * wa * wl;
+                        let el = (dl * dl) / (sigma_l * sigma_l * (lp + 0.05) + 1e-6);
+                        let e = ez + ea + el;
+                        if e > 12.0 {
+                            continue;
+                        }
+                        let wgt = ky * kx * wn * (-e).exp();
                         for k in 0..3 {
                             sum[k] += cur[j][k] * wgt;
                         }
