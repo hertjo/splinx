@@ -37,4 +37,12 @@ impl Sampler {
         let n = self.index as f64;
         ((s1 + A1 * n).fract(), (s2 + A2 * n).fract())
     }
+
+    /// The `dim`-th pair of independent random numbers of this sample (a hash of the pixel, sample and dimension).
+    /// For long chains of choices (a walk inside a translucent body), where R2's dimensions, all the same lattice
+    /// shifted, would move together from sample to sample and the chain would not average out.
+    pub fn random(&self, dim: u32) -> (f64, f64) {
+        let h = mix(self.pixel ^ mix(self.index.wrapping_mul(0xd1b5_4a32_d192_ed03) ^ u64::from(dim).wrapping_add(0x632b_e59b_d9b4_e019)));
+        (unit(h), unit(mix(h)))
+    }
 }
