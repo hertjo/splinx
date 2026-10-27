@@ -159,7 +159,9 @@ impl Bvh {
     fn walk(&self, ray: &Ray, tmax: f64, mut visit: impl FnMut(usize, &[V3; 3]) -> f64) {
         let Some(root) = self.nodes.first() else { return };
         let o = ray.o.map(|v| v as f32);
-        let inv = ray.d.map(|v| (1.0 / v) as f32);
+        // a direction along an axis gets a huge finite reciprocal, not infinity: a ray lying exactly on a box's face
+        // would otherwise make 0 × ∞ = NaN there and miss the box
+        let inv = ray.d.map(|v| if v.abs() < 1e-30 { 1e30f32.copysign(v as f32) } else { (1.0 / v) as f32 });
         // a little slack: the box test runs in single precision
         let slack = |t: f64| (t as f32) * (1.0 + 4.0 * f32::EPSILON) + 1e-6;
         let mut far = tmax;

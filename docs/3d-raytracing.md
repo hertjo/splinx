@@ -548,3 +548,47 @@ silver bands along the walls that real water in a glass doesn't have.
 - **No fireflies.** Light a path brings after scattering off a matte or glossy surface is limited to $1.5$ (its
   largest channel, linear): a rare bounce that finds a softbox can't paint a lone white pixel. Paths that only went
   through glass and off mirrors keep their full highlights.
+
+### 19. Caustics: a photon map
+
+The bright, focused light glass and water throw onto a table can't be found from the eye: a path would have to bounce
+off the table, pass through the glass and hit a light that is only a few degrees across, by chance. So light is traced
+from the lights too (Jensen's caustic photon map).
+
+**Emission.** For each light (a distant disc of direction $\boldsymbol{\ell}$ and irradiance $E_\ell$), the glass, water
+and metal solids' bounds are projected onto the plane facing it, a rectangle of area $A$ in its frame
+$(\mathbf{u}, \mathbf{v})$. Photon $i$ starts at a point of that rectangle beyond the scene and travels along
+$-\boldsymbol{\omega}_i$, $\boldsymbol{\omega}_i$ a direction within the light's disc (section 6), carrying
+
+$$
+\Phi_i = \frac{E_\ell\, A}{N_\ell}
+$$
+
+so the $N_\ell$ photons together carry the light's power through $A$.
+
+**Tracing.** At glass and water the photon reflects or refracts by Fresnel (nested bodies as in section 17), metal
+reflects it in its colour, and bodies absorb it ($e^{-\sigma d}$). Landing on a matte surface after at least one of these,
+it is stored with its position and the direction it came from, in a hash grid of cells one gather radius $r$ wide.
+Photons that reach a matte surface directly aren't stored: the shadow rays give that light already.
+
+**Gathering.** At a matte point $\mathbf{x}$ with normal $\mathbf{n}$ that the eye's path reaches, the photons within $r$
+on the same surface (within $r/4$ of its plane, arriving from its side) give the focused irradiance, weighted by a cone
+filter that keeps the focus sharp:
+
+$$
+E_c(\mathbf{x}) = \frac{3}{\pi r^2} \sum_{\lVert \mathbf{x}_i - \mathbf{x} \rVert < r} \Phi_i \left(1 - \frac{\lVert \mathbf{x}_i - \mathbf{x}\rVert}{r}\right),
+\qquad L \mathrel{+}= \boldsymbol{\beta}\, \frac{\boldsymbol{\rho}}{\pi}\, E_c ,
+$$
+
+($\int_{\text{disc}} (1 - d/r)\, dA = \pi r^2 / 3$). The radius is what about 40 photons would cover if spread evenly over
+the lit area, $r = \sqrt{40 A / (\pi N)}$.
+
+**No light counted twice.** With caustics on, shadow rays treat glass and water as opaque: the light that passes
+through them arrives only as photons. Behind a glass the table is dark, and the photons draw the focused band inside
+the shadow, as real glass does. 100 000 photons at Draft, 500 000 at Good, 2 000 000 at Best; traced in parallel, each
+from its own samples, so the map is the same every time.
+
+**Two robustness fixes found on the way.** A ray along an axis has an infinite reciprocal there; lying exactly on a
+box's face it made $0 \cdot \infty = \text{NaN}$ and missed the box, so such directions now get a huge finite reciprocal.
+And a solid whose faces point inwards (a profile drawn the other way round) is turned outwards from the sign of its
+volume, $V = \frac16 \sum \mathbf{v}_0 \cdot (\mathbf{v}_1 \times \mathbf{v}_2)$, since refraction must know in from out.

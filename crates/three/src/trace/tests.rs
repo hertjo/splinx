@@ -169,3 +169,73 @@ fn denoising_a_few_samples_comes_closer_to_the_converged_render() {
     let (raw, smooth) = (err(&run(4, false)), err(&run(4, true)));
     assert!(smooth < 0.7 * raw, "denoised error {smooth:.3} vs raw {raw:.3}");
 }
+
+#[test]
+fn a_glass_ball_focuses_light_into_a_bright_caustic_on_the_floor() {
+    use super::photons::PhotonMap;
+    // a glass ball above a matte floor, lit from straight in front (the light comes along +z towards −z)
+    let ball = {
+        let mut m = crate::revolve(
+            &(0..=32)
+                .map(|k| {
+                    let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                    [20.0 * a.cos(), 20.0 * a.sin()]
+                })
+                .collect::<Vec<_>>(),
+            false,
+            0.0,
+            360.0,
+            48,
+        );
+        m.smooth(60.0);
+        m
+    };
+    let floor = extrude(&[vec![[-200.0, -200.0], [200.0, -200.0], [200.0, 200.0], [-200.0, 200.0]]], 2.0, true);
+    let mut floor = floor;
+    // a glass ball of radius 20 focuses parallel light about 30 from its centre (f = nR / 2(n − 1)); a revolved
+    // solid stands behind the art plane, so its centre is where its bounds say
+    let cz = ball.center()[2];
+    floor.translate([0.0, 0.0, cz - 30.0]);
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: ball, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![] },
+        TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+    ]);
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0; 3], 200.0);
+    let lighting = Lighting { ambient: 0.2, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+    let lights = TraceLights::new(&lighting, &view);
+    let map = PhotonMap::build(&scene, &lights, 200_000, 0).expect("photons");
+    assert!(map.len() > 1000, "{}", map.len());
+    let n = [0.0, 0.0, 1.0];
+    let top = cz - 30.0;
+    // under the ball's centre the lens focuses: far brighter than the unfocused light a sun gives (and than the
+    // floor beside the ball, which gets no caustic photons at all)
+    let focus = map.irradiance([0.0, 0.0, top], n)[1];
+    let beside = map.irradiance([45.0, 0.0, top], n)[1];
+    let sun = lights.suns[0].irradiance[1];
+    assert!(focus > 2.0 * sun && beside < 0.05 * sun, "focus {focus:.3}, beside {beside:.3}, sun {sun:.3}");
+    // the same photons every time
+    let again = PhotonMap::build(&scene, &lights, 200_000, 0).unwrap();
+    assert_eq!(again.irradiance([0.0, 0.0, top], n), map.irradiance([0.0, 0.0, top], n));
+}
+
+#[test]
+fn a_ray_along_an_axis_on_a_boxs_face_still_hits() {
+    // the ball's equator lies in y = 0, where a ray straight down the z axis at y = 0 runs along box faces
+    let m = crate::revolve(
+        &(0..=32)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                [20.0 * a.cos(), 20.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        48,
+    );
+    let scene = TraceScene::new(&[TraceSolid { mesh: m, color: [1.0; 3], material: Material::default(), maps: vec![] }]);
+    for o in [[5.0, 0.0, 60.0], [0.0, 0.0, 60.0], [0.0, 7.0, 60.0]] {
+        assert!(scene.hit(&Ray { o, d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).is_some(), "{o:?}");
+    }
+}
