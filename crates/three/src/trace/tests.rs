@@ -535,3 +535,52 @@ fn colour_grains_smooth_away_but_brightness_and_colour_edges_stay() {
     let edge = out[10 * w + w / 2];
     assert!(edge[0] > edge[2] + 0.4, "orange at the edge: {edge:?}");
 }
+
+#[test]
+fn dispersive_glass_over_a_plain_wall_leaves_no_colour_grain() {
+    // a dispersive glass ball in front of a white wall, lit from the front; pixels through the ball, at only 16
+    // samples and undenoised, come out close to neutral (a random colour per path left them red, green or blue)
+    let mut ball = crate::revolve(
+        &(0..=32)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                [30.0 * a.cos(), 30.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        64,
+    );
+    ball.smooth(60.0);
+    let cz = ball.center()[2];
+    let mut wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+    wall.translate([0.0, 0.0, cz - 120.0]);
+    let glass = Material { dispersion: 1.0, ..Material::of(crate::MaterialKind::Glass) };
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glass, maps: vec![] },
+        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+    ]);
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 30.0 };
+    let view = TraceView::new(&camera, [0.0, 0.0, cz], 200.0);
+    let lighting = Lighting { ambient: 0.3, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+    let lights = TraceLights::new(&lighting, &view);
+    let options = TraceOptions { bounces: 4, ..Default::default() };
+    // pixels across the ball's edge, where light meets it steeply and the colours part
+    let mut film = Film::new(Region { x0: 14.0, y0: -8.0, px: 2.0, w: 8, h: 8 });
+    film.denoise = false;
+    render(&scene, &view, &lights, &options, &mut film, 16);
+    let n = f64::from(film.samples);
+    let worst = film
+        .sum
+        .iter()
+        .map(|p| {
+            let c = [0, 1, 2].map(|k| f64::from(p.light[k]) / n);
+            let lum = (c[0] + c[1] + c[2]) / 3.0;
+            c.iter().map(|v| (v - lum).abs()).fold(0.0, f64::max) / lum.max(1e-6)
+        })
+        .fold(0.0, f64::max);
+    // the true rainbow fringe at the very rim tints a pixel by up to about a sixth; a colour chosen at random per path
+    // left pixels four fifths off grey
+    assert!(worst < 0.35, "a pixel's colour strays {:.0} % from grey", worst * 100.0);
+}

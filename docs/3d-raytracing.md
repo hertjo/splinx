@@ -777,14 +777,17 @@ B = \frac{0.06\,\delta}{1/\lambda_B^2 - 1/\lambda_R^2},$$
 at the channels' wavelengths $\lambda_R = 650$, $\lambda_0 = 550$, $\lambda_B = 450$ nm, so blue's index lies
 $0.06\,\delta$ above red's (crown glass about $\delta = 0.2$, diamond about 1); green keeps the material's index $n$.
 
-**One colour per path.** Where a path refracts through dispersive glass, each colour goes its own way. The path
-picks one channel $c$ (each with probability ⅓), carries only it from then on, with three times the weight
-($\mathbf{T} \leftarrow 3\,T_c\,\mathbf{e}_c$), and uses that colour's index for every surface after. Averaged over
-paths, the colours add back to white where they overlap and fan out where they part. The choice is drawn from a
-dimension of the sampler of its own, so a pixel's samples take the three colours in turn.
+**All three colours.** Where a path refracts through dispersive glass, each colour goes its own way: the path
+divides into three, one per channel, each carrying only its own colour ($\mathbf{T}_c = T_c\,\mathbf{e}_c$) and
+using that colour's index for every surface after, their light added. Choosing one colour at random per path (and
+weighting it three times) would be unbiased too, but a pixel would see red, green and blue grains until very many
+samples averaged them out, and drawn from the same low-discrepancy sequence as the path's other choices, the colour
+would be tied to where in the pixel the path started and to which way it went at each surface: grains that never
+average out. Tracing all three costs three paths only where the colours actually part; the test's pixels through a
+dispersive ball at 16 samples stray at most 17 % from grey at the rim (the true fringe) where a random colour left
+them 78 % off.
 
-**Only where it shows.** Splitting costs samples (a pixel sees red, green and blue grains until enough average out),
-and where light meets glass near head-on its colours part by far less than a pixel can show. So the path splits
+**Only where it shows.** Dividing costs three paths, and where light meets glass near head-on its colours part by far less than a pixel can show. So the path splits
 only where red's and blue's refracted directions $\mathbf{t}_R, \mathbf{t}_B$ would differ by more than a quarter
 of a degree,
 

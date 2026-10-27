@@ -125,32 +125,84 @@ fn radiance(
     s: &Sampler,
 ) -> ([f64; 4], Option<Guide>) {
     let (jx, jy) = s.pair(0);
-    let mut ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
+    let ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
     let (lo, hi) = scene.bounds;
     let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9);
     let eps = extent * 1e-7;
     let far = 1e3 * extent + 1e9 * eps;
-    let mut throughput = [1.0f64; 3];
-    let mut light = [0.0f64; 3];
-    let mut alpha = 0.0;
-    // still on a straight path through see-through solids from the eye (the page shows where it leaves)
-    let mut straight = true;
-    // the see-through bodies the path is inside (the one filling where it is absorbs)
-    let mut media = Media::default();
-    let mut dim = 1;
-    // see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
-    let mut passes = 0;
-    let mut depth = 0;
-    let mut guide = None;
-    // the path has scattered off a matte or glossy surface (not only through glass and off mirrors)
-    let mut rough = false;
-    // how the path's last direction was chosen: the density the surface chose it with, or by a mirror or glass
-    // (`specular`: nothing else could have found what it meets); a glowing surface it meets weighs its light by them
-    let mut last_pdf = 0.0;
-    let mut specular = true;
-    // the one colour the path carries since it passed through dispersive glass (None: all three)
-    let mut channel: Option<usize> = None;
+    let start = Path {
+        ray,
+        throughput: [1.0; 3],
+        light: [0.0; 3],
+        alpha: 0.0,
+        straight: true,
+        media: Media::default(),
+        dim: 1,
+        passes: 0,
+        depth: 0,
+        guide: None,
+        rough: false,
+        last_pdf: 0.0,
+        specular: true,
+        channel: None,
+    };
+    follow(scene, lights, options, s, (eps, far), start)
+}
+
+/// Where a path is and what it has gathered, as it goes from surface to surface.
+#[derive(Clone, Copy)]
+struct Path {
+    ray: Ray,
+    throughput: [f64; 3],
+    light: [f64; 3],
+    alpha: f64,
+    /// still on a straight path through see-through solids from the eye (the page shows where it leaves)
+    straight: bool,
+    /// the see-through bodies the path is inside (the one filling where it is absorbs)
+    media: Media,
+    dim: u32,
+    /// see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
+    passes: u32,
+    depth: u32,
+    guide: Option<Guide>,
+    /// the path has scattered off a matte or glossy surface (not only through glass and off mirrors)
+    rough: bool,
+    /// how the path's last direction was chosen: the density the surface chose it with, or by a mirror or glass
+    /// (`specular`: nothing else could have found what it meets); a glowing surface it meets weighs its light by them
+    last_pdf: f64,
+    specular: bool,
+    /// the one colour the path carries since it passed through dispersive glass (None: all three)
+    channel: Option<usize>,
+}
+
+/// Follow `path` to its end: its light (linear, premultiplied) and coverage, and the denoiser's guide.
+fn follow(
+    scene: &TraceScene,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    s: &Sampler,
+    (eps, far): (f64, f64),
+    path: Path,
+) -> ([f64; 4], Option<Guide>) {
+    let Path {
+        mut ray,
+        mut throughput,
+        mut light,
+        mut alpha,
+        mut straight,
+        mut media,
+        mut dim,
+        mut passes,
+        mut depth,
+        mut guide,
+        mut rough,
+        mut last_pdf,
+        mut specular,
+        channel,
+    } = path;
     while depth <= options.bounces {
+        // the path as this step finds it (dispersive glass replays the step once per colour)
+        let start = Path { ray, throughput, light, alpha, straight, media, dim, passes, depth, guide, rough, last_pdf, specular, channel };
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
         if depth == 0
@@ -224,20 +276,31 @@ fn radiance(
             // colour, chosen here at random (three times as much of it, as the others drop out)
             let beyond = media.beyond(surf.solid, prio, surf.front);
             let here = if surf.front { media.top() } else { Some(surf.solid) };
-            let ior = if channel.is_none()
+            if channel.is_none()
                 && [here, beyond].iter().flatten().any(|m| scene.solids[*m].material.dispersive())
                 && splits(scene, surf.ns, wo, (here, beyond))
             {
-                // drawn from a dimension of its own, so a pixel's samples take the three colours in turn (R2 along the
-                // samples), whatever path each took to get here
-                let (c, _) = s.pair(COLOUR_DIM);
-                let k = ((c * 3.0) as usize).min(2);
-                channel = Some(k);
-                throughput = [0, 1, 2].map(|i| if i == k { 3.0 * throughput[i] } else { 0.0 });
-                material.ior(channel).unwrap_or(ior)
-            } else {
-                ior
-            };
+                // the colours part here: the step replayed for each of the three, each its own path on from here
+                // (red bending least, blue most), their light added. No colour is chosen at random, so a pixel's
+                // colours always add up and no grain of colour is left to average away.
+                let (mut sum, mut cover, mut first) = ([0.0; 3], 0.0f64, None);
+                for k in 0..3usize {
+                    let sub = Path {
+                        channel: Some(k),
+                        throughput: [0, 1, 2].map(|i| if i == k { start.throughput[i] } else { 0.0 }),
+                        light: if k == 0 { start.light } else { [0.0; 3] },
+                        dim: start.dim + 4093 * (k as u32 + 1),
+                        ..start
+                    };
+                    let (px, g) = follow(scene, lights, options, s, (eps, far), sub);
+                    sum = add(sum, [px[0], px[1], px[2]]);
+                    cover = cover.max(px[3]);
+                    if k == 0 {
+                        first = g;
+                    }
+                }
+                return ([sum[0], sum[1], sum[2], cover], first.or(start.guide));
+            }
             // the indices on its two sides
             let n_here = if surf.front { here.map_or(1.0, |m| ior_of(scene, m, channel)) } else { ior };
             let n_there = beyond.map_or(1.0, |m| ior_of(scene, m, channel));
@@ -363,10 +426,6 @@ fn splits(scene: &TraceScene, n: V3, wo: V3, (here, beyond): (Option<usize>, Opt
         (None, None) => false,
     }
 }
-
-/// The sampler's dimension the colour a path splits into at dispersive glass is drawn from (beyond any a path uses
-/// otherwise).
-const COLOUR_DIM: u32 = 1 << 20;
 
 /// The light the suns bring to `surf` towards `wo`, by `eval` (BSDF × cosine), each through a shadow ray to a point of
 /// its disc, the path's (`throughput`, `rough`) applied; with the surface's sampling density `pdf`, also the light of
