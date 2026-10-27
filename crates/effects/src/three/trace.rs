@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 use splinx_doc::Node;
 use splinx_geom::Rect;
-use splinx_three::trace::{Catcher, TraceLights, TraceOptions, TraceScene, TraceSolid, TraceView};
+use splinx_three::trace::{Catcher, PhotonMap, TraceLights, TraceOptions, TraceScene, TraceSolid, TraceView};
 use splinx_three::{Material, MaterialKind};
 
 use super::{Member, ROTATE, SCENE, base_color, build, is_three_d, map_arts, num, outline, pivot_of, scene_frame, scene_members, view};
@@ -149,6 +149,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         maps.as_ref().map(Value::to_string).hash(&mut h);
     }
     let scene_key = h.finish();
+    let focusing = solids.iter().any(|(s, _)| s.material.transparent() || s.material.kind == MaterialKind::Metal);
     let scene = scene_for(scene_key, || {
         // the maps laid out (their textures are painted once, here)
         let solids: Vec<TraceSolid> = solids
@@ -175,15 +176,27 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let samples = p.get("samples").and_then(Value::as_u64).map_or(samples, |n| n.clamp(1, 4096) as u32);
     let mut h = DefaultHasher::new();
     (scene_key, fx.id.as_str(), p.to_string(), samples, bounces).hash(&mut h);
+    let signature = h.finish();
+    // caustics: light focused by glass, water and metal, from photons traced from the lights (kept per view: the
+    // lights turn with the camera)
+    let caustics = (focusing && p.get("caustics").and_then(Value::as_bool).unwrap_or(true)).then(|| {
+        let count = match quality {
+            "draft" => 100_000,
+            "best" => 2_000_000,
+            _ => 500_000,
+        };
+        photons_for(signature, || PhotonMap::build(&scene, &lights, count, 0))
+    });
+    let caustics = caustics.flatten();
     // a pad of a few points so soft edges aren't cut
     let pad = 0.02 * (hi[0] - lo[0]).max(hi[1] - lo[1]) + 1.0;
     Some(RayJob {
         scene,
         view,
         lights,
-        options: TraceOptions { bounces, catcher, ..Default::default() },
+        options: TraceOptions { bounces, catcher, caustics, ..Default::default() },
         bounds: Rect::new(lo[0] - pad, lo[1] - pad, hi[0] + pad, hi[1] + pad),
-        signature: h.finish(),
+        signature,
         samples,
         denoise: p.get("denoise").and_then(Value::as_bool).unwrap_or(true),
     })
@@ -208,6 +221,21 @@ pub fn ray_image(n: &Node, ppi: f64) -> Option<(splinx_doc::ImageBlob, u32, u32,
     splinx_three::trace::render(&job.scene, &job.view, &job.lights, &job.options, &mut film, job.samples);
     let blob = splinx_doc::ImageBlob::from_rgba(w, h, film.rgba8_straight())?;
     Some((blob, w, h, splinx_geom::Affine::translate((b.x0, b.y0)) * splinx_geom::Affine::scale(px)))
+}
+
+/// The photon map kept for view `key`, else made (and kept) by `make`.
+fn photons_for(key: u64, make: impl FnOnce() -> Option<PhotonMap>) -> Option<Arc<PhotonMap>> {
+    static KEPT: Mutex<Vec<(u64, Option<Arc<PhotonMap>>)>> = Mutex::new(Vec::new());
+    if let Some(hit) = KEPT.lock().ok().and_then(|k| k.iter().find(|(k, _)| *k == key).map(|(_, m)| m.clone())) {
+        return hit;
+    }
+    let map = make().map(Arc::new);
+    if let Ok(mut k) = KEPT.lock() {
+        k.retain(|(k, _)| *k != key);
+        k.insert(0, (key, map.clone()));
+        k.truncate(KEEP);
+    }
+    map
 }
 
 /// The scene kept for `key`, else made (and kept) by `make`.

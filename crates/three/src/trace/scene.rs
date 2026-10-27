@@ -61,6 +61,8 @@ pub struct TraceScene {
     pub(crate) solids: Vec<Look>,
     /// The scene's bounds (lowest and highest corner), to place rays and the eye.
     pub(crate) bounds: (V3, V3),
+    /// Each solid's bounds.
+    pub(crate) solid_bounds: Vec<(V3, V3)>,
 }
 
 /// A surface point a ray reached.
@@ -82,8 +84,10 @@ pub(crate) struct Surface {
 impl TraceScene {
     pub fn new(solids: &[TraceSolid]) -> TraceScene {
         let mut corners: Vec<[V3; 3]> = Vec::new();
+        let mut solid_bounds = vec![([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]); solids.len()];
         let mut tris: Vec<Tri> = Vec::new();
         for (si, s) in solids.iter().enumerate() {
+            let first = tris.len();
             for (fi, f) in s.mesh.faces.iter().enumerate() {
                 let smooth = s.mesh.vertex_normals.get(fi);
                 for (c, t) in triangles(f, smooth) {
@@ -95,8 +99,30 @@ impl TraceScene {
                     } else {
                         (c, t, g)
                     };
+                    let b = &mut solid_bounds[si];
+                    for p in &c {
+                        for (k, v) in p.iter().enumerate() {
+                            b.0[k] = b.0[k].min(*v);
+                            b.1[k] = b.1[k].max(*v);
+                        }
+                    }
                     corners.push(c);
                     tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island });
+                }
+            }
+            // Outside must be outside: a refracting body needs to know whether a ray goes in or out. A profile
+            // turned the other way round (or a model wound inside out) gives faces facing in; the solid's signed
+            // volume (Σ v₀ · (v₁ × v₂) / 6) is then negative, and every triangle of it turns round.
+            let volume: f64 = corners[first..].iter().map(|c| dot(c[0], cross(c[1], c[2]))).sum::<f64>() / 6.0;
+            let b = solid_bounds[si];
+            let boxed = (0..3).map(|k| (b.1[k] - b.0[k]).max(0.0)).product::<f64>();
+            if volume < -0.01 * boxed {
+                for (c, t) in corners[first..].iter_mut().zip(&mut tris[first..]) {
+                    c.swap(1, 2);
+                    t.normals.swap(1, 2);
+                    t.uv.swap(1, 2);
+                    t.normals = t.normals.map(|n| [-n[0], -n[1], -n[2]]);
+                    t.geometric = [-t.geometric[0], -t.geometric[1], -t.geometric[2]];
                 }
             }
         }
@@ -129,7 +155,7 @@ impl TraceScene {
                 textures: s.maps.iter().filter_map(Texture::paint).collect(),
             })
             .collect();
-        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi) }
+        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds }
     }
 
     /// How many triangles.
