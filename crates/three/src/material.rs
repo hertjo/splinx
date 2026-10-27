@@ -47,7 +47,9 @@ impl MaterialKind {
 /// and, when set, how rough its surface is (0 a mirror-smooth polish, 1 fully rough: frosted glass, brushed or satin
 /// metal, matt plastic; unset, plastic and metal take their gloss from the lighting's highlight and glass, water and
 /// jelly are smooth), and how much of the light that enters it scatters inside before it leaves (`subsurface`,
-/// 0–1, plastic and matte: wax, jade, marble, skin, milk), light going about `scatter` points in it.
+/// 0–1, plastic and matte: wax, jade, marble, skin, milk), light going about `scatter` points in it, and how
+/// brightly it glows in its own colour (`emission`: 0 none, 1 as bright as white paper in full light; a glowing
+/// solid lights the scene round it: neon, lamps, screens).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
     pub kind: MaterialKind,
@@ -55,11 +57,12 @@ pub struct Material {
     pub roughness: Option<f64>,
     pub subsurface: f64,
     pub scatter: f64,
+    pub emission: f64,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0 }
+        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0 }
     }
 }
 
@@ -72,7 +75,12 @@ impl Material {
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
-        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0 }
+        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0 }
+    }
+
+    /// How brightly it glows (0: not at all).
+    pub fn glow(&self) -> f64 {
+        if self.emission.is_finite() { self.emission.clamp(0.0, 1000.0) } else { 0.0 }
     }
 
     /// How much of the light entering scatters inside (0–1), for the kinds that can (plastic and matte).
@@ -142,7 +150,18 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
         }
         (d, s)
     };
-    let out = |c: [f64; 3]| [clamp01(c[0]), clamp01(c[1]), clamp01(c[2])];
+    // a glowing surface: its own colour, unshaded, brighter towards white the stronger it glows
+    let glow = material.glow();
+    let out = |c: [f64; 3]| {
+        let c = if glow > 0.0 {
+            let e = glow.min(1.0);
+            let hot = ((glow - 1.0) * 0.25).clamp(0.0, 0.6);
+            [0, 1, 2].map(|k| c[k] * (1.0 - e) + (base[k] + (1.0 - base[k]) * hot) * e)
+        } else {
+            c
+        };
+        [clamp01(c[0]), clamp01(c[1]), clamp01(c[2])]
+    };
     // a set roughness r: the highlight as broad as a microfacet lobe of α = r² (Blinn–Phong's exponent 2/α² − 2) and
     // as much dimmer as it is broader; reflections of the surroundings blur towards their average
     let rough = material.rough();

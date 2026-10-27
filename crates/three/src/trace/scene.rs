@@ -30,6 +30,12 @@ pub(crate) struct Look {
 
 impl Look {
     /// The colour at UV point `uv` of a face on `island`: the maps over the solid's colour, in order.
+    /// The light it gives (linear RGB radiance, the same from both sides): its colour × its glow.
+    pub fn emit(&self) -> [f64; 3] {
+        let g = self.material.glow();
+        self.base.map(|c| c * g)
+    }
+
     pub fn color_at(&self, island: Island, uv: P2) -> [f64; 3] {
         let mut c = self.base;
         for t in self.textures.iter().filter(|t| t.island.is_none_or(|i| i == island)) {
@@ -63,6 +69,64 @@ pub struct TraceScene {
     pub(crate) bounds: (V3, V3),
     /// Each solid's bounds.
     pub(crate) solid_bounds: Vec<(V3, V3)>,
+    /// The glowing solids' triangles, to send shadow rays to.
+    pub(crate) emitters: Emitters,
+}
+
+/// The triangles of the glowing solids, to sample points of in proportion to the light each gives (area ×
+/// brightness).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Emitters {
+    /// Each triangle's corners and solid, and the running total of area × brightness up to and including it.
+    tris: Vec<([V3; 3], u32)>,
+    cdf: Vec<f64>,
+}
+
+/// A point of a glowing surface chosen to send a shadow ray to: where, its normal, the light it gives (linear RGB
+/// radiance) and the probability density of choosing it (per unit area).
+pub(crate) struct LightPoint {
+    pub p: V3,
+    pub n: V3,
+    pub radiance: [f64; 3],
+    pub pdf_area: f64,
+}
+
+impl Emitters {
+    pub fn is_empty(&self) -> bool {
+        self.tris.is_empty()
+    }
+
+    fn total(&self) -> f64 {
+        self.cdf.last().copied().unwrap_or(0.0)
+    }
+
+    /// A point of a glowing triangle, chosen by (`s`, `u`, `v`).
+    pub fn sample(&self, looks: &[Look], s: f64, u: f64, v: f64) -> Option<LightPoint> {
+        let total = self.total();
+        if total <= 0.0 {
+            return None;
+        }
+        let i = self.cdf.partition_point(|c| *c < s * total).min(self.tris.len() - 1);
+        let (c, solid) = self.tris[i];
+        // uniform over the triangle
+        let r = u.sqrt();
+        let (a, b) = (1.0 - r, r * (1.0 - v));
+        let p = [0, 1, 2].map(|k| a * c[0][k] + b * c[1][k] + (1.0 - a - b) * c[2][k]);
+        let n = unit(cross(sub(c[1], c[0]), sub(c[2], c[0])))?;
+        let look = &looks[solid as usize];
+        Some(LightPoint { p, n, radiance: look.emit(), pdf_area: lum(look.emit()) / total })
+    }
+
+    /// The density (per unit area) of [`Self::sample`] choosing a point of solid `solid`'s glowing surface.
+    pub fn pdf_area(&self, looks: &[Look], solid: usize) -> f64 {
+        let total = self.total();
+        if total <= 0.0 { 0.0 } else { lum(looks[solid].emit()) / total }
+    }
+}
+
+/// A colour's luminance (linear).
+fn lum(c: [f64; 3]) -> f64 {
+    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
 
 /// A surface point a ray reached.
@@ -146,7 +210,7 @@ impl TraceScene {
             let density = 0.5 + 4.0 * s.material.opacity.clamp(0.0, 1.0);
             linear(s.color).map(|c| -c.clamp(0.02, 1.0).ln() * density / reach)
         };
-        let solids = solids
+        let solids: Vec<Look> = solids
             .iter()
             .map(|s| Look {
                 base: linear(s.color),
@@ -155,7 +219,21 @@ impl TraceScene {
                 textures: s.maps.iter().filter_map(Texture::paint).collect(),
             })
             .collect();
-        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds }
+        // the glowing triangles, each weighted by its area × its brightness
+        let mut emitters = Emitters::default();
+        let mut run = 0.0;
+        for (c, t) in corners.iter().zip(&tris) {
+            let look: &Look = &solids[t.solid as usize];
+            let power = lum(look.emit());
+            if power <= 0.0 {
+                continue;
+            }
+            let x = cross(sub(c[1], c[0]), sub(c[2], c[0]));
+            run += 0.5 * dot(x, x).sqrt() * power;
+            emitters.tris.push((*c, t.solid));
+            emitters.cdf.push(run);
+        }
+        TraceScene { bvh: Bvh::build(&corners), tris, solids, bounds: (lo, hi), solid_bounds, emitters }
     }
 
     /// How many triangles.
