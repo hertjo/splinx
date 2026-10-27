@@ -82,6 +82,7 @@ fn main() {
     let view = TraceView::new(&camera, center, size);
     let lights = TraceLights::new(&Lighting::default(), &view);
     let mut film = Film::new(region);
+    film.denoise = std::env::var("DENOISE").map_or(true, |v| v != "0");
     let t = std::time::Instant::now();
     render(&scene, &view, &lights, &TraceOptions::default(), &mut film, samples);
     let ms = t.elapsed().as_secs_f64() * 1000.0;

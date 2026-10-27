@@ -3,7 +3,7 @@
 //! is absorbed, or reaches the bounce limit.
 
 use super::bsdf::Bsdf;
-use super::film::{Film, Region};
+use super::film::{Film, Px, Region};
 use super::light::TraceLights;
 use super::sampler::Sampler;
 use super::scene::TraceScene;
@@ -39,6 +39,14 @@ pub struct Catcher {
     pub darkness: f64,
 }
 
+/// What the eye's ray met first, for the denoiser: the surface's colour (linear), its normal and its distance.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Guide {
+    pub albedo: [f64; 3],
+    pub normal: crate::V3,
+    pub depth: f64,
+}
+
 /// Rows rendered as one piece of work.
 const BAND: usize = 8;
 
@@ -54,15 +62,23 @@ pub fn render(scene: &TraceScene, view: &TraceView, lights: &TraceLights, option
         0 => std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)),
         n => n,
     };
-    let bands: Vec<(usize, &mut [[f32; 4]])> = film.sum.chunks_mut(BAND * w).enumerate().collect();
-    let work = |band: usize, rows: &mut [[f32; 4]]| {
+    let bands: Vec<(usize, &mut [Px])> = film.sum.chunks_mut(BAND * w).enumerate().collect();
+    let work = |band: usize, rows: &mut [Px]| {
         for (i, px) in rows.iter_mut().enumerate() {
             let (x, y) = ((i % w) as u32, (band * BAND + i / w) as u32);
             for k in 0..samples {
                 let s = Sampler::new(x, y, first + k, options.seed);
-                let c = radiance(scene, view, lights, options, &region, x, y, &s);
-                for (a, b) in px.iter_mut().zip(c) {
+                let (c, guide) = radiance(scene, view, lights, options, &region, x, y, &s);
+                for (a, b) in px.light.iter_mut().zip(c) {
                     *a += b as f32;
+                }
+                if let Some(g) = guide {
+                    for k in 0..3 {
+                        px.albedo[k] += g.albedo[k] as f32;
+                        px.normal[k] += g.normal[k] as f32;
+                    }
+                    px.depth += g.depth as f32;
+                    px.hits += 1.0;
                 }
             }
         }
@@ -101,7 +117,7 @@ fn radiance(
     x: u32,
     y: u32,
     s: &Sampler,
-) -> [f64; 4] {
+) -> ([f64; 4], Option<Guide>) {
     let (jx, jy) = s.pair(0);
     let mut ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
     let (lo, hi) = scene.bounds;
@@ -119,6 +135,7 @@ fn radiance(
     // see-through surfaces don't count against the bounce limit, up to a point (a glass's two walls, front and back)
     let mut passes = 0;
     let mut depth = 0;
+    let mut guide = None;
     while depth <= options.bounces {
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
@@ -128,7 +145,8 @@ fn radiance(
             && let Some(at) = catcher_hit(&c, &ray, hit.as_ref().map_or(far, |h| h.0))
         {
             let shade = shadow_on(scene, lights, &c, at, eps, far, s, dim);
-            return [0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)];
+            let depth = dot(crate::sub(at, ray.o), ray.d);
+            return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }));
         }
         let Some((t, surf)) = hit else {
             if straight {
@@ -154,6 +172,9 @@ fn radiance(
         }
         let look = &scene.solids[surf.solid];
         let (base, material, absorb) = (look.color_at(surf.island, surf.uv), look.material, look.absorb);
+        if depth == 0 && passes == 0 {
+            guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
+        }
         let bsdf = Bsdf::new(&material, base, lights.gloss);
         let wo = neg(ray.d);
         if bsdf.ior().is_some() {
@@ -220,7 +241,7 @@ fn radiance(
     }
     let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
     // premultiplied: the light already is what the covered part adds
-    [light[0], light[1], light[2], alpha]
+    ([light[0], light[1], light[2], alpha], guide)
 }
 
 /// Where `ray` meets the catcher's plane from its front, if nearer than `before`.

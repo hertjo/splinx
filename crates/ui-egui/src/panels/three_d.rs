@@ -108,6 +108,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Lighting"));
         lighting(app, ui, index, &p, false);
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Render"));
+        render_mode(app, ui, index, &p);
         return;
     }
     if id == THREE_D_MODEL {
@@ -125,6 +128,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Lighting"));
         lighting(app, ui, index, &p, true);
+        widgets::divider(ui);
+        widgets::section_header(ui, tl!("Render"));
+        render_mode(app, ui, index, &p);
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Simulation"));
         simulation(app, ui, index, &p);
@@ -415,6 +421,38 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();
     }
+}
+
+/// How the solid or scene is drawn: as vector faces (editable, exact at any zoom) or ray traced (a photographic
+/// render with real shadows, reflections and refraction, as pixels that sharpen while the view is still), and a
+/// ray-traced render's quality (how long it refines).
+fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let modes = ["vector", "raytraced"];
+    let labels = ["Vector", "Ray traced"];
+    let current = p.get("render").and_then(Value::as_str).unwrap_or("vector");
+    let shown = modes.iter().position(|m| *m == current).and_then(|i| labels.get(i)).copied().unwrap_or("Vector");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Render"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-render", shown, &labels, 110.0);
+    });
+    if let Some(m) = pick.and_then(|i| modes.get(i)) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"render": m}})).ok();
+    }
+    if current != "raytraced" {
+        return;
+    }
+    let qualities = ["draft", "good", "best"];
+    let labels = ["Draft", "Good", "Best"];
+    let current = p.get("quality").and_then(Value::as_str).unwrap_or("good");
+    let shown = qualities.iter().position(|q| *q == current).and_then(|i| labels.get(i)).copied().unwrap_or("Good");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Quality"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-quality", shown, &labels, 110.0);
+    });
+    if let Some(q) = pick.and_then(|i| qualities.get(i)) {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"quality": q}})).ok();
+    }
+    dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }
 
 /// A lit sphere of radius `r` at `c` as one smooth mesh: rings packed towards the rim (where the
