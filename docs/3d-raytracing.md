@@ -738,3 +738,29 @@ samples); the walk draws hashed, independent numbers instead, and converges as $
 
 The vector drawing gives a translucent body wrapped light round its terminator and a deeper shade of its colour on the
 side turned away.
+
+### 23. Glowing solids
+
+A material's `emission` $g$ makes a solid glow in its own colour $\mathbf{c}$ (linear): its surface gives radiance
+$L_e = g\,\mathbf{c}$ the same from both sides ($g = 1$ is about as bright as white paper in full light). A glowing
+solid is a light: neon tubes, lamps and screens light the scene round them, cast soft shadows and show in glass and
+metal.
+
+**Two ways to find it.** A path can meet a glowing surface by chance after a bounce, or a surface can send a shadow
+ray to a point chosen on it. Points are chosen on the glowing triangles in proportion to their area × brightness, so
+$p_A = \operatorname{lum}(L_e) / \sum_j A_j \operatorname{lum}(L_{e,j})$ per unit area, and as a density over
+directions from the shaded point $\mathbf{x}$, with the chosen point $\mathbf{y}$ at distance $r$ and its normal at
+angle $\theta_y$:
+
+$$p_\ell(\omega) = p_A\,\frac{r^2}{\lvert\cos\theta_y\rvert}, \qquad
+L_{\text{direct}} = \frac{f(\omega)\,L_e\,V(\mathbf{x}, \mathbf{y})}{p_\ell(\omega)}\;\frac{p_\ell^2}{p_\ell^2 + p_f^2} .$$
+
+$p_f$ is the density the surface's own sampling would have chosen $\omega$ with. A path that meets a glowing surface
+after a bounce adds $L_e$ weighted $p_f^2 / (p_\ell^2 + p_f^2)$ (the power heuristic, Veach 1995). Shadow rays find
+small, bright lights from matte surfaces; the surface's own sampling finds them in sharp reflections. Each is
+weighted where it does well, so neither small lamps on a wall nor their highlights in a mirror are noisy. After a
+mirror or glass, or from the eye, the glow counts in full: only that path could have found it.
+
+In the test, a ball of radius 10 glowing with $L_e = 20$ lights a white floor $D$ away at angle $\theta$ as
+$L_e (r/D)^2 \cos\theta = 0.640$; the render gives 0.634. In the vector drawing a glowing solid shows its colour,
+unshaded, turning towards white as it glows more strongly.

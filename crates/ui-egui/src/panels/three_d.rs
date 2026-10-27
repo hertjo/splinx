@@ -434,6 +434,8 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
             row(app, ui, index, "Scatter distance", "scatterDistance", (num(p, "scatterDistance", 10.0), "pt", 0.5));
         }
     }
+    // glowing in its own colour (ray traced, it lights the scene)
+    row(app, ui, index, "Glow", "emission", (num(p, "emission", 0.0), "", 0.1));
     let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();

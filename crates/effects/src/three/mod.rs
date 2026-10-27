@@ -476,6 +476,9 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(d) = p.get("scatterDistance").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.scatter = d.clamp(0.01, 10_000.0);
     }
+    if let Some(e) = p.get("emission").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.emission = e.clamp(0.0, 1000.0);
+    }
     Built { mesh, rest, material, base: base_color(n), water, time, p }
 }
 

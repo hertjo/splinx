@@ -144,6 +144,10 @@ fn radiance(
     let mut guide = None;
     // the path has scattered off a matte or glossy surface (not only through glass and off mirrors)
     let mut rough = false;
+    // how the path's last direction was chosen: the density the surface chose it with, or by a mirror or glass
+    // (`specular`: nothing else could have found what it meets); a glowing surface it meets weighs its light by them
+    let mut last_pdf = 0.0;
+    let mut specular = true;
     while depth <= options.bounces {
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
@@ -186,6 +190,18 @@ fn radiance(
         }
         let mut bsdf = Bsdf::new(&material, base, lights.gloss);
         let mut wo = neg(ray.d);
+        // a glowing surface: its light, all of it when only a mirror or glass could have led here, else weighed
+        // against the shadow rays sent to it (the power heuristic between the two ways of finding it)
+        let le = look.emit();
+        if le.iter().any(|c| *c > 0.0) {
+            let w = if specular {
+                1.0
+            } else {
+                let pl = scene.emitters.pdf_area(&scene.solids, surf.solid) * t * t / dot(surf.ng, wo).abs().max(1e-9);
+                last_pdf * last_pdf / (last_pdf * last_pdf + pl * pl).max(1e-300)
+            };
+            light = add(light, clamp_bounced(scale(mul(throughput, le), w), rough));
+        }
         if let Some(ior) = bsdf.ior() {
             let prio = priority(&material);
             passes += 1;
@@ -207,6 +223,7 @@ fn radiance(
             let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, |m| ior_of(scene, m));
             let (choice, _) = s.pair(dim);
             dim += 1;
+            specular = true;
             let next = if bsdf.frost > 0.0 {
                 // frosted: off a rough interface, the light scattered (a strongly frosted body no longer shows the
                 // page behind sharp, but the light round it)
@@ -249,7 +266,7 @@ fn radiance(
             if pick < translucent {
                 // the coat's glint where the light goes in (plastic)
                 let coat = |wi: V3| bsdf.eval_coat(surf.ns, wo, wi);
-                light = add(light, direct(scene, lights, options, &surf, &coat, (throughput, rough), s, &mut dim, (eps, far)));
+                light = add(light, direct(scene, lights, options, &surf, (&coat, None), (throughput, rough), s, &mut dim, (eps, far)));
                 let Some(walk) = subsurface::walk(scene, &surf, base, material.scatter.max(1e-3), s, &mut dim, eps) else { break };
                 throughput = mul(throughput, walk.weight);
                 surf = walk.exit;
@@ -261,7 +278,8 @@ fn radiance(
         }
         // the lights, each through a shadow ray to a point of its disc
         let whole = |wi: V3| bsdf.eval(surf.ns, wo, wi);
-        light = add(light, direct(scene, lights, options, &surf, &whole, (throughput, rough), s, &mut dim, (eps, far)));
+        let density = |wi: V3| bsdf.pdf(surf.ns, wo, wi);
+        light = add(light, direct(scene, lights, options, &surf, (&whole, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
         let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // caustics: the focused light photons brought here, as the surface's diffuse part sees it
         if let Some(map) = &options.caustics
@@ -284,6 +302,8 @@ fn radiance(
         }
         throughput = mul(throughput, next.weight);
         rough = true;
+        last_pdf = bsdf.pdf(surf.ns, wo, next.wi);
+        specular = false;
         // Russian roulette after the first bounces: dim paths end early, the survivors count for more
         if depth >= 2 {
             let p = throughput.iter().fold(0.0f64, |m, v| m.max(*v)).min(0.95);
@@ -302,15 +322,20 @@ fn radiance(
     ([light[0], light[1], light[2], alpha], guide)
 }
 
+/// A surface's scattering towards the path as [`direct`] reads it: its BSDF × cosine for a direction, and the density
+/// it chooses a direction with (when glowing surfaces should be weighed against it).
+type Scatter<'a> = (&'a dyn Fn(V3) -> [f64; 3], Option<&'a dyn Fn(V3) -> f64>);
+
 /// The light the suns bring to `surf` towards `wo`, by `eval` (BSDF × cosine), each through a shadow ray to a point of
-/// its disc, the path's (`throughput`, `rough`) applied.
+/// its disc, the path's (`throughput`, `rough`) applied; with the surface's sampling density `pdf`, also the light of
+/// a point of the glowing surfaces, weighed against the surface finding it itself (power heuristic).
 #[allow(clippy::too_many_arguments)]
 fn direct(
     scene: &TraceScene,
     lights: &TraceLights,
     options: &TraceOptions,
     surf: &Surface,
-    eval: &dyn Fn(V3) -> [f64; 3],
+    (eval, pdf): Scatter<'_>,
     (throughput, rough): ([f64; 3], bool),
     s: &Sampler,
     dim: &mut u32,
@@ -336,6 +361,38 @@ fn direct(
             scene.transmittance(&shadow, eps, far)
         };
         light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
+    }
+    if let Some(pdf) = pdf
+        && !scene.emitters.is_empty()
+    {
+        let (pick, _) = s.pair(*dim);
+        let (u, v) = s.pair(*dim + 1);
+        *dim += 2;
+        if let Some(q) = scene.emitters.sample(&scene.solids, pick, u, v) {
+            let to = crate::sub(q.p, origin);
+            let dist2 = dot(to, to);
+            let dist = dist2.sqrt();
+            let wi = scale(to, 1.0 / dist.max(1e-300));
+            let cos_l = dot(q.n, wi).abs();
+            if dist > 0.0 && cos_l > 1e-6 && dot(surf.ng, wi) > 0.0 {
+                let f = eval(wi);
+                if f.iter().any(|c| *c > 0.0) {
+                    let shadow = Ray { o: origin, d: wi };
+                    let reach = dist * (1.0 - 1e-6) - 4.0 * eps;
+                    let pass = if options.caustics.is_some() {
+                        if scene.bvh.occluded(&shadow, eps, reach) { [0.0; 3] } else { [1.0; 3] }
+                    } else {
+                        scene.transmittance(&shadow, eps, reach)
+                    };
+                    // the point's density per solid angle, and the share of the light this way of finding it takes
+                    let pl = q.pdf_area * dist2 / cos_l;
+                    let pb = pdf(wi);
+                    let w = pl * pl / (pl * pl + pb * pb).max(1e-300);
+                    let e = mul(mul(f, q.radiance), pass).map(|c| c * w / pl.max(1e-300));
+                    light = add(light, clamp_bounced(mul(throughput, e), rough));
+                }
+            }
+        }
     }
     light
 }

@@ -378,3 +378,64 @@ mod subsurface_walk {
         assert!(top[0] > 2.5 * top[1] && top[0] > 2.5 * top[2], "{top:?}");
     }
 }
+
+#[test]
+fn a_glowing_ball_lights_the_floor_as_much_as_a_sphere_of_its_brightness_should() {
+    // a white ball of radius 10 glowing with radiance 20 above a white matte floor, no other light at all
+    let mut ball = crate::revolve(
+        &(0..=48)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 48.0 - 0.5);
+                [10.0 * a.cos(), 10.0 * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        96,
+    );
+    ball.smooth(60.0);
+    let cz = ball.center()[2];
+    let mut floor = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+    floor.translate([0.0, 0.0, cz - 40.0]);
+    let glow = Material { emission: 20.0, ..Material::of(crate::MaterialKind::Matte) };
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: ball, color: [1.0; 3], material: glow, maps: vec![] },
+        TraceSolid { mesh: floor, color: [1.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+    ]);
+    // where the floor's top is, and so the ball's height above it
+    let top = scene.hit(&Ray { o: [30.0, 0.0, 1e4], d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).unwrap().1.p[2];
+    let h = cz - top;
+    let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+    let view = TraceView::new(&camera, [0.0; 3], 200.0);
+    let lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+    let options = TraceOptions { bounces: 1, ..Default::default() };
+    // the floor 30 to the side: a sphere of radiance L, radius r, its centre D away at θ from the floor's normal,
+    // gives E = π L (r/D)² cos θ, so the white floor shows L (r/D)² cos θ
+    let d = (30.0f64 * 30.0 + h * h).sqrt();
+    let expect = 20.0 * (10.0 / d).powi(2) * (h / d);
+    let mut film = Film::new(Region { x0: 29.5, y0: -0.5, px: 1.0, w: 1, h: 1 });
+    film.denoise = false;
+    render(&scene, &view, &lights, &options, &mut film, 512);
+    let got = f64::from(film.sum[0].light[1]) / f64::from(film.samples);
+    assert!((got - expect).abs() < 0.03 * expect, "floor {got:.4}, expected {expect:.4}");
+    // and the ball itself shows its glow
+    let mut film = Film::new(Region { x0: -0.5, y0: -0.5, px: 1.0, w: 1, h: 1 });
+    film.denoise = false;
+    render(&scene, &view, &lights, &options, &mut film, 16);
+    let seen = f64::from(film.sum[0].light[1]) / f64::from(film.samples);
+    assert!(seen > 19.0, "the glowing ball shows {seen:.2}");
+}
+
+#[test]
+fn a_glowing_surface_in_the_vector_drawing_keeps_its_colour_facing_away_from_the_light() {
+    use crate::{MaterialKind, shade_material};
+    let light = Lighting::default();
+    let dir = crate::unit(light.lights[0].dir).unwrap();
+    let away = [-dir[0], -dir[1], -dir[2]];
+    let base = [0.9, 0.4, 0.1];
+    let plain = shade_material(base, away, [0.0, 0.0, 1.0], &light, &Material::of(MaterialKind::Plastic)).0;
+    let lit = shade_material(base, away, [0.0, 0.0, 1.0], &light, &Material { emission: 1.0, ..Material::of(MaterialKind::Plastic) }).0;
+    assert!(plain[0] < 0.8 * base[0], "unlit side is darker: {plain:?}");
+    assert!((0..3).all(|k| (lit[k] - base[k]).abs() < 1e-9), "glowing shows its colour: {lit:?}");
+}
