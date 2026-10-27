@@ -416,6 +416,8 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
             _ => 72.0,
         };
         row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", default), "%", 2.0));
+        // white light split into its colours (rainbow edges and caustics, ray traced)
+        row(app, ui, index, "Dispersion", "dispersion", (num(p, "dispersion", 0.0), "%", 1.0));
     }
     // how rough the surface is: frosted glass, brushed metal, matt plastic (matte is rough already)
     if current != "matte" {
@@ -469,7 +471,24 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         pick = widgets::dropdown(ui, "3d-quality", shown, &labels, 110.0);
     });
     if let Some(q) = pick.and_then(|i| qualities.get(i)) {
-        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"quality": q}})).ok();
+        // a quality sets the samples (an exact count set before gives way)
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"quality": q, "samples": null}})).ok();
+    }
+    // the samples per pixel the render refines to: the quality's, or an exact count (more is smoother and slower;
+    // frosted glass, translucent bodies and dispersion want more)
+    let by_quality = match current {
+        "draft" => 16.0,
+        "best" => 512.0,
+        _ => 96.0,
+    };
+    let samples = num(p, "samples", by_quality);
+    let mut out = None;
+    widgets::label_row(ui, tl!("Samples"), 92.0, |ui| {
+        out =
+            widgets::spin_plain(ui, ("3d", "samples"), samples.round(), "", 0, 64.0, 32.0, 1.0, &[64.0, 128.0, 256.0, 512.0, 1024.0, 2048.0, 4096.0]);
+    });
+    if let Some(v) = out {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"samples": v.round().clamp(1.0, 4096.0)}})).ok();
     }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }

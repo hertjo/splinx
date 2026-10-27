@@ -29,14 +29,15 @@ pub(crate) struct Bsdf {
 }
 
 impl Bsdf {
-    /// The refractive index of a see-through material (glass, water, jelly), or `None` for an opaque one.
-    pub fn ior(&self) -> Option<f64> {
-        match self.kind {
-            MaterialKind::Glass => Some(1.5),
-            MaterialKind::Water => Some(1.333),
-            MaterialKind::Jelly => Some(1.38),
-            _ => None,
+    /// Where light from `wo` refracts to through a smooth interface with normal `n` (on `wo`'s side), `eta` as for
+    /// [`Self::sample_interface`]; None at total internal reflection.
+    pub fn refracted(n: V3, wo: V3, eta: f64) -> Option<V3> {
+        let cos_i = dot(n, wo).clamp(0.0, 1.0);
+        let sin2_t = eta * eta * (1.0 - cos_i * cos_i);
+        if sin2_t >= 1.0 {
+            return None;
         }
+        unit(add(scale(neg(wo), eta), scale(n, eta * cos_i - (1.0 - sin2_t).sqrt())))
     }
 
     /// Reflect or refract at a smooth interface with normal `n` (on the side `wo` is), `eta` the ratio of the

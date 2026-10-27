@@ -296,7 +296,17 @@ pub fn floating_panel(app: &mut SplinxApp, ctx: &egui::Context) {
                             let (rect, _) = ui.allocate_exact_size(vec2(width - 26.0, tall), Sense::hover());
                             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| crate::script::show(app, ui));
                         }
-                        None => panels::show_icon_panel(app, ui, &id),
+                        None => {
+                            // A tall panel (3D and Materials) scrolls within the window rather than running
+                            // past its bottom edge; a short one keeps its own height.
+                            let room = (screen.height() - FLYOUT_TOP - 34.0 - 24.0 - 16.0).max(160.0);
+                            egui::ScrollArea::vertical()
+                                .id_salt(("icon-flyout", id.as_str()))
+                                .max_height(room)
+                                .min_scrolled_height(room)
+                                .auto_shrink([false, true])
+                                .show(ui, |ui| panels::show_icon_panel(app, ui, &id));
+                        }
                     }
                 });
             });

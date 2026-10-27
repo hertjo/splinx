@@ -148,6 +148,8 @@ fn radiance(
     // (`specular`: nothing else could have found what it meets); a glowing surface it meets weighs its light by them
     let mut last_pdf = 0.0;
     let mut specular = true;
+    // the one colour the path carries since it passed through dispersive glass (None: all three)
+    let mut channel: Option<usize> = None;
     while depth <= options.bounces {
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
@@ -202,7 +204,7 @@ fn radiance(
             };
             light = add(light, clamp_bounced(scale(mul(throughput, le), w), rough));
         }
-        if let Some(ior) = bsdf.ior() {
+        if let Some(ior) = material.ior(channel) {
             let prio = priority(&material);
             passes += 1;
             if passes > 24 {
@@ -218,9 +220,27 @@ fn radiance(
                 ray = Ray { o: add(surf.p, scale(neg(surf.ng), eps * 4.0)), d: ray.d };
                 continue;
             }
-            // a real surface: the indices on its two sides
-            let n_here = if surf.front { media.top().map_or(1.0, |m| ior_of(scene, m)) } else { ior };
-            let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, |m| ior_of(scene, m));
+            // a real surface. Dispersive glass on either side bends each colour its own way: the path goes on as one
+            // colour, chosen here at random (three times as much of it, as the others drop out)
+            let beyond = media.beyond(surf.solid, prio, surf.front);
+            let here = if surf.front { media.top() } else { Some(surf.solid) };
+            let ior = if channel.is_none()
+                && [here, beyond].iter().flatten().any(|m| scene.solids[*m].material.dispersive())
+                && splits(scene, surf.ns, wo, (here, beyond))
+            {
+                // drawn from a dimension of its own, so a pixel's samples take the three colours in turn (R2 along the
+                // samples), whatever path each took to get here
+                let (c, _) = s.pair(COLOUR_DIM);
+                let k = ((c * 3.0) as usize).min(2);
+                channel = Some(k);
+                throughput = [0, 1, 2].map(|i| if i == k { 3.0 * throughput[i] } else { 0.0 });
+                material.ior(channel).unwrap_or(ior)
+            } else {
+                ior
+            };
+            // the indices on its two sides
+            let n_here = if surf.front { here.map_or(1.0, |m| ior_of(scene, m, channel)) } else { ior };
+            let n_there = beyond.map_or(1.0, |m| ior_of(scene, m, channel));
             let (choice, _) = s.pair(dim);
             dim += 1;
             specular = true;
@@ -325,6 +345,28 @@ fn radiance(
 /// A surface's scattering towards the path as [`direct`] reads it: its BSDF × cosine for a direction, and the density
 /// it chooses a direction with (when glowing surfaces should be weighed against it).
 type Scatter<'a> = (&'a dyn Fn(V3) -> [f64; 3], Option<&'a dyn Fn(V3) -> f64>);
+
+/// Red and blue leaving a dispersive surface less than this far apart (radians, about a quarter of a degree) aren't
+/// told apart: the path stays white rather than splitting into one colour (which costs samples to average out).
+const SPLIT_ANGLE: f64 = 0.0045;
+
+/// Would red and blue refract visibly apart at this surface (normal `n`, light from `wo`, the bodies `here` and
+/// `beyond` on its two sides)? Where light enters near head-on they don't: most of a glass's surface, kept white, and
+/// only where dispersion shows (steep ways out, the fire, rainbow caustics) does the path split.
+fn splits(scene: &TraceScene, n: V3, wo: V3, (here, beyond): (Option<usize>, Option<usize>)) -> bool {
+    let ior = |m: Option<usize>, c: usize| m.map_or(1.0, |m| ior_of(scene, m, Some(c)));
+    let way = |c: usize| Bsdf::refracted(n, wo, ior(here, c) / ior(beyond, c));
+    match (way(0), way(2)) {
+        (Some(r), Some(b)) => dot(r, b).clamp(-1.0, 1.0).acos() > SPLIT_ANGLE,
+        // one colour reflected totally, the other through: they part
+        (None, Some(_)) | (Some(_), None) => true,
+        (None, None) => false,
+    }
+}
+
+/// The sampler's dimension the colour a path splits into at dispersive glass is drawn from (beyond any a path uses
+/// otherwise).
+const COLOUR_DIM: u32 = 1 << 20;
 
 /// The light the suns bring to `surf` towards `wo`, by `eval` (BSDF × cosine), each through a shadow ray to a point of
 /// its disc, the path's (`throughput`, `rough`) applied; with the surface's sampling density `pdf`, also the light of
@@ -433,9 +475,8 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
 }
 
 /// The refractive index of see-through solid `m`.
-fn ior_of(scene: &TraceScene, m: usize) -> f64 {
-    let look = &scene.solids[m];
-    Bsdf::new(&look.material, look.base, (0.0, 0.5)).ior().unwrap_or(1.0)
+fn ior_of(scene: &TraceScene, m: usize, channel: Option<usize>) -> f64 {
+    scene.solids[m].material.ior(channel).unwrap_or(1.0)
 }
 
 /// Light a single path brings after scattering off a matte or glossy surface at most this bright (linear, per channel's largest).

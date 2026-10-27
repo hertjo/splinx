@@ -479,6 +479,9 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(e) = p.get("emission").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.emission = e.clamp(0.0, 1000.0);
     }
+    if let Some(d) = p.get("dispersion").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+        material.dispersion = (d / 100.0).clamp(0.0, 1.0);
+    }
     Built { mesh, rest, material, base: base_color(n), water, time, p }
 }
 
