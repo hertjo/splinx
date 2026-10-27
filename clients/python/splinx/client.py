@@ -328,8 +328,13 @@ class Session:
         else:  # only the line for error messages: a short walk
             file, line, _ = _site(chain=False)
         p = Pending(self, "engine.execute", self._targeted(req), f"{file}:{line}" if line else "?")
+        size = _approx_size(params) + 64
+        # a large call (an image) that would take the batch past the limit goes out in the next batch, so a batch
+        # stays under the engine's request size (4 MiB a line) unless one call alone is that large
+        if self._queue and self._qbytes + size > self.max_batch_bytes:
+            self.flush()
         self._queue.append(p)
-        self._qbytes += _approx_size(params) + 64
+        self._qbytes += size
         if self._qbytes > self.max_batch_bytes:
             self.flush()
         return p

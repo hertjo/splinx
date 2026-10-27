@@ -30,6 +30,8 @@ pub struct RayJob {
     pub signature: u64,
     /// Samples per pixel to refine to.
     pub samples: u32,
+    /// Smooth the noise while the samples are few.
+    pub denoise: bool,
 }
 
 /// Is `n` a 3D solid or scene drawn ray traced?
@@ -161,13 +163,16 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         TraceScene::new(&solids)
     });
     let view = TraceView::new(&camera, center, size);
-    let lights = TraceLights::new(&lighting, &view);
+    let mut lights = TraceLights::new(&lighting, &view);
+    lights.softboxes = p.get("lights").and_then(Value::as_str) == Some("studio");
     let quality = p.get("quality").and_then(Value::as_str).unwrap_or("good");
     let (samples, bounces) = match quality {
         "draft" => (16, 2),
         "best" => (512, 6),
         _ => (96, 4),
     };
+    // an exact number of samples per pixel, when given (1–4096)
+    let samples = p.get("samples").and_then(Value::as_u64).map_or(samples, |n| n.clamp(1, 4096) as u32);
     let mut h = DefaultHasher::new();
     (scene_key, fx.id.as_str(), p.to_string(), samples, bounces).hash(&mut h);
     // a pad of a few points so soft edges aren't cut
@@ -180,6 +185,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         bounds: Rect::new(lo[0] - pad, lo[1] - pad, hi[0] + pad, hi[1] + pad),
         signature: h.finish(),
         samples,
+        denoise: p.get("denoise").and_then(Value::as_bool).unwrap_or(true),
     })
 }
 
