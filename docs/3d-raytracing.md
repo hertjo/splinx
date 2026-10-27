@@ -764,3 +764,41 @@ mirror or glass, or from the eye, the glow counts in full: only that path could 
 In the test, a ball of radius 10 glowing with $L_e = 20$ lights a white floor $D$ away at angle $\theta$ as
 $L_e (r/D)^2 \cos\theta = 0.640$; the render gives 0.634. In the vector drawing a glowing solid shows its colour,
 unshaded, turning towards white as it glows more strongly.
+
+### 24. Dispersion
+
+A glass bends blue light more than red: its index of refraction falls with the wavelength (Cauchy's law). That
+splits white light into its colours: rainbow edges in a prism, the coloured flashes of a cut gem ("fire") and
+rainbow caustics. A see-through material's `dispersion` $\delta \in [0, 1]$ sets how strongly:
+
+$$n(\lambda) = n + B\left(\frac{1}{\lambda^2} - \frac{1}{\lambda_0^2}\right), \qquad
+B = \frac{0.06\,\delta}{1/\lambda_B^2 - 1/\lambda_R^2},$$
+
+at the channels' wavelengths $\lambda_R = 650$, $\lambda_0 = 550$, $\lambda_B = 450$ nm, so blue's index lies
+$0.06\,\delta$ above red's (crown glass about $\delta = 0.2$, diamond about 1); green keeps the material's index $n$.
+
+**One colour per path.** Where a path refracts through dispersive glass, each colour goes its own way. The path
+picks one channel $c$ (each with probability ⅓), carries only it from then on, with three times the weight
+($\mathbf{T} \leftarrow 3\,T_c\,\mathbf{e}_c$), and uses that colour's index for every surface after. Averaged over
+paths, the colours add back to white where they overlap and fan out where they part. The choice is drawn from a
+dimension of the sampler of its own, so a pixel's samples take the three colours in turn.
+
+**Only where it shows.** Splitting costs samples (a pixel sees red, green and blue grains until enough average out),
+and where light meets glass near head-on its colours part by far less than a pixel can show. So the path splits
+only where red's and blue's refracted directions $\mathbf{t}_R, \mathbf{t}_B$ would differ by more than a quarter
+of a degree,
+
+$$\arccos(\mathbf{t}_R \cdot \mathbf{t}_B) > 0.0045 ,$$
+
+or where one would be reflected totally and the other not; elsewhere it stays white. Most of a prism's surface is
+then grain-free and the colour is spent where dispersion is visible: steep ways out, a gem's fire, the caustic.
+Photons always split (they are plentiful), so caustics fan into full rainbows.
+
+**Colour noise.** What grain remains is in the colour, not the brightness, and the denoiser smooths it so
+(§16): each pixel's chroma $\mathbf{c} - Y$ is averaged with its neighbours' on the same surface (two passes, 7 pixels
+across), weighed down where it differs by more than $2.5\times$ the colour noise round it (the mean chroma difference
+between neighbouring pixels over its 5 × 5 neighbourhood, at least the image's median), its luminance $Y$ left exactly
+as it was. Edges, highlights and a rainbow's bands stay.
+
+In the test, a glass ball of radius 40 with $\delta = 1$ focuses blue nearer than red: the blue-to-red balance of
+the focused light is 0.755 where blue focuses and 0.622 where red does (1.000 at both without dispersion).

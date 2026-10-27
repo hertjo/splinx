@@ -133,8 +133,8 @@ struct Guides<'a> {
     px: f32,
 }
 
-/// Passes of the colour filter (steps 1, 2, 4: 15 pixels across).
-const CHROMA_PASSES: u32 = 3;
+/// Passes of the colour filter (steps 1 and 2: 7 pixels across, short enough to keep a rainbow's bands).
+const CHROMA_PASSES: u32 = 2;
 
 /// `img` (linear, premultiplied) with its colour noise smoothed: each pixel's chroma (colour − luminance) averaged
 /// over its neighbours on the same surface (normal, colour and distance alike), weighed down where the chroma
@@ -144,27 +144,47 @@ fn chroma(img: Vec<[f32; 4]>, g: &Guides) -> Vec<[f32; 4]> {
     let lum = |c: &[f32; 4]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     let luma: Vec<f32> = img.iter().map(lum).collect();
     let mut cur: Vec<[f32; 3]> = img.iter().zip(&luma).map(|(c, y)| [c[0] - y, c[1] - y, c[2] - y]).collect();
-    // the colour noise there is, measured: the median chroma difference between neighbouring pixels of one surface
-    // (relative to their brightness), so real colour edges, being few, don't count
-    let mut diffs: Vec<f32> = (0..w * h)
-        .step_by(3)
-        .filter_map(|i| {
-            let j = i + 1;
-            (i % w + 1 < w && g.cover[i] > 0.0 && g.cover[j] > 0.0 && (g.depth[i] - g.depth[j]).abs() < 4.0 * g.px).then(|| {
-                let d = (0..3).map(|k| (cur[i][k] - cur[j][k]).powi(2)).sum::<f32>().sqrt();
-                d / (luma[i].abs() + 0.05)
-            })
+    // the colour noise there is, measured: per pixel, the chroma difference to its right and lower neighbours on the
+    // same surface (relative to brightness), averaged over the 5 × 5 pixels round it, so a glass full of colour
+    // grains gets a high threshold and a clean wall a low one; never below the image's median, so a real colour edge
+    // on a clean surface stays
+    let same = |i: usize, j: usize| g.cover[i] > 0.0 && g.cover[j] > 0.0 && (g.depth[i] - g.depth[j]).abs() < 4.0 * g.px;
+    let rel = |i: usize, j: usize| (0..3).map(|k| (cur[i][k] - cur[j][k]).powi(2)).sum::<f32>().sqrt() / (luma[i].abs() + 0.05);
+    let raw: Vec<Option<f32>> = (0..w * h)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let mut ds = vec![];
+            if x + 1 < w && same(i, i + 1) {
+                ds.push(rel(i, i + 1));
+            }
+            if y + 1 < h && same(i, i + w) {
+                ds.push(rel(i, i + w));
+            }
+            (!ds.is_empty()).then(|| ds.iter().sum::<f32>() / ds.len() as f32)
         })
         .collect();
-    if diffs.len() < 16 {
+    let mut all: Vec<f32> = raw.iter().flatten().copied().collect();
+    if all.len() < 16 {
         return img;
     }
-    let mid = diffs.len() / 2;
-    let noise = *diffs.select_nth_unstable_by(mid, f32::total_cmp).1;
-    if noise < 1e-4 {
-        return img;
-    }
-    let mut sigma = 2.5 * noise;
+    let mid = all.len() / 2;
+    let floor = *all.select_nth_unstable_by(mid, f32::total_cmp).1;
+    let local: Vec<f32> = (0..w * h)
+        .map(|i| {
+            let (x, y) = ((i % w) as isize, (i / w) as isize);
+            let (mut sum, mut count) = (0.0f32, 0.0f32);
+            for yy in (y - 2).max(0)..(y + 3).min(h as isize) {
+                for xx in (x - 2).max(0)..(x + 3).min(w as isize) {
+                    if let Some(d) = raw[yy as usize * w + xx as usize] {
+                        sum += d;
+                        count += 1.0;
+                    }
+                }
+            }
+            2.5 * (if count > 0.0 { sum / count } else { 0.0 }).max(floor).max(1e-4)
+        })
+        .collect();
+    let mut shrink = 1.0f32;
     for pass in 0..CHROMA_PASSES {
         let step = 1isize << pass;
         let mut next = cur.clone();
@@ -176,7 +196,7 @@ fn chroma(img: Vec<[f32; 4]>, g: &Guides) -> Vec<[f32; 4]> {
                     continue;
                 }
                 let (np, ap, zp, cp) = (g.normal[i], g.albedo[i], g.depth[i], src[i]);
-                let scale = luma[i].abs() + 0.05;
+                let scale = (luma[i].abs() + 0.05) * local[i] * shrink;
                 let (mut sum, mut total) = ([0.0f32; 3], 0.0f32);
                 for (dy, ky) in KERNEL.iter().enumerate() {
                     let yy = y as isize + (dy as isize - 2) * step;
@@ -199,7 +219,7 @@ fn chroma(img: Vec<[f32; 4]>, g: &Guides) -> Vec<[f32; 4]> {
                         }
                         let ez = (zp - g.depth[j]).abs() / (4.0 * g.px * step as f32 + 1e-6);
                         let ea = (0..3).map(|k| (ap[k] - g.albedo[j][k]).powi(2)).sum::<f32>() / 0.02;
-                        let ec = (0..3).map(|k| (cp[k] - src[j][k]).powi(2)).sum::<f32>() / (sigma * sigma * scale * scale + 1e-8);
+                        let ec = (0..3).map(|k| (cp[k] - src[j][k]).powi(2)).sum::<f32>() / (scale * scale + 1e-8);
                         let e = ez + ea + ec;
                         if e > 12.0 {
                             continue;
@@ -218,7 +238,7 @@ fn chroma(img: Vec<[f32; 4]>, g: &Guides) -> Vec<[f32; 4]> {
         };
         rows_in_parallel(&mut next, w, &filter_row);
         cur = next;
-        sigma *= 0.7;
+        shrink *= 0.7;
     }
     img.iter().zip(&luma).zip(&cur).map(|((c, y), d)| if c[3] <= 0.0 && *y <= 0.0 { *c } else { [y + d[0], y + d[1], y + d[2], c[3]] }).collect()
 }
