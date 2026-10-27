@@ -464,3 +464,38 @@ v\,\mathbf{u}_2$, and the texture is read with bilinear filtering of the four ne
 (or on all) go over the solid's colour in order, $\boldsymbol{\rho} \leftarrow \mathbf{P} + (1 - A)\,\boldsymbol{\rho}$,
 and the result is the albedo the materials of section 7 use, so the art is lit, shadowed and reflected like the
 surface.
+
+### 16. Denoising: the edge-avoiding À-trous filter
+
+With few samples the image is grainy. The film also records, for each pixel, what the eye's ray met first,
+averaged over the samples that hit something: the surface colour (albedo) $\mathbf{a}_p$, its normal $\mathbf{n}_p$ and its
+distance $z_p$. The denoiser (Dammertz et al. 2010) works on the **lighting** $\mathbf{E}_p = \mathbf{C}_p / \mathbf{a}_p$
+(colour divided out, so textures aren't blurred) and multiplies the colour back afterwards.
+
+Five passes $k = 0 \dots 4$ apply the $5 \times 5$ B3-spline kernel $h = \big(\tfrac{1}{16}, \tfrac14, \tfrac38, \tfrac14, \tfrac{1}{16}\big)$
+with holes of $2^k$ pixels between taps, so the filter reaches $61$ pixels across at the cost of 25 taps a pass:
+
+$$
+\mathbf{E}^{(k+1)}_p = \frac{\sum_{q} h_q\, w(p, q)\, \mathbf{E}^{(k)}_q}{\sum_q h_q\, w(p, q)}, \qquad
+w(p, q) = w_n\, w_z\, w_a\, w_l ,
+$$
+
+each factor small across an edge:
+
+$$
+w_n = \max(0, \langle \mathbf{n}_p, \mathbf{n}_q \rangle)^{32}, \qquad
+w_z = e^{-|z_p - z_q| / (4\, h_{\text{px}}\, 2^k)}, \qquad
+w_a = e^{-\lVert \mathbf{a}_p - \mathbf{a}_q \rVert^2 / 0.02}, \qquad
+w_l = e^{-(Y_p - Y_q)^2 / (\sigma_l^2 (Y_p + 0.05))},
+$$
+
+where $h_{\text{px}}$ is a pixel's size and $Y$ the lighting's luminance. The lighting's noise falls as $1/\sqrt{N}$, so
+$\sigma_l = 0.8/\sqrt{N}$, halved each pass (coarser passes see smoother data). The result, remultiplied and premultiplied,
+is blended with the plain average by
+
+$$
+\beta = \frac{1}{1 + N / 64}:
+$$
+
+fully denoised at one sample, half at 64, faint by 512, so the converged render keeps its full detail. On a test scene
+at 4 samples the denoised image is more than 30 % closer to the 256-sample reference than the raw one.

@@ -18,6 +18,7 @@
 
 mod bsdf;
 mod bvh;
+mod denoise;
 mod film;
 mod integrator;
 mod light;
