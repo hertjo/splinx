@@ -168,6 +168,17 @@ impl Bsdf {
         [0, 1, 2].map(|k| (diffuse[k] * (1.0 - self.coat * f[k]) + self.coat * f[k] * spec) * ni)
     }
 
+    /// The coat's part of [`Self::eval`] alone (plastic's glint over a body whose light comes from inside it).
+    pub fn eval_coat(&self, n: V3, wo: V3, wi: V3) -> [f64; 3] {
+        let (no, ni) = (dot(n, wo), dot(n, wi));
+        if no <= 0.0 || ni <= 0.0 || self.metal() {
+            return [0.0; 3];
+        }
+        let Some(h) = unit(add(wo, wi)) else { return [0.0; 3] };
+        let spec = self.ggx(n, wo, wi, h) / (4.0 * no * ni).max(1e-12);
+        self.fresnel(dot(wo, h)).map(|f| self.coat * f * spec * ni)
+    }
+
     /// The probability density of [`Self::sample`] choosing `wi`.
     pub fn pdf(&self, n: V3, wo: V3, wi: V3) -> f64 {
         let ni = dot(n, wi);

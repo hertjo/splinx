@@ -697,3 +697,44 @@ Photons for caustics leave rough glass and rough metal the same way, so the focu
 and fades as the roughness grows. The vector drawing follows too: its highlight widens to Blinn–Phong's exponent
 $2/\alpha^2 - 2$ and dims as $\sqrt{(n + 8)/(n_0 + 8)}$, reflections blur towards the surroundings' average, and frosted
 glass and water hide more of what is behind them.
+
+### 22. Subsurface scattering
+
+In wax, jade, marble, skin or milk, light doesn't bounce off the surface: it goes in, scatters many times inside
+and comes out somewhere else. The body glows softly, its fine detail softens, its shadow side takes a deeper shade of
+its colour and thin parts let light through. A material's `subsurface` $w$ (plastic and matte) is the share of the
+light that does this, and `scatterDistance` $d$ how far it goes before it scatters away.
+
+**The walk** (Chiang, Kutz and Burley 2016, as Cycles and RenderMan trace it). Where a path meets the body, with
+probability $w$ it goes in, through the rough boundary, cosine-distributed about the inward normal. Inside it takes
+straight steps of random length; each ends in a scattering (a new direction, uniform over the sphere) unless the
+surface comes first, where the walk leaves and the path goes on from there as from a matte white surface (lights,
+caustics, bounces), the colour carried by the walk's weight. A plastic's coat still adds its glint where the light
+went in.
+
+**From colour to medium.** The artist gives the colour $A$ the body should look and the distance $d$; per channel,
+a single-scattering albedo $\alpha$ and an extinction $\sigma_t$ are fitted so a thick slab looks $A$ with light
+spreading about $d$:
+
+$$\alpha = 1 - e^{A\,(-5.09406 + A\,(2.61188 - 4.31805\,A))}, \qquad
+\sigma_t = \frac{1}{d\,\left(1.9 - A + 3.5\,(A - 0.8)^2\right)} .$$
+
+**Steps for three colours at once.** Channels have their own $\sigma_t$ (light near the colour goes deeper), so a
+step's length $t$ is drawn for one channel $c$, chosen with probability $P_c$ in proportion to what the walk still
+carries in it, and weighted for all channels by one-sample multiple importance sampling:
+
+$$t = -\frac{\ln(1 - \xi)}{\sigma_{t,c}}, \qquad
+w_k \leftarrow w_k\,\frac{\alpha_k \sigma_{t,k} e^{-\sigma_{t,k} t}}{\sum_c P_c\,\sigma_{t,c} e^{-\sigma_{t,c} t}}
+\;\;\text{(a scattering)}, \qquad
+w_k \leftarrow w_k\,\frac{e^{-\sigma_{t,k} t_s}}{\sum_c P_c\,e^{-\sigma_{t,c} t_s}} \;\;\text{(leaving at } t_s\text{)} .$$
+
+Choosing by $w$ keeps every channel's weight bounded, so a coloured body doesn't speckle. After eight steps Russian
+roulette ends dim walks. In the test, a thick body asked to look 0.8 gives back 0.79, 0.5 gives 0.49, a red
+(0.8, 0.2, 0.15) gives (0.72, 0.20, 0.15); a slab one scatter distance thick lets 57 % of the light through.
+
+**Independent numbers.** A walk makes hundreds of choices. R2's dimensions are one lattice shifted, so from sample
+to sample they move together and a long chain of them would not average out (the noise barely fell from 128 to 512
+samples); the walk draws hashed, independent numbers instead, and converges as $1/\sqrt{N}$.
+
+The vector drawing gives a translucent body wrapped light round its terminator and a deeper shade of its colour on the
+side turned away.

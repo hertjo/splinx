@@ -8,10 +8,11 @@ use super::light::TraceLights;
 use super::media::{Media, priority};
 use super::photons::PhotonMap;
 use super::sampler::Sampler;
-use super::scene::TraceScene;
+use super::scene::{Surface, TraceScene};
+use super::subsurface;
 use super::view::TraceView;
 use super::{Ray, add, mul, neg, scale};
-use crate::dot;
+use crate::{Material, V3, dot};
 
 /// How a render runs.
 #[derive(Clone, Debug)]
@@ -155,7 +156,7 @@ fn radiance(
             let depth = dot(crate::sub(at, ray.o), ray.d);
             return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }));
         }
-        let Some((t, surf)) = hit else {
+        let Some((t, mut surf)) = hit else {
             if straight {
                 // The page behind shows through, tinted by the glass: over a white page the pixel should show
                 // `throughput` itself. Premultiplied, that is coverage 1 − min(throughput) and light
@@ -179,12 +180,12 @@ fn radiance(
             alpha = 1.0;
         }
         let look = &scene.solids[surf.solid];
-        let (base, material) = (look.color_at(surf.island, surf.uv), look.material);
+        let (mut base, material) = (look.color_at(surf.island, surf.uv), look.material);
         if depth == 0 && passes == 0 {
             guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
         }
-        let bsdf = Bsdf::new(&material, base, lights.gloss);
-        let wo = neg(ray.d);
+        let mut bsdf = Bsdf::new(&material, base, lights.gloss);
+        let mut wo = neg(ray.d);
         if let Some(ior) = bsdf.ior() {
             let prio = priority(&material);
             passes += 1;
@@ -238,27 +239,30 @@ fn radiance(
             continue;
         }
         straight = false;
-        let origin = add(surf.p, scale(surf.ng, eps * 4.0));
-        // the lights, each through a shadow ray to a point of its disc
-        for sun in &lights.suns {
-            let (u, v) = s.pair(dim);
+        // a translucent body (wax, jade, skin): this share of the light goes in, scatters inside and leaves
+        // elsewhere; the path follows it to where it leaves and goes on from there as from a matte white surface
+        // (its colour came from the walk)
+        let translucent = material.translucent();
+        if translucent > 0.0 {
+            let (pick, _) = s.pair(dim);
             dim += 1;
-            let wi = TraceLights::toward(sun, u, v);
-            if dot(surf.ng, wi) <= 0.0 {
-                continue;
+            if pick < translucent {
+                // the coat's glint where the light goes in (plastic)
+                let coat = |wi: V3| bsdf.eval_coat(surf.ns, wo, wi);
+                light = add(light, direct(scene, lights, options, &surf, &coat, (throughput, rough), s, &mut dim, (eps, far)));
+                let Some(walk) = subsurface::walk(scene, &surf, base, material.scatter.max(1e-3), s, &mut dim, eps) else { break };
+                throughput = mul(throughput, walk.weight);
+                surf = walk.exit;
+                base = [1.0; 3];
+                bsdf = Bsdf::new(&Material::of(crate::MaterialKind::Matte), base, lights.gloss);
+                wo = surf.ns;
+                rough = true;
             }
-            let f = bsdf.eval(surf.ns, wo, wi);
-            if f.iter().all(|c| *c <= 0.0) {
-                continue;
-            }
-            let shadow = Ray { o: origin, d: wi };
-            let pass = if options.caustics.is_some() {
-                if scene.bvh.occluded(&shadow, eps, far) { [0.0; 3] } else { [1.0; 3] }
-            } else {
-                scene.transmittance(&shadow, eps, far)
-            };
-            light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
         }
+        // the lights, each through a shadow ray to a point of its disc
+        let whole = |wi: V3| bsdf.eval(surf.ns, wo, wi);
+        light = add(light, direct(scene, lights, options, &surf, &whole, (throughput, rough), s, &mut dim, (eps, far)));
+        let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // caustics: the focused light photons brought here, as the surface's diffuse part sees it
         if let Some(map) = &options.caustics
             && !matches!(material.kind, crate::MaterialKind::Metal)
@@ -296,6 +300,44 @@ fn radiance(
     let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
     // premultiplied: the light already is what the covered part adds
     ([light[0], light[1], light[2], alpha], guide)
+}
+
+/// The light the suns bring to `surf` towards `wo`, by `eval` (BSDF × cosine), each through a shadow ray to a point of
+/// its disc, the path's (`throughput`, `rough`) applied.
+#[allow(clippy::too_many_arguments)]
+fn direct(
+    scene: &TraceScene,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    surf: &Surface,
+    eval: &dyn Fn(V3) -> [f64; 3],
+    (throughput, rough): ([f64; 3], bool),
+    s: &Sampler,
+    dim: &mut u32,
+    (eps, far): (f64, f64),
+) -> [f64; 3] {
+    let origin = add(surf.p, scale(surf.ng, eps * 4.0));
+    let mut light = [0.0; 3];
+    for sun in &lights.suns {
+        let (u, v) = s.pair(*dim);
+        *dim += 1;
+        let wi = TraceLights::toward(sun, u, v);
+        if dot(surf.ng, wi) <= 0.0 {
+            continue;
+        }
+        let f = eval(wi);
+        if f.iter().all(|c| *c <= 0.0) {
+            continue;
+        }
+        let shadow = Ray { o: origin, d: wi };
+        let pass = if options.caustics.is_some() {
+            if scene.bvh.occluded(&shadow, eps, far) { [0.0; 3] } else { [1.0; 3] }
+        } else {
+            scene.transmittance(&shadow, eps, far)
+        };
+        light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
+    }
+    light
 }
 
 /// Where `ray` meets the catcher's plane from its front, if nearer than `before`.
