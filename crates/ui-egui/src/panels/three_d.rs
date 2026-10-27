@@ -417,6 +417,15 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
         };
         row(app, ui, index, "Opacity", "opacity", (num(p, "opacity", default), "%", 2.0));
     }
+    // how rough the surface is: frosted glass, brushed metal, matt plastic (matte is rough already)
+    if current != "matte" {
+        let default = match current {
+            "plastic" => 30.0,
+            "metal" => 20.0,
+            _ => 0.0,
+        };
+        row(app, ui, index, "Roughness", "roughness", (num(p, "roughness", default), "%", 1.0));
+    }
     let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(true);
     if widgets::check(ui, tl!("Smooth shading"), smooth, true) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"smooth": !smooth}})).ok();

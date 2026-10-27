@@ -660,3 +660,40 @@ round bumps, $2.82$–$3.01$ stretched). With fewer than three neighbours the bu
 $\bar{\mathbf{p}}_i$ is moved $90\%$ of the way to its neighbours' mean within $2s$, which takes out the jitter. Each bump
 is added to the grid points it reaches (threads taking slabs of the grid), and the normals come from the grid's central
 differences: for 22 700 particles, 61 ms instead of 523 ms.
+
+### 21. Rough materials
+
+A material's `roughness` $r \in [0, 1]$ (as a percentage in the document) says how rough its surface is at a scale
+too small to see: polished at 0, fully rough at 1. The surface is modelled as tiny mirror facets whose normals
+$\mathbf{m}$ spread round the shading normal $\mathbf{n}$ by GGX, with width $\alpha = r^2$ (squared, so equal steps of
+$r$ look like equal steps of roughness):
+
+$$D(\mathbf{m}) = \frac{\alpha^2}{\pi \left((\mathbf{m}\cdot\mathbf{n})^2 (\alpha^2 - 1) + 1\right)^2}, \qquad
+G_1(\mathbf{v}) = \frac{2\,(\mathbf{v}\cdot\mathbf{n})}{(\mathbf{v}\cdot\mathbf{n}) + \sqrt{\alpha^2 + (1 - \alpha^2)(\mathbf{v}\cdot\mathbf{n})^2}} .$$
+
+$D$ is how many facets face each way; $G_1$ is the share of them a direction sees unshadowed by the others. Plastic
+and metal already scatter this way (§7); a set roughness now fixes their $\alpha$, where before it came from the
+lighting's highlight size: a gold ball goes from a mirror to satin to a dull, evenly lit sphere.
+
+**Frosted glass and water.** At a rough interface each facet reflects or refracts as a smooth one would (§8), so
+light passing through spreads out (Walter et al. 2007). The facet is drawn among those the incoming direction
+$\mathbf{o}$ actually sees, in proportion to their visible area (Heitz 2018):
+
+$$p(\mathbf{m}) = \frac{G_1(\mathbf{o})\,\max(0, \mathbf{o}\cdot\mathbf{m})\,D(\mathbf{m})}{\mathbf{o}\cdot\mathbf{n}} .$$
+
+The way on is then the reflection or refraction of $\mathbf{o}$ about $\mathbf{m}$, chosen with probability the
+facet's Fresnel reflectance $F(\mathbf{o}\cdot\mathbf{m})$. In the BSDF × cosine ÷ pdf, $D$, $F$ and the Jacobians
+cancel, and the path's weight is only
+
+$$w = G_1(\mathbf{i}) \le 1 ,$$
+
+the share of facets the outgoing direction $\mathbf{i}$ leaves unmasked. Low variance, so frosted glass converges
+like the rest of the scene. A way out that would point back into the surface (a facet tilted past the critical
+angle, its total reflection aimed under the others) is where light really bounces again among the facets before it
+leaves; it is drawn again rather than dropped (up to eight times). Leaving rough glass ($\alpha = 0.72$) at normal
+incidence then keeps 86 % of the light instead of 59 %, and a strongly frosted ball looks milky, not dark.
+
+Photons for caustics leave rough glass and rough metal the same way, so the focused light under a frosted ball blurs
+and fades as the roughness grows. The vector drawing follows too: its highlight widens to Blinn–Phong's exponent
+$2/\alpha^2 - 2$ and dims as $\sqrt{(n + 8)/(n_0 + 8)}$, reflections blur towards the surroundings' average, and frosted
+glass and water hide more of what is behind them.

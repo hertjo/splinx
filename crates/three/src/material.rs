@@ -43,17 +43,20 @@ impl MaterialKind {
     }
 }
 
-/// A material: its kind and how opaque its body is (0–1; glass about 0.15, jelly about 0.7;
-/// ignored by the opaque kinds).
+/// A material: its kind, how opaque its body is (0–1; glass about 0.15, jelly about 0.7; ignored by the opaque kinds)
+/// and, when set, how rough its surface is (0 a mirror-smooth polish, 1 fully rough: frosted glass, brushed or satin
+/// metal, matt plastic; unset, plastic and metal take their gloss from the lighting's highlight and glass, water and
+/// jelly are smooth).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
     pub kind: MaterialKind,
     pub opacity: f64,
+    pub roughness: Option<f64>,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { kind: MaterialKind::Plastic, opacity: 1.0 }
+        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None }
     }
 }
 
@@ -66,7 +69,12 @@ impl Material {
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
-        Material { kind, opacity }
+        Material { kind, opacity, roughness: None }
+    }
+
+    /// The surface's roughness, if set (0–1).
+    pub fn rough(&self) -> Option<f64> {
+        self.roughness.filter(|r| r.is_finite()).map(|r| r.clamp(0.0, 1.0))
     }
     /// Does the far side show through?
     pub fn transparent(&self) -> bool {
@@ -123,20 +131,49 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
         (d, s)
     };
     let out = |c: [f64; 3]| [clamp01(c[0]), clamp01(c[1]), clamp01(c[2])];
+    // a set roughness r: the highlight as broad as a microfacet lobe of α = r² (Blinn–Phong's exponent 2/α² − 2) and
+    // as much dimmer as it is broader; reflections of the surroundings blur towards their average
+    let rough = material.rough();
+    let shine = |smooth: f64| -> (Option<f64>, f64) {
+        match rough {
+            None => (Some(smooth), 1.0),
+            Some(r) => {
+                let a2 = (r * r).max(0.03).powi(2);
+                let n = (2.0 / a2 - 2.0).clamp(2.0, smooth.max(2.0));
+                (Some(n), ((n + 8.0) / (smooth + 8.0)).sqrt().clamp(0.12, 1.0))
+            }
+        }
+    };
+    let blur = |env: [f64; 3]| match rough {
+        None => env,
+        Some(r) => mix(env, [0.62, 0.64, 0.68], (r * 1.4).min(1.0)),
+    };
+    let environment = |r: V3| blur(environment(r));
+    // frosted glass and water: light scattered at the rough surface hides more of what is behind (milky)
+    let frosted = |a: f64| match rough {
+        Some(r) => clamp01(a + (1.0 - a) * 0.6 * r.sqrt()),
+        None => a,
+    };
     match material.kind {
         MaterialKind::Plastic | MaterialKind::Matte => {
             let strength = if material.kind == MaterialKind::Matte { 0.0 } else { 1.0 };
-            let (d, s) = lit(0.0, None, strength);
+            let (shin, k) = match rough {
+                Some(_) => shine(400.0),
+                None => (None, 1.0),
+            };
+            let (d, s) = lit(0.0, shin, strength * k);
             (out([0usize, 1, 2].map(|k| base[k] * (amb + (1.0 - amb) * d[k].min(1.0)) + s[k])), 1.0)
         }
         MaterialKind::Metal => {
-            let (d, s) = lit(0.0, Some(120.0), 1.2);
+            let (shin, k) = shine(120.0);
+            let (d, s) = lit(0.0, shin, 1.2 * k);
             let env = environment(r);
             let f = fresnel(0.6);
             (out([0usize, 1, 2].map(|k| base[k] * env[k] * (0.55 + 0.45 * d[k].min(1.0)) * (1.0 - 0.3 * f) + 0.3 * f * env[k] + s[k])), 1.0)
         }
         MaterialKind::Water => {
-            let (d, s) = lit(0.0, Some(260.0), 1.5);
+            let (shin, k) = shine(260.0);
+            let (d, s) = lit(0.0, shin, 1.5 * k);
             let env = environment(r);
             let f = fresnel(0.02);
             // the body: the tint deepening with the light that passes through; the surface: the sky, mostly
@@ -144,17 +181,18 @@ pub fn shade_material(base: [f64; 3], n: V3, view: V3, lighting: &Lighting, mate
             let body = [0usize, 1, 2].map(|k| base[k] * (0.45 + 0.35 * d[k].min(1.0)));
             let c = [0usize, 1, 2].map(|k| body[k] * (1.0 - f) + env[k] * f * 1.1 + s[k]);
             let a = clamp01(material.opacity + (1.0 - material.opacity) * (0.9 * f) + s.iter().fold(0.0f64, |m, v| m.max(*v)));
-            (out(c), a)
+            (out(c), frosted(a))
         }
         MaterialKind::Glass => {
-            let (d, s) = lit(0.0, Some(300.0), 1.6);
+            let (shin, k) = shine(300.0);
+            let (d, s) = lit(0.0, shin, 1.6 * k);
             let env = environment(r);
             let f = fresnel(0.04);
             // the body: the tint, faintly lit; the surface: the surroundings, mostly at grazing angles
             let body = [0usize, 1, 2].map(|k| base[k] * (0.55 + 0.45 * d[k].min(1.0)));
             let c = [0usize, 1, 2].map(|k| body[k] * (1.0 - f) + env[k] * f + s[k]);
             let a = clamp01(material.opacity + (1.0 - material.opacity) * (0.85 * f) + s.iter().fold(0.0f64, |m, v| m.max(*v)));
-            (out(c), a)
+            (out(c), frosted(a))
         }
         MaterialKind::Jelly => {
             let (d, s_broad) = lit(0.7, Some(18.0), 0.35);

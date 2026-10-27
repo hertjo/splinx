@@ -239,3 +239,84 @@ fn a_ray_along_an_axis_on_a_boxs_face_still_hits() {
         assert!(scene.hit(&Ray { o, d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).is_some(), "{o:?}");
     }
 }
+
+mod roughness {
+    use super::bsdf::Bsdf;
+    use super::sampler::Sampler;
+    use crate::{Material, MaterialKind, dot};
+
+    /// Samples of a rough interface at normal incidence (n = +z, the view straight down it): (wi, weight) of each.
+    fn samples(eta: f64, alpha: f64, n: u32) -> Vec<([f64; 3], f64)> {
+        (0..n)
+            .filter_map(|i| {
+                let s = Sampler::new(i, 0, 0, 3);
+                let (c, _) = s.pair(0);
+                let (u, v) = s.pair(1);
+                Bsdf::sample_rough_interface([0.0, 0.0, 1.0], [0.0, 0.0, 1.0], eta, alpha, c, u, v).map(|x| (x.wi, x.weight[0]))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_rough_interface_between_equal_indices_lets_the_light_through_unbent() {
+        // no change of index: no reflection, every direction straight on, and (nearly) all the light kept
+        let got = samples(1.0, 0.3, 4000);
+        assert!(got.iter().all(|(wi, _)| wi[2] < -0.999_999));
+        let mean = got.iter().map(|(_, w)| w).sum::<f64>() / 4000.0;
+        assert!(mean > 0.9 && mean < 1.01, "kept {mean:.3}");
+    }
+
+    #[test]
+    fn a_nearly_smooth_rough_interface_is_the_smooth_one_and_more_roughness_spreads_the_light() {
+        let wo = crate::unit([0.3, 0.0, 1.0]).unwrap();
+        let n = [0.0, 0.0, 1.0];
+        let smooth = Bsdf::sample_interface(n, wo, 1.0 / 1.5, 0.9).unwrap().wi;
+        let nearly = Bsdf::sample_rough_interface(n, wo, 1.0 / 1.5, 1e-4, 0.9, 0.3, 0.7).unwrap().wi;
+        assert!(dot(smooth, nearly) > 0.999_999, "{smooth:?} {nearly:?}");
+        // into glass at normal incidence: about 4 % reflected, the rest refracted round straight down, the spread
+        // (the mean angle off straight down) growing with the roughness
+        let spread = |alpha: f64| {
+            let got = samples(1.0 / 1.5, alpha, 4000);
+            let through: Vec<_> = got.iter().filter(|(wi, _)| wi[2] < 0.0).collect();
+            let reflected = (got.len() - through.len()) as f64 / got.len() as f64;
+            (reflected, through.iter().map(|(wi, _)| (-wi[2]).clamp(-1.0, 1.0).acos()).sum::<f64>() / through.len() as f64)
+        };
+        let (r1, s1) = spread(0.05);
+        let (r2, s2) = spread(0.4);
+        assert!(r1 > 0.02 && r1 < 0.07 && r2 < 0.12, "reflected {r1:.3} {r2:.3}");
+        assert!(s1 < 0.05 && s2 > 3.0 * s1, "spread {s1:.3} {s2:.3} rad");
+    }
+
+    #[test]
+    fn roughness_sets_the_gloss_of_metal_and_plastic_and_frosts_glass() {
+        let with = |kind: MaterialKind, r: Option<f64>| Bsdf::new(&Material { roughness: r, ..Material::of(kind) }, [0.8; 3], (0.5, 0.3));
+        // unset: the lighting's gloss, smooth glass
+        assert!((with(MaterialKind::Plastic, None).alpha - 0.3).abs() < 1e-12);
+        assert_eq!(with(MaterialKind::Glass, None).frost, 0.0);
+        // set: α = r²
+        assert!((with(MaterialKind::Metal, Some(0.5)).alpha - 0.25).abs() < 1e-12);
+        assert!((with(MaterialKind::Plastic, Some(0.2)).alpha - 0.04).abs() < 1e-12);
+        assert!((with(MaterialKind::Glass, Some(0.6)).frost - 0.36).abs() < 1e-12);
+        // matte stays fully diffuse
+        assert_eq!(with(MaterialKind::Matte, Some(0.1)).alpha, 1.0);
+    }
+}
+
+#[test]
+fn rough_plastic_in_the_vector_drawing_has_a_broader_dimmer_highlight() {
+    use crate::{MaterialKind, shade_material};
+    let light = Lighting::default();
+    let dir = crate::unit(light.lights[0].dir).unwrap();
+    let view = [0.0, 0.0, 1.0];
+    // the normal halfway between the light and the eye: the highlight's peak, and a normal a little off it
+    let peak = crate::unit([dir[0] + view[0], dir[1] + view[1], dir[2] + view[2]]).unwrap();
+    let off = crate::unit([peak[0] + 0.25, peak[1], peak[2]]).unwrap();
+    let lum = |c: [f64; 3]| c[0] + c[1] + c[2];
+    let look = |r: Option<f64>, n: [f64; 3]| {
+        lum(shade_material([0.2, 0.2, 0.25], n, view, &light, &Material { roughness: r, ..Material::of(MaterialKind::Plastic) }).0)
+    };
+    let (sharp_peak, sharp_off) = (look(Some(0.1), peak), look(Some(0.1), off));
+    let (rough_peak, rough_off) = (look(Some(0.7), peak), look(Some(0.7), off));
+    assert!(rough_peak < sharp_peak, "dimmer at the peak: {rough_peak:.3} vs {sharp_peak:.3}");
+    assert!(rough_peak - rough_off < sharp_peak - sharp_off, "broader: it falls off less away from the peak");
+}
