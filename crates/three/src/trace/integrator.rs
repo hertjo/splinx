@@ -152,7 +152,8 @@ fn radiance(
         if depth == 0 && passes == 0 {
             alpha = 1.0;
         }
-        let (base, material, absorb) = scene.solids[surf.solid];
+        let look = &scene.solids[surf.solid];
+        let (base, material, absorb) = (look.color_at(surf.island, surf.uv), look.material, look.absorb);
         let bsdf = Bsdf::new(&material, base, lights.gloss);
         let wo = neg(ray.d);
         if bsdf.ior().is_some() {

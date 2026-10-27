@@ -23,6 +23,7 @@ mod integrator;
 mod light;
 mod sampler;
 mod scene;
+mod texture;
 mod view;
 
 #[cfg(test)]
