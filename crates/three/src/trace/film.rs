@@ -27,6 +27,20 @@ impl Film {
         Film { region, sum: vec![[0.0; 4]; region.w as usize * region.h as usize], samples: 0 }
     }
 
+    /// The image as 8-bit RGBA with straight (not premultiplied) alpha, as image files store it.
+    pub fn rgba8_straight(&self) -> Vec<u8> {
+        let mut px = self.rgba8();
+        for p in px.as_chunks_mut::<4>().0 {
+            if p[3] > 0 && p[3] < 255 {
+                let a = f32::from(p[3]) / 255.0;
+                for c in &mut p[..3] {
+                    *c = (f32::from(*c) / a + 0.5).min(255.0) as u8;
+                }
+            }
+        }
+        px
+    }
+
     /// The image as 8-bit RGBA, premultiplied by coverage (transparent where nothing was hit), in sRGB.
     pub fn rgba8(&self) -> Vec<u8> {
         let n = self.samples.max(1) as f32;
