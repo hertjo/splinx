@@ -787,6 +787,8 @@ average out. Tracing all three costs three paths only where the colours actually
 dispersive ball at 16 samples stray at most 17 % from grey at the rim (the true fringe) where a random colour left
 them 78 % off.
 
+![A prism and a cut gem at 1920 × 1080 and 1024 samples: one random colour per path (left) leaves rainbow confetti on the glass; tracing all three colours (right) leaves clean glass, the gem's fire and its rainbow caustic](images/dispersion-before-after.webp)
+
 **Only where it shows.** Dividing costs three paths, and where light meets glass near head-on its colours part by far less than a pixel can show. So the path splits
 only where red's and blue's refracted directions $\mathbf{t}_R, \mathbf{t}_B$ would differ by more than a quarter
 of a degree,
