@@ -44,8 +44,9 @@ pub fn is_raytraced(n: &Node) -> bool {
         .is_some_and(|e| e.id != ROTATE && e.params.get("render").and_then(Value::as_str) == Some("raytraced"))
 }
 
-/// The ray tracer's job for `n`, if it is a ray-traced solid or scene. A melting solid stays vector (its water is
-/// drawn as such); in a scene, its water is left out of the render.
+/// The ray tracer's job for `n`, if it is a ray-traced solid or scene. Its water is one liquid simulated in 3D: every
+/// solid melting into water (standing where the solid was when time starts) and every `pour`, meeting and mixing,
+/// poured into the other solids and traced with them.
 pub fn ray_job(n: &Node) -> Option<RayJob> {
     if !is_raytraced(n) {
         return None;
@@ -53,9 +54,17 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     let p = crate::merged_params(&fx.id, &fx.params);
     // the solids (with their colours and materials), what they turn about, and the wall shadows may fall on
+    let mut bodies: Vec<(splinx_three::Mesh, [f64; 3], f64)> = vec![];
     let (solids, (center, size)) = if fx.id == SCENE {
         let members = scene_members(n);
         let frame = scene_frame(&members)?;
+        bodies = members
+            .iter()
+            .filter_map(|m| match m {
+                Member::Solid(_, b) if b.water => Some((b.mesh.clone(), b.base, b.time)),
+                _ => None,
+            })
+            .collect();
         let solids: Vec<(TraceSolid, Option<Value>)> = members
             .iter()
             .filter_map(|m| match m {
@@ -79,16 +88,20 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         (solids, frame)
     } else {
         let b = build(n, fx);
-        if b.water {
-            return None;
-        }
         let frame =
             pivot_of(&b.p).filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((b.mesh.center(), b.mesh.size()));
-        (vec![(TraceSolid { mesh: b.mesh, color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned())], frame)
+        if b.water {
+            bodies.push((b.mesh, b.base, b.time));
+            (vec![], frame)
+        } else {
+            (vec![(TraceSolid { mesh: b.mesh, color: b.base, material: b.material, maps: vec![] }, b.p.get("maps").cloned())], frame)
+        }
     };
-    if solids.iter().all(|(s, _)| s.mesh.faces.is_empty()) {
+    bodies.retain(|(m, _, _)| !m.faces.is_empty());
+    if solids.iter().all(|(s, _)| s.mesh.faces.is_empty()) && bodies.is_empty() {
         return None;
     }
+    let pours = pours_of(&p);
     let (camera, lighting) = view(&p);
     let pr = camera.projector(center, size);
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
@@ -98,12 +111,13 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         lo = [lo[0].min(s[0]), lo[1].min(s[1])];
         hi = [hi[0].max(s[0]), hi[1].max(s[1])];
     };
-    for q in solids.iter().flat_map(|(s, _)| s.mesh.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
+    let meshes = solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m));
+    for q in meshes.flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
         grow(*q);
         back = back.min(q[2]);
     }
     // a pour's stream starts at its nozzle, maybe above everything
-    if let Some((pour, spacing, _)) = p.get("pour").filter(|v| v.is_object()).and_then(pour_of) {
+    for (pour, spacing, _) in &pours {
         let r = pour.radius + 2.0 * spacing;
         for (dx, dy) in [(-r, -r), (r, r)] {
             grow([pour.at[0] + dx, pour.at[1] + dy, pour.at[2]]);
@@ -156,7 +170,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         maps.as_ref().map(Value::to_string).hash(&mut h);
     }
     let scene_key = h.finish();
-    let focusing = solids.iter().any(|(s, _)| s.material.transparent() || s.material.kind == MaterialKind::Metal);
+    let focusing =
+        !bodies.is_empty() || !pours.is_empty() || solids.iter().any(|(s, _)| s.material.transparent() || s.material.kind == MaterialKind::Metal);
     // the maps laid out (their textures are painted once, when a scene is made)
     let with_maps = |solids: Vec<(TraceSolid, Option<Value>)>| -> Vec<TraceSolid> {
         solids
@@ -169,26 +184,29 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             })
             .collect()
     };
-    // a pour: water simulated in 3D into the scene's solids, its surface traced as water with them
-    let pour = p.get("pour").filter(|v| v.is_object()).and_then(pour_of);
-    let scene = match pour {
-        None => scene_for(scene_key, || TraceScene::new(&with_maps(solids))),
-        Some((pour, spacing, color)) => {
-            let solids_too = solids.clone();
-            let obstacles = scene_for(scene_key, || TraceScene::new(&with_maps(solids_too)));
-            let time = num(&p, "time", 0.0);
-            let water = liquid_at(scene_key, &pour, spacing, time, &obstacles);
-            let mut h = DefaultHasher::new();
-            (scene_key, water.len(), water.iter().map(|q| q.map(f64::to_bits)).collect::<Vec<_>>()).hash(&mut h);
-            scene_for(h.finish(), || {
-                let mut all = with_maps(solids);
-                let mesh = splinx_three::liquid_surface(&water, spacing);
-                if !mesh.faces.is_empty() {
-                    all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![] });
-                }
-                TraceScene::new(&all)
-            })
-        }
+    // the water: the melting solids and the pours as one liquid simulated in 3D into the other solids, its surface
+    // traced as water with them
+    let scene = if bodies.is_empty() && pours.is_empty() {
+        scene_for(scene_key, || TraceScene::new(&with_maps(solids)))
+    } else {
+        let solids_too = solids.clone();
+        let obstacles = scene_for(scene_key, || TraceScene::new(&with_maps(solids_too)));
+        // the bodies' and pours' times: the effect's own, else the melting solids' latest
+        let time = p.get("time").and_then(Value::as_f64).unwrap_or_else(|| bodies.iter().map(|b| b.2).fold(0.0, f64::max));
+        let spacing = pours.first().map_or(num(&p, "spacing", 3.5).clamp(1.0, 50.0), |(_, s, _)| *s);
+        let water = Water::of(&bodies, &pours, spacing, num(&p, "gravity", 700.0));
+        let (pos, source) = liquid_at(scene_key, &water, time, &obstacles);
+        let color = water.color(&source);
+        let mut h = DefaultHasher::new();
+        (scene_key, pos.len(), pos.iter().map(|q| q.map(f64::to_bits)).collect::<Vec<_>>(), color.map(f64::to_bits)).hash(&mut h);
+        scene_for(h.finish(), || {
+            let mut all = with_maps(solids);
+            let mesh = splinx_three::liquid_surface(&pos, water.spacing);
+            if !mesh.faces.is_empty() {
+                all.push(TraceSolid { mesh, color, material: Material::of(MaterialKind::Water), maps: vec![] });
+            }
+            TraceScene::new(&all)
+        })
     };
     let view = TraceView::new(&camera, center, size);
     let mut lights = TraceLights::new(&lighting, &view);
@@ -286,6 +304,67 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
     Some((pour, num(v, "spacing", 3.5).clamp(1.0, 50.0), color))
 }
 
+/// The scene's pours: its `pour` option, one pour or a list of them.
+fn pours_of(p: &Value) -> Vec<(splinx_sim::Pour, f64, [f64; 3])> {
+    match p.get("pour") {
+        Some(Value::Array(list)) => list.iter().filter_map(pour_of).take(16).collect(),
+        Some(v) => pour_of(v).into_iter().collect(),
+        None => vec![],
+    }
+}
+
+/// At most this many particles start as melting solids' water (a larger body is filled more coarsely).
+const MAX_BODY_PARTICLES: usize = 30_000;
+
+/// The water of a scene, before it is simulated: the pours, and each melting solid filled with particles, with the
+/// colour each source gives its water.
+struct Water {
+    pours: Vec<splinx_sim::Pour>,
+    bodies: Vec<Vec<[f64; 3]>>,
+    colors: Vec<[f64; 3]>,
+    spacing: f64,
+    gravity: f64,
+}
+
+impl Water {
+    fn of(bodies: &[(splinx_three::Mesh, [f64; 3], f64)], pours: &[(splinx_sim::Pour, f64, [f64; 3])], spacing: f64, gravity: f64) -> Water {
+        let fill = |s: f64| bodies.iter().map(|(m, _, _)| splinx_three::fill_volume(m, s)).collect::<Vec<_>>();
+        let mut spacing = spacing;
+        let mut filled = fill(spacing);
+        let count: usize = filled.iter().map(Vec::len).sum();
+        if count > MAX_BODY_PARTICLES {
+            spacing *= (count as f64 / MAX_BODY_PARTICLES as f64).cbrt();
+            filled = fill(spacing);
+        }
+        let colors = pours.iter().map(|(_, _, c)| *c).chain(bodies.iter().map(|(_, c, _)| *c)).collect();
+        Water { pours: pours.iter().map(|(p, _, _)| *p).collect(), bodies: filled, colors, spacing, gravity }
+    }
+
+    /// The water's colour: its sources' colours, mixed by how much water each gave.
+    fn color(&self, source: &[u16]) -> [f64; 3] {
+        let mut sum = [0.0; 3];
+        for s in source {
+            if let Some(c) = self.colors.get(usize::from(*s)) {
+                sum = [sum[0] + c[0], sum[1] + c[1], sum[2] + c[2]];
+            }
+        }
+        if source.is_empty() {
+            return self.colors.first().copied().unwrap_or([0.75, 0.88, 0.95]);
+        }
+        sum.map(|v| v / source.len() as f64)
+    }
+
+    fn key(&self) -> u64 {
+        let mut h = DefaultHasher::new();
+        (format!("{:?}", self.pours), self.spacing.to_bits(), self.gravity.to_bits()).hash(&mut h);
+        for b in &self.bodies {
+            b.len().hash(&mut h);
+            b.iter().map(|q| q.map(f64::to_bits)).collect::<Vec<_>>().hash(&mut h);
+        }
+        h.finish()
+    }
+}
+
 /// The scene's solids as obstacles the water can't pass into.
 struct Obstacles<'a>(&'a TraceScene);
 
@@ -298,12 +377,13 @@ impl splinx_sim::Collider for Obstacles<'_> {
 /// Snapshots kept per pour: one every this many simulated seconds, so going back in time doesn't start over.
 const SNAPSHOT: f64 = 0.25;
 
-/// The pour's particles at `time`, simulated into `obstacles` (kept with snapshots for the latest few pours).
-fn liquid_at(scene_key: u64, pour: &splinx_sim::Pour, spacing: f64, time: f64, obstacles: &TraceScene) -> Vec<[f64; 3]> {
+/// The water's particles at `time` (and where each came from), simulated into `obstacles` (kept with snapshots for
+/// the latest few).
+fn liquid_at(scene_key: u64, water: &Water, time: f64, obstacles: &TraceScene) -> (Vec<[f64; 3]>, Vec<u16>) {
     type Run = (u64, Vec<splinx_sim::Liquid>);
     static RUNS: Mutex<Vec<Run>> = Mutex::new(Vec::new());
     let mut h = DefaultHasher::new();
-    (scene_key, format!("{pour:?}"), spacing.to_bits()).hash(&mut h);
+    (scene_key, water.key()).hash(&mut h);
     let key = h.finish();
     let time = if time.is_finite() { time.clamp(0.0, 60.0) } else { 0.0 };
     // the latest snapshot at or before `time`, else a fresh liquid
@@ -311,7 +391,7 @@ fn liquid_at(scene_key: u64, pour: &splinx_sim::Pour, spacing: f64, time: f64, o
         .lock()
         .ok()
         .and_then(|runs| runs.iter().find(|(k, _)| *k == key).and_then(|(_, snaps)| snaps.iter().rev().find(|l| l.time() <= time + 1e-9).cloned()))
-        .unwrap_or_else(|| splinx_sim::Liquid::new(*pour, spacing, 700.0));
+        .unwrap_or_else(|| splinx_sim::Liquid::of(water.pours.clone(), &water.bodies, water.spacing, water.gravity));
     let mut kept = vec![];
     while liquid.time() + SNAPSHOT <= time + 1e-9 {
         let next = ((liquid.time() / SNAPSHOT).floor() + 1.0) * SNAPSHOT;
@@ -331,7 +411,7 @@ fn liquid_at(scene_key: u64, pour: &splinx_sim::Pour, spacing: f64, time: f64, o
         runs.insert(0, (key, snaps));
         runs.truncate(2);
     }
-    liquid.pos
+    (liquid.pos, liquid.source)
 }
 
 /// The scene kept for `key`, else made (and kept) by `make`.
@@ -427,5 +507,57 @@ mod pour_tests {
         let front = s.sweep([0.0, 50.0, 1e4], [0.0, 50.0, -1e4]).map_or(42.0, |h| h.0[2]);
         let back = s.sweep([0.0, 50.0, -1e4], [0.0, 50.0, 1e4]).map_or(-42.0, |h| h.0[2]);
         ([-42.0, 0.0, back], [42.0, 100.0, front])
+    }
+
+    /// A scene drawn ray traced: a floor and two cubes melting into water (red and blue) above it.
+    fn melting_scene(time: f64) -> Node {
+        use splinx_doc::color::{Color, Paint};
+        use splinx_doc::{Appearance, Effect, NodeId};
+        use splinx_geom::{PathData, Point, SubPath};
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            PathData::single(SubPath::polyline(&[Point::new(x0, y0), Point::new(x1, y0), Point::new(x1, y1), Point::new(x0, y1)], true))
+        };
+        let solid = |id: u64, path: PathData, c: Color, params: Value| {
+            let mut n = Node::path(NodeId(id), path, Appearance::basic(Paint::solid(c), Paint::None, 0.0));
+            n.appearance.effects.push(Effect { id: super::super::EXTRUDE.into(), params, visible: true });
+            Arc::new(n)
+        };
+        let melt = serde_json::json!({"material": "water", "melt": true, "depth": 40, "time": time});
+        let floor = solid(2, rect(0.0, 200.0, 300.0, 212.0), Color::rgb(0.8, 0.8, 0.8), serde_json::json!({"material": "stone", "depth": 40}));
+        let red = solid(3, rect(40.0, 120.0, 90.0, 170.0), Color::rgb(1.0, 0.1, 0.1), melt.clone());
+        let blue = solid(4, rect(210.0, 120.0, 260.0, 170.0), Color::rgb(0.1, 0.1, 1.0), melt);
+        let mut g = Node::group(NodeId(1), vec![floor, red, blue]);
+        g.appearance.effects.push(Effect {
+            id: SCENE.into(),
+            params: serde_json::json!({"rotateX": 0, "rotateY": 0, "rotateZ": 0, "render": "raytraced"}),
+            visible: true,
+        });
+        g
+    }
+
+    #[test]
+    fn melting_solids_become_one_water_in_the_ray_traced_scene() {
+        // the floor's top is y = 200: straight down through the scene's middle (x = 150, between the cubes), what is hit
+        let first_hit = |time: f64| {
+            let job = ray_job(&melting_scene(time)).expect("a ray-traced scene");
+            let s = &job.scene;
+            // the scene's depth: where a ray along z through the floor enters and leaves it
+            let near = s.sweep([150.0, 206.0, 1e4], [150.0, 206.0, -1e4]).map(|h| h.0[2]).unwrap();
+            let far = s.sweep([150.0, 206.0, -1e4], [150.0, 206.0, 1e4]).map(|h| h.0[2]).unwrap();
+            let z = (near + far) / 2.0;
+            s.sweep([150.0, -1e3, z], [150.0, 1e3, z]).map(|h| h.0[1]).unwrap()
+        };
+        // at the start the water still stands where the cubes were: the ray meets the floor
+        assert!((first_hit(0.0) - 200.0).abs() < 0.5, "{}", first_hit(0.0));
+        // later both cubes' water has fallen and spread over the floor, meeting in the middle: the ray meets water first
+        let top = first_hit(2.5);
+        assert!(top < 199.0, "water lies on the floor between them: hit at y = {top:.1}");
+    }
+
+    #[test]
+    fn the_waters_colour_mixes_its_sources_by_how_much_each_gave() {
+        let w = Water { pours: vec![], bodies: vec![], colors: vec![[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], spacing: 4.0, gravity: 700.0 };
+        let c = w.color(&[0, 0, 0, 1]);
+        assert!((c[0] - 0.75).abs() < 1e-9 && (c[2] - 0.25).abs() < 1e-9, "{c:?}");
     }
 }

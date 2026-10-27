@@ -633,6 +633,14 @@ wide by marching tetrahedra (each cube cut into six tetrahedra round its diagona
 where one or three corners are inside, a quad where two are), each vertex normal $-\nabla\phi / \lVert \nabla\phi \rVert$
 with $\nabla k_i = -\frac{6}{R^2}(1 - r^2/R^2)^2 (\mathbf{x} - \mathbf{p}_i)$.
 
+**One water per scene.** A scene's water is a single liquid: every pour (the `pour` option takes one or a list) and
+every solid melting into water. A melting solid starts as water standing where it was: its mesh filled with particles
+$s$ apart, each grid column along $z$ cut by the faces and the points between each entry and exit kept (a large body is
+filled more coarsely, at most 30 000 particles). They fall from rest at time 0 and are simulated with the pours'
+water against the other solids, so different waters meet, merge into one body and settle as one pool. Each particle
+remembers its source; the water's colour is its sources' colours mixed by how much water each gave,
+$\mathbf{c} = \frac{1}{N}\sum_i \mathbf{c}_{\text{source}(i)}$.
+
 **Bumps that follow the water** (Yu and Turk 2013). A falling stream speeds up and thins until it is narrower than the
 particles' spacing; with round bumps it then shows as a string of beads, and a resting surface shows every particle's
 jitter. So each particle's bump takes the shape of its neighbourhood. Its neighbours $j$ within $h = 5s$, weighted

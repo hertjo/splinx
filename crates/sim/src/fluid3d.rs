@@ -47,18 +47,23 @@ const ITERATIONS: usize = 8;
 /// At most this many particles (a pour stops adding when it is reached).
 pub const MAX_PARTICLES: usize = 40_000;
 
-/// A liquid in 3D.
+/// A liquid in 3D: one body of water, however many pours and starting bodies it comes from, so their water meets and
+/// mixes.
 #[derive(Clone, Debug)]
 pub struct Liquid {
     pub pos: Vec<V3>,
     vel: Vec<V3>,
+    /// Where each particle came from: a pour's index, or (after the pours) a starting body's.
+    pub source: Vec<u16>,
     /// The particles' spacing at rest (points); the kernel reaches twice as far.
     pub spacing: f64,
     gravity: V3,
-    pour: Pour,
-    /// Ticks simulated so far, and the water the pour still owes (fractional particles).
+    pours: Vec<Pour>,
+    /// Ticks simulated so far.
     pub ticks: u64,
-    owed: f64,
+    /// The water each pour still owes (fractional particles), and how many it has sent.
+    owed: Vec<f64>,
+    sent: Vec<u64>,
 }
 
 fn add(a: V3, b: V3) -> V3 {
@@ -82,8 +87,37 @@ impl Liquid {
     /// An empty liquid that `pour` fills, its particles `spacing` points apart, falling with `gravity` (points per
     /// second squared, y down: 700 is the page's usual).
     pub fn new(pour: Pour, spacing: f64, gravity: f64) -> Liquid {
+        Liquid::of(vec![pour], &[], spacing, gravity)
+    }
+
+    /// One liquid from several `pours` and starting `bodies` (each the particles of some water at rest, as
+    /// [`Liquid::fill`] would place them: solids melting into water). Particles of source `k` carry `source` k: the
+    /// pours first, then the bodies.
+    pub fn of(pours: Vec<Pour>, bodies: &[Vec<V3>], spacing: f64, gravity: f64) -> Liquid {
         let spacing = if spacing.is_finite() { spacing.clamp(0.5, 50.0) } else { 4.0 };
-        Liquid { pos: vec![], vel: vec![], spacing, gravity: [0.0, gravity, 0.0], pour, ticks: 0, owed: 0.0 }
+        let mut l = Liquid {
+            pos: vec![],
+            vel: vec![],
+            source: vec![],
+            spacing,
+            gravity: [0.0, gravity, 0.0],
+            owed: vec![0.0; pours.len()],
+            sent: vec![0; pours.len()],
+            pours,
+            ticks: 0,
+        };
+        for (b, body) in bodies.iter().enumerate() {
+            let tag = (l.pours.len() + b).min(usize::from(u16::MAX)) as u16;
+            for p in body.iter().filter(|p| p.iter().all(|v| v.is_finite())) {
+                if l.pos.len() >= MAX_PARTICLES {
+                    break;
+                }
+                l.pos.push(*p);
+                l.vel.push([0.0; 3]);
+                l.source.push(tag);
+            }
+        }
+        l
     }
 
     /// The time simulated so far (s).
@@ -100,25 +134,28 @@ impl Liquid {
     }
 
     fn emit(&mut self) {
-        let p = self.pour;
         let t = self.time();
-        if t < p.start || t >= p.stop || self.pos.len() >= MAX_PARTICLES {
-            return;
-        }
-        let Some(dir) = unit(p.dir) else { return };
-        // water through the nozzle's disc at its speed: area × speed per second, one particle per spacing³
-        let rate = std::f64::consts::PI * p.radius * p.radius * p.speed / self.spacing.powi(3);
-        self.owed += rate * TICK;
-        let (u, v) = basis(dir);
-        while self.owed >= 1.0 && self.pos.len() < MAX_PARTICLES {
-            self.owed -= 1.0;
-            // a point of the disc by the golden angle (even, deterministic)
-            let k = self.pos.len() as f64;
-            let r = p.radius * ((k * 0.618_033_988_75).fract()).sqrt();
-            let a = k * 2.399_963_229_7;
-            let at = add(p.at, add(scale(u, r * a.cos()), scale(v, r * a.sin())));
-            self.pos.push(at);
-            self.vel.push(scale(dir, p.speed));
+        for (i, p) in self.pours.clone().into_iter().enumerate() {
+            if t < p.start || t >= p.stop || self.pos.len() >= MAX_PARTICLES {
+                continue;
+            }
+            let Some(dir) = unit(p.dir) else { continue };
+            // water through the nozzle's disc at its speed: area × speed per second, one particle per spacing³
+            let rate = std::f64::consts::PI * p.radius * p.radius * p.speed / self.spacing.powi(3);
+            self.owed[i] += rate * TICK;
+            let (u, v) = basis(dir);
+            while self.owed[i] >= 1.0 && self.pos.len() < MAX_PARTICLES {
+                self.owed[i] -= 1.0;
+                // a point of the disc by the golden angle (even, deterministic)
+                let k = self.sent[i] as f64;
+                self.sent[i] += 1;
+                let r = p.radius * ((k * 0.618_033_988_75).fract()).sqrt();
+                let a = k * 2.399_963_229_7;
+                let at = add(p.at, add(scale(u, r * a.cos()), scale(v, r * a.sin())));
+                self.pos.push(at);
+                self.vel.push(scale(dir, p.speed));
+                self.source.push(i.min(usize::from(u16::MAX)) as u16);
+            }
         }
     }
 
@@ -329,5 +366,36 @@ mod tests {
         let mut again = Liquid::new(pour, 4.0, 700.0);
         again.advance_to(2.0, &Tank);
         assert_eq!(again.pos, l.pos);
+    }
+
+    #[test]
+    fn two_bodies_of_water_and_a_pour_meet_as_one_water() {
+        // two blocks of water at rest at either side of the tank, and a pour into its middle
+        let block = |x0: f64| -> Vec<V3> {
+            let mut b = vec![];
+            for i in 0..6 {
+                for j in 0..8 {
+                    for k in 0..6 {
+                        b.push([x0 + 4.0 * f64::from(i), 40.0 + 4.0 * f64::from(j), -12.0 + 4.0 * f64::from(k)]);
+                    }
+                }
+            }
+            b
+        };
+        let pour = Pour { at: [0.0, 0.0, 0.0], dir: [0.0, 1.0, 0.0], radius: 6.0, speed: 120.0, start: 0.0, stop: 0.4 };
+        let mut l = Liquid::of(vec![pour], &[block(-38.0), block(18.0)], 4.0, 700.0);
+        assert_eq!(l.pos.len(), 2 * 288);
+        l.advance_to(2.5, &Tank);
+        assert_eq!(l.source.len(), l.pos.len());
+        let of = |k: u16| l.pos.iter().zip(&l.source).filter(|(_, s)| **s == k).map(|(p, _)| *p).collect::<Vec<_>>();
+        let (poured, left, right) = (of(0), of(1), of(2));
+        assert!(poured.len() > 50 && left.len() == 288 && right.len() == 288);
+        // all in the tank, and each body's water reached the others': one water, not three
+        assert!(l.pos.iter().all(|p| p[1] <= 100.0 + 1e-6 && p[0].abs() <= 40.0 + 1e-6 && p[2].abs() <= 40.0 + 1e-6));
+        let touch = |a: &[V3], b: &[V3]| a.iter().any(|p| b.iter().any(|q| dot(sub(*p, *q), sub(*p, *q)) < 36.0));
+        assert!(touch(&left, &poured) && touch(&right, &poured), "the blocks spread to meet the poured water");
+        // the left block's water moved right and the right block's left: they flowed together
+        let mean_x = |v: &[V3]| v.iter().map(|p| p[0]).sum::<f64>() / v.len() as f64;
+        assert!(mean_x(&left) > -28.0 + 1.0 && mean_x(&right) < 28.0 - 1.0, "{:.1} {:.1}", mean_x(&left), mean_x(&right));
     }
 }
