@@ -206,7 +206,16 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
             let n_here = if surf.front { media.top().map_or(1.0, ior_of) } else { ior };
             let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, ior_of);
             let (choice, _) = s.pair(2 + bounce);
-            let Some(next) = Bsdf::sample_interface(surf.ns, wo, n_here / n_there, choice) else { return };
+            let next = if bsdf.frost > 0.0 {
+                // frosted: the photon leaves off a rough microfacet (the caustic blurs)
+                let (u, v) = s.pair(2 + MAX_BOUNCES + bounce);
+                let Some(next) = Bsdf::sample_rough_interface(surf.ns, wo, n_here / n_there, bsdf.frost, choice, u, v) else { return };
+                power = power.map(|c| c * next.weight[0]);
+                next
+            } else {
+                let Some(next) = Bsdf::sample_interface(surf.ns, wo, n_here / n_there, choice) else { return };
+                next
+            };
             let through = dot(next.wi, surf.ng) < 0.0;
             if through {
                 if surf.front {
@@ -221,9 +230,20 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
             continue;
         }
         if material.kind == MaterialKind::Metal {
-            // a mirror in its colour (its blur is left to the gather radius)
-            power = mul(power, base);
-            let d = add(ray.d, scale(surf.ns, -2.0 * dot(ray.d, surf.ns)));
+            let d = if material.rough().is_some() {
+                // a rough metal: off a microfacet its roughness chooses, in its colour
+                let (u, v) = s.pair(2 + MAX_BOUNCES + bounce);
+                let Some(next) = Bsdf::new(&material, base, (0.0, 0.5)).sample(surf.ns, wo, 0.0, u, v) else { return };
+                power = mul(power, next.weight);
+                next.wi
+            } else {
+                // a mirror in its colour (its blur is left to the gather radius)
+                power = mul(power, base);
+                add(ray.d, scale(surf.ns, -2.0 * dot(ray.d, surf.ns)))
+            };
+            if dot(d, surf.ng) <= 0.0 {
+                return;
+            }
             focused = true;
             ray = Ray { o: add(surf.p, scale(surf.ng, eps * 4.0)), d };
             continue;

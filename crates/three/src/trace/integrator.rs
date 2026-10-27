@@ -206,7 +206,22 @@ fn radiance(
             let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, |m| ior_of(scene, m));
             let (choice, _) = s.pair(dim);
             dim += 1;
-            let Some(next) = Bsdf::sample_interface(surf.ns, wo, n_here / n_there, choice) else { break };
+            let next = if bsdf.frost > 0.0 {
+                // frosted: off a rough interface, the light scattered (a strongly frosted body no longer shows the
+                // page behind sharp, but the light round it)
+                let (u, v) = s.pair(dim);
+                dim += 1;
+                let Some(next) = Bsdf::sample_rough_interface(surf.ns, wo, n_here / n_there, bsdf.frost, choice, u, v) else { break };
+                throughput = mul(throughput, next.weight);
+                if bsdf.frost > 0.01 {
+                    straight = false;
+                    rough = true;
+                }
+                next
+            } else {
+                let Some(next) = Bsdf::sample_interface(surf.ns, wo, n_here / n_there, choice) else { break };
+                next
+            };
             let through = dot(next.wi, surf.ng) < 0.0;
             if through {
                 if surf.front {
