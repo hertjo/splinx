@@ -206,7 +206,7 @@ mod tests {
         solid.appearance.effects[0].params = json!({"depth": 20, "render": "raytraced", "quality": "draft"});
         let job = ray_job(&solid).expect("ray traced");
         assert_eq!((job.samples, job.options.bounces), (16, 2));
-        assert!(job.options.catcher.is_none() && job.scene.len() > 0);
+        assert!(job.options.catcher.is_none() && !job.scene.is_empty());
         // a scene: two solids and a flat square, traced together; its shadow wall catches their shadows
         let mut a = square(2, 0.0, Color::rgb(0.2, 0.4, 0.9));
         a.appearance.effects.push(Effect { id: super::super::EXTRUDE.into(), params: json!({"depth": 20}), visible: true });
