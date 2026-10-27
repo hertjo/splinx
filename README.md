@@ -344,8 +344,11 @@ presets.
 
 <p><img src="docs/images/raytraced-still-life.webp" alt="A ray-traced still life: a hollow glass carafe of water, a tumbler of water, a gold sphere and a white ceramic bunny on a stone table against a pale wall, the glasses casting soft shadows with bright caustics inside them" width="100%"></p>
 
+<p><img src="docs/images/raytracing-environments.webp" alt="Four balls (chrome, glass, white and gold) on a table, lit by each environment: a photo studio's softboxes, a low sunset sun in an orange sky, a clear day's high sun and blue sky, an even overcast sky, and a moonlit night with a city glow, each reflected in the chrome and gold; and five balls with surface detail: polished steel, brushed steel, hammered copper, wood with growth rings and grainy stone" width="100%"></p>
+
 - Any 3D solid or scene renders ray traced (`render: "raytraced"`, or 3D and Materials › Render), with soft shadows, reflections, `maps` as textures, and shadows on the page.
 - Glass and water as they are. Water in a glass meets the glass (nested dielectrics). Light focused through glass, water and metal shows as caustics (a photon map). Water can be poured into a scene and simulated in 3D (`pour`, position-based fluids), then traced with the rest.
+- Lit by a whole surrounding (`environment`: studio, sunset, day, overcast, night or a 360° `.hdr` photo, importance sampled), and with fine surface detail that catches the light (`detail`: brushed, hammered, wood, stone). Materials can be rough (frosted glass, brushed metal), translucent (wax, jade, skin), glowing (neon, lamps) and dispersive (prisms, a gem's fire).
 - On the canvas it answers a turn at once (adaptive resolution) and sharpens while the view is still, with an edge-aware denoiser. Renders are deterministic, and exports carry them as images at the document's raster effects resolution.
 - From Python: `sx.solids(..., render="raytraced", quality="best", pour={...}, time=t)`. The still life is [`raytracing_still_life.py`](clients/python/examples/three/raytracing_still_life.py), the video [`raytracing_explainer.py`](clients/python/examples/three/raytracing_explainer.py), and the maths, written out, [`docs/3d-raytracing.md`](docs/3d-raytracing.md).
 
