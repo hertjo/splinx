@@ -34,7 +34,7 @@ UNWRAPS = ("auto", "smart", "box", "spherical", "cylindrical", "planar")
 ISLANDS = ("all", "front", "back", "sides", "surface")
 
 # The parameters each effect reads (camelCase, as the engine names them), from its catalog entry (effect.list).
-_COMMON = ("rotateX", "rotateY", "rotateZ", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "offsetZ", "pivotX",
+_COMMON = ("rotateX", "rotateY", "rotateZ", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "dispersion", "offsetZ", "pivotX",
            "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
            "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap",
            "render", "quality", "samples", "denoise", "caustics")

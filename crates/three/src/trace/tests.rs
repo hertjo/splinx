@@ -439,3 +439,99 @@ fn a_glowing_surface_in_the_vector_drawing_keeps_its_colour_facing_away_from_the
     assert!(plain[0] < 0.8 * base[0], "unlit side is darker: {plain:?}");
     assert!((0..3).all(|k| (lit[k] - base[k]).abs() < 1e-9), "glowing shows its colour: {lit:?}");
 }
+
+#[test]
+fn dispersive_glass_bends_blue_more_than_red() {
+    let plain = Material::of(crate::MaterialKind::Glass);
+    assert_eq!([0, 1, 2].map(|c| plain.ior(Some(c))), [Some(1.5); 3]);
+    let fire = Material { dispersion: 1.0, ..plain };
+    let [r, g, b] = [0, 1, 2].map(|c| fire.ior(Some(c)).unwrap());
+    assert!(r < g && g < b && (g - 1.5).abs() < 1e-12 && (b - r - 0.06).abs() < 1e-12, "{r} {g} {b}");
+    assert_eq!(Material { dispersion: 1.0, ..Material::default() }.ior(Some(2)), None);
+}
+
+#[test]
+fn a_dispersive_glass_ball_focuses_blue_nearer_than_red() {
+    use super::photons::PhotonMap;
+    let ball = {
+        let mut m = crate::revolve(
+            &(0..=48)
+                .map(|k| {
+                    let a = std::f64::consts::PI * (f64::from(k) / 48.0 - 0.5);
+                    [40.0 * a.cos(), 40.0 * a.sin()]
+                })
+                .collect::<Vec<_>>(),
+            false,
+            0.0,
+            360.0,
+            96,
+        );
+        m.smooth(60.0);
+        m
+    };
+    let cz = ball.center()[2];
+    let glass = Material { dispersion: 1.0, ..Material::of(crate::MaterialKind::Glass) };
+    // blue's paraxial focus is about 57 behind the centre, red's about 62: the floor at each, and the balance of blue
+    // to red in the light focused under the ball
+    let balance = |depth: f64| {
+        let mut floor = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+        floor.translate([0.0, 0.0, cz - depth]);
+        let scene = TraceScene::new(&[
+            TraceSolid { mesh: ball.clone(), color: [1.0; 3], material: glass, maps: vec![] },
+            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+        ]);
+        let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+        let view = TraceView::new(&camera, [0.0; 3], 300.0);
+        let lighting = Lighting { ambient: 0.2, lights: vec![crate::Light { dir: [0.0, 0.0, 1.0], ..Default::default() }] };
+        let lights = TraceLights::new(&lighting, &view);
+        let map = PhotonMap::build(&scene, &lights, 600_000, 0).expect("photons");
+        let e = map.irradiance([0.0, 0.0, cz - depth], [0.0, 0.0, 1.0]);
+        e[2] / e[0]
+    };
+    let (near, far) = (balance(57.0), balance(63.0));
+    assert!(near > 1.15 * far, "blue / red at blue's focus {near:.3}, at red's {far:.3}");
+}
+
+#[test]
+fn colour_grains_smooth_away_but_brightness_and_colour_edges_stay() {
+    use super::film::Px;
+    // a 40 × 20 film at 512 samples: a grey surface whose pixels each came out red, green or blue (as paths split at
+    // dispersive glass leave them), the right half a different, orange surface
+    let (w, h) = (40usize, 20usize);
+    let mut film = Film::new(Region { x0: 0.0, y0: 0.0, px: 1.0, w: w as u32, h: h as u32 });
+    film.samples = 512;
+    let n = 512.0f32;
+    let mut seed = 1u64;
+    for y in 0..h {
+        for x in 0..w {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let orange = x >= w / 2;
+            let albedo = if orange { [0.9, 0.5, 0.1] } else { [0.6, 0.6, 0.6] };
+            let base = if orange { [0.9f32, 0.5, 0.1] } else { [0.5f32; 3] };
+            // a grain: one channel tripled, the others gone, then mostly averaged (a third of a grain per pixel)
+            let c = (seed >> 33) as usize % 3;
+            let light = [0, 1, 2].map(|k| base[k] * (0.7 + if k == c { 0.9 } else { 0.0 }));
+            film.sum[y * w + x] = Px {
+                light: [light[0] * n, light[1] * n, light[2] * n, n],
+                albedo: albedo.map(|v| v * n),
+                normal: [0.0, 0.0, n],
+                depth: 10.0 * n,
+                hits: n,
+            };
+        }
+    }
+    let raw: Vec<[f32; 4]> = film.sum.iter().map(|p| p.light.map(|v| v / n)).collect();
+    let out = film.averaged();
+    let lum = |c: &[f32; 4]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let chroma_spread = |img: &[[f32; 4]]| {
+        let left: Vec<f32> = (0..h).flat_map(|y| (2..w / 2 - 2).map(move |x| y * w + x)).map(|i| img[i][0] - img[i][2]).collect();
+        let m = left.iter().sum::<f32>() / left.len() as f32;
+        (left.iter().map(|v| (v - m) * (v - m)).sum::<f32>() / left.len() as f32).sqrt()
+    };
+    let (before, after) = (chroma_spread(&raw), chroma_spread(&out));
+    assert!(after < 0.33 * before, "colour noise {before:.3} → {after:.3}");
+    // every pixel's brightness as it was, and the orange half still orange right up to the edge
+    assert!(raw.iter().zip(&out).all(|(a, b)| (lum(a) - lum(b)).abs() < 1e-4));
+    let edge = out[10 * w + w / 2];
+    assert!(edge[0] > edge[2] + 0.4, "orange at the edge: {edge:?}");
+}

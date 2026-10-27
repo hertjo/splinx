@@ -176,6 +176,7 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
     let far = 4.0 * extent + 1.0;
     let mut media = Media::default();
     let mut focused = false;
+    let mut channel: Option<usize> = None;
     for bounce in 0..MAX_BOUNCES {
         let Some((t, surf)) = scene.hit(&ray, eps, far) else { return };
         if let Some(m) = media.top() {
@@ -188,7 +189,7 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
         let wo = neg(ray.d);
         if material.transparent() {
             let bsdf = Bsdf::new(&material, base, (0.0, 0.5));
-            let Some(ior) = bsdf.ior() else { return };
+            let Some(ior) = material.ior(channel) else { return };
             let prio = priority(&material);
             if !media.is_interface(surf.solid, prio, surf.front) {
                 if surf.front {
@@ -199,12 +200,21 @@ fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, s: 
                 ray = Ray { o: add(surf.p, scale(neg(surf.ng), eps * 4.0)), d: ray.d };
                 continue;
             }
-            let ior_of = |m: usize| {
-                let l = &scene.solids[m];
-                Bsdf::new(&l.material, l.base, (0.0, 0.5)).ior().unwrap_or(1.0)
+            // dispersive glass on either side: the photon becomes one colour (as a path from the eye does)
+            let beyond = media.beyond(surf.solid, prio, surf.front);
+            let here = if surf.front { media.top() } else { Some(surf.solid) };
+            let ior = if channel.is_none() && [here, beyond].iter().flatten().any(|m| scene.solids[*m].material.dispersive()) {
+                let (c, _) = s.pair(2 + 3 * MAX_BOUNCES);
+                let k = ((c * 3.0) as usize).min(2);
+                channel = Some(k);
+                power = [0, 1, 2].map(|i| if i == k { 3.0 * power[i] } else { 0.0 });
+                material.ior(channel).unwrap_or(ior)
+            } else {
+                ior
             };
-            let n_here = if surf.front { media.top().map_or(1.0, ior_of) } else { ior };
-            let n_there = media.beyond(surf.solid, prio, surf.front).map_or(1.0, ior_of);
+            let ior_of = |m: usize| scene.solids[m].material.ior(channel).unwrap_or(1.0);
+            let n_here = if surf.front { here.map_or(1.0, ior_of) } else { ior };
+            let n_there = beyond.map_or(1.0, ior_of);
             let (choice, _) = s.pair(2 + bounce);
             let next = if bsdf.frost > 0.0 {
                 // frosted: the photon leaves off a rough microfacet (the caustic blurs)

@@ -49,7 +49,8 @@ impl MaterialKind {
 /// jelly are smooth), and how much of the light that enters it scatters inside before it leaves (`subsurface`,
 /// 0–1, plastic and matte: wax, jade, marble, skin, milk), light going about `scatter` points in it, and how
 /// brightly it glows in its own colour (`emission`: 0 none, 1 as bright as white paper in full light; a glowing
-/// solid lights the scene round it: neon, lamps, screens).
+/// solid lights the scene round it: neon, lamps, screens), and how much a see-through one splits white light into
+/// its colours (`dispersion`, 0–1: 0 none, 0.2 about crown glass, 1 a diamond's fire).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
     pub kind: MaterialKind,
@@ -58,11 +59,12 @@ pub struct Material {
     pub subsurface: f64,
     pub scatter: f64,
     pub emission: f64,
+    pub dispersion: f64,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0 }
+        Material { kind: MaterialKind::Plastic, opacity: 1.0, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0, dispersion: 0.0 }
     }
 }
 
@@ -75,7 +77,32 @@ impl Material {
             MaterialKind::Jelly => 0.72,
             _ => 1.0,
         };
-        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0 }
+        Material { kind, opacity, roughness: None, subsurface: 0.0, scatter: 10.0, emission: 0.0, dispersion: 0.0 }
+    }
+
+    /// Does it split light into colours (a see-through material with dispersion)?
+    pub fn dispersive(&self) -> bool {
+        self.transparent() && self.dispersion.is_finite() && self.dispersion > 0.0
+    }
+
+    /// Its refractive index for colour channel `channel` (0 red, 1 green, 2 blue; None: all together, as green),
+    /// or None for an opaque material. Dispersion follows Cauchy's law n(λ) = n + B (1/λ² − 1/λ₀²) at the channels'
+    /// wavelengths (650, 550, 450 nm), B set so blue's index is 0.06 × dispersion above red's.
+    pub fn ior(&self, channel: Option<usize>) -> Option<f64> {
+        let n = match self.kind {
+            MaterialKind::Glass => 1.5,
+            MaterialKind::Water => 1.333,
+            MaterialKind::Jelly => 1.38,
+            _ => return None,
+        };
+        let inv2 = |nm: f64| 1.0 / (nm * 1e-3 * nm * 1e-3);
+        let b = 0.06 * self.dispersion.clamp(0.0, 1.0) / (inv2(450.0) - inv2(650.0));
+        let shift = match channel {
+            Some(0) if self.dispersive() => b * (inv2(650.0) - inv2(550.0)),
+            Some(2) if self.dispersive() => b * (inv2(450.0) - inv2(550.0)),
+            _ => 0.0,
+        };
+        Some(n + shift)
     }
 
     /// How brightly it glows (0: not at all).
