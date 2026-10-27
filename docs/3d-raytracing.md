@@ -529,3 +529,22 @@ At a surface of body $B$ (priority $p_B$), met going in or out:
 Absorption along each stretch is the filling body's, $T = e^{-\sigma_{\text{top}} d}$, and shadow rays walk the same
 stack. Without this, the thin film of air between glass and water reflects totally at grazing angles and draws bright
 silver bands along the walls that real water in a glass doesn't have.
+
+### 18. Speed
+
+- **Compact traversal.** The hierarchy's nodes are 32 bytes, their boxes in single precision rounded outward (a box
+  never misses a ray that hits a triangle inside; the triangles are still tested in double precision), with each
+  triangle stored as its first corner and two edges. Each child goes on the traversal stack with the distance where
+  the ray enters it, so a box farther than the nearest hit found since is skipped without being tested again. Leaves
+  hold at most two triangles. On the bunny test scene: 1.73 s → 1.29 s for 32 samples per pixel at 960 × 465.
+- **A moving view renders coarse.** On the canvas, a new view (a turn, a new light) starts at the resolution where one
+  pass takes about 120 ms, from what a sample of a pixel cost lately:
+  $$\ell = \operatorname{clamp}\!\left(\sqrt{\frac{w\,h\,c}{120\ \text{ms}}},\; 1,\; 6\right),$$
+  rendering $\lceil w/\ell \rceil \times \lceil h/\ell \rceil$ pixels. Still and at 8 samples, the full resolution takes
+  over, the coarse picture shown until the sharp one has 6 samples. A turn of the still life redraws in about 145 ms
+  instead of 400.
+- **Cheaper denoising.** One exponential per tap ($e^{-(e_z + e_a + e_l)}$ instead of three), taps across a normal
+  edge skipped, and the image denoised again at 1, 2, 3, 4, 6, 8, 12, 16 … samples rather than every frame.
+- **No fireflies.** Light a path brings after scattering off a matte or glossy surface is limited to $1.5$ (its
+  largest channel, linear): a rare bounce that finds a softbox can't paint a lone white pixel. Paths that only went
+  through glass and off mirrors keep their full highlights.
