@@ -22,6 +22,7 @@ mod denoise;
 mod film;
 mod integrator;
 mod light;
+mod media;
 mod sampler;
 mod scene;
 mod texture;

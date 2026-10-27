@@ -8,8 +8,9 @@ lit by studio softboxes. It renders the README's ray tracing picture and the fra
 (1, 4, 16, 64 and 256 samples, not denoised) and ``dn-4.png`` (4 samples, denoised) at 960 × 540.
 
 The glass is modelled as glass is made: the carafe and the tumbler are hollow (each a closed profile of their wall
-turned about their axis), with a flared lip and a thick base, and the water inside each is its own solid just inside
-the wall, its surface below the rim (still water: ``melt=False``).
+turned about their axis), with a flared lip and a thick base, and the water inside each is its own solid reaching a
+hair into the wall, its surface below the rim (still water: ``melt=False``). Where they overlap the glass wins (nested
+dielectrics), so light meets a true glass–water interface.
 """
 import argparse
 import math
@@ -31,13 +32,13 @@ def carafe(axis):
     glass = [(0, 0), (54, 0), (60, 6), (62, 40), (63, 110), (56, 150), (34, 185), (26, 215), (27, 250), (31, 258),
              (29, 261), (25, 258), (23, 250), (22, 215), (30, 185), (51, 150), (58, 110), (57, 40), (53, 14), (48, 10),
              (0, 10)]
-    water = [(0, 10.3), (47.7, 10.3), (52.6, 14.3), (56.6, 40), (57.5, 110), (56.6, 128), (0, 128)]
+    water = [(0, 9.4), (48.6, 9.4), (53.6, 13.4), (57.6, 40), (58.6, 110), (57.6, 128), (0, 128)]
     return profile(axis, glass), profile(axis, water)
 
 
 def tumbler(axis):
     glass = [(0, 0), (40, 0), (43, 4), (46.5, 118), (44.5, 120), (42.6, 118), (40, 21), (36.5, 16), (0, 16)]
-    water = [(0, 16.3), (36.3, 16.3), (39.7, 20.6), (41.7, 72), (0, 72)]
+    water = [(0, 15.4), (37.2, 15.4), (40.6, 19.6), (42.7, 72), (0, 72)]
     return profile(axis, glass), profile(axis, water)
 
 
