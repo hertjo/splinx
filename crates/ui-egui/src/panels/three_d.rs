@@ -445,6 +445,54 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     }
 }
 
+/// The surrounding that lights a ray-traced render: none (the lights), or a studio, sunset, day, overcast sky or
+/// night, turned and as strong as set.
+fn environment_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let env = p.get("environment").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
+    let presets = ["none", "studio", "sunset", "day", "overcast", "night"];
+    let labels = ["Lights only", "Studio", "Sunset", "Day", "Overcast", "Night"];
+    let current = if env.get("file").is_some() { "file" } else { env.get("preset").and_then(Value::as_str).unwrap_or("none") };
+    let shown = if current == "file" {
+        "HDR file"
+    } else {
+        presets.iter().position(|q| *q == current).and_then(|i| labels.get(i)).copied().unwrap_or("Lights only")
+    };
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Environment"), 92.0, |ui| {
+        pick = widgets::dropdown(ui, "3d-environment", shown, &labels, 110.0);
+    });
+    if let Some(q) = pick.and_then(|i| presets.get(i)) {
+        let value = if *q == "none" {
+            Value::Null
+        } else {
+            let mut e = env.clone();
+            if let Some(o) = e.as_object_mut() {
+                o.remove("file");
+            }
+            e["preset"] = json!(q);
+            e
+        };
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"environment": value}})).ok();
+    }
+    if current == "none" {
+        return;
+    }
+    let field = |app: &mut SplinxApp, ui: &mut Ui, label: &str, key: &str, default: f64, suffix: &str, step: f64, min: f64| {
+        let value = num(&env, key, default);
+        let mut out = None;
+        widgets::label_row(ui, tl!(label), 92.0, |ui| {
+            out = widgets::spin_plain(ui, ("3d-environment", key), value.round(), suffix, 0, 64.0, step, min, &[]);
+        });
+        if let Some(v) = out {
+            let mut e = env.clone();
+            e[key] = json!(v);
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"environment": e}})).ok();
+        }
+    };
+    field(app, ui, "Turn", "rotate", 0.0, "°", 15.0, f64::MIN);
+    field(app, ui, "Strength", "strength", 100.0, "%", 10.0, 0.0);
+}
+
 /// The surface's fine detail (ray traced): a pattern, and its size, bump, roughness and colour variation.
 fn detail_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     let detail = p.get("detail").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
@@ -534,6 +582,7 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     if let Some(v) = out {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"samples": v.round().clamp(1.0, 4096.0)}})).ok();
     }
+    environment_rows(app, ui, index, p);
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }
 

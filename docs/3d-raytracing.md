@@ -831,3 +831,29 @@ real ones: highlights break up, streaks stretch reflections across them.
 **Roughness and colour.** The roughness becomes $r + v_r\,(\tfrac12 - h)$ (high parts worn glossier, low parts
 duller) and the colour $\mathbf{c}\,(1 - v_c\,(1 - h))$ (dirt and depth in the low parts), with $v_r$ and $v_c$ the
 pattern's roughness and colour variation.
+
+### 26. Environment lighting
+
+A scene's `environment` lights it with a whole surrounding (a photo studio, a sunset, a clear day, an overcast
+sky, night, or a 360° photo as a Radiance `.hdr` file): matte surfaces gather it from every direction, glass and
+metal reflect it, and a sun in it casts sharp shadows. It replaces the scene's lights unless `keepLights`.
+
+**The image.** The light from every direction is a latitude–longitude image in the viewer's frame (it turns with
+the camera, as the lights do): a direction at polar angle $\theta$ from straight up and azimuth $\phi$ is the pixel
+at $(u, v) = (\phi / 2\pi, \theta / \pi)$. The presets are drawn into such an image: softboxes over grey walls; a
+sun disc 6° above an orange horizon; a high sun in a blue sky; the CIE overcast sky
+$L(\theta) \propto (1 + 2\cos\theta)/3$; a moon over a city's glow. A `.hdr` file is read as RGBE (a shared exponent
+per pixel, $c = m\,2^{e - 136}$), flat or run-length encoded.
+
+**Importance sampling.** Each pixel weighs $w_{ij} = \operatorname{lum}(L_{ij})\,\sin\theta_i$ (its brightness × its
+area on the sphere); a row is drawn from the rows' running totals, then a pixel within it, then a point within the
+pixel. The density over directions is
+
+$$p(\omega) = \frac{w_{ij}}{\sum w}\;\frac{W H}{2\pi^2 \sin\theta} .$$
+
+A surface sends a shadow ray in a drawn direction, weighted $p^2/(p^2 + p_f^2)$ against its own sampling
+$p_f$; a path that leaves the scene after a bounce adds the environment weighted $p_f^2/(p^2 + p_f^2)$ (after a
+mirror or glass, all of it). In the test, a white wall under the sunset, sun included, shows
+$\frac{1}{\pi}\int L(\omega)\max(0, \omega\cdot\mathbf{n})\,d\omega$ to within 4 %, and $\int p\,d\omega = 1$.
+
+Caustic photons and the shadow catcher still come from the scene's lights.

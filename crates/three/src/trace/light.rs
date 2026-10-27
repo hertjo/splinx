@@ -27,6 +27,8 @@ pub struct TraceLights {
     pub(crate) gloss: (f64, f64),
     /// Studio softboxes in the surroundings (glass and metal show them as long, soft highlights).
     pub softboxes: bool,
+    /// A whole surrounding's light instead of the plain sky (a studio, a sunset, a 360° photo).
+    pub environment: Option<std::sync::Arc<super::Environment>>,
     view: TraceView,
 }
 
@@ -49,11 +51,19 @@ impl TraceLights {
             let shininess = 4.0 + (1.0 - size).powi(2) * 400.0 + (1.0 - size) * 40.0;
             (if l.highlight.is_finite() { l.highlight.clamp(0.0, 1.0) } else { 0.6 }, (2.0 / (shininess + 2.0)).sqrt())
         });
-        TraceLights { suns, ambient: amb, gloss, softboxes: false, view: *view }
+        TraceLights { suns, ambient: amb, gloss, softboxes: false, environment: None, view: *view }
+    }
+
+    /// Without the lighting's lights (the environment alone lights the scene).
+    pub fn clear_lights(&mut self) {
+        self.suns.clear();
     }
 
     /// The sky's light arriving from direction `d` (in the scene's space).
     pub(crate) fn sky(&self, d: V3) -> [f64; 3] {
+        if let Some(env) = &self.environment {
+            return env.radiance(unit(self.view.scene_to_view(d)).unwrap_or([0.0, -1.0, 0.0]));
+        }
         let up = -self.view.scene_to_view(d)[1]; // y points down
         let mix = |a: [f64; 3], b: [f64; 3], t: f64| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t);
         let (sky, horizon, floor) = ([1.0, 1.0, 1.0], [0.86, 0.87, 0.9], [0.32, 0.32, 0.34]);
@@ -72,6 +82,19 @@ impl TraceLights {
         };
         let glow = 2.4 * panel(-75.0, -25.0, 20.0, 60.0) + 1.8 * panel(55.0, 70.0, -10.0, 45.0);
         [c[0] + glow, c[1] + glow, c[2] + glow]
+    }
+
+    /// A direction (scene's space) drawn from the environment in proportion to its light, by (`a`, `b`): the
+    /// direction, the light from there and the density (per solid angle).
+    pub(crate) fn sample_environment(&self, a: f64, b: f64) -> Option<(V3, [f64; 3], f64)> {
+        let env = self.environment.as_ref()?;
+        let s = env.sample(a, b)?;
+        Some((self.view.view_to_scene(s.dir), s.radiance, s.pdf))
+    }
+
+    /// The density of [`Self::sample_environment`] drawing direction `d` (scene's space); 0 without an environment.
+    pub(crate) fn environment_pdf(&self, d: V3) -> f64 {
+        self.environment.as_ref().map_or(0.0, |env| env.pdf(unit(self.view.scene_to_view(d)).unwrap_or([0.0, -1.0, 0.0])))
     }
 
     /// A direction towards `sun`, spread over its disc by the sample (`u`, `v`).
