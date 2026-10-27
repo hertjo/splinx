@@ -160,5 +160,5 @@ if __name__ == "__main__":
         render(a.model, os.path.join(a.out, "dn-4.png"), 4, True, 1.0)
     if a.pour:
         for k in range(0, 46):
-            export(lambda s: build(s, model=a.model, samples=24, pour=k / 10), os.path.join(a.out, f"pour-{k:02d}.png"), 1.0)
+            export(lambda s: build(s, model=a.model, samples=64, pour=k / 10), os.path.join(a.out, f"pour-{k:02d}.png"), 1.0)
     render(a.model, os.path.join(a.out, "hero.png"), 512, True, 2.0)
