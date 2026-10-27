@@ -20,12 +20,23 @@ pub struct TraceOptions {
     pub seed: u64,
     /// Worker threads (0: one per core but one, at least one).
     pub threads: usize,
+    /// A wall that shows only the shadows falling on it (the page behind the solids).
+    pub catcher: Option<Catcher>,
 }
 
 impl Default for TraceOptions {
     fn default() -> Self {
-        TraceOptions { bounces: 3, seed: 0, threads: 0 }
+        TraceOptions { bounces: 3, seed: 0, threads: 0, catcher: None }
     }
+}
+
+/// A shadow catcher: an invisible plane through `point` facing `normal` (both in the scene's space) on which
+/// the solids' shadows show, `darkness` (0–1) dark where no light reaches it at all.
+#[derive(Clone, Copy, Debug)]
+pub struct Catcher {
+    pub point: crate::V3,
+    pub normal: crate::V3,
+    pub darkness: f64,
 }
 
 /// Rows rendered as one piece of work.
@@ -109,7 +120,17 @@ fn radiance(
     let mut passes = 0;
     let mut depth = 0;
     while depth <= options.bounces {
-        let Some((t, surf)) = scene.hit(&ray, eps, far) else {
+        let hit = scene.hit(&ray, eps, far);
+        // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
+        if depth == 0
+            && passes == 0
+            && let Some(c) = options.catcher
+            && let Some(at) = catcher_hit(&c, &ray, hit.as_ref().map_or(far, |h| h.0))
+        {
+            let shade = shadow_on(scene, lights, &c, at, eps, far, s, dim);
+            return [0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)];
+        }
+        let Some((t, surf)) = hit else {
             if straight {
                 // The page behind shows through, tinted by the glass: over a white page the pixel should show
                 // `throughput` itself. Premultiplied, that is coverage 1 − min(throughput) and light
@@ -199,4 +220,39 @@ fn radiance(
     let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
     // premultiplied: the light already is what the covered part adds
     [light[0], light[1], light[2], alpha]
+}
+
+/// Where `ray` meets the catcher's plane from its front, if nearer than `before`.
+fn catcher_hit(c: &Catcher, ray: &Ray, before: f64) -> Option<crate::V3> {
+    let facing = dot(ray.d, c.normal);
+    if facing >= -1e-9 {
+        return None;
+    }
+    let t = dot(crate::sub(c.point, ray.o), c.normal) / facing;
+    (t > 0.0 && t < before).then(|| ray.at(t))
+}
+
+/// How much of the lights' light a point of the catcher misses (0: fully lit, 1: in full shadow), each light
+/// weighted by how much it lights the wall, through one shadow ray to a point of its disc (soft edges).
+#[allow(clippy::too_many_arguments)]
+fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3, eps: f64, far: f64, s: &Sampler, mut dim: u32) -> f64 {
+    let o = add(p, scale(c.normal, eps * 4.0));
+    let lum = |e: [f64; 3]| 0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2];
+    let total: f64 = lights.suns.iter().filter(|l| dot(l.dir, c.normal) > 0.0).map(|l| lum(l.irradiance) * dot(l.dir, c.normal)).sum();
+    if total <= 0.0 {
+        return 0.0;
+    }
+    let mut missed = 0.0;
+    for sun in &lights.suns {
+        let (u, v) = s.pair(dim);
+        dim += 1;
+        let wi = TraceLights::toward(sun, u, v);
+        let facing = dot(wi, c.normal);
+        if facing <= 0.0 {
+            continue;
+        }
+        let pass = scene.transmittance(&Ray { o, d: wi }, eps, far);
+        missed += lum(sun.irradiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0));
+    }
+    missed / total
 }
