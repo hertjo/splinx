@@ -337,6 +337,19 @@ presets.
 
 </details>
 
+<details>
+<summary><b>Ray tracing</b></summary>
+
+<p><a href="docs/images/splinx-raytracing.mp4"><img src="docs/images/splinx-raytracing.webp" alt="An animated explainer of ray tracing: a side view of a still life with a glass carafe of water, a gold sphere and a table; a ray leaves the eye through a pixel, the bounding volume hierarchy's boxes narrow down to the sphere, a shadow ray reaches the light's disc and a soft shadow forms, the rendering equation turns into its Monte Carlo estimate, a second ray refracts through the carafe's glass and water by Snell's law, the render sharpens from 1 to 256 samples while the noise falls as one over the square root of N, and a wipe compares 4 samples raw and denoised" width="100%"></a></p>
+
+<p><img src="docs/images/raytraced-still-life.webp" alt="A ray-traced still life: a hollow glass carafe two-thirds full of water, a tumbler of water, a gold sphere and a white ceramic bunny on a stone table against a pale wall, lit by studio softboxes" width="100%"></p>
+
+- Any 3D solid or scene renders ray traced (`render: "raytraced"`, or 3D and Materials › Render), with soft shadows, reflections, glass and water that refract and tint, shadows on the page, and `maps` as textures.
+- On the canvas it shows at once and sharpens while the view is still, with an edge-aware denoiser. Renders are deterministic, and exports carry them as images at the document's raster effects resolution.
+- From Python: `sx.solids(..., render="raytraced", quality="best")`. The still life is [`raytracing_still_life.py`](clients/python/examples/three/raytracing_still_life.py), the video [`raytracing_explainer.py`](clients/python/examples/three/raytracing_explainer.py), and the maths, written out, [`docs/3d-raytracing.md`](docs/3d-raytracing.md).
+
+</details>
+
 ## Quick start
 
 ```sh

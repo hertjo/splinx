@@ -25,6 +25,8 @@ pub struct TraceLights {
     pub(crate) ambient: f64,
     /// The highlight's strength (0–1) and the surface's roughness (GGX α) the key light's highlight asks for.
     pub(crate) gloss: (f64, f64),
+    /// Studio softboxes in the surroundings (glass and metal show them as long, soft highlights).
+    pub softboxes: bool,
     view: TraceView,
 }
 
@@ -47,7 +49,7 @@ impl TraceLights {
             let shininess = 4.0 + (1.0 - size).powi(2) * 400.0 + (1.0 - size) * 40.0;
             (if l.highlight.is_finite() { l.highlight.clamp(0.0, 1.0) } else { 0.6 }, (2.0 / (shininess + 2.0)).sqrt())
         });
-        TraceLights { suns, ambient: amb, gloss, view: *view }
+        TraceLights { suns, ambient: amb, gloss, softboxes: false, view: *view }
     }
 
     /// The sky's light arriving from direction `d` (in the scene's space).
@@ -56,7 +58,20 @@ impl TraceLights {
         let mix = |a: [f64; 3], b: [f64; 3], t: f64| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t);
         let (sky, horizon, floor) = ([1.0, 1.0, 1.0], [0.86, 0.87, 0.9], [0.32, 0.32, 0.34]);
         let c = if up >= 0.0 { mix(horizon, sky, up.powf(0.6)) } else { mix(horizon, floor, (-up).powf(0.5)) };
-        scale(c, self.ambient)
+        let c = scale(c, self.ambient);
+        if !self.softboxes {
+            return c;
+        }
+        // two softboxes, as in a product shot: a large one above to the left in front, a tall strip to the right;
+        // their edges fall off over a couple of degrees, so highlights are soft but shaped
+        let v = self.view.scene_to_view(d);
+        let (az, el) = (v[0].atan2(v[2]).to_degrees(), (-v[1]).clamp(-1.0, 1.0).asin().to_degrees());
+        let panel = |a0: f64, a1: f64, e0: f64, e1: f64| {
+            let edge = |x: f64, lo: f64, hi: f64| ((x - lo).min(hi - x) / 3.0).clamp(0.0, 1.0);
+            edge(az, a0, a1) * edge(el, e0, e1)
+        };
+        let glow = 2.4 * panel(-75.0, -25.0, 20.0, 60.0) + 1.8 * panel(55.0, 70.0, -10.0, 45.0);
+        [c[0] + glow, c[1] + glow, c[2] + glow]
     }
 
     /// A direction towards `sun`, spread over its disc by the sample (`u`, `v`).

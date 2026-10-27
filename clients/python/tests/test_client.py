@@ -147,3 +147,16 @@ def test_cmap_and_plot_coordinates():
     assert rgb.tolist() == [[0, 0, 0], [127, 127, 127], [255, 255, 255]]
     P = sx.Plot(10, 20, 100, 50, (0, 1), (0, 1))
     assert P.P([0, 1], [0, 1]).tolist() == [[10, 70], [110, 20]]
+
+
+def test_a_large_call_goes_in_a_batch_of_its_own_rather_than_overflowing_one(s):
+    """Two calls that each fit the batch limit but not together go out in two batches (the engine refuses a request
+    line over 4 MiB)."""
+    s.max_batch_bytes = 1_000_000
+    blob = "x" * 700_000
+    before = s.requests
+    s.queue("shape.rectangle", x=0, y=0, width=5, height=5, name=blob)
+    s.queue("shape.rectangle", x=10, y=0, width=5, height=5, name=blob)
+    s.flush()
+    assert s.requests == before + 2, "one batch each"
+    assert len(objects(s)) == 2

@@ -228,6 +228,17 @@ $$
 
 with sky $= 1$, horizon $\approx 0.87$, floor $\approx 0.32$: bright above, dark below, like a studio.
 
+With the `studio` lights the surroundings also hold two **softboxes**, as in a product shot: in view space, with
+azimuth $\phi = \operatorname{atan2}(\omega_x, \omega_z)$ and elevation $\vartheta = \arcsin(-\omega_y)$,
+
+$$
+L_{\text{sky}} \mathrel{+}= 2.4\, b(\phi; -75°, -25°)\, b(\vartheta; 20°, 60°) + 1.8\, b(\phi; 55°, 70°)\, b(\vartheta; -10°, 45°),
+\qquad b(x; l, h) = \operatorname{clamp}\!\left(\tfrac{\min(x - l,\; h - x)}{3°}, 0, 1\right),
+$$
+
+a large panel above to the left and a tall strip to the right, their edges soft over three degrees. Glass and metal
+reflect them as the long highlights that make them read as glass and metal.
+
 **Light from the lights (next-event estimation).** At each opaque surface, every light gets one shadow ray to a
 sampled point of its disc. Its contribution is
 

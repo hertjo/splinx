@@ -163,7 +163,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         TraceScene::new(&solids)
     });
     let view = TraceView::new(&camera, center, size);
-    let lights = TraceLights::new(&lighting, &view);
+    let mut lights = TraceLights::new(&lighting, &view);
+    lights.softboxes = p.get("lights").and_then(Value::as_str) == Some("studio");
     let quality = p.get("quality").and_then(Value::as_str).unwrap_or("good");
     let (samples, bounces) = match quality {
         "draft" => (16, 2),
