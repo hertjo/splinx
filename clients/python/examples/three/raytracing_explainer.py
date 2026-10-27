@@ -10,7 +10,8 @@ caustics from photons, many samples, denoising, and finally water simulated in 3
 with the rest.
 
 RENDERS is what examples/three/raytracing_still_life.py OUT --explainer --pour renders: the build steps
-(stage-*.png), the convergence (prog-*.png, dn-4.png), the pour (pour-00.png …) and hero.png.
+(stage-*.png), the convergence (prog-*.png, dn-4.png), the pour (pour-00.png …) and hero.png; with the figure's
+model decimated to a few thousand faces as model-lite.obj, Part 1 draws it live too.
 """
 import argparse
 import math
@@ -20,6 +21,10 @@ import numpy as np
 from PIL import Image
 
 from splinx import draw as sx
+
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import raytracing_still_life as SL  # noqa: E402
 
 W, H = 1280, 720
 BG, INK, DIM, FAINT = "#0B0D1E", "#E9ECF6", "#8A90AC", "#2A2F4A"
@@ -85,21 +90,129 @@ def picture(arr, opacity=None):
     return f
 
 
-# ================================================================ part 1: building the scene
+
+def pour_frame(frames, k):
+    """The pour at fractional frame k: neighbouring renders blended, so the water flows rather than steps."""
+    i = min(len(frames) - 1, int(k))
+    j, f = min(len(frames) - 1, i + 1), k - int(k)
+    arr = frames[i] if f < 0.02 or j == i else (frames[i] * (1 - f) + frames[j] * f).astype(np.uint8)
+    sx.image(arr, *PANEL, name="render", smooth=True)
+    sx.rect(*PANEL, fill=None, stroke=FAINT, width=1.0)
+
+
+# ================================================================ part 1: the modelling, live
 BIG = (96.0, 96.0, 1088.0, 612.0)
+K = BIG[2] / SL.W   # the still life's points to the stage's
+
+
+def at(x, y):
+    return (BIG[0] + x * K, BIG[1] + y * K)
+
+
+def path_points(d):
+    """The points of an SVG path of straight segments (as raytracing_still_life writes them)."""
+    import re
+    return [tuple(map(float, m)) for m in re.findall(r"(-?[\d.]+),(-?[\d.]+)", d)]
+
+
+def staged(d):
+    """A still-life path moved onto the stage."""
+    return [at(x, y) for x, y in path_points(d)]
+
+
+C_GLASS, C_WATER = (staged(d) for d in SL.carafe(330))
+T_GLASS, T_WATER = (staged(d) for d in SL.tumbler(520))
+BALL_PROFILE = [at(x, y) for x, y in SL.sphere(655, 36)]
+MODEL_BOX = (*at(690, SL.TOP - 205), 215 * K, 205 * K)
+TABLE_RECT = (*at(-20, SL.TOP), (SL.W + 40) * K, 10 * K)
+LITE = {"folder": None, "obj": None}
+
+
+def lite_bunny():
+    """The figure's model, light enough to draw live as vector faces: RENDERS/model-lite.obj (None without one)."""
+    if LITE["obj"] is None and LITE["folder"]:
+        path = os.path.join(LITE["folder"], "model-lite.obj")
+        LITE["obj"] = open(path, "rb").read() if os.path.exists(path) else b""
+    return LITE["obj"] or None
+
+
+def page():
+    sx.rect(*BIG, fill="#f3f1ee", stroke=None)
+
+
+def flat_shapes(k):
+    """The flat drawing so far: `k` from 0 (nothing) to 6 (everything), a part at a time, each traced in."""
+    ink = dict(fill="#dfe6f3", stroke="#3b5bdb", width=1.6)
+    parts = [("rect", TABLE_RECT), ("poly", C_GLASS), ("poly", C_WATER), ("poly", T_GLASS), ("poly", T_WATER),
+             ("poly", BALL_PROFILE), ("frame", MODEL_BOX)]
+    for i, (kind, g) in enumerate(parts):
+        u = min(1.0, max(0.0, k - i))
+        if u <= 0:
+            break
+        if kind == "rect":
+            x, y, w, h = g
+            sx.rect(x, y, w * u, h, **ink)
+        elif kind == "frame":
+            x, y, w, h = g
+            sx.rect(x, y, w, h, fill=None, stroke="#3b5bdb", width=1.2, dash=[5, 4], opacity=100 * u)
+            sx.tex("3D model (OBJ)", x + 8, y + 20, 14, color="#3b5bdb")
+        else:
+            n = max(2, int(round(u * len(g))))
+            sx.poly(g[:n], u >= 1.0, **(ink if u >= 1.0 else dict(stroke="#3b5bdb", width=1.6, fill=None)))
+            if u < 1.0:
+                sx.circle(*g[n - 1], 4, fill="#3b5bdb", stroke=None)
+
+
+def solids_scene(revolve, depth, model, materials):
+    """The still life as live 3D solids (vector faces): each profile turned `revolve[i]` degrees (0–360), the
+    table pushed back `depth` (0–1), the model shown when `model`, and the first `materials` objects in their
+    materials (the rest plain white)."""
+    white = dict(material="plastic", fill="#f4f4f4")
+    looks = [dict(material="glass", fill="#f4f8fb", opacity=12), dict(material="water", fill="#9ccbe6", melt=False, opacity=30),
+             dict(material="glass", fill="#f4f8fb", opacity=12), dict(material="water", fill="#9ccbe6", melt=False, opacity=30),
+             dict(material="metal", fill="#e3b14d"), dict(material="plastic", fill="#f1ece4")]
+    look = lambda i: looks[i] if i < materials else white  # noqa: E731
+    parts = []
+    if depth > 0:
+        # the table behind the solids in depth (a vector drawing paints back to front by depth)
+        parts.append(sx.extrude(sx.rect(*at(-500, SL.TOP), (SL.W + 1000) * K, 10 * K,
+                                        fill="#cdbfae" if materials > 5 else "#ecebe8", stroke=None),
+                                depth=700 * K * depth, material="matte", offset_z=-20 * K))
+    for i, (g, z) in enumerate(((C_GLASS, -300), (C_WATER, -300), (T_GLASS, -160), (T_WATER, -160), (BALL_PROFILE, -130))):
+        a = revolve[i]
+        if a <= 0:
+            continue
+        d = "M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in g) + (" Z" if i < 4 else "")
+        parts.append(sx.revolve(d if i < 4 else g, angle=a, offset_z=z * K, segments=72, **look(i)))
+    if model and lite_bunny():
+        parts.append(sx.model(lite_bunny(), *MODEL_BOX, offset_z=-330 * K, name="bunny.obj", **look(5)))
+    if parts:
+        sx.solids(*parts, turn=(-13, -4, 0), perspective=22, lights="studio", light_angle=145, light_height=32,
+                  ambient=38)
 
 
 @memo
-def big_picture(arr, crop=None):
-    """A render filling the stage, or the part ``crop`` (x0, y0, x1, y1 as shares of it) zoomed to fill it."""
+def modelling(k_flat, revolve_vals, depth_val, model_val, materials_val):
+    """Part 1 as one drawing reading its Values: the flat shapes, then the solids replacing them."""
     def f():
-        img = arr
-        if crop is not None:
-            h, w = arr.shape[:2]
-            x0, y0, x1, y1 = (int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h))
-            img = np.asarray(Image.fromarray(arr[y0:y1, x0:x1]).resize((960, 540), Image.LANCZOS))
-        sx.image(img, *BIG, name="stage", smooth=True)
-        sx.rect(*BIG, fill=None, stroke=FAINT, width=1.0)
+        page()
+        if depth_val() <= 0 and all(v() <= 0 for v in revolve_vals):
+            flat_shapes(k_flat())
+        else:
+            solids_scene([v() for v in revolve_vals], depth_val(), model_val() > 0.5, int(materials_val()))
+        # the solids framed like the renders: whatever reaches past the stage is covered
+        x0, y0, w, h = BIG
+        for r in ((0, 0, W, y0), (0, y0 + h, W, H - y0 - h), (0, y0, x0, h), (x0 + w, y0, W - x0 - w, h)):
+            sx.rect(*r, fill=BG, stroke=None)
+    return f
+
+
+@memo
+def stage_render(arr, opacity_val):
+    def f():
+        o = opacity_val()
+        if o > 0:
+            sx.image(arr, *BIG, name="raytraced", smooth=True, opacity=min(100.0, o))
     return f
 
 
@@ -230,7 +343,7 @@ def scene3d(az, zoom=1.0, show=frozenset()):
     """The still life in 3D seen from azimuth ``az``: floor, gold ball, eye, image plane and whatever ``show`` lists
     (rays, main, hit, normal, boxes0–2, light, shadow, shadowrays, lobes, sample). ``zoom`` magnifies about the hit."""
     ox, oy, w, h = LEFT
-    kw = dict(az=az, el=24, box=((-1, 1), (-1, 1), (0, 1.2)), aspect=(1, 1, 0.6), ox=ox, oy=oy, fit="sphere", res=2.0)
+    kw = dict(az=az, el=24, box=((-1, 1), (-1, 1), (0, 1.2)), aspect=(1, 1, 0.6), ox=ox, oy=oy, fit="sphere", res=3.0)
     shift = (0.0, 0.0)
     if zoom != 1.0:
         fx, fy, _ = sx.Scene3D(w, h, zoom=zoom, **kw).proj_local(*P_HIT)
@@ -264,7 +377,7 @@ def scene3d(az, zoom=1.0, show=frozenset()):
     sx.tex("eye", ex - 10, ey + 22, 13, color=DIM)
     if "rays" in show:
         for _, hit, what in RAYS:
-            S.lines([tuple(np.array([EYE, hit]).T)], col=RAY, w=0.8 if what else 0.5, hidden=True)
+            S.lines([tuple(np.array([EYE, hit]).T)], col=RAY, w=0.8 if what else 0.5, hidden=False)
     if "main" in show:
         S.lines([tuple(np.array([EYE, P_HIT]).T)], col="#FFFFFF", w=2.0, hidden=False)
     levels = [k for k in range(3) if f"boxes{k}" in show]
@@ -383,6 +496,9 @@ def photon_paths():
 
 
 PHOTONS = photon_paths()
+# the caustic's peak when every photon has landed (the curve rises towards it)
+FULL_DENSITY = max(1e-9, max(np.sum(np.clip(1 - np.abs(np.array([p[3][0] for p in PHOTONS]) - x) / 14.0, 0, None))
+                             for x in np.linspace(120, 560, 120)))
 
 
 def caustic_static():
@@ -395,6 +511,59 @@ def caustic_static():
 def photon_rays():
     for s, a, b, f in PHOTONS:
         sx.polyline([s, a, b, f], stroke=RAY, width=0.7)
+
+
+def _along(path, s):
+    """The point at arc length `s` along a polyline (and the polyline up to it)."""
+    out = [path[0]]
+    for a, b in zip(path, path[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if s <= L:
+            k = max(0.0, s) / L if L > 0 else 0.0
+            q = (a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1]))
+            return q, out + [q]
+        s -= L
+        out.append(b)
+    return path[-1], out
+
+
+def _length(path):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:]))
+
+
+@memo
+def photon_flight(u_val):
+    """Photons shot from the lamp, one after another: each a short bright streak along its real path (bending into
+    and out of the glass ball), a dot where it lands; the caustic's brightness rises with the photons landed."""
+    paths = [[s_, a, b, f] for s_, a, b, f in PHOTONS]
+    order = np.argsort([abs(p[0][0] - BALL[0]) for p in paths])  # the middle ones first: the focus builds
+    delays = {int(i): k / len(paths) * 0.8 for k, i in enumerate(order)}
+
+    def f():
+        u = u_val()
+        landed = []
+        for i, path in enumerate(paths):
+            L = _length(path)
+            t = (u - delays[i]) / 0.35
+            if t <= 0:
+                continue
+            if t >= 1:
+                landed.append(path[-1])
+                continue
+            # the streak: the last 40 pt of its way, the head bright
+            pts = [_along(path, max(0.0, t * L - 40.0 + 40.0 * k / 8))[0] for k in range(9)]
+            head = pts[-1]
+            sx.polyline(pts, stroke=RAY, width=2.0)
+            sx.circle(*head, 3.2, fill="#FFFFFF", stroke=None)
+        if landed:
+            sx.dots(landed, r=2.6, col="#FFF1C2")
+            xs = np.linspace(120, 560, 120)
+            hits = np.array([q[0] for q in landed])
+            dens = np.array([np.sum(np.clip(1 - np.abs(hits - x) / 14.0, 0, None)) for x in xs])
+            dens = dens / FULL_DENSITY * 90
+            sx.polyline(np.c_[xs, FLOOR_Y - 6 - dens], stroke="#FFF1C2", width=1.6)
+            sx.tex(r"$E_c(\mathbf{x})$", 520, FLOOR_Y - 70, 15, color="#FFF1C2")
+    return f
 
 
 def photon_dots():
@@ -414,6 +583,39 @@ def patch(arr, x0, y0, w, h, scale):
     return np.repeat(np.repeat(p, scale, 0), scale, 1)
 
 
+def edge_window(clean, w=48, h=30):
+    """The w × h window of `clean` (a 960-wide render) across the gold ball's left edge against the table: a sharp
+    edge between two smooth surfaces, where blurring would show at once."""
+    c = clean.astype(float)
+    # the ball: the only strongly golden pixels (red well above blue)
+    ys, xs = np.nonzero(c[..., 0] - c[..., 2] > 90)
+    cy, left = int(np.median(ys)), int(np.percentile(xs, 1))
+    return max(0, left - w // 2), max(0, cy - h // 2)
+
+
+def atrous_passes(noisy, guide, passes=5):
+    """The edge-avoiding À-trous filter's passes over a noisy patch, the clean picture standing in for its guides
+    (the surface colour, normal and depth the film records at each pixel's first hit). → the patch after each pass."""
+    E = noisy.astype(float) / 255.0
+    G = guide.astype(float) / 255.0
+    kern = np.array([1, 4, 6, 4, 1]) / 16.0
+    out = []
+    for k in range(passes):
+        step = 1 << k
+        acc = np.zeros_like(E)
+        wsum = np.zeros(E.shape[:2])
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                sh = np.roll(np.roll(E, dy * step, 0), dx * step, 1)
+                gs = np.roll(np.roll(G, dy * step, 0), dx * step, 1)
+                ww = kern[dy + 2] * kern[dx + 2] * np.exp(-np.sum((G - gs) ** 2, -1) / 0.004)
+                acc += sh * ww[..., None]
+                wsum += ww
+        E = acc / wsum[..., None]
+        out.append((np.clip(E, 0, 1) * 255).astype(np.uint8))
+    return out
+
+
 @memo
 def pixel_patch(arr):
     def f():
@@ -423,24 +625,38 @@ def pixel_patch(arr):
 
 
 @memo
-def taps(step, edge_x):
-    """The À-trous filter's 25 taps round one pixel, `step` pixels apart; taps across the edge at x = edge_x fade."""
+def taps(step, guide):
+    """The filter's 25 taps round the patch's middle pixel, `step` pixels apart. A tap whose guide colour differs
+    from the middle's (across an edge) counts for little: drawn hollow and grey, the others filled by their weight."""
     cell = 528 / 48
-    cxp, cyp = 70 + 24 * cell, 110 + 15 * cell
+    cx_i, cy_i = 24, 15
+    g = guide.astype(float) / 255.0
 
     def f():
         for i in range(-2, 3):
             for j in range(-2, 3):
-                x, y = cxp + i * step * cell, cyp + j * step * cell
-                if not (70 <= x <= 598 and 110 <= y <= 440):
+                xi, yi = cx_i + i * step, cy_i + j * step
+                if not (0 <= xi < 48 and 0 <= yi < 30):
                     continue
-                across = (x - edge_x) * (cxp - edge_x) < 0
+                x, y = 70 + (xi + 0.5) * cell, 110 + (yi + 0.5) * cell
                 k = (1, 4, 6, 4, 1)
                 wgt = k[i + 2] * k[j + 2] / 36
-                col = DIM if across else RAY
-                sx.rect(x - cell / 2, y - cell / 2, cell, cell, fill=col, stroke=None, opacity=12 if across else 25 + 60 * wgt)
-                sx.rect(x - cell / 2, y - cell / 2, cell, cell, fill=None, stroke=col, width=1.0)
-        sx.tex(rf"pass with taps {step} apart", 70, 468, 15, color=RAY)
+                across = np.sum((g[yi, xi] - g[cy_i, cx_i]) ** 2) > 0.01
+                if across:
+                    sx.rect(x - cell / 2, y - cell / 2, cell, cell, fill=None, stroke=DIM, width=1.0)
+                    sx.line(x - cell / 3, y - cell / 3, x + cell / 3, y + cell / 3, stroke=DIM, width=1.0)
+                else:
+                    sx.rect(x - cell / 2, y - cell / 2, cell, cell, fill=RAY, stroke=None, opacity=30 + 60 * wgt)
+                    sx.rect(x - cell / 2, y - cell / 2, cell, cell, fill=None, stroke=RAY, width=1.2)
+        sx.circle(70 + (cx_i + 0.5) * cell, 110 + (cy_i + 0.5) * cell, 3.5, fill="#FFFFFF", stroke=None)
+    return f
+
+
+@memo
+def pass_label(k, step):
+    def f():
+        sx.tex("raw: 4 samples" if k == 0 else rf"after pass {k}: taps {step} apart", 70, 468, 16,
+               color=RAY if k else INK)
     return f
 
 
@@ -520,12 +736,17 @@ def switch(old, new, a, b, *extra, label=None, duration=1.0, total=10):
 
 
 def build(folder):
+    LITE["folder"] = folder
     hero = load(folder, "hero.png")
     hero_full = load(folder, "hero.png", 1440)
-    stage = {k: load(folder, f"stage-{k}.png") for k in ("flat", "shaped", "materials")}
-    prog = {n: load(folder, f"prog-{n}.png") for n in (1, 4, 16, 64, 256)}
+    hero_stage = load(folder, "hero.png", 1360)
+    hero960 = load(folder, "hero.png")
+    prog960 = {n: load(folder, f"prog-{n}.png") for n in (1, 4, 16, 64, 256)}
+    # the stage's renders at full resolution (the noisiest at the stage's own, under the request's size limit)
+    prog = {n: load(folder, f"prog-{n}.png", 1088 if n < 64 else 1360) for n in (1, 4, 16, 64, 256)}
+    seq = [1, 4, 16, 64, 256]
     dn4 = load(folder, "dn-4.png")
-    pour = [load(folder, f"pour-{k:02d}.png", 720) for k in range(46)]
+    pour = [load(folder, f"pour-{k:02d}.png") for k in range(46)]
     total = 10
 
     sx.background(BG)
@@ -538,33 +759,45 @@ def build(folder):
     sx.wait(1.8)
     sx.play(sx.FadeOut(title), sx.FadeOut(full), duration=0.9)
 
-    # ---------------------------------------------------------------- part 1: build it
+    # ---------------------------------------------------------------- part 1: model it, then ray trace it
+    k_flat = sx.Value(0.0)
+    rev = [sx.Value(0.0) for _ in range(5)]
+    depth, model_on, mats = sx.Value(0.0), sx.Value(0.0), sx.Value(0.0)
+    scene = modelling(k_flat, rev, depth, model_on, mats)
     L1 = stage_label(1, "Draw flat shapes", "a rectangle for the table, the profile of each vessel's wall, a half "
                      "circle for the ball, a frame for the model")
     L2 = stage_label(2, "Shape them in 3D", "Revolve turns each profile about its axis, Extrude pushes the table back, "
                      "the bunny comes in as an OBJ model")
-    L3 = stage_label(3, "Give them materials", "glass, water, gold, ceramic, stone, still drawn as vector faces")
+    L3 = stage_label(3, "Give them materials", "glass, water, gold, ceramic, stone, still vector faces you can edit")
     L4 = stage_label(4, "Ray trace", "Render: Ray traced. A first noisy picture at once, sharper with every sample")
-    flat_zoom = big_picture(stage["flat"], (0.22, 0.12, 0.5, 0.8))
-    sx.play(sx.FadeIn(big_picture(stage["flat"])), sx.FadeIn(L1), duration=1.0, label="1 draw")
-    sx.wait(1.0)
-    sx.play(sx.CrossFade(big_picture(stage["flat"]), flat_zoom), duration=1.2)
-    sx.wait(1.2)
-    sx.play(sx.CrossFade(flat_zoom, big_picture(stage["flat"])), duration=0.9)
-    sx.play(sx.CrossFade(big_picture(stage["flat"]), big_picture(stage["shaped"])), sx.CrossFade(L1, L2), duration=1.2,
-            label="2 shape")
-    sx.wait(1.6)
-    sx.play(sx.CrossFade(big_picture(stage["shaped"]), big_picture(stage["materials"])), sx.CrossFade(L2, L3),
-            duration=1.2, label="3 materials")
-    sx.wait(1.6)
-    sx.play(sx.CrossFade(big_picture(stage["materials"]), big_picture(prog[1])), sx.CrossFade(L3, L4), duration=1.0,
-            label="4 ray trace")
-    seq = [1, 4, 16, 64, 256]
-    for a, b in zip(seq, seq[1:]):
-        sx.play(sx.CrossFade(big_picture(prog[a]), big_picture(prog[b])), duration=0.7)
-    sx.play(sx.CrossFade(big_picture(prog[256]), big_picture(hero)), duration=0.9)
+    sx.play(sx.FadeIn(scene), sx.FadeIn(L1), duration=0.8, label="1 draw")
+    sx.play(k_flat.to(7.0), duration=5.0, ease="linear")
+    sx.wait(0.6)
+    sx.play(sx.CrossFade(L1, L2), duration=0.6, label="2 shape")
+    sx.play(depth.to(1.0), rev[0].to(360.0), rev[1].to(360.0), duration=1.8)
+    sx.play(rev[2].to(360.0), rev[3].to(360.0), duration=1.4)
+    sx.play(rev[4].to(360.0), duration=1.0)
+    sx.play(model_on.to(1.0), duration=0.2)
+    sx.wait(0.8)
+    sx.play(sx.CrossFade(L2, L3), duration=0.6, label="3 materials")
+    for m in range(1, 7):
+        sx.play(mats.to(float(m)), duration=0.15)
+        sx.wait(0.45)
+    sx.wait(0.6)
+    # ray traced: the renders over the vector picture, each fading in on the last
+    ops = {n: sx.Value(0.0) for n in seq} | {"hero": sx.Value(0.0)}
+    layers = [stage_render(prog[n], ops[n]) for n in seq] + [stage_render(hero_stage, ops["hero"])]
+    for layer in layers:
+        sx.add(layer)
+    sx.play(sx.CrossFade(L3, L4), ops[1].to(100.0), duration=1.0, label="4 ray trace")
+    for n in seq[1:]:
+        sx.play(ops[n].to(100.0), duration=0.7)
+    sx.play(ops["hero"].to(100.0), duration=0.9)
     sx.wait(1.4)
-    sx.play(sx.FadeOut(big_picture(hero)), sx.FadeOut(L4), duration=0.8)
+    sx.remove(scene)
+    for layer in layers[:-1]:
+        sx.remove(layer)
+    sx.play(sx.FadeOut(layers[-1]), sx.FadeOut(L4), duration=0.8)
 
     # ---------------------------------------------------------------- part 2: how it works
     az, zm = sx.Value(-62.0), sx.Value(1.0)
@@ -649,8 +882,10 @@ def build(folder):
     switch(("VI", "Glass meets water"), ("VII", "Caustics: light traced from the lamp"), 5, 6,
            sx.FadeOut(glass_static), sx.FadeOut(glass_ray), sx.FadeOut(glass_marks), sx.FadeIn(caustic_static),
            sx.CrossFade(eq_snell, eq_caustic), label="caustics")
-    sx.play(sx.Create(photon_rays), duration=2.0)
-    sx.play(sx.FadeIn(photon_dots), duration=1.0)
+    shot = sx.Value(0.0)
+    sx.add(photon_flight(shot))
+    sx.play(shot.to(1.2), duration=4.0, ease="linear")
+    sx.play(sx.FadeIn(photon_rays), duration=0.8)
     sx.play(sx.FadeIn(crop), duration=0.8)
     sx.wait(1.6)
 
@@ -658,32 +893,39 @@ def build(folder):
                     ((r"$N$", INK, "samples per pixel"), (r"$\sigma$", KEY, "the noise left"),
                      (r"", DIM, "four times the samples, half the noise"), (r"", DIM, "the picture sharpens while it refines")))
     switch(("VII", "Caustics: light traced from the lamp"), ("VIII", "Many samples"), 6, 7,
-           sx.FadeOut(caustic_static), sx.FadeOut(photon_rays), sx.FadeOut(photon_dots), sx.FadeOut(crop),
-           sx.CrossFade(picture(hero), picture(prog[1])), sx.CrossFade(eq_caustic, eq_n), sx.FadeIn(noise_plot(0)),
+           sx.FadeOut(caustic_static), sx.FadeOut(photon_rays), sx.FadeOut(photon_flight(shot)), sx.FadeOut(crop),
+           sx.CrossFade(picture(hero), picture(prog960[1])), sx.CrossFade(eq_caustic, eq_n), sx.FadeIn(noise_plot(0)),
            label="samples")
     for k in range(1, 5):
-        sx.play(sx.CrossFade(picture(prog[seq[k - 1]]), picture(prog[seq[k]])),
+        sx.play(sx.CrossFade(picture(prog960[seq[k - 1]]), picture(prog960[seq[k]])),
                 sx.CrossFade(noise_plot(k - 1), noise_plot(k)), duration=0.8)
     sx.wait(0.8)
 
-    # a patch across the carafe's left wall: glass on one side, the wall behind on the other
-    edge_x = 70 + 528 * 0.56
-    raw_patch = patch(prog[4], 240, 230, 48, 30, 11)
-    dn_patch = patch(dn4, 240, 230, 48, 30, 11)
+    # a patch across an edge (the gold ball against the table): the raw pixels, then each pass of the filter
+    x0, y0 = edge_window(hero960)
+    raw = prog960[4][y0:y0 + 30, x0:x0 + 48]
+    guide = hero960[y0:y0 + 30, x0:x0 + 48]
+    stages = [raw] + atrous_passes(raw, guide)
+    big = [np.repeat(np.repeat(a, 11, 0), 11, 1) for a in stages]
+    mark = lambda: sx.rect(PANEL[0] + PANEL[2] * x0 / 960, PANEL[1] + PANEL[3] * y0 / 540, PANEL[2] * 48 / 960,  # noqa: E731
+                           PANEL[3] * 30 / 540, fill=None, stroke=RAY, width=1.6)
     eq_dn = equation(r"$E'_p = \frac{\sum_q h_q\, w_{pq}\, E_q}{\sum_q h_q\, w_{pq}}$",
-                     ((r"$q$", RAY, "25 taps round pixel p, spread wider each pass"),
+                     ((r"$q$", RAY, "25 taps round pixel p, twice as far apart each pass"),
                       (r"$h_q$", INK, "a smooth bell: nearer taps count more"),
-                      (r"$w_{pq}$", NORMAL, "small across an edge (normal, colour, depth differ)"),
-                      (r"", DIM, "so the noise smooths out and the edges stay sharp")))
+                      (r"$w_{pq}$", NORMAL, "near zero across an edge: those taps (crossed out) are left out"),
+                      (r"", DIM, "five passes reach 61 pixels: the noise smooths, the edge stays sharp")))
     switch(("VIII", "Many samples"), ("IX", "Denoising, without blurring edges"), 7, 8,
-           sx.FadeOut(noise_plot(4)), sx.FadeIn(pixel_patch(raw_patch)), sx.CrossFade(picture(prog[256]), picture(prog[4])),
-           sx.CrossFade(eq_n, eq_dn), label="denoise")
-    sx.play(sx.FadeIn(taps(1, edge_x)), duration=0.6)
-    for a, b in ((1, 2), (2, 4), (4, 8)):
-        sx.play(sx.CrossFade(taps(a, edge_x), taps(b, edge_x)), duration=0.7)
-        sx.wait(0.3)
-    sx.play(sx.FadeOut(taps(8, edge_x)), sx.CrossFade(pixel_patch(raw_patch), pixel_patch(dn_patch)),
-            sx.CrossFade(picture(prog[4]), picture(dn4)), duration=1.2)
+           sx.FadeOut(noise_plot(4)), sx.FadeIn(pixel_patch(big[0])), sx.FadeIn(pass_label(0, 0)),
+           sx.CrossFade(picture(prog960[256]), picture(prog960[4])), sx.FadeIn(mark), sx.CrossFade(eq_n, eq_dn),
+           label="denoise")
+    sx.wait(0.8)
+    for k in range(1, 6):
+        step = 1 << (k - 1)
+        sx.play(sx.FadeIn(taps(step, guide)), duration=0.5)
+        sx.play(sx.CrossFade(pixel_patch(big[k - 1]), pixel_patch(big[k])), sx.CrossFade(pass_label(k - 1, step // 2), pass_label(k, step)),
+                duration=0.8)
+        sx.play(sx.FadeOut(taps(step, guide)), duration=0.3)
+    sx.play(sx.CrossFade(picture(prog960[4]), picture(dn4)), duration=1.0)
     sx.wait(1.4)
 
     eq_sph = equation(r"$\rho_i = \sum_j W(\mathbf{p}_i - \mathbf{p}_j), \qquad C_i = \frac{\rho_i}{\rho_0} - 1$",
@@ -696,10 +938,10 @@ def build(folder):
                         (r"", DIM, "then it is one more water body: refracting, in the glass, casting caustics")))
     pour_k = sx.Value(0.0)
     switch(("IX", "Denoising, without blurring edges"), ("X", "Water, simulated in 3D and ray traced"), 8, 9,
-           sx.FadeOut(pixel_patch(dn_patch)), sx.FadeIn(cup_outline), sx.FadeIn(particles), sx.CrossFade(eq_dn, eq_sph),
+           sx.FadeOut(pixel_patch(big[5])), sx.FadeOut(pass_label(5, 16)), sx.FadeOut(mark), sx.FadeIn(cup_outline), sx.FadeIn(particles), sx.CrossFade(eq_dn, eq_sph),
            sx.CrossFade(picture(dn4), picture(pour[0])), label="water")
     sx.remove(picture(pour[0]))
-    sx.add(lambda: picture(pour[min(45, int(pour_k()))])())
+    sx.add(lambda: pour_frame(pour, pour_k()))
     sx.play(sx.FadeIn(kernel_ring), duration=0.8)
     sx.play(pour_k.to(22.0), duration=2.4, ease="linear")
     sx.play(sx.FadeOut(kernel_ring), sx.Create(liquid_outline), sx.CrossFade(eq_sph, eq_surf), duration=1.4)
