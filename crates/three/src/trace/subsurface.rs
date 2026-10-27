@@ -76,7 +76,13 @@ pub(crate) fn walk(scene: &TraceScene, entry: &Surface, color: [f64; 3], d: f64,
         let (pick, r) = take();
         let total = (w[0] + w[1] + w[2]).max(1e-300);
         let chance = w.map(|v| v / total);
-        let c = if pick < chance[0] { 0 } else if pick < chance[0] + chance[1] { 1 } else { 2 };
+        let c = if pick < chance[0] {
+            0
+        } else if pick < chance[0] + chance[1] {
+            1
+        } else {
+            2
+        };
         let t = -(1.0 - r).max(1e-300).ln() / st[c];
         if let Some((th, surf)) = scene.hit(&Ray { o: x, d: dir }, eps, t) {
             // out: the step reaches the surface first; it gets there unscattered in each channel with probability
