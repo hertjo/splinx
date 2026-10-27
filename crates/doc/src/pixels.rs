@@ -12,6 +12,15 @@ impl ImageBlob {
         Self::new("image/png", png)
     }
 
+    /// A PNG of `width` × `height` pixels of straight RGBA (`rgba`, row-major), or `None` when the sizes don't
+    /// match or encoding fails.
+    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<Self> {
+        let img = image::RgbaImage::from_raw(width, height, rgba)?;
+        let mut png = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        Some(Self::png(png))
+    }
+
     /// A key derived from the bytes (FNV-1a), the same for identical images.
     pub fn content_key(&self) -> String {
         crate::links::hash_bytes(&self.bytes)
