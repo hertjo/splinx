@@ -238,7 +238,22 @@ fn follow(
             alpha = 1.0;
         }
         let look = &scene.solids[surf.solid];
-        let (mut base, material) = (look.color_at(surf.island, surf.uv), look.material);
+        let (mut base, mut material) = (look.color_at(surf.island, surf.uv), look.material);
+        // fine surface detail: the shading normal tilted by the pattern's slope (kept facing out), the colour
+        // deeper in its low parts, the roughness varied (high parts worn glossier)
+        if let Some(d) = material.detail {
+            let h = d.height(surf.p);
+            let ns = d.bumped(surf.ns, surf.p);
+            if dot(ns, surf.ng) > 0.05 {
+                surf.ns = ns;
+            }
+            let c = d.color.clamp(0.0, 1.0);
+            base = base.map(|b| b * (1.0 - c * (1.0 - h)));
+            if d.roughness > 0.0 {
+                let r = material.rough().unwrap_or(0.35);
+                material.roughness = Some((r + d.roughness.clamp(0.0, 1.0) * (0.5 - h)).clamp(0.0, 1.0));
+            }
+        }
         if depth == 0 && passes == 0 {
             guide = Some(Guide { albedo: base, normal: surf.ns, depth: t });
         }

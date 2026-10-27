@@ -807,3 +807,27 @@ as it was. Edges, highlights and a rainbow's bands stay.
 
 In the test, a glass ball of radius 40 with $\delta = 1$ focuses blue nearer than red: the blue-to-red balance of
 the focused light is 0.755 where blue focuses and 0.622 where red does (1.000 at both without dispersion).
+
+### 25. Surface detail
+
+Brushed steel's streaks, a hammered bowl's dents, wood's rings and stone's grain are too fine to model. A
+material's `detail` gives its surface such a pattern as a height field $h(\mathbf{p}) \in [0, 1]$, evaluated in 3D
+at the surface point itself (solid texturing, Perlin 1985): no unwrapping, no seams, sharp at any zoom.
+
+**Patterns.** *Noise* is fractal gradient noise (Perlin 2002): five octaves, each twice as fine and half as strong.
+*Brushed* is the same noise stretched 40 times along one direction, so it varies across the streaks and hardly along
+them. *Hammered* is cellular noise (Worley 1996): with $F_1$ the distance to the nearest of points scattered one per
+cell (in pattern sizes), each dent is a bowl $1 - \sqrt{1 - (F_1/0.75)^2}$. *Wood* is rings round the vertical axis,
+$\operatorname{frac}(r + 0.35\,\text{noise})$ shaped into early and late wood.
+
+**Bump mapping** (Blinn 1978). The shading normal tilts by the height's slope, its part along the surface:
+
+$$\mathbf{n}' = \frac{\mathbf{n} - k\,(\nabla h - (\nabla h\cdot\mathbf{n})\,\mathbf{n})}{\lVert\,\cdot\,\rVert}, \qquad k = 0.35\,b\,s ,$$
+
+with $\nabla h$ by central differences a hundredth of the pattern's size $s$ apart and $b$ the bump strength; a
+normal that would turn away from the geometric one is left as it was. Light then catches on dents and grooves as on
+real ones: highlights break up, streaks stretch reflections across them.
+
+**Roughness and colour.** The roughness becomes $r + v_r\,(\tfrac12 - h)$ (high parts worn glossier, low parts
+duller) and the colour $\mathbf{c}\,(1 - v_c\,(1 - h))$ (dirt and depth in the low parts), with $v_r$ and $v_c$ the
+pattern's roughness and colour variation.

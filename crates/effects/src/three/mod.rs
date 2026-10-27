@@ -482,7 +482,25 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
     if let Some(d) = p.get("dispersion").and_then(Value::as_f64).filter(|v| v.is_finite()) {
         material.dispersion = (d / 100.0).clamp(0.0, 1.0);
     }
+    material.detail = detail_of(&p, &mesh);
     Built { mesh, rest, material, base: base_color(n), water, time, p }
+}
+
+/// The surface detail an effect's `detail` option asks for: {pattern: "noise"|"brushed"|"hammered"|"wood", scale: pt
+/// (6), bump: % (50), roughness: % (0), color: % (0), angle: °}, centred on the solid.
+fn detail_of(p: &Value, mesh: &Mesh) -> Option<splinx_three::Detail> {
+    let d = p.get("detail").filter(|v| v.is_object())?;
+    let pattern = d.get("pattern").and_then(Value::as_str).and_then(splinx_three::Pattern::parse)?;
+    let pct = |k: &str, default: f64| (num(d, k, default) / 100.0).clamp(0.0, 1.0);
+    Some(splinx_three::Detail {
+        pattern,
+        scale: num(d, "scale", 6.0).clamp(0.05, 10_000.0),
+        bump: pct("bump", 50.0),
+        roughness: pct("roughness", 0.0),
+        color: pct("color", 0.0),
+        angle: num(d, "angle", 0.0),
+        origin: mesh.center(),
+    })
 }
 
 /// The pivot an effect's parameters name, if any (pivotX, pivotY, pivotZ, pivotSize).
