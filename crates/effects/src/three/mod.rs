@@ -95,7 +95,7 @@ fn view(p: &Value) -> (Camera, Lighting) {
     // spin: the solid turned about its own vertical axis first (a turntable: the camera's tilt stays put)
     let camera =
         Camera { x: num(p, "rotateX", -18.0), y: num(p, "rotateY", -26.0), z: num(p, "rotateZ", 8.0), perspective: num(p, "perspective", 0.0) }
-            .spun(num(p, "spin", 0.0));
+            .spun_about(num(p, "spin", 0.0), p.get("spinAxis").and_then(Value::as_str) == Some("page"));
     let pct = |key, d| num(p, key, d) / 100.0;
     // the key light: its angle round the object as seen on screen (0° from the right, counter-clockwise)
     // and its height above the art plane (90° straight from the viewer); the preset adds the others
