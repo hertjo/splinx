@@ -37,7 +37,7 @@ ISLANDS = ("all", "front", "back", "sides", "surface")
 _COMMON = ("rotateX", "rotateY", "rotateZ", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "dispersion", "detail", "offsetZ", "pivotX",
            "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
            "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap",
-           "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades")
+           "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog")
 _SIM = ("melt", "time", "gravity", "box", "boxZ", "shelfX0", "shelfX1", "shelfY", "floorY", "waterVolume", "mixing",
         "dropHeight", "jiggle")
 _PARAMS = {
@@ -47,7 +47,7 @@ _PARAMS = {
     "threeD.model": _COMMON + ("key", "detail"),
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
-                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "pour", "time"),
+                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time"),
 }
 _CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right"),
             "render": ("vector", "raytraced"), "quality": ("draft", "good", "best")}

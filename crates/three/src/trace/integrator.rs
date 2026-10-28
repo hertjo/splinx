@@ -8,7 +8,7 @@ use super::light::TraceLights;
 use super::media::{Media, priority};
 use super::photons::PhotonMap;
 use super::sampler::Sampler;
-use super::scene::{Surface, TraceScene};
+use super::scene::TraceScene;
 use super::subsurface;
 use super::view::TraceView;
 use super::{Ray, add, mul, neg, scale};
@@ -28,11 +28,13 @@ pub struct TraceOptions {
     /// Light focused by glass, water and metal ([`PhotonMap::build`]): with it, shadow rays treat see-through
     /// solids as opaque and the photons bring the light that passes through them.
     pub caustics: Option<std::sync::Arc<PhotonMap>>,
+    /// Air that scatters light (haze, light rays), over the scene's surfaces.
+    pub fog: Option<super::Fog>,
 }
 
 impl Default for TraceOptions {
     fn default() -> Self {
-        TraceOptions { bounces: 3, seed: 0, threads: 0, catcher: None, caustics: None }
+        TraceOptions { bounces: 3, seed: 0, threads: 0, catcher: None, caustics: None, fog: None }
     }
 }
 
@@ -217,6 +219,42 @@ fn follow(
             let depth = dot(crate::sub(at, ray.o), ray.d);
             return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }));
         }
+        // fog: on the way to the surface, or out of the scene (in the air, not inside a body), the light may
+        // scatter in it first. The flight is drawn from the fog's free-flight distribution; past the surface (or
+        // the fog's box), it got there unscattered.
+        if let Some(fog) = options.fog
+            && media.top().is_none()
+            && let Some(span) = fog.span(&ray, eps, hit.as_ref().map_or(far, |h| h.0))
+        {
+            let (xi, _) = s.random(dim);
+            dim += 1;
+            if let Some(tf) = fog.flight(span, xi) {
+                let x = ray.at(tf);
+                if depth == 0 && passes == 0 {
+                    alpha = 1.0;
+                }
+                straight = false;
+                throughput = mul(throughput, fog.albedo);
+                // the lights, scattered towards the path by the phase function (the angle between the way the
+                // light goes and the way the path came)
+                let d = ray.d;
+                let phase = |wi: V3| [fog.phase(dot(wi, d)); 3];
+                let density = |wi: V3| fog.phase(dot(wi, d));
+                light = add(light, direct(scene, lights, options, (x, None), (&phase, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
+                if depth == options.bounces {
+                    break;
+                }
+                let (u, v) = s.random(dim);
+                dim += 1;
+                let wi = fog.sample_phase(d, u, v);
+                last_pdf = fog.phase(dot(wi, d));
+                specular = false;
+                rough = true;
+                ray = Ray { o: x, d: wi };
+                depth += 1;
+                continue;
+            }
+        }
         let Some((t, mut surf)) = hit else {
             if straight {
                 // The page behind shows through, tinted by the glass: over a white page the pixel should show
@@ -375,7 +413,8 @@ fn follow(
             if pick < translucent {
                 // the coat's glint where the light goes in (plastic)
                 let coat = |wi: V3| bsdf.eval_coat(surf.ns, wo, wi);
-                light = add(light, direct(scene, lights, options, &surf, (&coat, None), (throughput, rough), s, &mut dim, (eps, far)));
+                let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng));
+                light = add(light, direct(scene, lights, options, at, (&coat, None), (throughput, rough), s, &mut dim, (eps, far)));
                 let Some(walk) = subsurface::walk(scene, &surf, base, material.scatter.max(1e-3), s, &mut dim, eps) else { break };
                 throughput = mul(throughput, walk.weight);
                 surf = walk.exit;
@@ -388,7 +427,8 @@ fn follow(
         // the lights, each through a shadow ray to a point of its disc
         let whole = |wi: V3| bsdf.eval(surf.ns, wo, wi);
         let density = |wi: V3| bsdf.pdf(surf.ns, wo, wi);
-        light = add(light, direct(scene, lights, options, &surf, (&whole, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
+        let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng));
+        light = add(light, direct(scene, lights, options, at, (&whole, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
         let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // caustics: the focused light photons brought here, as the surface's diffuse part sees it
         if let Some(map) = &options.caustics
@@ -464,20 +504,21 @@ fn direct(
     scene: &TraceScene,
     lights: &TraceLights,
     options: &TraceOptions,
-    surf: &Surface,
+    (origin, ng): (V3, Option<V3>),
     (eval, pdf): Scatter<'_>,
     (throughput, rough): ([f64; 3], bool),
     s: &Sampler,
     dim: &mut u32,
     (eps, far): (f64, f64),
 ) -> [f64; 3] {
-    let origin = add(surf.p, scale(surf.ng, eps * 4.0));
     let mut light = [0.0; 3];
+    // facing the way the light comes from (a fog particle, with no surface, takes light from all round)
+    let facing = |wi: V3| ng.is_none_or(|n| dot(n, wi) > 0.0);
     for sun in &lights.suns {
         let (u, v) = s.pair(*dim);
         *dim += 1;
         let wi = TraceLights::toward(sun, u, v);
-        if dot(surf.ng, wi) <= 0.0 {
+        if !facing(wi) {
             continue;
         }
         let f = eval(wi);
@@ -490,6 +531,7 @@ fn direct(
         } else {
             scene.transmittance(&shadow, eps, far)
         };
+        let pass = scale(pass, fogged(options, &shadow, far));
         light = add(light, clamp_bounced(mul(throughput, mul(mul(f, sun.irradiance), pass)), rough));
     }
     // the environment: a direction drawn in proportion to its light, weighed against the surface finding it itself
@@ -500,7 +542,7 @@ fn direct(
         *dim += 1;
         if let Some((wi, radiance, pe)) = lights.sample_environment(a, b)
             && pe > 0.0
-            && dot(surf.ng, wi) > 0.0
+            && facing(wi)
         {
             let f = eval(wi);
             if f.iter().any(|c| *c > 0.0) {
@@ -510,6 +552,7 @@ fn direct(
                 } else {
                     scene.transmittance(&shadow, eps, far)
                 };
+                let pass = scale(pass, fogged(options, &shadow, far));
                 let pb = pdf(wi);
                 let w = pe * pe / (pe * pe + pb * pb).max(1e-300);
                 let e = mul(mul(f, radiance), pass).map(|c| c * w / pe);
@@ -529,7 +572,7 @@ fn direct(
             let dist = dist2.sqrt();
             let wi = scale(to, 1.0 / dist.max(1e-300));
             let cos_l = dot(q.n, wi).abs();
-            if dist > 0.0 && cos_l > 1e-6 && dot(surf.ng, wi) > 0.0 {
+            if dist > 0.0 && cos_l > 1e-6 && facing(wi) {
                 let f = eval(wi);
                 if f.iter().any(|c| *c > 0.0) {
                     let shadow = Ray { o: origin, d: wi };
@@ -539,6 +582,7 @@ fn direct(
                     } else {
                         scene.transmittance(&shadow, eps, reach)
                     };
+                    let pass = scale(pass, fogged(options, &shadow, reach));
                     // the point's density per solid angle, and the share of the light this way of finding it takes
                     let pl = q.pdf_area * dist2 / cos_l;
                     let pb = pdf(wi);
@@ -550,6 +594,11 @@ fn direct(
         }
     }
     light
+}
+
+/// The share of light the fog lets through along `ray` up to `tmax` (1 without fog).
+fn fogged(options: &TraceOptions, ray: &Ray, tmax: f64) -> f64 {
+    options.fog.map_or(1.0, |f| f.transmittance(ray, 0.0, tmax))
 }
 
 /// Where `ray` meets the catcher's plane from its front, if nearer than `before`.

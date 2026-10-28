@@ -445,6 +445,31 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     }
 }
 
+/// Haze in the air (ray traced): on or off, and how dense and how forward-scattering it is.
+fn fog_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let fog = p.get("fog").filter(|v| v.is_object()).cloned();
+    let on = fog.is_some();
+    if widgets::check(ui, tl!("Fog"), on, true) {
+        let value = if on { Value::Null } else { json!({"density": 30, "forward": 30}) };
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"fog": value}})).ok();
+    }
+    let Some(fog) = fog else { return };
+    let field = |app: &mut SplinxApp, ui: &mut Ui, label: &str, key: &str, default: f64| {
+        let value = num(&fog, key, default);
+        let mut out = None;
+        widgets::label_row(ui, tl!(label), 92.0, |ui| {
+            out = widgets::spin_plain(ui, ("3d-fog", key), value.round(), "%", 0, 64.0, 5.0, 0.0, &[]);
+        });
+        if let Some(v) = out {
+            let mut f = fog.clone();
+            f[key] = json!(v.clamp(0.0, 99.0));
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"fog": f}})).ok();
+        }
+    };
+    field(app, ui, "Fog density", "density", 30.0);
+    field(app, ui, "Light rays", "forward", 30.0);
+}
+
 /// The surrounding that lights a ray-traced render: none (the lights), or a studio, sunset, day, overcast sky or
 /// night, turned and as strong as set.
 fn environment_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
@@ -583,6 +608,7 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"samples": v.round().clamp(1.0, 4096.0)}})).ok();
     }
     environment_rows(app, ui, index, p);
+    fog_rows(app, ui, index, p);
     // depth of field: the lens's size, and the depth that stays sharp
     row(app, ui, index, "Aperture", "aperture", (num(p, "aperture", 0.0), "pt", 1.0));
     if num(p, "aperture", 0.0) > 0.0 {
