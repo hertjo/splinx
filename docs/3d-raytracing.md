@@ -897,6 +897,22 @@ $\cos\theta = \frac{1}{2g}\left(1 + g^2 - \left(\frac{1 - g^2}{1 - g + 2g\xi}\ri
 the surface unscattered, which happens with probability $e^{-\sigma_t \ell}$, exactly the light that gets through.
 Every shadow ray, from a surface or from the fog, is dimmed by the fog it crosses, $e^{-\sigma_t \ell}$.
 
+**Glowing surfaces in fog: equiangular sampling** (Kulla and Fajardo 2012). A lamp's light scattered in fog peaks
+sharply where a ray passes close to it, and free flights rarely land there: the glow comes out grainy. So on every
+segment through fog, the light of a point drawn on the glowing surfaces is also gathered at a point drawn by angle
+as seen from it: with $\Delta$ the distance along the ray to the point abreast of the light and $D$ the light's
+distance from the ray, $t = \Delta + D	an	heta$ for $	heta$ uniform between the angles the segment's ends
+subtend, density
+
+$$p(t) = rac{D}{(	heta_b - 	heta_a)\,(D^2 + (t - \Delta)^2)},$$
+
+densest right where the glow is. Its estimate
+$\sigma_s\,e^{-\sigma_t (t - t_0)}\,p(	heta)\,L_e\,rac{|\cos	heta_y|}{r^2}\,e^{-\sigma_t r} ig/ (p_A\,p(t))$ counts the glowing
+surfaces' light in the fog; free flights then gather only the suns and the environment, and a path that meets a
+glowing surface just after scattering in fog adds nothing (that light is counted already). In the test, a lamp's glow
+seen past it matches the single-scattering integral $\int \sigma_s e^{-\sigma_t s} p(	heta) L_e \pi r_0^2 / r^2\,
+e^{-\sigma_t r}\,ds$ to within 6 %.
+
 In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
 dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
 black wall makes the lit air visible.
