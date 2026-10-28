@@ -615,6 +615,12 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         row(app, ui, index, "Focus", "focus", (num(p, "focus", 0.0), "pt", 5.0));
         row(app, ui, index, "Blades", "blades", (num(p, "blades", 0.0), "", 1.0));
     }
+    // a turntable video of it: every frame ray traced, into the Timeline and an MP4
+    if widgets::secondary_button(ui, tl!("Render Video…")).clicked()
+        && let Err(e) = app.run("threeD.renderVideo", json!({}))
+    {
+        app.status(e);
+    }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }
 

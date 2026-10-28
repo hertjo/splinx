@@ -62,6 +62,7 @@ pub mod titlebar;
 pub mod toolbar;
 mod ui_fonts;
 pub mod unsaved;
+pub mod video;
 pub mod widgets;
 pub mod workspaces;
 
@@ -335,6 +336,8 @@ pub struct SplinxApp {
     pub control_port: Option<u16>,
     /// The Script panel's running script and output ([`script`]).
     pub script: script::Runtime,
+    /// Render Video: a ray-traced turntable rendering on its own thread ([`video`]).
+    pub video: video::Render,
     /// (token, path, reply, deadline ms): a window that isn't presented never delivers its frame.
     pending_screenshots: Vec<(u64, Option<String>, Sender<ControlResponse>, f64)>,
     queued_screenshots: Vec<(u64, f64, u32)>,
@@ -448,6 +451,7 @@ impl SplinxApp {
             control_rx: None,
             control_port: None,
             script: Default::default(),
+            video: Default::default(),
             pending_screenshots: vec![],
             queued_screenshots: vec![],
             screenshot_token: 0,

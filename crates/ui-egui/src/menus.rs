@@ -483,6 +483,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("script.stop", "Stop Script", "", "{} stop the running script (kills its process)"),
     ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
     ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
+    (
+        "threeD.renderVideo",
+        "Render Video…",
+        "",
+        "{seconds?: 6, fps?: 24, degrees?: 360, samples?, ppi?: 144, path?} the selected 3D solid or scene turned round (a turntable), every frame ray traced, into the Script panel's Timeline and an MP4 (default on the Desktop; needs ffmpeg)",
+    ),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
     ("script.text", "Script Text", "", "{} the Script panel's script → {text, name, path, dirty, live, lines}"),
@@ -1183,7 +1189,11 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         };
         return Some(app.run("prefs.set", json!({"key": "interfaceLanguage", "value": value})).map(|_| json!(value)));
     }
-    if let Some(r) = crate::script::command(app, id, p).or_else(|| crate::agent::command(app, id, p)).or_else(|| crate::deck::command(app, id, p)) {
+    if let Some(r) = crate::script::command(app, id, p)
+        .or_else(|| crate::agent::command(app, id, p))
+        .or_else(|| crate::deck::command(app, id, p))
+        .or_else(|| crate::video::command(app, id, p))
+    {
         return Some(r);
     }
     if let Some(r) = crate::panels::character::intercept_text_command(app, id) {
@@ -2243,6 +2253,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 ),
                 c("Export Selection…", "file.exportSelection"),
                 c("Export Animation…", "script.export.dialog"),
+                c("Render 3D Video…", "threeD.renderVideo"),
                 Sep,
                 c("Package…", "ui.packageDialog"),
                 sub("Scripts", vec![todos("Other Script…", "Cmd+F12")]),
