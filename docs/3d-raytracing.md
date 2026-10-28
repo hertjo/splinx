@@ -836,7 +836,7 @@ pattern's roughness and colour variation.
 
 A scene's `environment` lights it with a whole surrounding (a photo studio, a sunset, a clear day, an overcast
 sky, night, or a 360° photo as a Radiance `.hdr` file): matte surfaces gather it from every direction, glass and
-metal reflect it, and a sun in it casts sharp shadows. It replaces the scene's lights unless `keepLights`.
+metal reflect it, and a sun in it casts sharp shadows. It replaces the scene's lights unless `keepLights`: their settings then change nothing (the 3D panel shows them inactive, with a Keep lights box, and the canvas hides the light's bulb).
 
 **The image.** The light from every direction is a latitude–longitude image in the viewer's frame (it turns with
 the camera, as the lights do): a direction at polar angle $\theta$ from straight up and azimuth $\phi$ is the pixel

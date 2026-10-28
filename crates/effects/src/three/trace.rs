@@ -44,6 +44,21 @@ pub fn is_raytraced(n: &Node) -> bool {
         .is_some_and(|e| e.id != ROTATE && e.params.get("render").and_then(Value::as_str) == Some("raytraced"))
 }
 
+/// The settings of the lights: none of them reaches a render lit by its environment alone ([`lights_replaced`]).
+const LIGHT_KEYS: [&str; 8] = ["lightAngle", "lightHeight", "lightIntensity", "ambient", "highlight", "highlightSize", "lights", "lightColor"];
+
+/// Whether a ray-traced solid or scene with the (merged) settings `p` is lit by its environment alone: an environment
+/// (a preset or an HDR file) replaces the lights unless `keepLights`, so the light's direction, strength, highlight,
+/// colour and the ambient light change nothing. The 3D panel shows those controls inactive, the canvas hides the
+/// light's bulb, and changing them doesn't trace the scene again.
+pub fn lights_replaced(p: &Value) -> bool {
+    p.get("render").and_then(Value::as_str) == Some("raytraced")
+        && p.get("environment").filter(|e| e.is_object()).is_some_and(|e| {
+            (e.get("file").and_then(Value::as_str).is_some() || e.get("preset").and_then(Value::as_str).is_some())
+                && e.get("keepLights").and_then(Value::as_bool) != Some(true)
+        })
+}
+
 /// The ray tracer's job for `n`, if it is a ray-traced solid or scene. Its water is one liquid simulated in 3D: every
 /// solid melting into water (standing where the solid was when time starts) and every `pour`, meeting and mixing,
 /// poured into the other solids and traced with them.
@@ -256,7 +271,17 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     // an exact number of samples per pixel, when given (1–4096)
     let samples = p.get("samples").and_then(Value::as_u64).map_or(samples, |n| n.clamp(1, 4096) as u32);
     let mut h = DefaultHasher::new();
-    (scene_key, fx.id.as_str(), p.to_string(), samples, bounces).hash(&mut h);
+    // what the render depends on: not the lights' settings when the environment replaces them (moving the light
+    // would trace the same picture again)
+    let mut shown = p.clone();
+    if lights_replaced(&p)
+        && let Some(o) = shown.as_object_mut()
+    {
+        for k in LIGHT_KEYS {
+            o.remove(k);
+        }
+    }
+    (scene_key, fx.id.as_str(), shown.to_string(), samples, bounces).hash(&mut h);
     let signature = h.finish();
     // caustics: light focused by glass, water and metal, from photons traced from the lights (kept per view: the
     // lights turn with the camera)
@@ -545,6 +570,32 @@ mod tests {
             true,
         ));
         Node::path(NodeId(id), path, Appearance::basic(Paint::solid(fill), Paint::None, 0.0))
+    }
+
+    #[test]
+    fn an_environment_without_kept_lights_makes_the_lights_inert() {
+        let traced = |env: Value| json!({"depth": 20, "render": "raytraced", "quality": "draft", "environment": env});
+        assert!(lights_replaced(&traced(json!({"preset": "studio"}))));
+        assert!(lights_replaced(&traced(json!({"file": "/tmp/x.hdr"}))));
+        assert!(!lights_replaced(&traced(json!({"preset": "studio", "keepLights": true}))), "kept lights count");
+        assert!(!lights_replaced(&traced(Value::Null)), "no environment: the lights");
+        assert!(!lights_replaced(&json!({"depth": 20, "environment": {"preset": "studio"}})), "vector: no environment at all");
+        // moving the light under the environment traces the same picture: the same signature; without it, a new one
+        let job = |params: Value| {
+            let mut solid = square(1, 0.0, Color::rgb(0.8, 0.2, 0.2));
+            solid.appearance.effects.push(Effect { id: super::super::EXTRUDE.into(), params, visible: true });
+            ray_job(&solid).expect("ray traced").signature
+        };
+        let lit = traced(json!({"preset": "studio"}));
+        let mut moved = lit.clone();
+        moved["lightAngle"] = json!(10);
+        moved["lightIntensity"] = json!(180);
+        assert_eq!(job(lit.clone()), job(moved), "the environment alone lights it");
+        let mut kept = lit.clone();
+        kept["environment"]["keepLights"] = json!(true);
+        let mut kept_moved = kept.clone();
+        kept_moved["lightAngle"] = json!(10);
+        assert_ne!(job(kept), job(kept_moved), "kept lights do move the picture");
     }
 
     #[test]
