@@ -262,9 +262,9 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         }
     };
     let frames = status.pointer("/timeline/frames").and_then(Value::as_u64).unwrap_or(0);
+    let mut unplayed = false;
     if frames > 1 && a.get("play").and_then(Value::as_bool) != Some(false) {
-        exec(b, "script.timeline.loop", json!({"on": true}))?;
-        exec(b, "script.timeline.play", json!({"on": true}))?;
+        unplayed = !play_when_ready(b);
         status = exec(b, "script.status", json!({}))?;
     }
     if matches!(status.get("state").and_then(Value::as_str), Some("failed" | "error")) && crate::agent_log::enabled() {
@@ -278,6 +278,12 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         Some("finished") => "The figure is drawn in its document in the app. Look at it with screenshot.",
         _ => "The run failed: read `output` and `errors` (line numbers are the script's), fix the script and run it again.",
     });
+    if unplayed {
+        s["note"] = json!(format!(
+            "{} It didn't start playing on its own: play it with timeline_control.",
+            s["note"].as_str().unwrap_or("")
+        ));
+    }
     if quick && frames > 1 {
         s["quick"] = json!(true);
         s["note"] = json!(format!(
@@ -286,6 +292,22 @@ fn run(b: &mut dyn Backend, a: &Args) -> Result<Value, String> {
         ));
     }
     Ok(s)
+}
+
+/// Play the timeline a finished run recorded, looping. The run is done, but the timeline can take a moment to close
+/// its recording, and until then the app answers "no animation to play": try again for up to three seconds. Playing
+/// is a courtesy, so it never turns a finished run into an error (a model reran an unchanged, working script three
+/// times over it). Whether it plays.
+fn play_when_ready(b: &mut dyn Backend) -> bool {
+    let _ = exec(b, "script.timeline.loop", json!({"on": true}));
+    for _ in 0..15 {
+        match exec(b, "script.timeline.play", json!({"on": true})) {
+            Ok(_) => return true,
+            Err(e) if e.contains("no animation to play") => std::thread::sleep(Duration::from_millis(200)),
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 /// Progress of a run for a client that asked for it: the seconds so far, and the frames an
@@ -728,6 +750,8 @@ mod tests {
         calls: Vec<(String, Value)>,
         text: String,
         playing: bool,
+        /// plays refused ("no animation to play") before the timeline is ready
+        not_ready: u32,
     }
 
     impl Backend for FakeApp {
@@ -752,6 +776,10 @@ mod tests {
                     } else { Value::Null },
                 })),
                 "script.timeline.play" => {
+                    if self.not_ready > 0 {
+                        self.not_ready -= 1;
+                        return Err("no animation to play: run a script that draws an sx.Anim".into());
+                    }
                     self.playing = params["params"]["on"].as_bool().unwrap_or(false);
                     Ok(json!({"playing": self.playing}))
                 }
@@ -778,6 +806,25 @@ mod tests {
 
     fn args(v: Value) -> Args {
         v.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn a_timeline_not_ready_yet_never_fails_a_finished_run() {
+        // ready after two refusals: it plays
+        let mut app = FakeApp { not_ready: 2, ..Default::default() };
+        let r = dispatch(&mut app, "script_run", &args(json!({"code": "x = 1"}))).unwrap().unwrap();
+        assert!(app.playing);
+        assert_eq!(app.calls.iter().filter(|(c, _)| c == "script.timeline.play").count(), 3);
+        let v: Value = serde_json::from_str(r.content[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(v["state"], "finished");
+        assert!(!v["note"].as_str().unwrap().contains("timeline_control."), "{v}");
+        // never ready: still the finished run, with a pointer to timeline_control instead of an error
+        let mut app = FakeApp { not_ready: 1000, ..Default::default() };
+        let r = dispatch(&mut app, "script_run", &args(json!({"code": "x = 1"}))).unwrap().unwrap();
+        assert!(!app.playing);
+        let v: Value = serde_json::from_str(r.content[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(v["state"], "finished");
+        assert!(v["note"].as_str().unwrap().ends_with("play it with timeline_control."), "{v}");
     }
 
     #[test]
