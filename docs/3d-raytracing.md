@@ -901,16 +901,16 @@ Every shadow ray, from a surface or from the fog, is dimmed by the fog it crosse
 sharply where a ray passes close to it, and free flights rarely land there: the glow comes out grainy. So on every
 segment through fog, the light of a point drawn on the glowing surfaces is also gathered at a point drawn by angle
 as seen from it: with $\Delta$ the distance along the ray to the point abreast of the light and $D$ the light's
-distance from the ray, $t = \Delta + D	an	heta$ for $	heta$ uniform between the angles the segment's ends
+distance from the ray, $t = \Delta + D\tan\theta$ for $\theta$ uniform between the angles the segment's ends
 subtend, density
 
-$$p(t) = rac{D}{(	heta_b - 	heta_a)\,(D^2 + (t - \Delta)^2)},$$
+$$p(t) = \frac{D}{(\theta_b - \theta_a)\,(D^2 + (t - \Delta)^2)},$$
 
 densest right where the glow is. Its estimate
-$\sigma_s\,e^{-\sigma_t (t - t_0)}\,p(	heta)\,L_e\,rac{|\cos	heta_y|}{r^2}\,e^{-\sigma_t r} ig/ (p_A\,p(t))$ counts the glowing
+$\sigma_s\,e^{-\sigma_t (t - t_0)}\,p(\theta)\,L_e\,\frac{|\cos\theta_y|}{r^2}\,e^{-\sigma_t r} \big/ (p_A\,p(t))$ counts the glowing
 surfaces' light in the fog; free flights then gather only the suns and the environment, and a path that meets a
 glowing surface just after scattering in fog adds nothing (that light is counted already). In the test, a lamp's glow
-seen past it matches the single-scattering integral $\int \sigma_s e^{-\sigma_t s} p(	heta) L_e \pi r_0^2 / r^2\,
+seen past it matches the single-scattering integral $\int \sigma_s e^{-\sigma_t s} p(\theta) L_e \pi r_0^2 / r^2\,
 e^{-\sigma_t r}\,ds$ to within 6 %.
 
 In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
