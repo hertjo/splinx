@@ -121,3 +121,21 @@ def test_the_3d_skill_example_runs(s, tmp_path):
     for n in s.call("document.inspect")["layers"][0]["children"]:
         kinds += [fx["id"] for fx in effects_of(s, n["id"])]
     assert sorted(kinds) == ["threeD.extrude", "threeD.inflate", "threeD.model", "threeD.revolve"]
+
+
+def test_a_turntable_renders_ray_traced_frames_to_an_mp4(tmp_path):
+    import shutil
+
+    import pytest
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    from splinx import draw as sx
+    from splinx.three import turntable
+
+    def build(angle):
+        cube = sx.extrude(sx.rect(20, 20, 40, 40, fill="#cc3333", stroke=None), depth=40, material="plastic")
+        sx.solids(cube, turn=(-15, 0, 0), spin=angle, render="raytraced", samples=4, denoise=False)
+
+    path = turntable(build, 80, 80, seconds=0.25, fps=8, path=str(tmp_path / "t.mp4"), workers=2)
+    assert (tmp_path / "t.mp4").stat().st_size > 1000 and path.endswith("t.mp4")

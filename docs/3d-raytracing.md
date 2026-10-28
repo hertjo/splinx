@@ -916,3 +916,19 @@ e^{-\sigma_t r}\,ds$ to within 6 %.
 In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
 dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
 black wall makes the lit air visible.
+
+### 29. Ray-traced video
+
+`splinx.three.render_video(frame, W, H, seconds, fps)` renders an animation of a ray-traced scene: `frame(t)` draws
+it at time $t$ (0 at the start, 1 at the end or, looping, where it starts again). Every frame is traced to the end by
+a headless engine of its own (`workers` at once) and the frames are encoded as an H.264 MP4. Run from the app's Script
+panel, the finished frames also fill the panel's Timeline as images, so play, pause, loop and scrub show them at full
+quality at once, without tracing again. Every frame uses the same samples and the same per-pixel noise pattern, so a
+still part of the scene doesn't shimmer from frame to frame.
+
+**Turntables.** `turntable(build, …)` spins the scene once round: `build(angle)` passes the angle on as `spin`, a
+turn about the solid's own vertical axis applied before the camera's. The camera's rotation is $R_z R_y R_x$, so a
+plain `rotateY` turns about the viewer's vertical axis after the tilt, and half way round the solid shows its
+underside; with `spin`, the rotation is $R_z R_y R_x R_{\text{spin}}$, read back as the same three angles
+($y = \arcsin(-m_{20})$, $x = \operatorname{atan2}(m_{21}, m_{22})$, $z = \operatorname{atan2}(m_{10}, m_{00})$), and
+the tilt stays as it is all the way round.
