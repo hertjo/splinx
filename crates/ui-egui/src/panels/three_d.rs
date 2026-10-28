@@ -583,6 +583,11 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"samples": v.round().clamp(1.0, 4096.0)}})).ok();
     }
     environment_rows(app, ui, index, p);
+    // depth of field: the lens's size, and the depth that stays sharp
+    row(app, ui, index, "Aperture", "aperture", (num(p, "aperture", 0.0), "pt", 1.0));
+    if num(p, "aperture", 0.0) > 0.0 {
+        row(app, ui, index, "Focus", "focus", (num(p, "focus", 0.0), "pt", 5.0));
+    }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }
 
