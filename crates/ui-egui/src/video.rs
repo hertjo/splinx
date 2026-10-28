@@ -56,13 +56,18 @@ fn selected_three_d(app: &SplinxApp) -> Option<Arc<Node>> {
     doc.selection.objects.iter().find_map(|id| doc.doc.node(*id).filter(|n| splinx_effects::has_three_d(n)).map(|n| Arc::new(n.clone())))
 }
 
-/// `n` with its 3D effect spun `angle` degrees further (and its samples set, when given).
+/// `n` with its 3D effect spun `angle` degrees further (and its samples set, when given): about the page's normal
+/// when its solids stand on the page (its shadow falls on the page), else about their vertical axis.
 fn spun(n: &Node, angle: f64, samples: Option<u64>) -> Node {
     let mut n = n.clone();
     if let Some(fx) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && splinx_effects::is_three_d(&e.id)) {
         let base = fx.params.get("spin").and_then(Value::as_f64).unwrap_or(0.0);
+        let on_page = fx.params.get("shadow").and_then(Value::as_bool).unwrap_or(false);
         if let Some(o) = fx.params.as_object_mut() {
             o.insert("spin".into(), json!(base + angle));
+            if on_page && !o.contains_key("spinAxis") {
+                o.insert("spinAxis".into(), json!("page"));
+            }
             o.insert("render".into(), json!("raytraced"));
             if let Some(s) = samples {
                 o.insert("samples".into(), json!(s));

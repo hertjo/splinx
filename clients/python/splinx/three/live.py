@@ -34,7 +34,7 @@ UNWRAPS = ("auto", "smart", "box", "spherical", "cylindrical", "planar")
 ISLANDS = ("all", "front", "back", "sides", "surface")
 
 # The parameters each effect reads (camelCase, as the engine names them), from its catalog entry (effect.list).
-_COMMON = ("rotateX", "rotateY", "rotateZ", "spin", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "dispersion", "detail", "offsetZ", "pivotX",
+_COMMON = ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "smooth", "material", "opacity", "roughness", "subsurface", "scatterDistance", "emission", "dispersion", "detail", "offsetZ", "pivotX",
            "pivotY", "pivotZ", "pivotSize", "ambient", "lightAngle", "lightHeight", "lights", "lightColor", "shadow",
            "shadowDistance", "shadowDarkness", "lightIntensity", "highlight", "highlightSize", "maps", "unwrap",
            "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog")
@@ -45,7 +45,7 @@ _PARAMS = {
     "threeD.revolve": _COMMON + _SIM + ("angle", "from", "offset", "segments"),
     "threeD.inflate": _COMMON + _SIM + ("depth", "bothSides", "resolution"),
     "threeD.model": _COMMON + ("key", "detail"),
-    "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
+    "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
                      "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time"),
 }
