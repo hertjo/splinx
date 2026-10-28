@@ -159,8 +159,67 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
     let r = 2.5 * spacing;
     let level = 0.66;
     let bumps = bumps(&pts, spacing, r);
+    let mut faces: Vec<Face> = Vec::new();
+    let mut normals: Vec<Vec<Vec<V3>>> = Vec::new();
+    for clump in clumps(&bumps) {
+        extract(&clump, spacing, level, &mut faces, &mut normals);
+    }
+    Mesh { faces, closed: true, vertex_normals: normals }
+}
+
+/// The bumps in groups whose fields can't meet: each its own grid. Water spilt off a stage falls on far below the
+/// rest; one grid round it all would be so large that the cell cap coarsens it, and a thin film on the stage would
+/// fall between the grid points (and, as the drops fall and the grid shifts, come and go from frame to frame). The
+/// bumps go into cubes twice their largest reach; bumps in cubes that don't touch lie further apart than their reaches
+/// together, so the cubes that touch, chained, make the groups.
+fn clumps(bumps: &[Bump]) -> Vec<Vec<&Bump>> {
+    let reach = bumps.iter().flat_map(|b| b.reach).fold(0.0f64, f64::max);
+    if bumps.is_empty() || !(reach.is_finite() && reach > 0.0) {
+        return vec![bumps.iter().collect()];
+    }
+    let side = 2.0 * reach;
+    let key = |b: &Bump| b.c.map(|v| (v / side).floor() as i64);
+    let mut cubes: HashMap<[i64; 3], usize> = HashMap::new();
+    for b in bumps {
+        let n = cubes.len();
+        cubes.entry(key(b)).or_insert(n);
+    }
+    // union–find over the occupied cubes, each joined to the occupied ones round it
+    let mut root: Vec<usize> = (0..cubes.len()).collect();
+    fn find(root: &mut [usize], mut i: usize) -> usize {
+        while root[i] != i {
+            root[i] = root[root[i]];
+            i = root[i];
+        }
+        i
+    }
+    for (c, &i) in &cubes {
+        for d in 0..27i64 {
+            let o = [d % 3 - 1, d / 3 % 3 - 1, d / 9 - 1];
+            if let Some(&j) = cubes.get(&[c[0] + o[0], c[1] + o[1], c[2] + o[2]]) {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                root[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut group: HashMap<usize, usize> = HashMap::new();
+    let mut out: Vec<Vec<&Bump>> = Vec::new();
+    for b in bumps {
+        let r = find(&mut root, cubes[&key(b)]);
+        let g = *group.entry(r).or_insert_with(|| {
+            out.push(Vec::new());
+            out.len() - 1
+        });
+        out[g].push(b);
+    }
+    out
+}
+
+/// One clump's surface: its field on a grid round it, the level's crossings as triangles (added to `faces`, the
+/// field's gradients at their corners to `normals`).
+fn extract(bumps: &[&Bump], spacing: f64, level: f64, faces: &mut Vec<Face>, normals: &mut Vec<Vec<Vec<V3>>>) {
     let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-    for b in &bumps {
+    for b in bumps {
         for k in 0..3 {
             lo[k] = lo[k].min(b.c[k] - b.reach[k]);
             hi[k] = hi[k].max(b.c[k] + b.reach[k]);
@@ -175,12 +234,16 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
     let at = |i: usize, j: usize, k: usize| [lo[0] + i as f64 * cell, lo[1] + j as f64 * cell, lo[2] + k as f64 * cell];
     // the field on the grid, each bump added to the grid points it reaches; the threads take slabs of z
     let slab = dims[0] * dims[1];
-    let threads = if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1)) };
+    // a small clump (a stray drop) in one thread: spawning more would cost more than the work
+    let threads = if cfg!(target_arch = "wasm32") || bumps.len() < 256 {
+        1
+    } else {
+        std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1).max(1))
+    };
     let per = dims[2].div_ceil(threads).max(1);
     let mut values = vec![-level; slab * dims[2]];
     std::thread::scope(|sc| {
         for (t, part) in values.chunks_mut(per * slab).enumerate() {
-            let bumps = &bumps;
             sc.spawn(move || {
                 let (k0, k1) = (t * per, t * per + part.len() / slab);
                 for b in bumps {
@@ -225,8 +288,6 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
     };
     // a cube's corners (bit 0: +x, bit 1: +y, bit 2: +z) and its six tetrahedra round the diagonal 0–7
     const TETS: [[usize; 4]; 6] = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7], [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
-    let mut faces: Vec<Face> = Vec::new();
-    let mut normals: Vec<Vec<Vec<V3>>> = Vec::new();
     // a triangle and the field's gradients at its corners
     let mut emit = |tri: [V3; 3], gs: [V3; 3]| {
         let e1 = sub(tri[1], tri[0]);
@@ -285,7 +346,6 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
             }
         }
     }
-    Mesh { faces, closed: true, vertex_normals: normals }
 }
 
 /// Particles filling the closed `mesh`, `spacing` apart on a grid: water standing where a solid was, ready to
@@ -411,6 +471,27 @@ mod tests {
             / 6.0;
         let ball = |r: f64| 4.0 / 3.0 * std::f64::consts::PI * r * r * r;
         assert!(vol > ball(18.0) && vol < ball(28.0), "{vol:.0}");
+    }
+
+    #[test]
+    fn a_thin_film_keeps_its_fine_grid_while_spilt_drops_fall_far_away() {
+        // a film one particle deep over a 100 × 100 stage, and two drops that went over the edge, far below: one grid
+        // round all of it would pass the cell cap and grow its cells past the film, which then falls between the
+        // grid points. Each clump has its own grid, so the film comes out exactly as it does alone.
+        let s = 2.5;
+        let film: Vec<V3> = (0..=40).flat_map(|i| (0..=40).map(move |k| [f64::from(i) * s, 0.0, f64::from(k) * s])).collect();
+        let alone = liquid_surface(&film, s);
+        let mut spilt = film.clone();
+        spilt.extend([[50.0, 30_000.0, 50.0], [20.0, 90_000.0, 70.0]]);
+        let m = liquid_surface(&spilt, s);
+        let on_stage = |m: &Mesh| m.faces.iter().filter(|f| f.contours[0].iter().all(|p| p[1].abs() < 10.0)).count();
+        assert!(on_stage(&alone) > 1000, "{}", on_stage(&alone));
+        assert_eq!(on_stage(&m), on_stage(&alone));
+        // and each drop is there, round, where it fell
+        for y in [30_000.0, 90_000.0] {
+            let drop: Vec<&Face> = m.faces.iter().filter(|f| f.contours[0].iter().all(|p| (p[1] - y).abs() < 10.0)).collect();
+            assert!(drop.len() > 8, "drop at {y}: {} faces", drop.len());
+        }
     }
 
     #[test]
