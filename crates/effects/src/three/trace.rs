@@ -56,7 +56,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     // the solids (with their colours and materials), what they turn about, and the wall shadows may fall on
     let mut bodies: Vec<(splinx_three::Mesh, [f64; 3], f64)> = vec![];
     let (solids, (center, size)) = if fx.id == SCENE {
-        let members = scene_members(n);
+        let members = scene_members(n, true);
         let frame = scene_frame(&members)?;
         bodies = members
             .iter()
@@ -87,7 +87,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             .collect();
         (solids, frame)
     } else {
-        let b = build(n, fx);
+        let b = build(n, fx, true);
         let frame =
             pivot_of(&b.p).filter(|(c, s)| c.iter().all(|v| v.is_finite()) && s.is_finite() && *s > 0.0).unwrap_or((b.mesh.center(), b.mesh.size()));
         if b.water {

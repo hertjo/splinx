@@ -18,6 +18,7 @@ layout, which ``unwrap=`` chooses.
 from __future__ import annotations
 
 import base64
+import os
 import re
 
 import numpy as np
@@ -188,13 +189,34 @@ def obj_text(vertices, faces) -> str:
     return "\n".join(lines) + "\n"
 
 
-def model(source, x: float, y: float, w: float, h: float, detail: int = 8000, unwrap: str = "auto", fill=None,
+# A model file larger than this goes to the engine as a file rather than inline (base64 grows it by a third).
+_INLINE_MAX = 1_000_000
+
+
+def _model_file(data: bytes, fname: str) -> str:
+    """``data`` written once to a scratch folder named by its hash, as ``fname``: the path to place."""
+    import hashlib
+    import tempfile
+
+    folder = os.path.join(tempfile.gettempdir(), "splinx-models", hashlib.sha1(data).hexdigest()[:16])
+    path = os.path.join(folder, os.path.basename(fname) or "model.obj")
+    if not os.path.exists(path):
+        os.makedirs(folder, exist_ok=True)
+        tmp = path + ".part"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    return path
+
+
+def model(source, x: float, y: float, w: float, h: float, detail: int | None = None, unwrap: str = "auto", fill=None,
           turn=None, name: str | None = None, **opts) -> Solid:
     """A 3D model fitted inside the box ``x``, ``y``, ``w``, ``h`` (aspect kept), drawn as shaded vector faces.
 
     ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…) or ``(vertices, faces)``.
-    The file goes into the document once (placing it again reuses it). ``detail``: at most this many triangles
-    (100…20000; a finer model is simplified). ``unwrap``: its UV layout for ``maps`` ("auto": the file's own UVs,
+    The file goes into the document once (placing it again reuses it; a large one goes by a file, not inline).
+    ``detail``: at most this many triangles (default 8000, up to 20000, as vector faces; ray traced, the whole model
+    up to 500000 unless ``maps`` lay art on it; a finer model is simplified). ``unwrap``: its UV layout for ``maps`` ("auto": the file's own UVs,
     else "smart")."""
     if isinstance(source, (bytes, bytearray)):
         data, fname = bytes(source), name or "model.obj"
@@ -209,9 +231,14 @@ def model(source, x: float, y: float, w: float, h: float, detail: int = 8000, un
         with open(path, "rb") as f:
             data = f.read()
         fname = name or path.replace("\\", "/").rsplit("/", 1)[-1]
-    p = _params("threeD.model", turn, dict(opts, detail=detail, unwrap=unwrap))
+    p = _params("threeD.model", turn, dict(opts, unwrap=unwrap, **({} if detail is None else {"detail": detail})))
     s = _session()
-    placed = s.queue("file.place", name=fname, dataBase64=base64.b64encode(data).decode(), rect=[x, y, w, h])
+    if len(data) > _INLINE_MAX:
+        # too large for one request line (the control channel refuses lines over 4 MiB): the engine reads it from a
+        # file (the engine runs on this machine), named by its content so placing it again finds the same file
+        placed = s.queue("file.place", path=_model_file(data, fname), rect=[x, y, w, h])
+    else:
+        placed = s.queue("file.place", name=fname, dataBase64=base64.b64encode(data).decode(), rect=[x, y, w, h])
     if fill is not None:
         s.queue("paint.setFill", color=fill)
     # the placed object carries the model effect: its options go on it (the selection, still)
