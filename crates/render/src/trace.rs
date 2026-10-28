@@ -44,6 +44,18 @@ const PASS: f64 = 120_000.0;
 /// Samples a coarse film collects before the full-resolution one takes over.
 const COARSE_SAMPLES: u32 = 8;
 
+/// Can a render of `have` stand for `want` as it is: it covers all of it, at least as fine (and not more than three
+/// times finer, past which drawing it smaller would alias)? Zooming out then keeps the render instead of starting
+/// over.
+fn serves(have: &Region, want: &Region) -> bool {
+    // regions round up to whole pixels, so one may reach past the other by less than a pixel of the new size
+    let eps = want.px;
+    let (hx1, hy1) = (have.x0 + f64::from(have.w) * have.px, have.y0 + f64::from(have.h) * have.px);
+    let (wx1, wy1) = (want.x0 + f64::from(want.w) * want.px, want.y0 + f64::from(want.h) * want.px);
+    let covers = have.x0 <= want.x0 + eps && have.y0 <= want.y0 + eps && hx1 + eps >= wx1 && hy1 + eps >= wy1;
+    covers && have.px <= want.px * (1.0 + 1e-6) && have.px * 3.0 >= want.px
+}
+
 /// `area` made `level` times coarser.
 fn coarser(area: &Region, level: f64) -> Region {
     if level <= 1.0 {
@@ -88,11 +100,22 @@ impl Renderer {
             Traced { signature: job.signature, film: Film::new(coarser(&area, level)), image: None, preview: None, takes_over: 1, level, cost }
         };
         let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or(1.5)));
-        if entry.signature != job.signature || coarser(&area, entry.level) != entry.film.region {
+        if entry.signature != job.signature {
+            // the scene or the view turned: a new render, coarse at first so the turn answers at once
             let (cost, old) = (entry.cost, entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
             *entry = fresh(cost);
             // the last picture stays up until the new one has a couple of samples
             entry.preview = old;
+        } else if coarser(&area, entry.level) != entry.film.region && !(entry.level <= 1.0 && serves(&entry.film.region, &area)) {
+            // zoomed in (or far out, or panned onto parts not rendered): the new resolution renders whole at once
+            // (nothing moves, so no coarse stage), and the picture so far stays up, scaled, until the new one is
+            // about as clean; zooming out within reach keeps the render as it is
+            let old_samples = entry.film.samples;
+            let old =
+                entry.image.take().or_else(|| (old_samples > 0).then(|| (old_samples, pixmap(&entry.film)))).map(|(_, pm)| (entry.film.region, pm));
+            let cost = entry.cost;
+            *entry = Traced { signature: job.signature, film: Film::new(area), image: None, preview: old, takes_over: 1, level: 1.0, cost };
+            entry.takes_over = old_samples.clamp(1, 48);
         }
         // still and coarse enough for a while: the full resolution takes over
         if entry.level > 1.0 && entry.film.samples >= COARSE_SAMPLES {
@@ -174,4 +197,24 @@ fn region(bounds: &Rect, f: &Frame) -> Option<Region> {
     r = Rect::new(snap(r.x0), snap(r.y0), r.x1, r.y1);
     let (w, h) = ((r.width() / px).ceil().max(1.0) as u32, (r.height() / px).ceil().max(1.0) as u32);
     Some(Region { x0: r.x0, y0: r.y0, px, w, h })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_render_stands_for_a_zoom_out_but_not_a_zoom_in() {
+        // rendered at 0.5 pt per pixel over 0..100 × 0..50
+        let have = Region { x0: 0.0, y0: 0.0, px: 0.5, w: 200, h: 100 };
+        // zoomed out to 1 pt per pixel (and 1.5): the render serves, drawn smaller
+        assert!(serves(&have, &Region { x0: 0.0, y0: 0.0, px: 1.0, w: 100, h: 50 }));
+        assert!(serves(&have, &Region { x0: 0.0, y0: 0.0, px: 1.5, w: 67, h: 34 }));
+        // far out (4× coarser): drawing it that much smaller would alias, so it renders anew
+        assert!(!serves(&have, &Region { x0: 0.0, y0: 0.0, px: 2.0, w: 50, h: 25 }));
+        // zoomed in: too coarse for the new resolution
+        assert!(!serves(&have, &Region { x0: 0.0, y0: 0.0, px: 0.25, w: 400, h: 200 }));
+        // panned onto parts it doesn't cover
+        assert!(!serves(&have, &Region { x0: 40.0, y0: 0.0, px: 1.0, w: 100, h: 50 }));
+    }
 }
