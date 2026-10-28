@@ -125,7 +125,9 @@ fn radiance(
     s: &Sampler,
 ) -> ([f64; 4], Option<Guide>) {
     let (jx, jy) = s.pair(0);
-    let ray = view.ray(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px);
+    // through the lens at a point of its own (independent of where in the pixel, so the two don't move together)
+    let lens = s.random(LENS_DIM);
+    let ray = view.ray_through_lens(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px, lens);
     let (lo, hi) = scene.bounds;
     let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9);
     let eps = extent * 1e-7;
@@ -431,6 +433,9 @@ fn follow(
 /// A surface's scattering towards the path as [`direct`] reads it: its BSDF × cosine for a direction, and the density
 /// it chooses a direction with (when glowing surfaces should be weighed against it).
 type Scatter<'a> = (&'a dyn Fn(V3) -> [f64; 3], Option<&'a dyn Fn(V3) -> f64>);
+
+/// The sampler's dimension the lens point is drawn from.
+const LENS_DIM: u32 = 0x4c45_4e53;
 
 /// Red and blue leaving a dispersive surface less than this far apart (radians, about a quarter of a degree) aren't
 /// told apart: the path stays white rather than splitting into one colour (which costs samples to average out).

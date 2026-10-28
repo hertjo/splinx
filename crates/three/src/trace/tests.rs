@@ -618,3 +618,35 @@ fn a_white_wall_under_an_environment_shows_the_light_it_gathers_from_all_round()
     let got = f64::from(film.sum[0].light[1]) / f64::from(film.samples);
     assert!((got - expect).abs() < 0.04 * expect, "wall {got:.4}, expected {expect:.4}");
 }
+
+#[test]
+fn a_lens_keeps_the_focal_plane_sharp_and_spreads_what_lies_off_it() {
+    // through a lens blurring by 10, focused 20 in front of the centre: rays for one art-plane point, through
+    // different points of the lens, meet on the focal plane and part elsewhere, the more the farther from it
+    for camera in [Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 }, Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 40.0 }] {
+        let mut view = TraceView::new(&camera, [0.0; 3], 100.0);
+        view.aperture = 10.0;
+        view.focus = 20.0;
+        let at_depth = |r: &Ray, z: f64| {
+            let t = (z - r.o[2]) / r.d[2];
+            [r.o[0] + r.d[0] * t, r.o[1] + r.d[1] * t]
+        };
+        let rays: Vec<Ray> =
+            (0..16).map(|k| view.ray_through_lens(12.0, -7.0, ((f64::from(k) + 0.5) / 16.0, (f64::from(k) * 0.618) % 1.0))).collect();
+        let spread = |z: f64| {
+            // the widest two rays apart there
+            let pts: Vec<[f64; 2]> = rays.iter().map(|r| at_depth(r, z)).collect();
+            pts.iter().flat_map(|p| pts.iter().map(move |q| (p[0] - q[0]).hypot(p[1] - q[1]))).fold(0.0, f64::max)
+        };
+        assert!(spread(20.0) < 1e-9, "sharp on the focal plane: {}", spread(20.0));
+        assert!(spread(0.0) > 0.5 && spread(-40.0) > 2.0 * spread(0.0), "{} {}", spread(0.0), spread(-40.0));
+        // a point one scene size (100) off the focal plane spreads over about the aperture (a disc 10 across; the 16
+        // rays reach most of it)
+        assert!((6.0..=10.5).contains(&spread(20.0 - 100.0)), "{}", spread(20.0 - 100.0));
+        // without an aperture every ray is the pinhole's
+        view.aperture = 0.0;
+        let a = view.ray_through_lens(12.0, -7.0, (0.9, 0.3));
+        let b = view.ray(12.0, -7.0);
+        assert!((0..3).all(|k| (a.o[k] - b.o[k]).abs() < 1e-12 && (a.d[k] - b.d[k]).abs() < 1e-12));
+    }
+}
