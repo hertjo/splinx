@@ -43,6 +43,11 @@ s.turn(-20, 45, 0)
 group), with `params` and `ids`. `effect.list` gives every option and its default. `effect.setParams` with `index`
 changes one. A model comes in with `file.place` (`path`, or `name` + `dataBase64`, and `rect`).
 
+## Export
+
+`threeD.export {path: "out.glb"}` writes the selection as glTF (`.glb`, `.gltf`) or OBJ (with `.mtl`), metres by
+default (`units`), materials included.
+
 ## Check
 
 Take a `screenshot`. Faces must look closed, decals must sit on the intended face, and a scene's solids must not
