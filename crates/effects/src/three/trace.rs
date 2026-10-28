@@ -142,6 +142,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         point: [center[0], center[1], back - num(&p, "shadowDistance", 30.0).max(0.0)],
         normal: [0.0, 0.0, 1.0],
         darkness: (num(&p, "shadowDarkness", 45.0) / 100.0).clamp(0.0, 1.0),
+        environment: 0.0,
     });
     if let Some(c) = &catcher {
         // where the shadows fall: the scene's corners cast along each light onto the wall
@@ -236,6 +237,8 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             lights.clear_lights();
         }
     }
+    // the page catches the environment's shadows too: its light on the page, unshadowed, once
+    let catcher = catcher.map(|c| Catcher { environment: lights.environment_irradiance(c.normal), ..c });
     let quality = p.get("quality").and_then(Value::as_str).unwrap_or("good");
     let (samples, bounces) = match quality {
         "draft" => (16, 2),
@@ -255,7 +258,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             "best" => 2_000_000,
             _ => 500_000,
         };
-        photons_for(signature, || PhotonMap::build(&scene, &lights, count, 0))
+        photons_for(signature, || PhotonMap::build_in(&scene, &lights, fog, count, 0))
     });
     let caustics = caustics.flatten();
     // a pad of a few points so soft edges aren't cut

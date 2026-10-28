@@ -45,6 +45,9 @@ pub struct Catcher {
     pub point: crate::V3,
     pub normal: crate::V3,
     pub darkness: f64,
+    /// The light (luminance) an environment gives it, unshadowed (see `TraceLights::environment_irradiance`; 0
+    /// without one).
+    pub environment: f64,
 }
 
 /// What the eye's ray met first, for the denoiser: the surface's colour (linear), its normal and its distance.
@@ -658,7 +661,8 @@ fn catcher_hit(c: &Catcher, ray: &Ray, before: f64) -> Option<crate::V3> {
 fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3, eps: f64, far: f64, s: &Sampler, mut dim: u32) -> f64 {
     let o = add(p, scale(c.normal, eps * 4.0));
     let lum = |e: [f64; 3]| 0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2];
-    let total: f64 = lights.suns.iter().filter(|l| dot(l.dir, c.normal) > 0.0).map(|l| lum(l.irradiance) * dot(l.dir, c.normal)).sum();
+    let total: f64 =
+        lights.suns.iter().filter(|l| dot(l.dir, c.normal) > 0.0).map(|l| lum(l.irradiance) * dot(l.dir, c.normal)).sum::<f64>() + c.environment;
     if total <= 0.0 {
         return 0.0;
     }
@@ -674,7 +678,20 @@ fn shadow_on(scene: &TraceScene, lights: &TraceLights, c: &Catcher, p: crate::V3
         let pass = scene.transmittance(&Ray { o, d: wi }, eps, far);
         missed += lum(sun.irradiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0));
     }
-    missed / total
+    // the environment's light: a direction drawn in proportion to it, what the solids keep of it from there
+    if c.environment > 0.0 {
+        let (a, b) = s.random(dim);
+        if let Some((wi, radiance, pe)) = lights.sample_environment(a, b)
+            && pe > 0.0
+        {
+            let facing = dot(wi, c.normal);
+            if facing > 0.0 {
+                let pass = scene.transmittance(&Ray { o, d: wi }, eps, far);
+                missed += lum(radiance) * facing * (1.0 - lum(pass).clamp(0.0, 1.0)) / pe;
+            }
+        }
+    }
+    (missed / total).clamp(0.0, 1.0)
 }
 
 /// The refractive index of see-through solid `m`.

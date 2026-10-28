@@ -782,3 +782,87 @@ fn a_lamp_in_fog_glows_as_much_as_single_scattering_says() {
     }
     assert!((got - expect).abs() < 0.06 * expect, "glow {got:.4}, expected {expect:.4}");
 }
+
+mod environment_light {
+    use super::*;
+
+    fn ball(r: f64) -> Mesh {
+        let mut m = crate::revolve(
+            &(0..=32)
+                .map(|k| {
+                    let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                    [r * a.cos(), r * a.sin()]
+                })
+                .collect::<Vec<_>>(),
+            false,
+            0.0,
+            360.0,
+            64,
+        );
+        m.smooth(60.0);
+        m
+    }
+
+    /// An environment of a dim sky with one small bright disc straight towards the viewer (+z), 3° across.
+    fn sun_ahead() -> std::sync::Arc<Environment> {
+        let (w, h) = (512usize, 256usize);
+        let px = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                let (theta, phi) = (std::f64::consts::PI * (y as f64 + 0.5) / h as f64, 2.0 * std::f64::consts::PI * (x as f64 + 0.5) / w as f64);
+                let d = [theta.sin() * phi.sin(), -theta.cos(), theta.sin() * phi.cos()];
+                if d[2] > (1.5f64).to_radians().cos() { [3000.0f32; 3] } else { [0.05; 3] }
+            })
+            .collect();
+        std::sync::Arc::new(Environment::new(w, h, px).unwrap())
+    }
+
+    #[test]
+    fn an_environments_sun_focuses_through_glass_into_a_caustic() {
+        use super::super::photons::PhotonMap;
+        let b = ball(20.0);
+        let cz = b.center()[2];
+        let mut floor = extrude(&[vec![[-200.0, -200.0], [200.0, -200.0], [200.0, 200.0], [-200.0, 200.0]]], 2.0, true);
+        floor.translate([0.0, 0.0, cz - 30.0]);
+        let scene = TraceScene::new(&[
+            TraceSolid { mesh: b, color: [1.0; 3], material: Material::of(crate::MaterialKind::Glass), maps: vec![] },
+            TraceSolid { mesh: floor, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+        ]);
+        let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+        let view = TraceView::new(&camera, [0.0; 3], 200.0);
+        // no lights of its own: the environment alone
+        let mut lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+        lights.environment = Some(sun_ahead());
+        let map = PhotonMap::build(&scene, &lights, 200_000, 0).expect("photons from the environment");
+        let n = [0.0, 0.0, 1.0];
+        let (focus, beside) = (map.irradiance([0.0, 0.0, cz - 30.0], n)[1], map.irradiance([45.0, 0.0, cz - 30.0], n)[1]);
+        // the disc's light on a surface facing it, unfocused
+        let direct = lights.environment_irradiance(n);
+        assert!(focus > 2.0 * direct && beside < 0.05 * direct, "focus {focus:.2}, beside {beside:.2}, direct {direct:.2}");
+    }
+
+    #[test]
+    fn the_page_catches_an_environments_shadow() {
+        // a ball above the page lit only by an even sky: the page under it is shaded, far from it not
+        let b = ball(20.0);
+        let c = b.center();
+        let scene = TraceScene::new(&[TraceSolid { mesh: b, color: [0.8; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] }]);
+        let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
+        let view = TraceView::new(&camera, c, 200.0);
+        let mut lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+        lights.environment = Some(std::sync::Arc::new(Environment::new(64, 32, vec![[1.0; 3]; 64 * 32]).unwrap()));
+        let normal = [0.0, 0.0, 1.0];
+        let catcher = Catcher { point: [c[0], c[1], c[2] - 22.0], normal, darkness: 1.0, environment: lights.environment_irradiance(normal) };
+        let options = TraceOptions { bounces: 0, catcher: Some(catcher), ..Default::default() };
+        let shade_at = |x: f64| {
+            let mut film = Film::new(Region { x0: x - 0.5, y0: c[1] - 0.5, px: 1.0, w: 1, h: 1 });
+            film.denoise = false;
+            render(&scene, &view, &lights, &options, &mut film, 1024);
+            f64::from(film.sum[0].light[3]) / f64::from(film.samples)
+        };
+        // just outside the ball's outline (it hides a good part of the sky there, two points above the page) and far
+        // off
+        let (under, far) = (shade_at(c[0] + 24.5), shade_at(c[0] + 150.0));
+        assert!(under > 0.05 && far < 0.02, "beside the ball {under:.3}, far {far:.3}");
+    }
+}
