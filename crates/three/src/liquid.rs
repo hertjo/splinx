@@ -16,8 +16,10 @@ use crate::{P2, V3, dot, sub, unit};
 
 /// The grid's cell, as a share of the particles' spacing.
 const CELL: f64 = 0.55;
-/// At most this many grid cells (a larger liquid is extracted coarser).
-const MAX_CELLS: f64 = 2.0e6;
+/// At most this many grid cells (a larger liquid is extracted coarser). Fine particles spread wide (a pour pooling
+/// over a broad stage) need many: past the cap the cells grow towards the particles' spacing and thin films fall
+/// between the grid points.
+const MAX_CELLS: f64 = 1.2e7;
 /// How far each particle moves towards its neighbours' mean before the surface is found.
 const SMOOTHING: f64 = 0.9;
 /// A bump's longest axis is at most this many times its shortest.
