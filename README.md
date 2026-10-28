@@ -350,6 +350,7 @@ presets.
 - Glass and water as they are. Water in a glass meets the glass (nested dielectrics). Light focused through glass, water and metal shows as caustics (a photon map). Water can be poured into a scene and simulated in 3D (`pour`, position-based fluids), then traced with the rest.
 - Lit by a whole surrounding (`environment`: studio, sunset, day, overcast, night or a 360° `.hdr` photo, importance sampled), and with fine surface detail that catches the light (`detail`: brushed, hammered, wood, stone). Materials can be rough (frosted glass, brushed metal), translucent (wax, jade, skin), glowing (neon, lamps) and dispersive (prisms, a gem's fire).
 - On the canvas it answers a turn at once (adaptive resolution) and sharpens while the view is still, with an edge-aware denoiser. Renders are deterministic, and exports carry them as images at the document's raster effects resolution.
+- Videos: `splinx.three.turntable(build, W, H)` or `render_video(frame, W, H, seconds)` trace every frame in parallel engines to an MP4, and in the app's Script panel the finished frames fill the Timeline to play and scrub ([`turntable.py`](clients/python/examples/three/turntable.py)).
 - From Python: `sx.solids(..., render="raytraced", quality="best", pour={...}, time=t)`. The still life is [`raytracing_still_life.py`](clients/python/examples/three/raytracing_still_life.py), the video [`raytracing_explainer.py`](clients/python/examples/three/raytracing_explainer.py), and the maths, written out, [`docs/3d-raytracing.md`](docs/3d-raytracing.md).
 
 </details>

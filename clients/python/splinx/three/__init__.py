@@ -12,6 +12,7 @@ from .gaussians import splats  # noqa: F401
 from .iso import Grid, Mesh, isosurface  # noqa: F401
 from .axes3d import ThreeDAxes  # noqa: F401
 from .live import Solid, checker, decal, extrude, inflate, model, obj_text, revolve, solids  # noqa: F401
+from .video import render_video, turntable  # noqa: F401
 
 # Earlier versions had the scene in the module splinx.three: its private helpers stay here.
 globals().update({k: v for k, v in vars(_scene).items() if k.startswith("_") and not k.startswith("__")})
