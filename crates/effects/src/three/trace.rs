@@ -111,6 +111,20 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         lo = [lo[0].min(s[0]), lo[1].min(s[1])];
         hi = [hi[0].max(s[0]), hi[1].max(s[1])];
     };
+    // the scene's bounds in 3D (the fog fills a box round them)
+    let (mut b0, mut b1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for q in solids
+        .iter()
+        .map(|(s, _)| &s.mesh)
+        .chain(bodies.iter().map(|(m, _, _)| m))
+        .flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten()))
+    {
+        for k in 0..3 {
+            b0[k] = b0[k].min(q[k]);
+            b1[k] = b1[k].max(q[k]);
+        }
+    }
+    let fog = fog_of(&p, (b0, b1));
     let meshes = solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m));
     for q in meshes.flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
         grow(*q);
@@ -250,7 +264,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         scene,
         view,
         lights,
-        options: TraceOptions { bounces, catcher, caustics, ..Default::default() },
+        options: TraceOptions { bounces, catcher, caustics, fog, ..Default::default() },
         bounds: Rect::new(lo[0] - pad, lo[1] - pad, hi[0] + pad, hi[1] + pad),
         signature,
         samples,
@@ -351,6 +365,31 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
     };
     let color = v.get("color").and_then(Value::as_str).and_then(super::hex_rgb).unwrap_or([0.75, 0.88, 0.95]);
     Some((pour, num(v, "spacing", 3.5).clamp(1.0, 50.0), color))
+}
+
+/// The fog an effect's `fog` option asks for: {density: % (of the light lost across the scene's size, 30), color:
+/// #rrggbb (the tint of the light it scatters, near white), forward: 0..95 (% how strongly light scatters onward
+/// rather than back: beams bright looking towards the light; 30)}, filling the scene's bounds (so the page round the
+/// scene stays clear; a floor and a backdrop give the air its extent).
+fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3])) -> Option<splinx_three::trace::Fog> {
+    let f = p.get("fog").filter(|v| v.is_object())?;
+    if lo[0].is_nan() || lo[0] > hi[0] {
+        return None;
+    }
+    let size = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-6);
+    let density = (num(f, "density", 30.0) / 100.0).clamp(0.0, 0.99);
+    if density <= 0.0 {
+        return None;
+    }
+    let albedo = f.get("color").and_then(Value::as_str).and_then(super::hex_rgb).unwrap_or([0.92, 0.93, 0.95]);
+    let lin = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    Some(splinx_three::trace::Fog {
+        sigma_t: -(1.0 - density).ln() / size,
+        albedo: albedo.map(lin),
+        g: (num(f, "forward", 30.0) / 100.0).clamp(-0.95, 0.95),
+        lo,
+        hi,
+    })
 }
 
 /// The scene's pours: its `pour` option, one pour or a list of them.

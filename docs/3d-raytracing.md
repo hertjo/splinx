@@ -875,3 +875,28 @@ The lens point is uniform over the disc, $(r, \varphi) = (R\sqrt{u}, 2\pi v)$, d
 rather than R2 (where it would move together with the ray's place in the pixel). In the test, rays through one
 point meet to within $10^{-9}$ on the focal plane and part by about $a$ one scene size off it, for orthographic and
 perspective cameras alike.
+
+### 28. Fog and light rays
+
+Air with haze, mist or smoke in it scatters light: light crossing it fades, some of it is turned towards the eye on
+the way, so lights glow, distance softens and, where light passes through gaps, beams of it stand in the air with
+shadow between them. A scene's `fog` fills its bounds with a uniform medium: an extinction
+$\sigma_t = -\ln(1 - d)/S$ (so a share $d$ of the light is lost across the scene's size $S$), an albedo (its tint: the
+share of what it stops that it scatters) and a Henyey–Greenstein phase function
+
+$$p(\theta) = \frac{1 - g^2}{4\pi\,(1 + g^2 - 2g\cos\theta)^{3/2}}$$
+
+of asymmetry $g$ (`forward`): with $g > 0$ light keeps going mostly onward, and beams are brightest looking towards
+the light.
+
+**Free flight.** Along a segment through the fog a path draws where it would first scatter, $s = -\ln(1-\xi)/\sigma_t$
+(density $\sigma_t e^{-\sigma_t s}$). If that lies before the surface (or the end of the fog), the path scatters
+there: its weight takes the albedo (the extinction cancels against the density), the lights are gathered through
+shadow rays weighted by $p(\theta)$, and it goes on in a direction drawn from $p$ (the cosine of
+$\cos\theta = \frac{1}{2g}\left(1 + g^2 - \left(\frac{1 - g^2}{1 - g + 2g\xi}\right)^2\right)$). If not, it reaches
+the surface unscattered, which happens with probability $e^{-\sigma_t \ell}$, exactly the light that gets through.
+Every shadow ray, from a surface or from the fog, is dimmed by the fog it crosses, $e^{-\sigma_t \ell}$.
+
+In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
+dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
+black wall makes the lit air visible.
