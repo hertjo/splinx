@@ -92,6 +92,14 @@ impl TraceLights {
         Some((self.view.view_to_scene(s.dir), s.radiance, s.pdf))
     }
 
+    /// The light (luminance) the environment gives a surface facing `n` (scene's space); 0 without one.
+    pub fn environment_irradiance(&self, n: V3) -> f64 {
+        self.environment.as_ref().map_or(0.0, |env| {
+            let e = env.irradiance(unit(self.view.scene_to_view(n)).unwrap_or([0.0, 0.0, 1.0]));
+            0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2]
+        })
+    }
+
     /// The density of [`Self::sample_environment`] drawing direction `d` (scene's space); 0 without an environment.
     pub(crate) fn environment_pdf(&self, d: V3) -> f64 {
         self.environment.as_ref().map_or(0.0, |env| env.pdf(unit(self.view.scene_to_view(d)).unwrap_or([0.0, -1.0, 0.0])))
