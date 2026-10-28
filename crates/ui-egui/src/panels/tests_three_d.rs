@@ -155,3 +155,29 @@ fn the_uv_map_lays_front_and_back_on_top_and_the_sides_below() {
     let b = doc.layers[0].visual_bounds().unwrap();
     assert!(b.x0 >= 0.0 && b.y0 >= 0.0 && b.x1 <= 400.0 && b.y1 <= 300.0, "{b:?}");
 }
+
+#[test]
+fn an_environment_shows_the_lights_inactive_and_keep_lights_brings_them_back() {
+    let mut app = app();
+    run(&mut app, "effect.setParams", json!({"index": 0, "item": null, "params": {"render": "raytraced", "environment": {"preset": "studio"}}}));
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    frame(&ctx, &mut app, vec![]);
+    let texts = frame(&ctx, &mut app, vec![]);
+    at(&texts, "Lit by the environment: the lights are off.");
+    // dragging the (inactive) light ball changes nothing
+    let (head, light) = (at(&texts, "Lighting"), at(&texts, "Light"));
+    let before = params(&app).1;
+    let centre = Pos2::new(140.0, (head.y + light.y) / 2.0);
+    drag(&ctx, &mut app, centre + vec2(-20.0, -20.0), centre + vec2(30.0, 0.0));
+    assert_eq!(params(&app).1["lightAngle"], before["lightAngle"], "the light didn't move");
+    // Keep lights: the lights are back, and the note gone
+    let texts = frame(&ctx, &mut app, vec![]);
+    let keep = at(&texts, "Keep lights");
+    let b = |pressed| Event::PointerButton { pos: keep, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut app, vec![Event::PointerMoved(keep), b(true)]);
+    frame(&ctx, &mut app, vec![b(false)]);
+    assert_eq!(params(&app).1["environment"]["keepLights"], true);
+    let texts = frame(&ctx, &mut app, vec![]);
+    assert!(!texts.iter().any(|(t, _)| t.starts_with("Lit by the environment")), "{texts:?}");
+}

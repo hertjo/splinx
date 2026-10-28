@@ -308,7 +308,8 @@ fn rotation(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     row(app, ui, index, "Perspective", "perspective", (num(p, "perspective", 0.0), "°", 5.0));
 }
 
-fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials: bool) {
+/// The light's controls: the light ball (drag the bulb), its strength, ambient light, highlight, presets and colour.
+fn light_controls(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     let t = Tokens::get(ui.ctx());
     let (a, h) = (num(p, "lightAngle", 130.0), num(p, "lightHeight", 45.0));
     // The light ball: a sphere lit as the object is; drag the bulb to move the light (the centre
@@ -382,6 +383,21 @@ fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials
     if let Some((_, h)) = pick.and_then(|i| colors.get(i)) {
         app.run("effect.setParams", json!({"index": index, "item": null, "params": {"lightColor": h}})).ok();
     }
+}
+
+fn lighting(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value, materials: bool) {
+    // lit by its environment alone: the lights change nothing, so their controls are shown inactive (Keep lights
+    // brings them back on top of the environment)
+    let replaced = splinx_effects::three_d_lights_replaced(p);
+    if replaced {
+        dim_label(ui, tl!("Lit by the environment: the lights are off."));
+        if widgets::check(ui, tl!("Keep lights"), false, true) {
+            let mut env = p.get("environment").cloned().unwrap_or_else(|| json!({}));
+            env["keepLights"] = json!(true);
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"environment": env}})).ok();
+        }
+    }
+    ui.add_enabled_ui(!replaced, |ui| light_controls(app, ui, index, p));
     // shadows: a scene's solids shadow its main face (on by default); a single solid its wall (off)
     let key = if materials { "shadow" } else { "shadows" };
     let on = p.get(key).and_then(Value::as_bool).unwrap_or(!materials);
