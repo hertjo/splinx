@@ -246,6 +246,29 @@ def model(source, x: float, y: float, w: float, h: float, detail: int | None = N
     return Solid("threeD.model", p, placed, index=0)
 
 
+def export_3d(path: str, *items, units: str = "m", turned: bool = True, format: str | None = None) -> dict:
+    """Write 3D solids and scenes as one file for other 3D apps: glTF (``.glb``, ``.gltf``) or OBJ (with its
+    ``.mtl`` beside it), the format from the path's extension unless ``format`` names it. ``items``: the
+    :class:`Solid` objects to write (from :func:`extrude`, :func:`model`, :func:`solids` …); none, the selection.
+    Models keep the ray tracer's detail, materials carry over (metal, roughness, glass and water with their index of
+    refraction, glow), ``turned`` keeps the turn the page shows, ``units``: "m" (default), "cm", "mm", "in" or "pt".
+    Returns ``{path, format, files, solids, triangles}``."""
+    s = _session()
+    params = {"path": os.path.abspath(path), "units": units, "turned": turned}
+    if format:
+        params["format"] = format
+    ids = []
+    for it in items:
+        i = it.id if isinstance(it, (Solid, Pending)) else int(it)
+        if i is None:
+            raise ValueError(f"{it!r}: not an object")
+        ids.append(i)
+    if ids:
+        params["ids"] = ids
+    s.flush()
+    return s.ex("threeD.export", **params)
+
+
 def solids(*items, turn=None, **opts) -> Solid:
     """One scene: the solids (and flat art) ``items`` grouped under one camera and light. They turn together about
     the centre of them all, nearer ones cover farther ones, and with ``shadows`` (on by default) they shadow the
