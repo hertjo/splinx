@@ -35,7 +35,7 @@ Draw by hand, script it from Python, or drive it from an agent: one engine, vect
 
 ## Packs
 
-<p align="center"><img src="docs/images/readme-packs.webp" alt="One animated tile per pack: Core, Animation, Plots, Geometry, 3D, Computer science, Physics, Chemistry and Protein structures" width="100%"></p>
+<p align="center"><img src="docs/images/readme-packs.webp" alt="One animated tile per pack: Core, Animation, Plots, Geometry, 3D and Materials (four ray-traced Klein bottles in chrome, hammered copper, oak and lavender, water poured over the oak one as the tray turns), Computer science, Physics, Chemistry and Protein structures" width="100%"></p>
 
 ## From my talks
 
@@ -345,6 +345,10 @@ presets.
 <p><img src="docs/images/raytraced-still-life.webp" alt="A ray-traced still life: a hollow glass carafe of water, a tumbler of water, a gold sphere and a white ceramic bunny on a stone table against a pale wall, the glasses casting soft shadows with bright caustics inside them" width="100%"></p>
 
 <p><img src="docs/images/raytracing-environments.webp" alt="Four balls (chrome, glass, white and gold) on a table, lit by each environment: a photo studio's softboxes, a low sunset sun in an orange sky, a clear day's high sun and blue sky, an even overcast sky, and a moonlit night with a city glow, each reflected in the chrome and gold; and five balls with surface detail: polished steel, brushed steel, hammered copper, wood with growth rings and grainy stone" width="100%"></p>
+
+<p><img src="docs/images/raytracing-materials.webp" alt="Six ray-traced materials and lens effects: glass balls frosted from clear to 85 % rough in front of coloured stripes; wax, jade and a marble bunny scattering light under the surface; a glowing lamp and a neon tube lighting a dark room with a glass and a gold ball and a bunny; a prism and a cut gem splitting light into a rainbow caustic; a row of balls with only the middle one sharp, the rest blurred by depth of field; and fog with beams of light falling between pillars" width="100%"></p>
+
+<p><a href="docs/images/raytracing-turntable.mp4"><img src="docs/images/raytracing-turntable.webp" alt="A turntable video: five balls on a sandstone slab, grainy stone, wood with growth rings, hammered copper, clear glass and chrome, turning once round under a studio surrounding, the glass bending the slab and its neighbours, the chrome and copper reflecting them" width="100%"></a></p>
 
 - Any 3D solid or scene renders ray traced (`render: "raytraced"`, or 3D and Materials › Render), with soft shadows, reflections, `maps` as textures, and shadows on the page.
 - Glass and water as they are. Water in a glass meets the glass (nested dielectrics). Light focused through glass, water and metal shows as caustics (a photon map). Water can be poured into a scene and simulated in 3D (`pour`, position-based fluids), then traced with the rest.
