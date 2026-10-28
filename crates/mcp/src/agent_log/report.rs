@@ -157,21 +157,29 @@ pub fn build(records: &[Value], suggest: bool) -> Value {
     let mut weak_list: Vec<Value> = weak.into_iter().map(|(q, (n, hits))| json!({"query": q, "count": n, "hits": hits})).collect();
     weak_list.sort_by(|a, b| b["count"].as_u64().cmp(&a["count"].as_u64()));
 
-    // Tools by time taken.
-    let mut by_tool: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    // Tools by time taken. Calls and failures count every call; the times only those logged live: an imported
+    // session's time runs from the model asking for a tool to its result, and so takes in the user approving the
+    // call (a first call waited over three minutes for that).
+    let mut by_tool: BTreeMap<&str, (u64, Vec<f64>)> = BTreeMap::new();
     let mut fails_by_tool: HashMap<&str, u64> = HashMap::new();
     for r in records {
-        by_tool.entry(s(r, "/tool")).or_default().push(r.get("ms").and_then(Value::as_f64).unwrap_or(0.0));
+        let e = by_tool.entry(s(r, "/tool")).or_default();
+        e.0 += 1;
+        if s(r, "/src") != "import" {
+            e.1.push(r.get("ms").and_then(Value::as_f64).unwrap_or(0.0));
+        }
         if is_failure(r) {
             *fails_by_tool.entry(s(r, "/tool")).or_default() += 1;
         }
     }
+    let untimed = records.iter().filter(|r| s(r, "/src") == "import").count();
     let mut tools: Vec<Value> = by_tool
         .into_iter()
-        .map(|(t, mut ms)| {
+        .map(|(t, (calls, mut ms))| {
             ms.sort_by(f64::total_cmp);
             let slow = ms.iter().filter(|m| **m >= super::SLOW_MS).count();
-            json!({"tool": t, "calls": ms.len(), "failures": fails_by_tool.get(t).copied().unwrap_or(0), "p50_ms": percentile(&ms, 0.5).round(), "p95_ms": percentile(&ms, 0.95).round(), "max_ms": ms.last().copied().unwrap_or(0.0).round(), "slow": slow})
+            let time = |v: f64| if ms.is_empty() { Value::Null } else { json!(v.round()) };
+            json!({"tool": t, "calls": calls, "timed": ms.len(), "failures": fails_by_tool.get(t).copied().unwrap_or(0), "p50_ms": time(percentile(&ms, 0.5)), "p95_ms": time(percentile(&ms, 0.95)), "max_ms": time(ms.last().copied().unwrap_or(0.0)), "slow": slow})
         })
         .collect();
     tools.sort_by(|a, b| b["p95_ms"].as_f64().unwrap_or(0.0).total_cmp(&a["p95_ms"].as_f64().unwrap_or(0.0)));
@@ -223,6 +231,7 @@ pub fn build(records: &[Value], suggest: bool) -> Value {
         "help_misses": miss_list,
         "weak_searches": weak_list,
         "tools": tools,
+        "untimed_imported": untimed,
         "silent_stretches": gaps,
         "per_session": session_list,
     })
@@ -324,16 +333,23 @@ pub fn markdown(r: &Value) -> String {
         o.push_str(&format!("- \"{}\" ×{} ({} hits)\n", cell(&w["query"]), w["count"], w["hits"]));
     }
 
-    o.push_str("\n## Tools by time taken\n\n| tool | calls | failures | p50 ms | p95 ms | max ms | slow |\n|---|---|---|---|---|---|---|\n");
+    o.push_str("\n## Tools by time taken\n\n");
+    if let Some(n) = r["untimed_imported"].as_u64().filter(|n| *n > 0) {
+        o.push_str(&format!(
+            "Times from calls logged live only: {n} imported calls count as calls but aren't timed (their times take in the user approving each call).\n\n"
+        ));
+    }
+    o.push_str("| tool | calls | failures | p50 ms | p95 ms | max ms | slow |\n|---|---|---|---|---|---|---|\n");
+    let ms = |v: &Value| if v.is_null() { "–".to_string() } else { v.to_string() };
     for t in list("tools") {
         o.push_str(&format!(
             "| {} | {} | {} | {} | {} | {} | {} |\n",
             cell(&t["tool"]),
             t["calls"],
             t["failures"],
-            t["p50_ms"],
-            t["p95_ms"],
-            t["max_ms"],
+            ms(&t["p50_ms"]),
+            ms(&t["p95_ms"]),
+            ms(&t["max_ms"]),
             t["slow"]
         ));
     }
@@ -409,6 +425,31 @@ mod tests {
         let md = markdown(&r);
         assert!(md.contains("**`AttributeError|missing_attribute|splinx.draw.line`** ×2"), "{md}");
         assert!(md.contains("`polyline` ×1 (closest: poly)"), "{md}");
+    }
+
+    #[test]
+    fn imported_calls_count_but_only_live_ones_are_timed() {
+        // an imported first call waited 194 s for the user to approve it; two live calls took 100 ms
+        let records = vec![
+            rec(1, "2026-10-21T18:00:00.000Z", "find_examples", "ok", json!({"ms": 194_000.0, "src": "import"})),
+            rec(2, "2026-10-22T18:00:00.000Z", "find_examples", "ok", json!({})),
+            rec(3, "2026-10-22T18:00:01.000Z", "find_examples", "ok", json!({})),
+            rec(4, "2026-10-21T18:00:02.000Z", "open_panel", "ok", json!({"ms": 193_000.0, "src": "import"})),
+        ];
+        let r = build(&records, false);
+        let tool = |name: &str| r["tools"].as_array().unwrap().iter().find(|t| t["tool"] == name).unwrap().clone();
+        let fe = tool("find_examples");
+        assert_eq!((fe["calls"].as_u64(), fe["timed"].as_u64()), (Some(3), Some(2)));
+        assert_eq!(fe["max_ms"], 100.0);
+        assert_eq!(fe["slow"], 0);
+        // only imported: counted, not timed
+        let op = tool("open_panel");
+        assert_eq!(op["calls"], 1);
+        assert!(op["p95_ms"].is_null());
+        assert_eq!(r["untimed_imported"], 2);
+        let md = markdown(&r);
+        assert!(md.contains("2 imported calls count as calls but aren't timed"), "{md}");
+        assert!(md.contains("| open_panel | 1 | 0 | – | – | – | 0 |"), "{md}");
     }
 
     #[test]
