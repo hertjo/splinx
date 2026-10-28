@@ -587,6 +587,7 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     row(app, ui, index, "Aperture", "aperture", (num(p, "aperture", 0.0), "pt", 1.0));
     if num(p, "aperture", 0.0) > 0.0 {
         row(app, ui, index, "Focus", "focus", (num(p, "focus", 0.0), "pt", 5.0));
+        row(app, ui, index, "Blades", "blades", (num(p, "blades", 0.0), "", 1.0));
     }
     dim_label(ui, tl!("Ray traced: real shadows, reflections and refraction. Exports as an image."));
 }

@@ -23,6 +23,8 @@ pub struct TraceView {
     /// (points from the centre, towards the viewer).
     pub aperture: f64,
     pub focus: f64,
+    /// The iris's blades (0: a round aperture; 5–9 as real lenses have): out-of-focus highlights take its polygon.
+    pub blades: u32,
 }
 
 impl TraceView {
@@ -30,7 +32,7 @@ impl TraceView {
     pub fn new(camera: &Camera, center: V3, size: f64) -> TraceView {
         let pr = camera.projector(center, size);
         let size = if size.is_finite() && size > 0.0 { size } else { 1.0 };
-        TraceView { center: pr.center, m: pr.m, eye: pr.eye, front: 2.0 * size, aperture: 0.0, focus: 0.0 }
+        TraceView { center: pr.center, m: pr.m, eye: pr.eye, front: 2.0 * size, aperture: 0.0, focus: 0.0, blades: 0 }
     }
 
     /// A direction in view space (x right, y down, z towards the viewer) in the scene's space.
@@ -69,11 +71,35 @@ impl TraceView {
             // a lens of radius R, D from the focal plane, spreads a point Δ off it over a disc R Δ / D wide: R is set
             // so a point one scene size off spreads over the aperture
             let lens = 0.5 * self.aperture * (q[2] - self.focus).abs() / (0.5 * self.front).max(1e-9);
-            let (r, phi) = (lens * u.sqrt(), 2.0 * std::f64::consts::PI * v);
-            q = [q[0] + r * phi.cos(), q[1] + r * phi.sin(), q[2]];
+            let (dx, dy) = lens_point(self.blades, u, v);
+            q = [q[0] + lens * dx, q[1] + lens * dy, q[2]];
             d = unit([f[0] - q[0], f[1] - q[1], f[2] - q[2]]).unwrap_or(d);
         }
         let o = self.view_to_scene(q);
         Ray { o: [c[0] + o[0], c[1] + o[1], c[2] + o[2]], d: self.view_to_scene(d) }
     }
+}
+
+/// A point of the unit aperture, uniform over it, by (`u`, `v`): the disc, or with `blades` (3 or more) the regular
+/// polygon of that many sides inscribed in it (a triangle fan from the centre: a side chosen by `u`, then a point of
+/// its triangle).
+fn lens_point(blades: u32, u: f64, v: f64) -> (f64, f64) {
+    if blades < 3 {
+        let (r, phi) = (u.sqrt(), 2.0 * std::f64::consts::PI * v);
+        return (r * phi.cos(), r * phi.sin());
+    }
+    let n = f64::from(blades);
+    let k = (u * n).floor().min(n - 1.0);
+    let w = u * n - k;
+    let (a0, a1) = (2.0 * std::f64::consts::PI * k / n, 2.0 * std::f64::consts::PI * (k + 1.0) / n);
+    // uniform in the triangle (centre, corner k, corner k + 1)
+    let s = w.sqrt();
+    let (b, c) = (s * (1.0 - v), s * v);
+    (b * a0.cos() + c * a1.cos(), b * a0.sin() + c * a1.sin())
+}
+
+/// [`lens_point`], for the tests.
+#[cfg(test)]
+pub(crate) fn lens_point_for_test(blades: u32, u: f64, v: f64) -> (f64, f64) {
+    lens_point(blades, u, v)
 }

@@ -212,6 +212,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     // depth of field: a lens of this radius, focused this far in front of the centre
     view.aperture = num(&p, "aperture", 0.0).clamp(0.0, 10_000.0);
     view.focus = num(&p, "focus", 0.0);
+    view.blades = num(&p, "blades", 0.0).clamp(0.0, 16.0) as u32;
     let mut lights = TraceLights::new(&lighting, &view);
     lights.softboxes = p.get("lights").and_then(Value::as_str) == Some("studio");
     // a whole surrounding's light (it replaces the lights unless keepLights)
