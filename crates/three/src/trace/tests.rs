@@ -650,3 +650,24 @@ fn a_lens_keeps_the_focal_plane_sharp_and_spreads_what_lies_off_it() {
         assert!((0..3).all(|k| (a.o[k] - b.o[k]).abs() < 1e-12 && (a.d[k] - b.d[k]).abs() < 1e-12));
     }
 }
+
+#[test]
+fn lens_points_spread_evenly_and_apart_from_the_pixel_jitter() {
+    use super::sampler::Sampler;
+    // 64 samples of one pixel: the lens points fill most of the 8 × 8 cells of the square (random points fill about
+    // 41, give or take 2.5), and don't line up with the pixel jitter
+    let s = |i: u32| Sampler::new(5, 9, i, 3);
+    let mut cells = std::collections::HashSet::new();
+    let (mut sx, mut sy, mut sxy) = (0.0, 0.0, 0.0);
+    for i in 0..64 {
+        let (u, v) = s(i).halton(7);
+        cells.insert(((u * 8.0) as u32, (v * 8.0) as u32));
+        let (jx, _) = s(i).pair(0);
+        sx += u - 0.5;
+        sy += jx - 0.5;
+        sxy += (u - 0.5) * (jx - 0.5);
+    }
+    assert!(cells.len() >= 48, "{} of 64 cells", cells.len());
+    let corr = (sxy / 64.0 - sx * sy / 4096.0) / (1.0 / 12.0);
+    assert!(corr.abs() < 0.35, "lens and jitter correlate {corr:.2}");
+}

@@ -38,6 +38,25 @@ impl Sampler {
         ((s1 + A1 * n).fract(), (s2 + A2 * n).fract())
     }
 
+    /// A pair evenly spread over the samples of this pixel yet independent of the R2 pairs (whose dimensions are one
+    /// lattice shifted): the Halton sequence in bases 2 and 3 (radical inverses of the sample's index), shifted per
+    /// pixel by a hash of `salt`. For the lens of a depth-of-field camera: its point spread evenly, so blur comes out
+    /// smooth, and not tied to where in the pixel the ray starts.
+    pub fn halton(&self, salt: u32) -> (f64, f64) {
+        let radical = |mut n: u64, base: u64| {
+            let (mut inv, mut f) = (0.0, 1.0 / base as f64);
+            while n > 0 {
+                inv += (n % base) as f64 * f;
+                n /= base;
+                f /= base as f64;
+            }
+            inv
+        };
+        let h = mix(self.pixel ^ mix(u64::from(salt).wrapping_add(0x2545_f491_4f6c_dd1d)));
+        let n = self.index + 1;
+        ((radical(n, 2) + unit(h)).fract(), (radical(n, 3) + unit(mix(h))).fract())
+    }
+
     /// The `dim`-th pair of independent random numbers of this sample (a hash of the pixel, sample and dimension).
     /// For long chains of choices (a walk inside a translucent body), where R2's dimensions, all the same lattice
     /// shifted, would move together from sample to sample and the chain would not average out.
