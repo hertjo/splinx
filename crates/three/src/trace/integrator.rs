@@ -125,8 +125,9 @@ fn radiance(
     s: &Sampler,
 ) -> ([f64; 4], Option<Guide>) {
     let (jx, jy) = s.pair(0);
-    // through the lens at a point of its own (independent of where in the pixel, so the two don't move together)
-    let lens = s.random(LENS_DIM);
+    // through the lens at a point of its own: spread evenly over the pixel's samples (smooth blur), independent of
+    // where in the pixel the ray starts (so the two don't move together)
+    let lens = s.halton(LENS_DIM);
     let ray = view.ray_through_lens(region.x0 + (f64::from(x) + jx) * region.px, region.y0 + (f64::from(y) + jy) * region.px, lens);
     let (lo, hi) = scene.bounds;
     let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9);
