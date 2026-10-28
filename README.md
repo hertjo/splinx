@@ -334,6 +334,7 @@ presets.
 - Effect › 3D and Materials: `threeD.extrude` (bevels), `threeD.revolve`, `threeD.inflate`, `threeD.rotate`, and `threeD.scene` on a group (one camera and lights for all its solids, soft cast shadows).
 - Window › 3D and Materials, and on the canvas: an orbit puck and a light bulb to drag; light presets (`lights`: standard, studio, soft, dramatic).
 - Materials: plastic, matte, metal, glass, jelly (`dropHeight`: a mass-spring wobble) and water (`material: "water"`, a particle simulation kept inside a `box` outline). Everything stays vector.
+- File › Export › Export 3D… (or the panel's Export 3D…, `threeD.export`, `sx.export_3d`): solids and scenes as glTF (`.glb`, `.gltf`) or OBJ with materials, for Blender, game engines and the web.
 
 </details>
 
