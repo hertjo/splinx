@@ -150,6 +150,7 @@ fn radiance(
         last_pdf: 0.0,
         specular: true,
         channel: None,
+        after_fog: false,
     };
     follow(scene, lights, options, s, (eps, far), start)
 }
@@ -178,6 +179,8 @@ struct Path {
     specular: bool,
     /// the one colour the path carries since it passed through dispersive glass (None: all three)
     channel: Option<usize>,
+    /// its last turn was a scattering in fog (whose light from glowing surfaces the fog's own estimate counts)
+    after_fog: bool,
 }
 
 /// Follow `path` to its end: its light (linear, premultiplied) and coverage, and the denoiser's guide.
@@ -204,10 +207,11 @@ fn follow(
         mut last_pdf,
         mut specular,
         channel,
+        mut after_fog,
     } = path;
     while depth <= options.bounces {
         // the path as this step finds it (dispersive glass replays the step once per colour)
-        let start = Path { ray, throughput, light, alpha, straight, media, dim, passes, depth, guide, rough, last_pdf, specular, channel };
+        let start = Path { ray, throughput, light, alpha, straight, media, dim, passes, depth, guide, rough, last_pdf, specular, channel, after_fog };
         let hit = scene.hit(&ray, eps, far);
         // the eye's ray meets the shadow catcher before any solid: the shadow there, and nothing else
         if depth == 0
@@ -226,6 +230,36 @@ fn follow(
             && media.top().is_none()
             && let Some(span) = fog.span(&ray, eps, hit.as_ref().map_or(far, |h| h.0))
         {
+            // the glowing surfaces' light scattered in the fog along this segment, from a point drawn by angle as
+            // seen from a point of them (equiangular sampling: densest where the ray passes the light)
+            if !scene.emitters.is_empty() {
+                let (a, b) = s.random(dim);
+                let (c, xi) = s.random(dim + 1);
+                dim += 2;
+                if let Some(q) = scene.emitters.sample(&scene.solids, a, b, c) {
+                    let (t, pdf_t) = super::Fog::equiangular(&ray, span, q.p, xi);
+                    let x = ray.at(t);
+                    let to = crate::sub(q.p, x);
+                    let dist2 = dot(to, to);
+                    let dist = dist2.sqrt();
+                    let wi = scale(to, 1.0 / dist.max(1e-300));
+                    let cos_l = dot(q.n, wi).abs();
+                    if dist > 0.0 && cos_l > 1e-6 && pdf_t > 0.0 {
+                        let shadow = Ray { o: x, d: wi };
+                        let reach = dist * (1.0 - 1e-6) - 4.0 * eps;
+                        let pass = if options.caustics.is_some() {
+                            if scene.bvh.occluded(&shadow, eps, reach) { [0.0; 3] } else { [1.0; 3] }
+                        } else {
+                            scene.transmittance(&shadow, eps, reach)
+                        };
+                        // fog from the segment's start to the point, and from the point to the light
+                        let fade = (-fog.sigma_t * (t - span.0)).exp() * fog.transmittance(&shadow, 0.0, reach);
+                        let k = fog.sigma_t * fog.phase(dot(wi, ray.d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
+                        let e = [0, 1, 2].map(|c| throughput[c] * fog.albedo[c] * q.radiance[c] * pass[c] * k);
+                        light = add(light, clamp_bounced(e, rough));
+                    }
+                }
+            }
             let (xi, _) = s.random(dim);
             dim += 1;
             if let Some(tf) = fog.flight(span, xi) {
@@ -240,7 +274,11 @@ fn follow(
                 let d = ray.d;
                 let phase = |wi: V3| [fog.phase(dot(wi, d)); 3];
                 let density = |wi: V3| fog.phase(dot(wi, d));
-                light = add(light, direct(scene, lights, options, (x, None), (&phase, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
+                // (glowing surfaces: the equiangular estimate above counts their light scattered in the fog)
+                light = add(
+                    light,
+                    direct(scene, lights, options, (x, None, false), (&phase, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)),
+                );
                 if depth == options.bounces {
                     break;
                 }
@@ -250,6 +288,7 @@ fn follow(
                 last_pdf = fog.phase(dot(wi, d));
                 specular = false;
                 rough = true;
+                after_fog = true;
                 ray = Ray { o: x, d: wi };
                 depth += 1;
                 continue;
@@ -311,7 +350,7 @@ fn follow(
         // a glowing surface: its light, all of it when only a mirror or glass could have led here, else weighed
         // against the shadow rays sent to it (the power heuristic between the two ways of finding it)
         let le = look.emit();
-        if le.iter().any(|c| *c > 0.0) {
+        if le.iter().any(|c| *c > 0.0) && !after_fog {
             let w = if specular {
                 1.0
             } else {
@@ -413,7 +452,7 @@ fn follow(
             if pick < translucent {
                 // the coat's glint where the light goes in (plastic)
                 let coat = |wi: V3| bsdf.eval_coat(surf.ns, wo, wi);
-                let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng));
+                let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng), true);
                 light = add(light, direct(scene, lights, options, at, (&coat, None), (throughput, rough), s, &mut dim, (eps, far)));
                 let Some(walk) = subsurface::walk(scene, &surf, base, material.scatter.max(1e-3), s, &mut dim, eps) else { break };
                 throughput = mul(throughput, walk.weight);
@@ -427,7 +466,7 @@ fn follow(
         // the lights, each through a shadow ray to a point of its disc
         let whole = |wi: V3| bsdf.eval(surf.ns, wo, wi);
         let density = |wi: V3| bsdf.pdf(surf.ns, wo, wi);
-        let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng));
+        let at = (add(surf.p, scale(surf.ng, eps * 4.0)), Some(surf.ng), true);
         light = add(light, direct(scene, lights, options, at, (&whole, Some(&density)), (throughput, rough), s, &mut dim, (eps, far)));
         let origin = add(surf.p, scale(surf.ng, eps * 4.0));
         // caustics: the focused light photons brought here, as the surface's diffuse part sees it
@@ -453,6 +492,7 @@ fn follow(
         rough = true;
         last_pdf = bsdf.pdf(surf.ns, wo, next.wi);
         specular = false;
+        after_fog = false;
         // Russian roulette after the first bounces: dim paths end early, the survivors count for more
         if depth >= 2 {
             let p = throughput.iter().fold(0.0f64, |m, v| m.max(*v)).min(0.95);
@@ -504,7 +544,7 @@ fn direct(
     scene: &TraceScene,
     lights: &TraceLights,
     options: &TraceOptions,
-    (origin, ng): (V3, Option<V3>),
+    (origin, ng, glowing): (V3, Option<V3>, bool),
     (eval, pdf): Scatter<'_>,
     (throughput, rough): ([f64; 3], bool),
     s: &Sampler,
@@ -561,6 +601,7 @@ fn direct(
         }
     }
     if let Some(pdf) = pdf
+        && glowing
         && !scene.emitters.is_empty()
     {
         let (pick, _) = s.pair(*dim);
