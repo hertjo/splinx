@@ -379,7 +379,7 @@ pub fn effect_catalog() -> Vec<EffectInfo> {
         three::ROTATE,
         "Rotate…",
         THREE_D,
-        "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0)} the art itself turned in space, without depth, keeping its fills and strokes",
+        "{rotateX, rotateY, rotateZ: ° (-18, -26, 8), perspective: ° (0), render: \"vector\"|\"raytraced\" (vector: the art itself turned, keeping its fills and strokes; raytraced: a flat surface of the art's outline in its fill colour, lit, with material, roughness, emission, maps, environment and the other ray-tracing options of Extrude & Bevel)} the art turned in space without depth (the 3D panel's Plane)",
         json!({"rotateX": -18.0, "rotateY": -26.0, "rotateZ": 8.0, "perspective": 0.0}),
     ));
     v.push(g(

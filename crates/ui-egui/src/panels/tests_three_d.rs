@@ -181,3 +181,22 @@ fn an_environment_shows_the_lights_inactive_and_keep_lights_brings_them_back() {
     let texts = frame(&ctx, &mut app, vec![]);
     assert!(!texts.iter().any(|(t, _)| t.starts_with("Lit by the environment")), "{texts:?}");
 }
+
+#[test]
+fn a_plane_shows_its_render_and_lights_only_when_ray_traced() {
+    let mut app = SplinxApp::new(Session::new(), Default::default());
+    run(&mut app, "file.new", json!({"width": 300, "height": 300}));
+    run(&mut app, "shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 60}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.rotate"}));
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    frame(&ctx, &mut app, vec![]);
+    let texts = frame(&ctx, &mut app, vec![]);
+    let has = |texts: &[(String, Pos2)], s: &str| texts.iter().any(|(t, _)| t.eq_ignore_ascii_case(s));
+    assert!(has(&texts, "Render") && has(&texts, "Export 3D…"), "{texts:?}");
+    assert!(!has(&texts, "Lighting"), "a vector plane has no light to set");
+    run(&mut app, "effect.setParams", json!({"index": 0, "item": null, "params": {"render": "raytraced"}}));
+    frame(&ctx, &mut app, vec![]);
+    let texts = frame(&ctx, &mut app, vec![]);
+    assert!(has(&texts, "Lighting") && has(&texts, "Material"), "{texts:?}");
+}

@@ -215,6 +215,11 @@ fn shadow_nodes(id: splinx_doc::NodeId, casters: &[&Mesh], plane: f64, v: &Shado
 
 /// The solid an effect makes of the object's outline polygons.
 fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
+    if id == ROTATE {
+        // a plane (ray traced): the art's outline, flat at the art plane; an open surface, both sides seen
+        let rings: Vec<Vec<P2>> = polys.iter().filter(|(_, closed)| *closed).map(|(c, _)| c.clone()).collect();
+        return splinx_three::flat(&rings);
+    }
     if id == REVOLVE {
         // the axis is the left (or right) edge of the outline's bounds, moved by `offset`
         let xs = polys.iter().flat_map(|(c, _)| c.iter().map(|q| q[0]));
@@ -787,7 +792,8 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
                 continue;
             }
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
-                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, Box::new(build(c, fx, traced)))),
+                // a plane is the art itself in a vector scene, a surface with its material in a traced one
+                Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => out.push(Member::Solid(c, Box::new(build(c, fx, traced)))),
                 Some(_) => out.push(Member::Flat(c)),
                 None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, out),
                 None => out.push(Member::Flat(c)),
@@ -1340,14 +1346,11 @@ fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<No
 
 /// The solids `n` is made of, ready to write as a 3D file ([`splinx_three::to_gltf`], [`splinx_three::to_obj`]): a
 /// solid, or a scene's solids (and its flat art, as thin matte sheets, as the ray tracer sees it), at the ray
-/// tracer's detail, each with its colour, material and the turn the page shows about its scene's centre. Water a
-/// solid melts into isn't included. `None` when `n` holds no 3D solid (a Rotate effect only turns flat art).
+/// tracer's detail, each with its colour, material and the turn the page shows about its scene's centre (a plane
+/// as a flat surface). Water a solid melts into isn't included. `None` when `n` holds no 3D solid or plane.
 pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
     use splinx_three::ExportSolid;
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
-    if fx.id == ROTATE {
-        return None;
-    }
     let name_of = |c: &Node, k: usize| c.name.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("solid {}", k + 1));
     if fx.id != SCENE {
         let b = build(n, fx, true);
