@@ -105,6 +105,74 @@ def _audio_clips(audio) -> list[dict]:
     return clips
 
 
+# a caption line's length (characters) and lines per cue, as subtitles are usually set
+CAPTION_LINE = 42
+
+
+def _cues(text: str, start: float, end: float) -> list[dict]:
+    """``text`` spoken from ``start`` to ``end`` as cues of at most two lines of :data:`CAPTION_LINE` characters,
+    each timed by its share of the characters."""
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > CAPTION_LINE:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}" if cur else w
+    if cur:
+        lines.append(cur)
+    chunks = ["\n".join(lines[i:i + 2]) for i in range(0, len(lines), 2)]
+    total = sum(len(c) for c in chunks) or 1
+    out, t = [], start
+    for c in chunks:
+        d = (end - start) * len(c) / total
+        out.append({"start": t, "end": t + d, "text": c})
+        t += d
+    return out
+
+
+def _captions_text(cues: list[dict], fmt: str) -> str:
+    """Cues as SubRip (``srt``) or WebVTT (``vtt``)."""
+    def stamp(sec):
+        ms = max(0, round(sec * 1000))
+        h, ms = divmod(ms, 3_600_000)
+        m, ms = divmod(ms, 60_000)
+        s_, ms = divmod(ms, 1000)
+        return f"{h:02d}:{m:02d}:{s_:02d}{',' if fmt == 'srt' else '.'}{ms:03d}"
+    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" if fmt == "srt"
+              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" for i, c in enumerate(cues, 1)]
+    return ("WEBVTT\n\n" if fmt == "vtt" else "") + "\n".join(blocks)
+
+
+def _caption_style(captions):
+    """``Anim(captions=…)`` as the burned-in style, or None (not drawn on the frames)."""
+    if not captions:
+        return None
+    style = {"size": None, "color": "#FFFFFF", "plate": "#000000", "margin": None}
+    if isinstance(captions, dict):
+        unknown = set(captions) - set(style)
+        if unknown:
+            raise ValueError(f"captions: unknown keys {sorted(unknown)} (size, color, plate, margin)")
+        style.update(captions)
+    return style
+
+
+def _draw_caption(text: str, W: float, H: float, style: dict):
+    """A caption burned into the frame: centred near the bottom on a translucent plate."""
+    from .. import plaintext
+    size = style["size"] or max(10.0, 0.042 * H)
+    margin = style["margin"] if style["margin"] is not None else 0.06 * H
+    lines = text.split("\n")
+    lead = 1.25 * size
+    pad = 0.35 * size
+    w = max(plaintext.textw(line, size) for line in lines) + 2 * pad
+    h = lead * (len(lines) - 1) + 1.2 * size + 2 * pad * 0.8
+    x, y = (W - w) / 2, H - margin - h
+    draw.rect(x, y, w, h, radius=0.25 * size, fill=style["plate"], stroke=None, opacity=55)
+    for i, line in enumerate(lines):  # each line centred
+        plaintext.text(line, W / 2, y + pad * 0.8 + 0.95 * size + i * lead, size, style["color"], anchor="center")
+
+
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
 
@@ -291,10 +359,15 @@ class Anim:
 
     ``audio``: a soundtrack under the whole animation (a file's path, or ``{"path", "start", "volume", "offset"}``
     each of several), mixed with the sequence's ``sx.sound`` and ``sx.voiceover`` clips into the audio track of
-    MP4, MOV and WebM exports (see :attr:`sounds`)."""
+    MP4, MOV and WebM exports (see :attr:`sounds`).
+
+    ``captions``: the voiceovers' text (see :attr:`captions`) drawn on the frames, at the bottom, while each is
+    spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Either way MP4, MOV and WebM exports
+    carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them."""
 
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
-                 out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None):
+                 out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None,
+                 captions=False):
         if scene is None:
             scene = transitions.sequence()
         seq = isinstance(scene, transitions.Sequence)
@@ -303,6 +376,7 @@ class Anim:
         self.loop = (not seq) if loop is None else loop
         self._marks = _slide_marks(slides)
         self._audio = _audio_clips(audio)
+        self._burn = _caption_style(captions)
         self._previewed = False
 
     @property
@@ -352,6 +426,60 @@ class Anim:
         finally:
             if os.path.exists(mixed):
                 os.remove(mixed)
+
+    @property
+    def captions(self) -> list[dict]:
+        """``[{"start", "end", "text"}]`` (seconds): what the voiceovers say (their ``text``), each long line cut
+        into cues of at most two lines of about 42 characters, timed by their share of the line's length."""
+        cues = []
+        for c in self.sounds:
+            if c.get("text"):
+                cues += _cues(c["text"], c["start"], c["end"])
+        return cues
+
+    def srt(self, path: str | None = None) -> str:
+        """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default); returns the path."""
+        return self._write_captions(path, "srt")
+
+    def vtt(self, path: str | None = None) -> str:
+        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default); returns the path."""
+        return self._write_captions(path, "vtt")
+
+    def _write_captions(self, path, fmt):
+        path = path or os.path.join(self._folder(), f"{self.name}.{fmt}")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(_captions_text(self.captions, fmt))
+        return path
+
+    def draw_frame(self, t: float):
+        """Draw the moment ``t`` (in [0, 1]) of the animation: its scene, and the caption spoken then when
+        ``captions`` burns them in."""
+        self.scene(t)
+        if self._burn is not None:
+            sec = t * self.duration
+            for c in self.captions:
+                if c["start"] <= sec < c["end"]:
+                    _draw_caption(c["text"], self.W, self.H, self._burn)
+                    break
+
+    def _with_captions(self, video: str, seconds: float, codec: str):
+        """Add :attr:`captions` to ``video`` as a subtitle track (unless they are drawn on the frames)."""
+        cues = [c for c in self.captions if c["start"] < seconds]
+        if not cues or self._burn is not None:
+            return
+        root, ext = os.path.splitext(video)
+        subs, captioned = f"{root}.captions.srt", f"{root}.captioning{ext}"
+        try:
+            with open(subs, "w", encoding="utf-8") as f:
+                f.write(_captions_text(cues, "srt"))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", subs, "-map", "0", "-map", "1",
+                            "-c", "copy", "-c:s", codec, "-metadata:s:s:0", "language=eng", captioned], check=True)
+            os.replace(captioned, video)
+        finally:
+            for f in (subs, captioned):
+                if os.path.exists(f):
+                    os.remove(f)
 
     def _silent_note(self, fmt: str):
         if self.sounds and not draw.QUIET:
@@ -483,7 +611,7 @@ class Anim:
                 draw._check.begin(self.W, self.H)
                 if clears and k > 1:
                     s.queue("script.timeline.clear")
-                self.scene(self.t(k, n))
+                self.draw_frame(self.t(k, n))
                 issues[k] = _frame_check()
                 if clears:
                     s.queue("script.timeline.frame", frame=k)
@@ -692,7 +820,7 @@ class Anim:
         self._auto_preview()
         self._prepare()
         n = n or self.n_frames()
-        return draw.frames(self.name, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), self.out, workers, check)
+        return draw.frames(self.name, n, self.W, self.H, lambda k: self.draw_frame(self.t(k, n)), self.out, workers, check)
 
     # ---------------------------------------------------------------- slides
     def _slide_times(self, which) -> list[tuple[str, float]]:
@@ -745,7 +873,7 @@ class Anim:
                 return path
         paths = []
         for i, (_, sec) in enumerate(times, 1):
-            draw.single(f"{self.name}-slide-{i}", self.W, self.H, lambda sec=sec: self.scene(self._at(sec)), folder)
+            draw.single(f"{self.name}-slide-{i}", self.W, self.H, lambda sec=sec: self.draw_frame(self._at(sec)), folder)
             paths.append(os.path.join(folder, f"{self.name}-slide-{i}.pdf"))
         return paths
 
@@ -778,7 +906,7 @@ class Anim:
         dir = os.path.expanduser(dir)
         os.makedirs(dir, exist_ok=True)
         self._prepare()
-        draw.frames(base, n, self.W, self.H, lambda k: self.scene(self.t(k, n)), dir, workers)
+        draw.frames(base, n, self.W, self.H, lambda k: self.draw_frame(self.t(k, n)), dir, workers)
         holds = [sl["hold_frame"] for sl in deck]
         holds[-1] = n
         ends = sorted(set(holds))
@@ -837,7 +965,7 @@ class Anim:
             step = boards[1]["y"] - boards[0]["y"] if n > 1 else 0.0
             for i in range(n - 1, -1, -1):
                 draw._check.begin(self.W, self.H)
-                self.scene(self._at(secs[i]))
+                self.draw_frame(self._at(secs[i]))
                 s.flush()
                 if i > 0:
                     s.ex("select.all")
@@ -894,6 +1022,7 @@ class Anim:
                    "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart", path]
             subprocess.run(cmd, check=True)
         self._with_audio(path, n / fps, ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
+        self._with_captions(path, n / fps, "mov_text")
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
         return path
@@ -1017,6 +1146,7 @@ class Anim:
                        "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=rgba"]
             subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
         self._with_audio(path, n / fps, ["-c:a", "libopus", "-b:a", "160k"] if ext == "webm" else ["-c:a", "aac", "-b:a", "192k"])
+        self._with_captions(path, n / fps, "webvtt" if ext == "webm" else "mov_text")
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps{'' if bg or keep else ', transparent'})", flush=True)
         return path
@@ -1037,7 +1167,7 @@ class Anim:
             for k in range(1, n + 1):
                 rec.ops = []
                 draw._check.begin(self.W, self.H)
-                self.scene(self.t(k, n))
+                self.draw_frame(self.t(k, n))
                 frames.append(rec.ops)
         finally:
             draw._S = saved
@@ -1304,7 +1434,7 @@ def _mp4_worker(ks):
         for k in ks:
             r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
             draw._check.begin(anim.W, anim.H)
-            anim.scene(anim.t(k, n))
+            anim.draw_frame(anim.t(k, n))
             s.flush()
             s.call("ui.render", {"path": os.path.join(tmp, f"f-{k:05d}.png"), "scale": scale, "transparent": True})
             s.ex("file.close", index=r["index"])
