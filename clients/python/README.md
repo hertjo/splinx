@@ -695,6 +695,22 @@ quarter by default, and `sx.Chain(*anims, weights=None)` runs them one after ano
 previous left (`weights`: their shares of the play). They nest. `sx.FadeIn` and `sx.FadeOut` take `lag=` to go
 shape by shape (a label glyph by glyph), and `sx.Wave(fn, amplitude=6)` sends a ripple across a drawing.
 
+### Narration and sound
+
+```python
+with sx.voiceover("vo/01-circle.m4a", "A circle: every point at distance r from the centre.") as d:
+    sx.play(sx.Create(circle), duration=d * 0.6)     # the line's length in seconds, to time the block by
+    sx.play(sx.GrowArrow(radius))                    # the sequence waits until the line has been spoken
+sx.sound("sfx/click.wav", volume=0.6)                # a sound from now; what follows starts now too
+sx.Anim("circle", 960, 540, audio={"path": "music.m4a", "volume": 0.3})   # a soundtrack under all of it
+```
+
+A voiceover plays from where the sequence is, the animations inside its `with` block run while it speaks, and
+the sequence then holds until the clip has ended (nothing is added when the animations outlast it), so the
+picture follows the narration. MP4, MOV and WebM exports mix every voiceover, sound and soundtrack into their
+audio track at their times; `seq.sounds` and `a.sounds` list them (`start`, `end`, `text`). GIF and WebP have
+no sound, and the app's timeline plays silently.
+
 ### Layout
 
 ```python

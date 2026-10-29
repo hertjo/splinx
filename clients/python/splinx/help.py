@@ -411,7 +411,7 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
   python -m splinx export script.py --format mov|webm|mp4|gif|webp|frames --out f [--bg transparent|#rrggbb]
   timing: python -m splinx profile script.py [--count 60 --json t.json]   a.profile(count=60) / sx.profile("s.py")
     → per frame: python (building) / engine (requests + commands) / raster (pixels + PNG), shapes; worst frames
-  web: canvas player (name.html + .json) interpolating key frames; ?t=0.25 one moment   slides: sx.help("slides")
+  web: canvas player (name.html + .json) interpolating key frames; ?t=0.25 one moment   slides: sx.help("slides")   narration, sound: sx.help("sound")
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)
   sx.add(draw_fn, z=0)  sx.remove(draw_fn)  on screen from now on / not any more (by z, then in the order added)
@@ -467,6 +467,14 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   with sx.view(center, zoom, rotation): …   draw a block through a camera (scenes written as functions of t)
   sx.capture(fn) → Drawing (callable: draws it again; .shifted(dx, dy), .transformed(M), .bbox())
   q = sx.Sequence() (own timeline: q.play/q.wait/q.add/q.remove, q.duration, q.segments)   sx.sequence(reset=True)
+""",
+    "sound": r"""SOUND  (narration that drives the timing; sounds and soundtracks in the video files)
+  with sx.voiceover("vo/01.m4a", "what it says") as d: sx.play(…)  narration: plays from now, the block's animations
+    run while it speaks, then the sequence waits until it ends; d = its length in seconds
+  sx.sound(path, volume=1, offset=0)  a sound from now (no change to the timing)   sx.audio_duration(path) → s
+  sx.Anim(…, audio=path | [{"path", "start", "volume", "offset"}])  a soundtrack; seq.sounds / a.sounds list them;
+    mp4 / mov / webm exports mix them all into the audio track (gif / webp have none)
+  the app's timeline plays silently; time a block's animations by d (e.g. duration=d * 0.6)
 """,
     "slides": r"""SLIDES  (a talk from one sequence: each slide plays on a click, then holds its last frame)
   sx.slide(label=None, loop=False)  (= sx.next_slide) a new slide begins now; what plays before the first mark is
