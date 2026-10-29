@@ -54,15 +54,15 @@ pub fn run(job: &ScriptJob) -> Result<ScriptRun, String> {
     match &job.export {
         Some(spec) => {
             cmd.env("SPLINX_EXPORT", spec).env_remove("SPLINX_LIVE").env_remove("SPLINX_PORT");
-            // The frames render in a headless engine: the one next to the app when there is one.
-            let cli = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("splinx-cli"))).filter(|c| c.is_file());
-            if let (Some(cli), None) = (cli, std::env::var_os("SPLINX_CLI")) {
-                cmd.env("SPLINX_CLI", cli);
-            }
         }
         None => {
             cmd.env_remove("SPLINX_EXPORT");
         }
+    }
+    // What the package renders headless (an export's frames, a script's own videos and contact sheets) runs in
+    // the engine next to the app when there is one: an installed app has no splinx-cli on the PATH.
+    if let (Some(cli), None) = (bundled_cli(), std::env::var_os("SPLINX_CLI")) {
+        cmd.env("SPLINX_CLI", cli);
     }
     // A quick preview asked for this run (`script.run {quick: true}`).
     if let Some(q) = &job.quick {
@@ -261,14 +261,28 @@ fn command_line(interpreter: &Interpreter, script: &Path) -> (String, Vec<OsStri
 /// The folder holding the `splinx` package: the `scriptPythonPath` preference, else
 /// `clients/python` two folders above the app's binary (a build in the repository's `target/`),
 /// else the repository this app was built from.
+/// `splinx-cli` next to this app's executable (inside the macOS bundle too), if it is there.
+fn bundled_cli() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "splinx-cli.exe" } else { "splinx-cli" };
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(name))).filter(|c| c.is_file())
+}
+
 fn package_dir(pref: &str, exe: Option<&Path>) -> Option<PathBuf> {
     if !pref.trim().is_empty() {
         return Some(PathBuf::from(pref.trim()));
     }
     let has_package = |p: &Path| p.join("splinx").is_dir();
-    let beside = exe.and_then(|e| Some(e.parent()?.join("../../clients/python"))).filter(|p| has_package(p));
+    // a build in the repository (target/<profile>/splinx), then an installed app: the package the installers
+    // bundle (macOS Splinx.app/Contents/Resources/python, Linux <prefix>/share/splinx/python, beside the
+    // Windows .exe), then the source tree it was built from
+    let installed = |e: &Path| {
+        let d = e.parent()?;
+        [d.join("../../clients/python"), d.join("../Resources/python"), d.join("../share/splinx/python"), d.join("python")]
+            .into_iter()
+            .find(|p| has_package(p))
+    };
     let built = Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python"))).filter(|p| has_package(p));
-    beside.or(built).map(|p| p.canonicalize().unwrap_or(p))
+    exe.and_then(installed).or(built).map(|p| p.canonicalize().unwrap_or(p))
 }
 
 /// `PYTHONPATH`: the package, the script's folder, then what it was.
@@ -410,6 +424,25 @@ mod tests {
         let pp = python_path(Some(Path::new("/a")), Some(Path::new("/b")), Some(OsString::from("/c"))).unwrap();
         assert_eq!(std::env::split_paths(&pp).collect::<Vec<_>>(), [PathBuf::from("/a"), PathBuf::from("/b"), PathBuf::from("/c")]);
         assert_eq!(python_path(None, None, None), None);
+    }
+
+    #[test]
+    fn an_installed_app_finds_the_package_it_bundles() {
+        // the installers' layouts: macOS Splinx.app/Contents/{MacOS,Resources/python}, Linux usr/{bin,share/splinx/python},
+        // Windows splinx.exe beside python\
+        let root = std::env::temp_dir().join(format!("splinx-bundle-{}", std::process::id()));
+        for (exe, pkg) in [
+            ("Splinx.app/Contents/MacOS/Splinx", "Splinx.app/Contents/Resources/python"),
+            ("usr/bin/splinx", "usr/share/splinx/python"),
+            ("win/splinx.exe", "win/python"),
+        ] {
+            let pkg = root.join(pkg);
+            std::fs::create_dir_all(pkg.join("splinx")).unwrap();
+            std::fs::create_dir_all(root.join(exe).parent().unwrap()).unwrap();
+            let found = package_dir("", Some(&root.join(exe))).unwrap();
+            assert_eq!(found, pkg.canonicalize().unwrap(), "{exe}");
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

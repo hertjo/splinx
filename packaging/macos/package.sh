@@ -102,15 +102,22 @@ echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/splinx" "$APP/Contents/MacOS/Splinx"
+# The headless engine beside it: the agent panel's MCP server and video exports run it.
+cp "$WORK/bin/splinx-cli" "$APP/Contents/MacOS/splinx-cli"
 cp "$ROOT/assets/app-icon/splinx.icns" "$APP/Contents/Resources/Splinx.icns"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
   -e "s/@BUILD_SHA@/${SPLINX_BUILD_SHA:-unknown}/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
+# The Python package the Script panel imports (found beside the executable, in Resources).
+copy_python_package "$APP/Contents/Resources/python"
 
 # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
-# Today the only nested code is the main executable; frameworks/helpers would be signed here too.
+# No extended attributes (Finder info, provenance): codesign rejects a bundle carrying them.
+xattr -cr "$APP"
+# The nested code: the bundled splinx-cli, then the main executable.
+sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/splinx-cli"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/Splinx"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
@@ -128,13 +135,21 @@ echo "==> building $DMG"
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/Splinx.app"
-ln -s /Applications "$STAGE/Applications"
+ln -sfn /Applications "$STAGE/Applications"
+# A first-run guide beside the app: installing, the tools scripts use, what to try.
+cp "$HERE/Start Here.html" "$STAGE/Start Here.html"
 rm -f "$DMG" "$WORK/raw.dmg"
-# makehybrid + convert builds the image without attaching a device, unlike `create -srcfolder`,
-# which is flaky on CI runners ("Resource busy") and hangs in sandboxed sessions.
-hdiutil makehybrid -hfs -hfs-volume-name "Splinx $VERSION" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
-hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
-rm -f "$WORK/raw.dmg"
+# `create -srcfolder` keeps the files as they are. makehybrid builds the image without attaching a device
+# (`create` is flaky on CI runners, "Resource busy", and hangs in sandboxed sessions) but adds Finder info to
+# some files, which breaks the signature of the bundled splinx-cli: a fallback only.
+if ! hdiutil create -volname "Splinx $VERSION" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG"; then
+  warn "macOS: hdiutil create failed; building the DMG with makehybrid"
+  rm -f "$DMG"
+  hdiutil makehybrid -hfs -hfs-volume-name "Splinx $VERSION" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+  hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+  rm -f "$WORK/raw.dmg"
+  xattr -cr "$STAGE"
+fi
 sign "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
 if [ "$NOTARIZE" = 1 ]; then
