@@ -13,8 +13,9 @@ use serde_json::{Value, json};
 use crate::Backend;
 
 /// Longest accepted request line (bytes, without the newline). Anything longer is refused and the
-/// connection closed.
-pub const MAX_LINE: usize = 4 * 1024 * 1024;
+/// connection closed. Scientific data comes as one request: a line plot of a million samples is a path of about
+/// 15 MB, so the cap leaves room for about sixteen million points while still shutting out runaway junk.
+pub const MAX_LINE: usize = 256 * 1024 * 1024;
 
 /// Most calls one `batch` request may carry.
 pub const MAX_BATCH: usize = 100_000;
@@ -84,11 +85,16 @@ pub fn read_bounded_line(reader: &mut impl BufRead, buf: &mut Vec<u8>, max: usiz
 /// Serve requests from `read`, answering on `out`, until the peer closes, sends something that is
 /// not a request, or `handle` returns `None` (the host is gone). `handle` gets `(method, params)`
 /// and returns the reply object (the request's `id` is added here).
-pub fn serve_lines<R: Read, W: Write>(read: R, mut out: W, mut handle: impl FnMut(String, Value) -> Option<Value>) {
+pub fn serve_lines<R: Read, W: Write>(read: R, out: W, handle: impl FnMut(String, Value) -> Option<Value>) {
+    serve_lines_bounded(read, out, MAX_LINE, handle);
+}
+
+/// [`serve_lines`] with lines capped at `limit` bytes.
+fn serve_lines_bounded<R: Read, W: Write>(read: R, mut out: W, limit: usize, mut handle: impl FnMut(String, Value) -> Option<Value>) {
     let mut reader = BufReader::new(read);
     let mut buf = Vec::new();
     loop {
-        let reject = match read_bounded_line(&mut reader, &mut buf, MAX_LINE) {
+        let reject = match read_bounded_line(&mut reader, &mut buf, limit) {
             Ok(false) => return,
             Err(e) => e,
             Ok(true) => match parse_line(&buf) {
@@ -198,9 +204,13 @@ mod tests {
     use super::*;
 
     fn run(input: &[u8]) -> (Vec<Value>, Vec<String>) {
+        run_bounded(input, MAX_LINE)
+    }
+
+    fn run_bounded(input: &[u8], limit: usize) -> (Vec<Value>, Vec<String>) {
         let mut out = Vec::new();
         let mut calls = Vec::new();
-        serve_lines(input, &mut out, |m, _p| {
+        serve_lines_bounded(input, &mut out, limit, |m, _p| {
             calls.push(m);
             Some(json!({"ok": true, "result": null}))
         });
@@ -256,10 +266,11 @@ mod tests {
 
     #[test]
     fn overlong_line_is_refused() {
-        // One byte over the limit, then a valid request: neither runs.
-        let mut input = vec![b'x'; MAX_LINE + 1];
+        // One byte over the limit (a small one here: the real cap is 256 MiB), then a valid request: neither runs.
+        let limit = 64 * 1024;
+        let mut input = vec![b'x'; limit + 1];
         input.extend_from_slice(b"\n{\"method\":\"a\"}\n");
-        let (r, calls) = run(&input);
+        let (r, calls) = run_bounded(&input, limit);
         assert!(calls.is_empty(), "{calls:?}");
         assert_eq!(r.len(), 1);
         assert!(r[0]["error"].as_str().unwrap().contains("longer than"));

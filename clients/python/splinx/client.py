@@ -330,7 +330,7 @@ class Session:
         p = Pending(self, "engine.execute", self._targeted(req), f"{file}:{line}" if line else "?")
         size = _approx_size(params) + 64
         # a large call (an image) that would take the batch past the limit goes out in the next batch, so a batch
-        # stays under the engine's request size (4 MiB a line) unless one call alone is that large
+        # stays under the engine's request size (256 MiB a line) unless one call alone is that large
         if self._queue and self._qbytes + size > self.max_batch_bytes:
             self.flush()
         self._queue.append(p)

@@ -261,8 +261,8 @@ def model(source, x: float, y: float, w: float, h: float, detail: int | None = N
     p = _params("threeD.model", turn, dict(opts, unwrap=unwrap, **({} if detail is None else {"detail": detail})))
     s = _session()
     if len(data) > _INLINE_MAX:
-        # too large for one request line (the control channel refuses lines over 4 MiB): the engine reads it from a
-        # file (the engine runs on this machine), named by its content so placing it again finds the same file
+        # large: the engine reads it from a file (it runs on this machine) rather than as base64 in the request, a
+        # third smaller; the file is named by its content, so placing it again finds the same file
         placed = s.queue("file.place", path=_model_file(data, fname), rect=[x, y, w, h])
     else:
         placed = s.queue("file.place", name=fname, dataBase64=base64.b64encode(data).decode(), rect=[x, y, w, h])
