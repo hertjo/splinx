@@ -70,6 +70,7 @@ pub use three::{
     register_model, three_d_art, uv_map,
 };
 pub use three::lights_replaced as three_d_lights_replaced;
+pub use three::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use three::export_solids as three_d_export_solids;
 /// Writing 3D files (glTF, OBJ) from [`three_d_export_solids`].
 pub use splinx_three::{ExportOptions as ThreeDExportOptions, ExportSolid as ThreeDExportSolid, to_glb as three_d_to_glb, to_gltf as three_d_to_gltf, to_obj as three_d_to_obj};

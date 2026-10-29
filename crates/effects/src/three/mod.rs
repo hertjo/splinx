@@ -11,7 +11,9 @@ use splinx_doc::{Appearance, AppearanceItem, FillLayer, Node, NodeKind, StrokeLa
 use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
+mod presets;
 mod trace;
+pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
 pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job};
 
 /// Effect → 3D and Materials → Extrude & Bevel.

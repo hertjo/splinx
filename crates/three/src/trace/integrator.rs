@@ -155,7 +155,8 @@ fn radiance(
         channel: None,
         after_fog: false,
     };
-    follow(scene, lights, options, s, (eps, far), start)
+    let (px, guide, _) = follow(scene, lights, options, s, (eps, far), start);
+    (px, guide)
 }
 
 /// Where a path is and what it has gathered, as it goes from surface to surface.
@@ -186,7 +187,9 @@ struct Path {
     after_fog: bool,
 }
 
-/// Follow `path` to its end: its light (linear, premultiplied) and coverage, and the denoiser's guide.
+/// Follow `path` to its end: its light (linear, premultiplied) and coverage, the denoiser's guide, and, for a path of
+/// one colour (dispersion split it) that left straight through see-through solids, how much of its colour came
+/// through (the colours' paths are put back together from it: see where they split).
 fn follow(
     scene: &TraceScene,
     lights: &TraceLights,
@@ -194,7 +197,7 @@ fn follow(
     s: &Sampler,
     (eps, far): (f64, f64),
     path: Path,
-) -> ([f64; 4], Option<Guide>) {
+) -> ([f64; 4], Option<Guide>, Option<f64>) {
     let Path {
         mut ray,
         mut throughput,
@@ -212,6 +215,7 @@ fn follow(
         channel,
         mut after_fog,
     } = path;
+    let mut transmitted = None;
     while depth <= options.bounces {
         // the path as this step finds it (dispersive glass replays the step once per colour)
         let start = Path { ray, throughput, light, alpha, straight, media, dim, passes, depth, guide, rough, last_pdf, specular, channel, after_fog };
@@ -224,7 +228,7 @@ fn follow(
         {
             let shade = shadow_on(scene, lights, &c, at, (eps, far), options.caustics.as_deref(), s, dim);
             let depth = dot(crate::sub(at, ray.o), ray.d);
-            return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }));
+            return ([0.0, 0.0, 0.0, (c.darkness * shade).clamp(0.0, 1.0)], Some(Guide { albedo: [1.0; 3], normal: c.normal, depth }), None);
         }
         // fog: on the way to the surface, or out of the scene (in the air, not inside a body), the light may
         // scatter in it first. The flight is drawn from the fog's free-flight distribution; past the surface (or
@@ -298,7 +302,12 @@ fn follow(
             }
         }
         let Some((t, mut surf)) = hit else {
-            if straight {
+            if straight && let Some(c) = channel {
+                // one colour of a split path: what of it came through, for the colours to be put back together; its
+                // coverage comes from all three there
+                transmitted = Some(throughput[c].clamp(0.0, 1.0));
+                alpha = 0.0;
+            } else if straight {
                 // The page behind shows through, tinted by the glass: over a white page the pixel should show
                 // `throughput` itself. Premultiplied, that is coverage 1 − min(throughput) and light
                 // throughput − min(throughput) (exact over white, close over light pages).
@@ -390,6 +399,7 @@ fn follow(
                 // (red bending least, blue most), their light added. No colour is chosen at random, so a pixel's
                 // colours always add up and no grain of colour is left to average away.
                 let (mut sum, mut cover, mut first) = ([0.0; 3], 0.0f64, None);
+                let mut through = [None; 3];
                 for k in 0..3usize {
                     let sub = Path {
                         channel: Some(k),
@@ -398,14 +408,27 @@ fn follow(
                         dim: start.dim + 4093 * (k as u32 + 1),
                         ..start
                     };
-                    let (px, g) = follow(scene, lights, options, s, (eps, far), sub);
+                    let (px, g, t) = follow(scene, lights, options, s, (eps, far), sub);
                     sum = add(sum, [px[0], px[1], px[2]]);
                     cover = cover.max(px[3]);
+                    through[k] = t;
                     if k == 0 {
                         first = g;
                     }
                 }
-                return ([sum[0], sum[1], sum[2], cover], first.or(start.guide));
+                // the colours that came straight through show the page, tinted, as one path would: coverage from
+                // the least of the three (a colour that met something lets nothing of the page through), light from
+                // what each lets through beyond that (premultiplied, as below)
+                if through.iter().any(Option::is_some) {
+                    let least = through.iter().map(|t| t.unwrap_or(0.0)).fold(1.0f64, f64::min).clamp(0.0, 1.0);
+                    cover = cover.max(1.0 - least);
+                    for (k, t) in through.iter().enumerate() {
+                        if let Some(t) = t {
+                            sum[k] += (t - least).max(0.0);
+                        }
+                    }
+                }
+                return ([sum[0], sum[1], sum[2], cover], first.or(start.guide), None);
             }
             // the indices on its two sides
             let n_here = if surf.front { here.map_or(1.0, |m| ior_of(scene, m, channel)) } else { ior };
@@ -511,7 +534,7 @@ fn follow(
     }
     let light = light.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
     // premultiplied: the light already is what the covered part adds
-    ([light[0], light[1], light[2], alpha], guide)
+    ([light[0], light[1], light[2], alpha], guide, transmitted)
 }
 
 /// A surface's scattering towards the path as [`direct`] reads it: its BSDF × cosine for a direction, and the density
