@@ -192,3 +192,13 @@ def test_a_moebius_band_shows_both_colours_on_one_sheet():
     red = ((px[:, 0] > 200) & (px[:, 2] < 60)).mean()
     blue = ((px[:, 2] > 200) & (px[:, 0] < 60)).mean()
     assert red > 0.2 and blue > 0.2
+
+
+def test_surface_colours_a_grid_of_values_by_the_stops():
+    u, v = np.meshgrid(np.linspace(0, 1, 30), np.linspace(0, 1, 30))
+    S = sx.Scene3D(200, 160, -60, 60, BOX)
+    S.surface(u, v, np.full_like(u, 0.5), colors=u, stops=[(0, "#FF0000"), (1, "#0000FF")], shade=0.0, smooth=(1, 1))
+    img = S.img[..., :3][S.img[..., 3] > 0].astype(int)
+    assert (img[:, 0] > 200).any() and (img[:, 2] > 200).any(), "both ends of the stops are drawn"
+    with pytest.raises(ValueError, match="grid of values"):
+        S.surface(u, v, u, colors=np.zeros((5, 5)))
