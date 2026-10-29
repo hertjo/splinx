@@ -63,9 +63,26 @@ pub fn prepare(app: &SplinxApp) -> String {
         return dir;
     }
     match (self::dir(), style_path()) {
-        (Some(d), Some(style)) if ws::ensure_workspace(&d, &style).is_ok() => dir,
+        (Some(d), Some(style)) if ws::ensure_workspace(&d, &style, &machine(app)).is_ok() => dir,
         _ => super::fallback_dir(app),
     }
+}
+
+/// Where Splinx's own files are here (for the project instructions): the package and the Python command the
+/// Script panel uses, and `splinx-cli`.
+fn machine(app: &SplinxApp) -> ws::Machine {
+    let cli = super::canvas::splinx_cli().map(|p| p.to_string_lossy().into_owned());
+    let Some(command) = app.services.python_command.as_ref() else { return ws::Machine { cli, ..Default::default() } };
+    let c = command(&crate::script::job(app, app.control_port.unwrap_or(0)));
+    let package = c
+        .env
+        .iter()
+        .find(|(k, _)| k == "PYTHONPATH")
+        .and_then(|(_, v)| std::env::split_paths(v).find(|p| p.join("splinx").is_dir()))
+        .map(|p| p.to_string_lossy().into_owned());
+    let quote = |a: &str| if a.contains(' ') { format!("\"{a}\"") } else { a.to_string() };
+    let python = std::iter::once(c.program.as_str()).chain(c.args.iter().map(String::as_str)).map(quote).collect::<Vec<_>>().join(" ");
+    ws::Machine { package, python: Some(python), cli }
 }
 
 /// What the first message says about the workspace's instructions: agents that load them from

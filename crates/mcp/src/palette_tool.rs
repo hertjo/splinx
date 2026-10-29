@@ -355,7 +355,7 @@ mod tests {
                 mode: Some("dark".into())
             }
         );
-        let r = Request::from_args(&args(json!({"name": "AirOps", "colors": "#1B1B1B, #00C2A8"}))).unwrap();
+        let r = Request::from_args(&args(json!({"name": "Acme Lab", "colors": "#1B1B1B, #00C2A8"}))).unwrap();
         assert_eq!((r.colors.len(), r.mode, r.sources.len()), (2, None, 0), "a list sent as text");
         for (bad, why) in [
             (json!({"colors": ["#000000"]}), "name"),
