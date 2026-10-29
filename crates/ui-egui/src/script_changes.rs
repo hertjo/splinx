@@ -35,6 +35,10 @@ use crate::theme::{self, Tokens};
 
 /// Objects outlined at most.
 pub const MAX_MARKS: usize = 5000;
+/// Screen points the overlay draws in a frame at most. Past them an object is outlined by its bounding box: a run
+/// that draws a scatter plot of 200,000 dots (500 compound paths of 400) would otherwise ask the GPU for more than it
+/// can hold in one buffer, and the app stopped.
+const MAX_POINTS: usize = 150_000;
 /// Seconds the overlay shows at full strength, and when it is gone.
 const HOLD: f64 = 1.0;
 const GONE: f64 = 2.5;
@@ -306,6 +310,7 @@ pub fn paint(app: &SplinxApp, ui: &egui::Ui, p: &egui::Painter, xf: &Xf) {
         ui.ctx().request_repaint();
     }
     let clip = p.clip_rect();
+    let mut budget = MAX_POINTS;
     for m in &r.marks {
         let screen = xf.rect_to_screen(m.bounds);
         if !screen.expand(8.0).intersects(clip) {
@@ -318,17 +323,24 @@ pub fn paint(app: &SplinxApp, ui: &egui::Ui, p: &egui::Painter, xf: &Xf) {
         let ring = weight >= 2.0;
         // Small things (glyphs) read better as a plain line than dashed.
         let small = screen.width().max(screen.height()) < 48.0;
+        // the outline's screen points, or (past the frame's budget) none: its bounding box stands in
+        let Some(lines) = within(&m.outline, xf, &mut budget) else {
+            p.rect_stroke(screen, 0.0, Stroke::new(1.2, col.gamma_multiply(0.9 * a)), egui::StrokeKind::Outside);
+            continue;
+        };
         match m.kind {
             MarkKind::Removed => {
                 let s = Stroke::new(1.3, col.gamma_multiply(0.9 * a));
-                if small { solid(p, &m.outline, xf, s) } else { dashed(p, &m.outline, xf, s) }
+                if small { solid(p, lines, s) } else { dashed(p, lines, s) }
             }
             MarkKind::Changed | MarkKind::Added => {
-                if let Some(old) = &m.old {
+                if let Some(old) = &m.old
+                    && let Some(old) = within(old, xf, &mut budget)
+                {
                     let s = Stroke::new(1.0, col.gamma_multiply(0.6 * a));
-                    if small { solid(p, old, xf, s) } else { dashed(p, old, xf, s) }
+                    if small { solid(p, old, s) } else { dashed(p, old, s) }
                 }
-                for line in crate::canvas::to_screen_path(&m.outline, xf) {
+                for line in lines {
                     if ring {
                         p.add(Shape::line(line, Stroke::new(weight + 5.0, col.gamma_multiply(0.45 * a))));
                     } else {
@@ -342,14 +354,29 @@ pub fn paint(app: &SplinxApp, ui: &egui::Ui, p: &egui::Painter, xf: &Xf) {
     legend(p, &t, r, a);
 }
 
-fn solid(p: &egui::Painter, bp: &BezPath, xf: &Xf, s: Stroke) {
-    for line in crate::canvas::to_screen_path(bp, xf) {
+/// `bp` on screen, if its points fit in what is left of the frame's `budget` (then taken from it).
+fn within(bp: &BezPath, xf: &Xf, budget: &mut usize) -> Option<Vec<Vec<egui::Pos2>>> {
+    // a cheap bound first: a path with more elements than the budget can't fit, whatever its flattening
+    if bp.elements().len() > *budget {
+        return None;
+    }
+    let lines = crate::canvas::to_screen_path(bp, xf);
+    let n: usize = lines.iter().map(Vec::len).sum();
+    if n > *budget {
+        return None;
+    }
+    *budget -= n;
+    Some(lines)
+}
+
+fn solid(p: &egui::Painter, lines: Vec<Vec<egui::Pos2>>, s: Stroke) {
+    for line in lines {
         p.add(Shape::line(line, s));
     }
 }
 
-fn dashed(p: &egui::Painter, bp: &BezPath, xf: &Xf, s: Stroke) {
-    for line in crate::canvas::to_screen_path(bp, xf) {
+fn dashed(p: &egui::Painter, lines: Vec<Vec<egui::Pos2>>, s: Stroke) {
+    for line in lines {
         p.extend(Shape::dashed_line(&line, s, 5.0, 3.5));
     }
 }
@@ -644,6 +671,51 @@ mod tests {
             frame(&mut app, &ctx);
         }
         assert!(app.canvas.key.as_ref().is_some_and(|k| k.compare), "rendered as before the run");
+    }
+
+    /// A run full of data (compound paths of thousands of dots): the overlay's geometry stays bounded, so the frame
+    /// fits the GPU's buffers (a 200,000-dot scatter re-run stopped the app).
+    #[test]
+    fn heavy_outlines_stay_within_the_frames_budget() {
+        let (mut app, sender) = app();
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, false);
+        // 30 compound paths of 3,000 small circles each, drawn twice (the second run changes them all)
+        let dots = |dx: f64| {
+            (0..3000)
+                .map(|k| {
+                    let (x, y) = (20.0 + dx + f64::from(k % 60) * 12.0, 20.0 + f64::from(k / 60) * 12.0);
+                    format!("M{},{} A4,4 0 1 1 {},{} A4,4 0 1 1 {},{} Z", x + 4.0, y, x - 4.0, y, x + 4.0, y)
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let run = |app: &mut SplinxApp, dx: f64| {
+            app.run("script.run", json!({})).unwrap();
+            ex(app, "document.list", json!({}));
+            ex(app, "select.all", json!({}));
+            ex(app, "edit.clear", json!({}));
+            for i in 0..30 {
+                ex(app, "path.create", json!({"d": dots(dx + f64::from(i) * 0.05), "closed": true}));
+            }
+            ex(app, "select.none", json!({}));
+            let tx = sender.lock().unwrap().clone().unwrap();
+            tx.send(ScriptEvent::Exit(Some(0))).unwrap();
+            crate::script::poll(app, &egui::Context::default());
+        };
+        run(&mut app, 0.0);
+        run(&mut app, 3.0);
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
+        let out = ctx.run_ui(raw, |ui| crate::canvas::show(&mut app, ui));
+        let indices: usize = ctx.tessellate(out.shapes, 1.0).iter().map(|p| match &p.primitive {
+            egui::epaint::Primitive::Mesh(m) => m.indices.len(),
+            _ => 0,
+        }).sum();
+        // bounded by the overlay's budget (without it this frame takes over 4 million indices, and a real 200,000-dot
+        // scatter plot a hundred million: past the GPU's 256 MB buffer)
+        assert!(indices < 2_000_000, "{indices} indices in one frame");
+        assert!(app.script.changes.result.as_ref().is_some_and(|r| !r.marks.is_empty()), "the changes are still outlined");
     }
 
     /// Thousands of changes: a capped number outlined, the rest counted.
