@@ -21,14 +21,14 @@ show_tab_view = False
 show_toolbar = False
 show_pathbar = False
 show_sidebar = False
-window_rect = ((200, 160), (660, 420))  # keep in sync with dmg_background.py
+window_rect = ((200, 160), (660, 440))  # keep in sync with dmg_background.py
 default_view = "icon-view"
 show_icon_preview = False
 arrange_by = None
 icon_size = 112
 text_size = 13
 icon_locations = {
-    os.path.basename(app): (165, 205),
-    "Applications": (495, 205),
-    os.path.basename(guide): (330, 335),
+    os.path.basename(app): (165, 195),
+    "Applications": (495, 195),
+    os.path.basename(guide): (330, 325),
 }
