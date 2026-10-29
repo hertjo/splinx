@@ -334,6 +334,9 @@ presets.
 - Effect › 3D and Materials: `threeD.extrude` (bevels), `threeD.revolve`, `threeD.inflate`, `threeD.rotate`, and `threeD.scene` on a group (one camera and lights for all its solids, soft cast shadows).
 - Window › 3D and Materials, and on the canvas: an orbit puck and a light bulb to drag; light presets (`lights`: standard, studio, soft, dramatic).
 - Materials: plastic, matte, metal, glass, jelly (`dropHeight`: a mass-spring wobble) and water (`material: "water"`, a particle simulation kept inside a `box` outline). Everything stays vector.
+<p><img src="docs/images/material-presets.webp" alt="The 21 material presets as ray-traced spheres: chrome, polished gold, brushed steel, hammered copper, aged bronze, clear glass, frosted glass, crystal, water, glossy and satin plastic, rubber, glazed ceramic, oak, walnut, marble, jade, wax, stone, neon and a warm lamp" width="100%"></p>
+
+- Material presets: chrome, gold, brushed steel, hammered copper, clear and frosted glass, crystal, water, plastics, rubber, ceramic, oak, walnut, marble, jade, wax, stone, neon (3D panel › Preset, `threeD.applyMaterial`, `preset="hammered-copper"` in Python).
 - File › Export › Export 3D… (or the panel's Export 3D…, `threeD.export`, `sx.export_3d`): solids and scenes as glTF (`.glb`, `.gltf`) or OBJ with materials, for Blender, game engines and the web.
 
 </details>
