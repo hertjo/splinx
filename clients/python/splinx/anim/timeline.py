@@ -2225,8 +2225,12 @@ def inset(region, window, **kw):
     return _DEFAULT.inset(region, window, **kw)
 
 
-def background(color: str) -> Sequence:
-    """A backdrop of ``color`` under everything in the default sequence (see :meth:`Sequence.background`)."""
+def background(color: str):
+    """A backdrop of ``color`` under everything in the default sequence (see :meth:`Sequence.background`); called
+    while a still figure is drawn (``sx.single``, ``sx.doc``), under everything in that figure."""
+    from .. import draw as _draw
+    if _draw._DOC_SIZE is not None:
+        return _draw._static_background(color)
     return _DEFAULT.background(color)
 
 

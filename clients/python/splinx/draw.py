@@ -252,6 +252,25 @@ def _stamp_path(folder: str, name: str) -> str:
     return os.path.join(folder, ".splinx", f"{name}.sha1")
 
 
+# (W, H) of the figure doc() is drawing, else None
+_DOC_SIZE: tuple[float, float] | None = None
+
+
+def _static_background(color: str) -> Pending:
+    """A backdrop of ``color`` over the whole figure being drawn, under everything in it (whenever it is called):
+    :func:`background` in a still figure. Not a layout item, so the check doesn't report what stands on it."""
+    W, H = _DOC_SIZE
+    s = session()
+    p = s.queue("shape.rectangle", x=0, y=0, width=W, height=H, radius=0, appearance=_look(fill=color, stroke=None))
+    if s.prelude is not None:  # nothing sent yet: it goes first
+        s._queue.insert(0, s._queue.pop())
+    else:  # part of the figure is already drawn: put it behind
+        s.ex("select.set", ids=[p.id])
+        s.ex("object.arrange.sendToBack")
+        s.ex("select.none")
+    return p
+
+
 @contextmanager
 def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool | None = None, svg: bool = False,
         _reuse: bool = True):
@@ -264,8 +283,10 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
     In :func:`live` mode it draws into the app's document ``name`` (reused, its contents replaced) and leaves it
     open; the PDF is written all the same.
     """
+    global _DOC_SIZE
     s = session()
     _check.begin(W, H)
+    outer, _DOC_SIZE = _DOC_SIZE, (W, H)
     folder = out or OUT
     path = os.path.join(folder, f"{name}.pdf")
     keep = _reuse and live()
@@ -313,6 +334,7 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
                     fh.write(key)
             _STATS["drawn"] += 1
     finally:
+        _DOC_SIZE = outer
         s.prelude = None
         s._queue.clear()
         if state["index"] is not None and keep:
