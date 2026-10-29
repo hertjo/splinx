@@ -711,6 +711,10 @@ picture follows the narration. MP4, MOV and WebM exports mix every voiceover, so
 audio track at their times; `seq.sounds` and `a.sounds` list them (`start`, `end`, `text`). GIF and WebP have
 no sound, and the app's timeline plays silently.
 
+The voiceovers' `text` makes the captions (`a.captions`: two lines of up to 42 characters a cue, timed by their
+share of the line): MP4, MOV and WebM exports carry them as a subtitle track a player can turn on, `a.srt()` and
+`a.vtt()` write them for a video site, and `sx.Anim(…, captions=True)` draws them on the frames instead.
+
 ### Layout
 
 ```python

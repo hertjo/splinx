@@ -92,3 +92,54 @@ def test_bad_sounds_say_why(engine):
         seq.sound(tone(engine / "a.wav", 0.2), volume=-1)
     with pytest.raises(ValueError, match="unknown keys"):
         sx.Anim("x", 10, 10, seq, audio={"path": str(engine / "a.wav"), "when": 2})
+
+
+LINE = ("A circle is the set of every point in the plane at the same distance from one point, its centre, "
+        "and that distance is the radius.")
+
+
+def test_voiceover_text_becomes_timed_caption_cues(engine):
+    vo = tone(engine / "vo.wav", 6.0)
+    seq = sx.Sequence()
+    c = dot(seq)
+    with seq.voiceover(vo, LINE):
+        seq.play(sx.MoveTo(c, by=(20, 0)), duration=1)
+    with seq.voiceover(tone(engine / "short.wav", 1.0), "Short."):
+        pass
+    a = sx.Anim("cap", 64, 36, seq, fps=10)
+    cues = a.captions
+    assert len(cues) == 3 and cues[-1]["text"] == "Short."
+    assert all(len(line) <= 42 for q in cues for line in q["text"].split("\n"))
+    assert all(len(q["text"].split("\n")) <= 2 for q in cues)
+    assert cues[0]["start"] == 0 and cues[1]["end"] == pytest.approx(6.0) and cues[1]["start"] == cues[0]["end"]
+    assert " ".join(" ".join(q["text"].split("\n")) for q in cues[:2]) == LINE, "every word, in order"
+    srt = open(a.srt()).read()
+    assert srt.startswith("1\n00:00:00,000 --> ") and "\n3\n00:00:06,000 --> 00:00:07,000\nShort.\n" in srt, srt
+    assert open(a.vtt()).read().startswith("WEBVTT\n\n00:00:00.000 --> ")
+
+
+def test_exports_carry_captions_as_a_track_or_burned_in(engine):
+    def anim(**kw):
+        seq = sx.Sequence()
+        seq.background("#203040")
+        with seq.voiceover(tone(engine / "vo.wav", 1.0), "Hello there."):
+            pass
+        seq.wait(1.0)
+        return sx.Anim("cap", 240, 135, seq, fps=10, **kw)
+    path = anim().mp4(scale=1)
+    kinds = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert "mov_text,subtitle" in kinds and "aac,audio" in kinds, kinds
+    burned = anim(captions=True).mp4(scale=1, path=str(engine / "burned.mp4"))
+    kinds = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", burned],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert "subtitle" not in kinds, "drawn on the frames instead of a track"
+
+    def bottom(path, sec):
+        from PIL import Image
+        png = str(engine / f"f{sec}.png")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(sec), "-i", path, "-frames:v", "1", png], check=True)
+        im = np.asarray(Image.open(png).convert("L"), float)
+        return im[int(im.shape[0] * 0.7):, :].max()
+    assert bottom(burned, 0.5) > 200, "white caption text while it is spoken"
+    assert bottom(burned, 1.5) < 120, "gone once the line has ended"

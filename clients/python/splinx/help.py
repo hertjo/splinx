@@ -475,6 +475,9 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
   sx.Anim(…, audio=path | [{"path", "start", "volume", "offset"}])  a soundtrack; seq.sounds / a.sounds list them;
     mp4 / mov / webm exports mix them all into the audio track (gif / webp have none)
   the app's timeline plays silently; time a block's animations by d (e.g. duration=d * 0.6)
+  captions: the voiceovers' text, timed (a.captions → [{start, end, text}], two lines of ≤ 42 characters a cue);
+    mp4 / mov / webm carry them as a subtitle track; a.srt() / a.vtt() write them; sx.Anim(…, captions=True) draws
+    them on the frames (or {"size", "color", "plate", "margin"})
 """,
     "slides": r"""SLIDES  (a talk from one sequence: each slide plays on a click, then holds its last frame)
   sx.slide(label=None, loop=False)  (= sx.next_slide) a new slide begins now; what plays before the first mark is
