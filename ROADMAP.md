@@ -28,7 +28,7 @@ _Last updated: 2026-10-08 (after M4.14–M4.98, M8.1–M8.20, M14.4–M14.7, the
 | **Look & feel** | ~75–80% | Measured against Illustrator 2026 screenshots (2026-10-02); the panels added since haven't been re-measured |
 | **File interop** | ~85% | SVG/SVGZ, PDF and PDF-compatible `.ai`, EPS, DXF, EMF/WMF, raster formats, PSD export, Place and Links, Package, Print, clipboard flavours. Native `.ai` private data is out of scope by design; DWG has no open spec |
 | **Bundled content:** brush, symbol, style and swatch libraries | ~30% | Ours are original and generated in code, and far fewer than Illustrator ships; brush and symbol libraries are still missing |
-| **Performance** | unverified | Multithreaded, off-thread rendering and caches are in place. The last budget run (2026-10-01, loaded machine) measured 290 ms for a 50k-path fit against a 16 ms budget. Re-run `splinx-cli perf` on an idle machine |
+| **Performance** | within budget | `splinx-cli perf` on 50,000 paths, 2026-10-29, load 5.9 of 10 cores: fit-page render 51 ms (budget 100), refresh after a pan 51 ms (100), 400% zoom 15 ms (16, tight), hit test 0.5 ms (2), save 46 ms (300), open 181 ms (300), SVG export 200 ms (500), Unite of 1,000 paths 28 ms (150). Re-run before 1.0 and after renderer changes |
 | **Robustness** | good, new | ~2,840 tests, property tests, no panics in shipped code (lints, the `guard` safety net, import fuzzing), Data Recovery. Missing: a corpus of real-world files, Windows/Linux/browser QA |
 | **Platforms and 1.0 polish** | ~60% | The macOS app and the web build work; hybrid-graphics laptops render on the power-saving GPU by default (#306); Windows/Linux packaging and accessibility are pending |
 | **Agent automation** | beyond Illustrator | Every command, gesture and dialog is drivable over MCP, the CLI and the control channel |
@@ -68,8 +68,8 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
   turntable video), run them, read `splinx-cli agent-log report`, and turn its top failure clusters into small PRs
   (tool descriptions, aliases for names models guess, missing functions, faster tools). Repeat after each large
   feature. Six logged sessions (the last on 2026-10-23) are too few to steer by.
-- **Alongside:** keep closing the stubbed menu items. Run `splinx-cli perf` on an idle machine, and fix any
-  budget it misses before 1.0.
+- **Alongside:** keep closing the stubbed menu items. Re-run `splinx-cli perf` (within budget on 2026-10-29) after
+  renderer changes and before 1.0.
 - **1.0:** feature parity plus the fidelity pass, hardening (8) and packaging for all three desktop OSes and the web.
 
 **For agents:** pick work from the list above (or the milestone rows below), and write a task plan before coding.
