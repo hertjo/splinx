@@ -99,6 +99,19 @@ fn check_style(style: &Value) -> Result<()> {
 pub const STYLE_KEYS: &[&str] =
     &["fill", "stroke", "width", "cap", "join", "dash", "dashOffset", "miterLimit", "align", "startArrow", "endArrow", "profile", "opacity", "blend"];
 
+/// About how many bytes [`Session::journal`] keeps.
+pub const JOURNAL_BUDGET: usize = 32 << 20;
+
+/// About the bytes `v` takes in memory (its numbers, strings and the containers around them).
+fn approx_bytes(v: &Value) -> usize {
+    match v {
+        Value::String(s) => 24 + s.len(),
+        Value::Array(a) => 24 + a.iter().map(approx_bytes).sum::<usize>(),
+        Value::Object(o) => 48 + o.iter().map(|(k, v)| 32 + k.len() + approx_bytes(v)).sum::<usize>(),
+        _ => 16,
+    }
+}
+
 /// One undo step.
 #[derive(Clone, Debug)]
 pub struct HistoryEntry {
@@ -879,8 +892,13 @@ pub struct Session {
     pub fill_active: bool,
     /// Internal clipboard: the copied objects and the document resources they use.
     pub clipboard: Clipboard,
-    /// Executed commands (for actions and debugging).
+    /// Executed commands (for actions and debugging): the latest ones, about [`JOURNAL_BUDGET`] bytes of
+    /// them (a script's frames each journal all they draw; a long animation would otherwise keep them all).
+    /// Add with [`Session::journal_push`]; [`Session::journal_len`] counts the dropped ones too.
     pub journal: Vec<(String, Value)>,
+    /// Entries dropped from the front of [`Session::journal`], and the approximate bytes it holds.
+    journal_dropped: usize,
+    journal_bytes: usize,
     pub(crate) tool: Box<dyn Tool>,
     pub(crate) last_view: ViewInfo,
     depth: u32,
@@ -979,6 +997,8 @@ impl Session {
             fill_active: true,
             clipboard: Clipboard::default(),
             journal: vec![],
+            journal_dropped: 0,
+            journal_bytes: 0,
             tool: splinx_tools::create("selection"),
             last_view: ViewInfo::default(),
             depth: 0,
@@ -1190,7 +1210,7 @@ impl Session {
         }
         if spec.journal && self.depth == 0 && self.active().is_none_or(|d| d.interaction.is_none()) {
             let p = self.noted(params);
-            self.journal.push((id.to_string(), p));
+            self.journal_push((id.to_string(), p));
         }
         if self.depth == 0 {
             self.after_command();
@@ -1315,12 +1335,36 @@ impl Session {
         Ok((r?, noted))
     }
 
-    /// The journal from entry `start` on, as an action records it: without the params that only
-    /// pin a replay to the original run ([`REPLAY_ONLY`]), so playing the action later acts now.
+    /// Journal `entry`, dropping the oldest entries once the journal holds over [`JOURNAL_BUDGET`] bytes.
+    pub fn journal_push(&mut self, entry: (String, Value)) {
+        self.journal_bytes += entry.0.len() + approx_bytes(&entry.1);
+        self.journal.push(entry);
+        if self.journal_bytes > JOURNAL_BUDGET && self.journal.len() > 1 {
+            // down to three quarters of the budget at once (not an entry at a time: dropping shifts the rest)
+            let mut n = 0;
+            while self.journal_bytes > JOURNAL_BUDGET / 4 * 3 && n + 1 < self.journal.len() {
+                let (id, p) = &self.journal[n];
+                self.journal_bytes = self.journal_bytes.saturating_sub(id.len() + approx_bytes(p));
+                n += 1;
+            }
+            self.journal.drain(..n);
+            self.journal_dropped += n;
+        }
+    }
+
+    /// Entries ever journaled (those dropped included): where an action recording starts, for
+    /// [`Session::journal_for_action`].
+    pub fn journal_len(&self) -> usize {
+        self.journal_dropped + self.journal.len()
+    }
+
+    /// The journal from entry `start` (counted as [`Session::journal_len`] does) on, as an action records it:
+    /// without the params that only pin a replay to the original run ([`REPLAY_ONLY`]), so playing the action
+    /// later acts now. Entries already dropped (a recording over a long animation script) are left out.
     pub fn journal_for_action(&self, start: usize) -> Vec<(String, Value)> {
         self.journal
             .iter()
-            .skip(start)
+            .skip(start.saturating_sub(self.journal_dropped))
             .cloned()
             .map(|(id, mut p)| {
                 strip_replay_only(&id, &mut p);
@@ -1531,7 +1575,7 @@ impl Session {
         if perspective_again.is_some() {
             st.last_perspective = perspective_again;
         }
-        self.journal.push(preview);
+        self.journal_push(preview);
         Ok(())
     }
 

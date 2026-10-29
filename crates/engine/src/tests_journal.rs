@@ -233,3 +233,31 @@ fn a_failed_batch_brings_back_a_document_it_reverted() {
     assert!(st.is_dirty() && st.interaction.is_none());
     assert!(st.revision > revision, "the restored document redraws");
 }
+
+#[test]
+fn the_journal_keeps_the_latest_commands_within_its_budget() {
+    // an animation script's frames: each a batch drawing a long path, far more of them than the budget holds
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+    let d: String = (0..2000)
+        .map(|i| format!("{} {:.2},{:.2} ", if i == 0 { "M" } else { "L" }, i as f64 * 0.1, (i as f64 * 0.05).sin() * 40.0 + 50.0))
+        .collect();
+    let frame = json!({"commands": [{"command": "path.create", "params": {"d": d, "closed": false}}]});
+    let frame_bytes = approx_bytes(&frame);
+    let frames = JOURNAL_BUDGET / frame_bytes * 3;
+    let start = s.journal_len();
+    for _ in 0..frames {
+        s.execute("command.batch", &frame).unwrap();
+    }
+    assert_eq!(s.journal_len(), start + frames, "every command counts");
+    let kept: usize = s.journal.iter().map(|(id, p)| id.len() + approx_bytes(p)).sum();
+    assert!(kept <= JOURNAL_BUDGET && s.journal.len() < frames, "{} entries, {kept} bytes", s.journal.len());
+    assert_eq!(s.journal.last().unwrap().0, "command.batch", "the latest is kept");
+    // an action recorded from a point still held gets the steps since then; one from a dropped point, what is left
+    let mark = s.journal_len();
+    s.execute("shape.rectangle", &json!({"x": 1, "y": 1, "width": 5, "height": 5})).unwrap();
+    let steps = s.journal_for_action(mark);
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].0, "shape.rectangle");
+    assert_eq!(s.journal_for_action(start).len(), s.journal.len());
+}

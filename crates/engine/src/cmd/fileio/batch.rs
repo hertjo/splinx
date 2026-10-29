@@ -37,7 +37,7 @@ pub(super) fn batch(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(o) = entry.as_object_mut() {
         o.insert("commands".into(), Value::Array(cmds));
     }
-    s.journal.push(("command.batch".into(), entry));
+    s.journal_push(("command.batch".into(), entry));
     Ok(json!({ "results": results }))
 }
 
