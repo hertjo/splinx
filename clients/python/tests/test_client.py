@@ -160,3 +160,21 @@ def test_a_large_call_goes_in_a_batch_of_its_own_rather_than_overflowing_one(s):
     s.flush()
     assert s.requests == before + 2, "one batch each"
     assert len(objects(s)) == 2
+
+
+def test_a_path_larger_than_four_mebibytes_goes_through():
+    # a line plot of 400,000 samples is one request of about 6 MB: the engine took at most 4 MiB a line and closed
+    # the connection
+    import numpy as np
+
+    from splinx import Session
+    from splinx import draw as sx
+
+    with Session() as s:
+        s.call("engine.execute", {"command": "file.new", "params": {"width": 800, "height": 600}})
+        sx.use(s)
+        x = np.linspace(0, 800, 400_000)
+        sx.poly(np.c_[x, 300 + 100 * np.sin(x / 20)], stroke="#3B5BDB", width=0.5)
+        s.flush()
+        s.call("engine.execute", {"command": "select.all", "params": {}})
+        assert s.call("engine.execute", {"command": "effect.list", "params": {}})["applied"], "the path is there"
