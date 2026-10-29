@@ -110,6 +110,16 @@ foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT') {
   $p = Join-Path $Root $f
   if (Test-Path $p) { Copy-Item $p $Portable }
 }
+# The Python package the Script panel imports, beside splinx.exe (no tests or caches).
+$Py = Join-Path $Portable 'python'
+New-Item -ItemType Directory -Force -Path $Py | Out-Null
+foreach ($d in 'splinx', 'examples') {
+  Copy-Item -Recurse (Join-Path $Root "clients\python\$d") $Py
+}
+Copy-Item (Join-Path $Root 'clients\python\README.md') $Py
+Get-ChildItem -Path $Py -Recurse -Force -Include '__pycache__', '.pytest_cache', '.splinx', 'figs' -Directory |
+  Remove-Item -Recurse -Force
+Get-ChildItem -Path $Py -Recurse -Force -Filter '*.pyc' | Remove-Item -Force
 $Zip = Join-Path $Dist "splinx-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip

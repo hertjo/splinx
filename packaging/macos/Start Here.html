@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start here: Splinx</title>
+<style>
+  :root { --ink: #1c1b29; --muted: #5c5a6e; --accent: #4b47d6; --code: #f1f0fa; }
+  body { font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: var(--ink);
+         max-width: 760px; margin: 48px auto; padding: 0 24px; }
+  h1 { font-size: 30px; margin-bottom: 4px; }
+  h2 { font-size: 20px; margin-top: 36px; border-top: 1px solid #e4e2ef; padding-top: 22px; }
+  p.lead { color: var(--muted); margin-top: 0; }
+  code, pre { font: 14px/1.5 ui-monospace, Menlo, monospace; background: var(--code); border-radius: 6px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; }
+  ol li, ul li { margin: 6px 0; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 14px; color: var(--muted); }
+  kbd { font: 13px ui-monospace, Menlo, monospace; border: 1px solid #ccc; border-bottom-width: 2px;
+        border-radius: 4px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<h1>Start here</h1>
+<p class="lead">Splinx draws scientific figures, animations and talks: shapes and type on a canvas, plus Python
+scripts that build figures and animated explainers, an Agent panel that builds them from a request, and a
+presentation mode.</p>
+
+<h2>1. Install</h2>
+<ol>
+  <li>Drag <b>Splinx</b> onto <b>Applications</b> in this window.</li>
+  <li>Open it from Applications. The first time, macOS says it can't verify the app (this build isn't
+      notarized yet). Open <b>System Settings › Privacy &amp; Security</b>, scroll down and click
+      <b>Open Anyway</b>, then confirm. You only do this once.</li>
+</ol>
+
+<h2>2. The tools it uses (one Terminal paste)</h2>
+<p>Drawing by hand needs nothing more. Scripts need <b>uv</b>; the rest is optional, each for one thing. With
+<a href="https://brew.sh">Homebrew</a> (install it first if you don't have it), paste this into Terminal:</p>
+<pre>brew install uv ffmpeg tectonic poppler node</pre>
+<ul>
+  <li><b>uv</b>: runs the Python scripts with numpy and Pillow, nothing else to set up. If the Script panel
+      asks which Python to use, click <b>Use uv</b>.</li>
+  <li><b>tectonic</b> and <b>poppler</b> (optional): typeset equations (LaTeX) and slide decks.</li>
+  <li><b>ffmpeg</b> (optional): video export (MP4, with narration and captions).</li>
+  <li><b>node</b> (optional): starts the agent in the Agent panel.</li>
+</ul>
+<p class="note">Splinx finds these by itself, also when opened from the Dock. Restart it after installing.</p>
+
+<h2>3. Things to try</h2>
+<ol>
+  <li><b>Ask the Agent panel</b> (the chat icon at the top right): pick an agent, sign in inside the panel,
+      then ask for something, for example <i>"Make a 30-second animation explaining compound interest, with
+      a chart and the formula"</i>. It writes the script, runs it and checks the result; every change asks for
+      your approval first.</li>
+  <li><b>The Script panel</b> (Inspector | Layers | Libraries | <b>Script</b>): the Python behind a figure or
+      animation. Edit a number and press <kbd>⌘</kbd><kbd>↩</kbd>: the canvas redraws. An animation gets a
+      timeline to scrub and play.</li>
+  <li><b>Present</b>: <b>View › Present</b> (<kbd>F5</kbd>) plays an animation's slides full screen, one click
+      at a time (arrow keys and clickers work).</li>
+  <li><b>Export</b>: the timeline's <b>Export…</b> writes MP4 (1080p or 4K), GIF or PNG frames; File ›
+      Export saves figures as PDF, SVG or PNG.</li>
+</ol>
+
+<h2>4. Narrated explainers</h2>
+<p>In a script, a voiceover times the animation to what is said, and its text becomes captions:</p>
+<pre>with sx.voiceover(text="Cut the circle into thin slices.") as d:
+    sx.play(cut.to(1.0), duration=d)</pre>
+<p>Without a recording, the Mac's own voice reads the line, so the timing is real from the start; pass a
+recorded file later (<code>sx.voiceover("line1.m4a", "…")</code>) and nothing else changes. MP4 exports
+carry the voice, the captions and any sounds.</p>
+
+<h2>Help</h2>
+<ul>
+  <li>In a script, <code>sx.help()</code> lists what's available; <code>sx.help("anim")</code>,
+      <code>sx.help("sound")</code>, <code>sx.help("slides")</code> and others go deeper.</li>
+  <li>The Agent panel knows Splinx's tools and examples: asking it is often the quickest way.</li>
+</ul>
+</body>
+</html>
