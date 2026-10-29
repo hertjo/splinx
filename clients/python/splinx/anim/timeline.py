@@ -1808,6 +1808,7 @@ class Sequence:
         """A backdrop of ``color`` over the whole canvas, under everything (from now on)."""
         def backdrop():
             from .. import draw as _draw
+            _draw._BG = color  # axes drawn on it pick light ink when it is dark
             if SKIP_BACKGROUND:  # a transparent export (mov, webm, PNG frames): only the art
                 return
             W, H = self._canvas()
