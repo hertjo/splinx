@@ -136,8 +136,14 @@ STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/Splinx.app"
 ln -sfn /Applications "$STAGE/Applications"
-# A first-run guide beside the app: installing, the tools scripts use, what to try.
-cp "$HERE/Start Here.html" "$STAGE/Start Here.html"
+# A first-run guide beside the app: installing, the tools scripts use, then the README with its pictures (resized
+# copies, cached between builds). Without uv, or if that fails: the short guide alone.
+if ! { command -v uv >/dev/null &&
+  uv run --quiet --no-project --with pillow --with markdown python3 "$ROOT/packaging/start_here.py" \
+    "$STAGE/Start Here.html" --cache "$WORK/start-here-cache"; }; then
+  warn "macOS: the README page wasn't made; the DMG carries the short guide"
+  cp "$HERE/Start Here.html" "$STAGE/Start Here.html"
+fi
 rm -f "$DMG" "$WORK/raw.dmg"
 # The window people see when they open it: a background with the mark and an arrow to Applications, the icons in
 # place and the Splinx icon on the volume (dmgbuild writes the layout itself, no Finder scripting). Without

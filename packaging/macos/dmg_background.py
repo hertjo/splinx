@@ -9,8 +9,8 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 660, 420  # the window's content size in points (dmg_settings.py)
-APP, APPS = (165, 205), (495, 205)  # icon centres (dmg_settings.py)
+W, H = 660, 440  # the window's content size in points (dmg_settings.py)
+APP, APPS, GUIDE = (165, 195), (495, 195), (330, 325)  # icon centres (dmg_settings.py)
 NAVY, INK, MUTED = (26, 22, 92), (28, 27, 41), (110, 106, 140)
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARK = os.path.join(HERE, "..", "..", "assets", "app-icon", "splinx-mark-128.png")
@@ -28,6 +28,21 @@ def font(size, bold=False):
                     pass
             return f
     return ImageFont.load_default()
+
+
+def hand(size):
+    """A handwriting font for the note beside the guide (macOS ships these), else the regular one."""
+    for path in ("/System/Library/Fonts/Noteworthy.ttc", "/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf",
+                 "/System/Library/Fonts/MarkerFelt.ttc"):
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size, index=1 if path.endswith("Noteworthy.ttc") else 0)
+    return font(size, bold=True)
+
+
+def curve(p0, p1, p2, n=40):
+    """Points along the quadratic Bézier p0 → p2 bent towards p1."""
+    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+             (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
 
 
 def render(scale):
@@ -55,6 +70,17 @@ def render(scale):
     x1, x2 = (APP[0] + 78) * scale, (APPS[0] - 78) * scale
     d.line([(x1, y), (x2 - 14 * scale, y)], fill=NAVY, width=4 * scale)
     d.polygon([(x2, y), (x2 - 18 * scale, y - 10 * scale), (x2 - 18 * scale, y + 10 * scale)], fill=NAVY)
+    # "Read me!" in handwriting, with a curved arrow to the guide
+    gx, gy = GUIDE[0] * scale, GUIDE[1] * scale
+    d.text((118 * scale, (GUIDE[1] + 30) * scale), "Read me!", font=hand(26 * scale), fill=NAVY, anchor="mm")
+    tip = (gx - 64 * scale, gy - 6 * scale)
+    pts = curve((150 * scale, gy + 12 * scale), (190 * scale, gy - 40 * scale), tip)
+    d.line(pts, fill=NAVY, width=3 * scale, joint="curve")
+    (ax, ay), (bx, by) = pts[-4], pts[-1]
+    import math
+    ang = math.atan2(by - ay, bx - ax)
+    head = [(bx, by)] + [(bx - 15 * scale * math.cos(ang + s_), by - 15 * scale * math.sin(ang + s_)) for s_ in (0.45, -0.45)]
+    d.polygon(head, fill=NAVY)
     return img
 
 
