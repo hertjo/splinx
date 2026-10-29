@@ -556,7 +556,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "script.timeline.begin",
         "Begin Script Timeline",
         "",
-        "{name, frames: 1..1000, fps?, duration?, loop?, segments?: [{label, start, end}], slides?: [{label, start, end, loop?}] (seconds)} sent by a running animation script (sx.Anim in live mode) before it draws its frames into the active document → {frames}",
+        "{name, frames: 1..5400, fps?, duration?, loop?, segments?: [{label, start, end}], slides?: [{label, start, end, loop?}] (seconds)} sent by a running animation script (sx.Anim in live mode) before it draws its frames into the active document → {frames}",
     ),
     (
         "script.timeline.frame",

@@ -39,8 +39,10 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 3. **Review** (required before you finish): `timeline_contact_sheet` shows 8–12 frames side by side;
    `check_animation` reports overlaps, off-canvas or tiny labels per frame range and one-frame flicker, and with
    `compare_to` the last frame against a reference image. Keep frame counts modest: images cost context.
-   Over 1000 frames (the timeline's limit): `python -m splinx render script.py --frames 1,900,last --sheet
-   /tmp/sheet.png` (headless). Slow frames: `python -m splinx profile script.py`.
+   The timeline holds up to 5400 frames (three minutes at 30 fps); a longer animation previews fewer frames over
+   the same duration, while its export (mp4, gif…) still renders every frame at the script's fps, so never lower
+   `fps` for the timeline's sake. Frames beyond what it shows: `python -m splinx render script.py --frames
+   1,900,last --sheet /tmp/sheet.png` (headless). Slow frames: `python -m splinx profile script.py`.
 4. **Refine** timing and layout, run again, review again until both are clean. For one moment in detail:
    `timeline_control` (`segment`, `seek_frame`) and `screenshot`.
 

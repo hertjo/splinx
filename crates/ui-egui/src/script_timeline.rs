@@ -48,8 +48,9 @@ use splinx_doc::Node;
 use crate::SplinxApp;
 use crate::theme::{self, Tokens};
 
-/// Frames a timeline holds at most.
-pub const MAX_FRAMES: usize = 1000;
+/// Frames a timeline holds at most: three minutes at 30 fps (90 s at 60). Frames share what stays the same from
+/// one to the next ([`share_unchanged`]), so an explainer's frame holds little more than what moves.
+pub const MAX_FRAMES: usize = 5400;
 /// The strip's height.
 pub const HEIGHT: f32 = 58.0;
 /// The longest name kept.
@@ -649,7 +650,9 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     // Simulations (melting water) are run now, frame by frame as recorded, so playing the frames back draws
     // what was computed here instead of simulating again (which can't keep up in real time).
     layers.iter().for_each(|l| splinx_effects::bake_three_d(l));
-    if let Some(slot) = app.script.timeline.frames.get_mut(k - 1) {
+    let frames = &mut app.script.timeline.frames;
+    let layers = share_unchanged(layers, k.checked_sub(2).and_then(|j| frames.get(j)).and_then(Option::as_ref));
+    if let Some(slot) = frames.get_mut(k - 1) {
         *slot = Some(layers);
     }
     if p.get("clear").and_then(Value::as_bool).unwrap_or(false) {
@@ -728,8 +731,9 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
     drawn.iter().for_each(|l| splinx_effects::bake_three_d(l));
     let (recorded, shown) = {
         let Some(next) = app.script.timeline.next.as_mut() else { return Err("no animation is being recorded".into()) };
+        let drawn = share_unchanged(drawn.clone(), k.checked_sub(2).and_then(|j| next.frames.get(j)).and_then(Option::as_ref));
         if let Some(slot) = next.frames.get_mut(k - 1) {
-            *slot = Some(drawn.clone());
+            *slot = Some(drawn);
         }
         // The new frame of the moment shown: shown at once (playback and scrubbing still show the
         // old frames until the new recording is complete).
@@ -754,6 +758,63 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
         }
     }
     Ok(json!({"frame": k, "recorded": recorded}))
+}
+
+/// How far ahead in the frame before an object is looked for (an object added or removed early in a frame shifts
+/// the rest by a place or two).
+const SHARE_WINDOW: usize = 4;
+
+/// The frame's `layers` with each object that is the same as one at about its place in the frame before (`prev`;
+/// all but its ids, which every frame draws anew) replaced by that one, so the frames share it: an explainer's
+/// title, equations, axes and notes are then held once, not once a frame. 3D art is left alone (its water is
+/// simulated per frame).
+fn share_unchanged(layers: Vec<Arc<Node>>, prev: Option<&Vec<Arc<Node>>>) -> Vec<Arc<Node>> {
+    let Some(prev) = prev else { return layers };
+    layers
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut layer)| {
+            let Some(old) = prev.get(i).and_then(|p| p.children()) else { return layer };
+            let Some(children) = Arc::make_mut(&mut layer).children_mut() else { return layer };
+            let mut at = 0;
+            for c in children.iter_mut() {
+                if let Some(j) = (at..(at + SHARE_WINDOW).min(old.len())).find(|&j| same_drawing(c, &old[j])) {
+                    *c = old[j].clone();
+                    at = j + 1;
+                }
+            }
+            layer
+        })
+        .collect()
+}
+
+/// Whether `a` and `b` draw the same: equal in everything but their ids and their members' ids. Never for 3D art.
+fn same_drawing(a: &Node, b: &Node) -> bool {
+    if std::ptr::eq(a, b) {
+        return true;
+    }
+    if splinx_effects::has_three_d(a) || splinx_effects::has_three_d(b) {
+        return false;
+    }
+    match (a.children(), b.children()) {
+        (Some(ac), Some(bc)) => {
+            if ac.len() != bc.len() || !ac.iter().zip(bc).all(|(x, y)| same_drawing(x, y)) {
+                return false;
+            }
+            // the members matched: the rest of the two, without them
+            let (mut x, mut y) = (a.clone(), b.clone());
+            y.id = x.id;
+            x.children_mut().map(Vec::clear);
+            y.children_mut().map(Vec::clear);
+            x == y
+        }
+        (None, None) => {
+            let mut y = b.clone();
+            y.id = a.id;
+            *a == y
+        }
+        _ => false,
+    }
 }
 
 /// The layers with the objects of `base` left out (objects are shared `Arc`s: a layer drawn into
@@ -1259,6 +1320,39 @@ mod tests {
 
     fn frame_counts(app: &SplinxApp) -> Vec<usize> {
         app.script.timeline.frames.iter().map(|f| f.as_ref().map_or(0, |l| l.iter().map(|l| l.children().map_or(0, |c| c.len())).sum())).collect()
+    }
+
+    #[test]
+    fn frames_share_what_stays_the_same() {
+        // a title and a group of glyph-like paths that stay put, then a dot that moves (and one more object in the
+        // middle of frame 3, which shifts the rest by a place)
+        let mut app = app();
+        app.run("script.timeline.begin", json!({"name": "w", "frames": 3, "fps": 10, "loop": false})).unwrap();
+        for k in 0..3 {
+            app.run("shape.rectangle", json!({"x": 5, "y": 5, "width": 40, "height": 8})).unwrap();
+            if k == 2 {
+                app.run("shape.ellipse", json!({"x": 70, "y": 5, "width": 4, "height": 4})).unwrap();
+            }
+            let a = app.run("shape.rectangle", json!({"x": 5, "y": 20, "width": 3, "height": 6})).unwrap()["id"].as_u64().unwrap();
+            let b = app.run("shape.rectangle", json!({"x": 10, "y": 20, "width": 3, "height": 6})).unwrap()["id"].as_u64().unwrap();
+            app.run("select.set", json!({"ids": [a, b]})).unwrap();
+            app.run("object.group", json!({})).unwrap();
+            app.run("shape.ellipse", json!({"x": 10 + 20 * k, "y": 60, "width": 6, "height": 6})).unwrap();
+            app.run("script.timeline.frame", json!({"frame": k + 1, "clear": k < 2})).unwrap();
+        }
+        let f: Vec<Vec<Arc<Node>>> = app.script.timeline.frames.iter().map(|f| f.as_ref().unwrap()[0].children().unwrap().clone()).collect();
+        assert_eq!(f.iter().map(Vec::len).collect::<Vec<_>>(), vec![3, 3, 4]);
+        // the title and the group are frame 1's own objects in every frame; the moving dot is drawn anew
+        for k in 1..3 {
+            let off = usize::from(k == 2);
+            assert!(Arc::ptr_eq(&f[k][0], &f[0][0]), "title in frame {}", k + 1);
+            assert!(Arc::ptr_eq(&f[k][1 + off], &f[0][1]), "group in frame {}", k + 1);
+            assert!(!Arc::ptr_eq(&f[k][2 + off], &f[k - 1][2]), "the dot moved in frame {}", k + 1);
+        }
+        assert!(!Arc::ptr_eq(&f[2][1], &f[1][1]), "the new object isn't shared");
+        // the frames still draw what was drawn: same_drawing compares all but the ids
+        let geometry = |n: &Node| serde_json::to_value(&n.kind).unwrap();
+        assert_eq!(geometry(&f[2][2]), geometry(&f[0][1]));
     }
 
     #[test]
