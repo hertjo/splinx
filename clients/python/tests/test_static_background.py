@@ -69,3 +69,16 @@ def test_axes_and_legend_turn_light_on_a_dark_background(engine):
     subprocess.run(["pdftoppm", "-r", "144", "-png", "-singlefile", stem + ".pdf", stem], check=True)
     px = Image.open(stem + ".png").convert("L")
     assert max(px.getpixel((20 + dx, 50)) for dx in range(-2, 3)) > 150
+
+
+def test_default_label_sizes_follow_the_canvas(engine):
+    seen = {}
+
+    def figure(key):
+        seen[key] = (sx.label_size(), sx.label_size(9), sx.legend([("a", "#1EAAF3", "dot"), ("b", "#6B67EE", "dot")], 5, 10))
+    sx.single("paper", 240, 160, lambda: figure("paper"))
+    sx.single("video", 960, 540, lambda: figure("video"))
+    assert seen["paper"][0] == 6.5 and seen["video"][0] == pytest.approx(6.5 * 1.8)
+    assert seen["paper"][1] == seen["video"][1] == 9, "a size given is kept"
+    (wp, hp), (wv, hv) = seen["paper"][2], seen["video"][2]
+    assert hv == pytest.approx(hp * 1.8) and wv > wp * 1.5, "the legend grows with its labels"

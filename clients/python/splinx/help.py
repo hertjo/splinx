@@ -44,7 +44,9 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   P.X(x) P.Y(y) P.P(xs, ys) → pt     P.frame(xt=[(v, "$v$")], yt=[…], xl=, yl=, grid=True, box=False)
   P.line(xs, ys, col, w, dash)   P.lines([(xs, ys), …])   P.steps(edges, vals)   P.area(xs, lo, hi, col, op)
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
-  sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=6.5, gap=11, row=False) → (w, h)
+  sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=None (label_size(): 6.5 on paper, larger on bigger canvases), gap=None, row=False) → (w, h)
+  sx.label_size(size=None, base=6.5) default label size: base × sx.type_scale() (1 up to a 300 pt canvas, in proportion beyond)
+  sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
   sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
 LAYOUT  (take drawing functions, return placed ones, worked out when drawn: they follow what moves)

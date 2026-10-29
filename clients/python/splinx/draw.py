@@ -37,7 +37,7 @@ from . import tex as _tex
 from .tex import render, xform
 
 __all__ = [
-    "OUT", "INK", "MUTED", "HAIR", "ink", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
+    "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
@@ -257,6 +257,20 @@ def _stamp_path(folder: str, name: str) -> str:
 # (W, H) of the figure doc() is drawing, else None; the background sx.background gave it (or the frame being drawn)
 _DOC_SIZE: tuple[float, float] | None = None
 _BG: str | None = None
+
+
+def type_scale() -> float:
+    """How much default label and tick sizes grow on the canvas being drawn: 1 on a figure up to 300 pt on its short
+    side (a paper's), in proportion beyond it (a 960×540 video: 1.8), so they read at the canvas's own size. Sizes
+    given explicitly are kept as given."""
+    c = _check._canvas
+    return max(1.0, min(c) / 300.0) if c else 1.0
+
+
+def label_size(size: float | None = None, base: float = 6.5) -> float:
+    """``size`` when given, else ``base`` pt grown by :func:`type_scale`: the default size of axis numbers (6.5),
+    axis names and legend labels."""
+    return base * type_scale() if size is None else size
 
 
 def _dark(color: str | None) -> bool:
@@ -1003,11 +1017,13 @@ class Plot:
     def P(self, xs, ys):
         return np.c_[self.X(xs), self.Y(ys)]
 
-    def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=6.5, box=False, yl_side="top", col=None):
+    def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=None, box=False, yl_side="top", col=None):
         """Axes on the left and bottom; ticks given as (value, label), or "auto" for :func:`nice_ticks`. ``grid``:
         True, "x" or "y" (lines at those ticks only), or False. ``col``: the axes' and labels' colour (default dark
-        ink, light on a dark :func:`background`)."""
+        ink, light on a dark :func:`background`). ``size``: the numbers' size (default :func:`label_size`: 6.5 pt on a
+        paper figure, larger on a bigger canvas); the axis names are 1 pt larger."""
         INK, MUTED, HAIR = ink(col)
+        size = label_size(size)
         if isinstance(xt, str):
             from .plot.charts import nice_ticks
             xt = nice_ticks(self.xa, self.xb)
@@ -1097,8 +1113,8 @@ class Plot:
         """``arr[i, j]`` with i along y (bottom row first), j along x, filling the whole window."""
         image(cmap(np.asarray(arr)[::-1], lo, hi, stops), self.x0, self.y0, self.w, self.h, name)
 
-    def text(self, s, x, y, size=7, col=INK, anchor="left", dx=0, dy=0, bg=None):
-        return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, size, col, anchor, bg)
+    def text(self, s, x, y, size=None, col=INK, anchor="left", dx=0, dy=0, bg=None):
+        return tex(s, float(self.X(x)) + dx, float(self.Y(y)) + dy, label_size(size, 7.0), col, anchor, bg)
 
     def plane(self, dx=1.0, dy=1.0, col="#9AA0B5", w=0.6, axes="#1F1F1F", density=60):
         """Grid lines every ``dx`` / ``dy`` over the window (axes through 0 in ``axes``), each a polyline of
@@ -1123,9 +1139,10 @@ class Plot:
         from .physics.flows import streamlines
         return multi(streamlines(self, f, density), stroke=col, width=w, opacity=opacity)
 
-    def complex_plane(self, dx=1.0, dy=1.0, labels=True, size=6.5, **kw):
+    def complex_plane(self, dx=1.0, dy=1.0, labels=True, size=None, **kw):
         """:meth:`plane` with the axes labelled as the complex plane: 1, 2, … along the real axis and i, 2i, …
         along the imaginary one (``labels=False``: no labels)."""
+        size = label_size(size)
         self.plane(dx, dy, **kw)
         if not labels:
             return
@@ -1150,7 +1167,7 @@ class Plot:
                 if s:
                     tex(s, float(self.X(0)) - 3, float(self.Y(y)) + size * 0.35, size, MUTED, anchor="right")
 
-    def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=6.5):
+    def polar(self, rings=4, spokes=12, rmax=None, col="#9AA0B5", w=0.6, labels=False, size=None):
         """A polar grid about the data origin: see :func:`splinx.axes.polar`."""
         from .plot.axes import polar
         return polar(self, rings, spokes, rmax, col, w, labels, size)
@@ -1255,22 +1272,28 @@ class Plot:
                         maxw=cw - 2)
 
 
-def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
+def legend(items, x, y, size=None, gap=None, row=False, gap_x=None) -> tuple:
     """``items = [(label, colour, kind)]`` with kind ``line | dash | dot | step | box``.
 
     Drawn downwards ``gap`` pt apart, or with ``row=True`` left to right, each item placed after the measured
-    width of the previous label plus ``gap_x``. Returns the legend's (width, height) in pt.
+    width of the previous label plus ``gap_x``. Returns the legend's (width, height) in pt. ``size`` defaults to
+    :func:`label_size` (6.5 pt on a paper figure, larger on a bigger canvas); the keys, ``gap`` (11) and ``gap_x``
+    (10) grow with it.
     """
+    size = label_size(size)
+    k = size / 6.5
+    gap = 11 * k if gap is None else gap
+    gap_x = 10 * k if gap_x is None else gap_x
     xx, yy, width = x, y, 0.0
     for lab, col, kind in items:
         if kind in ("line", "dash", "step"):
-            poly([[xx, yy - 2.2], [xx + 13, yy - 2.2]], stroke=col, width=1.2 if kind != "dash" else 0.9,
-                 dash=[2.5, 2] if kind == "dash" else None, fill=None)
+            poly([[xx, yy - 2.2 * k], [xx + 13 * k, yy - 2.2 * k]], stroke=col, width=(1.2 if kind != "dash" else 0.9) * k,
+                 dash=[2.5 * k, 2 * k] if kind == "dash" else None, fill=None)
         elif kind == "dot":
-            dots([[xx + 6.5, yy - 2.2]], 1.8, col)
+            dots([[xx + 6.5 * k, yy - 2.2 * k]], 1.8 * k, col)
         elif kind == "box":
-            rect(xx + 2, yy - 6, 9, 7.5, fill=col, stroke=None)
-        w = 17 + tex(lab, xx + 17, yy, size, ink()[0])
+            rect(xx + 2 * k, yy - 6 * k, 9 * k, 7.5 * k, fill=col, stroke=None)
+        w = 17 * k + tex(lab, xx + 17 * k, yy, size, ink()[0])
         if row:
             xx += w + gap_x
             width = xx - gap_x - x
