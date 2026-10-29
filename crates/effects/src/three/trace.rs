@@ -13,7 +13,7 @@ use splinx_geom::Rect;
 use splinx_three::trace::{Catcher, PhotonMap, TraceLights, TraceOptions, TraceScene, TraceSolid, TraceView};
 use splinx_three::{Material, MaterialKind};
 
-use super::{Member, ROTATE, SCENE, base_color, build, is_three_d, map_arts, num, outline, pivot_of, scene_frame, scene_members, view};
+use super::{Member, SCENE, base_color, build, is_three_d, map_arts, num, outline, pivot_of, scene_frame, scene_members, view};
 
 /// Scenes kept for the latest few solids (a turn only moves the camera: the scene stays).
 const KEEP: usize = 4;
@@ -34,14 +34,14 @@ pub struct RayJob {
     pub denoise: bool,
 }
 
-/// Is `n` a 3D solid or scene drawn ray traced?
+/// Is `n` a 3D solid, plane or scene drawn ray traced?
 pub fn is_raytraced(n: &Node) -> bool {
     n.appearance
         .effects
         .iter()
         .rev()
         .find(|e| e.visible && is_three_d(&e.id))
-        .is_some_and(|e| e.id != ROTATE && e.params.get("render").and_then(Value::as_str) == Some("raytraced"))
+        .is_some_and(|e| e.params.get("render").and_then(Value::as_str) == Some("raytraced"))
 }
 
 /// The settings of the lights: none of them reaches a render lit by its environment alone ([`lights_replaced`]).
@@ -564,6 +564,8 @@ mod tests {
 
     use super::*;
 
+    const ROTATE_ID: &str = super::super::ROTATE;
+
     fn square(id: u64, x: f64, fill: Color) -> Node {
         let path = PathData::single(SubPath::polyline(
             &[Point::new(x, 0.0), Point::new(x + 40.0, 0.0), Point::new(x + 40.0, 40.0), Point::new(x, 40.0)],
@@ -596,6 +598,32 @@ mod tests {
         let mut kept_moved = kept.clone();
         kept_moved["lightAngle"] = json!(10);
         assert_ne!(job(kept), job(kept_moved), "kept lights do move the picture");
+    }
+
+    #[test]
+    fn a_plane_traces_as_a_flat_surface_with_its_material() {
+        let mut plane = square(1, 0.0, Color::rgb(0.9, 0.6, 0.2));
+        plane.appearance.effects.push(Effect { id: ROTATE_ID.into(), params: json!({"rotateX": -30, "rotateY": 20}), visible: true });
+        assert!(ray_job(&plane).is_none(), "vector by default: the art itself, turned");
+        plane.appearance.effects[0].params = json!({"rotateX": -30, "rotateY": 20, "render": "raytraced", "material": "metal", "quality": "draft"});
+        let job = ray_job(&plane).expect("a traced plane");
+        assert_eq!(job.scene.solids(), 1);
+        // in a traced scene a plane is a solid with its material, not matte flat art
+        let mut solid = square(2, 60.0, Color::rgb(0.2, 0.4, 0.9));
+        solid.appearance.effects.push(Effect { id: super::super::EXTRUDE.into(), params: json!({"depth": 20}), visible: true });
+        let mut member = square(3, 120.0, Color::rgb(0.9, 0.6, 0.2));
+        member.appearance.effects.push(Effect { id: ROTATE_ID.into(), params: json!({"material": "metal"}), visible: true });
+        let mut group = Node::group(NodeId(4), vec![Arc::new(solid), Arc::new(member)]);
+        group.appearance.effects.push(Effect { id: SCENE.into(), params: json!({"render": "raytraced"}), visible: true });
+        let traced = scene_members(&group, true);
+        assert!(traced.iter().all(|m| matches!(m, Member::Solid(..))), "both are solids when traced");
+        let Member::Solid(_, b) = &traced[1] else { panic!("the plane is a solid when traced") };
+        assert_eq!(b.material.kind, splinx_three::MaterialKind::Metal);
+        assert!(matches!(scene_members(&group, false)[1], Member::Flat(_)), "a vector scene draws the plane as art");
+        // and it exports, as one flat face
+        let solids = super::super::export_solids(&plane).expect("exported");
+        assert_eq!(solids.len(), 1);
+        assert_eq!(solids[0].mesh.faces.len(), 1);
     }
 
     #[test]
