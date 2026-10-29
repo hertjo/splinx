@@ -62,6 +62,8 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
   `sx.sound(path)` places a sound effect; `sx.Anim(…, audio=path)` adds a soundtrack. MP4, MOV and WebM exports
   carry them all in their audio track. The app's timeline plays silently. Give each voiceover its `text`: it
   becomes the captions (a subtitle track in the exports, `a.srt()`, or `captions=True` drawn on the frames).
+  Without a recording, `sx.voiceover(text="…")` speaks the line in the computer's voice: draft every narrated
+  explainer this way so its timing is real, and say the user can swap in recorded files later.
 
 ## Craft
 
