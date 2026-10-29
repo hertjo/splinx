@@ -116,10 +116,11 @@ class Broken:
 
         return each
 
-    def frame(self, xt=(), yt="auto", xl=None, yl=None, grid="y", size=6.5, mark=3.0):
+    def frame(self, xt=(), yt="auto", xl=None, yl=None, grid="y", size=None, mark=3.0):
         """Axes for all parts: x ticks and label at the bottom, y ticks in their parts ("auto": nice ticks per
         part; none right at a cut), the y label at the top, and a pair of slanted break marks at each cut. ``grid``:
         True, "x", "y" (default: horizontal lines only, which stay clear of bar labels) or False."""
+        size = _d.label_size(size)
         bottom, top = self.parts[0], self.parts[-1]
         if isinstance(xt, str):
             xt = _d.nice_ticks(bottom.xa, bottom.xb)
