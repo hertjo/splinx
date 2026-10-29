@@ -177,8 +177,9 @@ class Scene3D:
     # -- surfaces
     def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
                 smooth=(5, 3), two_sided=None):
-        """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, else
-        ``stops`` (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
+        """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, or an
+        (n, m) grid of values coloured by ``stops`` over their range (a temperature, a phase…); else ``stops``
+        (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
         (rows, cols), which hides banding along discontinuities; (1, 1) turns it off. ``two_sided=(front, back)``:
         each side its own colour (a hex or (n, m, 3) RGB; it replaces ``colors``), the front being the side
         ∂ᵢP × ∂ⱼP points to (i the grid's first axis, j its second): a Möbius band shows both on one sheet."""
@@ -186,6 +187,12 @@ class Scene3D:
         zl = zlim or self.box[2]
         if colors is None and two_sided is None:
             colors = _d.cmap(Z, zl[0], zl[1], stops or _d.SEQ)
+        elif colors is not None and np.ndim(colors) == 2:
+            V = np.asarray(colors, float)
+            if V.shape != X.shape:
+                raise ValueError(f"colors: an (n, m) grid of values like X {X.shape}, or (n, m, 3) RGB; got {V.shape}")
+            lo, hi = np.nanmin(V), np.nanmax(V)
+            colors = _d.cmap(V, lo, hi if hi > lo else lo + 1, stops or _d.SEQ)
         P = self.norm(X, Y, Z)
         N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
         N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
