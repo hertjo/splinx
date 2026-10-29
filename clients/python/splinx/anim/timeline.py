@@ -35,7 +35,7 @@ __all__ = [
     "Indicate", "MoveTo", "Create", "Uncreate", "Unwrite", "Grow", "GrowArrow", "SpinIn", "Shrink", "Rotate", "Scale", "PassingFlash", "Wiggle", "Flash", "Broadcast", "FocusOn", "Cycle", "Swap", "Blink", "ChangeSpeed", "Type", "Value", "ValueTracker", "ValueTo", "decimal", "Wave", "PlotLine", "PlotArea", "Riemann", "Warp",
     "ApplyMatrix", "ApplyComplex", "Homotopy", "TracedPath", "Circumscribe", "CrossFade", "Together", "Lagged",
     "Chain", "Camera3D", "CameraMove", "camera", "camera_matrix", "view", "Sequence", "sequence", "play", "wait",
-    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration",
+    "add", "remove", "background", "inset", "slide", "next_slide", "sound", "voiceover", "audio_duration", "narrator", "speak",
 ]
 
 
@@ -1865,15 +1865,24 @@ class Sequence:
         return self._push(("sound", path, float(volume), float(offset), None))
 
     @contextmanager
-    def voiceover(self, path: str, text: str | None = None, volume: float = 1.0):
+    def voiceover(self, path: str | None = None, text: str | None = None, volume: float = 1.0,
+                  voice: str | None = None, rate: float | None = None):
         """Narration: the audio file ``path`` plays from now, the animations in the ``with`` block run while it
         speaks, and the sequence then waits until it has finished (no wait when they outlast it). ``text``: what
-        it says (kept with :attr:`sounds`, for captions). Yields the clip's length in seconds, to time the block's
-        animations by::
+        it says (kept with :attr:`sounds`, for captions). Without ``path`` the computer's voice says ``text`` (a
+        draft to time the animation by until the line is recorded; ``voice`` and ``rate`` as :func:`narrator`).
+        Yields the clip's length in seconds, to time the block's animations by::
 
             with seq.voiceover("vo/01-intro.m4a", "A circle of radius r.") as d:
                 seq.play(sx.Create(circle), duration=d / 2)
+            with seq.voiceover(text="Its area is pi r squared."):   # spoken by the system's voice for now
+                seq.play(sx.Write(area))
         """
+        if path is None:
+            if not text:
+                raise ValueError("voiceover() needs a recorded file, or the text for the computer's voice to say")
+            from . import speech
+            path = speech.speak(text, voice, rate)
         path = _audio_file(path)
         if not (volume >= 0 and math.isfinite(volume)):
             raise ValueError(f"voiceover(): volume must be a finite number ≥ 0, not {volume!r}")
@@ -2317,9 +2326,22 @@ def sound(path: str, volume: float = 1.0, offset: float = 0.0) -> Sequence:
     return _DEFAULT.sound(path, volume, offset)
 
 
-def voiceover(path: str, text: str | None = None, volume: float = 1.0):
+def voiceover(path: str | None = None, text: str | None = None, volume: float = 1.0, voice: str | None = None,
+              rate: float | None = None):
     """:meth:`Sequence.voiceover` on the default sequence."""
-    return _DEFAULT.voiceover(path, text, volume)
+    return _DEFAULT.voiceover(path, text, volume, voice, rate)
+
+
+def narrator(voice: str | None = None, rate: float | None = None):
+    """The computer's voice for ``sx.voiceover(text=…)`` drafts from now on (see :mod:`splinx.anim.speech`)."""
+    from . import speech
+    speech.narrator(voice, rate)
+
+
+def speak(text: str, voice: str | None = None, rate: float | None = None) -> str:
+    """An audio file of ``text`` in the computer's voice (cached; see :mod:`splinx.anim.speech`)."""
+    from . import speech
+    return speech.speak(text, voice, rate)
 
 
 def background(color: str):
