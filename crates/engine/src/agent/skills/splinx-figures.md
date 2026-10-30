@@ -54,6 +54,8 @@ sx.single("sine", W, H, figure, check=True)
 - Emphasis on dark backgrounds: `glow=True` on the subject (any shape, `P.line`, `sx.arrow`) gives a halo in its
   colour; `shadow=True` and `blur=` add depth. One or two glowing things, never everything.
 - No labels on labels, nothing off the canvas, nothing below ~7 pt as shown.
+- A diagram of relations (sets, objects and arrows, labelled parts): declare it with `sx.Penrose` (`python_help("diagram")`):
+  shapes with `"?"` parameters, `D.ensure("contains", A, B)`, `D.encourage("near", label, A)`; the optimiser places it.
 - Only the figure's own labels and equations: no title or caption unless asked.
 - Interactive figures: `sx.slider`, `sx.checkbox`, `sx.color` become controls in the Script panel.
 - For an organisation (a talk at a university or company): its brand colours, as in `splinx-slides` (Brand palette).

@@ -1,0 +1,248 @@
+"""Reverse-mode automatic differentiation on numpy arrays, for the diagram optimiser: constraints and objectives are
+ordinary formulas of shape parameters, and the energy's exact gradient comes back with one backward pass.
+
+    x = Var(np.zeros(4))                    # the free parameters
+    e = ((x[0:2] - x[2:4]) ** 2).sum()      # any expression
+    e.backward(); x.grad                    # ∂e/∂x
+
+Values are float64 arrays (scalars are 0-d). Operations broadcast as numpy does, and gradients are summed back over
+broadcast axes. Only what the diagram library needs is here: arithmetic, powers, sqrt, exp, log, abs, trig, atan2,
+max/min against a constant or another value, sum, dot, norm, indexing, stack and concatenate.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+__all__ = ["Var", "const", "lift", "stack", "concat", "maximum", "minimum", "relu", "sqrt", "exp", "log", "sin", "cos",
+           "atan2", "norm", "dot", "where_less"]
+
+
+def _unbroadcast(g: np.ndarray, shape: tuple) -> np.ndarray:
+    """``g`` summed down to ``shape`` (undoing numpy broadcasting)."""
+    while g.ndim > len(shape):
+        g = g.sum(0)
+    for i, n in enumerate(shape):
+        if n == 1 and g.shape[i] != 1:
+            g = g.sum(i, keepdims=True)
+    return g.reshape(shape)
+
+
+class Var:
+    """A value in the computation graph: ``value`` (an array) and how to pass a gradient to its parents."""
+
+    __slots__ = ("value", "parents", "grad")
+    __array_priority__ = 1000   # numpy defers to Var in mixed arithmetic
+
+    def __init__(self, value, parents=()):
+        self.value = np.asarray(value, float)
+        self.parents = parents          # [(parent Var, function: upstream grad → grad for that parent)]
+        self.grad = None
+
+    # ---------------------------------------------------------------- graph
+    def backward(self):
+        """Fill ``grad`` of every Var this one depends on (this one's gradient: ones)."""
+        order, seen = [], set()
+        stack = [(self, False)]
+        while stack:   # an iterative topological sort (deep graphs would overflow recursion)
+            v, done = stack.pop()
+            if done:
+                order.append(v)
+                continue
+            if id(v) in seen:
+                continue
+            seen.add(id(v))
+            stack.append((v, True))
+            for p, _ in v.parents:
+                if id(p) not in seen:
+                    stack.append((p, False))
+        for v in order:
+            v.grad = None
+        self.grad = np.ones_like(self.value)
+        for v in reversed(order):
+            if v.grad is None:
+                continue
+            for p, fn in v.parents:
+                g = fn(v.grad)
+                p.grad = g if p.grad is None else p.grad + g
+
+    # ---------------------------------------------------------------- shape
+    @property
+    def shape(self):
+        return self.value.shape
+
+    def __len__(self):
+        return len(self.value)
+
+    def __getitem__(self, idx):
+        shape = self.value.shape
+
+        def back(g):
+            out = np.zeros(shape)
+            np.add.at(out, idx, g)
+            return out
+        return Var(self.value[idx], [(self, back)])
+
+    def sum(self, axis=None):
+        shape = self.value.shape
+
+        def back(g):
+            g = np.asarray(g)
+            if axis is not None:
+                g = np.expand_dims(g, axis)
+            return np.broadcast_to(g, shape).copy()
+        return Var(self.value.sum(axis=axis), [(self, back)])
+
+    def mean(self, axis=None):
+        n = self.value.size if axis is None else self.value.shape[axis]
+        return self.sum(axis) / n
+
+    # ---------------------------------------------------------------- arithmetic
+    def __add__(self, o):
+        o = lift(o)
+        return Var(self.value + o.value, [(self, lambda g: _unbroadcast(g, self.value.shape)),
+                                          (o, lambda g: _unbroadcast(g, o.value.shape))])
+
+    __radd__ = __add__
+
+    def __neg__(self):
+        return Var(-self.value, [(self, lambda g: -g)])
+
+    def __sub__(self, o):
+        return self + (-lift(o))
+
+    def __rsub__(self, o):
+        return lift(o) + (-self)
+
+    def __mul__(self, o):
+        o = lift(o)
+        a, b = self.value, o.value
+        return Var(a * b, [(self, lambda g: _unbroadcast(g * b, a.shape)), (o, lambda g: _unbroadcast(g * a, b.shape))])
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, o):
+        o = lift(o)
+        a, b = self.value, o.value
+        return Var(a / b, [(self, lambda g: _unbroadcast(g / b, a.shape)),
+                           (o, lambda g: _unbroadcast(-g * a / (b * b), b.shape))])
+
+    def __rtruediv__(self, o):
+        return lift(o) / self
+
+    def __pow__(self, k):
+        k = float(k)
+        a = self.value
+        return Var(a ** k, [(self, lambda g: g * k * a ** (k - 1))])
+
+    # comparisons give plain booleans (for branching on values; they carry no gradient)
+    def __lt__(self, o):
+        return self.value < lift(o).value
+
+    def __gt__(self, o):
+        return self.value > lift(o).value
+
+    def __float__(self):
+        return float(self.value)
+
+    def __repr__(self):
+        return f"Var({self.value!r})"
+
+
+def lift(v) -> Var:
+    """``v`` as a Var (constants carry no gradient)."""
+    return v if isinstance(v, Var) else Var(v)
+
+
+const = lift
+
+
+def _unary(x, f, df) -> Var:
+    x = lift(x)
+    a = x.value
+    return Var(f(a), [(x, lambda g: g * df(a))])
+
+
+def sqrt(x):
+    x = lift(x)
+    v = np.sqrt(np.maximum(x.value, 0.0))
+    return Var(v, [(x, lambda g: g * 0.5 / np.maximum(v, 1e-12))])
+
+
+def exp(x):
+    x = lift(x)
+    v = np.exp(x.value)
+    return Var(v, [(x, lambda g: g * v)])
+
+
+def log(x):
+    return _unary(x, lambda a: np.log(np.maximum(a, 1e-300)), lambda a: 1.0 / np.maximum(a, 1e-300))
+
+
+def sin(x):
+    return _unary(x, np.sin, np.cos)
+
+
+def cos(x):
+    return _unary(x, np.cos, lambda a: -np.sin(a))
+
+
+def abs_(x):
+    return _unary(x, np.abs, np.sign)
+
+
+def atan2(y, x):
+    y, x = lift(y), lift(x)
+    a, b = y.value, x.value
+    r2 = np.maximum(a * a + b * b, 1e-300)
+    return Var(np.arctan2(a, b), [(y, lambda g: _unbroadcast(g * b / r2, a.shape)),
+                                  (x, lambda g: _unbroadcast(-g * a / r2, b.shape))])
+
+
+def maximum(x, y) -> Var:
+    x, y = lift(x), lift(y)
+    a, b = np.broadcast_arrays(x.value, y.value)
+    pick = a >= b
+    return Var(np.where(pick, a, b), [(x, lambda g: _unbroadcast(g * pick, x.value.shape)),
+                                      (y, lambda g: _unbroadcast(g * ~pick, y.value.shape))])
+
+
+def minimum(x, y) -> Var:
+    return -maximum(-lift(x), -lift(y))
+
+
+def relu(x) -> Var:
+    """max(x, 0): a constraint's violation."""
+    return maximum(x, 0.0)
+
+
+def where_less(a, b, x, y) -> Var:
+    """``x`` where ``a < b`` (values, compared without gradient), else ``y``."""
+    x, y = lift(x), lift(y)
+    m = np.asarray(lift(a).value < lift(b).value)
+    return Var(np.where(m, x.value, y.value), [(x, lambda g: _unbroadcast(g * m, x.value.shape)),
+                                               (y, lambda g: _unbroadcast(g * ~m, y.value.shape))])
+
+
+def stack(vs) -> Var:
+    """Vars (or numbers) of one shape stacked along a new first axis."""
+    vs = [lift(v) for v in vs]
+    out = np.stack([v.value for v in vs])
+    return Var(out, [(v, (lambda i: lambda g: g[i])(i)) for i, v in enumerate(vs)])
+
+
+def concat(vs) -> Var:
+    """Vars (or arrays) joined along their first axis."""
+    vs = [lift(v) for v in vs]
+    sizes = np.cumsum([0] + [len(np.atleast_1d(v.value)) for v in vs])
+    out = np.concatenate([np.atleast_1d(v.value) for v in vs])
+    return Var(out, [(v, (lambda a, b, s: lambda g: g[a:b].reshape(s))(sizes[i], sizes[i + 1], v.value.shape))
+                     for i, v in enumerate(vs)])
+
+
+def dot(a, b) -> Var:
+    return (lift(a) * lift(b)).sum(axis=-1)
+
+
+def norm(v, eps: float = 1e-12) -> Var:
+    """Euclidean length along the last axis (smooth at 0: √(|v|² + eps))."""
+    return sqrt((lift(v) * lift(v)).sum(axis=-1) + eps)

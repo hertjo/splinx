@@ -1406,6 +1406,7 @@ _PACK_NAMES = {
     ".anim.updaters": ('Updated', 'updated', 'now', 'always_redraw',),
     ".compute_cache": ('cached',),
     ".look": ('finish', 'FINISH_PRESETS',),
+    ".diagram.core": ('Penrose',),
     ".anim.lift": ('lift', 'dissolve',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
