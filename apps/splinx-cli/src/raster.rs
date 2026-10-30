@@ -8,10 +8,15 @@
 //!
 //! Depth of field: `SXD1`, u32 width, u32 height, u32 0, u32 0, then f64 focus, range and largest
 //! radius (pixels), the image (w·h·4 bytes, straight alpha) and its depth (w·h f64). Reply: `SXR1`,
-//! u32 status, the blurred image. The helper ends when stdin closes.
+//! u32 status, the blurred image.
+//!
+//! Ambient occlusion: `SXA1`, u32 width, u32 height, u32 0, u32 0, then f64 radius (pixels), reach
+//! (depth units) and strength, the image and its depth as for depth of field. Reply: `SXR1`, u32
+//! status, the shaded image. The helper ends when stdin closes.
 
 use std::io::{BufReader, BufWriter, Read, Write};
 
+use splinx_three::ao::{Occlusion, ambient_occlusion};
 use splinx_three::dof::depth_of_field;
 use splinx_three::raster::{Triangles, rasterize};
 
@@ -49,9 +54,10 @@ pub fn run(_args: &[String]) -> Result<(), String> {
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
             Err(e) => return Err(format!("raster-serve: {e}")),
         }
-        let dof = match &head[0..4] {
-            b"SXR1" => false,
-            b"SXD1" => true,
+        let kind = match &head[0..4] {
+            b"SXR1" => 0,
+            b"SXD1" => 1,
+            b"SXA1" => 2,
             _ => return Err("raster-serve: not a raster request".into()),
         };
         let (w, h, n, flags) = (u32_at(&head[4..]), u32_at(&head[8..]), u32_at(&head[12..]), u32_at(&head[16..]));
@@ -59,12 +65,16 @@ pub fn run(_args: &[String]) -> Result<(), String> {
             return Err(format!("raster-serve: request too large ({w}×{h}, {n} triangles)"));
         }
         let io = |e: std::io::Error| format!("raster-serve: {e}");
-        if dof {
+        if kind > 0 {
             let p = read_f64s(&mut input, 3).map_err(io)?;
             let mut rgba = vec![0u8; w * h * 4];
             input.read_exact(&mut rgba).map_err(io)?;
             let depth = read_f64s(&mut input, w * h).map_err(io)?;
-            depth_of_field(&mut rgba, &depth, w, h, p[0], p[1], p[2]);
+            if kind == 1 {
+                depth_of_field(&mut rgba, &depth, w, h, p[0], p[1], p[2]);
+            } else {
+                ambient_occlusion(&mut rgba, &depth, w, h, Occlusion { radius: p[0], reach: p[1], strength: p[2] }, threads);
+            }
             output.write_all(b"SXR1").map_err(io)?;
             output.write_all(&0u32.to_le_bytes()).map_err(io)?;
             output.write_all(&rgba).map_err(io)?;

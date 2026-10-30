@@ -649,19 +649,24 @@ def curvature_colors(values, scale: float | None = None, stops=None) -> np.ndarr
 
 
 def draw_mesh(S, V, F, values=None, colors=None, R=None, shade: float = 0.55, light=(0.35, -0.4, 0.85),
-              name: str = "mesh", scale: float | None = None, place: bool = True):
+              name: str = "mesh", scale: float | None = None, place: bool = True, material: str | dict | None = None):
     """A triangle mesh in the 3D scene ``S``, rasterised in one pass into its z-buffer: coloured by per-vertex
     ``values`` (signed: :func:`curvature_colors`) or ``colors`` (n, 3) 0–255 (default the theme's lilac), shaded by
-    the angle to ``light``, rotated by ``R``. ``place``: put the image on the page (otherwise ``S.place`` later, after
-    more surfaces)."""
+    the angle to ``light``, rotated by ``R``; or, with ``material`` ("matte", "plastic", "ceramic", "metal", "glass",
+    "paper", "glow": see ``Scene3D.lit``), by lights that move with the camera, with highlights and rims. ``place``:
+    put the image on the page (otherwise ``S.place`` later, after more surfaces)."""
     V = np.asarray(V, float) @ (np.eye(3) if R is None else np.asarray(R, float)).T
     if colors is None:
         colors = curvature_colors(values, scale) if values is not None else np.tile(np.array(_hex_rgb(math_theme().lilac)) * 255, (len(V), 1))
     N = vertex_normals(V, F)
-    L = np.asarray(light, float)
-    L /= np.linalg.norm(L)
-    lam = np.abs(N @ L)
-    col = np.clip(np.asarray(colors, float) * ((1 - shade) + shade * lam)[:, None], 0, 255)
+    if material is not None:
+        Nn = N * np.array([b[1] - b[0] for b in S.box]) / S.aspect   # normals in the drawn space (inverse scaling)
+        col = S.lit(Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-300), colors, material)
+    else:
+        L = np.asarray(light, float)
+        L /= np.linalg.norm(L)
+        lam = np.abs(N @ L)
+        col = np.clip(np.asarray(colors, float) * ((1 - shade) + shade * lam)[:, None], 0, 255)
     sx_, sy_, d = S.proj_local(V[:, 0], V[:, 1], V[:, 2])
     r = S.res
     S._opaque(sx_[F] * r, sy_[F] * r, d[F], col[F])

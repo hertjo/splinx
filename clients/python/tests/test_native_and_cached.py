@@ -186,3 +186,60 @@ def test_motion_blur_smears_a_moving_square(tmp_path):
     assert ((p > 0) & (p < 255)).sum() < 30, "sharp: hardly any partial pixels"
     assert ((b > 20) & (b < 235)).sum() > 100, "blurred: a soft trail"
     assert b.sum() == pytest.approx(p.sum(), rel=0.1), "the same amount of square, spread out"
+
+
+def test_materials_light_as_they_should():
+    from splinx.three.scene import MATERIALS3D
+    S = Scene3D(100, 100, az=-60, el=25, res=1)
+    N = np.array([S.D, -S.D, S.R, S.U, (S.D + S.U) / np.linalg.norm(S.D + S.U)])
+    base = np.tile([100.0, 150.0, 200.0], (len(N), 1))
+    lit = {m: S.lit(N, base, m) for m in MATERIALS3D}
+    assert np.array_equal(lit["plastic"][0], lit["plastic"][1]), "normals are turned to face the viewer"
+    gold = S.lit(N, np.tile([212.0, 168.0, 75.0], (len(N), 1)), "metal")
+    assert (gold[:, 0] >= gold[:, 2]).all(), "a metal's highlights keep its colour"
+    assert (lit["glow"] >= base * 0.85 - 1e-9).all(), "glow is lit from within"
+    dark = np.tile([20.0, 20.0, 20.0], (len(N), 1))
+    assert S.lit(N, dark, "matte").max() < 40 < S.lit(N, dark, "ceramic").max(), "highlights on ceramic, none on matte"
+    with pytest.raises(KeyError):
+        S.lit(N, base, "velvet")
+
+
+def floor_and_block():
+    h, w = 60, 80
+    img = np.full((h, w, 4), 200, np.uint8)
+    zb = np.zeros((h, w))
+    zb[20:40, 30:50] = 0.3
+    return img, zb
+
+
+@pytest.mark.parametrize("helper", [True, False])
+def test_ambient_occlusion_shades_contacts_not_open_floor(monkeypatch, helper):
+    monkeypatch.setenv("SPLINX_NATIVE", "1" if helper else "0")
+    img, zb = floor_and_block()
+    native.ambient_occlusion(img, zb, radius=10, reach=0.5, strength=1.0)
+    assert img[30, 27, 0] < 175 and img[5, 5, 0] >= 198 and img[30, 40, 0] >= 195
+
+
+def test_a_tilted_plane_does_not_shade_itself(monkeypatch):
+    monkeypatch.setenv("SPLINX_NATIVE", "0")
+    h, w = 50, 50
+    img = np.full((h, w, 4), 200, np.uint8)
+    zb = np.add.outer(np.arange(h) * 0.01, np.arange(w) * 0.004)   # one sloped surface
+    native.ambient_occlusion(img, zb, radius=8, reach=0.2, strength=1.0)
+    assert img[10:40, 10:40, 0].min() >= 195
+
+
+def test_floor_shadow_darkens_under_the_mesh():
+    S = Scene3D(200, 200, az=-90, el=89, box=((-1, 1), (-1, 1), (0, 1)), aspect=(1, 1, 0.5), res=1)
+    gx, gy = np.meshgrid(np.linspace(-1, 1, 10), np.linspace(-1, 1, 10))
+    S.surface(gx, gy, np.zeros_like(gx), colors=np.full(gx.shape + (3,), 200.0), material="matte")
+    before = S.img.copy()
+    V = np.array([[-0.2, -0.2, 0.6], [0.2, -0.2, 0.6], [0.2, 0.2, 0.6], [-0.2, 0.2, 0.6]])
+    F = np.array([[0, 1, 2], [0, 2, 3]])
+    S.floor_shadow(V, F, z=0.0, light=(0, 0, 1), blur=2, darkness=0.8)
+    x, y, _ = S.proj_local(0, 0, 0)
+    cx, cy = int(x), int(y)
+    assert S.img[cy, cx, 0] < before[cy, cx, 0] - 80, "the floor under the square is in shadow"
+    assert S.img[10, 10, 0] == before[10, 10, 0], "far from it: untouched"
+    with pytest.raises(ValueError):
+        S.floor_shadow(V, F, light=(1, 0, 0))

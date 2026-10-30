@@ -4,6 +4,7 @@ fails, or ``SPLINX_NATIVE=0`` is set, so results never depend on it being there;
 
     ok = native.rasterize(img, zb, X, Y, Z, C)   # opaque triangles into an RGBA image and depth buffer, in place
     native.depth_of_field(img, zb, focus, depth_range, radius)   # blur by distance from the focus, in place
+    native.ambient_occlusion(img, zb, radius, reach, strength)    # darken creases and contacts, in place
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import threading
 
 import numpy as np
 
-__all__ = ["available", "rasterize", "depth_of_field"]
+__all__ = ["available", "rasterize", "depth_of_field", "ambient_occlusion"]
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
@@ -174,3 +175,60 @@ def depth_of_field(img: np.ndarray, zb: np.ndarray, focus: float, depth_range: f
                 except OSError:
                     pass
     _dof_numpy(img, zb, focus, depth_range, radius)
+
+
+def _ao_numpy(img: np.ndarray, zb: np.ndarray, radius: float, reach: float, strength: float):
+    """Ambient occlusion in numpy (the helper's method without its per-pixel jitter)."""
+    h, w = zb.shape
+    n = 16
+    golden = np.pi * (3 - np.sqrt(5))
+    occ = np.zeros((h, w))
+    z = np.where(np.isfinite(zb), zb, np.nan)
+    bias = reach * 0.02
+    with np.errstate(invalid="ignore"):   # the tangent plane's slope (central differences on the same surface)
+        gx, gy = np.gradient(z, axis=1), np.gradient(z, axis=0)
+    gx = np.where(np.abs(gx) < reach, np.nan_to_num(gx), 0.0)
+    gy = np.where(np.abs(gy) < reach, np.nan_to_num(gy), 0.0)
+    for i in range(n):
+        r = np.sqrt((i + 0.5) / n) * radius
+        dx, dy = int(round(r * np.cos(i * golden))), int(round(r * np.sin(i * golden)))
+        shifted = np.full((h, w), np.nan)
+        ys, yd = (slice(dy, h), slice(0, h - dy)) if dy >= 0 else (slice(0, h + dy), slice(-dy, h))
+        xs, xd = (slice(dx, w), slice(0, w - dx)) if dx >= 0 else (slice(0, w + dx), slice(-dx, w))
+        shifted[yd, xd] = z[ys, xs]
+        dz = shifted - (z + gx * dx + gy * dy)
+        with np.errstate(invalid="ignore"):
+            occ += np.where((dz > bias) & (dz < 2 * reach), np.clip(1 - dz / reach, 0, None), 0.0)
+    occ /= n
+    k = np.clip(1 - strength * np.minimum(occ * 2, 1), 0, 1)
+    k = np.where(np.isfinite(zb), k, 1.0)
+    img[..., :3] = np.round(img[..., :3] * k[..., None]).astype(np.uint8)
+
+
+def ambient_occlusion(img: np.ndarray, zb: np.ndarray, radius: float, reach: float, strength: float):
+    """Darken ``img`` (h, w, 4 uint8, in place) where nearby pixels of ``zb`` lie nearer: creases, hollows and
+    contacts. ``radius`` pixels, ``reach`` depth units, ``strength`` 0…1. The native helper, else numpy."""
+    global _broken
+    h, w = zb.shape
+    if not (radius >= 1 and reach > 0 and strength > 0):
+        return
+    with _lock:
+        p = _helper()
+        if p is not None:
+            try:
+                p.stdin.write(b"SXA1" + struct.pack("<IIII", w, h, 0, 0) + struct.pack("<ddd", radius, reach, strength))
+                p.stdin.write(np.ascontiguousarray(img, np.uint8).data)
+                p.stdin.write(np.ascontiguousarray(zb, "<f8").data)
+                p.stdin.flush()
+                head = _read_exact(p.stdout, 8)
+                if bytes(head[:4]) != b"SXR1" or struct.unpack("<I", bytes(head[4:8]))[0] != 0:
+                    raise OSError("raster helper: bad reply")
+                img[...] = np.frombuffer(_read_exact(p.stdout, h * w * 4), np.uint8).reshape(h, w, 4)
+                return
+            except (OSError, EOFError, ValueError):
+                _broken = True
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+    _ao_numpy(img, zb, radius, reach, strength)

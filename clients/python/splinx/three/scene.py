@@ -117,6 +117,25 @@ def _box_blur(a, size):
     return a
 
 
+# Materials for the camera-relative lighting (``material=`` on surfaces, solids and sm.draw_mesh): diffuse kd, specular
+# ks with its shininess, fresnel (reflection at grazing angles), rim light, wrap (light reaching round the terminator,
+# as through paper), ambient, metal (highlights take the surface's colour) and emissive (lit from within).
+MATERIALS3D = {
+    "matte": dict(kd=1.0, ks=0.0, shine=8, fresnel=0.0, rim=0.0, wrap=0.0, ambient=0.3),
+    "plastic": dict(kd=0.9, ks=0.5, shine=48, fresnel=0.08, rim=0.12, wrap=0.0, ambient=0.25),
+    "ceramic": dict(kd=0.85, ks=0.7, shine=120, fresnel=0.25, rim=0.12, wrap=0.05, ambient=0.25),
+    "metal": dict(kd=0.35, ks=1.0, shine=60, fresnel=0.35, rim=0.2, wrap=0.0, ambient=0.18, metal=1.0),
+    "glass": dict(kd=0.3, ks=1.0, shine=180, fresnel=0.85, rim=0.45, wrap=0.0, ambient=0.2),
+    "paper": dict(kd=0.95, ks=0.04, shine=6, fresnel=0.0, rim=0.05, wrap=0.4, ambient=0.36),
+    "glow": dict(kd=0.0, ks=0.0, shine=8, fresnel=0.0, rim=0.6, wrap=0.0, ambient=0.0, emissive=0.9),
+}
+
+
+def _unit(v):
+    v = np.asarray(v, float)
+    return v / (np.linalg.norm(v) or 1.0)
+
+
 class Scene3D:
     """A W×H panel at (ox, oy) of the document showing the box ``((x0, x1), (y0, y1), (z0, z1))``.
 
@@ -157,6 +176,38 @@ class Scene3D:
         self.img = np.zeros((int(H * res), int(W * res), 4), np.uint8)
         self.zb = np.full((int(H * res), int(W * res)), -np.inf)
 
+    # -- lighting
+    def lit(self, N, colors, material="plastic", env="#9FD8FF"):
+        """``colors`` (…, 3, 0–255) lit by ``material`` (a name in ``MATERIALS3D`` or a dict of its keys) with
+        lights that move with the camera: a key light from the upper left, a softer fill from the right and a back
+        light for rims; ``N`` unit normals (in the box's normalized space, as :meth:`norm` gives), turned to face
+        the viewer. ``env``: the colour reflections and rims pick up."""
+        m = {**MATERIALS3D["plastic"], **(MATERIALS3D[material] if isinstance(material, str) else material)}
+        N = np.asarray(N, float)
+        N = N * np.where(N @ self.D < 0, -1.0, 1.0)[..., None]
+        base = np.asarray(colors, float)
+        key = _unit(-0.45 * self.R + 0.55 * self.U + 0.7 * self.D)
+        fill = _unit(0.6 * self.R - 0.1 * self.U + 0.5 * self.D)
+        w = m["wrap"]
+        lam = lambda L: np.clip((N @ L + w) / (1 + w), 0, 1)  # noqa: E731
+        diffuse = m["kd"] * (lam(key) + 0.35 * lam(fill))
+        ambient = m["ambient"] * (0.75 + 0.25 * (N @ self.U))
+        nv = np.clip(N @ self.D, 0, 1)
+        spec = m["ks"] * (np.clip(N @ _unit(key + self.D), 0, 1) ** m["shine"]
+                          + 0.3 * np.clip(N @ _unit(fill + self.D), 0, 1) ** m["shine"])
+        edge = 1 - nv
+        fres = m["fresnel"] * edge ** 4
+        rim = m["rim"] * edge ** 3
+        envc = np.array([int(env[i:i + 2], 16) for i in (1, 3, 5)], float)
+        if m.get("metal"):  # a metal tints what it reflects: highlights and the environment take its colour
+            spec_col, env_col = base * 1.15, envc * base / 255.0 * 1.2
+        else:
+            spec_col, env_col = np.full_like(base, 255.0), np.broadcast_to(envc, base.shape)
+        col = base * (ambient + diffuse)[..., None] + spec_col * spec[..., None] + env_col * (fres + rim)[..., None]
+        if m.get("emissive"):
+            col = col + base * m["emissive"]
+        return np.clip(col, 0, 255)
+
     # -- coordinates
     def norm(self, X, Y, Z):
         (x0, x1), (y0, y1), (z0, z1) = self.box
@@ -176,7 +227,7 @@ class Scene3D:
 
     # -- surfaces
     def surface(self, X, Y, Z, colors=None, stops=None, zlim=None, light=(0.4, -0.5, 0.9), alpha=255, shade=0.55,
-                smooth=(5, 3), two_sided=None):
+                smooth=(5, 3), two_sided=None, material=None):
         """An opaque (or ``alpha`` < 255: translucent) shaded surface on a grid. ``colors``: (n, m, 3) RGB, or an
         (n, m) grid of values coloured by ``stops`` over their range (a temperature, a phase…); else ``stops``
         (default ``sx.SEQ``) over ``zlim`` (default the box's z range). ``smooth``: lighting blur over
@@ -205,11 +256,14 @@ class Scene3D:
             colors = np.where(front[..., None], side(two_sided[0]), side(two_sided[1]))
         colors = np.asarray(colors, float)
         N *= np.where(N @ self.D < 0, -1.0, 1.0)[..., None]  # face the viewer
-        L = np.array(light, float)
-        L /= np.linalg.norm(L)
-        lam = _box_blur(np.clip(N @ L, 0, 1), smooth)
-        spec = _box_blur(np.clip(N @ ((L + self.D) / np.linalg.norm(L + self.D)), 0, 1) ** 24, smooth)
-        col = np.clip(colors * ((1 - shade) + shade * lam)[..., None] + 255 * 0.18 * spec[..., None], 0, 255)
+        if material is not None:  # camera-relative lights and a material (see lit)
+            col = self.lit(N, np.broadcast_to(colors, X.shape + (3,)), material)
+        else:
+            L = np.array(light, float)
+            L /= np.linalg.norm(L)
+            lam = _box_blur(np.clip(N @ L, 0, 1), smooth)
+            spec = _box_blur(np.clip(N @ ((L + self.D) / np.linalg.norm(L + self.D)), 0, 1) ** 24, smooth)
+            col = np.clip(colors * ((1 - shade) + shade * lam)[..., None] + 255 * 0.18 * spec[..., None], 0, 255)
         sx, sy, d = self.proj_local(X, Y, Z)
         if alpha >= 255:
             self._opaque(*self._grid_arrays(sx, sy, d, col))
@@ -218,9 +272,10 @@ class Scene3D:
             self._tri(p, z, c, alpha)
 
     # ------------------------------------------------------------ solids
-    def _solid(self, X, Y, Z, color, alpha=255, shade=0.55, smooth=(1, 1)):
+    def _solid(self, X, Y, Z, color, alpha=255, shade=0.55, smooth=(1, 1), material=None):
         rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], float)
-        self.surface(X, Y, Z, colors=np.broadcast_to(rgb, X.shape + (3,)), alpha=alpha, shade=shade, smooth=smooth)
+        self.surface(X, Y, Z, colors=np.broadcast_to(rgb, X.shape + (3,)), alpha=alpha, shade=shade, smooth=smooth,
+                     material=material)
 
     def sphere(self, center=(0, 0, 0), r=1.0, color="#3B5BDB", n=40, **kw):
         """A shaded sphere (data units; the box's aspect may make it an ellipsoid)."""
@@ -631,6 +686,49 @@ class Scene3D:
         rgba, box = _sp.rasterize(xy, cov, col, op, extent, res, idx, box=box, depth=d,
                                   zbuf=self.zb if hidden else None, eps=eps)
         return _sp._place(rgba, box, kw.get("name", "splats"))
+
+    def ambient_occlusion(self, radius: float = 10.0, reach: float = 0.15, strength: float = 0.7):
+        """Darken creases, hollows and the places where objects meet, from the depth buffer: each pixel by how much
+        of what lies within ``radius`` pt around it is nearer, up to ``reach`` (box units) nearer. ``strength``
+        0…1. Call it after the surfaces and before :meth:`place` (and before :meth:`depth_of_field`)."""
+        from .. import native
+        native.ambient_occlusion(self.img, self.zb, float(radius) * self.res, float(reach), float(strength))
+
+    def floor_shadow(self, V, F, z=None, light=(0.25, -0.2, 1.0), blur: float = 8.0, darkness: float = 0.55,
+                     color="#000000"):
+        """The shadow a triangle mesh (``V`` (n, 3) data points, ``F`` (m, 3)) casts on the floor plane at height
+        ``z`` (default just under the mesh) along ``light`` (a direction towards the light), softened by ``blur``
+        pt and ``darkness`` 0…1 deep: it darkens what is drawn so far (a floor) and fills empty pixels; draw the
+        mesh after it."""
+        from .. import native
+        V = np.asarray(V, float)
+        z = float(V[:, 2].min()) if z is None else float(z)
+        L = np.asarray(light, float)
+        if abs(L[2]) < 1e-6:
+            raise ValueError("floor_shadow: the light must come from above (light[2] > 0)")
+        t = (V[:, 2] - z) / L[2]
+        P = V - t[:, None] * L          # every point slid along the light onto the plane
+        P[:, 2] = z
+        sx, sy, d = self.proj_local(P[:, 0], P[:, 1], P[:, 2])
+        h, w = self.zb.shape
+        mask = np.zeros((h, w, 4), np.uint8)
+        mz = np.full((h, w), -np.inf)
+        F = np.asarray(F)
+        X, Y = sx[F] * self.res, sy[F] * self.res
+        if not native.rasterize(mask, mz, X, Y, d[F], np.full(F.shape + (3,), 255.0), fresh=True):
+            tmp = Scene3D.__new__(Scene3D)
+            tmp.img, tmp.zb, tmp.res = mask, mz, self.res
+            Scene3D._opaque(tmp, X, Y, d[F], np.full(F.shape + (3,), 255.0))
+        a = mask[..., 3].astype(float) / 255.0
+        k = max(1, int(round(blur * self.res / 2)))
+        a = _box_blur(_box_blur(a, (2 * k + 1, 2 * k + 1)), (2 * k + 1, 2 * k + 1)) * float(darkness)
+        rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], float)
+        empty = ~np.isfinite(self.zb)
+        img = self.img.astype(float)
+        # over what is already drawn (a floor): darkened; on empty pixels: a shadow of its own
+        img[..., :3] = np.where(empty[..., None], rgb, img[..., :3] * (1 - a[..., None]) + rgb * a[..., None])
+        img[..., 3] = np.where(empty, 255 * a, img[..., 3])
+        self.img[...] = np.clip(np.round(img), 0, 255).astype(np.uint8)
 
     def depth_of_field(self, focus=None, blur: float = 6.0, depth_range: float = 0.5):
         """Blur what is rasterized so far by its distance from ``focus``, as a lens with a wide aperture would:
