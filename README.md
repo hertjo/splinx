@@ -175,6 +175,9 @@ Animations from my lecture and seminar slides, and a few other figures, each ren
   `sm.PLATONIC` solids with `sm.rotation_axes` and `sm.draw_polyhedron`, `sm.wallpaper` patterns.
 - **Curves:** `sm.SpaceCurve` (Frenet frame, curvature, torsion; `sm.frenet_arrows`), `sm.osculating_circle`,
   `sm.evolute`, `sm.involute`, `sm.geodesic` on any parametrised surface.
+- **Meshes:** `sm.load_mesh` (OBJ, PLY) and `sm.stanford_bunny`; discrete Gaussian and mean curvature, principal
+  directions, `sm.gauss_bonnet`, `sm.developability` with `sm.developable_flow`, and `sm.papercraft`: cut a mesh
+  along its creases into pieces that flatten with little stretch, packed on a cutting sheet; `sm.draw_mesh`.
 - **Number theory:** `sm.primes`, prime spirals (`sm.ulam`, `sm.sacks`, `sm.polar_spiral`), `sm.times_table`,
   `sm.zeta` and `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`.
 - **`splinx.math.manifold`:** `PullbackGrid`, `Chart` / `Atlas`, `ParamSurface`, `gauss_curvature`,

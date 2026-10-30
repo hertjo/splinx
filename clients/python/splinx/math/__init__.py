@@ -45,6 +45,7 @@ else:
     from .construct import *  # noqa: F401,F403
     from .symmetry import *  # noqa: F401,F403
     from .curves import *  # noqa: F401,F403
+    from .mesh import *  # noqa: F401,F403
 
     def __getattr__(name):
         if name in ("prob", "manifold"):  # the subpackages, loaded when first used

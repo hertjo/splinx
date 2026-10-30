@@ -76,6 +76,9 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
      p3m1, p31m).
   5. **Differential geometry of curves** (`sm.SpaceCurve`, `sm.frenet_arrows`, `sm.osculating_circle`,
      `sm.evolute`, `sm.involute`, `sm.geodesic`): done.
+  6. **Discrete differential geometry on meshes** (`sm.gaussian_curvature`, `sm.mean_curvature`,
+     `sm.principal_directions`, `sm.gauss_bonnet`, `sm.developability`, `sm.developable_flow`, `sm.papercraft`;
+     the Stanford bunny explainer as example): done.
 - **Agent:** grow the agent log into the self-improvement loop. Write about ten realistic tasks for the panel agent
   (a ray-traced 3D scene with poured water, a protein figure, a data plot, a slide poster built step by step, a
   turntable video), run them, read `splinx-cli agent-log report`, and turn its top failure clusters into small PRs

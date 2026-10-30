@@ -1459,6 +1459,11 @@ _PACK_NAMES = {
     ".math.symmetry": ('Dihedral', 'cayley_graph', 'PLATONIC', 'rotation_axes', 'rotate_about', 'draw_polyhedron',
                        'WALLPAPER', 'wallpaper',),
     ".math.curves": ('SpaceCurve', 'frenet_arrows', 'osculating_circle', 'evolute', 'involute', 'geodesic',),
+    ".math.mesh": ('load_mesh', 'stanford_bunny', 'face_normals', 'vertex_normals', 'angle_defect', 'vertex_areas',
+                   'gaussian_curvature', 'mean_curvature', 'principal_curvatures', 'principal_directions',
+                   'euler_characteristic', 'gauss_bonnet', 'developability', 'developable_flow', 'smooth_values', 'segment_mesh', 'flatten_patch',
+                   'patch_stretch', 'Papercraft', 'papercraft', 'curvature_colors',
+                   'draw_mesh',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),
     ".math.prob.measures": ('Cloud', 'GMM',),

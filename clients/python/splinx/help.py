@@ -104,8 +104,8 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
-  more sx.help(…): "math-calculus", "math-dynamics" (fractals, chaos), "math-number" (primes, zeta), "math-geometry"
-    (proofs), "math-symmetry" (groups, tilings), "math-curves" (Frenet, geodesics), "math-prob", "math-manifold" (forms)
+  more sx.help(…): "math-calculus", "math-dynamics" (fractals), "math-number" (primes, zeta), "math-geometry" (proofs),
+    "math-symmetry" (groups), "math-curves" (Frenet), "math-mesh" (curvature, papercraft), "math-prob", "math-manifold"
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -224,6 +224,26 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   uv, xyz = sm.geodesic(X, (u0, v0), (du, dv), length=5, steps=600)  X(u, v) → (x, y, z); RK4 on the geodesic
     equation with numerical Christoffel symbols; unit speed in space
   examples: math/frenet_frame.py, osculating_circle.py, involute.py, torus_geodesics.py
+""",
+    "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
+  V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³
+  V, F = sm.stanford_bunny()  downloaded once into the cache (Stanford 3D Scanning Repository), y up, χ = −3
+  sm.face_normals  sm.vertex_normals  sm.vertex_areas  sm.angle_defect  sm.euler_characteristic(V, F)
+  K = sm.gaussian_curvature(V, F)  angle defect / area   H = sm.mean_curvature(V, F)  cotangent Laplacian, Δx = −2Hn
+  k1, k2 = sm.principal_curvatures(V, F)   d1, d2 = sm.principal_directions(V, F)  quadric fit, unit vectors
+  total, two_pi_chi = sm.gauss_bonnet(V, F)  Σ angle defects = 2πχ exactly, however the mesh is bent
+  sm.developability(V, F)  λ_min of Σ θ N Nᵀ per vertex: 0 where the star bends like paper (Stein–Grinspun–Crane)
+  snaps = sm.developable_flow(V, F, iterations=300, step=None, keep=20, fixed=None)  bends towards piecewise developable
+  sm.smooth_values(V, F, values, iterations=4)  per-vertex values averaged: show scanned-mesh curvature without speckle
+  PIECES  P = sm.papercraft(V, F, pieces=36, tolerance=0.1, min_faces=120)  cut along creases into pieces that each
+    flatten with ≤ tolerance area change (split until they do); P.pieces[k]: faces, verts, F, uv, stretch
+    P.labels per face  P.seams (k, 2) cut edges  P.sheet (k, 2) packed offsets, P.sheet_size  P.colors() neighbours differ
+  sm.segment_mesh(V, F, pieces)  labels   U = sm.flatten_patch(V, F, arap=8)  LSCM + as-rigid-as-possible
+  sm.patch_stretch(V, F, U)  |log(flat area / area)| per face
+  DRAW  sm.draw_mesh(S, V, F, values=None, colors=None, R=None, shade=0.55, place=True)  one pass into a Scene3D's
+    z-buffer; values signed → sm.curvature_colors (violet < 0 < sky); colors (n, 3) 0–255; R rotates (y-up → z-up)
+  70 000 triangles ≈ 0.1 s a frame at res 1; precompute the flow and the pieces once, outside the frame functions
+  example: math/bunny_curvature.py (curvatures, Gauss–Bonnet, developable flow, cut, unfold, glue)
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when
