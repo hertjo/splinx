@@ -27,6 +27,7 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
   sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False, opacity=None)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
+  sx.link(eq, "part", target, amount=1, color) a term (colors={part: …}) and what it means lit together, a connector between
   B = sx.Brace(target, side, label, text=None, style="taper"|"line")  sx.BraceBetweenPoints(a, b, label, direction)
     drawing functions (follow their target): B.brace / B.label alone, B.tip(), B.with_label("$y$") to Transform to
   sx.underline(target, gap=2)  sx.cross(target)  sx.backdrop(target, pad=3, color="#fff")
@@ -632,6 +633,7 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
   S.sphere(c, r)  S.torus(c, R, r)  S.cylinder(c, r, h, top_r)  S.cone(c, r, h)  S.cuboid(c, size)   shaded solids
   material="matte"|"plastic"|"ceramic"|"metal"|"glass"|"paper"|"glow" on S.surface / solids / sm.draw_mesh: camera lights
+  S.callout(text, at=(x, y, z), side=None, dist=36, tex=False) after S.place(): pinned, fades behind, avoids others; S.seen(x, y, z)
   S.floor_shadow(V, F, z=None, light=, blur=8)  S.ambient_occlusion(radius=10, reach=0.15, strength=0.7)  then:
   S.depth_of_field(focus=(x, y, z) | depth | None, blur=6, depth_range=0.5) before S.place(): lens blur by depth
   sx.lift(drawing, t, tilt=58, turn=-28, heights=f(x, y)) a flat drawing tips up into 3D (t = 0: unchanged)

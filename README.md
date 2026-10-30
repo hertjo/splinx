@@ -237,6 +237,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
 - `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively, with
   materials lit by lights that follow the camera (ceramic, metal, glass, paper, glow…), soft floor shadows and
   ambient occlusion ([`scene_lighting.py`](clients/python/examples/three/scene_lighting.py)).
+- Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
+  it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
+  equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).
 - Morphs across dimensions: `sx.lift` tips a flat diagram up into 3D, `sm.unfold` folds a mesh out hinge by hinge
   (a polyhedron's net, a papercraft piece), `sm.smoothing_flow` and `sm.match_shape` morph one shape into another,
   and `sx.dissolve` blends pictures ([`morphs_3d.py`](clients/python/examples/anim/morphs_3d.py)).
