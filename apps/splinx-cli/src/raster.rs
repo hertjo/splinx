@@ -12,7 +12,12 @@
 //!
 //! Ambient occlusion: `SXA1`, u32 width, u32 height, u32 0, u32 0, then f64 radius (pixels), reach
 //! (depth units) and strength, the image and its depth as for depth of field. Reply: `SXR1`, u32
-//! status, the shaded image. The helper ends when stdin closes.
+//! status, the shaded image.
+//!
+//! 2D liquid (Position Based Fluids, `splinx_sim::Fluid`): `SXF1`, u32 particles, u32 frames, u32 flags (bit 0: a
+//! shelf follows), u32 0, then f64 spacing, left, right, floor, gravity, seconds per frame, mixing, [shelf x0, x1,
+//! y], the particles' positions (2 f64 each) and dyes (3 f64 each, linear RGB). Reply: `SXR1`, u32 status, then per
+//! frame the positions and dyes. The helper ends when stdin closes.
 
 use std::io::{BufReader, BufWriter, Read, Write};
 
@@ -53,6 +58,42 @@ pub fn run(_args: &[String]) -> Result<(), String> {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
             Err(e) => return Err(format!("raster-serve: {e}")),
+        }
+        if &head[0..4] == b"SXF1" {
+            let (n, frames, flags) = (u32_at(&head[4..]), u32_at(&head[8..]), u32_at(&head[12..]));
+            if n > splinx_sim::MAX_PARTICLES || frames > 100_000 || n.saturating_mul(frames) > 1 << 26 {
+                return Err(format!("raster-serve: liquid too large ({n} particles, {frames} frames)"));
+            }
+            let io = |e: std::io::Error| format!("raster-serve: {e}");
+            let p = read_f64s(&mut input, 7).map_err(io)?;
+            let shelf = if flags & 1 == 1 { read_f64s(&mut input, 3).map_err(io)? } else { vec![] };
+            let pos = read_f64s(&mut input, 2 * n).map_err(io)?;
+            let dye = read_f64s(&mut input, 3 * n).map_err(io)?;
+            let mut fluid = splinx_sim::Fluid {
+                pos: pos.as_chunks::<2>().0.to_vec(),
+                vel: vec![[0.0; 2]; n],
+                spacing: p[0].clamp(0.5, 1e4),
+                left: p[1],
+                right: p[2],
+                floor: p[3],
+                shelf: (shelf.len() == 3).then(|| (shelf[0], shelf[1], shelf[2])),
+                container: None,
+                gravity: p[4],
+                time: 0.0,
+                dye: dye.as_chunks::<3>().0.to_vec(),
+                mixing: p[6].max(0.0),
+            };
+            output.write_all(b"SXR1").map_err(io)?;
+            output.write_all(&0u32.to_le_bytes()).map_err(io)?;
+            for k in 0..frames {
+                if k > 0 {
+                    fluid.advance_to(k as f64 * p[5]);
+                }
+                let flat: Vec<f64> = fluid.pos.iter().flatten().chain(fluid.dye.iter().flatten()).copied().collect();
+                write_f64s(&mut output, &flat).map_err(io)?;
+            }
+            output.flush().map_err(io)?;
+            continue;
         }
         let kind = match &head[0..4] {
             b"SXR1" => 0,

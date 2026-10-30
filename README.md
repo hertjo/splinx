@@ -238,6 +238,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
 - Morphs across dimensions: `sx.lift` tips a flat diagram up into 3D, `sm.unfold` folds a mesh out hinge by hinge
   (a polyhedron's net, a papercraft piece), `sm.smoothing_flow` and `sm.match_shape` morph one shape into another,
   and `sx.dissolve` blends pictures ([`morphs_3d.py`](clients/python/examples/anim/morphs_3d.py)).
+- Simulations, run once and scrubbed freely: `sx.Gas` (settles into Maxwell–Boltzmann), `sx.Particles`, `sx.Cloth`,
+  `sx.NBody`, `sx.DoublePendulum`, `sx.Boids` and `sx.Liquid2D` (native Position Based Fluids with mixing dyes)
+  ([`simulations.py`](clients/python/examples/physics/simulations.py)). `sm.unroll` rolls a surface piece flat onto
+  its pattern without tearing ([`bunny_unfold.py`](clients/python/examples/math/bunny_unfold.py)).
 - Also in the package: `sx.Plot`, charts, `sx.Scene3D` (3D surfaces with hidden lines), `sx.splats`, and SVGs that
   follow a page's light or dark theme.
 

@@ -31,7 +31,7 @@ from .theme import _hex_rgb, math_theme
 __all__ = ["load_mesh", "stanford_bunny", "face_normals", "vertex_normals", "angle_defect", "vertex_areas",
            "gaussian_curvature", "mean_curvature", "principal_curvatures", "principal_directions",
            "euler_characteristic", "gauss_bonnet", "developability", "developable_flow", "smooth_values",
-           "segment_mesh", "flatten_patch", "patch_stretch", "Papercraft", "papercraft", "Unfolding", "unfold", "smoothing_flow", "match_shape", "curvature_colors", "draw_mesh"]
+           "segment_mesh", "flatten_patch", "patch_stretch", "Papercraft", "papercraft", "Unfolding", "unfold", "Unroll", "unroll", "smoothing_flow", "match_shape", "curvature_colors", "draw_mesh"]
 
 BUNNY_URL = "https://raw.githubusercontent.com/alecjacobson/common-3d-test-models/master/data/stanford-bunny.obj"
 
@@ -749,6 +749,59 @@ def unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding:
     nf, np_ = n[child], n[parent[child]]
     angle[child] = np.arctan2(np.einsum("ij,ij->i", np.cross(nf, np_), u), np.einsum("ij,ij->i", nf, np_))
     return Unfolding(V, F, root, parent, hinge, depth, angle, order, wave)
+
+
+class Unroll:
+    """A piece of surface rolling flat onto its pattern without tearing (see :func:`unroll`). ``U.at(t)`` → (n, 3)
+    vertex positions from the surface (t = 0) to the flat pattern (t = 1), drawn with the mesh's own faces."""
+
+    def __init__(self, V, F, Q, R, c0, c1):
+        self.V, self.F, self.Q = V, F, Q
+        self.R, self.c0, self.c1 = R, c0, c1
+        tr = np.clip((np.trace(R, axis1=1, axis2=2) - 1) / 2, -1, 1)
+        self.angle = np.arccos(tr)
+        ax = np.stack([R[:, 2, 1] - R[:, 1, 2], R[:, 0, 2] - R[:, 2, 0], R[:, 1, 0] - R[:, 0, 1]], 1)
+        self.axis = ax / (np.linalg.norm(ax, axis=1, keepdims=True) + 1e-300)
+        self.count = np.bincount(F.ravel(), minlength=len(V)).astype(float)[:, None]
+        self.miss = Q - self._blend(1.0)       # what the blend leaves at the end, closed gradually
+
+    def _blend(self, t):
+        Rt = _rotation(self.axis, self.angle * t)
+        ct = (1 - t) * self.c0 + t * self.c1
+        P = self.V[self.F] - self.c0[:, None, :]
+        X = np.einsum("kij,kcj->kci", Rt, P) + ct[:, None, :]
+        out = np.zeros_like(self.V)
+        np.add.at(out, self.F.ravel(), X.reshape(-1, 3))
+        return out / np.maximum(self.count, 1)
+
+    def at(self, t: float) -> np.ndarray:
+        t = float(np.clip(t, 0.0, 1.0))
+        return self._blend(t) + t * self.miss
+
+
+def unroll(V, F, uv, frame=None) -> Unroll:
+    """Roll the surface piece ``V``, ``F`` flat onto its 2D pattern ``uv`` (n, 2: e.g. :func:`flatten_patch`, or a
+    papercraft piece's ``uv``) in one smooth motion with no gaps: every face turns rigidly from where it lies to
+    where it lies on the pattern, all at once, and the faces sharing a vertex agree on it (their average). The
+    pattern lies in the plane fitted to the piece (``frame``: a 3×3 rotation whose first two columns span the
+    plane, and the pattern's centre goes to the piece's centroid) unless given. ``U.Q``: the pattern in space."""
+    V, F, uv = np.asarray(V, float), np.asarray(F), np.asarray(uv, float)
+    c = V.mean(0)
+    U3 = np.c_[uv - uv.mean(0), np.zeros(len(uv))]
+    if frame is None:   # the rotation taking the pattern best onto the piece (Kabsch)
+        u, _, vt = np.linalg.svd(U3.T @ (V - c))
+        d = np.sign(np.linalg.det(u @ vt))
+        frame = (u @ np.diag([1, 1, d]) @ vt).T
+    Q = U3 @ np.asarray(frame, float).T + c
+    # each face's rigid motion from its place on the surface to its place on the pattern (Kabsch per triangle)
+    A = V[F] - V[F].mean(1, keepdims=True)
+    B = Q[F] - Q[F].mean(1, keepdims=True)
+    u, _, vt = np.linalg.svd(np.einsum("kci,kcj->kij", A, B))
+    d = np.sign(np.linalg.det(u @ vt))
+    D = np.tile(np.eye(3), (len(F), 1, 1))
+    D[:, 2, 2] = d
+    R = np.transpose(u @ D @ vt, (0, 2, 1))
+    return Unroll(V, F, Q, R, V[F].mean(1), Q[F].mean(1))
 
 
 # ---------------------------------------------------------------- shape to shape

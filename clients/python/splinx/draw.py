@@ -1415,6 +1415,7 @@ _PACK_NAMES = {
     ".cs.codeblock": ('code',),
     ".cs.graphs": ('Graph',),
     ".physics.flows": ('Flow', 'vector_field',),
+    ".physics.sim": ('Particles', 'Cloth', 'Gas', 'NBody', 'DoublePendulum', 'Boids', 'Liquid2D',),
     ".chem.sources": ('molecule',),
     ".chem.unfold": ('Unfold',),
     ".chem.placed": ('Drawing2D',),
@@ -1465,7 +1466,7 @@ _PACK_NAMES = {
     ".math.mesh": ('load_mesh', 'stanford_bunny', 'face_normals', 'vertex_normals', 'angle_defect', 'vertex_areas',
                    'gaussian_curvature', 'mean_curvature', 'principal_curvatures', 'principal_directions',
                    'euler_characteristic', 'gauss_bonnet', 'developability', 'developable_flow', 'smooth_values', 'segment_mesh', 'flatten_patch',
-                   'patch_stretch', 'Papercraft', 'papercraft', 'Unfolding', 'unfold', 'smoothing_flow', 'match_shape', 'curvature_colors',
+                   'patch_stretch', 'Papercraft', 'papercraft', 'Unfolding', 'unfold', 'Unroll', 'unroll', 'smoothing_flow', 'match_shape', 'curvature_colors',
                    'draw_mesh',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),

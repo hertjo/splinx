@@ -243,6 +243,7 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.segment_mesh(V, F, pieces)  labels   U = sm.flatten_patch(V, F, arap=8)  LSCM + as-rigid-as-possible
   sm.patch_stretch(V, F, U)  |log(flat area / area)| per face
   FOLD  U = sm.unfold(V, F, root=None, wave=0.6)  hinge by hinge: U.at(t) (3m, 3) corners, draw with U.F; U.flat()
+  U = sm.unroll(V, F, uv, frame=None)  rolls a piece flat onto its pattern in one smooth motion, no tearing: U.at(t) (n, 3)
   sm.smoothing_flow(V, F, iterations=200, keep=20) blob without shrinking  sm.match_shape(VA, VB) B's shape on A's vertices
   DRAW  sm.draw_mesh(S, V, F, values=None, colors=None, R=None, material=None, place=True)  one pass into a Scene3D's
     z-buffer; values signed → sm.curvature_colors (violet < 0 < sky); colors (n, 3) 0–255; R rotates (y-up → z-up)
@@ -660,6 +661,17 @@ SPLATS  (Gaussians; covs: sigma | (n,3) sx,sy,rho | (n,2,2); opacity = peak alph
   sx.vector_field(P, f, n=15) → scale  arrows of a field
   P.streamlines(lambda x, y: (-y, x), density=1)  even stream lines   sx.Flow(P, f, length=0.3, cycles=2, lines=False)
     streaks running along them (play with ease="linear")
+SIMULATIONS  (run once: .run(seconds, fps=60) keeps the history; .draw(t) any moment, so the timeline scrubs; @sx.cached)
+  g = sx.Gas(n=200, box=(x, y, w, h), radius=4, speed=100, gravity=0)  hard discs, energy kept: g.speeds(t),
+    g.temperature(t) (kT/m), sx.Gas.maxwell(v, kT) 2D Maxwell–Boltzmann density; g.draw(t, cold=, hot=)
+  sx.Particles(emit=(x, y) | f(t), rate=200, velocity=((vx, vy), spread) | f(t, n), gravity=, drag=, life=2,
+    field=f(P, V, t), floor=, bounce=)   p.draw(t, r=2, colors=(…), trail=0)
+  sx.Cloth(nx, ny, size=(w, h), origin=(x, y, z), pinned="top"|"corners"|"left"|[(i, j)]).run(s, wind=(x, y, z))
+    c.grid(t) → X, Y, Z (y down) for S.surface   c.draw(t, col, fill=)
+  sx.NBody(positions, velocities, masses, softening=4) leapfrog, n.energy(t)   n.draw(t, trail=3)
+  sx.DoublePendulum(theta=(θ1, θ2), lengths=, masses=, pivot=) RK4   sx.Boids(n, box, speed, sight)  flock
+  sx.Liquid2D(rects=[(x, y, w, h)], polygons=, box=(x, y, w, h), spacing=6, dyes=[hex…], shelf=(x0, x1, y))
+    native Position Based Fluids with dye mixing: w.draw(t) (shaded surface image), w.image(t, scale)
 """,
     "chem": r"""CHEMISTRY  (from splinx import chem; coordinates in Å)
   m = chem.molecule("caffeine")   bundled (water, benzene, caffeine) → cache → PubChem; also sx.molecule
