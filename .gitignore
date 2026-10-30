@@ -5,3 +5,6 @@ plan/
 /corpus
 /log
 .DS_Store
+
+# figures scripts write when run from the repository root (sx.OUT defaults to figs/)
+/figs/
