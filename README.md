@@ -166,6 +166,9 @@ Animations from my lecture and seminar slides, and a few other figures, each ren
   `sm.EigenDecomposition`, `sm.SVD`.
 - **Complex analysis:** `sm.ConformalGrid`, `sm.domain_color`, `sm.RiemannSphere`, `sm.LiftToSphere`,
   `sm.MobiusFlow`, `sm.ContourIntegral`.
+- **Dynamics, chaos, fractals:** `sm.fractal` (the Mandelbrot set and Julia sets, deep zooms with `sm.zoom_width`),
+  `sm.bifurcation`, `sm.Cobweb`, `sm.trajectories` with `sm.attractor_trails` (Lorenz, Rössler, Thomas, Aizawa),
+  `sm.ifs`.
 - **`splinx.math.manifold`:** `PullbackGrid`, `Chart` / `Atlas`, `ParamSurface`, `gauss_curvature`,
   `total_curvature`, `FormTransport`, `line_integral`, `Planimeter`.
 - **`splinx.math.prob`:** `GMM`, `density`, `ot_exact`, `sinkhorn`, `Diffusion`, `ReverseSDE`, `SchrodingerBridge`,

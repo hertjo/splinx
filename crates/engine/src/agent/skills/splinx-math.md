@@ -55,6 +55,12 @@ f takes numpy complex arrays.
 - `sm.level_sets(P, f)`; `sm.GradientFlow(P, f, starts)`, `field=gmm, noise=1` is Langevin on ∇log p;
   `sm.surface_with_levels(S, f)`.
 
+## Dynamics and fractals
+
+`python_help("math-dynamics")`: `sm.fractal(P, "mandelbrot" | "julia", c=…)` per frame; zooms with
+`sm.complex_window` and `sm.zoom_width`; `sm.bifurcation(P)`, `sm.Cobweb`; `sm.trajectories("lorenz", starts)` with
+`sm.attractor_trails(S, path, upto=k)`; `sm.ifs("fern", n)`.
+
 ## Conventions
 
 - Sky = positive, violet = negative; î sky, ĵ violet, k̂ lilac. Never orange; equations through `sx.tex`.

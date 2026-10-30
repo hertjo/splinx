@@ -1450,6 +1450,9 @@ _PACK_NAMES = {
     ".math.sphere": ('stereo', 'stereo_inv', 'RiemannSphere', 'LiftToSphere', 'SphereMap', 'MobiusFlow', 'mobius',),
     ".math.contour": ('contour_integral', 'residue', 'winding_number', 'circle_contour', 'ellipse_contour',
                       'ContourIntegral',),
+    ".math.dynamics": ('complex_window', 'zoom_width', 'escape_time', 'fractal_rgb', 'fractal', 'logistic',
+                       'bifurcation_rgb', 'bifurcation', 'Cobweb', 'SYSTEMS', 'trajectories', 'attractor_trails', 'IFS',
+                       'ifs',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),
     ".math.prob.measures": ('Cloud', 'GMM',),

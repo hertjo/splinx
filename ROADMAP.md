@@ -63,6 +63,19 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
 - **Next:** start the interaction-fidelity pass (1) in parallel with the raster-effects package (2). Both are broad,
   so they split well across agents, and they move the "can't tell the difference" number most.
 - **Then:** 3D (3) and advanced type (4), each a focused milestone with its own plan in `plan/` before coding.
+- **Maths packs** (for papers, talks and explainer videos; one at a time, each with examples, a help sheet and a
+  section in the agent's maths skill):
+  1. **Dynamics, chaos, fractals** (`sm.fractal`, `sm.bifurcation`, `sm.Cobweb`, `sm.trajectories`,
+     `sm.attractor_trails`, `sm.ifs`): done.
+  2. **Number theory:** prime spirals (Ulam, Sacks, polar), modular times-table circles (cardioid, nephroid), the
+     zeta function along the critical line and its zeros, Gaussian primes, modular clocks, Euclid's algorithm as
+     nested rectangles.
+  3. **Dynamic geometry and proofs:** ruler-and-compass constructions whose points, lines and circles stay linked
+     as anything moves; animated proofs (inscribed angle, Pythagoras by dissection, Ptolemy, the nine-point circle).
+  4. **Groups and symmetry:** symmetries of polygons and the Platonic solids with their multiplication tables,
+     Cayley graphs, the 17 wallpaper groups as tilings.
+  5. **Differential geometry of curves:** the Frenet–Serret frame along a space curve (curvature and torsion live),
+     the osculating circle, evolutes and involutes, geodesics on surfaces.
 - **Agent:** grow the agent log into the self-improvement loop. Write about ten realistic tasks for the panel agent
   (a ray-traced 3D scene with poured water, a protein figure, a data plot, a slide poster built step by step, a
   turntable video), run them, read `splinx-cli agent-log report`, and turn its top failure clusters into small PRs
