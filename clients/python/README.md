@@ -720,6 +720,34 @@ The voiceovers' `text` makes the captions (`a.captions`: two lines of up to 42 c
 share of the line): MP4, MOV and WebM exports carry them as a subtitle track a player can turn on, `a.srt()` and
 `a.vtt()` write them for a video site, and `sx.Anim(…, captions=True)` draws them on the frames instead.
 
+### Glow, shadow and blur
+
+```python
+P.line(t, x, col="#1EAAF3", w=2, glow=True)            # a halo in the curve's own colour
+sx.arrow(a, b, "#B9A7FF", 1.6, glow="#ECEAF6")          # or a colour of its own
+sx.circle(x, y, 6, fill="#FFFFFF", stroke=None, glow=14) # or a size in pt
+sx.rect(x, y, w, h, fill="#6B67EE", shadow=True)       # a soft drop shadow
+sx.poly(P, stroke="#2B2D7C", blur=3)                   # out of focus, behind the subject
+```
+
+Every shape (`poly`, `multi`, `line`, `polyline`, `circle`, `rect`), `Plot.line` and `sx.arrow` take `glow=`,
+`shadow=` and `blur=`: live effects set in the same call, so they cost no extra round trip and show in the app, in
+PDF and in every video frame. A glow takes the shape's colour (its stroke, else its fill) and grows with the line
+width and the canvas; on a dark `sx.background` it adds light (`screen`), on a light one it blends normally.
+`{"color", "size", "opacity", "mode"}` sets it all. Glow the subject, not everything.
+
+Any other live effect goes in `effects=`, applied before the glow, shadow and blur:
+
+```python
+sx.circle(x, y, 60, stroke="#1EAAF3", fill=None, effects=[sx.effect("distort.roughen", size=4)])  # hand-drawn
+sx.line(x0, y, x1, y, stroke="#B9A7FF", effects=[("distort.zigZag", {"size": 12, "ridges": 9, "points": "smooth"})])
+sx.multi(grid_lines, stroke="#C9C6FF", effects=[("warp.flag", {"bend": 50})])                       # a waving grid
+sx.poly(blob, True, fill="#1EAAF3", effects=[("stylize.scribble", {"angle": 45, "strokeWidth": 1.6})])
+```
+
+The ids are those `effect.list` gives (roughen, zig-zag, pucker & bloat, twist, tweak, the warps, scribble, round
+corners, feather…); missing params take the effect's defaults, and animating a parameter animates the effect.
+
 ### Layout
 
 ```python

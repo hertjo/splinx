@@ -62,6 +62,7 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Easing: `smooth` for most moves, `linear` only for constant spins and flows, `out_cubic` for arrivals. No
   bounce or elastic unless asked.
 - Holds: `sx.wait(0.6–1.5)` after every beat so it can be read; longer before the end.
+- `glow=True` marks the subject; never glow everything.
 - Text: reveal at reading speed (a short equation ~1–1.5 s with `sx.Write`), never several labels at once.
 - No overlaps at any moment: old parts leave or move before new ones take their place.
 - A final picture the user specifies: land the last beat on it (`loop=False`) and compare the last frame.

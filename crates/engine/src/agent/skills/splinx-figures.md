@@ -51,6 +51,8 @@ sx.single("sine", W, H, figure, check=True)
 
 - Palette colours only (CLAUDE.md, House style); the dark backgrounds with light ink, or white with navy ink.
 - One stroke width family (hairlines ~0.6 pt for grids, ~1.2–1.8 pt for the subject).
+- Emphasis on dark backgrounds: `glow=True` on the subject (any shape, `P.line`, `sx.arrow`) gives a halo in its
+  colour; `shadow=True` and `blur=` add depth. One or two glowing things, never everything.
 - No labels on labels, nothing off the canvas, nothing below ~7 pt as shown.
 - Only the figure's own labels and equations: no title or caption unless asked.
 - Interactive figures: `sx.slider`, `sx.checkbox`, `sx.color` become controls in the Script panel.

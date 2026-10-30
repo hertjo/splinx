@@ -92,12 +92,38 @@ fn check_style(style: &Value) -> Result<()> {
     if let Some(k) = st.keys().find(|k| !STYLE_KEYS.contains(&k.as_str())) {
         return Err(bad(format!("unknown appearance key `{k}` (known: {})", STYLE_KEYS.join(", "))));
     }
+    if let Some(fx) = st.get("effects") {
+        let ok = fx.as_array().is_some_and(|a| {
+            a.iter().all(|e| {
+                e.get("effect").and_then(Value::as_str).is_some_and(|id| splinx_render::effects::effect_info(id).is_some())
+                    && e.get("params").is_none_or(|p| p.is_object())
+            })
+        });
+        if !ok {
+            return Err(bad("`effects` must be a list of {effect: id (see effect.list), params?: {…}}".into()));
+        }
+    }
     Ok(())
 }
 
 /// The keys a create command's `appearance` takes.
-pub const STYLE_KEYS: &[&str] =
-    &["fill", "stroke", "width", "cap", "join", "dash", "dashOffset", "miterLimit", "align", "startArrow", "endArrow", "profile", "opacity", "blend"];
+pub const STYLE_KEYS: &[&str] = &[
+    "fill",
+    "stroke",
+    "width",
+    "cap",
+    "join",
+    "dash",
+    "dashOffset",
+    "miterLimit",
+    "align",
+    "startArrow",
+    "endArrow",
+    "profile",
+    "opacity",
+    "blend",
+    "effects",
+];
 
 /// About how many bytes [`Session::journal`] keeps.
 pub const JOURNAL_BUDGET: usize = 32 << 20;
@@ -1274,6 +1300,13 @@ impl Session {
         }
         if let Some(p) = pick(&[("opacity", "opacity"), ("blend", "blend")]) {
             steps.push(("transparency.set", p));
+        }
+        // live effects (a glow, a shadow, a blur…) on the whole object, in order
+        for e in st.get("effects").and_then(Value::as_array).into_iter().flatten() {
+            steps.push((
+                "effect.apply",
+                json!({"effect": e["effect"], "params": e.get("params").cloned().unwrap_or(json!({})), "item": null, "ids": [id]}),
+            ));
         }
         if steps.is_empty() {
             return Ok(());

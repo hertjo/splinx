@@ -107,3 +107,25 @@ fn every_create_command_takes_a_style() {
         assert!(s.doc().unwrap().doc.node(id).is_some(), "{cmd}");
     }
 }
+
+#[test]
+fn a_new_object_takes_its_live_effects_in_the_same_step() {
+    let mut s = session();
+    let before = undo_len(&s);
+    let style = json!({"stroke": "#1eaaf3", "width": 2, "effects": [
+        {"effect": "stylize.outerGlow", "params": {"color": "#1eaaf3", "blur": 8, "opacity": 85, "mode": "screen"}},
+        {"effect": "stylize.dropShadow"},
+    ]});
+    let id = create(&mut s, "path.create", json!({"d": "M0 0 C40 60 80 -20 120 40", "appearance": style}));
+    let ids: Vec<String> = node(&s, id).appearance.effects.iter().map(|e| e.id.clone()).collect();
+    assert_eq!(ids, ["stylize.outerGlow", "stylize.dropShadow"], "in order, on the whole object");
+    assert_eq!(node(&s, id).appearance.effects[0].params["blur"], 8);
+    assert_eq!(undo_len(&s), before + 1, "creation, style and effects are one undo step");
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(count(&s), 0);
+    for bad in [json!("glow"), json!([{"effect": "stylize.sparkles"}]), json!([{"effect": "stylize.outerGlow", "params": 3}])] {
+        let e = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5, "appearance": {"effects": bad}}));
+        assert!(e.is_err_and(|e| e.to_string().contains("effects")), "{bad}");
+        assert_eq!(count(&s), 0, "nothing is created");
+    }
+}
