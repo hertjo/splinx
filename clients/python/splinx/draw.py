@@ -1453,6 +1453,8 @@ _PACK_NAMES = {
     ".math.dynamics": ('complex_window', 'zoom_width', 'escape_time', 'fractal_rgb', 'fractal', 'logistic',
                        'bifurcation_rgb', 'bifurcation', 'Cobweb', 'SYSTEMS', 'trajectories', 'attractor_trails', 'IFS',
                        'ifs',),
+    ".math.number": ('primes', 'is_prime', 'ulam', 'sacks', 'polar_spiral', 'times_table', 'zeta',
+                     'riemann_siegel_theta', 'hardy_z', 'zeta_zeros', 'gaussian_primes', 'euclid_squares',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),
     ".math.prob.measures": ('Cloud', 'GMM',),
