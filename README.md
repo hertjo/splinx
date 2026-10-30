@@ -169,6 +169,8 @@ Animations from my lecture and seminar slides, and a few other figures, each ren
 - **Dynamics, chaos, fractals:** `sm.fractal` (the Mandelbrot set and Julia sets, deep zooms with `sm.zoom_width`),
   `sm.bifurcation`, `sm.Cobweb`, `sm.trajectories` with `sm.attractor_trails` (Lorenz, Rössler, Thomas, Aizawa),
   `sm.ifs`.
+- **Dynamic geometry:** `sm.Construction`: free points (numbers, `sx.Value`s, functions) and everything built from
+  them (intersections, feet, bisectors, circumcircles, angles with live readouts) follow as they move.
 - **Number theory:** `sm.primes`, prime spirals (`sm.ulam`, `sm.sacks`, `sm.polar_spiral`), `sm.times_table`,
   `sm.zeta` and `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`.
 - **`splinx.math.manifold`:** `PullbackGrid`, `Chart` / `Atlas`, `ParamSurface`, `gauss_curvature`,

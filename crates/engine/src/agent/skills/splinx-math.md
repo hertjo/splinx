@@ -59,7 +59,8 @@ f takes numpy complex arrays.
 
 `python_help("math-dynamics")`: `sm.fractal(P, "mandelbrot" | "julia")`, `sm.zoom_width`, `sm.bifurcation`,
 `sm.Cobweb`, `sm.trajectories` + `sm.attractor_trails`, `sm.ifs`. `python_help("math-number")`: `sm.primes`,
-`sm.ulam`, `sm.polar_spiral`, `sm.times_table`, `sm.zeta`, `sm.zeta_zeros`.
+`sm.ulam`, `sm.polar_spiral`, `sm.times_table`, `sm.zeta`, `sm.zeta_zeros`. Constructions and proofs:
+`sm.Construction` (`python_help("math-geometry")`).
 
 ## Conventions
 

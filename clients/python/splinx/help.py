@@ -104,8 +104,8 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
-  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus"); fractals, chaos: sx.help("math-dynamics"); primes, zeta: sx.help("math-number")
-  probability, transport, diffusion (splinx.math.prob): sx.help("math-prob"); forms, manifolds: sx.help("math-manifold")
+  more: calculus sx.help("math-calculus"), fractals & chaos "math-dynamics", primes & zeta "math-number", constructions
+    & proofs "math-geometry", probability & transport (splinx.math.prob) "math-prob", forms & manifolds "math-manifold"
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -192,6 +192,17 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.riemann_siegel_theta(t)   sm.zeta_zeros(n, t_max=None) → t of the first n zeros (14.1347, 21.0220, …)
   sm.euclid_squares(a, b) → [(x, y, side)] Euclid's algorithm as squares (last side gcd)
   examples: math/times_table.py, prime_spiral.py, zeta_critical_line.py, ulam_spiral.py
+""",
+    "math-geometry": r"""DYNAMIC GEOMETRY  (G = sm.Construction(P) on plot P, data coordinates; every object draws itself when called)
+  free points: G.point(x, y, "A") numbers / sx.Value / functions, G.point(lambda: (x, y), "C"), G.on(circle | line, t)
+  derived: G.midpoint G.foot(Q, line) G.intersect(a, b, which=0) (lines, circles; None where they don't meet)
+    G.centroid G.circumcenter G.orthocenter (A, B, C)
+  lines: G.line G.segment G.ray (A, B)  G.perpendicular(line, Q) G.parallel(line, Q) G.bisector(A, B)
+    G.angle_bisector(A, V, B)   circles: G.circle(centre, through | radius) G.circumcircle(A, B, C)
+  G.polygon(*points, fill=…)   ang = G.angle(A, V, B, label="α", readout=True) arc + live degrees; ang.degrees()
+  style keywords on any: col, w, dash, glow, fill, r (point size), size, offset, anchor; obj.styled(col=…)
+  move a free point's Value and everything built on it follows; sx.Create(circle) draws it like a compass
+  examples: math/euclid_i1.py, inscribed_angle.py, nine_point_circle.py, pythagoras_rearrangement.py
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when

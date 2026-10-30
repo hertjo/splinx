@@ -69,8 +69,8 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
      `sm.attractor_trails`, `sm.ifs`): done.
   2. **Number theory** (`sm.primes`, `sm.ulam`, `sm.sacks`, `sm.polar_spiral`, `sm.times_table`, `sm.zeta`,
      `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`): done.
-  3. **Dynamic geometry and proofs:** ruler-and-compass constructions whose points, lines and circles stay linked
-     as anything moves; animated proofs (inscribed angle, Pythagoras by dissection, Ptolemy, the nine-point circle).
+  3. **Dynamic geometry and proofs** (`sm.Construction`; Euclid I.1, the inscribed angle theorem, the nine-point
+     circle and Pythagoras by rearrangement as examples): done.
   4. **Groups and symmetry:** symmetries of polygons and the Platonic solids with their multiplication tables,
      Cayley graphs, the 17 wallpaper groups as tilings.
   5. **Differential geometry of curves:** the Frenet–Serret frame along a space curve (curvature and torsion live),
