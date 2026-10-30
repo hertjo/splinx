@@ -235,6 +235,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
 - `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively, with
   materials lit by lights that follow the camera (ceramic, metal, glass, paper, glow…), soft floor shadows and
   ambient occlusion ([`scene_lighting.py`](clients/python/examples/three/scene_lighting.py)).
+- Morphs across dimensions: `sx.lift` tips a flat diagram up into 3D, `sm.unfold` folds a mesh out hinge by hinge
+  (a polyhedron's net, a papercraft piece), `sm.smoothing_flow` and `sm.match_shape` morph one shape into another,
+  and `sx.dissolve` blends pictures ([`morphs_3d.py`](clients/python/examples/anim/morphs_3d.py)).
 - Also in the package: `sx.Plot`, charts, `sx.Scene3D` (3D surfaces with hidden lines), `sx.splats`, and SVGs that
   follow a page's light or dark theme.
 
