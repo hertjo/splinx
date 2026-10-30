@@ -1405,6 +1405,7 @@ _PACK_NAMES = {
                        'ValueTracker',),
     ".anim.updaters": ('Updated', 'updated', 'now', 'always_redraw',),
     ".compute_cache": ('cached',),
+    ".look": ('finish', 'FINISH_PRESETS',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
