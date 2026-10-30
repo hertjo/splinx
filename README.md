@@ -237,6 +237,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
 - `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively, with
   materials lit by lights that follow the camera (ceramic, metal, glass, paper, glow…), soft floor shadows and
   ambient occlusion ([`scene_lighting.py`](clients/python/examples/three/scene_lighting.py)).
+- Declarative diagrams in the manner of Penrose: `sx.Penrose` takes shapes with free parameters, the relations
+  that must hold (`contains`, `disjoint`, `touching`…) and what to aim for (`near`, `centerArrow`…); an optimiser
+  with exact gradients finds the layout, other seeds give other valid ones, and the settling and the glides between
+  layouts keep every constraint ([`penrose_basics.py`](clients/python/examples/diagram/penrose_basics.py)).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).

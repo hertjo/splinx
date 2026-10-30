@@ -94,6 +94,7 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
   geo      polygons, stars, arcs, sectors, rings, angle marks, exact booleans
   three    live solids (extrude, revolve, models, UV maps); Scene3D: shaded surfaces, hidden lines, orbits; splats
   cs       syntax-coloured code blocks, graphs with layouts
+  diagram  sx.Penrose: declare shapes and relations (contains, disjoint, near…); an optimiser finds the layout
   physics  vector fields, stream lines, flows
   chem     molecules by name / CID / SMILES (PubChem, cached), XYZ / SDF / PDB, 3D ball and stick
            proteins, cartoons and folding: sx.help("protein")
@@ -102,6 +103,23 @@ PACKS  (all their names are sx.<name> too; each loads when first used; sx.help("
 """
 
 PACK_SHEETS = {
+    "diagram": r"""DIAGRAM  (sx.Penrose: Penrose-style declarative diagrams; page points, y down)
+  D = sx.Penrose(W, H, x=0, y=0, padding=8, seed=0)
+  shapes (each parameter a number, "?" free, or a function of other shapes: lambda: A.center + [0, -A.r - 12]):
+    D.circle(center, r)  D.rect(center, width, height, radius=)  D.ellipse(center, rx, ry)  D.line(start, end)
+    D.arrow(start, end, head=, bend=)  D.polygon(points, center, scale)  D.text(s, center, size)  D.equation(tex, ...)
+    style: fill=, stroke=, stroke_width=, opacity=, glow=, dash=, color= (text), hidden=True
+  D.ensure(name, *args)  must hold: contains, disjoint, overlapping, touching, atDist, equal, lessThan, greaterThan,
+    inRange, smallerThan, minSize, maxSize, onCanvas, perpendicular, parallel, collinear, notCrossing, outsideOf,
+    above, below, leftOf, rightOf (or a function returning violations, ≤ 0 when it holds)
+  D.encourage(name, *args, weight=1)  made small: near, nearPt, sameCenter, repel, repelPt, notTooClose, centerArrow,
+    centerLabel, labelNear, above, below, leftOf, rightOf, minimal, maximal, equal, horizontal, vertical
+  every shape stays on the canvas; free sizes stay positive
+  D.solve(seed) → Solution (.ok, .violation pt, .x, .history)   D.variations(n, seed)   D.use(solution)
+  D() / sx.add(D) draws it   D.settle(t) the optimiser's path played (t 0…1)   D.between(a, b, t) glides from layout
+    a to b keeping the constraints (D.path(a, b, steps))   shape.num("center") the solved values
+  example: diagram/penrose_basics.py
+""",
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
