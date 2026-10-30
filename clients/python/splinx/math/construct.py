@@ -1,0 +1,345 @@
+"""Dynamic geometry: a construction whose free points can move (numbers, ``sx.Value``s or functions of time) while
+everything built from them follows, as in a geometry program, for animated constructions and proofs.
+
+    G = sm.Construction(P)                       # on plot P (data coordinates, y up); none: page points
+    A, B = G.point(-2, 0, "A"), G.point(2, 0, "B")
+    x = sx.Value(0.5)
+    C = G.point(lambda: (x(), 2.5), "C")         # a free point that moves when x does
+    ab = G.segment(A, B); circ = G.circumcircle(A, B, C)
+    M = G.midpoint(A, B, "M"); F = G.foot(C, G.line(A, B), "F")
+    X = G.intersect(G.circle(A, B), G.circle(B, A), 0, "X")   # Euclid I.1's apex
+    ang = G.angle(A, C, B, label=True)           # an arc and a live readout in degrees
+    sx.add(ab, circ, M, F, ang); sx.play(x.to(2.0))           # every object is a drawing function
+    sx.play(sx.Create(circ))                     # drawn like a compass stroke
+
+Each object computes its geometry from its parents when it is drawn (or ``obj.value()``), so a moving point drags
+the whole figure along; an object whose construction fails (two lines that don't meet) draws nothing.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .. import draw as _draw
+from .theme import math_theme
+
+__all__ = ["Construction"]
+
+
+def _num(v):
+    return float(v() if callable(v) else v)
+
+
+class _Obj:
+    """A constructed object: ``value()`` its geometry (None when undefined), calling it draws it."""
+
+    kind = "obj"
+
+    def __init__(self, G, compute, label=None, style=None):
+        self.G, self._compute, self.label, self.style = G, compute, label, dict(style or {})
+        self.__name__ = label or self.kind
+
+    def value(self):
+        try:
+            return self._compute()
+        except (ZeroDivisionError, FloatingPointError, ValueError, TypeError):
+            return None
+
+    def __call__(self):
+        v = self.value()
+        if v is not None:
+            self._draw(v)
+
+    def styled(self, **style):
+        """This object with ``style`` options changed (``col``, ``w``, ``dash``, ``glow``, ``r``, ``size``…)."""
+        self.style.update(style)
+        return self
+
+
+class _Point(_Obj):
+    kind = "point"
+
+    def _draw(self, p):
+        t = math_theme()
+        G, st = self.G, self.style
+        x, y = G._px(p)
+        r = st.get("r", 3.6 * G.scale)
+        _draw.circle(x, y, r, fill=st.get("col", t.ink), stroke=None, glow=st.get("glow"))
+        if self.label and st.get("label", True):
+            dx, dy = st.get("offset", (6.0, -6.0))
+            _draw.tex(f"${self.label}$", x + dx * G.scale, y + dy * G.scale, st.get("size", 15) * G.scale,
+                      st.get("label_col", t.ink), st.get("anchor", "left"))
+
+
+class _Line(_Obj):
+    """A line (through two points, drawn across the window), a ray or a segment."""
+
+    kind = "line"
+
+    def __init__(self, G, compute, label=None, style=None, extent="line"):
+        super().__init__(G, compute, label, style)
+        self.extent = extent
+
+    def _draw(self, v):
+        t = math_theme()
+        p, q = v
+        G, st = self.G, self.style
+        if self.extent == "segment":
+            a, b = p, q
+        else:
+            d = q - p
+            n = np.hypot(*d)
+            if n < 1e-12:
+                return
+            L = G.reach
+            a = p if self.extent == "ray" else p - d / n * L
+            b = p + d / n * L
+        pts = np.array([G._px(a), G._px(b)])
+        _draw.poly(pts, stroke=st.get("col", t.soft if self.extent == "line" else t.sky), width=st.get("w", 1.6 * G.scale),
+                   fill=None, dash=st.get("dash"), glow=st.get("glow"))
+
+
+class _Circle(_Obj):
+    kind = "circle"
+
+    def _draw(self, v):
+        t = math_theme()
+        c, r = v
+        G, st = self.G, self.style
+        th = np.linspace(0, 2 * np.pi, 180)
+        pts = np.array([G._px(c + r * np.array([np.cos(a), np.sin(a)])) for a in th])
+        _draw.poly(pts, True, stroke=st.get("col", t.violet), width=st.get("w", 1.6 * G.scale), fill=st.get("fill"),
+                   dash=st.get("dash"), glow=st.get("glow"))
+
+
+class _Polygon(_Obj):
+    kind = "polygon"
+
+    def _draw(self, pts):
+        t = math_theme()
+        G, st = self.G, self.style
+        _draw.poly(np.array([G._px(p) for p in pts]), True, stroke=st.get("col", t.sky), width=st.get("w", 1.6 * G.scale),
+                   fill=st.get("fill"), opacity=st.get("opacity"), glow=st.get("glow"))
+
+
+class _Angle(_Obj):
+    kind = "angle"
+
+    def __init__(self, G, A, V, B, label=None, style=None, readout=False):
+        super().__init__(G, lambda: (A.value(), V.value(), B.value()), label, style)
+        self.A, self.V, self.B, self.readout = A, V, B, readout
+
+    def degrees(self) -> float | None:
+        """The angle A V B in degrees (0–180), or None."""
+        v = self.value()
+        if v is None or any(x is None for x in v):
+            return None
+        a, o, b = v
+        u, w = a - o, b - o
+        c = np.dot(u, w) / max(np.hypot(*u) * np.hypot(*w), 1e-300)
+        return float(np.degrees(np.arccos(np.clip(c, -1, 1))))
+
+    def _draw(self, v):
+        if any(x is None for x in v):
+            return
+        t = math_theme()
+        a, o, b = v
+        G, st = self.G, self.style
+        r = st.get("radius", 0.55)
+        a0, a1 = np.arctan2(*(a - o)[::-1]), np.arctan2(*(b - o)[::-1])
+        span = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
+        th = a0 + span * np.linspace(0, 1, 40)
+        pts = np.array([G._px(o + r * np.array([np.cos(x), np.sin(x)])) for x in th])
+        col = st.get("col", t.lilac)
+        _draw.poly(np.vstack([G._px(o), pts]), True, stroke=None, fill=col, opacity=st.get("opacity", 28))
+        _draw.poly(pts, stroke=col, width=st.get("w", 1.4 * G.scale), fill=None, glow=st.get("glow"))
+        if self.readout or self.label:
+            mid = a0 + span / 2
+            x, y = G._px(o + (r + st.get("gap", 0.32)) * np.array([np.cos(mid), np.sin(mid)]))
+            text = self.label if isinstance(self.label, str) else ""
+            if self.readout:
+                text = (text + " = " if text else "") + f"{self.degrees():.1f}°"
+            _draw.text(text, x, y + 5 * G.scale, st.get("size", 14) * G.scale, col, anchor="center")
+
+
+class Construction:
+    """A dynamic construction on plot ``P`` (data coordinates, y up; None: page points, y down). ``scale``: the
+    size of points, lines and labels (1 for a 960 × 540 canvas). Every method returns an object that draws itself
+    when called (pass it to ``sx.add``, ``sx.Create``, ``sx.FadeIn``…) and has ``value()``; objects take ``label``
+    (math text) and style keywords (``col``, ``w``, ``dash``, ``glow``, ``fill``, ``r``, ``size``…)."""
+
+    def __init__(self, P=None, scale: float = 1.0):
+        self.P, self.scale = P, float(scale)
+        self.reach = 1e4 if P is None else 4 * max(abs(P.xb - P.xa), abs(P.yb - P.ya))
+
+    def _px(self, p):
+        if self.P is None:
+            return float(p[0]), float(p[1])
+        return float(self.P.X(p[0])), float(self.P.Y(p[1]))
+
+    # ---------------------------------------------------------------- points
+    def point(self, x, y=None, label=None, **style) -> _Point:
+        """A free point at (x, y): numbers, ``sx.Value``s or functions, or one function returning (x, y)
+        (``G.point(f, "C")``: the second argument is then the label)."""
+        if callable(x) and not hasattr(x, "to") and (y is None or isinstance(y, str)):
+            label = y if isinstance(y, str) else label
+            f = x
+            compute = lambda: np.array([float(c) for c in f()])  # noqa: E731
+        else:
+            compute = lambda: np.array([_num(x), _num(y)])  # noqa: E731
+        return _Point(self, compute, label, style)
+
+    def midpoint(self, A, B, label=None, **style) -> _Point:
+        return _Point(self, lambda: (A.value() + B.value()) / 2, label, style)
+
+    def on(self, obj, t, label=None, **style) -> _Point:
+        """A point gliding on a circle (``t`` an angle in radians), a segment or line (``t`` in [0, 1] from its first
+        point): ``t`` a number, ``sx.Value`` or function."""
+        def compute():
+            v, s = obj.value(), _num(t)
+            if isinstance(obj, _Circle):
+                c, r = v
+                return c + r * np.array([np.cos(s), np.sin(s)])
+            p, q = v
+            return p + (q - p) * s
+        return _Point(self, compute, label, style)
+
+    def foot(self, Q, line, label=None, **style) -> _Point:
+        """The foot of the perpendicular from ``Q`` to ``line``."""
+        def compute():
+            p, q = line.value()
+            d = q - p
+            return p + d * np.dot(Q.value() - p, d) / np.dot(d, d)
+        return _Point(self, compute, label, style)
+
+    def intersect(self, a, b, which: int = 0, label=None, **style) -> _Point:
+        """An intersection of two lines or circles (``which``: 0 or 1 of two, ordered so the choice stays the same
+        as the figure moves); undefined (draws nothing) where they don't meet."""
+        def compute():
+            va, vb = a.value(), b.value()
+            pts = _meet(a, va, b, vb)
+            return pts[min(which, len(pts) - 1)] if pts else None
+        return _Point(self, compute, label, style)
+
+    def centroid(self, A, B, C, label=None, **style) -> _Point:
+        return _Point(self, lambda: (A.value() + B.value() + C.value()) / 3, label, style)
+
+    def circumcenter(self, A, B, C, label=None, **style) -> _Point:
+        return _Point(self, lambda: _circum(A.value(), B.value(), C.value())[0], label, style)
+
+    def orthocenter(self, A, B, C, label=None, **style) -> _Point:
+        def compute():
+            a, b, c = A.value(), B.value(), C.value()
+            o = _circum(a, b, c)[0]
+            return a + b + c - 2 * o
+        return _Point(self, compute, label, style)
+
+    # ---------------------------------------------------------------- lines and circles
+    def line(self, A, B, label=None, **style) -> _Line:
+        return _Line(self, lambda: (A.value(), B.value()), label, style, "line")
+
+    def segment(self, A, B, label=None, **style) -> _Line:
+        return _Line(self, lambda: (A.value(), B.value()), label, style, "segment")
+
+    def ray(self, A, B, label=None, **style) -> _Line:
+        return _Line(self, lambda: (A.value(), B.value()), label, style, "ray")
+
+    def perpendicular(self, line, Q, label=None, **style) -> _Line:
+        """The line through ``Q`` perpendicular to ``line``."""
+        def compute():
+            p, q = line.value()
+            d = q - p
+            o = Q.value()
+            return o, o + np.array([-d[1], d[0]])
+        return _Line(self, compute, label, style, "line")
+
+    def parallel(self, line, Q, label=None, **style) -> _Line:
+        def compute():
+            p, q = line.value()
+            o = Q.value()
+            return o, o + (q - p)
+        return _Line(self, compute, label, style, "line")
+
+    def bisector(self, A, B, label=None, **style) -> _Line:
+        """The perpendicular bisector of A B."""
+        def compute():
+            a, b = A.value(), B.value()
+            m, d = (a + b) / 2, b - a
+            return m, m + np.array([-d[1], d[0]])
+        return _Line(self, compute, label, style, "line")
+
+    def angle_bisector(self, A, V, B, label=None, **style) -> _Line:
+        def compute():
+            a, o, b = A.value(), V.value(), B.value()
+            u, w = (a - o) / np.hypot(*(a - o)), (b - o) / np.hypot(*(b - o))
+            return o, o + u + w
+        return _Line(self, compute, label, style, "ray")
+
+    def circle(self, center, through, label=None, **style) -> _Circle:
+        """The circle about ``center`` through the point ``through`` (or of radius ``through``, a number,
+        ``sx.Value`` or function)."""
+        if isinstance(through, _Obj):
+            compute = lambda: (center.value(), float(np.hypot(*(through.value() - center.value()))))  # noqa: E731
+        else:
+            compute = lambda: (center.value(), _num(through))  # noqa: E731
+        return _Circle(self, compute, label, style)
+
+    def circumcircle(self, A, B, C, label=None, **style) -> _Circle:
+        return _Circle(self, lambda: _circum(A.value(), B.value(), C.value()), label, style)
+
+    def polygon(self, *points, label=None, **style) -> _Polygon:
+        def compute():
+            pts = [p.value() for p in points]
+            return None if any(q is None for q in pts) else pts
+        return _Polygon(self, compute, label, style)
+
+    def angle(self, A, V, B, label=None, readout: bool = False, **style) -> _Angle:
+        """The angle A V B: a filled arc of ``radius`` (data units) and, with ``label`` and/or ``readout``, its
+        name and live value in degrees (``ang.degrees()``)."""
+        return _Angle(self, A, V, B, label, style, readout)
+
+
+# ---------------------------------------------------------------- geometry
+def _circum(a, b, c):
+    """The circumcentre and circumradius of a b c (ValueError when collinear)."""
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-12:
+        raise ValueError("collinear")
+    sa, sb, sc = a @ a, b @ b, c @ c
+    o = np.array([(sa * (b[1] - c[1]) + sb * (c[1] - a[1]) + sc * (a[1] - b[1])) / d,
+                  (sa * (c[0] - b[0]) + sb * (a[0] - c[0]) + sc * (b[0] - a[0])) / d])
+    return o, float(np.hypot(*(a - o)))
+
+
+def _meet(a, va, b, vb) -> list:
+    """The intersections of two objects' values (lines and circles), ordered by x then y."""
+    if va is None or vb is None:
+        return []
+    la, lb = not isinstance(a, _Circle), not isinstance(b, _Circle)
+    if la and lb:
+        (p, q), (r, s) = va, vb
+        d1, d2 = q - p, s - r
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) < 1e-12:
+            return []
+        t = ((r - p)[0] * d2[1] - (r - p)[1] * d2[0]) / den
+        return [p + t * d1]
+    if not la and not lb:
+        (c1, r1), (c2, r2) = va, vb
+        d = np.hypot(*(c2 - c1))
+        if d < 1e-12 or d > r1 + r2 or d < abs(r1 - r2):
+            return []
+        x = (d * d + r1 * r1 - r2 * r2) / (2 * d)
+        h = np.sqrt(max(r1 * r1 - x * x, 0.0))
+        u = (c2 - c1) / d
+        m = c1 + x * u
+        n = np.array([-u[1], u[0]])
+        return [m + h * n, m - h * n]  # left of c1 → c2 first, so the labels stay put as the figure moves
+    (p, q), (c, r) = (va, vb) if la else (vb, va)
+    d = q - p
+    f = p - c
+    A, B, C = d @ d, 2 * f @ d, f @ f - r * r
+    disc = B * B - 4 * A * C
+    if disc < 0 or A < 1e-24:
+        return []
+    s = np.sqrt(disc)
+    return [p + (-B - s) / (2 * A) * d, p + (-B + s) / (2 * A) * d]  # in the line's direction
