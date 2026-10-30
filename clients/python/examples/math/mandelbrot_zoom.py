@@ -20,10 +20,18 @@ def view():
     sm.fractal(P, "mandelbrot", name="mandelbrot")
 
 
+SUP = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
 def counter():
     mag = W0 / sm.zoom_width(W0, W1, u())
-    sx.rect(20, H - 64, 210, 44, radius=10, fill=t.panel, stroke=None, opacity=85)
-    sx.text(f"× {mag:,.0f}" if mag < 1e6 else f"× {mag:.2e}".replace("e+", " · 10^"), 36, H - 36, 18, t.ink)
+    if mag < 1e6:
+        label = f"× {mag:,.0f}"
+    else:
+        e = int(f"{mag:e}".split("e")[1])
+        label = f"× {mag / 10 ** e:.1f} · 10{str(e).translate(SUP)}"
+    sx.rect(20, H - 64, 190, 44, radius=10, fill=t.panel, stroke=None, opacity=85)
+    sx.text(label, 36, H - 36, 18, t.ink)
 
 
 sx.add(view, counter)
