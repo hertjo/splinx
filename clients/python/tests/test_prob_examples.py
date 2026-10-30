@@ -41,10 +41,12 @@ def test_transport_tile_draws(monkeypatch):
     try:
         import readme_packs as R
         assert R.TILES[-1][0] == "Transport" and R.TILES[-1][1] == "splinx.math.prob"
+        # one path per colour group of the logo the word flows into (never one per particle)
+        groups = len(set(R._transport_data()["group"].tolist()))
         for t in (1.0, 3.0, 5.5):
             r.q.clear()
             R.transport(t, 10, 10, 190, 80)
-            assert 1 <= len([1 for c, _ in r.q if c == "path.create"]) <= 6
+            assert 1 <= len([1 for c, _ in r.q if c == "path.create"]) <= groups
         boxes = R.boxes()
         assert len(boxes) == len(R.TILES) and boxes[-1][2] == boxes[0][2], "every tile the same size"
     finally:
