@@ -3,6 +3,7 @@
     eq = lambda: sx.tex(r"$a^2 + b^2 = c^2$", 150, 80, 28, anchor="center", colors={"c^2": "#0500b5"})
     sx.brace(sx.part(eq, "c^2"), "bottom", r"hypotenuse$^2$")     # a brace under one term, with a label
     sx.surround(eq, pad=4)                                         # a box around the whole
+    sx.link(eq, "c^2", square, amount=k(), color="#1EAAF3")       # the term and what it is, lit together
 
 A *target* is a box ``(x0, y0, x1, y1)`` in pt, a :class:`~splinx.morph.Drawing` or a drawing function (measured
 by capturing it, nothing drawn).
@@ -14,7 +15,7 @@ import numpy as np
 from . import draw as _draw
 from .anim.morphs import Drawing, capture
 
-__all__ = ["brace", "Brace", "BraceBetweenPoints", "surround", "part", "bbox", "underline", "cross", "backdrop"]
+__all__ = ["brace", "Brace", "BraceBetweenPoints", "surround", "part", "bbox", "underline", "cross", "backdrop", "link"]
 
 
 def bbox(target) -> tuple:
@@ -220,3 +221,69 @@ def backdrop(target, pad: float = 3.0, color: str = "#FFFFFF", opacity: float = 
     x0, y0, x1, y1 = bbox(target)
     return _draw.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, radius=radius, fill=color,
                       stroke=None, opacity=opacity)
+
+
+def _target_box(target):
+    """``target`` as a box: a box, a drawing (function or Drawing) measured, or a (Scene3D, points) pair (the
+    visible points' extent)."""
+    if isinstance(target, tuple) and len(target) == 2 and hasattr(target[0], "proj"):
+        S, P = target
+        P = np.atleast_2d(np.asarray(P, float))
+        keep = S.visible(P[:, 0], P[:, 1], P[:, 2], eps=0.02)
+        if not keep.any():
+            return None, None
+        x, y, _ = S.proj(P[keep, 0], P[keep, 1], P[keep, 2])
+        return (float(x.min()), float(y.min()), float(x.max()), float(y.max())), np.c_[x, y]
+    if isinstance(target, (tuple, list)) and len(target) == 4 and all(np.isscalar(v) for v in target):
+        return tuple(map(float, target)), None
+    d = capture(target)
+    if not d.items:
+        return None, None
+    pts = np.concatenate([it.points() for it in d.items])
+    return (float(pts[:, 0].min()), float(pts[:, 1].min()), float(pts[:, 0].max()), float(pts[:, 1].max())), None
+
+
+def link(eq, part_name: str, target, amount: float = 1.0, color: str = "#1EAAF3", connector: bool = True,
+         bend: float = 30.0, glow: bool = True, dots: float = 2.2):
+    """Light up the term ``part_name`` of the equation ``eq`` (a ``colors={part: …}`` part or ``\\morphid`` tag of an
+    ``sx.tex`` label) together with ``target``, the thing it stands for, in ``color``, joined by a curved
+    connector: the reader sees which symbol is which part of the picture. ``target``: a drawing (function or
+    Drawing; recoloured and glowing), a box (x0, y0, x1, y1; outlined) or ``(S, points)`` (points of a Scene3D,
+    the visible ones glowing). ``amount`` 0…1 brings it in (an ``sx.Value`` read each frame animates it); draw
+    after ``eq`` and the picture."""
+    from .anim.morphs import path_d
+    k = float(np.clip(amount() if callable(amount) else amount, 0.0, 1.0))
+    if k <= 0.005:
+        return None
+    term = part(eq, part_name)
+    if not term.items:
+        raise ValueError(f"link: the equation has no part {part_name!r} (tag it with colors={{{part_name!r}: …}})")
+    op = 100 * k
+    ap = _draw._look(fill=color, stroke=None, opacity=op, glow={"color": color, "size": 8} if glow else None)
+    s = _draw.session()
+    s.queue("path.create", d=path_d([sc for it in term.items for sc in it.subs]), closed=True, appearance=ap)
+    tb = term.bbox()
+    box, pts = _target_box(target)
+    if box is None:
+        return None
+    if pts is not None:   # points of a 3D scene: the visible ones, in the colour
+        _draw.dots(pts, dots, color, opacity=op)
+    elif isinstance(target, (tuple, list)) and len(target) == 4:
+        _draw.rect(box[0] - 3, box[1] - 3, box[2] - box[0] + 6, box[3] - box[1] + 6, radius=6, fill=None,
+                   stroke=color, width=1.4, opacity=op, glow=glow or None)
+    else:
+        d = capture(target)
+        ap_t = _draw._look(fill=None, stroke=color, width=1.6, opacity=op, glow={"color": color, "size": 8} if glow else None)
+        s.queue("path.create", d=path_d([sc for it in d.items for sc in it.subs]), closed=False, appearance=ap_t)
+    if connector:
+        b = np.array([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
+        # from the side of the term that faces the target (above it when the target is above), clear of the glyphs
+        a = np.array([(tb[0] + tb[2]) / 2, tb[1] - 4.0 if b[1] < tb[1] else tb[3] + 4.0])
+        v = a - b
+        n = float(np.linalg.norm(v)) or 1.0
+        half = np.array([(box[2] - box[0]) / 2, (box[3] - box[1]) / 2])
+        # where the line from the target's centre towards the term leaves its box, a little outside it
+        reach = min(half[0] / max(abs(v[0]) / n, 1e-9), half[1] / max(abs(v[1]) / n, 1e-9)) + 4.0
+        end = b + v / n * min(reach, 0.8 * n)
+        _draw.arrow(a, a + (end - a) * k, color, 1.2, head=5, bend=bend, glow=glow or None)
+    return box

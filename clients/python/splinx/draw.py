@@ -1407,7 +1407,7 @@ _PACK_NAMES = {
     ".compute_cache": ('cached',),
     ".look": ('finish', 'FINISH_PRESETS',),
     ".anim.lift": ('lift', 'dissolve',),
-    ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'part', 'surround', 'underline',),
+    ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
     ".plot.tables": ('Table', 'entry', 'matrix',),

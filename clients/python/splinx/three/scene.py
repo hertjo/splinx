@@ -572,6 +572,84 @@ class Scene3D:
             segs.append(np.c_[sx, sy])
         return _d.multi(segs, stroke=col or _d.HAIR, width=w, fill=None)
 
+    def seen(self, x, y, z, radius: float = 4.0) -> float:
+        """How much of the point (x, y, z) is in view (0…1): the share of nine samples round it (``radius`` pt) not
+        hidden behind what is rasterized so far. Smooth as the point slips behind a surface, for fading labels."""
+        sx, sy, d = self.proj_local(np.array([x]), np.array([y]), np.array([z]))
+        h, w = self.zb.shape
+        if not (0 <= sx[0] < self.W and 0 <= sy[0] < self.H):
+            return 0.0
+        ang = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+        px = np.r_[sx[0], sx[0] + radius * np.cos(ang)] * self.res
+        py = np.r_[sy[0], sy[0] + radius * np.sin(ang)] * self.res
+        ix, iy = np.clip(px.astype(int), 0, w - 1), np.clip(py.astype(int), 0, h - 1)
+        # visible where nothing nearer than the point (beyond a small tolerance) is drawn there
+        tol = 0.012 + 0.002 * radius
+        return float(np.mean(self.zb[iy, ix] <= d[0] + tol))
+
+    def callout(self, text, at, side=None, dist: float = 36.0, size: float = 11.0, col=None, line=None,
+                tex: bool = False, fade: bool = True, dot: bool = True, glow: bool = False, avoid: bool = True,
+                opacity: float = 100.0):
+        """A label pinned to the 3D point ``at`` by a leader line: it follows the point as the camera moves, fades
+        as the point slips behind a surface (``fade``; see :meth:`seen`) and keeps clear of the scene's other
+        callouts (``avoid``). ``side``: (dx, dy) the direction to put it in (default: away from the panel's
+        centre, so it doesn't jump as the view turns), ``dist`` pt along it. ``tex``: LaTeX instead of plain text.
+        Draw after :meth:`place` (it reads the depth buffer). Returns the label's box, or None when hidden."""
+        x, y, z = map(float, at)
+        k = self.seen(x, y, z) if fade else 1.0
+        k = float(np.clip((k - 0.15) / 0.7, 0.0, 1.0))
+        if k <= 0.01:
+            return None
+        op = opacity * k
+        px, py, _ = self.proj(np.array([x]), np.array([y]), np.array([z]))
+        p = np.array([px[0], py[0]])
+        c = np.array([self.ox + self.W / 2, self.oy + self.H / 2])
+        u = np.asarray(side, float) if side is not None else (p - c)
+        u = u / (np.linalg.norm(u) or 1.0)
+        if np.linalg.norm(u) == 0:
+            u = np.array([1.0, 0.0])
+        col = col or _d.INK
+        width = (0.56 * size * len(str(text)) if tex else _d.textbox(str(text), size)["w"]) + 6
+        height = 1.3 * size
+        placed = getattr(self, "_callouts", [])
+
+        def box_at(q):
+            left = q[0] if u[0] >= 0 else q[0] - width
+            return (left, q[1] - height * 0.75, left + width, q[1] + height * 0.35)
+
+        def clash(b):
+            return any(not (b[2] < o[0] or o[2] < b[0] or b[3] < o[1] or o[3] < b[1]) for o in placed)
+
+        q = p + u * dist
+        if avoid:   # slide further out (then round a little) until clear of the others
+            for step in range(12):
+                cand = p + u * (dist + 12 * step)
+                if not clash(box_at(cand)):
+                    q = cand
+                    break
+                turn = 0.35 * (1 if step % 2 else -1) * (step // 2 + 1)
+                r = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+                cand = p + (r @ u) * (dist + 6 * step)
+                if not clash(box_at(cand)):
+                    q = cand
+                    break
+        b = box_at(q)
+        placed.append(b)
+        self._callouts = placed
+        elbow = q - np.array([4.0 if u[0] >= 0 else -4.0, 0.0])
+        _d.poly(np.array([p, elbow]), stroke=line or col, width=0.9, fill=None, opacity=op)   # the leader
+        if dot:
+            _d.circle(*p, 2.4, fill=line or col, stroke=None, opacity=op,
+                      glow={"color": line or col, "size": 6} if glow else None)
+        anchor = "left" if u[0] >= 0 else "right"
+        tx = q[0] + (2 if u[0] >= 0 else -2)
+        if tex:   # LaTeX has no opacity: it shows once the point is mostly in view
+            if op >= 50:
+                _d.tex(str(text), tx, q[1] + 0.35 * size, size, col, anchor)
+        else:
+            _d.text(str(text), tx, q[1] + 0.35 * size, size, col, anchor=anchor, opacity=op if op < 100 else None)
+        return b
+
     def label(self, s, x, y, z, size=7, col=None, anchor="center", dx=0, dy=0):
         """A LaTeX label at a data point (shifted by dx, dy pt)."""
         sx, sy, _ = self.proj(np.array([x]), np.array([y]), np.array([z]))
