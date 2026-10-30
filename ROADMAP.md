@@ -71,8 +71,9 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
      `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`): done.
   3. **Dynamic geometry and proofs** (`sm.Construction`; Euclid I.1, the inscribed angle theorem, the nine-point
      circle and Pythagoras by rearrangement as examples): done.
-  4. **Groups and symmetry:** symmetries of polygons and the Platonic solids with their multiplication tables,
-     Cayley graphs, the 17 wallpaper groups as tilings.
+  4. **Groups and symmetry** (`sm.Dihedral`, `sm.cayley_graph`, `sm.PLATONIC`, `sm.rotation_axes`,
+     `sm.draw_polyhedron`, `sm.wallpaper`): done, with 11 of the 17 wallpaper groups (left: p4g, pmg, pgg, cmm,
+     p3m1, p31m).
   5. **Differential geometry of curves:** the Frenet–Serret frame along a space curve (curvature and torsion live),
      the osculating circle, evolutes and involutes, geodesics on surfaces.
 - **Agent:** grow the agent log into the self-improvement loop. Write about ten realistic tasks for the panel agent

@@ -104,8 +104,8 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
-  more: calculus sx.help("math-calculus"), fractals & chaos "math-dynamics", primes & zeta "math-number", constructions
-    & proofs "math-geometry", probability & transport (splinx.math.prob) "math-prob", forms & manifolds "math-manifold"
+  more sx.help(…): "math-calculus", "math-dynamics" (fractals, chaos), "math-number" (primes, zeta), "math-geometry"
+    (constructions, proofs), "math-symmetry" (groups, solids, tilings), "math-prob" (sm.prob), "math-manifold" (forms)
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -203,6 +203,18 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   style keywords on any: col, w, dash, glow, fill, r (point size), size, offset, anchor; obj.styled(col=…)
   move a free point's Value and everything built on it follows; sx.Create(circle) draws it like a compass
   examples: math/euclid_i1.py, inscribed_angle.py, nine_point_circle.py, pythagoras_rearrangement.py
+""",
+    "math-symmetry": r"""GROUPS AND SYMMETRY  (import splinx.math as sm; every name also sx.<name>)
+  D = sm.Dihedral(n) the 2n symmetries of a regular n-gon: D.names (Unicode) / D.tex_names (LaTeX), D.order,
+    D.matrix(g) 2 × 2, D.mul(g, h) index of g∘h, D.table() Cayley table, D.index("sr"), D.is_reflection(g),
+    D.motion(g, u) partway (u in [0, 1]): rotations turn, reflections flip over across their mirror
+  nodes, edges = sm.cayley_graph(D, ["r", "s"], radius=1)  rotations outside, reflections inside; edges (g, h, name)
+  V, F = sm.PLATONIC["tetrahedron"|"cube"|"octahedron"|"dodecahedron"|"icosahedron"]  unit vertices, faces CCW
+  sm.rotation_axes(name) → {k: [axes]}   sm.rotate_about(axis, angle) 3 × 3
+  sm.draw_polyhedron(S, V, F, R=None, center, size, col, edge, w, light, opacity, glow) shaded faces, back to front
+  tiles = sm.wallpaper(group, motif (m, 2), cells=(5, 4)) copies under the group; sm.WALLPAPER: p1 p2 pm pg cm pmm
+    p4 p4m p3 p6 p6m (mirrored copies reverse orientation: colour them by it)
+  examples: math/square_symmetries.py, cayley_graph.py, platonic_solids.py, wallpaper_tilings.py
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when

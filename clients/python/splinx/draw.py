@@ -1456,6 +1456,8 @@ _PACK_NAMES = {
     ".math.number": ('primes', 'is_prime', 'ulam', 'sacks', 'polar_spiral', 'times_table', 'zeta',
                      'riemann_siegel_theta', 'hardy_z', 'zeta_zeros', 'gaussian_primes', 'euclid_squares',),
     ".math.construct": ('Construction',),
+    ".math.symmetry": ('Dihedral', 'cayley_graph', 'PLATONIC', 'rotation_axes', 'rotate_about', 'draw_polyhedron',
+                       'WALLPAPER', 'wallpaper',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),
     ".math.prob.measures": ('Cloud', 'GMM',),

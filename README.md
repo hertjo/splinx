@@ -171,6 +171,8 @@ Animations from my lecture and seminar slides, and a few other figures, each ren
   `sm.ifs`.
 - **Dynamic geometry:** `sm.Construction`: free points (numbers, `sx.Value`s, functions) and everything built from
   them (intersections, feet, bisectors, circumcircles, angles with live readouts) follow as they move.
+- **Groups and symmetry:** `sm.Dihedral` (elements, Cayley table, motions), `sm.cayley_graph`, the five
+  `sm.PLATONIC` solids with `sm.rotation_axes` and `sm.draw_polyhedron`, `sm.wallpaper` patterns.
 - **Number theory:** `sm.primes`, prime spirals (`sm.ulam`, `sm.sacks`, `sm.polar_spiral`), `sm.times_table`,
   `sm.zeta` and `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`.
 - **`splinx.math.manifold`:** `PullbackGrid`, `Chart` / `Atlas`, `ParamSurface`, `gauss_curvature`,
