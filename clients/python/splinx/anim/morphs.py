@@ -956,13 +956,32 @@ class Morph:
     """
 
     def __init__(self, a, b, arc=0.0, unmatched: str | None = None, match: dict | None = None,
-                 shapes: bool = False):
+                 shapes: bool = False, guard: bool = False):
         if unmatched is not None and unmatched not in UNMATCHED:
             raise ValueError(f"unmatched must be one of {', '.join(UNMATCHED)}, not {unmatched!r}")
         hints = list((match or {}).items())
         self.a = capture(a, [(p, f"match{k}") for k, (p, _) in enumerate(hints)])
         self.b = capture(b, [(q, f"match{k}") for k, (_, q) in enumerate(hints)])
         self.unmatched = unmatched
+        self.replaced = False
+        self.carry = None
+        self.advice = None
+        if guard and not hints and not shapes:
+            self.carry = carried(self.a, self.b)
+            if self.carry is not None and self.carry < CARRY_MIN:
+                # two different equations: a statement giving way to another, not letters flying about
+                self.replaced = True
+                self.pairs = []
+                self.gone = [(it, False) for it in self.a.items]
+                self.new = [(it, False) for it in self.b.items]
+                self._lift = 0.35 * float(np.median([it.meta.get("size") or 12 for it in self.a.items + self.b.items]))
+                self.advice = (
+                    f"a morph between two different equations (only {round(100 * self.carry)} % of the glyphs carry over) "
+                    "is shown as one replacing the other. If the new one follows from the first, Write it below it (a "
+                    "derivation keeps both on screen); if it rewrites the first, pair the parts that become each other: "
+                    "sx.TransformMatchingTex(a, b, key_map={...}). sx.Transform(a, b, force=True) morphs anyway.")
+                return
+            unmatched = unmatched or ("fade" if self.carry is not None else None)
         buckets: dict = {}
         for side, d in ((0, self.a), (1, self.b)):
             for i, it in enumerate(d.items):
@@ -1029,6 +1048,12 @@ class Morph:
         if s == 1:
             return list(self.b.items)
         u = min(1.0, max(0.0, s))
+        if self.replaced:   # the old statement lifts away and fades; the new one rises into place
+            from .. import check as _check
+            _check.advise(self.advice)
+            k = u * u * (3 - 2 * u)
+            out = [_faded(_moved(it, -self._lift * k), 1 - k / 0.6) for it, _ in self.gone]
+            return out + [_faded(_moved(it, self._lift * (1 - k)), (k - 0.4) / 0.6) for it, _ in self.new]
         out = []
         for it, scale in self.gone:   # beneath the rest, as they leave
             out.append(_faded(_scaled(it, 1 - u) if scale else it, 1 - u / 0.6))
@@ -1039,6 +1064,28 @@ class Morph:
 
     def draw(self, s: float):
         emit(self.items(s))
+
+
+# A LaTeX morph whose glyphs carry over less than this (in order, by identity, as a share of the longer side) is
+# between two different statements: it is shown as one replacing the other (see Morph(guard=True)).
+CARRY_MIN = 0.5
+
+
+def carried(a: "Drawing", b: "Drawing"):
+    """How much of equation ``a`` carries over into ``b``: the longest run of the same glyphs in the same order, as a
+    share of the longer one's glyphs; None unless both are mostly LaTeX glyphs (at least 3 each)."""
+    ga = [it for it in a.items if "glyph" in it.meta]
+    gb = [it for it in b.items if "glyph" in it.meta]
+    if len(ga) < 3 or len(gb) < 3 or len(ga) < 0.8 * len(a.items) or len(gb) < 0.8 * len(b.items):
+        return None
+    cls = _shape_classes(ga + gb)   # glyphs of the same outline are the same symbol
+    return len(_lcs(cls[:len(ga)], cls[len(ga):])) / max(len(ga), len(gb))
+
+
+def _moved(it: "Item", dy: float) -> "Item":
+    """``it`` shifted down by ``dy`` points (up when negative)."""
+    out = Item([(seg + np.array([0.0, dy]), closed) for seg, closed in it.subs], it.look, it.key, it.meta, it.src)
+    return out
 
 
 AUTO_ARC = 90.0  # degrees of arc="auto" for a shape travelling AUTO_REACH sizes of itself or more
