@@ -74,6 +74,17 @@ class Shape:
     def draw(self):
         raise NotImplementedError
 
+    def _paint(self, draw_fn, fill_default=None, stroke_default=None):
+        """Draw with ``draw_fn(**look)``; a fill with its own opacity (``fill_opacity``, as Penrose's rgba alpha) is
+        drawn first, faded, and the outline over it at full strength."""
+        look = self._look(fill_default, stroke_default)
+        fo = self.style.get("fill_opacity")
+        if fo is None or look.get("fill") is None:
+            return draw_fn(**look)
+        draw_fn(**dict(look, stroke=None, opacity=fo * look.get("opacity", 100) / 100))
+        if look.get("stroke"):
+            draw_fn(**dict(look, fill=None))
+
     def _look(self, fill_default=None, stroke_default=None):
         s = self.style
         out = {"fill": s.get("fill", fill_default), "stroke": s.get("stroke", stroke_default)}
@@ -124,7 +135,7 @@ class Circle(Shape):
     def draw(self):
         from .. import draw as sx
         c, r = self.num("center"), float(self.num("r"))
-        sx.circle(c[0], c[1], r, **self._look("#C9C6FF", None))
+        self._paint(lambda **k: sx.circle(c[0], c[1], r, **k), "#C9C6FF", None)
 
 
 class Rect(Shape):
@@ -156,7 +167,8 @@ class Rect(Shape):
     def draw(self):
         from .. import draw as sx
         c, w, h = self.num("center"), float(self.num("width")), float(self.num("height"))
-        sx.rect(c[0] - w / 2, c[1] - h / 2, w, h, radius=self.style.get("radius", 0), **self._look("#C9C6FF", None))
+        self._paint(lambda **k: sx.rect(c[0] - w / 2, c[1] - h / 2, w, h, radius=self.style.get("radius", 0), **k),
+                    "#C9C6FF", None)
 
 
 class Ellipse(Shape):
@@ -181,7 +193,8 @@ class Ellipse(Shape):
         from .. import draw as sx
         c, rx, ry = self.num("center"), float(self.num("rx")), float(self.num("ry"))
         t = np.linspace(0, 2 * np.pi, 72)
-        sx.poly(np.c_[c[0] + rx * np.cos(t), c[1] + ry * np.sin(t)], closed=True, **self._look("#C9C6FF", None))
+        self._paint(lambda **k: sx.poly(np.c_[c[0] + rx * np.cos(t), c[1] + ry * np.sin(t)], closed=True, **k),
+                    "#C9C6FF", None)
 
 
 class Line(Shape):
@@ -268,7 +281,8 @@ class Polygon(Shape):
 
     def draw(self):
         from .. import draw as sx
-        sx.poly(self.corners().value, closed=True, **self._look("#C9C6FF", None))
+        P = self.corners().value
+        self._paint(lambda **k: sx.poly(P, closed=True, **k), "#C9C6FF", None)
 
 
 def _inside(P: np.ndarray, poly: np.ndarray) -> np.ndarray:

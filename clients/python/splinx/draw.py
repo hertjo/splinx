@@ -1407,6 +1407,7 @@ _PACK_NAMES = {
     ".compute_cache": ('cached',),
     ".look": ('finish', 'FINISH_PRESETS',),
     ".diagram.core": ('Penrose',),
+    ".diagram.lang": ('penrose', 'PenroseError',),
     ".anim.lift": ('lift', 'dissolve',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'link', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
