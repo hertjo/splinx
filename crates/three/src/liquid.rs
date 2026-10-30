@@ -164,7 +164,7 @@ pub fn liquid_surface(particles: &[V3], spacing: f64) -> Mesh {
     for clump in clumps(&bumps) {
         extract(&clump, spacing, level, &mut faces, &mut normals);
     }
-    Mesh { faces, closed: true, vertex_normals: normals }
+    Mesh { faces, closed: true, vertex_normals: normals, vertex_colors: vec![] }
 }
 
 /// The bumps in groups whose fields can't meet: each its own grid. Water spilt off a stage falls on far below the

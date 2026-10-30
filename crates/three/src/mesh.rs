@@ -77,6 +77,9 @@ pub struct Mesh {
     /// After [`Mesh::smooth`]: a normal per vertex of each face (same shape as its contours),
     /// shared with the neighbouring faces that meet it at a shallow angle.
     pub vertex_normals: Vec<Vec<Vec<V3>>>,
+    /// A colour per vertex of each face (sRGB 0–1, same shape as its contours), for a model whose file has
+    /// them; empty otherwise. They replace the solid's colour, blended across each face.
+    pub vertex_colors: Vec<Vec<Vec<[f64; 3]>>>,
 }
 
 impl Mesh {
@@ -387,7 +390,7 @@ pub fn extrude_bevelled(contours: &[Vec<P2>], depth: f64, caps: bool, bevel: Opt
         faces.push(Face { contours: front_cap, normal: [0.0, 0.0, 1.0], part: Part::Front, uv: front_uv, island: Island::Front });
         faces.push(Face { contours: back_cap, normal: [0.0, 0.0, -1.0], part: Part::Back, uv: back_uv, island: Island::Back });
     }
-    Mesh { faces, closed: caps, vertex_normals: vec![] }
+    Mesh { faces, closed: caps, vertex_normals: vec![], vertex_colors: vec![] }
 }
 
 /// The middle of the art's width (a back face is mirrored about it).
@@ -479,7 +482,7 @@ pub fn revolve(profile: &[P2], closed: bool, axis: f64, angle: f64, segments: us
         }
     }
     let full = (angle - std::f64::consts::TAU).abs() < 1e-9;
-    Mesh { faces, closed: closed && full, vertex_normals: vec![] }
+    Mesh { faces, closed: closed && full, vertex_normals: vec![], vertex_colors: vec![] }
 }
 
 /// Does the face's texture run the right way round seen from outside (u right, v down, as in the art
@@ -514,6 +517,7 @@ pub fn flat(contours: &[Vec<P2>]) -> Mesh {
         faces: vec![Face { contours, normal: [0.0, 0.0, 1.0], part: Part::Front, uv, island: Island::Front }],
         closed: false,
         vertex_normals: vec![],
+        vertex_colors: vec![],
     }
 }
 
@@ -733,7 +737,7 @@ pub fn inflate(contours: &[Vec<P2>], depth: f64, both_sides: bool, resolution: u
         vertex_normals.push(back.iter().map(|r| vec![[0.0, 0.0, -1.0]; r.len()]).collect());
         faces.push(Face { contours: back, normal: [0.0, 0.0, -1.0], part: Part::Side, uv, island: Island::Back });
     }
-    Mesh { faces, closed: true, vertex_normals }
+    Mesh { faces, closed: true, vertex_normals, vertex_colors: vec![] }
 }
 
 /// The shadow `mesh` casts onto the plane z = `plane` (in the solid's own space) from a light in

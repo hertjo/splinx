@@ -27,6 +27,9 @@ pub struct Model {
     pub triangles: Vec<[usize; 3]>,
     /// The file's texture coordinates per corner of each triangle (0–1, v up), when it has them.
     pub uvs: Option<Vec<[P2; 3]>>,
+    /// A colour per vertex (sRGB, 0–1), when the file has them: an OBJ's `v x y z r g b`, a PLY's
+    /// `red green blue`. They colour the solid instead of its fill, ray traced and drawn as faces.
+    pub colors: Option<Vec<[f64; 3]>>,
 }
 
 fn cross(a: V3, b: V3) -> V3 {
@@ -66,6 +69,7 @@ impl Model {
 
     /// Simplify to at most `budget` triangles (quadric edge collapse). File texture coordinates are
     /// dropped when the model is simplified (they no longer match its corners): it is unwrapped instead.
+    /// Vertex colours are kept: two vertices merging average theirs.
     pub fn simplify(&mut self, budget: usize) {
         if self.triangles.len() <= budget || budget < 4 {
             return;
@@ -88,6 +92,8 @@ impl Model {
         let volume: f64 = self.triangles.iter().map(|t| dot(pts[t[0]], raw(t))).sum();
         let out = if volume >= 0.0 { 1.0 } else { -1.0 };
         let mut faces = Vec::with_capacity(self.triangles.len());
+        let mut vertex_colors = vec![];
+        let colors = self.colors.as_ref().filter(|c| c.len() == self.positions.len());
         for (k, t) in self.triangles.iter().enumerate() {
             let Some(n) = unit(raw(t)) else { continue };
             let contour = vec![pts[t[0]], pts[t[1]], pts[t[2]]];
@@ -98,10 +104,24 @@ impl Model {
                 None => vec![vec![[0.0; 2]; 3]],
             };
             faces.push(Face { contours: vec![contour], normal: [n[0] * out, n[1] * out, n[2] * out], part: Part::Side, uv, island: Island::Surface });
+            if let Some(c) = colors {
+                vertex_colors.push(vec![vec![c[t[0]], c[t[1]], c[t[2]]]]);
+            }
         }
         // a model's own UVs may run either way round: they are the file's
-        Mesh { faces, closed: true, vertex_normals: vec![] }
+        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors }
     }
+}
+
+/// Vertex colours as read, made 0–1: bytes (any above 1) are divided by 255; non-finite ones are grey.
+fn unit_colors(mut c: Vec<[f64; 3]>) -> Vec<[f64; 3]> {
+    let bytes = c.iter().flatten().any(|v| *v > 1.0 + 1e-9);
+    for rgb in &mut c {
+        for v in rgb.iter_mut() {
+            *v = if v.is_finite() { (if bytes { *v / 255.0 } else { *v }).clamp(0.0, 1.0) } else { 0.5 };
+        }
+    }
+    c
 }
 
 // ---------------------------------------------------------------- OBJ
@@ -111,6 +131,7 @@ fn parse_obj(text: &str) -> Result<Model, String> {
     let mut texcoords: Vec<P2> = vec![];
     let mut triangles: Vec<[usize; 3]> = vec![];
     let mut corner_uvs: Vec<[Option<usize>; 3]> = vec![];
+    let mut colors: Vec<Option<[f64; 3]>> = vec![];
     // OBJ indices are 1-based, negative ones count back from the last vertex read
     let index = |s: &str, len: usize| -> Option<usize> {
         let i: i64 = s.parse().ok()?;
@@ -121,13 +142,15 @@ fn parse_obj(text: &str) -> Result<Model, String> {
         let mut it = line.split_whitespace();
         match it.next() {
             Some("v") => {
-                let v: Vec<f64> = it.take(3).filter_map(|s| s.parse().ok()).collect();
-                if v.len() == 3 && v.iter().all(|x| x.is_finite()) && positions.len() < MAX_READ {
+                let v: Vec<f64> = it.take(6).filter_map(|s| s.parse().ok()).collect();
+                if v.len() >= 3 && v[..3].iter().all(|x| x.is_finite()) && positions.len() < MAX_READ {
                     positions.push([v[0], v[1], v[2]]);
                 } else {
                     // keep the numbering: a bad vertex still takes its index
                     positions.push([0.0; 3]);
                 }
+                // the common extension `v x y z r g b` (0–1)
+                colors.push((v.len() == 6 && v[3..].iter().all(|x| x.is_finite())).then(|| [v[3], v[4], v[5]]));
             }
             Some("vt") => {
                 let v: Vec<f64> = it.take(2).filter_map(|s| s.parse().ok()).collect();
@@ -156,7 +179,8 @@ fn parse_obj(text: &str) -> Result<Model, String> {
     }
     let uvs = corner_uvs.iter().all(|c| c.iter().all(Option::is_some)) && !texcoords.is_empty();
     let uvs = uvs.then(|| corner_uvs.iter().map(|c| c.map(|i| texcoords[i.unwrap_or(0)])).collect());
-    Ok(Model { positions, triangles, uvs })
+    let colors = (!colors.is_empty() && colors.iter().all(Option::is_some)).then(|| unit_colors(colors.into_iter().flatten().collect()));
+    Ok(Model { positions, triangles, uvs, colors })
 }
 
 // ---------------------------------------------------------------- PLY
@@ -266,6 +290,7 @@ fn parse_ply(bytes: &[u8]) -> Result<Model, String> {
     let format = format.ok_or("PLY without a format")?;
     let mut positions = vec![];
     let mut texcoords: Vec<P2> = vec![];
+    let mut colors: Vec<[f64; 3]> = vec![];
     let mut triangles = vec![];
     // one record's values: scalars by name, the first list
     let mut read_element = |el: &Element, values: &HashMap<&str, f64>, list: &[f64]| {
@@ -279,6 +304,10 @@ fn parse_ply(bytes: &[u8]) -> Result<Model, String> {
             let v = values.get("v").or(values.get("t")).or(values.get("texture_v")).copied();
             if let (Some(u), Some(v)) = (u, v) {
                 texcoords.push([u, v]);
+            }
+            let rgb = ["red", "green", "blue"].map(|k| values.get(k).or(values.get(format!("diffuse_{k}").as_str())).copied());
+            if let [Some(r), Some(g), Some(b)] = rgb {
+                colors.push([r, g, b]);
             }
         } else if el.name == "face" {
             let idx: Vec<usize> = list.iter().filter(|i| i.is_finite() && **i >= 0.0).map(|i| *i as usize).collect();
@@ -356,7 +385,8 @@ fn parse_ply(bytes: &[u8]) -> Result<Model, String> {
     let n = positions.len();
     triangles.retain(|t: &[usize; 3]| t.iter().all(|i| *i < n));
     let uvs = (texcoords.len() == n && n > 0).then(|| triangles.iter().map(|t| t.map(|i| texcoords[i])).collect());
-    Ok(Model { positions, triangles, uvs })
+    let colors = (colors.len() == n && n > 0).then(|| unit_colors(colors));
+    Ok(Model { positions, triangles, uvs, colors })
 }
 
 // ---------------------------------------------------------------- quadric simplification
@@ -447,6 +477,9 @@ impl Ord for Candidate {
 fn simplify(m: &mut Model, budget: usize) {
     let n = m.positions.len();
     let mut pos = m.positions.clone();
+    // colours carried through the collapses: a merged vertex averages the colours it stands for
+    let mut col = m.colors.clone().filter(|c| c.len() == n);
+    let mut weight = vec![1.0f64; n];
     let mut tris: Vec<Option<[usize; 3]>> = m.triangles.iter().map(|t| Some(*t)).collect();
     let mut faces_of: Vec<Vec<usize>> = vec![vec![]; n];
     for (k, t) in m.triangles.iter().enumerate() {
@@ -535,6 +568,11 @@ fn simplify(m: &mut Model, budget: usize) {
             continue;
         }
         pos[a] = c.to;
+        if let Some(col) = col.as_mut() {
+            let (wa, wb) = (weight[a], weight[b]);
+            col[a] = [0, 1, 2].map(|k| (col[a][k] * wa + col[b][k] * wb) / (wa + wb));
+            weight[a] = wa + wb;
+        }
         quad[a] = quad[a].add(quad[b]);
         version[a] += 1;
         version[b] += 1;
@@ -566,6 +604,7 @@ fn simplify(m: &mut Model, budget: usize) {
     // the triangles left, their vertices renumbered
     let mut remap = vec![usize::MAX; n];
     let mut positions = vec![];
+    let mut colors = vec![];
     let mut triangles = vec![];
     for t in tris.into_iter().flatten() {
         if t[0] == t[1] || t[1] == t[2] || t[0] == t[2] {
@@ -575,6 +614,9 @@ fn simplify(m: &mut Model, budget: usize) {
             if remap[v] == usize::MAX {
                 remap[v] = positions.len();
                 positions.push(pos[v]);
+                if let Some(col) = &col {
+                    colors.push(col[v]);
+                }
             }
             remap[v]
         });
@@ -582,4 +624,5 @@ fn simplify(m: &mut Model, budget: usize) {
     }
     m.positions = positions;
     m.triangles = triangles;
+    m.colors = col.map(|_| colors);
 }

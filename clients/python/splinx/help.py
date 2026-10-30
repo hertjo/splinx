@@ -247,8 +247,8 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.smoothing_flow(V, F, iterations=200, keep=20) blob without shrinking  sm.match_shape(VA, VB) B's shape on A's vertices
   DRAW  sm.draw_mesh(S, V, F, values=None, colors=None, R=None, material=None, place=True)  one pass into a Scene3D's
     z-buffer; values signed → sm.curvature_colors (violet < 0 < sky); colors (n, 3) 0–255; R rotates (y-up → z-up)
-  70 000 triangles ≈ 0.05 s a frame (native); @sx.cached the flow and the pieces. Ray traced: sx.model((V, F), x, y, w, h,
-    preset="marble", render="raytraced") (one colour or preset; per-vertex colours only in draw_mesh)
+  70 000 triangles ≈ 0.05 s a frame (native); @sx.cached the flow and the pieces. Ray traced, coloured per vertex:
+    sx.model((V, F, sm.curvature_colors(K)), x, y, w, h, preset="marble", render="raytraced")
   example: math/bunny_curvature.py (curvatures, Gauss–Bonnet, developable flow, cut, unfold, glue)
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)

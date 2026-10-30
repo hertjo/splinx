@@ -933,3 +933,32 @@ fn dispersive_glass_lets_the_page_through_like_plain_glass() {
     assert!(plain < 0.5, "plain glass mostly lets the page through: {plain:.2}");
     assert!((fire - plain).abs() < 0.15, "dispersive {fire:.2} against plain {plain:.2}");
 }
+
+#[test]
+fn a_models_vertex_colours_colour_where_the_ray_hits() {
+    // a square of two triangles facing the viewer: red on the left edge, blue on the right
+    let obj = "v 0 0 0 1 0 0\nv 100 0 0 0 0 1\nv 100 100 0 0 0 1\nv 0 100 0 1 0 0\nf 1 2 3\nf 1 3 4\n";
+    let model = crate::Model::parse(obj.as_bytes()).unwrap();
+    let mesh = model.mesh(1.0, [50.0, 50.0, 0.0]);
+    assert_eq!(mesh.vertex_colors.len(), mesh.faces.len());
+    let camera = Camera::default();
+    let (c, s) = (mesh.center(), mesh.size());
+    let (view, pr) = (TraceView::new(&camera, c, s), camera.projector(c, s));
+    let scene = TraceScene::new(&[TraceSolid { mesh: mesh.clone(), color: [0.5; 3], material: Material::default(), maps: vec![] }]);
+    let at = |x: f64| {
+        let (q, _) = pr.project([x, 50.0, 0.0]);
+        scene.hit(&view.ray(q[0], q[1]), 1e-9, 1e9).expect("hits the square").1.rgb.expect("coloured")
+    };
+    let (left, mid, right) = (at(2.0), at(50.0), at(98.0));
+    assert!(left[0] > 0.9 && left[2] < 0.05, "red at the left: {left:?}");
+    assert!(right[2] > 0.9 && right[0] < 0.05, "blue at the right: {right:?}");
+    assert!((mid[0] - mid[2]).abs() < 0.05 && mid[0] > 0.1, "blended in the middle: {mid:?}");
+    // without colours the solid's own colour is used
+    let plain = TraceScene::new(&[TraceSolid {
+        mesh: crate::Model::parse(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap().mesh(1.0, [0.0; 3]),
+        color: [0.5; 3],
+        material: Material::default(),
+        maps: vec![],
+    }]);
+    assert!(plain.tris.iter().all(|t| t.rgb.is_none()));
+}

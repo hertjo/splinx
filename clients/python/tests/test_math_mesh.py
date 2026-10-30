@@ -151,3 +151,13 @@ def test_papercraft_cuts_a_sphere_into_flat_pieces():
         for j in range(i + 1, len(boxes)):
             (a0, a1), (b0, b1) = boxes[i], boxes[j]
             assert np.any(a1 <= b0 + 1e-9) or np.any(b1 <= a0 + 1e-9)
+
+
+def test_obj_text_writes_vertex_colours():
+    from splinx.three.live import obj_text
+    V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], float)
+    text = obj_text(V, [[0, 1, 2]], colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]])
+    assert text.splitlines()[:3] == ["v 0 0 0 1.0000 0.0000 0.0000", "v 1 0 0 0.0000 1.0000 0.0000",
+                                     "v 0 1 0 0.0000 0.0000 1.0000"]
+    assert obj_text(V, [[0, 1, 2]], colors=np.full((3, 3), 0.5)).splitlines()[0].endswith("0.5000 0.5000 0.5000")
+    assert obj_text(V, [[0, 1, 2]]).splitlines()[0] == "v 0 0 0"

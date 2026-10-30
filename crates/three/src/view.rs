@@ -380,26 +380,36 @@ pub fn draw_mapped_with(
             .collect();
         let depth = sum / count.max(1) as f64;
         let rank = u8::from(mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
-        let lit = |vn: V3| {
-            let (c, a) = shade_material(base, vn, view, lighting, material);
+        // a model with vertex colours: each face its own colour (its corners' mean), each vertex its own when smooth
+        let colors = mesh.vertex_colors.get(fi);
+        let face_base = colors.map_or(base, |rings| {
+            let all: Vec<&[f64; 3]> = rings.iter().flatten().collect();
+            let n = all.len().max(1) as f64;
+            [0, 1, 2].map(|k| all.iter().map(|c| c[k]).sum::<f64>() / n)
+        });
+        let lit = |vn: V3, b: [f64; 3]| {
+            let (c, a) = shade_material(b, vn, view, lighting, material);
             (c, if far { a * 0.55 } else { a })
         };
         // smooth shading: each vertex lit with its own normal, turned to the viewer's side like the face's
         let vertex_rgb = mesh.vertex_normals.get(fi).map(|rings| {
             rings
                 .iter()
-                .map(|ring| {
+                .enumerate()
+                .map(|(ri, ring)| {
                     ring.iter()
-                        .map(|vn| {
+                        .enumerate()
+                        .map(|(vi, vn)| {
                             let vn = apply(&m, *vn);
                             let vn = if facing < 0.0 { [-vn[0], -vn[1], -vn[2]] } else { vn };
-                            lit(vn)
+                            let b = colors.and_then(|c| c.get(ri)).and_then(|r| r.get(vi)).copied().unwrap_or(face_base);
+                            lit(vn, b)
                         })
                         .collect::<Vec<_>>()
                 })
                 .collect::<Vec<_>>()
         });
-        let (rgb, alpha) = lit(n);
+        let (rgb, alpha) = lit(n, face_base);
         let (vertex_rgb, vertex_alpha) = match vertex_rgb {
             Some(v) => (
                 Some(v.iter().map(|r| r.iter().map(|(c, _)| *c).collect()).collect()),

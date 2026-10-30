@@ -57,6 +57,8 @@ pub(crate) struct Tri {
     pub uv: [P2; 3],
     pub solid: u32,
     pub island: Island,
+    /// Its corners' own colours (linear), when its solid's model has vertex colours.
+    pub rgb: Option<[[f32; 3]; 3]>,
 }
 
 /// Solids ready to be traced: their triangles in a bounding volume hierarchy.
@@ -143,6 +145,8 @@ pub(crate) struct Surface {
     pub uv: P2,
     pub island: Island,
     pub solid: usize,
+    /// The colour here (linear) when the model has vertex colours: it replaces the solid's.
+    pub rgb: Option<[f64; 3]>,
 }
 
 impl TraceScene {
@@ -154,14 +158,27 @@ impl TraceScene {
             let first = tris.len();
             for (fi, f) in s.mesh.faces.iter().enumerate() {
                 let smooth = s.mesh.vertex_normals.get(fi);
+                // a triangle's vertex colours (models' faces are triangles), made linear once here
+                let rgb = s
+                    .mesh
+                    .vertex_colors
+                    .get(fi)
+                    .and_then(|r| r.first())
+                    .filter(|r| r.len() == 3 && f.contours.len() == 1 && f.contours[0].len() == 3);
+                let rgb = rgb.map(|r| [0, 1, 2].map(|k| linear(r[k]).map(|v| v as f32)));
                 for (c, t) in triangles(f, smooth) {
                     let g = unit(cross(sub(c[1], c[0]), sub(c[2], c[0])));
                     let Some(g) = g else { continue };
                     // the face's normal says which side is outside
-                    let (c, t, g) = if dot(g, f.normal) < 0.0 {
-                        ([c[0], c[2], c[1]], ([t.0[0], t.0[2], t.0[1]], [t.1[0], t.1[2], t.1[1]]), [-g[0], -g[1], -g[2]])
+                    let (c, t, g, rgb) = if dot(g, f.normal) < 0.0 {
+                        (
+                            [c[0], c[2], c[1]],
+                            ([t.0[0], t.0[2], t.0[1]], [t.1[0], t.1[2], t.1[1]]),
+                            [-g[0], -g[1], -g[2]],
+                            rgb.map(|r| [r[0], r[2], r[1]]),
+                        )
                     } else {
-                        (c, t, g)
+                        (c, t, g, rgb)
                     };
                     let b = &mut solid_bounds[si];
                     for p in &c {
@@ -171,7 +188,7 @@ impl TraceScene {
                         }
                     }
                     corners.push(c);
-                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island });
+                    tris.push(Tri { normals: t.0, geometric: g, uv: t.1, solid: si as u32, island: f.island, rgb });
                 }
             }
             // Outside must be outside: a refracting body needs to know whether a ray goes in or out. A profile
@@ -185,6 +202,9 @@ impl TraceScene {
                     c.swap(1, 2);
                     t.normals.swap(1, 2);
                     t.uv.swap(1, 2);
+                    if let Some(r) = t.rgb.as_mut() {
+                        r.swap(1, 2);
+                    }
                     t.normals = t.normals.map(|n| [-n[0], -n[1], -n[2]]);
                     t.geometric = [-t.geometric[0], -t.geometric[1], -t.geometric[2]];
                 }
@@ -313,7 +333,8 @@ impl TraceScene {
         // a shading normal turned away from the ray's side (smoothing across a sharp silhouette) is pulled back
         let ns = flip(ns);
         let ns = if dot(ns, ng) <= 0.0 { ng } else { ns };
-        Surface { p: ray.at(h.t), ng, ns, front, uv, island: t.island, solid: t.solid as usize }
+        let rgb = t.rgb.map(|c| [0, 1, 2].map(|k| w[0] * f64::from(c[0][k]) + w[1] * f64::from(c[1][k]) + w[2] * f64::from(c[2][k])));
+        Surface { p: ray.at(h.t), ng, ns, front, uv, island: t.island, solid: t.solid as usize, rgb }
     }
 }
 
