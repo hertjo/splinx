@@ -74,8 +74,8 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
   4. **Groups and symmetry** (`sm.Dihedral`, `sm.cayley_graph`, `sm.PLATONIC`, `sm.rotation_axes`,
      `sm.draw_polyhedron`, `sm.wallpaper`): done, with 11 of the 17 wallpaper groups (left: p4g, pmg, pgg, cmm,
      p3m1, p31m).
-  5. **Differential geometry of curves:** the Frenet–Serret frame along a space curve (curvature and torsion live),
-     the osculating circle, evolutes and involutes, geodesics on surfaces.
+  5. **Differential geometry of curves** (`sm.SpaceCurve`, `sm.frenet_arrows`, `sm.osculating_circle`,
+     `sm.evolute`, `sm.involute`, `sm.geodesic`): done.
 - **Agent:** grow the agent log into the self-improvement loop. Write about ten realistic tasks for the panel agent
   (a ray-traced 3D scene with poured water, a protein figure, a data plot, a slide poster built step by step, a
   turntable video), run them, read `splinx-cli agent-log report`, and turn its top failure clusters into small PRs

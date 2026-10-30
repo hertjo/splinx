@@ -105,7 +105,7 @@ PACK_SHEETS = {
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
   more sx.help(…): "math-calculus", "math-dynamics" (fractals, chaos), "math-number" (primes, zeta), "math-geometry"
-    (constructions, proofs), "math-symmetry" (groups, solids, tilings), "math-prob" (sm.prob), "math-manifold" (forms)
+    (proofs), "math-symmetry" (groups, tilings), "math-curves" (Frenet, geodesics), "math-prob", "math-manifold" (forms)
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
     bent grid, î sky / ĵ violet, unit cell filled by det sign, det readout; M: array, sx.Value or sm.Matrix (live)
@@ -215,6 +215,15 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   tiles = sm.wallpaper(group, motif (m, 2), cells=(5, 4)) copies under the group; sm.WALLPAPER: p1 p2 pm pg cm pmm
     p4 p4m p3 p6 p6m (mirrored copies reverse orientation: colour them by it)
   examples: math/square_symmetries.py, cayley_graph.py, platonic_solids.py, wallpaper_tilings.py
+""",
+    "math-curves": r"""CURVES  (import splinx.math as sm; every name also sx.<name>; derivatives numerical, any formula works)
+  C = sm.SpaceCurve(lambda t: (x, y, z))   r, T, N, B = C.frame(t)   C.curvature(t) κ   C.torsion(t) τ   C.points(ts)
+  sm.frenet_arrows(S, C, t, length=1, w=1.8, glow=True, labels=True, colors=None)  T, N, B arrows in a Scene3D
+  centre, radius = sm.osculating_circle(f, t)  f(t) → (x, y); radius inf where κ = 0
+  sm.evolute(f, ts) centres of curvature   sm.involute(f, ts, t0) a taut string unwound from t0
+  uv, xyz = sm.geodesic(X, (u0, v0), (du, dv), length=5, steps=600)  X(u, v) → (x, y, z); RK4 on the geodesic
+    equation with numerical Christoffel symbols; unit speed in space
+  examples: math/frenet_frame.py, osculating_circle.py, involute.py, torus_geodesics.py
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when

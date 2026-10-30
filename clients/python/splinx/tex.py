@@ -184,9 +184,27 @@ def _publish(part: Path, entry: Path):
             raise
 
 
+# LaTeX compiles in this process, and whether the hint about changing numbers was given
+_COMPILES = [0, False]
+HINT_AFTER = 25
+
+
+def _note_compile(tex: str):
+    """Count a compile; after :data:`HINT_AFTER` different labels, say once that a number changing every frame is
+    much quicker with ``sx.decimal`` or ``sx.text`` (each new string is a full LaTeX run, ~0.5–1 s)."""
+    _COMPILES[0] += 1
+    if _COMPILES[0] >= HINT_AFTER and not _COMPILES[1]:
+        _COMPILES[1] = True
+        import sys
+        print(f"note: {_COMPILES[0]} different LaTeX labels typeset (each a LaTeX run, about a second). For numbers "
+              "that change every frame use sx.decimal(value, x, y, size, prefix=r\"$x = $\") or sx.text: they set "
+              f"cached characters instead. Last label: {tex[:60]!r}", file=sys.stderr, flush=True)
+
+
 def _typeset(tex: str, size: float, key: str, entry: Path):
     """Typeset ``tex`` into the cache entry ``entry``; → its parsed page. Workers typesetting the same label at once
     (frames, mp4, several scripts) each compile under names of their own and publish the finished SVG atomically."""
+    _note_compile(tex)
     tag = f"{key}-{os.getpid()}-{threading.get_ident()}-{os.urandom(4).hex()}"
     src = CACHE / f"{tag}.tex"
     src.write_text(_with_graphicx(PREAMBLE) + f"\\fontsize{{{size}}}{{{size * 1.2:.2f}}}\\selectfont\n"
