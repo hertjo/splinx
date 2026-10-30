@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-__all__ = ["Item", "begin", "report", "items"]
+__all__ = ["Item", "begin", "report", "items", "advise"]
 
 
 @dataclass
@@ -34,13 +34,22 @@ class Item:
 
 _items: list[Item] = []
 _canvas: tuple = (0.0, 0.0)
+_advice: list[str] = []   # advice about how the frame was made (a morph that can't read well), reported with it
 
 
 def begin(W: float, H: float):
     """Start recording a new W×H document."""
     global _canvas
     _items.clear()
+    _advice.clear()
     _canvas = (float(W), float(H))
+
+
+def advise(message: str):
+    """Report ``message`` with the frame being drawn (once per frame): advice on how it was made rather than on
+    where things landed, such as a morph between two different equations."""
+    if message not in _advice:
+        _advice.append(message)
 
 
 def items() -> list[Item]:
@@ -103,10 +112,10 @@ def report(scale: float = 1.0, min_pt: float = 4.5, tol: float = 0.3, lines: boo
     smallest label size, in points as shown; ``tol``: overlaps smaller than this (pt) are ignored; ``lines``: also
     report lines and curves that pass through labels.
     """
-    out: list[str] = []
+    out: list[str] = list(_advice)
     W, H = _canvas
     if not _items:
-        return ["empty: nothing was drawn"]
+        return out + ["empty: nothing was drawn"]
     texts = [it for it in _items if it.kind == "text"]
     for i, a in enumerate(texts):
         for b in texts[i + 1:]:

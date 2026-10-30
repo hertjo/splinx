@@ -512,7 +512,7 @@ TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration f
     by key, outlines resampled by arc length and lined up; colours in OKLab, widths, opacity linearly; sx.image
     rasters (domain colourings, spheres) move and fade with their box, two different ones cross-fade
   LaTeX and sx.text morph glyph by glyph: same glyphs fly to their new places (match={"x": "z"} or \morphid{tag}{…}
-    pairs parts); expansions copy terms out; the rest fade   sx.TransformMatchingTex(a, b, key_map=None, unmatched=
+    pairs parts); the rest fade; sharing < half their glyphs: b replaces a (force=True)   sx.TransformMatchingTex(a, b, key_map=None, unmatched=
     "fade", arc="auto")  sx.TransformMatchingShapes(a, b): by outline, any order; "auto": arcs grow with distance
   with sx.key("name"): …   shapes drawn inside pair with the same key's shapes in the other drawing
   unmatched="fade" | "scale" (to / from its centre) | "morph" (into the nearest of its key: split / merge);

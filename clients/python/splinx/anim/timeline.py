@@ -310,12 +310,18 @@ class Transform(Animation):
     part, ``"*"`` for the rest. ``unmatched``: what shapes without a
     partner do, ``"fade"``, ``"scale"`` or ``"morph"`` (see :class:`splinx.morph.Morph`). LaTeX labels morph
     glyph by glyph; ``match={"part of a": "part of b"}`` pairs the glyphs of those LaTeX parts. ``copy=True``: ``a``
-    stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation)."""
+    stays where it is and a copy of it turns into ``b`` (a term carried down to the next line of a derivation).
+
+    Two equations that share little (under half their glyphs carry over in order: a model and its estimator, a
+    question and its answer) are different statements, not one rewritten: the morph then shows ``b`` replacing ``a``
+    (``a`` lifts away as ``b`` rises in) and the layout check says so. ``match=`` pairs parts and turns this off;
+    ``force=True`` morphs glyph by glyph anyway. Between LaTeX labels, glyphs only one side has fade (none is
+    copied out of another) unless ``unmatched`` says otherwise."""
 
     def __init__(self, a, b, arc: float = 0.0, unmatched: str | None = None, match: dict | None = None,
-                 copy: bool = False, ease=None):
+                 copy: bool = False, ease=None, force: bool = False):
         self.a, self.b, self.arc, self.unmatched, self.ease = a, b, arc, unmatched, ease
-        self.match, self.copy = match, copy
+        self.match, self.copy, self.force = match, copy, force
         self.shapes = getattr(self, "shapes", False)
         self._m = None
         self._src = a
@@ -333,7 +339,7 @@ class Transform(Animation):
         if self._m is None:
             from .morphs import Morph
             self._m = Morph(_pinned(self, self._src, "start"), _pinned(self, self.b, "end"), self.arc,
-                            self.unmatched, self.match, self.shapes)
+                            self.unmatched, self.match, self.shapes, guard=not getattr(self, "force", False))
 
     def draw(self, u):
         if u == 0 or u == 1:
@@ -359,8 +365,8 @@ class TransformMatchingTex(Transform):
     side's, fading. Matched glyphs keep the order of ``b``, above what fades, so nothing flickers in front."""
 
     def __init__(self, a, b, key_map: dict | None = None, unmatched: str = "fade", arc="auto", copy: bool = False,
-                 ease=None):
-        super().__init__(a, b, arc=arc, unmatched=unmatched, match=key_map, copy=copy, ease=ease)
+                 ease=None, force: bool = False):
+        super().__init__(a, b, arc=arc, unmatched=unmatched, match=key_map, copy=copy, ease=ease, force=force)
 
 
 class TransformMatchingShapes(Transform):
