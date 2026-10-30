@@ -7,7 +7,8 @@ description: Live 3D solids and materials in Splinx (extruded or bevelled logos 
 
 A live solid is an ordinary object with one of the app's 3D effects on it. It stays editable in the 3D panel and
 the UV Map panel, renders as shaded vector faces in every export, and can turn on every frame of an animation. For
-mathematical 3D (surfaces of f(x, y), level sets, vector fields) use `sx.Scene3D` instead (`splinx-math`).
+mathematical 3D (surfaces of f(x, y), level sets, vector fields) use `sx.Scene3D` instead (`splinx-math`): give it
+`material="ceramic"`, `S.floor_shadow`, `S.ambient_occlusion` and `S.depth_of_field` for a finished look.
 
 ## From a script
 

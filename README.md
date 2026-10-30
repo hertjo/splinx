@@ -232,7 +232,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
   ([`finish_looks.py`](clients/python/examples/anim/finish_looks.py)). `S.depth_of_field(focus=…)` blurs a 3D scene by
   depth (rack focus), and `sx.Anim(..., motion_blur=0.5)` smears fast moves in exports as a film shutter does
   ([`lens_effects.py`](clients/python/examples/anim/lens_effects.py)).
-- `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively.
+- `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively, with
+  materials lit by lights that follow the camera (ceramic, metal, glass, paper, glow…), soft floor shadows and
+  ambient occlusion ([`scene_lighting.py`](clients/python/examples/three/scene_lighting.py)).
 - Also in the package: `sx.Plot`, charts, `sx.Scene3D` (3D surfaces with hidden lines), `sx.splats`, and SVGs that
   follow a page's light or dark theme.
 

@@ -16,6 +16,7 @@
 //! same faces. Input is untrusted: non-finite points are dropped and counts are capped.
 #![forbid(unsafe_code)]
 
+pub mod ao;
 mod detail;
 pub mod dof;
 mod export;
