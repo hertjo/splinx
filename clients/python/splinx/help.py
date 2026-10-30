@@ -118,7 +118,14 @@ PACK_SHEETS = {
   D.solve(seed) → Solution (.ok, .violation pt, .x, .history)   D.variations(n, seed)   D.use(solution)
   D() / sx.add(D) draws it   D.settle(t) the optimiser's path played (t 0…1)   D.between(a, b, t) glides from layout
     a to b keeping the constraints (D.path(a, b, steps))   shape.num("center") the solved values
-  example: diagram/penrose_basics.py
+  PENROSE'S LANGUAGES  D = sx.penrose(domain, substance, style, x=0, y=0, seed=0) → solved sx.Penrose (PenroseError: line)
+    Domain: type Set / type V <: Point / predicate P(Set a, Set b) / function F(Set a) -> Set
+    Substance: Set A, B / Subset(B, A) / C := F(A) / Label A $A$ / AutoLabel All
+    Style: canvas { width = 800 height = 700 }  forall Set x; Set y where Subset(x, y) { … }: x.icon = Circle { r: ?
+      fillColor: rgba(…) }  ensure contains(y.icon, x.icon, 5)  encourage near(…)  layer a above b; values: ?, numbers,
+      "strings", #hex, (x, y), x.icon.r + 10, norm / vdist / max / min / unit / rot90…; Circle, Rectangle, Ellipse,
+      Line, Arrow, Polygon, Equation, Text with Penrose's property names
+  examples: diagram/penrose_basics.py, diagram/penrose_trio.py (+ trios/sets.domain, .substance, .style)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

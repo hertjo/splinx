@@ -8,3 +8,4 @@ for Splinx.
 """
 from .core import *  # noqa: F401,F403
 from .library import CONSTRAINTS, OBJECTIVES  # noqa: F401
+from .lang import PenroseError, penrose  # noqa: F401

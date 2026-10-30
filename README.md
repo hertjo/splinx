@@ -241,6 +241,8 @@ sx.Anim("riemann", W, H, fps=24).preview()
   that must hold (`contains`, `disjoint`, `touching`…) and what to aim for (`near`, `centerArrow`…); an optimiser
   with exact gradients finds the layout, other seeds give other valid ones, and the settling and the glides between
   layouts keep every constraint ([`penrose_basics.py`](clients/python/examples/diagram/penrose_basics.py)).
+  `sx.penrose(domain, substance, style)` runs Penrose's own three languages
+  ([`penrose_trio.py`](clients/python/examples/diagram/penrose_trio.py)).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).
