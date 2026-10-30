@@ -4405,6 +4405,7 @@ dependencies = [
  "splinx-render",
  "splinx-svg",
  "splinx-testkit",
+ "splinx-three",
 ]
 
 [[package]]
