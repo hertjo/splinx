@@ -67,9 +67,8 @@ Ordered by how much each gap blocks someone from switching. Sizes are one-agent 
   section in the agent's maths skill):
   1. **Dynamics, chaos, fractals** (`sm.fractal`, `sm.bifurcation`, `sm.Cobweb`, `sm.trajectories`,
      `sm.attractor_trails`, `sm.ifs`): done.
-  2. **Number theory:** prime spirals (Ulam, Sacks, polar), modular times-table circles (cardioid, nephroid), the
-     zeta function along the critical line and its zeros, Gaussian primes, modular clocks, Euclid's algorithm as
-     nested rectangles.
+  2. **Number theory** (`sm.primes`, `sm.ulam`, `sm.sacks`, `sm.polar_spiral`, `sm.times_table`, `sm.zeta`,
+     `sm.zeta_zeros`, `sm.gaussian_primes`, `sm.euclid_squares`): done.
   3. **Dynamic geometry and proofs:** ruler-and-compass constructions whose points, lines and circles stay linked
      as anything moves; animated proofs (inscribed angle, Pythagoras by dissection, Ptolemy, the nine-point circle).
   4. **Groups and symmetry:** symmetries of polygons and the Platonic solids with their multiplication tables,

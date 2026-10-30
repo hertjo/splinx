@@ -104,7 +104,7 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
-  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus"); fractals, chaos: sx.help("math-dynamics")
+  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus"); fractals, chaos: sx.help("math-dynamics"); primes, zeta: sx.help("math-number")
   probability, transport, diffusion (splinx.math.prob): sx.help("math-prob"); forms, manifolds: sx.help("math-manifold")
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
@@ -182,6 +182,16 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     (S = sx.Scene3D(…, res=0.25) when only trails are drawn)
   pts = sm.ifs("fern"|"sierpinski"|"dragon"|(maps, probs), n=100_000)  chaos game, (n, 2) y up → P.dots(…); sm.IFS
   examples: math/mandelbrot_zoom.py, julia_morph.py, logistic_map.py, lorenz_attractor.py
+""",
+    "math-number": r"""NUMBER THEORY  (import splinx.math as sm; every name also sx.<name>)
+  sm.primes(n) sieve → array   sm.is_prime(n | array)   sm.gaussian_primes(radius) → (a, b) rows
+  sm.ulam(n) square-spiral cells (y up)   sm.sacks(n) r = √k, θ = 2π√k   sm.polar_spiral(values) (r, θ) = (v, v):
+    primes curl into arms, then rays as the view widens (primes up to ~10⁶: rasterised dots)
+  sm.times_table(N, k) (N, 2, 2) chords i → k·i mod N on the unit circle (float k morphs; 2 cardioid, 3 nephroid)
+  sm.zeta(s) complex arrays (Euler–Maclaurin, ~1e-10)   sm.hardy_z(t) real, zero with ζ(½+it)
+  sm.riemann_siegel_theta(t)   sm.zeta_zeros(n, t_max=None) → t of the first n zeros (14.1347, 21.0220, …)
+  sm.euclid_squares(a, b) → [(x, y, side)] Euclid's algorithm as squares (last side gcd)
+  examples: math/times_table.py, prime_spiral.py, zeta_critical_line.py, ulam_spiral.py
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when
