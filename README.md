@@ -227,6 +227,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
   frames) and `.web()` (web player) write files from plain Python.
 - `sx.frames(..., workers=N)` renders frames in parallel on the headless engine, one batched request per frame.
 - `sx.tex` typesets real LaTeX (tectonic, cached) as outlines, so the PDFs need no fonts.
+- `sx.finish("film" | "glow" | "dream" | "noir" | …)` adds a finish pass to every frame: grading, a filmic tone curve,
+  bloom, lens fringing, vignette and film grain, drawn by the app so the canvas and the video look the same
+  ([`finish_looks.py`](clients/python/examples/anim/finish_looks.py)).
+- `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively.
 - Also in the package: `sx.Plot`, charts, `sx.Scene3D` (3D surfaces with hidden lines), `sx.splats`, and SVGs that
   follow a page's light or dark theme.
 

@@ -102,6 +102,17 @@ pub struct Quick {
     pub full_frames: Option<usize>,
 }
 
+/// A frame's artboard finishes, by artboard.
+pub type Looks = Vec<Option<Box<splinx_doc::Finish>>>;
+
+/// Keep `boards`' finishes as frame `k`'s (0-based).
+fn keep_looks(looks: &mut Vec<Looks>, k: usize, boards: &[splinx_doc::Artboard]) {
+    if looks.len() <= k {
+        looks.resize(k + 1, Vec::new());
+    }
+    looks[k] = boards.iter().map(|a| a.finish.clone()).collect();
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     /// The document the frames were drawn into (its uid); none: no animation.
@@ -115,6 +126,9 @@ pub struct Timeline {
     pub looping: bool,
     /// Each frame's layers (none: not recorded yet).
     pub frames: Vec<Option<Vec<Arc<Node>>>>,
+    /// Each frame's artboard finishes ([`splinx_doc::Finish`], by artboard), so an animated grade,
+    /// bloom or grain plays back too; frames past its end have none recorded.
+    pub looks: Vec<Looks>,
     /// The frame shown (0-based).
     pub current: usize,
     /// Playing: since when (ms) and from which frame.
@@ -363,10 +377,24 @@ pub fn show_frame(app: &mut SplinxApp, k: usize) -> Result<usize, String> {
     let uid = tl.doc.ok_or("no animation: run a script that draws an sx.Anim")?;
     let k = nearest(tl, k).ok_or("no frame recorded yet")?;
     let layers = tl.frames.get(k).cloned().flatten().ok_or("no frame recorded yet")?;
+    let look = tl.looks.get(k).cloned();
     let Some(st) = app.session.document_mut(uid) else {
         app.script.timeline = Timeline::default();
         return Err("the animation's document is closed".into());
     };
+    // The frame's finish passes, when they differ from the artboards' now.
+    if let Some(look) = look.filter(|l| l.len() == st.doc.artboards.len())
+        && st.doc.artboards.iter().zip(&look).any(|(a, f)| &a.finish != f)
+    {
+        let clean = !st.is_dirty();
+        for (a, f) in Arc::make_mut(&mut st.doc).artboards.iter_mut().zip(look) {
+            a.finish = f;
+        }
+        st.revision += 1;
+        if clean {
+            st.mark_saved();
+        }
+    }
     let same = st.doc.layers.len() == layers.len() && st.doc.layers.iter().zip(&layers).all(|(a, b)| Arc::ptr_eq(a, b));
     if !same {
         let clean = !st.is_dirty();
@@ -647,7 +675,11 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
     }
     let k = usize::try_from(k).ok().filter(|k| (1..=tl.len()).contains(k)).ok_or_else(|| format!("frame must be 1 to {}", tl.len()))?;
     // The recording's own document, whichever is active (the user may have switched tabs).
-    let layers = recording_doc(app)?.doc.layers.clone();
+    let (layers, boards) = {
+        let d = &recording_doc(app)?.doc;
+        (d.layers.clone(), d.artboards.clone())
+    };
+    keep_looks(&mut app.script.timeline.looks, k - 1, &boards);
     // Simulations (melting water) are run now, frame by frame as recorded, so playing the frames back draws
     // what was computed here instead of simulating again (which can't keep up in real time).
     layers.iter().for_each(|l| splinx_effects::bake_three_d(l));
@@ -741,7 +773,10 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
     let base = tl.base.clone().unwrap_or_default();
     let moment = tl.t(tl.current);
     // The recording's own document, whichever is active.
-    let drawn = beyond(&recording_doc(app)?.doc.layers, &base);
+    let (drawn, boards) = {
+        let d = &recording_doc(app)?.doc;
+        (beyond(&d.layers, &base), d.artboards.clone())
+    };
     drawn.iter().for_each(|l| splinx_effects::bake_three_d(l));
     let (recorded, shown) = {
         let Some(next) = app.script.timeline.next.as_mut() else { return Err("no animation is being recorded".into()) };
@@ -749,6 +784,7 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
         if let Some(slot) = next.frames.get_mut(k - 1) {
             *slot = Some(drawn);
         }
+        keep_looks(&mut next.looks, k - 1, &boards);
         // The new frame of the moment shown: shown at once (playback and scrubbing still show the
         // old frames until the new recording is complete).
         (next.recorded(), next.frame_at(moment) + 1 == k)

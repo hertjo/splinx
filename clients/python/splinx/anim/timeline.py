@@ -2184,15 +2184,19 @@ class Sequence:
         _CURRENT[0] = self
         self._now = seconds
         self._update_values(seconds)
-        center, zoom, rotation = self.camera_at(seconds)
-        if center is None and zoom == 1 and rotation == 0:
-            return self._moment(seconds)
-        W, H = self._canvas()
+        _DRAWING[0] += 1
         try:
-            with _camera(camera_matrix(center, zoom, rotation, W, H)):
-                self._moment(seconds)
-        except NotImplementedError as e:
-            raise NotImplementedError(f"with the camera moved, everything on screen is redrawn through it: {e}") from None
+            center, zoom, rotation = self.camera_at(seconds)
+            if center is None and zoom == 1 and rotation == 0:
+                return self._moment(seconds)
+            W, H = self._canvas()
+            try:
+                with _camera(camera_matrix(center, zoom, rotation, W, H)):
+                    self._moment(seconds)
+            except NotImplementedError as e:
+                raise NotImplementedError(f"with the camera moved, everything on screen is redrawn through it: {e}") from None
+        finally:
+            _DRAWING[0] -= 1
 
     def _moment(self, seconds: float):
         st = self.step_at(seconds)
@@ -2342,6 +2346,14 @@ def speak(text: str, voice: str | None = None, rate: float | None = None) -> str
     """An audio file of ``text`` in the computer's voice (cached; see :mod:`splinx.anim.speech`)."""
     from . import speech
     return speech.speak(text, voice, rate)
+
+
+_DRAWING = [0]  # > 0 while a moment of a sequence is being drawn
+
+
+def drawing() -> bool:
+    """Whether a frame is being drawn now (inside a drawing function) rather than the script being set up."""
+    return _DRAWING[0] > 0
 
 
 def background(color: str):

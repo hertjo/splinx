@@ -139,6 +139,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             artboard_set
         ),
+        cmd!(
+            "artboard.finish",
+            "Artboard Finish",
+            [],
+            None,
+            "{index?: number | \"all\" (default 0), reset?: bool (start from neutral), exposure?, contrast?, saturation?, temperature?, tint?, tone?: \"none\"|\"filmic\", bloom?, bloomThreshold?, bloomRadius? (pt), aberration? (pt), vignette?, vignetteSoftness?, grain?, grainSize? (pt), grainSeed?} the finish pass on an artboard's pixels: grading (exposure in stops; contrast, saturation, temperature, tint −1…1), a filmic tone curve, bloom (0…1+, from parts brighter than bloomThreshold 0…1), chromatic aberration, vignette and film grain (0…1). Keys given change, the others stay; all neutral removes it. Returns {finish} of the first artboard changed.",
+            has_doc,
+            artboard_finish
+        ),
         cmd!("artboard.fitToArt", "Fit to Artwork Bounds", ["Object", "Artboards"], None, "{index?}", has_doc, artboard_fit_art),
         cmd!("artboard.fitToSelection", "Fit to Selected Art", ["Object", "Artboards"], None, "{index?}", has_selection, artboard_fit_sel),
         cmd!(
@@ -727,7 +736,7 @@ fn artboard_new(s: &mut Session, p: &Value) -> Result<Value> {
     let idx = s.edit("New Artboard", |d, _| {
         let id = d.next_artboard_id();
         let name = str_param(p, "name").map(str::to_string).unwrap_or_else(|| format!("Artboard {}", d.artboards.len() + 1));
-        d.artboards.push(Artboard { id, name, rect: r, show_center_mark: false, show_cross_hairs: false });
+        d.artboards.push(Artboard { id, name, rect: r, show_center_mark: false, show_cross_hairs: false, finish: None });
         Ok(d.artboards.len() - 1)
     })?;
     Ok(json!({ "index": idx }))
@@ -759,6 +768,63 @@ fn artboard_set(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     ok()
+}
+
+/// The keys of [`splinx_doc::Finish`] a request may set.
+const FINISH_KEYS: &[&str] = &[
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "tone",
+    "bloom",
+    "bloomThreshold",
+    "bloomRadius",
+    "aberration",
+    "vignette",
+    "vignetteSoftness",
+    "grain",
+    "grainSize",
+    "grainSeed",
+];
+
+fn artboard_finish(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "artboard.finish";
+    let n = s.doc()?.doc.artboards.len();
+    let which: Vec<usize> = match p.get("index") {
+        None | Some(Value::Null) => vec![0],
+        Some(Value::String(a)) if a == "all" => (0..n).collect(),
+        Some(v) => vec![v.as_u64().ok_or_else(|| bad(C, "index: an artboard number (0-based) or \"all\""))? as usize],
+    };
+    if let Some(&i) = which.iter().find(|&&i| i >= n) {
+        return Err(bad(C, format!("no artboard {i} (the document has {n})")));
+    }
+    if let Some(k) = p.as_object().and_then(|m| m.keys().find(|k| !FINISH_KEYS.contains(&k.as_str()) && !["index", "reset"].contains(&k.as_str()))) {
+        return Err(bad(C, format!("unknown key {k:?}: {}", FINISH_KEYS.join(", "))));
+    }
+    let reset = p.get("reset").and_then(Value::as_bool).unwrap_or(false);
+    let mut first = Value::Null;
+    s.edit("Artboard Finish", |d, _| {
+        for &i in &which {
+            let a = d.artboards.get_mut(i).ok_or_else(|| EngineError::Other("no such artboard".into()))?;
+            let base = if reset { splinx_doc::Finish::default() } else { a.finish.as_deref().cloned().unwrap_or_default() };
+            let mut v = serde_json::to_value(&base).map_err(|e| EngineError::Other(e.to_string()))?;
+            for k in FINISH_KEYS {
+                if let (Some(x), Some(m)) = (p.get(*k), v.as_object_mut()) {
+                    m.insert((*k).to_string(), x.clone());
+                }
+            }
+            let f: splinx_doc::Finish = serde_json::from_value(v).map_err(|e| bad(C, e.to_string()))?;
+            let f = f.clamped();
+            if first.is_null() {
+                first = serde_json::to_value(&f).unwrap_or(Value::Null);
+            }
+            a.finish = (!f.is_neutral()).then(|| Box::new(f));
+        }
+        Ok(())
+    })?;
+    Ok(json!({"finish": first}))
 }
 
 fn artboard_fit_art(s: &mut Session, p: &Value) -> Result<Value> {

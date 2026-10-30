@@ -323,6 +323,112 @@ pub struct Artboard {
     pub show_center_mark: bool,
     #[serde(default)]
     pub show_cross_hairs: bool,
+    /// The finish pass on this artboard's pixels (grading, bloom, vignette, grain): none, or
+    /// neutral, leaves them as drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<Box<Finish>>,
+}
+
+/// How a finish pass maps colours to the screen after grading.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Tone {
+    /// Colours are clipped at white.
+    #[default]
+    None,
+    /// A filmic curve: highlights roll off softly instead of clipping.
+    Filmic,
+}
+
+/// A finish pass over an artboard's rendered pixels, as a film colourist and compositor would add:
+/// grading, a tone curve, bloom around bright parts, chromatic aberration towards the edges, a
+/// vignette and film grain. Lengths are in points, so the look is the same at every zoom and
+/// export scale. Every amount at 0 (the default) leaves the pixels unchanged.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Finish {
+    /// Exposure in stops (+1 doubles the light).
+    pub exposure: f64,
+    /// −1…1: flatter or punchier, around middle grey.
+    pub contrast: f64,
+    /// −1…1: towards grey or more colourful.
+    pub saturation: f64,
+    /// −1…1: cooler (blue) or warmer (orange).
+    pub temperature: f64,
+    /// −1…1: towards green or magenta.
+    pub tint: f64,
+    pub tone: Tone,
+    /// Bloom strength (0: none; 1: strong): light spreading from parts brighter than the threshold.
+    pub bloom: f64,
+    /// 0…1: how bright a part must be to bloom.
+    pub bloom_threshold: f64,
+    /// How far bloom spreads, in points.
+    pub bloom_radius: f64,
+    /// Red and blue shifted apart by up to this many points at the corners (lens fringing).
+    pub aberration: f64,
+    /// 0…1: how much the corners darken.
+    pub vignette: f64,
+    /// 0…1: how gradually the vignette sets in (0: a hard edge, 1: from the centre).
+    pub vignette_softness: f64,
+    /// 0…1: film grain strength.
+    pub grain: f64,
+    /// The size of a grain, in points.
+    pub grain_size: f64,
+    /// The grain pattern: change it every frame for moving grain.
+    pub grain_seed: u32,
+}
+
+impl Default for Finish {
+    fn default() -> Self {
+        Self {
+            exposure: 0.0,
+            contrast: 0.0,
+            saturation: 0.0,
+            temperature: 0.0,
+            tint: 0.0,
+            tone: Tone::None,
+            bloom: 0.0,
+            bloom_threshold: 0.75,
+            bloom_radius: 18.0,
+            aberration: 0.0,
+            vignette: 0.0,
+            vignette_softness: 0.5,
+            grain: 0.0,
+            grain_size: 1.0,
+            grain_seed: 0,
+        }
+    }
+}
+
+impl Finish {
+    /// Whether the pass would leave every pixel as it is.
+    pub fn is_neutral(&self) -> bool {
+        !self.grades() && self.tone == Tone::None && self.bloom <= 0.0 && self.aberration <= 0.0 && self.vignette <= 0.0 && self.grain <= 0.0
+    }
+
+    /// Whether any of the colour grading controls is set.
+    pub fn grades(&self) -> bool {
+        [self.exposure, self.contrast, self.saturation, self.temperature, self.tint].iter().any(|v| *v != 0.0)
+    }
+
+    /// Every value made safe: finite and within its range (untrusted input).
+    pub fn clamped(mut self) -> Self {
+        let f = |v: f64, lo: f64, hi: f64, d: f64| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.exposure = f(self.exposure, -8.0, 8.0, 0.0);
+        self.contrast = f(self.contrast, -1.0, 1.0, 0.0);
+        self.saturation = f(self.saturation, -1.0, 1.0, 0.0);
+        self.temperature = f(self.temperature, -1.0, 1.0, 0.0);
+        self.tint = f(self.tint, -1.0, 1.0, 0.0);
+        self.bloom = f(self.bloom, 0.0, 4.0, 0.0);
+        self.bloom_threshold = f(self.bloom_threshold, 0.0, 1.0, 0.75);
+        self.bloom_radius = f(self.bloom_radius, 0.0, 400.0, 18.0);
+        self.aberration = f(self.aberration, 0.0, 40.0, 0.0);
+        self.vignette = f(self.vignette, 0.0, 1.0, 0.0);
+        self.vignette_softness = f(self.vignette_softness, 0.0, 1.0, 0.5);
+        self.grain = f(self.grain, 0.0, 1.0, 0.0);
+        self.grain_size = f(self.grain_size, 0.1, 50.0, 1.0);
+        self
+    }
 }
 
 /// Opacity-mask editing mode: `object`'s mask art lives on the temporary `layer` while editing.
@@ -623,6 +729,7 @@ impl Document {
                 rect: Rect::new(0.0, 0.0, width, height),
                 show_center_mark: false,
                 show_cross_hairs: false,
+                finish: None,
             }],
             layers: vec![],
             swatches,

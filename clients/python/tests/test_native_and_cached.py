@@ -95,3 +95,40 @@ def test_the_computation_cache_has_its_own_folder_and_cap(monkeypatch):
     monkeypatch.setenv("SPLINX_COMPUTE_CACHE_MB", "64")
     assert storage.cap(storage.COMPUTE) == 64 * storage.MB
     assert os.path.basename(storage.cache_dir_for(storage.COMPUTE, env={"HOME": "/h"}, platform="other")) == "compute"
+
+
+def test_finish_changes_the_pixels_and_neutral_does_not(tmp_path):
+    """sx.finish in a still figure: the app's finish pass on the rendered pixels."""
+    from splinx import Session
+    import base64
+    import io
+    from PIL import Image
+
+    def render(**look):
+        s = Session()
+        try:
+            s.call("engine.execute", {"command": "file.new", "params": {"width": 60, "height": 40}})
+            s.call("engine.execute", {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 60, "height": 40,
+                                                                             "appearance": {"fill": "#808080", "stroke": None}}})
+            if look:
+                s.call("engine.execute", {"command": "artboard.finish", "params": look})
+            png = base64.b64decode(s.call("ui.render", {"scale": 1})["pngBase64"])
+            return np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).astype(int)
+        finally:
+            s.close()
+
+    plain = render()
+    assert np.array_equal(render(reset=True), plain), "neutral leaves the pixels alone"
+    vig = render(vignette=0.9)
+    assert vig[20, 30].sum() >= plain[20, 30].sum() - 6 and vig[2, 2].sum() < plain[2, 2].sum() - 60
+    assert render(exposure=1.0)[20, 30, 0] > plain[20, 30, 0] + 20
+
+
+def test_finish_presets_and_validation():
+    from splinx import look
+    assert set(sx.FINISH_PRESETS) >= {"film", "glow", "dream", "noir", "teal_orange", "lens", "neutral"}
+    with pytest.raises(ValueError):
+        sx.finish("sepia")
+    with pytest.raises(ValueError):
+        sx.finish("film", sparkle=1)
+    assert look._camel("bloom_threshold") == "bloomThreshold"

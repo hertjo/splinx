@@ -248,7 +248,7 @@ class _Recorder:
             d = _ellipse_d(p["x"], p["y"], p["width"], p["height"])
         elif command == "shape.rectangle":
             d = _rect_d(p["x"], p["y"], p["width"], p["height"], p.get("radius", 0))
-        elif command == "transparency.set":
+        elif command in ("transparency.set", "artboard.finish"):   # the web player draws no finish pass
             d = None
         elif command == "file.place" and p.get("dataBase64") and p.get("rect"):
             import base64

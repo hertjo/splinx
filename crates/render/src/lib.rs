@@ -8,6 +8,7 @@
 
 mod brush_fx;
 pub mod encode;
+pub mod finish;
 mod freeform;
 mod fx;
 mod group;
@@ -475,7 +476,13 @@ impl Renderer {
         if self.shadows.len() > 256 {
             self.shadows.retain(|_, e| g - e.stamp <= 3);
         }
-        if !inks {
+        if !inks && !opts.outline {
+            // The artboards' finish passes (grading, bloom, vignette, grain) on what they show.
+            for a in &doc.artboards {
+                if let Some(look) = a.finish.as_deref() {
+                    finish::apply(&mut pixels, w as u32, h as u32, view, a.rect, look, usize::from(threads.max(1)));
+                }
+            }
             proof::post(&mut pixels, opts);
         }
         self.stats.micros = now().saturating_sub(start);

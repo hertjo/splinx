@@ -18,6 +18,8 @@ LOOK  (every shape takes fill=, stroke=, width=, dash=[on, off], cap=, opacity=0
   sx.paint(fill, stroke, weight, dash, cap)   default look for the shapes that follow
   with sx.style(stroke="#0500b5", width=2): ...
   sx.opacity(handle, pct)                 free while the shape is queued
+  sx.finish("film"|"glow"|"dream"|"noir"|"teal_orange"|"lens", bloom=, vignette=, grain=, exposure=, contrast=, tone=…)
+    the frame's finish pass (app-side, canvas = export); settings may be sx.Values; sx.FINISH_PRESETS; None removes
 
 SHAPES  (return a Pending handle; handle.id sends the queue and gives the object id)
   sx.poly(P, closed=False)   sx.multi([P1, P2, …])   sx.circle(x, y, r)   sx.rect(x, y, w, h, radius=0)
