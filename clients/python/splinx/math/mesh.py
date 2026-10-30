@@ -20,6 +20,7 @@ vertex's face normals.
 from __future__ import annotations
 
 import os
+import warnings
 
 import numpy as np
 
@@ -30,7 +31,7 @@ from .theme import _hex_rgb, math_theme
 __all__ = ["load_mesh", "stanford_bunny", "face_normals", "vertex_normals", "angle_defect", "vertex_areas",
            "gaussian_curvature", "mean_curvature", "principal_curvatures", "principal_directions",
            "euler_characteristic", "gauss_bonnet", "developability", "developable_flow", "smooth_values",
-           "segment_mesh", "flatten_patch", "patch_stretch", "Papercraft", "papercraft", "curvature_colors", "draw_mesh"]
+           "segment_mesh", "flatten_patch", "patch_stretch", "Papercraft", "papercraft", "Unfolding", "unfold", "smoothing_flow", "match_shape", "curvature_colors", "draw_mesh"]
 
 BUNNY_URL = "https://raw.githubusercontent.com/alecjacobson/common-3d-test-models/master/data/stanford-bunny.obj"
 
@@ -633,6 +634,190 @@ def papercraft(V, F, pieces: int = 36, tolerance: float = 0.1, min_faces: int = 
     seams = e[labels[a] != labels[b]]
     sheet, sheet_size = _pack([p["uv"] for p in out], gap * size, aspect)
     return Papercraft(V, F, labels, out, seams, sheet, sheet_size)
+
+
+# ---------------------------------------------------------------- hinge folding
+def _rotation(axis, angle):
+    """Rotation matrices (k, 3, 3) about unit ``axis`` (k, 3) by ``angle`` (k,) (Rodrigues)."""
+    k = np.zeros((len(axis), 3, 3))
+    k[:, 0, 1], k[:, 0, 2], k[:, 1, 2] = -axis[:, 2], axis[:, 1], -axis[:, 0]
+    k -= np.transpose(k, (0, 2, 1))
+    a = angle[:, None, None]
+    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+
+
+class Unfolding:
+    """A mesh unfolded like paper, one hinge at a time (see :func:`unfold`): every face turns about the edge it
+    shares with its parent in a spanning tree of the faces until it lies in the root face's plane.
+
+    ``U.at(t)`` → (3m, 3) points of the faces (each face its own three corners, in ``U.faces`` order: draw with
+    ``U.F``), from folded (t = 0, the mesh as given) to flat (t = 1). ``wave`` (0…1): how much the hinges take turns,
+    from the root outwards (0: all together). ``U.depth`` per face (its distance from the root in the tree),
+    ``U.parent``, ``U.hinges`` (each face's shared edge, vertex indices; −1 for the root)."""
+
+    def __init__(self, V, F, root: int, parent, hinge, depth, angle, order, wave: float):
+        self.V, self.faces = np.asarray(V, float), np.asarray(F)
+        self.root, self.parent, self.hinges, self.depth = root, parent, hinge, depth
+        self.angle, self.order, self.wave = angle, order, float(wave)
+        self.F = np.arange(3 * len(self.faces)).reshape(-1, 3)
+        self._levels = [order[depth[order] == d] for d in range(int(depth.max()) + 1)]
+
+    def amounts(self, t: float) -> np.ndarray:
+        """How far each hinge has turned at time ``t`` (0…1 per face)."""
+        t = float(np.clip(t, 0.0, 1.0))
+        D = max(int(self.depth.max()), 1)
+        if self.wave <= 0:
+            return np.full(len(self.faces), t)
+        span = 1.0 - self.wave * (1.0 - 1.0 / D) if D > 1 else 1.0  # each hinge's share of the time
+        start = (self.depth - 1).clip(0) / D * (1.0 - span) * (D / max(D - 1, 1))
+        return np.clip((t - start) / span, 0.0, 1.0)
+
+    def at(self, t: float) -> np.ndarray:
+        """Every face's corners at time ``t``: (3m, 3)."""
+        s = self.amounts(t)
+        m = len(self.faces)
+        R = np.tile(np.eye(3), (m, 1, 1))
+        T = np.zeros((m, 3))
+        V = self.V
+        for lvl in self._levels[1:]:
+            a, b = self.hinges[lvl, 0], self.hinges[lvl, 1]
+            axis = V[b] - V[a]
+            axis /= np.linalg.norm(axis, axis=1, keepdims=True) + 1e-300
+            Rl = _rotation(axis, self.angle[lvl] * s[lvl])           # about the hinge, in the face's rest frame
+            p = self.parent[lvl]
+            # x ↦ R_p (R_l (x − a) + a) + T_p
+            R[lvl] = R[p] @ Rl
+            T[lvl] = np.einsum("kij,kj->ki", R[p], V[a] - np.einsum("kij,kj->ki", Rl, V[a])) + T[p]
+        P = V[self.faces]                                             # (m, 3, 3)
+        return (np.einsum("kij,kcj->kci", R, P) + T[:, None, :]).reshape(-1, 3)
+
+    def flat(self) -> np.ndarray:
+        """The unfolded net in the root face's plane, as 2D points (3m, 2) (the plane's own axes)."""
+        P = self.at(1.0)
+        r = self.faces[self.root]
+        o = self.V[r[0]]
+        e1 = self.V[r[1]] - o
+        e1 /= np.linalg.norm(e1)
+        n = np.cross(self.V[r[1]] - o, self.V[r[2]] - o)
+        n /= np.linalg.norm(n)
+        e2 = np.cross(n, e1)
+        return np.c_[(P - o) @ e1, (P - o) @ e2]
+
+
+def unfold(V, F, root: int | None = None, wave: float = 0.6) -> Unfolding:
+    """Unfold the mesh ``V``, ``F`` (a piece of paper, a polyhedron, a papercraft piece) by hinges: a breadth-first
+    spanning tree of its faces from ``root`` (default the face nearest the middle) keeps each face attached to one
+    neighbour, and every face turns about that shared edge until it is flat. Exact for a polyhedron's net and for any
+    developable piece; a curved piece unfolds too (each face stays rigid, so slight gaps or overlaps show what
+    stretching would have to absorb). ``wave``: how much the hinges take turns, from the root out."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    m = len(F)
+    a, b, e = _face_pairs(F)
+    if root is None:
+        C = V[F].mean(1)
+        root = int(np.argmin(np.linalg.norm(C - C.mean(0), axis=1)))
+    adj = [[] for _ in range(m)]
+    for i, j, (u, w) in zip(a.tolist(), b.tolist(), e.tolist()):
+        adj[i].append((j, u, w))
+        adj[j].append((i, u, w))
+    parent = -np.ones(m, int)
+    hinge = -np.ones((m, 2), int)
+    depth = -np.ones(m, int)
+    depth[root] = 0
+    order = [root]
+    head = 0
+    while head < len(order):
+        f = order[head]
+        head += 1
+        for g, u, w in adj[f]:
+            if depth[g] < 0:
+                depth[g], parent[g] = depth[f] + 1, f
+                hinge[g] = (u, w)
+                order.append(g)
+    if len(order) < m:   # faces not connected to the root: each part unfolds about its own first face
+        for f in range(m):
+            if depth[f] < 0:
+                depth[f], parent[f] = 0, f
+                order.append(f)
+    order = np.array(order)
+    n = face_normals(V, F)
+    angle = np.zeros(m)
+    child = np.flatnonzero(parent >= 0)
+    child = child[hinge[child, 0] >= 0]
+    u = V[hinge[child, 1]] - V[hinge[child, 0]]
+    u /= np.linalg.norm(u, axis=1, keepdims=True) + 1e-300
+    nf, np_ = n[child], n[parent[child]]
+    angle[child] = np.arctan2(np.einsum("ij,ij->i", np.cross(nf, np_), u), np.einsum("ij,ij->i", nf, np_))
+    return Unfolding(V, F, root, parent, hinge, depth, angle, order, wave)
+
+
+# ---------------------------------------------------------------- shape to shape
+def smoothing_flow(V, F, iterations: int = 200, keep: int = 20, lam: float = 0.5, mu: float = -0.53):
+    """Relax a mesh towards a smooth blob without shrinking it (Taubin's λ|μ smoothing: a shrinking step, then an
+    inflating one, of the neighbour averages): ``keep`` + 1 snapshots of V, the first the input. A bunny's fur
+    goes first, then its ears; many iterations make it round."""
+    V = np.array(V, float)
+    nb = _neighbours(V, F)
+    ok = nb >= 0
+    cnt = np.maximum(ok.sum(1), 1)[:, None]
+    snaps = [V.copy()]
+    every = max(1, iterations // max(keep, 1))
+    for it in range(1, iterations + 1):
+        for f in (lam, mu):
+            avg = np.where(ok[..., None], V[np.maximum(nb, 0)], 0.0).sum(1) / cnt
+            V = V + f * (avg - V)
+        if it % every == 0:
+            snaps.append(V.copy())
+    while len(snaps) < keep + 1:
+        snaps.append(V.copy())
+    return snaps
+
+
+def _radius_field(V, center, bins: int = 96):
+    """The outermost radius of the points ``V`` about ``center`` in each direction bin (θ, φ), gaps filled from
+    the neighbours: a star-shaped surface as a function on the sphere."""
+    d = V - center
+    r = np.linalg.norm(d, axis=1)
+    th = np.arccos(np.clip(d[:, 2] / np.maximum(r, 1e-300), -1, 1))
+    ph = np.arctan2(d[:, 1], d[:, 0])
+    i = np.clip((th / np.pi * bins).astype(int), 0, bins - 1)
+    j = np.clip(((ph + np.pi) / (2 * np.pi) * 2 * bins).astype(int), 0, 2 * bins - 1)
+    field = np.full((bins, 2 * bins), np.nan)
+    np.fmax.at(field, (i, j), r)
+    for _ in range(4 * bins):   # fill empty bins from their neighbours (wrapping in φ)
+        miss = np.isnan(field)
+        if not miss.any():
+            break
+        pad = np.pad(field, ((1, 1), (0, 0)), mode="edge")
+        stack = np.stack([pad[:-2], pad[2:], np.roll(field, 1, 1), np.roll(field, -1, 1)])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)   # all-empty neighbourhoods stay empty this round
+            fill = np.nanmean(stack, 0)
+        field = np.where(miss, fill, field)
+    return field
+
+
+def match_shape(VA, VB, center=None, bins: int = 96) -> np.ndarray:
+    """The shape of ``VB`` (any points: another mesh's vertices) carried onto the vertices of ``VA``: each vertex of
+    A moved along its direction from ``center`` (default A's centroid) to B's outermost surface in that direction.
+    ``(1 − t)·VA + t·match_shape(VA, VB)`` then morphs A into B with A's triangles. Suits star-shaped shapes (a
+    bunny, a head, a blob, a sphere); a shape with holes through it comes out filled."""
+    VA, VB = np.asarray(VA, float), np.asarray(VB, float)
+    c = VA.mean(0) if center is None else np.asarray(center, float)
+    field = _radius_field(VB, c, bins)
+    d = VA - c
+    r = np.linalg.norm(d, axis=1)
+    u = d / np.maximum(r, 1e-300)[:, None]
+    th = np.arccos(np.clip(u[:, 2], -1, 1)) / np.pi * bins - 0.5
+    ph = (np.arctan2(u[:, 1], u[:, 0]) + np.pi) / (2 * np.pi) * 2 * bins - 0.5
+    i0 = np.clip(np.floor(th).astype(int), 0, bins - 1)
+    i1 = np.clip(i0 + 1, 0, bins - 1)
+    ti = np.clip(th - np.floor(th), 0, 1)
+    j0 = np.floor(ph).astype(int) % (2 * bins)
+    j1 = (j0 + 1) % (2 * bins)
+    tj = ph - np.floor(ph)
+    rb = (field[i0, j0] * (1 - tj) + field[i0, j1] * tj) * (1 - ti) + (field[i1, j0] * (1 - tj) + field[i1, j1] * tj) * ti
+    return c + u * rb[:, None]
 
 
 # ---------------------------------------------------------------- drawing

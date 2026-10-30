@@ -1406,6 +1406,7 @@ _PACK_NAMES = {
     ".anim.updaters": ('Updated', 'updated', 'now', 'always_redraw',),
     ".compute_cache": ('cached',),
     ".look": ('finish', 'FINISH_PRESETS',),
+    ".anim.lift": ('lift', 'dissolve',),
     ".annotate": ('backdrop', 'brace', 'Brace', 'BraceBetweenPoints', 'cross', 'part', 'surround', 'underline',),
     ".plaintext": ('text', 'textbox', 'textw', 'fonts',),
     ".plot.axes": ('NumberLine',),
@@ -1464,7 +1465,7 @@ _PACK_NAMES = {
     ".math.mesh": ('load_mesh', 'stanford_bunny', 'face_normals', 'vertex_normals', 'angle_defect', 'vertex_areas',
                    'gaussian_curvature', 'mean_curvature', 'principal_curvatures', 'principal_directions',
                    'euler_characteristic', 'gauss_bonnet', 'developability', 'developable_flow', 'smooth_values', 'segment_mesh', 'flatten_patch',
-                   'patch_stretch', 'Papercraft', 'papercraft', 'curvature_colors',
+                   'patch_stretch', 'Papercraft', 'papercraft', 'Unfolding', 'unfold', 'smoothing_flow', 'match_shape', 'curvature_colors',
                    'draw_mesh',),
     # splinx.math.prob (a subpackage of math)
     ".math.prob._rng": ('substream', 'brownian_table',),

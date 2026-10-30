@@ -242,6 +242,8 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     P.labels per face  P.seams (k, 2) cut edges  P.sheet (k, 2) packed offsets, P.sheet_size  P.colors() neighbours differ
   sm.segment_mesh(V, F, pieces)  labels   U = sm.flatten_patch(V, F, arap=8)  LSCM + as-rigid-as-possible
   sm.patch_stretch(V, F, U)  |log(flat area / area)| per face
+  FOLD  U = sm.unfold(V, F, root=None, wave=0.6)  hinge by hinge: U.at(t) (3m, 3) corners, draw with U.F; U.flat()
+  sm.smoothing_flow(V, F, iterations=200, keep=20) blob without shrinking  sm.match_shape(VA, VB) B's shape on A's vertices
   DRAW  sm.draw_mesh(S, V, F, values=None, colors=None, R=None, material=None, place=True)  one pass into a Scene3D's
     z-buffer; values signed → sm.curvature_colors (violet < 0 < sky); colors (n, 3) 0–255; R rotates (y-up → z-up)
   70 000 triangles ≈ 0.05 s a frame (native); @sx.cached the flow and the pieces. Ray traced: sx.model((V, F), x, y, w, h,
@@ -631,6 +633,8 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   material="matte"|"plastic"|"ceramic"|"metal"|"glass"|"paper"|"glow" on S.surface / solids / sm.draw_mesh: camera lights
   S.floor_shadow(V, F, z=None, light=, blur=8)  S.ambient_occlusion(radius=10, reach=0.15, strength=0.7)  then:
   S.depth_of_field(focus=(x, y, z) | depth | None, blur=6, depth_range=0.5) before S.place(): lens blur by depth
+  sx.lift(drawing, t, tilt=58, turn=-28, heights=f(x, y)) a flat drawing tips up into 3D (t = 0: unchanged)
+  sx.dissolve(img_a, img_b, t, x, y, w, h, style="noise"|"wipe"|"radial"|"pixels")
   S = sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range, z_range, camera=…)  a Scene3D, one unit alike on every axis
   S.axes(step=None, origin=(0,0,0), ticks=None, numbers=True, labels=("$x$","$y$","$z$"), planes="xy"|{"xy": z},
     tips=True, size=6, fmt="{:g}", backing=None) after place(): upright numbers, hidden ones left out, thinned

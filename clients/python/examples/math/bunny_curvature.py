@@ -49,43 +49,56 @@ def flow_and_pieces(V, F):
 
 SNAPS, ENERGY, SNAP_COLORS, SNAP_GB, PC = flow_and_pieces(V, F)
 
-# papercraft: cut the flowed bunny into pieces, flatten each, pack them on a sheet
+# papercraft: the flowed bunny cut into pieces; each unfolds by hinges, is pressed flat, and goes onto a sheet
 NP = len(PC)
 MAX_STRETCH = 100 * (np.exp(max(p["stretch"] for p in PC.pieces)) - 1)
-PIECE = np.concatenate([np.full(len(p["verts"]), k) for k, p in enumerate(PC.pieces)])   # piece of each vertex
-starts = np.r_[0, np.cumsum([len(p["verts"]) for p in PC.pieces])]
-X3 = np.concatenate([SNAPS[-1][p["verts"]] for p in PC.pieces])                          # every piece's own copy
-UV3 = np.concatenate([np.c_[p["uv"] - p["uv"].mean(0), np.zeros(len(p["uv"]))] for p in PC.pieces])   # about its centroid
-FP = np.concatenate([p["F"] + starts[k] for k, p in enumerate(PC.pieces)])
-OUTLINE = []   # each piece's boundary edges, in the concatenated numbering
-for k, p in enumerate(PC.pieces):
-    E = np.sort(np.r_[p["F"][:, [0, 1]], p["F"][:, [1, 2]], p["F"][:, [2, 0]]], 1)
-    u, c = np.unique(E, axis=0, return_counts=True)
-    OUTLINE.append(u[c == 1] + starts[k])
-OUTLINE = np.concatenate(OUTLINE)
-PIECE_COLORS = PC.colors()[PIECE]
-CRAFT_DEV = SNAP_COLORS[-1][np.concatenate([p["verts"] for p in PC.pieces])]
-
-centre = SNAPS[-1].mean(0)
-cent = np.array([X3[PIECE == k].mean(0) for k in range(NP)])
-OFF = 0.45 * (cent - centre)                       # how far each piece flies out
-
-
-def kabsch(P, Q):
-    """The rotation taking the centred points P best onto the centred points Q."""
-    U, _, Vt = np.linalg.svd(P.T @ Q)
-    D = np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))])
-    return (U @ D @ Vt).T
-
-
-ROT = np.array([kabsch(UV3[PIECE == k], X3[PIECE == k] - cent[k]) for k in range(NP)])   # flat piece → in place
 SPIN_FLAT = 1.25
 cam = sx.Scene3D(600, 540, camera=sx.orbit(SPIN_FLAT, az0=-100, el=12, zoom=1.3), box=((-1, 1),) * 3,
                  aspect=(1, 1, 1), fit="sphere")
 SHEET_ROT = np.c_[cam.R, cam.U, cam.D]             # the sheet faces the camera
 SC = min(2.9 / PC.sheet_size[0], 2.6 / PC.sheet_size[1])
-UV_MEAN = np.array([p["uv"].mean(0) for p in PC.pieces])
-SHEET_POS = (PC.sheet + UV_MEAN)[:, :1] * SC * cam.R + (PC.sheet + UV_MEAN)[:, 1:] * SC * cam.U
+UNFOLDS, X3, UVC, CP, OUTLINE, DEVC = [], [], [], [], [], []
+ROTP, TRP, SHEET_POS = np.zeros((NP, 3, 3)), np.zeros((NP, 3)), np.zeros((NP, 3))
+corner0 = 0
+for k, pc in enumerate(PC.pieces):
+    Vk, Fk = SNAPS[-1][pc["verts"]], pc["F"]
+    U = sm.unfold(Vk, Fk, wave=0.75)
+    UNFOLDS.append(U)
+    # the root face's plane, where the hinge net lies
+    r = Fk[U.root]
+    o, e1 = Vk[r[0]], Vk[r[1]] - Vk[r[0]]
+    e1 /= np.linalg.norm(e1)
+    n = np.cross(Vk[r[1]] - o, Vk[r[2]] - o)
+    n /= np.linalg.norm(n)
+    e2 = np.cross(n, e1)
+    H2 = U.flat()
+    # the cutting pattern (ARAP layout) turned to fit the hinge net best: pressing the net flat ends on it
+    A = pc["uv"][Fk].reshape(-1, 2)
+    Am = A.mean(0)
+    Hm = H2.mean(0)
+    u_, _, vt = np.linalg.svd((A - Am).T @ (H2 - Hm))
+    R2 = (u_ @ np.diag([1.0, np.sign(np.linalg.det(u_ @ vt))]) @ vt).T
+    ROTP[k] = np.c_[e1, e2, n] @ np.block([[R2, np.zeros((2, 1))], [np.zeros((1, 2)), np.ones((1, 1))]])
+    TRP[k] = o + e1 * Hm[0] + e2 * Hm[1]
+    SHEET_POS[k] = (PC.sheet[k][0] + Am[0]) * SC * cam.R + (PC.sheet[k][1] + Am[1]) * SC * cam.U
+    X3.append(Vk[Fk].reshape(-1, 3))
+    UVC.append(np.c_[A - Am, np.zeros(len(A))])
+    CP.append(np.full(len(A), k))
+    DEVC.append(SNAP_COLORS[-1][pc["verts"]][Fk].reshape(-1, 3))
+    # the piece's boundary as corner pairs (each boundary edge lies in one face)
+    E = np.sort(np.stack([Fk[:, [0, 1]], Fk[:, [1, 2]], Fk[:, [2, 0]]], 1), 2)      # (m, 3 edges, 2)
+    keys, inv, cnt = np.unique(E.reshape(-1, 2), axis=0, return_inverse=True, return_counts=True)
+    edge = np.flatnonzero(cnt[inv.ravel()] == 1)                                     # boundary edges: face*3 + j
+    f, j = edge // 3, edge % 3
+    OUTLINE.append(corner0 + np.c_[3 * f + j, 3 * f + (j + 1) % 3])
+    corner0 += len(A)
+X3, UVC, CP, DEVC, OUTLINE = (np.concatenate(a) for a in (X3, UVC, CP, DEVC, OUTLINE))
+FC = np.arange(len(X3)).reshape(-1, 3)
+PIECE_COLORS = PC.colors()[CP]
+centre = SNAPS[-1].mean(0)
+cent = np.array([X3[CP == k].mean(0) for k in range(NP)])
+OFF = 0.45 * (cent - centre)                       # how far each piece flies out
+SHRINK = 1 / 1.45                                  # the view pulled back while they are apart
 
 
 def rot_between(A, B, t):
@@ -110,19 +123,19 @@ TITLES = ["the Stanford bunny", "Gaussian curvature", "mean curvature", "develop
 
 
 def craft_geometry(p):
-    """The pieces' vertices at craft stage p."""
+    """Every piece's corners at craft stage p (cut, apart, unfold by hinges then press flat, onto the sheet; and back)."""
     g = p if p <= 4 else 8 - p
     e, u, l = (float(np.clip(g - k, 0, 1)) for k in (1, 2, 3))
-    off = e * OFF
     if l > 0:
-        Rt = rot_between(ROT, SHEET_ROT, l)
-        shrink = 1 / 1.45
-        s = (1 - l) * shrink + l * SC
-        t = (1 - l) * (centre + (cent + off - centre) * shrink) + l * SHEET_POS
-        return s * np.einsum("nij,nj->ni", Rt[PIECE], UV3) + t[PIECE]
-    flat = np.einsum("nij,nj->ni", ROT[PIECE], UV3) + cent[PIECE]
-    X = (1 - u) * X3 + u * flat + off[PIECE]
-    return centre + (X - centre) / (1 + 0.45 * e)   # pull back so the spread-out pieces stay in frame
+        Rt = rot_between(ROTP, SHEET_ROT, l)
+        s = (1 - l) * SHRINK + l * SC
+        t = (1 - l) * (centre + (TRP + OFF - centre) * SHRINK) + l * SHEET_POS
+        return s * np.einsum("nij,nj->ni", Rt[CP], UVC) + t[CP]
+    hinge, press = min(u / 0.7, 1.0), max(u - 0.7, 0.0) / 0.3
+    X = X3 if hinge <= 0 else np.concatenate([U.at(hinge) for U in UNFOLDS])
+    if press > 0:
+        X = (1 - press) * X + press * (np.einsum("nij,nj->ni", ROTP[CP], UVC) + TRP[CP])
+    return centre + (X + e * OFF[CP] - centre) / (1 + 0.45 * e)   # pulled back so the pieces stay in frame
 
 
 def bunny():
@@ -132,7 +145,7 @@ def bunny():
     if p > 0:
         Xp = craft_geometry(p)
         a = min(p, 1.0)
-        sm.draw_mesh(S, Xp, FP, colors=(1 - a) * CRAFT_DEV + a * PIECE_COLORS, shade=0.7, name="bunny", place=False)
+        sm.draw_mesh(S, Xp, FC, colors=(1 - a) * DEVC + a * PIECE_COLORS, material="paper", name="bunny", place=False)
         S.place("bunny")
         # cut lines: glowing while cutting and gluing, thin outlines while apart
         glow = a if p < 1.5 else max(0.0, (p - 6.0)) * (1 - max(0.0, p - 6.8) / 0.2 * 0.6)
@@ -182,8 +195,9 @@ def craft_panel(x, p):
         sx.text("the cuts run where the normals turn sharply", x, 132, 14, th.soft)
     elif p < 3:
         sx.text("unfold each piece", x, 70, 26, th.ink)
-        sx.text("a conformal map, then as-rigid-as-possible:", x, 108, 15, th.soft)
-        sx.text(f"areas kept to within {MAX_STRETCH:.0f} %", x, 132, 15, th.sky)
+        sx.text("hinge by hinge, each triangle rigid: gaps open", x, 108, 15, th.soft)
+        sx.text("where it was curved; pressed flat they close", x, 128, 15, th.soft)
+        sx.text(f"(areas change by at most {MAX_STRETCH:.0f} %)", x, 152, 15, th.sky)
     elif p < 4.5:
         sx.text("the cutting sheet", x, 70, 26, th.ink)
         sx.text(f"{NP} flat pieces, packed in rows", x, 108, 15, th.soft)
