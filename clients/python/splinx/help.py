@@ -104,7 +104,7 @@ PACK_SHEETS = {
   sm.phase_colors(phase) → hex (cyclic sky → lilac → violet → deep; arg 0 = sky)
   sm.fplot(P, f, a=None, b=None, color, width=1.4, tol=0.25) adaptive y = f(x), cut at poles / jumps, clipped
   sm.sample_function(f, a, b, P) → [(xs, ys)]   sm.clip_polyline(pts, box) → runs   sm.clip_segments(A, B, box)
-  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus")
+  calculus (derivatives, tangents, ε–δ, Taylor, integrals, series, gradients): sx.help("math-calculus"); fractals, chaos: sx.help("math-dynamics")
   probability, transport, diffusion (splinx.math.prob): sx.help("math-prob"); forms, manifolds: sx.help("math-manifold")
 LINEAR MAPS  (P = sx.Plot(…): the plane's window; data units, y up)
   L = sm.LinearMap(P, M=None, mode="auto", ghost=True, basis=True, cell=True, det=True)  sx.add(L)
@@ -168,6 +168,20 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.winding_number(γ | pts, z0) → int   sm.circle_contour(c, r, turns=1)  sm.ellipse_contour(c, a, b, angle)
   C = sm.ContourIntegral(P, f, γ, panel=Q, poles=[…], family=False)  sx.add(C); C.trace() → I(s) in Q, ends at
     2πi Σ Res (ringed); γ(t, λ) with family=True: C.deform(λ), jumps by 2πi·Res as a pole is swept   C.expected()
+""",
+    "math-dynamics": r"""DYNAMICS, CHAOS, FRACTALS  (import splinx.math as sm; every name also sx.<name>; dark, glowing at the edges)
+  sm.fractal(P, "mandelbrot" | "julia", c=-0.8+0.156j, iters="auto", res="auto", coloring="glow"|"density"|"bands",
+    stops=None, inside=None)  escape-time image over P's window, quick enough per frame; sm.fractal_rgb(…) → uint8
+  P = sx.Plot(0, 0, W, H, *sm.complex_window(centre, width, W / H))   w = sm.zoom_width(w0, w1, u)  exponential zoom
+    (constant speed; detail grows with depth; doubles hold to width ~1e-12)   sm.escape_time(z0, c, iters) smooth counts
+  sm.bifurcation(P, f=None (logistic), seeds=6, transient=400, keep=300, gamma=0.5)  P's window: r across, x up
+  cw = sm.Cobweb(P, sm.logistic(r), x0, steps=40); cw.draw(upto=7.5)  staircase revealed (float: partway); cw.orbit
+  path = sm.trajectories("lorenz"|"rossler"|"thomas"|"aizawa"|F, starts (n, 3), dt=0.005, steps=4000, **params)
+    → (steps+1, n, 3), RK4, all particles at once; sm.SYSTEMS
+  sm.attractor_trails(S, path, upto=k, length=400, colors=None, w=1.4, glow=True) fading glowing trails in a Scene3D
+    (S = sx.Scene3D(…, res=0.25) when only trails are drawn)
+  pts = sm.ifs("fern"|"sierpinski"|"dragon"|(maps, probs), n=100_000)  chaos game, (n, 2) y up → P.dots(…); sm.IFS
+  examples: math/mandelbrot_zoom.py, julia_morph.py, logistic_map.py, lorenz_attractor.py
 """,
     "math-calculus": r"""CALCULUS  (import splinx.math as sm; P = sx.Plot(…) the window, f takes numpy arrays; sky = positive, violet = negative)
   sm.derivative(f, x, n=1, method="auto"|"complex"|"richardson") complex step Im f(x+ih)/h (exact to rounding) when

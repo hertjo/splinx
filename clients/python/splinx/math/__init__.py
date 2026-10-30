@@ -1,7 +1,8 @@
 """Pack ``splinx.math``: mathematics on the dark lecture palette — adaptive function plots, linear maps of the
 plane and of space (grids that never show holes, eigenlines, determinants, basis changes), animated matrices
 (row operations, elimination, products, determinants, factorisations, morphs), and complex analysis (conformal
-grids, domain colouring, the Riemann sphere, Möbius flows, contour integrals). Probability and transport live in
+grids, domain colouring, the Riemann sphere, Möbius flows, contour integrals), and dynamics (the Mandelbrot set and
+Julia sets with deep zooms, the logistic map, strange attractors, iterated function systems). Probability and transport live in
 the subpackage ``splinx.math.prob`` (``sm.prob``, loaded when first used).
 
 Reach it as ``sx.math`` or ``import splinx.math as sm`` (``from splinx import math`` would shadow the standard
@@ -38,6 +39,7 @@ else:
     from .domain import *  # noqa: F401,F403
     from .sphere import *  # noqa: F401,F403
     from .contour import *  # noqa: F401,F403
+    from .dynamics import *  # noqa: F401,F403
 
     def __getattr__(name):
         if name in ("prob", "manifold"):  # the subpackages, loaded when first used

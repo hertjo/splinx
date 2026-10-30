@@ -1,0 +1,326 @@
+"""Dynamics, chaos and fractals: escape-time fractals (the Mandelbrot set and Julia sets) with smooth colouring and
+deep zooms, the logistic map's cobweb and bifurcation diagram, strange attractors integrated for many particles at
+once, and iterated function systems.
+
+    P = sx.Plot(0, 0, 960, 540, *sm.complex_window(-0.745 + 0.113j, 0.02, 960 / 540))
+    sm.fractal(P, "mandelbrot")                                  # a raster, quick enough for every frame
+    sm.fractal(P, "julia", c=-0.8 + 0.156j)
+    w = sm.zoom_width(3.5, 2e-6, u)                                    # the width at u in [0, 1] of a smooth deep zoom
+    sm.bifurcation(P)                                            # the logistic map's x over r (P's window: r, x)
+    cw = sm.Cobweb(P, lambda x: 3.7 * x * (1 - x), 0.2); cw.draw(upto=12.5)
+    path = sm.trajectories("lorenz", starts, dt=0.005, steps=4000)  # (steps + 1, particles, 3)
+    sm.attractor_trails(S, path, upto=k, length=600)             # glowing trails in a Scene3D
+    pts = sm.ifs("fern", 200_000)                                # points to P.dots(...)
+
+The fractals are coloured by their smooth escape count: bands around the theme's loop (sky → lilac → violet → deep
+→ sky), the set itself in the background colour. Detail ("auto" iterations) grows with the zoom depth; numpy's
+doubles hold about 13 digits, so zooms stop below a width of about 1e-12.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .. import draw as _draw
+from .theme import _hex_rgb, density_lut, math_theme, phase_lut
+
+__all__ = ["complex_window", "zoom_width", "escape_time", "fractal_rgb", "fractal", "logistic", "bifurcation_rgb", "bifurcation",
+           "Cobweb", "SYSTEMS", "trajectories", "attractor_trails", "IFS", "ifs"]
+
+
+# ---------------------------------------------------------------- windows and zooms
+def complex_window(center: complex, width: float, aspect: float = 16 / 9) -> tuple[tuple[float, float], tuple[float, float]]:
+    """``(xlim, ylim)`` of the complex window ``width`` wide around ``center`` with this width : height ``aspect``
+    (``sx.Plot(x0, y0, w, h, *sm.complex_window(c, width, w / h))``)."""
+    c = complex(center)
+    h = width / aspect
+    return (c.real - width / 2, c.real + width / 2), (c.imag - h / 2, c.imag + h / 2)
+
+
+def zoom_width(w0: float, w1: float, u: float) -> float:
+    """The width at ``u`` in [0, 1] of a zoom from width ``w0`` to ``w1``: exponential, so every second magnifies by
+    the same factor (a linear width would rush the start and crawl at the end)."""
+    u = min(1.0, max(0.0, float(u)))
+    return float(w0 * (w1 / w0) ** u)
+
+
+# ---------------------------------------------------------------- escape-time fractals
+def _auto_iters(width: float) -> int:
+    """Iterations for a window ``width`` wide: more detail is needed the deeper the zoom."""
+    depth = max(0.0, np.log10(3.5 / max(width, 1e-300)))
+    return int(min(6000, 120 + 90 * depth ** 1.25))
+
+
+def escape_time(z0, c, iters: int = 200, bailout: float = 1e3, interior_check: bool = False) -> np.ndarray:
+    """Smooth escape counts of z ↦ z² + c from ``z0`` (arrays broadcast together): ``k + 1 − log₂ log |z|`` at the
+    first k where |z| passes ``bailout``, NaN for points that stay bounded for ``iters`` steps. Only the points
+    still bounded are iterated; ``interior_check`` skips the Mandelbrot set's main cardioid and period-2 bulb (for
+    z0 = 0), where most of the time would otherwise go."""
+    z0, c = np.broadcast_arrays(np.asarray(z0, complex), np.asarray(c, complex))
+    shape = z0.shape
+    z, cc = z0.ravel().copy(), c.ravel().copy()
+    out = np.full(z.size, np.nan)
+    idx = np.arange(z.size)
+    if interior_check:
+        q = (cc.real - 0.25) ** 2 + cc.imag ** 2
+        inside = (q * (q + (cc.real - 0.25)) <= 0.25 * cc.imag ** 2) | ((cc.real + 1) ** 2 + cc.imag ** 2 <= 1 / 16)
+        z, cc, idx = z[~inside], cc[~inside], idx[~inside]
+    b2 = bailout * bailout
+    for k in range(int(iters)):
+        z = z * z + cc
+        m2 = z.real * z.real + z.imag * z.imag
+        esc = m2 > b2
+        if esc.any():
+            with np.errstate(all="ignore"):
+                out[idx[esc]] = k + 1 - np.log2(0.5 * np.log(m2[esc]))
+            keep = ~esc
+            z, cc, idx = z[keep], cc[keep], idx[keep]
+            if not idx.size:
+                break
+    return out.reshape(shape)
+
+
+def _auto_res() -> float:
+    from .domain import _auto_res as auto
+    return auto()
+
+
+def _plane(P, res):
+    nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
+    x = np.linspace(P.xa, P.xb, nx)
+    y = np.linspace(P.yb, P.ya, ny)  # rows top to bottom
+    return x[None, :] + 1j * y[:, None]
+
+
+def fractal_rgb(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, iters: int | str = "auto",
+                res: float | str = "auto", coloring: str = "glow", cycle: float | None = None, stops=None,
+                inside: str | None = None) -> np.ndarray:
+    """The fractal over ``P``'s window as RGB uint8 (rows top to bottom), ``res`` pixels per pt ("auto": 1 while
+    previewing, the render's scale for a file). ``kind``: "mandelbrot" (c = each point, z₀ = 0) or "julia" (z₀ = each
+    point, this ``c``). ``coloring``: "glow" (dark far out, brightening towards the set's edge through deep → violet
+    → sky → lilac, measured from the frame's own fastest escape so deep zooms stay dark), "density" (the same ramp
+    on the raw counts) or "bands" (the count around the theme's loop, ``cycle`` counts per turn); ``inside``: the
+    set's colour (default the background)."""
+    if kind not in ("mandelbrot", "julia"):
+        raise ValueError('kind: "mandelbrot" or "julia"')
+    if coloring not in ("glow", "bands", "density"):
+        raise ValueError('coloring: "glow", "bands" or "density"')
+    res = _auto_res() if res == "auto" else float(res)
+    n = _auto_iters(abs(P.xb - P.xa)) if iters == "auto" else int(iters)
+    grid = _plane(P, res)
+    if kind == "mandelbrot":
+        nu = escape_time(0j, grid, n, interior_check=True)
+    else:
+        nu = escape_time(grid, complex(c), n)
+    out = np.empty(nu.shape + (3,))
+    bounded = np.isnan(nu)
+    if coloring == "bands":
+        lut = phase_lut(512, stops)
+        per = cycle or max(12.0, 4.0 * np.sqrt(n))
+        t = np.sqrt(np.maximum(nu, 0.0)) * np.sqrt(per) / per  # spaced out deeper in
+        out[...] = lut[(np.nan_to_num(t) * 512).astype(int) % 512]
+    elif coloring == "density":
+        lut = density_lut(512, stops)
+        t = np.log1p(np.nan_to_num(nu)) / np.log1p(n)
+        out[...] = lut[np.clip((t * 511).astype(int), 0, 511)]
+    else:
+        lut = density_lut(512, stops)
+        lo = np.nanmin(nu) if (~bounded).any() else 0.0
+        hi = np.nanpercentile(nu, 99.5) if (~bounded).any() else 1.0
+        t = np.log1p(np.maximum(np.nan_to_num(nu) - lo, 0.0)) / np.log1p(max(hi - lo, 1.0))
+        out[...] = lut[np.clip((t ** 1.15 * 511).astype(int), 0, 511)]
+    out[bounded] = 255.0 * _hex_rgb(inside or math_theme().bg)  # _hex_rgb gives 0–1
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def fractal(P, kind: str = "mandelbrot", c: complex = -0.8 + 0.156j, name: str = "fractal", **options):
+    """Draw :func:`fractal_rgb` over ``P``'s window as one image (quick enough for every frame of a zoom)."""
+    rgb = fractal_rgb(P, kind, c, **options)
+    return _draw.image(rgb, P.x0, P.y0, P.w, P.h, name, smooth=True)
+
+
+# ---------------------------------------------------------------- the logistic map
+def logistic(r):
+    """The logistic map x ↦ r x (1 − x) for parameter ``r``."""
+    return lambda x: r * x * (1 - x)
+
+
+def bifurcation_rgb(P, f=None, seeds: int = 6, transient: int = 400, keep: int = 300, res: float | str = "auto",
+                    gamma: float = 0.5, stops=None) -> np.ndarray:
+    """The bifurcation diagram over ``P``'s window as RGB uint8: for each column's parameter r (x axis), where the
+    orbit of x ↦ f(r, x) settles (y axis), as a density (bg → deep → violet → sky → lilac, ``gamma`` brightens the
+    faint parts). ``f(r, x)`` defaults to the logistic map; every column is iterated at once, ``seeds`` orbits
+    each, ``transient`` steps dropped and ``keep`` steps counted."""
+    f = f or (lambda r, x: r * x * (1 - x))
+    res = _auto_res() if res == "auto" else float(res)
+    nx, ny = max(2, int(round(P.w * res))), max(2, int(round(P.h * res)))
+    r = np.linspace(P.xa, P.xb, nx)[None, :].repeat(seeds, 0)
+    rng = np.random.default_rng(1)
+    x = rng.uniform(0.05, 0.95, r.shape)
+    with np.errstate(all="ignore"):
+        for _ in range(transient):
+            x = f(r, x)
+        hist = np.zeros((ny, nx))
+        cols = np.arange(nx)[None, :].repeat(seeds, 0)
+        for _ in range(keep):
+            x = f(r, x)
+            rows = np.floor((P.yb - x) / (P.yb - P.ya) * ny).astype(np.int64)
+            ok = (rows >= 0) & (rows < ny) & np.isfinite(x)
+            np.add.at(hist, (rows[ok], cols[ok]), 1.0)
+    hit = hist[hist > 0]
+    hist /= max(1.0, np.percentile(hit, 99) if hit.size else 1.0)  # the densest 1 % saturate, the rest shows
+    lut = density_lut(512, stops)
+    return lut[np.clip((np.minimum(hist, 1.0) ** gamma * 511).astype(int), 0, 511)]
+
+
+def bifurcation(P, f=None, name: str = "bifurcation", **options):
+    """Draw :func:`bifurcation_rgb` over ``P``'s window as one image."""
+    return _draw.image(bifurcation_rgb(P, f, **options), P.x0, P.y0, P.w, P.h, name, smooth=True)
+
+
+class Cobweb:
+    """The cobweb plot of x ↦ f(x) from ``x0`` on plot ``P``: the graph, the diagonal y = x and the staircase
+    (x₀, x₀) → (x₀, x₁) → (x₁, x₁) → … ``draw(upto)`` shows ``upto`` steps (a float reveals the next one partway,
+    for animations); ``orbit`` is x₀, x₁, …"""
+
+    def __init__(self, P, f, x0: float, steps: int = 40):
+        self.P, self.f = P, f
+        xs = [float(x0)]
+        for _ in range(int(steps)):
+            xs.append(float(f(xs[-1])))
+        self.orbit = np.array(xs)
+
+    def path(self, upto: float | None = None) -> np.ndarray:
+        """The staircase's vertices (data coordinates) for ``upto`` steps (all by default)."""
+        n = len(self.orbit) - 1
+        upto = n if upto is None else min(float(upto), n)
+        pts = [(self.orbit[0], self.orbit[0])]
+        for k in range(int(np.floor(upto))):
+            a, b = self.orbit[k], self.orbit[k + 1]
+            pts += [(a, b), (b, b)]
+        frac = upto - np.floor(upto)
+        if frac > 0 and int(upto) < n:
+            k = int(upto)
+            a, b = self.orbit[k], self.orbit[k + 1]
+            s = 2 * frac  # first the vertical leg, then the horizontal one
+            pts.append((a, a + (b - a) * min(1.0, s)))
+            if s > 1:
+                pts.append((a + (b - a) * (s - 1), b))
+        return np.array(pts)
+
+    def draw(self, upto: float | None = None, col: str | None = None, curve: str | None = None, w: float = 1.1,
+             glow=None, samples: int = 400):
+        """The graph of f (``curve`` colour), the diagonal and the staircase up to ``upto`` steps (``col``, a soft
+        glow by default; ``glow=False``: none, ``glow=True``: the full one) on the plot."""
+        t = math_theme()
+        P = self.P
+        xs = np.linspace(P.xa, P.xb, samples)
+        with np.errstate(all="ignore"):
+            P.line(xs, np.asarray(self.f(xs), float), col=curve or t.sky, w=1.6)
+        P.line([P.xa, P.xb], [P.xa, P.xb], col=t.soft, w=0.8, dash=[3, 3])
+        pts = self.path(upto)
+        if len(pts) > 1:
+            soft = {"size": 4.0, "opacity": 55}
+            P.line(pts[:, 0], pts[:, 1], col=col or t.lilac, w=w, decimate=False,
+                   glow=soft if glow is None else (glow or None))
+
+
+# ---------------------------------------------------------------- strange attractors
+SYSTEMS = {
+    "lorenz": (lambda X, s=10.0, r=28.0, b=8 / 3: np.stack(
+        [s * (X[..., 1] - X[..., 0]), X[..., 0] * (r - X[..., 2]) - X[..., 1], X[..., 0] * X[..., 1] - b * X[..., 2]], -1),
+        (0.1, 0.0, 20.0)),
+    "rossler": (lambda X, a=0.2, b=0.2, c=5.7: np.stack(
+        [-X[..., 1] - X[..., 2], X[..., 0] + a * X[..., 1], b + X[..., 2] * (X[..., 0] - c)], -1), (0.1, 0.0, 0.0)),
+    "thomas": (lambda X, b=0.208186: np.stack(
+        [np.sin(X[..., 1]) - b * X[..., 0], np.sin(X[..., 2]) - b * X[..., 1], np.sin(X[..., 0]) - b * X[..., 2]], -1),
+        (0.1, 0.0, 0.0)),
+    "aizawa": (lambda X, a=0.95, b=0.7, c=0.6, d=3.5, e=0.25, f=0.1: np.stack(
+        [(X[..., 2] - b) * X[..., 0] - d * X[..., 1], d * X[..., 0] + (X[..., 2] - b) * X[..., 1],
+         c + a * X[..., 2] - X[..., 2] ** 3 / 3 - (X[..., 0] ** 2 + X[..., 1] ** 2) * (1 + e * X[..., 2])
+         + f * X[..., 2] * X[..., 0] ** 3], -1), (0.1, 0.0, 0.0)),
+}
+"""Named systems dX/dt = F(X): ``(F, a typical start)``; F takes (..., 3) arrays and its parameters as keywords."""
+
+
+def trajectories(system, starts=None, dt: float = 0.005, steps: int = 4000, **params) -> np.ndarray:
+    """Trajectories of dX/dt = F(X) by fourth-order Runge–Kutta, every particle at once: ``system`` a name of
+    :data:`SYSTEMS` or a function of (..., 3) arrays; ``starts`` (n, 3) (default: the system's typical start, one
+    particle); ``params`` go to F (``rho=…`` for Lorenz: ``r=…``). Returns (steps + 1, n, 3)."""
+    if isinstance(system, str):
+        if system not in SYSTEMS:
+            raise ValueError(f"system: one of {', '.join(SYSTEMS)} or a function, not {system!r}")
+        F, start = SYSTEMS[system]
+    else:
+        F, start = system, (0.1, 0.0, 0.0)
+    X = np.atleast_2d(np.asarray(start if starts is None else starts, float))
+    out = np.empty((int(steps) + 1,) + X.shape)
+    out[0] = X
+    h = float(dt)
+    for k in range(int(steps)):
+        k1 = F(X, **params)
+        k2 = F(X + 0.5 * h * k1, **params)
+        k3 = F(X + 0.5 * h * k2, **params)
+        k4 = F(X + h * k3, **params)
+        X = X + h / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
+        out[k + 1] = X
+    return out
+
+
+def attractor_trails(S, path, upto: int | None = None, length: int = 400, colors=None, w: float = 1.4,
+                     glow=True, pieces: int = 6, head: float | None = 3.0):
+    """Trails of ``path`` ((steps + 1, n, 3) from :func:`trajectories`) in the 3D scene ``S``: each particle's last
+    ``length`` steps up to step ``upto`` (default the end), fading towards the tail in ``pieces`` parts, with a dot
+    of radius ``head`` at its head. ``colors``: one per particle (default the theme's sky, lilac, violet in turn)."""
+    t = math_theme()
+    path = np.asarray(path, float)
+    n_steps, n = path.shape[0], path.shape[1]
+    upto = n_steps - 1 if upto is None else int(min(max(upto, 1), n_steps - 1))
+    a = max(0, upto - int(length))
+    cols = colors or [t.sky, t.lilac, t.violet]
+    edges = np.linspace(a, upto, pieces + 1).astype(int)
+    for i in range(n):
+        col = cols[i % len(cols)]
+        sx_, sy_, _ = S.proj(path[a:upto + 1, i, 0], path[a:upto + 1, i, 1], path[a:upto + 1, i, 2])
+        pts = np.c_[sx_, sy_]
+        for p in range(pieces):  # older parts fainter
+            lo, hi = edges[p] - a, edges[p + 1] - a + 1
+            if hi - lo > 1:
+                _draw.poly(pts[lo:hi], stroke=col, width=w, fill=None, opacity=round(100 * (p + 1) / pieces),
+                           glow=glow if p == pieces - 1 else None)
+        if head:
+            _draw.circle(pts[-1, 0], pts[-1, 1], head, fill="#FFFFFF", stroke=None, glow={"color": col, "size": 10})
+
+
+# ---------------------------------------------------------------- iterated function systems
+IFS = {
+    "fern": ([((0.0, 0.0, 0.0, 0.16), (0.0, 0.0)), ((0.85, 0.04, -0.04, 0.85), (0.0, 1.6)),
+              ((0.2, -0.26, 0.23, 0.22), (0.0, 1.6)), ((-0.15, 0.28, 0.26, 0.24), (0.0, 0.44))],
+             (0.01, 0.85, 0.07, 0.07)),
+    "sierpinski": ([((0.5, 0.0, 0.0, 0.5), (0.0, 0.0)), ((0.5, 0.0, 0.0, 0.5), (0.5, 0.0)),
+                    ((0.5, 0.0, 0.0, 0.5), (0.25, 0.433))], (1 / 3, 1 / 3, 1 / 3)),
+    "dragon": ([((0.5, -0.5, 0.5, 0.5), (0.0, 0.0)), ((-0.5, -0.5, 0.5, -0.5), (1.0, 0.0))], (0.5, 0.5)),
+}
+"""Named iterated function systems: ``([((a, b, c, d), (e, f)), …], probabilities)``, each map
+(x, y) ↦ (a x + b y + e, c x + d y + f)."""
+
+
+def ifs(system, n: int = 100_000, seed: int = 0, skip: int = 20) -> np.ndarray:
+    """``n`` points of an iterated function system's attractor by the chaos game (``system`` a name of :data:`IFS`
+    or ``(maps, probabilities)``), the first ``skip`` dropped; (n, 2), y up. Many orbits run side by side, so even a
+    million points take a moment."""
+    maps, probs = IFS[system] if isinstance(system, str) else system
+    A = np.array([m[0] for m in maps], float).reshape(-1, 2, 2)
+    B = np.array([m[1] for m in maps], float)
+    p = np.asarray(probs, float)
+    p = p / p.sum()
+    rng = np.random.default_rng(seed)
+    lanes = 512
+    steps = int(np.ceil(n / lanes)) + skip
+    X = rng.uniform(0, 1, (lanes, 2))
+    out = []
+    for k in range(steps):
+        pick = rng.choice(len(p), size=lanes, p=p)
+        X = np.einsum("nij,nj->ni", A[pick], X) + B[pick]
+        if k >= skip:
+            out.append(X.copy())
+    return np.concatenate(out)[:n]
