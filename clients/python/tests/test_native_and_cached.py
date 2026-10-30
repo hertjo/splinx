@@ -132,3 +132,57 @@ def test_finish_presets_and_validation():
     with pytest.raises(ValueError):
         sx.finish("film", sparkle=1)
     assert look._camel("bloom_threshold") == "bloomThreshold"
+
+
+def dof_scene():
+    """Stripes: the left half near (depth 1), the right half far (depth 0)."""
+    h, w = 40, 120
+    img = np.zeros((h, w, 4), np.uint8)
+    img[..., 3] = 255
+    img[:, ::12, :3] = 255
+    zb = np.where(np.arange(w)[None, :] < w // 2, 1.0, 0.0) * np.ones((h, 1))
+    return img, zb
+
+
+@pytest.mark.parametrize("helper", [True, False])
+def test_depth_of_field_keeps_the_focus_sharp(monkeypatch, helper):
+    monkeypatch.setenv("SPLINX_NATIVE", "1" if helper else "0")
+    img, zb = dof_scene()
+    before = img.copy()
+    native.depth_of_field(img, zb, focus=1.0, depth_range=0.5, radius=6.0)
+    assert np.array_equal(img[:, :50], before[:, :50]), "in focus: unchanged"
+    edge = lambda a: np.abs(np.diff(a[20, 70:, 0].astype(int))).sum()  # noqa: E731
+    assert edge(img) * 3 < edge(before), "out of focus: soft"
+
+
+@pytest.mark.skipif(not native.available(), reason="splinx-cli raster-serve not available")
+def test_depth_of_field_native_and_numpy_agree(monkeypatch):
+    img, zb = dof_scene()
+    zb[:, 90:] = -np.inf   # background too
+    a, b = img.copy(), img.copy()
+    monkeypatch.setenv("SPLINX_NATIVE", "1")
+    native.depth_of_field(a, zb, 0.6, 0.5, 5.0)
+    native._dof_numpy(b, zb, 0.6, 0.5, 5.0)
+    assert np.abs(a.astype(int) - b.astype(int)).max() <= 2
+
+
+def test_motion_blur_smears_a_moving_square(tmp_path):
+    """An exported frame with motion blur averages moments over the shutter: a fast square leaves a soft trail."""
+    from PIL import Image
+
+    def scene(t):
+        sx.rect(10 + 60 * t, 10, 10, 10, fill="#000000", stroke=None)
+
+    plain = sx.Anim("mb_plain", 100, 30, scene=scene, duration=0.2, fps=10, out=str(tmp_path), loop=False)
+    blur = sx.Anim("mb_blur", 100, 30, scene=scene, duration=0.2, fps=10, out=str(tmp_path), loop=False,
+                   motion_blur=1.0, blur_samples=6)
+    with pytest.raises(ValueError):
+        sx.Anim("bad", 10, 10, scene=scene, motion_blur=2.0)
+    for a in (plain, blur):
+        a._prepare()
+        a._render(2, 1.0, str(tmp_path / a.name), 1) if os.makedirs(tmp_path / a.name, exist_ok=True) is None else None
+    alpha = lambda name: np.asarray(Image.open(tmp_path / name / "f-00002.png").convert("RGBA"))[..., 3]  # noqa: E731
+    p, b = alpha("mb_plain"), alpha("mb_blur")
+    assert ((p > 0) & (p < 255)).sum() < 30, "sharp: hardly any partial pixels"
+    assert ((b > 20) & (b < 235)).sum() > 100, "blurred: a soft trail"
+    assert b.sum() == pytest.approx(p.sum(), rel=0.1), "the same amount of square, spread out"

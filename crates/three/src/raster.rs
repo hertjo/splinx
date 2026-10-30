@@ -140,12 +140,15 @@ fn draw_band(t: &Triangles, prepared: &[Prepared], rgba: &mut [u8], depth: &mut 
 mod tests {
     use super::*;
 
-    fn tri(xs: [f64; 3], ys: [f64; 3], z: f64, rgb: [f64; 3]) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    /// One test triangle: its x, y, z and colours.
+    type Tri = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+
+    fn tri(xs: [f64; 3], ys: [f64; 3], z: f64, rgb: [f64; 3]) -> Tri {
         (xs.to_vec(), ys.to_vec(), vec![z; 3], [rgb, rgb, rgb].concat())
     }
 
-    fn draw(list: &[(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>)], w: usize, h: usize, threads: usize) -> (Vec<u8>, Vec<f64>) {
-        let cat = |f: fn(&(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>)) -> &Vec<f64>| list.iter().flat_map(|t| f(t).clone()).collect::<Vec<_>>();
+    fn draw(list: &[Tri], w: usize, h: usize, threads: usize) -> (Vec<u8>, Vec<f64>) {
+        let cat = |f: fn(&Tri) -> &Vec<f64>| list.iter().flat_map(|t| f(t).clone()).collect::<Vec<_>>();
         let (x, y, z, rgb) = (cat(|t| &t.0), cat(|t| &t.1), cat(|t| &t.2), cat(|t| &t.3));
         let mut img = vec![0u8; w * h * 4];
         let mut zb = vec![f64::NEG_INFINITY; w * h];

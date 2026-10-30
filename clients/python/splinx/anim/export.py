@@ -363,11 +363,15 @@ class Anim:
 
     ``captions``: the voiceovers' text (see :attr:`captions`) drawn on the frames, at the bottom, while each is
     spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Either way MP4, MOV and WebM exports
-    carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them."""
+    carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them.
+
+    ``motion_blur``: the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter):
+    exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on
+    film. The app's timeline shows the frames sharp (it keeps one moment per frame)."""
 
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
                  out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None,
-                 captions=False):
+                 captions=False, motion_blur: float = 0.0, blur_samples: int = 8):
         if scene is None:
             scene = transitions.sequence()
         seq = isinstance(scene, transitions.Sequence)
@@ -378,6 +382,9 @@ class Anim:
         self._audio = _audio_clips(audio)
         self._burn = _caption_style(captions)
         self._previewed = False
+        if not (0.0 <= float(motion_blur) <= 1.0):
+            raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
+        self.motion_blur, self.blur_samples = float(motion_blur), max(2, min(int(blur_samples), 64))
 
     @property
     def duration(self) -> float:
@@ -1423,6 +1430,36 @@ def _watch_parent(parent: int):
     threading.Thread(target=watch, daemon=True, name="splinx-watch-parent").start()
 
 
+def _blurred_frame(anim, s, k: int, n: int, scale: float, path: str):
+    """Frame ``k`` with motion blur: ``anim.blur_samples`` moments over the shutter (ending at the frame's own time)
+    drawn and rendered, averaged in premultiplied colour, written to ``path``."""
+    import base64
+    import io
+
+    from PIL import Image
+    t = anim.t(k, n)
+    dt = 1.0 / n if anim.loop else 1.0 / max(n - 1, 1)
+    m = anim.blur_samples
+    acc = None
+    for j in range(m):
+        tj = t - anim.motion_blur * dt * (1.0 - (j + 0.5) / m)
+        tj = tj % 1.0 if anim.loop else max(0.0, tj)
+        r = s.ex("file.new", name=f"{anim.name}-{k}-{j}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
+        draw._check.begin(anim.W, anim.H)
+        anim.draw_frame(tj)
+        s.flush()
+        png = base64.b64decode(s.call("ui.render", {"scale": scale, "transparent": True})["pngBase64"])
+        s.ex("file.close", index=r["index"])
+        a = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"), np.float32)
+        pre = np.concatenate([a[..., :3] * a[..., 3:4] / 255.0, a[..., 3:4]], -1)
+        acc = pre if acc is None else acc + pre
+    acc /= m
+    alpha = acc[..., 3:4]
+    rgb = np.where(alpha > 0, acc[..., :3] * 255.0 / np.maximum(alpha, 1e-6), 0)
+    out = np.concatenate([np.clip(rgb, 0, 255), np.clip(alpha, 0, 255)], -1).round().astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(path, compress_level=1)
+
+
 def _mp4_worker(ks):
     anim, n, scale, tmp = _MP4_JOB
     # Frames are rendered by a headless engine of their own, also when the script draws in the app: the app's
@@ -1432,12 +1469,16 @@ def _mp4_worker(ks):
     draw._FAST_PNG = True
     try:
         for k in ks:
-            r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
-            draw._check.begin(anim.W, anim.H)
-            anim.draw_frame(anim.t(k, n))
-            s.flush()
-            s.call("ui.render", {"path": os.path.join(tmp, f"f-{k:05d}.png"), "scale": scale, "transparent": True})
-            s.ex("file.close", index=r["index"])
+            path = os.path.join(tmp, f"f-{k:05d}.png")
+            if anim.motion_blur > 0:
+                _blurred_frame(anim, s, k, n, scale, path)
+            else:
+                r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
+                draw._check.begin(anim.W, anim.H)
+                anim.draw_frame(anim.t(k, n))
+                s.flush()
+                s.call("ui.render", {"path": path, "scale": scale, "transparent": True})
+                s.ex("file.close", index=r["index"])
             if _EXPORTING:
                 _progress(frame=k)
     finally:

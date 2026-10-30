@@ -5,10 +5,14 @@
 //! image and depth follow; otherwise both start empty), [image: w·h·4 bytes, depth: w·h f64],
 //! then x, y, z (3 f64 per triangle each) and colours (9 f64 per triangle).
 //! Reply: `SXR1`, u32 status (0 ok), then the image (w·h·4 bytes) and depth (w·h f64).
-//! The helper ends when stdin closes.
+//!
+//! Depth of field: `SXD1`, u32 width, u32 height, u32 0, u32 0, then f64 focus, range and largest
+//! radius (pixels), the image (w·h·4 bytes, straight alpha) and its depth (w·h f64). Reply: `SXR1`,
+//! u32 status, the blurred image. The helper ends when stdin closes.
 
 use std::io::{BufReader, BufWriter, Read, Write};
 
+use splinx_three::dof::depth_of_field;
 use splinx_three::raster::{Triangles, rasterize};
 
 /// The largest image a request may ask for (pixels): 16k × 16k.
@@ -45,14 +49,28 @@ pub fn run(_args: &[String]) -> Result<(), String> {
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
             Err(e) => return Err(format!("raster-serve: {e}")),
         }
-        if &head[0..4] != b"SXR1" {
-            return Err("raster-serve: not a raster request".into());
-        }
+        let dof = match &head[0..4] {
+            b"SXR1" => false,
+            b"SXD1" => true,
+            _ => return Err("raster-serve: not a raster request".into()),
+        };
         let (w, h, n, flags) = (u32_at(&head[4..]), u32_at(&head[8..]), u32_at(&head[12..]), u32_at(&head[16..]));
         if w.saturating_mul(h) > MAX_PIXELS || n > MAX_TRIANGLES {
             return Err(format!("raster-serve: request too large ({w}×{h}, {n} triangles)"));
         }
         let io = |e: std::io::Error| format!("raster-serve: {e}");
+        if dof {
+            let p = read_f64s(&mut input, 3).map_err(io)?;
+            let mut rgba = vec![0u8; w * h * 4];
+            input.read_exact(&mut rgba).map_err(io)?;
+            let depth = read_f64s(&mut input, w * h).map_err(io)?;
+            depth_of_field(&mut rgba, &depth, w, h, p[0], p[1], p[2]);
+            output.write_all(b"SXR1").map_err(io)?;
+            output.write_all(&0u32.to_le_bytes()).map_err(io)?;
+            output.write_all(&rgba).map_err(io)?;
+            output.flush().map_err(io)?;
+            continue;
+        }
         let (mut rgba, mut depth) = if flags & 1 == 1 {
             let mut rgba = vec![0u8; w * h * 4];
             input.read_exact(&mut rgba).map_err(io)?;

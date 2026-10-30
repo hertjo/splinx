@@ -632,6 +632,29 @@ class Scene3D:
                                   zbuf=self.zb if hidden else None, eps=eps)
         return _sp._place(rgba, box, kw.get("name", "splats"))
 
+    def depth_of_field(self, focus=None, blur: float = 6.0, depth_range: float = 0.5):
+        """Blur what is rasterized so far by its distance from ``focus``, as a lens with a wide aperture would:
+        ``focus`` a data point (x, y, z: the surface seen there is sharp) or a depth (default: what is seen at the
+        panel's centre), ``blur`` the largest
+        blur radius in pt, reached ``depth_range`` (box units, the box's drawn size being about 1) in front of or
+        behind the focus; the background takes the full blur. Call it after the surfaces and before
+        :meth:`place`; lines and labels drawn as vectors stay sharp."""
+        from .. import native
+        if focus is None:
+            h, w = self.zb.shape
+            c = self.zb[h // 2 - 2:h // 2 + 3, w // 2 - 2:w // 2 + 3]
+            c = c[np.isfinite(c)]
+            focus = float(np.median(c)) if c.size else float(np.nanmax(np.where(np.isfinite(self.zb), self.zb, np.nan)))
+        elif np.ndim(focus) == 1 and len(focus) == 3:
+            # the surface seen at that point (a ball's front, not its centre); its own depth where nothing is drawn
+            x, y, d = self.proj_local(*focus)
+            h, w = self.zb.shape
+            ix, iy = int(np.clip(x * self.res, 0, w - 1)), int(np.clip(y * self.res, 0, h - 1))
+            z = self.zb[iy, ix]
+            focus = float(z) if np.isfinite(z) else float(d)
+        native.depth_of_field(self.img, self.zb, float(focus), float(depth_range), float(blur) * self.res)
+        return focus
+
     def place(self, name="surf"):
         """Place the rasterized surfaces as an image covering the panel."""
         _d.image(self.img, self.ox, self.oy, self.W, self.H, name)

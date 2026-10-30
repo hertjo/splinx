@@ -481,7 +481,7 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
     HTML is deck build's (the real template pages)   CLI: python -m splinx slides s.py --html --deck talk/
 """,
     "anim": r"""ANIMATION  (one scene(t), t in [0, 1), exported three ways; Script panel: a timeline to scrub, play, loop)
-  a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True)
+  a = sx.Anim(name, W, H, scene, duration=4, fps=30, loop=True, motion_blur=0)  motion_blur=0.5: exports average 8 moments
   a.frames(workers=4)   a.mp4(scale=2, bg="#ffffff", workers=4)   a.web(keyframes=None, lerp=True, bg=None)
   a.gif(scale=1, colors=128, workers=4)   a.webp(scale=2, quality=80, lossless=False)   (Pillow)
   with alpha: a.mov() ProRes 4444 (yuva444p10le)  a.webm(crf=30) VP9 (yuva420p)  a.pngs() RGBA frames; bg=None:
@@ -627,6 +627,7 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   S.surface(X, Y, Z, colors=None, stops=sx.SEQ, two_sided=(front, back))  S.floor()  S.place()  S.mesh(X, Y, Z)  S.lines([(xs,ys,zs)])
   S.dots(xs, ys, zs)  S.label(s, x, y, z)  S.axes_labels(xl, yl, zl)  S.proj(X, Y, Z) → pt   order: floor, place, lines
   S.sphere(c, r)  S.torus(c, R, r)  S.cylinder(c, r, h, top_r)  S.cone(c, r, h)  S.cuboid(c, size)   shaded solids
+  S.depth_of_field(focus=(x, y, z) | depth | None, blur=6, depth_range=0.5) before S.place(): lens blur by depth
   S = sx.ThreeDAxes(W, H, x_range=(-3, 3, 1), y_range, z_range, camera=…)  a Scene3D, one unit alike on every axis
   S.axes(step=None, origin=(0,0,0), ticks=None, numbers=True, labels=("$x$","$y$","$z$"), planes="xy"|{"xy": z},
     tips=True, size=6, fmt="{:g}", backing=None) after place(): upright numbers, hidden ones left out, thinned

@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 mod detail;
+pub mod dof;
 mod export;
 mod liquid;
 mod map;
