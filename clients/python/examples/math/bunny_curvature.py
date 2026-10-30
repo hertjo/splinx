@@ -33,16 +33,23 @@ PICK = rng.choice(len(V), 2600, replace=False)
 D1, D2 = (d[PICK] for d in sm.principal_directions(V, F))
 NRM = sm.vertex_normals(V, F)[PICK]
 
-# the developable flow: snapshots, their energy and Gauss–Bonnet sum
-SNAPS = sm.developable_flow(V, F, iterations=300, step=0.008, keep=24)
-ENERGY = np.array([sm.developability(S_, F).sum() for S_ in SNAPS])
-DEV_SCALE = np.percentile(sm.developability(V, F), 95)
-SNAP_COLORS = [sm.curvature_colors(sm.smooth_values(S_, F, sm.developability(S_, F), 4), scale=DEV_SCALE, **DEV)
-               for S_ in SNAPS]
-SNAP_GB = np.array([sm.gauss_bonnet(S_, F)[0] for S_ in SNAPS])
+
+
+@sx.cached   # the flow, its measurements and the cutting take about 40 s: kept between runs, read back in a moment
+def flow_and_pieces(V, F):
+    """The developable flow's snapshots with their energy, colours and Gauss–Bonnet sums, and its last shape cut
+    into pieces that flatten."""
+    snaps = sm.developable_flow(V, F, iterations=300, step=0.008, keep=24)
+    dev = [sm.developability(S_, F) for S_ in snaps]
+    scale = np.percentile(dev[0], 95)
+    colors = [sm.curvature_colors(sm.smooth_values(S_, F, d, 4), scale=scale, **DEV) for S_, d in zip(snaps, dev)]
+    sums = np.array([sm.gauss_bonnet(S_, F)[0] for S_ in snaps])
+    return snaps, np.array([d.sum() for d in dev]), colors, sums, sm.papercraft(snaps[-1], F, tolerance=0.15)
+
+
+SNAPS, ENERGY, SNAP_COLORS, SNAP_GB, PC = flow_and_pieces(V, F)
 
 # papercraft: cut the flowed bunny into pieces, flatten each, pack them on a sheet
-PC = sm.papercraft(SNAPS[-1], F, tolerance=0.15)
 NP = len(PC)
 MAX_STRETCH = 100 * (np.exp(max(p["stretch"] for p in PC.pieces)) - 1)
 PIECE = np.concatenate([np.full(len(p["verts"]), k) for k, p in enumerate(PC.pieces)])   # piece of each vertex

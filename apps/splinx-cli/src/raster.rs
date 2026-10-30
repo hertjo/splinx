@@ -1,0 +1,74 @@
+//! `splinx-cli raster-serve`: the triangle rasteriser for Python's `Scene3D`, as a long-lived helper
+//! speaking a small binary protocol on stdin/stdout (all numbers little-endian).
+//!
+//! Request: `SXR1`, then u32 width, u32 height, u32 triangles, u32 flags (bit 0: the current
+//! image and depth follow; otherwise both start empty), [image: w·h·4 bytes, depth: w·h f64],
+//! then x, y, z (3 f64 per triangle each) and colours (9 f64 per triangle).
+//! Reply: `SXR1`, u32 status (0 ok), then the image (w·h·4 bytes) and depth (w·h f64).
+//! The helper ends when stdin closes.
+
+use std::io::{BufReader, BufWriter, Read, Write};
+
+use splinx_three::raster::{Triangles, rasterize};
+
+/// The largest image a request may ask for (pixels): 16k × 16k.
+const MAX_PIXELS: usize = 1 << 28;
+/// The most triangles one request may carry.
+const MAX_TRIANGLES: usize = 1 << 25;
+
+fn u32_at(b: &[u8]) -> usize {
+    u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize
+}
+
+fn read_f64s(r: &mut impl Read, n: usize) -> std::io::Result<Vec<f64>> {
+    let mut bytes = vec![0u8; n * 8];
+    r.read_exact(&mut bytes)?;
+    Ok(bytes.as_chunks::<8>().0.iter().map(|c| f64::from_le_bytes(*c)).collect())
+}
+
+fn write_f64s(w: &mut impl Write, v: &[f64]) -> std::io::Result<()> {
+    let mut bytes = Vec::with_capacity(v.len() * 8);
+    for x in v {
+        bytes.extend_from_slice(&x.to_le_bytes());
+    }
+    w.write_all(&bytes)
+}
+
+pub fn run(_args: &[String]) -> Result<(), String> {
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let mut input = BufReader::with_capacity(1 << 20, std::io::stdin().lock());
+    let mut output = BufWriter::with_capacity(1 << 20, std::io::stdout().lock());
+    loop {
+        let mut head = [0u8; 20];
+        match input.read_exact(&mut head) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
+            Err(e) => return Err(format!("raster-serve: {e}")),
+        }
+        if &head[0..4] != b"SXR1" {
+            return Err("raster-serve: not a raster request".into());
+        }
+        let (w, h, n, flags) = (u32_at(&head[4..]), u32_at(&head[8..]), u32_at(&head[12..]), u32_at(&head[16..]));
+        if w.saturating_mul(h) > MAX_PIXELS || n > MAX_TRIANGLES {
+            return Err(format!("raster-serve: request too large ({w}×{h}, {n} triangles)"));
+        }
+        let io = |e: std::io::Error| format!("raster-serve: {e}");
+        let (mut rgba, mut depth) = if flags & 1 == 1 {
+            let mut rgba = vec![0u8; w * h * 4];
+            input.read_exact(&mut rgba).map_err(io)?;
+            (rgba, read_f64s(&mut input, w * h).map_err(io)?)
+        } else {
+            (vec![0u8; w * h * 4], vec![f64::NEG_INFINITY; w * h])
+        };
+        let x = read_f64s(&mut input, 3 * n).map_err(io)?;
+        let y = read_f64s(&mut input, 3 * n).map_err(io)?;
+        let z = read_f64s(&mut input, 3 * n).map_err(io)?;
+        let rgb = read_f64s(&mut input, 9 * n).map_err(io)?;
+        rasterize(&Triangles { x: &x, y: &y, z: &z, rgb: &rgb }, &mut rgba, &mut depth, w, h, threads);
+        output.write_all(b"SXR1").map_err(io)?;
+        output.write_all(&0u32.to_le_bytes()).map_err(io)?;
+        output.write_all(&rgba).map_err(io)?;
+        write_f64s(&mut output, &depth).map_err(io)?;
+        output.flush().map_err(io)?;
+    }
+}

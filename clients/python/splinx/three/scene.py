@@ -312,10 +312,17 @@ class Scene3D:
 
     # candidate pixels rasterized at once (bounds the memory a frame takes)
     _CHUNK = 1 << 20
+    # from this many triangles on, the native rasteriser draws them (starting it costs a few ms once)
+    _NATIVE_MIN = 256
 
     def _opaque(self, X, Y, Z, C):
         """Opaque triangles into the z-buffer, all at once: the same pixels and colours as :meth:`_tri` one by one
-        (the nearest wins; on a tie, the first drawn)."""
+        (the nearest wins; on a tie, the first drawn). Many triangles go to the native rasteriser (the same
+        pixels, many times faster); numpy draws them when it isn't available."""
+        if len(X) >= self._NATIVE_MIN:
+            from .. import native
+            if native.rasterize(self.img, self.zb, X, Y, Z, C, fresh=not self.img[..., 3].any()):
+                return
         h, w = self.zb.shape
         lo_x, hi_x = np.floor(X.min(1)), np.ceil(X.max(1))
         lo_y, hi_y = np.floor(Y.min(1)), np.ceil(Y.max(1))

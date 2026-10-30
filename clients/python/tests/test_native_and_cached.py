@@ -1,0 +1,97 @@
+"""The native rasteriser (splinx.native) draws exactly what numpy draws; sx.cached keeps results between runs."""
+import os
+
+import numpy as np
+import pytest
+
+from splinx import draw as sx
+from splinx import native, storage
+from splinx.three.scene import Scene3D
+
+
+def random_triangles(n, w, h, seed):
+    rng = np.random.default_rng(seed)
+    c = rng.uniform([-20, -20], [w + 20, h + 20], (n, 1, 2))
+    P = c + rng.normal(0, 12, (n, 3, 2))
+    Z = rng.uniform(-1, 1, (n, 1)) + rng.normal(0, 0.05, (n, 3))
+    Z[::7] = Z[::7].round(1)   # some exact ties between triangles
+    C = rng.uniform(0, 255, (n, 3, 3))
+    return P[..., 0], P[..., 1], Z, C
+
+
+def numpy_only(monkeypatch):
+    monkeypatch.setenv("SPLINX_NATIVE", "0")
+
+
+@pytest.mark.skipif(not native.available(), reason="splinx-cli raster-serve not available")
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_native_rasteriser_matches_numpy_pixel_for_pixel(monkeypatch, seed):
+    w, h = 173, 121
+    X, Y, Z, C = random_triangles(900, w, h, seed)
+
+    def draw(native_on):
+        monkeypatch.setenv("SPLINX_NATIVE", "1" if native_on else "0")
+        S = Scene3D(w, h, res=1)
+        S._opaque(X[:400], Y[:400], Z[:400], C[:400])      # into empty buffers
+        S._opaque(X[400:], Y[400:], Z[400:], C[400:])      # and on top of what is there
+        return S.img, S.zb
+
+    (a, za), (b, zb_) = draw(True), draw(False)
+    assert np.array_equal(a, b) and np.array_equal(za, zb_)
+    assert (a[..., 3] > 0).sum() > 1000, "something was drawn"
+
+
+def test_without_the_helper_numpy_draws(monkeypatch):
+    numpy_only(monkeypatch)
+    assert not native.available()
+    S = Scene3D(40, 40, res=1)
+    X, Y, Z, C = random_triangles(300, 40, 40, 5)
+    S._opaque(X, Y, Z, C)
+    assert S.img[..., 3].any()
+
+
+def test_cached_keeps_results_and_notices_changes(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPLINX_COMPUTE_CACHE", str(tmp_path))
+    calls = []
+
+    @sx.cached
+    def slow(a, scale=1.0):
+        calls.append(1)
+        return {"sum": float(np.sum(a) * scale), "arr": a * scale}
+
+    a = np.arange(12.0).reshape(3, 4)
+    r1 = slow(a)
+    r2 = slow(a.copy())
+    assert len(calls) == 1 and r2["sum"] == r1["sum"] and np.array_equal(r2["arr"], r1["arr"])
+    slow(a, scale=2.0)
+    a2 = a.copy()
+    a2[0, 0] = -1
+    slow(a2)
+    assert len(calls) == 3, "other arguments compute again"
+    assert len(list(tmp_path.glob("slow-*.pkl"))) == 3
+    slow.compute(a)
+    assert len(calls) == 4
+    monkeypatch.setenv("SPLINX_CACHE", "0")
+    slow(a)
+    assert len(calls) == 5, "SPLINX_CACHE=0 turns it off"
+
+
+def test_a_damaged_entry_is_computed_again(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPLINX_COMPUTE_CACHE", str(tmp_path))
+
+    @sx.cached(name="twice")
+    def twice(x):
+        return 2 * x
+
+    assert twice(4) == 8
+    (entry,) = tmp_path.glob("twice-*.pkl")
+    entry.write_bytes(b"not a pickle")
+    assert twice(4) == 8 and entry.read_bytes() != b"not a pickle"
+
+
+def test_the_computation_cache_has_its_own_folder_and_cap(monkeypatch):
+    monkeypatch.delenv("SPLINX_COMPUTE_CACHE_MB", raising=False)
+    assert storage.cap(storage.COMPUTE) == 1024 * storage.MB
+    monkeypatch.setenv("SPLINX_COMPUTE_CACHE_MB", "64")
+    assert storage.cap(storage.COMPUTE) == 64 * storage.MB
+    assert os.path.basename(storage.cache_dir_for(storage.COMPUTE, env={"HOME": "/h"}, platform="other")) == "compute"

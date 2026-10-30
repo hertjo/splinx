@@ -10,7 +10,8 @@ What Splinx writes to disk besides the files you save and export, where, and how
 | Support (preferences, recovery, agent) | `~/Library/Application Support/Splinx` | `%APPDATA%\Splinx` | `$XDG_CONFIG_HOME/splinx`, else `~/.config/splinx` |
 | Temporary | `$TMPDIR` | `%TEMP%` | `$TMPDIR`, else `/tmp` |
 
-`$SPLINX_CACHE_DIR` replaces the cache folder, `$SPLINX_TEX_CACHE` / `$SPLINX_CHEM_CACHE` one cache each, and
+`$SPLINX_CACHE_DIR` replaces the cache folder, `$SPLINX_TEX_CACHE` / `$SPLINX_CHEM_CACHE` / `$SPLINX_COMPUTE_CACHE`
+one cache each, and
 `$SPLINX_SUPPORT_DIR` the support folder. The app (`crates/engine/src/storage.rs`) and the Python package
 (`clients/python/splinx/storage.py`) resolve the same folders, so a label a script typeset is ready in the app.
 
@@ -28,6 +29,7 @@ fails (another volume, no permission), the old folder stays in use, so nothing c
 | Molecules (PubChem) | `chem/*.sdf` | `chem.molecule` | 512 MB with the proteins (`$SPLINX_CHEM_CACHE_MB`) |
 | Proteins (RCSB) | `chem/pdb/<ID>.cif` | `chem.protein` | counted in the `chem` cap |
 | Folding runs | `chem/fold/<key>.npz` | `chem.fold` | counted in the `chem` cap |
+| Slow computations | `compute/<key>.pkl` | `sx.cached` (a script's setup kept between runs) | 1 GB (`$SPLINX_COMPUTE_CACHE_MB`) |
 
 Over its cap, a cache loses its least recently used entries (down to 90% of the cap); they are typeset or fetched
 again when needed. Nothing on the hit path looks at the folder: a hit marks its entry used (its modified time, at
@@ -75,12 +77,12 @@ its packages, npx the agent adapter. A Python environment made for scripts as th
 
 ## Seeing and clearing it
 
-**Preferences › Storage** shows the size of the LaTeX cache, the molecule and protein cache, the Python environment
-and the agent workspace, measured on a background thread when the section opens, with a Clear button each. The
+**Preferences › Storage** shows the size of the LaTeX cache, the molecule and protein cache, the computation cache, the
+Python environment and the agent workspace, measured on a background thread when the section opens, with a Clear button each. The
 Python environment, the agent workspace and the agent log ask first. Headless:
 
 ```sh
 splinx-cli cache info [--json]                                 # folders, sizes, caps
-splinx-cli cache clear tex|chem|all                            # empty a cache
+splinx-cli cache clear tex|chem|compute|all                    # empty a cache
 splinx-cli cache clear python|workspace|agent-log --yes        # not only caches: --yes required
 ```
