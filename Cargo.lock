@@ -4403,6 +4403,7 @@ dependencies = [
  "splinx-geom",
  "splinx-mcp",
  "splinx-render",
+ "splinx-sim",
  "splinx-svg",
  "splinx-testkit",
  "splinx-three",

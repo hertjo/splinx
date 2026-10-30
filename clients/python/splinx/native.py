@@ -16,7 +16,7 @@ import threading
 
 import numpy as np
 
-__all__ = ["available", "rasterize", "depth_of_field", "ambient_occlusion"]
+__all__ = ["available", "rasterize", "depth_of_field", "ambient_occlusion", "liquid2d"]
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
@@ -232,3 +232,40 @@ def ambient_occlusion(img: np.ndarray, zb: np.ndarray, radius: float, reach: flo
                 except OSError:
                     pass
     _ao_numpy(img, zb, radius, reach, strength)
+
+
+def liquid2d(pos, dye, spacing, left, right, floor, gravity, dt, mixing, shelf, frames):
+    """Run the native 2D liquid (Position Based Fluids) from particles ``pos`` (n, 2) with ``dye`` (n, 3, linear) for
+    ``frames`` frames ``dt`` apart: a list of (positions, dyes) per frame, or None without the helper."""
+    global _broken
+    pos = np.ascontiguousarray(pos, "<f8")
+    dye = np.ascontiguousarray(dye, "<f8")
+    n = len(pos)
+    with _lock:
+        p = _helper()
+        if p is None:
+            return None
+        try:
+            flags = 1 if shelf is not None else 0
+            p.stdin.write(b"SXF1" + struct.pack("<IIII", n, frames, flags, 0))
+            p.stdin.write(struct.pack("<7d", spacing, left, right, floor, gravity, dt, mixing))
+            if shelf is not None:
+                p.stdin.write(struct.pack("<3d", *shelf))
+            p.stdin.write(pos.data)
+            p.stdin.write(dye.data)
+            p.stdin.flush()
+            head = _read_exact(p.stdout, 8)
+            if bytes(head[:4]) != b"SXR1" or struct.unpack("<I", bytes(head[4:8]))[0] != 0:
+                raise OSError("raster helper: bad reply")
+            out = []
+            for _ in range(frames):
+                raw = np.frombuffer(_read_exact(p.stdout, n * 5 * 8), "<f8")
+                out.append((raw[:2 * n].reshape(n, 2).copy(), raw[2 * n:].reshape(n, 3).copy()))
+            return out
+        except (OSError, EOFError, ValueError):
+            _broken = True
+            try:
+                p.kill()
+            except OSError:
+                pass
+            return None
