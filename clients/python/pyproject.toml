@@ -11,7 +11,7 @@ license = { text = "MIT" }
 dependencies = ["numpy", "pillow"]
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "pytest-xdist"]  # pytest -n auto: the suite on every core
 deck = ["pikepdf"]  # the web deck build (page fingerprints) and the animated PDF
 
 [tool.setuptools.packages.find]

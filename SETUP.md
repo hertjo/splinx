@@ -83,7 +83,7 @@ Optional, only for special cases:
 
 ```sh
 cargo xtask ci                                  # fmt, clippy, Rust tests, layering, wasm (rustup target add wasm32-unknown-unknown)
-cd clients/python && uv run --no-project --with numpy --with pillow --with pytest pytest -q tests
+cd clients/python && uv run --no-project --with numpy --with pillow --with pytest --with pytest-xdist pytest -q -n auto tests
 ```
 
 Some Python tests skip themselves without ffmpeg, poppler or a speech voice.
