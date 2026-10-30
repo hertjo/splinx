@@ -37,7 +37,7 @@ from . import tex as _tex
 from .tex import render, xform
 
 __all__ = [
-    "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
+    "OUT", "INK", "MUTED", "HAIR", "ink", "label_size", "type_scale", "glow_effect", "glow_effects", "effect", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
@@ -573,7 +573,8 @@ def style(**kw):
         _STYLE.update(saved)
 
 
-def _look(fill=..., stroke=..., width=..., dash=..., cap=..., opacity=None) -> dict:
+def _look(fill=..., stroke=..., width=..., dash=..., cap=..., opacity=None, glow=None, shadow=None, blur=None,
+          effects=None) -> dict:
     st = dict(_STYLE)
     for k, v in (("fill", fill), ("stroke", stroke), ("width", width), ("dash", dash), ("cap", cap)):
         if v is not ...:
@@ -583,7 +584,79 @@ def _look(fill=..., stroke=..., width=..., dash=..., cap=..., opacity=None) -> d
         ap.update(width=st["width"], cap=st["cap"], join="round", dash=st["dash"])
     if opacity is not None:
         ap["opacity"] = opacity
+    fx = [effect(e) for e in (effects or [])] + _effects(glow, shadow, blur, ap)
+    if fx:
+        ap["effects"] = fx
     return ap
+
+
+def effect(spec, **params) -> dict:
+    """A live effect for a shape's ``effects=[…]``: ``sx.effect("distort.roughen", size=4)``, or the same as
+    ``("distort.roughen", {"size": 4})``, ``"stylize.feather"`` or ``{"effect": …, "params": {…}}``. Any id the app
+    lists (``effect.list``: roughen, zig-zag, pucker & bloat, twist, tweak, warps such as ``warp.flag`` and
+    ``warp.arc``, scribble, round corners, feather, glows, shadows, blur…); missing params take the effect's
+    defaults. Geometry effects (distort, warp) come before ``glow``, ``shadow`` and ``blur`` on the same shape."""
+    if isinstance(spec, dict):
+        e = {"effect": spec["effect"], "params": {**spec.get("params", {}), **params}}
+    elif isinstance(spec, (tuple, list)):
+        e = {"effect": spec[0], "params": {**(spec[1] if len(spec) > 1 else {}), **params}}
+    elif isinstance(spec, str):
+        e = {"effect": spec, "params": dict(params)}
+    else:
+        raise TypeError(f"an effect is an id, (id, params) or {{effect, params}}, not {type(spec).__name__}")
+    if not isinstance(e["effect"], str) or not isinstance(e["params"], dict):
+        raise TypeError(f"an effect needs a string id and a params dict: {spec!r}")
+    return e
+
+
+def _effects(glow, shadow, blur, ap) -> list:
+    """The live effects of a shape's ``glow``, ``shadow`` and ``blur`` options (see :func:`glow_effect`)."""
+    fx = []
+    if shadow:
+        o = shadow if isinstance(shadow, dict) else {}
+        k = type_scale()
+        fx.append({"effect": "stylize.dropShadow", "params": {
+            "x": o.get("x", 2.0 * k), "y": o.get("y", 3.0 * k), "blur": o.get("blur", 4.0 * k),
+            "opacity": o.get("opacity", 45), "color": o.get("color", "#000000"), "mode": o.get("mode", "multiply")}})
+    if glow:
+        fx += glow_effects(glow, ap)
+    if blur:
+        fx.append({"effect": "blur.gaussian", "params": {"radius": float(blur)}})
+    return fx
+
+
+def glow_effects(glow=True, ap: dict | None = None) -> list:
+    """The outer glow ``glow=`` gives a shape, as live effects: a tight bright halo and a wide soft one, both in
+    its colour, which reads as light rather than haze. ``glow`` is ``True`` (its own colour: the stroke, else the
+    fill), a colour ``"#rrggbb"``, a size in pt (the wide halo's), or ``{"color", "size", "opacity", "mode"}``. The
+    size grows with the line width and the canvas (:func:`type_scale`); on a dark :func:`background` the glow adds
+    light (``screen``), on a light one it blends normally (``screen`` vanishes on white)."""
+    ap = ap or {}
+    o = glow if isinstance(glow, dict) else {}
+    color = glow if isinstance(glow, str) else o.get("color")
+    if not color:
+        for k in ("stroke", "fill"):
+            c = ap.get(k)
+            if isinstance(c, str) and c.startswith("#"):
+                color = c
+                break
+    width = float(ap.get("width") or 1.0)
+    size = float(glow) if isinstance(glow, (int, float)) and not isinstance(glow, bool) else o.get("size")
+    if size is None:
+        size = 4.0 * type_scale() + 3.0 * width
+    opacity = float(o.get("opacity", 100))
+    mode = o.get("mode", "screen" if _dark(_BG) else "normal")
+    color = color or ink()[0]
+    core = {"effect": "stylize.outerGlow", "params": {"color": color, "blur": max(1.0, 0.25 * size + 0.6 * width),
+                                                      "opacity": opacity, "mode": mode}}
+    halo = {"effect": "stylize.outerGlow", "params": {"color": color, "blur": float(size), "opacity": opacity,
+                                                      "mode": mode}}
+    return [core, halo]
+
+
+def glow_effect(glow=True, ap: dict | None = None) -> dict:
+    """The wide halo of :func:`glow_effects` (one effect, for an appearance that takes a single one)."""
+    return glow_effects(glow, ap)[1]
 
 
 def opacity(handle: Pending | None, pct: float):
@@ -780,10 +853,11 @@ def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
     return x - gap if labels else x
 
 
-def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle"):
+def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle", glow=None):
     """An arrow from ``a`` to ``b``: ``both`` puts a head on each end, ``bend`` curves the shaft into a circular arc
     turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip`` is
-    ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``."""
+    ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``. ``glow``: an outer glow in its colour (see
+    :func:`glow_effect`)."""
     if both or bend or tip != "triangle":
         from .geo.shapes import fancy_arrow
         return fancy_arrow(a, b, col, w, head, both=both, bend=bend, tip=tip, dash=dash)
@@ -793,8 +867,8 @@ def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="
         return
     d = (b - a) / L
     n = np.array([-d[1], d[0]])
-    poly([a, b - d * head * 0.6], stroke=col, width=w, dash=dash, fill=None)
-    poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None)
+    poly([a, b - d * head * 0.6], stroke=col, width=w, dash=dash, fill=None, glow=glow)
+    poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None, glow=glow)
 
 
 # While an animation records into the app's timeline: the images placed so far (a digest of their pixels → the
@@ -1053,10 +1127,11 @@ class Plot:
             else:
                 tex(yl, x0 - 4, y0 + 3, size + 1, INK, "right")
 
-    def line(self, xs, ys, col=INK, w=1.0, dash=None, clip=True, decimate=True):
+    def line(self, xs, ys, col=INK, w=1.0, dash=None, clip=True, decimate=True, glow=None):
         """The polyline through ``(xs, ys)``. A dense one (more samples than the plot has device pixels across, xs
         increasing) is thinned first, ``decimate``: in each pixel column only its first, last, lowest and highest
-        samples stay, which draws the same picture from a few thousand points instead of millions."""
+        samples stay, which draws the same picture from a few thousand points instead of millions. ``glow``: an
+        outer glow in its colour (see :func:`glow_effect`)."""
         P = self.P(xs, ys)
         if decimate:
             P = _decimate_columns(P, self.x0, 8.0 * max(raster_scale(), 0.25))
@@ -1073,7 +1148,7 @@ class Plot:
         if clip:
             pieces = [q for p in pieces if len(p) > 1
                       for q in _clip(p, self.x0 - 0.01, self.y0 - 0.01, self.x0 + self.w + 0.01, self.y0 + self.h + 0.01)]
-        return multi(pieces, stroke=col, width=w, dash=dash, fill=None)
+        return multi(pieces, stroke=col, width=w, dash=dash, fill=None, glow=glow)
 
     def lines(self, segs, col=INK, w=0.6, dash=None):
         pieces = []

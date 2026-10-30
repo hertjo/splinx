@@ -46,6 +46,10 @@ PLOTS  P = sx.Plot(x0, y0, w, h, (xa, xb), (ya, yb))   data coords, y UP inside 
   P.dots(xs, ys, r, col)   P.heat(arr, lo, hi, stops)   P.text(s, x, y, size, col, anchor, dx, dy)
   sx.legend([(label, col, "line"|"dash"|"dot"|"step"|"box")], x, y, size=None (label_size(): 6.5 on paper, larger on bigger canvases), gap=None, row=False) → (w, h)
   sx.label_size(size=None, base=6.5) default label size: base × sx.type_scale() (1 up to a 300 pt canvas, in proportion beyond)
+  glow=True | "#hex" | size | {color, size, opacity, mode} on any shape, P.line, sx.arrow: a halo in its colour (screen on
+    dark backgrounds)   shadow=True | {x, y, blur, opacity, color}   blur=radius   sx.glow_effects(glow, appearance)
+  effects=[sx.effect("distort.roughen", size=4), ("warp.flag", {"bend": 40}), "distort.twist", …] any live effect on any
+    shape (roughen, zigZag, puckerBloat, twist, tweak, warp.*, stylize.scribble, roundCorners, feather…: effect.list)
   sx.ink(col=None) → (ink, muted, hairline) for axes and labels: light on a dark sx.background
   sx.cmap(vals, lo, hi, [(0, "#fff"), (1, "#000")]) → uint8 RGB      sx.SEQ, sx.DIV: default colour maps
   sx.INK, sx.MUTED, sx.HAIR: default text, tick and grid colours
