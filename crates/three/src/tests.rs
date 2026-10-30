@@ -619,7 +619,7 @@ fn sphere_model(rings: usize, segments: usize) -> Model {
             triangles.push([at(i, j), at(i + 1, j + 1), at(i + 1, j)]);
         }
     }
-    Model { positions, triangles, uvs: None }
+    Model { positions, triangles, uvs: None, colors: None }
 }
 
 #[test]
@@ -821,4 +821,37 @@ fn art_never_reaches_far_past_its_face_whatever_the_unwrap() {
             );
         }
     }
+}
+
+#[test]
+fn vertex_colours_are_read_kept_through_simplifying_and_drawn() {
+    // OBJ: `v x y z r g b`, 0–1; a vertex without colour means none at all
+    let m = Model::parse(b"v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nf 1 2 3\n").unwrap();
+    assert_eq!(m.colors, Some(vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]));
+    assert_eq!(Model::parse(b"v 0 0 0 1 0 0\nv 1 0 0\nv 0 1 0 0 0 1\nf 1 2 3\n").unwrap().colors, None);
+    // PLY: red green blue as bytes
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0 255 0 0\n1 0 0 0 255 0\n0 1 0 0 0 255\n3 0 1 2\n";
+    let p = Model::parse(ply).unwrap();
+    assert_eq!(p.colors, Some(vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]));
+    // simplified, every vertex keeps a colour from the ones it stands for
+    let mut s = sphere_model(24, 48);
+    s.colors = Some(s.positions.iter().map(|p| if p[1] > 0.0 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] }).collect());
+    s.simplify(300);
+    let c = s.colors.as_ref().expect("kept");
+    assert_eq!(c.len(), s.positions.len());
+    for (p, c) in s.positions.iter().zip(c) {
+        if p[1] > 0.3 {
+            assert!(c[0] > 0.6 && c[2] < 0.4, "top stays red: {c:?}");
+        }
+        if p[1] < -0.3 {
+            assert!(c[2] > 0.6 && c[0] < 0.4, "bottom stays blue: {c:?}");
+        }
+    }
+    // drawn as faces: each face takes its corners' colours, not the solid's
+    let mut mesh = m.mesh(100.0, [0.0; 3]);
+    mesh.closed = false; // one triangle: seen from either side
+    let faces = crate::draw(&mesh, &crate::Camera::default(), &crate::Lighting::default(), [0.5, 0.5, 0.5]);
+    assert_eq!(faces.len(), 1);
+    let rgb = faces[0].rgb;
+    assert!((rgb[0] - rgb[1]).abs() < 0.1 && (rgb[1] - rgb[2]).abs() < 0.1 && rgb[0] < 0.9, "the mean of red, green and blue: {rgb:?}");
 }

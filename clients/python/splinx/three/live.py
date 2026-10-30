@@ -208,10 +208,16 @@ def inflate(shape, depth: float = 20, x: float = 0, y: float = 0, fill=None, tur
     return _apply("threeD.inflate", shape, x, y, fill, True, turn, dict(opts, depth=depth))
 
 
-def obj_text(vertices, faces) -> str:
-    """A Wavefront OBJ of a triangle (or polygon) mesh: ``vertices`` n×3, ``faces`` rows of vertex indices from 0."""
+def obj_text(vertices, faces, colors=None) -> str:
+    """A Wavefront OBJ of a triangle (or polygon) mesh: ``vertices`` n×3, ``faces`` rows of vertex indices from 0;
+    ``colors`` n×3 per vertex (0–255, or 0–1) written as ``v x y z r g b``."""
     V = np.asarray(vertices, float)
-    lines = ["v %.6g %.6g %.6g" % tuple(v) for v in V.tolist()]
+    if colors is not None:
+        C = np.asarray(colors, float).reshape(len(V), 3)
+        C = np.clip(C / 255.0 if C.max() > 1.0 else C, 0, 1)
+        lines = ["v %.6g %.6g %.6g %.4f %.4f %.4f" % (*v, *c) for v, c in zip(V.tolist(), C.tolist())]
+    else:
+        lines = ["v %.6g %.6g %.6g" % tuple(v) for v in V.tolist()]
     lines += ["f " + " ".join(str(int(i) + 1) for i in f) for f in np.asarray(faces).tolist()]
     return "\n".join(lines) + "\n"
 
@@ -240,14 +246,16 @@ def model(source, x: float, y: float, w: float, h: float, detail: int | None = N
           turn=None, name: str | None = None, preset: str | None = None, **opts) -> Solid:
     """A 3D model fitted inside the box ``x``, ``y``, ``w``, ``h`` (aspect kept), drawn as shaded vector faces.
 
-    ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…) or ``(vertices, faces)``.
+    ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…), ``(vertices, faces)`` or
+    ``(vertices, faces, colors)``: a colour per vertex (n×3, 0–255 or 0–1; ``sm.curvature_colors`` gives them) that
+    colours the model instead of its fill, ray traced too (a curvature map in marble or ceramic).
     The file goes into the document once (placing it again reuses it; a large one goes by a file, not inline).
     ``detail``: at most this many triangles (default 8000, up to 20000, as vector faces; ray traced, the whole model
     up to 500000 unless ``maps`` lay art on it; a finer model is simplified). ``unwrap``: its UV layout for ``maps`` ("auto": the file's own UVs,
     else "smart")."""
     if isinstance(source, (bytes, bytearray)):
         data, fname = bytes(source), name or "model.obj"
-    elif isinstance(source, tuple) and len(source) == 2:
+    elif isinstance(source, tuple) and len(source) in (2, 3):
         data, fname = obj_text(*source).encode(), name or "mesh.obj"
     elif hasattr(source, "V") and hasattr(source, "F"):
         data, fname = obj_text(source.V, source.F).encode(), name or "mesh.obj"
