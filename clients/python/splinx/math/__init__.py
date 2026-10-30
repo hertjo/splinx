@@ -43,6 +43,7 @@ else:
     from .dynamics import *  # noqa: F401,F403
     from .number import *  # noqa: F401,F403
     from .construct import *  # noqa: F401,F403
+    from .symmetry import *  # noqa: F401,F403
 
     def __getattr__(name):
         if name in ("prob", "manifold"):  # the subpackages, loaded when first used
