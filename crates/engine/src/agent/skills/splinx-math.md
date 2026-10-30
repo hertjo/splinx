@@ -55,12 +55,10 @@ f takes numpy complex arrays.
 - `sm.level_sets(P, f)`; `sm.GradientFlow(P, f, starts)`, `field=gmm, noise=1` is Langevin on ∇log p;
   `sm.surface_with_levels(S, f)`.
 
-## Dynamics, number theory
+## More (`python_help` sheets, with examples)
 
-`python_help("math-dynamics")`: `sm.fractal(P, "mandelbrot" | "julia")`, `sm.zoom_width`, `sm.bifurcation`,
-`sm.Cobweb`, `sm.trajectories` + `sm.attractor_trails`, `sm.ifs`. `python_help("math-number")`: `sm.primes`,
-`sm.ulam`, `sm.polar_spiral`, `sm.times_table`, `sm.zeta`, `sm.zeta_zeros`. Constructions and proofs:
-`sm.Construction` (`python_help("math-geometry")`). Symmetry: `sm.Dihedral`, `sm.PLATONIC`, `sm.wallpaper`.
+`math-dynamics` (fractals, attractors), `math-number` (primes, zeta), `math-geometry` (`sm.Construction`:
+proofs), `math-symmetry` (groups, solids, tilings), `math-curves` (Frenet frame, osculating circle, geodesics).
 
 ## Conventions
 
