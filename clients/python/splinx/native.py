@@ -3,6 +3,7 @@ its pipes, no extension module to build). Every function here falls back to nump
 fails, or ``SPLINX_NATIVE=0`` is set, so results never depend on it being there; only speed does.
 
     ok = native.rasterize(img, zb, X, Y, Z, C)   # opaque triangles into an RGBA image and depth buffer, in place
+    native.depth_of_field(img, zb, focus, depth_range, radius)   # blur by distance from the focus, in place
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ import threading
 
 import numpy as np
 
-__all__ = ["available", "rasterize"]
+__all__ = ["available", "rasterize", "depth_of_field"]
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
@@ -108,3 +109,68 @@ def rasterize(img: np.ndarray, zb: np.ndarray, X, Y, Z, C, fresh: bool = False) 
             except OSError:
                 pass
             return False
+
+
+def _dof_numpy(img: np.ndarray, zb: np.ndarray, focus: float, depth_range: float, radius: float):
+    """The same depth of field as the helper's, in numpy (slower): blurred levels blended by each pixel's radius."""
+    h, w = zb.shape
+    r = np.where(np.isfinite(zb), np.minimum(np.abs(zb - focus) / depth_range, 1.0) * radius, radius).astype(np.float32)
+    a = img[..., 3:4].astype(np.float32)
+    pre = np.concatenate([img[..., :3] * (a / 255.0), a], -1)
+    levels = int(np.clip(np.ceil(radius / 3.0) + 1, 2, 10))
+    step = radius / (levels - 1)
+    out = np.zeros_like(pre)
+
+    def box(x, k, axis):
+        pad = [(0, 0)] * 3
+        pad[axis] = (k + 1, k)   # c[i + 2k + 1] − c[i]: the window i − k … i + k
+        c = np.cumsum(np.pad(x, pad, mode="edge"), axis=axis)
+        n = x.shape[axis]
+        hi = np.take(c, np.arange(2 * k + 1, 2 * k + 1 + n), axis=axis)
+        lo = np.take(c, np.arange(0, n), axis=axis)
+        return (hi - lo) / (2 * k + 1)
+
+    for j in range(levels):
+        lr = step * j
+        wt = np.clip(1.0 - np.abs(r - lr) / step, 0.0, None)[..., None]
+        if not wt.any():
+            continue
+        src = pre
+        if j:
+            k = max(1, int(np.floor(lr / 2 + 0.5)))   # halves round up, as in the helper
+            src = box(box(box(box(pre, k, 1), k, 0), k, 1), k, 0)
+        out += wt * src
+    alpha = np.clip(out[..., 3:4], 0, 255)
+    rgb = np.where(alpha > 0, out[..., :3] * 255.0 / np.maximum(alpha, 1e-6), 0)
+    img[..., :3] = np.clip(np.round(rgb), 0, 255).astype(np.uint8)
+    img[..., 3] = np.round(alpha[..., 0]).astype(np.uint8)
+
+
+def depth_of_field(img: np.ndarray, zb: np.ndarray, focus: float, depth_range: float, radius: float):
+    """Blur ``img`` (h, w, 4 uint8, in place) by depth ``zb`` (h, w; larger nearer, −inf for background): sharp at
+    ``focus``, fully blurred (``radius`` pixels) ``depth_range`` away. The native helper, else numpy."""
+    global _broken
+    h, w = zb.shape
+    if not (radius >= 0.5):
+        return
+    depth_range = depth_range if depth_range > 0 else 1.0
+    with _lock:
+        p = _helper()
+        if p is not None:
+            try:
+                p.stdin.write(b"SXD1" + struct.pack("<IIII", w, h, 0, 0) + struct.pack("<ddd", focus, depth_range, radius))
+                p.stdin.write(np.ascontiguousarray(img, np.uint8).data)
+                p.stdin.write(np.ascontiguousarray(zb, "<f8").data)
+                p.stdin.flush()
+                head = _read_exact(p.stdout, 8)
+                if bytes(head[:4]) != b"SXR1" or struct.unpack("<I", bytes(head[4:8]))[0] != 0:
+                    raise OSError("raster helper: bad reply")
+                img[...] = np.frombuffer(_read_exact(p.stdout, h * w * 4), np.uint8).reshape(h, w, 4)
+                return
+            except (OSError, EOFError, ValueError):
+                _broken = True
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+    _dof_numpy(img, zb, focus, depth_range, radius)
