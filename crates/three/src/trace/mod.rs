@@ -41,8 +41,8 @@ pub use fog::Fog;
 pub use integrator::{Catcher, TraceOptions, render};
 pub use light::TraceLights;
 pub use photons::PhotonMap;
-pub use scene::{TraceScene, TraceSolid};
 pub(crate) use scene::triangles as face_triangles;
+pub use scene::{TraceScene, TraceSolid};
 pub use view::TraceView;
 
 use crate::V3;

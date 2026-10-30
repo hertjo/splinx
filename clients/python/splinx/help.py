@@ -490,7 +490,7 @@ EXAMPLES  examples/math/manifold/: forms.py, partition.py, charts.py, surfaces.p
     (the script runs as it is; $SPLINX_HEADLESS=1 makes preview() write <OUT>/<name>-sheet.png instead)
   python -m splinx export script.py --format mov|webm|mp4|gif|webp|frames --out f [--bg transparent|#rrggbb]
   timing: python -m splinx profile script.py [--count 60 --json t.json]   a.profile(count=60) / sx.profile("s.py")
-    → per frame: python (building) / engine (requests + commands) / raster (pixels + PNG), shapes; worst frames
+    → per frame: python / engine / raster (pixels + PNG), worst frames   slow setup: @sx.cached def setup(args): … (on disk)
   web: canvas player (name.html + .json) interpolating key frames; ?t=0.25 one moment   slides: sx.help("slides")   narration, sound: sx.help("sound")
 
 TRANSITIONS  (a timeline of animations; sx.Anim(name, W, H) plays it: duration from it, no loop)

@@ -5,15 +5,15 @@
 //! - Windows: `%LOCALAPPDATA%\Splinx\cache`
 //! - Linux and the rest: `$XDG_CACHE_HOME/splinx`, else `~/.cache/splinx`
 //!
-//! `$SPLINX_CACHE_DIR` replaces the folder; `$SPLINX_TEX_CACHE` and `$SPLINX_CHEM_CACHE` replace
-//! one cache each. The Python package (`clients/python/splinx/storage.py`) resolves the same
+//! `$SPLINX_CACHE_DIR` replaces the folder; `$SPLINX_TEX_CACHE`, `$SPLINX_CHEM_CACHE` and
+//! `$SPLINX_COMPUTE_CACHE` replace one cache each. The Python package (`clients/python/splinx/storage.py`) resolves the same
 //! folders, so a label a script typeset is ready in the app and back.
 //!
 //! Older versions kept every cache in `~/.cache/splinx`. The first time a process asks for a
 //! cache, its folder there is moved to the new place (one rename); when that fails, the old folder
 //! stays in use, so nothing cached is lost.
 //!
-//! Each cache has a size cap ([`TEX_CAP`], [`CHEM_CAP`]). Nothing on the hit path looks at the
+//! Each cache has a size cap ([`TEX_CAP`], [`CHEM_CAP`], [`COMPUTE_CAP`]). Nothing on the hit path looks at the
 //! folder: a hit marks its entry used through its modified time, at most once a day ([`touch`]); a
 //! write bumps a counter ([`note_write`]), and the first write of a process and every
 //! [`SWEEP_EVERY`]th one, plus once per app launch ([`evict_caches_later`]), evict the least recently used entries on a
@@ -27,9 +27,11 @@ use std::time::{Duration, SystemTime};
 /// Replaces the cache folder (every cache inside it).
 pub const CACHE_ENV: &str = "SPLINX_CACHE_DIR";
 
-/// The caches, by folder name: the LaTeX labels, the molecules and proteins.
+/// The caches, by folder name: the LaTeX labels, the molecules and proteins, and results of slow
+/// computations scripts asked to keep (`sx.cached`).
 pub const TEX: &str = "tex";
 pub const CHEM: &str = "chem";
+pub const COMPUTE: &str = "compute";
 
 /// Which convention the folders follow (a value rather than `cfg!`, so every platform's rules are
 /// tested on every platform).
@@ -99,6 +101,7 @@ fn kind_env(kind: &str) -> Option<&'static str> {
     match kind {
         TEX => Some("SPLINX_TEX_CACHE"),
         CHEM => Some("SPLINX_CHEM_CACHE"),
+        COMPUTE => Some("SPLINX_COMPUTE_CACHE"),
         _ => None,
     }
 }
@@ -200,6 +203,8 @@ fn merge(old: &Path, new: &Path) {
 pub const TEX_CAP: u64 = 256 * MB;
 /// The molecule and protein cache's cap: 512 MB (`$SPLINX_CHEM_CACHE_MB` changes it).
 pub const CHEM_CAP: u64 = 512 * MB;
+/// The computation cache's cap: 1 GB (`$SPLINX_COMPUTE_CACHE_MB` changes it).
+pub const COMPUTE_CAP: u64 = 1024 * MB;
 const MB: u64 = 1024 * 1024;
 /// Eviction stops at this share of the cap, so the next few writes don't start it again.
 const LOW_WATER: f64 = 0.9;
@@ -218,6 +223,7 @@ pub fn cap(kind: &str) -> u64 {
     let (env, default) = match kind {
         TEX => ("SPLINX_TEX_CACHE_MB", TEX_CAP),
         CHEM => ("SPLINX_CHEM_CACHE_MB", CHEM_CAP),
+        COMPUTE => ("SPLINX_COMPUTE_CACHE_MB", COMPUTE_CAP),
         _ => return TEX_CAP,
     };
     std::env::var(env).ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|v| *v > 0).map_or(default, |v| v.saturating_mul(MB))
@@ -427,6 +433,9 @@ pub fn items() -> Vec<Item> {
     }
     if let Some(p) = cache_dir(CHEM) {
         out.push(Item { id: CHEM, label: "Molecule and protein cache", path: p, confirm: false });
+    }
+    if let Some(p) = cache_dir(COMPUTE) {
+        out.push(Item { id: COMPUTE, label: "Computation cache", path: p, confirm: false });
     }
     if let Some(p) = python_env_dir() {
         out.push(Item { id: "python", label: "Python environment", path: p, confirm: true });

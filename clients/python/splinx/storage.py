@@ -18,12 +18,13 @@ import threading
 import time
 
 __all__ = ["cache_root", "cache_dir", "cap", "evict", "folder_size", "note_write", "touch", "CACHE_ENV", "TEX", "CHEM",
-           "TEX_CAP", "CHEM_CAP"]
+           "COMPUTE", "TEX_CAP", "CHEM_CAP", "COMPUTE_CAP"]
 
 CACHE_ENV = "SPLINX_CACHE_DIR"
 TEX = "tex"
 CHEM = "chem"
-_KIND_ENV = {TEX: "SPLINX_TEX_CACHE", CHEM: "SPLINX_CHEM_CACHE"}
+COMPUTE = "compute"  # results of slow computations scripts keep (sx.cached)
+_KIND_ENV = {TEX: "SPLINX_TEX_CACHE", CHEM: "SPLINX_CHEM_CACHE", COMPUTE: "SPLINX_COMPUTE_CACHE"}
 
 
 def _platform(platform: str | None) -> str:
@@ -170,6 +171,7 @@ def cache_dir(kind: str) -> str:
 MB = 1024 * 1024
 TEX_CAP = 256 * MB  # $SPLINX_TEX_CACHE_MB changes it
 CHEM_CAP = 512 * MB  # $SPLINX_CHEM_CACHE_MB changes it
+COMPUTE_CAP = 1024 * MB  # $SPLINX_COMPUTE_CACHE_MB changes it
 LOW_WATER = 0.9  # eviction stops at this share of the cap
 REFRESH_AFTER = 24 * 3600.0  # a hit rewrites the mark only when it is older than this (seconds)
 GRACE = 3600.0  # files modified this recently are never evicted: a writer may still use them
@@ -182,7 +184,8 @@ SCANS: dict[str, int] = {}  # folder → times listed (tests check that hits nev
 
 def cap(kind: str) -> int:
     """The cap of cache ``kind`` in bytes: its constant, or ``$SPLINX_<KIND>_CACHE_MB``."""
-    default, env = (CHEM_CAP, "SPLINX_CHEM_CACHE_MB") if kind == CHEM else (TEX_CAP, "SPLINX_TEX_CACHE_MB")
+    default, env = {CHEM: (CHEM_CAP, "SPLINX_CHEM_CACHE_MB"), COMPUTE: (COMPUTE_CAP, "SPLINX_COMPUTE_CACHE_MB")}.get(
+        kind, (TEX_CAP, "SPLINX_TEX_CACHE_MB"))
     try:
         mb = int(os.environ.get(env, "").strip())
     except ValueError:

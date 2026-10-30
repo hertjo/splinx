@@ -10,7 +10,7 @@
 //! splinx-cli bench FILE [--size 2880x1800] [--iters 5]
 //! splinx-cli perf [--paths 50000]
 //! splinx-cli agent-log report|import|path|on|off
-//! splinx-cli cache info [--json] | clear tex|chem|python|workspace|agent-log|all [--yes]
+//! splinx-cli cache info [--json] | clear tex|chem|compute|python|workspace|agent-log|all [--yes]
 //! ```
 #![forbid(unsafe_code)]
 
@@ -39,6 +39,7 @@ macro_rules! out {
 
 mod agent_log;
 mod perf;
+mod raster;
 mod serve;
 
 use serde_json::{Value, json};
@@ -95,12 +96,12 @@ USAGE:
       synthetic N-path document (default 50000). Exits non-zero if a budget is exceeded.
 
   splinx-cli cache info [--json]
-      What Splinx keeps on disk (docs/storage.md): the LaTeX and molecule caches, the Python
-      environment, the agent workspace and the agent log, with their folders and sizes.
+      What Splinx keeps on disk (docs/storage.md): the LaTeX, molecule and computation caches, the
+      Python environment, the agent workspace and the agent log, with their folders and sizes.
 
-  splinx-cli cache clear tex|chem|python|workspace|agent-log|all [--yes]
-      Empty a cache (\"all\": both caches). The Python environment, the agent workspace and the agent log aren't
-      only caches: they go with --yes only.
+  splinx-cli cache clear tex|chem|compute|python|workspace|agent-log|all [--yes]
+      Empty a cache (\"all\": the LaTeX, molecule and computation caches). The Python environment,
+      the agent workspace and the agent log aren't only caches: they go with --yes only.
 ";
 
 /// `cache info` / `cache clear`: what Splinx keeps on disk (`splinx_engine::storage`).
@@ -133,14 +134,14 @@ fn cache(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("clear") => {
-            let what = args.get(1).map(String::as_str).ok_or("cache clear needs tex, chem, python, workspace, agent-log or all")?;
-            let ids: Vec<&str> = if what == "all" { vec![storage::TEX, storage::CHEM] } else { vec![what] };
+            let what = args.get(1).map(String::as_str).ok_or("cache clear needs tex, chem, compute, python, workspace, agent-log or all")?;
+            let ids: Vec<&str> = if what == "all" { vec![storage::TEX, storage::CHEM, storage::COMPUTE] } else { vec![what] };
             let items = storage::items();
             for id in ids {
                 let item = items
                     .iter()
                     .find(|i| i.id == id)
-                    .ok_or_else(|| format!("unknown item {id:?}: tex, chem, python, workspace, agent-log or all"))?;
+                    .ok_or_else(|| format!("unknown item {id:?}: tex, chem, compute, python, workspace, agent-log or all"))?;
                 if item.confirm && !flag("--yes") {
                     return Err(format!("{} ({}) isn't only a cache: add --yes to delete it", item.label, item.path.display()));
                 }
@@ -149,14 +150,14 @@ fn cache(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("usage: splinx-cli cache info [--json] | clear tex|chem|python|workspace|agent-log|all [--yes]".into()),
+        _ => Err("usage: splinx-cli cache info [--json] | clear tex|chem|compute|python|workspace|agent-log|all [--yes]".into()),
     }
 }
 
 /// A cache's size cap, none for the others.
 fn cap_of(id: &str) -> Option<u64> {
     use splinx_engine::storage;
-    (id == storage::TEX || id == storage::CHEM).then(|| storage::cap(id))
+    (id == storage::TEX || id == storage::CHEM || id == storage::COMPUTE).then(|| storage::cap(id))
 }
 
 /// The usage text plus the formats `document.open` reads and `document.export` writes.
@@ -176,6 +177,7 @@ fn main() -> ExitCode {
         Some("info") => info(&args[1..]),
         Some("bench") => bench(&args[1..]),
         Some("perf") => perf::run(&args[1..]),
+        Some("raster-serve") => raster::run(&args[1..]),
         Some("agent-log") => agent_log::run(&args[1..]),
         Some("cache") => cache(&args[1..]),
         Some("-h" | "--help" | "help") | None => {
