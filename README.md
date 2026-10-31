@@ -4,6 +4,7 @@
 Draw by hand, script it from Python, or drive it from an agent: one engine, vector PDFs out.</p>
 
 <p align="center">
+<a href="SETUP.md">Setup</a> &nbsp; / &nbsp;
 <a href="#quick-start">Build from source</a> &nbsp; / &nbsp;
 <a href="#figures-from-python">Python</a> &nbsp; / &nbsp;
 <a href="#the-math-pack">Math</a> &nbsp; / &nbsp;
@@ -364,6 +365,9 @@ presets.
 </details>
 
 ## Quick start
+
+Installing the app, the tools it uses (which are optional and what for) and building from source:
+[**SETUP.md**](SETUP.md).
 
 ```sh
 cargo run --release -p splinx                     # desktop app
