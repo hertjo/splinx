@@ -110,7 +110,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut egui::Ui) {
                 app.ui.action_sets.push(ActionSet { name: "Set 1".into(), actions: vec![] });
             }
             let set = selected.map(|s| s.0).unwrap_or(0);
-            app.ui.recording = Some((set, format!("Action {n}"), app.session.journal.len()));
+            app.ui.recording = Some((set, format!("Action {n}"), app.session.journal_len()));
         }
         if widgets::icon_button(ui, "sx-actions", tl!("Play Current Selection"), false, 24.0).clicked()
             && let Some(s) = selected
