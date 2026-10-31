@@ -313,20 +313,32 @@ pub fn model_size(key: &str) -> Option<[f64; 3]> {
 
 /// Default and limit of a model's detail (triangles).
 const MODEL_DETAIL: usize = 8000;
+/// The detail of a model the ray tracer draws: all of it, up to this many triangles (`detail` can ask for fewer). Its
+/// faces are never drawn as vector shapes, and its BVH takes far more than a vector frame can: simplified to the
+/// vector budget, a thin glass shell's two walls collapse into each other and the glass speckles.
+const TRACED_MODEL_DETAIL: usize = 500_000;
 
 /// The solid an imported model makes: simplified to `detail` triangles, fitted inside the object's bounds
 /// (centred, its depth about the art plane), laid out in UV space (`unwrap`: the file's own coordinates,
 /// else smart charts).
-fn model_solid(n: &Node, p: &Value) -> Mesh {
+fn model_solid(n: &Node, p: &Value, traced: bool, asked: Option<f64>) -> Mesh {
     let Some(key) = p.get("key").and_then(Value::as_str) else { return Mesh::default() };
     let Some(frame) = n.geometric_bounds() else { return Mesh::default() };
-    let detail = (num(p, "detail", MODEL_DETAIL as f64) as usize).clamp(100, splinx_three::MAX_FACES);
     let method = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse).unwrap_or_default();
+    let mapped = p.get("maps").and_then(Value::as_array).is_some_and(|m| !m.is_empty());
+    // a traced model with no art mapped onto it needs no chart layout (its surface detail needs no UVs): smart charts
+    // take seconds on a large model (10 s for 200,000 triangles, against 0.6 s with a planar layout)
+    let charts = !traced || method != splinx_three::Unwrap::Auto || mapped;
+    // `asked`: the detail the effect itself sets (the merged parameters always hold the vector default). Traced, a
+    // model keeps all of it, unless art is mapped onto it: then the vector budget, so laying out its charts stays fast
+    let default = if traced && !mapped { TRACED_MODEL_DETAIL } else { MODEL_DETAIL };
+    let limit = if traced { TRACED_MODEL_DETAIL } else { splinx_three::MAX_FACES };
+    let detail = (asked.filter(|d| d.is_finite()).unwrap_or(default as f64) as usize).clamp(100, limit);
     let smooth = smoothed(p);
     let sig = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (key, detail, method.name(), smooth).hash(&mut h);
+        (key, detail, method.name(), smooth, charts).hash(&mut h);
         [frame.x0, frame.y0, frame.x1, frame.y1].map(f64::to_bits).hash(&mut h);
         h.finish()
     };
@@ -354,7 +366,11 @@ fn model_solid(n: &Node, p: &Value) -> Mesh {
     let mut mesh = model.mesh(scale, center);
     let own = model.uvs.is_some() && method == splinx_three::Unwrap::Auto;
     if !own {
-        mesh.unwrap(if method == splinx_three::Unwrap::Auto { splinx_three::Unwrap::Smart } else { method });
+        mesh.unwrap(match method {
+            splinx_three::Unwrap::Auto if charts => splinx_three::Unwrap::Smart,
+            splinx_three::Unwrap::Auto => splinx_three::Unwrap::Planar,
+            m => m,
+        });
     }
     // smoothed once here, with the mesh kept (thousands of faces: too slow for every frame of a turn)
     if smooth {
@@ -377,8 +393,9 @@ fn smoothed(p: &Value) -> bool {
     p.get("smooth").and_then(Value::as_bool).unwrap_or(true)
 }
 
-/// The solid `n`'s 3D effect `fx` (not Rotate or Scene) makes of it.
-fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
+/// The solid `n`'s 3D effect `fx` (not Rotate or Scene) makes of it; `traced`: for the ray tracer (a model keeps its
+/// detail, [`TRACED_MODEL_DETAIL`]), else for vector faces.
+fn build(n: &Node, fx: &splinx_doc::Effect, traced: bool) -> Built {
     let p = crate::merged_params(&fx.id, &fx.params);
     let polys: Vec<(Vec<P2>, bool)> = outline(n)
         .iter()
@@ -388,7 +405,8 @@ fn build(n: &Node, fx: &splinx_doc::Effect) -> Built {
             (ring.iter().map(|q| [q.x, q.y]).collect(), closed)
         })
         .collect();
-    let mut mesh = if fx.id == MODEL { model_solid(n, &p) } else { solid(&fx.id, &p, &polys) };
+    let mut mesh =
+        if fx.id == MODEL { model_solid(n, &p, traced, fx.params.get("detail").and_then(Value::as_f64)) } else { solid(&fx.id, &p, &polys) };
     // laid out again in UV space when asked (a model's own layout is chosen with its mesh, and kept)
     if fx.id != MODEL
         && let Some(method) = p.get("unwrap").and_then(Value::as_str).and_then(splinx_three::Unwrap::parse)
@@ -716,7 +734,7 @@ pub fn uv_map(n: &Node) -> Option<UvMap> {
     if fx.id == SCENE || fx.id == ROTATE {
         return None;
     }
-    let b = build(n, fx);
+    let b = build(n, fx, false);
     let art = map_arts(&b.p, &b.mesh).into_iter().map(|m| (m.island, m.shapes)).collect();
     Some(UvMap { faces: b.mesh.faces.into_iter().map(|f| (f.island, f.uv)).collect(), art })
 }
@@ -729,7 +747,7 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     if fx.id == ROTATE {
         return rotated_art(n, &crate::merged_params(&fx.id, &fx.params), None);
     }
-    let b = build(n, fx);
+    let b = build(n, fx, false);
     let (camera, lighting) = view(&b.p);
     let pivot = pivot_of(&b.p);
     let mut art = vec![];
@@ -762,22 +780,22 @@ enum Member<'a> {
 /// farther one. Members keep their own kind, size, bevel, material and depth offset; their own view
 /// and light settings give way to the scene's. Members without a 3D effect turn as flat art.
 /// A scene's members (its solids built, its flat art as is), in nested groups too.
-fn scene_members(n: &Node) -> Vec<Member<'_>> {
-    fn collect<'a>(n: &'a Node, out: &mut Vec<Member<'a>>) {
+fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
+    fn collect<'a>(n: &'a Node, traced: bool, out: &mut Vec<Member<'a>>) {
         for c in n.children().into_iter().flatten() {
             if !c.visible {
                 continue;
             }
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
-                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, Box::new(build(c, fx)))),
+                Some(fx) if fx.id != ROTATE && fx.id != SCENE => out.push(Member::Solid(c, Box::new(build(c, fx, traced)))),
                 Some(_) => out.push(Member::Flat(c)),
-                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, out),
+                None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, out),
                 None => out.push(Member::Flat(c)),
             }
         }
     }
     let mut members = vec![];
-    collect(n, &mut members);
+    collect(n, traced, &mut members);
     members
 }
 
@@ -819,7 +837,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
     let Some(fx) = root.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) else { return vec![] };
     let (mesh, camera, (center, size)) = if fx.id == SCENE {
         let p = crate::merged_params(&fx.id, &fx.params);
-        let members = scene_members(root);
+        let members = scene_members(root, false);
         let Some(frame) = scene_frame(&members) else { return vec![] };
         let Some(b) = members.into_iter().find_map(|m| match m {
             Member::Solid(c, b) if c.id == solid => Some(b),
@@ -829,7 +847,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
         };
         (b.mesh, view(&p).0, frame)
     } else if root.id == solid && fx.id != ROTATE {
-        let b = build(root, fx);
+        let b = build(root, fx, false);
         let frame = pivot_of(&b.p).unwrap_or((b.mesh.center(), b.mesh.size()));
         (b.mesh, view(&b.p).0, frame)
     } else {
@@ -846,7 +864,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
 }
 
 fn scene_art(n: &Node, p: &Value) -> Option<Node> {
-    let members = scene_members(n);
+    let members = scene_members(n, false);
     if members.is_empty() {
         return None;
     }
@@ -1336,6 +1354,47 @@ mod tests {
         let mut n = Node::path(NodeId(7), path, Appearance::basic(Paint::solid(Color::rgb(0.2, 0.4, 0.9)), Paint::None, 0.0));
         n.appearance.effects.push(Effect { id: effect.into(), params, visible: true });
         n
+    }
+
+    #[test]
+    fn a_traced_model_keeps_its_detail_and_vector_faces_stay_on_budget() {
+        // a sphere of 30,000 triangles, more than vector faces ever take
+        let (nu, nv) = (150usize, 101usize);
+        let mut obj = String::new();
+        for j in 0..nv {
+            for i in 0..nu {
+                let (u, v) = (i as f64 / nu as f64 * std::f64::consts::TAU, j as f64 / (nv - 1) as f64 * std::f64::consts::PI);
+                obj.push_str(&format!("v {} {} {}\n", v.sin() * u.cos(), v.cos(), v.sin() * u.sin()));
+            }
+        }
+        for j in 0..nv - 1 {
+            for i in 0..nu {
+                let (a, b) = (j * nu + i + 1, j * nu + (i + 1) % nu + 1);
+                let (c, d) = (a + nu, b + nu);
+                obj.push_str(&format!("f {a} {c} {b}\nf {b} {c} {d}\n"));
+            }
+        }
+        register_model("traced-detail-test.obj", obj.as_bytes()).unwrap();
+        let faces = |params: Value, traced: bool| {
+            let n = square_with(MODEL, params);
+            let fx = n.appearance.effects[0].clone();
+            build(&n, &fx, traced).mesh.faces.len()
+        };
+        let key = json!({"key": "traced-detail-test.obj"});
+        assert!(faces(key.clone(), true) >= 29_000, "traced: all of it ({})", faces(key.clone(), true));
+        assert!(faces(key.clone(), false) <= MODEL_DETAIL, "vector: the default budget ({})", faces(key.clone(), false));
+        // a detail the effect asks for holds for the tracer too
+        assert!(faces(json!({"key": "traced-detail-test.obj", "detail": 3000}), true) <= 3000);
+        // with art mapped onto it, the vector budget by default (its charts stay quick to lay out), more when asked
+        let mapped = |detail: Option<u64>| {
+            let mut p = json!({"key": "traced-detail-test.obj", "maps": [{"checker": {"size": 20}}]});
+            if let Some(d) = detail {
+                p["detail"] = json!(d);
+            }
+            faces(p, true)
+        };
+        assert!(mapped(None) <= MODEL_DETAIL, "{}", mapped(None));
+        assert!(mapped(Some(25_000)) > 20_000, "{}", mapped(Some(25_000)));
     }
 
     #[test]
