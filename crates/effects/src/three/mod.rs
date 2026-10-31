@@ -12,7 +12,7 @@ use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
 mod trace;
-pub use trace::{RayJob, is_raytraced, ray_image, ray_job};
+pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job};
 
 /// Effect → 3D and Materials → Extrude & Bevel.
 pub const EXTRUDE: &str = "threeD.extrude";
