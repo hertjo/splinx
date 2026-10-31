@@ -52,6 +52,17 @@ copy_docs() {
   done
 }
 
+# Copy the `splinx` Python package (and its examples) into DEST, as the app looks for it there: what the
+# Script panel imports and the agent's example search reads. No tests, caches or compiled files.
+copy_python_package() {
+  local dest="$1"
+  mkdir -p "$dest"
+  rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' --exclude '.pytest_cache' --exclude '.splinx' \
+    --exclude 'figs' "$ROOT/clients/python/splinx" "$ROOT/clients/python/examples" "$dest/"
+  cp "$ROOT/clients/python/README.md" "$dest/README.md"
+  [ -f "$dest/splinx/__init__.py" ] || { echo "error: the splinx package wasn't copied to $dest" >&2; exit 1; }
+}
+
 # Portable SHA-256 of a file (prints just the hash).
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
