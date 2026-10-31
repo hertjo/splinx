@@ -7,7 +7,7 @@
 are optional; blank lines are skipped). Anything else gets one error reply
 (`{"ok": false, "error": "… closing the connection"}`) and the server **closes the connection**, so
 nothing sent after it on that connection runs. That covers text that isn't JSON, a JSON array or number,
-an object without `method`, invalid UTF-8, and a line longer than 4 MiB. An HTTP request (for example a
+an object without `method`, invalid UTF-8, and a line longer than 256 MiB. An HTTP request (for example a
 web page's cross-origin `fetch` to `127.0.0.1:<port>`) therefore can't smuggle a command in its body:
 its request line is rejected first. At most 16 connections are served at once; further ones get an error
 line and are closed. Clients that get an error reply should reconnect. The port has no authentication,
@@ -40,7 +40,7 @@ committed).
 | Method | Params | |
 |---|---|---|
 | `engine.execute` | `{command, params}` | run any engine or UI command (see `engine.commands`) |
-| `batch` | `{calls: [{method, params?}…], stopOnError?: true, doc?, label?}` | run many requests in one frame → `{results: [reply…], completed, rolledBack?}`. Each reply is what that request alone would get (`{ok, result}` or `{ok: false, error}`); with `stopOnError` the batch ends after the first failure and `completed` counts the calls that ran. A script drawing a figure sends one batch per frame instead of one request per shape (the app answers requests once per frame). The batch is one transaction: what it changes in each document is **one undo step** (named `label`, default "Batch", or after the command when only one command edited), and its edits work on the document in place, so a batch costs about the same per call whatever the document holds. A call refused before it changes anything (unknown or unavailable command, bad parameters: nearly every failure) fails alone and the earlier calls' edits stay. A call that fails while changing a document (an edit that would put coordinates out of range, a create whose `appearance` can't be applied) takes the whole batch back in every document and ends it, whatever `stopOnError` says: the reply then has `rolledBack: true`. At most 100 000 calls, and the whole line is still capped at 4 MiB, so split larger frames. `batch`, `ui.screenshot` and `app.quit` can't run inside one |
+| `batch` | `{calls: [{method, params?}…], stopOnError?: true, doc?, label?}` | run many requests in one frame → `{results: [reply…], completed, rolledBack?}`. Each reply is what that request alone would get (`{ok, result}` or `{ok: false, error}`); with `stopOnError` the batch ends after the first failure and `completed` counts the calls that ran. A script drawing a figure sends one batch per frame instead of one request per shape (the app answers requests once per frame). The batch is one transaction: what it changes in each document is **one undo step** (named `label`, default "Batch", or after the command when only one command edited), and its edits work on the document in place, so a batch costs about the same per call whatever the document holds. A call refused before it changes anything (unknown or unavailable command, bad parameters: nearly every failure) fails alone and the earlier calls' edits stay. A call that fails while changing a document (an edit that would put coordinates out of range, a create whose `appearance` can't be applied) takes the whole batch back in every document and ends it, whatever `stopOnError` says: the reply then has `rolledBack: true`. At most 100 000 calls, and the whole line is capped at 256 MiB (room for a path of about sixteen million points). `batch`, `ui.screenshot` and `app.quit` can't run inside one |
 | `engine.commands` | | every command with label, shortcut, params doc, enablement |
 | `document.inspect` | | layer tree, selection, history, paint defaults |
 | `ui.inspect` | | tool, UI state, view, canvas rect, window size, perf, background saves and exports still running |
@@ -739,5 +739,5 @@ soon as the engine finishes it (≈0.03 ms for a simple shape, against one frame
 - `splinx-cli serve --port N [--max-connections 64]`: listens on `127.0.0.1:N` (`0` picks a free port, printed on
   stderr); every connection is a fresh, isolated session.
 
-Line handling is shared with the desktop app (`splinx_mcp::control_lines`): the same 4 MiB line cap, and a line
+Line handling is shared with the desktop app (`splinx_mcp::control_lines`): the same 256 MiB line cap, and a line
 that isn't a request object gets one error reply and ends the session.
