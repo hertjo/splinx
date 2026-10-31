@@ -60,7 +60,8 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Narration and sound: `with sx.voiceover("vo/01.m4a", "what it says") as d:` plays a recorded line from now,
   the block's animations run while it speaks (time them by `d`, its length) and the sequence waits until it ends;
   `sx.sound(path)` places a sound effect; `sx.Anim(…, audio=path)` adds a soundtrack. MP4, MOV and WebM exports
-  carry them all in their audio track. The app's timeline plays silently.
+  carry them all in their audio track. The app's timeline plays silently. Give each voiceover its `text`: it
+  becomes the captions (a subtitle track in the exports, `a.srt()`, or `captions=True` drawn on the frames).
 
 ## Craft
 
