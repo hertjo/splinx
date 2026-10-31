@@ -150,6 +150,13 @@ impl Environment {
         sum.map(|v| v * self.strength)
     }
 
+    /// The direction (viewer's frame) its light is strongest from: its sun, where it has one.
+    pub fn brightest(&self) -> V3 {
+        let i = (0..self.px.len()).max_by(|a, b| lum(self.px[*a]).total_cmp(&lum(self.px[*b]))).unwrap_or(0);
+        let (x, y) = (i % self.w, i / self.w);
+        self.direction((x as f64 + 0.5) / self.w as f64, (y as f64 + 0.5) / self.h as f64)
+    }
+
     /// Its total light over the sphere (luminance × solid angle), to share photons between it and the lights.
     pub(crate) fn power(&self) -> f64 {
         self.total() / (self.w * self.h) as f64 * 2.0 * PI * PI * self.strength

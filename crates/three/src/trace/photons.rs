@@ -52,14 +52,24 @@ const MAX_BOUNCES: u32 = 16;
 impl PhotonMap {
     /// Trace `count` photons from `lights` into `scene` (none when nothing there focuses light).
     pub fn build(scene: &TraceScene, lights: &TraceLights, count: u32, seed: u64) -> Option<PhotonMap> {
-        Self::build_in(scene, lights, None, count, seed)
+        Self::build_in(scene, lights, None, None, count, seed)
     }
 
     /// [`Self::build`] through `fog`, if any (photons dimmed by the air they cross). The lights' suns and the
     /// environment share the photons in proportion to their light: an environment's photons leave in directions drawn
     /// in proportion to its light (as its shadow rays are), each carrying L · A / (p n) for the area A it is spread
     /// over, so a sunset's sun focuses through glass like a light's.
-    pub fn build_in(scene: &TraceScene, lights: &TraceLights, fog: Option<super::Fog>, count: u32, seed: u64) -> Option<PhotonMap> {
+    ///
+    /// With `page` (a plane through a point, facing along a normal: the shadow catcher), a focused photon that
+    /// reaches the page before any surface lands on it: the light glass and metal focus onto the page.
+    pub fn build_in(
+        scene: &TraceScene,
+        lights: &TraceLights,
+        fog: Option<super::Fog>,
+        page: Option<(V3, V3)>,
+        count: u32,
+        seed: u64,
+    ) -> Option<PhotonMap> {
         // the solids that focus light, and their bounds
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for (look, b) in scene.solids.iter().zip(&scene.solid_bounds) {
@@ -118,7 +128,7 @@ impl PhotonMap {
                                 let (du, dv) = s.pair(1);
                                 let o = add(add(scale(u, a0 + x * (a1 - a0)), scale(v, b0 + y * (b1 - b0))), scale(sun.dir, start));
                                 let d = neg(TraceLights::toward(sun, du, dv));
-                                trace(scene, Ray { o, d }, share, extent, fog, &s, &mut out);
+                                trace(scene, Ray { o, d }, share, extent, (fog, page), &s, &mut out);
                             }
                             out
                         })
@@ -151,7 +161,7 @@ impl PhotonMap {
                                 let (x, y) = s.pair(1);
                                 let o = add(add(scale(u, a0 + x * (a1 - a0)), scale(v, b0 + y * (b1 - b0))), scale(wi, start));
                                 let power = scale(radiance, area / (pe * f64::from(n)));
-                                trace(scene, Ray { o, d: neg(wi) }, power, extent, fog, &s, &mut out);
+                                trace(scene, Ray { o, d: neg(wi) }, power, extent, (fog, page), &s, &mut out);
                             }
                             (out, areas)
                         })
@@ -222,16 +232,43 @@ impl PhotonMap {
     }
 }
 
-/// Follow one photon of `power` from `ray` (through `fog`, dimmed by it); keep it where it lands on a matte surface
-/// after a focusing one.
-fn trace(scene: &TraceScene, mut ray: Ray, mut power: [f64; 3], extent: f64, fog: Option<super::Fog>, s: &Sampler, out: &mut Vec<Photon>) {
+/// Follow one photon of `power` from `ray` (through `fog`, dimmed by it); keep it where it lands on a matte surface,
+/// or on the `page`, after a focusing one.
+#[allow(clippy::type_complexity)]
+fn trace(
+    scene: &TraceScene,
+    mut ray: Ray,
+    mut power: [f64; 3],
+    extent: f64,
+    (fog, page): (Option<super::Fog>, Option<(V3, V3)>),
+    s: &Sampler,
+    out: &mut Vec<Photon>,
+) {
     let eps = extent * 1e-7;
     let far = 4.0 * extent + 1.0;
     let mut media = Media::default();
     let mut focused = false;
     let mut channel: Option<usize> = None;
     for bounce in 0..MAX_BOUNCES {
-        let Some((t, surf)) = scene.hit(&ray, eps, far) else { return };
+        let hit = scene.hit(&ray, eps, far);
+        // the page: a focused photon in the air reaching its plane from the front before any surface lands there
+        if focused
+            && media.top().is_none()
+            && let Some((pp, pn)) = page
+        {
+            let facing = dot(ray.d, pn);
+            if facing < -1e-9 {
+                let tp = dot(sub(pp, ray.o), pn) / facing;
+                if tp > eps && hit.as_ref().is_none_or(|h| tp < h.0) {
+                    if let Some(f) = fog {
+                        power = power.map(|c| c * f.transmittance(&ray, eps, tp));
+                    }
+                    out.push(Photon { p: ray.at(tp), power, from: neg(ray.d) });
+                    return;
+                }
+            }
+        }
+        let Some((t, surf)) = hit else { return };
         if let Some(f) = fog {
             power = power.map(|c| c * f.transmittance(&ray, eps, t));
         }

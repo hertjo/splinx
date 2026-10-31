@@ -153,8 +153,10 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                 bhi[k] = bhi[k].max(q[k]);
             }
         }
-        for light in &lighting.lights {
-            let d = camera.to_object(light.dir);
+        // an environment's sun casts shadows as a light does
+        let env = environment_of(&p).map(|(e, _)| e.brightest());
+        for dir in lighting.lights.iter().map(|l| l.dir).chain(env) {
+            let d = camera.to_object(dir);
             if d[2].is_nan() || d[2] <= 0.08 {
                 continue;
             }
@@ -165,6 +167,12 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
                 lo = [lo[0].min(s[0]), lo[1].min(s[1])];
                 hi = [hi[0].max(s[0]), hi[1].max(s[1])];
             }
+        }
+        // and its whole sky shades the page softly round the solids, fading out about half their size away
+        if env.is_some() && lo[0] <= hi[0] {
+            let m = 0.5 * (hi[0] - lo[0]).max(hi[1] - lo[1]);
+            lo = [lo[0] - m, lo[1] - m];
+            hi = [hi[0] + m, hi[1] + m];
         }
     }
     if lo[0] > hi[0] {
@@ -252,13 +260,15 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
     let signature = h.finish();
     // caustics: light focused by glass, water and metal, from photons traced from the lights (kept per view: the
     // lights turn with the camera)
+    // the page catches the light glass and metal focus onto it
+    let page = catcher.map(|c| (c.point, c.normal));
     let caustics = (focusing && p.get("caustics").and_then(Value::as_bool).unwrap_or(true)).then(|| {
         let count = match quality {
             "draft" => 100_000,
             "best" => 2_000_000,
             _ => 500_000,
         };
-        photons_for(signature, || PhotonMap::build_in(&scene, &lights, fog, count, 0))
+        photons_for(signature, || PhotonMap::build_in(&scene, &lights, fog, page, count, 0))
     });
     let caustics = caustics.flatten();
     // a pad of a few points so soft edges aren't cut

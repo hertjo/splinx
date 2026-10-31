@@ -948,3 +948,16 @@ what the solids keep of a drawn direction's light, $L\,(\omega\cdot\mathbf{n})(1
 shadows of an overcast sky or a studio. In the tests, an environment's small bright disc alone focuses through a glass
 ball into a caustic over twice as bright as its direct light, and an even sky alone shades the page beside a ball and
 not far from it.
+
+**Caustics on the page.** The page itself catches focused light: a photon that went through glass or off metal and
+reaches the shadow catcher's plane before any surface lands there. The catcher then shades as a real glass's shadow
+does: with caustics on, glass blocks the light like any solid, and the photons give back what it focuses,
+$\text{shade} = \max\!\left(0, \text{missed} - E_{\text{caustic}}\right)/E$, so a glass ball's shadow on the page has its
+bright caustic inside. With an environment, the render covers its sun's shadows (the scene's corners cast along its
+brightest direction) and half the scene's size round them, where its sky's soft shade fades out.
+
+**From the app.** File › Render 3D Video… (or the 3D panel's Render Video button; `threeD.renderVideo` for scripts and
+agents) does the same for the selected 3D solid or scene without Python: on a thread of its own it renders copies of
+the object, each spun a little further, traced to the end, puts the frames into a new document's Timeline (play,
+scrub, loop) and, with ffmpeg installed, writes an MP4, every frame laid on the whole page at its place, white round
+it.
