@@ -484,6 +484,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("script.live", "Live Run", "", "{on?: bool} run the script on save and when typing pauses (~0.8 s); toggles when omitted"),
     ("script.goto", "Go to Line", "", "{line} put the Script panel's editor on that line (1-based) and show it"),
     (
+        "threeD.exportFile",
+        "Export 3D…",
+        "",
+        "{path?, format?, units?, turned?} the selected 3D solids and scenes as a glTF (.glb, .gltf) or OBJ file for other 3D apps (threeD.export); without a path, a save dialog asks for one (the browser downloads a .glb)",
+    ),
+    (
         "threeD.renderVideo",
         "Render Video…",
         "",
@@ -1193,6 +1199,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         .or_else(|| crate::agent::command(app, id, p))
         .or_else(|| crate::deck::command(app, id, p))
         .or_else(|| crate::video::command(app, id, p))
+        .or_else(|| crate::three_export::command(app, id, p))
     {
         return Some(r);
     }
@@ -2253,6 +2260,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 ),
                 c("Export Selection…", "file.exportSelection"),
                 c("Export Animation…", "script.export.dialog"),
+                c("Export 3D…", "threeD.exportFile"),
                 c("Render 3D Video…", "threeD.renderVideo"),
                 Sep,
                 c("Package…", "ui.packageDialog"),

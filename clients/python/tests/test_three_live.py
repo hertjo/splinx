@@ -139,3 +139,24 @@ def test_a_turntable_renders_ray_traced_frames_to_an_mp4(tmp_path):
 
     path = turntable(build, 80, 80, seconds=0.25, fps=8, path=str(tmp_path / "t.mp4"), workers=2)
     assert (tmp_path / "t.mp4").stat().st_size > 1000 and path.endswith("t.mp4")
+
+
+def test_export_3d_writes_a_gltf_of_the_scene(tmp_path):
+    import json
+
+    from splinx import Session
+    from splinx import draw as sx
+
+    with Session() as s:
+        s.call("engine.execute", {"command": "file.new", "params": {"width": 300, "height": 200}})
+        sx.use(s)
+        a = sx.extrude("M40,40 L120,40 L120,100 L40,100 Z", depth=30, fill="#C0C0C8", material="metal", roughness=10)
+        b = sx.revolve("M200,40 L240,40 L240,120 L200,120 Z", fill="#DCE6FF", material="glass")
+        scene = sx.solids(a, b, render="raytraced")
+        r = sx.export_3d(str(tmp_path / "scene.gltf"), scene)
+        assert r["format"] == "gltf" and r["solids"] == 2
+        doc = json.loads((tmp_path / "scene.gltf").read_text())
+        assert len(doc["meshes"]) == 2
+        assert "KHR_materials_transmission" in doc["extensionsUsed"]
+        r = sx.export_3d(str(tmp_path / "scene.obj"), scene, units="mm")
+        assert (tmp_path / "scene.mtl").exists() and r["files"][1].endswith("scene.mtl")
