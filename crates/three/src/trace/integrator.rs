@@ -400,7 +400,7 @@ fn follow(
                 // colours always add up and no grain of colour is left to average away.
                 let (mut sum, mut cover, mut first) = ([0.0; 3], 0.0f64, None);
                 let mut through = [None; 3];
-                for k in 0..3usize {
+                for (k, slot) in through.iter_mut().enumerate() {
                     let sub = Path {
                         channel: Some(k),
                         throughput: [0, 1, 2].map(|i| if i == k { start.throughput[i] } else { 0.0 }),
@@ -411,7 +411,7 @@ fn follow(
                     let (px, g, t) = follow(scene, lights, options, s, (eps, far), sub);
                     sum = add(sum, [px[0], px[1], px[2]]);
                     cover = cover.max(px[3]);
-                    through[k] = t;
+                    *slot = t;
                     if k == 0 {
                         first = g;
                     }
