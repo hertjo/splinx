@@ -1338,6 +1338,54 @@ fn rotated_art(n: &Node, p: &Value, pivot: Option<([f64; 3], f64)>) -> Option<No
     map(n, &pr)
 }
 
+/// The solids `n` is made of, ready to write as a 3D file ([`splinx_three::to_gltf`], [`splinx_three::to_obj`]): a
+/// solid, or a scene's solids (and its flat art, as thin matte sheets, as the ray tracer sees it), at the ray
+/// tracer's detail, each with its colour, material and the turn the page shows about its scene's centre. Water a
+/// solid melts into isn't included. `None` when `n` holds no 3D solid (a Rotate effect only turns flat art).
+pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
+    use splinx_three::ExportSolid;
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    if fx.id == ROTATE {
+        return None;
+    }
+    let name_of = |c: &Node, k: usize| c.name.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("solid {}", k + 1));
+    if fx.id != SCENE {
+        let b = build(n, fx, true);
+        if b.water || b.mesh.faces.is_empty() {
+            return None;
+        }
+        let (camera, _) = view(&b.p);
+        let pivot = pivot_of(&b.p).map(|(c, _)| c).filter(|c| c.iter().all(|v| v.is_finite())).unwrap_or_else(|| b.mesh.center());
+        return Some(vec![ExportSolid { name: name_of(n, 0), mesh: b.mesh, color: b.base, material: b.material, turn: Some(camera), pivot }]);
+    }
+    let p = crate::merged_params(&fx.id, &fx.params);
+    let members = scene_members(n, true);
+    let (pivot, _) = scene_frame(&members)?;
+    let (camera, _) = view(&p);
+    let mut out = vec![];
+    for (k, m) in members.iter().enumerate() {
+        match m {
+            Member::Solid(c, b) if !b.water && !b.mesh.faces.is_empty() => {
+                out.push(ExportSolid { name: name_of(c, k), mesh: b.mesh.clone(), color: b.base, material: b.material, turn: Some(camera), pivot });
+            }
+            Member::Flat(c) => {
+                let rings: Vec<Vec<P2>> = outline(c)
+                    .iter()
+                    .flat_map(|(path, _)| crate::stylize::flatten(path))
+                    .map(|r| r.iter().map(|q| [q.x, q.y]).collect())
+                    .collect();
+                let mesh = splinx_three::flat(&rings);
+                if !mesh.faces.is_empty() {
+                    let material = Material::of(MaterialKind::Matte);
+                    out.push(ExportSolid { name: name_of(c, k), mesh, color: base_color(c), material, turn: Some(camera), pivot });
+                }
+            }
+            Member::Solid(..) => {}
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
