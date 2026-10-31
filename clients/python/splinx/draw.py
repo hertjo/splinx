@@ -37,7 +37,7 @@ from . import tex as _tex
 from .tex import render, xform
 
 __all__ = [
-    "OUT", "INK", "MUTED", "HAIR", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
+    "OUT", "INK", "MUTED", "HAIR", "ink", "SEQ", "DIV", "session", "use", "doc", "frames", "single", "paint", "style",
     "poly", "multi", "line", "polyline", "circle", "dot", "dots", "rect", "opacity", "tex", "texw", "arrow", "image", "cmap", "Plot", "legend",
     "check", "sheet", "QUIET", "INCREMENTAL", "quick", "help", "texbox", "tex_row", "Palette", "use_palette", "style_profile", "Anim", "profile",
     "Scene3D", "Camera", "camera_path", "orbit", "nice_ticks", "colorbar", "Broken", "splats", "live", "param",
@@ -141,6 +141,8 @@ def use_palette(pal: Palette | None):
     global _PALETTE
     _PALETTE = pal
 INK, MUTED, HAIR = "#1F1F1F", "#6B6878", "#D9D6E0"
+# the same roles on a dark background
+INK_DARK, MUTED_DARK, HAIR_DARK = "#ECEAF6", "#A9A6BD", "#3A3860"
 SEQ = [(0, "#FFFFFF"), (0.35, "#C9C6FF"), (0.7, "#6B67EE"), (1, "#29377F")]  # paper, lilac, violet, navy
 DIV = [(0, "#2F6690"), (0.5, "#F7F5F2"), (1, "#7A3EB1")]  # steel blue, paper, violet
 
@@ -252,14 +254,32 @@ def _stamp_path(folder: str, name: str) -> str:
     return os.path.join(folder, ".splinx", f"{name}.sha1")
 
 
-# (W, H) of the figure doc() is drawing, else None
+# (W, H) of the figure doc() is drawing, else None; the background sx.background gave it (or the frame being drawn)
 _DOC_SIZE: tuple[float, float] | None = None
+_BG: str | None = None
+
+
+def _dark(color: str | None) -> bool:
+    """Whether ``color`` (a hex) is dark enough that ink on it should be light."""
+    if not color or not color.startswith("#") or len(color) < 7:
+        return False
+    r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45
+
+
+def ink(col: str | None = None) -> tuple[str, str, str]:
+    """The (ink, muted, hairline) colours for axes and labels: ``col`` for the ink if given, else :data:`INK` and
+    its kin, or their light versions on a dark :func:`background`."""
+    ink_, muted, hair = (INK_DARK, MUTED_DARK, HAIR_DARK) if _dark(_BG) else (INK, MUTED, HAIR)
+    return (col, col, hair) if col else (ink_, muted, hair)
 
 
 def _static_background(color: str) -> Pending:
     """A backdrop of ``color`` over the whole figure being drawn, under everything in it (whenever it is called):
     :func:`background` in a still figure. Not a layout item, so the check doesn't report what stands on it."""
+    global _BG
     W, H = _DOC_SIZE
+    _BG = color
     s = session()
     p = s.queue("shape.rectangle", x=0, y=0, width=W, height=H, radius=0, appearance=_look(fill=color, stroke=None))
     if s.prelude is not None:  # nothing sent yet: it goes first
@@ -283,10 +303,11 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
     In :func:`live` mode it draws into the app's document ``name`` (reused, its contents replaced) and leaves it
     open; the PDF is written all the same.
     """
-    global _DOC_SIZE
+    global _DOC_SIZE, _BG
     s = session()
     _check.begin(W, H)
     outer, _DOC_SIZE = _DOC_SIZE, (W, H)
+    outer_bg, _BG = _BG, None
     folder = out or OUT
     path = os.path.join(folder, f"{name}.pdf")
     keep = _reuse and live()
@@ -334,7 +355,7 @@ def doc(name: str, W: float, H: float, out: str | None = None, incremental: bool
                     fh.write(key)
             _STATS["drawn"] += 1
     finally:
-        _DOC_SIZE = outer
+        _DOC_SIZE, _BG = outer, outer_bg
         s.prelude = None
         s._queue.clear()
         if state["index"] is not None and keep:
@@ -982,9 +1003,11 @@ class Plot:
     def P(self, xs, ys):
         return np.c_[self.X(xs), self.Y(ys)]
 
-    def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=6.5, box=False, yl_side="top"):
+    def frame(self, xt=(), yt=(), xl=None, yl=None, grid=True, size=6.5, box=False, yl_side="top", col=None):
         """Axes on the left and bottom; ticks given as (value, label), or "auto" for :func:`nice_ticks`. ``grid``:
-        True, "x" or "y" (lines at those ticks only), or False."""
+        True, "x" or "y" (lines at those ticks only), or False. ``col``: the axes' and labels' colour (default dark
+        ink, light on a dark :func:`background`)."""
+        INK, MUTED, HAIR = ink(col)
         if isinstance(xt, str):
             from .plot.charts import nice_ticks
             xt = nice_ticks(self.xa, self.xb)
@@ -1247,7 +1270,7 @@ def legend(items, x, y, size=6.5, gap=11, row=False, gap_x=10.0) -> tuple:
             dots([[xx + 6.5, yy - 2.2]], 1.8, col)
         elif kind == "box":
             rect(xx + 2, yy - 6, 9, 7.5, fill=col, stroke=None)
-        w = 17 + tex(lab, xx + 17, yy, size, INK)
+        w = 17 + tex(lab, xx + 17, yy, size, ink()[0])
         if row:
             xx += w + gap_x
             width = xx - gap_x - x
