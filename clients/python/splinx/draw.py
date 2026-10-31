@@ -864,6 +864,85 @@ def _clip(P, x0, y0, x1, y1):
     return [np.concatenate([A[s:s + 1], B[s:e]]) for s, e in zip(starts.tolist(), ends.tolist())]
 
 
+# Scatter plots with more dots than this are drawn as one image (Plot.dots).
+RASTER_DOTS = 50_000
+
+
+def _decimate_columns(P, x0, res):
+    """A dense polyline (n×2, pt) thinned to what shows at ``res`` pixels per pt: in each pixel column its first,
+    last, lowest and highest points, in their order. Left as it is when its x doesn't increase (a parametric curve)
+    or when it has no more points than columns."""
+    P = np.asarray(P, float)
+    n = len(P)
+    if n < 64:
+        return P
+    x = P[:, 0]
+    good = np.isfinite(P).all(1)
+    if not good.all() or np.any(np.diff(x) < 0):
+        return P
+    cols = np.floor((x - x0) * res).astype(np.int64)
+    starts = np.flatnonzero(np.r_[True, cols[1:] != cols[:-1]])
+    if len(starts) * 4 >= n:
+        return P
+    ends = np.r_[starts[1:], n]
+    y = P[:, 1]
+    keep = np.zeros(n, bool)
+    keep[starts] = True
+    keep[ends - 1] = True
+    # the lowest and highest point of each column: per-run argmin/argmax by sorting (run, y)
+    run = np.repeat(np.arange(len(starts)), ends - starts)
+    order = np.lexsort((y, run))
+    first = np.r_[0, np.cumsum(ends - starts)[:-1]]
+    keep[order[first]] = True
+    keep[order[first + (ends - starts) - 1]] = True
+    return P[keep]
+
+
+def _splat_dots(P, r, col, res, opacity, box):
+    """Dots of radius ``r`` (pt) at points ``P`` (pt) drawn into an RGBA image of the box ``(x, y, w, h)`` at
+    ``res`` pixels per pt: each dot's coverage of the pixels it touches (from a 4 × 4 table of sub-pixel offsets,
+    8 × 8 samples per pixel) added up, then made ink: opaque dots cover up to full, translucent ones (``opacity``
+    0–100) build up as 1 − (1 − a)^coverage, so dense regions read darker."""
+    x0, y0, w, h = box
+    # big dots at a high resolution touch many pixels each: keep their radius to about 6 pixels
+    res = max(0.5, min(float(res), 6.0 / max(r, 1e-6)))
+    W, H = max(1, int(np.ceil(w * res))), max(1, int(np.ceil(h * res)))
+    px, py = (P[:, 0] - x0) * res, (P[:, 1] - y0) * res
+    R = r * res
+    k = int(np.ceil(R + 1))
+    ix, iy = np.floor(px).astype(np.int64), np.floor(py).astype(np.int64)
+    fx = np.clip(((px - ix) * 4).astype(np.int64), 0, 3)
+    fy = np.clip(((py - iy) * 4).astype(np.int64), 0, 3)
+    phase = fy * 4 + fx
+    # coverage of pixel (dx, dy) by a disc centred at the middle of sub-pixel cell (phx, phy), 8×8 samples
+    s = (np.arange(8) + 0.5) / 8
+    offs = range(-k, k + 1)
+    table = np.zeros((2 * k + 1, 2 * k + 1, 16))
+    for phy in range(4):
+        for phx in range(4):
+            cx, cy = (phx + 0.5) / 4, (phy + 0.5) / 4
+            for j, dy in enumerate(offs):
+                for i, dx in enumerate(offs):
+                    sx, sy = np.meshgrid(dx + s - cx, dy + s - cy)
+                    table[j, i, phy * 4 + phx] = np.mean(sx * sx + sy * sy <= R * R)
+    acc = np.zeros(W * H, np.float64)
+    for j, dy in enumerate(offs):
+        for i, dx in enumerate(offs):
+            c = table[j, i][phase]
+            if not c.any():
+                continue
+            qx, qy = ix + dx, iy + dy
+            m = (c > 0) & (qx >= 0) & (qx < W) & (qy >= 0) & (qy < H)
+            acc += np.bincount(qy[m] * W + qx[m], weights=c[m], minlength=W * H)
+    a = None if opacity is None else max(0.0, min(float(opacity), 100.0)) / 100
+    alpha = np.clip(acc, 0, 1) if a is None or a >= 0.999 else 1 - (1 - a) ** acc
+    rgb = np.array([int(col[i:i + 2], 16) for i in (1, 3, 5)], np.uint8) if isinstance(col, str) else np.asarray(col, np.uint8)[:3]
+    out = np.empty((H, W, 4), np.uint8)
+    out[..., :3] = rgb
+    out[..., 3] = np.round(alpha.reshape(H, W) * 255).astype(np.uint8)
+    return out
+
+
 class Plot:
     """A data window [xa, xb] × [ya, yb] drawn in the box (x0, y0, w, h), y up."""
 
@@ -913,8 +992,13 @@ class Plot:
             else:
                 tex(yl, x0 - 4, y0 + 3, size + 1, INK, "right")
 
-    def line(self, xs, ys, col=INK, w=1.0, dash=None, clip=True):
+    def line(self, xs, ys, col=INK, w=1.0, dash=None, clip=True, decimate=True):
+        """The polyline through ``(xs, ys)``. A dense one (more samples than the plot has device pixels across, xs
+        increasing) is thinned first, ``decimate``: in each pixel column only its first, last, lowest and highest
+        samples stay, which draws the same picture from a few thousand points instead of millions."""
         P = self.P(xs, ys)
+        if decimate:
+            P = _decimate_columns(P, self.x0, 8.0 * max(raster_scale(), 0.25))
         good = np.isfinite(P).all(1)
         pieces, cur = [], []
         for p, g in zip(P, good):
@@ -950,11 +1034,19 @@ class Plot:
         P = np.r_[self.P(xs, yhi), self.P(xs[::-1], ylo[::-1])]
         return poly(P, True, fill=col, stroke=None, opacity=op)
 
-    def dots(self, xs, ys, r=1.5, col=INK):
+    def dots(self, xs, ys, r=1.5, col=INK, raster=None, res=4.0, opacity=None):
+        """Filled dots of radius ``r`` (pt) at ``(xs, ys)``. Up to 50,000 they are vector shapes; more (or
+        ``raster=True``) are drawn into one image over the plot at ``res`` pixels per pt, anti-aliased, overlapping
+        dots building up like ink (``opacity`` 0–100 shows density): a million points then cost what a picture
+        costs to draw, save and export. ``raster=False`` keeps them vector."""
         P = self.P(xs, ys)
         inside = ((P[:, 0] >= self.x0 - 0.1) & (P[:, 0] <= self.x0 + self.w + 0.1)
                   & (P[:, 1] >= self.y0 - 0.1) & (P[:, 1] <= self.y0 + self.h + 0.1))
-        dots(P[inside], r, col)
+        P = P[inside]
+        if raster or (raster is None and len(P) > RASTER_DOTS):
+            rgba = _splat_dots(P, r, col, res * raster_scale(), opacity, (self.x0, self.y0, self.w, self.h))
+            return image(rgba, self.x0, self.y0, self.w, self.h, "dots", smooth=True)
+        dots(P, r, col, opacity=opacity)
 
     def heat(self, arr, lo, hi, stops=SEQ, name="heat"):
         """``arr[i, j]`` with i along y (bottom row first), j along x, filling the whole window."""
@@ -1156,6 +1248,7 @@ _PACK_NAMES = {
     ".three.gaussians": ('splats',),
     ".three.iso": ('Grid', 'Mesh', 'isosurface',),
     ".three.axes3d": ('ThreeDAxes',),
+    ".three.video": ('render_video', 'turntable',),
     ".three.live": ('Solid', 'extrude', 'revolve', 'inflate', 'model', 'solids', 'checker', 'decal', 'obj_text', 'export_3d', 'plane', 'material_presets',
                     'MATERIALS', 'LIGHTS', 'BEVELS', 'UNWRAPS', 'ISLANDS',),
     ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
