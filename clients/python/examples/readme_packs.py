@@ -157,7 +157,8 @@ def geometry(t, x, y, w, h):
 # and lavender satin on a round tray, water poured over the oak one and pooling, simulated in 3D and ray traced in a
 # studio of the packs' own colours. Its frames are traced before the grid (render_three) and drawn into the tile like
 # any picture.
-THREE_W, THREE_H, THREE_FLOOR = 600, 200, 122     # the tile's scene: its page (points) and the plinth's top (y down)
+THREE_W, THREE_H, THREE_FLOOR = 600, 200, 112     # the tile's scene: its page (points) and the plinth's top (y down)
+THREE_SCALE = 0.93                                 # the tray and bottles, shrunk to fit the page top to bottom
 THREE_SECONDS = 8.5                                # the time the tile shows, after it pops in
 THREE_FRAMES = []                                  # the traced frames (RGBA arrays), filled by render_three
 
@@ -231,13 +232,17 @@ def klein(u, v, R=1.6):
 def three_scene(t, hdr, obj, samples=128):
     """The tile's scene t seconds in: four Klein bottles on a round glossy tray (chrome, hammered copper, oak,
     lavender satin), water poured gently over the oak one, running over it and pooling in the tray, the whole scene
-    turning slowly (50° over the tile's time: the water turns with it, so the simulation is unchanged)."""
-    z, f = -40, THREE_FLOOR
-    tray = sx.revolve(f"M300,{f} L536,{f} L536,{f - 5} L546,{f - 5} L546,{f + 14} L300,{f + 14} Z", fill="#17135C",
-                      material="plastic", roughness=32, offset_z=z, segments=96)
+    turning slowly (70° over the tile's time: the water turns with it, so the simulation is unchanged)."""
+    z, f, k = -40, THREE_FLOOR, THREE_SCALE
+
+    def at(x):  # x on the scene's own scale, about its centre line
+        return 300 + (x - 300) * k
+
+    tray = sx.revolve(f"M300,{f} L{at(536)},{f} L{at(536)},{f - 5 * k} L{at(546)},{f - 5 * k} L{at(546)},{f + 8 * k} L300,{f + 8 * k} Z",
+                      fill="#17135C", material="plastic", roughness=32, offset_z=z, segments=96)
 
     def bottle(x, **kw):
-        return sx.model(obj, x - 52, f - 90, 104, 92, name="klein.obj", offset_z=z, smooth=True, **kw)
+        return sx.model(obj, at(x) - 52 * k, f - 90 * k, 104 * k, 92 * k, name="klein.obj", offset_z=z, smooth=True, **kw)
 
     sx.solids(
         tray,
@@ -247,9 +252,9 @@ def three_scene(t, hdr, obj, samples=128):
         bottle(358, fill="#B8743F", material="plastic", roughness=38,
                detail={"pattern": "wood", "scale": 9, "bump": 25, "roughness": 20, "color": 45}),
         bottle(470, fill=LAV, material="plastic", roughness=28),
-        turn=(-16, 0, 0), spin=-25 + 50 * t / THREE_SECONDS, perspective=24, render="raytraced", samples=samples,
+        turn=(-16, 0, 0), spin=-35 + 70 * t / THREE_SECONDS, perspective=24, render="raytraced", samples=samples,
         denoise=True, environment={"file": hdr},
-        pour={"at": [345, f - 125, z - 6], "radius": 9, "speed": 110, "stop": 6.5, "spacing": 2.5, "color": ICE},
+        pour={"at": [at(345), f - 125, z - 6], "radius": 9, "speed": 110, "stop": 6.5, "spacing": 2.5, "color": ICE},
         time=t)
 
 
