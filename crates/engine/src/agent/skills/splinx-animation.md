@@ -57,6 +57,10 @@ sx.Anim("pythagoras", W, H, fps=30).preview()
 - Values: `x = sx.Value(0)`; a drawing reads `x()`; `sx.play(x.to(3))`. Numbers: `sx.decimal`.
 - Camera: `sx.camera(center=, zoom=, rotation=, duration=)`; 3D: `sx.Camera3D` with `sx.orbit`.
 - A scene as a function of time instead: `sx.Anim(name, W, H, scene, duration=4)`, `scene(t)` with t in [0, 1).
+- Narration and sound: `with sx.voiceover("vo/01.m4a", "what it says") as d:` plays a recorded line from now,
+  the block's animations run while it speaks (time them by `d`, its length) and the sequence waits until it ends;
+  `sx.sound(path)` places a sound effect; `sx.Anim(…, audio=path)` adds a soundtrack. MP4, MOV and WebM exports
+  carry them all in their audio track. The app's timeline plays silently.
 
 ## Craft
 

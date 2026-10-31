@@ -86,6 +86,25 @@ def _progress(**kv):
 # lower limit says so, and the preview takes that many.
 MAX_PREVIEW_FRAMES = 5400
 
+def _audio_clips(audio) -> list[dict]:
+    """``Anim(audio=…)`` as clips ``{"path", "start", "volume", "offset", "text"}``."""
+    if audio is None:
+        return []
+    items = [audio] if isinstance(audio, (str, os.PathLike, dict)) else list(audio)
+    clips = []
+    for a in items:
+        c = {"path": a} if not isinstance(a, dict) else dict(a)
+        unknown = set(c) - {"path", "start", "volume", "offset", "text"}
+        if unknown:
+            raise ValueError(f"audio: unknown keys {sorted(unknown)} (path, start, volume, offset, text)")
+        clip = {"path": transitions._audio_file(c.get("path")), "start": float(c.get("start", 0.0)),
+                "volume": float(c.get("volume", 1.0)), "offset": float(c.get("offset", 0.0)), "text": c.get("text")}
+        if min(clip["start"], clip["volume"], clip["offset"]) < 0:
+            raise ValueError(f"audio: start, volume and offset must be ≥ 0: {c}")
+        clips.append(clip)
+    return clips
+
+
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
 
@@ -268,10 +287,14 @@ class Anim:
     Otherwise ``duration`` defaults to 4 s and ``loop`` to True.
 
     ``slides``: where slides begin, for a scene that isn't a sequence (a sequence marks them with ``sx.slide``):
-    seconds, or ``{"at": seconds, "label", "loop"}`` each."""
+    seconds, or ``{"at": seconds, "label", "loop"}`` each.
+
+    ``audio``: a soundtrack under the whole animation (a file's path, or ``{"path", "start", "volume", "offset"}``
+    each of several), mixed with the sequence's ``sx.sound`` and ``sx.voiceover`` clips into the audio track of
+    MP4, MOV and WebM exports (see :attr:`sounds`)."""
 
     def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
-                 out: str | None = None, loop: bool | None = None, slides: list | None = None):
+                 out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None):
         if scene is None:
             scene = transitions.sequence()
         seq = isinstance(scene, transitions.Sequence)
@@ -279,6 +302,7 @@ class Anim:
         self._duration, self.fps, self.out = duration, fps, out
         self.loop = (not seq) if loop is None else loop
         self._marks = _slide_marks(slides)
+        self._audio = _audio_clips(audio)
         self._previewed = False
 
     @property
@@ -290,6 +314,48 @@ class Anim:
     @duration.setter
     def duration(self, value):
         self._duration = value
+
+    @property
+    def sounds(self) -> list[dict]:
+        """Every sound the exports mix: the ``audio`` soundtrack and the sequence's ``sx.sound`` / ``sx.voiceover``
+        clips, as ``{"path", "start", "end", "volume", "offset", "text"}`` (seconds)."""
+        own = self.scene.sounds if isinstance(self.scene, transitions.Sequence) else []
+        clips = [{**c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"])}
+                 for c in self._audio]
+        return sorted(clips + own, key=lambda c: c["start"])
+
+    def _with_audio(self, video: str, seconds: float, codec: list[str]):
+        """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long."""
+        clips = [c for c in self.sounds if c["start"] < seconds]
+        late = len(self.sounds) - len(clips)
+        if late and not draw.QUIET:
+            print(f"{late} sound(s) start after the animation's end ({seconds:g} s) and are left out", flush=True)
+        if not clips:
+            return
+        root, ext = os.path.splitext(video)
+        mixed = f"{root}.mixing{ext}"
+        cmd, parts, labels = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], [], ""
+        for i, c in enumerate(clips, 1):
+            if c["offset"] > 0:
+                cmd += ["-ss", f"{c['offset']:.6f}"]
+            cmd += ["-i", c["path"]]
+            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,"
+                         f"adelay={round(c['start'] * 1000)}:all=1,volume={c['volume']:g}[a{i}]")
+            labels += f"[a{i}]"
+        mix = f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0" if len(clips) > 1 else "anull"
+        parts.append(f"{labels}{mix},apad,atrim=0:{seconds:.6f}[out]")
+        cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[out]", "-c:v", "copy", *codec,
+                "-t", f"{seconds:.6f}", mixed]
+        try:
+            subprocess.run(cmd, check=True)
+            os.replace(mixed, video)
+        finally:
+            if os.path.exists(mixed):
+                os.remove(mixed)
+
+    def _silent_note(self, fmt: str):
+        if self.sounds and not draw.QUIET:
+            print(f"{fmt} has no sound: the animation's sounds go into MP4, MOV and WebM exports", flush=True)
 
     def _prepare(self):
         prep = getattr(self.scene, "prepare", None)
@@ -827,6 +893,7 @@ class Anim:
                    "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=yuv420p",
                    "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart", path]
             subprocess.run(cmd, check=True)
+        self._with_audio(path, n / fps, ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
         return path
@@ -851,6 +918,7 @@ class Anim:
         all frames, so colours don't flicker); loops when the animation does."""
         if self._skip():
             return ""
+        self._silent_note("GIF")
         self._auto_preview()
         self._prepare()
         fps = fps or self.fps
@@ -877,6 +945,7 @@ class Anim:
         ``lossless``. Loops when the animation does."""
         if self._skip():
             return ""
+        self._silent_note("WebP")
         self._auto_preview()
         self._prepare()
         fps = fps or self.fps
@@ -947,6 +1016,7 @@ class Anim:
                 cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}", *src,
                        "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=rgba"]
             subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
+        self._with_audio(path, n / fps, ["-c:a", "libopus", "-b:a", "160k"] if ext == "webm" else ["-c:a", "aac", "-b:a", "192k"])
         if not draw.QUIET:
             print(f"wrote {path} ({n} frames, {fps} fps{'' if bg or keep else ', transparent'})", flush=True)
         return path
