@@ -40,6 +40,8 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 
 import numpy as np
 
@@ -788,7 +790,7 @@ class Anim:
                 _mp4_worker(ks)
             else:
                 chunks = [ks[i::workers] for i in range(workers)]
-                with mp.get_context("fork").Pool(workers) as pool:
+                with mp.get_context("fork").Pool(workers, initializer=_watch_parent, initargs=(os.getpid(),)) as pool:
                     pool.map(_mp4_worker, chunks)
         finally:
             _MP4_JOB = None
@@ -1195,6 +1197,21 @@ def _check_report(issues: dict) -> dict:
             msgs.setdefault(m, []).append(k)
     out = [{"message": m, "frames": draw._ranges(ks)} for m, ks in msgs.items()]
     return {"issues": out[:200], "more": max(0, len(out) - 200), "clean": not out}
+
+
+def _watch_parent(parent: int):
+    """A render worker ends when the script that started it does. A script killed outright (the Script panel's
+    Stop, a terminal's kill) gets no chance to end its pool, whose workers would render on, orphaned; each one
+    watches its parent and, once it is gone, closes its engine and exits."""
+    def watch():
+        while os.getppid() == parent:
+            time.sleep(0.5)
+        proc = getattr(draw._S, "_proc", None)
+        if proc is not None:
+            proc.kill()
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True, name="splinx-watch-parent").start()
 
 
 def _mp4_worker(ks):
