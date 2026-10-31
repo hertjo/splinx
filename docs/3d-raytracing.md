@@ -931,7 +931,7 @@ turn about the solid's own vertical axis applied before the camera's. The camera
 plain `rotateY` turns about the viewer's vertical axis after the tilt, and half way round the solid shows its
 underside; with `spin`, the rotation is $R_z R_y R_x R_{\text{spin}}$, read back as the same three angles
 ($y = \arcsin(-m_{20})$, $x = \operatorname{atan2}(m_{21}, m_{22})$, $z = \operatorname{atan2}(m_{10}, m_{00})$), and
-the tilt stays as it is all the way round.
+the tilt stays as it is all the way round. Solids resting on the page turn on it instead (`spinAxis: "page"`, $R_z R_y R_x R_{z,\text{spin}}$): their shadows on the page turn with them; Render 3D Video picks it when the page catches shadows.
 
 **Environment light in caustics and on the page.** With caustics on, shadow rays treat glass as opaque and the light
 through it arrives as photons; so an environment sends photons too. The scene's lights and the environment share the

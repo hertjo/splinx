@@ -38,11 +38,17 @@ impl Camera {
     /// turntable, the tilt staying put as it goes round), as the same three angles: the rotation Rz·Ry·Rx·Rspin read
     /// back as Rz·Ry·Rx (y = asin(−m₂₀), x = atan2(m₂₁, m₂₂), z = atan2(m₁₀, m₀₀)).
     pub fn spun(self, degrees: f64) -> Camera {
+        self.spun_about(degrees, false)
+    }
+
+    /// [`Self::spun`] about the solid's vertical axis (y), or with `page` about the page's normal (z): solids
+    /// resting on the page turn on it, their shadows on the page turning with them.
+    pub fn spun_about(self, degrees: f64, page: bool) -> Camera {
         if !degrees.is_finite() || degrees == 0.0 {
             return self;
         }
         let (s, c) = degrees.to_radians().sin_cos();
-        let spin = [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]];
+        let spin = if page { [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]] } else { [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]] };
         let m = mul(self.matrix(), spin);
         let y = (-m[2][0]).clamp(-1.0, 1.0).asin();
         let (x, z) = if m[2][0].abs() < 1.0 - 1e-9 {
@@ -457,6 +463,16 @@ mod spin_tests {
             }
             // the solid's up axis keeps its tilt towards the viewer all the way round
             assert!((got[1][1] - tilted.matrix()[1][1]).abs() < 1e-9 && (got[2][1] - tilted.matrix()[2][1]).abs() < 1e-9);
+            // spun about the page's normal, that normal keeps its direction (the page stays where it is)
+            let on_page = tilted.spun_about(deg, true).matrix();
+            let (sz, cz) = f64::to_radians(deg).sin_cos();
+            let expect = mul(tilted.matrix(), [[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]]);
+            for i in 0..3 {
+                for j in 0..3 {
+                    assert!((on_page[i][j] - expect[i][j]).abs() < 1e-9, "page {deg}°");
+                }
+                assert!((on_page[i][2] - tilted.matrix()[i][2]).abs() < 1e-9);
+            }
         }
     }
 }
