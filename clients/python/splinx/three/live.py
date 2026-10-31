@@ -121,6 +121,11 @@ class Solid:
             _session().queue("effect.setParams", ids=[self.id], index=self.index, params=p)
         return self
 
+    def preset(self, name: str) -> "Solid":
+        """Give it a material preset (:func:`material_presets`): for a scene, every solid in it."""
+        _session().queue("threeD.applyMaterial", preset=name, ids=[self.id])
+        return self
+
     def turn(self, x: float, y: float = 0.0, z: float = 0.0) -> "Solid":
         """Turn it to ``x``, ``y``, ``z`` degrees (about its centre, or the scene's)."""
         return self.set(turn=(x, y, z))
@@ -148,15 +153,28 @@ def _shape(shape, x: float, y: float, fill, closed: bool) -> Pending | int:
 
 
 def _apply(effect: str, shape, x, y, fill, closed, turn, opts) -> Solid:
+    preset = opts.pop("preset", None)
     p = _params(effect, turn, opts)
     s = _session()
     made = _shape(shape, x, y, fill, closed)
     if isinstance(made, Pending):
-        # a new object is the selection: the effect goes on it in the same batch
+        # a new object is the selection: the effect (and a preset) go on it in the same batch
         applied = s.queue("effect.apply", effect=effect, params=p)
+        if preset:
+            s.queue("threeD.applyMaterial", preset=preset)
     else:
         applied = s.queue("effect.apply", effect=effect, params=p, ids=[made])
+        if preset:
+            s.queue("threeD.applyMaterial", preset=preset, ids=[made])
     return Solid(effect, p, applied)
+
+
+def material_presets() -> list:
+    """The 3D material presets (``preset=`` on :func:`extrude`, :func:`revolve`, :func:`inflate`, :func:`plane`,
+    :func:`model` and :func:`solids`; ``Solid.preset``): ``[{id, name, group, color, params}]``, e.g. "chrome",
+    "gold", "brushed-steel", "hammered-copper", "clear-glass", "frosted-glass", "crystal", "oak", "marble", "jade",
+    "neon". A preset sets the material options (the others back to defaults) and its colour where it has one."""
+    return _session().ex("threeD.materialPresets")["presets"]
 
 
 def extrude(shape, depth: float = 50, bevel: str | None = None, x: float = 0, y: float = 0, fill=None, turn=None,
@@ -219,7 +237,7 @@ def _model_file(data: bytes, fname: str) -> str:
 
 
 def model(source, x: float, y: float, w: float, h: float, detail: int | None = None, unwrap: str = "auto", fill=None,
-          turn=None, name: str | None = None, **opts) -> Solid:
+          turn=None, name: str | None = None, preset: str | None = None, **opts) -> Solid:
     """A 3D model fitted inside the box ``x``, ``y``, ``w``, ``h`` (aspect kept), drawn as shaded vector faces.
 
     ``source``: an OBJ or PLY file's path, its bytes, an ``sx.Mesh`` (``sx.isosurface``…) or ``(vertices, faces)``.
@@ -252,6 +270,8 @@ def model(source, x: float, y: float, w: float, h: float, detail: int | None = N
         s.queue("paint.setFill", color=fill)
     # the placed object carries the model effect: its options go on it (the selection, still)
     s.queue("effect.setParams", index=0, params=p)
+    if preset:
+        s.queue("threeD.applyMaterial", preset=preset)
     return Solid("threeD.model", p, placed, index=0)
 
 
@@ -278,7 +298,7 @@ def export_3d(path: str, *items, units: str = "m", turned: bool = True, format: 
     return s.ex("threeD.export", **params)
 
 
-def solids(*items, turn=None, **opts) -> Solid:
+def solids(*items, turn=None, preset: str | None = None, **opts) -> Solid:
     """One scene: the solids (and flat art) ``items`` grouped under one camera and light. They turn together about
     the centre of them all, nearer ones cover farther ones, and with ``shadows`` (on by default) they shadow the
     largest face behind them. Options: the camera and light ones (``turn``, ``perspective``, ``lights``,
@@ -296,6 +316,8 @@ def solids(*items, turn=None, **opts) -> Solid:
     s.queue("select.set", ids=ids)
     s.queue("object.group")
     applied = s.queue("effect.apply", effect="threeD.scene", params=p)
+    if preset:
+        s.queue("threeD.applyMaterial", preset=preset)
     return Solid("threeD.scene", p, applied)
 
 

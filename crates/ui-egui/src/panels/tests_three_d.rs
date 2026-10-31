@@ -200,3 +200,19 @@ fn a_plane_shows_its_render_and_lights_only_when_ray_traced() {
     let texts = frame(&ctx, &mut app, vec![]);
     assert!(has(&texts, "Lighting") && has(&texts, "Material"), "{texts:?}");
 }
+
+#[test]
+fn a_preset_picked_in_the_panel_gives_the_solid_its_material() {
+    let mut app = app();
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    frame(&ctx, &mut app, vec![]);
+    let texts = frame(&ctx, &mut app, vec![]);
+    // a fresh solid matches no preset
+    assert!(texts.iter().any(|(t, _)| t == "Custom"), "{texts:?}");
+    app.run("threeD.applyMaterial", json!({"preset": "oak"})).unwrap();
+    frame(&ctx, &mut app, vec![]);
+    let texts = frame(&ctx, &mut app, vec![]);
+    assert!(texts.iter().any(|(t, _)| t == "Oak"), "the panel names the preset: {texts:?}");
+    assert_eq!(params(&app).1["detail"]["pattern"], "wood");
+}
