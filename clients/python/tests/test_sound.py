@@ -1,4 +1,5 @@
 """Sound in animations: sx.sound and sx.voiceover clips on a sequence, Anim(audio=…), mixed into exports' audio."""
+import os
 import shutil
 import subprocess
 
@@ -143,3 +144,24 @@ def test_exports_carry_captions_as_a_track_or_burned_in(engine):
         return im[int(im.shape[0] * 0.7):, :].max()
     assert bottom(burned, 0.5) > 200, "white caption text while it is spoken"
     assert bottom(burned, 1.5) < 120, "gone once the line has ended"
+
+
+@pytest.mark.skipif(__import__("splinx.anim.speech", fromlist=["engine"]).engine() is None, reason="no speech engine")
+def test_a_voiceover_without_a_file_speaks_its_text(engine, monkeypatch):
+    from splinx.anim import speech
+    monkeypatch.setenv("SPLINX_CACHE_DIR", str(engine / "cache"))
+    seq = sx.Sequence()
+    c = dot(seq)
+    with seq.voiceover(text="One, two, three.") as d:
+        assert 0.4 < d < 6, d
+        seq.play(sx.MoveTo(c, by=(10, 0)), duration=0.2)
+    (s,) = seq.sounds
+    assert s["text"] == "One, two, three." and seq.duration == pytest.approx(d, abs=0.01)
+    made = os.path.getmtime(s["path"])
+    assert speech.speak("One, two, three.") == s["path"] and os.path.getmtime(s["path"]) == made, "from the cache"
+    assert speech.speak("One, two, three.", rate=300) != s["path"], "another rate is another file"
+    with pytest.raises(ValueError, match="text"):
+        with seq.voiceover():
+            pass
+    with pytest.raises(ValueError, match="words a minute"):
+        sx.narrator(rate=5)
