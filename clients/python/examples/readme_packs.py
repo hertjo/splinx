@@ -153,24 +153,133 @@ def geometry(t, x, y, w, h):
         sx.circle(*p, 2.2, fill=TEXT, stroke=None)
 
 
-def klein(u, v):
+# The 3D and Materials tile: four Klein bottles (the figure-8 immersion) in polished chrome, hammered copper, oak
+# and lavender satin on a round tray, water poured over the oak one and pooling, simulated in 3D and ray traced in a
+# studio of the packs' own colours. Its frames are traced before the grid (render_three) and drawn into the tile like
+# any picture.
+THREE_W, THREE_H, THREE_FLOOR = 600, 200, 122     # the tile's scene: its page (points) and the plinth's top (y down)
+THREE_SECONDS = 8.5                                # the time the tile shows, after it pops in
+THREE_FRAMES = []                                  # the traced frames (RGBA arrays), filled by render_three
+
+
+def _studio_hdr(path, w=512, h=256):
+    """A studio in the packs' palette as a Radiance .hdr: deep indigo all round, a pale lavender softbox above in front,
+    a sky-blue strip to the right, a violet glow behind, a navy stage below."""
+    def rgbe(c):
+        m = max(c)
+        if m < 1e-32:
+            return bytes(4)
+        e = math.frexp(m)[1]
+        f = 256.0 / (2.0 ** e)
+        return bytes([min(255, int(c[0] * f)), min(255, int(c[1] * f)), min(255, int(c[2] * f)), e + 128])
+
+    def lin(hexc, k):
+        return [(int(hexc[i:i + 2], 16) / 255) ** 2.2 * k for i in (1, 3, 5)]
+
+    sky_, soft, strip, glow, floor = lin(INDIGO, 0.55), lin(FROST, 16.0), lin(SKY, 7.0), lin(VIOLET, 4.0), lin(TILE, 0.8)
+    out = bytearray()
+    for y in range(h):
+        theta = math.pi * (y + 0.5) / h
+        for x in range(w):
+            phi = 2 * math.pi * (x + 0.5) / w
+            d = (math.sin(theta) * math.sin(phi), -math.cos(theta), math.sin(theta) * math.cos(phi))
+            up = -d[1]
+            az, el = math.degrees(math.atan2(d[0], d[2])), math.degrees(math.asin(max(-1.0, min(1.0, up))))
+
+            def panel(a0, a1, e0, e1):
+                return max(0.0, min(1.0, min(az - a0, a1 - az) / 4)) * max(0.0, min(1.0, min(el - e0, e1 - el) / 4))
+
+            base = sky_ if up > 0 else floor
+            k1, k2, k3 = panel(-60, 10, 30, 75), panel(50, 66, -5, 40), panel(150, 230, 0, 35)
+            out += rgbe([base[i] + soft[i] * k1 + strip[i] * k2 + glow[i] * k3 for i in range(3)])
+    with open(path, "wb") as f:
+        f.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + f"-Y {h} +X {w}\n".encode() + bytes(out))
+
+
+def klein_obj(nu=96, nv=40, R=1.6, tip=35.0) -> bytes:
+    """The Klein bottle (the figure-8 immersion) as an OBJ mesh: its loop lying on the ground, tipped `tip` degrees
+    towards the viewer so the neck through the loop shows; the seam glued as the surface is, x(u + 2π, v) = x(u, −v)."""
+    u = np.linspace(0, 2 * np.pi, nu, endpoint=False)
+    v = np.linspace(0, 2 * np.pi, nv, endpoint=False)
+    U, V = np.meshgrid(u, v, indexing="ij")
+    X, Y, Z = klein(U, V, R)
+    P = np.stack([X, -Z * 1.2, Y], -1)
+    a = math.radians(tip)
+    y, z = P[..., 1].copy(), P[..., 2].copy()
+    P[..., 1], P[..., 2] = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+
+    def idx(i, j):
+        return (i % nu) * nv + (j % nv) + 1
+
+    lines = [f"v {p[0]:.5f} {p[1]:.5f} {p[2]:.5f}" for p in P.reshape(-1, 3)]
+    for i in range(nu):
+        for j in range(nv):
+            if i == nu - 1:
+                quad = (idx(i, j), idx(i, j + 1), idx(0, -(j + 1)), idx(0, -j))   # across the seam: v mirrored
+            else:
+                quad = (idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j))
+            lines += [f"f {quad[0]} {quad[1]} {quad[2]}", f"f {quad[0]} {quad[2]} {quad[3]}"]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def klein(u, v, R=1.6):
     """A Klein bottle (the figure-8 immersion)."""
-    R = 1.6
     c = R + np.cos(u / 2) * np.sin(v) - np.sin(u / 2) * np.sin(2 * v)
     return c * np.cos(u), c * np.sin(u), np.sin(u / 2) * np.sin(v) + np.cos(u / 2) * np.sin(2 * v)
 
 
-U, V = np.meshgrid(np.linspace(0, 2 * np.pi, 72), np.linspace(0, 2 * np.pi, 36))
-KX, KY, KZ = klein(U, V)
+def three_scene(t, hdr, obj, samples=128):
+    """The tile's scene t seconds in: four Klein bottles on a round glossy tray (chrome, hammered copper, oak,
+    lavender satin), water poured gently over the oak one, running over it and pooling in the tray, the whole scene
+    turning slowly (50° over the tile's time: the water turns with it, so the simulation is unchanged)."""
+    z, f = -40, THREE_FLOOR
+    tray = sx.revolve(f"M300,{f} L536,{f} L536,{f - 5} L546,{f - 5} L546,{f + 14} L300,{f + 14} Z", fill="#17135C",
+                      material="plastic", roughness=32, offset_z=z, segments=96)
+
+    def bottle(x, **kw):
+        return sx.model(obj, x - 52, f - 90, 104, 92, name="klein.obj", offset_z=z, smooth=True, **kw)
+
+    sx.solids(
+        tray,
+        bottle(132, fill="#E8ECF4", material="metal", roughness=5),
+        bottle(245, fill="#D98A5A", material="metal", roughness=14,
+               detail={"pattern": "hammered", "scale": 7, "bump": 45, "roughness": 30}),
+        bottle(358, fill="#B8743F", material="plastic", roughness=38,
+               detail={"pattern": "wood", "scale": 9, "bump": 25, "roughness": 20, "color": 45}),
+        bottle(470, fill=LAV, material="plastic", roughness=28),
+        turn=(-16, 0, 0), spin=-25 + 50 * t / THREE_SECONDS, perspective=24, render="raytraced", samples=samples,
+        denoise=True, environment={"file": hdr},
+        pour={"at": [345, f - 125, z - 6], "radius": 9, "speed": 110, "stop": 6.5, "spacing": 2.5, "color": ICE},
+        time=t)
+
+
+def render_three(scale=1.0, workers=3, cache=None):
+    """Trace the tile's frames (24 a second over the time the tile shows) into THREE_FRAMES; with `cache` (default
+    $SPLINX_THREE_FRAMES), frames already traced into that folder (f-00001.png …, as splinx.three.render_video keeps
+    them) are used instead."""
+    cache = cache or os.environ.get("SPLINX_THREE_FRAMES")
+    n = round(THREE_SECONDS * FPS)
+    if cache and all(os.path.exists(os.path.join(cache, f"f-{k:05d}.png")) for k in range(1, n + 1)):
+        THREE_FRAMES[:] = [np.asarray(Image.open(os.path.join(cache, f"f-{k:05d}.png")).convert("RGBA")) for k in range(1, n + 1)]
+        return
+    hdr = os.path.join(tempfile.gettempdir(), "splinx-packs-studio.hdr")
+    _studio_hdr(hdr)
+    obj = klein_obj()
+    anim = sx.Anim("packs-three", THREE_W, THREE_H, lambda t: three_scene(t * THREE_SECONDS, hdr, obj), duration=THREE_SECONDS,
+                   fps=FPS, loop=False)
+    n = anim.n_frames()
+    with tempfile.TemporaryDirectory() as tmp:
+        anim._render(n, scale, tmp, workers)
+        THREE_FRAMES[:] = [np.asarray(Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")) for k in range(1, n + 1)]
 
 
 def three(t, x, y, w, h):
-    """A Klein bottle turning."""
-    cam = sx.orbit(t / 10.0, az0=-50, el=28, zoom=2.0)
-    S = sx.Scene3D(w, h, camera=cam, box=((-3, 3), (-3, 3), (-1.4, 1.4)), aspect=(1, 1, 0.5), fit="sphere", ox=x,
-                   oy=y, margin=2, res=2.0)
-    S.surface(KX, KY, KZ, colors=None, stops=[(0, DEEP), (0.5, VIOLET), (1, PALE)], zlim=(-1.4, 1.4))
-    S.place()
+    """Klein bottles in chrome, hammered copper, oak and lavender, water poured over the oak one (the traced frame
+    for this moment)."""
+    if not THREE_FRAMES:
+        return
+    k = min(len(THREE_FRAMES) - 1, max(0, round(t * FPS)))
+    sx.image(THREE_FRAMES[k], x, y, w, h, name=f"three-{k}", smooth=True)
 
 
 V10 = list(range(8))
@@ -486,7 +595,7 @@ TILES = [
     ("Animation", "splinx.anim", animation, False),
     ("Plots", "splinx.plot", plots, False),
     ("Geometry", "splinx.geo", geometry, False),
-    ("3D", "splinx.three", three, False),
+    ("3D and Materials", "splinx.three", three, False),
     ("Computer science", "splinx.cs", computer_science, False),
     ("Physics", "splinx.physics", physics, False),
     ("Chemistry", "splinx.chem", chemistry, False),
@@ -567,6 +676,7 @@ def main():
     for tool in ("cwebp", "webpmux"):
         if not shutil.which(tool):
             sys.exit(f"needs {tool}")
+    render_three()
     n = ANIM.n_frames()
     os.makedirs(OUT, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -580,7 +690,7 @@ def main():
             f = os.path.join(tmp, f"f-{k:05d}.png")
             w = f[:-4] + ".webp"
             Image.open(f).convert("RGB").save(f)  # opaque: no alpha channel in the WebP
-            subprocess.run(["cwebp", "-quiet", "-q", "72", "-m", "6", f, "-o", w], check=True)
+            subprocess.run(["cwebp", "-quiet", "-q", "82", "-m", "6", f, "-o", w], check=True)
             cmd += ["-frame", w, f"+{round(1000 / FPS)}+0+0+0-b"]
         out = os.path.join(OUT, "readme-packs.webp")
         subprocess.run(cmd + ["-loop", "0", "-o", out], check=True)
@@ -589,6 +699,7 @@ def main():
 
 if __name__ == "__main__":
     if sx.live():
+        render_three()
         ANIM.preview()
     else:
         main()

@@ -25,10 +25,11 @@ __all__ = ["render_video", "turntable"]
 
 def render_video(frame, W: float, H: float, seconds: float = 4.0, fps: int = 24, *, path: str | None = None,
                  scale: float = 1.0, workers: int = 4, name: str = "raytraced", loop: bool = True,
-                 bg: str = "#ffffff", crf: int = 18) -> str:
+                 bg: str = "#ffffff", crf: int = 18, keep: str | None = None) -> str:
     """Render ``frame(t)`` (a W × H pt scene) for ``seconds`` at ``fps`` to an MP4 at ``scale`` pixels per point,
-    ``workers`` frames at a time; in the app's Script panel the finished frames also fill its Timeline. Returns the
-    MP4's path (default ``<OUT>/<name>.mp4``)."""
+    ``workers`` frames at a time; in the app's Script panel the finished frames also fill its Timeline. With ``keep``,
+    the frames (transparent PNGs ``f-00001.png`` …) are also kept in that folder. Returns the MP4's path (default
+    ``<OUT>/<name>.mp4``)."""
     if not shutil.which("ffmpeg"):
         raise RuntimeError("render_video needs ffmpeg")
     anim = Anim(name, W, H, scene=frame, duration=seconds, fps=fps, loop=loop)
@@ -40,6 +41,10 @@ def render_video(frame, W: float, H: float, seconds: float = 4.0, fps: int = 24,
         anim._prepare()
         anim._render(n, scale, tmp, workers)
         files = [os.path.join(tmp, f"f-{k:05d}.png") for k in range(1, n + 1)]
+        if keep:
+            os.makedirs(keep, exist_ok=True)
+            for f in files:
+                shutil.copy(f, keep)
         if draw.live():
             _timeline(name, W, H, seconds, fps, loop, files)
         w = int(math.ceil(W * scale)) // 2 * 2
