@@ -320,6 +320,7 @@ pub fn run_ended(app: &mut SplinxApp, code: Option<i32>) -> bool {
 /// Recording is over: show the frame the timeline showed before (or the last one drawn). A
 /// re-recording takes over when it got every frame, at the moment shown; else the old one stays.
 fn finish(app: &mut SplinxApp) {
+    forget_frame_history(app);
     let tl = &mut app.script.timeline;
     if let Some(mut next) = tl.next.take() {
         tl.base = None;
@@ -663,7 +664,20 @@ fn frame(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             }
         });
     }
+    forget_frame_history(app);
     Ok(json!({"frame": k, "recorded": app.script.timeline.recorded()}))
+}
+
+/// Drop the recording document's undo steps: each frame drawn into it (and emptied again) is one, and stepping
+/// back through frames isn't an edit to undo, while every step holds a whole frame (500 of them, a few hundred MB
+/// on a long animation).
+fn forget_frame_history(app: &mut SplinxApp) {
+    if let Some(uid) = app.script.timeline.doc
+        && let Some(st) = app.session.document_mut(uid)
+    {
+        st.history.undo.clear();
+        st.history.redo.clear();
+    }
 }
 
 /// Why a recording stops when its document is closed.
@@ -757,6 +771,7 @@ fn frame_next(app: &mut SplinxApp, k: u64) -> Result<Value, String> {
             st.mark_saved();
         }
     }
+    forget_frame_history(app);
     Ok(json!({"frame": k, "recorded": recorded}))
 }
 
@@ -1353,6 +1368,17 @@ mod tests {
         // the frames still draw what was drawn: same_drawing compares all but the ids
         let geometry = |n: &Node| serde_json::to_value(&n.kind).unwrap();
         assert_eq!(geometry(&f[2][2]), geometry(&f[0][1]));
+    }
+
+    #[test]
+    fn recording_leaves_no_undo_steps_behind() {
+        let mut app = app();
+        record(&mut app, &[2, 3, 1, 2], Value::Null);
+        app.run("script.timeline.end", json!({})).unwrap();
+        let st = app.session.active().unwrap();
+        assert!(st.history.undo.is_empty() && st.history.redo.is_empty(), "{} undo steps", st.history.undo.len());
+        // the frames are all there all the same
+        assert_eq!(frame_counts(&app), vec![2, 3, 1, 2]);
     }
 
     #[test]
