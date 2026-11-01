@@ -46,6 +46,7 @@ _PARAMS = {
     "threeD.revolve": _COMMON + _SIM + ("angle", "from", "offset", "segments"),
     "threeD.inflate": _COMMON + _SIM + ("depth", "bothSides", "resolution"),
     "threeD.model": _COMMON + ("key", "detail"),
+    "threeD.rotate": _COMMON,
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
                      "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time"),
@@ -173,6 +174,14 @@ def revolve(profile, angle: float = 360, axis: str = "left", x: float = 0, y: fl
     axis out and back) makes a closed body: a vase, a bottle, a glass."""
     closed = isinstance(profile, (Pending, int, str))
     return _apply("threeD.revolve", profile, x, y, fill, closed, turn, dict(opts, angle=angle, **{"from": axis}))
+
+
+def plane(shape, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid:
+    """Plane: ``shape`` turned in space without depth. Vector (default): the art itself, keeping its fills and
+    strokes. ``render="raytraced"``: a flat surface of its outline in its fill colour, lit, with ``material``,
+    ``roughness``, ``emission``, ``maps`` and the other ray-tracing options; in a ray-traced :func:`solids` scene it
+    keeps its material."""
+    return _apply("threeD.rotate", shape, x, y, fill, True, turn, dict(opts))
 
 
 def inflate(shape, depth: float = 20, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid:
