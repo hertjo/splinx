@@ -21,7 +21,8 @@ import numpy as np
 
 from . import ad
 from .library import CONSTRAINTS, OBJECTIVES
-from .shapes import FREE, Arrow, Circle, Ellipse, Equation, Line, Polygon, Rect, Shape, Text
+from .paths import PathData
+from .shapes import FREE, Arrow, Circle, Ellipse, Equation, Line, Path, Polygon, Rect, Shape, Text, is_point
 from .solver import solve
 
 __all__ = ["Penrose", "Solution"]
@@ -59,7 +60,7 @@ class Penrose:
         if callable(value):
             return ("expr", value)
         if isinstance(value, str) and value == FREE:
-            n = 2 if key in ("center", "start", "end") else 1
+            n = 2 if is_point(key) else 1
             lo, hi = self._range(key)
             idx = []
             for k in range(n):
@@ -83,7 +84,7 @@ class Penrose:
     def _range(self, key):
         """Where a free parameter starts: anywhere on the canvas for points, a modest size for sizes."""
         x0, y0, x1, y1 = self.canvas
-        if key in ("center", "start", "end"):
+        if is_point(key):
             m = self.padding * 2
             return (x0 + m, y0 + m), (x1 - m, y1 - m)
         s = min(self.W, self.H)
@@ -109,7 +110,8 @@ class Penrose:
         elif spec[0] == "mixed":
             v = ad.stack([x[i] if i is not None else f for i, f in zip(spec[1], spec[2])])
         else:
-            v = ad.lift(spec[1]())
+            v = spec[1]()
+            v = v if isinstance(v, PathData) else ad.lift(v)
         if solving:
             self._cache[ck] = v
         return v
@@ -125,6 +127,15 @@ class Penrose:
         s = cls(self, name or f"{cls.kind}{self._names}", params, style)
         self.shapes.append(s)
         return s
+
+    def polyline(self, points, closed: bool = False, name=None, **style) -> Path:
+        """A polyline (``closed``: a polygon) through ``points``: a list of points, each fixed, ``"?"`` / ``("?", y)``
+        (free) or a function of other shapes (``lambda: A.center``), or one function returning all of them (n × 2,
+        for a curve sampled from other shapes). ``arrow="end"`` / ``"both"`` puts heads on an open path."""
+        if callable(points):
+            return self._add(Path, name, {"data": points}, dict(style, closed=closed))
+        params = {f"p{i}": p for i, p in enumerate(points)}
+        return self._add(Path, name, params, dict(style, closed=closed, count=len(params)))
 
     def circle(self, center=FREE, r=FREE, name=None, **style) -> Circle:
         return self._add(Circle, name, {"center": center, "r": r}, style)
@@ -287,7 +298,8 @@ class Penrose:
                 e, g = self._energy(z, mu)
                 d = z - target
                 return e + pull * float(d @ d), g + 2 * pull * d
-            x, _ = solve(energy, self._violation, x, iterations=80)
+            # each step starts feasible: from a high constraint weight, a few iterations keep it so
+            x, _ = solve(energy, self._violation, x, iterations=30, mu0=1e3)
             xs.append(x.copy())
         xs.append(b.x.copy())
         cache[key] = xs

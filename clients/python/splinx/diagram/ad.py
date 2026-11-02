@@ -14,11 +14,13 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = ["Var", "const", "lift", "stack", "concat", "maximum", "minimum", "relu", "sqrt", "exp", "log", "sin", "cos",
-           "atan2", "norm", "dot", "where_less"]
+           "atan2", "norm", "dot", "where_less", "amin"]
 
 
 def _unbroadcast(g: np.ndarray, shape: tuple) -> np.ndarray:
     """``g`` summed down to ``shape`` (undoing numpy broadcasting)."""
+    if np.shape(g) == shape:
+        return g
     while g.ndim > len(shape):
         g = g.sum(0)
     for i, n in enumerate(shape):
@@ -41,28 +43,32 @@ class Var:
     # ---------------------------------------------------------------- graph
     def backward(self):
         """Fill ``grad`` of every Var this one depends on (this one's gradient: ones)."""
-        order, seen = [], set()
-        stack = [(self, False)]
-        while stack:   # an iterative topological sort (deep graphs would overflow recursion)
-            v, done = stack.pop()
-            if done:
+        order, seen = [], {id(self)}
+        stack = [(self, iter(self.parents))]
+        while stack:   # an iterative depth-first topological sort (deep graphs would overflow recursion)
+            v, it = stack[-1]
+            for p, _ in it:
+                if p.parents and id(p) not in seen:
+                    seen.add(id(p))
+                    stack.append((p, iter(p.parents)))
+                    break
+            else:
+                stack.pop()
                 order.append(v)
-                continue
-            if id(v) in seen:
-                continue
-            seen.add(id(v))
-            stack.append((v, True))
-            for p, _ in v.parents:
-                if id(p) not in seen:
-                    stack.append((p, False))
+        leaves = set()
         for v in order:
             v.grad = None
+            for p, _ in v.parents:
+                if not p.parents and id(p) not in leaves:
+                    leaves.add(id(p))
+                    p.grad = None
         self.grad = np.ones_like(self.value)
         for v in reversed(order):
-            if v.grad is None:
+            g0 = v.grad
+            if g0 is None:
                 continue
             for p, fn in v.parents:
-                g = fn(v.grad)
+                g = fn(g0)
                 p.grad = g if p.grad is None else p.grad + g
 
     # ---------------------------------------------------------------- shape
@@ -81,6 +87,10 @@ class Var:
             np.add.at(out, idx, g)
             return out
         return Var(self.value[idx], [(self, back)])
+
+    @property
+    def T(self):
+        return Var(self.value.T, [(self, lambda g: np.asarray(g).T)])
 
     def sum(self, axis=None):
         shape = self.value.shape
@@ -150,7 +160,7 @@ class Var:
 
 def lift(v) -> Var:
     """``v`` as a Var (constants carry no gradient)."""
-    return v if isinstance(v, Var) else Var(v)
+    return v if type(v) is Var or isinstance(v, Var) else Var(v)
 
 
 const = lift
@@ -208,6 +218,20 @@ def maximum(x, y) -> Var:
 
 def minimum(x, y) -> Var:
     return -maximum(-lift(x), -lift(y))
+
+
+def amin(x, axis: int = -1) -> Var:
+    """The minimum along ``axis`` (its gradient goes to the smallest entry)."""
+    x = lift(x)
+    i = np.expand_dims(np.argmin(x.value, axis=axis), axis)
+    out = np.take_along_axis(x.value, i, axis=axis)
+    shape = x.value.shape
+
+    def back(g):
+        full = np.zeros(shape)
+        np.put_along_axis(full, i, np.expand_dims(g, axis), axis=axis)
+        return full
+    return Var(np.squeeze(out, axis), [(x, back)])
 
 
 def relu(x) -> Var:

@@ -108,6 +108,8 @@ PACK_SHEETS = {
   shapes (each parameter a number, "?" free, or a function of other shapes: lambda: A.center + [0, -A.r - 12]):
     D.circle(center, r)  D.rect(center, width, height, radius=)  D.ellipse(center, rx, ry)  D.line(start, end)
     D.arrow(start, end, head=, bend=)  D.polygon(points, center, scale)  D.text(s, center, size)  D.equation(tex, ...)
+    D.polyline([p0, p1, …] or lambda: PathData, closed=, arrow="end"|"start"|"both"|"mid"): points fixed / "?" /
+      lambda: A.center (a triangle on its vertices), or curves from splinx.diagram.paths (arc, circularArc, wedge…)
     style: fill=, stroke=, stroke_width=, opacity=, glow=, dash=, color= (text), hidden=True
   D.ensure(name, *args)  must hold: contains, disjoint, overlapping, touching, atDist, equal, lessThan, greaterThan,
     inRange, smallerThan, minSize, maxSize, onCanvas, perpendicular, parallel, collinear, notCrossing, outsideOf,
@@ -124,12 +126,19 @@ PACK_SHEETS = {
     Style: canvas { width = 800 height = 700 }  forall Set x; Set y where Subset(x, y) { … }: x.icon = Circle { r: ?
       fillColor: rgba(…) }  ensure contains(y.icon, x.icon, 5)  encourage near(…)  layer a above b; values: ?, numbers,
       "strings", #hex, (x, y), x.icon.r + 10, norm / vdist / max / min / unit / rot90…; Circle, Rectangle, Ellipse,
-      Line, Arrow, Polygon, Equation, Text with Penrose's property names; Style coordinates: origin at the canvas
+      Line, Arrow, Polygon, Polyline, Path (d: …), Equation, Text with Penrose's property names; Polygon { points:
+      [a.icon.center, b.icon.center, c.icon.center] } follows its vertices; endArrowhead / startArrowhead /
+      midArrowhead (an oriented edge); strokeDasharray: "5 4"
+    PATHS & MARKS: pathFromPoints, quadratic/cubicCurveFromPoints, interpolatingSpline, arc, circularArc, wedge,
+      repeatedArcs, angleMark(v, a, b, r), rightAngleMark(v, a, b, size), orientedSquare, ticksOnLine, chevron,
+      midpointOffset; angleBetween, angleFrom, angleOf, cross2D, rotateBy, lineLineIntersection, barycenter,
+      circumcenter, circumradius, incenter, inradius, toRadians, atan2, acos…; Style coordinates: origin at the canvas
       centre, y up; where clauses: Edge(a, b) as e (e.arrow: one per edge), w := Add(u, v) (matches the definition)
   BUNDLED DOMAINS  sx.penrose("sets" | "graphs" | "linear" | "geometry", substance): only the Substance is needed
     sets: Set, Subset, Disjoint, Intersecting   graphs: Node, Edge, Root   linear: VectorSpace, Vector, In,
     Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
-  examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four)
+  examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four),
+    penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

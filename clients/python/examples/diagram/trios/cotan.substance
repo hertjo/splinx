@@ -1,0 +1,13 @@
+Vertex i, j, k, l
+s := MakeTriangle(i, j, k)
+t := MakeTriangle(j, i, l)
+e := MakeEdge(i, j)
+alpha := MakeCorner(k, i, j)
+beta := MakeCorner(l, j, i)
+d := MakeDualEdge(s, t)
+Label i $i$
+Label j $j$
+Label k $k$
+Label l $l$
+Label alpha $\alpha_{ij}$
+Label beta $\beta_{ij}$
