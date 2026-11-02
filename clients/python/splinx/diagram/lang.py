@@ -48,10 +48,13 @@ stages solved in turn; layering without the keyword (``a above b``); TeX backsla
 Every computation, constraint and objective of Penrose's library is here by its name: geometric queries
 (:mod:`splinx.diagram.queries`: signed distance, closest and silhouette points, rays, shape distance), colours (hsva,
 sampleColor, setOpacity), random values drawn once per seed (that still follow their arguments), and the rest.
+Shapes: Group (``shapes``, ``clipPath: clip(s)``), Image (``href``, read from ``base``), ``rotation`` and every
+arrowhead style; ``concat`` joins lists (an extension).
 """
 from __future__ import annotations
 
 import itertools
+import os
 import re
 
 import numpy as np
@@ -696,7 +699,7 @@ def _parse_atom(s):
 
 # ---------------------------------------------------------------- compiling
 SHAPES = {"Circle": "circle", "Rectangle": "rect", "Square": "rect", "Ellipse": "ellipse", "Line": "line",
-          "Arrow": "arrow", "Polygon": "polygon", "Polyline": "polyline", "Path": "polyline", "Equation": "equation", "Text": "text"}
+          "Arrow": "arrow", "Polygon": "polygon", "Polyline": "polyline", "Path": "polyline", "Group": "group", "Image": "image", "Equation": "equation", "Text": "text"}
 PROPS = {"center": "center", "r": "r", "width": "width", "height": "height", "rx": "rx", "ry": "ry", "start": "start",
          "end": "end", "side": "width"}
 COMPUTE = {
@@ -727,6 +730,7 @@ COMPUTE = {
     **CURVES,
     **QUERIES,
     "none": lambda: "none",
+    "clip": lambda shape: ("clip", shape), "noClip": lambda: None,
 }
 
 
@@ -899,6 +903,7 @@ EXTRA = {
     if isinstance(c, (list, tuple, np.ndarray)) else c,
     "selectColor": lambda c1, c2, level: c1 if int(float(ad.lift(level).value)) % 2 == 0 else c2,
     "TeXify": _texify, "tsneEnergy": _tsne, "Penrose": _impossible,
+    "concat": lambda *lists: [x for xs in lists for x in _as_list(xs)],   # lists joined (an extension)
     "bboxPts": lambda g: _corners(g, ("tl", "tr", "br", "bl")), "rectPts": lambda g: _corners(g, ("tr", "tl", "bl", "br")), "unitMark2": _unit_mark2, "makePath": _make_path, "connectPaths": _connect,
     "triangle": _triangle,
     "arcSweepFlag": lambda c, start, end: 0.0 if float(
@@ -937,6 +942,15 @@ POINT_ARGS = {
     "pointLineDist": ((0,), ()), "inDirection": ((0, 1), (2,)), "centerLabel": ((), (2,)),
     "containsPolyPoint": ((1,), ()), "containsCirclePoint": ((1,), ()), "perpendicular": ("all", ()),
 }
+
+
+# Penrose's arrowheads → Splinx's tips
+TIPS = {"straight": "triangle", "concave": "stealth", "perp": "bar", "line": "line", "doubleLine": "doubleLine",
+        "loop": "loop", "loopup": "loopup", "loopdown": "loopdown"}
+
+
+def _as_list(v):
+    return list(v) if isinstance(v, (list, tuple)) else [v]
 
 
 def _has_free(node) -> bool:
@@ -980,12 +994,13 @@ def bundled(name: str) -> tuple:
 
 
 def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0,
-            solve: bool = True, params: dict | None = None):
+            solve: bool = True, params: dict | None = None, base: str | None = None):
     """Compile a Penrose trio (the programs' text) into a :class:`~splinx.diagram.core.Penrose`, solved unless
     ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
     domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one).
     ``params``: values the Style reads as ``params.name`` (defaults from its own ``params { … }`` block); change
-    ``D.params`` later (an angle, a time) and drawing follows without solving again (a camera turning)."""
+    ``D.params`` later (an angle, a time) and drawing follows without solving again (a camera turning). ``base``: the
+    folder an Image's ``href`` is read from (default: the working folder)."""
     from .core import Penrose
     if domain in DOMAINS:
         domain, own = bundled(domain)
@@ -1206,6 +1221,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             return [float(evaluate(a, env)) for a in node[1]]
         if k == "vec":
             vals = [evaluate(a, env) for a in node[1]]
+            if any(hasattr(v, "sdf_v") or isinstance(v, (str, tuple, PathData)) for v in vals):
+                return vals   # a list of shapes, strings, clips or paths
             if any(isinstance(v, ad.Var) for v in vals):
                 return ad.stack(vals)
             return np.array(vals, float)
@@ -1319,8 +1336,9 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             return lambda: to_page(evaluate(node, env))
         return lambda: ad.lift(evaluate(node, env))
 
-    # make the shapes, in order
-    for key in order:
+    # make the shapes, in order (groups last: they need their members)
+    groups = [k for k in order if fields.get(k, ("",))[0] == "shape" and fields[k][1] == "Group"]
+    for key in [k for k in order if k not in groups] + groups:
         f = fields.get(key)
         if f is None or f[0] != "shape":
             continue
@@ -1352,6 +1370,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 v = evaluate(*ne)
                 if v in ("none", 0.0, False, ""):
                     continue
+                if isinstance(v, str):
+                    style["tip"] = TIPS.get(v, "triangle")
                 style["arrowhead"] = True
                 ends = style.setdefault("_heads", set())
                 ends.add(name[:-len("Arrowhead")])
@@ -1376,6 +1396,14 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                     style["dash"] = [4, 3]
             elif name == "depth":   # an extension: shapes with a depth are drawn far to near
                 style["depth"] = (lambda ne=ne: float(ad.lift(evaluate(*ne)).value))
+            elif name == "shapes":
+                style["members"] = (lambda ne=ne: [m for m in _as_list(evaluate(*ne)) if hasattr(m, "sdf_v")])
+            elif name == "clipPath":
+                style["clip"] = (lambda ne=ne: evaluate(*ne))
+            elif name == "href":
+                style["href"] = os.path.join(base, str(evaluate(*ne))) if base else str(evaluate(*ne))
+            elif name == "rotation":
+                style["rotation"] = float(ad.lift(evaluate(*ne)).value)
             elif name == "ensureOnCanvas":
                 style["on_canvas"] = bool(evaluate(*ne)) and evaluate(*ne) != "false"
             elif name == "opacity":
@@ -1408,6 +1436,15 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             pts = style.pop("points", [(cx - 20, cy + 20), (cx + 20, cy + 20), (cx, cy - 20)])
             closed = kind == "Polygon" or bool(style.pop("closed", False))
             shp = D.polyline(pts, closed=closed, name=name, **style)
+        elif method == "group":
+            members = style.pop("members", lambda: [])()
+            clip = style.pop("clip", lambda: None)()
+            clip = clip[1] if isinstance(clip, tuple) and clip and clip[0] == "clip" else None
+            shp = D.group(members, clip=clip, name=name, **style)
+        elif method == "image":
+            href = style.pop("href", "")
+            shp = D.image(href, center=params.get("center", "?"), width=params.get("width", "?"),
+                          height=params.get("height", "?"), name=name, **style)
         elif method == "polyline":   # a Line with a head halfway
             shp = D.polyline([params["p0"], params["p1"]], name=name, **style)
         else:

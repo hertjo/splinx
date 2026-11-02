@@ -1,0 +1,77 @@
+canvas {
+  width = 640
+  height = 470
+}
+
+look {
+  color region = rgba(0.62, 0.58, 1.0, 0.14)
+  color edge = #9A93F5
+  color grid = #4C4A8F
+  color normal = #FFB86B
+  color cell = rgba(0.12, 0.67, 0.95, 0.45)
+}
+
+global {
+  list knots = [(-250, 30), (-190, 160), (-30, 185), (70, 110), (200, 175), (280, 50), (215, -120), (70, -175),
+                (-70, -100), (-195, -170), (-270, -60)]
+  boundary = interpolatingSpline("closed", knots, 0.25)
+  q = samplePath(boundary)
+  turn = sign(signedArea(q, true))
+}
+
+forall Region R {
+  R.shape = Path {
+    d: global.boundary
+    fillColor: look.region
+    strokeColor: none
+  }
+  R.mask = Path { d: global.boundary }
+  R.edge = Path {
+    d: global.boundary
+    strokeColor: look.edge
+    strokeWidth: 2.2
+  }
+  R.edge above R.grid
+}
+
+-- the grid: lines across the canvas, clipped to the region
+forall GridLine g
+where Horizontal(g) {
+  y = -195 + 30 * match_id
+  g.shape = Line { start: (-310, y)  end: (310, y)  strokeColor: look.grid  strokeWidth: 1 }
+}
+
+forall GridLine g
+where Vertical(g) {
+  x = -315 + 30 * match_id
+  g.shape = Line { start: (x, -230)  end: (x, 230)  strokeColor: look.grid  strokeWidth: 1 }
+}
+
+collect GridLine g into lines
+foreach Region R {
+  R.cell = Polygon {
+    points: [(-15, -15), (15, -15), (15, 15), (-15, 15)]
+    fillColor: look.cell
+    strokeColor: none
+  }
+  R.grid = Group {
+    shapes: concat(listof shape from lines, [R.cell])
+    clipPath: clip(R.mask)
+    ensureOnCanvas: false
+  }
+}
+
+-- outward normals along the boundary
+forall Normal n {
+  k = 13 * (match_id - 1) + 6
+  p = global.q[k]
+  N = -global.turn * normalVectors(global.q, true)[k]
+  n.arrow = Line {
+    start: p
+    end: p + 34 * N
+    strokeColor: look.normal
+    strokeWidth: 1.8
+    endArrowhead: "line"
+    ensureOnCanvas: false
+  }
+}
