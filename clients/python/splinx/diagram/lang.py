@@ -19,7 +19,8 @@ there are and how they may relate), a **Substance** (the things of one diagram a
                    encourage near(x.text, x.icon) }
     forall Set x; Set y where Subset(x, y) { ensure contains(y.icon, x.icon, 5)  layer x.icon above y.icon }
 
-Values: numbers, ``?`` (free), strings, ``#rrggbb`` / ``rgba(r, g, b, a)`` (0–1), vectors ``(x, y)``, paths
+Coordinates are Penrose's: the origin at the canvas centre, y up. Values: numbers, ``?`` (free), strings,
+``#rrggbb`` / ``rgba(r, g, b, a)`` (0–1), vectors ``(x, y)``, paths
 (``x.icon.r``, ``x.label``), arithmetic (+ − × ÷, unary −) and computations (``norm``, ``vdist``, ``max``, ``min``,
 ``sqrt``, ``abs``, ``cos``, ``sin``, ``unit``, ``rot90``, ``dot``). Shapes take Penrose's names: Circle (center, r),
 Rectangle (center, width, height, cornerRadius), Ellipse (center, rx, ry), Line / Arrow (start, end), Polygon
@@ -35,7 +36,7 @@ import numpy as np
 
 from . import ad
 
-__all__ = ["parse_domain", "parse_substance", "parse_style", "penrose", "PenroseError"]
+__all__ = ["parse_domain", "parse_substance", "parse_style", "penrose", "bundled", "DOMAINS", "PenroseError"]
 
 
 class PenroseError(ValueError):
@@ -225,7 +226,10 @@ def parse_substance(text: str, domain: Domain) -> Substance:
         elif tok[0] == "name" and s.peek(1)[1] == ":=":
             name = s.next()[1]
             s.next()
-            sub.defined[name] = _substance_call(s)
+            call = _substance_call(s)
+            sub.defined[name] = call
+            if name not in sub.objects:   # its type: the function's result type
+                sub.objects[name] = domain.functions.get(call[0], ([], None))[1] or "?"
         elif tok[0] == "name" and s.peek(1)[1] == "(":
             pred, args = _substance_call(s)
             if pred not in domain.predicates:
@@ -295,6 +299,10 @@ def parse_style(text: str) -> Style:
             where = []
             if s.maybe("where"):
                 while True:
+                    target = None
+                    if s.peek()[0] == "name" and s.peek(1)[1] == ":=":   # w := Add(u, v): a defined object
+                        target = s.next()[1]
+                        s.next()
                     pred = s.eat(kind="name")[1]
                     s.eat("(")
                     args = []
@@ -302,7 +310,8 @@ def parse_style(text: str) -> Style:
                         args.append(s.eat(kind="name")[1])
                         s.maybe(",")
                     s.eat(")")
-                    where.append((pred, args))
+                    alias = s.eat(kind="name")[1] if s.maybe("as") else None   # P(a, b) as e: e names this match
+                    where.append((pred, args, target, alias))
                     if not s.maybe(";") and not s.maybe(","):
                         break
             st.blocks.append(Block(decls, where, _parse_body(s)))
@@ -457,10 +466,29 @@ def _rgba_hex(rgba):
     return f"#{r:02x}{g:02x}{b:02x}", float(rgba[3]) if len(rgba) > 3 else 1.0
 
 
-def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 0.0, seed: int = 0, solve: bool = True):
+DOMAINS = ("sets", "graphs", "linear", "geometry")
+
+
+def bundled(name: str) -> tuple:
+    """The Domain and Style text of a bundled domain (``DOMAINS``: sets, graphs, linear (algebra), geometry)."""
+    import os
+    if name not in DOMAINS:
+        raise PenroseError(f"no bundled domain {name!r} ({', '.join(DOMAINS)})")
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "domains")
+    return tuple(open(os.path.join(folder, f"{name}.{ext}"), encoding="utf-8").read() for ext in ("domain", "style"))
+
+
+def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0,
+            solve: bool = True):
     """Compile a Penrose trio (the programs' text) into a :class:`~splinx.diagram.core.Penrose`, solved unless
-    ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page."""
+    ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
+    domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one)."""
     from .core import Penrose
+    if domain in DOMAINS:
+        domain, own = bundled(domain)
+        style = style or own
+    if style is None:
+        raise PenroseError("a Style is needed (or name a bundled domain: " + ", ".join(DOMAINS) + ")")
     dom = parse_domain(domain)
     sub = parse_substance(substance, dom)
     sty = parse_style(style)
@@ -472,14 +500,26 @@ def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 
     layers: list[tuple] = []
 
     def matches(block):
-        """Every assignment of Substance objects to the block's variables that satisfies its where clauses."""
+        """Every assignment of Substance objects to the block's variables that satisfies its where clauses; a
+        clause named ``as e`` binds ``e`` to that match (its own fields: one arrow per edge)."""
         pools = [[o for o, t in sub.objects.items() if dom.is_a(t, want)] for want, _ in block.decls]
         for combo in itertools.product(*pools):
             if len(set(combo)) < len(combo):
                 continue
             env = {v: o for (_, v), o in zip(block.decls, combo)}
-            if all(any(f == pred and len(fa) == len(args) and all(env.get(a, a) == b for a, b in zip(args, fa))
-                       for f, fa in sub.facts) for pred, args in block.where):
+            ok = True
+            for pred, args, target, alias in block.where:
+                names = [env.get(a, a) for a in args]
+                if target is not None:
+                    hit = sub.defined.get(env.get(target, target)) == (pred, names)
+                else:
+                    hit = (pred, names) in [(f, list(fa)) for f, fa in sub.facts]
+                if not hit:
+                    ok = False
+                    break
+                if alias:
+                    env[alias] = f"{pred}({', '.join(names)})"
+            if ok:
                 yield env
 
     for block in sty.blocks:
@@ -515,6 +555,17 @@ def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 
                     layers.append((stmt[1], stmt[2], stmt[3], env))
 
     shapes: dict[tuple, object] = {}
+    # Penrose's coordinates: the origin at the canvas centre, y up; the page's: points from the top left, y down
+    cx, cy = D.x + W / 2, D.y + H / 2
+    POINTS = ("center", "start", "end")
+
+    def to_page(v):
+        v = ad.lift(v)
+        return ad.stack([cx + v[0], cy - v[1]])
+
+    def to_pen(v):
+        v = ad.lift(v)
+        return ad.stack([v[0] - cx, cy - v[1]])
 
     def label_of(obj):
         return sub.labels.get(obj, (f"${obj}$", True))
@@ -567,22 +618,28 @@ def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 
                 if len(parts) == 2:
                     return shp
                 prop = PROPS.get(parts[2], parts[2])
-                return shp.v(prop)
+                return to_pen(shp.v(prop)) if prop in POINTS else shp.v(prop)
             f = fields.get((obj, ".".join(parts[1:])))
             if f is not None and f[0] == "value":
                 return evaluate(f[1], f[2])
             raise PenroseError(f"{'.'.join(parts)} isn't defined (for {obj})")
         raise PenroseError(f"can't evaluate {node!r}")
 
-    def param(node_env):
-        """A shape parameter: a constant, "?" or a function evaluated each time (it may read other shapes)."""
+    def param(node_env, point=False):
+        """A shape parameter: a constant, "?" or a function evaluated each time (it may read other shapes); points
+        given in Penrose's coordinates are turned into the page's."""
         node, env = node_env
         if node[0] == "free":
             return "?"
         if node[0] in ("num",):
             return node[1]
         if node[0] == "vec" and all(n[0] in ("num", "free") for n in node[1]):
-            return tuple("?" if n[0] == "free" else n[1] for n in node[1])
+            vals = ["?" if n[0] == "free" else n[1] for n in node[1]]
+            if point and len(vals) == 2:
+                vals = [v if v == "?" else (cx + v if k == 0 else cy - v) for k, v in enumerate(vals)]
+            return tuple(vals)
+        if point:
+            return lambda: to_page(evaluate(node, env))
         return lambda: ad.lift(evaluate(node, env))
 
     # make the shapes, in order
@@ -619,9 +676,10 @@ def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 
                 if name == "startArrowhead":
                     style["both"] = True
             elif name == "points":
-                style["points"] = np.asarray(evaluate(*ne), float)
+                pts = np.asarray(evaluate(*ne), float)
+                style["points"] = np.c_[cx + pts[:, 0], cy - pts[:, 1]]
             elif name in PROPS:
-                params[PROPS[name]] = param(ne)
+                params[PROPS[name]] = param(ne, PROPS[name] in POINTS)
             elif name in ("strokeDasharray", "strokeStyle"):
                 style["dash"] = [4, 3]
             elif name == "opacity":
@@ -656,7 +714,10 @@ def penrose(domain: str, substance: str, style: str, x: float = 0.0, y: float = 
 
         def make(args=args, env=env, name=name, table=table):
             def f(*_):
+                # points worked out in Penrose's coordinates go to the library in the page's, as shapes do
                 vals = [evaluate(a, env) for a in args]
+                vals = [to_page(v) if not isinstance(v, (str, list)) and not hasattr(v, "sdf_v")
+                        and np.shape(ad.lift(v).value) == (2,) else v for v in vals]
                 return table[name](*vals)
             f.__name__ = name
             return f

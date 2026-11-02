@@ -1,0 +1,60 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+forall VectorSpace X {
+  X.origin = Circle {
+    center: (0, 0)
+    r: 3.5
+    fillColor: #ECE9FF
+  }
+  X.xaxis = Line {
+    start: (-260, 0)
+    end: (260, 0)
+    strokeColor: #3B3990
+    strokeWidth: 1
+  }
+  X.yaxis = Line {
+    start: (0, -190)
+    end: (0, 190)
+    strokeColor: #3B3990
+    strokeWidth: 1
+  }
+}
+
+forall Vector v; VectorSpace X
+where In(v, X) {
+  v.arrow = Arrow {
+    start: X.origin.center
+    end: (?, ?)
+    strokeColor: #1EAAF3
+    strokeWidth: 2
+  }
+  v.text = Equation {
+    string: v.label
+    fontSize: "18px"
+    color: #ECE9FF
+  }
+  ensure greaterThan(vdist(v.arrow.end, X.origin.center), 70)
+  ensure lessThan(vdist(v.arrow.end, X.origin.center), 190)
+  encourage near(v.text, v.arrow.end + 18 * unit(v.arrow.end - X.origin.center), 0)
+  ensure disjoint(v.text, X.origin, 6)
+}
+
+forall Vector u; Vector v; VectorSpace X
+where In(u, X); In(v, X) {
+  ensure disjoint(u.text, v.text, 6)
+  ensure greaterThan(vdist(u.arrow.end, v.arrow.end), 40)
+}
+
+forall Vector u; Vector v; VectorSpace X
+where In(u, X); In(v, X); Orthogonal(u, v) {
+  ensure equal(100 * dot(unit(u.arrow.end - X.origin.center), unit(v.arrow.end - X.origin.center)), 0)
+}
+
+forall Vector u; Vector v; Vector w; VectorSpace X
+where In(u, X); In(v, X); In(w, X); w := Add(u, v) {
+  ensure equal(w.arrow.end, u.arrow.end + v.arrow.end - X.origin.center)
+  override w.arrow.strokeColor = #2FD3C9
+}

@@ -124,8 +124,12 @@ PACK_SHEETS = {
     Style: canvas { width = 800 height = 700 }  forall Set x; Set y where Subset(x, y) { … }: x.icon = Circle { r: ?
       fillColor: rgba(…) }  ensure contains(y.icon, x.icon, 5)  encourage near(…)  layer a above b; values: ?, numbers,
       "strings", #hex, (x, y), x.icon.r + 10, norm / vdist / max / min / unit / rot90…; Circle, Rectangle, Ellipse,
-      Line, Arrow, Polygon, Equation, Text with Penrose's property names
-  examples: diagram/penrose_basics.py, diagram/penrose_trio.py (+ trios/sets.domain, .substance, .style)
+      Line, Arrow, Polygon, Equation, Text with Penrose's property names; Style coordinates: origin at the canvas
+      centre, y up; where clauses: Edge(a, b) as e (e.arrow: one per edge), w := Add(u, v) (matches the definition)
+  BUNDLED DOMAINS  sx.penrose("sets" | "graphs" | "linear" | "geometry", substance): only the Substance is needed
+    sets: Set, Subset, Disjoint, Intersecting   graphs: Node, Edge, Root   linear: VectorSpace, Vector, In,
+    Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
+  examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

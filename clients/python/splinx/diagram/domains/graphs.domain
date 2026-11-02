@@ -1,0 +1,4 @@
+-- directed graphs: nodes and the edges between them
+type Node
+predicate Edge(Node a, Node b)
+predicate Root(Node a)
