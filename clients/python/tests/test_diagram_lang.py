@@ -156,3 +156,25 @@ def test_sets_intersecting_overlap_without_containing():
     d = np.linalg.norm(a.num("center") - b.num("center"))
     assert d < float(a.num("r") + b.num("r")) - 25
     assert d > abs(float(a.num("r") - b.num("r"))), "neither inside the other"
+
+
+@pytest.mark.parametrize("name,sub", [
+    ("simplicial", "Vertex a, b, c, d\nab := MkEdge(a, b)\nbc := MkEdge(b, c)\nca := MkEdge(c, a)\nbd := MkEdge(b, d)\n"
+                   "cd := MkEdge(c, d)\nf := MkFace(a, b, c)\ng := MkFace(b, d, c)\nPicked(f)\nAutoLabel All\n"),
+    ("exterior", "Vector u, v\nw := Wedge(u, v)\nOrthogonal(u, v)\nAutoLabel All\n"),
+])
+def test_ddg_domains_solve(name, sub):
+    D = sx.penrose(name, sub, seed=3)
+    assert D.solution.ok
+    sh = {s.name: s for s in D.shapes}
+    if name == "simplicial":
+        f, g = sh["f.shape"].points().value, sh["g.shape"].points().value
+        for P in (f, g):   # both turning the same way, as their constructors list them
+            assert np.sum(P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1)) < 0
+        assert sh["f.shape"].style["fill"] != sh["g.shape"].style["fill"], "Picked(f)"
+    else:
+        o = sh["u.arrow"].num("start")
+        u, v = sh["u.arrow"].num("end") - o, sh["v.arrow"].num("end") - o
+        assert abs(u @ v) / np.linalg.norm(u) / np.linalg.norm(v) < 0.01
+        assert np.allclose(sh["w.shape"].points().value, [o, o + u, o + u + v, o + v], atol=1e-6)
+        assert sh["w.text"].style["text"] == "$u \\wedge v$"

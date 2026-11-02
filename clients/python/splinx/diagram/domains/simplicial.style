@@ -1,0 +1,98 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+colors {
+  color face = rgba(0.62, 0.58, 1.0, 0.20)
+  color pick = rgba(0.12, 0.67, 0.95, 0.62)
+  color edge = #8F89D9
+  color sky = #1EAAF3
+}
+
+forall Vertex v {
+  v.icon = Circle {
+    r: 3.5
+    fillColor: #ECE9FF
+  }
+}
+
+forall Vertex v
+where Center(v) {
+  override v.icon.center = (0, 0)
+  v.text = Equation {
+    string: v.label
+    fontSize: "17px"
+    color: #ECE9FF
+    center: (13, -15)
+  }
+}
+
+forall Face f; Vertex c; Vertex a; Vertex b
+where f := MkFace(c, a, b) {
+  f.shape = Polygon {
+    points: [c.icon.center, a.icon.center, b.icon.center]
+    fillColor: colors.face
+    strokeColor: none
+  }
+  ensure cross2D(a.icon.center - c.icon.center, b.icon.center - c.icon.center) > 3000
+  ensure angleBetween(a.icon.center - c.icon.center, b.icon.center - c.icon.center) > toRadians(42)
+}
+
+forall Edge e; Vertex a; Vertex b
+where e := MkEdge(a, b) {
+  e.line = Line {
+    start: a.icon.center
+    end: b.icon.center
+    strokeColor: colors.edge
+    strokeWidth: 1.2
+  }
+  layer a.icon above e.line
+  layer b.icon above e.line
+}
+
+-- any complex: edges a readable length, vertices kept apart
+forall Edge e; Vertex a; Vertex b
+where e := MkEdge(a, b) {
+  ensure vdist(a.icon.center, b.icon.center) > 85
+  ensure vdist(a.icon.center, b.icon.center) < 170
+}
+
+forall Vertex u; Vertex v {
+  ensure vdist(u.icon.center, v.icon.center) > 60
+}
+
+forall Vertex v
+where v has label {
+  v.text = Equation {
+    string: v.label
+    fontSize: "17px"
+    color: #ECE9FF
+  }
+  encourage near(v.text, v.icon, 10)
+  ensure disjoint(v.text, v.icon, 3)
+}
+
+-- a fan: the ring sits around the centre, its triangles turning the same way and none too thin
+forall Edge e; Vertex c; Vertex v
+where e := MkEdge(c, v); Center(c) {
+  ensure inRange(vdist(c.icon.center, v.icon.center), 100, 125)
+}
+
+-- what is picked: dark faces, blue edges, larger blue vertices
+forall Face f
+where Picked(f) {
+  override f.shape.fillColor = colors.pick
+}
+
+forall Edge e
+where Picked(e) {
+  override e.line.strokeColor = colors.sky
+  override e.line.strokeWidth = 3
+}
+
+forall Vertex v
+where Picked(v) {
+  override v.icon.fillColor = colors.sky
+  override v.icon.r = 5.5
+}
