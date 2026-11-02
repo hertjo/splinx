@@ -11,9 +11,14 @@ import numpy as np
 
 from . import ad
 
-__all__ = ["Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Text", "Equation"]
+__all__ = ["Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Path", "Text", "Equation", "is_point"]
 
 FREE = "?"
+
+
+def is_point(key: str) -> bool:
+    """Whether parameter ``key`` is a point (two numbers): centre, ends, a path's points p0, p1…"""
+    return key in ("center", "start", "end") or (key[:1] == "p" and key[1:].isdigit())
 
 
 class Shape:
@@ -283,6 +288,105 @@ class Polygon(Shape):
         from .. import draw as sx
         P = self.corners().value
         self._paint(lambda **k: sx.poly(P, closed=True, **k), "#C9C6FF", None)
+
+
+class Path(Shape):
+    """A path: a polyline through points (``closed``: a polygon), each point fixed, free or computed from other
+    shapes, so it deforms with them, or curves in pieces (a :class:`~splinx.diagram.paths.PathData`: arcs, Béziers,
+    ticks). Constraints see its segments."""
+
+    kind = "path"
+
+    def pieces(self) -> list:
+        """[(points n × 2, closed)], one per piece."""
+        if "data" in self.spec:
+            d = self.v("data")
+            if hasattr(d, "pieces"):
+                return d.pieces
+            return [(d, bool(self.style.get("closed")))]
+        return [(ad.stack([self.v(f"p{i}") for i in range(self.style["count"])]), bool(self.style.get("closed")))]
+
+    def points(self) -> ad.Var:
+        ps = self.pieces()
+        return ps[0][0] if len(ps) == 1 else ad.concat([p for p, _ in ps])
+
+    def center_v(self):
+        return self.points().mean(axis=0)
+
+    def bbox_v(self):
+        P = self.points()
+        xs, ys = P[:, 0], P[:, 1]
+        return ad.stack([_min(xs), _min(ys), _max(xs), _max(ys)])
+
+    def boundary_v(self, k=None):
+        out = []
+        for P, closed in self.pieces():
+            Q = ad.concat([P[1:], P[0:1]]) if closed else P[1:]
+            out += [P, (P[:len(Q.value)] + Q) * 0.5]
+        return ad.concat(out)
+
+    def sdf_v(self, p):
+        p = ad.lift(p)
+        A, B, sign = [], [], None
+        for P, closed in self.pieces():
+            n = len(P.value)
+            i = np.arange(n if closed else n - 1)
+            A.append(P[i])
+            B.append(P[(i + 1) % n])
+            if closed:
+                inside = _inside(np.atleast_2d(p.value), P.value)
+                sign = inside if sign is None else (sign | inside)
+        d = _seg_dist(p, ad.concat(A) if len(A) > 1 else A[0], ad.concat(B) if len(B) > 1 else B[0])
+        if sign is None:
+            return d - self.style.get("stroke_width", 1.5) / 2
+        return d * ad.lift(np.where(sign, -1.0, 1.0).reshape(d.value.shape))
+
+    def draw(self):
+        from .. import draw as sx
+        pieces = [(P.value, c) for P, c in self.pieces()]
+        filled = [P for P, c in pieces if c]
+        opened = [P for P, c in pieces if not c]
+        if filled:
+            self._paint(lambda **k: sx.multi(filled, closed=True, **k) if len(filled) > 1
+                        else sx.poly(filled[0], closed=True, **k), "#C9C6FF", None)
+        if opened:
+            look = dict(self._look(None, "#ECE9FF"), fill=None)
+            if look.get("stroke"):
+                sx.multi(opened, closed=False, **look) if len(opened) > 1 else sx.poly(opened[0], **look)
+        heads = self.style.get("arrow")
+        P = opened[-1] if opened else None
+        if heads and P is not None and len(P) > 1:
+            look = self._look(None, "#ECE9FF")
+            w, h = look.get("width", 1.5), self.style.get("head", 6)
+            ends = []
+            if heads in ("end", "both"):
+                ends.append((P[-2], P[-1]))
+            if heads in ("start", "both"):
+                ends.append((opened[0][1], opened[0][0]))
+            for a, b in ends:
+                u = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+                sx.arrow(b - u * h * 1.5, b, look["stroke"], w, head=h)
+            if heads == "mid":   # one head halfway along (an oriented edge)
+                L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+                i = int(np.clip(np.searchsorted(L, L[-1] / 2), 1, len(P) - 1))
+                a, b = P[i - 1], P[i]
+                u = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+                m = P[i - 1] + u * (L[-1] / 2 - L[i - 1])
+                sx.arrow(m - u * h * 0.75, m + u * h * 0.75, look["stroke"], w, head=h)
+
+
+def _seg_dist(p: ad.Var, A: ad.Var, B: ad.Var) -> ad.Var:
+    """Distance from each point ``p`` ((2,) or (m, 2)) to the nearest of the segments A[k]–B[k], all at once."""
+    single = p.value.ndim == 1
+    q = p[None, None, :] if single else ad.Var(p.value[:, None, :], [(p, lambda g: g[:, 0, :])])
+    AB = B - A                                               # (k, 2)
+    t = ad.dot(q - A, AB) / (ad.dot(AB, AB) + 1e-9)          # (m, k)
+    t = ad.minimum(ad.maximum(t, 0.0), 1.0)
+    tv = t.value
+    tc = ad.Var(tv[..., None], [(t, lambda g: g.sum(-1))])
+    d = ad.norm(q - (A + tc * AB))                           # (m, k)
+    d = ad.amin(d, axis=-1)
+    return d[0] if single else d
 
 
 def _inside(P: np.ndarray, poly: np.ndarray) -> np.ndarray:

@@ -23,8 +23,10 @@ Coordinates are Penrose's: the origin at the canvas centre, y up. Values: number
 ``#rrggbb`` / ``rgba(r, g, b, a)`` (0–1), vectors ``(x, y)``, paths
 (``x.icon.r``, ``x.label``), arithmetic (+ − × ÷, unary −) and computations (``norm``, ``vdist``, ``max``, ``min``,
 ``sqrt``, ``abs``, ``cos``, ``sin``, ``unit``, ``rot90``, ``dot``). Shapes take Penrose's names: Circle (center, r),
-Rectangle (center, width, height, cornerRadius), Ellipse (center, rx, ry), Line / Arrow (start, end), Polygon
-(points), Equation / Text (string, fontSize, center), with fillColor, strokeColor, strokeWidth, ``endArrowhead``.
+Rectangle (center, width, height, cornerRadius), Ellipse (center, rx, ry), Line / Arrow (start, end), Polygon /
+Polyline (points: each fixed, ``(?, ?)`` or computed, so a face follows its vertices), Path (``d``: Penrose's path
+helpers, :mod:`splinx.diagram.paths`), Equation / Text (string, fontSize, center), with fillColor, strokeColor,
+strokeWidth, strokeDasharray, ``endArrowhead`` / ``startArrowhead`` and ``midArrowhead`` (an oriented edge).
 Later blocks override what earlier ones set; ``override`` and ``delete`` are accepted.
 """
 from __future__ import annotations
@@ -35,6 +37,7 @@ import re
 import numpy as np
 
 from . import ad
+from .paths import HELPERS, PathData, Seg
 
 __all__ = ["parse_domain", "parse_substance", "parse_style", "penrose", "bundled", "DOMAINS", "PenroseError"]
 
@@ -448,7 +451,7 @@ def _parse_unary(s):
 
 # ---------------------------------------------------------------- compiling
 SHAPES = {"Circle": "circle", "Rectangle": "rect", "Square": "rect", "Ellipse": "ellipse", "Line": "line",
-          "Arrow": "arrow", "Polygon": "polygon", "Polyline": "polygon", "Equation": "equation", "Text": "text"}
+          "Arrow": "arrow", "Polygon": "polygon", "Polyline": "polyline", "Path": "polyline", "Equation": "equation", "Text": "text"}
 PROPS = {"center": "center", "r": "r", "width": "width", "height": "height", "rx": "rx", "ry": "ry", "start": "start",
          "end": "end", "side": "width"}
 COMPUTE = {
@@ -458,6 +461,20 @@ COMPUTE = {
     "unit": lambda v: ad.lift(v) / ad.norm(v), "normalize": lambda v: ad.lift(v) / ad.norm(v),
     "rot90": lambda v: ad.stack([-ad.lift(v)[1], ad.lift(v)[0]]),
     "average2": lambda a, b: (ad.lift(a) + ad.lift(b)) * 0.5,
+    "midpoint": lambda a, b: (ad.lift(a) + ad.lift(b)) * 0.5,
+    "atan2": lambda y, x: ad.atan2(y, x), "tan": lambda x: ad.sin(x) / ad.cos(x),
+    "acos": lambda x: ad.atan2(ad.sqrt(1 - ad.lift(x) * x), x), "asin": lambda x: ad.atan2(x, ad.sqrt(1 - ad.lift(x) * x)),
+    "atan": lambda x: ad.atan2(x, 1.0), "exp": ad.exp, "log": ad.log, "pow": lambda a, b: ad.lift(a) ** float(b),
+    "sqr": lambda x: ad.lift(x) * x, "toRadians": lambda d: ad.lift(d) * (np.pi / 180),
+    "toDegrees": lambda r: ad.lift(r) * (180 / np.pi), "MathPI": lambda: np.pi, "MathE": lambda: np.e,
+    "length": lambda v: ad.norm(v), "normsq": lambda v: ad.dot(v, v),
+    "vdistsq": lambda a, b: ad.dot(ad.lift(a) - b, ad.lift(a) - b), "unitVector": lambda v: ad.lift(v) / ad.norm(v),
+    "angleOf": lambda v: ad.atan2(ad.lift(v)[1], ad.lift(v)[0]),
+    "cross2D": lambda u, v: ad.lift(u)[0] * ad.lift(v)[1] - ad.lift(u)[1] * ad.lift(v)[0],
+    "rotateBy": lambda v, t: ad.stack([ad.cos(t) * ad.lift(v)[0] + ad.sin(t) * ad.lift(v)[1],
+                                       -ad.sin(t) * ad.lift(v)[0] + ad.cos(t) * ad.lift(v)[1]]),
+    "sign": lambda x: float(np.sign(ad.lift(x).value)), "mul": lambda a, b: ad.lift(a) * b,
+    **HELPERS,
 }
 
 
@@ -567,6 +584,15 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         v = ad.lift(v)
         return ad.stack([v[0] - cx, cy - v[1]])
 
+    def _to_page_all(v):
+        if isinstance(v, PathData):
+            return v.map(_to_page_all)
+        if isinstance(v, (list, tuple)):
+            v = ad.stack([ad.lift(q) for q in v])
+        v = ad.lift(v)
+        page = ad.lift(np.array([cx, cy])) + v * ad.lift(np.array([1.0, -1.0]))
+        return page
+
     def label_of(obj):
         return sub.labels.get(obj, (f"${obj}$", True))
 
@@ -604,7 +630,11 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             f = COMPUTE.get(node[1])
             if f is None:
                 raise PenroseError(f"unknown computation {node[1]!r} ({', '.join(sorted(COMPUTE))})")
-            return f(*[evaluate(a, env) for a in node[2]])
+            args = [evaluate(a, env) for a in node[2]]
+            # Penrose's helpers read Line shapes as their two ends (in Penrose's coordinates)
+            args = [Seg(to_pen(a.v("start")), to_pen(a.v("end"))) if getattr(a, "kind", None) in ("line", "arrow")
+                    else a for a in args]
+            return f(*args)
         if k == "path":
             parts = node[1]
             obj = env.get(parts[0], parts[0])
@@ -618,7 +648,15 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 if len(parts) == 2:
                     return shp
                 prop = PROPS.get(parts[2], parts[2])
-                return to_pen(shp.v(prop)) if prop in POINTS else shp.v(prop)
+                if prop not in POINTS:
+                    return shp.v(prop)
+                if D._x is None:
+                    return to_pen(shp.v(prop))
+                ck = ("pen", id(shp), prop)   # read once per energy evaluation, however often it's used
+                hit = D._cache.get(ck)
+                if hit is None:
+                    hit = D._cache[ck] = to_pen(shp.v(prop))
+                return hit
             f = fields.get((obj, ".".join(parts[1:])))
             if f is not None and f[0] == "value":
                 return evaluate(f[1], f[2])
@@ -671,22 +709,46 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 style["text"] = str(evaluate(*ne))
             elif name == "cornerRadius":
                 style["radius"] = float(evaluate(*ne))
-            elif name in ("endArrowhead", "startArrowhead"):
+            elif name in ("endArrowhead", "startArrowhead", "midArrowhead"):
+                v = evaluate(*ne)
+                if v in ("none", 0.0, False, ""):
+                    continue
                 style["arrowhead"] = True
+                ends = style.setdefault("_heads", set())
+                ends.add(name[:-len("Arrowhead")])
                 if name == "startArrowhead":
                     style["both"] = True
-            elif name == "points":
-                pts = np.asarray(evaluate(*ne), float)
-                style["points"] = np.c_[cx + pts[:, 0], cy - pts[:, 1]]
+            elif name in ("points", "d"):
+                node, nenv = ne
+                if node[0] == "vec" and all(n[0] == "vec" for n in node[1]):
+                    style["points"] = [param((n, nenv), point=True) for n in node[1]]   # each its own: fixed, ?, computed
+                else:   # one computation giving them all (a curve); Penrose's helpers name "open" or "closed" first
+                    style["points"] = (lambda node=node, nenv=nenv: _to_page_all(evaluate(node, nenv)))
+                    if node[0] == "call" and node[2] and node[2][0][0] == "str" and node[2][0][1] == "closed":
+                        style["closed"] = True
             elif name in PROPS:
                 params[PROPS[name]] = param(ne, PROPS[name] in POINTS)
-            elif name in ("strokeDasharray", "strokeStyle"):
-                style["dash"] = [4, 3]
+            elif name == "strokeDasharray":
+                v = evaluate(*ne)
+                nums = [float(x) for x in re.split(r"[\s,]+", str(v).strip()) if x] if isinstance(v, str) else [4, 3]
+                style["dash"] = nums or [4, 3]
+            elif name == "strokeStyle":
+                if evaluate(*ne) == "dashed":
+                    style["dash"] = [4, 3]
             elif name == "opacity":
                 style["opacity"] = 100 * float(evaluate(*ne))
         method = SHAPES[kind]
+        heads = style.pop("_heads", set())
         if method == "line" and style.pop("arrowhead", False):
             method = "arrow"
+            if "mid" in heads:   # an oriented edge: a line with its head halfway
+                method, style["arrow"] = "polyline", "mid"
+                style.pop("both", None)
+                params = {"p0": params.get("start", "?"), "p1": params.get("end", "?")}
+        elif method == "polyline" and heads:
+            style.pop("arrowhead", None)
+            style.pop("both", None)
+            style["arrow"] = "mid" if heads == {"mid"} else "both" if {"start", "end"} <= heads else heads.pop()
         name = f"{key[0]}.{key[1]}"
         if method in ("equation", "text"):
             text = style.pop("text", label_of(key[0])[0])
@@ -696,10 +758,12 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             if method == "text" and text.startswith("$") and text.endswith("$"):
                 text = text[1:-1]
             shp = getattr(D, method)(text, center=params.get("center", "?"), size=size, name=name, **style)
-        elif method == "polygon":
-            pts = style.pop("points", np.array([[-20, -20], [20, -20], [0, 20]], float))
-            c = pts.mean(0)
-            shp = D.polygon(pts - c, center=params.get("center", tuple(c)), name=name, **style)
+        elif method in ("polygon", "polyline") and kind not in ("Line", "Arrow"):
+            pts = style.pop("points", [(cx - 20, cy + 20), (cx + 20, cy + 20), (cx, cy - 20)])
+            closed = kind == "Polygon" or bool(style.pop("closed", False))
+            shp = D.polyline(pts, closed=closed, name=name, **style)
+        elif method == "polyline":   # a Line with a head halfway
+            shp = D.polyline([params["p0"], params["p1"]], name=name, **style)
         else:
             if kind == "Square" and "width" in params:
                 params["height"] = params["width"]
@@ -707,6 +771,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         shapes[key] = shp
 
     from .library import CONSTRAINTS, OBJECTIVES
+    probe = ad.Var(D._start(seed))
     for kind, name, args, weight, env, line in relations:
         table = CONSTRAINTS if kind == "ensure" else OBJECTIVES
         if name not in table:
@@ -721,10 +786,13 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 return table[name](*vals)
             f.__name__ = name
             return f
-        try:   # resolve now, so a missing shape is reported with its line
+        D._x, D._cache = probe, {}   # resolve now, at a starting point (not a solve), so a missing shape is
+        try:                         # reported with its line
             [evaluate(a, env) for a in args]
         except PenroseError as e:
             raise PenroseError(f"line {line}: {e}") from None
+        finally:
+            D._x, D._cache = None, {}
         if kind == "ensure":
             D.ensure(make())
         else:

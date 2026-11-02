@@ -1,0 +1,10 @@
+-- a triangle mesh in the plane: vertices, triangles, an edge, corners (angles) and the dual edge between two triangles
+type Vertex
+type Triangle
+type Edge
+type Corner
+type DualEdge
+constructor MakeTriangle(Vertex i, Vertex j, Vertex k) -> Triangle
+constructor MakeEdge(Vertex i, Vertex j) -> Edge
+constructor MakeCorner(Vertex inner, Vertex outer1, Vertex outer2) -> Corner
+constructor MakeDualEdge(Triangle s, Triangle t) -> DualEdge
