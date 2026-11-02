@@ -305,3 +305,9 @@ OBJECTIVES = {
     "above": encourageAbove, "below": encourageBelow, "leftOf": encourageLeftOf, "rightOf": encourageRightOf,
     "minimal": minimal, "maximal": maximal, "equal": equalSoft, "horizontal": horizontal, "vertical": vertical,
 }
+
+# Penrose's curve constraints and objectives (convex, equilateral, equiangular, regular): see splinx.diagram.curves
+from .curves import CONSTRAINTS as _CURVE_CONSTRAINTS, OBJECTIVES as _CURVE_OBJECTIVES   # noqa: E402
+
+CONSTRAINTS.update(_CURVE_CONSTRAINTS)
+OBJECTIVES.update(_CURVE_OBJECTIVES)

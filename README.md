@@ -250,7 +250,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
   ([`penrose_cotan.py`](clients/python/examples/diagram/penrose_cotan.py)); indexed Substances and collections draw a
   simplicial complex's star and link ([`penrose_star_link.py`](clients/python/examples/diagram/penrose_star_link.py)),
   and Penrose's camera puts points in space, as a tetrahedron the view turns around
-  ([`penrose_tetrahedron.py`](clients/python/examples/diagram/penrose_tetrahedron.py)).
+  ([`penrose_tetrahedron.py`](clients/python/examples/diagram/penrose_tetrahedron.py)); curve functions give a point's
+  tangent, normal and osculating circle gliding along a curve, and a polygon's turning angles
+  ([`penrose_curvature.py`](clients/python/examples/diagram/penrose_curvature.py)).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).

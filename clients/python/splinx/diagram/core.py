@@ -53,6 +53,8 @@ class Penrose:
         self._x: ad.Var | None = None        # the parameters during an energy evaluation
         self._cache: dict = {}
         self._names = 0
+        self.layout: list[str] = []          # optimisation stages, solved in turn (Penrose's layout = […])
+        self._stage: str | None = None
         self.params: dict = {}               # values a Style reads as params.name (see splinx.diagram.lang)
 
     # ---------------------------------------------------------------- parameters
@@ -210,7 +212,8 @@ class Penrose:
         """Every constraint's violations (a list of Vars), the implicit ones included."""
         out = []
         for _, f, args, kw in self.constraints:
-            out.append(f(*args, **kw))
+            if self._active(f):
+                out.append(f(*args, **kw))
         canvas = self.canvas
         for s in self.shapes:
             if s.style.get("on_canvas", True):
@@ -220,11 +223,16 @@ class Penrose:
                     out.append(2.0 - s.v(key))
         return out
 
+    def _active(self, f) -> bool:
+        """Whether a relation takes part in the stage being solved (one without stages: in all)."""
+        st = getattr(f, "stages", None)
+        return st is None or self._stage is None or self._stage in st
+
     def _energy(self, xv: np.ndarray, mu: float):
         self._x, self._cache = ad.Var(xv), {}
         try:
             e = ad.lift(0.0)
-            for _, f, args, kw, w in self.objectives:
+            for _, f, args, kw, w in (o for o in self.objectives if self._active(o[1])):
                 e = e + w * ad.lift(f(*args, **kw)).sum()
             pen = ad.lift(0.0)
             for t in self._terms():
@@ -258,7 +266,12 @@ class Penrose:
         best = None
         for k in range(max(1, tries)):
             hist = [] if keep_history else None
-            x, v = solve(self._energy, self._violation, self._start(seed + 7919 * k), history=hist)
+            x = self._start(seed + 7919 * k)
+            state = {"mu": 1.0}
+            for stage in self.layout or [None]:   # Penrose's stages in turn, each from where the last ended
+                self._stage = stage
+                x, v = solve(self._energy, self._violation, x, history=hist, state=state,
+                             mu0=max(1.0, state["mu"] / 10))
             sol = Solution(x, v, seed + 7919 * k, hist or [x])
             if best is None or sol.violation < best.violation:
                 best = sol

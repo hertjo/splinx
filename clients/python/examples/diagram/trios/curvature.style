@@ -1,0 +1,113 @@
+canvas {
+  width = 920
+  height = 470
+}
+
+-- first a round convex curve, then let it dent in
+layout = [round, dent]
+
+params {
+  s = 0
+}
+
+look {
+  color curve = #9A93F5
+  color tangent = #1EAAF3
+  color normal = #FFB86B
+  color circle = #2FD3C9
+}
+
+forall Curve c
+where Smooth(c) {
+  points = [(?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)]
+  ensure isEquilateral(points, true)
+  ensure perimeter(points, true) == 1000
+  ensure isConvex(points, true) in round
+  ensure signedArea(points, true) > 70000 in round   -- area has a gradient; the turning number has none
+  ensure signedArea(points, true) == 62000 in dent
+  ensure centerOfMass(points)[0] < -190
+  ensure abs(centerOfMass(points)[1]) < 20
+
+  c.curve = Path {
+    d: interpolatingSpline("closed", points, 0.2)
+    strokeColor: look.curve
+    strokeWidth: 2.2
+  }
+
+  -- the curve as drawn, its frame and curvature everywhere; then at the point params.s of the way along
+  q = samplePath(interpolatingSpline("closed", points, 0.2))
+  ts = tangentVectors(q, true)
+  cs = curvatures(q, true)
+  p = lerpList(q, params.s, true)
+  T = unit(lerpList(ts, params.s, true))
+  N = rot90(T)
+  k = lerpList(cs, params.s, true)
+  m = p + N / k
+
+  c.circle = Circle {
+    center: m
+    r: abs(1 / k)
+    fillColor: none
+    strokeColor: look.circle
+    strokeWidth: 1.2
+    strokeDasharray: "5 4"
+    ensureOnCanvas: false
+  }
+  c.centre = Circle { center: m  r: 3  fillColor: look.circle  ensureOnCanvas: false }
+  c.T = Line { start: p  end: p + 70 * T  strokeColor: look.tangent  strokeWidth: 2.2  endArrowhead: "straight" }
+  c.N = Line { start: p  end: p + 70 * N  strokeColor: look.normal  strokeWidth: 2.2  endArrowhead: "straight" }
+  c.dot = Circle { center: p  r: 4.5  fillColor: #ECE9FF }
+  c.Tlabel = Equation { string: "T"  center: p + 92 * T  fontSize: "19px"  color: look.tangent  ensureOnCanvas: false }
+  c.Nlabel = Equation { string: "N"  center: p + 92 * N  fontSize: "19px"  color: look.normal  ensureOnCanvas: false }
+  c.dot above c.T
+  c.dot above c.N
+}
+
+forall Curve c
+where Discrete(c) {
+  v = [(?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)]
+  ensure isEquilateral(v, true)
+  ensure perimeter(v, true) == 900
+  ensure isConvex(v, true)
+  ensure signedArea(v, true) > 50000   -- keeps it simple: a star polygon is equilateral and equiangular too
+  ensure centerOfMass(v)[0] > 230
+  ensure abs(centerOfMass(v)[1]) < 20
+
+  c.poly = Polygon {
+    points: v
+    fillColor: rgba(0.62, 0.58, 1.0, 0.10)
+    strokeColor: look.curve
+    strokeWidth: 2
+  }
+
+  -- the turning angle at a vertex: from the previous edge, carried on, to the next
+  a = v[1]
+  b = v[2]
+  d = v[3]
+  ahead = b + 70 * unit(b - a)
+  c.ahead = Line { start: b  end: ahead  strokeColor: #8F89D9  strokeWidth: 1.2  strokeDasharray: "4 4" }
+  c.theta = Path {
+    d: angleMark(b, ahead, d, 34)
+    strokeColor: look.normal
+    strokeWidth: 1.8
+  }
+  c.thetaLabel = Equation {
+    string: "\theta_i"
+    center: b + 62 * unit(unit(b - a) + unit(d - b))
+    fontSize: "19px"
+    color: look.normal
+  }
+  c.osc = Circle {
+    center: circumcenter(a, b, d)
+    r: circumradius(a, b, d)
+    fillColor: none
+    strokeColor: look.circle
+    strokeWidth: 1.2
+    strokeDasharray: "5 4"
+    ensureOnCanvas: false
+  }
+  c.vi = Circle { center: b  r: 4.5  fillColor: #ECE9FF }
+  c.vprev = Circle { center: a  r: 3.5  fillColor: #ECE9FF }
+  c.vnext = Circle { center: d  r: 3.5  fillColor: #ECE9FF }
+  c.label = Equation { string: "p_i"  center: b + 22 * unit(unit(b - a) - unit(d - b))  fontSize: "18px"  color: #ECE9FF }
+}

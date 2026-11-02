@@ -40,6 +40,10 @@ Substance statements and objects: one match) and layering solved as one order.
 ``project`` / ``projectList`` (:mod:`splinx.diagram.linalg`), names read inside their own namespace, ``canvas.width``,
 ``random`` sampled once per seed, ``ensureOnCanvas: false``. Two extensions: ``depth:`` (shapes drawn far to near)
 and ``params.name`` (read live from ``D.params``: a camera turns without solving again).
+
+Curves (:mod:`splinx.diagram.curves`): tangents, normals, curvatures, turning number, offset and evolute curves,
+energies and the constraints isConvex, isEquilateral…; ``layout = [round, dent]`` with ``ensure … in round``:
+stages solved in turn; layering without the keyword (``a above b``); TeX backslashes kept in strings.
 """
 from __future__ import annotations
 
@@ -49,6 +53,7 @@ import re
 import numpy as np
 
 from . import ad
+from .curves import FUNCTIONS as CURVES
 from .linalg import FUNCTIONS as LINALG
 from .paths import HELPERS, PathData, Seg
 from .shapes import FreeInit
@@ -383,6 +388,7 @@ class Style:
     def __init__(self):
         self.canvas = {"width": 800.0, "height": 700.0}
         self.blocks: list[Block] = []
+        self.layout: list[str] = []
 
 
 KEYWORDS = ("forall", "collect", "canvas", "layout", "import", "where", "with", "foreach", "into")
@@ -473,10 +479,17 @@ def parse_style(text: str) -> Style:
                 else:
                     foreach += _parse_decls(s)
             st.blocks.append(Block(decls, where, _parse_body(s), collect, foreach))
-        elif tok[1] in ("layout", "import"):
+        elif tok[1] == "layout" and s.peek(1)[1] == "=":   # layout = [convex, blob]: stages solved in turn
             s.next()
-            while not s.at("") and not s.at("forall") and not s.at("canvas"):
-                s.next()
+            s.next()
+            s.eat("[")
+            while not s.maybe("]"):
+                t = s.next()
+                if t[0] == "name":
+                    st.layout.append(t[1])
+        elif tok[1] == "import":
+            s.next()
+            s.next()
         elif tok[0] == "name" and s.peek(1)[1] == "{":   # a namespace: global { x = 1 }
             ns = s.next()[1]
             st.blocks.append(Block([], [], _parse_body(s, ns), namespace=ns))
@@ -507,8 +520,13 @@ def _parse_body(s, namespace=None):
             weight = None
             if s.maybe("weight"):   # encourage f(...) weight 2 (an extension)
                 weight = _parse_expr(s)
-            _skip_stage(s)
-            body.append((tok[1], name, args, weight, tok[2]))
+            body.append((tok[1], name, args, weight, tok[2], _skip_stage(s)))
+        elif tok[0] == "name" and s.peek(1)[1] in ("above", "below") or (
+                tok[0] == "name" and s.peek(1)[1] == "." and _peek_layer(s)):   # a above b (no keyword)
+            a = _parse_path(s)
+            rel = s.eat(kind="name")[1]
+            b = _parse_path(s)
+            body.append(("layer", a, rel, b, tok[2]))
         elif tok[1] == "layer":
             s.next()
             a = _parse_path(s)
@@ -544,19 +562,32 @@ def _parse_body(s, namespace=None):
     return body
 
 
+def _peek_layer(s):
+    """Whether the statement ahead is ``x.y above z`` (a layering without the keyword)."""
+    k = 0
+    while s.peek(k)[0] == "name" and s.peek(k + 1)[1] == ".":
+        k += 2
+    return s.peek(k)[0] == "name" and s.peek(k + 1)[1] in ("above", "below")
+
+
 def _prefix(path, namespace):
     return (namespace,) + path if namespace and len(path) == 1 else path
 
 
 def _skip_stage(s):
-    """``… in shapes`` / ``in [shapes, labels]``: Penrose's optimisation stages, which Splinx solves together."""
+    """``… in convex`` / ``in [convex, blob]``: the optimisation stages (``layout = […]``) a relation takes part in;
+    None: all of them."""
     if s.at("in") and (s.peek(1)[0] == "name" or s.peek(1)[1] == "["):
         s.next()
         if s.maybe("["):
+            out = []
             while not s.maybe("]"):
-                s.next()
-        else:
-            s.next()
+                tok = s.next()
+                if tok[0] == "name":
+                    out.append(tok[1])
+            return tuple(out)
+        return (s.next()[1],)
+    return None
 
 
 def _parse_path(s):
@@ -620,7 +651,7 @@ def _parse_atom(s):
     if kind == "num":
         return _Node(("num", float(val)))
     if kind == "str":
-        return _Node(("str", bytes(val[1:-1], "utf-8").decode("unicode_escape")))
+        return _Node(("str", val[1:-1].replace('\\"', '"')))   # TeX's backslashes kept, as Penrose does
     if kind == "tex":
         return _Node(("str", val))
     if kind == "color":
@@ -688,6 +719,7 @@ COMPUTE = {
     "maxList": lambda xs: _fold(ad.maximum, xs), "minList": lambda xs: _fold(ad.minimum, xs),
     **HELPERS,
     **LINALG,
+    **CURVES,
     "none": lambda: "none",
 }
 
@@ -759,6 +791,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
     W, H = sty.canvas.get("width", 800.0), sty.canvas.get("height", 700.0)
     D = Penrose(W, H, x=x, y=y, seed=seed)
     D.params = dict(params or {})
+    D.layout = list(sty.layout)
     fields: dict[tuple, object] = {}     # (object, field) → a shape spec or a value node with its bindings
     order: list[tuple] = []              # shape fields in the order made
     relations: list[tuple] = []          # (kind, name, args, weight, bindings, line)
@@ -886,7 +919,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                     else:
                         fields[key] = ("value", stmt[2], env)
                 elif kind in ("ensure", "encourage"):
-                    relations.append((kind, stmt[1], stmt[2], stmt[3], env, stmt[4]))
+                    relations.append((kind, stmt[1], stmt[2], stmt[3], env, stmt[4], stmt[5]))
                 elif kind == "layer":
                     layers.append((_resolve(stmt[1], env), stmt[2], _resolve(stmt[3], env), env))
 
@@ -1073,8 +1106,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 if isinstance(v, (list, np.ndarray)) and len(v) >= 3:
                     hexc, alpha = _rgba_hex(list(v))
                     tgt = {"fillColor": "fill", "strokeColor": "stroke", "color": "color"}[name]
-                    style[tgt] = hexc
-                    if alpha < 1 and tgt == "fill":
+                    style[tgt] = hexc if alpha > 0 else None
+                    if 0 < alpha < 1 and tgt == "fill":
                         style["fill_opacity"] = 100 * alpha   # the fill fades, the outline stays (as in Penrose)
                 elif isinstance(v, str):
                     style[{"fillColor": "fill", "strokeColor": "stroke", "color": "color"}[name]] = None if v == "none" else v
@@ -1142,6 +1175,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 text = text[1:-1]
             shp = getattr(D, method)(text, center=params.get("center", "?"), size=size, name=name, **style)
         elif method in ("polygon", "polyline") and kind not in ("Line", "Arrow"):
+            if kind in ("Path", "Polyline"):
+                style.setdefault("fill", None)   # Penrose's paths are unfilled unless asked
             pts = style.pop("points", [(cx - 20, cy + 20), (cx + 20, cy + 20), (cx, cy - 20)])
             closed = kind == "Polygon" or bool(style.pop("closed", False))
             shp = D.polyline(pts, closed=closed, name=name, **style)
@@ -1155,12 +1190,12 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
 
     from .library import CONSTRAINTS, OBJECTIVES
     probe = ad.Var(D._start(seed))
-    for kind, name, args, weight, env, line in relations:
+    for kind, name, args, weight, env, line, stages in relations:
         table = CONSTRAINTS if kind == "ensure" else OBJECTIVES
         if name not in table:
             raise PenroseError(f"line {line}: no {'constraint' if kind == 'ensure' else 'objective'} {name!r}")
 
-        def make(args=args, env=env, name=name, table=table):
+        def make(args=args, env=env, name=name, table=table, stages=stages):
             def f(*_):
                 # points worked out in Penrose's coordinates go to the library in the page's, as shapes do
                 vals = [evaluate(a, env) for a in args]
@@ -1168,6 +1203,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                         and np.shape(ad.lift(v).value) == (2,) else v for v in vals]
                 return table[name](*vals)
             f.__name__ = name
+            f.stages = stages
             return f
         D._x, D._cache = probe, {}   # resolve now, at a starting point (not a solve), so a missing shape is
         try:                         # reported with its line
