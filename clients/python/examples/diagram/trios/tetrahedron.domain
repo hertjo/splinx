@@ -1,0 +1,7 @@
+-- a simplicial complex in space: vertices with 3D positions, edges and triangles built from them
+type Vertex
+type Edge
+type Face
+constructor MakeEdge(Vertex a, Vertex b) -> Edge
+constructor MakeFace(Vertex a, Vertex b, Vertex c) -> Face
+predicate Highlighted(Face f)

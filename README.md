@@ -247,7 +247,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
   ([`penrose_domains.py`](clients/python/examples/diagram/penrose_domains.py)). Paths on other shapes' points
   (a face on its vertices), Penrose's arcs, splines, angle and right-angle marks and triangle centres draw a
   discrete differential geometry figure such as the cotan formula
-  ([`penrose_cotan.py`](clients/python/examples/diagram/penrose_cotan.py)).
+  ([`penrose_cotan.py`](clients/python/examples/diagram/penrose_cotan.py)); indexed Substances and collections draw a
+  simplicial complex's star and link ([`penrose_star_link.py`](clients/python/examples/diagram/penrose_star_link.py)),
+  and Penrose's camera puts points in space, as a tetrahedron the view turns around
+  ([`penrose_tetrahedron.py`](clients/python/examples/diagram/penrose_tetrahedron.py)).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).

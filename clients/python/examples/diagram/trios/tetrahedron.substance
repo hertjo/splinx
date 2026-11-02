@@ -1,0 +1,13 @@
+Vertex i, j, k, l
+ij := MakeEdge(i, j)
+ik := MakeEdge(i, k)
+il := MakeEdge(i, l)
+jk := MakeEdge(j, k)
+jl := MakeEdge(j, l)
+kl := MakeEdge(k, l)
+ijk := MakeFace(i, j, k)
+ijl := MakeFace(i, j, l)
+ikl := MakeFace(i, k, l)
+jkl := MakeFace(j, k, l)
+Highlighted(ijk)
+AutoLabel All

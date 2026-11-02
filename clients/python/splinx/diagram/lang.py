@@ -35,6 +35,11 @@ namespaces (``global { … }``), typed declarations, locals, ``with``, ``collect
 ``listof f from xs`` / ``numberof xs``, ``match_id`` / ``match_total``, ``x has math label``, ``?[init]``, free
 numbers (``g = ?``), indexing (``v[0]``), ``ensure a < b``; matches de-duplicated as Penrose does (the same
 Substance statements and objects: one match) and layering solved as one order.
+
+3D, as Penrose: free points in space (``vec3 q = (?, ?, ?)``), matrices (``R * q``), ``lookAt``, ``perspective``,
+``project`` / ``projectList`` (:mod:`splinx.diagram.linalg`), names read inside their own namespace, ``canvas.width``,
+``random`` sampled once per seed, ``ensureOnCanvas: false``. Two extensions: ``depth:`` (shapes drawn far to near)
+and ``params.name`` (read live from ``D.params``: a camera turns without solving again).
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ import re
 import numpy as np
 
 from . import ad
+from .linalg import FUNCTIONS as LINALG
 from .paths import HELPERS, PathData, Seg
 from .shapes import FreeInit
 
@@ -76,7 +82,7 @@ _TOKEN = re.compile(r"""
     (?P<ws>[ \t\r]+) | (?P<nl>\n) | (?P<comment>(--|//)[^\n]*|/\*.*?\*/) |
     (?P<num>\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?) |
     (?P<str>"(?:[^"\\]|\\.)*") | (?P<tex>\$[^$]*\$) | (?P<color>\#[0-9A-Fa-f]{3,8}\b) |
-    (?P<op>:=|<:|->|==|<=|>=|!=|&&|\|\||[{}()\[\],;:.=+\-*/^?<>!%~]) | (?P<name>[A-Za-z_][A-Za-z_0-9']*)
+    (?P<op>:=|<:|->|==|<=|>=|!=|&&|\|\||[{}()\[\],;:.=+\-*/^?<>!%~]) | (?P<name>[^\W\d][\w']*)
 """, re.X | re.S)
 
 
@@ -591,7 +597,7 @@ def _parse_expr(s, prec=0):
 
 def _parse_unary(s):
     node = _parse_atom(s)
-    while s.at("[") and node[0] in ("path", "call", "vec", "listof"):   # x.icon.center[0]
+    while s.at("[") and node[0] in ("path", "call", "vec", "listof", "index"):   # x.icon.center[0], p[0][1]
         s.next()
         i = _parse_expr(s)
         s.eat("]")
@@ -681,7 +687,26 @@ COMPUTE = {
     "count": lambda xs: float(len(xs)), "sumVectors": lambda xs: _listsum(xs),
     "maxList": lambda xs: _fold(ad.maximum, xs), "minList": lambda xs: _fold(ad.minimum, xs),
     **HELPERS,
+    **LINALG,
+    "none": lambda: "none",
 }
+
+
+RANDOM = {
+    "random": lambda rng, lo, hi: float(rng.uniform(lo, hi)),
+    "unitRandom": lambda rng: float(rng.uniform()),
+    "normalRandom": lambda rng: float(rng.normal()),
+    "randomIndex": lambda rng, n: float(rng.integers(0, int(n))),
+}
+
+
+def _has_free(node) -> bool:
+    if not isinstance(node, tuple):
+        return False
+    if node and node[0] == "free":
+        return True
+    return any(_has_free(n) if isinstance(n, tuple) else any(_has_free(m) for m in n) if isinstance(n, list) else False
+               for n in node[1:])
 
 
 def _listsum(xs):
@@ -716,10 +741,12 @@ def bundled(name: str) -> tuple:
 
 
 def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0,
-            solve: bool = True):
+            solve: bool = True, params: dict | None = None):
     """Compile a Penrose trio (the programs' text) into a :class:`~splinx.diagram.core.Penrose`, solved unless
     ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
-    domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one)."""
+    domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one).
+    ``params``: values the Style reads as ``params.name`` (defaults from its own ``params { … }`` block); change
+    ``D.params`` later (an angle, a time) and drawing follows without solving again (a camera turning)."""
     from .core import Penrose
     if domain in DOMAINS:
         domain, own = bundled(domain)
@@ -731,6 +758,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
     sty = parse_style(style)
     W, H = sty.canvas.get("width", 800.0), sty.canvas.get("height", 700.0)
     D = Penrose(W, H, x=x, y=y, seed=seed)
+    D.params = dict(params or {})
     fields: dict[tuple, object] = {}     # (object, field) → a shape spec or a value node with its bindings
     order: list[tuple] = []              # shape fields in the order made
     relations: list[tuple] = []          # (kind, name, args, weight, bindings, line)
@@ -803,7 +831,9 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         """The block's matches, de-duplicated as Penrose does (the same Substance statements and the same
         objects: one match), numbered (``match_id`` from 1, ``match_total``)."""
         out, seen = [], set()
-        if block.collect is None:
+        if block.namespace is not None:
+            out.append({"__ns__": block.namespace})
+        elif block.collect is None:
             for env, rels in assignments(block.decls, block.where, {}):
                 key = (frozenset(rels), frozenset(env[v] for _, v in block.decls))
                 if key not in seen:
@@ -851,9 +881,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                         props = dict(f[2])
                         props[path[2]] = (stmt[2], env)
                         fields[shape_key] = (f[0], f[1], props)
-                    elif stmt[2][0] == "free":   # a free scalar of its own: optimised with the rest
-                        init = float(ad.lift(evaluate(stmt[2][1], env)).value) if len(stmt[2]) > 1 else None
-                        fields[key] = ("freevar", D.scalar(init))
+                    elif _has_free(stmt[2]):   # ? in a value: numbers of their own, optimised with the rest
+                        fields[key] = ("value", stmt[2], env, "free")   # bound below, once evaluate exists
                     else:
                         fields[key] = ("value", stmt[2], env)
                 elif kind in ("ensure", "encourage"):
@@ -883,8 +912,25 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         page = ad.lift(np.array([cx, cy])) + v * ad.lift(np.array([1.0, -1.0]))
         return page
 
+    def bind_free(node, env):
+        if not isinstance(node, tuple):
+            return node
+        if node[0] == "free":
+            init = float(ad.lift(evaluate(node[1], env)).value) if len(node) > 1 else None
+            return _Node(("freeref", D.scalar(init)))
+        return _Node(tuple(bind_free(n, env) if isinstance(n, tuple) else
+                           [bind_free(m, env) for m in n] if isinstance(n, list) else n for n in node))
+
+    rand = np.random.default_rng(seed)
+    sampled: dict = {}
+    for key, f in list(fields.items()):
+        if f[0] == "value" and len(f) == 4:
+            fields[key] = ("value", bind_free(f[1], f[2]), f[2])
+
     def label_of(obj):
-        return sub.labels.get(obj, (f"${obj}$", True))
+        """An object's label: its TeX (without $…$, so it can be added to, as in Penrose) or text."""
+        text, tex = sub.labels.get(obj, (obj, True))
+        return (text[1:-1] if tex and len(text) > 1 and text[0] == text[-1] == "$" else text), tex
 
     def evaluate(node, env, want="value"):
         """A node's value: numbers, strings and colours as they are; shape parameters as AD values."""
@@ -913,9 +959,16 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             if isinstance(b, list):
                 b = np.asarray(b, float)
             op = node[1]
+            if op == "*" and np.ndim(getattr(a, "value", a)) == 2 and np.ndim(getattr(b, "value", b)) >= 1:
+                return ad.matmul(a, b)   # matrix · vector, matrix · matrix
             a = ad.lift(a) if isinstance(b, ad.Var) and not isinstance(a, ad.Var) else a
             return {"+": lambda: a + b, "-": lambda: a - b, "*": lambda: a * b, "/": lambda: a / b,
                     "^": lambda: a ** float(b if not isinstance(b, ad.Var) else b.value)}[op]()
+        if k == "call" and node[1] in RANDOM:   # sampled once, then fixed (as Penrose's)
+            ck = (id(node), id(env))
+            if ck not in sampled:
+                sampled[ck] = RANDOM[node[1]](rand, *[float(ad.lift(evaluate(a, env)).value) for a in node[2]])
+            return sampled[ck]
         if k == "call":
             f = COMPUTE.get(node[1])
             if f is None:
@@ -925,6 +978,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             args = [Seg(to_pen(a.v("start")), to_pen(a.v("end"))) if getattr(a, "kind", None) in ("line", "arrow")
                     else a for a in args]
             return f(*args)
+        if k == "freeref":
+            return D.scalar_value(node[1])
         if k == "listof":
             coll = env.get(node[2])
             if not isinstance(coll, Collection):
@@ -940,6 +995,13 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             return v[i]
         if k == "path":
             parts = _resolve(node[1], env)
+            if parts[0] == "params" and len(parts) == 2 and parts[1] in D.params and "params" not in env:
+                return D.params[parts[1]]
+            if parts[0] == "canvas" and len(parts) == 2 and parts[0] not in env:
+                return {"width": W, "height": H}.get(parts[1], sty.canvas.get(parts[1]))
+            ns = env.get("__ns__")
+            if ns and parts[0] not in env and (ns, parts[0]) in fields:   # a name of the block's own namespace
+                parts = (ns,) + tuple(parts)
             obj = env.get(parts[0], parts[0])
             if len(parts) == 1:
                 return shapes.get((obj, "")) or obj
@@ -960,9 +1022,15 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 if hit is None:
                     hit = D._cache[ck] = to_pen(shp.v(prop))
                 return hit
-            f = fields.get((obj, ".".join(parts[1:])))
+            fk = (obj, ".".join(parts[1:]))
+            f = fields.get(fk)
             if f is not None and f[0] == "value":
-                return evaluate(f[1], f[2])
+                if D._x is None:
+                    return evaluate(f[1], f[2])
+                ck = ("field", fk)   # once per energy evaluation, however often it's read
+                if ck not in D._cache:
+                    D._cache[ck] = evaluate(f[1], f[2])
+                return D._cache[ck]
             if f is not None and f[0] == "freevar":
                 return D.scalar_value(f[1])
             raise PenroseError(f"{'.'.join(parts)} isn't defined (for {obj})")
@@ -1045,6 +1113,10 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             elif name == "strokeStyle":
                 if evaluate(*ne) == "dashed":
                     style["dash"] = [4, 3]
+            elif name == "depth":   # an extension: shapes with a depth are drawn far to near
+                style["depth"] = (lambda ne=ne: float(ad.lift(evaluate(*ne)).value))
+            elif name == "ensureOnCanvas":
+                style["on_canvas"] = bool(evaluate(*ne)) and evaluate(*ne) != "false"
             elif name == "opacity":
                 style["opacity"] = 100 * float(evaluate(*ne))
         method = SHAPES[kind]
@@ -1061,6 +1133,7 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             style["arrow"] = "mid" if heads == {"mid"} else "both" if {"start", "end"} <= heads else heads.pop()
         name = f"{key[0]}.{key[1]}"
         if method in ("equation", "text"):
+            style.setdefault("color", "#000000")   # Penrose's default for text
             text = style.pop("text", label_of(key[0])[0])
             size = style.pop("size", 16.0)
             if method == "equation" and not (text.startswith("$") and text.endswith("$")):
