@@ -1,4 +1,4 @@
-"""Penrose-style diagrams in Splinx (sx.Penrose): declare what is there and how it relates, and the optimiser finds the
+"""A Venn diagram laid out automatically: Penrose-style diagrams in Splinx (sx.Penrose): declare what is there and how it relates, and the optimiser finds the
 layout. Three sets where B ⊂ A and A ∩ C = ∅ settle into place from a random start (the optimiser's own path, played
 back), then glide to other valid layouts (other seeds), every frame on the way keeping the constraints.
 

@@ -981,6 +981,10 @@ def _rgba_hex(rgba):
     return f"#{r:02x}{g:02x}{b:02x}", float(rgba[3]) if len(rgba) > 3 else 1.0
 
 
+# the bundled styles' dark-page colours and their counterparts on a white page
+LIGHT = {"#ECE9FF": "#1A1F4A", "#9A93F5": "#4B47B8", "#8F89D9": "#4B47B8", "#2FD3C9": "#0E8F87",
+         "#FFB86B": "#C46A12", "#3B3990": "#D9DAF2", "#1EAAF3": "#0C7CC0"}
+
 DOMAINS = ("sets", "graphs", "linear", "geometry", "simplicial", "trianglemesh", "exterior")
 
 
@@ -996,17 +1000,21 @@ def bundled(name: str) -> tuple:
 
 
 def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.0, y: float = 0.0, seed: int = 0,
-            solve: bool = True, params: dict | None = None, base: str | None = None):
+            solve: bool = True, params: dict | None = None, base: str | None = None, theme: str = "dark"):
     """Compile a Penrose trio (the programs' text) into a :class:`~splinx.diagram.core.Penrose`, solved unless
     ``solve=False``. Its size is the Style's canvas, placed at (``x``, ``y``) of the page. ``domain`` may name a bundled
     domain (``DOMAINS``) instead: then only the Substance is needed (``style`` defaults to the bundled one).
     ``params``: values the Style reads as ``params.name`` (defaults from its own ``params { … }`` block); change
     ``D.params`` later (an angle, a time) and drawing follows without solving again (a camera turning). ``base``: the
-    folder an Image's ``href`` is read from (default: the working folder)."""
+    folder an Image's ``href`` is read from (default: the working folder). ``theme="light"``: the bundled styles'
+    colours for a white page (navy ink, deeper accents) instead of a dark one."""
     from .core import Penrose
     if domain in DOMAINS:
         domain, own = bundled(domain)
         style = style or own
+    if theme == "light":
+        for dark, light in LIGHT.items():
+            style = style.replace(dark, light) if style else style
     if style is None:
         raise PenroseError("a Style is needed (or name a bundled domain: " + ", ".join(DOMAINS) + ")")
     dom = parse_domain(domain)

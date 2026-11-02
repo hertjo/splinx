@@ -153,7 +153,8 @@ PACK_SHEETS = {
       midpointOffset; angleBetween, angleFrom, angleOf, cross2D, rotateBy, lineLineIntersection, barycenter,
       circumcenter, circumradius, incenter, inradius, toRadians, atan2, acos…; Style coordinates: origin at the canvas
       centre, y up; where clauses: Edge(a, b) as e (e.arrow: one per edge), w := Add(u, v) (matches the definition)
-  BUNDLED DOMAINS  sx.penrose("sets" | "graphs" | "linear" | "geometry", substance): only the Substance is needed
+  BUNDLED DOMAINS  sx.penrose("sets" | "graphs" | "linear" | "geometry", substance, theme="dark"|"light"): only the
+    Substance is needed (theme="light": colours for a white page)
     sets: Set, Subset, Disjoint, Intersecting   graphs: Node, Edge, Root   linear: VectorSpace, Vector, In,
     Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
     simplicial: Vertex, e := MkEdge(a, b), f := MkFace(a, b, c), Picked(x), Center(v) (a fan)   trianglemesh:

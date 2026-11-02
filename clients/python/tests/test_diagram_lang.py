@@ -178,3 +178,21 @@ def test_ddg_domains_solve(name, sub):
         assert abs(u @ v) / np.linalg.norm(u) / np.linalg.norm(v) < 0.01
         assert np.allclose(sh["w.shape"].points().value, [o, o + u, o + u + v, o + v], atol=1e-6)
         assert sh["w.text"].style["text"] == "$u \\wedge v$"
+
+
+def test_light_theme_for_white_pages():
+    D = sx.penrose("sets", "Set A, B\nSubset(B, A)\nAutoLabel All\n", seed=2, theme="light")
+    labels = [s for s in D.shapes if s.kind == "equation"]
+    assert labels and all(s.style["color"].lower() == "#1a1f4a" for s in labels), "navy ink on white"
+    dark = sx.penrose("sets", "Set A, B\nSubset(B, A)\nAutoLabel All\n", seed=2)
+    assert all(s.style["color"].lower() == "#ece9ff" for s in dark.shapes if s.kind == "equation")
+
+
+def test_drawing_calls_take_the_arguments_agents_guess():
+    """From the agent log: sx.arrow(opacity=), sx.tex(opacity=), sx.dot(fill=, stroke=) used to fail."""
+    from splinx.anim.morphs import capture
+    d = capture(lambda: (sx.arrow((0, 0), (50, 0), opacity=40), sx.arrow((0, 0), (40, 30), tip="stealth", opacity=40),
+                         sx.tex(r"$\alpha$", 10, 10, 20, opacity=30), sx.dot(5, 5, 3, fill="#ff0000", stroke="#000000")))
+    looks = [it.look for it in d.items]
+    assert [lk.get("opacity") for lk in looks[:5]] == [40, 40, 40, 40, 30.0]
+    assert any(lk.get("fill") in ("#ff0000", "#FF0000") for lk in looks)

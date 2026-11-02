@@ -1,4 +1,4 @@
-"""Penrose's bundled domains in Splinx: for each, only a Substance is written (the Domain and Style come with Splinx)
+"""Venn diagrams, graphs, vectors and geometry figures laid out automatically: Penrose's bundled domains in Splinx: for each, only a Substance is written (the Domain and Style come with Splinx)
 and the optimiser draws it. Graphs lay themselves out, vectors keep their sum and right angle, a construction keeps its
 midpoint and right angle, sets keep who contains whom. All four settle at once from random starts.
 
