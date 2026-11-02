@@ -1,0 +1,5 @@
+Region Omega
+Step x_i for i in [0, 11]
+Start(x_0)
+Next(x_i, x_j) for i in [0, 11], j in [0, 11] where j == i + 1
+Label x_0 $x_0$

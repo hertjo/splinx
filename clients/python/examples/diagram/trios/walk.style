@@ -1,0 +1,54 @@
+canvas {
+  width = 640
+  height = 470
+}
+
+look {
+  color region = rgba(0.62, 0.58, 1.0, 0.12)
+  color edge = #9A93F5
+  color ball = rgba(0.12, 0.67, 0.95, 0.07)
+  color ring = #1EAAF3
+  color step = #FFB86B
+}
+
+forall Region R {
+  R.shape = Path {
+    d: interpolatingSpline("closed", [(-270, 40), (-200, 170), (-40, 200), (60, 120), (190, 190), (290, 60),
+                                      (230, -120), (90, -190), (-60, -110), (-190, -190), (-280, -70)], 0.25)
+    fillColor: look.region
+    strokeColor: look.edge
+    strokeWidth: 2
+  }
+}
+
+-- each step: the largest ball inside the region about it (its radius: the distance to the boundary)
+forall Step s; Region R {
+  s.R = abs(signedDistance(R.shape, s.p))
+  s.ball = Circle {
+    center: s.p
+    r: s.R
+    fillColor: look.ball
+    strokeColor: look.ring
+    strokeWidth: 1
+    ensureOnCanvas: false
+  }
+  s.dot = Circle { center: s.p  r: 3.5  fillColor: #ECE9FF  ensureOnCanvas: false }
+  s.dot above s.ball
+}
+
+-- the walk starts somewhere well inside
+forall Step s; Region R
+where Start(s) {
+  s.p = (?, ?)
+  ensure signedDistance(R.shape, s.p) < -75
+  s.near = closestPoint(R.shape, s.p)
+  s.radius = Line { start: s.p  end: s.near  strokeColor: look.ring  strokeWidth: 1.2  strokeDasharray: "4 3" }
+  s.text = Equation { string: s.label  center: s.p + (0, -18)  fontSize: "19px"  color: #ECE9FF }
+}
+
+-- and jumps to a random point on the sphere of the ball it is in
+forall Step a; Step b
+where Next(a, b) {
+  b.p = a.p + a.R * circleRandom()
+  b.jump = Line { start: a.p  end: b.p  strokeColor: look.step  strokeWidth: 1.6  endArrowhead: "straight"  ensureOnCanvas: false }
+}

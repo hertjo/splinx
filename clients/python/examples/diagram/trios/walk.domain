@@ -1,0 +1,5 @@
+-- walk on spheres: a region, and the steps of a walk inside it
+type Region
+type Step
+predicate Start(Step s)
+predicate Next(Step a, Step b)
