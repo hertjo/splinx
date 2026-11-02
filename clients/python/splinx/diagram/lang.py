@@ -28,6 +28,13 @@ Polyline (points: each fixed, ``(?, ?)`` or computed, so a face follows its vert
 helpers, :mod:`splinx.diagram.paths`), Equation / Text (string, fontSize, center), with fillColor, strokeColor,
 strokeWidth, strokeDasharray, ``endArrowhead`` / ``startArrowhead`` and ``midArrowhead`` (an oriented edge).
 Later blocks override what earlier ones set; ``override`` and ``delete`` are accepted.
+
+Beyond the basics, as in Penrose: indexed Substance (``Vertex v_i for i in [0, 5]``, ``… for i in [0, 5], j in
+[0, 5] where j == (i + 1) % 6``), ``symmetric predicate``, ``notation``, number and string literals; Style
+namespaces (``global { … }``), typed declarations, locals, ``with``, ``collect … into xs … foreach …`` with
+``listof f from xs`` / ``numberof xs``, ``match_id`` / ``match_total``, ``x has math label``, ``?[init]``, free
+numbers (``g = ?``), indexing (``v[0]``), ``ensure a < b``; matches de-duplicated as Penrose does (the same
+Substance statements and objects: one match) and layering solved as one order.
 """
 from __future__ import annotations
 
@@ -38,8 +45,26 @@ import numpy as np
 
 from . import ad
 from .paths import HELPERS, PathData, Seg
+from .shapes import FreeInit
 
 __all__ = ["parse_domain", "parse_substance", "parse_style", "penrose", "bundled", "DOMAINS", "PenroseError"]
+
+
+class Local:
+    """A match's local variable (``x = …`` inside a block): its own object, ``@block.match``."""
+
+    def __init__(self, lid: str, name: str):
+        self.lid, self.name = lid, name
+
+
+class Collection(list):
+    """The objects a ``collect … into xs`` gathered."""
+
+
+def _resolve(path, env):
+    """A path with a local variable at its head made absolute: (lid, name, …)."""
+    head = env.get(path[0]) if isinstance(path[0], str) else None
+    return (head.lid, head.name) + tuple(path[1:]) if isinstance(head, Local) else tuple(path)
 
 
 class PenroseError(ValueError):
@@ -51,7 +76,7 @@ _TOKEN = re.compile(r"""
     (?P<ws>[ \t\r]+) | (?P<nl>\n) | (?P<comment>(--|//)[^\n]*|/\*.*?\*/) |
     (?P<num>\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?) |
     (?P<str>"(?:[^"\\]|\\.)*") | (?P<tex>\$[^$]*\$) | (?P<color>\#[0-9A-Fa-f]{3,8}\b) |
-    (?P<op>:=|<:|->|==|[{}()\[\],;:.=+\-*/^?]) | (?P<name>[A-Za-z_][A-Za-z_0-9']*)
+    (?P<op>:=|<:|->|==|<=|>=|!=|&&|\|\||[{}()\[\],;:.=+\-*/^?<>!%~]) | (?P<name>[A-Za-z_][A-Za-z_0-9']*)
 """, re.X | re.S)
 
 
@@ -113,6 +138,8 @@ class Domain:
         self.types: dict[str, str | None] = {}
         self.predicates: dict[str, list] = {}
         self.functions: dict[str, tuple] = {}
+        self.symmetric: set[str] = set()
+        self.notations: list[tuple] = []      # (pattern, replacement) Substance sugar
 
     def is_a(self, t: str, want: str) -> bool:
         seen = set()
@@ -137,8 +164,13 @@ def parse_domain(text: str) -> Domain:
             if s.maybe("("):   # a type with parameters: skip them
                 while not s.maybe(")"):
                     s.next()
-        elif kw in ("predicate", "function", "constructor"):
+        elif kw in ("predicate", "function", "constructor") or (kw == "symmetric" and s.at("predicate")):
+            if kw == "symmetric":
+                kw = s.next()[1]
+            symmetric = tok[1] == "symmetric"
             name = s.eat(kind="name")[1]
+            if symmetric:
+                d.symmetric.add(name)
             args = []
             s.eat("(")
             while not s.at(")"):
@@ -156,14 +188,81 @@ def parse_domain(text: str) -> Domain:
                         "type", "predicate", "function", "constructor", "notation", "symmetric"):
                     s.next()   # a named result
                 d.functions[name] = (args, res)
-        elif kw in ("notation", "symmetric"):
-            while not s.at("") and s.peek()[1] not in ("type", "predicate", "function", "constructor"):
-                s.next()
+        elif kw == "notation":   # notation "{ a, b }" ~ "MakeSegment(a, b)"
+            lhs = s.eat(kind="str")[1][1:-1]
+            s.eat("~")
+            rhs = s.eat(kind="str")[1][1:-1]
+            d.notations.append(_notation(lhs, rhs))
         elif tok[0] == "eof":
             break
         else:
             raise PenroseError(f"line {tok[2]}: a Domain declares type, predicate, function or constructor, not {kw!r}")
     return d
+
+
+def _notation(lhs: str, rhs: str):
+    """A Substance rewrite for ``notation "lhs" ~ "rhs"``: the words of ``lhs`` that appear in ``rhs`` are its
+    variables; everything else must appear as written (spacing free)."""
+    rhs_words = set(re.findall(r"[A-Za-z_]\w*", rhs))
+    out, names = [], []
+    for part in re.findall(r"[A-Za-z_]\w*|\S", lhs):
+        if part in rhs_words and re.fullmatch(r"[A-Za-z_]\w*", part):
+            out.append(r"([A-Za-z_][\w']*)")
+            names.append(part)
+        else:
+            out.append(re.escape(part))
+    pattern = re.compile(r"\s*".join(out))
+
+    def sub(m):
+        values = dict(zip(names, m.groups()))
+        return re.sub(r"[A-Za-z_]\w*", lambda w: values.get(w.group(), w.group()), rhs)
+    return pattern, sub
+
+
+_RANGE = re.compile(r"([A-Za-z_]\w*)\s+in\s+\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]")
+
+
+def _condition(text: str):
+    """A Substance ``where`` condition (== != < > && || ! % mod ^ + - * /) as a Python function of the indices."""
+    py = text.replace("&&", " and ").replace("||", " or ").replace("^", "**")
+    py = re.sub(r"!(?!=)", " not ", py)
+    py = re.sub(r"\bmod\b", "%", py)
+    py = re.sub(r"\btrue\b", "True", py)
+    py = re.sub(r"\bfalse\b", "False", py)
+    code = compile(py, "<where>", "eval")
+    return lambda env: bool(eval(code, {"__builtins__": {}}, env))
+
+
+def _expand_substance(text: str, domain) -> str:
+    """Notation rewritten, and indexed statements expanded: ``Vertex v_i for i in [0, 5]`` → v_0 … v_5;
+    ``Edge e_i := MakeEdge(v_i, v_j) for i in [0, 5], j in [0, 5] where j == (i + 1) % 6``."""
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        for pattern, sub in domain.notations:
+            line = pattern.sub(sub, line)
+        m = re.search(r"\s+for\s+(?=[A-Za-z_]\w*\s+in\s+\[)", line.split("--")[0])
+        if not m:
+            out.append(line)
+            continue
+        stmt, rest = line[:m.start()], line[m.end():]
+        cond = None
+        if re.search(r"\bwhere\b", rest):
+            rest, cond_text = re.split(r"\bwhere\b", rest, maxsplit=1)
+            try:
+                cond = _condition(cond_text.split("--")[0].strip())
+            except SyntaxError:
+                raise PenroseError(f"line {n}: can't read the condition {cond_text.strip()!r}") from None
+        ranges = _RANGE.findall(rest)
+        if not ranges:
+            raise PenroseError(f"line {n}: expected i in [a, b] after for")
+        names = [r[0] for r in ranges]
+        word = re.compile(r"\b([A-Za-z][\w']*?)_(%s)\b" % "|".join(map(re.escape, names)))
+        for combo in itertools.product(*[range(int(a), int(b) + 1) for _, a, b in ranges]):
+            env = dict(zip(names, combo))
+            if cond is not None and not cond(env):
+                continue
+            out.append(word.sub(lambda w: f"{w.group(1)}_{env[w.group(2)]}", stmt))
+    return "\n".join(out)
 
 
 # ---------------------------------------------------------------- Substance
@@ -179,7 +278,7 @@ class Substance:
 
 def parse_substance(text: str, domain: Domain) -> Substance:
     sub = Substance()
-    s = _Stream(_tokens(text), skip_nl=False)
+    s = _Stream(_tokens(_expand_substance(text, domain)), skip_nl=False)
     auto = False
 
     def skip_nl():
@@ -254,7 +353,10 @@ def _substance_call(s):
     s.eat("(")
     args = []
     while not s.at(")"):
-        args.append(s.eat(kind="name")[1])
+        tok = s.next()
+        if tok[0] not in ("name", "num", "str"):
+            raise PenroseError(f"line {tok[2]}: can't read {tok[1]!r} as an argument")
+        args.append(tok[1])   # an object, or a number or "string" literal
         s.maybe(",")
     s.eat(")")
     return name, args
@@ -262,16 +364,72 @@ def _substance_call(s):
 
 # ---------------------------------------------------------------- Style
 class Block:
-    """``forall`` declarations [(type, variable)], ``where`` conditions [(predicate, variables)], statements."""
+    """A Style block: ``forall`` declarations [(type, variable)] (``with`` ones too), ``where`` clauses, statements;
+    a ``collect`` gathers the matches of one variable ``into`` a list for each ``foreach`` match; a namespace
+    (``global { … }``) has no variables."""
 
-    def __init__(self, decls, where, body):
+    def __init__(self, decls, where, body, collect=None, foreach=(), namespace=None):
         self.decls, self.where, self.body = decls, where, body
+        self.collect, self.foreach, self.namespace = collect, list(foreach), namespace
 
 
 class Style:
     def __init__(self):
         self.canvas = {"width": 800.0, "height": 700.0}
         self.blocks: list[Block] = []
+
+
+KEYWORDS = ("forall", "collect", "canvas", "layout", "import", "where", "with", "foreach", "into")
+# Penrose's typed declarations (``scalar x = 1``, ``shape s = Circle {}``): the type is read and dropped
+TYPE_WORDS = {"scalar", "int", "bool", "string", "path", "color", "file", "style", "shape", "vec2", "vec3", "vec4",
+              "mat2x2", "mat3x3", "mat4x4", "vector", "vectorV", "matrix", "list", "tuple", "pathData", "num",
+              "float", "colorType", "listV", "tupV", "lListV", "LListV", "matrixV", "ptListV"}
+
+
+def _parse_decls(s):
+    """``Type a, b; Type c`` → [(type, variable)]."""
+    decls = []
+    while True:
+        t = s.eat(kind="name")[1]
+        decls.append((t, s.eat(kind="name")[1]))
+        while s.at(",") and s.peek(1)[0] == "name" and (s.peek(2)[0] != "name" or s.peek(2)[1] in KEYWORDS):
+            s.next()
+            decls.append((t, s.next()[1]))
+        if not (s.at(";") and s.peek(1)[0] == "name" and s.peek(2)[0] == "name"):
+            break
+        s.next()
+    return decls
+
+
+def _parse_where(s):
+    """``P(a, b) as e``, ``w := F(u, v)``, ``x has math label``, separated by ; or ,."""
+    where = []
+    while True:
+        if s.peek()[0] == "name" and s.peek(1)[1] == "has":
+            v = s.next()[1]
+            s.next()
+            kind = s.next()[1] if s.peek()[1] in ("math", "text") else "any"
+            s.eat("label")
+            where.append(("__has", [v], None, kind))
+        else:
+            target = None
+            if s.peek()[0] == "name" and s.peek(1)[1] == ":=":   # w := Add(u, v): a defined object
+                target = s.next()[1]
+                s.next()
+            pred = s.eat(kind="name")[1]
+            s.eat("(")
+            args = []
+            while not s.at(")"):
+                args.append(s.next()[1])
+                s.maybe(",")
+            s.eat(")")
+            alias = s.eat(kind="name")[1] if s.maybe("as") else None   # P(a, b) as e: e names this match
+            where.append((pred, args, target, alias))
+        if not ((s.at(";") or s.at(",")) and s.peek(1)[0] == "name" and s.peek(1)[1] not in KEYWORDS):
+            s.maybe(";")
+            break
+        s.next()
+    return where
 
 
 def parse_style(text: str) -> Style:
@@ -283,6 +441,8 @@ def parse_style(text: str) -> Style:
             s.next()
             s.eat("{")
             while not s.maybe("}"):
+                if s.peek()[1] in TYPE_WORDS and s.peek(1)[0] == "name":
+                    s.next()
                 key = s.eat(kind="name")[1]
                 if not (s.maybe("=") or s.maybe(":")):
                     raise PenroseError(f"line {s.peek()[2]}: canvas {key} = number")
@@ -290,55 +450,58 @@ def parse_style(text: str) -> Style:
                 if node[0] != "num":
                     raise PenroseError(f"line {s.peek()[2]}: canvas {key} must be a number")
                 st.canvas[key] = float(node[1])
+                s.maybe(";")
         elif tok[1] in ("forall", "collect"):
             s.next()
-            decls = []
-            while True:
-                t = s.eat(kind="name")[1]
-                v = s.eat(kind="name")[1]
-                decls.append((t, v))
-                if not s.maybe(";"):
-                    break
-            where = []
-            if s.maybe("where"):
-                while True:
-                    target = None
-                    if s.peek()[0] == "name" and s.peek(1)[1] == ":=":   # w := Add(u, v): a defined object
-                        target = s.next()[1]
-                        s.next()
-                    pred = s.eat(kind="name")[1]
-                    s.eat("(")
-                    args = []
-                    while not s.at(")"):
-                        args.append(s.eat(kind="name")[1])
-                        s.maybe(",")
-                    s.eat(")")
-                    alias = s.eat(kind="name")[1] if s.maybe("as") else None   # P(a, b) as e: e names this match
-                    where.append((pred, args, target, alias))
-                    if not s.maybe(";") and not s.maybe(","):
-                        break
-            st.blocks.append(Block(decls, where, _parse_body(s)))
+            decls, collect, where, foreach = _parse_decls(s), None, [], []
+            if tok[1] == "collect":
+                s.eat("into")
+                collect = (decls[0], s.eat(kind="name")[1])
+                decls = []
+            while s.peek()[1] in ("where", "with", "foreach"):
+                kw = s.next()[1]
+                if kw == "where":
+                    where += _parse_where(s)
+                elif kw == "with":
+                    decls += _parse_decls(s)
+                else:
+                    foreach += _parse_decls(s)
+            st.blocks.append(Block(decls, where, _parse_body(s), collect, foreach))
         elif tok[1] in ("layout", "import"):
             s.next()
             while not s.at("") and not s.at("forall") and not s.at("canvas"):
                 s.next()
+        elif tok[0] == "name" and s.peek(1)[1] == "{":   # a namespace: global { x = 1 }
+            ns = s.next()[1]
+            st.blocks.append(Block([], [], _parse_body(s, ns), namespace=ns))
         else:
-            raise PenroseError(f"line {tok[2]}: a Style has canvas and forall blocks, not {tok[1]!r}")
+            raise PenroseError(f"line {tok[2]}: a Style has canvas, forall, collect and namespace blocks, not {tok[1]!r}")
     return st
 
 
-def _parse_body(s):
+_SUGAR = {"<": "lessThan", "<=": "lessThan", ">": "greaterThan", ">=": "greaterThan", "==": "equal"}
+
+
+def _parse_body(s, namespace=None):
     s.eat("{")
     body = []
     while not s.maybe("}"):
         tok = s.peek()
         if tok[1] in ("ensure", "encourage"):
             s.next()
-            name = s.eat(kind="name")[1]
-            args = _parse_args(s)
+            if s.peek()[0] == "name" and s.peek(1)[1] == "(" and s.peek()[1] not in COMPUTE:
+                name = s.eat(kind="name")[1]
+                args = _parse_args(s)
+            else:   # ensure a < b, encourage a == b
+                left = _parse_expr(s)
+                op = s.next()
+                if op[1] not in _SUGAR:
+                    raise PenroseError(f"line {op[2]}: expected a constraint name, or a < b / a == b / a > b")
+                name, args = _SUGAR[op[1]], [left, _parse_expr(s)]
             weight = None
             if s.maybe("weight"):   # encourage f(...) weight 2 (an extension)
                 weight = _parse_expr(s)
+            _skip_stage(s)
             body.append((tok[1], name, args, weight, tok[2]))
         elif tok[1] == "layer":
             s.next()
@@ -348,10 +511,12 @@ def _parse_body(s):
             body.append(("layer", a, rel, b, tok[2]))
         elif tok[1] == "delete":
             s.next()
-            body.append(("delete", _parse_path(s), None, None, tok[2]))
+            body.append(("delete", _prefix(_parse_path(s), namespace), None, None, tok[2]))
         else:
             s.maybe("override")
-            path = _parse_path(s)
+            if s.peek()[1] in TYPE_WORDS and s.peek(1)[0] == "name":
+                s.next()
+            path = _prefix(_parse_path(s), namespace)
             if not (s.maybe("=") or s.maybe(":")):
                 raise PenroseError(f"line {s.peek()[2]}: expected = after {'.'.join(path)}")
             if s.peek()[0] == "name" and s.peek(1)[1] == "{" and s.peek()[1][0].isupper():
@@ -363,12 +528,29 @@ def _parse_body(s):
                     if not (s.maybe(":") or s.maybe("=")):
                         raise PenroseError(f"line {s.peek()[2]}: expected : after {key}")
                     props[key] = _parse_expr(s)
+                    _skip_stage(s)
                     s.maybe(",")
                 body.append(("shape", path, kind, props, tok[2]))
             else:
                 body.append(("assign", path, _parse_expr(s), None, tok[2]))
+                _skip_stage(s)
         s.maybe(";")
     return body
+
+
+def _prefix(path, namespace):
+    return (namespace,) + path if namespace and len(path) == 1 else path
+
+
+def _skip_stage(s):
+    """``… in shapes`` / ``in [shapes, labels]``: Penrose's optimisation stages, which Splinx solves together."""
+    if s.at("in") and (s.peek(1)[0] == "name" or s.peek(1)[1] == "["):
+        s.next()
+        if s.maybe("["):
+            while not s.maybe("]"):
+                s.next()
+        else:
+            s.next()
 
 
 def _parse_path(s):
@@ -408,11 +590,26 @@ def _parse_expr(s, prec=0):
 
 
 def _parse_unary(s):
+    node = _parse_atom(s)
+    while s.at("[") and node[0] in ("path", "call", "vec", "listof"):   # x.icon.center[0]
+        s.next()
+        i = _parse_expr(s)
+        s.eat("]")
+        node = _Node(("index", node, i))
+    return node
+
+
+def _parse_atom(s):
     tok = s.next()
     kind, val = tok[0], tok[1]
     if val == "-":
         return _Node(("neg", _parse_unary(s)))
     if val == "?":
+        if s.at("["):   # ?[init]: free, starting at init
+            s.next()
+            init = _parse_expr(s)
+            s.eat("]")
+            return _Node(("free", init))
         return _Node(("free",))
     if kind == "num":
         return _Node(("num", float(val)))
@@ -433,6 +630,12 @@ def _parse_unary(s):
             items.append(_parse_expr(s))
         s.eat(close)
         return items[0] if len(items) == 1 and val == "(" else _Node(("vec", items))
+    if kind == "name" and val == "listof":   # listof center from xs: a field of each collected object
+        parts = _parse_path(s)
+        s.eat("from")
+        return _Node(("listof", parts, s.eat(kind="name")[1]))
+    if kind == "name" and val == "numberof":
+        return _Node(("numberof", s.eat(kind="name")[1]))
     if kind == "name":
         if val in ("rgba", "rgb") and s.at("("):
             args = _parse_args(s)
@@ -474,8 +677,25 @@ COMPUTE = {
     "rotateBy": lambda v, t: ad.stack([ad.cos(t) * ad.lift(v)[0] + ad.sin(t) * ad.lift(v)[1],
                                        -ad.sin(t) * ad.lift(v)[0] + ad.cos(t) * ad.lift(v)[1]]),
     "sign": lambda x: float(np.sign(ad.lift(x).value)), "mul": lambda a, b: ad.lift(a) * b,
+    "average": lambda xs: _listsum(xs) / max(len(xs), 1), "sum": lambda xs: _listsum(xs),
+    "count": lambda xs: float(len(xs)), "sumVectors": lambda xs: _listsum(xs),
+    "maxList": lambda xs: _fold(ad.maximum, xs), "minList": lambda xs: _fold(ad.minimum, xs),
     **HELPERS,
 }
+
+
+def _listsum(xs):
+    out = ad.lift(0.0)
+    for v in xs:
+        out = out + v
+    return out
+
+
+def _fold(f, xs):
+    out = ad.lift(xs[0])
+    for v in xs[1:]:
+        out = f(out, v)
+    return out
 
 
 def _rgba_hex(rgba):
@@ -516,37 +736,104 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
     relations: list[tuple] = []          # (kind, name, args, weight, bindings, line)
     layers: list[tuple] = []
 
-    def matches(block):
-        """Every assignment of Substance objects to the block's variables that satisfies its where clauses; a
-        clause named ``as e`` binds ``e`` to that match (its own fields: one arrow per edge)."""
-        pools = [[o for o, t in sub.objects.items() if dom.is_a(t, want)] for want, _ in block.decls]
-        for combo in itertools.product(*pools):
-            if len(set(combo)) < len(combo):
-                continue
-            env = {v: o for (_, v), o in zip(block.decls, combo)}
-            ok = True
-            for pred, args, target, alias in block.where:
-                names = [env.get(a, a) for a in args]
-                if target is not None:
-                    hit = sub.defined.get(env.get(target, target)) == (pred, names)
-                else:
-                    hit = (pred, names) in [(f, list(fa)) for f, fa in sub.facts]
-                if not hit:
-                    ok = False
-                    break
-                if alias:
-                    env[alias] = f"{pred}({', '.join(names)})"
-            if ok:
-                yield env
+    facts: dict[str, list] = {}
+    for k, (pred, args) in enumerate(sub.facts):
+        facts.setdefault(pred, []).append((k, list(args)))
 
-    for block in sty.blocks:
-        for env in matches(block):
+    def clause_hit(clause, env):
+        """Whether a where clause holds for the bound variables: (the Substance statement it matched, the id an
+        ``as`` alias gets), or None."""
+        pred, args, target, alias = clause
+        if pred == "__has":
+            lab = sub.labels.get(env.get(args[0], args[0]))
+            ok = lab is not None and (alias == "any" or (alias == "math") == lab[1])
+            return ("has", args[0]) if ok else None
+        names = [env.get(a, a) for a in args]
+        if target is not None:
+            obj = env.get(target, target)
+            got = sub.defined.get(obj)
+            if got is None or got[0] != pred:
+                return None
+            if list(got[1]) == names or (pred in dom.symmetric and list(got[1])[::-1] == names):
+                return ("def", obj), obj
+            return None
+        for k, fa in facts.get(pred, ()):
+            if fa == names or (pred in dom.symmetric and fa[::-1] == names):
+                return ("fact", k), f"{pred}({', '.join(fa)})"
+        return None
+
+    def assignments(decls, where, env0):
+        """Every assignment of distinct Substance objects to ``decls`` satisfying ``where`` (given ``env0``), with
+        the Substance statements matched; each clause is checked as soon as its variables are bound."""
+        names = [v for _, v in decls]
+        pools = [[o for o, t in sub.objects.items() if dom.is_a(t, want)] for want, _ in decls]
+        due: dict[int, list] = {}
+        for c in where:
+            idx = [names.index(a) for a in list(c[1]) + ([c[2]] if c[2] else []) if a in names]
+            due.setdefault(max(idx) if idx else -1, []).append(c)
+
+        def check(k, env, rels):
+            for c in due.get(k, ()):
+                hit = clause_hit(c, env)
+                if hit is None:
+                    return False
+                rels.append(hit[0])
+                if c[0] != "__has" and c[3]:
+                    env[c[3]] = hit[1]
+            return True
+
+        def go(k, env, rels, used):
+            if k == len(decls):
+                yield dict(env), list(rels)
+                return
+            for o in pools[k]:
+                if o in used:
+                    continue
+                env[names[k]] = o
+                r = list(rels)
+                if check(k, env, r):
+                    yield from go(k + 1, env, r, used | {o})
+            env.pop(names[k], None)
+
+        env, rels = dict(env0), []
+        if check(-1, env, rels):
+            yield from go(0, env, rels, frozenset(o for o in env0.values() if isinstance(o, str)))
+
+    def matches(block):
+        """The block's matches, de-duplicated as Penrose does (the same Substance statements and the same
+        objects: one match), numbered (``match_id`` from 1, ``match_total``)."""
+        out, seen = [], set()
+        if block.collect is None:
+            for env, rels in assignments(block.decls, block.where, {}):
+                key = (frozenset(rels), frozenset(env[v] for _, v in block.decls))
+                if key not in seen:
+                    seen.add(key)
+                    out.append(env)
+        else:   # collect T x into xs [with …] where … foreach U y
+            (want, var), into = block.collect
+            for fenv, _ in (assignments(block.foreach, [], {}) if block.foreach else [({}, [])]):
+                got = []
+                for o, t in sub.objects.items():
+                    if not dom.is_a(t, want) or o in fenv.values():
+                        continue
+                    trial = dict(fenv, **{var: o})
+                    if next(assignments(block.decls, block.where, trial), None) is not None and o not in got:
+                        got.append(o)
+                out.append(dict(fenv, **{into: Collection(got)}))
+        for i, env in enumerate(out):
+            env["match_id"], env["match_total"] = float(i + 1), float(len(out))
+        return out
+
+    for bi, block in enumerate(sty.blocks):
+        for mi, env in enumerate(matches(block)):
+            lid = f"@{bi}.{mi}"   # this match's own (local) variables
             for stmt in block.body:
                 kind = stmt[0]
                 if kind in ("shape", "assign", "delete"):
                     path = stmt[1]
-                    if len(path) < 2:
-                        raise PenroseError(f"line {stmt[4]}: assign to a field of a variable (x.icon)")
+                    if len(path) == 1:   # a local variable of this match
+                        env[path[0]] = Local(lid, path[0])
+                    path = _resolve(path, env)
                     key = (env.get(path[0], path[0]), ".".join(path[1:]))
                     if kind == "delete":
                         fields.pop(key, None)
@@ -564,12 +851,15 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                         props = dict(f[2])
                         props[path[2]] = (stmt[2], env)
                         fields[shape_key] = (f[0], f[1], props)
+                    elif stmt[2][0] == "free":   # a free scalar of its own: optimised with the rest
+                        init = float(ad.lift(evaluate(stmt[2][1], env)).value) if len(stmt[2]) > 1 else None
+                        fields[key] = ("freevar", D.scalar(init))
                     else:
                         fields[key] = ("value", stmt[2], env)
                 elif kind in ("ensure", "encourage"):
                     relations.append((kind, stmt[1], stmt[2], stmt[3], env, stmt[4]))
                 elif kind == "layer":
-                    layers.append((stmt[1], stmt[2], stmt[3], env))
+                    layers.append((_resolve(stmt[1], env), stmt[2], _resolve(stmt[3], env), env))
 
     shapes: dict[tuple, object] = {}
     # Penrose's coordinates: the origin at the canvas centre, y up; the page's: points from the top left, y down
@@ -635,8 +925,21 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             args = [Seg(to_pen(a.v("start")), to_pen(a.v("end"))) if getattr(a, "kind", None) in ("line", "arrow")
                     else a for a in args]
             return f(*args)
+        if k == "listof":
+            coll = env.get(node[2])
+            if not isinstance(coll, Collection):
+                raise PenroseError(f"{node[2]} isn't a collection (collect … into {node[2]})")
+            return [evaluate(_Node(("path", (o,) + tuple(node[1]))), env) for o in coll]
+        if k == "numberof":
+            coll = env.get(node[1])
+            if not isinstance(coll, Collection):
+                raise PenroseError(f"{node[1]} isn't a collection (collect … into {node[1]})")
+            return float(len(coll))
+        if k == "index":
+            v, i = evaluate(node[1], env), int(float(ad.lift(evaluate(node[2], env)).value))
+            return v[i]
         if k == "path":
-            parts = node[1]
+            parts = _resolve(node[1], env)
             obj = env.get(parts[0], parts[0])
             if len(parts) == 1:
                 return shapes.get((obj, "")) or obj
@@ -660,6 +963,8 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             f = fields.get((obj, ".".join(parts[1:])))
             if f is not None and f[0] == "value":
                 return evaluate(f[1], f[2])
+            if f is not None and f[0] == "freevar":
+                return D.scalar_value(f[1])
             raise PenroseError(f"{'.'.join(parts)} isn't defined (for {obj})")
         raise PenroseError(f"can't evaluate {node!r}")
 
@@ -667,15 +972,20 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         """A shape parameter: a constant, "?" or a function evaluated each time (it may read other shapes); points
         given in Penrose's coordinates are turned into the page's."""
         node, env = node_env
+        def free(n, k=None):
+            if len(n) == 1:
+                return "?"
+            v = float(ad.lift(evaluate(n[1], env)).value)
+            return FreeInit(v if k is None else (cx + v if k == 0 else cy - v))
         if node[0] == "free":
-            return "?"
+            return free(node)
         if node[0] in ("num",):
             return node[1]
         if node[0] == "vec" and all(n[0] in ("num", "free") for n in node[1]):
-            vals = ["?" if n[0] == "free" else n[1] for n in node[1]]
-            if point and len(vals) == 2:
-                vals = [v if v == "?" else (cx + v if k == 0 else cy - v) for k, v in enumerate(vals)]
-            return tuple(vals)
+            if point and len(node[1]) == 2:
+                return tuple(free(n, k) if n[0] == "free" else (cx + n[1] if k == 0 else cy - n[1])
+                             for k, n in enumerate(node[1]))
+            return tuple(free(n) if n[0] == "free" else n[1] for n in node[1])
         if point:
             return lambda: to_page(evaluate(node, env))
         return lambda: ad.lift(evaluate(node, env))
@@ -798,15 +1108,36 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         else:
             D.encourage(make(), weight=float(evaluate(weight, env)) if weight is not None else 1.0)
 
-    # layering: "a above b" draws a after b
+    # layering: "a above b" draws a after b; all of them at once (a topological order that otherwise keeps the
+    # order the shapes were made in), as Penrose does
+    above: dict[int, set] = {}
     for a, rel, b, env in layers:
         sa = evaluate(_Node(("path", a)), env)
         sb = evaluate(_Node(("path", b)), env)
-        if sa in D.shapes and sb in D.shapes:
+        if sa in D.shapes and sb in D.shapes and sa is not sb:
             top, bottom = (sa, sb) if rel == "above" else (sb, sa)
-            if D.shapes.index(top) < D.shapes.index(bottom):
-                D.shapes.remove(top)
-                D.shapes.insert(D.shapes.index(bottom) + 1, top)
+            above.setdefault(id(top), set()).add(id(bottom))
+    if above:
+        import heapq
+        rank = {id(sh): i for i, sh in enumerate(D.shapes)}
+        by_id = {id(sh): sh for sh in D.shapes}
+        need = {i: len(above.get(i, ())) for i in rank}
+        lifts: dict[int, list] = {}
+        for top, bottoms in above.items():
+            for b in bottoms:
+                lifts.setdefault(b, []).append(top)
+        ready = [(rank[i], i) for i, n in need.items() if n == 0]
+        heapq.heapify(ready)
+        out = []
+        while ready:
+            _, i = heapq.heappop(ready)
+            out.append(by_id[i])
+            for t in lifts.get(i, ()):
+                need[t] -= 1
+                if need[t] == 0:
+                    heapq.heappush(ready, (rank[t], t))
+        if len(out) == len(D.shapes):   # (a cycle: the order as made)
+            D.shapes[:] = out
     if solve:
         D.solve()
     return D
