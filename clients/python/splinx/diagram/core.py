@@ -53,6 +53,7 @@ class Penrose:
         self._x: ad.Var | None = None        # the parameters during an energy evaluation
         self._cache: dict = {}
         self._names = 0
+        self.params: dict = {}               # values a Style reads as params.name (see splinx.diagram.lang)
 
     # ---------------------------------------------------------------- parameters
     def _declare(self, shape, key, value):
@@ -212,7 +213,8 @@ class Penrose:
             out.append(f(*args, **kw))
         canvas = self.canvas
         for s in self.shapes:
-            out.append(CONSTRAINTS["onCanvas"](s, canvas, self.padding * 0.5))
+            if s.style.get("on_canvas", True):
+                out.append(CONSTRAINTS["onCanvas"](s, canvas, self.padding * 0.5))
             for key in ("r", "width", "height", "rx", "ry", "scale"):
                 if key in s.spec and s.spec[key][0] == "free":
                     out.append(2.0 - s.v(key))
@@ -283,7 +285,13 @@ class Penrose:
         elif self.solution is None:
             self.solve()
         try:
-            for s in self.shapes:
+            order = list(self.shapes)
+            slots = [i for i, s in enumerate(order) if callable(s.style.get("depth"))]
+            if slots:   # shapes with a depth: far to near, in the places they hold
+                far = sorted((order[i] for i in slots), key=lambda s: -s.style["depth"]())
+                for i, s in zip(slots, far):
+                    order[i] = s
+            for s in order:
                 if not s.style.get("hidden"):
                     s.draw()
         finally:

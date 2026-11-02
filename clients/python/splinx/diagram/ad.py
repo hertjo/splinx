@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = ["Var", "const", "lift", "stack", "concat", "maximum", "minimum", "relu", "sqrt", "exp", "log", "sin", "cos",
-           "atan2", "norm", "dot", "where_less", "amin"]
+           "atan2", "norm", "dot", "where_less", "amin", "matmul"]
 
 
 def _unbroadcast(g: np.ndarray, shape: tuple) -> np.ndarray:
@@ -261,6 +261,26 @@ def concat(vs) -> Var:
     out = np.concatenate([np.atleast_1d(v.value) for v in vs])
     return Var(out, [(v, (lambda a, b, s: lambda g: g[a:b].reshape(s))(sizes[i], sizes[i + 1], v.value.shape))
                      for i, v in enumerate(vs)])
+
+
+def matmul(a, b) -> Var:
+    """``a @ b`` (matrix · matrix, matrix · vector, vector · matrix)."""
+    a, b = lift(a), lift(b)
+    A, B = a.value, b.value
+
+    def ga(g):
+        g = np.asarray(g)
+        if A.ndim == 2:
+            return np.outer(g, B) if B.ndim == 1 else g @ B.T
+        return g * B if B.ndim == 1 else B @ g
+
+    def gb(g):
+        g = np.asarray(g)
+        if B.ndim == 2:
+            return np.outer(A, g) if A.ndim == 1 else A.T @ g
+        return g * A if A.ndim == 1 else A.T @ g
+
+    return Var(A @ B, [(a, ga), (b, gb)])
 
 
 def dot(a, b) -> Var:

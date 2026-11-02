@@ -1,0 +1,91 @@
+canvas {
+  width = 560
+  height = 480
+}
+
+params {
+  turn = 0
+}
+
+camera {
+  scalar distance = 420
+  vec3 eye = (distance * sin(params.turn + 0.6), -150, distance * cos(params.turn + 0.6))
+  mat4x4 model = lookAt(eye, (0, 0, 0), (0, -1, 0))
+  mat4x4 proj = perspective(38, canvas.width / canvas.height)
+  list view = [-canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height]
+}
+
+colors {
+  color face = rgba(0.62, 0.58, 1.0, 0.18)
+  color picked = rgba(0.12, 0.67, 0.95, 0.42)
+  color edge = #C9C6FF
+}
+
+-- each vertex: a point in space, optimised, and where the camera sees it
+forall Vertex v {
+  vec3 v.q = (?, ?, ?)
+  ensure -90 < v.q[0]
+  ensure v.q[0] < 90
+  ensure -90 < v.q[1]
+  ensure v.q[1] < 90
+  ensure -90 < v.q[2]
+  ensure v.q[2] < 90
+  v.p = project(v.q, camera.model, camera.proj, camera.view)
+  v.depth = projectDepth(v.q, camera.model, camera.proj, camera.view)[2]
+  v.icon = Circle {
+    center: v.p
+    r: 4
+    fillColor: #ECE9FF
+    depth: v.depth - 0.0002
+    ensureOnCanvas: false
+  }
+}
+
+collect Vertex v into all {
+  global.mid = average(listof p from all)
+}
+
+-- the shape: every edge about as long as the others (nearly regular)
+forall Edge e; Vertex a; Vertex b
+where e := MakeEdge(a, b) {
+  ensure vdist(a.q, b.q) > 135
+  ensure vdist(a.q, b.q) < 150
+  e.line = Line {
+    start: a.p
+    end: b.p
+    strokeColor: colors.edge
+    strokeWidth: 1.5
+    depth: (a.depth + b.depth) / 2 - 0.0001
+    ensureOnCanvas: false
+  }
+}
+
+forall Face f; Vertex a; Vertex b; Vertex c
+where f := MakeFace(a, b, c) {
+  f.shape = Polygon {
+    points: [a.p, b.p, c.p]
+    fillColor: colors.face
+    strokeColor: none
+    depth: (a.depth + b.depth + c.depth) / 3
+    ensureOnCanvas: false
+  }
+}
+
+forall Face f
+where Highlighted(f) {
+  override f.shape.fillColor = colors.picked
+}
+
+-- labels last: over everything, pushed out from the middle of the figure
+forall Vertex v {
+  v.text = Equation {
+    string: v.label
+    center: v.p + 20 * unit(v.p - global.mid)
+    fontSize: "20px"
+    color: #ECE9FF
+  }
+}
+
+forall Vertex u; Vertex v {
+  ensure disjoint(u.text, v.text, 6)
+}

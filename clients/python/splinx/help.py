@@ -135,6 +135,9 @@ PACK_SHEETS = {
       … with …; collect Node m into ms where In(m, b) foreach Box b { numberof ms, average(listof icon.center from
       ms) }; match_id / match_total; where x has math label; r: ?[12] (free from 12); g = ? (a free number);
       v[0]; ensure a < b / a == b; layer: one order for all; one match per (facts, objects), as Penrose
+    3D: lookAt(eye, center, up), perspective(fovy, aspect), ortho, project / projectDepth / projectList(qs,
+      model, proj, view), rotate3d, toHomogeneous…, R * q (matrix products); vec3 q = (?, ?, ?) (free points in
+      space); depth: … (drawn far to near); params.turn read live: D.params["turn"] = t redraws without solving
     PATHS & MARKS: pathFromPoints, quadratic/cubicCurveFromPoints, interpolatingSpline, arc, circularArc, wedge,
       repeatedArcs, angleMark(v, a, b, r), rightAngleMark(v, a, b, size), orientedSquare, ticksOnLine, chevron,
       midpointOffset; angleBetween, angleFrom, angleOf, cross2D, rotateBy, lineLineIntersection, barycenter,
@@ -145,7 +148,7 @@ PACK_SHEETS = {
     Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
   examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four),
     penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture), penrose_star_link.py (+ trios/
-    simplicial.*: star, closure and link of a vertex, from an indexed Substance)
+    simplicial.*: star, closure and link of a vertex, from an indexed Substance), penrose_tetrahedron.py (a camera)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

@@ -49,10 +49,46 @@ def contains(a: Shape, b: Shape, pad: float = 0.0):
     return a.sdf_v(b.boundary_v()) + pad
 
 
+def _convex(s):
+    """A closed convex path's corners (n × 2), else None."""
+    if getattr(s, "kind", None) != "path":
+        return None
+    pieces = s.pieces()
+    if len(pieces) != 1 or not pieces[0][1] or len(pieces[0][0].value) < 3:
+        return None
+    P = pieces[0][0]
+    e = np.roll(P.value, -1, 0) - P.value
+    turn = e[:, 0] * np.roll(e, -1, 0)[:, 1] - e[:, 1] * np.roll(e, -1, 0)[:, 0]
+    turn = turn[np.abs(turn) > 1e-9]
+    return P if len(turn) and (np.all(turn > 0) or np.all(turn < 0)) else None
+
+
+def _expand(v, axis):
+    """``v`` with a new axis (for broadcasting), keeping the gradient."""
+    return ad.Var(np.expand_dims(v.value, axis), [(v, lambda g: np.asarray(g).sum(axis))])
+
+
+def _separation(A, B):
+    """The signed separation of two convex polygons (separating axes): the gap between them, or minus how deep
+    they overlap. Exact, and differentiable almost everywhere."""
+    def side(P, Q):
+        E = ad.concat([P[1:], P[0:1]]) - P                                    # edges
+        N = ad.stack([E[:, 1], -E[:, 0]]).T                                   # their normals
+        inward = float(np.dot(N.value[0], P.value.mean(0) - P.value[0])) > 0
+        N = N * (-1.0 if inward else 1.0) / _expand(ad.norm(N), 1)           # outward, unit
+        D = _expand(Q, 0) - _expand(P, 1)                                     # n × m × 2
+        proj = (D * _expand(N, 1)).sum(axis=-1)                               # n × m
+        return -ad.amin(-ad.amin(proj, axis=-1), axis=-1)                     # max over edges of min over Q
+    return ad.maximum(side(A, B), side(B, A))
+
+
 def disjoint(a: Shape, b: Shape, pad: float = 0.0):
     """``a`` and ``b`` don't overlap, at least ``pad`` apart."""
     if _is_circle(a) and _is_circle(b):
         return a.v("r") + b.v("r") + pad - _dist(a, b)
+    A, B = _convex(a), _convex(b)
+    if A is not None and B is not None:   # two convex polygons: exactly
+        return pad - _separation(A, B)
     if _is_box(a) and _is_box(b):
         A, B = a.bbox_v(), b.bbox_v()
         ox = ad.minimum(A[2], B[2]) - ad.maximum(A[0], B[0]) + pad
