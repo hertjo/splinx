@@ -22,7 +22,7 @@ import numpy as np
 from . import ad
 from .library import CONSTRAINTS, OBJECTIVES
 from .paths import PathData
-from .shapes import FREE, Arrow, FreeInit, Circle, Ellipse, Equation, Line, Path, Polygon, Rect, Shape, Text, is_point
+from .shapes import FREE, Arrow, FreeInit, Group, Image, Circle, Ellipse, Equation, Line, Path, Polygon, Rect, Shape, Text, is_point
 from .solver import solve
 
 __all__ = ["Penrose", "Solution"]
@@ -176,6 +176,22 @@ class Penrose:
     def rect(self, center=FREE, width=FREE, height=FREE, name=None, **style) -> Rect:
         return self._add(Rect, name, {"center": center, "width": width, "height": height}, style)
 
+    def group(self, members, clip=None, name=None, **style) -> Group:
+        """Shapes drawn together, in order, optionally clipped to the shape ``clip`` (the members and the clip are
+        then not drawn on their own; the group takes the place of its first member)."""
+        members = list(members)
+        for m in members + ([clip] if clip is not None else []):
+            m.style["_member"] = True
+        g = self._add(Group, name, {}, dict(style, members=members, clip=clip))
+        if members and members[0] in self.shapes:
+            self.shapes.remove(g)
+            self.shapes.insert(self.shapes.index(members[0]), g)
+        return g
+
+    def image(self, href: str, center=FREE, width=FREE, height=FREE, name=None, **style) -> Image:
+        """A picture (an SVG, PNG or JPEG file) over the box ``center`` ± ``width``/2, ``height``/2."""
+        return self._add(Image, name, {"center": center, "width": width, "height": height}, dict(style, href=href))
+
     def ellipse(self, center=FREE, rx=FREE, ry=FREE, name=None, **style) -> Ellipse:
         return self._add(Ellipse, name, {"center": center, "rx": rx, "ry": ry}, style)
 
@@ -315,7 +331,7 @@ class Penrose:
                 for i, s in zip(slots, far):
                     order[i] = s
             for s in order:
-                if not s.style.get("hidden"):
+                if not s.style.get("hidden") and not s.style.get("_member"):
                     s.draw()
         finally:
             if x is not None:

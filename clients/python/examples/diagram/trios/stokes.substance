@@ -1,0 +1,6 @@
+Region Omega
+GridLine h_i for i in [0, 13]
+GridLine v_i for i in [0, 19]
+Horizontal(h_i) for i in [0, 13]
+Vertical(v_i) for i in [0, 19]
+Normal n_i for i in [0, 13]

@@ -1,0 +1,6 @@
+-- integration over a region: the region, a grid over it, and normals along its boundary
+type Region
+type GridLine
+type Normal
+predicate Horizontal(GridLine g)
+predicate Vertical(GridLine g)

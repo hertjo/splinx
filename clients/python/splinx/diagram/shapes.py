@@ -11,7 +11,7 @@ import numpy as np
 
 from . import ad
 
-__all__ = ["FreeInit", "Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Path", "Text", "Equation", "is_point"]
+__all__ = ["FreeInit", "Group", "Image", "Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Path", "Text", "Equation", "is_point"]
 
 FREE = "?"
 
@@ -147,6 +147,15 @@ class Circle(Shape):
         self._paint(lambda **k: sx.circle(c[0], c[1], r, **k), "#C9C6FF", None)
 
 
+def _turn(shape):
+    """The rotation of a shape (``rotation`` degrees, clockwise on the page as in SVG), as a matrix, or None."""
+    a = shape.style.get("rotation")
+    if not a:
+        return None
+    t = np.radians(float(a))
+    return np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+
+
 class Rect(Shape):
     kind = "rect"
 
@@ -154,11 +163,20 @@ class Rect(Shape):
         return ad.stack([self.v("width"), self.v("height")]) * 0.5
 
     def bbox_v(self):
+        if _turn(self) is not None:
+            P = self.boundary_v()
+            return ad.stack([ad.amin(P[:, 0]), ad.amin(P[:, 1]), -ad.amin(-P[:, 0]), -ad.amin(-P[:, 1])])
         c, h = self.v("center"), self.half()
         return ad.concat([c - h, c + h])
 
+    def _local(self, p):
+        """``p`` in the shape's own frame (centred, unrotated)."""
+        d = ad.lift(p) - self.v("center")
+        R = _turn(self)
+        return d if R is None else ad.matmul(d, ad.lift(R))
+
     def sdf_v(self, p):
-        q = ad.abs_(ad.lift(p) - self.v("center")) - self.half()
+        q = ad.abs_(self._local(p)) - self.half()
         outside = ad.norm(ad.relu(q))
         inside = ad.minimum(ad.maximum(q[..., 0], q[..., 1]), 0.0)
         return outside + inside
@@ -166,7 +184,9 @@ class Rect(Shape):
     def boundary_v(self, k=None):
         u = np.array([[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0],
                       [-0.5, -1], [0.5, -1], [1, -0.5], [1, 0.5], [0.5, 1], [-0.5, 1], [-1, 0.5], [-1, -0.5]], float)
-        return self.v("center") + self.half() * ad.lift(u)
+        R = _turn(self)
+        local = self.half() * ad.lift(u)
+        return self.v("center") + (local if R is None else ad.matmul(local, ad.lift(R.T)))
 
     def extent_v(self, u):
         u = np.abs(np.asarray(u, float))
@@ -176,6 +196,10 @@ class Rect(Shape):
     def draw(self):
         from .. import draw as sx
         c, w, h = self.num("center"), float(self.num("width")), float(self.num("height"))
+        R = _turn(self)
+        if R is not None:   # turned: its corners
+            P = c + (np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * [w / 2, h / 2]) @ R.T
+            return self._paint(lambda **k: sx.poly(P, closed=True, **k), "#C9C6FF", None)
         self._paint(lambda **k: sx.rect(c[0] - w / 2, c[1] - h / 2, w, h, radius=self.style.get("radius", 0), **k),
                     "#C9C6FF", None)
 
@@ -187,23 +211,32 @@ class Ellipse(Shape):
         return ad.stack([self.v("rx"), self.v("ry")])
 
     def bbox_v(self):
+        if _turn(self) is not None:
+            P = self.boundary_v(48)
+            return ad.stack([ad.amin(P[:, 0]), ad.amin(P[:, 1]), -ad.amin(-P[:, 0]), -ad.amin(-P[:, 1])])
         c, a = self.v("center"), self.axes()
         return ad.concat([c - a, c + a])
 
     def sdf_v(self, p):
         a = self.axes()
-        q = (ad.lift(p) - self.v("center")) / a
+        d = ad.lift(p) - self.v("center")
+        R = _turn(self)
+        q = (d if R is None else ad.matmul(d, ad.lift(R))) / a
         return (ad.norm(q) - 1.0) * ad.minimum(a[0], a[1])
 
     def boundary_v(self, k=None):
-        return self.v("center") + self.axes() * ad.lift(_ring(k or self.samples))
+        local = self.axes() * ad.lift(_ring(k or self.samples))
+        R = _turn(self)
+        return self.v("center") + (local if R is None else ad.matmul(local, ad.lift(R.T)))
 
     def draw(self):
         from .. import draw as sx
         c, rx, ry = self.num("center"), float(self.num("rx")), float(self.num("ry"))
         t = np.linspace(0, 2 * np.pi, 72)
-        self._paint(lambda **k: sx.poly(np.c_[c[0] + rx * np.cos(t), c[1] + ry * np.sin(t)], closed=True, **k),
-                    "#C9C6FF", None)
+        P = np.c_[rx * np.cos(t), ry * np.sin(t)]
+        R = _turn(self)
+        P = c + (P if R is None else P @ R.T)
+        self._paint(lambda **k: sx.poly(P, closed=True, **k), "#C9C6FF", None)
 
 
 class Line(Shape):
@@ -255,7 +288,7 @@ class Arrow(Line):
         look = self._look(None, "#ECE9FF")
         sx.arrow(a, b, look["stroke"], look.get("width", 1.5), head=self.style.get("head", 6),
                  bend=self.style.get("bend", 0.0), both=self.style.get("both", False),
-                 glow=look.get("glow"))
+                 tip=self.style.get("tip", "triangle"), glow=look.get("glow"))
 
 
 class Polygon(Shape):
@@ -369,14 +402,15 @@ class Path(Shape):
                 ends.append((opened[0][1], opened[0][0]))
             for a, b in ends:
                 u = (b - a) / max(np.linalg.norm(b - a), 1e-9)
-                sx.arrow(b - u * h * 1.5, b, look["stroke"], w, head=h)
+                sx.arrow(b - u * h * 1.5, b, look["stroke"], w, head=h, tip=self.style.get("tip", "triangle"))
             if heads == "mid":   # one head halfway along (an oriented edge)
                 L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
                 i = int(np.clip(np.searchsorted(L, L[-1] / 2), 1, len(P) - 1))
                 a, b = P[i - 1], P[i]
                 u = (b - a) / max(np.linalg.norm(b - a), 1e-9)
                 m = P[i - 1] + u * (L[-1] / 2 - L[i - 1])
-                sx.arrow(m - u * h * 0.75, m + u * h * 0.75, look["stroke"], w, head=h)
+                sx.arrow(m - u * h * 0.75, m + u * h * 0.75, look["stroke"], w, head=h,
+                         tip=self.style.get("tip", "triangle"))
 
 
 def _seg_dist(p: ad.Var, A: ad.Var, B: ad.Var) -> ad.Var:
@@ -391,6 +425,133 @@ def _seg_dist(p: ad.Var, A: ad.Var, B: ad.Var) -> ad.Var:
     d = ad.norm(q - (A + tc * AB))                           # (m, k)
     d = ad.amin(d, axis=-1)
     return d[0] if single else d
+
+
+class Image(Rect):
+    """A picture (``href``: an SVG, PNG or JPEG file) stretched over its box."""
+
+    kind = "image"
+
+    def draw(self):
+        import os
+        from .. import draw as sx
+        c, w, h = self.num("center"), float(self.num("width")), float(self.num("height"))
+        path = self.style.get("href", "")
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"{self.name}: no image {path!r}")
+        if path.lower().endswith(".svg"):
+            from ..svgin import svg
+            return svg(path, c[0] - w / 2, c[1] - h / 2, w, h)
+        from PIL import Image as _PIL
+        arr = np.asarray(_PIL.open(path).convert("RGBA"))
+        sx.image(arr, c[0] - w / 2, c[1] - h / 2, w, h, smooth=True, opacity=self.style.get("opacity"))
+
+
+class Group(Shape):
+    """Shapes drawn together (in their order), optionally clipped to another shape (``clip``): filled ones cut
+    exactly (the engine's boolean intersection), lines and open paths cut where they leave it. Its members, and its
+    clip, aren't drawn on their own."""
+
+    kind = "group"
+
+    def members(self) -> list:
+        return list(self.style["members"])
+
+    def bbox_v(self):
+        boxes = [m.bbox_v() for m in self.members()] or [ad.lift(np.zeros(4))]
+        B = ad.stack(boxes)
+        return ad.stack([ad.amin(B[:, 0]), ad.amin(B[:, 1]), -ad.amin(-B[:, 2]), -ad.amin(-B[:, 3])])
+
+    def center_v(self):
+        b = self.bbox_v()
+        return ad.stack([(b[0] + b[2]) * 0.5, (b[1] + b[3]) * 0.5])
+
+    def boundary_v(self, k=None):
+        return ad.concat([m.boundary_v() for m in self.members()])
+
+    def sdf_v(self, p):
+        d = None
+        for m in self.members():
+            e = m.sdf_v(p)
+            d = e if d is None else ad.minimum(d, e)
+        return d
+
+    def draw(self):
+        from .. import draw as sx
+        clip = self.style.get("clip")
+        if clip is None:
+            for m in self.members():
+                if not m.style.get("hidden"):
+                    m.draw()
+            return
+        region = _region(clip)
+        mask = lambda: sx.poly(region, closed=True, fill="#000000")   # noqa: E731
+        for m in self.members():
+            if m.style.get("hidden"):
+                continue
+            if m.kind in ("text", "equation"):   # labels: kept if their centre is inside
+                if _inside(np.atleast_2d(m.num("center")), region)[0]:
+                    m.draw()
+            elif m.kind in ("line", "arrow") or (m.kind == "path" and not any(c for _, c in m.pieces())):
+                look = dict(m._look(None, "#ECE9FF"), fill=None)
+                lines = [np.array([m.num("start"), m.num("end")])] if m.kind in ("line", "arrow") else \
+                    [P.value for P, _ in m.pieces()]
+                for P in lines:
+                    for piece in _clip_polyline(P, region):
+                        sx.poly(piece, **look)
+            elif m.kind == "image" or m.kind == "group":
+                m.draw()   # (pictures and nested groups: drawn whole)
+            else:
+                from ..geo.booleans import intersection
+                intersection(m.draw, mask)()
+
+
+def _region(shape) -> np.ndarray:
+    """A shape's outline as a polygon (page points), to clip with."""
+    if shape.kind == "circle":
+        c, r = shape.num("center"), float(shape.num("r"))
+        t = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+        return c + r * np.c_[np.cos(t), np.sin(t)]
+    if shape.kind == "path":
+        return np.concatenate([P.value for P, _ in shape.pieces()])
+    if shape.kind == "ellipse":
+        return shape.boundary_v(96).value
+    b = shape.bbox_v().value if _turn(shape) is None else None
+    if b is not None:
+        return np.array([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]])
+    return shape.boundary_v().value[:4]
+
+
+def _clip_polyline(P: np.ndarray, region: np.ndarray) -> list:
+    """The pieces of a polyline inside a polygon, exactly: each segment cut where it crosses the polygon's edges
+    (all of them at once), the parts between crossings kept if their middles are inside."""
+    A, B = region, np.roll(region, -1, 0)
+    E = B - A
+    pieces, cur = [], []
+    for a, b in zip(P[:-1], P[1:]):
+        d = b - a
+        den = d[0] * E[:, 1] - d[1] * E[:, 0]
+        ok = np.abs(den) > 1e-12
+        w = A - a
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (w[:, 0] * E[:, 1] - w[:, 1] * E[:, 0]) / den
+            u = (w[:, 0] * d[1] - w[:, 1] * d[0]) / den
+        hit = ok & (t > 0) & (t < 1) & (u >= 0) & (u <= 1)
+        ts = np.r_[0.0, np.sort(t[hit]), 1.0]
+        mids = a + d * ((ts[:-1] + ts[1:]) / 2)[:, None]
+        ins = _inside(mids, region)
+        for k, inside in enumerate(ins):
+            p0, p1 = a + d * ts[k], a + d * ts[k + 1]
+            if inside:
+                if not cur:
+                    cur.append(p0)
+                cur.append(p1)
+            elif cur:
+                pieces.append(np.array(cur))
+                cur = []
+    if cur:
+        pieces.append(np.array(cur))
+    return [p for p in pieces if len(p) > 1]
 
 
 def _inside(P: np.ndarray, poly: np.ndarray) -> np.ndarray:

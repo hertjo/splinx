@@ -104,10 +104,28 @@ def _head(tip, d, size, style):
         return [(_lines([tip + n * size * 0.5 - d * 0.6, tip - n * size * 0.5 - d * 0.6,
                          tip - n * size * 0.5, tip + n * size * 0.5], True), True)]
     back = tip - d * size
+    if style in ("line", "doubleLine"):   # open chevrons, drawn as thin outlines
+        t = max(size * 0.12, 0.6)
+        out = []
+        for k in range(2 if style == "doubleLine" else 1):
+            q = tip - d * size * 0.55 * k
+            for side in (1, -1):
+                e = q - d * size + n * side * size * 0.45
+                u = (q - e) / max(float(np.hypot(*(q - e))), 1e-9)
+                m = np.array([-u[1], u[0]]) * t * 0.5
+                out.append((_lines([q + m, q - m, e - m, e + m], True), True))
+        return out
+    if style in ("loop", "loopup", "loopdown"):   # a small open ring at the tip
+        r = size * 0.42
+        c = tip - d * r + (n * r * 0.6 if style == "loopup" else -n * r * 0.6 if style == "loopdown" else 0)
+        ring = _arc_segs(c[0], c[1], r, r, 0, 360)
+        inner = _arc_segs(c[0], c[1], r * 0.7, r * 0.7, 360, 0)
+        return [(ring, True), (inner, True)]
     if style == "stealth":
         return [(_lines([tip, back + n * size * 0.45, tip - d * size * 0.65, back - n * size * 0.45], True), True)]
     if style != "triangle":
-        raise ValueError(f"arrow tip is 'triangle', 'stealth', 'dot' or 'bar', not {style!r}")
+        raise ValueError(f"arrow tip is 'triangle', 'stealth', 'dot', 'bar', 'line', 'doubleLine' or 'loop', not "
+                         f"{style!r}")
     return [(_lines([tip, back + n * size * 0.42, back - n * size * 0.42], True), True)]
 
 
