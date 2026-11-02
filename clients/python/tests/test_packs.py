@@ -33,7 +33,9 @@ def test_pack_attributes_never_hide_their_modules():
 def test_every_pack_name_is_also_on_sx():
     for p in PACKS:
         pack = importlib.import_module(f"splinx.{p}")
-        mods = [importlib.import_module(f"splinx.{p}.{m.name}") for m in pkgutil.iter_modules(pack.__path__)]
+        # (sm.gp is a namespace, used as sm.gp.solve, sm.gp.mass…: such names would clash on sx)
+        mods = [importlib.import_module(f"splinx.{p}.{m.name}") for m in pkgutil.iter_modules(pack.__path__)
+                if m.name != "gp"]
         public = {n for m in mods for n in getattr(m, "__all__", [])}
         skip = {"MAX_PREVIEW_FRAMES", "Animation", "ValueTo", "camera_matrix", "Item", "parse_path", "path_d",
                 "resample", "Morph", "partial", "Inset", "clip_polygon", "contour_lines", "boolean", "tokens", "THEME",

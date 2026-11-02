@@ -292,6 +292,16 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
     equation with numerical Christoffel symbols; unit speed in space
   examples: math/frenet_frame.py, osculating_circle.py, involute.py, torus_geodesics.py
 """,
+    "math-gp": r"""GEOMETRY PROCESSING  (sm.gp: computed on triangle meshes; native sparse solves in splinx-cli, numpy fallback)
+  L, M = sm.gp.laplacian(V, F), sm.gp.mass(V, F)   cotan Laplacian (sparse, positive semidefinite), lumped mass
+  sm.gp.gradient(V, F, u) per face · sm.gp.divergence(V, F, X) per vertex (div ∇u = −L u)
+  sm.gp.solve(A, b) (A sparse SPD: sparse Cholesky) · sm.gp.Sparse(n, rows, cols, vals), .diagonal(d), A + B, c * A
+  sm.gp.eigenmodes(V, F, k) → λ ascending, φ (n × k) M-orthonormal: manifold harmonics (shift-invert Lanczos)
+  sm.gp.geodesic_distance(V, F, source) (the heat method) · hm = sm.gp.heat_method(V, F): hm.heat(src), hm.distance
+  sm.gp.geodesic_path(V, F, distance, start) → points down to the source
+  bunny: 35k vertices — a distance 0.2 s, 100 eigenmodes 2 s; cache with @sx.cached
+  example: gp/heat_geodesics.py
+""",
     "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
   V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³
   V, F = sm.stanford_bunny()  downloaded once into the cache (Stanford 3D Scanning Repository), y up, χ = −3

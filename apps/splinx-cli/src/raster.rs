@@ -14,6 +14,8 @@
 //! (depth units) and strength, the image and its depth as for depth of field. Reply: `SXR1`, u32
 //! status, the shaded image.
 //!
+//! Sparse symmetric solves and eigenmodes (geometry processing): `SXS1`, see [`crate::sparse`].
+//!
 //! 2D liquid (Position Based Fluids, `splinx_sim::Fluid`): `SXF1`, u32 particles, u32 frames, u32 flags (bit 0: a
 //! shelf follows), u32 0, then f64 spacing, left, right, floor, gravity, seconds per frame, mixing, [shelf x0, x1,
 //! y], the particles' positions (2 f64 each) and dyes (3 f64 each, linear RGB). Reply: `SXR1`, u32 status, then per
@@ -58,6 +60,10 @@ pub fn run(_args: &[String]) -> Result<(), String> {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
             Err(e) => return Err(format!("raster-serve: {e}")),
+        }
+        if &head[0..4] == b"SXS1" {
+            crate::sparse::serve(&head, &mut input, &mut output)?;
+            continue;
         }
         if &head[0..4] == b"SXF1" {
             let (n, frames, flags) = (u32_at(&head[4..]), u32_at(&head[8..]), u32_at(&head[12..]));

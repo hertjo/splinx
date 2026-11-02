@@ -237,6 +237,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
 - `@sx.cached` keeps a slow setup (a simulation, a flow) between runs; `sx.Scene3D` rasterises natively, with
   materials lit by lights that follow the camera (ceramic, metal, glass, paper, glow…), soft floor shadows and
   ambient occlusion ([`scene_lighting.py`](clients/python/examples/three/scene_lighting.py)).
+- Geometry processing, computed on real meshes (`sm.gp`): the cotan Laplacian, gradient and divergence, sparse
+  solves and eigenmodes (native sparse Cholesky and Lanczos in `splinx-cli`, numpy otherwise), and geodesic
+  distance by the heat method on the Stanford bunny in a fraction of a second
+  ([`heat_geodesics.py`](clients/python/examples/gp/heat_geodesics.py)).
 - Declarative diagrams in the manner of Penrose: `sx.Penrose` takes shapes with free parameters, the relations
   that must hold (`contains`, `disjoint`, `touching`…) and what to aim for (`near`, `centerArrow`…); an optimiser
   with exact gradients finds the layout, other seeds give other valid ones, and the settling and the glides between

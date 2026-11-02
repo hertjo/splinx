@@ -59,7 +59,7 @@ f takes numpy complex arrays.
 
 `math-dynamics` (fractals, attractors), `math-number` (primes, zeta), `math-geometry` (`sm.Construction`:
 proofs), `math-symmetry` (groups, solids, tilings), `math-curves` (Frenet frame, geodesics), `math-mesh`
-(curvature on meshes, developability, papercraft).
+(curvature, developability, papercraft), `math-gp` (heat geodesics, flows, eigenmodes).
 
 ## Conventions
 

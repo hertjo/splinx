@@ -40,6 +40,7 @@ macro_rules! out {
 mod agent_log;
 mod perf;
 mod raster;
+mod sparse;
 mod serve;
 
 use serde_json::{Value, json};
