@@ -31,16 +31,13 @@ where Segment(a, b) as s {
     strokeColor: #1EAAF3
     strokeWidth: 1.6
   }
-  ensure disjoint(a.text, s.line, 3)
-  ensure disjoint(b.text, s.line, 3)
+  ensure inRange(vdist(a.icon.center, b.icon.center), 90, 320)
+  encourage notTooClose(a.text, s.line, 10)
+  encourage notTooClose(b.text, s.line, 10)
   layer a.icon above s.line
   layer b.icon above s.line
 }
 
-forall Point a; Point b; Point p
-where Segment(a, b) as s {
-  ensure disjoint(p.text, s.line, 3)
-}
 
 forall Point m; Point a; Point b
 where Midpoint(m, a, b) {
