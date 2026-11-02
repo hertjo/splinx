@@ -981,11 +981,13 @@ def _rgba_hex(rgba):
     return f"#{r:02x}{g:02x}{b:02x}", float(rgba[3]) if len(rgba) > 3 else 1.0
 
 
-DOMAINS = ("sets", "graphs", "linear", "geometry")
+DOMAINS = ("sets", "graphs", "linear", "geometry", "simplicial", "trianglemesh", "exterior")
 
 
 def bundled(name: str) -> tuple:
-    """The Domain and Style text of a bundled domain (``DOMAINS``: sets, graphs, linear (algebra), geometry)."""
+    """The Domain and Style text of a bundled domain (``DOMAINS``: sets, graphs, linear (algebra), geometry, and for
+    discrete differential geometry simplicial (complexes), trianglemesh (corners, circumcentres, dual edges) and
+    exterior (vectors and 2-vectors))."""
     import os
     if name not in DOMAINS:
         raise PenroseError(f"no bundled domain {name!r} ({', '.join(DOMAINS)})")

@@ -156,6 +156,9 @@ PACK_SHEETS = {
   BUNDLED DOMAINS  sx.penrose("sets" | "graphs" | "linear" | "geometry", substance): only the Substance is needed
     sets: Set, Subset, Disjoint, Intersecting   graphs: Node, Edge, Root   linear: VectorSpace, Vector, In,
     Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
+    simplicial: Vertex, e := MkEdge(a, b), f := MkFace(a, b, c), Picked(x), Center(v) (a fan)   trianglemesh:
+    t := MakeTriangle(i, j, k), MakeEdge, MakeCorner(at, a, b) (angle mark), MakeDualEdge(s, t)   exterior: Vector,
+    w := Wedge(u, v), Orthogonal; DDG lecture figures, animated: examples/diagram/crane/*.py
   examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four),
     penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture), penrose_star_link.py (+ trios/
     simplicial.*: star, closure and link of a vertex, from an indexed Substance), penrose_tetrahedron.py (a camera),

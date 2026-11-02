@@ -255,7 +255,10 @@ sx.Anim("riemann", W, H, fps=24).preview()
   ([`penrose_curvature.py`](clients/python/examples/diagram/penrose_curvature.py)); geometric queries (signed
   distance, closest points, rays) draw walk on spheres
   ([`penrose_walk_on_spheres.py`](clients/python/examples/diagram/penrose_walk_on_spheres.py)); groups clip a grid to
-  a region ([`penrose_stokes.py`](clients/python/examples/diagram/penrose_stokes.py)).
+  a region ([`penrose_stokes.py`](clients/python/examples/diagram/penrose_stokes.py)). Bundled domains for discrete
+  differential geometry (simplicial complexes, triangle meshes, exterior algebra) need only a Substance
+  ([`penrose_ddg_domains.py`](clients/python/examples/diagram/penrose_ddg_domains.py)), and ten figures of a DDG
+  course are redrawn and animated in [`examples/diagram/crane/`](clients/python/examples/diagram/crane/).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).

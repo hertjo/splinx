@@ -1,0 +1,92 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+forall Vertex v {
+  v.icon = Circle {
+    r: 3.5
+    fillColor: #ECE9FF
+  }
+  v.text = Equation {
+    string: v.label
+    fontSize: "20px"
+    color: #ECE9FF
+  }
+  ensure disjoint(v.text, v.icon, 4)
+  encourage near(v.text, v.icon, 8)
+}
+
+forall Vertex u; Vertex v {
+  ensure greaterThan(vdist(u.icon.center, v.icon.center), 150)
+}
+
+forall Triangle t; Vertex a; Vertex b; Vertex c
+where t := MakeTriangle(a, b, c) {
+  t.face = Polygon {
+    points: [a.icon.center, b.icon.center, c.icon.center]
+    fillColor: rgba(0.62, 0.58, 1.0, 0.22)
+    strokeColor: #9A93F5
+    strokeWidth: 1.3
+  }
+  t.cc = Circle {
+    r: 3
+    center: circumcenter(a.icon.center, b.icon.center, c.icon.center)
+    fillColor: #2FD3C9
+  }
+  -- counter-clockwise and well shaped: every angle at least 35°
+  ensure greaterThan(cross2D(b.icon.center - a.icon.center, c.icon.center - a.icon.center), 4000)
+  ensure greaterThan(angleBetween(b.icon.center - a.icon.center, c.icon.center - a.icon.center), toRadians(35))
+  ensure greaterThan(angleBetween(a.icon.center - b.icon.center, c.icon.center - b.icon.center), toRadians(35))
+  ensure greaterThan(angleBetween(a.icon.center - c.icon.center, b.icon.center - c.icon.center), toRadians(35))
+  ensure contains(t.face, t.cc, 6)
+  layer a.icon above t.face
+  layer b.icon above t.face
+  layer c.icon above t.face
+}
+
+forall Vertex v; Triangle t {
+  ensure disjoint(v.text, t.face, 3)
+}
+
+forall Edge e; Vertex a; Vertex b
+where e := MakeEdge(a, b) {
+  e.line = Line {
+    start: a.icon.center
+    end: b.icon.center
+    strokeColor: #1EAAF3
+    strokeWidth: 2.4
+  }
+  layer e.line above a.icon
+}
+
+forall Corner c; Vertex v; Vertex p; Vertex q
+where c := MakeCorner(v, p, q) {
+  c.mark = Path {
+    d: angleMark(v.icon.center, p.icon.center, q.icon.center, 26)
+    strokeColor: #FFB86B
+    strokeWidth: 1.6
+  }
+  c.text = Equation {
+    string: c.label
+    center: v.icon.center + 48 * unit(unit(p.icon.center - v.icon.center) + unit(q.icon.center - v.icon.center))
+    fontSize: "18px"
+    color: #FFB86B
+  }
+}
+
+forall DualEdge d; Triangle s; Triangle t; Edge e
+where d := MakeDualEdge(s, t) {
+  d.line = Line {
+    start: s.cc.center
+    end: t.cc.center
+    strokeColor: #2FD3C9
+    strokeWidth: 1.5
+    strokeDasharray: "5 4"
+  }
+  d.right = Path {
+    d: rightAngleMark(lineLineIntersection(e.line.start, e.line.end, d.line.start, d.line.end), e.line.end, d.line.end, 9)
+    strokeColor: #2FD3C9
+    strokeWidth: 1.1
+  }
+}

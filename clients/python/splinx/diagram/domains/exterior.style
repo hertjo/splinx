@@ -1,0 +1,61 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+look {
+  color vector = #ECE9FF
+  color wedge = rgba(0.62, 0.58, 1.0, 0.30)
+  color edge = #9A93F5
+}
+
+global {
+  origin = (-150, -110)
+}
+
+forall Vector v {
+  v.tip = (?, ?)
+  ensure vdist(v.tip, global.origin) > 120
+  ensure vdist(v.tip, global.origin) < 260
+  v.arrow = Arrow {
+    start: global.origin
+    end: v.tip
+    strokeColor: look.vector
+    strokeWidth: 2.2
+  }
+  v.text = Equation {
+    string: v.label
+    center: v.tip + 22 * unit(v.tip - global.origin)
+    fontSize: "22px"
+    color: look.vector
+  }
+}
+
+forall Vector u; Vector v {
+  ensure angleBetween(u.tip - global.origin, v.tip - global.origin) > toRadians(35)
+  ensure disjoint(u.text, v.text, 8)
+}
+
+forall Bivector w; Vector u; Vector v
+where w := Wedge(u, v) {
+  ensure cross2D(u.tip - global.origin, v.tip - global.origin) > 9000
+  w.shape = Polygon {
+    points: [global.origin, u.tip, u.tip + v.tip - global.origin, v.tip]
+    fillColor: look.wedge
+    strokeColor: look.edge
+    strokeWidth: 1.4
+  }
+  w.text = Equation {
+    string: u.label + " \wedge " + v.label
+    center: (u.tip + v.tip) / 2
+    fontSize: "22px"
+    color: #ECE9FF
+  }
+  w.shape below u.arrow
+  w.shape below v.arrow
+}
+
+forall Vector u; Vector v
+where Orthogonal(u, v) {
+  ensure equal(100 * dot(unit(u.tip - global.origin), unit(v.tip - global.origin)), 0)
+}

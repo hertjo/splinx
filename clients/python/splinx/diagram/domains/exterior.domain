@@ -1,0 +1,5 @@
+-- exterior algebra in the plane: vectors from one origin and the 2-vectors (parallelograms) they span
+type Vector
+type Bivector
+function Wedge(Vector u, Vector v) -> Bivector
+predicate Orthogonal(Vector u, Vector v)
