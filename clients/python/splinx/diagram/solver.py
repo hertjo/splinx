@@ -3,8 +3,8 @@ with exact gradients (see :mod:`splinx.diagram.ad`).
 
     energy(x) = Σ objectives(x) + μ · Σ max(0, constraint(x))²
 
-μ starts at 1 and grows tenfold until every constraint holds (to ``tol`` points) or μ reaches its limit; each stage
-starts where the last ended. The path is kept (``history``) so the layout's settling can be played back.
+μ starts at 1 and grows tenfold until every constraint holds (to ``tol`` points), μ reaches its limit or a heavier
+weight stops helping (the violation no longer falls); each stage starts where the last ended. The path is kept (``history``) so the layout's settling can be played back.
 """
 from __future__ import annotations
 
@@ -68,15 +68,21 @@ def lbfgs(f, x0: np.ndarray, iterations: int = 300, memory: int = 10, gtol: floa
 
 
 def solve(energy, violation, x0: np.ndarray, tol: float = 0.25, mu0: float = 1.0, mu_max: float = 1e7,
-          iterations: int = 300, history=None):
+          iterations: int = 300, history=None, state: dict | None = None):
     """Minimise ``energy(x, μ)`` (→ value, gradient) from ``x0``, raising μ until ``violation(x)`` (the largest
-    constraint violation, in points) is under ``tol``. Returns (x, the final violation)."""
-    x, mu = np.array(x0, float), mu0
+    constraint violation, in points) is under ``tol``. Returns (x, the final violation); ``state`` (a dict) receives
+    the last weight ``mu``, to start a following stage there."""
+    x, mu, last = np.array(x0, float), mu0, np.inf
     if history is not None:
         history.append(x.copy())
     while True:
         x, _ = lbfgs(lambda z: energy(z, mu), x, iterations=iterations, history=history)
         v = violation(x)
+        if state is not None:
+            state["mu"] = mu
         if v <= tol or mu >= mu_max:
             return x, v
+        if mu >= 100 and v > 0.95 * last:   # a heavier weight no longer helps: stuck (infeasible from here)
+            return x, v
+        last = v
         mu *= 10.0

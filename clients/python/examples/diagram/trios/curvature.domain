@@ -1,0 +1,4 @@
+-- plane curves: a smooth one (a spline through points) and a discrete one (a polygon)
+type Curve
+predicate Smooth(Curve c)
+predicate Discrete(Curve c)
