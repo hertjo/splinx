@@ -5,6 +5,8 @@ fails, or ``SPLINX_NATIVE=0`` is set, so results never depend on it being there;
     ok = native.rasterize(img, zb, X, Y, Z, C)   # opaque triangles into an RGBA image and depth buffer, in place
     native.depth_of_field(img, zb, focus, depth_range, radius)   # blur by distance from the focus, in place
     native.ambient_occlusion(img, zb, radius, reach, strength)    # darken creases and contacts, in place
+    x = native.sparse_solve(n, rows, cols, vals, b)        # A x = b, A sparse symmetric positive definite
+    lam, phi = native.sparse_eigen(n, rows, cols, vals, mass, sigma, k)   # K φ = λ M φ, the k smallest
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import threading
 
 import numpy as np
 
-__all__ = ["available", "rasterize", "depth_of_field", "ambient_occlusion", "liquid2d"]
+__all__ = ["available", "rasterize", "depth_of_field", "ambient_occlusion", "liquid2d", "sparse_solve", "sparse_eigen"]
 
 _lock = threading.Lock()
 _proc: subprocess.Popen | None = None
@@ -269,3 +271,59 @@ def liquid2d(pos, dye, spacing, left, right, floor, gravity, dt, mixing, shelf, 
             except OSError:
                 pass
             return None
+
+
+def _sparse(op, n, rows, cols, vals, k, extra):
+    """One ``SXS1`` request: the matrix's lower triangle (rows ≥ cols), op, k and its payload; the reply's floats, or
+    None (no helper, or the solve failed: not positive definite, say)."""
+    global _broken
+    rows = np.ascontiguousarray(rows, "<u4")
+    cols = np.ascontiguousarray(cols, "<u4")
+    vals = np.ascontiguousarray(vals, "<f8")
+    with _lock:
+        p = _helper()
+        if p is None:
+            return None
+        try:
+            p.stdin.write(b"SXS1" + struct.pack("<IIII", n, len(vals), op, k))
+            p.stdin.write(rows.data)
+            p.stdin.write(cols.data)
+            p.stdin.write(vals.data)
+            for e in extra:
+                p.stdin.write(np.ascontiguousarray(e, "<f8").data)
+            p.stdin.flush()
+            head = _read_exact(p.stdout, 8)
+            if bytes(head[:4]) != b"SXR1":
+                raise OSError("raster helper: bad reply")
+            if struct.unpack("<I", bytes(head[4:8]))[0] != 0:
+                return None   # the solve failed; the helper is fine
+            size = n * k + (k if op == 1 else 0)
+            return np.frombuffer(_read_exact(p.stdout, size * 8), "<f8").copy()
+        except (OSError, EOFError, ValueError):
+            _broken = True
+            try:
+                p.kill()
+            except OSError:
+                pass
+            return None
+
+
+def sparse_solve(n, rows, cols, vals, b):
+    """x with A x = b (``b``: (n,) or (n, k)) for the symmetric positive definite A whose lower triangle is given as
+    (rows, cols, vals); sparse Cholesky in the helper. None without it."""
+    b = np.asarray(b, float)
+    k = 1 if b.ndim == 1 else b.shape[1]
+    out = _sparse(0, n, rows, cols, vals, k, [b.reshape(n, k).T.ravel()])
+    if out is None:
+        return None
+    x = out.reshape(k, n).T
+    return x[:, 0] if b.ndim == 1 else x
+
+
+def sparse_eigen(n, rows, cols, vals, mass, sigma, k):
+    """The ``k`` smallest eigenpairs of K φ = λ M φ (K's lower triangle given, M = diag(``mass``)), M-orthonormal;
+    ``sigma`` below the smallest λ. (λ ascending, φ (n, k)), or None without the helper."""
+    out = _sparse(1, n, rows, cols, vals, k, [np.asarray(mass, float), np.array([float(sigma)])])
+    if out is None:
+        return None
+    return out[:k], out[k:].reshape(k, n).T
