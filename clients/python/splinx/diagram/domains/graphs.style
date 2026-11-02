@@ -1,0 +1,42 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+forall Node x {
+  x.icon = Circle {
+    r: 18
+    fillColor: rgba(0.42, 0.40, 0.93, 0.35)
+    strokeColor: #9A93F5
+    strokeWidth: 1.5
+  }
+  x.text = Equation {
+    string: x.label
+    fontSize: "16px"
+    center: x.icon.center
+    color: #ECE9FF
+  }
+}
+
+forall Node x; Node y {
+  ensure disjoint(x.icon, y.icon, 30)
+  encourage repel(x.icon, y.icon, 0.02)
+}
+
+forall Node a; Node b
+where Edge(a, b) as e {
+  e.arrow = Arrow {
+    start: (?, ?)
+    end: (?, ?)
+    strokeColor: #1EAAF3
+    strokeWidth: 1.6
+  }
+  encourage centerArrow(e.arrow, a.icon, b.icon, 5)
+  encourage near(a.icon, b.icon, 70)
+}
+
+forall Node r
+where Root(r) {
+  override r.icon.fillColor = rgba(0.12, 0.67, 0.95, 0.45)
+  override r.icon.strokeColor = #1EAAF3
+}

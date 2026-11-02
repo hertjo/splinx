@@ -1,0 +1,63 @@
+canvas {
+  width = 640
+  height = 440
+}
+
+forall Point p {
+  p.icon = Circle {
+    r: 4
+    fillColor: #ECE9FF
+  }
+  p.text = Equation {
+    string: p.label
+    fontSize: "17px"
+    color: #ECE9FF
+  }
+  encourage near(p.text, p.icon, 12)
+  ensure disjoint(p.text, p.icon, 3)
+}
+
+forall Point p; Point q {
+  ensure greaterThan(vdist(p.icon.center, q.icon.center), 50)
+  ensure disjoint(p.text, q.icon, 4)
+  ensure disjoint(p.text, q.text, 4)
+}
+
+forall Point a; Point b
+where Segment(a, b) as s {
+  s.line = Line {
+    start: a.icon.center
+    end: b.icon.center
+    strokeColor: #1EAAF3
+    strokeWidth: 1.6
+  }
+  ensure disjoint(a.text, s.line, 3)
+  ensure disjoint(b.text, s.line, 3)
+  layer a.icon above s.line
+  layer b.icon above s.line
+}
+
+forall Point a; Point b; Point p
+where Segment(a, b) as s {
+  ensure disjoint(p.text, s.line, 3)
+}
+
+forall Point m; Point a; Point b
+where Midpoint(m, a, b) {
+  ensure equal(m.icon.center, (a.icon.center + b.icon.center) / 2)
+}
+
+forall Point a; Point b; Point c
+where RightAngle(a, b, c) {
+  ensure equal(100 * dot(unit(a.icon.center - b.icon.center), unit(c.icon.center - b.icon.center)), 0)
+}
+
+forall Point a; Point b; Point c
+where Collinear(a, b, c) {
+  ensure collinear(a.icon.center, b.icon.center, c.icon.center)
+}
+
+forall Point a; Point b; Point c; Point d
+where EqualLength(a, b, c, d) {
+  ensure equal(vdist(a.icon.center, b.icon.center), vdist(c.icon.center, d.icon.center))
+}

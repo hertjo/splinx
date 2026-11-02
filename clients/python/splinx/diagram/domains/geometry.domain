@@ -1,0 +1,7 @@
+-- plane Euclidean geometry: points, segments between them, and the relations constructions draw
+type Point
+predicate Segment(Point a, Point b)
+predicate Midpoint(Point m, Point a, Point b)
+predicate RightAngle(Point a, Point b, Point c)
+predicate Collinear(Point a, Point b, Point c)
+predicate EqualLength(Point a, Point b, Point c, Point d)

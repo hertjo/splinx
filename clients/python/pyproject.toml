@@ -19,3 +19,4 @@ include = ["splinx*"]
 
 [tool.setuptools.package-data]
 "splinx.deck" = ["tex/*.sty"]
+"splinx.diagram" = ["domains/*.domain", "domains/*.style"]

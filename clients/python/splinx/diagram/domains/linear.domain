@@ -1,0 +1,8 @@
+-- vectors in a plane: a frame, vectors from its origin, their relations
+type VectorSpace
+type Vector
+predicate In(Vector v, VectorSpace X)
+predicate Orthogonal(Vector u, Vector v)
+predicate Unit(Vector v)
+function Add(Vector u, Vector v) -> Vector
+function Scale(Vector v) -> Vector
