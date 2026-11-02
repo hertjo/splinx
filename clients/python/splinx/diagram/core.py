@@ -55,6 +55,7 @@ class Penrose:
         self._names = 0
         self.layout: list[str] = []          # optimisation stages, solved in turn (Penrose's layout = […])
         self._stage: str | None = None
+        self._layout_tag, self._layout_cache = None, {}   # values of one layout (see _memo)
         self.params: dict = {}               # values a Style reads as params.name (see splinx.diagram.lang)
 
     # ---------------------------------------------------------------- parameters
@@ -117,11 +118,21 @@ class Penrose:
     def canvas(self):
         return (self.x, self.y, self.x + self.W, self.y + self.H)
 
+    def _memo(self) -> dict:
+        """Where values are kept: within one energy evaluation while solving; otherwise for as long as the layout
+        (the solution drawn) and the params stay the same, so a value read from many places is worked out once."""
+        if self._x is not None:
+            return self._cache
+        tag = (self.solution, tuple(sorted((k, repr(v)) for k, v in self.params.items())))
+        if self._layout_tag is None or self._layout_tag[0] is not tag[0] or self._layout_tag[1] != tag[1]:
+            self._layout_tag, self._layout_cache = tag, {}
+        return self._layout_cache
+
     def _value(self, shape, key) -> ad.Var:
         ck = (id(shape), key)
-        solving = self._x is not None   # values are cached only within one energy evaluation
-        if solving and ck in self._cache:
-            return self._cache[ck]
+        memo = self._memo()
+        if ck in memo:
+            return memo[ck]
         spec = shape.spec.get(key)
         if spec is None:
             raise KeyError(f"{shape.name} has no parameter {key!r}")
@@ -135,8 +146,7 @@ class Penrose:
         else:
             v = spec[1]()
             v = v if isinstance(v, PathData) else ad.lift(v)
-        if solving:
-            self._cache[ck] = v
+        memo[ck] = v
         return v
 
     def _current(self) -> np.ndarray:

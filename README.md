@@ -252,7 +252,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
   and Penrose's camera puts points in space, as a tetrahedron the view turns around
   ([`penrose_tetrahedron.py`](clients/python/examples/diagram/penrose_tetrahedron.py)); curve functions give a point's
   tangent, normal and osculating circle gliding along a curve, and a polygon's turning angles
-  ([`penrose_curvature.py`](clients/python/examples/diagram/penrose_curvature.py)).
+  ([`penrose_curvature.py`](clients/python/examples/diagram/penrose_curvature.py)); geometric queries (signed
+  distance, closest points, rays) draw walk on spheres
+  ([`penrose_walk_on_spheres.py`](clients/python/examples/diagram/penrose_walk_on_spheres.py)).
 - Labels that live in 3D: `S.callout(text, at=(x, y, z))` stays pinned to its point as the camera turns, fades as
   it goes behind the surface and keeps clear of the others; `sx.link(eq, "K", target)` lights a term of an
   equation together with what it means ([`bunny_callouts.py`](clients/python/examples/math/bunny_callouts.py)).

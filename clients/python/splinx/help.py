@@ -141,6 +141,10 @@ PACK_SHEETS = {
     CURVES: perimeter, signedArea, turningNumber, totalCurvature, curvatures(pts, closed, mode), tangentVectors,
       normalVectors, binormalVectors, offsetCurve, evoluteCurve, elasticEnergy…, samplePath(spline), lerpList(xs, t);
       ensure isConvex / isLocallyConvex / isEquilateral / isEquiangular(pts, true); layout = [a, b] + "… in a": stages
+    QUERIES (shapes as Penrose sees them): signedDistance, closestPoint, closestSilhouettePoint, rayIntersect /
+      rayIntersectNormal / …Distance, shapeDistance (+ Circle/Rect/Line/Poly/Ellipse/Group variants), bboxPts;
+      random / diskRandom / circleRandom / sphereRandom / triangleRandom (sampled once per seed), hsva, sampleColor,
+      setOpacity, TeXify, Penrose(); every Penrose computation, constraint and objective by its name
     PATHS & MARKS: pathFromPoints, quadratic/cubicCurveFromPoints, interpolatingSpline, arc, circularArc, wedge,
       repeatedArcs, angleMark(v, a, b, r), rightAngleMark(v, a, b, size), orientedSquare, ticksOnLine, chevron,
       midpointOffset; angleBetween, angleFrom, angleOf, cross2D, rotateBy, lineLineIntersection, barycenter,
@@ -152,7 +156,7 @@ PACK_SHEETS = {
   examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four),
     penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture), penrose_star_link.py (+ trios/
     simplicial.*: star, closure and link of a vertex, from an indexed Substance), penrose_tetrahedron.py (a camera),
-    penrose_curvature.py (osculating circle, turning angle)
+    penrose_curvature.py (osculating circle, turning angle), penrose_walk_on_spheres.py (queries)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

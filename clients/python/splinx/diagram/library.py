@@ -63,6 +63,19 @@ def _convex(s):
     return P if len(turn) and (np.all(turn > 0) or np.all(turn < 0)) else None
 
 
+def _convex_points(g):
+    """A query shape's corners (n × 2) if it is a convex polygon or a box, else None."""
+    if g.kind == "box":
+        from .queries import _box_corners
+        return _box_corners(g)
+    if g.kind != "poly" or not g.closed or len(g.P.value) < 3:
+        return None
+    e = np.roll(g.P.value, -1, 0) - g.P.value
+    turn = e[:, 0] * np.roll(e, -1, 0)[:, 1] - e[:, 1] * np.roll(e, -1, 0)[:, 0]
+    turn = turn[np.abs(turn) > 1e-9]
+    return g.P if len(turn) and (np.all(turn > 0) or np.all(turn < 0)) else None
+
+
 def _expand(v, axis):
     """``v`` with a new axis (for broadcasting), keeping the gradient."""
     return ad.Var(np.expand_dims(v.value, axis), [(v, lambda g: np.asarray(g).sum(axis))])
@@ -161,8 +174,14 @@ def _dir(l) -> ad.Var:
     return l.v("end") - l.v("start")
 
 
-def perpendicular(l1, l2):
-    g = ad.dot(_dir(l1), _dir(l2)) / (ad.norm(_dir(l1)) * ad.norm(_dir(l2)))
+def perpendicular(l1, l2, r=None):
+    """Two lines at right angles, or (as Penrose) three points: q–p perpendicular to r–p."""
+    if r is not None:
+        q, p, r = _val(l1), _val(l2), _val(r)
+        a, b = q - p, r - p
+    else:
+        a, b = _dir(l1), _dir(l2)
+    g = ad.dot(a, b) / (ad.norm(a) * ad.norm(b))
     return ad.stack([g - 0.01, -g - 0.01])
 
 
@@ -311,3 +330,139 @@ from .curves import CONSTRAINTS as _CURVE_CONSTRAINTS, OBJECTIVES as _CURVE_OBJE
 
 CONSTRAINTS.update(_CURVE_CONSTRAINTS)
 OBJECTIVES.update(_CURVE_OBJECTIVES)
+
+
+# ---------------------------------------------------------------- the rest of Penrose's constraints and objectives
+def collinearOrdered(c1, c2, c3):
+    """Three points on a line, in this order (c2 between c1 and c3)."""
+    a, b, c = _val(c1), _val(c2), _val(c3)
+    return ad.norm(a - b) + ad.norm(b - c) - ad.norm(a - c) - 0.01
+
+
+def contains1D(i1, i2):
+    """The interval [l1, r1] contains [l2, r2]."""
+    (l1, r1), (l2, r2) = i1, i2
+    return ad.stack([ad.lift(l1) - l2, ad.lift(r2) - r1])
+
+
+def disjointScalar(c, left, right):
+    """The number c outside [left, right]."""
+    c, lo, hi = ad.lift(c), ad.lift(left), ad.lift(right)
+    return ad.minimum(c - lo, hi - c)
+
+
+def disjointIntervals(s1, s2):
+    """Two horizontal segments whose x-ranges don't overlap."""
+    a0, a1 = s1.v("start")[0], s1.v("end")[0]
+    b0, b1 = s2.v("start")[0], s2.v("end")[0]
+    return ad.minimum(ad.maximum(a0, a1), ad.maximum(b0, b1)) - ad.maximum(ad.minimum(a0, a1), ad.minimum(b0, b1))
+
+
+def lessThanSq(x, y):
+    return ad.lift(x) - y
+
+
+def greaterThanSq(x, y):
+    return ad.lift(y) - x
+
+
+def _point_in(shape, p, pad=0.0):
+    return shape.sdf_v(_val(p)) + pad
+
+
+def _distribute(shapes, padding, axis, forward):
+    shapes = list(shapes) if forward else list(shapes)[::-1]
+    gaps = []
+    for a, b in zip(shapes, shapes[1:]):
+        gaps.append(ad.abs_(a.bbox_v()[2 + axis] + padding - b.bbox_v()[axis]))
+    out = gaps[0]
+    for g in gaps[1:]:
+        out = out + g
+    return out - 0.25
+
+
+def distributeHorizontally(shapes, padding=0.0, leftToRight=True):
+    """Shapes in a row, ``padding`` apart (left to right)."""
+    return _distribute(shapes, padding, 0, bool(leftToRight))
+
+
+def distributeVertically(shapes, padding=0.0, topToBottom=True):
+    """Shapes in a column, ``padding`` apart (Penrose's frame: from the top down)."""
+    return _distribute(shapes, padding, 1, bool(topToBottom))
+
+
+CONSTRAINTS.update({f.__name__: f for f in (collinearOrdered, contains1D, disjointScalar, disjointIntervals,
+                                             lessThanSq, greaterThanSq, distributeHorizontally,
+                                             distributeVertically)})
+CONSTRAINTS.update({
+    "containsCircles": contains, "containsPolys": contains, "containsPolyCircle": contains,
+    "containsCirclePoly": contains, "containsCircleRect": contains, "containsRectCircle": contains,
+    "containsRects": contains, "containsPolyPoint": _point_in, "containsCirclePoint": _point_in,
+    "overlappingEllipses": overlapping, "overlappingCircleEllipse": overlapping,
+})
+
+
+def _center(s):
+    return s.center_v() if hasattr(s, "center_v") else _val(s)
+
+
+def inDirection(p, pRef, direction, offset):
+    """p sits ``offset`` from pRef along ``direction``."""
+    d = _val(direction)
+    return (ad.dot(_val(p) - _val(pRef), d / ad.norm(d)) - offset) ** 2
+
+
+def leftwards(left, right, offset=100.0):
+    """``left`` about ``offset`` to the left of ``right``."""
+    return (_center(right)[0] - _center(left)[0] - offset) ** 2
+
+
+def rightwards(right, left, offset=100.0):
+    """``right`` about ``offset`` to the right of ``left``."""
+    return (_center(right)[0] - _center(left)[0] - offset) ** 2
+
+
+def nearVec(v1, v2, offset=0.0):
+    d = _val(v1) - _val(v2)
+    return ad.dot(d, d) - float(offset) ** 2
+
+
+def nonDegenerateAngle(s0, s1, s2, strength=20.0, range_=10.0):
+    """The angle at s1 kept away from 0 and 180° (Penrose's)."""
+    c0, c1, c2 = _center(s0), _center(s1), _center(s2)
+    a, b = c0 - c1, c2 - c1
+    cos = ad.abs_(ad.dot(a, b) / (ad.norm(a) * ad.norm(b)))
+    return cos * strength if float(cos.value) >= range_ * np.pi / 180 else ad.lift(0.0)
+
+
+def pointLineDist(point, s1, padding=0.0):
+    p = _val(point)
+    a, b = s1.v("start"), s1.v("end")
+    ab = b - a
+    t = ad.minimum(ad.maximum(ad.dot(p - a, ab) / (ad.dot(ab, ab) + 1e-12), 0.0), 1.0)
+    return (ad.norm(p - (a + ab * t)) - padding) ** 2
+
+
+def repelScalar(c, d):
+    return 1 / ((ad.lift(c) - d) ** 2 + 1e-6)
+
+
+def centerLabelAbove(s1, s2, w=1.0):
+    """A label centred just above a line's middle."""
+    m = (s1.v("start") + s1.v("end")) * 0.5
+    b = s2.bbox_v()
+    tx, ty, h = (b[0] + b[2]) * 0.5, (b[1] + b[3]) * 0.5, b[3] - b[1]
+    return ((m[0] - tx) ** 2 + (m[1] - h * 1.1 - ty) ** 2) * w
+
+
+def _greater(x, y):
+    return ad.relu(ad.lift(y) - x) ** 2
+
+
+def _less(x, y):
+    return ad.relu(ad.lift(x) - y) ** 2
+
+
+OBJECTIVES.update({f.__name__: f for f in (inDirection, leftwards, rightwards, nearVec, pointLineDist, repelScalar,
+                                            centerLabelAbove)})
+OBJECTIVES.update({"nonDegenerateAngle": nonDegenerateAngle, "greaterThan": _greater, "lessThan": _less})

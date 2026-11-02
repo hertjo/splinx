@@ -44,6 +44,10 @@ and ``params.name`` (read live from ``D.params``: a camera turns without solving
 Curves (:mod:`splinx.diagram.curves`): tangents, normals, curvatures, turning number, offset and evolute curves,
 energies and the constraints isConvex, isEquilateral…; ``layout = [round, dent]`` with ``ensure … in round``:
 stages solved in turn; layering without the keyword (``a above b``); TeX backslashes kept in strings.
+
+Every computation, constraint and objective of Penrose's library is here by its name: geometric queries
+(:mod:`splinx.diagram.queries`: signed distance, closest and silhouette points, rays, shape distance), colours (hsva,
+sampleColor, setOpacity), random values drawn once per seed (that still follow their arguments), and the rest.
 """
 from __future__ import annotations
 
@@ -54,6 +58,7 @@ import numpy as np
 
 from . import ad
 from .curves import FUNCTIONS as CURVES
+from .queries import FUNCTIONS as QUERIES
 from .linalg import FUNCTIONS as LINALG
 from .paths import HELPERS, PathData, Seg
 from .shapes import FreeInit
@@ -720,15 +725,217 @@ COMPUTE = {
     **HELPERS,
     **LINALG,
     **CURVES,
+    **QUERIES,
     "none": lambda: "none",
 }
 
 
+def _uv(x):
+    return ad.lift(x) if not isinstance(x, (list, tuple)) else ad.stack([ad.lift(c) for c in x])
+
+
+# random functions: (how many uniform numbers, the value from them); the numbers are drawn once per seed and kept, so
+# the value still follows its arguments (a point sampled in a triangle moves with the triangle), as in Penrose
 RANDOM = {
-    "random": lambda rng, lo, hi: float(rng.uniform(lo, hi)),
-    "unitRandom": lambda rng: float(rng.uniform()),
-    "normalRandom": lambda rng: float(rng.normal()),
-    "randomIndex": lambda rng, n: float(rng.integers(0, int(n))),
+    "random": (1, lambda u, lo, hi: float(lo) + (float(hi) - float(lo)) * u[0]),
+    "unitRandom": (1, lambda u: float(u[0])),
+    "normalRandom": (2, lambda u: float(np.sqrt(-2 * np.log(max(u[0], 1e-300))) * np.cos(2 * np.pi * u[1]))),
+    "randomIndex": (1, lambda u, n: float(int(u[0] * int(float(n))))),
+    "diskRandom": (2, lambda u: np.array([np.sqrt(u[0]) * np.cos(2 * np.pi * u[1]),
+                                          np.sqrt(u[0]) * np.sin(2 * np.pi * u[1])])),
+    "circleRandom": (1, lambda u: np.array([np.cos(2 * np.pi * u[0]), np.sin(2 * np.pi * u[0])])),
+    "sphereRandom": (2, lambda u: np.array([np.sqrt(1 - (2 * u[0] - 1) ** 2) * np.cos(2 * np.pi * u[1]),
+                                            np.sqrt(1 - (2 * u[0] - 1) ** 2) * np.sin(2 * np.pi * u[1]),
+                                            2 * u[0] - 1])),
+    "triangleRandom": (2, lambda u, a, b, c: _uv(a) * (1 - np.sqrt(u[0])) + _uv(b) * (np.sqrt(u[0]) * (1 - u[1]))
+                       + _uv(c) * (np.sqrt(u[0]) * u[1])),
+    "sampleColor": (3, lambda u, alpha, kind="rgb": [0.1 + 0.8 * u[0], 0.1 + 0.8 * u[1], 0.1 + 0.8 * u[2],
+                                                     float(ad.lift(alpha).value)] if kind == "rgb"
+                    else _hsv(360 * u[0], 100, 80, float(ad.lift(alpha).value))),
+    "diffusionProcess": (4000, lambda u, n, X0, A, omega: _diffusion(u, n, X0, A, omega)),
+}
+
+
+def _diffusion(u, n, X0, A, omega):
+    """Penrose's diffusionProcess: n points of the walk X ← X + A W + ω (W standard normal)."""
+    n = int(float(ad.lift(n).value))
+    z = np.sqrt(-2 * np.log(np.maximum(u[0::2], 1e-300))) * np.cos(2 * np.pi * u[1::2])
+    X, out = _uv(X0), [_uv(X0)]
+    A, w = (ad.lift(A) if not isinstance(A, list) else ad.stack([_uv(r) for r in A])), _uv(omega)
+    for i in range(1, n):
+        X = X + ad.matmul(A, ad.lift(z[2 * i:2 * i + 2])) + w
+        out.append(X)
+    return ad.stack(out)
+
+
+def _tsne(points, projected):
+    """Penrose's t-SNE energy: KL(P ‖ Q), P from the points (Gaussian kernel), Q from their projections (Student-t)."""
+    X = _uv(points) if not isinstance(points, ad.Var) else points
+    Y = _uv(projected) if not isinstance(projected, ad.Var) else projected
+    n = len(X.value)
+    iu = np.triu_indices(n, 1)
+
+    def pair_d(Z):
+        D = ad.Var(Z.value[:, None, :] - Z.value[None, :, :],
+                   [(Z, lambda g: np.asarray(g).sum(1) - np.asarray(g).sum(0))])
+        return ad.norm(D)[iu]
+    p = ad.exp(-pair_d(X) * 0.5)
+    p = p / p.sum()
+    q = 1 / (1 + pair_d(Y))
+    q = q / q.sum()
+    return (p * ad.log((p + 1e-16) / (q + 1e-16))).sum()
+
+
+def _impossible(center=(0.0, 0.0), radius=50.0, holeSize=0.35, angle=0.0, nSides=3, chirality="cw"):
+    """Penrose's own logo: an impossible polygon (a Penrose triangle for three sides)."""
+    from .paths import PathBuilder
+    n = int(max(float(ad.lift(nSides).value), 3))
+    c, R = _uv(center), ad.lift(radius)
+    r = ad.lift(holeSize) * R
+    alpha = np.pi * (n - 2) / n
+    w = (R - r) / (4 * np.cos(alpha / 2))
+    sgn = 1.0 if chirality == "cw" else -1.0
+    a, b = [], []
+    for k in range(n):
+        th = ad.lift(angle) + 2 * k * np.pi / n
+        p = ad.stack([ad.sin(th) * sgn, ad.cos(th)])
+        a.append(c + p * r)
+        b.append(c + p * R)
+    u = [(a[(i + 1) % n] - a[i]) / ad.norm(a[(i + 1) % n] - a[i]) for i in range(n)]
+    cc = [a[i] - u[i] * w for i in range(n)]
+    dd = [b[i] - u[(i - 1) % n] * w for i in range(n)]
+    path = PathBuilder()
+    for i in range(n):
+        j, k = (i + 1) % n, (i + 2) % n
+        q = [dd[i], b[i], dd[j], cc[k], a[k], cc[j]]
+        path.moveTo(q[0])
+        for pt in q[1:]:
+            path.lineTo(pt)
+        path.closePath()
+    return path.getPath()
+
+
+def _corners(g, order):
+    """A shape's bounding box corners (Penrose's frame, y up) in the order asked."""
+    from .queries import _outline
+    P = _outline(g) if g.kind != "box" else None
+    if g.kind == "box":
+        lo, hi = g.lo, g.hi
+    else:
+        lo = ad.stack([ad.amin(P[:, 0], -1), ad.amin(P[:, 1], -1)])
+        hi = ad.stack([-ad.amin(-P[:, 0], -1), -ad.amin(-P[:, 1], -1)])
+    pts = {"tl": ad.stack([lo[0], hi[1]]), "tr": hi, "br": ad.stack([hi[0], lo[1]]), "bl": lo}
+    return [pts[k] for k in order]
+
+
+def _hsv(h, s, v, a=1.0):
+    """Penrose's hsva: hue in degrees, saturation and value in percent, alpha 0…1 → [r, g, b, a] (0…1)."""
+    h, s, v = float(ad.lift(h).value) % 360, float(ad.lift(s).value) / 100, float(ad.lift(v).value) / 100
+    c = v * s
+    x = c * (1 - abs((h / 60) % 2 - 1))
+    m = v - c
+    r, g, b = [(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)][int(h // 60) % 6]
+    return [r + m, g + m, b + m, float(ad.lift(a).value)]
+
+
+def _texify(s: str) -> str:
+    """Penrose's TeXify: a_b_c → a_{b_{c}}."""
+    parts = str(s).split("_")
+    out = parts[-1]
+    for p in reversed(parts[:-1]):
+        out = f"{p}_{{{out}}}"
+    return out
+
+
+def _unit_mark2(ends, t, size):
+    a, b = (_uv(e) for e in ends)
+    d = (b - a) / ad.norm(b - a)
+    n = ad.stack([-d[1], d[0]])
+    base = a if t == "start" else b
+    return [base + n * size, base - n * size]
+
+
+def _make_path(start, end, h, pad):
+    from .paths import PathBuilder
+    s, e = _uv(start), _uv(end)
+    u = (s - e) / ad.norm(s - e)
+    n = ad.stack([-u[1], u[0]])
+    half = ad.norm(s - e) * 0.5
+    ctrl = e + u * half + n * h
+    return PathBuilder().moveTo(s - u * pad).quadraticCurveTo(ctrl, e + u * pad).getPath()
+
+
+def _connect(path_type, paths):
+    pts = ad.concat([p for path in paths for p, _ in path.pieces])
+    return PathData([(pts, path_type == "closed")])
+
+
+def _triangle(l1, l2, l3):
+    from .paths import pathFromPoints
+    return pathFromPoints("closed", [l1.start, l2.start, l3.start])
+
+
+def _skew2(ax, ay):
+    return ad.stack([ad.stack([ad.lift(1.0), ad.sin(ax) / ad.cos(ax)]), ad.stack([ad.sin(ay) / ad.cos(ay), ad.lift(1.0)])])
+
+
+EXTRA = {
+    "acosh": lambda x: ad.log(ad.lift(x) + ad.sqrt(ad.lift(x) * x - 1)),
+    "asinh": lambda x: ad.log(ad.lift(x) + ad.sqrt(ad.lift(x) * x + 1)),
+    "atanh": lambda x: ad.log((1 + ad.lift(x)) / (1 - ad.lift(x))) * 0.5,
+    "cosh": lambda x: (ad.exp(x) + ad.exp(-ad.lift(x))) * 0.5, "sinh": lambda x: (ad.exp(x) - ad.exp(-ad.lift(x))) * 0.5,
+    "tanh": lambda x: (ad.exp(ad.lift(x) * 2) - 1) / (ad.exp(ad.lift(x) * 2) + 1),
+    "cbrt": lambda x: ad.lift(float(np.sign(ad.lift(x).value))) * ad.abs_(x) ** (1 / 3),
+    "expm1": lambda x: ad.exp(x) - 1, "log1p": lambda x: ad.log(ad.lift(x) + 1),
+    "log2": lambda x: ad.log(x) / np.log(2), "log10": lambda x: ad.log(x) / np.log(10),
+    "floor": lambda x: float(np.floor(ad.lift(x).value)), "ceil": lambda x: float(np.ceil(ad.lift(x).value)),
+    "round": lambda x: float(np.floor(ad.lift(x).value + 0.5)), "trunc": lambda x: float(np.trunc(ad.lift(x).value)),
+    "mod": lambda a, n: ad.lift(a) - float(n) * float(np.floor(float(ad.lift(a).value) / float(n))),
+    "vmul": lambda c, v: _uv(v) * c, "get": lambda xs, i: xs[int(float(ad.lift(i).value))],
+    "oneBasedElement": lambda xs, i: xs[int(float(ad.lift(i).value)) - 1],
+    "repeat": lambda n, k: [k] * int(float(ad.lift(n).value)),
+    "rgba": lambda r, g, b, a: [float(ad.lift(c).value) for c in (r, g, b, a)],
+    "hsva": _hsv, "setOpacity": lambda c, f: list(c[:3]) + [float(c[3] if len(c) > 3 else 1.0) * float(ad.lift(f).value)]
+    if isinstance(c, (list, tuple, np.ndarray)) else c,
+    "selectColor": lambda c1, c2, level: c1 if int(float(ad.lift(level).value)) % 2 == 0 else c2,
+    "TeXify": _texify, "tsneEnergy": _tsne, "Penrose": _impossible,
+    "bboxPts": lambda g: _corners(g, ("tl", "tr", "br", "bl")), "rectPts": lambda g: _corners(g, ("tr", "tl", "bl", "br")), "unitMark2": _unit_mark2, "makePath": _make_path, "connectPaths": _connect,
+    "triangle": _triangle,
+    "arcSweepFlag": lambda c, start, end: 0.0 if float(
+        (lambda a, b: a[0] * b[1] - a[1] * b[0])(_uv(start).value - _uv(c).value, _uv(end).value - _uv(c).value)) > 0
+    else 1.0,
+    "skew2d": _skew2, "skew": lambda ax, ay: _homog(_skew2(ax, ay)),
+    "shear2d": lambda u, v: ad.lift(np.eye(2)) + ad.matmul(ad.Var(_uv(u).value[:, None], [(_uv(u), lambda g: g[:, 0])]),
+                                                           ad.Var(_uv(v).value[None, :], [(_uv(v), lambda g: g[0])])),
+    "shear": lambda u, v: _homog(EXTRA["shear2d"](u, v)),
+    "shear3d": lambda u, v: _homog(ad.lift(np.eye(3)) + ad.lift(np.outer(_uv(u).value, _uv(v).value))),
+}
+
+
+COMPUTE.update(EXTRA)
+
+
+def _homog(A):
+    from .linalg import toHomogeneousMatrix
+    return toHomogeneousMatrix(A)
+
+
+def _is_vec2(v) -> bool:
+    return not isinstance(v, (str, list)) and not hasattr(v, "sdf_v") and np.shape(ad.lift(v).value) == (2,)
+
+
+def _flip(v):
+    """A direction from Penrose's frame (y up) to the page's (y down)."""
+    v = ad.lift(v)
+    return ad.stack([v[0], -v[1]])
+
+
+# which arguments of a relation are points (to the page's frame) and which are directions (flipped); the others
+# (numbers, intervals, shapes) are passed as they are
+POINT_ARGS = {
+    "collinear": ("all", ()), "collinearOrdered": ("all", ()), "nearPt": ((1,), ()), "repelPt": ((1,), ()),
+    "pointLineDist": ((0,), ()), "inDirection": ((0, 1), (2,)), "centerLabel": ((), (2,)),
+    "containsPolyPoint": ((1,), ()), "containsCirclePoint": ((1,), ()), "perpendicular": ("all", ()),
 }
 
 
@@ -960,6 +1167,25 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
         if f[0] == "value" and len(f) == 4:
             fields[key] = ("value", bind_free(f[1], f[2]), f[2])
 
+    def geom_of(shape):
+        """A shape as query geometry (:mod:`splinx.diagram.queries`) in Penrose's coordinates."""
+        from . import queries as Q
+        kind = shape.kind
+        if kind == "circle":
+            return Q.circle(to_pen(shape.v("center")), shape.v("r"))
+        if kind == "ellipse":
+            return Q.ellipse(to_pen(shape.v("center")), shape.v("rx"), shape.v("ry"))
+        if kind in ("line", "arrow"):
+            return Q.line(to_pen(shape.v("start")), to_pen(shape.v("end")))
+        if kind == "path":
+            parts = [Q.poly(P * ad.lift(np.array([1.0, -1.0])) + ad.lift(np.array([-cx, cy])), closed)
+                     for P, closed in shape.pieces()]
+            return parts[0] if len(parts) == 1 else Q.group(parts)
+        if kind == "group":
+            return Q.group([geom_of(x) for x in shape.members()])
+        b = shape.bbox_v()   # rectangles, text, equations: their box
+        return Q.box(ad.stack([b[0] - cx, cy - b[3]]), ad.stack([b[2] - cx, cy - b[1]]))
+
     def label_of(obj):
         """An object's label: its TeX (without $…$, so it can be added to, as in Penrose) or text."""
         text, tex = sub.labels.get(obj, (obj, True))
@@ -997,19 +1223,23 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             a = ad.lift(a) if isinstance(b, ad.Var) and not isinstance(a, ad.Var) else a
             return {"+": lambda: a + b, "-": lambda: a - b, "*": lambda: a * b, "/": lambda: a / b,
                     "^": lambda: a ** float(b if not isinstance(b, ad.Var) else b.value)}[op]()
-        if k == "call" and node[1] in RANDOM:   # sampled once, then fixed (as Penrose's)
+        if k == "call" and node[1] in RANDOM:   # its random numbers sampled once, then fixed (as Penrose's)
             ck = (id(node), id(env))
+            n_u, fn = RANDOM[node[1]]
             if ck not in sampled:
-                sampled[ck] = RANDOM[node[1]](rand, *[float(ad.lift(evaluate(a, env)).value) for a in node[2]])
-            return sampled[ck]
+                sampled[ck] = rand.uniform(size=n_u)
+            return fn(sampled[ck], *[evaluate(a, env) for a in node[2]])
         if k == "call":
             f = COMPUTE.get(node[1])
             if f is None:
                 raise PenroseError(f"unknown computation {node[1]!r} ({', '.join(sorted(COMPUTE))})")
             args = [evaluate(a, env) for a in node[2]]
-            # Penrose's helpers read Line shapes as their two ends (in Penrose's coordinates)
-            args = [Seg(to_pen(a.v("start")), to_pen(a.v("end"))) if getattr(a, "kind", None) in ("line", "arrow")
-                    else a for a in args]
+            if node[1] in QUERIES or node[1] in ("bboxPts", "rectPts"):   # shapes as geometry, Penrose's frame
+                args = [geom_of(a) if hasattr(a, "sdf_v") else [geom_of(x) for x in a]
+                        if isinstance(a, list) and a and hasattr(a[0], "sdf_v") else a for a in args]
+            else:   # Penrose's helpers read Line shapes as their two ends (in Penrose's coordinates)
+                args = [Seg(to_pen(a.v("start")), to_pen(a.v("end"))) if getattr(a, "kind", None) in ("line", "arrow")
+                        else a for a in args]
             return f(*args)
         if k == "freeref":
             return D.scalar_value(node[1])
@@ -1048,22 +1278,20 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
                 prop = PROPS.get(parts[2], parts[2])
                 if prop not in POINTS:
                     return shp.v(prop)
-                if D._x is None:
-                    return to_pen(shp.v(prop))
-                ck = ("pen", id(shp), prop)   # read once per energy evaluation, however often it's used
-                hit = D._cache.get(ck)
+                memo = D._memo()
+                ck = ("pen", id(shp), prop)   # read once per evaluation (or layout), however often it's used
+                hit = memo.get(ck)
                 if hit is None:
-                    hit = D._cache[ck] = to_pen(shp.v(prop))
+                    hit = memo[ck] = to_pen(shp.v(prop))
                 return hit
             fk = (obj, ".".join(parts[1:]))
             f = fields.get(fk)
             if f is not None and f[0] == "value":
-                if D._x is None:
-                    return evaluate(f[1], f[2])
-                ck = ("field", fk)   # once per energy evaluation, however often it's read
-                if ck not in D._cache:
-                    D._cache[ck] = evaluate(f[1], f[2])
-                return D._cache[ck]
+                memo = D._memo()
+                ck = ("field", fk)   # once per evaluation (or layout), however often it's read
+                if ck not in memo:
+                    memo[ck] = evaluate(f[1], f[2])
+                return memo[ck]
             if f is not None and f[0] == "freevar":
                 return D.scalar_value(f[1])
             raise PenroseError(f"{'.'.join(parts)} isn't defined (for {obj})")
@@ -1199,8 +1427,9 @@ def penrose(domain: str, substance: str, style: str | None = None, x: float = 0.
             def f(*_):
                 # points worked out in Penrose's coordinates go to the library in the page's, as shapes do
                 vals = [evaluate(a, env) for a in args]
-                vals = [to_page(v) if not isinstance(v, (str, list)) and not hasattr(v, "sdf_v")
-                        and np.shape(ad.lift(v).value) == (2,) else v for v in vals]
+                pts, dirs = POINT_ARGS.get(name, ((), ()))
+                vals = [to_page(v) if (i in pts or pts == "all") and _is_vec2(v) else
+                        _flip(v) if i in dirs and _is_vec2(v) else v for i, v in enumerate(vals)]
                 return table[name](*vals)
             f.__name__ = name
             f.stages = stages
