@@ -22,7 +22,7 @@ import numpy as np
 from . import ad
 from .library import CONSTRAINTS, OBJECTIVES
 from .paths import PathData
-from .shapes import FREE, Arrow, Circle, Ellipse, Equation, Line, Path, Polygon, Rect, Shape, Text, is_point
+from .shapes import FREE, Arrow, FreeInit, Circle, Ellipse, Equation, Line, Path, Polygon, Rect, Shape, Text, is_point
 from .solver import solve
 
 __all__ = ["Penrose", "Solution"]
@@ -59,6 +59,9 @@ class Penrose:
         """A parameter spec: ("fixed", array) | ("free", indices) | ("expr", function)."""
         if callable(value):
             return ("expr", value)
+        if isinstance(value, FreeInit):   # free, starting at the value given
+            self.free.append((shape, key, 0, float(value), float(value)))
+            return ("free", len(self.free) - 1)
         if isinstance(value, str) and value == FREE:
             n = 2 if is_point(key) else 1
             lo, hi = self._range(key)
@@ -67,11 +70,16 @@ class Penrose:
                 idx.append(len(self.free))
                 self.free.append((shape, key, k, lo[k] if n == 2 else lo, hi[k] if n == 2 else hi))
             return ("free", idx if n == 2 else idx[0])
-        if isinstance(value, (tuple, list)) and any(isinstance(c, str) and c == FREE for c in value):
+        if isinstance(value, (tuple, list)) and any(isinstance(c, FreeInit) or (isinstance(c, str) and c == FREE)
+                                                    for c in value):
             idx, fixed = [], []
             lo, hi = self._range(key)
             for k, c in enumerate(value):
-                if isinstance(c, str):
+                if isinstance(c, FreeInit):
+                    idx.append(len(self.free))
+                    self.free.append((shape, key, k, float(c), float(c)))
+                    fixed.append(None)
+                elif isinstance(c, str):
                     idx.append(len(self.free))
                     self.free.append((shape, key, k, lo[k], hi[k]))
                     fixed.append(None)
@@ -80,6 +88,18 @@ class Penrose:
                     fixed.append(float(c))
             return ("mixed", idx, fixed)
         return ("fixed", np.asarray(value, float))
+
+    def scalar(self, init: float | None = None) -> int:
+        """A free number of the diagram's own (not a shape's), starting at ``init`` or anywhere in ±¼ of the
+        canvas; its index, for :meth:`scalar_value`."""
+        s = min(self.W, self.H) / 4
+        lo, hi = (init, init) if init is not None else (-s, s)
+        self.free.append((None, "scalar", 0, lo, hi))
+        return len(self.free) - 1
+
+    def scalar_value(self, i: int) -> ad.Var:
+        x = self._x if self._x is not None else ad.lift(self._current())
+        return x[i]
 
     def _range(self, key):
         """Where a free parameter starts: anywhere on the canvas for points, a modest size for sizes."""

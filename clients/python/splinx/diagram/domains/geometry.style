@@ -20,6 +20,7 @@ forall Point p {
 forall Point p; Point q {
   ensure greaterThan(vdist(p.icon.center, q.icon.center), 50)
   ensure disjoint(p.text, q.icon, 4)
+  ensure disjoint(q.text, p.icon, 4)
   ensure disjoint(p.text, q.text, 4)
 }
 

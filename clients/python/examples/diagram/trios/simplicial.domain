@@ -1,0 +1,9 @@
+-- a simplicial complex: vertices, edges and triangles built from them; some simplices picked out
+type Simplex
+type Vertex <: Simplex
+type Edge <: Simplex
+type Face <: Simplex
+constructor MkEdge(Vertex a, Vertex b) -> Edge
+constructor MkFace(Vertex a, Vertex b, Vertex c) -> Face
+predicate Picked(Simplex s)
+predicate Center(Vertex v)

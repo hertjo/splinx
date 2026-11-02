@@ -122,13 +122,19 @@ PACK_SHEETS = {
     a to b keeping the constraints (D.path(a, b, steps))   shape.num("center") the solved values
   PENROSE'S LANGUAGES  D = sx.penrose(domain, substance, style, x=0, y=0, seed=0) → solved sx.Penrose (PenroseError: line)
     Domain: type Set / type V <: Point / predicate P(Set a, Set b) / function F(Set a) -> Set
-    Substance: Set A, B / Subset(B, A) / C := F(A) / Label A $A$ / AutoLabel All
+    Substance: Set A, B / Subset(B, A) / C := F(A) / Label A $A$ / AutoLabel All / Weight(a, 3) (literals) /
+      Vertex v_i for i in [0, 5] / Face f_i := MkFace(c, v_i, v_j) for i in [0, 5], j in [0, 5] where j == (i+1) % 6
+    Domain extras: symmetric predicate Edge(Vertex a, Vertex b); notation "{ a, b }" ~ "MkEdge(a, b)"
     Style: canvas { width = 800 height = 700 }  forall Set x; Set y where Subset(x, y) { … }: x.icon = Circle { r: ?
       fillColor: rgba(…) }  ensure contains(y.icon, x.icon, 5)  encourage near(…)  layer a above b; values: ?, numbers,
       "strings", #hex, (x, y), x.icon.r + 10, norm / vdist / max / min / unit / rot90…; Circle, Rectangle, Ellipse,
       Line, Arrow, Polygon, Polyline, Path (d: …), Equation, Text with Penrose's property names; Polygon { points:
       [a.icon.center, b.icon.center, c.icon.center] } follows its vertices; endArrowhead / startArrowhead /
       midArrowhead (an oriented edge); strokeDasharray: "5 4"
+    Style extras: global { scalar gap = 40 } (namespaces, typed decls), locals (k = 2 in a block), forall Node a, b;
+      … with …; collect Node m into ms where In(m, b) foreach Box b { numberof ms, average(listof icon.center from
+      ms) }; match_id / match_total; where x has math label; r: ?[12] (free from 12); g = ? (a free number);
+      v[0]; ensure a < b / a == b; layer: one order for all; one match per (facts, objects), as Penrose
     PATHS & MARKS: pathFromPoints, quadratic/cubicCurveFromPoints, interpolatingSpline, arc, circularArc, wedge,
       repeatedArcs, angleMark(v, a, b, r), rightAngleMark(v, a, b, size), orientedSquare, ticksOnLine, chevron,
       midpointOffset; angleBetween, angleFrom, angleOf, cross2D, rotateBy, lineLineIntersection, barycenter,
@@ -138,7 +144,8 @@ PACK_SHEETS = {
     sets: Set, Subset, Disjoint, Intersecting   graphs: Node, Edge, Root   linear: VectorSpace, Vector, In,
     Orthogonal, Unit, w := Add(u, v)   geometry: Point, Segment, Midpoint, RightAngle, Collinear, EqualLength
   examples: diagram/penrose_basics.py, penrose_trio.py (+ trios/sets.*), penrose_domains.py (all four),
-    penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture)
+    penrose_cotan.py (+ trios/cotan.*: the cotan formula, as in a DDG lecture), penrose_star_link.py (+ trios/
+    simplicial.*: star, closure and link of a vertex, from an indexed Substance)
 """,
     "math": r"""MATH  (import splinx.math as sm, or sx.math; dark lecture palette, overridable; sky = positive, violet = negative)
   sm.math_theme(bg=…, sky=…) → sm.Theme (roles: bg ink soft sky violet lilac deep grid major axis pos neg i j k eigen)

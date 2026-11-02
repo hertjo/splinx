@@ -1,0 +1,8 @@
+-- a disk: six triangles around the vertex c
+Vertex c
+Vertex v_i for i in [0, 5]
+Edge s_i := MkEdge(c, v_i) for i in [0, 5]
+Edge r_i := MkEdge(v_i, v_j) for i in [0, 5], j in [0, 5] where j == (i + 1) % 6
+Face f_i := MkFace(c, v_i, v_j) for i in [0, 5], j in [0, 5] where j == (i + 1) % 6
+Center(c)
+Label c $v$

@@ -11,9 +11,13 @@ import numpy as np
 
 from . import ad
 
-__all__ = ["Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Path", "Text", "Equation", "is_point"]
+__all__ = ["FreeInit", "Shape", "Circle", "Rect", "Ellipse", "Line", "Arrow", "Polygon", "Path", "Text", "Equation", "is_point"]
 
 FREE = "?"
+
+
+class FreeInit(float):
+    """A free parameter that starts at this value (Penrose's ``?[init]``)."""
 
 
 def is_point(key: str) -> bool:
