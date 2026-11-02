@@ -56,8 +56,9 @@ sx.single("sine", W, H, figure, check=True)
 - No labels on labels, nothing off the canvas, nothing below ~7 pt as shown.
 - A diagram of relations (sets, objects and arrows, labelled parts): declare it with `sx.Penrose` (`python_help("diagram")`):
   shapes with `"?"` parameters, `D.ensure("contains", A, B)`, `D.encourage("near", label, A)`; the optimiser places it.
-  Sets, graphs, vectors, geometry, simplicial complexes, triangle meshes (corners, duals) or 2-vectors:
-  `sx.penrose("simplicial", substance)` needs only the Substance; DDG figures: `examples/diagram/crane/`.
+  First try a bundled domain (Venn/sets, graphs, vectors, geometry, simplicial, trianglemesh, exterior): one line,
+  `sx.penrose("sets", "Set A, B\nSubset(B, A)\nAutoLabel All", theme="light")` on a white page; DDG figures:
+  `examples/diagram/crane/`.
 - Only the figure's own labels and equations: no title or caption unless asked.
 - Interactive figures: `sx.slider`, `sx.checkbox`, `sx.color` become controls in the Script panel.
 - For an organisation (a talk at a university or company): its brand colours, as in `splinx-slides` (Brand palette).

@@ -730,9 +730,12 @@ def polyline(P, **look) -> Pending | None:
     return poly(P, False, **_stroke_alias(look))
 
 
-def dot(x, y, r=1.6, col=INK, opacity=None, color=None):
-    """One filled dot (:func:`dots` for many)."""
-    dots([(x, y)], r, color or col, opacity)
+def dot(x, y, r=1.6, col=INK, opacity=None, color=None, fill=None, stroke=None, width=1.0):
+    """One filled dot (:func:`dots` for many); ``fill`` / ``color`` name its colour as other shapes do, ``stroke`` adds
+    an outline."""
+    dots([(x, y)], r, fill or color or col, opacity)
+    if stroke:
+        circle(x, y, r, fill=None, stroke=stroke, width=width, opacity=opacity)
 
 
 def circle(x, y, r, **look) -> Pending:
@@ -777,7 +780,7 @@ def texbox(s, size) -> dict:
 
 
 def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", maxw=None, min_size=None,
-        colors=None) -> float:
+        colors=None, opacity=None) -> float:
     """LaTeX at (x, y); returns the width.
 
     ``anchor``: left | center | right of the label at x. ``valign``: baseline (default) | top | middle | bottom of
@@ -785,8 +788,9 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
     ``bg``: a backing rectangle in that colour. ``colors={"x": "#0500b5"}``: every occurrence of those LaTeX parts
     in its colour (a part is also a tag for morphs and :func:`splinx.annotate.part`). In :func:`live` mode the label
     is a live equation in the app (one colour: with ``colors`` it is drawn as outlines): it keeps its LaTeX source,
-    and double-clicking it edits it there.
+    and double-clicking it edits it there. ``opacity`` (0–100) fades it (a faded label is drawn as outlines).
     """
+    fade = {} if opacity is None or opacity >= 100 else {"opacity": max(0.0, float(opacity))}
     ses = session()
     capturing = getattr(ses, "kind", "") == "capture"
     parts = [(p, p) for p in (colors or {})]
@@ -815,7 +819,7 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         group = ses.next_group()
         for i, ((dd, _), g) in enumerate(zip(t["paths"], t["glyphs"])):
             ses.queue("path.create", d=xform(dd, sc, 0, 0, sc, tx, top), closed=True,
-                      appearance={"fill": ink(g["tag"]), "stroke": None},
+                      appearance={"fill": ink(g["tag"]), "stroke": None, **fade},
                       _meta={"glyph": g["id"], "tag": g["tag"], "group": group, "index": i, "size": size})
         return w
     if colors:
@@ -823,11 +827,11 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         for (dd, _), g in zip(t["paths"], t["glyphs"]):
             by.setdefault(ink(g["tag"]), []).append(xform(dd, sc, 0, 0, sc, tx, top))
         for col, ds in by.items():
-            session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None})
+            session().queue("path.create", d=" ".join(ds), closed=True, appearance={"fill": col, "stroke": None, **fade})
         return w
     # The app's live equations accept 0.5–2000 pt; a label animated outside that range (e.g. shrinking away) is drawn as
     # plain outlines instead, so a transition never fails on a momentarily tiny label.
-    if live() and 0.5 <= size <= 2000:
+    if live() and 0.5 <= size <= 2000 and not fade:
         # In the app the label stays editable: a live equation keeping its source (double-click it to edit). The
         # outlines typeset here go along, so the app doesn't typeset them again.
         outlines = {"d": " ".join(dd for dd, _ in t["paths"]), "width": t["width"], "height": t["height"],
@@ -837,7 +841,7 @@ def tex(s, x, y, size, color=INK, anchor="left", bg=None, valign="baseline", max
         return w
     d = " ".join(xform(dd, sc, 0, 0, sc, tx, top) for dd, _ in t["paths"])
     if d:
-        session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None})
+        session().queue("path.create", d=d, closed=True, appearance={"fill": color, "stroke": None, **fade})
     return w
 
 
@@ -853,22 +857,23 @@ def tex_row(labels, x, y, size, gap=6.0, color=INK, **kw) -> float:
     return x - gap if labels else x
 
 
-def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle", glow=None):
+def arrow(a, b, col=INK, w=0.9, head=4.5, dash=None, both=False, bend=0.0, tip="triangle", glow=None, opacity=None):
     """An arrow from ``a`` to ``b``: ``both`` puts a head on each end, ``bend`` curves the shaft into a circular arc
     turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip`` is
     ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``. ``glow``: an outer glow in its colour (see
-    :func:`glow_effect`)."""
+    :func:`glow_effect`). ``opacity`` (0–100) fades it."""
     if both or bend or tip != "triangle":
         from .geo.shapes import fancy_arrow
-        return fancy_arrow(a, b, col, w, head, both=both, bend=bend, tip=tip, dash=dash)
+        return fancy_arrow(a, b, col, w, head, both=both, bend=bend, tip=tip, dash=dash, opacity=opacity)
     a, b = np.asarray(a, float), np.asarray(b, float)
     L = np.linalg.norm(b - a)
     if L < 1e-6:
         return
     d = (b - a) / L
     n = np.array([-d[1], d[0]])
-    poly([a, b - d * head * 0.6], stroke=col, width=w, dash=dash, fill=None, glow=glow)
-    poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None, glow=glow)
+    poly([a, b - d * head * 0.6], stroke=col, width=w, dash=dash, fill=None, glow=glow, opacity=opacity)
+    poly([b, b - d * head + n * head * 0.42, b - d * head - n * head * 0.42], True, fill=col, stroke=None, glow=glow,
+         opacity=opacity)
 
 
 # While an animation records into the app's timeline: the images placed so far (a digest of their pixels → the

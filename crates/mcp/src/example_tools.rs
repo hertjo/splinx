@@ -125,10 +125,30 @@ const TAGS: &[(&str, &str)] = &[
     ("math/prob/flagship_mit.py", "diffusion flagship noise and back score sde ode flow matching straighter is cheaper"),
     ("math/prob/flagship_dartmouth.py", "transport on simplices flagship coarse to fine beckmann dirichlet fisher rao duoprism"),
     ("math/prob/flagship_eth.py", "i2sb flagship restoration degraded observation schrodinger bridge optimal transport"),
+    ("diagram/penrose_domains.py", "venn diagram sets subset disjoint automatic layout penrose bundled domains graph vectors geometry"),
+    ("diagram/penrose_basics.py", "venn diagram constraint layout penrose ensure encourage solver another layout"),
+    ("diagram/penrose_trio.py", "penrose domain substance style trio languages"),
+    ("diagram/penrose_ddg_domains.py", "simplicial complex triangle mesh wedge 2 vector bundled domains discrete differential geometry"),
+    ("diagram/penrose_cotan.py", "cotan formula cotangent weights dual edge circumcentre angles alpha beta laplacian"),
+    ("diagram/penrose_star_link.py", "star closure link vertex simplicial complex fan"),
+    ("diagram/penrose_tetrahedron.py", "tetrahedron 3 simplex 3d diagram camera orbit depth"),
+    ("diagram/penrose_curvature.py", "curvature osculating circle tangent normal turning angle plane curve discrete"),
+    ("diagram/penrose_walk_on_spheres.py", "walk on spheres laplace monte carlo signed distance closest point"),
+    ("diagram/penrose_stokes.py", "stokes theorem integration region grid clip outward normals boundary"),
+    ("diagram/crane/halfedge_mesh.py", "halfedge mesh twin next orbits faces edges vertices polygon mesh"),
+    ("diagram/crane/hodge_star.py", "hodge star primal dual cell vertex edge face discrete exterior calculus"),
+    ("diagram/crane/circulation_flux.py", "circulation flux primal dual 1 form flow lines hodge"),
+    ("diagram/crane/two_vectors.py", "2 vector wedge product parallelogram exterior algebra orientation normal"),
+    ("diagram/crane/parallel_transport.py", "parallel transport sphere tangent plane holonomy geodesic triangle connection"),
+    ("diagram/crane/exterior_derivative.py", "discrete exterior derivative oriented edges sums faces stokes"),
+    ("diagram/crane/dec_diagram.py", "de rham commutative diagram discrete exterior calculus operators laplacian"),
+    ("diagram/crane/div_curl.py", "divergence curl vector field glyphs grid arrows"),
+    ("diagram/crane/cotan_identity.py", "cotan identity aspect ratio triangle cot alpha beta"),
+    ("diagram/crane/dual_mesh.py", "delaunay voronoi circumcentric dual mesh triangulation"),
 ];
 
 /// Packs an example can belong to.
-const PACKS: &[&str] = &["anim", "plot", "geo", "three", "cs", "physics", "chem", "math"];
+const PACKS: &[&str] = &["anim", "plot", "geo", "three", "cs", "physics", "chem", "math", "diagram"];
 
 fn tool(name: &str, title: &str, desc: &str, props: Value, required: &[&str]) -> Value {
     json!({
@@ -517,6 +537,17 @@ mod tests {
         assert_eq!(top(&all, "graph network layouts", Some("cs"))[0], "cs/graph_layouts.py");
         assert!(top(&all, "rotating molecule", Some("geo")).iter().all(|p| p.starts_with("geo/") || !p.starts_with("chem/")));
         assert!(search(&all, "zzqx", None, 3).is_empty());
+    }
+
+    #[test]
+    fn diagram_requests_find_the_diagram_examples() {
+        let all = repo_examples();
+        assert!(top(&all, "Venn diagram sets subset disjoint automatic layout", None)[0].starts_with("diagram/penrose_"));
+        assert_eq!(top(&all, "halfedge mesh with twin and next", None)[0], "diagram/crane/halfedge_mesh.py");
+        assert_eq!(top(&all, "parallel transport on a sphere and holonomy", None)[0], "diagram/crane/parallel_transport.py");
+        assert_eq!(top(&all, "the cotan formula with the dual edge", None)[0], "diagram/penrose_cotan.py");
+        assert_eq!(top(&all, "star closure link of a vertex", Some("diagram"))[0], "diagram/penrose_star_link.py");
+        assert_eq!(top(&all, "divergence and curl vector fields", None)[0], "diagram/crane/div_curl.py");
     }
 
     #[test]

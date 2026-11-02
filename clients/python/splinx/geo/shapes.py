@@ -130,7 +130,7 @@ def _head(tip, d, size, style):
 
 
 def fancy_arrow(a, b, col=_draw.INK, w=0.9, head=4.5, both: bool = False, bend: float = 0.0, tip: str = "triangle",
-                dash=None):
+                dash=None, opacity=None):
     """:func:`~splinx.draw.arrow` with its options: ``both`` puts a head on each end, ``bend`` curves the shaft into
     a circular arc turning that many degrees (positive: it bulges to the left of the direction of travel), ``tip``
     is ``"triangle"``, ``"stealth"``, ``"dot"`` or ``"bar"``."""
@@ -167,11 +167,12 @@ def fancy_arrow(a, b, col=_draw.INK, w=0.9, head=4.5, both: bool = False, bend: 
     s = partial(shaft, max(0.0, 1 - cut / total)) if cut else shaft
     if both:
         s = _reverse(partial(_reverse(s), max(0.0, 1 - cut / max(float(_lengths(s).sum()), 1e-9)))) if cut else s
-    _emit([(s, False)], {"stroke": col, "width": w, "dash": dash, "fill": None})
+    fade = {} if opacity is None else {"opacity": opacity}
+    _emit([(s, False)], {"stroke": col, "width": w, "dash": dash, "fill": None, **fade})
     heads = _head(b, d1, head, tip)
     if both:
         heads += _head(a, end_dir(shaft, False), head, tip)
-    _emit(heads, {"fill": col, "stroke": None})
+    _emit(heads, {"fill": col, "stroke": None, **fade})
 
 
 def angle(vertex, a, b, r: float = 14.0, label: str | None = None, size: float = 9.0, col=_draw.INK, w: float = 0.9,
