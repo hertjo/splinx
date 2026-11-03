@@ -10,6 +10,11 @@ workspace = true
 
 [dependencies]
 thiserror = { workspace = true }
+serde_json = { workspace = true }
+# compressed formats: .spz (gzip; zstd from version 4), .sog (a zip of lossless WebP images)
+flate2 = { workspace = true }
+ruzstd = { version = "0.8", default-features = false, features = ["std"] }
+image-webp = "0.2"
 
 [dev-dependencies]
 proptest = { workspace = true }

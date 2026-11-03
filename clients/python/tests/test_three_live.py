@@ -232,5 +232,5 @@ def test_a_splat_scene_is_a_live_object_that_turns_and_cleans_up(s, tmp_path):
     assert effects_of(s, h.id)[0]["params"]["key"] == p["key"]
     with pytest.raises(TypeError, match="no option"):
         g.set(depth=3)
-    with pytest.raises(ValueError, match=r"\.ply or \.splat"):
+    with pytest.raises(ValueError, match=r"\.spz or \.sog"):
         sx.splat_scene("photo.png", 0, 0, 10, 10)
