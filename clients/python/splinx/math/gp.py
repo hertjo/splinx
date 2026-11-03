@@ -18,7 +18,7 @@ from .. import native
 
 __all__ = ["Sparse", "laplacian", "mass", "gradient", "divergence", "solve", "eigenmodes", "geodesic_distance",
            "HeatMethod", "heat_method", "edge_length", "geodesic_path", "neighbours", "mean_curvature_flow",
-           "sphere_coordinates", "checkerboard", "fill_holes"]
+           "sphere_coordinates", "checkerboard", "fill_holes", "stereographic", "conformal_flatten", "angle_distortion", "fit_sphere"]
 
 
 # ---------------------------------------------------------------- a small sparse matrix
@@ -308,9 +308,19 @@ def mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal
 def sphere_coordinates(X) -> np.ndarray:
     """Points on (about) a sphere as (longitude, latitude) in radians, about its centre."""
     X = np.asarray(X, float)
-    D = X - X.mean(0)
+    D = X - fit_sphere(X)[0]
     D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-30)
     return np.c_[np.arctan2(D[:, 1], D[:, 0]), np.arcsin(np.clip(D[:, 2], -1, 1))]
+
+
+def fit_sphere(X):
+    """The sphere through points (least squares, |x|² = 2 c·x + d): its centre and radius. Not the points' mean,
+    which leans towards where they crowd."""
+    X = np.asarray(X, float)
+    A = np.c_[2 * X, np.ones(len(X))]
+    sol, *_ = np.linalg.lstsq(A, (X * X).sum(1), rcond=None)
+    c = sol[:3]
+    return c, float(np.sqrt(max(sol[3] + c @ c, 0.0)))
 
 
 def checkerboard(uv, cells=(16, 8), colors=((236, 233, 255), (59, 57, 144))) -> np.ndarray:
@@ -350,3 +360,46 @@ def fill_holes(V, F):
         # the faces go a → b along the hole; the filling goes b → a, so it turns the same way
         newF.append(np.array([[loop[(k + 1) % len(loop)], loop[k], c] for k in range(len(loop))]))
     return np.concatenate(newV), np.concatenate(newF), n
+
+
+def stereographic(X, pole=None) -> np.ndarray:
+    """Points on (about) a sphere projected to the plane from the ``pole`` (a unit direction; default the point
+    farthest from where the points crowd), conformally: (n, 2), the sphere's unit radius as unit length."""
+    X = np.asarray(X, float)
+    c, _ = fit_sphere(X)
+    D = X - c
+    D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-30)
+    if pole is None:
+        m = D.mean(0)
+        pole = -m / max(np.linalg.norm(m), 1e-12) if np.linalg.norm(m) > 1e-9 else np.array([0, 0, 1.0])
+    p = np.asarray(pole, float) / np.linalg.norm(pole)
+    # a frame with p as its third axis
+    a = np.array([1.0, 0, 0]) if abs(p[0]) < 0.9 else np.array([0, 1.0, 0])
+    e1 = np.cross(p, a)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(p, e1)
+    z = D @ p
+    return np.c_[D @ e1, D @ e2] / np.maximum(1 - z, 1e-9)[:, None]
+
+
+def conformal_flatten(V, F, steps: int = 24, snaps=None):
+    """The whole closed genus-0 surface onto the plane, angles kept: conformalized mean curvature flow to a sphere,
+    then a stereographic projection from the point farthest from where the surface crowds. (n, 2)."""
+    S = mean_curvature_flow(V, F, steps=steps) if snaps is None else snaps
+    return stereographic(S[-1])
+
+
+def angle_distortion(V, F, uv) -> np.ndarray:
+    """Per triangle, the largest change of an angle (radians) from the surface to its flattening: 0 is conformal."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    U = np.c_[np.asarray(uv, float), np.zeros(len(uv))]
+
+    def angles(P):
+        T = P[F]
+        out = []
+        for c in range(3):
+            a, b = T[:, (c + 1) % 3] - T[:, c], T[:, (c + 2) % 3] - T[:, c]
+            cos = (a * b).sum(1) / np.maximum(np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1), 1e-30)
+            out.append(np.arccos(np.clip(cos, -1, 1)))
+        return np.stack(out, 1)
+    return np.abs(angles(V) - angles(U)).max(1)

@@ -243,7 +243,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
   ([`heat_geodesics.py`](clients/python/examples/gp/heat_geodesics.py)); conformalized mean curvature flow relaxes the
   bunny into a sphere and carries a checkerboard back conformally
   ([`curvature_flow.py`](clients/python/examples/gp/curvature_flow.py)); 400 manifold harmonics rebuild it from low
-  frequencies up ([`manifold_harmonics.py`](clients/python/examples/gp/manifold_harmonics.py)).
+  frequencies up ([`manifold_harmonics.py`](clients/python/examples/gp/manifold_harmonics.py)), and the whole bunny
+  flattens onto the plane with its angles kept
+  ([`conformal_flatten.py`](clients/python/examples/gp/conformal_flatten.py)).
 - Declarative diagrams in the manner of Penrose: `sx.Penrose` takes shapes with free parameters, the relations
   that must hold (`contains`, `disjoint`, `touching`…) and what to aim for (`near`, `centerArrow`…); an optimiser
   with exact gradients finds the layout, other seeds give other valid ones, and the settling and the glides between

@@ -154,3 +154,23 @@ def test_spectral_reconstruction_converges():
     errs = [np.sqrt((M[:, None] * (phi[:, :k] @ c[:k] - E) ** 2).sum()) for k in (1, 4, 10, 40, len(E))]
     assert all(a >= b - 1e-12 for a, b in zip(errs, errs[1:])), "more harmonics, closer"
     assert errs[-1] < 1e-8, "all of them: exact"
+
+
+def test_stereographic_projection():
+    t = np.linspace(0, 2 * np.pi, 9)[:-1]
+    eq = np.c_[np.cos(t), np.sin(t), np.zeros_like(t)]
+    P = np.vstack([eq, [[0, 0, -1.0]]])
+    uv = gp.stereographic(P, pole=(0, 0, 1))
+    assert np.allclose(np.linalg.norm(uv[:-1], axis=1), 1), "the equator: the unit circle"
+    assert np.allclose(uv[-1], 0), "the pole's antipode: the origin"
+
+
+def test_conformal_flattening_keeps_angles():
+    errs = []
+    for k in (3, 4):
+        V, F = icosphere(k)
+        E = V * [1.0, 0.7, 0.5]
+        uv = gp.conformal_flatten(E, F)
+        assert np.all(np.isfinite(uv))
+        errs.append(np.degrees(np.median(gp.angle_distortion(E, F, uv))))
+    assert errs[1] < 3.0 and errs[1] < 0.6 * errs[0], "angles kept, better as the mesh refines"

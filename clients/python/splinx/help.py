@@ -303,8 +303,10 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.gp.fill_holes(V, F) → V, F, n (scans: close the holes first) · sphere_coordinates(X) · checkerboard(uv, cells)
   bunny: 35k vertices — a distance 0.2 s, 100 eigenmodes 2 s; cache with @sx.cached
   spectral: c = φᵀ M V; V_K = φ[:, :K] c[:K] rebuilds the shape from its first K harmonics
+  sm.gp.conformal_flatten(V, F) → uv (n, 2): closed genus 0 onto the plane, angles kept (flow + stereographic)
+  sm.gp.stereographic(X, pole) · sm.gp.angle_distortion(V, F, uv) per triangle (0: conformal)
   examples: gp/heat_geodesics.py, gp/curvature_flow.py (bunny → sphere, a conformal checkerboard carried back),
-    gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics)
+    gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics), gp/conformal_flatten.py
 """,
     "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
   V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³
