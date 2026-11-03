@@ -30,7 +30,7 @@ use std::collections::BTreeMap;
 pub use camera::Camera;
 pub use colour::{ColourBy, ColourMap};
 pub use project::{Projected, project};
-pub use render::{Image, footprint_colours, render, render_with_weights};
+pub use render::{Accelerator, Image, cpu_projected, footprint_colours, render, render_projected, render_with_weights, set_accelerator};
 pub use vector::{Ellipse, fit_to_picture, vectorize, vectorize_by};
 
 /// The most splats a scene may hold (untrusted input: allocation cap).

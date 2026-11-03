@@ -15,6 +15,21 @@ pub const TILE: usize = 16;
 /// The most pixels one render may have.
 pub const MAX_PIXELS: u64 = 64 * 1024 * 1024;
 
+/// Somewhere faster to composite splats: an [`Accelerator`] (the GPU, from the `splinx-gpu` crate) the app registers
+/// once. [`render`] and [`render_projected`] ask it first; it renders what it can (None: the CPU renders). The
+/// weighted renders ([`render_with_weights`], [`footprint_colours`]) stay on the CPU.
+pub trait Accelerator: Send + Sync {
+    /// `splats` composited front to back as [`render_projected`] does (same cut-offs and output), or None.
+    fn composite(&self, splats: &[Projected], width: u32, height: u32, background: Option<[f32; 3]>) -> Option<Image>;
+}
+
+static ACCELERATOR: std::sync::OnceLock<Box<dyn Accelerator>> = std::sync::OnceLock::new();
+
+/// Register the accelerator (once; later calls are ignored).
+pub fn set_accelerator(a: Box<dyn Accelerator>) {
+    let _ = ACCELERATOR.set(a);
+}
+
 /// Straight-alpha RGBA8 pixels, row by row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
@@ -59,6 +74,18 @@ pub fn render(s: &Splats, cam: &Camera, width: u32, height: u32, background: Opt
 
 /// Render already projected splats (any order).
 pub fn render_projected(splats: &[Projected], view: &View, width: u32, height: u32, background: Option<[f32; 3]>) -> Result<Image> {
+    if width > 0
+        && height > 0
+        && width as u64 * height as u64 <= MAX_PIXELS
+        && let Some(img) = ACCELERATOR.get().and_then(|a| a.composite(splats, width, height, background))
+    {
+        return Ok(img);
+    }
+    cpu_projected(splats, view, width, height, background)
+}
+
+/// [`render_projected`] on the CPU, whatever accelerator is registered (the reference).
+pub fn cpu_projected(splats: &[Projected], view: &View, width: u32, height: u32, background: Option<[f32; 3]>) -> Result<Image> {
     Ok(composite(splats, view, width, height, background, false, None)?.0)
 }
 

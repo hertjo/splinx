@@ -4947,6 +4947,7 @@ name = "splinx-gpu"
 version = "0.4.0"
 dependencies = [
  "pollster 1.0.1",
+ "splinx-splat",
  "splinx-three",
  "wgpu",
 ]
