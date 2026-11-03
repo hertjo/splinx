@@ -1,0 +1,725 @@
+// The path tracer of splinx-three (crates/three/src/trace/integrator.rs) on the GPU, step for step, in single
+// precision: one thread per pixel, `dims.w` samples each, their sums written out (the host adds them to the film).
+// The arrays are laid out by splinx_three::trace::flat.
+
+// An inner node with both children: per child its box and (count 0) the inner node it is or (count > 0) its leaf's
+// triangles from `first`.
+struct Node { llo: vec3f, lfirst: u32, lhi: vec3f, lcount: u32, rlo: vec3f, rfirst: u32, rhi: vec3f, rcount: u32 }
+struct Tri { v0: vec3f, id: u32, e1: vec3f, p1: f32, e2: vec3f, p2: f32 }
+struct Shade { n0: vec3f, solid: u32, n1: vec3f, has_rgb: u32, n2: vec3f, p0: f32, ng: vec3f, p1: f32,
+               c0: vec3f, p2: f32, c1: vec3f, p3: f32, c2: vec3f, p4: f32 }
+struct Look { base: vec3f, kind: u32, absorb: vec3f, coat: f32, emit: vec3f, alpha: f32,
+              frost: f32, ior: f32, prio: u32, clear: u32 }
+struct Emitter { c0: vec3f, solid: u32, c1: vec3f, cdf: f32, c2: vec3f, p: f32 }
+struct Sun { dir: vec3f, cos_max: f32, irr: vec3f, p: f32 }
+struct Params {
+    m0: vec4f, m1: vec4f, m2: vec4f, center: vec4f, region: vec4f, lens: vec4f, scene: vec4f, env: vec4f,
+    dims: vec4u, flags: vec4u, counts: vec4u,
+}
+struct Px { light: vec4f, albedo: vec3f, depth: f32, normal: vec3f, hits: f32 }
+
+@group(0) @binding(0) var<storage, read> nodes: array<Node>;
+@group(0) @binding(1) var<storage, read> tris: array<Tri>;
+@group(0) @binding(2) var<storage, read> shades: array<Shade>;
+@group(0) @binding(3) var<storage, read> looks: array<Look>;
+@group(0) @binding(4) var<storage, read> emitters: array<Emitter>;
+@group(0) @binding(5) var<storage, read> suns: array<Sun>;
+@group(0) @binding(6) var<storage, read> env_px: array<vec4f>;
+@group(0) @binding(7) var<storage, read> env_rows: array<f32>;
+@group(0) @binding(8) var<storage, read> env_cols: array<f32>;
+@group(0) @binding(9) var<uniform> P: Params;
+@group(0) @binding(10) var<storage, read_write> sums: array<Px>;
+
+const PI: f32 = 3.14159265358979;
+const NONE: u32 = 0xffffffffu;
+const BOUNCED_MAX: f32 = 1.5;
+const LENS_DIM: u32 = 0x4c454e53u;
+
+// ---- the sampler: R2 shifted per pixel and dimension by a hash (as sampler.rs, with 32-bit hashes) ----
+
+fn hash(x: u32) -> u32 {
+    var v = x;
+    v ^= v >> 16u; v *= 0x7feb352du; v ^= v >> 15u; v *= 0x846ca68bu; v ^= v >> 16u;
+    return v;
+}
+fn u01(h: u32) -> f32 { return f32(h >> 8u) * (1.0 / 16777216.0); }
+
+struct Smp { pixel: u32, index: u32 }
+
+fn pair(s: Smp, dim: u32) -> vec2f {
+    let h = hash(s.pixel ^ hash(dim + 0x9e3779b9u));
+    // R2 in fixed point: the plastic constant's powers × 2³², exact however many samples
+    return vec2f(u01(h + 3242174889u * s.index), u01(hash(h) + 2447445413u * s.index));
+}
+fn rnd(s: Smp, dim: u32) -> vec2f {
+    let h = hash(s.pixel ^ hash((s.index * 0x9e3779b1u) ^ (dim + 0x632be59bu)));
+    return vec2f(u01(h), u01(hash(h)));
+}
+fn halton(s: Smp, salt: u32) -> vec2f {
+    let h = hash(s.pixel ^ hash(salt + 0x4f6cdd1du));
+    let n = s.index + 1u;
+    let b2 = f32(reverseBits(n) >> 8u) * (1.0 / 16777216.0);
+    var b3 = 0.0; var f = 1.0 / 3.0; var k = n;
+    loop { if k == 0u { break; } b3 += f32(k % 3u) * f; k /= 3u; f /= 3.0; }
+    return fract(vec2f(b2 + u01(h), b3 + u01(hash(h))));
+}
+
+// ---- small maths ----
+
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+fn maxc(c: vec3f) -> f32 { return max(c.x, max(c.y, c.z)); }
+fn minc(c: vec3f) -> f32 { return min(c.x, min(c.y, c.z)); }
+
+// an orthonormal frame round unit n (Duff et al. 2017)
+fn to_world(l: vec3f, n: vec3f) -> vec3f {
+    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let a = -1.0 / (s + n.z);
+    let b = n.x * n.y * a;
+    let t = vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
+    let bt = vec3f(b, s + n.y * n.y * a, -n.y);
+    return t * l.x + bt * l.y + n * l.z;
+}
+fn basis_t(n: vec3f) -> vec3f {
+    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let a = -1.0 / (s + n.z);
+    return vec3f(1.0 + s * n.x * n.x * a, s * n.x * n.y * a, -s * n.x);
+}
+fn basis_b(n: vec3f) -> vec3f {
+    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let a = -1.0 / (s + n.z);
+    return vec3f(n.x * n.y * a, s + n.y * n.y * a, -n.y);
+}
+
+fn clamp_bounced(c: vec3f, rough: bool) -> vec3f {
+    let m = maxc(c);
+    if !rough || m <= BOUNCED_MAX { return c; }
+    return c * (BOUNCED_MAX / m);
+}
+
+fn view_to_scene(v: vec3f) -> vec3f { return P.m0.xyz * v.x + P.m1.xyz * v.y + P.m2.xyz * v.z; }
+fn scene_to_view(v: vec3f) -> vec3f { return vec3f(dot(P.m0.xyz, v), dot(P.m1.xyz, v), dot(P.m2.xyz, v)); }
+
+// ---- rays and the hierarchy ----
+
+struct Hit { t: f32, id: u32, u: f32, v: f32 }
+
+fn box_in(blo: vec3f, bhi: vec3f, o: vec3f, inv: vec3f, tmax: f32) -> f32 {
+    let a = (blo - o) * inv;
+    let b = (bhi - o) * inv;
+    let lo = min(a, b);
+    let hi = max(a, b);
+    let t0 = max(max(lo.x, lo.y), max(lo.z, 0.0));
+    let t1 = min(min(hi.x, hi.y), min(hi.z, tmax));
+    return select(-1.0, t0, t0 <= t1);
+}
+
+// One walk through the hierarchy, three ways (`mode`): 0 the nearest triangle within (tmin, tmax); 1 whether
+// anything is there (id NONE: nothing); 2 what of the light passes (see-through bodies absorb, anything opaque stops
+// it: `through` 0). Absorption doesn't depend on the order the surfaces are met: going in at t₁ and out at t₂ of a body
+// that absorbs a lets exp(−a (t₂ − t₁)) = exp(a t₁) exp(−a t₂) through, a factor per surface, so one walk in any order
+// gives it (exact for bodies apart; overlapping ones, nested by priority, the CPU renders exactly).
+struct Walk { hit: Hit, through: vec3f }
+
+const STACK: u32 = 32u;
+// The traversal stacks live in threadgroup memory (fast, on chip), STACK node indices per thread: an array indexed at
+// run time in a thread's own memory would spill to device memory on most GPUs.
+var<workgroup> stacks: array<u32, 2048>;   // 64 threads × STACK
+var<private> lane: u32;
+
+fn walk(o: vec3f, d: vec3f, tmin: f32, tmax: f32, mode: u32) -> Walk {
+    var r = Walk(Hit(tmax, NONE, 0.0, 0.0), vec3f(1.0));
+    if P.counts.y == 0u { return r; }
+    // along an axis: a huge finite reciprocal, never 0 × ∞
+    let big = select(vec3f(1e30), vec3f(-1e30), d < vec3f(0.0));
+    let inv = select(1.0 / d, big, abs(d) < vec3f(1e-30));
+    let base = lane * STACK;
+    stacks[base] = 0u;
+    var top = 1u;
+    var log_pass = vec3f(0.0);
+    loop {
+        if top == 0u { break; }
+        top -= 1u;
+        let node = nodes[stacks[base + top]];
+        let dl = box_in(node.llo, node.lhi, o, inv, r.hit.t);
+        let dr = box_in(node.rlo, node.rhi, o, inv, r.hit.t);
+        // the farther child first, then the nearer: a leaf's triangles tested at once, an inner node pushed (so the
+        // nearer one, pushed last, is searched next)
+        let near_left = dl <= dr || dr < 0.0;
+        for (var side = 0u; side < 2u; side++) {
+            let left = (side == 1u) == near_left;
+            let dist = select(dr, dl, left);
+            if dist < 0.0 || dist > r.hit.t { continue; }
+            let first = select(node.rfirst, node.lfirst, left);
+            let count = select(node.rcount, node.lcount, left);
+            if count == 0u {
+                if top < STACK { stacks[base + top] = first; top += 1u; }
+                continue;
+            }
+            for (var k = first; k < first + count; k++) {
+                let tr = tris[k];
+                let p = cross(d, tr.e2);
+                let det = dot(tr.e1, p);
+                if abs(det) < 1e-20 { continue; }
+                let inv_det = 1.0 / det;
+                let s = o - tr.v0;
+                let u = dot(s, p) * inv_det;
+                if u < -1e-6 || u > 1.0 + 1e-6 { continue; }
+                let q = cross(s, tr.e1);
+                let v = dot(d, q) * inv_det;
+                if v < -1e-6 || u + v > 1.0 + 1e-6 { continue; }
+                let t = dot(tr.e2, q) * inv_det;
+                if t > tmin && t < r.hit.t {
+                    if mode == 2u {
+                        let sh = shades[tr.id];
+                        let look = looks[sh.solid];
+                        if look.clear == 0u { r.through = vec3f(0.0); r.hit = Hit(t, tr.id, u, v); return r; }
+                        // in (facing the ray): exp(+a t); out: exp(−a t)
+                        log_pass += look.absorb * select(-t, t, dot(d, sh.ng) < 0.0);
+                        continue;
+                    }
+                    r.hit = Hit(t, tr.id, u, v);
+                    if mode == 1u { return r; }
+                }
+            }
+        }
+    }
+    if mode == 2u { r.through = min(exp(log_pass), vec3f(1.0)); }
+    return r;
+}
+
+fn trace(o: vec3f, d: vec3f, tmin: f32, tmax: f32, any: bool) -> Hit {
+    return walk(o, d, tmin, tmax, select(0u, 1u, any)).hit;
+}
+
+struct Surf { p: vec3f, ng: vec3f, ns: vec3f, front: bool, solid: u32, base: vec3f }
+
+fn surface(o: vec3f, d: vec3f, h: Hit) -> Surf {
+    let s = shades[h.id];
+    let w = vec3f(1.0 - h.u - h.v, h.u, h.v);
+    var ns = w.x * s.n0 + w.y * s.n1 + w.z * s.n2;
+    ns = select(s.ng, normalize(ns), dot(ns, ns) > 1e-20);
+    let front = dot(d, s.ng) < 0.0;
+    let f = select(-1.0, 1.0, front);
+    let ng = s.ng * f;
+    ns = ns * f;
+    if dot(ns, ng) <= 0.0 { ns = ng; }
+    var base = looks[s.solid].base;
+    if s.has_rgb != 0u { base = w.x * s.c0 + w.y * s.c1 + w.z * s.c2; }
+    return Surf(o + d * h.t, ng, ns, front, s.solid, base);
+}
+
+// ---- nested see-through bodies (media.rs), at most four deep ----
+
+struct Media { s: array<u32, 4>, p: array<u32, 4>, n: u32 }
+
+fn m_top(m: Media) -> u32 {
+    var best = NONE; var bp = 0u;
+    for (var i = 0u; i < m.n; i++) { if best == NONE || m.p[i] >= bp { best = m.s[i]; bp = m.p[i]; } }
+    return best;
+}
+fn m_top_p(m: Media) -> u32 {
+    var bp = 0u;
+    for (var i = 0u; i < m.n; i++) { bp = max(bp, m.p[i]); }
+    return bp;
+}
+fn m_contains(m: Media, s: u32) -> bool {
+    for (var i = 0u; i < m.n; i++) { if m.s[i] == s { return true; } }
+    return false;
+}
+fn m_enter(m: Media, s: u32, p: u32) -> Media {
+    var r = m;
+    if r.n < 4u && !m_contains(r, s) { r.s[r.n] = s; r.p[r.n] = p; r.n += 1u; }
+    return r;
+}
+fn m_leave(m: Media, s: u32) -> Media {
+    var r = Media(array<u32, 4>(0u, 0u, 0u, 0u), array<u32, 4>(0u, 0u, 0u, 0u), 0u);
+    for (var i = 0u; i < m.n; i++) { if m.s[i] != s { r.s[r.n] = m.s[i]; r.p[r.n] = m.p[i]; r.n += 1u; } }
+    return r;
+}
+fn m_is_interface(m: Media, s: u32, p: u32, entering: bool) -> bool {
+    if entering { return m_top_p(m) <= p; }
+    for (var i = 0u; i < m.n; i++) { if m.s[i] != s && m.p[i] > p { return false; } }
+    return true;
+}
+fn m_beyond(m: Media, s: u32, p: u32, entering: bool) -> u32 {
+    if entering { return m_top(m_enter(m, s, p)); }
+    return m_top(m_leave(m, s));
+}
+
+// What of the light gets along the ray from tmin to tmax (scene.rs `transmittance`).
+fn transmittance(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec3f {
+    if (P.flags.z & 8u) == 0u {
+        return select(vec3f(1.0), vec3f(0.0), walk(o, d, tmin, tmax, 1u).hit.id != NONE);
+    }
+    return walk(o, d, tmin, tmax, 2u).through;
+}
+
+// ---- the surroundings (light.rs `sky`, environment.rs) ----
+
+fn env_point(d: vec3f) -> vec2f {
+    let theta = acos(clamp(-d.y, -1.0, 1.0));
+    let phi = atan2(d.x, d.z) + P.env.z;
+    let u = phi / (2.0 * PI);
+    return vec2f(u - floor(u), theta / PI);
+}
+fn env_pixel(uv: vec2f) -> u32 {
+    let w = u32(P.env.x); let h = u32(P.env.y);
+    let x = min(u32(uv.x * P.env.x), w - 1u);
+    let y = min(u32(uv.y * P.env.y), h - 1u);
+    return y * w + x;
+}
+fn env_radiance(d: vec3f) -> vec3f { return env_px[env_pixel(env_point(d))].xyz * P.env.w; }
+fn env_pdf_view(d: vec3f) -> f32 {
+    let uv = env_point(d);
+    let i = env_pixel(uv);
+    let w = u32(P.env.x);
+    var start = 0.0;
+    if i % w != 0u { start = env_cols[i - 1u]; }
+    let weight = env_cols[i] - start;
+    let s = max(sin(uv.y * PI), 1e-6);
+    return weight / P.scene.w * (P.env.x * P.env.y) / (2.0 * PI * PI * s);
+}
+fn env_pdf(d: vec3f) -> f32 { return env_pdf_view(normalize(scene_to_view(d))); }
+
+struct EnvS { dir: vec3f, rad: vec3f, pdf: f32 }
+
+fn env_sample(a: f32, b: f32) -> EnvS {
+    let w = u32(P.env.x); let h = u32(P.env.y);
+    let total = P.scene.w;
+    // the first row whose running total reaches a × total, and in it the first pixel reaching b × its total
+    var lo = 0u; var hi = h;
+    loop { if lo >= hi { break; } let mid = (lo + hi) / 2u; if env_rows[mid] < a * total { lo = mid + 1u; } else { hi = mid; } }
+    let y = min(lo, h - 1u);
+    let row0 = y * w;
+    let row_total = env_cols[row0 + w - 1u];
+    lo = 0u; hi = w;
+    loop { if lo >= hi { break; } let mid = (lo + hi) / 2u; if env_cols[row0 + mid] < b * row_total { lo = mid + 1u; } else { hi = mid; } }
+    let x = min(lo, w - 1u);
+    var lo_y = 0.0; if y > 0u { lo_y = env_rows[y - 1u]; }
+    let fy = clamp((a * total - lo_y) / max(env_rows[y] - lo_y, 1e-30), 0.0, 1.0);
+    var lo_x = 0.0; if x > 0u { lo_x = env_cols[row0 + x - 1u]; }
+    let fx = clamp((b * row_total - lo_x) / max(env_cols[row0 + x] - lo_x, 1e-30), 0.0, 1.0);
+    let u = (f32(x) + fx) / P.env.x;
+    let v = (f32(y) + fy) / P.env.y;
+    let theta = v * PI;
+    let phi = u * 2.0 * PI - P.env.z;
+    let dv = vec3f(sin(theta) * sin(phi), -cos(theta), sin(theta) * cos(phi));
+    return EnvS(view_to_scene(dv), env_radiance(dv), env_pdf_view(dv));
+}
+
+fn has_env() -> bool { return (P.flags.z & 4u) != 0u; }
+
+fn panel(az: f32, el: f32, a0: f32, a1: f32, e0: f32, e1: f32) -> f32 {
+    let ex = clamp(min(az - a0, a1 - az) / 3.0, 0.0, 1.0);
+    let ey = clamp(min(el - e0, e1 - el) / 3.0, 0.0, 1.0);
+    return ex * ey;
+}
+
+fn sky(d: vec3f) -> vec3f {
+    let v = scene_to_view(d);
+    if has_env() { return env_radiance(normalize(v)); }
+    let up = -v.y;
+    var c: vec3f;
+    if up >= 0.0 { c = mix(vec3f(0.86, 0.87, 0.9), vec3f(1.0), pow(up, 0.6)); }
+    else { c = mix(vec3f(0.86, 0.87, 0.9), vec3f(0.32, 0.32, 0.34), pow(-up, 0.5)); }
+    c *= P.lens.w;
+    if (P.flags.z & 2u) == 0u { return c; }
+    let az = degrees(atan2(v.x, v.z));
+    let el = degrees(asin(clamp(-v.y, -1.0, 1.0)));
+    let glow = 2.4 * panel(az, el, -75.0, -25.0, 20.0, 60.0) + 1.8 * panel(az, el, 55.0, 70.0, -10.0, 45.0);
+    return c + vec3f(glow);
+}
+
+fn toward(s: Sun, u: f32, v: f32) -> vec3f {
+    let c = 1.0 - u * (1.0 - s.cos_max);
+    let sn = sqrt(max(1.0 - c * c, 0.0));
+    let phi = 2.0 * PI * v;
+    let d = to_world(vec3f(sn * cos(phi), sn * sin(phi), c), s.dir);
+    return select(s.dir, d, dot(d, s.dir) > 0.0);
+}
+
+// ---- glowing solids (scene.rs `Emitters`) ----
+
+struct LightPt { p: vec3f, n: vec3f, rad: vec3f, pdf_area: f32, ok: bool }
+
+fn emit_sample(s: f32, u: f32, v: f32) -> LightPt {
+    let n_e = P.counts.x;
+    let total = P.scene.z;
+    var lo = 0u; var hi = n_e;
+    loop { if lo >= hi { break; } let mid = (lo + hi) / 2u; if emitters[mid].cdf < s * total { lo = mid + 1u; } else { hi = mid; } }
+    let e = emitters[min(lo, n_e - 1u)];
+    let r = sqrt(u);
+    let a = 1.0 - r;
+    let b = r * (1.0 - v);
+    let p = a * e.c0 + b * e.c1 + (1.0 - a - b) * e.c2;
+    let c = cross(e.c1 - e.c0, e.c2 - e.c0);
+    let look = looks[e.solid];
+    return LightPt(p, normalize(c), look.emit, lum(look.emit) / total, dot(c, c) > 0.0);
+}
+fn emit_pdf_area(solid: u32) -> f32 { return lum(looks[solid].emit) / P.scene.z; }
+
+// ---- surfaces (bsdf.rs) ----
+
+struct Bsdf { kind: u32, base: vec3f, coat: f32, alpha: f32 }
+struct Smpl { wi: vec3f, w: vec3f, ok: bool }
+
+fn is_metal(b: Bsdf) -> bool { return b.kind == 2u; }
+
+fn fresnel(b: Bsdf, c: f32) -> vec3f {
+    let f0 = select(vec3f(0.04), b.base, is_metal(b));
+    return f0 + (1.0 - f0) * pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+}
+fn g1(a2: f32, c0: f32) -> f32 {
+    let c = clamp(c0, 1e-6, 1.0);
+    return 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
+}
+fn ggx(b: Bsdf, n: vec3f, wo: vec3f, wi: vec3f, h: vec3f) -> f32 {
+    let a2 = b.alpha * b.alpha;
+    let nh = max(dot(n, h), 0.0);
+    let q = nh * nh * (a2 - 1.0) + 1.0;
+    let d = a2 / max(PI * q * q, 1e-30);
+    return d * g1(a2, dot(n, wo)) * g1(a2, dot(n, wi));
+}
+fn b_eval(b: Bsdf, n: vec3f, wo: vec3f, wi: vec3f) -> vec3f {
+    let no = dot(n, wo); let ni = dot(n, wi);
+    if no <= 0.0 || ni <= 0.0 { return vec3f(0.0); }
+    let hh = wo + wi;
+    if dot(hh, hh) < 1e-20 { return vec3f(0.0); }
+    let h = normalize(hh);
+    let f = fresnel(b, dot(wo, h));
+    let spec = ggx(b, n, wo, wi, h) / max(4.0 * no * ni, 1e-12);
+    if is_metal(b) { return f * spec * ni; }
+    return ((b.base / PI) * (1.0 - b.coat * f) + b.coat * f * spec) * ni;
+}
+fn spec_chance(b: Bsdf) -> f32 { return select(clamp(b.coat * 0.5, 0.0, 0.9), 1.0, is_metal(b)); }
+fn b_pdf(b: Bsdf, n: vec3f, wo: vec3f, wi: vec3f) -> f32 {
+    let ni = dot(n, wi);
+    if ni <= 0.0 || dot(n, wo) <= 0.0 { return 0.0; }
+    var sp = 0.0;
+    let hh = wo + wi;
+    if dot(hh, hh) > 1e-20 {
+        let h = normalize(hh);
+        let a2 = b.alpha * b.alpha;
+        let nh = max(dot(n, h), 0.0);
+        let q = nh * nh * (a2 - 1.0) + 1.0;
+        let d = a2 / max(PI * q * q, 1e-30);
+        sp = d * nh / max(4.0 * abs(dot(wo, h)), 1e-12);
+    }
+    let p = spec_chance(b);
+    return p * sp + (1.0 - p) * ni / PI;
+}
+fn b_sample(b: Bsdf, n: vec3f, wo: vec3f, s: f32, u: f32, v: f32) -> Smpl {
+    var r = Smpl(vec3f(0.0), vec3f(0.0), false);
+    if dot(n, wo) <= 0.0 { return r; }
+    var wi: vec3f;
+    if s < spec_chance(b) {
+        let a2 = b.alpha * b.alpha;
+        let c = sqrt(max((1.0 - u) / (1.0 + (a2 - 1.0) * u), 0.0));
+        let sn = sqrt(max(1.0 - c * c, 0.0));
+        let phi = 2.0 * PI * v;
+        let h = to_world(vec3f(sn * cos(phi), sn * sin(phi), c), n);
+        wi = -wo + h * (2.0 * dot(wo, h));
+    } else {
+        let rr = sqrt(u);
+        let phi = 2.0 * PI * v;
+        wi = to_world(vec3f(rr * cos(phi), rr * sin(phi), sqrt(max(1.0 - u, 0.0))), n);
+    }
+    let pdf = b_pdf(b, n, wo, wi);
+    if pdf <= 1e-12 { return r; }
+    return Smpl(wi, b_eval(b, n, wo, wi) / pdf, true);
+}
+
+fn smooth_interface(n: vec3f, wo: vec3f, eta: f32, s: f32) -> Smpl {
+    let ci = clamp(dot(n, wo), 0.0, 1.0);
+    let s2 = eta * eta * (1.0 - ci * ci);
+    let refl = -wo + n * (2.0 * ci);
+    if s2 >= 1.0 { return Smpl(refl, vec3f(1.0), true); }
+    let ct = sqrt(1.0 - s2);
+    let rs = (eta * ci - ct) / (eta * ci + ct);
+    let rp = (ci - eta * ct) / (ci + eta * ct);
+    if s < 0.5 * (rs * rs + rp * rp) { return Smpl(refl, vec3f(1.0), true); }
+    let t = -wo * eta + n * (eta * ci - ct);
+    return Smpl(normalize(t), vec3f(1.0), dot(t, t) > 1e-20);
+}
+
+fn visible_normal(n: vec3f, wo: vec3f, alpha: f32, u: f32, v: f32) -> vec4f {
+    let t = basis_t(n); let b = basis_b(n);
+    let ve = vec3f(dot(wo, t), dot(wo, b), dot(wo, n));
+    if ve.z <= 0.0 { return vec4f(0.0); }
+    let vh = normalize(vec3f(alpha * ve.x, alpha * ve.y, ve.z));
+    let len2 = vh.x * vh.x + vh.y * vh.y;
+    var t1 = vec3f(1.0, 0.0, 0.0);
+    if len2 > 1e-12 { t1 = vec3f(-vh.y, vh.x, 0.0) / sqrt(len2); }
+    let t2 = cross(vh, t1);
+    let r = sqrt(u);
+    let phi = 2.0 * PI * v;
+    let p1 = r * cos(phi);
+    let k = 0.5 * (1.0 + vh.z);
+    let p2 = (1.0 - k) * sqrt(max(1.0 - p1 * p1, 0.0)) + k * r * sin(phi);
+    let up = sqrt(max(1.0 - p1 * p1 - p2 * p2, 0.0));
+    let nh = t1 * p1 + t2 * p2 + vh * up;
+    let l = normalize(vec3f(alpha * nh.x, alpha * nh.y, max(nh.z, 1e-6)));
+    return vec4f(to_world(l, n), 1.0);
+}
+
+fn rough_interface(n: vec3f, wo: vec3f, eta: f32, alpha: f32, s0: f32, u0: f32, v0: f32) -> Smpl {
+    let a2 = alpha * alpha;
+    for (var k = 0; k < 8; k++) {
+        let kf = f32(k);
+        let s = fract(s0 + kf * 0.61803398875);
+        let u = fract(u0 + kf * 0.75487766625);
+        let v = fract(v0 + kf * 0.56984029099);
+        let mm = visible_normal(n, wo, alpha, u, v);
+        if mm.w == 0.0 { continue; }
+        let m = mm.xyz;
+        let ci = dot(wo, m);
+        if ci <= 0.0 { continue; }
+        let s2 = eta * eta * (1.0 - ci * ci);
+        let refl = -wo + m * (2.0 * ci);
+        var f = 1.0;
+        if s2 < 1.0 {
+            let ct = sqrt(1.0 - s2);
+            let rs = (eta * ci - ct) / (eta * ci + ct);
+            let rp = (ci - eta * ct) / (ci + eta * ct);
+            f = 0.5 * (rs * rs + rp * rp);
+        }
+        var wi: vec3f;
+        if s < f {
+            if dot(refl, n) <= 0.0 { continue; }
+            wi = refl;
+        } else {
+            let ct = sqrt(1.0 - s2);
+            let t = normalize(-wo * eta + m * (eta * ci - ct));
+            if dot(t, n) >= 0.0 { continue; }
+            wi = t;
+        }
+        let c = clamp(abs(dot(wi, n)), 1e-6, 1.0);
+        let g = 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
+        return Smpl(wi, vec3f(g), true);
+    }
+    return Smpl(vec3f(0.0), vec3f(0.0), false);
+}
+
+// ---- the camera (view.rs) ----
+
+fn lens_point(blades: u32, u: f32, v: f32) -> vec2f {
+    if blades < 3u {
+        let r = sqrt(u); let phi = 2.0 * PI * v;
+        return vec2f(r * cos(phi), r * sin(phi));
+    }
+    let n = f32(blades);
+    let k = min(floor(u * n), n - 1.0);
+    let w = u * n - k;
+    let a0 = 2.0 * PI * k / n; let a1 = 2.0 * PI * (k + 1.0) / n;
+    let s = sqrt(w);
+    let b = s * (1.0 - v); let c = s * v;
+    return vec2f(b * cos(a0) + c * cos(a1), b * sin(a0) + c * sin(a1));
+}
+
+struct Ray { o: vec3f, d: vec3f }
+
+fn camera_ray(x: f32, y: f32, lens: vec2f) -> Ray {
+    let c = P.center.xyz;
+    var q: vec3f; var d: vec3f;
+    if (P.flags.z & 1u) != 0u {
+        let e = P.center.w;
+        q = vec3f(0.0, 0.0, e);
+        d = normalize(vec3f(x - c.x, y - c.y, -e));
+    } else {
+        q = vec3f(x - c.x, y - c.y, P.region.w);
+        d = vec3f(0.0, 0.0, -1.0);
+    }
+    if P.lens.x > 0.0 && d.z < -1e-9 {
+        let t = (P.lens.y - q.z) / d.z;
+        let f = q + d * t;
+        let r = 0.5 * P.lens.x * abs(q.z - P.lens.y) / max(0.5 * P.region.w, 1e-9);
+        let lp = lens_point(u32(P.lens.z), lens.x, lens.y);
+        q = vec3f(q.x + r * lp.x, q.y + r * lp.y, q.z);
+        d = normalize(f - q);
+    }
+    return Ray(c + view_to_scene(q), view_to_scene(d));
+}
+
+// ---- the lights at a point (integrator.rs `direct`), for an opaque surface ----
+
+fn direct(o: vec3f, ng: vec3f, b: Bsdf, ns: vec3f, wo: vec3f, thr: vec3f, rough: bool, s: Smp, dim: ptr<function, u32>) -> vec3f {
+    let eps = P.scene.x; let far = P.scene.y;
+    var light = vec3f(0.0);
+    // each light in turn (the suns, the environment, a point of the glowing solids): a direction, the light it
+    // brings (already weighed), how far the shadow ray goes; then one shadow ray each, all from this one place
+    let n_suns = P.flags.w;
+    for (var i = 0u; i < n_suns + 2u; i++) {
+        var wi = vec3f(0.0);
+        var e = vec3f(0.0);
+        var reach = far;
+        if i < n_suns {
+            let sun = suns[i];
+            let uv = pair(s, *dim); *dim += 1u;
+            wi = toward(sun, uv.x, uv.y);
+            if dot(ng, wi) <= 0.0 { continue; }
+            e = b_eval(b, ns, wo, wi) * sun.irr;
+        } else if i == n_suns {
+            if !has_env() { continue; }
+            let ab = pair(s, *dim); *dim += 1u;
+            let en = env_sample(ab.x, ab.y);
+            wi = en.dir;
+            if en.pdf <= 0.0 || dot(ng, wi) <= 0.0 { continue; }
+            let pb = b_pdf(b, ns, wo, wi);
+            e = b_eval(b, ns, wo, wi) * en.rad * (en.pdf / max(en.pdf * en.pdf + pb * pb, 1e-30));
+        } else {
+            if P.counts.x == 0u { continue; }
+            let pk = pair(s, *dim); let uv = pair(s, *dim + 1u); *dim += 2u;
+            let q = emit_sample(pk.x, uv.x, uv.y);
+            if !q.ok { continue; }
+            let to = q.p - o;
+            let dist2 = dot(to, to);
+            let dist = sqrt(dist2);
+            wi = to / max(dist, 1e-30);
+            let cos_l = abs(dot(q.n, wi));
+            if dist <= 0.0 || cos_l <= 1e-6 || dot(ng, wi) <= 0.0 { continue; }
+            reach = dist * (1.0 - 1e-5) - 4.0 * eps;
+            let pl = q.pdf_area * dist2 / cos_l;
+            let pb = b_pdf(b, ns, wo, wi);
+            e = b_eval(b, ns, wo, wi) * q.rad * (pl / max(pl * pl + pb * pb, 1e-30));
+        }
+        if maxc(e) <= 0.0 { continue; }
+        light += clamp_bounced(thr * e * transmittance(o, wi, eps, reach), rough);
+    }
+    return light;
+}
+
+// ---- one path (integrator.rs `follow`, without fog, caustics, dispersion and translucency) ----
+
+fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
+    let eps = P.scene.x; let far = P.scene.y;
+    let j = pair(s, 0u);
+    let lens = halton(s, LENS_DIM);
+    let r0 = camera_ray(P.region.x + (f32(px) + j.x) * P.region.z, P.region.y + (f32(py) + j.y) * P.region.z, lens);
+    var o = r0.o; var d = r0.d;
+    var thr = vec3f(1.0);
+    var light = vec3f(0.0);
+    var alpha = 0.0;
+    var straight = true;
+    var media = Media(array<u32, 4>(0u, 0u, 0u, 0u), array<u32, 4>(0u, 0u, 0u, 0u), 0u);
+    var dim = 1u;
+    var passes = 0u;
+    var depth = 0u;
+    var rough = false;
+    var last_pdf = 0.0;
+    var specular = true;
+    var guided = false;
+    loop {
+        if depth > P.flags.x { break; }
+        let h = trace(o, d, eps, far, false);
+        if h.id == NONE {
+            if straight {
+                let least = clamp(minc(thr), 0.0, 1.0);
+                alpha = 1.0 - least;
+                light = max(light, vec3f(0.0)) + max(thr - least, vec3f(0.0));
+            } else {
+                var w = 1.0;
+                if !specular && has_env() {
+                    let pe = env_pdf(d);
+                    w = last_pdf * last_pdf / max(last_pdf * last_pdf + pe * pe, 1e-30);
+                }
+                light += clamp_bounced(thr * sky(d) * w, rough);
+            }
+            if depth == 0u && passes == 0u { alpha = 0.0; }
+            break;
+        }
+        let top = m_top(media);
+        if top != NONE { thr *= exp(-looks[top].absorb * h.t); }
+        if depth == 0u && passes == 0u { alpha = 1.0; }
+        let sf = surface(o, d, h);
+        let look = looks[sf.solid];
+        if depth == 0u && passes == 0u && !guided {
+            guided = true;
+            (*g).albedo += sf.base; (*g).normal += sf.ns; (*g).depth += h.t; (*g).hits += 1.0;
+        }
+        let wo = -d;
+        if maxc(look.emit) > 0.0 {
+            var w = 1.0;
+            if !specular {
+                let pl = emit_pdf_area(sf.solid) * h.t * h.t / max(abs(dot(sf.ng, wo)), 1e-9);
+                w = last_pdf * last_pdf / max(last_pdf * last_pdf + pl * pl, 1e-30);
+            }
+            light += clamp_bounced(thr * look.emit * w, rough);
+        }
+        if look.clear != 0u {
+            passes += 1u;
+            if passes > 24u { break; }
+            if !m_is_interface(media, sf.solid, look.prio, sf.front) {
+                if sf.front { media = m_enter(media, sf.solid, look.prio); } else { media = m_leave(media, sf.solid); }
+                o = sf.p - sf.ng * (eps * 4.0);
+                continue;
+            }
+            let beyond = m_beyond(media, sf.solid, look.prio, sf.front);
+            var n_here = look.ior;
+            if sf.front { n_here = select(looks[top].ior, 1.0, top == NONE); }
+            let n_there = select(looks[beyond].ior, 1.0, beyond == NONE);
+            let ch = pair(s, dim); dim += 1u;
+            specular = true;
+            var nx: Smpl;
+            if look.frost > 0.0 {
+                let uv = pair(s, dim); dim += 1u;
+                nx = rough_interface(sf.ns, wo, n_here / n_there, look.frost, ch.x, uv.x, uv.y);
+                if !nx.ok { break; }
+                thr *= nx.w;
+                if look.frost > 0.01 { straight = false; rough = true; }
+            } else {
+                nx = smooth_interface(sf.ns, wo, n_here / n_there, ch.x);
+                if !nx.ok { break; }
+            }
+            let through = dot(nx.wi, sf.ng) < 0.0;
+            if through {
+                if sf.front { media = m_enter(media, sf.solid, look.prio); } else { media = m_leave(media, sf.solid); }
+            } else {
+                straight = false;
+                depth += 1u;
+            }
+            o = sf.p + select(sf.ng, -sf.ng, through) * (eps * 4.0);
+            d = nx.wi;
+            continue;
+        }
+        straight = false;
+        let b = Bsdf(look.kind, sf.base, look.coat, look.alpha);
+        let org = sf.p + sf.ng * (eps * 4.0);
+        light += direct(org, sf.ng, b, sf.ns, wo, thr, rough, s, &dim);
+        if depth == P.flags.x { break; }
+        let lb = pair(s, dim); let uv = pair(s, dim + 1u); dim += 2u;
+        let nx = b_sample(b, sf.ns, wo, lb.x, uv.x, uv.y);
+        if !nx.ok || dot(nx.wi, sf.ng) <= 0.0 { break; }
+        thr *= nx.w;
+        rough = true;
+        last_pdf = b_pdf(b, sf.ns, wo, nx.wi);
+        specular = false;
+        if depth >= 2u {
+            let p = min(maxc(thr), 0.95);
+            let r = pair(s, dim); dim += 1u;
+            if r.x >= p { break; }
+            thr /= p;
+        }
+        o = org;
+        d = nx.wi;
+        depth += 1u;
+    }
+    light = select(vec3f(0.0), max(light, vec3f(0.0)), (light == light) & (abs(light) < vec3f(1e30)));
+    return vec4f(light, alpha);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) li: u32) {
+    lane = li;
+    let w = P.dims.x; let h = P.dims.y;
+    if id.x >= w || id.y >= h { return; }
+    let pixel = hash(P.flags.y ^ hash((id.y << 16u) ^ id.x ^ (id.y >> 16u) * 0x85ebca6bu));
+    var acc = Px(vec4f(0.0), vec3f(0.0), 0.0, vec3f(0.0), 0.0);
+    for (var k = 0u; k < P.dims.w; k++) {
+        let s = Smp(pixel, P.dims.z + k);
+        var g = Px(vec4f(0.0), vec3f(0.0), 0.0, vec3f(0.0), 0.0);
+        let c = radiance(id.x, id.y, s, &g);
+        acc.light += c;
+        acc.albedo += g.albedo; acc.normal += g.normal; acc.depth += g.depth; acc.hits += g.hits;
+    }
+    sums[id.y * w + id.x] = acc;
+}

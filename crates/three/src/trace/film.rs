@@ -39,6 +39,32 @@ impl Film {
         Film { region, sum: vec![Px::default(); region.w as usize * region.h as usize], samples: 0, denoise: true }
     }
 
+    /// Add sums rendered elsewhere (the GPU), `samples` per pixel: per pixel, light and coverage (4), the surface's
+    /// colour (3), its distance, its normal (3) and the samples that hit something, as [`crate::trace::flat`] lays
+    /// them out. False (and nothing added) when the size doesn't match.
+    pub fn add_sums(&mut self, sums: &[[f32; 12]], samples: u32) -> bool {
+        if sums.len() != self.sum.len() {
+            return false;
+        }
+        for (p, s) in self.sum.iter_mut().zip(sums) {
+            let ok = s.iter().all(|v| v.is_finite());
+            if !ok {
+                continue;
+            }
+            for (l, v) in p.light.iter_mut().zip(&s[..4]) {
+                *l += v;
+            }
+            for k in 0..3 {
+                p.albedo[k] += s[4 + k];
+                p.normal[k] += s[8 + k];
+            }
+            p.depth += s[7];
+            p.hits += s[11];
+        }
+        self.samples += samples;
+        true
+    }
+
     /// Every pixel's light and coverage, averaged (linear, premultiplied), denoised when [`Self::denoise`].
     pub(crate) fn averaged(&self) -> Vec<[f32; 4]> {
         if self.denoise {

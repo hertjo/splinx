@@ -67,6 +67,11 @@ impl Environment {
         Environment { rotate, strength, ..self }
     }
 
+    /// The image and its sampling tables as they are (for the GPU): width, height, pixels, rows' and pixels' running totals.
+    pub(crate) fn parts(&self) -> (usize, usize, &[[f32; 3]], &[f64], &[f64]) {
+        (self.w, self.h, &self.px, &self.rows, &self.cols)
+    }
+
     /// The direction (viewer's frame) of image point (u, v) ∈ [0, 1)².
     fn direction(&self, u: f64, v: f64) -> V3 {
         let theta = v * PI;

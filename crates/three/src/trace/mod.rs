@@ -21,6 +21,7 @@ mod bvh;
 mod denoise;
 mod environment;
 mod film;
+pub mod flat;
 mod fog;
 mod integrator;
 mod light;

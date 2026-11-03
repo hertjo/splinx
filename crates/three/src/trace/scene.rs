@@ -102,6 +102,11 @@ impl Emitters {
         self.cdf.last().copied().unwrap_or(0.0)
     }
 
+    /// Each glowing triangle's corners and solid, and the running total of area × brightness (for the GPU).
+    pub(crate) fn parts(&self) -> (&[([V3; 3], u32)], &[f64]) {
+        (&self.tris, &self.cdf)
+    }
+
     /// A point of a glowing triangle, chosen by (`s`, `u`, `v`).
     pub fn sample(&self, looks: &[Look], s: f64, u: f64, v: f64) -> Option<LightPoint> {
         let total = self.total();

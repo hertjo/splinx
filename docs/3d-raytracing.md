@@ -64,6 +64,27 @@ Principles, as everywhere in Splinx:
 - The bunny (8000 triangles) at 800×800 px: 1 sample per pixel well under 50 ms on 4 threads.
 - Export at 300 ppi: converged and deterministic.
 
+## On the GPU
+
+`crates/gpu` (`splinx-gpu`) runs the same path tracer in a compute shader (`trace.wgsl`, wgpu: Metal, Vulkan,
+DirectX 12), step for step as `integrator.rs`, in single precision. `trace::flat` lays a scene, its lights and view out
+as flat arrays (no GPU code in `splinx-three`, so the web build is unchanged); the kernel writes per-pixel sums that
+`Film::add_sums` adds to the same film, so tone mapping and the denoiser are shared.
+
+- **What it renders:** every opaque material, glass, water and jelly (smooth or frosted, absorbing, nested by
+  priority), vertex colours, suns, the sky and softboxes or an environment (importance sampled), glowing solids (MIS),
+  and the lens. Scenes with fog, caustics, dispersion, translucency, surface detail, maps or a shadow catcher go to the
+  CPU (`flat::supported`), as does a machine without a usable GPU.
+- **Not for exports:** the CPU stays the reference, bit for bit the same everywhere; the GPU is for seeing it now.
+- **Traversal:** a binary BVH with both children's boxes in each 64-byte node, leaves tested from their parent, the
+  stack in threadgroup memory. A shadow ray through see-through solids is one walk in any order: going in at t₁ and out
+  at t₂ of a body absorbing a passes exp(−a (t₂ − t₁)) = exp(a t₁) · exp(−a t₂), one factor per surface (exact for
+  bodies apart; overlapping ones are rare in shadows).
+- **Numbers** (Apple M5, 880 × 560 px, 45k triangles, four balls of plastic, metal, glass, frosted glass, a glowing
+  one): a full path sample 3–4× faster than all CPU cores together; primary rays about 35× (`cargo run --release -p
+  splinx-gpu --example bench`). Hardware ray queries (wgpu's experimental ray tracing, available on this GPU) would be
+  the next step up.
+
 ## The maths
 
 Everything below is what the code in `crates/three/src/trace/` computes, written out. Vectors are bold
