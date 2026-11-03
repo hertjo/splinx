@@ -276,7 +276,7 @@ impl Tracer {
 
     /// Add `samples` samples per pixel of `scene` seen through `view` to `film`. False (and nothing added) when the
     /// GPU failed; the caller renders on the CPU then.
-    pub fn render(&self, scene: &GpuScene, view: &TraceView, lights: &TraceLights, film: &mut Film, samples: u32) -> bool {
+    pub fn render(&self, scene: &GpuScene, view: &TraceView, lights: &TraceLights, options: &TraceOptions, film: &mut Film, samples: u32) -> bool {
         let region = film.region;
         let pixels = u64::from(region.w) * u64::from(region.h);
         if pixels == 0 || samples == 0 {
@@ -286,7 +286,7 @@ impl Tracer {
         if size > self.device.limits().max_storage_buffer_binding_size {
             return false;
         }
-        let params = flat::pass_params(&scene.base, view, lights, &region, film.samples, samples);
+        let params = flat::pass_params(&scene.base, view, lights, options, &region, film.samples, samples);
         // the suns turn with the view: theirs is the one array made each pass
         let (suns, _) = flat::suns(lights);
         let suns = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -401,7 +401,7 @@ fn arrays_key(lights: &TraceLights, options: &TraceOptions) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     lights.environment.as_ref().map(|e| Arc::as_ptr(e) as usize).hash(&mut h);
     flat::gloss(lights).map(f64::to_bits).hash(&mut h);
-    (options.bounces, options.seed, options.fog.is_some(), options.caustics.is_some(), options.catcher.is_some()).hash(&mut h);
+    (options.bounces, options.seed, options.caustics.is_some(), options.catcher.is_some()).hash(&mut h);
     h.finish()
 }
 
@@ -430,7 +430,7 @@ impl Accelerator for Accel {
                 }
             }
         };
-        gpu.is_some_and(|g| t.render(&g, view, lights, film, samples))
+        gpu.is_some_and(|g| t.render(&g, view, lights, options, film, samples))
     }
 }
 

@@ -48,12 +48,16 @@ fn scene() -> TraceScene {
 
 /// The same picture on the GPU and the CPU: their averages per channel and pixel by pixel agree within the noise.
 fn compare(view: &TraceView, lights: &TraceLights, what: &str) {
+    compare_with(view, lights, &TraceOptions::default(), what);
+}
+
+fn compare_with(view: &TraceView, lights: &TraceLights, options: &TraceOptions, what: &str) {
     let Some(t) = tracer() else {
         eprintln!("no GPU here: {what} not compared");
         return;
     };
     let scene = scene();
-    let options = TraceOptions::default();
+    let options = options.clone();
     let region = Region { x0: -90.0, y0: -60.0, px: 3.0, w: 60, h: 40 };
     let mut cpu = Film::new(region);
     cpu.denoise = false;
@@ -62,7 +66,7 @@ fn compare(view: &TraceView, lights: &TraceLights, what: &str) {
     let mut gpu = Film::new(region);
     gpu.denoise = false;
     for _ in 0..12 {
-        assert!(t.render(&g, view, lights, &mut gpu, 128), "{what}: the GPU rendered");
+        assert!(t.render(&g, view, lights, &options, &mut gpu, 128), "{what}: the GPU rendered");
     }
     let (a, b) = (cpu.rgba8(), gpu.rgba8());
     let mean = |px: &[u8], k: usize| px.chunks(4).map(|p| f64::from(p[k])).sum::<f64>() / (px.len() / 4) as f64;
@@ -109,17 +113,27 @@ fn the_gpu_blurs_through_a_lens_as_the_cpu_does() {
 }
 
 #[test]
+fn the_gpu_renders_fog_and_light_shafts_as_the_cpu_does() {
+    // haze round the balls: the lights' and the glowing ball's light scattered in it (light shafts, a glow)
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let fog = splinx_three::trace::Fog { sigma_t: 0.006, albedo: [0.9, 0.92, 0.95], g: 0.3, lo: [-150.0, -150.0, -24.0], hi: [150.0, 150.0, 80.0] };
+    compare_with(&view, &lights, &TraceOptions { fog: Some(fog), ..Default::default() }, "fog");
+}
+
+#[test]
 fn scenes_the_gpu_cant_render_go_to_the_cpu() {
     let Some(t) = tracer() else { return };
     let scene = scene();
     let camera = Camera::default();
     let view = TraceView::new(&camera, [0.0; 3], 200.0);
     let lights = TraceLights::new(&Lighting::default(), &view);
-    let fog = TraceOptions {
-        fog: Some(splinx_three::trace::Fog { sigma_t: 0.01, albedo: [0.9; 3], g: 0.0, lo: [-100.0; 3], hi: [100.0; 3] }),
+    let catcher = TraceOptions {
+        catcher: Some(splinx_three::trace::Catcher { point: [0.0, 0.0, -24.0], normal: [0.0, 0.0, 1.0], darkness: 0.5, environment: 0.0 }),
         ..Default::default()
     };
-    assert!(t.upload(&scene, &lights, &fog).is_none());
+    assert!(t.upload(&scene, &lights, &catcher).is_none());
     assert!(t.upload(&scene, &lights, &TraceOptions::default()).is_some());
 }
 
@@ -144,12 +158,12 @@ fn the_accelerator_keeps_a_scene_while_the_view_turns_and_refuses_what_needs_the
     assert_eq!(accel.kept.lock().map(|k| k.len()).unwrap_or(0), 1, "uploaded once");
     let view = TraceView::new(&Camera::default(), [0.0; 3], 200.0);
     let lights = TraceLights::new(&Lighting::default(), &view);
-    let fog = TraceOptions {
-        fog: Some(splinx_three::trace::Fog { sigma_t: 0.01, albedo: [0.9; 3], g: 0.0, lo: [-100.0; 3], hi: [100.0; 3] }),
+    let catcher = TraceOptions {
+        catcher: Some(splinx_three::trace::Catcher { point: [0.0, 0.0, -24.0], normal: [0.0, 0.0, 1.0], darkness: 0.5, environment: 0.0 }),
         ..Default::default()
     };
     let mut film = Film::new(region);
-    assert!(!accel.render(&scene, &view, &lights, &fog, &mut film, 4), "fog: the CPU's");
+    assert!(!accel.render(&scene, &view, &lights, &catcher, &mut film, 4), "a shadow catcher: the CPU's");
     assert_eq!(film.samples, 0);
     drop(scene);
     // a scene gone is let go of
@@ -175,7 +189,7 @@ fn the_software_walk_and_the_ray_tracing_hardware_render_alike() {
         let g = t.upload(&scene, &lights, &TraceOptions::default()).expect("takes the scene");
         let mut film = Film::new(region);
         film.denoise = false;
-        assert!(t.render(&g, &view, &lights, &mut film, 512));
+        assert!(t.render(&g, &view, &lights, &TraceOptions::default(), &mut film, 512));
         film.rgba8()
     };
     let (a, b) = (picture(&hw), picture(&sw));
