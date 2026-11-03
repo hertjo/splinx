@@ -308,9 +308,12 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   f = sm.gp.direction_field(V, F, n=1, smooth_steps=0) the smoothest n-direction field (n 1 vectors, 2 lines, 4
     crosses; Knöppel et al. 2013): f.vectors (n_v, n, 3), f.angle, f.energy; smooth_steps=3 for noisy scans
   faces, index = sm.gp.singularities(f) (index sum = χ) · sm.gp.streamlines(V, F, f, count=600) → curves (k, 3)
+  pins: lines, pins = streamlines(…, anchors=True); sm.gp.on_surface(X, F, pin) the curve on any same-mesh shape X
+    (a flow snapshot, a flattening): drawings ride along · sm.gp.locate(V, F, P, near) → (triangle, barycentric)
   examples: gp/heat_geodesics.py, gp/curvature_flow.py (bunny → sphere, a conformal checkerboard carried back),
     gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics), gp/conformal_flatten.py,
-    gp/direction_fields.py (streamlines flowing, singularities, crosses)
+    gp/direction_fields.py (streamlines flowing, singularities, crosses), gp/grand_tour.py (all of it at once:
+    a cross field and distance bands ride the bunny → sphere → plane and back, crosses staying square)
 """,
     "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
   V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³

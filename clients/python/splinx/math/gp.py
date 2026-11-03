@@ -19,7 +19,8 @@ from .. import native
 __all__ = ["Sparse", "laplacian", "mass", "gradient", "divergence", "solve", "eigenmodes", "geodesic_distance",
            "HeatMethod", "heat_method", "edge_length", "geodesic_path", "neighbours", "mean_curvature_flow",
            "sphere_coordinates", "checkerboard", "fill_holes", "stereographic", "conformal_flatten", "angle_distortion", "fit_sphere", "tangent_frames", "direction_field",
-           "DirectionField", "singularities", "smooth", "streamlines"]
+           "DirectionField", "singularities", "smooth", "streamlines",
+           "locate", "on_surface"]
 
 
 # ---------------------------------------------------------------- a small sparse matrix
@@ -507,11 +508,49 @@ def direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField:
     return DirectionField(V, F, n, z, frames, float(lam[0]))
 
 
+def _vertex_faces(F, n):
+    """Each vertex's triangles, padded (repeating its first) into an (n, width) array."""
+    F = np.asarray(F)
+    vf = [[] for _ in range(n)]
+    for f, tri in enumerate(F):
+        for v in tri:
+            vf[v].append(f)
+    width = max(len(a) for a in vf)
+    return np.array([a + [a[0]] * (width - len(a)) if a else [0] * width for a in vf])
+
+
+def locate(V, F, P, near, VF=None):
+    """Points P (k, 3) on (or by) the surface, each pinned to one of its nearest vertex ``near``'s triangles: returns
+    (triangle, barycentric (k, 3)). :func:`on_surface` puts them back on any shape with the same triangles."""
+    V, F, P = np.asarray(V, float), np.asarray(F), np.asarray(P, float)
+    VF = _vertex_faces(F, len(V)) if VF is None else VF
+    T = VF[near]                                                   # (k, w) candidate triangles
+    A, B, C = (V[F[T, c]] for c in range(3))                       # (k, w, 3)
+    e0, e1, d = B - A, C - A, P[:, None] - A
+    d00, d01, d11 = (e0 * e0).sum(-1), (e0 * e1).sum(-1), (e1 * e1).sum(-1)
+    d20, d21 = (d * e0).sum(-1), (d * e1).sum(-1)
+    den = np.where(np.abs(d00 * d11 - d01 ** 2) > 1e-300, d00 * d11 - d01 ** 2, 1e-300)
+    v = (d11 * d20 - d01 * d21) / den
+    w = (d00 * d21 - d01 * d20) / den
+    bary = np.stack([1 - v - w, v, w], -1)
+    k = np.argmax(bary.min(-1), 1)                                 # the triangle it's most inside
+    b = np.clip(bary[np.arange(len(P)), k], 0, None)
+    return T[np.arange(len(P)), k], b / np.maximum(b.sum(1, keepdims=True), 1e-30)
+
+
+def on_surface(X, F, anchor):
+    """Pinned points (:func:`locate`) on the shape X (same triangles, any positions: a flow's snapshot, a
+    flattening …)."""
+    tri, bary = anchor
+    return (np.asarray(X)[np.asarray(F)[tri]] * bary[..., None]).sum(-2)
+
+
 def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, step: float | None = None,
-                seed: int = 0) -> list:
+                seed: int = 0, anchors: bool = False) -> list:
     """Curves traced along the field from ``count`` seeds spread by area (each both ways): each step moves along the
     nearest vertex's direction closest to the heading (n > 1: any of its n), then back onto that vertex's tangent
-    plane. A curve stops where the field turns sharply (at singularities). Returns arrays (k, 3)."""
+    plane. A curve stops where the field turns sharply (at singularities). Returns arrays (k, 3); ``anchors``: also
+    each curve's points pinned to the triangles (:func:`locate`), to carry it along as the surface moves."""
     V, F = np.asarray(V, float), np.asarray(F)
     step = 0.6 * edge_length(V, F) if step is None else step
     nb = neighbours(F, len(V))
@@ -527,7 +566,7 @@ def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, 
         P = V[idx].copy()
         Hd = sign * D[idx, 0]
         alive = np.ones(count, bool)
-        pts = [P.copy()]
+        pts, near = [P.copy()], [idx.copy()]
         for _ in range(steps):
             cand = D[idx] if field.n > 1 else D[idx] * sign
             if field.n == 2:
@@ -543,14 +582,26 @@ def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, 
                 idx = C[np.arange(count), np.argmin(((V[C] - P[:, None]) ** 2).sum(-1), 1)]
             P = P - ((P - V[idx]) * N[idx]).sum(1, keepdims=True) * N[idx]
             pts.append(np.where(alive[:, None], P, np.nan))
-        halves.append(np.stack(pts, 1))
-    out = []
-    for a, b in zip(*halves):
-        line = np.concatenate([b[::-1], a[1:]])
-        line = line[~np.isnan(line[:, 0])]
-        if len(line) > 3:
+            near.append(idx.copy())
+        halves.append((np.stack(pts, 1), np.stack(near, 1)))
+    VF = _vertex_faces(F, len(V)) if anchors else None
+    out, pins = [], []
+    for (a, ia), (b, ib) in zip(zip(*halves[0]), zip(*halves[1])):
+        line, idx = np.concatenate([b[::-1], a[1:]]), np.concatenate([ib[::-1], ia[1:]])
+        ok = ~np.isnan(line[:, 0])
+        line, idx = line[ok], idx[ok]
+        if anchors and len(line) > 3:   # keep the longest run pinned well (a point that slipped its one-ring breaks it)
+            pin = locate(V, F, line, idx, VF)
+            good = np.r_[False, np.linalg.norm(on_surface(V, F, pin) - line, axis=1) < 0.5 * step, False]
+            edges = np.flatnonzero(np.diff(good.astype(np.int8)))
+            a0, b0 = max(zip(edges[::2], edges[1::2]), key=lambda r: r[1] - r[0])
+            line, pin = line[a0:b0], (pin[0][a0:b0], pin[1][a0:b0])
+            if len(line) > 3:
+                out.append(on_surface(V, F, pin))
+                pins.append(pin)
+        elif len(line) > 3:
             out.append(line)
-    return out
+    return (out, pins) if anchors else out
 
 
 def singularities(field: DirectionField):

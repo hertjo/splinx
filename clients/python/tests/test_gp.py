@@ -198,3 +198,17 @@ def test_streamlines_follow_the_field():
     assert len(lines) > 30
     for L in lines:
         assert np.abs(np.linalg.norm(L, axis=1) - 1).max() < 0.05   # they stay on the surface
+
+
+def test_pinned_points_ride_along():
+    V, F = icosphere(3)
+    f = gp.direction_field(V, F, 4)
+    lines, pins = gp.streamlines(V, F, f, count=30, steps=8, anchors=True)
+    assert len(lines) == len(pins) > 20
+    for L, pin in zip(lines, pins):
+        assert np.abs(gp.on_surface(V, F, pin) - L).max() < 1e-12
+        assert np.allclose(pin[1].sum(1), 1) and pin[1].min() >= 0
+        Y = gp.on_surface(V * 2.0 + 1.0, F, pin)              # an affine copy: the points move with it
+        assert np.allclose(Y, L * 2.0 + 1.0)
+    tri, bary = gp.locate(V, F, V[F[:5]].mean(1), F[:5, 0])
+    assert np.array_equal(tri, np.arange(5)) and np.allclose(bary, 1 / 3)
