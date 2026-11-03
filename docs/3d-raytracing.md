@@ -76,6 +76,11 @@ as flat arrays (no GPU code in `splinx-three`, so the web build is unchanged); t
   and the lens. Scenes with fog, caustics, dispersion, translucency, surface detail, maps or a shadow catcher go to the
   CPU (`flat::supported`), as does a machine without a usable GPU.
 - **Not for exports:** the CPU stays the reference, bit for bit the same everywhere; the GPU is for seeing it now.
+- **On the canvas:** the app registers `splinx_gpu::Accel` (`trace::set_accelerator`); `crates/render/src/trace.rs`
+  asks it first while refining (progressive only), as many samples a call as fit the frame budget, and renders on the
+  CPU when it says no. A scene's arrays are uploaded once and kept while the view turns (the suns, which turn with
+  it, are sent each pass); its measured cost per sample sets how coarse a turning view renders, so on the GPU a turn
+  stays sharper. `SPLINX_NO_GPU=1` turns it off.
 - **Traversal:** a binary BVH with both children's boxes in each 64-byte node, leaves tested from their parent, the
   stack in threadgroup memory. A shadow ray through see-through solids is one walk in any order: going in at t₁ and out
   at t₂ of a body absorbing a passes exp(−a (t₂ − t₁)) = exp(a t₁) · exp(−a t₂), one factor per surface (exact for

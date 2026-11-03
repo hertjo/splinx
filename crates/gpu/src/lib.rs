@@ -6,10 +6,10 @@
 //! usable GPU, gets None/false and renders on the CPU as before. The CPU stays the reference for exports (bit for
 //! bit the same on every machine); the GPU is for seeing it now.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use splinx_three::trace::flat::{self, Flat, Params};
-use splinx_three::trace::{Film, TraceLights, TraceOptions, TraceScene, TraceView};
+use splinx_three::trace::{Accelerator, Film, TraceLights, TraceOptions, TraceScene, TraceView};
 use wgpu::util::DeviceExt;
 
 const SHADER: &str = include_str!("trace.wgsl");
@@ -17,6 +17,8 @@ const SHADER: &str = include_str!("trace.wgsl");
 const PX_BYTES: u64 = 48;
 /// Bindings of the scene's arrays, in the shader's order (the uniform block is 9, the sums 10).
 const ARRAYS: u32 = 9;
+/// The suns' binding (made per pass).
+const SUNS: u32 = 5;
 
 /// The GPU and the path tracer compiled for it.
 pub struct Tracer {
@@ -149,7 +151,7 @@ impl Tracer {
 
     /// Add `samples` samples per pixel of `scene` seen through `view` to `film`. False (and nothing added) when the
     /// GPU failed; the caller renders on the CPU then.
-    pub fn render(&self, scene: &GpuScene, view: &TraceView, film: &mut Film, samples: u32) -> bool {
+    pub fn render(&self, scene: &GpuScene, view: &TraceView, lights: &TraceLights, film: &mut Film, samples: u32) -> bool {
         let region = film.region;
         let pixels = u64::from(region.w) * u64::from(region.h);
         if pixels == 0 || samples == 0 {
@@ -159,7 +161,14 @@ impl Tracer {
         if size > self.device.limits().max_storage_buffer_binding_size {
             return false;
         }
-        let params = flat::view_params(&scene.base, view, &region, film.samples, samples);
+        let params = flat::pass_params(&scene.base, view, lights, &region, film.samples, samples);
+        // the suns turn with the view: theirs is the one array made each pass
+        let (suns, _) = flat::suns(lights);
+        let suns = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("trace suns"),
+            contents: &bytes_f32(suns.iter().flatten().copied()),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
         let uniform = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("trace params"),
             contents: &params.bytes(),
@@ -184,6 +193,7 @@ impl Tracer {
         let Some((_, sums, back)) = target.as_ref() else { return false };
         let mut entries: Vec<wgpu::BindGroupEntry> =
             scene.buffers.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
+        entries[SUNS as usize] = wgpu::BindGroupEntry { binding: SUNS, resource: suns.as_entire_binding() };
         entries.push(wgpu::BindGroupEntry { binding: 9, resource: uniform.as_entire_binding() });
         entries.push(wgpu::BindGroupEntry { binding: 10, resource: sums.as_entire_binding() });
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("trace"), layout: &self.layout, entries: &entries });
@@ -216,6 +226,83 @@ impl Tracer {
         };
         back.unmap();
         film.add_sums(&px, samples)
+    }
+}
+
+/// Let the canvas render ray-traced solids on the GPU: registers an [`Accel`], and gets the GPU ready (the kernel
+/// compiled) off the calling thread, so the first ray-traced frame doesn't wait for it.
+pub fn register() {
+    splinx_three::trace::set_accelerator(Box::new(Accel::new()));
+    std::thread::spawn(|| {
+        let _ = tracer();
+    });
+}
+
+/// The GPU as the ray tracer's [`Accelerator`]: each scene's arrays uploaded once and kept while it is shown (a few
+/// scenes at a time), the passes rendered on the GPU. Register it with [`splinx_three::trace::set_accelerator`].
+pub struct Accel {
+    kept: Mutex<Vec<Kept>>,
+}
+
+/// A scene uploaded: the scene it came from (to tell it is still the same), what else went into its arrays, and them.
+struct Kept {
+    scene: Weak<TraceScene>,
+    key: u64,
+    /// None: the GPU can't render this scene (asked once).
+    gpu: Option<Arc<GpuScene>>,
+}
+
+/// Scenes kept on the GPU at once.
+const KEEP: usize = 6;
+
+impl Accel {
+    pub fn new() -> Accel {
+        Accel { kept: Mutex::new(Vec::new()) }
+    }
+}
+
+impl Default for Accel {
+    fn default() -> Self {
+        Accel::new()
+    }
+}
+
+/// What besides the scene goes into its arrays: the environment's image, the lighting's gloss, the options.
+fn arrays_key(lights: &TraceLights, options: &TraceOptions) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    lights.environment.as_ref().map(|e| Arc::as_ptr(e) as usize).hash(&mut h);
+    flat::gloss(lights).map(f64::to_bits).hash(&mut h);
+    (options.bounces, options.seed, options.fog.is_some(), options.caustics.is_some(), options.catcher.is_some()).hash(&mut h);
+    h.finish()
+}
+
+impl Accelerator for Accel {
+    fn render(&self, scene: &Arc<TraceScene>, view: &TraceView, lights: &TraceLights, options: &TraceOptions, film: &mut Film, samples: u32) -> bool {
+        let Some(t) = tracer() else { return false };
+        let key = arrays_key(lights, options);
+        let gpu = {
+            let Ok(mut kept) = self.kept.lock() else { return false };
+            kept.retain(|k| k.scene.strong_count() > 0);
+            match kept.iter().position(|k| k.key == key && k.scene.upgrade().is_some_and(|s| Arc::ptr_eq(&s, scene))) {
+                Some(i) => {
+                    // most recently used last
+                    let k = kept.remove(i);
+                    let gpu = k.gpu.clone();
+                    kept.push(k);
+                    gpu
+                }
+                None => {
+                    let gpu = t.upload(scene, lights, options).map(Arc::new);
+                    if kept.len() >= KEEP {
+                        kept.remove(0);
+                    }
+                    kept.push(Kept { scene: Arc::downgrade(scene), key, gpu: gpu.clone() });
+                    gpu
+                }
+            }
+        };
+        gpu.is_some_and(|g| t.render(&g, view, lights, film, samples))
     }
 }
 

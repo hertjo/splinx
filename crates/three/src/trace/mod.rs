@@ -16,6 +16,7 @@
 //! Rendering is deterministic: the same scene, view and sample count give the same pixels on every machine and
 //! run, whatever the number of threads.
 
+mod accel;
 mod bsdf;
 mod bvh;
 mod denoise;
@@ -36,6 +37,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use accel::{Accelerator, accelerator, set_accelerator};
 pub use environment::Environment;
 pub use film::{Film, Region};
 pub use fog::Fog;

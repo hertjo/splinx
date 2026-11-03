@@ -263,6 +263,9 @@ fn main() -> eframe::Result {
     // Leftovers of earlier runs in the temporary folder (script runs, export frames of a killed
     // export), once per launch, off the UI thread and after startup.
     splinx_engine::temp_sweep::sweep_later(std::time::Duration::from_secs(30));
+    // Ray-traced solids on the canvas: on the GPU where there is one (exports stay on the CPU).
+    #[cfg(not(target_arch = "wasm32"))]
+    splinx_gpu::register();
     let mut control_port: Option<u16> = std::env::var("SPLINX_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);

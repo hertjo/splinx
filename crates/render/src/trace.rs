@@ -130,7 +130,23 @@ impl Renderer {
         let t0 = crate::now();
         let pixels = f64::from(entry.film.region.w) * f64::from(entry.film.region.h);
         let mut passes = 0u32;
+        // on the canvas the GPU renders, when there is one and it takes the scene (exports: the CPU, the same pixels
+        // on every machine); several samples a call, as many as about fit the frame
+        let mut gpu = if progressive { splinx_three::trace::accelerator() } else { None };
         while entry.film.samples < job.samples {
+            let left = job.samples - entry.film.samples;
+            if let Some(a) = gpu {
+                let fit = (0.6 * BUDGET as f64 / (entry.cost * pixels).max(1e-9)).floor();
+                let n = (fit.clamp(1.0, 64.0) as u32).min(left);
+                if a.render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, n) {
+                    passes += n;
+                    if t0 == 0 || crate::now().saturating_sub(t0) > BUDGET {
+                        break;
+                    }
+                    continue;
+                }
+                gpu = None;
+            }
             render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, 1);
             passes += 1;
             // the canvas: as many passes as fit the frame (one where time can't be read)
