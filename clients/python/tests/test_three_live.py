@@ -197,3 +197,40 @@ def test_material_presets_from_python():
         applied = {x["id"]: x["effects"][0]["params"] for x in s.ex("effect.list", ids=[a.id, b.id])["applied"]}
         assert applied[a.id]["detail"]["pattern"] == "hammered" and applied[a.id]["material"] == "metal"
         assert applied[b.id]["material"] == "glass" and applied[b.id]["roughness"] == 22
+
+
+def _splat_file(tmp_path, n=40):
+    """A little .splat scene: a ring of coloured splats (32-byte records)."""
+    rec = np.zeros(n, dtype=[("p", "<f4", 3), ("s", "<f4", 3), ("c", "u1", 4), ("r", "u1", 4)])
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    rec["p"] = np.c_[np.cos(a), np.sin(a), 0 * a]
+    rec["s"] = 0.15
+    rec["c"] = np.c_[(np.c_[np.cos(a), np.sin(a), 0 * a] * 100 + 128).astype(np.uint8), np.full(n, 230, np.uint8)]
+    rec["r"] = [255, 128, 128, 128]
+    path = tmp_path / "ring.splat"
+    rec.tofile(path)
+    return path
+
+
+def test_a_splat_scene_is_a_live_object_that_turns_and_cleans_up(s, tmp_path):
+    path = _splat_file(tmp_path)
+    so._SPLAT_KEYS.clear()
+    g = sx.splat_scene(path, 20, 20, 300, 200, camera={"distance": 6}, turn=(15, 40), drop_largest=2)
+    s.flush()
+    (fx,) = effects_of(s, g.id)
+    p = fx["params"]
+    assert fx["id"] == "threeD.splats" and p["key"].startswith("splats-")
+    assert (p["rotateX"], p["rotateY"], p["dropLargest"]) == (15.0, 40.0, 2)
+    g.set(turn=(-5, 120), distance=4.0, min_opacity=10)
+    s.flush()
+    p = effects_of(s, g.id)[0]["params"]
+    assert (p["rotateX"], p["rotateY"], p["distance"], p["minOpacity"]) == (-5.0, 120.0, 4.0, 10)
+    # placed again (an animation's next frame): by its key, not its file
+    assert so._SPLAT_KEYS, "the file's key is remembered"
+    h = sx.splat_scene(path, 20, 240, 300, 200, turn=(0, 0))
+    s.flush()
+    assert effects_of(s, h.id)[0]["params"]["key"] == p["key"]
+    with pytest.raises(TypeError, match="no option"):
+        g.set(depth=3)
+    with pytest.raises(ValueError, match=r"\.ply or \.splat"):
+        sx.splat_scene("photo.png", 0, 0, 10, 10)

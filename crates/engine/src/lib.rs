@@ -1199,6 +1199,12 @@ impl Session {
                 let _ = splinx_render::effects::register_model(key, &blob.bytes);
             }
         }
+        // and the live Gaussian splat scenes
+        for (key, blob) in d.doc.images.iter().filter(|(_, b)| b.mime.starts_with("splats/")) {
+            if !splinx_render::effects::has_splats(key) {
+                let _ = splinx_render::effects::register_splats(key, &blob.mime, &blob.bytes);
+            }
+        }
     }
 
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {

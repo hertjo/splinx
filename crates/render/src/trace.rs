@@ -193,7 +193,7 @@ impl Renderer {
 }
 
 /// Paint `pm` over the pixels of `area`.
-fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Option<Arc<Pixmap>>) {
+pub(crate) fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Option<Arc<Pixmap>>) {
     let Some(pm) = pm else { return };
     ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(pm), sampler: vello_cpu::peniko::ImageSampler::default() });
     ctx.set_transform(f.view * Affine::translate((area.x0, area.y0)) * Affine::scale(area.px));
@@ -203,7 +203,7 @@ fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Option<Arc<Pixma
 
 /// The pixels to render for a solid showing in `bounds`: all of it at the output's resolution when that's not
 /// too many, else the part in view (coarser, if still too many).
-fn region(bounds: &Rect, f: &Frame) -> Option<Region> {
+pub(crate) fn region(bounds: &Rect, f: &Frame) -> Option<Region> {
     let px = f.px;
     if !(px.is_finite() && px > 0.0) {
         return None;

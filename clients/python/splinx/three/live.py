@@ -46,6 +46,9 @@ _PARAMS = {
     "threeD.revolve": _COMMON + _SIM + ("angle", "from", "offset", "segments"),
     "threeD.inflate": _COMMON + _SIM + ("depth", "bothSides", "resolution"),
     "threeD.model": _COMMON + ("key", "detail"),
+    # a live Gaussian splat scene: turn=(elevation, azimuth) is its orbit (rotateZ has no effect on it)
+    "threeD.splats": ("rotateX", "rotateY", "rotateZ", "distance", "target", "fov", "up", "orthographic", "crop", "minOpacity",
+                      "dropLargest", "key", "captureView", "captureCrop"),
     "threeD.rotate": _COMMON,
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
@@ -281,6 +284,55 @@ def model(source, x: float, y: float, w: float, h: float, detail: int | None = N
     if preset:
         s.queue("threeD.applyMaterial", preset=preset)
     return Solid("threeD.model", p, placed, index=0)
+
+
+# A splat file's key in the document, by (path, size, modification time): placing it again sends only the key.
+_SPLAT_KEYS: dict = {}
+
+
+def splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | None = None, crop="robust", turn=None,
+                name: str | None = None, **opts) -> Solid:
+    """A live 3D Gaussian Splatting scene (a .ply or .splat capture) drawn in the frame ``x``, ``y``, ``w``, ``h``
+    through an orbit camera, re-rendered as it changes (on the GPU on the canvas): turn it with the canvas's orbit
+    puck, the 3D panel or from a script (``.set(turn=(elevation, azimuth), distance=…)`` every frame animates it).
+
+    ``camera``: ``{azimuth, elevation, distance, target: [x, y, z], fov, up}`` (scene units and degrees; missing ones
+    fitted: the middle of the cropped scene, all of it in view). ``turn=(elevation, azimuth)`` sets the orbit too.
+    ``crop``: "robust" (default: the scene's core box, floaters round its edges dropped), "none" or
+    ``{"min": [x, y, z], "max": [x, y, z]}``. Clean-up: ``min_opacity`` (%: drop fainter splats), ``drop_largest``
+    (%: drop this share of the splats, the biggest: soft blobs in the sky and at the edges; 2–5 is a good start).
+    The file goes into the document once; placing it again (an animation's every frame) reuses it."""
+    if isinstance(source, (bytes, bytearray)):
+        data, fname, path, stamp = bytes(source), name or "scene.splat", None, None
+    else:
+        path = str(source)
+        if not re.search(r"\.(ply|splat)$", path, re.I):
+            raise ValueError(f"{path}: a Gaussian splat scene is a .ply or .splat file")
+        st = os.stat(path)
+        data, fname, stamp = None, name or path.replace("\\", "/").rsplit("/", 1)[-1], (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    params = {"style": "live", "width": float(w), "height": float(h), "at": [x + w / 2, y + h / 2]}
+    if camera:
+        params["camera"] = dict(camera)
+    if crop is not None:
+        params["crop"] = crop
+    s = _session()
+    key = _SPLAT_KEYS.get(stamp) if stamp else None
+    if key:
+        params["key"] = key
+    if path is not None:
+        params["path"] = path
+    elif len(data) > _INLINE_MAX:
+        params["path"] = _model_file(data, fname)
+    else:
+        params.update(name=fname, dataBase64=base64.b64encode(data).decode())
+    placed = s.queue("splats.import", **params)
+    if stamp and not key:
+        # the first time: its key, so the next placements don't send the file again
+        _SPLAT_KEYS[stamp] = (placed.result or {}).get("key")
+    p = _params("threeD.splats", turn, opts)
+    if p:
+        s.queue("effect.setParams", index=0, params=p)
+    return Solid("threeD.splats", p, placed, index=0)
 
 
 def export_3d(path: str, *items, units: str = "m", turned: bool = True, format: str | None = None) -> dict:

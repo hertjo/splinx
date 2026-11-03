@@ -1397,7 +1397,7 @@ _PACK_NAMES = {
     ".three.iso": ('Grid', 'Mesh', 'isosurface',),
     ".three.axes3d": ('ThreeDAxes',),
     ".three.video": ('render_video', 'turntable',),
-    ".three.live": ('Solid', 'extrude', 'revolve', 'inflate', 'model', 'solids', 'checker', 'decal', 'obj_text', 'export_3d', 'plane', 'material_presets',
+    ".three.live": ('Solid', 'extrude', 'revolve', 'inflate', 'model', 'solids', 'splat_scene', 'checker', 'decal', 'obj_text', 'export_3d', 'plane', 'material_presets',
                     'MATERIALS', 'LIGHTS', 'BEVELS', 'UNWRAPS', 'ISLANDS',),
     ".anim.timeline": ('EASINGS', 'Animate', 'Camera3D', 'CameraMove', 'Chain', 'FadeIn', 'FadeOut', 'Indicate',
                        'Lagged', 'MoveAlongPath', 'MoveTo', 'Sequence', 'Together', 'Transform', 'Wave', 'Write',

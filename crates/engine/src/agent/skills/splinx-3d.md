@@ -37,12 +37,19 @@ s.turn(-20, 45, 0)
   planar); the UV Map panel shows it.
 - Change a solid later with `s.set(**options)` or `s.turn(x, y, z)`. Each is one `effect.setParams`, so it is cheap
   per frame.
+- A 3D Gaussian Splatting capture (`.ply` or `.splat`) is a live object too: `sx.splat_scene(path, x, y, w, h,
+  camera={"azimuth": …, "elevation": …, "distance": …, "target": [x, y, z]}, crop="robust")` draws it in the frame
+  through an orbit camera. `s.set(turn=(elevation, azimuth), distance=…)` moves the camera; set it every frame to
+  animate a flight round the scene. Clean it with `min_opacity` (% fainter splats dropped) and `drop_largest` (%
+  of the biggest splats dropped: the soft blobs in a capture's sky; try 2–5). A capture only looks right near where
+  its photos were taken: keep the camera near the view it was placed with (the 3D panel's Reset to Captured View).
 
 ## Without Python
 
 `effect.apply` with `effect` set to `threeD.extrude`, `threeD.revolve`, `threeD.inflate` or `threeD.scene` (on a
 group), with `params` and `ids`. `effect.list` gives every option and its default. `effect.setParams` with `index`
-changes one. A model comes in with `file.place` (`path`, or `name` + `dataBase64`, and `rect`).
+changes one. A model comes in with `file.place` (`path`, or `name` + `dataBase64`, and `rect`). A splat scene comes in live with
+`splats.import {path, style: "live", width, height, at, camera}`; its effect is `threeD.splats`.
 
 ## Export
 

@@ -12,8 +12,13 @@ use splinx_geom::{FillRule, PathData, Point, SubPath};
 use splinx_three::{Bevel, Camera, Light, Lighting, Material, MaterialKind, Mesh, P2};
 
 mod presets;
+mod splats;
 mod trace;
 pub use presets::{MaterialPreset, material_preset, material_presets, preset_params};
+pub use splats::{
+    MIME_PLY as SPLATS_MIME_PLY, MIME_SPLAT as SPLATS_MIME_SPLAT, SPLATS, SplatJob, camera_of as splat_camera, filter_of as splat_filter, has_splats,
+    is_splats, register_splats, render_region as splat_render_region, splat_image, splat_job, splats_of,
+};
 pub use trace::{RayJob, is_raytraced, lights_replaced, ray_image, ray_job};
 
 /// Effect → 3D and Materials → Extrude & Bevel.
@@ -33,7 +38,7 @@ pub const MODEL: &str = "threeD.model";
 
 /// Is `id` a 3D effect?
 pub fn is_three_d(id: &str) -> bool {
-    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE | MODEL)
+    matches!(id, EXTRUDE | REVOLVE | INFLATE | ROTATE | SCENE | MODEL | SPLATS)
 }
 
 /// Does `n` carry a visible 3D effect?
@@ -738,7 +743,7 @@ pub struct UvMap {
 /// a solid (no 3D effect, or a scene or 3D Rotate).
 pub fn uv_map(n: &Node) -> Option<UvMap> {
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
-    if fx.id == SCENE || fx.id == ROTATE {
+    if fx.id == SCENE || fx.id == ROTATE || fx.id == SPLATS {
         return None;
     }
     let b = build(n, fx, false);
@@ -753,6 +758,9 @@ pub fn three_d_art(n: &Node) -> Option<Node> {
     }
     if fx.id == ROTATE {
         return rotated_art(n, &crate::merged_params(&fx.id, &fx.params), None);
+    }
+    if fx.id == SPLATS {
+        return Some(splat_frame_art(n));
     }
     let b = build(n, fx, false);
     let (camera, lighting) = view(&b.p);
@@ -795,6 +803,8 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
             }
             match c.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id)) {
                 // a plane is the art itself in a vector scene, a surface with its material in a traced one
+                // a splat scene has no solid to share a scene with: left out of it
+                Some(fx) if fx.id == SPLATS => {}
                 Some(fx) if fx.id != SCENE && (fx.id != ROTATE || traced) => out.push(Member::Solid(c, Box::new(build(c, fx, traced)))),
                 Some(_) => out.push(Member::Flat(c)),
                 None if matches!(c.kind, NodeKind::Group { .. } | NodeKind::Layer { .. }) => collect(c, traced, out),
@@ -854,7 +864,7 @@ pub fn faces_on_page(root: &Node, solid: splinx_doc::NodeId, faces: &[usize]) ->
             return vec![];
         };
         (b.mesh, view(&p).0, frame)
-    } else if root.id == solid && fx.id != ROTATE {
+    } else if root.id == solid && fx.id != ROTATE && fx.id != SPLATS {
         let b = build(root, fx, false);
         let frame = pivot_of(&b.p).unwrap_or((b.mesh.center(), b.mesh.size()));
         (b.mesh, view(&b.p).0, frame)
@@ -1042,6 +1052,14 @@ fn face_nodes(n: &Node, faces: Vec<splinx_three::DrawnFace>, see_through: bool) 
 }
 
 /// A group of `children` that takes over `n`'s identity, name and transparency.
+/// What a splat scene's frame is as art: the frame itself, unpainted (it bounds the picture for culling and is what a
+/// click hits; the picture is drawn by the renderer, [`splat_job`]).
+fn splat_frame_art(n: &Node) -> Node {
+    let mut frame = n.clone();
+    frame.appearance = splinx_doc::Appearance::default();
+    group_like(n, vec![Arc::new(frame)])
+}
+
 fn group_like(n: &Node, children: Vec<Arc<Node>>) -> Node {
     let mut g = Node::group(n.id, children);
     (g.visible, g.locked) = (n.visible, n.locked);
@@ -1354,6 +1372,9 @@ pub fn export_solids(n: &Node) -> Option<Vec<splinx_three::ExportSolid>> {
     use splinx_three::ExportSolid;
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
     let name_of = |c: &Node, k: usize| c.name.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("solid {}", k + 1));
+    if fx.id == SPLATS {
+        return None;
+    }
     if fx.id != SCENE {
         let b = build(n, fx, true);
         if b.water || b.mesh.faces.is_empty() {
