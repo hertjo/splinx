@@ -143,3 +143,14 @@ def test_checkerboard_on_sphere_coordinates():
     assert np.all(np.abs(uv[:, 1]) <= np.pi / 2 + 1e-12)
     c = gp.checkerboard(uv, cells=(4, 2))
     assert set(map(tuple, c.astype(int))) == {(236, 233, 255), (59, 57, 144)}
+
+
+def test_spectral_reconstruction_converges():
+    V, F = icosphere(2)
+    E = V * [1.0, 0.7, 0.5]
+    lam, phi = gp.eigenmodes(E, F, len(E))
+    M = gp.mass(E, F)
+    c = phi.T @ (M[:, None] * E)
+    errs = [np.sqrt((M[:, None] * (phi[:, :k] @ c[:k] - E) ** 2).sum()) for k in (1, 4, 10, 40, len(E))]
+    assert all(a >= b - 1e-12 for a, b in zip(errs, errs[1:])), "more harmonics, closer"
+    assert errs[-1] < 1e-8, "all of them: exact"

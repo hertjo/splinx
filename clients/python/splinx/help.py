@@ -302,7 +302,9 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   sm.gp.mean_curvature_flow(V, F, steps=24, h=None, conformal=True) → snapshots (a genus-0 surface → a round sphere)
   sm.gp.fill_holes(V, F) → V, F, n (scans: close the holes first) · sphere_coordinates(X) · checkerboard(uv, cells)
   bunny: 35k vertices — a distance 0.2 s, 100 eigenmodes 2 s; cache with @sx.cached
-  examples: gp/heat_geodesics.py, gp/curvature_flow.py (bunny → sphere, a conformal checkerboard carried back)
+  spectral: c = φᵀ M V; V_K = φ[:, :K] c[:K] rebuilds the shape from its first K harmonics
+  examples: gp/heat_geodesics.py, gp/curvature_flow.py (bunny → sphere, a conformal checkerboard carried back),
+    gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics)
 """,
     "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
   V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³
