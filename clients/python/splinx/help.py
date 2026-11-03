@@ -305,8 +305,12 @@ CONTOURS  (γ(t), t ∈ [0, 1] → complex; γ.d its derivative, else spectral /
   spectral: c = φᵀ M V; V_K = φ[:, :K] c[:K] rebuilds the shape from its first K harmonics
   sm.gp.conformal_flatten(V, F) → uv (n, 2): closed genus 0 onto the plane, angles kept (flow + stereographic)
   sm.gp.stereographic(X, pole) · sm.gp.angle_distortion(V, F, uv) per triangle (0: conformal)
+  f = sm.gp.direction_field(V, F, n=1, smooth_steps=0) the smoothest n-direction field (n 1 vectors, 2 lines, 4
+    crosses; Knöppel et al. 2013): f.vectors (n_v, n, 3), f.angle, f.energy; smooth_steps=3 for noisy scans
+  faces, index = sm.gp.singularities(f) (index sum = χ) · sm.gp.streamlines(V, F, f, count=600) → curves (k, 3)
   examples: gp/heat_geodesics.py, gp/curvature_flow.py (bunny → sphere, a conformal checkerboard carried back),
-    gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics), gp/conformal_flatten.py
+    gp/manifold_harmonics.py (modes painted; the bunny rebuilt from K harmonics), gp/conformal_flatten.py,
+    gp/direction_fields.py (streamlines flowing, singularities, crosses)
 """,
     "math-mesh": r"""MESHES  (import splinx.math as sm; V (n, 3) floats, F (m, 3) ints; every name also sx.<name>)
   V, F = sm.load_mesh(path, normalize=True)  OBJ / ASCII PLY, polygons fanned, unused vertices dropped, into [−1, 1]³

@@ -174,3 +174,27 @@ def test_conformal_flattening_keeps_angles():
         assert np.all(np.isfinite(uv))
         errs.append(np.degrees(np.median(gp.angle_distortion(E, F, uv))))
     assert errs[1] < 3.0 and errs[1] < 0.6 * errs[0], "angles kept, better as the mesh refines"
+
+
+def test_direction_fields_obey_poincare_hopf():
+    V, F = icosphere(3)
+    for n in (1, 2, 4):
+        f = gp.direction_field(V, F, n)
+        assert abs(f.energy - n) / n < 0.05            # on the unit sphere the smoothest n-field's eigenvalue is n
+        faces, index = gp.singularities(f)
+        assert abs(index.sum() - 2) < 1e-9             # Poincaré–Hopf: χ = 2
+        assert np.allclose(index * n, np.round(index * n))
+        assert np.allclose(np.linalg.norm(f.vectors, axis=-1), 1)
+        assert np.abs((f.vectors * f.N[:, None]).sum(-1)).max() < 1e-9   # tangent
+    E = V * np.array([1.0, 0.7, 0.45])
+    for n in (1, 4):
+        assert abs(gp.singularities(gp.direction_field(E, F, n, smooth_steps=2))[1].sum() - 2) < 1e-9
+
+
+def test_streamlines_follow_the_field():
+    V, F = icosphere(3)
+    f = gp.direction_field(V, F, 1)
+    lines = gp.streamlines(V, F, f, count=40, steps=10)
+    assert len(lines) > 30
+    for L in lines:
+        assert np.abs(np.linalg.norm(L, axis=1) - 1).max() < 0.05   # they stay on the surface
