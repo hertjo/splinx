@@ -127,6 +127,29 @@ impl Bvh {
         }
     }
 
+    /// The nodes (box low corner, first, box high corner, count: a leaf's count > 0) and the triangles in leaf order
+    /// (first corner, two edges, the input index), as single-precision numbers for the GPU.
+    pub(crate) fn flat(&self) -> (Vec<[u32; 8]>, Vec<[f32; 12]>) {
+        let nodes = self
+            .nodes
+            .iter()
+            .map(|n| {
+                [n.lo[0].to_bits(), n.lo[1].to_bits(), n.lo[2].to_bits(), n.first, n.hi[0].to_bits(), n.hi[1].to_bits(), n.hi[2].to_bits(), n.count]
+            })
+            .collect();
+        let tris = self
+            .tris
+            .iter()
+            .zip(&self.ids)
+            .map(|(t, id)| {
+                let f = |v: V3| v.map(|c| c as f32);
+                let (a, b, c) = (f(t[0]), f(t[1]), f(t[2]));
+                [a[0], a[1], a[2], f32::from_bits(*id), b[0], b[1], b[2], 0.0, c[0], c[1], c[2], 0.0]
+            })
+            .collect();
+        (nodes, tris)
+    }
+
     /// The nearest triangle `ray` meets within (`tmin`, `tmax`).
     pub fn closest(&self, ray: &Ray, tmin: f64, tmax: f64) -> Option<Hit> {
         let mut best: Option<Hit> = None;

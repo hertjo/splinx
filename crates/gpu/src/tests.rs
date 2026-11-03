@@ -1,0 +1,124 @@
+use std::sync::Arc;
+
+use splinx_three::trace::{Environment, Film, Region, TraceLights, TraceOptions, TraceScene, TraceSolid, TraceView, render};
+use splinx_three::{Camera, Lighting, Material, MaterialKind, Mesh, extrude, revolve};
+
+use super::tracer;
+
+fn ball(r: f64, at: [f64; 3]) -> Mesh {
+    let mut m = revolve(
+        &(0..=32)
+            .map(|k| {
+                let a = std::f64::consts::PI * (f64::from(k) / 32.0 - 0.5);
+                [r * a.cos(), r * a.sin()]
+            })
+            .collect::<Vec<_>>(),
+        false,
+        0.0,
+        360.0,
+        64,
+    );
+    m.smooth(60.0);
+    let c = m.center();
+    m.translate([at[0] - c[0], at[1] - c[1], at[2] - c[2]]);
+    m
+}
+
+fn solid(mesh: Mesh, color: [f64; 3], material: Material) -> TraceSolid {
+    TraceSolid { mesh, color, material, maps: vec![] }
+}
+
+/// A floor, and on it a plastic, a metal, a glass and a frosted ball, and a glowing one.
+fn scene() -> TraceScene {
+    let mut floor = extrude(&[vec![[-200.0, -200.0], [200.0, -200.0], [200.0, 200.0], [-200.0, 200.0]]], 4.0, true);
+    floor.translate([0.0, 0.0, -24.0]);
+    let mut glow = Material::of(MaterialKind::Matte);
+    glow.emission = 4.0;
+    let mut frosted = Material::of(MaterialKind::Glass);
+    frosted.roughness = Some(0.4);
+    TraceScene::new(&[
+        solid(floor, [0.85, 0.85, 0.82], Material::of(MaterialKind::Matte)),
+        solid(ball(18.0, [-45.0, 0.0, 0.0]), [0.9, 0.3, 0.2], Material::default()),
+        solid(ball(18.0, [0.0, 0.0, 0.0]), [0.95, 0.8, 0.5], Material::of(MaterialKind::Metal)),
+        solid(ball(18.0, [45.0, 0.0, 0.0]), [0.7, 0.9, 1.0], Material::of(MaterialKind::Glass)),
+        solid(ball(12.0, [0.0, 45.0, 0.0]), [0.8, 0.95, 0.8], frosted),
+        solid(ball(6.0, [-30.0, 40.0, 20.0]), [1.0, 0.8, 0.5], glow),
+    ])
+}
+
+/// The same picture on the GPU and the CPU: their averages per channel and pixel by pixel agree within the noise.
+fn compare(view: &TraceView, lights: &TraceLights, what: &str) {
+    let Some(t) = tracer() else {
+        eprintln!("no GPU here: {what} not compared");
+        return;
+    };
+    let scene = scene();
+    let options = TraceOptions::default();
+    let region = Region { x0: -90.0, y0: -60.0, px: 3.0, w: 60, h: 40 };
+    let mut cpu = Film::new(region);
+    cpu.denoise = false;
+    render(&scene, view, lights, &options, &mut cpu, 384);
+    let g = t.upload(&scene, lights, &options).expect("the GPU takes this scene");
+    let mut gpu = Film::new(region);
+    gpu.denoise = false;
+    for _ in 0..12 {
+        assert!(t.render(&g, view, &mut gpu, 128), "{what}: the GPU rendered");
+    }
+    let (a, b) = (cpu.rgba8(), gpu.rgba8());
+    let mean = |px: &[u8], k: usize| px.chunks(4).map(|p| f64::from(p[k])).sum::<f64>() / (px.len() / 4) as f64;
+    for k in 0..4 {
+        let (ma, mb) = (mean(&a, k), mean(&b, k));
+        assert!((ma - mb).abs() < 2.5, "{what}: channel {k} averages {ma:.2} (CPU) and {mb:.2} (GPU)");
+    }
+    let diff = a.iter().zip(&b).map(|(x, y)| f64::from(x.abs_diff(*y))).sum::<f64>() / a.len() as f64;
+    eprintln!(
+        "{what} on {}: means {:?} / {:?}, pixel difference {diff:.2}",
+        t.name,
+        (0..4).map(|k| mean(&a, k) as i32).collect::<Vec<_>>(),
+        (0..4).map(|k| mean(&b, k) as i32).collect::<Vec<_>>()
+    );
+    assert!(diff < 6.0, "{what}: pixels differ by {diff:.2} on average");
+}
+
+#[test]
+fn the_gpu_renders_what_the_cpu_renders() {
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    compare(&view, &lights, "the lighting's lights and the sky");
+}
+
+#[test]
+fn the_gpu_renders_an_environment_as_the_cpu_does() {
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    let mut lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);
+    lights.environment = Some(Arc::new(Environment::preset("studio").expect("a preset")));
+    compare(&view, &lights, "the studio environment");
+}
+
+#[test]
+fn the_gpu_blurs_through_a_lens_as_the_cpu_does() {
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let mut view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    view.aperture = 12.0;
+    view.blades = 6;
+    let mut lights = TraceLights::new(&Lighting::default(), &view);
+    lights.softboxes = true;
+    compare(&view, &lights, "a lens and softboxes");
+}
+
+#[test]
+fn scenes_the_gpu_cant_render_go_to_the_cpu() {
+    let Some(t) = tracer() else { return };
+    let scene = scene();
+    let camera = Camera::default();
+    let view = TraceView::new(&camera, [0.0; 3], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let fog = TraceOptions {
+        fog: Some(splinx_three::trace::Fog { sigma_t: 0.01, albedo: [0.9; 3], g: 0.0, lo: [-100.0; 3], hi: [100.0; 3] }),
+        ..Default::default()
+    };
+    assert!(t.upload(&scene, &lights, &fog).is_none());
+    assert!(t.upload(&scene, &lights, &TraceOptions::default()).is_some());
+}

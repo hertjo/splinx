@@ -4942,6 +4942,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "splinx-gpu"
+version = "0.4.0"
+dependencies = [
+ "pollster 1.0.1",
+ "splinx-three",
+ "wgpu",
+]
+
+[[package]]
 name = "splinx-mcp"
 version = "0.4.0"
 dependencies = [

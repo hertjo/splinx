@@ -35,6 +35,12 @@ impl TraceView {
         TraceView { center: pr.center, m: pr.m, eye: pr.eye, front: 2.0 * size, aperture: 0.0, focus: 0.0, blades: 0 }
     }
 
+    /// The camera as plain numbers (for the GPU): centre, turn (rows), eye distance (None: orthographic) and how far in
+    /// front an orthographic ray starts.
+    pub(crate) fn parts(&self) -> (V3, [[f64; 3]; 3], Option<f64>, f64) {
+        (self.center, self.m, self.eye, self.front)
+    }
+
     /// A direction in view space (x right, y down, z towards the viewer) in the scene's space.
     pub(crate) fn view_to_scene(self, v: V3) -> V3 {
         let m = &self.m;
