@@ -17,7 +17,8 @@ import numpy as np
 from .. import native
 
 __all__ = ["Sparse", "laplacian", "mass", "gradient", "divergence", "solve", "eigenmodes", "geodesic_distance",
-           "HeatMethod", "heat_method", "edge_length", "geodesic_path", "neighbours"]
+           "HeatMethod", "heat_method", "edge_length", "geodesic_path", "neighbours", "mean_curvature_flow",
+           "sphere_coordinates", "checkerboard", "fill_holes"]
 
 
 # ---------------------------------------------------------------- a small sparse matrix
@@ -277,3 +278,75 @@ def _vertex_normals(V, F):
     for c in range(3):
         np.add.at(out, F[:, c], N)
     return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-30)
+
+
+def mean_curvature_flow(V, F, steps: int = 24, h: float | None = None, conformal: bool = True, keep: int | None = None):
+    """Mean curvature flow, implicit: each step (M_t + h L) V' = M_t V. ``conformal`` (Kazhdan, Solomon & Ben-Chen
+    2012): L stays the first shape's, only the mass follows, so the flow doesn't pinch and a genus-0 surface relaxes
+    to a round sphere, mapped to it conformally. Each step is centred and rescaled to the first surface area. Returns
+    the snapshots (steps + 1 of them, the first the input; ``keep``: that many, evenly spaced)."""
+    V0, F = np.asarray(V, float), np.asarray(F)
+    L = laplacian(V0, F)
+    area0 = mass(V0, F).sum()
+    if h is None:   # a step in units of the surface's area: 24 such steps round the bunny
+        h = 0.05 * area0
+    X = V0.copy()
+    snaps = [X.copy()]
+    for _ in range(steps):
+        Lt = L if conformal else laplacian(X, F)
+        Mt = mass(X, F)
+        X = solve(Sparse.diagonal(Mt) + Lt * h, Mt[:, None] * X)
+        X -= (mass(X, F)[:, None] * X).sum(0) / mass(X, F).sum()
+        X *= np.sqrt(area0 / mass(X, F).sum())
+        snaps.append(X.copy())
+    if keep is not None and keep < len(snaps):
+        idx = np.round(np.linspace(0, len(snaps) - 1, keep)).astype(int)
+        snaps = [snaps[i] for i in idx]
+    return snaps
+
+
+def sphere_coordinates(X) -> np.ndarray:
+    """Points on (about) a sphere as (longitude, latitude) in radians, about its centre."""
+    X = np.asarray(X, float)
+    D = X - X.mean(0)
+    D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-30)
+    return np.c_[np.arctan2(D[:, 1], D[:, 0]), np.arcsin(np.clip(D[:, 2], -1, 1))]
+
+
+def checkerboard(uv, cells=(16, 8), colors=((236, 233, 255), (59, 57, 144))) -> np.ndarray:
+    """Per-point colours (n, 3) of a checkerboard on (longitude, latitude): ``cells`` squares round and up."""
+    uv = np.asarray(uv, float)
+    a = np.floor((uv[:, 0] + np.pi) / (2 * np.pi) * cells[0]).astype(int)
+    b = np.floor((uv[:, 1] + np.pi / 2) / np.pi * cells[1]).astype(int)
+    pick = (a + b) % 2
+    return np.asarray(colors, float)[pick]
+
+
+def fill_holes(V, F):
+    """The mesh with every hole closed: each boundary loop fanned to a new vertex at its centroid, the new triangles
+    turning the same way as their neighbours. Returns (V, F, n) with the first n vertices the originals."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    half = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])       # directed, as the faces go round
+    key = np.sort(half, 1)
+    u, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    border = half[cnt[inv.ravel()] == 1]                                    # boundary edges, in face order a → b
+    nxt = {int(a): int(b) for a, b in border}
+    newV, newF, done = [V], [F], set()
+    n = len(V)
+    for start in list(nxt):
+        if start in done:
+            continue
+        loop, x = [], start
+        while x not in done:
+            done.add(x)
+            loop.append(x)
+            x = nxt.get(x, start)
+            if x == start:
+                break
+        if len(loop) < 3:
+            continue
+        c = n + sum(len(v) for v in newV[1:])
+        newV.append(V[loop].mean(0)[None])
+        # the faces go a → b along the hole; the filling goes b → a, so it turns the same way
+        newF.append(np.array([[loop[(k + 1) % len(loop)], loop[k], c] for k in range(len(loop))]))
+    return np.concatenate(newV), np.concatenate(newF), n
