@@ -158,3 +158,27 @@ fn the_accelerator_keeps_a_scene_while_the_view_turns_and_refuses_what_needs_the
     assert!(accel.render(&other, &view, &lights, &TraceOptions::default(), &mut film, 1));
     assert_eq!(accel.kept.lock().map(|k| k.len()).unwrap_or(0), 1);
 }
+
+#[test]
+fn the_software_walk_and_the_ray_tracing_hardware_render_alike() {
+    let (Some(hw), Some(sw)) = (super::Tracer::with(true), super::Tracer::with(false)) else { return };
+    if !hw.hardware {
+        return;
+    }
+    assert!(!sw.hardware);
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let region = Region { x0: -90.0, y0: -60.0, px: 3.0, w: 60, h: 40 };
+    let scene = scene();
+    let picture = |t: &super::Tracer| {
+        let g = t.upload(&scene, &lights, &TraceOptions::default()).expect("takes the scene");
+        let mut film = Film::new(region);
+        film.denoise = false;
+        assert!(t.render(&g, &view, &lights, &mut film, 512));
+        film.rgba8()
+    };
+    let (a, b) = (picture(&hw), picture(&sw));
+    let diff = a.iter().zip(&b).map(|(x, y)| f64::from(x.abs_diff(*y))).sum::<f64>() / a.len() as f64;
+    assert!(diff < 2.0, "hardware and software differ by {diff:.2} a pixel");
+}
