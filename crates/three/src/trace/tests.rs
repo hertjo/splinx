@@ -171,6 +171,66 @@ fn denoising_a_few_samples_comes_closer_to_the_converged_render() {
 }
 
 #[test]
+fn denoising_a_few_samples_takes_out_the_fireflies() {
+    // glass and metal before a matte wall in the studio: at a sample or two, paths that find a softbox through the
+    // glass or a bounce paint pixels far brighter than they should be
+    let ball = |r: f64, at: [f64; 3]| {
+        let mut m = crate::revolve(
+            &(0..=24)
+                .map(|k| {
+                    let a = std::f64::consts::PI * (f64::from(k) / 24.0 - 0.5);
+                    [r * a.cos(), r * a.sin()]
+                })
+                .collect::<Vec<_>>(),
+            false,
+            0.0,
+            360.0,
+            48,
+        );
+        m.smooth(60.0);
+        let c = m.center();
+        m.translate([at[0] - c[0], at[1] - c[1], at[2] - c[2]]);
+        m
+    };
+    let wall = extrude(&[vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 300.0], [-300.0, 300.0]]], 2.0, true);
+    let mut glass = Material::of(crate::MaterialKind::Glass);
+    glass.opacity = 0.06;
+    let scene = TraceScene::new(&[
+        TraceSolid { mesh: wall, color: [0.9; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
+        TraceSolid { mesh: ball(30.0, [0.0, 0.0, 40.0]), color: [0.95, 0.97, 1.0], material: glass, maps: vec![] },
+        TraceSolid { mesh: ball(15.0, [50.0, 0.0, 20.0]), color: [0.9, 0.7, 0.3], material: Material::of(crate::MaterialKind::Metal), maps: vec![] },
+    ]);
+    let camera = Camera { x: -13.0, y: -4.0, z: 0.0, perspective: 22.0 };
+    let view = TraceView::new(&camera, [0.0, 0.0, 20.0], 200.0);
+    let mut lights = TraceLights::new(&Lighting { ambient: 0.38, lights: vec![] }, &view);
+    lights.environment = Some(std::sync::Arc::new(Environment::preset("studio").unwrap()));
+    let region = Region { x0: -90.0, y0: -60.0, px: 1.0, w: 180, h: 120 };
+    let run = |spp: u32, denoise: bool| {
+        let mut film = Film::new(region);
+        film.denoise = denoise;
+        render(&scene, &view, &lights, &TraceOptions::default(), &mut film, spp);
+        film.rgba8()
+    };
+    let reference = run(256, false);
+    // pixels clearly brighter than they should be (the three channels together 90 levels above)
+    let bright = |px: &[u8]| {
+        px.chunks(4)
+            .zip(reference.chunks(4))
+            .filter(|(a, b)| u32::from(a[0]) + u32::from(a[1]) + u32::from(a[2]) > u32::from(b[0]) + u32::from(b[1]) + u32::from(b[2]) + 90)
+            .count()
+    };
+    let pixels = reference.len() / 4;
+    let (raw, smooth) = (bright(&run(1, false)), bright(&run(1, true)));
+    assert!(raw * 10 > pixels, "the studio does make fireflies at one sample ({raw} of {pixels})");
+    // without taking the fireflies out, the denoiser keeps about one pixel in ten of them
+    assert!(smooth * 33 < pixels, "{smooth} fireflies left of {pixels} pixels ({raw} before denoising)");
+    // converged, the picture is as it was
+    let converged = run(256, true);
+    let diff = converged.iter().zip(&reference).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / reference.len() as f64;
+    assert!(diff < 1.5, "a converged render moved by {diff:.2} a channel");
+}
+
+#[test]
 fn a_glass_ball_focuses_light_into_a_bright_caustic_on_the_floor() {
     use super::photons::PhotonMap;
     // a glass ball above a matte floor, lit from straight in front (the light comes along +z towards −z)
