@@ -286,9 +286,124 @@ fn skip_binary(el: &Element, bytes: &[u8], mut at: usize, enc: Encoding) -> Resu
     Ok(at)
 }
 
-/// Read a Gaussian splat PLY.
+/// PlayCanvas's compressed PLY (SuperSplat's `.compressed.ply`): splats in chunks of 256, each chunk a `chunk` row
+/// with its bounds (`min_x` … `max_z`), its log-scale bounds (`min_scale_x` … `max_scale_z`) and, optionally, its
+/// colour bounds (`min_r` … `max_b`); each splat a `vertex` row of four u32: position and log scale as 11-10-11-bit
+/// fractions of its chunk's bounds, the rotation as "smallest three" (2 bits the largest's index in (w, x, y, z), three
+/// 10-bit components ×√2 about ½), the colour RGBA as 8 bits each (the opacity after the sigmoid). An `sh` element of
+/// higher SH bands, if any, is skipped. Binary little-endian only.
+fn compressed(h: &Header, bytes: &[u8]) -> Result<Splats> {
+    if h.encoding != Encoding::LittleEndian {
+        return Err(fmt_err("a compressed PLY is binary little-endian"));
+    }
+    // each element's rows: where they start and how long one is (all scalar properties)
+    let mut at = h.body;
+    let mut table = Vec::new();
+    for el in &h.elements {
+        let mut row = 0usize;
+        for p in &el.props {
+            match p.ty {
+                PropType::Scalar(s) => row += s.size(),
+                PropType::List(..) => return Err(fmt_err(format!("`{}` has a list property", el.name))),
+            }
+        }
+        table.push((el, at, row));
+        at = at
+            .checked_add(row.checked_mul(el.count).ok_or_else(|| SplatError::TooLarge(el.name.clone()))?)
+            .ok_or_else(|| SplatError::TooLarge(el.name.clone()))?;
+    }
+    if at > bytes.len() {
+        return Err(SplatError::Truncated("the compressed PLY's body".into()));
+    }
+    // a column of an element by name: f64 per row
+    let column = |name: &str, prop: &str| -> Result<Vec<f64>> {
+        let (el, start, row) = table.iter().find(|(e, ..)| e.name == name).copied().ok_or_else(|| fmt_err(format!("no `{name}` element")))?;
+        let mut off = 0usize;
+        let mut found = None;
+        for p in &el.props {
+            if let PropType::Scalar(s) = p.ty {
+                if p.name == prop {
+                    found = Some((off, s));
+                }
+                off += s.size();
+            }
+        }
+        let (off, s) = found.ok_or_else(|| fmt_err(format!("`{name}` has no `{prop}`")))?;
+        (0..el.count)
+            .map(|i| {
+                s.decode(bytes.get(start + i * row + off..).unwrap_or_default(), Encoding::LittleEndian)
+                    .ok_or_else(|| SplatError::Truncated(name.into()))
+            })
+            .collect()
+    };
+    let n = h.elements.iter().find(|e| e.name == "vertex").map_or(0, |v| v.count);
+    if n > MAX_SPLATS {
+        return Err(SplatError::TooLarge(format!("{n} splats (at most {MAX_SPLATS})")));
+    }
+    let chunks = h.elements.iter().find(|e| e.name == "chunk").map_or(0, |c| c.count);
+    if chunks != n.div_ceil(256) {
+        return Err(fmt_err(format!("{chunks} chunks for {n} splats")));
+    }
+    let names = [
+        "min_x",
+        "min_y",
+        "min_z",
+        "max_x",
+        "max_y",
+        "max_z",
+        "min_scale_x",
+        "min_scale_y",
+        "min_scale_z",
+        "max_scale_x",
+        "max_scale_y",
+        "max_scale_z",
+    ];
+    let bounds: Vec<Vec<f64>> = names.iter().map(|p| column("chunk", p)).collect::<Result<_>>()?;
+    let colour_bounds: Option<Vec<Vec<f64>>> =
+        ["min_r", "min_g", "min_b", "max_r", "max_g", "max_b"].iter().map(|p| column("chunk", p).ok()).collect();
+    let [pos, rot, scale, col] = ["packed_position", "packed_rotation", "packed_scale", "packed_color"].map(|p| column("vertex", p));
+    let (pos, rot, scale, col) = (pos?, rot?, scale?, col?);
+    let unorm = |v: u32, bits: u32| f64::from(v & ((1 << bits) - 1)) / f64::from((1u32 << bits) - 1);
+    let p111011 = |v: u32| [unorm(v >> 21, 11), unorm(v >> 11, 10), unorm(v, 11)];
+    let lerp = |a: f64, b: f64, t: f64| a + (b - a) * t;
+    let mut out = Splats::default();
+    for i in 0..n {
+        let c = i / 256;
+        let b = |k: usize| bounds[k][c];
+        let p = p111011(pos[i] as u32);
+        let mean = [0, 1, 2].map(|k| lerp(b(k), b(k + 3), p[k]) as f32);
+        let s = p111011(scale[i] as u32);
+        let sigma = [0, 1, 2].map(|k| lerp(b(k + 6), b(k + 9), s[k]).exp() as f32);
+        let r = rot[i] as u32;
+        let norm = std::f64::consts::SQRT_2;
+        let [a1, a2, a3] = [unorm(r >> 20, 10), unorm(r >> 10, 10), unorm(r, 10)].map(|v| (v - 0.5) * norm);
+        let m = (1.0 - (a1 * a1 + a2 * a2 + a3 * a3)).max(0.0).sqrt();
+        // (rot_0 … rot_3) = (w, x, y, z), the largest at its index
+        let q = match r >> 30 {
+            0 => [m, a1, a2, a3],
+            1 => [a1, m, a2, a3],
+            2 => [a1, a2, m, a3],
+            _ => [a1, a2, a3, m],
+        };
+        let rgba = col[i] as u32;
+        let ch = |shift: u32| f64::from((rgba >> shift) & 0xff) / 255.0;
+        let raw = [ch(24), ch(16), ch(8)];
+        let colour = match &colour_bounds {
+            Some(cb) => [0, 1, 2].map(|k| lerp(cb[k][c], cb[k + 3][c], raw[k]) as f32),
+            None => raw.map(|v| v as f32),
+        };
+        crate::push_gaussian(&mut out, mean, sigma, q.map(|v| v as f32), colour, ch(0) as f32);
+    }
+    Ok(out)
+}
+
+/// Read a Gaussian splat PLY (the 3DGS layout, or PlayCanvas's compressed one: [`compressed`]).
 pub fn read(bytes: &[u8]) -> Result<Splats> {
     let h = parse_header(bytes)?;
+    let packed = h.elements.iter().find(|e| e.name == "vertex").is_some_and(|v| v.props.iter().any(|p| p.name == "packed_position"));
+    if packed && h.elements.iter().any(|e| e.name == "chunk") {
+        return compressed(&h, bytes);
+    }
     let vi = h.elements.iter().position(|e| e.name == "vertex").ok_or_else(|| fmt_err("no `vertex` element"))?;
     let vertex = h.elements.get(vi).ok_or_else(|| fmt_err("no `vertex` element"))?;
     if vertex.count > MAX_SPLATS {

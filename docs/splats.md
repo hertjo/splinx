@@ -30,6 +30,20 @@ splinx-cli run --cmd file.new --params '{"width":1024,"height":768}' \
     channels (`f_lang_*`, `language_feature_*`), semantic scores, confidences, custom channels.
 - **`.splat`**, the compact 32-byte record layout used by web viewers: position `f32 × 3`, linear
   scale `f32 × 3`, RGBA `u8 × 4`, rotation `u8 × 4` (`(b − 128) / 128`, `w x y z`).
+- **Compressed PLY** (PlayCanvas, SuperSplat's `.compressed.ply`): splats in chunks of 256, each chunk with its
+  position, log-scale and (optionally) colour bounds; each splat four `u32` (position and log scale as 11-10-11-bit
+  fractions of its chunk's bounds, the rotation as "smallest three", RGBA 8 bits each). About 4× smaller than PLY.
+- **`.sog`** (PlayCanvas's SOG, what SuperSplat serves and exports): a zip of `meta.json` and lossless WebP images,
+  one texel per splat: the position as 16 bits per axis of `sign(x) · ln(|x| + 1)`, the rotation as "smallest
+  three", the log scale and the SH DC colour as indices into 256-entry codebooks (format version 2; version 1's
+  per-channel ranges are read too), the opacity after the sigmoid. About 10–20× smaller than PLY.
+- **`.spz`** (Niantic's, Scaniverse's): each attribute for all splats in turn, gzipped (versions 2 and 3) or each
+  stream in zstd behind a table of contents (version 4): positions as 24-bit fixed point, scales, colours, opacities
+  and rotations as bytes ("smallest three" from version 3). SPZ stores right-up-back coordinates: y and z are
+  negated (and the rotations with them) to the PLY convention. About 10× smaller than PLY.
+
+Higher SH bands in the compressed formats are skipped, as in PLY: the DC colour is what is drawn. Live scenes keep
+the file as it came (a 10 MB `.sog` stays 10 MB in the document).
 
 Files are untrusted input: counts (20 M splats, 256 attributes, 4096 properties) and sizes are
 capped, truncated or malformed files are clear errors, and NaN/∞ values are tamed. The readers are

@@ -292,7 +292,7 @@ _SPLAT_KEYS: dict = {}
 
 def splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | None = None, crop="robust", turn=None,
                 name: str | None = None, **opts) -> Solid:
-    """A live 3D Gaussian Splatting scene (a .ply or .splat capture) drawn in the frame ``x``, ``y``, ``w``, ``h``
+    """A live 3D Gaussian Splatting scene (a .ply, compressed .ply, .splat, .spz or .sog capture) drawn in the frame ``x``, ``y``, ``w``, ``h``
     through an orbit camera, re-rendered as it changes (on the GPU on the canvas): turn it with the canvas's orbit
     puck, the 3D panel or from a script (``.set(turn=(elevation, azimuth), distance=…)`` every frame animates it).
 
@@ -306,8 +306,8 @@ def splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | N
         data, fname, path, stamp = bytes(source), name or "scene.splat", None, None
     else:
         path = str(source)
-        if not re.search(r"\.(ply|splat)$", path, re.I):
-            raise ValueError(f"{path}: a Gaussian splat scene is a .ply or .splat file")
+        if not re.search(r"\.(ply|splat|spz|sog)$", path, re.I):
+            raise ValueError(f"{path}: a Gaussian splat scene is a .ply, .splat, .spz or .sog file")
         st = os.stat(path)
         data, fname, stamp = None, name or path.replace("\\", "/").rsplit("/", 1)[-1], (os.path.abspath(path), st.st_size, st.st_mtime_ns)
     params = {"style": "live", "width": float(w), "height": float(h), "at": [x + w / 2, y + h / 2]}

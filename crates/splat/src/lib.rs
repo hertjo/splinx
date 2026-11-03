@@ -22,7 +22,11 @@ mod linalg;
 pub mod ply;
 pub mod project;
 pub mod render;
+pub mod sog;
 pub mod splatfmt;
+pub mod spz;
+#[cfg(test)]
+mod tests_formats;
 pub mod vector;
 
 use std::collections::BTreeMap;
@@ -99,6 +103,10 @@ impl Bounds {
 pub enum Layout {
     Ply,
     Splat,
+    /// Niantic's `.spz` (Scaniverse).
+    Spz,
+    /// PlayCanvas's `.sog` (SuperSplat).
+    Sog,
 }
 
 impl Layout {
@@ -106,15 +114,25 @@ impl Layout {
         match self {
             Layout::Ply => "ply",
             Layout::Splat => "splat",
+            Layout::Spz => "spz",
+            Layout::Sog => "sog",
         }
     }
 }
 
-/// Which layout `bytes` (named `name`) are in: PLY by its magic, else `.splat` by its extension or
-/// a whole number of 32-byte records.
+/// Which layout `bytes` (named `name`) are in: PLY by its magic (the 3DGS layout or the compressed one), `.sog` by a
+/// zip's, `.spz` by its own or gzip's (with the extension), else `.splat` by its extension or a whole number of
+/// 32-byte records.
 pub fn detect(name: &str, bytes: &[u8]) -> Option<Layout> {
+    let ext = |e: &str| name.rsplit('.').next().is_some_and(|x| x.eq_ignore_ascii_case(e));
     if bytes.starts_with(b"ply") {
         return Some(Layout::Ply);
+    }
+    if sog::looks_like(bytes) {
+        return Some(Layout::Sog);
+    }
+    if spz::looks_like(bytes) || (bytes.starts_with(&[0x1f, 0x8b]) && (ext("spz") || name.is_empty())) {
+        return Some(Layout::Spz);
     }
     let splat_ext = name.rsplit('.').next().is_some_and(|e| e.eq_ignore_ascii_case("splat"));
     (splat_ext || (!bytes.is_empty() && bytes.len().is_multiple_of(splatfmt::RECORD) && name.is_empty())).then_some(Layout::Splat)
@@ -125,7 +143,9 @@ pub fn read(name: &str, bytes: &[u8]) -> Result<(Splats, Layout)> {
     match detect(name, bytes) {
         Some(Layout::Ply) => Ok((ply::read(bytes)?, Layout::Ply)),
         Some(Layout::Splat) => Ok((splatfmt::read(bytes)?, Layout::Splat)),
-        None => Err(SplatError::Format("expected a PLY file (3D Gaussian Splatting layout) or a .splat file".into())),
+        Some(Layout::Spz) => Ok((spz::read(bytes)?, Layout::Spz)),
+        Some(Layout::Sog) => Ok((sog::read(bytes)?, Layout::Sog)),
+        None => Err(SplatError::Format("expected a 3D Gaussian Splatting file: .ply (also compressed), .splat, .spz or .sog".into())),
     }
 }
 

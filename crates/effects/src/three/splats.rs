@@ -39,14 +39,14 @@ fn store() -> &'static Mutex<Store> {
     S.get_or_init(|| Mutex::new(Store::default()))
 }
 
-/// Make the splat file `bytes` (3DGS PLY or `.splat`, by `mime`) known under `key` (its blob's key). Parsed once per
-/// key; an unreadable file is an error.
+/// Make the splat file `bytes` (`splats/ply` 3DGS or compressed PLY, `splats/splat`, `splats/spz` or `splats/sog`, by
+/// `mime`) known under `key` (its blob's key). Parsed once per key; an unreadable file is an error.
 pub fn register_splats(key: &str, mime: &str, bytes: &[u8]) -> Result<(), String> {
     if has_splats(key) {
         return Ok(());
     }
-    let name = if mime == MIME_SPLAT { "scene.splat" } else { "scene.ply" };
-    let (s, _) = splinx_splat::read(name, bytes).map_err(|e| e.to_string())?;
+    let name = format!("scene.{}", mime.strip_prefix("splats/").unwrap_or("ply"));
+    let (s, _) = splinx_splat::read(&name, bytes).map_err(|e| e.to_string())?;
     s.validate().map_err(|e| e.to_string())?;
     if let Ok(mut st) = store().lock() {
         st.parsed.insert(key.to_string(), Arc::new(s));
