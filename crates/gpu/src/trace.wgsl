@@ -12,6 +12,8 @@ struct Sun { dir: vec3f, cos_max: f32, irr: vec3f, p: f32 }
 struct Params {
     m0: vec4f, m1: vec4f, m2: vec4f, center: vec4f, region: vec4f, lens: vec4f, scene: vec4f, env: vec4f,
     dims: vec4u, flags: vec4u, counts: vec4u,
+    // fog (flags.z bit 16): σₜ, g; its albedo; its box's low and high corners
+    fog: vec4f, fog_albedo: vec4f, fog_lo: vec4f, fog_hi: vec4f,
 }
 struct Px { light: vec4f, albedo: vec3f, depth: f32, normal: vec3f, hits: f32 }
 
@@ -156,12 +158,59 @@ fn m_beyond(m: Media, s: u32, p: u32, entering: bool) -> u32 {
     return m_top(m_leave(m, s));
 }
 
-// What of the light gets along the ray from tmin to tmax (scene.rs `transmittance`).
-fn transmittance(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec3f {
+// What of the light the solids let along the ray from tmin to tmax (scene.rs `transmittance`).
+fn solids_pass(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec3f {
     if (P.flags.z & 8u) == 0u {
         return select(vec3f(1.0), vec3f(0.0), walk(o, d, tmin, tmax, 1u).hit.id != NONE);
     }
     return walk(o, d, tmin, tmax, 2u).through;
+}
+
+// ... and the fog too (integrator.rs: the solids' transmittance × `fogged`).
+fn transmittance(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec3f {
+    return solids_pass(o, d, tmin, tmax) * fog_pass(o, d, tmin, tmax);
+}
+
+// ---- fog (fog.rs): uniform in a box, Henyey–Greenstein scattering ----
+
+fn has_fog() -> bool { return (P.flags.z & 16u) != 0u; }
+
+// The part of the ray inside the fog's box between tmin and tmax: (t0, t1), t1 <= t0 when none.
+fn fog_span(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec2f {
+    var t0 = tmin; var t1 = tmax;
+    for (var k = 0; k < 3; k++) {
+        if abs(d[k]) < 1e-30 {
+            if o[k] < P.fog_lo[k] || o[k] > P.fog_hi[k] { return vec2f(1.0, 0.0); }
+            continue;
+        }
+        let a = (P.fog_lo[k] - o[k]) / d[k];
+        let b = (P.fog_hi[k] - o[k]) / d[k];
+        t0 = max(t0, min(a, b));
+        t1 = min(t1, max(a, b));
+    }
+    return vec2f(t0, t1);
+}
+fn fog_pass(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> f32 {
+    if !has_fog() { return 1.0; }
+    let sp = fog_span(o, d, tmin, tmax);
+    if sp.y <= sp.x { return 1.0; }
+    return exp(-P.fog.x * (sp.y - sp.x));
+}
+fn phase(c: f32) -> f32 {
+    let g = clamp(P.fog.y, -0.95, 0.95);
+    let dd = 1.0 + g * g - 2.0 * g * c;
+    return (1.0 - g * g) / (4.0 * PI * dd * max(sqrt(dd), 1e-12));
+}
+fn sample_phase(d: vec3f, u: f32, v: f32) -> vec3f {
+    let g = clamp(P.fog.y, -0.95, 0.95);
+    var c = 1.0 - 2.0 * u;
+    if abs(g) >= 1e-3 {
+        let sq = (1.0 - g * g) / (1.0 - g + 2.0 * g * u);
+        c = clamp((1.0 + g * g - sq * sq) / (2.0 * g), -1.0, 1.0);
+    }
+    let sn = sqrt(max(1.0 - c * c, 0.0));
+    let phi = 2.0 * PI * v;
+    return to_world(vec3f(sn * cos(phi), sn * sin(phi), c), d);
 }
 
 // ---- the surroundings (light.rs `sky`, environment.rs) ----
@@ -452,7 +501,20 @@ fn camera_ray(x: f32, y: f32, lens: vec2f) -> Ray {
 
 // ---- the lights at a point (integrator.rs `direct`), for an opaque surface ----
 
-fn direct(o: vec3f, ng: vec3f, b: Bsdf, ns: vec3f, wo: vec3f, thr: vec3f, rough: bool, s: Smp, dim: ptr<function, u32>) -> vec3f {
+// The scattering at a point towards the path: the surface's BSDF × cosine, or in fog (`fd`: the way the path came)
+// the phase function; and the density it chooses a direction with.
+fn scat_eval(b: Bsdf, ns: vec3f, wo: vec3f, wi: vec3f, fog: bool, fd: vec3f) -> vec3f {
+    if fog { return vec3f(phase(dot(wi, fd))); }
+    return b_eval(b, ns, wo, wi);
+}
+fn scat_pdf(b: Bsdf, ns: vec3f, wo: vec3f, wi: vec3f, fog: bool, fd: vec3f) -> f32 {
+    if fog { return phase(dot(wi, fd)); }
+    return b_pdf(b, ns, wo, wi);
+}
+
+// `fog`: a point in the fog (light from all round, no glowing solids: the equiangular estimate counts those)
+fn direct(o: vec3f, ng: vec3f, b: Bsdf, ns: vec3f, wo: vec3f, thr: vec3f, rough: bool, s: Smp, dim: ptr<function, u32>,
+          fog: bool, fd: vec3f) -> vec3f {
     let eps = P.scene.x; let far = P.scene.y;
     var light = vec3f(0.0);
     // each light in turn (the suns, the environment, a point of the glowing solids): a direction, the light it
@@ -466,18 +528,18 @@ fn direct(o: vec3f, ng: vec3f, b: Bsdf, ns: vec3f, wo: vec3f, thr: vec3f, rough:
             let sun = suns[i];
             let uv = pair(s, *dim); *dim += 1u;
             wi = toward(sun, uv.x, uv.y);
-            if dot(ng, wi) <= 0.0 { continue; }
-            e = b_eval(b, ns, wo, wi) * sun.irr;
+            if !fog && dot(ng, wi) <= 0.0 { continue; }
+            e = scat_eval(b, ns, wo, wi, fog, fd) * sun.irr;
         } else if i == n_suns {
             if !has_env() { continue; }
             let ab = pair(s, *dim); *dim += 1u;
             let en = env_sample(ab.x, ab.y);
             wi = en.dir;
-            if en.pdf <= 0.0 || dot(ng, wi) <= 0.0 { continue; }
-            let pb = b_pdf(b, ns, wo, wi);
-            e = b_eval(b, ns, wo, wi) * en.rad * (en.pdf / max(en.pdf * en.pdf + pb * pb, 1e-30));
+            if en.pdf <= 0.0 || (!fog && dot(ng, wi) <= 0.0) { continue; }
+            let pb = scat_pdf(b, ns, wo, wi, fog, fd);
+            e = scat_eval(b, ns, wo, wi, fog, fd) * en.rad * (en.pdf / max(en.pdf * en.pdf + pb * pb, 1e-30));
         } else {
-            if P.counts.x == 0u { continue; }
+            if P.counts.x == 0u || fog { continue; }
             let pk = pair(s, *dim); let uv = pair(s, *dim + 1u); *dim += 2u;
             let q = emit_sample(pk.x, uv.x, uv.y);
             if !q.ok { continue; }
@@ -498,7 +560,7 @@ fn direct(o: vec3f, ng: vec3f, b: Bsdf, ns: vec3f, wo: vec3f, thr: vec3f, rough:
     return light;
 }
 
-// ---- one path (integrator.rs `follow`, without fog, caustics, dispersion and translucency) ----
+// ---- one path (integrator.rs `follow`, without caustics, dispersion and translucency) ----
 
 fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
     let eps = P.scene.x; let far = P.scene.y;
@@ -518,9 +580,64 @@ fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
     var last_pdf = 0.0;
     var specular = true;
     var guided = false;
+    var after_fog = false;
     loop {
         if depth > P.flags.x { break; }
         let h = trace(o, d, eps, far, false);
+        // fog: on the way to the surface (or out of the scene), in the air, the light may scatter in it first
+        if has_fog() && m_top(media) == NONE {
+            let sp = fog_span(o, d, eps, select(far, h.t, h.id != NONE));
+            if sp.y > sp.x {
+                // the glowing solids' light scattered along this stretch, from a point drawn by angle as seen from a
+                // point of them (equiangular: densest where the ray passes the light)
+                if P.counts.x > 0u {
+                    let ab = rnd(s, dim); let cx = rnd(s, dim + 1u); dim += 2u;
+                    let q = emit_sample(ab.x, ab.y, cx.x);
+                    if q.ok {
+                        let to0 = q.p - o;
+                        let delta = dot(to0, d);
+                        let dn = max(length(to0 - delta * d), 1e-9);
+                        let ta = atan((sp.x - delta) / dn); let tb = atan((sp.y - delta) / dn);
+                        let th = ta + cx.y * (tb - ta);
+                        let t = clamp(delta + dn * tan(th), sp.x, sp.y);
+                        let pdf_t = dn / (max(tb - ta, 1e-12) * (dn * dn + (t - delta) * (t - delta)));
+                        let x = o + d * t;
+                        let to = q.p - x;
+                        let dist2 = dot(to, to);
+                        let dist = sqrt(dist2);
+                        let wi = to / max(dist, 1e-30);
+                        let cos_l = abs(dot(q.n, wi));
+                        if dist > 0.0 && cos_l > 1e-6 && pdf_t > 0.0 {
+                            let reach = dist * (1.0 - 1e-5) - 4.0 * eps;
+                            // fog from the stretch's start to the point, and on to the light
+                            let fade = exp(-P.fog.x * (t - sp.x)) * fog_pass(x, wi, 0.0, reach);
+                            let k = P.fog.x * phase(dot(wi, d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
+                            light += clamp_bounced(thr * P.fog_albedo.xyz * q.rad * solids_pass(x, wi, eps, reach) * k, rough);
+                        }
+                    }
+                }
+                let xi = rnd(s, dim).x; dim += 1u;
+                let fl = -log(max(1.0 - xi, 1e-30)) / max(P.fog.x, 1e-30);
+                if sp.x + fl < sp.y {
+                    let x = o + d * (sp.x + fl);
+                    if depth == 0u && passes == 0u { alpha = 1.0; }
+                    straight = false;
+                    thr *= P.fog_albedo.xyz;
+                    light += direct(x, vec3f(0.0), Bsdf(0u, vec3f(0.0), 0.0, 1.0), vec3f(0.0, 0.0, 1.0), -d, thr, rough, s, &dim, true, d);
+                    if depth == P.flags.x { break; }
+                    let uv = pair(s, dim); dim += 1u;
+                    let wi = sample_phase(d, uv.x, uv.y);
+                    last_pdf = phase(dot(wi, d));
+                    specular = false;
+                    rough = true;
+                    after_fog = true;
+                    o = x;
+                    d = wi;
+                    depth += 1u;
+                    continue;
+                }
+            }
+        }
         if h.id == NONE {
             if straight {
                 let least = clamp(minc(thr), 0.0, 1.0);
@@ -547,7 +664,7 @@ fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
             (*g).albedo += sf.base; (*g).normal += sf.ns; (*g).depth += h.t; (*g).hits += 1.0;
         }
         let wo = -d;
-        if maxc(look.emit) > 0.0 {
+        if maxc(look.emit) > 0.0 && !after_fog {
             var w = 1.0;
             if !specular {
                 let pl = emit_pdf_area(sf.solid) * h.t * h.t / max(abs(dot(sf.ng, wo)), 1e-9);
@@ -594,7 +711,7 @@ fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
         straight = false;
         let b = Bsdf(look.kind, sf.base, look.coat, look.alpha);
         let org = sf.p + sf.ng * (eps * 4.0);
-        light += direct(org, sf.ng, b, sf.ns, wo, thr, rough, s, &dim);
+        light += direct(org, sf.ng, b, sf.ns, wo, thr, rough, s, &dim, false, vec3f(0.0));
         if depth == P.flags.x { break; }
         let lb = pair(s, dim); let uv = pair(s, dim + 1u); dim += 2u;
         let nx = b_sample(b, sf.ns, wo, lb.x, uv.x, uv.y);
@@ -603,6 +720,7 @@ fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
         rough = true;
         last_pdf = b_pdf(b, sf.ns, wo, nx.wi);
         specular = false;
+        after_fog = false;
         if depth >= 2u {
             let p = min(maxc(thr), 0.95);
             let r = pair(s, dim); dim += 1u;

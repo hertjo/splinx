@@ -3,7 +3,7 @@
 //!
 //! The GPU renders what most scenes use: solids of every opaque material, glass, water and jelly (smooth or frosted,
 //! nested by priority, absorbing), vertex colours, the lights' suns, the sky and softboxes or an environment, glowing
-//! solids, and the lens. A scene that needs more (fog, caustics, dispersion, translucency, surface detail, maps, a
+//! solids, the lens, and fog. A scene that needs more (caustics, dispersion, translucency, surface detail, maps, a
 //! shadow catcher) gives None here and renders on the CPU as before.
 
 use super::bsdf::Bsdf;
@@ -61,6 +61,8 @@ pub struct Params {
     pub flags: [u32; 4],
     /// emitters, nodes, 0, 0.
     pub counts: [u32; 4],
+    /// The fog: σₜ, g; its albedo; its box's low and high corners (flags bit 16 says there is one).
+    pub fog: [[f32; 4]; 4],
 }
 
 impl Params {
@@ -76,6 +78,9 @@ impl Params {
         for r in [self.dims, self.flags, self.counts] {
             r.iter().for_each(|v| out.extend(v.to_le_bytes()));
         }
+        for r in &self.fog {
+            r.iter().for_each(|v| out.extend(v.to_le_bytes()));
+        }
         out
     }
 }
@@ -84,7 +89,6 @@ impl Params {
 pub fn supported(scene: &TraceScene, options: &TraceOptions) -> bool {
     options.catcher.is_none()
         && options.caustics.is_none()
-        && options.fog.is_none()
         && !scene.is_empty()
         && scene
             .solids
@@ -265,10 +269,27 @@ pub fn suns(lights: &TraceLights) -> (Vec<[f32; 8]>, u32) {
     (suns, n)
 }
 
-/// `params` for rendering `view` lit by `lights` into a film of `region`, from sample `first`, `samples` of them this
-/// pass (the scene's arrays, the environment's image among them, as [`flatten`] made them).
-pub fn pass_params(base: &Params, view: &TraceView, lights: &TraceLights, region: &super::Region, first: u32, samples: u32) -> Params {
+/// `params` for rendering `view` lit by `lights` with `options` (its fog) into a film of `region`, from sample `first`,
+/// `samples` of them this pass (the scene's arrays, the environment's image among them, as [`flatten`] made them).
+pub fn pass_params(
+    base: &Params,
+    view: &TraceView,
+    lights: &TraceLights,
+    options: &TraceOptions,
+    region: &super::Region,
+    first: u32,
+    samples: u32,
+) -> Params {
     let mut p = view_params(base, view, region, first, samples);
+    p.flags[2] &= !16;
+    if let Some(f) = &options.fog
+        && f.sigma_t.is_finite()
+        && f.sigma_t > 0.0
+    {
+        p.flags[2] |= 16;
+        let v = |a: [f64; 3]| [a[0] as f32, a[1] as f32, a[2] as f32, 0.0];
+        p.fog = [[f.sigma_t as f32, f.g as f32, 0.0, 0.0], v(f.albedo), v(f.lo), v(f.hi)];
+    }
     p.lens[3] = lights.ambient as f32;
     p.flags[2] = (p.flags[2] & !2) | (2 * u32::from(lights.softboxes));
     p.flags[3] = lights.suns.len() as u32;
