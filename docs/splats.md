@@ -124,6 +124,13 @@ splats) and 0.4 s as fitted vector art (2000 splats; 0.75 s for 20 000), reading
 of 30 000 vector splats takes about 1 s. `cargo test -p splinx-splat --release --test perf -- --ignored
 --nocapture` measures the renderer.
 
+In the app the soft render is composited on the GPU (`crates/gpu/src/splat.rs`, registered with
+`splinx_splat::set_accelerator`): the splats sorted by depth on the CPU, then each one a quad over its 3σ box drawn
+front to back with the "under" blend (C += (1 − A) α c, A += (1 − A) α) into a half-float target, the same falloff
+and cut-offs as the tile renderer; its pixels differ from the CPU's by under 0.2 of 255 on average. A million splats
+at 2000 × 1200 px: about 120 ms against 240 ms (`cargo run --release -p splinx-gpu --example splat_bench`). The
+contribution pass (`render_with_weights`) and the headless CLI stay on the CPU.
+
 ## Limitations
 
 - View-dependent colour (`f_rest_*`, SH degree ≥ 1) is ignored: colours are the degree-0 term.

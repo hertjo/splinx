@@ -196,3 +196,39 @@ fn the_software_walk_and_the_ray_tracing_hardware_render_alike() {
     let diff = a.iter().zip(&b).map(|(x, y)| f64::from(x.abs_diff(*y))).sum::<f64>() / a.len() as f64;
     assert!(diff < 2.0, "hardware and software differ by {diff:.2} a pixel");
 }
+
+#[test]
+fn the_gpu_composites_splats_as_the_cpu_does() {
+    let Some(t) = tracer() else { return };
+    // a few hundred overlapping splats of all sizes, colours and opacities, some elongated and turned
+    let mut s = splinx_splat::Splats::default();
+    let mut h = 0x9e37_79b9_7f4a_7c15u64;
+    let mut r = || {
+        h ^= h << 13;
+        h ^= h >> 7;
+        h ^= h << 17;
+        (h % 10_000) as f32 / 10_000.0
+    };
+    for _ in 0..600 {
+        s.means.push([r() * 4.0 - 2.0, r() * 3.0 - 1.5, r() * 4.0 - 2.0]);
+        let q = [r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5];
+        s.covariances.push(splinx_splat::covariance([0.02 + 0.2 * r(), 0.02 + 0.1 * r(), 0.02 + 0.05 * r()], q));
+        s.colours.push([r(), r(), r()]);
+        s.opacities.push(0.2 + 0.8 * r());
+    }
+    let cam = splinx_splat::Camera { distance: 6.0, azimuth: 20.0, elevation: 10.0, ..splinx_splat::Camera::default() };
+    let (w, hgt) = (320, 200);
+    let view = cam.view(w, hgt);
+    let projected = splinx_splat::project(&s, &view);
+    for bg in [None, Some([0.95, 0.94, 0.9])] {
+        let cpu = splinx_splat::cpu_projected(&projected, &view, w, hgt, bg).expect("CPU render");
+        let gpu = super::splat::composite(t, &projected, w, hgt, bg).expect("GPU render");
+        assert_eq!((gpu.width, gpu.height), (w, hgt));
+        let diff = cpu.rgba.iter().zip(&gpu.rgba).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / cpu.rgba.len() as f64;
+        let worst = cpu.rgba.iter().zip(&gpu.rgba).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+        let covered = cpu.rgba.chunks(4).filter(|p| p[3] > 128).count();
+        eprintln!("splats, background {bg:?}: {covered} pixels covered of {}, average difference {diff:.3}, worst {worst}", w * hgt);
+        assert!(covered * 8 > (w * hgt) as usize, "the splats cover the picture ({covered})");
+        assert!(diff < 0.6 && worst < 24, "background {bg:?}: average difference {diff:.3}, worst {worst}");
+    }
+}

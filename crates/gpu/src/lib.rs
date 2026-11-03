@@ -357,10 +357,12 @@ impl Tracer {
     }
 }
 
-/// Let the canvas render ray-traced solids on the GPU: registers an [`Accel`], and gets the GPU ready (the kernel
+/// Let the canvas render ray-traced solids, and splat scenes their soft renders, on the GPU: registers an [`Accel`]
+/// and the [`splat::Splatter`], and gets the GPU ready (the kernel
 /// compiled) off the calling thread, so the first ray-traced frame doesn't wait for it.
 pub fn register() {
     splinx_three::trace::set_accelerator(Box::new(Accel::new()));
+    splinx_splat::set_accelerator(Box::new(splat::Splatter));
     std::thread::spawn(|| {
         let _ = tracer();
     });
@@ -433,6 +435,8 @@ impl Accelerator for Accel {
         gpu.is_some_and(|g| t.render(&g, view, lights, options, film, samples))
     }
 }
+
+pub mod splat;
 
 #[cfg(test)]
 mod tests;
