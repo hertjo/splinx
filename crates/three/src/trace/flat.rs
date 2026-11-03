@@ -168,18 +168,7 @@ pub fn flatten(scene: &TraceScene, lights: &TraceLights, options: &TraceOptions)
     if emitters.is_empty() {
         emitters.push([0.0; 12]);
     }
-    let mut suns: Vec<[f32; 8]> = lights
-        .suns
-        .iter()
-        .map(|s| {
-            let (d, e) = (v3(s.dir), v3(s.irradiance));
-            [d[0], d[1], d[2], s.cos_max as f32, e[0], e[1], e[2], 0.0]
-        })
-        .collect();
-    let n_suns = suns.len() as u32;
-    if suns.is_empty() {
-        suns.push([0.0; 8]);
-    }
+    let (suns, n_suns) = self::suns(lights);
     let (mut env_px, mut env_rows, mut env_cols, mut env) = (vec![[0.0f32; 4]], vec![0.0f32], vec![0.0f32], [0.0f32; 4]);
     let mut env_total = 0.0f32;
     if let Some(e) = &lights.environment {
@@ -252,6 +241,42 @@ fn wide(packed: &[[u32; 8]]) -> Vec<[u32; 16]> {
             w
         })
         .collect()
+}
+
+/// The lighting's highlight (strength, roughness), which the materials' arrays are made with.
+pub fn gloss(lights: &TraceLights) -> [f64; 2] {
+    [lights.gloss.0, lights.gloss.1]
+}
+
+/// The lights' suns (at least one entry; the count apart): they turn with the view, so they go with each pass.
+pub fn suns(lights: &TraceLights) -> (Vec<[f32; 8]>, u32) {
+    let mut suns: Vec<[f32; 8]> = lights
+        .suns
+        .iter()
+        .map(|s| {
+            let (d, e) = (s.dir.map(|c| c as f32), s.irradiance.map(|c| c as f32));
+            [d[0], d[1], d[2], s.cos_max as f32, e[0], e[1], e[2], 0.0]
+        })
+        .collect();
+    let n = suns.len() as u32;
+    if suns.is_empty() {
+        suns.push([0.0; 8]);
+    }
+    (suns, n)
+}
+
+/// `params` for rendering `view` lit by `lights` into a film of `region`, from sample `first`, `samples` of them this
+/// pass (the scene's arrays, the environment's image among them, as [`flatten`] made them).
+pub fn pass_params(base: &Params, view: &TraceView, lights: &TraceLights, region: &super::Region, first: u32, samples: u32) -> Params {
+    let mut p = view_params(base, view, region, first, samples);
+    p.lens[3] = lights.ambient as f32;
+    p.flags[2] = (p.flags[2] & !2) | (2 * u32::from(lights.softboxes));
+    p.flags[3] = lights.suns.len() as u32;
+    if let Some(e) = &lights.environment {
+        p.env[2] = e.rotate as f32;
+        p.env[3] = e.strength as f32;
+    }
+    p
 }
 
 /// `params` for rendering `view` into a film of `region`, from sample `first`, `samples` of them this pass.

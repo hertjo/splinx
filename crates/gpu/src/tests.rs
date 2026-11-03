@@ -62,7 +62,7 @@ fn compare(view: &TraceView, lights: &TraceLights, what: &str) {
     let mut gpu = Film::new(region);
     gpu.denoise = false;
     for _ in 0..12 {
-        assert!(t.render(&g, view, &mut gpu, 128), "{what}: the GPU rendered");
+        assert!(t.render(&g, view, lights, &mut gpu, 128), "{what}: the GPU rendered");
     }
     let (a, b) = (cpu.rgba8(), gpu.rgba8());
     let mean = |px: &[u8], k: usize| px.chunks(4).map(|p| f64::from(p[k])).sum::<f64>() / (px.len() / 4) as f64;
@@ -121,4 +121,40 @@ fn scenes_the_gpu_cant_render_go_to_the_cpu() {
     };
     assert!(t.upload(&scene, &lights, &fog).is_none());
     assert!(t.upload(&scene, &lights, &TraceOptions::default()).is_some());
+}
+
+#[test]
+fn the_accelerator_keeps_a_scene_while_the_view_turns_and_refuses_what_needs_the_cpu() {
+    use splinx_three::trace::Accelerator;
+    if tracer().is_none() {
+        return;
+    }
+    let accel = super::Accel::new();
+    let scene = Arc::new(scene());
+    let region = Region { x0: -40.0, y0: -30.0, px: 4.0, w: 20, h: 15 };
+    for x in [10.0, 25.0, 40.0] {
+        // the camera turns: the lights turn with it, the scene's arrays stay on the GPU
+        let view = TraceView::new(&Camera { x, y: -30.0, z: 0.0, perspective: 35.0 }, [0.0, 10.0, 0.0], 200.0);
+        let lights = TraceLights::new(&Lighting::default(), &view);
+        let mut film = Film::new(region);
+        assert!(accel.render(&scene, &view, &lights, &TraceOptions::default(), &mut film, 4));
+        assert_eq!(film.samples, 4);
+        assert!(film.rgba8().chunks(4).any(|p| p[3] == 255));
+    }
+    assert_eq!(accel.kept.lock().map(|k| k.len()).unwrap_or(0), 1, "uploaded once");
+    let view = TraceView::new(&Camera::default(), [0.0; 3], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    let fog = TraceOptions {
+        fog: Some(splinx_three::trace::Fog { sigma_t: 0.01, albedo: [0.9; 3], g: 0.0, lo: [-100.0; 3], hi: [100.0; 3] }),
+        ..Default::default()
+    };
+    let mut film = Film::new(region);
+    assert!(!accel.render(&scene, &view, &lights, &fog, &mut film, 4), "fog: the CPU's");
+    assert_eq!(film.samples, 0);
+    drop(scene);
+    // a scene gone is let go of
+    let other = Arc::new(super::tests::scene());
+    let mut film = Film::new(region);
+    assert!(accel.render(&other, &view, &lights, &TraceOptions::default(), &mut film, 1));
+    assert_eq!(accel.kept.lock().map(|k| k.len()).unwrap_or(0), 1);
 }

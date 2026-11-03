@@ -73,12 +73,12 @@ fn main() -> std::io::Result<()> {
     };
     let g = gpu.upload(&scene, &lights, &options).ok_or_else(|| std::io::Error::other("the GPU doesn't take this scene"))?;
     let mut film = Film::new(region);
-    gpu.render(&g, &view, &mut film, 1); // warm up (pipeline, buffers)
+    gpu.render(&g, &view, &lights, &mut film, 1); // warm up (pipeline, buffers)
     let mut film = Film::new(region);
     let t = Instant::now();
     let mut samples = 0;
     while samples < 256 {
-        gpu.render(&g, &view, &mut film, 16);
+        gpu.render(&g, &view, &lights, &mut film, 16);
         samples += 16;
     }
     let gpu_s = t.elapsed().as_secs_f64() / f64::from(samples);

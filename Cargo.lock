@@ -4757,6 +4757,7 @@ dependencies = [
  "rfd",
  "serde_json",
  "splinx-engine",
+ "splinx-gpu",
  "splinx-mcp",
  "splinx-ui-egui",
  "webbrowser",
