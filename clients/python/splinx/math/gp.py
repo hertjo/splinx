@@ -18,7 +18,8 @@ from .. import native
 
 __all__ = ["Sparse", "laplacian", "mass", "gradient", "divergence", "solve", "eigenmodes", "geodesic_distance",
            "HeatMethod", "heat_method", "edge_length", "geodesic_path", "neighbours", "mean_curvature_flow",
-           "sphere_coordinates", "checkerboard", "fill_holes", "stereographic", "conformal_flatten", "angle_distortion", "fit_sphere"]
+           "sphere_coordinates", "checkerboard", "fill_holes", "stereographic", "conformal_flatten", "angle_distortion", "fit_sphere", "tangent_frames", "direction_field",
+           "DirectionField", "singularities", "smooth", "streamlines"]
 
 
 # ---------------------------------------------------------------- a small sparse matrix
@@ -403,3 +404,174 @@ def angle_distortion(V, F, uv) -> np.ndarray:
             out.append(np.arccos(np.clip(cos, -1, 1)))
         return np.stack(out, 1)
     return np.abs(angles(V) - angles(U)).max(1)
+
+
+# ---------------------------------------------------------------- direction fields
+def tangent_frames(V, F):
+    """Per vertex an orthonormal tangent frame (e1, e2) and the normal N, e1 along the first edge out of it."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    N = _vertex_normals(V, F)
+    first = np.full(len(V), -1)
+    for c in range(3):
+        i, j = F[:, c], F[:, (c + 1) % 3]
+        unset = first[i] < 0
+        first[i[unset]] = j[unset]
+    e = V[np.maximum(first, 0)] - V
+    e1 = e - (e * N).sum(1, keepdims=True) * N
+    e1 /= np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-30)
+    return e1, np.cross(N, e1), N
+
+
+def _edge_angles(V, F, e1, e2, N):
+    """For each directed edge i → j of the mesh (once per undirected edge, both ways): the edge's angle in i's frame
+    and in j's frame, and its cotan weight."""
+    L = laplacian(V, F)
+    off = L.rows < L.cols
+    i, j, w = L.rows[off], L.cols[off], -L.vals[off]
+    d = V[j] - V[i]
+
+    def ang(at, vec):
+        v = vec - (vec * N[at]).sum(1, keepdims=True) * N[at]
+        return np.arctan2((v * e2[at]).sum(1), (v * e1[at]).sum(1))
+    return i, j, w, ang(i, d), ang(j, -d)
+
+
+class DirectionField:
+    """A smooth field of n-directions (n = 1 vectors, 2 lines, 4 crosses) on a mesh, one per vertex: ``angle`` in the
+    vertex's tangent frame, ``vectors`` (n_vertices × n × 3) its directions in space, ``energy`` (the eigenvalue),
+    ``surface`` the vertices it was solved on (a smoothed copy when asked for)."""
+
+    def __init__(self, V, F, n, z, frames, energy):
+        self.n, self.z, self.energy = n, z, energy
+        self.surface, self.F = V, F
+        e1, e2, self.N = frames
+        self.angle = np.angle(z) / n
+        dirs = []
+        for k in range(n):
+            a = self.angle + 2 * np.pi * k / n
+            dirs.append(np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2)
+        self.vectors = np.stack(dirs, 1)
+
+    @property
+    def direction(self):
+        """The first of each vertex's n directions (n_vertices × 3)."""
+        return self.vectors[:, 0]
+
+
+def smooth(V, F, steps: int = 3, h: float | None = None) -> np.ndarray:
+    """The surface lightly smoothed (implicit steps (M + h L) V' = M V, the connectivity kept): scans' fine noise
+    gone, the shape kept. ``h`` defaults to a few edge lengths squared."""
+    X, F = np.asarray(V, float), np.asarray(F)
+    h = 4 * edge_length(X, F) ** 2 if h is None else h
+    L = laplacian(X, F)
+    for _ in range(steps):
+        M = mass(X, F)
+        X = solve(Sparse.diagonal(M) + L * h, M[:, None] * X)
+    return X
+
+
+def direction_field(V, F, n: int = 1, smooth_steps: int = 0) -> DirectionField:
+    """The smoothest field of n-directions on the surface (Knöppel, Crane, Pinkall & Schröder 2013, "Globally
+    Optimal Direction Fields"): the eigenvector of the smallest eigenvalue of the connection Laplacian, whose
+    off-diagonal entries carry the discrete parallel transport e^{i n ρ_ij} across each edge. Complex Hermitian,
+    solved as its real symmetric double. ``smooth_steps``: work on a lightly smoothed copy (:func:`smooth`; for
+    noisy scans, whose bumps otherwise seed spurious singularities); the directions are then laid on the given
+    surface's tangent planes."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    if smooth_steps:
+        fld = direction_field(smooth(V, F, smooth_steps), F, n)
+        Nv = _vertex_normals(V, F)
+        vec = fld.vectors - (fld.vectors * Nv[:, None]).sum(-1, keepdims=True) * Nv[:, None]
+        fld.vectors = vec / np.maximum(np.linalg.norm(vec, axis=-1, keepdims=True), 1e-30)
+        fld.N = Nv
+        return fld
+    frames = tangent_frames(V, F)
+    i, j, w, a_ij, a_ji = _edge_angles(V, F, *frames)
+    rho = n * (a_ji - a_ij + np.pi)                    # transport from i's frame to j's, times n
+    c, s = np.cos(rho), np.sin(rho)
+    nv = len(V)
+    # real form of A (A_ii = Σ w, A_ij = −w e^{-iρ_ij}, A_ji = conj): z = x + i y ↦ (x, y) stacked [0..n), [n..2n)
+    deg = np.bincount(i, w, minlength=nv) + np.bincount(j, w, minlength=nv)
+    rows = [np.arange(nv), np.arange(nv) + nv]
+    cols = [np.arange(nv), np.arange(nv) + nv]
+    vals = [deg, deg]
+    for (a, b, cc, ss) in ((i, j, c, s), (j, i, c, -s)):   # A_ab = −w (cos ρ − i sin ρ); A_ba its conjugate
+        re, im = -w * cc, w * ss
+        rows += [a, a + nv, a, a + nv]
+        cols += [b, b + nv, b + nv, b]
+        vals += [re, re, -im, im]
+    A = Sparse(2 * nv, np.concatenate(rows), np.concatenate(cols), np.concatenate(vals))
+    M = mass(V, F)
+    lam, phi = eigenmodes(None, None, 1, L=A, M=np.r_[M, M])
+    z = phi[:nv, 0] + 1j * phi[nv:, 0]
+    return DirectionField(V, F, n, z, frames, float(lam[0]))
+
+
+def streamlines(V, F, field: DirectionField, count: int = 600, steps: int = 40, step: float | None = None,
+                seed: int = 0) -> list:
+    """Curves traced along the field from ``count`` seeds spread by area (each both ways): each step moves along the
+    nearest vertex's direction closest to the heading (n > 1: any of its n), then back onto that vertex's tangent
+    plane. A curve stops where the field turns sharply (at singularities). Returns arrays (k, 3)."""
+    V, F = np.asarray(V, float), np.asarray(F)
+    step = 0.6 * edge_length(V, F) if step is None else step
+    nb = neighbours(F, len(V))
+    width = max(len(a) for a in nb) + 1
+    NB = np.array([[v, *a] + [v] * (width - 1 - len(a)) for v, a in enumerate(nb)])
+    rng = np.random.default_rng(seed)
+    area = mass(V, F)
+    start = rng.choice(len(V), count, replace=False, p=area / area.sum())
+    D, N = field.vectors, field.N
+    halves = []
+    for sign in (1.0, -1.0):
+        idx = start.copy()
+        P = V[idx].copy()
+        Hd = sign * D[idx, 0]
+        alive = np.ones(count, bool)
+        pts = [P.copy()]
+        for _ in range(steps):
+            cand = D[idx] if field.n > 1 else D[idx] * sign
+            if field.n == 2:
+                cand = np.concatenate([cand, -cand], 1)
+            k = np.argmax((cand * Hd[:, None]).sum(-1), 1)
+            d = cand[np.arange(count), k]
+            turn = (d * Hd).sum(1)
+            alive &= turn > 0.5
+            Hd = np.where(alive[:, None], d, Hd)
+            P = np.where(alive[:, None], P + step * d, P)
+            for _ in range(2):   # the nearest vertex, searched among the current one's neighbours
+                C = NB[idx]
+                idx = C[np.arange(count), np.argmin(((V[C] - P[:, None]) ** 2).sum(-1), 1)]
+            P = P - ((P - V[idx]) * N[idx]).sum(1, keepdims=True) * N[idx]
+            pts.append(np.where(alive[:, None], P, np.nan))
+        halves.append(np.stack(pts, 1))
+    out = []
+    for a, b in zip(*halves):
+        line = np.concatenate([b[::-1], a[1:]])
+        line = line[~np.isnan(line[:, 0])]
+        if len(line) > 3:
+            out.append(line)
+    return out
+
+
+def singularities(field: DirectionField):
+    """The field's singular triangles and their indices (multiples of 1/n): the turning of the field round each
+    triangle, transported, over 2π. Their sum is the Euler characteristic (Poincaré–Hopf)."""
+    V, F = field.surface, field.F
+    e1, e2, N = tangent_frames(V, F)
+    n = field.n
+    total, hol = np.zeros(len(F)), np.zeros(len(F))
+    for c in range(3):
+        a, b = F[:, c], F[:, (c + 1) % 3]
+        d = V[b] - V[a]
+
+        def ang(at, vec):
+            v = vec - (vec * N[at]).sum(1, keepdims=True) * N[at]
+            return np.arctan2((v * e2[at]).sum(1), (v * e1[at]).sum(1))
+        rho = ang(b, -d) - ang(a, d) + np.pi           # transport a → b
+        dphi = n * field.angle[b] - (n * field.angle[a] + n * rho)
+        total += np.angle(np.exp(1j * dphi))           # wrapped to (−π, π]
+        hol += rho
+    hol = np.angle(np.exp(1j * hol))                  # the transport round the triangle: its holonomy (curvature)
+    index = np.round((total + n * hol) / (2 * np.pi)) / n
+    sing = np.flatnonzero(np.abs(index) > 1e-9)
+    return sing, index[sing]

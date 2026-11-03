@@ -506,13 +506,21 @@ class Scene3D:
 
     def lines(self, curves, col=None, w=0.5, dash=None, hidden=True, eps=0.012):
         """Curves ``[(xs, ys, zs), …]`` drawn where visible (everywhere if ``hidden=False``)."""
-        segs = []
-        for xs, ys, zs in curves:
-            if hidden:
-                segs += self.visible_runs(xs, ys, zs, eps)
-            else:
-                sx, sy, _ = self.proj(xs, ys, zs)
-                segs.append(np.c_[sx, sy])
+        curves = [[np.atleast_1d(np.asarray(a, float)) for a in c] for c in curves]
+        if not curves:
+            return None
+        X, Y, Z = (np.concatenate([c[k] for c in curves]) for k in range(3))   # one visibility pass for them all
+        sx, sy, _ = self.proj(X, Y, Z)
+        vis = self.visible(X, Y, Z, eps) if hidden else np.ones(len(X), bool)
+        segs, at = [], 0
+        for c in curves:
+            m = len(c[0])
+            v = np.r_[False, vis[at:at + m], False]
+            edges = np.flatnonzero(np.diff(v.astype(np.int8)))
+            for a, b in zip(edges[::2], edges[1::2]):
+                if b - a > 1:
+                    segs.append(np.c_[sx[at + a:at + b], sy[at + a:at + b]])
+            at += m
         if segs:
             return _d.multi(segs, stroke=col or _d.INK, width=w, dash=dash, fill=None)
         return None
