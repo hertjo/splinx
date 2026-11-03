@@ -37,10 +37,15 @@ struct Traced {
     level: f64,
     /// What a sample of a pixel has cost lately, in microseconds (sets the level of the next view).
     cost: f64,
+    /// Its last samples came from the GPU (a turning view then aims at a few samples a frame, not one pass).
+    gpu: bool,
 }
 
 /// A pass over a moving view's film should take about this long (microseconds): a turn redraws at once.
 const PASS: f64 = 120_000.0;
+/// On the GPU, a moving view's film is as coarse as lets this many samples fit a frame: one noisy sample at full
+/// resolution, denoised, shows grain; a few at a coarser one look clean.
+const GPU_SAMPLES: f64 = 4.0;
 /// Samples a coarse film collects before the full-resolution one takes over.
 const COARSE_SAMPLES: u32 = 8;
 
@@ -92,17 +97,21 @@ impl Renderer {
             self.traced.kept.clear();
         }
         let progressive = f.opts.progressive;
-        let known = self.traced.kept.get(&a.id).map(|e| e.cost);
-        // a new view on the canvas starts as coarse as a pass of PASS allows, from what samples cost lately
-        let level_for = |cost: f64| if progressive { ((f64::from(area.w) * f64::from(area.h) * cost) / PASS).sqrt().clamp(1.0, 6.0) } else { 1.0 };
-        let fresh = |cost: f64| {
-            let level = level_for(cost);
-            Traced { signature: job.signature, film: Film::new(coarser(&area, level)), image: None, preview: None, takes_over: 1, level, cost }
+        let known = self.traced.kept.get(&a.id).map(|e| (e.cost, e.gpu));
+        // a new view on the canvas starts as coarse as a pass of PASS allows (on the GPU: as lets GPU_SAMPLES samples
+        // fit a frame), from what samples cost lately
+        let level_for = |cost: f64, gpu: bool| {
+            let pass = if gpu { 0.6 * BUDGET as f64 / GPU_SAMPLES } else { PASS };
+            if progressive { ((f64::from(area.w) * f64::from(area.h) * cost) / pass).sqrt().clamp(1.0, 6.0) } else { 1.0 }
         };
-        let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or(1.5)));
+        let fresh = |(cost, gpu): (f64, bool)| {
+            let level = level_for(cost, gpu);
+            Traced { signature: job.signature, film: Film::new(coarser(&area, level)), image: None, preview: None, takes_over: 1, level, cost, gpu }
+        };
+        let entry = self.traced.kept.entry(a.id).or_insert_with(|| fresh(known.unwrap_or((1.5, false))));
         if entry.signature != job.signature {
             // the scene or the view turned: a new render, coarse at first so the turn answers at once
-            let (cost, old) = (entry.cost, entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
+            let (cost, old) = ((entry.cost, entry.gpu), entry.image.take().map(|(_, pm)| (entry.film.region, pm)));
             *entry = fresh(cost);
             // the last picture stays up until the new one has a couple of samples
             entry.preview = old;
@@ -113,8 +122,8 @@ impl Renderer {
             let old_samples = entry.film.samples;
             let old =
                 entry.image.take().or_else(|| (old_samples > 0).then(|| (old_samples, pixmap(&entry.film)))).map(|(_, pm)| (entry.film.region, pm));
-            let cost = entry.cost;
-            *entry = Traced { signature: job.signature, film: Film::new(area), image: None, preview: old, takes_over: 1, level: 1.0, cost };
+            let (cost, gpu) = (entry.cost, entry.gpu);
+            *entry = Traced { signature: job.signature, film: Film::new(area), image: None, preview: old, takes_over: 1, level: 1.0, cost, gpu };
             entry.takes_over = old_samples.clamp(1, 48);
         }
         // still and coarse enough for a while: the full resolution takes over
@@ -140,12 +149,14 @@ impl Renderer {
                 let n = (fit.clamp(1.0, 64.0) as u32).min(left);
                 if a.render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, n) {
                     passes += n;
+                    entry.gpu = true;
                     if t0 == 0 || crate::now().saturating_sub(t0) > BUDGET {
                         break;
                     }
                     continue;
                 }
                 gpu = None;
+                entry.gpu = false;
             }
             render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, 1);
             passes += 1;
