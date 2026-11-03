@@ -101,3 +101,45 @@ def test_without_the_helper_the_numpy_paths_agree(monkeypatch):
     lam, _ = gp.eigenmodes(V, F, 9)
     assert np.allclose(lam, lam_native, atol=1e-6)
     assert np.allclose(gp.geodesic_distance(V, F, 0), d_native, atol=1e-5)
+
+
+def test_fill_holes_closes_and_keeps_orientation():
+    V, F = icosphere(2)
+    for gone in ([5], [8, 9, 10, 11]):        # one face; the four children of one face: one hole each
+        Fo = np.delete(F, gone, axis=0)
+        V2, F2, n = gp.fill_holes(V, Fo)
+        assert n == len(V) and len(V2) == len(V) + 1
+        half = np.concatenate([F2[:, [0, 1]], F2[:, [1, 2]], F2[:, [2, 0]]])
+        assert len(np.unique(half, axis=0)) == len(half), "each directed edge once: one orientation"
+        E = np.unique(np.sort(half, 1), axis=0)
+        assert len(V2) - len(E) + len(F2) == 2, "a closed sphere again"
+
+
+def test_conformal_flow_rounds_an_ellipsoid_and_keeps_its_area():
+    V, F = icosphere(3)
+    E = V * [1.0, 0.6, 0.35]
+    S = gp.mean_curvature_flow(E, F, steps=16, h=0.05 * gp.mass(E, F).sum())
+    X = S[-1]
+    r = np.linalg.norm(X - X.mean(0), axis=1)
+    assert r.std() / r.mean() < 0.02, "round (to the mesh's resolution)"
+    assert gp.mass(X, F).sum() == pytest.approx(gp.mass(E, F).sum(), rel=1e-9)
+    # conformal: the angles of each triangle about kept, ellipsoid → sphere (the map is close to angle-preserving)
+    def angles(P):
+        T = P[F]
+        out = []
+        for c in range(3):
+            a, b = T[:, (c + 1) % 3] - T[:, c], T[:, (c + 2) % 3] - T[:, c]
+            out.append(np.arccos(np.clip((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1), -1, 1)))
+        return np.stack(out, 1)
+    assert np.median(np.abs(angles(X) - angles(E))) < 0.06
+    S2 = gp.mean_curvature_flow(V, F, steps=3, h=0.05 * gp.mass(V, F).sum())
+    assert np.allclose(np.linalg.norm(S2[-1] - S2[-1].mean(0), axis=1), np.linalg.norm(V, axis=1), atol=4e-3), \
+        "a sphere stays a sphere"
+
+
+def test_checkerboard_on_sphere_coordinates():
+    V, F = icosphere(3)
+    uv = gp.sphere_coordinates(V)
+    assert np.all(np.abs(uv[:, 1]) <= np.pi / 2 + 1e-12)
+    c = gp.checkerboard(uv, cells=(4, 2))
+    assert set(map(tuple, c.astype(int))) == {(236, 233, 255), (59, 57, 144)}
