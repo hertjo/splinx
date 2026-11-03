@@ -67,6 +67,9 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         return None;
     }
     let fx = n.appearance.effects.iter().rev().find(|e| e.visible && is_three_d(&e.id))?;
+    if fx.id == super::SPLATS {
+        return None;
+    }
     let p = crate::merged_params(&fx.id, &fx.params);
     // the solids (with their colours and materials), what they turn about, and the wall shadows may fall on
     let mut bodies: Vec<(splinx_three::Mesh, [f64; 3], f64)> = vec![];

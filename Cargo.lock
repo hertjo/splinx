@@ -4861,6 +4861,7 @@ dependencies = [
  "splinx-pathops",
  "splinx-plugins",
  "splinx-sim",
+ "splinx-splat",
  "splinx-text",
  "splinx-three",
 ]
@@ -5056,6 +5057,7 @@ dependencies = [
  "splinx-doc",
  "splinx-effects",
  "splinx-geom",
+ "splinx-splat",
  "splinx-testkit",
  "splinx-text",
  "splinx-three",

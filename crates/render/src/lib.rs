@@ -17,6 +17,7 @@ mod live;
 mod paint;
 mod pattern;
 pub mod proof;
+mod splats;
 mod trace;
 
 use std::collections::HashMap;
@@ -318,6 +319,7 @@ pub struct Renderer {
     fx_arts: PtrMap<usize, (Arc<Node>, Arc<Node>)>,
     /// Ray-traced solids being refined, per object (see `trace`).
     traced: trace::TraceCache,
+    splats: splats::SplatCache,
     /// Layers open around the drawing point in the current context: a non-isolated group can copy
     /// its backdrop only when there are none (see [`Self::group`]).
     nested: u32,
@@ -412,6 +414,7 @@ impl Renderer {
             shape_of: 0,
             fx_arts: PtrMap::default(),
             traced: trace::TraceCache::default(),
+            splats: splats::SplatCache::default(),
             nested: 0,
             backdrop: None,
             blends: PtrMap::default(),

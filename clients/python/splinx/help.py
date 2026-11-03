@@ -706,6 +706,8 @@ FIELDS  sx.iso_bands(P, f | F, levels, colors, xs=None, ys=None, n=96, opacity=N
   sx.revolve(profile, angle=360, axis="left"|"right", offset=0, segments=64)  an open profile turned like a lathe
   sx.inflate(shape, depth=20, both_sides=True, resolution=40)  puffed up like a balloon
   sx.model(path | bytes | sx.Mesh | (V, F), x, y, w, h, detail=8000, unwrap="auto")  OBJ/PLY fitted in the box
+  sx.splat_scene(path.ply|.splat, x, y, w, h, camera={…}, crop="robust", turn=(elev, azim), min_opacity=%, drop_largest=%)
+    → Solid  a live 3D Gaussian Splatting capture in a frame, orbit camera; s.set(turn=…, distance=…) per frame animates it
   sx.solids(a, b, ..., turn=, lights=, shadows=True) → Solid  one scene: one camera and light, nearer covers farther
   options: turn, perspective, material="plastic"|"matte"|"metal"|"glass"|"jelly"|"water", opacity, lights="standard"|
     "studio"|"soft"|"dramatic", light_color, ambient, shadow, offset_z, pivot_x/y/z, smooth, unwrap="smart"|"box"|

@@ -7,7 +7,9 @@
 use egui::{Color32, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Map, Value, json};
 use splinx_doc::Node;
-use splinx_effects::{THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_MODEL, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, is_three_d, merged_params};
+use splinx_effects::{
+    THREE_D_EXTRUDE, THREE_D_INFLATE, THREE_D_MODEL, THREE_D_REVOLVE, THREE_D_ROTATE, THREE_D_SCENE, THREE_D_SPLATS, is_three_d, merged_params,
+};
 use splinx_three::{Camera, Light, Lighting, shade};
 
 use super::{first_selected, live_run};
@@ -112,6 +114,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         widgets::section_header(ui, tl!("Render"));
         render_mode(app, ui, index, &p);
         export_button(app, ui);
+        return;
+    }
+    if id == THREE_D_SPLATS {
+        splats(app, ui, &n, index, &p);
         return;
     }
     if id == THREE_D_MODEL {
@@ -740,4 +746,173 @@ fn sphere_mesh(c: egui::Pos2, r: f32, color_at: &dyn Fn([f64; 3]) -> [f64; 3]) -
         }
     }
     egui::Shape::mesh(mesh)
+}
+
+/// A live Gaussian splat scene: its camera (an orbit about what it looks at) and its clean-up.
+fn splats(app: &mut SplinxApp, ui: &mut Ui, n: &Node, index: usize, p: &Value) {
+    let key = p.get("key").and_then(Value::as_str).unwrap_or("");
+    let count = splinx_effects::splats_of(key).map(|s| s.len());
+    let shown = splinx_effects::splat_job(n).map(|j| j.splats.len());
+    dim_label(ui, &format!("{} {}", tl!("Gaussian splats:"), n.name.as_deref().unwrap_or(tl!("untitled")).trim_start_matches("Gaussian Splats ")));
+    match (count, shown) {
+        (Some(all), Some(kept)) => {
+            dim_label(ui, &format!("{} {} · {} {}", group_digits(kept), tl!("drawn"), group_digits(all), tl!("in the scene")));
+        }
+        _ => {
+            dim_label(ui, tl!("The scene's file isn't loaded."));
+        }
+    }
+    widgets::divider(ui);
+    widgets::section_header(ui, tl!("Camera"));
+    orbit_pad(app, ui, index, p);
+    row(app, ui, index, "Elevation", "rotateX", (num(p, "rotateX", 0.0), "°", 1.0));
+    row(app, ui, index, "Azimuth", "rotateY", (num(p, "rotateY", 0.0), "°", 1.0));
+    let d = num(p, "distance", 5.0);
+    let mut zoom = None;
+    widgets::label_row(ui, tl!("Distance"), 92.0, |ui| {
+        if let Some(v) = widgets::spin_plain(ui, ("3d", "distance"), (d * 100.0).round() / 100.0, "", 2, 64.0, (d * 0.1).max(0.01), 0.001, &[]) {
+            zoom = Some(v.max(0.001));
+        }
+        if ui.small_button("−").on_hover_text(tl!("Closer")).clicked() {
+            zoom = Some(d / 1.25);
+        }
+        if ui.small_button("+").on_hover_text(tl!("Farther")).clicked() {
+            zoom = Some(d * 1.25);
+        }
+    });
+    if let Some(v) = zoom {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"distance": v}})).ok();
+    }
+    row(app, ui, index, "Field of View", "fov", (num(p, "fov", 50.0), "°", 1.0));
+    if let Some(view) = p.get("captureView").filter(|v| v.is_object())
+        && widgets::flat_button(ui, tl!("Reset to Captured View"), 170.0)
+            .on_hover_text(tl!("Back to the view the scene was placed with: where its photos were taken from"))
+            .clicked()
+    {
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": view})).ok();
+    }
+    dim_label(
+        ui,
+        tl!("Drag the puck on the canvas or the pad above to orbit. Far from where the photos were taken, a scene breaks up into streaks."),
+    );
+    widgets::divider(ui);
+    widgets::section_header(ui, tl!("Clean Up"));
+    slider(app, ui, index, ("Faint Splats", "minOpacity"), num(p, "minOpacity", 0.0), (0.0, 60.0), "Drop splats fainter than this: haze and noise");
+    slider(
+        app,
+        ui,
+        index,
+        ("Big Blobs", "dropLargest"),
+        num(p, "dropLargest", 0.0),
+        (0.0, 20.0),
+        "Drop this share of the splats, the biggest: the soft blobs a capture leaves in the sky and at its edges (0: keep all)",
+    );
+    let core = p.get("captureCrop").filter(|v| v.is_object());
+    let cropped = p.get("crop").is_some_and(Value::is_object);
+    if let Some(core) = core {
+        if widgets::check(ui, tl!("Crop to the scene"), cropped, true) {
+            let crop = if cropped { Value::Null } else { core.clone() };
+            app.run("effect.setParams", json!({"index": index, "item": null, "params": {"crop": crop}})).ok();
+        }
+        if cropped {
+            // the crop box scaled about the scene's core box: smaller cuts away more of the surroundings
+            let scale = crop_scale(p.get("crop"), core).unwrap_or(1.0) * 100.0;
+            let mut out = None;
+            widgets::label_row(ui, tl!("Crop Size"), 92.0, |ui| {
+                let mut v = scale;
+                let r = ui.add(egui::Slider::new(&mut v, 20.0..=200.0).suffix("%").show_value(true));
+                let r = r.on_hover_text(tl!("How much of the scene round its core to keep"));
+                if r.changed() || r.drag_stopped() {
+                    out = Some((v, if r.dragged() { Live::Dragging } else { Live::Released }));
+                }
+            });
+            if let Some((v, phase)) = out
+                && let Some(b) = scaled_box(core, v / 100.0)
+            {
+                set(app, "Crop Size", index, json!({"crop": b}), phase);
+            }
+        }
+    }
+}
+
+/// `n` with thousands grouped (1 026 508).
+fn group_digits(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push('\u{202f}');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn box_of(v: &Value) -> Option<([f64; 3], [f64; 3])> {
+    let f = |k: &str| -> Option<[f64; 3]> {
+        let a = v.get(k)?.as_array()?;
+        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+    };
+    Some((f("min")?, f("max")?))
+}
+
+/// The box `core` scaled by `k` about its centre.
+fn scaled_box(core: &Value, k: f64) -> Option<Value> {
+    let (lo, hi) = box_of(core)?;
+    let c = [0, 1, 2].map(|i| (lo[i] + hi[i]) / 2.0);
+    let h = [0, 1, 2].map(|i| (hi[i] - lo[i]) / 2.0 * k);
+    Some(json!({"min": [c[0] - h[0], c[1] - h[1], c[2] - h[2]], "max": [c[0] + h[0], c[1] + h[1], c[2] + h[2]]}))
+}
+
+/// How `crop` compares with `core` in size (their x extents).
+fn crop_scale(crop: Option<&Value>, core: &Value) -> Option<f64> {
+    let (a, b) = (box_of(crop?)?, box_of(core)?);
+    let (wa, wb) = (a.1[0] - a.0[0], b.1[0] - b.0[0]);
+    (wb.abs() > 1e-12).then(|| wa / wb)
+}
+
+/// A labelled slider of a percentage `key`, live while dragged (one undo step).
+fn slider(app: &mut SplinxApp, ui: &mut Ui, index: usize, (label, key): (&str, &str), value: f64, range: (f64, f64), tip: &str) {
+    let mut out = None;
+    widgets::label_row(ui, tl!(label), 92.0, |ui| {
+        let mut v = value;
+        let r = ui.add(egui::Slider::new(&mut v, range.0..=range.1).suffix("%").show_value(true).max_decimals(1)).on_hover_text(tl!(tip));
+        if r.changed() || r.drag_stopped() {
+            out = Some((v, if r.dragged() { Live::Dragging } else { Live::Released }));
+        }
+    });
+    if let Some((v, phase)) = out {
+        set(app, label, index, json!({key: (v * 10.0).round() / 10.0}), phase);
+    }
+}
+
+/// A pad to orbit a splat scene's camera: drag sideways to go round (azimuth), up and down to rise and sink
+/// (elevation); a dot shows where the camera is on its sphere.
+fn orbit_pad(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
+    let t = Tokens::get(ui.ctx());
+    let (el, az) = (num(p, "rotateX", 0.0), num(p, "rotateY", 0.0));
+    let size = 112.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), size), Sense::click_and_drag());
+    let c = rect.center();
+    let r = size * 0.44;
+    let painter = ui.painter_at(rect);
+    painter.circle_filled(c, r, t.input);
+    painter.circle_stroke(c, r, Stroke::new(1.0, t.input_border));
+    // the horizon and the meridian the camera is on, seen from slightly above
+    painter.line_segment([pos2(c.x - r, c.y), pos2(c.x + r, c.y)], Stroke::new(0.8, t.text_disabled));
+    let (a, e) = (az.to_radians() as f32, el.to_radians() as f32);
+    let dot = pos2(c.x + r * 0.9 * a.sin() * e.cos(), c.y - r * 0.9 * e.sin());
+    let front = a.cos() >= 0.0;
+    painter.line_segment([c, dot], Stroke::new(1.0, t.accent));
+    painter.circle_filled(dot, 5.0, if front { t.accent } else { t.text_disabled });
+    painter.circle_filled(c, 2.5, t.text_disabled);
+    if resp.dragged() || resp.drag_stopped() {
+        let d = resp.drag_delta();
+        let params = json!({
+            "rotateX": ((el - f64::from(d.y) * 0.4).clamp(-89.0, 89.0) * 10.0).round() / 10.0,
+            "rotateY": ((az + f64::from(d.x) * 0.4) * 10.0).round() / 10.0,
+        });
+        set(app, "Orbit", index, params, if resp.drag_stopped() { Live::Released } else { Live::Dragging });
+    }
+    resp.on_hover_text(tl!("Drag to orbit: sideways goes round, up and down rises and sinks"));
 }

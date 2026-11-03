@@ -104,6 +104,17 @@ fn bake_node(d: &mut Document, n: &Node) -> Option<Node> {
         (m.visible, m.locked, m.opacity, m.blend, m.name) = (n.visible, n.locked, n.opacity, n.blend, n.name.clone());
         return Some(m);
     }
+    // a live splat scene: its picture, rendered on the CPU at the same resolution
+    if crate::is_splats(n)
+        && let Some((blob, width, height, xf)) = crate::splat_image(n, d.raster_effects_ppi.max(150.0))
+    {
+        let key = blob.content_key();
+        d.images.entry(key.clone()).or_insert(blob);
+        let image = splinx_doc::ImageObject { key, width, height, xf, link: None, placement: Default::default() };
+        let mut m = Node::new(n.id, NodeKind::Image(image));
+        (m.visible, m.locked, m.opacity, m.blend, m.name) = (n.visible, n.locked, n.opacity, n.blend, n.name.clone());
+        return Some(m);
+    }
     // 3D: the solid's shaded faces.
     if let Some(m) = crate::three_d_art(n) {
         return Some(bake_pieces(d, m));

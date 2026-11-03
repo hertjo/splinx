@@ -80,8 +80,8 @@ fn paint_refs(p: &Paint, f: Visit) {
 }
 
 fn appearance_refs(a: &Appearance, f: Visit) {
-    // a 3D model's file, a blob like an image's
-    for e in a.effects.iter().filter(|e| e.id == splinx_render::effects::THREE_D_MODEL) {
+    // a 3D model's or splat scene's file, a blob like an image's
+    for e in a.effects.iter().filter(|e| e.id == splinx_render::effects::THREE_D_MODEL || e.id == splinx_render::effects::THREE_D_SPLATS) {
         if let Some(key) = e.params.get("key").and_then(Value::as_str) {
             f(Ref::Name(Res::Image, key));
         }
@@ -408,7 +408,7 @@ impl Relink {
         });
     }
     fn appearance(&self, a: &mut Appearance) {
-        for e in a.effects.iter_mut().filter(|e| e.id == splinx_render::effects::THREE_D_MODEL) {
+        for e in a.effects.iter_mut().filter(|e| e.id == splinx_render::effects::THREE_D_MODEL || e.id == splinx_render::effects::THREE_D_SPLATS) {
             if let Some(key) = e.params.get("key").and_then(Value::as_str) {
                 let mut key = key.to_string();
                 self.name(Res::Image, &mut key);

@@ -1610,6 +1610,8 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     };
     let p = splinx_effects::merged_params(&e.id, &e.params);
     let flat = e.id == splinx_effects::THREE_D_ROTATE;
+    // a splat scene has no lights: its camera alone turns
+    let splats = e.id == splinx_effects::THREE_D_SPLATS;
     let Some(b) = st.doc.bounds_of(&st.selection.objects, true) else { return };
     let num = |k: &str, d: f64| p.get(k).and_then(serde_json::Value::as_f64).unwrap_or(d);
     let (w, h) = (b.width() * xf.zoom, b.height() * xf.zoom);
@@ -1650,7 +1652,7 @@ fn three_d_gizmo(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
         resp.on_hover_text(tl!("Drag to turn it in 3D; Shift-drag about the view axis"));
     });
     // no light to move: a Rotate effect, or a render lit by its environment alone (the lights are off)
-    if flat || splinx_effects::three_d_lights_replaced(&p) {
+    if flat || splats || splinx_effects::three_d_lights_replaced(&p) {
         return;
     }
     // the light: a bulb on the ring, its angle round the object and its height (nearer the centre is higher)

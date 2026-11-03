@@ -53,6 +53,25 @@ box. The camera then targets the middle of the cropped splats as seen from the c
 backs off until 98% of them are in view. `target` and `distance` override that; the result reports
 the camera it used, ready to adjust and pass back.
 
+## Live scenes
+
+`splats.import {style: "live"}` (Python: `sx.splat_scene(path, x, y, w, h, camera=…, crop=…)`) keeps the scene in
+the document (its file as a blob, saved with it) and places a frame that draws it through an orbit camera: the
+effect `threeD.splats`. It is re-rendered at the output's resolution whenever the camera or the clean-up changes (on
+the GPU on the canvas, at half resolution while it keeps changing; exports bake it to an image on the CPU).
+
+- **Orbit:** `rotateX` is the camera's elevation, `rotateY` its azimuth about the scene's up, so the canvas's orbit
+  puck and the 3D panel turn it; `distance`, `target` and `fov` place it. The 3D panel has an orbit pad, the
+  numbers, and **Reset to Captured View** (`captureView`, the view it was placed with): a capture only looks right
+  near where its photos were taken, and breaks up into streaks far from them.
+- **Clean up:** `minOpacity` (%) drops faint splats; `dropLargest` (%) drops that share of the splats, the
+  biggest — the soft blobs a capture leaves in its sky and round its edges (2–5 % is a good start; a share rather
+  than a size, so it means the same whatever the capture's scale); `crop` keeps the splats inside a box, and the
+  panel's **Crop Size** scales it about the box it was placed with (`captureCrop`).
+- **Animate:** set the params every frame from a script (`s.set(turn=(elevation, azimuth), distance=…)`); placing
+  the scene again in each frame passes its `key`, so the file isn't read again.
+  `examples/three/splat_flyaround.py` flies round a capture and cleans it up on the way.
+
 ## Styles
 
 - `"vector"`: the `maxVector` (default 2000) splats that contribute most to the picture, as

@@ -15,6 +15,7 @@ splinx-doc = { workspace = true }
 splinx-text = { workspace = true }
 splinx-effects = { workspace = true }
 splinx-three = { workspace = true }
+splinx-splat = { workspace = true }
 splinx-brush = { workspace = true }
 vello_cpu = { workspace = true }
 # Filter types (Gaussian blur, drop shadow) are not re-exported by vello_cpu 0.2.

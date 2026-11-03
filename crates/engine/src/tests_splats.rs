@@ -247,3 +247,57 @@ fn bad_params_and_files_are_errors() {
     assert!(s.execute("splats.info", &json!({})).is_err());
     assert!(s.doc().unwrap().history.undo.is_empty(), "failed imports change nothing");
 }
+
+/// The live splat object on the page (the import's result) and its effect's params.
+fn live(s: &Session, r: &Value) -> (Node, Value) {
+    let n = group(s, r);
+    let e = n.appearance.effects.iter().find(|e| e.id == splinx_render::effects::THREE_D_SPLATS).expect("a splat effect").clone();
+    (n, e.params)
+}
+
+#[test]
+fn a_live_import_keeps_the_scene_in_the_document_and_draws_it_through_an_orbit_camera() {
+    let mut s = session();
+    let r = s.execute("splats.import", &with(data(&grid()), json!({"style": "live", "width": 300, "height": 200, "camera": cam()}))).unwrap();
+    assert_eq!(r["live"], true);
+    let (n, p) = live(&s, &r);
+    // the file is a blob of its own kind (not a mesh model), named by the effect
+    let key = p["key"].as_str().unwrap();
+    let blob = s.doc().unwrap().doc.images.get(key).expect("the scene's blob");
+    assert!(blob.mime.starts_with("splats/"));
+    assert!(p["captureView"].is_object());
+    // it draws: a picture in its frame, which changes as the camera turns
+    let job = splinx_render::effects::splat_job(&n).expect("a splat job");
+    assert_eq!(job.splats.len(), 30);
+    let frame = (job.frame.x0, job.frame.y0, 1.0, 300, 200);
+    let a = splinx_render::effects::splat_render_region(&job, frame, true).unwrap();
+    assert!(a.rgba.chunks(4).filter(|px| px[3] > 0).count() > 1000, "the splats show");
+    s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": {"rotateY": 40.0}})).unwrap();
+    let (n2, _) = live(&s, &r);
+    let job2 = splinx_render::effects::splat_job(&n2).unwrap();
+    assert_ne!(job.signature, job2.signature);
+    let b = splinx_render::effects::splat_render_region(&job2, frame, true).unwrap();
+    assert_ne!(a.rgba, b.rgba, "turned, the picture changes");
+    // clean-up: dropping the faint splats (opacity logits 0..2.9: sigmoid 0.5..0.95) draws fewer
+    s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": {"minOpacity": 80.0}})).unwrap();
+    let (n3, _) = live(&s, &r);
+    let kept = splinx_render::effects::splat_job(&n3).unwrap().splats.len();
+    assert!(kept > 0 && kept < 30, "{kept} of 30 kept");
+    // export: a picture in its place
+    let baked = splinx_render::effects::bake_document(&s.doc().unwrap().doc).expect("baked");
+    let image = baked.node(n.id).expect("the object, baked");
+    assert!(matches!(image.kind, NodeKind::Image(_)), "{:?}", image.kind);
+}
+
+#[test]
+fn a_live_splat_scene_survives_saving_and_opening() {
+    let mut s = session();
+    let r = s.execute("splats.import", &with(data(&grid()), json!({"style": "live", "camera": cam()}))).unwrap();
+    let (_, p) = live(&s, &r);
+    let key = p["key"].as_str().unwrap().to_string();
+    let bytes = splinx_format::save(&s.doc().unwrap().doc, false);
+    let back = splinx_format::load(&bytes).unwrap();
+    let blob = back.images.get(&key).expect("the scene's file is saved with the document");
+    assert!(blob.mime.starts_with("splats/"));
+    assert_eq!(splinx_doc::links::hash_bytes(&blob.bytes), key.trim_start_matches("splats-"));
+}
