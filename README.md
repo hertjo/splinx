@@ -247,7 +247,9 @@ sx.Anim("riemann", W, H, fps=24).preview()
   flattens onto the plane with its angles kept
   ([`conformal_flatten.py`](clients/python/examples/gp/conformal_flatten.py)), and the smoothest vector and cross
   fields flow over it as streamlines, their singularities adding up to its Euler characteristic
-  ([`direction_fields.py`](clients/python/examples/gp/direction_fields.py)).
+  ([`direction_fields.py`](clients/python/examples/gp/direction_fields.py)). All of it at once: a cross field and
+  geodesic bands ride the bunny into a sphere and onto the plane and back, the crosses square all the way
+  ([`grand_tour.py`](clients/python/examples/gp/grand_tour.py)).
 - Declarative diagrams in the manner of Penrose: `sx.Penrose` takes shapes with free parameters, the relations
   that must hold (`contains`, `disjoint`, `touching`…) and what to aim for (`near`, `centerArrow`…); an optimiser
   with exact gradients finds the layout, other seeds give other valid ones, and the settling and the glides between
