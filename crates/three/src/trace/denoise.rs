@@ -5,6 +5,12 @@
 //! where the normal, the colour, the distance or the lighting differ, so edges stay sharp. The filtered image is
 //! blended with the plain average by 1 / (1 + samples / 64): strong at first, faint once the render has converged.
 //!
+//! Before that, fireflies go ([`fireflies`]): a pixel far brighter than its neighbours on its surface typically are (a rare path
+//! that found a softbox or the sun through a bounce) is brought down to a few times that. The edge
+//! weights would otherwise keep it as it is (it differs from all its neighbours), a white dot the filter can't
+//! touch. How far above its neighbours a pixel may be grows with the samples, so a converged render keeps every
+//! highlight.
+//!
 //! Then the colour alone is smoothed ([`chroma`]): each pixel's departure from grey (its colour minus its
 //! luminance) is averaged with its neighbours' on the same surface, its brightness left as it is. Paths that split
 //! into one colour at dispersive glass leave red, green and blue grains that average to white only slowly; the eye
@@ -13,6 +19,56 @@
 //! (a rainbow's bands) are kept.
 
 use super::film::Film;
+
+/// Bring each pixel brighter than `1.5 + samples / 16` times what its neighbours on the same surface (normals within
+/// about 25°) typically show (their median) down to that, in the lighting and in the plain average alike.
+fn fireflies(light: &mut [[f32; 3]], plain: &mut [[f32; 4]], cover: &[f32], normal: &[[f32; 3]], w: usize, h: usize, n: f32) {
+    let lum = |c: &[f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let limit = 1.5 + n / 16.0;
+    let scale: Vec<f32> = (0..w * h)
+        .map(|i| {
+            if cover[i] <= 0.0 {
+                return 1.0;
+            }
+            let (x, y) = (i % w, i / w);
+            let np = normal[i];
+            let mut around = [0.0f32; 8];
+            let mut k = 0;
+            for dy in -1isize..=1 {
+                for dx in -1isize..=1 {
+                    let (xx, yy) = (x as isize + dx, y as isize + dy);
+                    if (dx == 0 && dy == 0) || xx < 0 || yy < 0 || xx >= w as isize || yy >= h as isize {
+                        continue;
+                    }
+                    let j = yy as usize * w + xx as usize;
+                    let nq = normal[j];
+                    if cover[j] <= 0.0 || np[0] * nq[0] + np[1] * nq[1] + np[2] * nq[2] < 0.9 {
+                        continue;
+                    }
+                    around[k] = lum(&light[j]);
+                    k += 1;
+                }
+            }
+            // too few neighbours on its surface (a thin edge, a speck of glint): left as it is
+            if k < 3 {
+                return 1.0;
+            }
+            let near = &mut around[..k];
+            near.sort_unstable_by(f32::total_cmp);
+            let typical = near[k / 2];
+            let l = lum(&light[i]);
+            if l <= limit * typical + 0.02 { 1.0 } else { (limit * typical + 0.02) / l }
+        })
+        .collect();
+    for ((l, p), s) in light.iter_mut().zip(plain.iter_mut()).zip(&scale) {
+        if *s < 1.0 {
+            *l = l.map(|v| v * s);
+            for v in &mut p[..3] {
+                *v *= s;
+            }
+        }
+    }
+}
 
 /// The B3-spline kernel's weights.
 const KERNEL: [f32; 5] = [1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0];
@@ -38,7 +94,10 @@ pub(crate) fn denoised(film: &Film) -> Vec<[f32; 4]> {
         depth.push(p.depth / hits);
         light.push([0, 1, 2].map(|k| if a > 0.0 { p.light[k] / n / a / alb[k].max(0.02) } else { 0.0 }));
     }
-    let plain: Vec<[f32; 4]> = film.sum.iter().map(|p| p.light.map(|v| v / n)).collect();
+    let mut plain: Vec<[f32; 4]> = film.sum.iter().map(|p| p.light.map(|v| v / n)).collect();
+    if w >= 3 && h >= 3 {
+        fireflies(&mut light, &mut plain, &cover, &normal, w, h, n);
+    }
     let mix = 1.0 / (1.0 + n / 64.0);
     if w < 3 || h < 3 {
         return plain;
