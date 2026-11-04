@@ -1010,7 +1010,12 @@ bright caustic inside. With an environment, the render covers its sun's shadows 
 brightest direction) and half the scene's size round them, where its sky's soft shade fades out.
 
 **From the app.** File › Render 3D Video… (or the 3D panel's Render Video button; `threeD.renderVideo` for scripts and
-agents) does the same for the selected 3D solid or scene without Python: on a thread of its own it renders copies of
-the object, each spun a little further, traced to the end, puts the frames into a new document's Timeline (play,
-scrub, loop) and, with ffmpeg installed, writes an MP4, every frame laid on the whole page at its place, white round
-it.
+agents) does the same without Python. Its dialog sets the length, frame rate, motion (turn round, smoke drifts, or
+both; drifting by default when a scene has smoke), resolution (720p to 4K across the first artboard), quality (64 or
+256 samples, or each scene's own) and whether the GPU renders. The selected 3D objects move (all of the page's when
+none is selected): each frame sets their `spin` and their fog's `smokeTime` for its time and renders the whole
+artboard as an export does (`RenderOptions::gpu` sends the ray tracing to the GPU, in timed calls, the CPU taking
+what it declines), on a thread of its own; the frames go to a temporary folder, the status bar counts them with the
+time left (from the frames so far), and Stop Video ends it. Then they become a new document's Timeline (play, scrub,
+loop; at most 2560 px wide) and, with ffmpeg installed, an H.264 MP4 at full resolution, white behind where a frame
+is see-through.

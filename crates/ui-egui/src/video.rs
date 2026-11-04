@@ -1,23 +1,31 @@
-//! Render Video: the selected 3D solid or scene turned once round (a turntable), every frame ray traced to the end,
-//! as an MP4 and in the Script panel's Timeline (play, scrub, loop at full quality).
+//! Render Video: the page with its 3D solids and scenes moving, every frame ray traced to the end, as an MP4 and in
+//! the Script panel's Timeline (play, scrub, loop at full quality).
 //!
-//! `threeD.renderVideo {seconds?, fps?, degrees?, samples?, ppi?, path?}` takes the selection's 3D object, renders
-//! its frames on a thread of its own (the app stays usable; the status bar counts them), each a copy of the object
-//! spun a little further about its own vertical axis (`spin`, so the camera's tilt stays put), traced by the same
-//! code an export uses. When they are done, they go into a new document as the frames of its Timeline, and, where
-//! `ffmpeg` is installed, into an H.264 MP4 (by default on the Desktop).
+//! `threeD.renderVideo {seconds?, fps?, motion?, degrees?, resolution?, ppi?, samples?, gpu?, path?}` animates the
+//! selection's 3D objects (all of the page's when none is selected): `motion` "turn" spins each about its own
+//! vertical axis (`spin`, so the camera's tilt stays put) by `degrees`, "drift" lets their smoke drift (`smokeTime`
+//! runs on with the video's time), "both" does both (default: drift when one has smoke, else turn). Each frame is the
+//! whole first artboard rendered as an export renders it, on a thread of its own (the app stays usable; the status
+//! bar counts the frames and the time left; `threeD.cancelVideo` stops it), on the GPU where there is one (`gpu`,
+//! default on: many times faster than the CPU). `resolution` "720p", "1080p", "1440p" or "4k" sets the frame's width
+//! in pixels (else `ppi`, else 1080p). When the frames are done, they go into a new document as the frames of its
+//! Timeline and, where `ffmpeg` is installed, into an H.264 MP4 (by default on the Desktop).
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
+use std::time::Instant;
 
 use serde_json::{Value, json};
-use splinx_doc::Node;
+use splinx_doc::{Document, NodeId};
 
 use crate::SplinxApp;
 
 /// At most this many frames in one video.
 const MAX_FRAMES: usize = 1000;
+/// The Timeline's frames are at most this wide (the MP4 keeps the full resolution).
+const TIMELINE_WIDTH: u32 = 2560;
 
 /// A render on its way: messages from its thread.
 #[derive(Default)]
@@ -25,6 +33,15 @@ pub struct Render {
     rx: Option<Receiver<Msg>>,
     /// What it was asked for, to finish with.
     job: Option<Job>,
+    /// Set to stop the render after the frame it is on.
+    cancel: Arc<AtomicBool>,
+}
+
+impl Render {
+    /// Is a video rendering?
+    pub fn busy(&self) -> bool {
+        self.rx.is_some()
+    }
 }
 
 struct Job {
@@ -35,14 +52,15 @@ struct Job {
     path: PathBuf,
     /// The page: its rectangle (x, y, w, h) in document points.
     page: [f64; 4],
-    ppi: f64,
+    /// Where the frames are kept until they are in the Timeline and the MP4.
+    dir: PathBuf,
 }
 
 enum Msg {
-    /// Frame k (1-based) of n is done.
-    Frame(usize, usize),
-    /// All of them: each frame's PNG and where it goes on the page (x, y, w, h).
-    Done(Vec<(Arc<Vec<u8>>, [f64; 4])>),
+    /// Frame k (1-based) of n is done, s seconds after the first began.
+    Frame(usize, usize, f64),
+    /// All of them, as `f-00001.png` … in the job's folder.
+    Done(usize),
     Failed(String),
 }
 
@@ -50,82 +68,196 @@ fn num(p: &Value, key: &str, default: f64) -> f64 {
     p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(default)
 }
 
-/// The selection's 3D solid or scene (the first selected object that has a 3D effect).
-fn selected_three_d(app: &SplinxApp) -> Option<Arc<Node>> {
-    let doc = app.session.active()?;
-    doc.selection.objects.iter().find_map(|id| doc.doc.node(*id).filter(|n| splinx_effects::has_three_d(n)).map(|n| Arc::new(n.clone())))
+/// The 3D objects to animate: the selection's, else every one in the document.
+fn targets(app: &SplinxApp) -> Vec<NodeId> {
+    let Some(doc) = app.session.active() else { return vec![] };
+    let chosen: Vec<NodeId> =
+        doc.selection.objects.iter().copied().filter(|id| doc.doc.node(*id).is_some_and(splinx_effects::has_three_d)).collect();
+    if !chosen.is_empty() {
+        return chosen;
+    }
+    let mut all = vec![];
+    doc.doc.walk(|n| {
+        if splinx_effects::has_three_d(n) {
+            all.push(n.id);
+        }
+    });
+    all
 }
 
-/// `n` with its 3D effect spun `angle` degrees further (and its samples set, when given): about the page's normal
-/// when its solids stand on the page (its shadow falls on the page), else about their vertical axis.
-fn spun(n: &Node, angle: f64, samples: Option<u64>) -> Node {
-    let mut n = n.clone();
-    if let Some(fx) = n.appearance.effects.iter_mut().rev().find(|e| e.visible && splinx_effects::is_three_d(&e.id)) {
-        let base = fx.params.get("spin").and_then(Value::as_f64).unwrap_or(0.0);
-        let on_page = fx.params.get("shadow").and_then(Value::as_bool).unwrap_or(false);
-        if let Some(o) = fx.params.as_object_mut() {
-            o.insert("spin".into(), json!(base + angle));
-            if on_page && !o.contains_key("spinAxis") {
+/// Whether a 3D effect's fog has smoke.
+fn smoky(params: &Value) -> bool {
+    params.pointer("/fog/smoke").and_then(Value::as_str).is_some_and(|s| s != "none")
+}
+
+/// The 3D effects' parameters at time `t` (0–1) of a `seconds`-long video: spun `degrees · t` further (`turn`), their
+/// smoke `seconds · t` further on (`drift`), ray traced, with `samples` when given. About the page's normal when a
+/// solid stands on the page (its shadow falls on it), else about its vertical axis.
+fn at_time(base: &Value, t: f64, (turn, drift): (bool, bool), degrees: f64, seconds: f64, samples: Option<u64>) -> Value {
+    let mut p = base.clone();
+    if let Some(o) = p.as_object_mut() {
+        if turn {
+            let spin = o.get("spin").and_then(Value::as_f64).unwrap_or(0.0);
+            o.insert("spin".into(), json!(spin + degrees * t));
+            if o.get("shadow").and_then(Value::as_bool) == Some(true) && !o.contains_key("spinAxis") {
                 o.insert("spinAxis".into(), json!("page"));
             }
-            o.insert("render".into(), json!("raytraced"));
-            if let Some(s) = samples {
-                o.insert("samples".into(), json!(s));
-            }
+        }
+        if drift && let Some(f) = o.get_mut("fog").and_then(Value::as_object_mut) {
+            let at = f.get("smokeTime").and_then(Value::as_f64).unwrap_or(0.0);
+            f.insert("smokeTime".into(), json!(at + seconds * t));
+        }
+        o.insert("render".into(), json!("raytraced"));
+        if let Some(s) = samples {
+            o.insert("samples".into(), json!(s));
         }
     }
-    n
+    p
 }
 
-/// Handle a Render Video command.
+/// The frame's width in pixels a `resolution` asks for.
+fn width_of(resolution: &str) -> Option<f64> {
+    Some(match resolution.to_ascii_lowercase().as_str() {
+        "720p" => 1280.0,
+        "1080p" => 1920.0,
+        "1440p" => 2560.0,
+        "4k" | "2160p" => 3840.0,
+        _ => return None,
+    })
+}
+
+/// Handle the Render Video commands.
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
-    (id == "threeD.renderVideo").then(|| start(app, p))
+    match id {
+        "threeD.renderVideo" => Some(start(app, p)),
+        "threeD.cancelVideo" => {
+            if !app.video.busy() {
+                return Some(Err("no video is rendering".into()));
+            }
+            app.video.cancel.store(true, Ordering::Relaxed);
+            app.status("Stopping the video after this frame…");
+            Some(Ok(Value::Null))
+        }
+        _ => None,
+    }
 }
 
 fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
-    if app.video.rx.is_some() {
+    if app.video.busy() {
         return Err("a video is rendering already".into());
     }
-    let node = selected_three_d(app).ok_or("select a 3D solid or scene to render a video of")?;
+    let ids = targets(app);
+    if ids.is_empty() {
+        return Err("there is no 3D solid or scene to render a video of".into());
+    }
+    let state = app.session.active().ok_or("no document")?;
+    let mut doc: Document = (*state.doc).clone();
+    let bases: Vec<(NodeId, usize, Value)> = ids
+        .iter()
+        .filter_map(|id| {
+            let n = doc.node(*id)?;
+            let k = n.appearance.effects.iter().rposition(|e| e.visible && splinx_effects::is_three_d(&e.id))?;
+            Some((*id, k, n.appearance.effects[k].params.clone()))
+        })
+        .collect();
     let seconds = num(p, "seconds", 6.0).clamp(0.1, 600.0);
     let fps = num(p, "fps", 24.0).clamp(1.0, 120.0);
     let degrees = num(p, "degrees", 360.0);
+    let motion = p.get("motion").and_then(Value::as_str).map(str::to_ascii_lowercase);
+    let has_smoke = bases.iter().any(|(_, _, b)| smoky(b));
+    let (turn, drift) = match motion.as_deref() {
+        Some("turn") => (true, false),
+        Some("drift") => (false, true),
+        Some("both") => (true, true),
+        Some(m) => return Err(format!("motion `{m}`: turn, drift or both")),
+        None => (!has_smoke, has_smoke),
+    };
     let n = ((seconds * fps).round() as usize).clamp(1, MAX_FRAMES);
     let samples = p.get("samples").and_then(Value::as_u64).map(|s| s.clamp(1, 4096));
-    let ppi = num(p, "ppi", 144.0).clamp(36.0, 600.0);
-    let looping = (degrees % 360.0).abs() < 1e-9;
-    let doc = app.session.active().ok_or("no document")?;
-    let name = format!("{} video", node.name.clone().unwrap_or_else(|| "3D".into()));
-    let page = doc.doc.artboards.first().map_or([0.0, 0.0, 960.0, 540.0], |a| [a.rect.x0, a.rect.y0, a.rect.width(), a.rect.height()]);
+    let gpu = p.get("gpu").and_then(Value::as_bool).unwrap_or(true);
+    // a turn that comes back round loops; drifting smoke doesn't
+    let looping = turn && !drift && (degrees % 360.0).abs() < 1e-9;
+    let page_rect = doc.artboards.first().map(|a| a.rect).ok_or("the document has no artboard")?;
+    let page = [page_rect.x0, page_rect.y0, page_rect.width(), page_rect.height()];
+    let scale = match p.get("resolution").and_then(Value::as_str) {
+        Some(r) => width_of(r).ok_or_else(|| format!("resolution `{r}`: 720p, 1080p, 1440p or 4k"))? / page[2].max(1.0),
+        None if p.get("ppi").is_some() => num(p, "ppi", 144.0).clamp(36.0, 1200.0) / 72.0,
+        None => 1920.0 / page[2].max(1.0),
+    };
+    let white = doc.setup.background == splinx_doc::Background::White;
+    let name = if ids.len() == 1 {
+        format!("{} video", doc.node(ids[0]).and_then(|n| n.name.clone()).unwrap_or_else(|| "3D".into()))
+    } else {
+        format!("{} video", state.doc.title.clone())
+    };
     let path = p.get("path").and_then(Value::as_str).map(PathBuf::from).unwrap_or_else(|| {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let desktop = home.join("Desktop");
         let dir = if desktop.is_dir() { desktop } else { home };
         dir.join(format!("{}.mp4", name.replace(' ', "-")))
     });
+    // (a folder of its own: two renders in one process never share one)
+    static RENDERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let dir = std::env::temp_dir().join(format!("splinx-video-{}-{}", std::process::id(), RENDERS.fetch_add(1, Ordering::Relaxed)));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let cancel = Arc::new(AtomicBool::new(false));
     let (tx, rx) = channel();
+    let (frames_dir, stop) = (dir.clone(), cancel.clone());
     std::thread::spawn(move || {
-        let mut frames = Vec::with_capacity(n);
+        let mut renderer = splinx_render::Renderer::new();
+        let opts = splinx_render::RenderOptions {
+            background: white.then_some([255, 255, 255, 255]),
+            skip_templates: true,
+            gpu,
+            ..Default::default()
+        };
+        let t0 = Instant::now();
         for k in 0..n {
+            if stop.load(Ordering::Relaxed) {
+                let _ = tx.send(Msg::Failed("stopped".into()));
+                return;
+            }
             // a loop ends where it began: its frames stop one short of the full turn
             let t = if looping { k as f64 / n as f64 } else { k as f64 / (n - 1).max(1) as f64 };
-            let frame = spun(&node, degrees * t, samples);
-            let Some((blob, w, h, xf)) = splinx_effects::ray_image(&frame, ppi) else {
-                let _ = tx.send(Msg::Failed("the object has no ray-traced picture".into()));
-                return;
+            for (id, fx, base) in &bases {
+                if let Some(e) = doc.node_mut(*id).and_then(|nd| nd.appearance.effects.get_mut(*fx)) {
+                    e.params = at_time(base, t, (turn, drift), degrees, seconds, samples);
+                }
+            }
+            let img = renderer.render_region_with(&doc, page_rect, scale, &opts);
+            let png = match img.to_png() {
+                Ok(b) => b,
+                Err(e) => {
+                    let _ = tx.send(Msg::Failed(e));
+                    return;
+                }
             };
-            let px = xf.as_coeffs()[0];
-            let (x0, y0) = (xf.as_coeffs()[4], xf.as_coeffs()[5]);
-            frames.push((blob.bytes.clone(), [x0, y0, f64::from(w) * px, f64::from(h) * px]));
-            if tx.send(Msg::Frame(k + 1, n)).is_err() {
+            if let Err(e) = std::fs::write(frames_dir.join(format!("f-{:05}.png", k + 1)), png) {
+                let _ = tx.send(Msg::Failed(e.to_string()));
+                return;
+            }
+            if tx.send(Msg::Frame(k + 1, n, t0.elapsed().as_secs_f64())).is_err() {
                 return;
             }
         }
-        let _ = tx.send(Msg::Done(frames));
+        let _ = tx.send(Msg::Done(n));
     });
-    app.video = Render { rx: Some(rx), job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, ppi }) };
-    app.status(format!("Rendering {name}: {n} frames…"));
-    Ok(json!({"frames": n, "fps": fps, "path": path.to_string_lossy()}))
+    app.video = Render { rx: Some(rx), job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir }), cancel };
+    let w = (page[2] * scale).round();
+    let h = (page[3] * scale).round();
+    app.status(format!("Rendering {name}: {n} frames at {w} × {h} px…"));
+    Ok(json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else { "turn" }, "path": path.to_string_lossy()}))
+}
+
+/// "about 3 min" for `s` seconds.
+fn about(s: f64) -> String {
+    if s < 90.0 {
+        format!("about {} s", (s / 5.0).ceil() as u64 * 5)
+    } else if s < 5400.0 {
+        format!("about {} min", (s / 60.0).round() as u64)
+    } else {
+        format!("about {:.1} h", s / 3600.0)
+    }
 }
 
 /// Each frame: take what the render thread sent; when it is done, the Timeline and the MP4.
@@ -134,72 +266,76 @@ pub fn poll(app: &mut SplinxApp, ctx: &egui::Context) {
     let (mut done, mut progress) = (None, None);
     while let Ok(msg) = rx.try_recv() {
         match msg {
-            Msg::Frame(k, n) => progress = Some((k, n)),
-            Msg::Done(frames) => done = Some(Ok(frames)),
+            Msg::Frame(k, n, s) => progress = Some((k, n, s)),
+            Msg::Done(n) => done = Some(Ok(n)),
             Msg::Failed(e) => done = Some(Err(e)),
         }
     }
-    if let Some((k, n)) = progress {
-        app.status(format!("Rendering video: frame {k} of {n}"));
+    if let Some((k, n, s)) = progress {
+        let left = s / k as f64 * (n - k) as f64;
+        app.status(format!("Rendering video: frame {k} of {n}, {} left", about(left)));
     }
     ctx.request_repaint_after(std::time::Duration::from_millis(250));
     let Some(result) = done else { return };
     let job = app.video.job.take();
     app.video.rx = None;
-    let (frames, job) = match (result, job) {
-        (Ok(f), Some(j)) => (f, j),
-        (Err(e), _) => {
-            app.status(format!("Couldn't render the video: {e}"));
-            return;
-        }
-        (Ok(_), None) => return,
-    };
-    match finish(app, &frames, &job) {
+    let Some(job) = job else { return };
+    match result.and_then(|n| finish(app, n, &job)) {
         Ok(msg) => app.status(msg),
-        Err(e) => app.status(format!("Couldn't finish the video: {e}")),
+        Err(e) if e == "stopped" => app.status("Video stopped"),
+        Err(e) => app.status(format!("Couldn't render the video: {e}")),
     }
+    let _ = std::fs::remove_dir_all(&job.dir);
 }
 
 /// The frames into a new document's Timeline, and the MP4.
-fn finish(app: &mut SplinxApp, frames: &[(Arc<Vec<u8>>, [f64; 4])], job: &Job) -> Result<String, String> {
-    let n = frames.len();
+fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
+    let frame = |k: usize| job.dir.join(format!("f-{k:05}.png"));
     app.run("file.new", json!({"name": job.name, "width": job.page[2], "height": job.page[3]}))?;
     app.run("script.timeline.begin", json!({"name": job.name, "frames": n, "fps": job.fps, "duration": job.seconds, "loop": job.looping}))?;
-    for (k, (png, rect)) in frames.iter().enumerate() {
-        if k > 0 {
+    for k in 1..=n {
+        if k > 1 {
             app.run("script.timeline.clear", json!({}))?;
         }
-        // where it goes on the new page (the same place as on the page it came from)
-        let at = [rect[0] - job.page[0], rect[1] - job.page[1], rect[2], rect[3]];
-        app.run("file.place", json!({"name": format!("frame-{}.png", k + 1), "dataBase64": splinx_format::base64_encode(png.as_slice()), "rect": at, "stretch": true, "link": false}))?;
-        app.run("script.timeline.frame", json!({"frame": k + 1}))?;
+        // the whole page; at most TIMELINE_WIDTH wide (the MP4 keeps every pixel)
+        let png = std::fs::read(frame(k)).map_err(|e| e.to_string())?;
+        let png = match image::load_from_memory_with_format(&png, image::ImageFormat::Png) {
+            Ok(img) if img.width() > TIMELINE_WIDTH => {
+                let h = (f64::from(img.height()) * f64::from(TIMELINE_WIDTH) / f64::from(img.width())).round().max(1.0) as u32;
+                let small = img.resize_exact(TIMELINE_WIDTH, h, image::imageops::FilterType::Triangle);
+                let mut out = std::io::Cursor::new(Vec::new());
+                small.write_to(&mut out, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+                out.into_inner()
+            }
+            _ => png,
+        };
+        let at = [0.0, 0.0, job.page[2], job.page[3]];
+        app.run("file.place", json!({"name": format!("frame-{k}.png"), "dataBase64": splinx_format::base64_encode(&png), "rect": at, "stretch": true, "link": false}))?;
+        app.run("script.timeline.frame", json!({"frame": k}))?;
     }
     app.run("script.timeline.end", json!({}))?;
     app.run("select.none", json!({})).ok();
     app.run("window.panel", json!({"panel": "script"})).ok();
-    // the MP4: the frames over white, H.264
-    let dir = std::env::temp_dir().join(format!("splinx-video-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // each frame over the whole page, white, where it lies on it: every frame the same size, its shadows (shown as
-    // coverage) darkening the page as they do on the canvas
-    let k = job.ppi / 72.0;
-    let (w, h) = (((job.page[2] * k).ceil() as u32).max(2) / 2 * 2, ((job.page[3] * k).ceil() as u32).max(2) / 2 * 2);
-    for (i, (png, rect)) in frames.iter().enumerate() {
-        let mut page = image::RgbaImage::from_pixel(w, h, image::Rgba([255, 255, 255, 255]));
-        let shot = image::load_from_memory_with_format(png, image::ImageFormat::Png).map_err(|e| e.to_string())?.to_rgba8();
-        let (x, y) = (((rect[0] - job.page[0]) * k).round() as i64, ((rect[1] - job.page[1]) * k).round() as i64);
-        image::imageops::overlay(&mut page, &shot, x, y);
-        page.save(dir.join(format!("f-{:05}.png", i + 1))).map_err(|e| e.to_string())?;
-    }
+    // the MP4: H.264 at the frames' full size (made even), over white where a frame is see-through
     let made = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-framerate"])
         .arg(format!("{}", job.fps))
         .arg("-i")
-        .arg(dir.join("f-%05d.png"))
-        .args(["-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart"])
+        .arg(job.dir.join("f-%05d.png"))
+        .args([
+            "-filter_complex",
+            "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "16",
+            "-preset",
+            "slow",
+            "-movflags",
+            "+faststart",
+        ])
         .arg(&job.path)
         .status();
-    let _ = std::fs::remove_dir_all(&dir);
     Ok(match made {
         Ok(s) if s.success() => format!("{}: {n} frames in the Timeline, saved as {}", job.name, job.path.display()),
         Ok(_) => format!("{}: {n} frames in the Timeline (ffmpeg couldn't write the MP4)", job.name),
@@ -257,6 +393,43 @@ mod tests {
             let _ = std::fs::remove_file(&out);
             let _ = std::fs::remove_file(&still);
         }
+    }
+
+    #[test]
+    fn a_page_with_smoke_drifts_by_default_and_every_3d_object_moves() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        for x in [20, 120] {
+            app.session.execute("shape.rectangle", &json!({"x": x, "y": 30, "width": 50, "height": 40})).unwrap();
+            app.session.execute("effect.apply", &json!({"effect": "threeD.extrude", "params": {"fog": {"density": 60, "smoke": "plume"}}})).unwrap();
+        }
+        app.session.execute("select.none", &json!({})).unwrap();
+        assert_eq!(super::targets(&app).len(), 2, "with nothing selected, every 3D object on the page");
+        let out = std::env::temp_dir().join(format!("splinx-video-drift-{}.mp4", std::process::id()));
+        let r = app.run("threeD.renderVideo", json!({"seconds": 0.25, "fps": 8, "samples": 1, "ppi": 36, "gpu": false, "path": out})).unwrap();
+        assert_eq!(r["motion"], "drift");
+        assert_eq!(r["frames"], 2);
+        assert!(app.run("threeD.renderVideo", json!({})).is_err(), "one video at a time");
+        let ctx = egui::Context::default();
+        let t0 = std::time::Instant::now();
+        while app.video.rx.is_some() && t0.elapsed().as_secs() < 120 {
+            super::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(crate::script_timeline::status(&app)["recorded"], 2);
+        let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn smoke_drifts_on_with_the_video_and_a_turn_spins() {
+        let base = json!({"spin": 10, "fog": {"smoke": "wisps", "smokeTime": 2}});
+        let p = super::at_time(&base, 0.5, (true, true), 360.0, 6.0, Some(32));
+        assert_eq!(p["spin"], 190.0);
+        assert_eq!(p["fog"]["smokeTime"], 5.0);
+        assert_eq!(p["samples"], 32);
+        assert_eq!(p["render"], "raytraced");
+        let still = super::at_time(&base, 0.5, (false, false), 360.0, 6.0, None);
+        assert_eq!((still["spin"].as_f64(), still["fog"]["smokeTime"].as_f64()), (Some(10.0), Some(2.0)));
     }
 
     fn which_ffmpeg() -> bool {

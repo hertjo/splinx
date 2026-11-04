@@ -102,6 +102,9 @@ pub struct RenderOptions {
     /// Ray-traced 3D solids refine over several frames ([`FrameStats::refining`] says when another frame would
     /// show more) instead of rendering to the end in this one: the canvas sets it, exports leave it off.
     pub progressive: bool,
+    /// Ray-traced 3D solids render on the GPU where there is one (and it takes the scene), even when not
+    /// progressive: a video's frames. Off for exports, whose pixels are the CPU's (see `trace::set_gpu_exports`).
+    pub gpu: bool,
 }
 
 /// How edges are rasterized (raster export option).
@@ -167,6 +170,7 @@ impl Default for RenderOptions {
             highlight_substitutions: false,
             anti_alias: AntiAlias::Art,
             progressive: false,
+            gpu: false,
         }
     }
 }
