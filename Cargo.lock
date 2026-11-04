@@ -4821,6 +4821,7 @@ dependencies = [
  "splinx-engine",
  "splinx-format",
  "splinx-geom",
+ "splinx-gpu",
  "splinx-mcp",
  "splinx-render",
  "splinx-sim",

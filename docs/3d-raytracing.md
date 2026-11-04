@@ -76,7 +76,12 @@ as flat arrays (no GPU code in `splinx-three`, so the web build is unchanged); t
   the lens, and fog and smoke (free flights, Henyey–Greenstein scattering, equiangular sampling of glowing solids:
   light shafts and glows in haze; smoke's density marched as on the CPU; the parameters go with each pass). Scenes with caustics, dispersion, translucency,
   surface detail, maps or a shadow catcher go to the CPU (`flat::supported`), as does a machine without a usable GPU.
-- **Not for exports:** the CPU stays the reference, bit for bit the same everywhere; the GPU is for seeing it now.
+- **Exports, when asked:** by default the CPU renders exports, the reference, bit for bit the same everywhere. With
+  `SPLINX_GPU_EXPORT=1` the headless engine (`splinx-cli`, and so `render_video` and `turntable`) registers the GPU
+  too (`trace::set_gpu_exports`): an export's samples go to it in calls of about 0.4 s each (timed as they go, so no
+  call keeps the GPU long at 4K and the film isn't read back after every sample), within noise of the CPU's pixels
+  and many times faster. Exports render up to 16 million pixels per solid (the canvas 3 million), so a 4K frame isn't
+  coarser.
 - **On the canvas:** the app registers `splinx_gpu::Accel` (`trace::set_accelerator`); `crates/render/src/trace.rs`
   asks it first while refining (progressive only), as many samples a call as fit the frame budget, and renders on the
   CPU when it says no. A scene's arrays are uploaded once and kept while the view turns (the suns, which turn with
@@ -947,6 +952,8 @@ e^{-\sigma_t r}\,ds$ to within 6 %.
 In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
 dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
 black wall makes the lit air visible.
+
+**Inside.** With `inside: true` the fog (even or smoke) fills the props' own box instead, a little inside its walls: smoke or fog held in a glass case.
 
 **Smoke.** With `smoke` the fog fills a box round the scene's props instead (what stands on the floor or table, not the floor or table itself, with room each side and rising 2.5 times their height, or 3 times their width, above their base; the render covers all of it), so its swirls and plume are the size of the things in it, and its density varies through that box, thinning out towards the box's sides and top: $\sigma(\mathbf{x}) = \sigma_t\,\rho(\mathbf{x})$ with
 $\rho \in [0, 1]$ fractal value noise (an integer-hashed lattice, trilinear with a smoothstep fade, `smokeDetail`

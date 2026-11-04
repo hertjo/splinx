@@ -37,7 +37,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use accel::{Accelerator, accelerator, set_accelerator};
+pub use accel::{Accelerator, accelerator, gpu_exports, set_accelerator, set_gpu_exports};
 pub use environment::Environment;
 pub use film::{Film, Region};
 pub use fog::{Fog, Smoke, SmokeShape};

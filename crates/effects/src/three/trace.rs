@@ -142,7 +142,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             b1[k] = b1[k].max(q[k]);
         }
     }
-    let fog = fog_of(&p, (b0, b1), smoke_box(solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)), (b0, b1)));
+    let fog = fog_of(&p, (b0, b1), props_box(solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)), (b0, b1)));
     let meshes = solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m));
     for q in meshes.flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
         grow(*q);
@@ -419,12 +419,12 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
 /// rather than back: beams bright looking towards the light; 30), smoke: "none"|"wisps"|"plume"|"layers" (none: a
 /// uniform haze; else the density varies, densest where `density` says), smokeScale: % of the scene's size (30: its
 /// features), smokeDetail: 1–6 (4: octaves of noise), smokeCover: % (50: how much of the space it fills), smokeTime: s
-/// (0: how far it has drifted; animate it)}, filling the scene's bounds (so the page round the scene stays clear; a
+/// (0: how far it has drifted; animate it), inside: bool (false; true: held inside the props' box, smoke in a glass
+/// tank)}, filling the scene's bounds (so the page round the scene stays clear; a
 /// floor and a backdrop give the air its extent).
-/// The box smoke fills: round the scene's props (what stands on a floor or a table, not the floor or table itself:
-/// a solid spanning most of the scene across), from their base up to well above them (smoke rises), so its swirls
-/// and plume are the size of the things in it; the whole scene's box when there are no such props.
-fn smoke_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi): ([f64; 3], [f64; 3])) -> ([f64; 3], [f64; 3]) {
+/// The bounds of the scene's props: what stands on a floor or a table, not the floor or table itself (a solid spanning
+/// most of the scene across); None when there are none.
+fn props_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi): ([f64; 3], [f64; 3])) -> Option<([f64; 3], [f64; 3])> {
     let size = [0, 1, 2].map(|k| hi[k] - lo[k]);
     let (mut p0, mut p1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     for m in meshes {
@@ -444,11 +444,12 @@ fn smoke_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi):
             p1[k] = p1[k].max(m1[k]);
         }
     }
-    if p0[0] > p1[0] {
-        return (lo, hi);
-    }
-    // round them: room each side for it to spread, and (y points down) rising well above them: 2.5 times their
-    // height, or 3 times their width for low ones
+    (p0[0] <= p1[0]).then_some((p0, p1))
+}
+
+/// The box smoke fills round the props: room each side for it to spread, and (y points down) rising well above them,
+/// 2.5 times their height or 3 times their width for low ones; so its swirls and plume are the size of the things in it.
+fn around((p0, p1): ([f64; 3], [f64; 3])) -> ([f64; 3], [f64; 3]) {
     let h = (p1[1] - p0[1]).max(1e-6);
     let side = (p1[0] - p0[0]).max(p1[2] - p0[2]).max(h);
     let pad = 0.5 * side;
@@ -456,11 +457,22 @@ fn smoke_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi):
     ([p0[0] - pad, p1[1] - rise, p0[2] - pad], [p1[0] + pad, p1[1], p1[2] + pad])
 }
 
-fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3]), smoke_box: ([f64; 3], [f64; 3])) -> Option<splinx_three::trace::Fog> {
+/// The props' own box, a little inside their walls: smoke or fog held in a glass tank or case.
+fn inside((p0, p1): ([f64; 3], [f64; 3])) -> ([f64; 3], [f64; 3]) {
+    let side = (0..3).map(|k| p1[k] - p0[k]).fold(0.0, f64::max);
+    let m = 0.015 * side;
+    ([p0[0] + m, p0[1] + m, p0[2] + m], [p1[0] - m, p1[1] - m, p1[2] - m])
+}
+
+fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3]), props: Option<([f64; 3], [f64; 3])>) -> Option<splinx_three::trace::Fog> {
     let f = p.get("fog").filter(|v| v.is_object())?;
     let smoke = smoke_of(f);
-    // smoke fills a box round the props; an even haze the whole scene's
-    let (lo, hi) = if smoke.is_some() { smoke_box } else { (lo, hi) };
+    // `inside`: held in the props (a glass tank); else smoke rises round the props, and an even haze fills the scene
+    let (lo, hi) = match props {
+        Some(b) if f.get("inside").and_then(Value::as_bool) == Some(true) => inside(b),
+        Some(b) if smoke.is_some() => around(b),
+        _ => (lo, hi),
+    };
     if lo[0].is_nan() || lo[0] > hi[0] {
         return None;
     }

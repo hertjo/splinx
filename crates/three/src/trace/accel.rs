@@ -1,7 +1,9 @@
 //! Somewhere faster to render: an [`Accelerator`] (the GPU, from the `splinx-gpu` crate) the app registers once. The
 //! canvas asks it first while refining a ray-traced solid; it renders what it can and says no to the rest, which the
-//! CPU renders. Exports never use it: the CPU's pixels are the same on every machine.
+//! CPU renders. Exports use it only when asked ([`set_gpu_exports`]): by default an export is the CPU's, the same
+//! pixels on every machine.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::{Film, TraceLights, TraceOptions, TraceScene, TraceView};
@@ -23,4 +25,17 @@ pub fn set_accelerator(a: Box<dyn Accelerator>) {
 /// The registered accelerator, if any.
 pub fn accelerator() -> Option<&'static dyn Accelerator> {
     ACCELERATOR.get().map(|a| a.as_ref())
+}
+
+static GPU_EXPORTS: AtomicBool = AtomicBool::new(false);
+
+/// Let exports (and ray-traced video frames) render on the accelerator too: much faster, its pixels within noise of
+/// the CPU's but not bit for bit the same on every machine. Off by default.
+pub fn set_gpu_exports(on: bool) {
+    GPU_EXPORTS.store(on, Ordering::Relaxed);
+}
+
+/// Whether exports may render on the accelerator.
+pub fn gpu_exports() -> bool {
+    GPU_EXPORTS.load(Ordering::Relaxed)
 }

@@ -168,6 +168,11 @@ fn usage() -> String {
 }
 
 fn main() -> ExitCode {
+    // ray-traced exports and video frames on the GPU, when asked (`SPLINX_GPU_EXPORT=1`); else the CPU's pixels
+    if std::env::var("SPLINX_GPU_EXPORT").is_ok_and(|v| v == "1") {
+        splinx_gpu::register();
+        splinx_three::trace::set_gpu_exports(true);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("mcp") => mcp(&args[1..]),

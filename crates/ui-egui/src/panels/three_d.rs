@@ -509,6 +509,13 @@ fn fog_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     };
     field(app, ui, "Fog density", "density", 30.0);
     field(app, ui, "Light rays", "forward", 30.0);
+    // held inside the solids standing on the floor (smoke or fog in a glass tank), or filling the air round them
+    let held = fog.get("inside").and_then(Value::as_bool).unwrap_or(false);
+    if widgets::check(ui, tl!("Inside the solids"), held, true) {
+        let mut f = fog.clone();
+        f["inside"] = json!(!held);
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"fog": f}})).ok();
+    }
     // smoke: the density varying through the air (a haze, wisps, a rising plume, mist lying low)
     let shapes = ["none", "wisps", "plume", "layers"];
     let labels = ["Even haze", "Wisps", "Plume", "Low mist"];

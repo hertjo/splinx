@@ -16,8 +16,12 @@ use crate::{Frame, Renderer};
 
 /// Time a frame spends refining, in microseconds (the first pass always runs whole).
 const BUDGET: u64 = 24_000;
-/// At most this many pixels per ray-traced solid (a larger view renders coarser).
+/// About how long one GPU call of an export may take (same units as [`BUDGET`]).
+const EXPORT_CALL: u64 = 400_000;
+/// At most this many pixels per ray-traced solid on the canvas (a larger view renders coarser) ...
 const MAX_PIXELS: f64 = 3.0e6;
+/// ... and in an export (a 4K frame's whole page and more).
+const MAX_EXPORT_PIXELS: f64 = 16.0e6;
 /// Renders kept at once (more objects than this: the oldest are dropped and render again when shown).
 const KEEP: usize = 16;
 /// The side of a pixmap is a u16.
@@ -140,17 +144,29 @@ impl Renderer {
         let pixels = f64::from(entry.film.region.w) * f64::from(entry.film.region.h);
         let mut passes = 0u32;
         // on the canvas the GPU renders, when there is one and it takes the scene (exports: the CPU, the same pixels
-        // on every machine); several samples a call, as many as about fit the frame
-        let mut gpu = if progressive { splinx_three::trace::accelerator() } else { None };
+        // on every machine, unless GPU exports are on); several samples a call, as many as about fit the frame
+        let mut gpu = if progressive || splinx_three::trace::gpu_exports() { splinx_three::trace::accelerator() } else { None };
+        // an export's time per sample on the GPU (whole film)
+        let mut export_cost = 0.0f64;
         while entry.film.samples < job.samples {
             let left = job.samples - entry.film.samples;
             if let Some(a) = gpu {
-                let fit = (0.6 * BUDGET as f64 / (entry.cost * pixels).max(1e-9)).floor();
+                // (an export: about EXPORT_CALL a call, timed as it goes, so no one call keeps the GPU long at a large
+                // size, nor is the film read back after every sample)
+                let fit = if progressive {
+                    (0.6 * BUDGET as f64 / (entry.cost * pixels).max(1e-9)).floor()
+                } else if export_cost > 0.0 {
+                    (EXPORT_CALL as f64 / export_cost).floor()
+                } else {
+                    1.0
+                };
                 let n = (fit.clamp(1.0, 64.0) as u32).min(left);
+                let started = crate::now();
                 if a.render(&job.scene, &job.view, &job.lights, &job.options, &mut entry.film, n) {
+                    export_cost = crate::now().saturating_sub(started) as f64 / f64::from(n);
                     passes += n;
                     entry.gpu = true;
-                    if t0 == 0 || crate::now().saturating_sub(t0) > BUDGET {
+                    if progressive && (t0 == 0 || crate::now().saturating_sub(t0) > BUDGET) {
                         break;
                     }
                     continue;
@@ -202,7 +218,7 @@ pub(crate) fn paint(ctx: &mut RenderContext, f: &Frame, area: &Region, pm: Optio
 }
 
 /// The pixels to render for a solid showing in `bounds`: all of it at the output's resolution when that's not
-/// too many, else the part in view (coarser, if still too many).
+/// too many (more in an export than on the canvas), else the part in view (coarser, if still too many).
 pub(crate) fn region(bounds: &Rect, f: &Frame) -> Option<Region> {
     let px = f.px;
     if !(px.is_finite() && px > 0.0) {
@@ -213,10 +229,11 @@ pub(crate) fn region(bounds: &Rect, f: &Frame) -> Option<Region> {
     if shown.width() <= 0.0 || shown.height() <= 0.0 {
         return None;
     }
-    let mut r = if count(bounds, px) <= MAX_PIXELS { *bounds } else { shown };
+    let most = if f.opts.progressive { MAX_PIXELS } else { MAX_EXPORT_PIXELS };
+    let mut r = if count(bounds, px) <= most { *bounds } else { shown };
     let mut px = px;
-    if count(&r, px) > MAX_PIXELS {
-        px *= (count(&r, px) / MAX_PIXELS).sqrt();
+    if count(&r, px) > most {
+        px *= (count(&r, px) / most).sqrt();
     }
     px = px.max(r.width() / MAX_SIDE).max(r.height() / MAX_SIDE);
     // on the pixel grid, so panning keeps the same pixels (and the render)
