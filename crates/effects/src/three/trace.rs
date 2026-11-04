@@ -410,8 +410,11 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
 
 /// The fog an effect's `fog` option asks for: {density: % (of the light lost across the scene's size, 30), color:
 /// #rrggbb (the tint of the light it scatters, near white), forward: 0..95 (% how strongly light scatters onward
-/// rather than back: beams bright looking towards the light; 30)}, filling the scene's bounds (so the page round the
-/// scene stays clear; a floor and a backdrop give the air its extent).
+/// rather than back: beams bright looking towards the light; 30), smoke: "none"|"wisps"|"plume"|"layers" (none: a
+/// uniform haze; else the density varies, densest where `density` says), smokeScale: % of the scene's size (30: its
+/// features), smokeDetail: 1–6 (4: octaves of noise), smokeCover: % (50: how much of the space it fills), smokeTime: s
+/// (0: how far it has drifted; animate it)}, filling the scene's bounds (so the page round the scene stays clear; a
+/// floor and a backdrop give the air its extent).
 fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3])) -> Option<splinx_three::trace::Fog> {
     let f = p.get("fog").filter(|v| v.is_object())?;
     if lo[0].is_nan() || lo[0] > hi[0] {
@@ -430,6 +433,25 @@ fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3])) -> Option<splinx_three::tra
         g: (num(f, "forward", 30.0) / 100.0).clamp(-0.95, 0.95),
         lo,
         hi,
+        smoke: smoke_of(f),
+    })
+}
+
+/// The smoke a `fog` option asks for (None: a uniform haze).
+fn smoke_of(f: &Value) -> Option<splinx_three::trace::Smoke> {
+    use splinx_three::trace::{Smoke, SmokeShape};
+    let shape = match f.get("smoke").and_then(Value::as_str) {
+        Some("wisps") => SmokeShape::Wisps,
+        Some("plume") => SmokeShape::Plume,
+        Some("layers") => SmokeShape::Layers,
+        _ => return None,
+    };
+    Some(Smoke {
+        shape,
+        scale: (num(f, "smokeScale", 30.0) / 100.0).clamp(0.02, 2.0),
+        detail: num(f, "smokeDetail", 4.0).round().clamp(1.0, 6.0) as u32,
+        cover: (num(f, "smokeCover", 50.0) / 100.0).clamp(0.0, 1.0),
+        time: num(f, "smokeTime", 0.0),
     })
 }
 

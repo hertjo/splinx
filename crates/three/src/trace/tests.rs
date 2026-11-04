@@ -770,7 +770,7 @@ mod fog_render {
 
     /// A slab of fog 100 thick in front of the wall (its front at z = 2: the box from z = 10 to 110).
     fn slab(sigma_t: f64, albedo: f64) -> Fog {
-        Fog { sigma_t, albedo: [albedo; 3], g: 0.0, lo: [-1000.0, -1000.0, 10.0], hi: [1000.0, 1000.0, 110.0] }
+        Fog { sigma_t, albedo: [albedo; 3], g: 0.0, lo: [-1000.0, -1000.0, 10.0], hi: [1000.0, 1000.0, 110.0], smoke: None }
     }
 
     #[test]
@@ -818,7 +818,7 @@ fn a_lamp_in_fog_glows_as_much_as_single_scattering_says() {
         TraceSolid { mesh: wall, color: [0.0; 3], material: Material::of(crate::MaterialKind::Matte), maps: vec![] },
     ]);
     let wall_z = scene.hit(&Ray { o: [0.0, 50.0, 1e4], d: [0.0, 0.0, -1.0] }, 1e-6, 1e9).unwrap().1.p[2];
-    let fog = Fog { sigma_t: 0.004, albedo: [0.9; 3], g: 0.4, lo: [-300.0, -300.0, wall_z], hi: [300.0, 300.0, c[2] + 150.0] };
+    let fog = Fog { sigma_t: 0.004, albedo: [0.9; 3], g: 0.4, lo: [-300.0, -300.0, wall_z], hi: [300.0, 300.0, c[2] + 150.0], smoke: None };
     let camera = Camera { x: 0.0, y: 0.0, z: 0.0, perspective: 0.0 };
     let view = TraceView::new(&camera, c, 200.0);
     let lights = TraceLights::new(&Lighting { ambient: 0.0, lights: vec![] }, &view);

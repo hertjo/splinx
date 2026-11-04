@@ -260,8 +260,8 @@ fn follow(
                             scene.transmittance(&shadow, eps, reach)
                         };
                         // fog from the segment's start to the point, and from the point to the light
-                        let fade = (-fog.sigma_t * (t - span.0)).exp() * fog.transmittance(&shadow, 0.0, reach);
-                        let k = fog.sigma_t * fog.phase(dot(wi, ray.d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
+                        let fade = fog.transmittance(&ray, span.0, t) * fog.transmittance(&shadow, 0.0, reach);
+                        let k = fog.sigma_at(x) * fog.phase(dot(wi, ray.d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
                         let e = [0, 1, 2].map(|c| throughput[c] * fog.albedo[c] * q.radiance[c] * pass[c] * k);
                         light = add(light, clamp_bounced(e, rough));
                     }
@@ -269,7 +269,7 @@ fn follow(
             }
             let (xi, _) = s.random(dim);
             dim += 1;
-            if let Some(tf) = fog.flight(span, xi) {
+            if let Some(tf) = fog.flight(&ray, span, xi) {
                 let x = ray.at(tf);
                 if depth == 0 && passes == 0 {
                     alpha = 1.0;

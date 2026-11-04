@@ -3,7 +3,7 @@
 //! the air with shadow between them (light rays, "god rays"): single scattering of the lights through a
 //! participating medium.
 //!
-//! The fog is uniform inside a box round the scene: an extinction σₜ (per point of distance), an albedo (the share of
+//! The fog fills a box round the scene, uniform or as smoke ([`Smoke`]): an extinction σₜ (per point of distance), an albedo (the share of
 //! the light it stops that it scatters rather than absorbs, per channel: its tint) and a Henyey–Greenstein phase
 //! function of asymmetry g (how strongly light keeps going forward: g > 0 makes the beams bright looking towards
 //! the light). A path's flight through it is drawn from the exponential free-flight distribution; where it scatters,
@@ -14,7 +14,33 @@ use crate::V3;
 
 const PI: f64 = std::f64::consts::PI;
 
-/// A uniform fog in an axis-aligned box.
+/// The shape smoke takes in its box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SmokeShape {
+    /// Drifting tendrils filling the box.
+    Wisps,
+    /// A column rising from the box's floor, widening and thinning as it goes up.
+    Plume,
+    /// Banks of mist lying low over the floor.
+    Layers,
+}
+
+/// Smoke: the fog's density varying through its box (σₜ is its densest), as fractal value noise shaped by `shape`.
+/// The noise drifts (upwards, with a little sideways wind) as `time` goes on, so stepping the time animates it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Smoke {
+    pub shape: SmokeShape,
+    /// The size of its features, a share of the box's largest side (0.02–2).
+    pub scale: f64,
+    /// Octaves of noise (1–6): more, finer detail.
+    pub detail: u32,
+    /// How much of the box it fills (0–1).
+    pub cover: f64,
+    /// Seconds: how far it has drifted.
+    pub time: f64,
+}
+
+/// A fog in an axis-aligned box: uniform, or smoke.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fog {
     /// Extinction per point of distance.
@@ -26,7 +52,54 @@ pub struct Fog {
     /// The box it fills.
     pub lo: V3,
     pub hi: V3,
+    /// Smoke: the density varies (None: uniform).
+    pub smoke: Option<Smoke>,
 }
+
+/// A lattice point's noise value in [0, 1) (an integer hash: the GPU's kernel computes the same).
+fn lattice(x: i32, y: i32, z: i32) -> f64 {
+    let mut h = (x as u32).wrapping_mul(0x8da6_b343) ^ (y as u32).wrapping_mul(0xd816_3841) ^ (z as u32).wrapping_mul(0xcb1a_b31f);
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x7feb_352d);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x846c_a68b);
+    h ^= h >> 16;
+    f64::from(h >> 8) / 16_777_216.0
+}
+
+/// Smooth value noise at `q` (lattice spacing 1), in [0, 1].
+fn value_noise(q: V3) -> f64 {
+    let f = q.map(f64::floor);
+    let (i, j, k) = (f[0] as i32, f[1] as i32, f[2] as i32);
+    let w = [0, 1, 2].map(|a| {
+        let t = q[a] - f[a];
+        t * t * (3.0 - 2.0 * t)
+    });
+    let mut out = 0.0;
+    for c in 0..8 {
+        let (dx, dy, dz) = (c & 1, (c >> 1) & 1, (c >> 2) & 1);
+        let wt = (if dx == 1 { w[0] } else { 1.0 - w[0] }) * (if dy == 1 { w[1] } else { 1.0 - w[1] }) * (if dz == 1 { w[2] } else { 1.0 - w[2] });
+        out += wt * lattice(i + dx, j + dy, k + dz);
+    }
+    out
+}
+
+fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A hash of `o` in [0, 1): the offset of a ray's march along it (so steps don't line up from ray to ray, which
+/// would show as banding).
+fn jitter(o: V3) -> f64 {
+    let x = (o[0] * 12.9898 + o[1] * 78.233 + o[2] * 37.719).sin() * 43_758.545_3;
+    x - x.floor()
+}
+
+/// Steps a march takes across the box's largest side.
+const STEPS: f64 = 128.0;
+/// Most steps one march takes.
+const MAX_STEPS: usize = 512;
 
 impl Fog {
     /// The part of `ray` inside the fog's box, between `tmin` and `tmax`, as (t0, t1), if any.
@@ -51,10 +124,62 @@ impl Fog {
         (t1 > t0).then_some((t0, t1))
     }
 
+    /// The smoke's density at `p` (0–1; 1 everywhere in a uniform fog).
+    pub(crate) fn density(&self, p: V3) -> f64 {
+        let Some(sm) = self.smoke else { return 1.0 };
+        let size = [0, 1, 2].map(|k| (self.hi[k] - self.lo[k]).max(1e-9));
+        let side = size[0].max(size[1]).max(size[2]);
+        let u = [0, 1, 2].map(|k| (p[k] - self.lo[k]) / size[k]);
+        // noise space: features `scale` of the box's side, drifting up (−y) and with the wind as time goes on
+        let f = 1.0 / (sm.scale.clamp(0.02, 2.0) * side);
+        let q = [0, 1, 2].map(|k| (p[k] - self.lo[k]) * f + [0.2, 0.45, 0.15][k] * sm.time);
+        let (mut n, mut amp, mut freq, mut norm) = (0.0, 1.0, 1.0, 0.0);
+        for _ in 0..sm.detail.clamp(1, 6) {
+            n += amp * value_noise([q[0] * freq, q[1] * freq, q[2] * freq]);
+            norm += amp;
+            amp *= 0.5;
+            freq *= 2.03;
+        }
+        let n = n / norm;
+        let cover = sm.cover.clamp(0.0, 1.0);
+        let c = 1.0 - cover;
+        // height above the box's floor (y points down), 0–1
+        let h = 1.0 - u[1];
+        let d = match sm.shape {
+            SmokeShape::Wisps => smoothstep(c * 0.8 + 0.05, c * 0.8 + 0.35, n),
+            SmokeShape::Plume => {
+                let r = (0.05 + 0.3 * h) * (0.5 + cover);
+                let dist = ((u[0] - 0.5).powi(2) + (u[2] - 0.5).powi(2)).sqrt() + (n - 0.5) * 0.3 * (0.3 + h);
+                smoothstep(r, r * 0.3, dist) * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.7, 1.0, h)) * (0.35 + 0.9 * n)
+            }
+            SmokeShape::Layers => smoothstep(c * 0.6, c * 0.6 + 0.3, n) * (1.0 - smoothstep(0.05, 0.15 + 0.45 * cover, h)),
+        };
+        d.clamp(0.0, 1.0)
+    }
+
+    /// The extinction at `p` (per point of distance).
+    pub(crate) fn sigma_at(&self, p: V3) -> f64 {
+        self.sigma_t * self.density(p)
+    }
+
+    /// The march across `span` of `ray`: step length, steps, and where the first sample sits (jittered).
+    fn march(&self, ray: &Ray, (a, b): (f64, f64)) -> (f64, usize, f64) {
+        let side = (0..3).map(|k| self.hi[k] - self.lo[k]).fold(0.0, f64::max).max(1e-9);
+        let n = (((b - a) / (side / STEPS)).ceil().max(1.0) as usize).min(MAX_STEPS);
+        let dt = (b - a) / n as f64;
+        (dt, n, a + jitter(ray.o) * dt)
+    }
+
     /// The share of light that crosses the fog along `ray` from `tmin` to `tmax` (Beer–Lambert): e^{−σₜ ℓ} for the
-    /// length ℓ inside the box.
+    /// length ℓ inside the box; through smoke e^{−∫σ}, marched.
     pub(crate) fn transmittance(&self, ray: &Ray, tmin: f64, tmax: f64) -> f64 {
-        self.span(ray, tmin, tmax).map_or(1.0, |(a, b)| (-self.sigma_t * (b - a)).exp())
+        let Some(span) = self.span(ray, tmin, tmax) else { return 1.0 };
+        if self.smoke.is_none() {
+            return (-self.sigma_t * (span.1 - span.0)).exp();
+        }
+        let (dt, n, t0) = self.march(ray, span);
+        let tau: f64 = (0..n).map(|i| self.density(ray.at(t0 + i as f64 * dt))).sum::<f64>() * dt * self.sigma_t;
+        (-tau).exp()
     }
 
     /// The Henyey–Greenstein phase function for light turning by angle θ (cos θ = `cos`, between the direction it
@@ -96,12 +221,26 @@ impl Fog {
         (t.clamp(t0, t1), pdf)
     }
 
-    /// Where along a ray's span (t0, t1) through the fog it first scatters, by `xi`: t0 + an exponential flight
-    /// (density σₜ e^{−σₜ s}); None when the flight reaches past t1 (the light crosses unscattered, which happens
-    /// with probability e^{−σₜ (t1 − t0)}).
-    pub(crate) fn flight(&self, (t0, t1): (f64, f64), xi: f64) -> Option<f64> {
-        let s = -(1.0 - xi).max(1e-300).ln() / self.sigma_t.max(1e-300);
-        (t0 + s < t1).then_some(t0 + s)
+    /// Where along `ray`'s span (t0, t1) through the fog it first scatters, by `xi`: where the optical depth ∫σ
+    /// reaches −ln(1 − ξ) (uniform: t0 + an exponential flight, density σₜ e^{−σₜ s}; smoke: marched); None when it
+    /// gets past t1 first (the light crosses unscattered, with probability e^{−∫σ}).
+    pub(crate) fn flight(&self, ray: &Ray, (t0, t1): (f64, f64), xi: f64) -> Option<f64> {
+        let depth = -(1.0 - xi).max(1e-300).ln() / self.sigma_t.max(1e-300);
+        if self.smoke.is_none() {
+            return (t0 + depth < t1).then_some(t0 + depth);
+        }
+        // the march: each step's density × length, until the depth (in units of σₜ) is reached within one
+        let (dt, n, first) = self.march(ray, (t0, t1));
+        let mut acc = 0.0;
+        for i in 0..n {
+            let rho = self.density(ray.at(first + i as f64 * dt));
+            let start = t0 + i as f64 * dt;
+            if acc + rho * dt >= depth {
+                return Some((start + (depth - acc) / rho.max(1e-12)).min(t1));
+            }
+            acc += rho * dt;
+        }
+        None
     }
 }
 
@@ -110,7 +249,7 @@ mod tests {
     use super::*;
 
     fn fog(g: f64) -> Fog {
-        Fog { sigma_t: 0.01, albedo: [0.9; 3], g, lo: [-100.0; 3], hi: [100.0; 3] }
+        Fog { sigma_t: 0.01, albedo: [0.9; 3], g, lo: [-100.0; 3], hi: [100.0; 3], smoke: None }
     }
 
     #[test]
@@ -160,8 +299,68 @@ mod tests {
         assert_eq!(f.transmittance(&Ray { o: [-300.0, 500.0, 0.0], d: [1.0, 0.0, 0.0] }, 0.0, 1e9), 1.0);
         // the share of flights that stop inside is 1 − e^{−2}
         let n = 10000;
-        let stopped = (0..n).filter(|i| f.flight((200.0, 400.0), (f64::from(*i) + 0.5) / f64::from(n)).is_some()).count();
+        let stopped = (0..n).filter(|i| f.flight(&ray, (200.0, 400.0), (f64::from(*i) + 0.5) / f64::from(n)).is_some()).count();
         let expect = 1.0 - (-2.0f64).exp();
         assert!((stopped as f64 / f64::from(n) - expect).abs() < 0.005, "{stopped}");
+    }
+
+    fn smoke(shape: SmokeShape, time: f64) -> Fog {
+        Fog {
+            sigma_t: 0.02,
+            albedo: [0.9; 3],
+            g: 0.0,
+            lo: [-100.0; 3],
+            hi: [100.0; 3],
+            smoke: Some(Smoke { shape, scale: 0.3, detail: 4, cover: 0.5, time }),
+        }
+    }
+
+    #[test]
+    fn smoke_is_a_density_between_nothing_and_full_that_drifts() {
+        let f = smoke(SmokeShape::Wisps, 0.0);
+        let g = smoke(SmokeShape::Wisps, 3.0);
+        let pts: Vec<V3> = (0..2000)
+            .map(|i| {
+                let k = f64::from(i);
+                [((k * 0.618_034) % 1.0) * 200.0 - 100.0, ((k * 0.754_878) % 1.0) * 200.0 - 100.0, ((k * 0.569_840) % 1.0) * 200.0 - 100.0]
+            })
+            .collect();
+        let (a, b): (Vec<f64>, Vec<f64>) = pts.iter().map(|p| (f.density(*p), g.density(*p))).unzip();
+        assert!(a.iter().chain(&b).all(|d| (0.0..=1.0).contains(d)));
+        // wisps: some of the box full, some empty
+        assert!(a.iter().any(|d| *d > 0.9) && a.iter().any(|d| *d < 0.05));
+        // drifted: the field moved
+        let moved = a.iter().zip(&b).filter(|(x, y)| (*x - *y).abs() > 0.2).count();
+        assert!(moved > 200, "{moved} of 2000 points changed");
+    }
+
+    #[test]
+    fn marched_smoke_lets_through_what_its_optical_depth_says_and_flights_stop_as_often_as_it_stops_light() {
+        let f = smoke(SmokeShape::Wisps, 1.0);
+        let ray = Ray { o: [-300.0, 7.0, -3.0], d: [1.0, 0.0, 0.0] };
+        // the optical depth by a fine sum
+        let n = 20_000;
+        let tau: f64 =
+            (0..n).map(|i| f.density(ray.at(200.0 + 200.0 * (f64::from(i) + 0.5) / f64::from(n)))).sum::<f64>() * 200.0 / f64::from(n) * f.sigma_t;
+        let t = f.transmittance(&ray, 0.0, 1e9);
+        assert!((t - (-tau).exp()).abs() < 0.02, "marched {t}, exact {}", (-tau).exp());
+        assert!(tau > 0.2, "the ray crosses smoke ({tau})");
+        // flights: the share that stops inside is 1 − T, and they stop where the smoke is
+        let m = 4000;
+        let stops: Vec<f64> = (0..m).filter_map(|i| f.flight(&ray, (200.0, 400.0), (f64::from(i) + 0.5) / f64::from(m))).collect();
+        let share = stops.len() as f64 / f64::from(m);
+        assert!((share - (1.0 - t)).abs() < 0.02, "{share} stopped, expected {}", 1.0 - t);
+        let mean_density = stops.iter().map(|&s| f.density(ray.at(s))).sum::<f64>() / stops.len() as f64;
+        let along = (0..1000).map(|i| f.density(ray.at(200.0 + 0.2 * f64::from(i)))).sum::<f64>() / 1000.0;
+        assert!(mean_density > along, "flights stop in denser smoke ({mean_density}) than the average along ({along})");
+    }
+
+    #[test]
+    fn a_plume_rises_in_a_column() {
+        let f = smoke(SmokeShape::Plume, 0.0);
+        // near the floor (y = 100, y points down), on the axis and off to the side; and near the top
+        let mean = |x: f64, y: f64| (0..40).map(|k| f.density([x, y, -20.0 + f64::from(k)])).sum::<f64>() / 40.0;
+        assert!(mean(0.0, 70.0) > 3.0 * mean(70.0, 70.0), "the column is denser than beside it");
+        assert!(mean(0.0, 70.0) > mean(0.0, -98.0), "and thins out at the top");
     }
 }
