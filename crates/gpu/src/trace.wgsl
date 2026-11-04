@@ -241,12 +241,14 @@ fn density(p: vec3f) -> f32 {
         dd = step01(c * 0.8 + 0.05, c * 0.8 + 0.35, n);
     } else if shape == 2u {
         let r = (0.05 + 0.3 * h) * (0.5 + cover);
-        let dist = length(vec2f(u.x - 0.5, u.z - 0.5)) + (n - 0.5) * 0.3 * (0.3 + h);
-        dd = step01(r, r * 0.3, dist) * step01(0.0, 0.06, h) * (1.0 - step01(0.7, 1.0, h)) * (0.35 + 0.9 * n);
+        let dist = length(vec2f(u.x - 0.5, u.z - 0.5)) + (n - 0.5) * 0.6 * (0.3 + h);
+        dd = step01(r, r * 0.3, dist) * step01(0.0, 0.06, h) * (1.0 - step01(0.7, 1.0, h)) * step01(0.3, 0.7, n);
     } else {
         dd = step01(c * 0.6, c * 0.6 + 0.3, n) * (1.0 - step01(0.05, 0.15 + 0.45 * cover, h));
     }
-    return clamp(dd, 0.0, 1.0);
+    // thinning out towards the box's sides and top (not its floor)
+    let edge = step01(0.0, 0.15, min(u.x, 1.0 - u.x)) * step01(0.0, 0.15, min(u.z, 1.0 - u.z)) * step01(0.0, 0.15, u.y);
+    return clamp(dd * edge, 0.0, 1.0);
 }
 
 fn sigma_at(p: vec3f) -> f32 { return P.fog.x * density(p); }

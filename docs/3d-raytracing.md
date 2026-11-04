@@ -948,11 +948,11 @@ In the tests the phase function integrates to 1 and its drawn directions have me
 dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
 black wall makes the lit air visible.
 
-**Smoke.** With `smoke` the fog's density varies through its box: $\sigma(\mathbf{x}) = \sigma_t\,\rho(\mathbf{x})$ with
+**Smoke.** With `smoke` the fog fills a box round the scene's props instead (what stands on the floor or table, not the floor or table itself, with room each side and rising 2.5 times their height, or 3 times their width, above their base; the render covers all of it), so its swirls and plume are the size of the things in it, and its density varies through that box, thinning out towards the box's sides and top: $\sigma(\mathbf{x}) = \sigma_t\,\rho(\mathbf{x})$ with
 $\rho \in [0, 1]$ fractal value noise (an integer-hashed lattice, trilinear with a smoothstep fade, `smokeDetail`
 octaves at frequencies ×2.03, features `smokeScale` of the box's side) shaped as wisps (a smoothstep of the noise
 against `smokeCover`), a plume (a column round the box's vertical axis whose radius grows with height, its edge
-broken by the noise, fading in at the floor and out near the top) or low layers (the noise under a height falloff).
+torn by the noise and billowing inside, fading in at the floor and out near the top) or low layers (the noise under a height falloff).
 It drifts as $\rho(\mathbf{x} + \mathbf{v}\,t)$ with `smokeTime` $t$ (up and a little sideways), so stepping the
 time animates it. Transmittance is marched, $e^{-\sum \sigma(\mathbf{x}_i)\,\Delta t}$ with 128 steps across the
 box's side (at most 512) and the first sample jittered by a hash of the ray's origin (no banding); a free flight ends

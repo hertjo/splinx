@@ -142,7 +142,7 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
             b1[k] = b1[k].max(q[k]);
         }
     }
-    let fog = fog_of(&p, (b0, b1));
+    let fog = fog_of(&p, (b0, b1), smoke_box(solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m)), (b0, b1)));
     let meshes = solids.iter().map(|(s, _)| &s.mesh).chain(bodies.iter().map(|(m, _, _)| m));
     for q in meshes.flat_map(|m| m.faces.iter().flat_map(|f| f.contours.iter().flatten())) {
         grow(*q);
@@ -153,6 +153,12 @@ pub fn ray_job(n: &Node) -> Option<RayJob> {
         let r = pour.radius + 2.0 * spacing;
         for (dx, dy) in [(-r, -r), (r, r)] {
             grow([pour.at[0] + dx, pour.at[1] + dy, pour.at[2]]);
+        }
+    }
+    // smoke rises above the solids: the whole of its box is drawn
+    if let Some(f) = fog.as_ref().filter(|f| f.smoke.is_some()) {
+        for corner in 0..8 {
+            grow([0, 1, 2].map(|k| if corner >> k & 1 == 1 { f.hi[k] } else { f.lo[k] }));
         }
     }
     // the wall behind (as the vector drawing's soft shadow): the page, shadowDistance behind the solids
@@ -415,8 +421,46 @@ fn pour_of(v: &Value) -> Option<(splinx_sim::Pour, f64, [f64; 3])> {
 /// features), smokeDetail: 1–6 (4: octaves of noise), smokeCover: % (50: how much of the space it fills), smokeTime: s
 /// (0: how far it has drifted; animate it)}, filling the scene's bounds (so the page round the scene stays clear; a
 /// floor and a backdrop give the air its extent).
-fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3])) -> Option<splinx_three::trace::Fog> {
+/// The box smoke fills: round the scene's props (what stands on a floor or a table, not the floor or table itself:
+/// a solid spanning most of the scene across), from their base up to well above them (smoke rises), so its swirls
+/// and plume are the size of the things in it; the whole scene's box when there are no such props.
+fn smoke_box<'a>(meshes: impl Iterator<Item = &'a splinx_three::Mesh>, (lo, hi): ([f64; 3], [f64; 3])) -> ([f64; 3], [f64; 3]) {
+    let size = [0, 1, 2].map(|k| hi[k] - lo[k]);
+    let (mut p0, mut p1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for m in meshes {
+        let (mut m0, mut m1) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for q in m.faces.iter().flat_map(|f| f.contours.iter().flatten()) {
+            for k in 0..3 {
+                m0[k] = m0[k].min(q[k]);
+                m1[k] = m1[k].max(q[k]);
+            }
+        }
+        // a floor or table: across most of the scene's width or depth
+        if m1[0] - m0[0] > 0.6 * size[0] && size[0] > 0.0 || m1[2] - m0[2] > 0.6 * size[2] && size[2] > 0.0 {
+            continue;
+        }
+        for k in 0..3 {
+            p0[k] = p0[k].min(m0[k]);
+            p1[k] = p1[k].max(m1[k]);
+        }
+    }
+    if p0[0] > p1[0] {
+        return (lo, hi);
+    }
+    // round them: room each side for it to spread, and (y points down) rising well above them: 2.5 times their
+    // height, or 3 times their width for low ones
+    let h = (p1[1] - p0[1]).max(1e-6);
+    let side = (p1[0] - p0[0]).max(p1[2] - p0[2]).max(h);
+    let pad = 0.5 * side;
+    let rise = (2.5 * h).max(3.0 * side);
+    ([p0[0] - pad, p1[1] - rise, p0[2] - pad], [p1[0] + pad, p1[1], p1[2] + pad])
+}
+
+fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3]), smoke_box: ([f64; 3], [f64; 3])) -> Option<splinx_three::trace::Fog> {
     let f = p.get("fog").filter(|v| v.is_object())?;
+    let smoke = smoke_of(f);
+    // smoke fills a box round the props; an even haze the whole scene's
+    let (lo, hi) = if smoke.is_some() { smoke_box } else { (lo, hi) };
     if lo[0].is_nan() || lo[0] > hi[0] {
         return None;
     }
@@ -433,7 +477,7 @@ fn fog_of(p: &Value, (lo, hi): ([f64; 3], [f64; 3])) -> Option<splinx_three::tra
         g: (num(f, "forward", 30.0) / 100.0).clamp(-0.95, 0.95),
         lo,
         hi,
-        smoke: smoke_of(f),
+        smoke,
     })
 }
 

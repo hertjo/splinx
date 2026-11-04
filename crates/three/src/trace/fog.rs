@@ -149,12 +149,15 @@ impl Fog {
             SmokeShape::Wisps => smoothstep(c * 0.8 + 0.05, c * 0.8 + 0.35, n),
             SmokeShape::Plume => {
                 let r = (0.05 + 0.3 * h) * (0.5 + cover);
-                let dist = ((u[0] - 0.5).powi(2) + (u[2] - 0.5).powi(2)).sqrt() + (n - 0.5) * 0.3 * (0.3 + h);
-                smoothstep(r, r * 0.3, dist) * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.7, 1.0, h)) * (0.35 + 0.9 * n)
+                // its edge torn by the noise, more as it rises, and inside it billows (thick and thin)
+                let dist = ((u[0] - 0.5).powi(2) + (u[2] - 0.5).powi(2)).sqrt() + (n - 0.5) * 0.6 * (0.3 + h);
+                smoothstep(r, r * 0.3, dist) * smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.7, 1.0, h)) * smoothstep(0.3, 0.7, n)
             }
             SmokeShape::Layers => smoothstep(c * 0.6, c * 0.6 + 0.3, n) * (1.0 - smoothstep(0.05, 0.15 + 0.45 * cover, h)),
         };
-        d.clamp(0.0, 1.0)
+        // thinning out towards the box's sides and top (not its floor), so it has no hard edges
+        let edge = smoothstep(0.0, 0.15, u[0].min(1.0 - u[0])) * smoothstep(0.0, 0.15, u[2].min(1.0 - u[2])) * smoothstep(0.0, 0.15, u[1]);
+        (d * edge).clamp(0.0, 1.0)
     }
 
     /// The extinction at `p` (per point of distance).
