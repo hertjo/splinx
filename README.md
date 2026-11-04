@@ -59,8 +59,8 @@ Animations from my lecture and seminar slides, and a few other figures, each ren
   <p><b>A Fourier portrait</b><br><sub>a profile drawn by 1,601 rotating vectors (<code>sx.TracedPath</code>, <code>sx.Transform</code>, <code>sx.CameraMove</code>; <a href="clients/python/examples/fourier_portrait.py">fourier_portrait.py</a>)</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/fig-splats.png" alt="Left: two moons fitted by fourteen Gaussians. Right: splats along a trefoil knot in 3D" width="100%">
-  <p><b>Gaussian splats</b><br><sub>two moons fitted by fourteen Gaussians, and splats along a trefoil knot (<code>sx.splats</code>, <code>Scene3D.splats</code>)</sub></p>
+  <img src="docs/images/splat-fly.webp" alt="A cluster fly, a 3D Gaussian Splatting capture of 624,180 splats, turning once round with its hairs, wing veins and compound eyes sharp" width="100%">
+  <p><b>A fly in 3D Gaussian splats</b><br><sub>a live splat scene, orbited and re-rendered every frame (<code>sx.splat_scene</code>; <a href="clients/python/examples/three/splat_fly.py">splat_fly.py</a>); cluster fly by <a href="https://danybittel.ch">Dany Bittel</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></sub></p>
 </td>
 </tr>
 <tr>
