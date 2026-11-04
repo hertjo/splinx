@@ -509,6 +509,43 @@ fn fog_rows(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
     };
     field(app, ui, "Fog density", "density", 30.0);
     field(app, ui, "Light rays", "forward", 30.0);
+    // smoke: the density varying through the air (a haze, wisps, a rising plume, mist lying low)
+    let shapes = ["none", "wisps", "plume", "layers"];
+    let labels = ["Even haze", "Wisps", "Plume", "Low mist"];
+    let current = fog.get("smoke").and_then(Value::as_str).unwrap_or("none");
+    let mut pick = None;
+    widgets::label_row(ui, tl!("Smoke"), 92.0, |ui| {
+        let shown = shapes.iter().position(|k| *k == current).and_then(|i| labels.get(i)).copied().unwrap_or("Even haze");
+        pick = widgets::dropdown(ui, "3d-smoke", tl!(shown), &labels.map(|l| tl!(l)), 120.0);
+    });
+    if let Some(k) = pick.and_then(|i| shapes.get(i)) {
+        let mut f = fog.clone();
+        f["smoke"] = json!(k);
+        app.run("effect.setParams", json!({"index": index, "item": null, "params": {"fog": f}})).ok();
+    }
+    if current == "none" {
+        return;
+    }
+    // live sliders: dragging one is one undo step, the render following on the canvas
+    let slider = |app: &mut SplinxApp, ui: &mut Ui, (label, key, tip): (&str, &str, &str), default: f64, range: (f64, f64), suffix: &str| {
+        let mut out = None;
+        widgets::label_row(ui, tl!(label), 92.0, |ui| {
+            let mut v = num(&fog, key, default);
+            let r = ui.add(egui::Slider::new(&mut v, range.0..=range.1).suffix(suffix).max_decimals(1)).on_hover_text(tl!(tip));
+            if r.changed() || r.drag_stopped() {
+                out = Some((v, if r.dragged() { Live::Dragging } else { Live::Released }));
+            }
+        });
+        if let Some((v, phase)) = out {
+            let mut f = fog.clone();
+            f[key] = json!((v * 10.0).round() / 10.0);
+            set(app, label, index, json!({"fog": f}), phase);
+        }
+    };
+    slider(app, ui, ("Smoke cover", "smokeCover", "How much of the air it fills"), 50.0, (0.0, 100.0), "%");
+    slider(app, ui, ("Smoke size", "smokeScale", "The size of its swirls, a share of the scene's size"), 30.0, (5.0, 100.0), "%");
+    slider(app, ui, ("Smoke detail", "smokeDetail", "Octaves of noise: more, finer wisps"), 4.0, (1.0, 6.0), "");
+    slider(app, ui, ("Smoke drift", "smokeTime", "How far it has drifted: animate it from a script to make it move"), 0.0, (0.0, 20.0), " s");
 }
 
 /// The surrounding that lights a ray-traced render: none (the lights), or a studio, sunset, day, overcast sky or

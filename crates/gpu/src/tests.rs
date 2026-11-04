@@ -118,8 +118,34 @@ fn the_gpu_renders_fog_and_light_shafts_as_the_cpu_does() {
     let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
     let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
     let lights = TraceLights::new(&Lighting::default(), &view);
-    let fog = splinx_three::trace::Fog { sigma_t: 0.006, albedo: [0.9, 0.92, 0.95], g: 0.3, lo: [-150.0, -150.0, -24.0], hi: [150.0, 150.0, 80.0] };
+    let fog = splinx_three::trace::Fog {
+        sigma_t: 0.006,
+        albedo: [0.9, 0.92, 0.95],
+        g: 0.3,
+        lo: [-150.0, -150.0, -24.0],
+        hi: [150.0, 150.0, 80.0],
+        smoke: None,
+    };
     compare_with(&view, &lights, &TraceOptions { fog: Some(fog), ..Default::default() }, "fog");
+}
+
+#[test]
+fn the_gpu_renders_smoke_as_the_cpu_does() {
+    // a plume of smoke rising among the balls, and wisps: the density varies, marched on both
+    let camera = Camera { x: 25.0, y: -30.0, z: 0.0, perspective: 35.0 };
+    let view = TraceView::new(&camera, [0.0, 10.0, 0.0], 200.0);
+    let lights = TraceLights::new(&Lighting::default(), &view);
+    for shape in [splinx_three::trace::SmokeShape::Plume, splinx_three::trace::SmokeShape::Wisps] {
+        let fog = splinx_three::trace::Fog {
+            sigma_t: 0.03,
+            albedo: [0.92, 0.92, 0.94],
+            g: 0.2,
+            lo: [-120.0, -120.0, -24.0],
+            hi: [120.0, 120.0, 90.0],
+            smoke: Some(splinx_three::trace::Smoke { shape, scale: 0.3, detail: 4, cover: 0.6, time: 1.5 }),
+        };
+        compare_with(&view, &lights, &TraceOptions { fog: Some(fog), ..Default::default() }, &format!("smoke {shape:?}"));
+    }
 }
 
 #[test]

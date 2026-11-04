@@ -12,7 +12,8 @@ struct Sun { dir: vec3f, cos_max: f32, irr: vec3f, p: f32 }
 struct Params {
     m0: vec4f, m1: vec4f, m2: vec4f, center: vec4f, region: vec4f, lens: vec4f, scene: vec4f, env: vec4f,
     dims: vec4u, flags: vec4u, counts: vec4u,
-    // fog (flags.z bit 16): σₜ, g; its albedo; its box's low and high corners
+    // fog (flags.z bit 16): σₜ, g, smoke shape (0 uniform, 1 wisps, 2 plume, 3 layers), smoke cover; its albedo, smoke
+    // scale; its box's low corner, smoke detail; its high corner, smoke time
     fog: vec4f, fog_albedo: vec4f, fog_lo: vec4f, fog_hi: vec4f,
 }
 struct Px { light: vec4f, albedo: vec3f, depth: f32, normal: vec3f, hits: f32 }
@@ -190,11 +191,100 @@ fn fog_span(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> vec2f {
     }
     return vec2f(t0, t1);
 }
+// ---- smoke (fog.rs `Smoke`): the density as fractal value noise in the box, the same integer hash as the CPU's ----
+
+fn has_smoke() -> bool { return P.fog.z > 0.5; }
+
+fn lattice(x: i32, y: i32, z: i32) -> f32 {
+    var h = (bitcast<u32>(x) * 0x8da6b343u) ^ (bitcast<u32>(y) * 0xd8163841u) ^ (bitcast<u32>(z) * 0xcb1ab31fu);
+    h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;
+    return f32(h >> 8u) / 16777216.0;
+}
+
+fn value_noise(q: vec3f) -> f32 {
+    let f = floor(q);
+    let i = vec3i(f);
+    let t = q - f;
+    let w = t * t * (3.0 - 2.0 * t);
+    let x00 = mix(lattice(i.x, i.y, i.z), lattice(i.x + 1, i.y, i.z), w.x);
+    let x10 = mix(lattice(i.x, i.y + 1, i.z), lattice(i.x + 1, i.y + 1, i.z), w.x);
+    let x01 = mix(lattice(i.x, i.y, i.z + 1), lattice(i.x + 1, i.y, i.z + 1), w.x);
+    let x11 = mix(lattice(i.x, i.y + 1, i.z + 1), lattice(i.x + 1, i.y + 1, i.z + 1), w.x);
+    return mix(mix(x00, x10, w.y), mix(x01, x11, w.y), w.z);
+}
+
+fn step01(a: f32, b: f32, x: f32) -> f32 {
+    let t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+fn density(p: vec3f) -> f32 {
+    if !has_smoke() { return 1.0; }
+    let size = max(P.fog_hi.xyz - P.fog_lo.xyz, vec3f(1e-9));
+    let side = max(size.x, max(size.y, size.z));
+    let u = (p - P.fog_lo.xyz) / size;
+    let f = 1.0 / (clamp(P.fog_albedo.w, 0.02, 2.0) * side);
+    let q = (p - P.fog_lo.xyz) * f + vec3f(0.2, 0.45, 0.15) * P.fog_hi.w;
+    var n = 0.0; var amp = 1.0; var freq = 1.0; var norm = 0.0;
+    let octaves = u32(clamp(P.fog_lo.w, 1.0, 6.0));
+    for (var k = 0u; k < octaves; k++) {
+        n += amp * value_noise(q * freq);
+        norm += amp; amp *= 0.5; freq *= 2.03;
+    }
+    n /= norm;
+    let cover = clamp(P.fog.w, 0.0, 1.0);
+    let c = 1.0 - cover;
+    let h = 1.0 - u.y;
+    var dd = 0.0;
+    let shape = u32(P.fog.z + 0.5);
+    if shape == 1u {
+        dd = step01(c * 0.8 + 0.05, c * 0.8 + 0.35, n);
+    } else if shape == 2u {
+        let r = (0.05 + 0.3 * h) * (0.5 + cover);
+        let dist = length(vec2f(u.x - 0.5, u.z - 0.5)) + (n - 0.5) * 0.3 * (0.3 + h);
+        dd = step01(r, r * 0.3, dist) * step01(0.0, 0.06, h) * (1.0 - step01(0.7, 1.0, h)) * (0.35 + 0.9 * n);
+    } else {
+        dd = step01(c * 0.6, c * 0.6 + 0.3, n) * (1.0 - step01(0.05, 0.15 + 0.45 * cover, h));
+    }
+    return clamp(dd, 0.0, 1.0);
+}
+
+fn sigma_at(p: vec3f) -> f32 { return P.fog.x * density(p); }
+
+fn ray_jitter(o: vec3f) -> f32 { return fract(sin(dot(o, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
+
+// The march across (a, b): step length, steps, first sample.
+fn march(o: vec3f, a: f32, b: f32) -> vec3f {
+    let size = P.fog_hi.xyz - P.fog_lo.xyz;
+    let side = max(max(size.x, max(size.y, size.z)), 1e-9);
+    let n = min(max(ceil((b - a) / (side / 128.0)), 1.0), 512.0);
+    let dt = (b - a) / n;
+    return vec3f(dt, n, a + ray_jitter(o) * dt);
+}
+
 fn fog_pass(o: vec3f, d: vec3f, tmin: f32, tmax: f32) -> f32 {
     if !has_fog() { return 1.0; }
     let sp = fog_span(o, d, tmin, tmax);
     if sp.y <= sp.x { return 1.0; }
-    return exp(-P.fog.x * (sp.y - sp.x));
+    if !has_smoke() { return exp(-P.fog.x * (sp.y - sp.x)); }
+    let m = march(o, sp.x, sp.y);
+    var tau = 0.0;
+    for (var i = 0u; i < u32(m.y); i++) { tau += density(o + d * (m.z + f32(i) * m.x)); }
+    return exp(-tau * m.x * P.fog.x);
+}
+
+// Where along (a, b) the optical depth reaches −ln(1 − ξ): a flight's end (below 0: none, it crosses).
+fn fog_flight(o: vec3f, d: vec3f, a: f32, b: f32, xi: f32) -> f32 {
+    let depth = -log(max(1.0 - xi, 1e-30)) / max(P.fog.x, 1e-30);
+    if !has_smoke() { return select(-1.0, a + depth, a + depth < b); }
+    let m = march(o, a, b);
+    var acc = 0.0;
+    for (var i = 0u; i < u32(m.y); i++) {
+        let rho = density(o + d * (m.z + f32(i) * m.x));
+        if acc + rho * m.x >= depth { return min(a + f32(i) * m.x + (depth - acc) / max(rho, 1e-12), b); }
+        acc += rho * m.x;
+    }
+    return -1.0;
 }
 fn phase(c: f32) -> f32 {
     let g = clamp(P.fog.y, -0.95, 0.95);
@@ -610,16 +700,16 @@ fn radiance(px: u32, py: u32, s: Smp, g: ptr<function, Px>) -> vec4f {
                         if dist > 0.0 && cos_l > 1e-6 && pdf_t > 0.0 {
                             let reach = dist * (1.0 - 1e-5) - 4.0 * eps;
                             // fog from the stretch's start to the point, and on to the light
-                            let fade = exp(-P.fog.x * (t - sp.x)) * fog_pass(x, wi, 0.0, reach);
-                            let k = P.fog.x * phase(dot(wi, d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
+                            let fade = fog_pass(o, d, sp.x, t) * fog_pass(x, wi, 0.0, reach);
+                            let k = sigma_at(x) * phase(dot(wi, d)) * fade * cos_l / (dist2 * q.pdf_area * pdf_t);
                             light += clamp_bounced(thr * P.fog_albedo.xyz * q.rad * solids_pass(x, wi, eps, reach) * k, rough);
                         }
                     }
                 }
                 let xi = rnd(s, dim).x; dim += 1u;
-                let fl = -log(max(1.0 - xi, 1e-30)) / max(P.fog.x, 1e-30);
-                if sp.x + fl < sp.y {
-                    let x = o + d * (sp.x + fl);
+                let tf = fog_flight(o, d, sp.x, sp.y, xi);
+                if tf >= 0.0 {
+                    let x = o + d * tf;
                     if depth == 0u && passes == 0u { alpha = 1.0; }
                     straight = false;
                     thr *= P.fog_albedo.xyz;

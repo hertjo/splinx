@@ -73,8 +73,8 @@ as flat arrays (no GPU code in `splinx-three`, so the web build is unchanged); t
 
 - **What it renders:** every opaque material, glass, water and jelly (smooth or frosted, absorbing, nested by
   priority), vertex colours, suns, the sky and softboxes or an environment (importance sampled), glowing solids (MIS),
-  the lens, and fog (free flights, Henyey–Greenstein scattering, equiangular sampling of glowing solids: light
-  shafts and glows in haze; its parameters go with each pass). Scenes with caustics, dispersion, translucency,
+  the lens, and fog and smoke (free flights, Henyey–Greenstein scattering, equiangular sampling of glowing solids:
+  light shafts and glows in haze; smoke's density marched as on the CPU; the parameters go with each pass). Scenes with caustics, dispersion, translucency,
   surface detail, maps or a shadow catcher go to the CPU (`flat::supported`), as does a machine without a usable GPU.
 - **Not for exports:** the CPU stays the reference, bit for bit the same everywhere; the GPU is for seeing it now.
 - **On the canvas:** the app registers `splinx_gpu::Accel` (`trace::set_accelerator`); `crates/render/src/trace.rs`
@@ -947,6 +947,21 @@ e^{-\sigma_t r}\,ds$ to within 6 %.
 In the tests the phase function integrates to 1 and its drawn directions have mean cosine $g$; an absorbing slab
 dims a lit wall by $e^{-2\sigma_t \ell}$ (the light's way in and out) to within 3 %; scattering fog in front of a
 black wall makes the lit air visible.
+
+**Smoke.** With `smoke` the fog's density varies through its box: $\sigma(\mathbf{x}) = \sigma_t\,\rho(\mathbf{x})$ with
+$\rho \in [0, 1]$ fractal value noise (an integer-hashed lattice, trilinear with a smoothstep fade, `smokeDetail`
+octaves at frequencies ×2.03, features `smokeScale` of the box's side) shaped as wisps (a smoothstep of the noise
+against `smokeCover`), a plume (a column round the box's vertical axis whose radius grows with height, its edge
+broken by the noise, fading in at the floor and out near the top) or low layers (the noise under a height falloff).
+It drifts as $\rho(\mathbf{x} + \mathbf{v}\,t)$ with `smokeTime` $t$ (up and a little sideways), so stepping the
+time animates it. Transmittance is marched, $e^{-\sum \sigma(\mathbf{x}_i)\,\Delta t}$ with 128 steps across the
+box's side (at most 512) and the first sample jittered by a hash of the ray's origin (no banding); a free flight ends
+where the marched optical depth reaches $-\ln(1-\xi)$, which samples $t$ in proportion to $\sigma(t)\,T(t)$, so the
+path's weight stays the albedo; the equiangular estimate uses $\sigma(\mathbf{x})$ at its point and the marched
+transmittance to it. The GPU kernel computes the same noise (the same integer hash) and marches the same way. In the
+tests the marched transmittance matches a fine sum of the optical depth, the share of flights that stop is
+$1 - T$ and they stop in denser smoke than the average along the ray, a plume is densest in its column, and the GPU's
+smoke renders as the CPU's.
 
 ### 29. Ray-traced video
 

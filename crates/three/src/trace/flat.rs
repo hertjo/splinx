@@ -61,7 +61,8 @@ pub struct Params {
     pub flags: [u32; 4],
     /// emitters, nodes, 0, 0.
     pub counts: [u32; 4],
-    /// The fog: σₜ, g; its albedo; its box's low and high corners (flags bit 16 says there is one).
+    /// The fog: σₜ, g, smoke shape, smoke cover; its albedo, smoke scale; its box's low corner, smoke detail; its high
+    /// corner, smoke time (flags bit 16 says there is fog; shape 0: uniform).
     pub fog: [[f32; 4]; 4],
 }
 
@@ -289,6 +290,19 @@ pub fn pass_params(
         p.flags[2] |= 16;
         let v = |a: [f64; 3]| [a[0] as f32, a[1] as f32, a[2] as f32, 0.0];
         p.fog = [[f.sigma_t as f32, f.g as f32, 0.0, 0.0], v(f.albedo), v(f.lo), v(f.hi)];
+        // smoke in the rows' spare slots: shape (0 none, 1 wisps, 2 plume, 3 layers), cover; scale; detail; time
+        if let Some(sm) = f.smoke {
+            use super::SmokeShape;
+            p.fog[0][2] = match sm.shape {
+                SmokeShape::Wisps => 1.0,
+                SmokeShape::Plume => 2.0,
+                SmokeShape::Layers => 3.0,
+            };
+            p.fog[0][3] = sm.cover as f32;
+            p.fog[1][3] = sm.scale as f32;
+            p.fog[2][3] = sm.detail as f32;
+            p.fog[3][3] = sm.time as f32;
+        }
     }
     p.lens[3] = lights.ambient as f32;
     p.flags[2] = (p.flags[2] & !2) | (2 * u32::from(lights.softboxes));
