@@ -62,6 +62,7 @@ pub mod render_video;
 pub mod recolor;
 mod recovery;
 pub mod saturate;
+pub mod voice_settings;
 mod save_changes;
 pub mod save_for_web;
 pub(crate) mod save_options;
@@ -201,6 +202,7 @@ registry! {
     PathOp: ["average", "offsetPath", "simplify", "splitIntoGrid"] => path_ops::SPEC,
     DocumentSetup: ["documentSetup"] => document_setup::SPEC,
     RenderVideo: [render_video::KIND] => render_video::SPEC,
+    VoiceSettings: [voice_settings::KIND] => voice_settings::SPEC,
     ArtboardOptions: ["artboardOptions"] => artboard_options::SPEC,
     AllTools: ["allTools"] => all_tools::SPEC,
     ExportForScreens: ["exportForScreens"] => export_for_screens::SPEC,

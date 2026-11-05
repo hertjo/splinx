@@ -51,6 +51,8 @@ impl eframe::App for App {
     }
     fn on_exit(&mut self) {
         save_prefs(&self.0);
+        // the local speech model goes before the process (whisper.cpp's GPU device asserts at exit otherwise)
+        splinx_ui_egui::agent::voice::shutdown();
     }
 }
 

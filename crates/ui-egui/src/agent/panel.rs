@@ -67,6 +67,9 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
 /// Header, chat and input, filling `ui`.
 fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    // voice: the hold-to-talk key, a finished transcription, the voice reading replies
+    super::voice::keys(app, ui);
+    super::voice::poll(app, &ui.ctx().clone());
     egui::Panel::top("agent-header")
         .exact_size(HEADER)
         .frame(egui::Frame::NONE.fill(t.panel).inner_margin(Margin { left: 12, right: 8, top: 0, bottom: 0 }))
@@ -147,6 +150,15 @@ fn more_menu(app: &mut SplinxApp, ui: &mut Ui) {
     }
     if menu_row(ui, "chevron-right", "Collapse All", !all && app.agent.activity.toggled.is_empty()) {
         crate::menus::invoke(app, "agent.expandAll", json!({"on": false}));
+        ui.close();
+    }
+    menu_title(ui, "Voice");
+    if menu_row(ui, "volume-2", "Speak Replies", app.ui.agent.voice.speak) {
+        crate::menus::invoke(app, "agent.voice.speak", json!({}));
+        ui.close();
+    }
+    if menu_row(ui, "settings", "Voice Settings…", false) {
+        crate::menus::invoke(app, "ui.voiceSettings", json!({}));
         ui.close();
     }
 }
@@ -875,6 +887,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
     }
     let focused = had_focus || app.agent.focus_input;
     sign_in_banner(app, ui);
+    super::voice::strip(app, ui);
     let code_mode = super::signin::login_input(app).is_some() && !app.agent.input.trim_start().starts_with('!');
     let shell_mode = app.agent.input.trim_start().starts_with('!');
     let attached = super::shell::attached(app);
@@ -952,6 +965,8 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                 } else if send_button(ui, can_send).clicked() && can_send {
                     send = true;
                 }
+                super::voice::mic_button(app, ui);
+                super::voice::speak_button(app, ui);
             });
         });
     });

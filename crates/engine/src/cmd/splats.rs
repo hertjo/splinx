@@ -500,7 +500,7 @@ fn place_live(
     p: &Value,
     (board, at, w, h): (Rect, Option<Point>, f64, f64),
     (cam, crop): (&Camera, Option<Bounds>),
-    (total, kept, file, started): (usize, usize, String, Option<std::time::Instant>),
+    (total, kept, file, started): (usize, usize, String, Option<Started>),
 ) -> Result<Value> {
     use splinx_render::effects as fx;
     // the file: already in the document (by its key), else read, kept as a blob and parsed
@@ -564,19 +564,25 @@ fn place_live(
     }))
 }
 
+/// When a placement began (timed on the desktop; the web has no `Instant`).
 #[cfg(not(target_arch = "wasm32"))]
-fn web_time() -> Option<std::time::Instant> {
+type Started = std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+type Started = ();
+
+#[cfg(not(target_arch = "wasm32"))]
+fn web_time() -> Option<Started> {
     Some(std::time::Instant::now())
 }
 #[cfg(target_arch = "wasm32")]
-fn web_time() -> Option<()> {
+fn web_time() -> Option<Started> {
     None
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn elapsed_ms(t: Option<std::time::Instant>) -> Option<u64> {
+fn elapsed_ms(t: Option<Started>) -> Option<u64> {
     t.map(|t| t.elapsed().as_millis() as u64)
 }
 #[cfg(target_arch = "wasm32")]
-fn elapsed_ms(_: Option<()>) -> Option<u64> {
+fn elapsed_ms(_: Option<Started>) -> Option<u64> {
     None
 }

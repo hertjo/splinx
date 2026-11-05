@@ -5,5 +5,8 @@
      command line and drag-and-drop). Add exceptions here only with a reason in a comment. -->
 <plist version="1.0">
 <dict>
+  <!-- The microphone, for dictation in the Agent panel (the hardened runtime blocks it otherwise). -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
 </dict>
 </plist>

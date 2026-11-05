@@ -248,6 +248,8 @@ pub struct Runtime {
     pub group_heights: std::collections::HashMap<usize, f32>,
     /// Who the agent is signed in as, and sign-ins under way ([`super::signin`]).
     pub auth: super::signin::AuthState,
+    /// Dictation and the voice reading replies ([`super::voice`]).
+    pub voice: super::voice::Voice,
     /// Tests: the mock agent's login, shared by its connections.
     #[cfg(test)]
     pub mock_auth: Option<std::sync::Arc<splinx_agent::mock::MockAuth>>,

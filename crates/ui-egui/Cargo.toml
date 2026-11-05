@@ -34,6 +34,7 @@ log = { workspace = true }
 # The Agent panel's agent sessions (desktop only).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 splinx-agent = { workspace = true }
+splinx-voice = { workspace = true }
 pulldown-cmark = { workspace = true }
 
 [dev-dependencies]
