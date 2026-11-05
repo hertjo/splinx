@@ -69,8 +69,14 @@ pub fn transcribe(listen: &Listen, pcm: &Pcm, cx: &Context) -> Result<String, St
     match listen {
         Listen::Wispr { key } => {
             // Flow formats for a prompt to an AI ("ai"), spells the dictionary's words, and reads the conversation
-            let messages: Vec<Value> =
-                cx.conversation.iter().rev().take(6).rev().map(|(role, text)| json!({"role": role, "content": text.chars().take(2000).collect::<String>()})).collect();
+            let messages: Vec<Value> = cx
+                .conversation
+                .iter()
+                .rev()
+                .take(6)
+                .rev()
+                .map(|(role, text)| json!({"role": role, "content": text.chars().take(2000).collect::<String>()}))
+                .collect();
             let body = json!({
                 "audio": base64(&audio),
                 "language": [],
@@ -90,14 +96,21 @@ pub fn transcribe(listen: &Listen, pcm: &Pcm, cx: &Context) -> Result<String, St
         }
         Listen::OpenAi { key, model } => {
             // the prompt carries the words to spell (and the text before, for style)
-            let prompt = format!("{} {}", cx.words.join(", "), cx.before.chars().rev().take(300).collect::<String>().chars().rev().collect::<String>());
-            let (ct, body) = multipart(&[("model", model), ("response_format", "json"), ("prompt", prompt.trim())], ("file", "speech.wav", "audio/wav", &audio));
-            let resp = agent().post("https://api.openai.com/v1/audio/transcriptions").header("Authorization", &format!("Bearer {key}")).header("Content-Type", &ct).send(&body[..]);
+            let prompt =
+                format!("{} {}", cx.words.join(", "), cx.before.chars().rev().take(300).collect::<String>().chars().rev().collect::<String>());
+            let (ct, body) =
+                multipart(&[("model", model), ("response_format", "json"), ("prompt", prompt.trim())], ("file", "speech.wav", "audio/wav", &audio));
+            let resp = agent()
+                .post("https://api.openai.com/v1/audio/transcriptions")
+                .header("Authorization", &format!("Bearer {key}"))
+                .header("Content-Type", &ct)
+                .send(&body[..]);
             text_of("OpenAI", &read("OpenAI", resp)?)
         }
         Listen::ElevenLabs { key } => {
             let (ct, body) = multipart(&[("model_id", "scribe_v1"), ("tag_audio_events", "false")], ("file", "speech.wav", "audio/wav", &audio));
-            let resp = agent().post("https://api.elevenlabs.io/v1/speech-to-text").header("xi-api-key", key).header("Content-Type", &ct).send(&body[..]);
+            let resp =
+                agent().post("https://api.elevenlabs.io/v1/speech-to-text").header("xi-api-key", key).header("Content-Type", &ct).send(&body[..]);
             text_of("ElevenLabs", &read("ElevenLabs", resp)?)
         }
         Listen::Local { .. } => Err("local speech to text isn't a cloud service".into()),

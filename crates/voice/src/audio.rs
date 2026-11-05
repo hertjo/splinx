@@ -50,7 +50,8 @@ impl Mic {
             device.build_input_stream(
                 config,
                 move |data: &[T], _: &cpal::InputCallbackInfo| {
-                    let mono: Vec<f32> = data.chunks(channels).map(|f| f.iter().map(|s| f32::from_sample(*s)).sum::<f32>() / f.len() as f32).collect();
+                    let mono: Vec<f32> =
+                        data.chunks(channels).map(|f| f.iter().map(|s| f32::from_sample(*s)).sum::<f32>() / f.len() as f32).collect();
                     meter.store(level(&mono).to_bits(), Ordering::Relaxed);
                     if let Ok(mut s) = samples.lock()
                         && s.len() < limit

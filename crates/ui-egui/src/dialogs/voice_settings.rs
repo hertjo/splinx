@@ -130,7 +130,12 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
             });
         }
         _ => {
-            let names: Vec<String> = d.fields.get("__systemVoices").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+            let names: Vec<String> = d
+                .fields
+                .get("__systemVoices")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default();
             let mut opts: Vec<(&str, &str)> = vec![("", "Default")];
             opts.extend(names.iter().map(|n| (n.as_str(), n.as_str())));
             form::choice(ui, d, "systemVoice", tl!("System voice:"), w, &opts);

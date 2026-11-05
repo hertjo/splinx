@@ -97,13 +97,39 @@ pub fn has_model(id: &str) -> bool {
 /// The voices: (id, name).
 pub const VOICES: &[(&str, &str)] = &[("system", "This computer's voice"), ("openai", "OpenAI"), ("elevenlabs", "ElevenLabs")];
 /// OpenAI's voices.
-pub const OPENAI_VOICES: &[&str] = &["coral", "marin", "cedar", "alloy", "ash", "ballad", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
+pub const OPENAI_VOICES: &[&str] =
+    &["coral", "marin", "cedar", "alloy", "ash", "ballad", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
 
 /// Words dictation is told about: Splinx's names and terms it would otherwise mishear.
 const WORDS: &[&str] = &[
-    "Splinx", "artboard", "Pathfinder", "ray traced", "raytraced", "path tracing", "Gaussian splat", "splats", "glTF", "SVG", "PDF", "LaTeX",
-    "Bézier", "turntable", "isosurface", "smokeTime", "Henyey-Greenstein", "equiangular", "denoiser", "caustics", "Kokoro", "Wispr Flow",
-    "MCP", "Inspector", "Timeline", "Script panel", "matplotlib", "numpy",
+    "Splinx",
+    "artboard",
+    "Pathfinder",
+    "ray traced",
+    "raytraced",
+    "path tracing",
+    "Gaussian splat",
+    "splats",
+    "glTF",
+    "SVG",
+    "PDF",
+    "LaTeX",
+    "Bézier",
+    "turntable",
+    "isosurface",
+    "smokeTime",
+    "Henyey-Greenstein",
+    "equiangular",
+    "denoiser",
+    "caustics",
+    "Kokoro",
+    "Wispr Flow",
+    "MCP",
+    "Inspector",
+    "Timeline",
+    "Script panel",
+    "matplotlib",
+    "numpy",
 ];
 
 /// The services a key is kept for: (id, environment variable, name).
@@ -139,8 +165,7 @@ pub fn set_key(service: &str, value: &str) -> Result<(), String> {
         return Err(format!("service `{service}`: wispr, openai or elevenlabs"));
     }
     let path = keys_file().ok_or("no support folder")?;
-    let mut saved: serde_json::Map<String, Value> =
-        std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut saved: serde_json::Map<String, Value> = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     if value.trim().is_empty() {
         saved.remove(service);
     } else {
@@ -160,7 +185,10 @@ pub fn set_key(service: &str, value: &str) -> Result<(), String> {
 
 /// The speech to text the settings ask for.
 pub fn listen_of(p: &VoicePrefs) -> Result<Listen, String> {
-    let need = |s: &str| key(s).ok_or_else(|| format!("add a {} API key in Voice Settings (or set {})", name(s), SERVICES.iter().find(|x| x.0 == s).map_or("", |x| x.1)));
+    let need = |s: &str| {
+        key(s)
+            .ok_or_else(|| format!("add a {} API key in Voice Settings (or set {})", name(s), SERVICES.iter().find(|x| x.0 == s).map_or("", |x| x.1)))
+    };
     Ok(match p.dictation.as_str() {
         "local" => {
             let m = splinx_voice::local::model(&p.local_model).unwrap_or(splinx_voice::local::MODELS[1]);
@@ -470,14 +498,26 @@ pub fn mic_button(app: &mut SplinxApp, ui: &mut Ui) {
     let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click_and_drag());
     let listening = app.agent.voice.listening();
     let busy = app.agent.voice.transcribing();
-    let fill = if listening { t.error } else if resp.hovered() { t.hover } else { Color32::TRANSPARENT };
+    let fill = if listening {
+        t.error
+    } else if resp.hovered() {
+        t.hover
+    } else {
+        Color32::TRANSPARENT
+    };
     ui.painter().circle_filled(rect.center(), 14.0, fill);
     if listening {
         // a ring that breathes with the voice
         let l = app.agent.voice.levels.back().copied().unwrap_or(0.0);
         ui.painter().circle_stroke(rect.center(), 14.0 + 4.0 * l, Stroke::new(1.5, t.error.gamma_multiply(0.5)));
     }
-    let tint = if listening { Color32::WHITE } else if busy { t.accent } else { t.text_dim };
+    let tint = if listening {
+        Color32::WHITE
+    } else if busy {
+        t.accent
+    } else {
+        t.text_dim
+    };
     icons::paint(ui, "mic", Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), tint);
     let now = crate::now_ms();
     if resp.is_pointer_button_down_on() && app.agent.voice.press.is_none() && !listening {
@@ -522,7 +562,12 @@ pub fn speak_button(app: &mut SplinxApp, ui: &mut Ui) -> egui::Response {
     if resp.hovered() {
         ui.painter().rect_filled(rect, CornerRadius::same(6), t.hover);
     }
-    icons::paint(ui, if on { "volume-2" } else { "volume-x" }, Rect::from_center_size(rect.center(), vec2(15.0, 15.0)), if on { t.accent } else { t.text_dim });
+    icons::paint(
+        ui,
+        if on { "volume-2" } else { "volume-x" },
+        Rect::from_center_size(rect.center(), vec2(15.0, 15.0)),
+        if on { t.accent } else { t.text_dim },
+    );
     if resp.clicked() {
         crate::menus::invoke(app, "agent.voice.speak", json!({"on": !on}));
     }
@@ -552,7 +597,8 @@ pub fn strip(app: &mut SplinxApp, ui: &mut Ui) {
                 let l = levels.get(levels.len().saturating_sub(n) + i).copied().unwrap_or(0.0);
                 let h = (2.0 + l * r.height()).min(r.height());
                 let x = r.left() + i as f32 * w + w / 2.0;
-                ui.painter().line_segment([egui::pos2(x, r.center().y - h / 2.0), egui::pos2(x, r.center().y + h / 2.0)], Stroke::new(w * 0.55, t.error));
+                ui.painter()
+                    .line_segment([egui::pos2(x, r.center().y - h / 2.0), egui::pos2(x, r.center().y + h / 2.0)], Stroke::new(w * 0.55, t.error));
             }
             let hint = if app.agent.voice.held { tl!("Listening… let go to send") } else { tl!("Listening… click the mic to finish") };
             ui.label(RichText::new(hint).size(11.5).color(t.text_dim));

@@ -65,6 +65,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("three", Class::Standalone),
     ("sim", Class::Standalone),
     ("voice", Class::Standalone),
+    // the GPU path tracer and splat compositor (wgpu): desktop only, used by the apps alone
+    ("gpu", Class::Exempt),
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later).

@@ -72,10 +72,7 @@ pub fn decode(bytes: &[u8]) -> Result<Pcm, String> {
             if !matches!((format, bits), (3, 32) | (1, 8 | 16 | 24 | 32)) {
                 return Err(format!("WAV format {format}, {bits}-bit"));
             }
-            let samples = body
-                .chunks_exact(frame)
-                .map(|f| f.chunks_exact(width).map(sample).sum::<f32>() / f32::from(channels))
-                .collect();
+            let samples = body.chunks_exact(frame).map(|f| f.chunks_exact(width).map(sample).sum::<f32>() / f32::from(channels)).collect();
             return Ok(Pcm { rate, samples });
         }
         at += 8 + size + (size & 1);

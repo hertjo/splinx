@@ -10,8 +10,16 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map(String::as_str);
     let result = match arg(0) {
-        Some("hear") => hear(arg(1).unwrap_or("models"), arg(2).unwrap_or("fast"), arg(3).unwrap_or("Make the smoke rise higher inside the glass case, then render it ray traced.")),
-        _ => say(arg(1).unwrap_or("system"), arg(2).unwrap_or("The smoke rises inside the glass case, and the fog rolls next to it."), args.iter().any(|a| a == "--play")),
+        Some("hear") => hear(
+            arg(1).unwrap_or("models"),
+            arg(2).unwrap_or("fast"),
+            arg(3).unwrap_or("Make the smoke rise higher inside the glass case, then render it ray traced."),
+        ),
+        _ => say(
+            arg(1).unwrap_or("system"),
+            arg(2).unwrap_or("The smoke rises inside the glass case, and the fog rolls next to it."),
+            args.iter().any(|a| a == "--play"),
+        ),
     };
     if let Err(e) = result {
         println!("failed: {e}");
@@ -27,7 +35,13 @@ fn say(engine: &str, text: &str, play: bool) -> Result<(), String> {
     };
     let t0 = std::time::Instant::now();
     let pcm = splinx_voice::speaker::synth(&talk, text)?;
-    println!("{engine}: {:.2} s of sound at {} Hz, made in {:.2} s, level {:.2}", pcm.seconds(), pcm.rate, t0.elapsed().as_secs_f64(), splinx_voice::level(&pcm.samples));
+    println!(
+        "{engine}: {:.2} s of sound at {} Hz, made in {:.2} s, level {:.2}",
+        pcm.seconds(),
+        pcm.rate,
+        t0.elapsed().as_secs_f64(),
+        splinx_voice::level(&pcm.samples)
+    );
     if play {
         let player = splinx_voice::audio::Player::start()?;
         player.queue().push(&pcm);

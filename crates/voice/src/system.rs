@@ -72,7 +72,8 @@ pub fn speak(text: &str, voice: &str, rate: f32) -> Result<Pcm, String> {
 
 /// The voices the system has (names to pass to [`speak`]).
 pub fn voices() -> Vec<String> {
-    let run = |c: &mut Command| c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+    let run =
+        |c: &mut Command| c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
     match engine() {
         // "Samantha            en_US    # Hello! My name is Samantha."
         Some("say") => run(Command::new("say").args(["-v", "?"]))

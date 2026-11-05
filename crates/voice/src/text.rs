@@ -104,7 +104,12 @@ fn inline(l: &str) -> String {
                     _ => i += 1,
                 }
             }
-            '*' | '_' if chars.get(i + 1).is_some_and(|n| *n == c) || i == 0 || !chars[i - 1].is_alphanumeric() || !chars.get(i + 1).is_some_and(|n| n.is_alphanumeric()) => {
+            '*' | '_'
+                if chars.get(i + 1).is_some_and(|n| *n == c)
+                    || i == 0
+                    || !chars[i - 1].is_alphanumeric()
+                    || !chars.get(i + 1).is_some_and(|n| n.is_alphanumeric()) =>
+            {
                 i += 1;
             }
             'h' if chars[i..].starts_with(&['h', 't', 't', 'p']) => {
@@ -266,7 +271,12 @@ mod tests {
     fn a_streamed_reply_comes_out_a_sentence_at_a_time_and_waits_for_a_code_block_to_close() {
         let mut s = Sentences::new();
         let mut said = vec![];
-        for piece in ["The smoke now rises inside the glass ", "case and drifts. Here is", " the script:\n\n```py\nx = 1. y = 2. z ", "= 3.\n```\n\nIt renders on the GPU in about two seconds a frame. Done"] {
+        for piece in [
+            "The smoke now rises inside the glass ",
+            "case and drifts. Here is",
+            " the script:\n\n```py\nx = 1. y = 2. z ",
+            "= 3.\n```\n\nIt renders on the GPU in about two seconds a frame. Done",
+        ] {
             said.extend(s.push(piece));
         }
         said.extend(s.finish());
