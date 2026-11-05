@@ -5,6 +5,7 @@
 //! Keeping the previous `Document` value around is therefore a cheap undo snapshot.
 #![forbid(unsafe_code)]
 
+pub mod animation;
 pub mod appearance;
 pub mod assets;
 pub mod blend;
@@ -696,6 +697,9 @@ pub struct Document {
     /// state, never saved.
     #[serde(skip)]
     pub puppet: Option<Arc<PuppetPins>>,
+    /// Keyframe animation of the document's objects ([`animation`]); the document as drawn is its rest pose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation: Option<Box<animation::Animation>>,
 }
 
 fn ppi72() -> f64 {
@@ -767,6 +771,7 @@ impl Document {
             assets: vec![],
             tex: TexSettings::default(),
             puppet: None,
+            animation: None,
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));

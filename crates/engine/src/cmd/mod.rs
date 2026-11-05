@@ -16,6 +16,7 @@ pub(crate) mod distortcmds;
 mod docinfo;
 mod docmenu;
 pub use docmenu::MAX_SAVED_SELECTIONS;
+pub(crate) mod animation;
 pub(crate) mod docsetup;
 mod draw2;
 mod edit;
@@ -247,6 +248,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(colortheme::specs());
         v.extend(fileio::pdf::specs());
         v.extend(docsetup::specs());
+        v.extend(animation::specs());
         v.extend(newdoc::specs());
         v.extend(place::specs());
         v.extend(links::specs());
