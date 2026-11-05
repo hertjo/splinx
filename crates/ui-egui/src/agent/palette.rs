@@ -881,7 +881,7 @@ mod tests {
                     egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() },
                 ];
             }
-            let out = ctx.run_ui(input, |ui| {
+            let mut out = ctx.run_ui(input, |ui| {
                 theme::apply(ui.ctx(), dark);
                 let mut env = md_view::Env {
                     actions: &mut actions,
@@ -893,6 +893,7 @@ mod tests {
                 };
                 egui::CentralPanel::default().show(ui, |ui| draw(ui, 3, card, &mut md, &mut env));
             });
+            out.textures_delta.clear();
             last = Some(out);
         }
         let colours: Vec<Color32> = Spec::parse(&card.markdown)

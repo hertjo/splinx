@@ -444,7 +444,7 @@ mod tests {
         theme::install_fonts(&ctx);
         let mut out = (vec![], vec![]);
         for _ in 0..2 {
-            let _ = ctx.run_ui(Default::default(), |ui| {
+            let mut frame = ctx.run_ui(Default::default(), |ui| {
                 let blocks = markdown::parse(md);
                 let Block::Paragraph(p) = &blocks[0] else { panic!("{blocks:?}") };
                 let t = Tokens::get(ui.ctx());
@@ -464,6 +464,8 @@ mod tests {
                 }
                 out = (rects, glyphs);
             });
+            // (headless: no renderer takes the font atlas)
+            frame.textures_delta.clear();
         }
         out
     }
@@ -496,12 +498,13 @@ mod tests {
         let mut math = Math::default();
         let blocks = markdown::parse(md);
         let waiting = Default::default();
-        let out = ctx.run_ui(Default::default(), |ui| {
+        let mut out = ctx.run_ui(Default::default(), |ui| {
             let mut actions = vec![];
             let mut env =
                 Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None };
             show(ui, &blocks, 0, &mut env, 0);
         });
+        out.textures_delta.clear();
         let mut fills = vec![];
         for s in out.shapes {
             if let egui::Shape::Rect(r) = s.shape {

@@ -707,7 +707,8 @@ mod tests {
         run(&mut app, 0.0);
         run(&mut app, 3.0);
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))), ..Default::default() };
-        let out = ctx.run_ui(raw, |ui| crate::canvas::show(&mut app, ui));
+        let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(&mut app, ui));
+        out.textures_delta.clear();
         let indices: usize = ctx.tessellate(out.shapes, 1.0).iter().map(|p| match &p.primitive {
             egui::epaint::Primitive::Mesh(m) => m.indices.len(),
             _ => 0,

@@ -1264,9 +1264,10 @@ mod tests {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 120.0));
-        let out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             show(app, ui, Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, HEIGHT)));
         });
+        out.textures_delta.clear();
         out.shapes
             .iter()
             .filter_map(|c| match &c.shape {

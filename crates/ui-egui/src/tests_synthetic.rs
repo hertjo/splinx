@@ -145,6 +145,6 @@ fn input_sent_before_the_first_drawn_frame_waits_for_it() {
     let mut raw = egui::RawInput::default();
     app.raw_input_hook(&mut raw);
     assert!(raw.events.contains(&press));
-    let _ = ctx.run_ui(raw, |ui| app.ui(ui));
+    ctx.run_ui(raw, |ui| app.ui(ui)).textures_delta.clear();
     assert_eq!(app.synthetic, vec![press], "kept for the first frame that draws");
 }

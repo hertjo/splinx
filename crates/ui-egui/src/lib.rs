@@ -62,6 +62,7 @@ pub mod titlebar;
 pub mod toolbar;
 mod ui_fonts;
 pub mod unsaved;
+pub mod timeline;
 pub mod video;
 mod three_export;
 pub mod widgets;
@@ -339,6 +340,8 @@ pub struct SplinxApp {
     pub script: script::Runtime,
     /// Render Video: a ray-traced turntable rendering on its own thread ([`video`]).
     pub video: video::Render,
+    /// The Timeline: keyframe animation at a playhead ([`timeline`]).
+    pub timeline: timeline::Timeline,
     /// (token, path, reply, deadline ms): a window that isn't presented never delivers its frame.
     pending_screenshots: Vec<(u64, Option<String>, Sender<ControlResponse>, f64)>,
     queued_screenshots: Vec<(u64, f64, u32)>,
@@ -453,6 +456,7 @@ impl SplinxApp {
             control_port: None,
             script: Default::default(),
             video: Default::default(),
+            timeline: Default::default(),
             pending_screenshots: vec![],
             queued_screenshots: vec![],
             screenshot_token: 0,
@@ -1024,9 +1028,12 @@ impl SplinxApp {
         if self.ui.dock && self.ui.screen_mode < 3 {
             dock::show(self, ui);
         }
+        timeline::tick(self, &ctx);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
             if self.ui.screen_mode < 3 {
                 chrome::doc_tabs(self, ui);
+                // the Timeline under the canvas
+                timeline::show(self, ui);
             }
             canvas::show(self, ui);
         });
