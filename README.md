@@ -366,6 +366,12 @@ each change, edits it live through Splinx's own MCP tools. Answers render as Mar
 coloured code, tool calls show as cards with diffs, `!command` runs a shell command in a terminal block, and past
 chats are kept. Details: [docs/development.md › Agent panel](docs/development.md#agent-panel).
 
+Talk instead of typing: hold ⌥ Space (or the mic button) and what you say goes in as a message, transcribed on your
+own computer by Whisper (a model downloaded once, on the GPU on a Mac), by Wispr Flow (its Voice API, or the Wispr
+Flow app typing into the box), OpenAI or ElevenLabs. With Speak Replies on, answers are read aloud sentence by
+sentence as they stream in, in the computer's voice or OpenAI's or ElevenLabs', without the code, tables or maths;
+talking again stops it. Voice Settings sets the engines, voice, speed and keys (`agent.voice.*` for scripts and MCP).
+
 The recording (sped up where nothing happens) opens on a phase portrait drawn by a script: the agent explains it with
 typeset formulas, `!ls` runs beside the chat, then it tags the moving zeros in the script and, after a question card,
 writes and runs a new animation of the argument principle.

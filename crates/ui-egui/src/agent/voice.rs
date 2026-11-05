@@ -28,8 +28,72 @@ use crate::theme::Tokens;
 pub use super::VoicePrefs;
 
 /// The dictation engines: (id, name).
-pub(crate) const DICTATION: &[(&str, &str)] =
-    &[("wispr", "Wispr Flow (API key)"), ("wispr-app", "Wispr Flow app"), ("openai", "OpenAI"), ("elevenlabs", "ElevenLabs Scribe")];
+pub(crate) const DICTATION: &[(&str, &str)] = &[
+    ("local", "This computer (Whisper)"),
+    ("wispr", "Wispr Flow (API key)"),
+    ("wispr-app", "Wispr Flow app"),
+    ("openai", "OpenAI"),
+    ("elevenlabs", "ElevenLabs Scribe"),
+];
+
+/// Where the local speech models are kept.
+pub fn models_dir() -> Option<std::path::PathBuf> {
+    splinx_engine::agent_workspace::support_dir().map(|d| d.join("voice-models"))
+}
+
+/// A model download: which, its progress, and how it ended (None while it runs).
+type Download = (String, splinx_voice::local::Progress, Option<Result<(), String>>);
+static DOWNLOAD: std::sync::Mutex<Option<Download>> = std::sync::Mutex::new(None);
+
+/// Start downloading the local model `id` (one at a time).
+pub fn download(id: &str) -> Result<(), String> {
+    let m = splinx_voice::local::model(id).ok_or_else(|| format!("model `{id}`: fast, good or best"))?;
+    let dir = models_dir().ok_or("no support folder")?;
+    let mut d = DOWNLOAD.lock().map_err(|_| "busy")?;
+    if d.as_ref().is_some_and(|x| x.2.is_none()) {
+        return Err("a model is downloading already".into());
+    }
+    let progress = splinx_voice::local::Progress::default();
+    *d = Some((id.to_string(), progress.clone(), None));
+    drop(d);
+    std::thread::Builder::new()
+        .name("splinx-model-download".into())
+        .spawn(move || {
+            let r = splinx_voice::local::download(&dir, m, &progress).map(|_| ());
+            if let Ok(mut d) = DOWNLOAD.lock()
+                && let Some(x) = d.as_mut()
+            {
+                x.2 = Some(r);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// A download's state: (model, share done 0–1, how it ended: None while it runs).
+pub type DownloadStatus = (String, f32, Option<Result<(), String>>);
+
+/// The download under way or last finished.
+pub fn download_status() -> Option<DownloadStatus> {
+    DOWNLOAD.lock().ok()?.as_ref().map(|(id, p, r)| (id.clone(), p.fraction(), r.clone()))
+}
+
+/// Stop the download under way.
+pub fn cancel_download() {
+    if let Ok(d) = DOWNLOAD.lock()
+        && let Some((_, p, None)) = d.as_ref()
+    {
+        p.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Is the local model `id` downloaded?
+pub fn has_model(id: &str) -> bool {
+    match (splinx_voice::local::model(id), models_dir()) {
+        (Some(m), Some(dir)) => splinx_voice::local::downloaded(&dir, m),
+        _ => false,
+    }
+}
 /// The voices: (id, name).
 pub const VOICES: &[(&str, &str)] = &[("system", "This computer's voice"), ("openai", "OpenAI"), ("elevenlabs", "ElevenLabs")];
 /// OpenAI's voices.
@@ -98,6 +162,14 @@ pub fn set_key(service: &str, value: &str) -> Result<(), String> {
 pub fn listen_of(p: &VoicePrefs) -> Result<Listen, String> {
     let need = |s: &str| key(s).ok_or_else(|| format!("add a {} API key in Voice Settings (or set {})", name(s), SERVICES.iter().find(|x| x.0 == s).map_or("", |x| x.1)));
     Ok(match p.dictation.as_str() {
+        "local" => {
+            let m = splinx_voice::local::model(&p.local_model).unwrap_or(splinx_voice::local::MODELS[1]);
+            let dir = models_dir().ok_or("no support folder")?;
+            if !splinx_voice::local::downloaded(&dir, m) {
+                return Err(format!("download the speech model first (Voice Settings › {}, {} MB)", m.name, m.mb));
+            }
+            Listen::Local { model: splinx_voice::local::path(&dir, m), english: m.english }
+        }
         "wispr" => Listen::Wispr { key: need("wispr")? },
         "elevenlabs" => Listen::ElevenLabs { key: need("elevenlabs")? },
         "wispr-app" => return Err("the Wispr Flow app listens on its own".into()),
@@ -164,6 +236,11 @@ impl Voice {
     }
 }
 
+/// Before the app exits: stop the voice and free the local speech model.
+pub fn shutdown() {
+    splinx_voice::local::unload();
+}
+
 /// A streamed piece of the agent's answer.
 pub fn heard(rt: &mut super::Runtime, chunk: &str) {
     if let Some(s) = rt.voice.speaker.as_mut() {
@@ -228,7 +305,7 @@ pub fn stop(app: &mut SplinxApp, send: bool) -> Result<(), String> {
     std::thread::Builder::new()
         .name("splinx-dictation".into())
         .spawn(move || {
-            let _ = tx.send(splinx_voice::cloud::transcribe(&listen, &pcm, &cx));
+            let _ = tx.send(splinx_voice::transcribe(&listen, &pcm, &cx));
             if let Some(c) = wake {
                 c.request_repaint();
             }
@@ -437,11 +514,11 @@ pub fn mic_button(app: &mut SplinxApp, ui: &mut Ui) {
     resp.on_hover_text(tip);
 }
 
-/// The speaker button in the panel's header: Speak replies on and off.
+/// The speaker button beside the mic: Speak replies on and off.
 pub fn speak_button(app: &mut SplinxApp, ui: &mut Ui) -> egui::Response {
     let t = Tokens::get(ui.ctx());
     let on = app.ui.agent.voice.speak;
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 28.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, CornerRadius::same(6), t.hover);
     }
@@ -531,6 +608,14 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             Some(false) => stop(app, p.get("send").and_then(Value::as_bool).unwrap_or(false)).map(|_| Value::Null),
             _ => start(app, false).map(|_| Value::Null),
         },
+        "agent.voice.download" => {
+            let id = p.get("model").and_then(Value::as_str).unwrap_or(&app.ui.agent.voice.local_model).to_string();
+            download(&id).map(|_| json!({"model": id}))
+        }
+        "agent.voice.cancelDownload" => {
+            cancel_download();
+            Ok(Value::Null)
+        }
         "agent.voice.cancel" => {
             cancel(app);
             Ok(Value::Null)
@@ -571,7 +656,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             let pr = &app.ui.agent.voice;
             Ok(json!({
                 "listening": v.listening(), "transcribing": v.transcribing(), "speaking": v.speaking(), "error": v.error,
-                "dictation": pr.dictation, "voice": pr.voice, "speak": pr.speak, "sendOnRelease": pr.send_on_release,
+                "dictation": pr.dictation, "localModel": pr.local_model,
+                "models": splinx_voice::local::MODELS.iter().map(|m| (m.id.to_string(), json!({"name": m.name, "mb": m.mb, "downloaded": has_model(m.id)}))).collect::<serde_json::Map<_, _>>(),
+                "download": download_status().map(|(id, f, r)| json!({"model": id, "done": f, "finished": r.as_ref().map(|r| r.is_ok()), "error": r.and_then(|r| r.err())})),
+                "voice": pr.voice, "speak": pr.speak, "sendOnRelease": pr.send_on_release,
                 "keys": SERVICES.iter().map(|s| (s.0.to_string(), json!(key_source(s.0)))).collect::<serde_json::Map<_, _>>(),
             }))
         }
@@ -581,7 +669,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                 let s = |k: &str| o.get(k).and_then(Value::as_str).map(str::to_string);
                 if let Some(d) = s("dictation") {
                     if !DICTATION.iter().any(|x| x.0 == d) {
-                        return Some(Err(format!("dictation `{d}`: wispr, wispr-app, openai or elevenlabs")));
+                        return Some(Err(format!("dictation `{d}`: local, wispr, wispr-app, openai or elevenlabs")));
                     }
                     pr.dictation = d;
                 }
@@ -590,6 +678,12 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
                         return Some(Err(format!("voice `{v}`: system, openai or elevenlabs")));
                     }
                     pr.voice = v;
+                }
+                if let Some(m) = s("localModel") {
+                    if splinx_voice::local::model(&m).is_none() {
+                        return Some(Err(format!("localModel `{m}`: fast, good or best")));
+                    }
+                    pr.local_model = m;
                 }
                 for (k, field) in [
                     ("systemVoice", &mut pr.system_voice),

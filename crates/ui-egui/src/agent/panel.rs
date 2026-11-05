@@ -98,8 +98,8 @@ fn header_button(ui: &mut Ui, icon: &str, tip: &str) -> egui::Response {
 fn header(app: &mut SplinxApp, ui: &mut Ui) {
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        // The badge gets what's left beside the six buttons and a short picker (an email is cut).
-        let badge_max = (ui.available_width() - 6.0 * 32.0 - 8.0 - 80.0).min(BADGE_MAX);
+        // The badge gets what's left beside the five buttons and a short picker (an email is cut).
+        let badge_max = (ui.available_width() - 5.0 * 32.0 - 8.0 - 80.0).min(BADGE_MAX);
         let badge = badge_width(app, ui, badge_max);
         picker(app, ui, badge);
         if badge > 0.0 {
@@ -120,7 +120,6 @@ fn header(app: &mut SplinxApp, ui: &mut Ui) {
             egui::Popup::menu(&resp).width(320.0).align(egui::RectAlign::BOTTOM_END).show(|ui| history_menu(app, ui));
             let resp = header_button(ui, "ellipsis", "More");
             egui::Popup::menu(&resp).width(240.0).align(egui::RectAlign::BOTTOM_END).show(|ui| more_menu(app, ui));
-            super::voice::speak_button(app, ui);
         });
     });
 }
@@ -967,6 +966,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                     send = true;
                 }
                 super::voice::mic_button(app, ui);
+                super::voice::speak_button(app, ui);
             });
         });
     });

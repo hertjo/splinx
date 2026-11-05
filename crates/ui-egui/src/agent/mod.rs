@@ -202,8 +202,11 @@ pub struct AgentPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VoicePrefs {
-    /// Speech to text: `wispr` (Wispr Flow's API), `wispr-app` (the Wispr Flow app types), `openai`, `elevenlabs`.
+    /// Speech to text: `local` (Whisper on this computer), `wispr` (Wispr Flow's API), `wispr-app` (the Wispr Flow
+    /// app types), `openai`, `elevenlabs`.
     pub dictation: String,
+    /// The local Whisper model: `fast`, `good` or `best`.
+    pub local_model: String,
     /// OpenAI's transcription model.
     pub openai_listen_model: String,
     /// Read the agent's replies aloud.
@@ -228,7 +231,8 @@ pub struct VoicePrefs {
 impl Default for VoicePrefs {
     fn default() -> Self {
         Self {
-            dictation: "openai".into(),
+            dictation: "local".into(),
+            local_model: "good".into(),
             openai_listen_model: "gpt-4o-mini-transcribe".into(),
             speak: false,
             voice: "system".into(),

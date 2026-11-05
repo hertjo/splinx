@@ -100,6 +100,7 @@ pub fn transcribe(listen: &Listen, pcm: &Pcm, cx: &Context) -> Result<String, St
             let resp = agent().post("https://api.elevenlabs.io/v1/speech-to-text").header("xi-api-key", key).header("Content-Type", &ct).send(&body[..]);
             text_of("ElevenLabs", &read("ElevenLabs", resp)?)
         }
+        Listen::Local { .. } => Err("local speech to text isn't a cloud service".into()),
     }
 }
 

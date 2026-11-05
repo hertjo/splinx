@@ -5,7 +5,8 @@
 //! - [`wav`]: 16-bit WAV in and out;
 //! - [`audio`] (desktop): the microphone ([`audio::Mic`], mono, its level for a meter) and the speakers
 //!   ([`audio::Player`], a queue that plays as it fills and can be cleared at once);
-//! - [`cloud`] and [`system`] (desktop): speech to text through OpenAI or ElevenLabs, and a voice from OpenAI,
+//! - [`local`] (desktop): speech to text on this computer (Whisper, a model downloaded once);
+//! - [`cloud`] and [`system`] (desktop): speech to text through Wispr Flow, OpenAI or ElevenLabs, and a voice from OpenAI,
 //!   ElevenLabs or the computer's own (`say`, Windows' speech synthesizer, `espeak-ng`);
 //! - [`speaker`] (desktop): reads a streamed reply aloud sentence by sentence, the next one made while the last plays,
 //!   and stops at once (when the user starts talking).
@@ -19,6 +20,8 @@ pub mod wav;
 pub mod audio;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod cloud;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod local;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod speaker;
 #[cfg(not(target_arch = "wasm32"))]
@@ -79,6 +82,8 @@ pub fn level(samples: &[f32]) -> f32 {
 /// Where speech to text runs.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Listen {
+    /// Whisper on this computer: the model file, and whether it is English only.
+    Local { model: std::path::PathBuf, english: bool },
     /// Wispr Flow's Voice API (formats what is said as a prompt to an AI, and knows the words in the
     /// [`Context`]).
     Wispr { key: String },
@@ -95,6 +100,15 @@ pub struct Context {
     pub words: Vec<String>,
     pub before: String,
     pub conversation: Vec<(String, String)>,
+}
+
+/// What was said in `pcm`, by `listen`, with `cx` to help (blocking: run it off the UI thread).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn transcribe(listen: &Listen, pcm: &Pcm, cx: &Context) -> Result<String, String> {
+    match listen {
+        Listen::Local { model, english } => local::transcribe(model, *english, pcm, cx),
+        _ => cloud::transcribe(listen, pcm, cx),
+    }
 }
 
 /// Which voice reads replies.

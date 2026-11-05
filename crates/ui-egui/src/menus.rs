@@ -336,7 +336,9 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.voice.hush", "Stop Speaking", "", "{} stop reading the reply aloud"),
     ("agent.voice.say", "Say", "", "{text} say text (Markdown: only its prose) in the reading voice"),
     ("agent.voice.status", "Voice Status", "", "{} → {listening, transcribing, speaking, error, dictation, voice, speak, sendOnRelease, keys: {wispr, openai, elevenlabs: \"env\"|\"saved\"|null}}"),
-    ("agent.voice.settings", "Voice Settings", "", "{dictation?: \"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status"),
+    ("agent.voice.settings", "Voice Settings", "", "{dictation?: \"local\"|\"wispr\"|\"wispr-app\"|\"openai\"|\"elevenlabs\", localModel?: \"fast\"|\"good\"|\"best\", voice?: \"system\"|\"openai\"|\"elevenlabs\", systemVoice?, openaiVoice?, openaiListenModel?, openaiTtsModel?, elevenlabsVoice?, elevenlabsModel?, speed?: 0.5–2, sendOnRelease?, speak?, words?: comma-separated} change the voice settings → the status"),
+    ("agent.voice.download", "Download Speech Model", "", "{model?: \"fast\"|\"good\"|\"best\" (the chosen one)} download a local Whisper model for dictation on this computer (agent.voice.status reports its progress) → {model}"),
+    ("agent.voice.cancelDownload", "Stop Speech Model Download", "", "{} stop the model download under way"),
     ("agent.voice.setKey", "Save Voice API Key", "", "{service: \"wispr\"|\"openai\"|\"elevenlabs\", key} save a speech service's API key (empty: forget it; an environment variable wins)"),
     ("ui.voiceSettings", "Voice Settings…", "", "{} the Voice Settings dialog: dictation engine, voice, speed, API keys, test"),
     (

@@ -17,8 +17,15 @@ pub const KIND: &str = "voiceSettings";
 
 pub(super) const SPEC: DialogSpec = DialogSpec { heading: |_| tl!("Voice Settings").into(), body, confirm, min_width: 440.0, ..DialogSpec::FORM };
 
-const DICTATION: &[(&str, &str)] =
-    &[("wispr", "Wispr Flow (API key)"), ("wispr-app", "Wispr Flow app on this computer"), ("openai", "OpenAI"), ("elevenlabs", "ElevenLabs Scribe")];
+const DICTATION: &[(&str, &str)] = &[
+    ("local", "This computer (Whisper, private)"),
+    ("wispr", "Wispr Flow (API key)"),
+    ("wispr-app", "Wispr Flow app on this computer"),
+    ("openai", "OpenAI"),
+    ("elevenlabs", "ElevenLabs Scribe"),
+];
+const MODELS: &[(&str, &str)] =
+    &[("fast", "Fast: Whisper base, 148 MB"), ("good", "Good: Whisper small, 488 MB"), ("best", "Best: Whisper large-v3 turbo, 574 MB")];
 const VOICES: &[(&str, &str)] = &[("system", "This computer's voice"), ("openai", "OpenAI"), ("elevenlabs", "ElevenLabs")];
 const OPENAI_VOICES: &[&str] = &["coral", "marin", "cedar", "alloy", "ash", "ballad", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
 const SERVICES: &[(&str, &str, &str)] =
@@ -54,7 +61,7 @@ pub fn open(app: &mut SplinxApp) {
     app.ui.dialog = Some(Dialog::new(
         KIND,
         json!({
-            "dictation": p.dictation, "voice": p.voice, "systemVoice": p.system_voice, "openaiVoice": p.openai_voice,
+            "dictation": p.dictation, "localModel": p.local_model, "voice": p.voice, "systemVoice": p.system_voice, "openaiVoice": p.openai_voice,
             "elevenlabsVoice": p.elevenlabs_voice, "speed": (p.speed * 100.0).round(), "sendOnRelease": p.send_on_release,
             "speak": p.speak, "words": p.words, "key_wispr": "", "key_openai": "", "key_elevenlabs": "",
             "__systemVoices": system_voices(),
@@ -65,7 +72,7 @@ pub fn open(app: &mut SplinxApp) {
 /// `agent.voice.settings` parameters from the fields.
 fn params(d: &Dialog) -> Value {
     json!({
-        "dictation": d.str("dictation"), "voice": d.str("voice"), "systemVoice": d.str("systemVoice"), "openaiVoice": d.str("openaiVoice"),
+        "dictation": d.str("dictation"), "localModel": d.str("localModel"), "voice": d.str("voice"), "systemVoice": d.str("systemVoice"), "openaiVoice": d.str("openaiVoice"),
         "elevenlabsVoice": d.str("elevenlabsVoice"), "speed": d.f64("speed", 100.0) / 100.0, "sendOnRelease": d.bool("sendOnRelease"),
         "speak": d.bool("speak"), "words": d.str("words"),
     })
@@ -92,7 +99,12 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     };
     section(ui, "Talking to the agent");
     form::choice(ui, d, "dictation", tl!("Dictation:"), w, DICTATION);
+    if d.str("dictation") == "local" {
+        form::choice(ui, d, "localModel", tl!("Model:"), w, MODELS);
+        local_model(app, ui, d);
+    }
     let hint = match d.str("dictation").as_str() {
+        "local" => "Whisper runs on this computer (on the GPU on a Mac): private, no account, works offline. Downloaded once.",
         "wispr-app" => "Your Wispr Flow app types into the agent's input; Splinx focuses it and sends what Wispr typed.",
         "wispr" => "Wispr Flow's Voice API: formats your words as a prompt and knows Splinx's terms. Needs a developer key.",
         "elevenlabs" => "ElevenLabs Scribe, with an ElevenLabs key.",
@@ -153,6 +165,47 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     });
     ui.label(egui::RichText::new(tl!("Keys stay on this computer, in a file only your user can read.")).size(11.0).color(t.text_dim));
     false
+}
+
+/// The chosen local model: downloaded, downloading (a bar), or a Download button.
+fn local_model(app: &mut SplinxApp, ui: &mut egui::Ui, d: &Dialog) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use crate::agent::voice;
+        let t = Tokens::get(ui.ctx());
+        let id = d.str("localModel");
+        let status = voice::download_status();
+        ui.horizontal(|ui| {
+            ui.add_space(162.0);
+            match &status {
+                Some((m, f, None)) => {
+                    ui.add(egui::ProgressBar::new(*f).desired_width(170.0).text(format!("{m}: {:.0} %", f * 100.0)));
+                    if ui.small_button(tl!("Stop")).clicked() {
+                        let _ = app.run("agent.voice.cancelDownload", json!({}));
+                    }
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                }
+                _ if voice::has_model(&id) => {
+                    ui.label(egui::RichText::new(tl!("✓ Downloaded")).size(11.5).color(t.accent));
+                }
+                _ => {
+                    if ui.button(tl!("Download")).clicked()
+                        && let Err(e) = app.run("agent.voice.download", json!({"model": id}))
+                    {
+                        app.status(e);
+                    }
+                    if let Some((m, _, Some(Err(e)))) = &status
+                        && *m == id
+                        && e != "stopped"
+                    {
+                        ui.label(egui::RichText::new(e).size(11.0).color(t.error));
+                    }
+                }
+            }
+        });
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (app, ui, d);
 }
 
 fn confirm(app: &mut SplinxApp, d: &Dialog) -> Result<Value, String> {
