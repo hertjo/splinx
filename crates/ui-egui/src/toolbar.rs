@@ -230,7 +230,9 @@ pub fn show_dock(app: &mut SplinxApp, ctx: &egui::Context) {
             .inner_margin(egui::Margin::same(DOCK_PAD as i8))
             .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 34 }) })
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                // a narrow canvas: the tools wrap onto more rows instead of spilling over the panels
+                ui.set_max_width((canvas.width() - 2.0 * (DOCK_MARGIN + DOCK_PAD)).max(DOCK_CELL.x * 4.0));
+                ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                     let separator = |ui: &mut Ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(13.0, DOCK_CELL.y), Sense::hover());

@@ -1024,7 +1024,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let title = ui.painter().text(
         egui::pos2(top.left() + 12.0, top.center().y),
         egui::Align2::LEFT_CENTER,
-        tl!("Timeline"),
+        tl!("Script playback"),
         theme::semibold(12.0),
         t.text_strong,
     );
