@@ -60,7 +60,7 @@ fn press(app: &mut SplinxApp, keys: &[Key]) {
             [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() })
         })
         .collect();
-    let _ = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| crate::shortcuts::handle(app, ui.ctx()));
+    ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| crate::shortcuts::handle(app, ui.ctx())).textures_delta.clear();
 }
 
 #[test]
@@ -153,7 +153,8 @@ fn the_deck_is_a_tab_beside_the_documents() {
     let frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
         let input =
             egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 500.0))), events, ..Default::default() };
-        let out = ctx.run_ui(input, |ui| crate::tab_strip::show(app, ui, crate::tab_strip::Look::Full));
+        let mut out = ctx.run_ui(input, |ui| crate::tab_strip::show(app, ui, crate::tab_strip::Look::Full));
+        out.textures_delta.clear();
         out.shapes
     };
     let shapes = frame(&mut app, vec![]);
@@ -240,7 +241,8 @@ fn status_texts(app: &mut SplinxApp) -> Vec<String> {
     let ctx = egui::Context::default();
     crate::theme::install_fonts(&ctx);
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 300.0));
-    let out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| crate::chrome::status_bar(app, ui));
+    let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| crate::chrome::status_bar(app, ui));
+    out.textures_delta.clear();
     out.shapes
         .iter()
         .filter_map(|c| match &c.shape {
@@ -317,7 +319,7 @@ fn a_light_preview_draws_light() {
         set_theme(&mut app, dark);
         let ctx = egui::Context::default();
         for _ in 0..2 {
-            let _ = ctx.run_ui(egui::RawInput::default(), |ui| app.logic(ui.ctx()));
+            ctx.run_ui(egui::RawInput::default(), |ui| app.logic(ui.ctx())).textures_delta.clear();
         }
         assert_eq!(crate::theme::Tokens::get(&ctx).dark, dark);
         assert_eq!(ctx.theme(), if dark { egui::Theme::Dark } else { egui::Theme::Light });

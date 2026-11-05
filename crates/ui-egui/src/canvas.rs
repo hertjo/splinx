@@ -198,11 +198,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         context_menu(app, &resp, &xf);
     }
     let painter = ui.painter_at(rect);
+    // the Timeline: the document at its playhead (the document is its rest pose)
+    let animated = app.session.active().map(|s| (s.doc.clone(), s.uid, s.revision)).and_then(|(d, u, r)| crate::timeline::frame(app, &d, u, r));
     let Some(st) = app.session.active() else { return };
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
     let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);
     let comparing = compare.is_some();
-    let doc = compare.unwrap_or_else(|| st.doc.clone());
+    let doc = compare.or(animated).unwrap_or_else(|| st.doc.clone());
     let mask_view = st.shown_mask();
 
     // Pasteboard, artboard shadows and paper (Document Setup: the transparency grid's look, the

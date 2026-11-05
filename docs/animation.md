@@ -47,8 +47,8 @@ Each change is one undo step; a key past the end lengthens the timeline.
 
 ## Plan
 
-1. **Model and commands** (this): the animation in the document, frames at any time, `anim.*`.
-2. **Timeline panel**: a playhead, play / pause / loop, the length; the canvas shows the document at the playhead;
+1. **Model and commands** (done): the animation in the document, frames at any time, `anim.*`.
+2. **Timeline panel** (done): a playhead, play / pause / loop, the length; the canvas shows the document at the playhead;
    the selected objects' tracks with their keys as diamonds to click, drag and delete; a key button per property.
 3. **Auto-key**: with Record on, moving, turning, scaling, fading or recolouring an object on the canvas at the
    playhead sets keys instead of changing the rest pose.

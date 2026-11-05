@@ -300,6 +300,10 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Cmd+Alt+Left",
         "{} make the previous open document (tab) the current one, wrapping around → {index}",
     ),
+    ("timeline.show", "Timeline", "Alt+Cmd+T", "{on?: bool} show or hide the Timeline under the canvas: the document's keyframe animation (anim.*) at a playhead, the canvas showing that moment; toggles when omitted"),
+    ("timeline.seek", "Move Playhead", "", "{t: s} move the Timeline's playhead (opens it); the canvas shows the document then"),
+    ("timeline.play", "Play Animation", "", "{on?: bool} play or pause the keyframe animation from the playhead (from the start when at the end) → playing"),
+    ("timeline.status", "Timeline Status", "", "{} → {open, t, playing}"),
     ("agent.panel", "Agent", "Cmd+E", "{on?: bool} show or hide the Agent panel, a chat with a coding agent (desktop); toggles when omitted"),
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
@@ -1212,6 +1216,7 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
         .or_else(|| crate::agent::command(app, id, p))
         .or_else(|| crate::deck::command(app, id, p))
         .or_else(|| crate::video::command(app, id, p))
+        .or_else(|| crate::timeline::command(app, id, p))
         .or_else(|| crate::three_export::command(app, id, p))
     {
         return Some(r);
@@ -2816,6 +2821,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("3D and Materials", crate::panels::three_d::ID),
                 panel("Actions", "actions"),
                 c("Agent", "agent.panel"),
+                c("Timeline", "timeline.show"),
                 panel("Align", "align"),
                 panel("Appearance", "appearance"),
                 panel("Artboards", "artboards"),
