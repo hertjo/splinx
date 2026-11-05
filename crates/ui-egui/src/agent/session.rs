@@ -371,10 +371,13 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                 }
             }
         }
-        Event::AgentText(chunk) => match rt.entries.last_mut() {
-            Some(Entry::Agent { text }) => append(text, &chunk),
-            _ => rt.push(Entry::Agent { text: chunk }),
-        },
+        Event::AgentText(chunk) => {
+            super::voice::heard(rt, &chunk);
+            match rt.entries.last_mut() {
+                Some(Entry::Agent { text }) => append(text, &chunk),
+                _ => rt.push(Entry::Agent { text: chunk }),
+            }
+        }
         Event::Thought(chunk) => match rt.entries.last_mut() {
             Some(Entry::Thought { text, .. }) => append(text, &chunk),
             _ => rt.push(Entry::Thought { text: chunk, open: false }),
@@ -484,6 +487,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
         }
         Event::TurnEnded(reason) => {
             rt.busy = None;
+            super::voice::finished(rt);
             *save = true;
             super::question::close_open(&mut rt.entries, super::question::State::Expired);
             // Requests the agent left open are void.

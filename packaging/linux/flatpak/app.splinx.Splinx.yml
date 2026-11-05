@@ -20,6 +20,10 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  # The microphone and speakers (voice in the Agent panel), through PulseAudio/PipeWire's socket.
+  - --socket=pulseaudio
+  # Dictation and reading voices from cloud speech services (with the user's own API key).
+  - --share=network
   # Open/Save dialogs use the file-chooser portal (rfd), and drag-and-drop uses the document
   # portal, so broad filesystem access isn't needed. Pictures is granted for opening files by
   # path from the command line.

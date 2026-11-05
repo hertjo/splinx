@@ -54,6 +54,8 @@ pub mod transcript;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod view;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod voice;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod workspace;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -192,7 +194,56 @@ pub struct AgentPrefs {
     /// Where `npx` is (the file, or the folder holding it), for when it isn't found on its own;
     /// empty: looked for on the PATH and in the usual Node version managers' folders.
     pub node_path: String,
+    /// Talking to the agent and hearing it ([`VoicePrefs`]).
+    pub voice: VoicePrefs,
 }
+
+/// Voice settings, kept with the Agent panel's preferences.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VoicePrefs {
+    /// Speech to text: `wispr` (Wispr Flow's API), `wispr-app` (the Wispr Flow app types), `openai`, `elevenlabs`.
+    pub dictation: String,
+    /// OpenAI's transcription model.
+    pub openai_listen_model: String,
+    /// Read the agent's replies aloud.
+    pub speak: bool,
+    /// The voice: `system`, `openai` or `elevenlabs`.
+    pub voice: String,
+    /// The system voice's name (empty: its default).
+    pub system_voice: String,
+    pub openai_voice: String,
+    pub openai_tts_model: String,
+    /// An ElevenLabs voice id.
+    pub elevenlabs_voice: String,
+    pub elevenlabs_model: String,
+    /// How fast the voice talks (1 is normal).
+    pub speed: f32,
+    /// A held recording is sent as soon as it is let go (a clicked one waits in the input).
+    pub send_on_release: bool,
+    /// More words dictation should know, comma separated.
+    pub words: String,
+}
+
+impl Default for VoicePrefs {
+    fn default() -> Self {
+        Self {
+            dictation: "openai".into(),
+            openai_listen_model: "gpt-4o-mini-transcribe".into(),
+            speak: false,
+            voice: "system".into(),
+            system_voice: String::new(),
+            openai_voice: "coral".into(),
+            openai_tts_model: "gpt-4o-mini-tts".into(),
+            elevenlabs_voice: "21m00Tcm4TlvDq8ikWAM".into(),
+            elevenlabs_model: "eleven_flash_v2_5".into(),
+            speed: 1.0,
+            send_on_release: true,
+            words: String::new(),
+        }
+    }
+}
+
 
 impl AgentPrefs {
     /// How the chosen agent signs in.
@@ -290,6 +341,9 @@ pub fn command(_app: &mut SplinxApp, id: &str, _p: &Value) -> Option<Result<Valu
 /// Run an `agent.*` command; `None` for other ids.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+    if id.starts_with("agent.voice.") {
+        return voice::command(app, id, p);
+    }
     Some(match id {
         "agent.panel" => flag(p, app.ui.agent.open).map(|on| {
             app.ui.agent.open = on;
@@ -548,6 +602,8 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
 /// Send what the input holds (or `text`) to the agent.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
+    // a new message: the voice stops reading the last answer
+    app.agent.voice.hush();
     let text = text.trim().to_string();
     if text.is_empty() {
         return Err("Nothing to send".into());
@@ -1175,6 +1231,7 @@ mod tests {
             canvas_off: true,
             accounts: [("claude".to_string(), Account::ApiKey)].into(),
             node_path: "/opt/node/bin/npx".into(),
+            voice: VoicePrefs { speak: true, dictation: "wispr-app".into(), ..Default::default() },
         };
         let back: AgentPrefs = serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
         assert_eq!(back, prefs);

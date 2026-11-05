@@ -64,6 +64,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("agent", Class::Layer(6)),
     ("three", Class::Standalone),
     ("sim", Class::Standalone),
+    ("voice", Class::Standalone),
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later).
