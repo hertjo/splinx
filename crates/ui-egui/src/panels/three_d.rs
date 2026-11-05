@@ -700,9 +700,16 @@ fn render_mode(app: &mut SplinxApp, ui: &mut Ui, index: usize, p: &Value) {
         row(app, ui, index, "Focus", "focus", (num(p, "focus", 0.0), "pt", 5.0));
         row(app, ui, index, "Blades", "blades", (num(p, "blades", 0.0), "", 1.0));
     }
-    // a turntable video of it: every frame ray traced, into the Timeline and an MP4
-    if widgets::secondary_button(ui, tl!("Render Video…")).clicked()
-        && let Err(e) = app.run("threeD.renderVideo", json!({}))
+    // a video of the page with it moving (turned round, its smoke drifting): every frame ray traced, into the
+    // Timeline and an MP4; while one renders, a button stops it
+    if app.video.busy() {
+        if widgets::secondary_button(ui, tl!("Stop Video")).clicked()
+            && let Err(e) = app.run("threeD.cancelVideo", json!({}))
+        {
+            app.status(e);
+        }
+    } else if widgets::secondary_button(ui, tl!("Render Video…")).clicked()
+        && let Err(e) = app.run("ui.renderVideoDialog", json!({}))
     {
         app.status(e);
     }

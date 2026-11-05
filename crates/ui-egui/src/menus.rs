@@ -493,8 +493,10 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "threeD.renderVideo",
         "Render Video…",
         "",
-        "{seconds?: 6, fps?: 24, degrees?: 360, samples?, ppi?: 144, path?} the selected 3D solid or scene turned round (a turntable), every frame ray traced, into the Script panel's Timeline and an MP4 (default on the Desktop; needs ffmpeg)",
+        "{seconds?: 6, fps?: 24, motion?: \"turn\"|\"drift\"|\"both\" (drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, path?} the page with its 3D solids and scenes (the selected ones, else all) moving: turned round and/or their smoke drifting, every frame ray traced (on the GPU where there is one) into the Script panel's Timeline and an MP4 (default on the Desktop; needs ffmpeg); the status bar shows the time left",
     ),
+    ("threeD.cancelVideo", "Stop Video Render", "", "{} stop the video rendering after the frame it is on"),
+    ("ui.renderVideoDialog", "Render 3D Video…", "", "{} the Render 3D Video dialog: length, frame rate, motion, resolution, quality, GPU"),
     ("script.setText", "Set Script Text", "", "{text} replace the Script panel's script (an edit: unsaved, and Live runs it)"),
     ("script.clearOutput", "Clear Output", "", "{} empty the Script panel's output console"),
     ("script.text", "Script Text", "", "{} the Script panel's script → {text, name, path, dirty, live, lines}"),
@@ -1558,6 +1560,10 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             crate::dialogs::saturate::open(app);
             Ok(Value::Null)
         }
+        "ui.renderVideoDialog" => {
+            crate::dialogs::render_video::open(app);
+            Ok(Value::Null)
+        }
         "window.swatchLibrary" => crate::panels::swatches::open_library(app, p),
         "window.swatchLibrary.other" => crate::panels::swatches::other_library(app, s("path")),
         "ui.saveSwatchLibrary" => {
@@ -2165,6 +2171,8 @@ pub fn enabled(app: &SplinxApp, id: &str) -> bool {
         "ui.swatchOptions" | "ui.newSwatch" | "ui.newColorGroup" => app.session.active().is_some(),
         "ui.graphicStyleOptions" => app.session.active().is_some(),
         "ui.colorBalanceDialog" | "ui.saturateDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
+        "ui.renderVideoDialog" => app.session.active().is_some() && !app.video.busy(),
+        "threeD.cancelVideo" => app.video.busy(),
         "ui.saveSwatchLibrary" => app.session.active().is_some(),
         id if id.starts_with(crate::panels::swatches::USER_SLOT) => crate::panels::swatches::user_library(app, id).is_some(),
         "ui.flattenTransparencyDialog" => app.session.active().is_some_and(|d| !d.selection.is_empty()),
@@ -2261,7 +2269,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 c("Export Selection…", "file.exportSelection"),
                 c("Export Animation…", "script.export.dialog"),
                 c("Export 3D…", "threeD.exportFile"),
-                c("Render 3D Video…", "threeD.renderVideo"),
+                c("Render 3D Video…", "ui.renderVideoDialog"),
                 Sep,
                 c("Package…", "ui.packageDialog"),
                 sub("Scripts", vec![todos("Other Script…", "Cmd+F12")]),
