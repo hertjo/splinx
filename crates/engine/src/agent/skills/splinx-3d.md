@@ -5,10 +5,8 @@ description: Live 3D solids and materials in Splinx (extruded or bevelled logos 
 
 # Live 3D solids
 
-A live solid is an ordinary object with one of the app's 3D effects on it. It stays editable in the 3D panel and
-the UV Map panel, renders as shaded vector faces in every export, and can turn on every frame of an animation. For
-mathematical 3D (surfaces of f(x, y), level sets, vector fields) use `sx.Scene3D` instead (`splinx-math`): give it
-`material="ceramic"`, `S.floor_shadow`, `S.ambient_occlusion` and `S.depth_of_field` for a finished look.
+A live solid is an object with a 3D effect on it: editable in the 3D and UV Map panels, shaded vector faces in
+every export. For mathematical 3D (surfaces, level sets, fields) use `sx.Scene3D` (`splinx-math`).
 
 ## From a script
 
@@ -21,8 +19,8 @@ sx.model("bunny.obj", 520, 40, 200, 200, maps=[sx.checker(10)])
 s.turn(-20, 45, 0)
 ```
 
-- `shape` is a drawn object (or its id), or n×2 points or an SVG path drawn at `x`, `y` with `fill`. The object's
-  fill is the solid's colour. Units are points and y points down, so a revolve profile lists its top first.
+- `shape` is a drawn object (or id), n×2 points or an SVG path at `x`, `y`; its fill is the solid's colour. y points
+  down, so a revolve profile lists its top first.
 - `sx.revolve` turns an open profile (from the axis out and back) about the axis on its `axis="left"` edge.
 - `sx.model(source, x, y, w, h)` fits an OBJ or PLY file, its bytes, an `sx.isosurface` mesh or `(V, F)` arrays
   in the box. `detail=` caps the triangles (8000).
@@ -35,14 +33,10 @@ s.turn(-20, 45, 0)
   `sx.decal([(path or points, fill)], island="front", scale=, rotate=, x=, y=)` places a label or logo centred on
   the island (front, back, sides, surface, all). `unwrap=` picks the layout (smart, box, spherical, cylindrical,
   planar); the UV Map panel shows it.
-- Change a solid later with `s.set(**options)` or `s.turn(x, y, z)`. Each is one `effect.setParams`, so it is cheap
-  per frame.
-- A 3D Gaussian Splatting capture (`.ply` or `.splat`) is a live object too: `sx.splat_scene(path, x, y, w, h,
-  camera={"azimuth": …, "elevation": …, "distance": …, "target": [x, y, z]}, crop="robust")` draws it in the frame
-  through an orbit camera. `s.set(turn=(elevation, azimuth), distance=…)` moves the camera; set it every frame to
-  animate a flight round the scene. Clean it with `min_opacity` (% fainter splats dropped) and `drop_largest` (%
-  of the biggest splats dropped: the soft blobs in a capture's sky; try 2–5). A capture only looks right near where
-  its photos were taken: keep the camera near the view it was placed with (the 3D panel's Reset to Captured View).
+- Change a solid with `s.set(**options)` or `s.turn(x, y, z)` (one `effect.setParams`: cheap per frame).
+- A Gaussian splat capture (`.ply`, `.splat`, `.sog`, `.spz`): `sx.splat_scene(path, x, y, w, h, camera={"azimuth",
+  "elevation", "distance", "target"})`; `s.set(turn=(elevation, azimuth), distance=)` each frame flies round it.
+  Clean it with `min_opacity` and `drop_largest` (2–5 %). Keep the camera near the captured view.
 
 ## Without Python
 
@@ -58,5 +52,4 @@ default (`units`), materials included.
 
 ## Check
 
-Take a `screenshot`. Faces must look closed, decals must sit on the intended face, and a scene's solids must not
-cut into each other.
+Take a `screenshot`: closed faces, decals on the intended face, solids not cutting into each other.
