@@ -2327,7 +2327,7 @@ mod tests {
             out = frame(&mut app, &ctx, f64::from(k) * 0.1, vec![]);
         }
         let texts = painted_texts(&out);
-        for label in ["Timeline", "dot", "2 / 3", "0.33 s"] {
+        for label in ["Script playback", "dot", "2 / 3", "0.33 s"] {
             assert!(texts.iter().any(|t| t == label), "{label} in {texts:?}");
         }
     }

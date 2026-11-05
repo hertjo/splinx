@@ -204,6 +204,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     // Script panel › Previous: the art as the previous run left it (the document is untouched).
     let compare = crate::script_changes::compare_doc(&mut app.script.changes, &st.doc, st.uid, st.revision);
     let comparing = compare.is_some();
+    let anim_key = if animated.is_some() { app.timeline.t.to_bits().max(1) } else { 0 };
     let doc = compare.or(animated).unwrap_or_else(|| st.doc.clone());
     let mask_view = st.shown_mask();
 
@@ -261,6 +262,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         rot: v.rotation,
         compare: comparing,
         refine: app.canvas.refine,
+        anim: anim_key,
     };
     if !app.canvas.worker_started {
         app.canvas.worker_started = true;
@@ -382,7 +384,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
     }
 
     // Selection visuals and tool overlays.
-    if app.ui.view.edges {
+    // (while the Timeline plays, the objects aren't where their handles would be: none are drawn)
+    if app.ui.view.edges && !app.timeline.playing() {
         hover_highlight(app, &painter, &xf);
         selection_overlay(app, &painter, &xf);
         if app.ui.view.text_threads {
@@ -1715,6 +1718,9 @@ fn gizmo_frame(centre: egui::Pos2, wanted: f32, view: egui::Rect) -> (egui::Pos2
 
 fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
     let t = Tokens::get(ui.ctx());
+    if app.timeline.playing() {
+        return;
+    }
     let Some(st) = app.session.active() else { return };
     if st.selection.is_empty() || !matches!(app.session.tool_id(), "selection" | "directSelection" | "groupSelection") {
         return;

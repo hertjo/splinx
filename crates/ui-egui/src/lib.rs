@@ -309,6 +309,8 @@ pub struct CacheKey {
     pub compare: bool,
     /// Counts the frames a ray-traced solid refined in: while it refines, each frame draws again.
     pub refine: u64,
+    /// The Timeline's frame shown (its playhead time's bits; 0 at rest): playing draws every frame anew.
+    pub anim: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
