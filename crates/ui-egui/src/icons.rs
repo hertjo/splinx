@@ -92,6 +92,7 @@ pub fn tool_icon(name: &str) -> &'static str {
         "tool-eyedropper" => "pipette",
         "tool-measure" => "sx-measure",
         "tool-blend" => "sx-blend",
+        "tool-connector" => "workflow",
         "tool-symbol" => "sx-symbol-sprayer",
         "tool-graph" => "chart-column",
         "tool-artboard" => "frame",

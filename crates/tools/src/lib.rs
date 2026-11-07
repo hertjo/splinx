@@ -27,6 +27,7 @@ pub mod printtiling;
 pub mod select;
 pub mod settings;
 pub mod shape;
+pub mod connect;
 pub mod slice;
 pub mod symbolism;
 pub mod text;
@@ -447,6 +448,7 @@ pub fn create(id: &str) -> Box<dyn Tool> {
             .or_else(|| distort::create(other))
             .or_else(|| extra::create(other))
             .or_else(|| slice::create(other))
+            .or_else(|| connect::create(other))
             .or_else(|| printtiling::create(other))
             .or_else(|| cut::create(other))
             .unwrap_or_else(|| Box::new(NoopTool(tool_info(other).map(|t| t.id).unwrap_or("selection")))),

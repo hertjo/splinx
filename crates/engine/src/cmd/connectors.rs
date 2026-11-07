@@ -234,6 +234,25 @@ mod tests {
     }
 
     #[test]
+    fn the_connector_tool_joins_the_object_pressed_on_to_the_one_let_go_on() {
+        use splinx_tools::{PointerEvent, PointerKind};
+        let mut s = Session::new();
+        let (a, b) = boxes(&mut s);
+        let v = crate::ViewInfo::default();
+        s.select_tool("connector", v).unwrap();
+        s.set_tool_option("route", &json!("elbow"));
+        s.pointer(&PointerEvent::new(PointerKind::Down, 60.0, 40.0), v).unwrap();
+        s.pointer(&PointerEvent::new(PointerKind::Drag, 200.0, 150.0), v).unwrap();
+        s.pointer(&PointerEvent::new(PointerKind::Up, 300.0, 220.0), v).unwrap();
+        let l = s.execute("connector.list", &json!({})).unwrap();
+        assert_eq!((l[0]["from"].as_u64(), l[0]["to"].as_u64()), (Some(a), Some(b)), "{l}");
+        // letting go on empty canvas makes nothing
+        s.pointer(&PointerEvent::new(PointerKind::Down, 60.0, 40.0), v).unwrap();
+        s.pointer(&PointerEvent::new(PointerKind::Up, 390.0, 290.0), v).unwrap();
+        assert_eq!(s.execute("connector.list", &json!({})).unwrap().as_array().unwrap().len(), 1);
+    }
+
+    #[test]
     fn connectors_check_their_input_and_change() {
         let mut s = Session::new();
         let (a, b) = boxes(&mut s);

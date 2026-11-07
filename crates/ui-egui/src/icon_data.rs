@@ -271,6 +271,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("volume-x", include_bytes!("../../../assets/icons/volume-x.svg")),
     ("wand-sparkles", include_bytes!("../../../assets/icons/wand-sparkles.svg")),
     ("waves", include_bytes!("../../../assets/icons/waves.svg")),
+    ("workflow", include_bytes!("../../../assets/icons/workflow.svg")),
     ("x", include_bytes!("../../../assets/icons/x.svg")),
     ("zoom-in", include_bytes!("../../../assets/icons/zoom-in.svg")),
 ];
