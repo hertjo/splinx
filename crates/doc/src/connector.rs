@@ -7,6 +7,9 @@
 //! `center`. A connector is drawn `straight` (between the bounds, aimed centre to centre when both sides are automatic),
 //! `elbow` (horizontal and vertical runs, around the objects in the way: [`route_around`]) or `curved` (a cubic leaving
 //! and arriving square to its sides). It stops `gap` points short of each object.
+//!
+//! A connector may carry a label: a text object it keeps centred on a point along itself (`at`, 0 to 1 of its
+//! length), the line broken round it.
 
 use serde::{Deserialize, Serialize};
 use splinx_geom::{PathData, Point, Rect, SubPath, Vec2};
@@ -88,6 +91,19 @@ fn gap() -> f64 {
     4.0
 }
 
+fn half() -> f64 {
+    0.5
+}
+
+/// A connector's label: a text object kept centred on the connector at `at` (0 at its start, 1 at its end, along its
+/// length), the line broken round it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Label {
+    pub node: NodeId,
+    #[serde(default = "half")]
+    pub at: f64,
+}
+
 /// A connector's ends and routing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Connector {
@@ -98,11 +114,13 @@ pub struct Connector {
     /// How far short of each object it stops (pt).
     #[serde(default = "gap")]
     pub gap: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<Label>,
 }
 
 impl Connector {
     pub fn new(from: NodeId, to: NodeId) -> Self {
-        Self { from: End { node: from, side: Side::Auto }, to: End { node: to, side: Side::Auto }, route: Route::Straight, gap: gap() }
+        Self { from: End { node: from, side: Side::Auto }, to: End { node: to, side: Side::Auto }, route: Route::Straight, gap: gap(), label: None }
     }
 
     /// Does it end on `id`?
@@ -231,13 +249,15 @@ fn obstacles(doc: &Document, c: &Connector, a: Rect, b: Rect) -> Vec<Rect> {
     let span = a.union(b);
     let pad = span.width().max(span.height()) * 0.5 + 60.0;
     let reach = span.inflate(pad, pad);
+    let mut labels = vec![];
+    doc.walk(|n| labels.extend(n.connector.as_ref().and_then(|c| c.label).map(|l| l.node)));
     let mut out = vec![];
     for layer in &doc.layers {
         if !layer.visible {
             continue;
         }
         for n in layer.children().into_iter().flatten() {
-            if !n.visible || n.connector.is_some() || c.touches(n.id) {
+            if !n.visible || n.connector.is_some() || c.touches(n.id) || labels.contains(&n.id) {
                 continue;
             }
             let Some(r) = n.geometric_bounds() else { continue };
@@ -373,7 +393,13 @@ pub fn refresh(doc: &mut Document) -> bool {
     });
     let mut changed = false;
     for (id, c) in work {
-        let Some(path) = c.path(doc) else { continue };
+        let Some(mut path) = c.path(doc) else { continue };
+        if let Some(l) = c.label {
+            changed |= place_label(doc, l, &path);
+            if let Some(b) = doc.node(l.node).filter(|n| n.visible).and_then(|n| n.geometric_bounds()) {
+                path = cut(&path, b.inflate(LABEL_ROOM, LABEL_ROOM));
+            }
+        }
         if let Some(n) = doc.node_mut(id)
             && let crate::NodeKind::Path { path: p, .. } = &mut n.kind
             && *p != path
@@ -383,6 +409,88 @@ pub fn refresh(doc: &mut Document) -> bool {
         }
     }
     changed
+}
+
+/// Room left between a label and its connector's line (pt).
+const LABEL_ROOM: f64 = 4.0;
+
+/// Move label `l` so its bounds are centred on `path` at `l.at`; whether it moved.
+fn place_label(doc: &mut Document, l: Label, path: &PathData) -> bool {
+    let Some(p) = point_along(path, l.at) else { return false };
+    let Some(n) = doc.node_mut(l.node) else { return false };
+    let Some(b) = n.geometric_bounds() else { return false };
+    let d = p - b.center();
+    if d.hypot() < 1e-6 {
+        return false;
+    }
+    n.transform(kurbo::Affine::translate(d), true);
+    true
+}
+
+/// The point `at` (0 to 1) of the way along `path`'s first subpath, by length.
+pub fn point_along(path: &PathData, at: f64) -> Option<Point> {
+    use kurbo::{ParamCurve, ParamCurveArclen};
+    let sp = path.subpaths.first()?;
+    let segs: Vec<_> = (0..sp.segment_count()).map(|i| sp.segment(i)).collect();
+    let lens: Vec<f64> = segs.iter().map(|c| c.arclen(1e-3)).collect();
+    let total: f64 = lens.iter().sum();
+    if segs.is_empty() || total <= 0.0 {
+        return sp.anchors.first().map(|a| a.p);
+    }
+    let mut left = at.clamp(0.0, 1.0) * total;
+    for (c, len) in segs.iter().zip(&lens) {
+        if left <= *len {
+            return Some(c.eval(c.inv_arclen(left, 1e-3)));
+        }
+        left -= len;
+    }
+    segs.last().map(|c| c.p3)
+}
+
+/// `path` with the parts inside `hole` taken out (the line broken round a label).
+pub fn cut(path: &PathData, hole: Rect) -> PathData {
+    use kurbo::{BezPath, ParamCurve};
+    let inside = |p: Point| p.x > hole.x0 && p.x < hole.x1 && p.y > hole.y0 && p.y < hole.y1;
+    let mut out = BezPath::new();
+    for sp in &path.subpaths {
+        let mut open = false;
+        for i in 0..sp.segment_count() {
+            let c = sp.segment(i);
+            // where the segment crosses the hole's edge: sampled, then bisected
+            const N: usize = 48;
+            let mut ts = vec![0.0];
+            for k in 1..=N {
+                let (t0, t1) = ((k - 1) as f64 / N as f64, k as f64 / N as f64);
+                if inside(c.eval(t0)) != inside(c.eval(t1)) {
+                    let (mut lo, mut hi) = (t0, t1);
+                    for _ in 0..30 {
+                        let m = 0.5 * (lo + hi);
+                        if inside(c.eval(m)) == inside(c.eval(t0)) { lo = m } else { hi = m }
+                    }
+                    ts.push(0.5 * (lo + hi));
+                }
+            }
+            ts.push(1.0);
+            for w in ts.windows(2) {
+                let (t0, t1) = (w[0], w[1]);
+                if inside(c.eval(0.5 * (t0 + t1))) {
+                    open = false;
+                    continue;
+                }
+                let piece = c.subsegment(t0..t1);
+                if !open {
+                    out.move_to(piece.p0);
+                    open = true;
+                }
+                if sp.segment_is_line(i) {
+                    out.line_to(piece.p3);
+                } else {
+                    out.curve_to(piece.p1, piece.p2, piece.p3);
+                }
+            }
+        }
+    }
+    PathData::from_bezpath(&out)
 }
 
 /// Does `doc` have connectors?
@@ -453,6 +561,34 @@ mod tests {
             Rect::new(280.0, 0.0, 400.0, 300.0),
         ];
         assert!(route_around(Point::new(50.0, 110.0), Point::new(500.0, 110.0), &ring).is_none());
+    }
+
+    #[test]
+    fn a_label_sits_at_its_place_along_the_line_which_breaks_round_it() {
+        let line = PathData::single(SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(100.0, 0.0), Point::new(100.0, 100.0)], false));
+        assert_eq!(point_along(&line, 0.5), Some(Point::new(100.0, 0.0)));
+        let q = point_along(&line, 0.25).unwrap();
+        assert!((q.x - 50.0).abs() < 1e-3 && q.y.abs() < 1e-6, "{q:?}");
+        let broken = cut(&line, Rect::new(40.0, -10.0, 60.0, 10.0));
+        assert_eq!(broken.subpaths.len(), 2);
+        let ends: Vec<Point> = broken.subpaths.iter().flat_map(|s| [s.anchors[0].p, s.anchors.last().unwrap().p]).collect();
+        for (got, want) in ends.iter().zip([Point::new(0.0, 0.0), Point::new(40.0, 0.0), Point::new(60.0, 0.0), Point::new(100.0, 100.0)]) {
+            assert!((*got - want).hypot() < 1e-6, "{ends:?}");
+        }
+        // the second piece keeps the corner
+        assert_eq!(broken.subpaths[1].anchors.len(), 3);
+        // a curve stays a curve on either side of the hole
+        let curve = PathData::single(SubPath::new(
+            vec![
+                splinx_geom::Anchor::with_handles(Point::new(0.0, 0.0), Point::new(0.0, 0.0), Point::new(0.0, 80.0)),
+                splinx_geom::Anchor::with_handles(Point::new(100.0, 0.0), Point::new(100.0, 80.0), Point::new(100.0, 0.0)),
+            ],
+            false,
+        ));
+        let mid = point_along(&curve, 0.5).unwrap();
+        let broken = cut(&curve, Rect::new(mid.x - 10.0, mid.y - 10.0, mid.x + 10.0, mid.y + 10.0));
+        assert_eq!(broken.subpaths.len(), 2);
+        assert!(!broken.subpaths[0].segment_is_line(0));
     }
 
     #[test]

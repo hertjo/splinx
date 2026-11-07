@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use splinx_color::{Color, Paint};
 use splinx_doc::appearance::Arrowhead;
-use splinx_doc::connector::{Connector, Route, Side};
+use splinx_doc::connector::{Connector, Label, Route, Side};
 use splinx_doc::{Appearance, Node, NodeId, NodeKind};
 use splinx_geom::FillRule;
 
@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Connect",
             [],
             None,
-            "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object)} a connector from one object to the other: a path that follows them when they move → {id}",
+            "{from: id, to: id (or ids: [from, to], or the two selected objects), route?: \"straight\"|\"elbow\"|\"curved\" (straight), fromSide?/toSide?: \"auto\"|\"top\"|\"right\"|\"bottom\"|\"left\"|\"center\" (auto: the sides facing each other), arrow?: \"end\"|\"start\"|\"both\"|\"none\" (end), color?: #rrggbb (#3b3f4c), width?: pt (1.5), dash?: [on, off], gap?: pt (4: how far short of each object), label?: text (kept on the connector, the line broken round it), labelAt?: 0–1 along it (0.5), labelSize?: pt (12)} a connector from one object to the other: a path that follows them when they move; elbows route round objects in the way → {id, label: text id|null}",
             has_doc,
             create
         ),
@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Connector Options",
             [],
             None,
-            "{ids?: [connector id] (the selected connectors), route?, fromSide?, toSide?, gap?, from?: id, to?: id (join another object)} change connectors (one undo step) → {changed}",
+            "{ids?: [connector id] (the selected connectors), route?, fromSide?, toSide?, gap?, from?: id, to?: id (join another object), label?: text (\"\" removes it), labelAt?: 0–1} change connectors (one undo step) → {changed}",
             has_doc,
             set
         ),
@@ -35,7 +35,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List Connectors",
             [],
             None,
-            "{} → [{id, from, to, route, fromSide, toSide}] every connector in the document",
+            "{} → [{id, from, to, route, fromSide, toSide, label, labelAt}] every connector in the document",
             has_doc,
             list
         ),
@@ -115,17 +115,51 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let parent = st.insertion_parent();
-    let id = s.edit("Connect", |d, sel| {
+    let label = p.get("label").and_then(Value::as_str).filter(|t| !t.trim().is_empty()).map(|t| label_node(s, t, color, p));
+    let at = label_at(C, p)?.unwrap_or(0.5);
+    let (id, label_id) = s.edit("Connect", |d, sel| {
         let id = d.alloc_id();
         let mut n = Node::new(id, NodeKind::Path { path, rule: FillRule::NonZero, live: None, clipping: false, guide: false });
         n.appearance = look;
         n.name = Some("Connector".into());
-        n.connector = Some(Box::new(c));
-        d.insert(parent, usize::MAX, n)?;
+        let mut c = c;
+        let mut label_id = None;
+        if let Some(mut t) = label {
+            t.id = d.alloc_id();
+            c.label = Some(Label { node: t.id, at });
+            label_id = Some(t.id);
+            d.insert(parent, usize::MAX, n)?;
+            d.insert(parent, usize::MAX, t)?;
+        } else {
+            d.insert(parent, usize::MAX, n)?;
+        }
+        if let Some(n) = d.node_mut(id) {
+            n.connector = Some(Box::new(c));
+        }
         sel.set([id]);
-        Ok(id)
+        Ok((id, label_id))
     })?;
-    Ok(json!({"id": id.0}))
+    Ok(json!({"id": id.0, "label": label_id.map(|l| l.0)}))
+}
+
+/// `labelAt`: where along the connector its label sits (0 to 1).
+fn label_at(c: &str, p: &Value) -> Result<Option<f64>> {
+    match p.get("labelAt") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_f64().filter(|a| (0.0..=1.0).contains(a)).map(Some).ok_or_else(|| bad(c, "labelAt: a number from 0 (start) to 1 (end)")),
+    }
+}
+
+/// A label's text object (its id set when inserted): `labelSize` (12) in the connector's colour, centred.
+fn label_node(s: &Session, text: &str, color: Color, p: &Value) -> Node {
+    let mut style = super::create::new_type_style(s, &json!({"size": p.get("labelSize").and_then(Value::as_f64).unwrap_or(12.0)}));
+    style.fill = Paint::solid(color);
+    let mut t = splinx_doc::TextObject::point(splinx_geom::Point::ZERO, text, style);
+    let lay = splinx_text::layout(splinx_text::FontDb::global(), &t);
+    t.cached_bounds = Some(lay.bounds);
+    let mut n = Node::new(NodeId(0), NodeKind::Text(Box::new(t)));
+    n.name = Some("Connector label".into());
+    n
 }
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
@@ -149,10 +183,60 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let gap = p.get("gap").and_then(Value::as_f64);
+    let at = label_at(C, p)?;
+    let text = p.get("label").and_then(Value::as_str).map(str::to_string);
+    // the colour new labels take: each connector's stroke
+    let mut colors = vec![];
+    for id in &ids {
+        let n = st.doc.node(*id);
+        let color = match n.map(|n| n.appearance.stroke_paint()) {
+            Some(Paint::Solid { color, .. }) => color,
+            _ => Color::BLACK,
+        };
+        let has = n.and_then(|n| n.connector.as_ref()).and_then(|c| c.label).is_some_and(|l| st.doc.node(l.node).is_some());
+        colors.push((color, has));
+    }
+    let fresh: Vec<Option<Node>> = match &text {
+        Some(t) if !t.trim().is_empty() => colors.iter().map(|(c, has)| (!has).then(|| label_node(s, t, *c, p))).collect(),
+        _ => ids.iter().map(|_| None).collect(),
+    };
+    let parent = st.insertion_parent();
     let n = ids.len();
     s.edit("Connector Options", |d, _| {
-        for id in &ids {
+        for (id, fresh) in ids.iter().zip(fresh) {
+            // the label: new text, changed text, or (empty) removed
+            if let Some(t) = &text {
+                let old = d.node(*id).and_then(|n| n.connector.as_ref()).and_then(|c| c.label).filter(|l| d.node(l.node).is_some());
+                match (old, t.trim().is_empty()) {
+                    (Some(l), true) => {
+                        d.remove(l.node)?;
+                        if let Some(c) = d.node_mut(*id).and_then(|n| n.connector.as_mut()) {
+                            c.label = None;
+                        }
+                    }
+                    (Some(l), false) => {
+                        if let Some(NodeKind::Text(tx)) = d.node_mut(l.node).map(|n| &mut n.kind) {
+                            tx.runs = vec![splinx_doc::TextRun { text: t.clone(), style: tx.first_style() }];
+                            tx.cached_bounds = Some(splinx_text::layout(splinx_text::FontDb::global(), tx).bounds);
+                        }
+                    }
+                    (None, false) => {
+                        if let Some(mut node) = fresh {
+                            node.id = d.alloc_id();
+                            let lid = node.id;
+                            d.insert(parent, usize::MAX, node)?;
+                            if let Some(c) = d.node_mut(*id).and_then(|n| n.connector.as_mut()) {
+                                c.label = Some(Label { node: lid, at: 0.5 });
+                            }
+                        }
+                    }
+                    (None, true) => {}
+                }
+            }
             if let Some(c) = d.node_mut(*id).and_then(|n| n.connector.as_mut()) {
+                if let (Some(a), Some(l)) = (at, c.label.as_mut()) {
+                    l.at = a;
+                }
                 if let Some(r) = r {
                     c.route = r;
                 }
@@ -187,6 +271,7 @@ fn list(s: &mut Session, _p: &Value) -> Result<Value> {
                 "id": n.id.0, "from": c.from.node.0, "to": c.to.node.0,
                 "route": format!("{:?}", c.route).to_lowercase(),
                 "fromSide": format!("{:?}", c.from.side).to_lowercase(), "toSide": format!("{:?}", c.to.side).to_lowercase(),
+                "label": c.label.map(|l| l.node.0), "labelAt": c.label.map(|l| l.at),
             }));
         }
     });
@@ -255,6 +340,40 @@ mod tests {
         s.execute("select.set", &json!({"ids": [wall]})).unwrap();
         s.execute("object.move", &json!({"dx": 0, "dy": 200})).unwrap();
         assert!(ys(&s).iter().all(|y| *y == 200.0), "{:?}", ys(&s));
+    }
+
+    #[test]
+    fn a_label_rides_along_its_connector_and_the_line_breaks_round_it() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 600, "height": 400})).unwrap();
+        let a = s.execute("shape.rectangle", &json!({"x": 20, "y": 180, "width": 80, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("shape.rectangle", &json!({"x": 500, "y": 180, "width": 80, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        let r = s.execute("connector.create", &json!({"from": a, "to": b, "label": "calls"})).unwrap();
+        let (c, l) = (r["id"].as_u64().unwrap(), r["label"].as_u64().unwrap());
+        let centre = |s: &Session, id: u64| s.doc().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
+        let pieces = |s: &Session| {
+            let st = s.doc().unwrap();
+            let splinx_doc::NodeKind::Path { path, .. } = &st.doc.node(splinx_doc::NodeId(c)).unwrap().kind else { panic!() };
+            path.subpaths.len()
+        };
+        // half way along (104 → 496): at x 300, on the line
+        let m = centre(&s, l);
+        assert!((m.x - 300.0).abs() < 0.5 && (m.y - 200.0).abs() < 0.5, "{m:?}");
+        assert_eq!(pieces(&s), 2, "broken round the label");
+        // move b down: the label comes along
+        s.execute("select.set", &json!({"ids": [b]})).unwrap();
+        s.execute("object.move", &json!({"dx": 0, "dy": 100})).unwrap();
+        let m2 = centre(&s, l);
+        assert!((m2.y - 250.0).abs() < 0.5, "{m2:?}");
+        // a quarter of the way, new words, then none
+        s.execute("connector.set", &json!({"ids": [c], "labelAt": 0.25, "label": "returns"})).unwrap();
+        assert!(centre(&s, l).x < 250.0);
+        let l2 = s.execute("connector.list", &json!({})).unwrap();
+        assert_eq!(l2[0]["labelAt"], 0.25);
+        s.execute("connector.set", &json!({"ids": [c], "label": ""})).unwrap();
+        assert!(s.doc().unwrap().doc.node(splinx_doc::NodeId(l)).is_none());
+        assert_eq!(pieces(&s), 1);
+        assert!(s.execute("connector.set", &json!({"ids": [c], "labelAt": 2})).is_err());
     }
 
     #[test]
