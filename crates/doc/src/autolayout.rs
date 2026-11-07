@@ -174,12 +174,15 @@ fn layered(sizes: &[(f64, f64)], edges: &[(usize, usize)], o: &Options) -> Vec<P
     let mut w: Vec<f64> = sizes.iter().map(|s| s.0).collect();
     let mut rank = rank;
     let mut links: Vec<(usize, usize)> = vec![];
+    // each point's edge: its two ends
+    let mut chain: Vec<Option<(usize, usize)>> = vec![None; n];
     for &(a, b) in &dag {
         let mut prev = a;
         for r in rank[a] + 1..rank[b] {
             let v = w.len();
             w.push(0.0);
             rank.push(r);
+            chain.push(Some((a, b)));
             links.push((prev, v));
             prev = v;
         }
@@ -266,16 +269,24 @@ fn layered(sizes: &[(f64, f64)], edges: &[(usize, usize)], o: &Options) -> Vec<P
         }
     }
     let layers = best;
+    // down: each layer as tall as its tallest node, the nodes centred in it
+    let mut depth = vec![0.0f64; layers_n];
+    let tall: Vec<f64> = (0..layers_n).map(|l| layers[l].iter().filter(|&&v| v < n).map(|&v| sizes[v].1).fold(0.0, f64::max)).collect();
+    for l in 1..layers_n {
+        depth[l] = depth[l - 1] + tall[l - 1] / 2.0 + o.layer_gap + tall[l] / 2.0;
+    }
+    // long edges' points hold their place as firmly as they are pulled
+    let weight: Vec<f64> = chain.iter().map(|c| if c.is_some() { LONG } else { 1.0 }).collect();
     // across: packed, then each node pulled towards its neighbours' mean, sweeping down and up
     let mut x = vec![0.0f64; m];
     for l in &layers {
         let want: Vec<f64> = vec![0.0; l.len()];
-        let xs = pack(l, &w, &want, o.gap);
+        let xs = pack(l, &w, &want, &weight, o.gap);
         for (&v, xv) in l.iter().zip(xs) {
             x[v] = xv;
         }
     }
-    for sweep in 0..12 {
+    for sweep in 0..48 {
         let downward = sweep % 2 == 0;
         let order: Vec<usize> = if downward { (1..layers_n).collect() } else { (0..layers_n.saturating_sub(1)).rev().collect() };
         for l in order {
@@ -290,53 +301,55 @@ fn layered(sizes: &[(f64, f64)], edges: &[(usize, usize)], o: &Options) -> Vec<P
                     } else {
                         down[v].clone()
                     };
-                    if nb.is_empty() { x[v] } else { nb.iter().map(|&u| x[u]).sum::<f64>() / nb.len() as f64 }
+                    // links to a long edge's points pull harder (Gansner et al.), so long edges run straight
+                    // and the nodes they pass make way
+                    let k = |u: usize| if chain[u].is_some() || chain[v].is_some() { LONG } else { 1.0 };
+                    let total: f64 = nb.iter().map(|&u| k(u)).sum();
+                    if nb.is_empty() { x[v] } else { nb.iter().map(|&u| k(u) * x[u]).sum::<f64>() / total }
                 })
                 .collect();
-            let xs = pack(&layers[l], &w, &want, o.gap);
+            let xs = pack(&layers[l], &w, &want, &weight, o.gap);
             for (&v, xv) in layers[l].iter().zip(xs) {
                 x[v] = xv;
             }
         }
     }
-    // down: each layer as tall as its tallest node, the nodes centred in it
-    let mut depth = vec![0.0f64; layers_n];
-    let tall: Vec<f64> = (0..layers_n).map(|l| layers[l].iter().filter(|&&v| v < n).map(|&v| sizes[v].1).fold(0.0, f64::max)).collect();
-    for l in 1..layers_n {
-        depth[l] = depth[l - 1] + tall[l - 1] / 2.0 + o.layer_gap + tall[l] / 2.0;
-    }
     (0..n).map(|v| Point::new(x[v], depth[rank[v]])).collect()
 }
 
+/// How much harder a long edge pulls than a short one.
+const LONG: f64 = 8.0;
+
 /// Positions for the nodes `order` of widths `w`, in that order with `gap` between them, as near (least squares)
-/// to `want` as that allows: the centres less the room before each must not decrease, so that is an isotonic
+/// (weighted) to `want` as that allows: the centres less the room before each must not decrease, so that is an isotonic
 /// regression, solved by pooling adjacent violators.
-fn pack(order: &[usize], w: &[f64], want: &[f64], gap: f64) -> Vec<f64> {
+fn pack(order: &[usize], w: &[f64], want: &[f64], weight: &[f64], gap: f64) -> Vec<f64> {
     // offset of each from the first: the least distance from it
     let mut off = vec![0.0f64; order.len()];
     for i in 1..order.len() {
         off[i] = off[i - 1] + w[order[i - 1]] / 2.0 + gap + w[order[i]] / 2.0;
     }
-    // pools of (sum, count), each a run of nodes sharing one start
-    let mut pools: Vec<(f64, usize)> = vec![];
+    // pools of (weighted sum, weight, count), each a run of nodes sharing one start
+    let mut pools: Vec<(f64, f64, usize)> = vec![];
     for i in 0..order.len() {
-        pools.push((want[i] - off[i], 1));
+        let k = weight[order[i]];
+        pools.push(((want[i] - off[i]) * k, k, 1));
         while pools.len() >= 2 {
-            let (s1, c1) = pools[pools.len() - 1];
-            let (s0, c0) = pools[pools.len() - 2];
-            if s0 / c0 as f64 > s1 / c1 as f64 {
+            let (s1, k1, c1) = pools[pools.len() - 1];
+            let (s0, k0, c0) = pools[pools.len() - 2];
+            if s0 / k0 > s1 / k1 {
                 pools.truncate(pools.len() - 2);
-                pools.push((s0 + s1, c0 + c1));
+                pools.push((s0 + s1, k0 + k1, c0 + c1));
             } else {
                 break;
             }
         }
     }
     let mut out = Vec::with_capacity(order.len());
-    for (s, c) in pools {
+    for (s, k, c) in pools {
         for _ in 0..c {
             let i = out.len();
-            out.push(s / c as f64 + off[i]);
+            out.push(s / k + off[i]);
         }
     }
     out
@@ -532,6 +545,20 @@ mod tests {
     }
 
     #[test]
+    fn a_long_edge_runs_straight_past_the_layers_it_skips() {
+        // a pipeline with a shortcut over its second step: 1 → 3 past 2
+        let s = vec![(150.0, 56.0); 6];
+        let e = [(0, 1), (1, 2), (2, 3), (1, 3), (3, 4), (4, 5)];
+        let c = layout(&s, &e, None, &Options { gap: 60.0, layer_gap: 54.0, ..Default::default() });
+        // the line from 1's centre to 3's, where it passes 2's layer, clears 2's box by the gap
+        let t = (c[2].y - c[1].y) / (c[3].y - c[1].y);
+        let x = c[1].x + (c[3].x - c[1].x) * t;
+        assert!((x - c[2].x).abs() >= 75.0 + 30.0, "{c:?}");
+        // and the steps after it in line
+        assert!((c[3].x - c[5].x).abs() < 1.0, "{c:?}");
+    }
+
+    #[test]
     fn barycentres_untangle_crossings() {
         // two parents whose children start out crossed
         let s = vec![(40.0, 20.0); 4];
@@ -567,8 +594,8 @@ mod tests {
     fn pack_keeps_order_and_gaps_nearest_to_what_is_wanted() {
         let w = [10.0, 10.0, 10.0];
         // all want 0: spread round it
-        assert_eq!(pack(&[0, 1, 2], &w, &[0.0, 0.0, 0.0], 10.0), vec![-20.0, 0.0, 20.0]);
+        assert_eq!(pack(&[0, 1, 2], &w, &[0.0, 0.0, 0.0], &[1.0; 3], 10.0), vec![-20.0, 0.0, 20.0]);
         // far apart already: as wanted
-        assert_eq!(pack(&[0, 1, 2], &w, &[0.0, 100.0, 200.0], 10.0), vec![0.0, 100.0, 200.0]);
+        assert_eq!(pack(&[0, 1, 2], &w, &[0.0, 100.0, 200.0], &[1.0; 3], 10.0), vec![0.0, 100.0, 200.0]);
     }
 }
