@@ -28,7 +28,7 @@ connectors along.
 ## Plan
 
 1. **Connectors** (this): the model, refreshed after every edit, `connector.*`.
-2. **Connector tool**: drag from one object to another on the canvas, sides shown as you hover; the Inspector's route
+2. **Connector tool** (done): drag from one object to another on the canvas, sides shown as you hover; the Inspector's route
    and arrow options.
 3. **Routing around obstacles**: elbow connectors find a path around the objects between their ends.
 4. **Labels**: text on a connector that stays at its middle (or a chosen place) as it moves.
