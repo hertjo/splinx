@@ -84,7 +84,7 @@ impl DockTab {
         match self {
             DockTab::Properties => ("properties", "Inspector", "sx-options"),
             DockTab::Layers => ("layers", "Layers", "layers"),
-            DockTab::Libraries => ("libraries", "Libraries", "library"),
+            DockTab::Libraries => ("libraries", "Insert", "sx-new-item"),
             DockTab::Script => ("script", "Script", "sx-fx"),
         }
     }
