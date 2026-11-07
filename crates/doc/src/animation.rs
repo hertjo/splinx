@@ -369,26 +369,34 @@ impl Animation {
         self.tracks.retain(|t| !t.keys.is_empty() && doc.node(t.node).is_some());
     }
 
+    /// A number property of `node` at `t` (its rest value without keys).
+    pub fn number_at(&self, node: NodeId, prop: &Prop, t: f64) -> f64 {
+        self.track(node, prop).and_then(|tr| tr.at(t)).and_then(|v| v.number()).unwrap_or(prop.rest())
+    }
+
+    /// The transform `node` (as it is in `rest`) has at `t`: moved, then turned and scaled about the centre of its
+    /// rest bounds; the identity when its transform isn't animated.
+    pub fn transform_at(&self, rest: &Document, node: NodeId, t: f64) -> Affine {
+        let num = |p: Prop| self.number_at(node, &p, t);
+        let (dx, dy, rot, s, sx, sy) = (num(Prop::X), num(Prop::Y), num(Prop::Rotation), num(Prop::Scale), num(Prop::ScaleX), num(Prop::ScaleY));
+        if dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0 {
+            return Affine::IDENTITY;
+        }
+        let Some(c) = rest.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center().to_vec2()) else { return Affine::IDENTITY };
+        // y points down: a positive angle turns counter-clockwise on the page
+        Affine::translate(Vec2::new(dx, dy)) * Affine::translate(c) * Affine::rotate(-rot.to_radians()) * Affine::scale_non_uniform(s * sx, s * sy) * Affine::translate(-c)
+    }
+
     /// `doc` (the rest pose) at time `t` (seconds).
     pub fn frame(&self, doc: &Document, t: f64) -> Document {
         let mut out = doc.clone();
         out.animation = None;
         for node in self.nodes() {
-            let num = |p: Prop| self.track(node, &p).and_then(|tr| tr.at(t)).and_then(|v| v.number()).unwrap_or(p.rest());
+            let num = |p: Prop| self.number_at(node, &p, t);
             let has = |p: Prop| self.track(node, &p).is_some_and(|tr| !tr.keys.is_empty());
-            // the transform: moved, then turned and scaled about the rest centre
-            let (dx, dy, rot, s, sx, sy) = (num(Prop::X), num(Prop::Y), num(Prop::Rotation), num(Prop::Scale), num(Prop::ScaleX), num(Prop::ScaleY));
-            let identity = dx == 0.0 && dy == 0.0 && rot == 0.0 && s == 1.0 && sx == 1.0 && sy == 1.0;
-            let center = doc.node(node).and_then(|n| n.geometric_bounds()).map(|b| b.center());
+            let a = self.transform_at(doc, node, t);
             let Some(n) = out.node_mut(node) else { continue };
-            if !identity && let Some(c) = center {
-                let c = c.to_vec2();
-                // y points down: a positive angle turns counter-clockwise on the page
-                let a = Affine::translate(Vec2::new(dx, dy))
-                    * Affine::translate(c)
-                    * Affine::rotate(-rot.to_radians())
-                    * Affine::scale_non_uniform(s * sx, s * sy)
-                    * Affine::translate(-c);
+            if a != Affine::IDENTITY {
                 n.transform(a, true);
             }
             if has(Prop::Opacity) {
@@ -420,6 +428,94 @@ impl Animation {
         }
         out
     }
+}
+
+impl Animation {
+    /// Auto-key: `node` was edited at time `t` in the document posed there (`before` → `after`, both posed): set the
+    /// keys that reproduce the edit: a move (of its oriented box's centre), a turn (of its bounding box's angle), a
+    /// scale along its own axes, and new opacity, fill, stroke, stroke width and live-effect numbers. → how many keys.
+    pub fn record(&mut self, before: &Document, after: &Document, node: NodeId, t: f64) -> usize {
+        let (Some(b), Some(a)) = (before.node(node), after.node(node)) else { return 0 };
+        let (Some(ob), Some(oa)) = (before.oriented_bounds(&[node], false), after.oriented_bounds(&[node], false)) else { return 0 };
+        let mut n = 0;
+        let mut set = |me: &mut Animation, p: Prop, v: AnimValue| {
+            me.track_mut(node, &p).set(t, v, None);
+            n += 1;
+        };
+        let (cb, ca) = (ob.to_doc() * ob.rect.center(), oa.to_doc() * oa.rect.center());
+        let d = ca - cb;
+        if d.x.abs() > 1e-6 {
+            let x = self.number_at(node, &Prop::X, t) + d.x;
+            set(self, Prop::X, AnimValue::Number(x));
+        }
+        if d.y.abs() > 1e-6 {
+            let y = self.number_at(node, &Prop::Y, t) + d.y;
+            set(self, Prop::Y, AnimValue::Number(y));
+        }
+        let turn = splinx_geom::normalize_deg(a.bbox_angle - b.bbox_angle);
+        if turn.abs() > 1e-4 {
+            let r = self.number_at(node, &Prop::Rotation, t) + turn;
+            set(self, Prop::Rotation, AnimValue::Number(r));
+        }
+        let ratio = |new: f64, old: f64| if old.abs() > 1e-9 { new / old } else { 1.0 };
+        let (rx, ry) = (ratio(oa.rect.width(), ob.rect.width()), ratio(oa.rect.height(), ob.rect.height()));
+        if (rx - 1.0).abs() > 1e-4 || (ry - 1.0).abs() > 1e-4 {
+            if (rx - ry).abs() < 1e-3 {
+                let s = self.number_at(node, &Prop::Scale, t) * rx;
+                set(self, Prop::Scale, AnimValue::Number(s));
+            } else {
+                let (sx, sy) = (self.number_at(node, &Prop::ScaleX, t) * rx, self.number_at(node, &Prop::ScaleY, t) * ry);
+                set(self, Prop::ScaleX, AnimValue::Number(sx));
+                set(self, Prop::ScaleY, AnimValue::Number(sy));
+            }
+        }
+        if (a.opacity - b.opacity).abs() > 1e-4 {
+            set(self, Prop::Opacity, AnimValue::Number(f64::from(a.opacity)));
+        }
+        let fill = |n: &crate::Node| n.appearance.fill().and_then(|f| f.paint.color());
+        if let Some(c) = fill(a).filter(|c| Some(*c) != fill(b)) {
+            set(self, Prop::Fill, AnimValue::Color(c));
+        }
+        let stroke = |n: &crate::Node| n.appearance.stroke().and_then(|s| s.paint.color());
+        if let Some(c) = stroke(a).filter(|c| Some(*c) != stroke(b)) {
+            set(self, Prop::Stroke, AnimValue::Color(c));
+        }
+        // a stroke that only scaled with the object isn't a new width
+        if let (Some(wa), Some(wb)) = (a.appearance.stroke().map(|s| s.width), b.appearance.stroke().map(|s| s.width)) {
+            let scaled = wb * (rx * ry).abs().sqrt();
+            if (wa - scaled).abs() > 1e-4 && (wa - wb).abs() > 1e-4 {
+                set(self, Prop::StrokeWidth, AnimValue::Number(wa));
+            }
+        }
+        for ea in a.appearance.effects.iter().filter(|e| e.visible) {
+            let Some(eb) = b.appearance.effects.iter().find(|e| e.visible && e.id == ea.id) else { continue };
+            for (path, v) in numbers(&ea.params) {
+                if eb.params.pointer(&path).and_then(serde_json::Value::as_f64) != Some(v) {
+                    set(self, Prop::Effect { effect: ea.id.clone(), param: path }, AnimValue::Number(v));
+                }
+            }
+        }
+        n
+    }
+}
+
+/// The numbers in `v` (top level and one level down) by JSON pointer.
+fn numbers(v: &serde_json::Value) -> Vec<(String, f64)> {
+    let mut out = vec![];
+    if let Some(o) = v.as_object() {
+        for (k, x) in o {
+            if let Some(n) = x.as_f64() {
+                out.push((format!("/{k}"), n));
+            } else if let Some(inner) = x.as_object() {
+                for (k2, x2) in inner {
+                    if let Some(n) = x2.as_f64() {
+                        out.push((format!("/{k}/{k2}"), n));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Set the number at JSON pointer `ptr` in `v`, making objects on the way.
@@ -526,6 +622,31 @@ mod tests {
         assert!(mid[0] > 0.5 && mid[2] > 0.6 && mid[1] > 0.2 && mid[1] < 0.4, "{mid:?}");
         assert_eq!(n.appearance.effects[0].params["fog"]["smokeTime"], serde_json::json!(1.0));
         assert_eq!(n.appearance.effects[0].params["fog"]["smoke"], "plume");
+    }
+
+    #[test]
+    fn an_edit_at_a_time_becomes_the_keys_that_reproduce_it() {
+        let (doc, id) = doc_with_square();
+        let mut a = Animation::default();
+        a.track_mut(id, &Prop::X).set(0.0, AnimValue::Number(20.0), None);
+        // posed at t = 1 (moved 20 right); the user then moves it 30 more, turns it 45° and scales it 2×
+        let before = a.frame(&doc, 1.0);
+        let mut after = before.clone();
+        let c = after.node(id).unwrap().geometric_bounds().unwrap().center().to_vec2();
+        let edit = Affine::translate(Vec2::new(30.0, -10.0)) * Affine::translate(c) * Affine::rotate(-45f64.to_radians()) * Affine::scale(2.0) * Affine::translate(-c);
+        after.node_mut(id).unwrap().transform(edit, true);
+        after.node_mut(id).unwrap().opacity = 0.5;
+        let n = a.record(&before, &after, id, 1.0);
+        assert_eq!(n, 5, "x, y, rotation, scale, opacity");
+        assert!((a.number_at(id, &Prop::X, 1.0) - 50.0).abs() < 1e-6);
+        assert!((a.number_at(id, &Prop::Y, 1.0) + 10.0).abs() < 1e-6);
+        assert!((a.number_at(id, &Prop::Rotation, 1.0) - 45.0).abs() < 1e-6);
+        assert!((a.number_at(id, &Prop::Scale, 1.0) - 2.0).abs() < 1e-6);
+        assert_eq!(a.track(id, &Prop::StrokeWidth), None, "the stroke only scaled with it");
+        // the frame at t = 1 is now where the user left it
+        let f = a.frame(&doc, 1.0);
+        let (got, want) = (f.node(id).unwrap().geometric_bounds().unwrap(), after.node(id).unwrap().geometric_bounds().unwrap());
+        assert!((got.center() - want.center()).hypot() < 1e-6 && (got.width() - want.width()).abs() < 1e-6, "{got:?} vs {want:?}");
     }
 
     #[test]
