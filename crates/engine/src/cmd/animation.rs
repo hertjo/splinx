@@ -65,6 +65,15 @@ pub fn specs() -> Vec<CommandSpec> {
             clear
         ),
         cmd!(
+            "anim.followPath",
+            "Follow Path",
+            [],
+            None,
+            "{ids?: [id] (the selection, but not the path), path: id (a path object: the route), from?: s (0), to?: s (the timeline's end), orient?: false (turn to face the way it goes), keys?: number of keys along it (one per 4 frames, 4–240)} the objects travel along the path between the two times (x and y keys, and rotation keys with orient; linear in between, evenly fast along the path); the path itself is left as it is → {keys}",
+            has_doc,
+            follow_path
+        ),
+        cmd!(
             query "anim.list",
             "List Animation",
             [],
@@ -313,6 +322,85 @@ fn clear(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"removed": n}))
 }
 
+/// Points along `path` (flattened), and their distance along it.
+fn route(path: &splinx_geom::PathData) -> Vec<(splinx_geom::Point, f64)> {
+    let mut pts: Vec<splinx_geom::Point> = vec![];
+    kurbo::flatten(path.to_bezpath(), 0.05, |el| match el {
+        kurbo::PathEl::MoveTo(p) if pts.is_empty() => pts.push(p),
+        kurbo::PathEl::LineTo(p) => pts.push(p),
+        _ => {}
+    });
+    let mut out = Vec::with_capacity(pts.len());
+    let mut d = 0.0;
+    for (i, p) in pts.iter().enumerate() {
+        if i > 0 {
+            d += (*p - pts[i - 1]).hypot();
+        }
+        out.push((*p, d));
+    }
+    out
+}
+
+/// The point at distance `d` along `r`, and the way it goes there (degrees, counter-clockwise on the page).
+fn along(r: &[(splinx_geom::Point, f64)], d: f64) -> (splinx_geom::Point, f64) {
+    let i = r.iter().position(|(_, s)| *s >= d).unwrap_or(r.len() - 1).max(1).min(r.len() - 1);
+    let ((a, da), (b, db)) = (r[i - 1], r[i]);
+    let f = if db > da { ((d - da) / (db - da)).clamp(0.0, 1.0) } else { 0.0 };
+    let v = b - a;
+    (a + v * f, (-v.y).atan2(v.x).to_degrees())
+}
+
+fn follow_path(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "anim.followPath";
+    let path_id = p.get("path").and_then(Value::as_u64).map(NodeId).ok_or_else(|| bad(C, "path is required: the id of a path object"))?;
+    let ids: Vec<NodeId> = targets(s, C, p)?.into_iter().filter(|id| *id != path_id).collect();
+    if ids.is_empty() {
+        return Err(bad(C, "select the objects to move (besides the path) or pass ids"));
+    }
+    let st = s.doc()?;
+    let doc = st.doc.clone();
+    let route = match doc.node(path_id).map(|n| &n.kind) {
+        Some(splinx_doc::NodeKind::Path { path, .. }) => route(path),
+        _ => return Err(bad(C, format!("object {} isn't a path", path_id.0))),
+    };
+    let total = route.last().map_or(0.0, |r| r.1);
+    if route.len() < 2 || total < 1e-6 {
+        return Err(bad(C, "the path has no length"));
+    }
+    let a = doc.animation.as_deref().cloned().unwrap_or_default();
+    let from = p.get("from").and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
+    let to = p.get("to").and_then(Value::as_f64).unwrap_or(a.duration).max(from + 1e-3);
+    let orient = p.get("orient").and_then(Value::as_bool).unwrap_or(false);
+    let n = p.get("keys").and_then(Value::as_u64).map(|k| k as usize).unwrap_or_else(|| ((to - from) * a.fps / 4.0).round() as usize).clamp(4, 240);
+    let (start, heading0) = along(&route, 0.0);
+    let mut keys = 0;
+    let centers: Vec<(NodeId, splinx_geom::Point)> =
+        ids.iter().filter_map(|id| doc.node(*id).and_then(|nd| nd.geometric_bounds()).map(|b| (*id, b.center()))).collect();
+    s.edit("Follow Path", |d, _| {
+        let anim = d.animation.get_or_insert_with(|| Box::new(Animation::default()));
+        for (id, c) in &centers {
+            // the object's centre goes to the path's start, then along it
+            for k in 0..=n {
+                let f = k as f64 / n as f64;
+                let (pt, heading) = along(&route, f * total);
+                let t = from + (to - from) * f;
+                let off = pt - *c;
+                anim.track_mut(*id, &Prop::X).set(t, AnimValue::Number(off.x), Some(Ease::Linear));
+                anim.track_mut(*id, &Prop::Y).set(t, AnimValue::Number(off.y), Some(Ease::Linear));
+                keys += 2;
+                if orient {
+                    anim.track_mut(*id, &Prop::Rotation).set(t, AnimValue::Number(splinx_geom::normalize_deg(heading - heading0)), Some(Ease::Linear));
+                    keys += 1;
+                }
+            }
+        }
+        anim.duration = anim.duration.max(to);
+        let _ = start;
+        Ok(())
+    })?;
+    Ok(json!({"keys": keys}))
+}
+
 fn list(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
     let Some(a) = st.doc.animation.as_deref() else {
@@ -386,6 +474,24 @@ mod tests {
         assert_eq!(s.execute("anim.settings", &json!({})).unwrap()["duration"], 5.0);
         s.execute("anim.setKey", &json!({"prop": "opacity", "t": 8, "value": 0})).unwrap();
         assert_eq!(s.execute("anim.settings", &json!({})).unwrap()["duration"], 8.0);
+    }
+
+    #[test]
+    fn an_object_follows_a_path_evenly_and_can_turn_with_it() {
+        let mut s = Session::new();
+        let id = square(&mut s);
+        // a straight path from (0, 100) to (200, 100), then straight down to (200, 200)
+        let path = s.execute("path.create", &json!({"d": "M0 100 L200 100 L200 200"})).unwrap()["id"].as_u64().unwrap();
+        let r = s.execute("anim.followPath", &json!({"ids": [id], "path": path, "from": 0, "to": 3, "orient": true, "keys": 6})).unwrap();
+        assert_eq!(r["keys"], 21, "7 points × x, y, rotation");
+        // the square's centre (60, 60) starts on the path's start and is half way along (150 of 300) at 1.5 s
+        let x = |t: f64, s: &mut Session| s.execute("anim.valueAt", &json!({"id": id, "prop": "x", "t": t})).unwrap().as_f64().unwrap();
+        assert!((x(0.0, &mut s) + 60.0).abs() < 1e-6);
+        assert!((x(1.5, &mut s) - 90.0).abs() < 1e-6, "{}", x(1.5, &mut s));
+        // going down at the end: turned 90° clockwise (−90)
+        let rot = s.execute("anim.valueAt", &json!({"id": id, "prop": "rotation", "t": 3})).unwrap().as_f64().unwrap();
+        assert!((rot + 90.0).abs() < 1e-6, "{rot}");
+        assert!(s.execute("anim.followPath", &json!({"ids": [id], "path": id})).is_err(), "not a path");
     }
 
     #[test]
