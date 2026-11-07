@@ -385,6 +385,20 @@ fn when(path: &str) -> String {
 
 // ---------- drawing ----------
 
+/// Height of a card's caption: its name, then a quieter detail (size, length, when) under it.
+const META: f32 = 40.0;
+
+/// A card's caption under its thumbnail: the name, cut short with … when the card is narrow, the detail below.
+fn meta(ui: &Ui, t: &Tokens, card: Rect, name: &str, detail: &str) {
+    let line = |s: &str, size: f32, color: Color32| {
+        let mut job = egui::text::LayoutJob::simple_singleline(s.to_string(), egui::FontId::proportional(size), color);
+        job.wrap = egui::text::TextWrapping { max_width: card.width() - 2.0, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+        ui.fonts_mut(|f| f.layout_job(job))
+    };
+    ui.painter().galley(pos2(card.left() + 1.0, card.bottom() - META + 6.0), line(name, 13.0, t.text_strong), t.text_strong);
+    ui.painter().galley(pos2(card.left() + 1.0, card.bottom() - META + 23.0), line(detail, 11.5, t.text_dim), t.text_dim);
+}
+
 /// A section's title at `at` (serif), with room on its right for `right`.
 fn heading(ui: &Ui, t: &Tokens, at: Pos2, title: &str) {
     ui.painter().text(at, egui::Align2::LEFT_BOTTOM, title, theme::serif(19.0), t.text_strong);
@@ -636,7 +650,8 @@ fn looks(ui: &mut Ui, t: &Tokens, right: Pos2, look: usize, bg: Color32) -> usiz
         for (k, c) in [l.accent, l.second, l.third].iter().enumerate() {
             let cc = pos2(r.left() + 11.0 + k as f32 * 6.5, r.center().y);
             ui.painter().circle_filled(cc, 4.5, Color32::from_hex(c).unwrap_or(t.accent));
-            ui.painter().circle_stroke(cc, 4.5, Stroke::new(1.1, bg));
+            // a ring that shows each swatch on either theme (a black ink on a dark page)
+            ui.painter().circle_stroke(cc, 4.5, Stroke::new(1.1, if t.dark { t.text_dim } else { bg }));
         }
         ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if i == look { t.accent_strong } else { t.text });
         if resp.clicked() {
@@ -683,8 +698,8 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     // as many rows of templates as fit over the recent files and blank sizes (one or two), each card as large as
     // its share of the height and its width allow
     let for_rows = avail - comp_h - 30.0 - head - 30.0 - head - BLANK.len() as f32 * 30.0;
-    let rows = if (for_rows - gap) / 2.0 - 26.0 >= 96.0 { 2 } else { 1 };
-    let th = ((for_rows - gap * (rows as f32 - 1.0)) / rows as f32 - 26.0).min(cw * 0.72).max(40.0);
+    let rows = if (for_rows - gap) / 2.0 - META >= 96.0 { 2 } else { 1 };
+    let th = ((for_rows - gap * (rows as f32 - 1.0)) / rows as f32 - META).min(cw * 0.72).max(40.0);
     let mut clicked: Option<&'static str> = None;
     let comp = Rect::from_min_size(pos2(x0, top), vec2(w, comp_h));
     banner(app, ui, comp, &t, &mut st, now);
@@ -711,7 +726,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         let resp = ui.interact(r, ui.id().with(("tpl", tp.id)), Sense::click());
         let hov = resp.hovered();
         let lift = ui.ctx().animate_bool_with_time(resp.id, hov, 0.16);
-        let thumb = Rect::from_min_size(r.min - vec2(0.0, 2.0 * lift), vec2(r.width(), r.height() - 26.0));
+        let thumb = Rect::from_min_size(r.min - vec2(0.0, 2.0 * lift), vec2(r.width(), r.height() - META));
         ui.painter().add(
             egui::epaint::Shadow {
                 offset: [0, (1.0 + 6.0 * lift) as i8],
@@ -730,14 +745,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             if hov { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) },
             StrokeKind::Inside,
         );
-        ui.painter().text(
-            pos2(r.left() + 1.0, r.bottom() - 9.0),
-            egui::Align2::LEFT_CENTER,
-            tp.name,
-            egui::FontId::proportional(13.0),
-            t.text_strong,
-        );
-        ui.painter().text(pos2(r.right() - 1.0, r.bottom() - 9.0), egui::Align2::RIGHT_CENTER, tp.size, egui::FontId::proportional(11.5), t.text_dim);
+        meta(ui, &t, r, tp.name, tp.size);
         (resp, hov)
     };
     let grid_top = ty + head;
@@ -745,7 +753,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         // every template, as many rows as it takes, smaller
         let gc = 6usize;
         let gw = (w - gap * (gc as f32 - 1.0)) / gc as f32;
-        let gh = ((main.bottom() - 28.0 - grid_top - gap * 2.0) / 3.0).min(gw * 0.72 + 26.0);
+        let gh = ((main.bottom() - 28.0 - grid_top - gap * 2.0) / 3.0).min(gw * 0.72 + META);
         for (i, tp) in TEMPLATES.iter().enumerate() {
             let (row, col) = (i / gc, i % gc);
             let r = Rect::from_min_size(pos2(x0 + col as f32 * (gw + gap), grid_top + row as f32 * (gh + gap)), vec2(gw, gh));
@@ -767,7 +775,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             .collect();
         for (i, tp) in order.into_iter().enumerate() {
             let (row, col) = (i / 6, i % 6);
-            let r = Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + 26.0 + gap)), vec2(cw, th + 26.0));
+            let r = Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + META + gap)), vec2(cw, th + META));
             let (resp, hov) = card_at(ui, r, tp, &st);
             if hov {
                 hover_now = Some(tp.id);
@@ -777,7 +785,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             }
         }
         // recent files and blank sizes, side by side
-        let by = grid_top + rows as f32 * (th + 26.0) + (rows as f32 - 1.0) * gap + 30.0;
+        let by = grid_top + rows as f32 * (th + META) + (rows as f32 - 1.0) * gap + 30.0;
         let right_w = 300.0;
         let left_w = w - right_w - 40.0;
         heading(ui, &t, pos2(x0, by + 22.0), tl!("Recent"));
@@ -794,11 +802,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             );
         }
         let rw = (left_w - gap * 3.0) / 4.0;
-        let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + 26.0).max(60.0);
+        let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + META).max(60.0);
         for (i, path) in recent.iter().enumerate() {
             let r = Rect::from_min_size(pos2(x0 + i as f32 * (rw + gap), ly), vec2(rw, rh));
             let resp = ui.interact(r, ui.id().with(("recent", i)), Sense::click());
-            let thumb = Rect::from_min_size(r.min, vec2(rw, rh - 26.0));
+            let thumb = Rect::from_min_size(r.min, vec2(rw, rh - META));
             ui.painter().rect_filled(thumb, CornerRadius::same(10), Color32::WHITE);
             let px = (thumb.width() * ui.ctx().pixels_per_point()).round() as u32;
             if let Some(tex) = file_thumb(ui, path, px.max(64)) {
@@ -818,20 +826,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
                 StrokeKind::Inside,
             );
             let name = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            ui.painter().text(
-                pos2(r.left() + 1.0, r.bottom() - 9.0),
-                egui::Align2::LEFT_CENTER,
-                name,
-                egui::FontId::proportional(13.0),
-                t.text_strong,
-            );
-            ui.painter().text(
-                pos2(r.right() - 1.0, r.bottom() - 9.0),
-                egui::Align2::RIGHT_CENTER,
-                when(path),
-                egui::FontId::proportional(11.5),
-                t.text_dim,
-            );
+            meta(ui, &t, r, &name, &when(path));
             if resp.on_hover_text(path).clicked() {
                 app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
             }

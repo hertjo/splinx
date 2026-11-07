@@ -158,13 +158,13 @@ const fn tpl(
 }
 
 pub static TEMPLATES: &[Template] = &[
-    tpl("fourier", "Fourier series", "1920 × 1080 · 10 s", Page::Px(1920.0, 1080.0, 28.0), fourier, Some(10.0)),
+    tpl("fourier", "Fourier series", "16 : 9 · 10 s", Page::Px(1920.0, 1080.0, 28.0), fourier, Some(10.0)),
     tpl("results", "Results plot", "241 × 180", Page::Preset("ACM Column"), results, None),
     tpl("two-panel", "Two panels", "506 × 200", Page::Preset("ACM Full Width"), two_panel, None),
     tpl("pipeline", "Pipeline", "397 × 200", Page::Preset("NeurIPS / ICLR Text Width"), pipeline, None),
     tpl("network", "Network", "241 × 180", Page::Preset("ACM Column"), network, None),
-    tpl("descent", "Gradient descent", "1920 × 1080 · 8 s", Page::Px(1920.0, 1080.0, 28.0), descent, Some(8.0)),
-    tpl("circle-sine", "Circle to sine", "1920 × 1080 · 6 s", Page::Px(1920.0, 1080.0, 28.0), circle_sine, Some(6.0)),
+    tpl("descent", "Gradient descent", "16 : 9 · 8 s", Page::Px(1920.0, 1080.0, 28.0), descent, Some(8.0)),
+    tpl("circle-sine", "Circle to sine", "16 : 9 · 6 s", Page::Px(1920.0, 1080.0, 28.0), circle_sine, Some(6.0)),
     tpl("slide", "Slide", "16 : 9", Page::Preset("Beamer Slide 16:9"), slide, None),
     tpl("bars", "Bar chart", "241 × 180", Page::Preset("ACM Column"), bars, None),
     tpl("attention", "Attention map", "241 × 180", Page::Preset("ACM Column"), attention, None),
