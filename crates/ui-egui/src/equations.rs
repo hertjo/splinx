@@ -1049,7 +1049,7 @@ pub fn insert(app: &mut SplinxApp, ctx: &egui::Context, p: &Value) -> Result<Val
         "latex": p.get("latex").and_then(Value::as_str).unwrap_or("$x^2$"),
         "x": p.get("x").and_then(Value::as_f64).unwrap_or(center.x),
         "y": p.get("y").and_then(Value::as_f64).unwrap_or(center.y),
-        "size": p.get("size").and_then(Value::as_f64).unwrap_or(24.0),
+        "size": p.get("size").and_then(Value::as_f64).unwrap_or(st.doc.label_size()),
     });
     if let Some(c) = p.get("color") {
         params["color"] = c.clone();

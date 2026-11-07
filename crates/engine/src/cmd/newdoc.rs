@@ -313,6 +313,7 @@ impl DocSettings {
         d.raster_effects_ppi = self.raster_effects_ppi;
         d.setup.bleed = self.bleed;
         d.setup.background = self.background;
+        d.label_size = paper_label_size(&self.name);
         d.artboards = self
             .boards()
             .into_iter()
@@ -328,6 +329,17 @@ impl DocSettings {
             .collect();
         d
     }
+}
+
+/// The label size a paper preset's venue uses (pt): 8 in a column, 9 across the page, 11 on a slide, 28 on a poster.
+fn paper_label_size(preset: &str) -> Option<f64> {
+    Some(match preset {
+        "ACM Column" | "IEEE Column" | "ICML Column" => 8.0,
+        "ACM Full Width" | "IEEE Full Width" | "ICML Full Width" | "NeurIPS / ICLR Text Width" => 9.0,
+        "Beamer Slide 16:9" => 11.0,
+        "Poster A0" => 28.0,
+        _ => return None,
+    })
 }
 
 /// Largest artboard side `file.new` accepts, points.

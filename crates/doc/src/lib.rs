@@ -702,6 +702,9 @@ pub struct Document {
     /// Keyframe animation of the document's objects ([`animation`]); the document as drawn is its rest pose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<Box<animation::Animation>>,
+    /// The size of a label in this document (pt), set by a paper preset; [`Document::label_size`] says what applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_size: Option<f64>,
 }
 
 fn ppi72() -> f64 {
@@ -721,6 +724,17 @@ impl Document {
     }
 
     /// [`Document::new`] in colour `mode`, with that mode's default swatches.
+    /// How big a label is here (pt): the one set (a paper preset sets the venue's), else one that grows with the
+    /// square root of the first artboard's shorter side, so a column figure gets about 7 pt, a Letter page 14, a
+    /// 1080p slide 18; everything inserted (equations, gallery items) is sized from it.
+    pub fn label_size(&self) -> f64 {
+        if let Some(s) = self.label_size.filter(|s| s.is_finite() && *s > 0.0) {
+            return s;
+        }
+        let side = self.artboards.first().map(|a| a.rect.width().min(a.rect.height())).unwrap_or(612.0);
+        ((0.55 * side.max(1.0).sqrt()).clamp(6.0, 72.0) * 2.0).round() / 2.0
+    }
+
     pub fn new_with_mode(width: f64, height: f64, mode: ColorMode) -> Self {
         let (swatches, swatch_groups) = splinx_color::default_swatches(mode.model());
         let mut d = Self {
@@ -774,6 +788,7 @@ impl Document {
             tex: TexSettings::default(),
             puppet: None,
             animation: None,
+            label_size: None,
         };
         let id = d.alloc_id();
         d.layers.push(Arc::new(Node::layer(id, "Layer 1", LayerColor::Preset(0))));
@@ -1230,6 +1245,16 @@ mod tests {
         let b = d.alloc_id();
         d.insert(Some(layer), usize::MAX, Node::path(b, shapes::rectangle(Rect::new(20.0, 0.0, 30.0, 10.0)), Appearance::default_art())).unwrap();
         (d, a, b)
+    }
+
+    #[test]
+    fn label_sizes_follow_the_preset_or_the_artboard() {
+        let mut d = Document::new_with_mode(241.0, 180.0, ColorMode::Rgb);
+        assert_eq!(d.label_size(), 7.5);
+        d.label_size = Some(8.0);
+        assert_eq!(d.label_size(), 8.0);
+        assert_eq!(Document::new_with_mode(612.0, 792.0, ColorMode::Rgb).label_size(), 13.5);
+        assert_eq!(Document::new_with_mode(1920.0, 1080.0, ColorMode::Rgb).label_size(), 18.0);
     }
 
     #[test]
