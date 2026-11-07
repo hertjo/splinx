@@ -1,16 +1,1 @@
-<!-- @license lucide-static v1.49.0 - ISC -->
-<svg
-  class="lucide lucide-blend"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="15" cy="9" r="7" />
-  <circle cx="9" cy="15" r="7" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g data-layer="fill" fill="currentColor"><rect x="15.4" y="8.4" width="7" height="7"/></g><g data-layer="line" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="5" cy="12" r="3.2"/><circle cx="10.6" cy="12" r="2.8" stroke-dasharray="1.5 1.5"/><rect x="14.5" y="7.5" width="7" height="7"/></g></svg>
