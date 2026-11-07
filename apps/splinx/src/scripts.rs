@@ -140,8 +140,15 @@ pub fn python_command(job: &ScriptJob) -> PythonCommand {
 fn kill_tree(c: &mut Child) {
     #[cfg(unix)]
     {
-        // kill(1) with a negative pid signals the process group the script leads (no unsafe libc call)
-        let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", c.id())]).stderr(Stdio::null()).output();
+        // kill(1) with a negative pid signals the process group the script leads (no unsafe libc call); by its full
+        // path, so an app started with a short PATH still reaches the script under uv (killing uv alone orphans it)
+        let group = format!("-{}", c.id());
+        let killed = ["/bin/kill", "kill"].into_iter().any(|k| {
+            Command::new(k).args(["-KILL", "--", &group]).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+        });
+        if !killed {
+            eprintln!("splinx: couldn't end the script's process group {group}");
+        }
     }
     #[cfg(windows)]
     {
@@ -582,6 +589,40 @@ mod tests {
             !alive(pid)
         });
         assert!(gone, "the script's child {pid} outlived Stop");
+    }
+
+    /// The uv on this machine, if any.
+    fn uv() -> Option<String> {
+        ["/opt/homebrew/bin/uv", "/usr/local/bin/uv"].into_iter().find(|p| Path::new(p).is_file()).map(str::to_string)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_ends_a_busy_script_run_through_uv() {
+        // uv mode (`uv run --with numpy --with pillow python …`): Python runs as uv's child; a script stuck in a busy
+        // loop must still end when stopped (three such runs once kept going for hours after Stop)
+        let Some(uv) = uv() else { return };
+        let mut j = job("import os\nprint(os.getpid(), flush=True)\nwhile True:\n    pass\n", None, false);
+        j.interpreter = Some(Interpreter::Uv(uv));
+        let mut run = run(&j).unwrap();
+        let pid = loop {
+            match run.events.recv_timeout(Duration::from_secs(120)).unwrap() {
+                ScriptEvent::Stdout(l) => break l.trim().parse::<i32>().unwrap(),
+                ScriptEvent::Exit(c) => panic!("ended before printing: {c:?}"),
+                ScriptEvent::Stderr(_) => {}
+            }
+        };
+        (run.stop)();
+        finish(&run);
+        let alive = |pid: i32| Command::new("kill").args(["-0", &pid.to_string()]).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let gone = (0..150).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            !alive(pid)
+        });
+        if !gone {
+            let _ = Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+        }
+        assert!(gone, "the script's Python {pid} outlived Stop under uv");
     }
 
     /// The run folders of `n` finished runs: at most [`RUNS_KEPT`], none with a scratch folder left.
