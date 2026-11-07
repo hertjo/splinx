@@ -7,10 +7,11 @@
 
 pub mod animation;
 pub mod appearance;
-pub mod connector;
 pub mod assets;
+pub mod autolayout;
 pub mod blend;
 pub mod clipnest;
+pub mod connector;
 pub mod equation;
 pub mod graph;
 pub mod hit;

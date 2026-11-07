@@ -31,6 +31,15 @@ pub fn specs() -> Vec<CommandSpec> {
             set
         ),
         cmd!(
+            "diagram.layout",
+            "Auto Layout",
+            [],
+            None,
+            "{ids?: [object id] (the selection; else every object a connector joins), kind?: \"layered\"|\"tree\"|\"force\" (layered: pipelines, flowcharts, dependency graphs; tree: each node over its children; force: networks), direction?: \"down\"|\"right\"|\"up\"|\"left\" (down), gap?: pt between neighbours (40), layerGap?: pt between layers (60)} lay out the objects by the connectors between them, keeping the top-left corner where it was; the connectors follow (one undo step) → {moved, width, height}",
+            has_doc,
+            layout
+        ),
+        cmd!(
             query "connector.list",
             "List Connectors",
             [],
@@ -262,6 +271,85 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"changed": n}))
 }
 
+fn layout(s: &mut Session, p: &Value) -> Result<Value> {
+    use splinx_doc::autolayout::{Direction, Kind, Options};
+    const C: &str = "diagram.layout";
+    let st = s.doc()?;
+    let doc = &st.doc;
+    // the connectors, and the labels (they follow their connectors)
+    let mut joins: Vec<(NodeId, NodeId)> = vec![];
+    let mut labels = vec![];
+    doc.walk(|n| {
+        if let Some(c) = &n.connector {
+            joins.push((c.from.node, c.to.node));
+            labels.extend(c.label.map(|l| l.node));
+        }
+    });
+    let picked: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
+        None if !st.selection.objects.is_empty() => st.selection.objects.to_vec(),
+        None => {
+            let mut v = vec![];
+            for &(a, b) in &joins {
+                for id in [a, b] {
+                    if !v.contains(&id) {
+                        v.push(id);
+                    }
+                }
+            }
+            v
+        }
+    };
+    let ids: Vec<NodeId> = picked
+        .into_iter()
+        .filter(|id| !labels.contains(id))
+        .filter(|id| doc.node(*id).is_some_and(|n| n.connector.is_none() && n.geometric_bounds().is_some()))
+        .collect();
+    if ids.len() < 2 {
+        return Err(bad(C, "lay out at least two objects (select them, or join them with connectors)"));
+    }
+    let bounds: Vec<splinx_geom::Rect> = ids.iter().filter_map(|id| doc.node(*id)?.geometric_bounds()).collect();
+    let index = |id: NodeId| ids.iter().position(|x| *x == id);
+    let edges: Vec<(usize, usize)> = joins.iter().filter_map(|&(a, b)| Some((index(a)?, index(b)?))).collect();
+    let mut o = Options::default();
+    if let Some(k) = p.get("kind").and_then(Value::as_str) {
+        o.kind = Kind::parse(k).ok_or_else(|| bad(C, format!("kind `{k}`: layered, tree or force")))?;
+    }
+    if let Some(d) = p.get("direction").and_then(Value::as_str) {
+        o.direction = Direction::parse(d).ok_or_else(|| bad(C, format!("direction `{d}`: down, right, up or left")))?;
+    }
+    if let Some(g) = p.get("gap").and_then(Value::as_f64) {
+        o.gap = g.clamp(0.0, 2000.0);
+    }
+    if let Some(g) = p.get("layerGap").and_then(Value::as_f64) {
+        o.layer_gap = g.clamp(0.0, 2000.0);
+    }
+    let sizes: Vec<(f64, f64)> = bounds.iter().map(|b| (b.width(), b.height())).collect();
+    let now: Vec<splinx_geom::Point> = bounds.iter().map(|b| b.center()).collect();
+    let centres = splinx_doc::autolayout::layout(&sizes, &edges, Some(&now), &o);
+    // where the objects' bounds start now: the layout starts there too
+    let corner = bounds.iter().skip(1).fold(bounds[0], |a, b| a.union(*b)).origin();
+    let (mut w, mut h) = (0.0f64, 0.0f64);
+    for (c, s) in centres.iter().zip(&sizes) {
+        w = w.max(c.x + s.0 / 2.0);
+        h = h.max(c.y + s.1 / 2.0);
+    }
+    let moves: Vec<(NodeId, splinx_geom::Vec2)> =
+        ids.iter().zip(&centres).zip(&now).map(|((id, c), b)| (*id, corner.to_vec2() + c.to_vec2() - b.to_vec2())).collect();
+    let moved = moves.iter().filter(|m| m.1.hypot() > 1e-6).count();
+    s.edit("Auto Layout", |d, _| {
+        for (id, v) in &moves {
+            if v.hypot() > 1e-6
+                && let Some(n) = d.node_mut(*id)
+            {
+                n.transform(splinx_geom::Affine::translate(*v), true);
+            }
+        }
+        Ok(())
+    })?;
+    Ok(json!({"moved": moved, "width": w, "height": h}))
+}
+
 fn list(s: &mut Session, _p: &Value) -> Result<Value> {
     let st = s.doc()?;
     let mut out = vec![];
@@ -374,6 +462,39 @@ mod tests {
         assert!(s.doc().unwrap().doc.node(splinx_doc::NodeId(l)).is_none());
         assert_eq!(pieces(&s), 1);
         assert!(s.execute("connector.set", &json!({"ids": [c], "labelAt": 2})).is_err());
+    }
+
+    #[test]
+    fn auto_layout_puts_a_pipeline_in_layers_and_its_connectors_follow() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 800, "height": 600})).unwrap();
+        // scattered: a → b, a → c, b → d, c → d
+        let mut ids = vec![];
+        for (x, y) in [(400.0, 400.0), (30.0, 30.0), (600.0, 100.0), (200.0, 500.0)] {
+            ids.push(s.execute("shape.rectangle", &json!({"x": x, "y": y, "width": 100, "height": 40})).unwrap()["id"].as_u64().unwrap());
+        }
+        let mut cs = vec![];
+        for (a, b) in [(0, 1), (0, 2), (1, 3), (2, 3)] {
+            cs.push(s.execute("connector.create", &json!({"from": ids[a], "to": ids[b]})).unwrap()["id"].as_u64().unwrap());
+        }
+        s.execute("select.set", &json!({"ids": []})).unwrap();
+        let r = s.execute("diagram.layout", &json!({})).unwrap();
+        assert_eq!(r["moved"], 4);
+        let centre = |s: &Session, id: u64| s.doc().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
+        let (a, b, c, d) = (centre(&s, ids[0]), centre(&s, ids[1]), centre(&s, ids[2]), centre(&s, ids[3]));
+        assert!(a.y < b.y && b.y == c.y && c.y < d.y, "{a:?} {b:?} {c:?} {d:?}");
+        // the top-left corner of them all stays where it was (30, 30)
+        assert_eq!((b.x.min(c.x) - 50.0, a.y - 20.0), (30.0, 30.0));
+        // each connector now runs from bottom to top
+        let st = s.doc().unwrap();
+        let splinx_doc::NodeKind::Path { path, .. } = &st.doc.node(splinx_doc::NodeId(cs[0])).unwrap().kind else { panic!() };
+        let p = &path.subpaths[0].anchors;
+        assert!((p[0].p.y - (a.y + 24.0)).abs() < 1e-6, "{:?}", p[0].p);
+        // one undo step
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(centre(&s, ids[0]), splinx_geom::Point::new(450.0, 420.0));
+        assert!(s.execute("diagram.layout", &json!({"kind": "spiral"})).is_err());
+        assert_eq!(s.execute("diagram.layout", &json!({"kind": "force"})).unwrap()["moved"], 4);
     }
 
     #[test]
