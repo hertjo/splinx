@@ -54,6 +54,8 @@ sx.single("sine", W, H, figure, check=True)
 - Emphasis on dark backgrounds: `glow=True` on the subject (any shape, `P.line`, `sx.arrow`) gives a halo in its
   colour; `shadow=True` and `blur=` add depth. One or two glowing things, never everything.
 - No labels on labels, nothing off the canvas, nothing below ~7 pt as shown.
+- Flowcharts, pipelines, networks: group box and text, join groups with `connector.create`
+  (`sx.connect`; elbow, curved, label), then `diagram.layout` (`sx.layout`). No loose arrows.
 - A diagram of relations (sets, objects and arrows, labelled parts): declare it with `sx.Penrose` (`python_help("diagram")`):
   shapes with `"?"` parameters, `D.ensure("contains", A, B)`, `D.encourage("near", label, A)`; the optimiser places it.
   First try a bundled domain (Venn/sets, graphs, vectors, geometry, simplicial, trianglemesh, exterior): one line,

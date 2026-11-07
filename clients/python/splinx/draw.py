@@ -771,6 +771,43 @@ def rect(x, y, w, h, radius=0, **look) -> Pending:
     return session().queue("shape.rectangle", x=x, y=y, width=w, height=h, radius=radius, appearance=_look(**look))
 
 
+def _oid(x):
+    """An object id from a Pending handle, a dict with an ``id`` or an int."""
+    if isinstance(x, Pending):
+        x = x.id
+    if isinstance(x, dict):
+        x = x.get("id")
+    if not isinstance(x, int):
+        raise SplinxError(f"an object (a shape handle or its id), not {x!r}")
+    return x
+
+
+def connect(a, b, route="straight", label=None, arrow="end", color=None, width=None, dash=None, at=None,
+            from_side=None, to_side=None, gap=None, label_size=None) -> Pending:
+    """A connector from object ``a`` to ``b`` (shape handles or ids) that stays joined when either moves.
+
+    ``route``: "straight" | "elbow" (round the objects in the way) | "curved". ``label``: text kept on it (at ``at``,
+    0 to 1 along it; ½), the line broken round it. ``arrow``: "end" | "start" | "both" | "none". ``from_side`` /
+    ``to_side``: "auto" (facing each other) | "top" | "right" | "bottom" | "left" | "center". Connectors are app
+    objects: they follow live edits (and :func:`layout`) in the app and in headless runs alike."""
+    p = {"from": _oid(a), "to": _oid(b), "route": route, "arrow": arrow}
+    for k, v in (("label", label), ("labelAt", at), ("color", color), ("width", width), ("dash", dash),
+                 ("fromSide", from_side), ("toSide", to_side), ("gap", gap), ("labelSize", label_size)):
+        if v is not None:
+            p[k] = v
+    return session().queue("connector.create", **p)
+
+
+def layout(objects=None, kind="layered", direction="down", gap=40, layer_gap=60) -> Pending:
+    """Lay out ``objects`` (handles or ids; default: every object a connector joins) by the connectors between them,
+    their top-left corner kept; the connectors and labels follow. ``kind``: "layered" (pipelines, flowcharts,
+    dependency graphs) | "tree" | "force" (networks). ``direction``: "down" | "right" | "up" | "left"."""
+    p = {"kind": kind, "direction": direction, "gap": gap, "layerGap": layer_gap}
+    if objects is not None:
+        p["ids"] = [_oid(o) for o in objects]
+    return session().queue("diagram.layout", **p)
+
+
 def texbox(s, size) -> dict:
     """The box ``tex(s, …, size)`` will occupy: ``{"w", "h", "ascent", "descent"}`` in pt (ascent: top to
     baseline). Measure first, then place."""
