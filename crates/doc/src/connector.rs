@@ -5,8 +5,8 @@
 //! Each end is an object and a side of its bounds: `auto` picks the sides facing each other (left/right when the
 //! objects sit more side by side, top/bottom when more above one another), or `top`, `right`, `bottom`, `left` or
 //! `center`. A connector is drawn `straight` (between the bounds, aimed centre to centre when both sides are automatic),
-//! `elbow` (horizontal and vertical runs) or `curved` (a cubic leaving and arriving square to its sides). It stops
-//! `gap` points short of each object.
+//! `elbow` (horizontal and vertical runs, around the objects in the way: [`route_around`]) or `curved` (a cubic leaving
+//! and arriving square to its sides). It stops `gap` points short of each object.
 
 use serde::{Deserialize, Serialize};
 use splinx_geom::{PathData, Point, Rect, SubPath, Vec2};
@@ -127,11 +127,44 @@ impl Connector {
         (pick(self.from.side, fa), pick(self.to.side, fb))
     }
 
-    /// Its path in `doc` (None when an end is gone or has no bounds).
+    /// Its path in `doc` (None when an end is gone or has no bounds); an elbow goes round the objects in the way.
     pub fn path(&self, doc: &Document) -> Option<PathData> {
         let a = doc.node(self.from.node)?.geometric_bounds()?;
         let b = doc.node(self.to.node)?.geometric_bounds()?;
+        if self.route == Route::Elbow {
+            let obstacles = obstacles(doc, self, a, b);
+            if !obstacles.is_empty()
+                && let Some(p) = self.elbow_around(a, b, &obstacles)
+            {
+                return Some(p);
+            }
+        }
         self.path_between(a, b)
+    }
+
+    /// An elbow from `a` to `b` around `obstacles`: out of each side square to it, then the shortest run of
+    /// horizontal and vertical segments with few bends that crosses none of them ([`route_around`]).
+    pub fn elbow_around(&self, a: Rect, b: Rect, obstacles: &[Rect]) -> Option<PathData> {
+        let (sa, sb) = self.sides(a, b);
+        let g = self.gap.max(0.0);
+        let point = |r: Rect, s: Side| -> Point {
+            let c = r.center();
+            match s {
+                Side::Top => Point::new(c.x, r.y0 - g),
+                Side::Bottom => Point::new(c.x, r.y1 + g),
+                Side::Left => Point::new(r.x0 - g, c.y),
+                Side::Right | Side::Auto => Point::new(r.x1 + g, c.y),
+                Side::Center => c,
+            }
+        };
+        let (pa, pb) = (point(a, sa), point(b, sb));
+        // a short stub out of each side, so the route leaves and arrives square to it
+        let stub = MARGIN.max(g);
+        let (qa, qb) = (pa + sa.normal() * stub, pb + sb.normal() * stub);
+        let mut pts = vec![pa];
+        pts.extend(route_around(qa, qb, obstacles)?);
+        pts.push(pb);
+        Some(PathData::single(SubPath::polyline(&simplify(pts), false)))
     }
 
     /// Its path between bounds `a` (from) and `b` (to).
@@ -187,6 +220,133 @@ impl Connector {
         };
         Some(PathData::single(sp))
     }
+}
+
+/// Room kept round obstacles, and the length of the stub out of each end (pt).
+const MARGIN: f64 = 12.0;
+
+/// The objects an elbow from `a` to `b` steers round: the other top-level objects near them (not connectors, not
+/// either end, nothing enclosing an end, such as a background or a frame they sit in), padded by [`MARGIN`].
+fn obstacles(doc: &Document, c: &Connector, a: Rect, b: Rect) -> Vec<Rect> {
+    let span = a.union(b);
+    let pad = span.width().max(span.height()) * 0.5 + 60.0;
+    let reach = span.inflate(pad, pad);
+    let mut out = vec![];
+    for layer in &doc.layers {
+        if !layer.visible {
+            continue;
+        }
+        for n in layer.children().into_iter().flatten() {
+            if !n.visible || n.connector.is_some() || c.touches(n.id) {
+                continue;
+            }
+            let Some(r) = n.geometric_bounds() else { continue };
+            let encloses = |q: Rect| r.contains(q.center());
+            if encloses(a) || encloses(b) || r.intersect(reach).area() <= 0.0 {
+                continue;
+            }
+            out.push(r.inflate(MARGIN, MARGIN));
+        }
+    }
+    out
+}
+
+/// The shortest path of horizontal and vertical segments from `from` to `to` crossing none of `obstacles`, with a
+/// penalty per bend (A* over the grid the obstacles' edges and the two points make). None when walled in.
+pub fn route_around(from: Point, to: Point, obstacles: &[Rect]) -> Option<Vec<Point>> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let inside = |p: Point| obstacles.iter().any(|r| p.x > r.x0 + 1e-9 && p.x < r.x1 - 1e-9 && p.y > r.y0 + 1e-9 && p.y < r.y1 - 1e-9);
+    let mut xs = vec![from.x, to.x];
+    let mut ys = vec![from.y, to.y];
+    for r in obstacles {
+        xs.extend([r.x0, r.x1]);
+        ys.extend([r.y0, r.y1]);
+    }
+    let sort = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    };
+    sort(&mut xs);
+    sort(&mut ys);
+    let (nx, ny) = (xs.len(), ys.len());
+    let idx = |v: &[f64], x: f64| v.iter().position(|q| (q - x).abs() < 1e-6);
+    let (si, sj, ti, tj) = (idx(&xs, from.x)?, idx(&ys, from.y)?, idx(&xs, to.x)?, idx(&ys, to.y)?);
+    // a bend costs as much as this much length
+    let bend = 0.15 * ((to - from).hypot() + 40.0);
+    // state: grid point and the direction it was reached in (0 → +x, 1 → −x, 2 → +y, 3 → −y, 4 at the start)
+    let key = |i: usize, j: usize, d: usize| (i * ny + j) * 5 + d;
+    let mut best = vec![f64::INFINITY; nx * ny * 5];
+    let mut prev: Vec<Option<usize>> = vec![None; nx * ny * 5];
+    let h = |i: usize, j: usize| (xs[i] - to.x).abs() + (ys[j] - to.y).abs();
+    let mut heap = BinaryHeap::new();
+    let start = key(si, sj, 4);
+    best[start] = 0.0;
+    heap.push((Reverse(ordered(h(si, sj))), start));
+    while let Some((_, k)) = heap.pop() {
+        let (cell, d) = (k / 5, k % 5);
+        let (i, j) = (cell / ny, cell % ny);
+        if i == ti && j == tj {
+            // walk back
+            let mut out = vec![];
+            let mut cur = Some(k);
+            while let Some(c) = cur {
+                let cell = c / 5;
+                out.push(Point::new(xs[cell / ny], ys[cell % ny]));
+                cur = prev[c];
+            }
+            out.reverse();
+            return Some(out);
+        }
+        let g0 = best[k];
+        let steps: [(isize, isize, usize); 4] = [(1, 0, 0), (-1, 0, 1), (0, 1, 2), (0, -1, 3)];
+        for (di, dj, nd) in steps {
+            let (ni, nj) = (i as isize + di, j as isize + dj);
+            if ni < 0 || nj < 0 || ni as usize >= nx || nj as usize >= ny {
+                continue;
+            }
+            let (ni, nj) = (ni as usize, nj as usize);
+            let (a, b) = (Point::new(xs[i], ys[j]), Point::new(xs[ni], ys[nj]));
+            // no going through an obstacle (its inside: its edges are free)
+            if inside(b) || inside(Point::new(0.5 * (a.x + b.x), 0.5 * (a.y + b.y))) {
+                continue;
+            }
+            let turn = if d == 4 || d == nd { 0.0 } else { bend };
+            let g = g0 + (b - a).hypot() + turn;
+            let nk = key(ni, nj, nd);
+            if g + 1e-9 < best[nk] {
+                best[nk] = g;
+                prev[nk] = Some(k);
+                heap.push((Reverse(ordered(g + h(ni, nj))), nk));
+            }
+        }
+    }
+    None
+}
+
+/// An f64 that sorts (for the heap).
+fn ordered(x: f64) -> u64 {
+    // positive costs only: their bits sort as the numbers do
+    x.max(0.0).to_bits()
+}
+
+/// Drop points in the middle of straight runs.
+fn simplify(pts: Vec<Point>) -> Vec<Point> {
+    let mut out: Vec<Point> = vec![];
+    for p in pts {
+        if out.last().is_some_and(|q| (*q - p).hypot() < 1e-9) {
+            continue;
+        }
+        if out.len() >= 2 {
+            let (a, b) = (out[out.len() - 2], out[out.len() - 1]);
+            let collinear = ((b.x - a.x) * (p.y - b.y) - (b.y - a.y) * (p.x - b.x)).abs() < 1e-6;
+            if collinear {
+                out.pop();
+            }
+        }
+        out.push(p);
+    }
+    out
 }
 
 /// Where the ray from `inside` towards `toward` leaves `r` (`inside` when `toward` is inside too).
@@ -265,6 +425,34 @@ mod tests {
             assert!(((q.y - 10.0) - (q.x - 20.0)).abs() < 1e-9, "{q:?}");
         }
         assert!((p[0].y - 24.0).abs() < 1e-9, "leaves through the bottom, 4 pt below it: {:?}", p[0]);
+    }
+
+    #[test]
+    fn an_elbow_goes_round_what_is_in_the_way() {
+        let mut c = Connector::new(NodeId(1), NodeId(2));
+        c.route = Route::Elbow;
+        // a wall between two boxes side by side
+        let (a, b) = (r(0.0, 100.0), r(300.0, 100.0));
+        let wall = Rect::new(140.0, 40.0, 160.0, 180.0).inflate(MARGIN, MARGIN);
+        let p = c.elbow_around(a, b, &[wall]).unwrap();
+        let pts = points(&p);
+        assert_eq!((pts[0], *pts.last().unwrap()), (Point::new(44.0, 110.0), Point::new(296.0, 110.0)));
+        // every segment horizontal or vertical, none through the wall
+        for w in pts.windows(2) {
+            assert!(w[0].x == w[1].x || w[0].y == w[1].y, "{w:?}");
+            let m = Point::new(0.5 * (w[0].x + w[1].x), 0.5 * (w[0].y + w[1].y));
+            assert!(!(m.x > wall.x0 && m.x < wall.x1 && m.y > wall.y0 && m.y < wall.y1), "through the wall: {w:?}");
+        }
+        // round it, not a staircase: out, up (or down) past the wall, across, back, in
+        assert!(pts.len() <= 8, "{pts:?}");
+        // walled in entirely: no route
+        let ring = [
+            Rect::new(-100.0, 0.0, 400.0, 60.0),
+            Rect::new(-100.0, 200.0, 400.0, 300.0),
+            Rect::new(-100.0, 0.0, 20.0, 300.0),
+            Rect::new(280.0, 0.0, 400.0, 300.0),
+        ];
+        assert!(route_around(Point::new(50.0, 110.0), Point::new(500.0, 110.0), &ring).is_none());
     }
 
     #[test]

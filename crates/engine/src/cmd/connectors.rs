@@ -234,6 +234,30 @@ mod tests {
     }
 
     #[test]
+    fn an_elbow_connector_goes_round_an_object_in_its_way_and_straightens_when_it_moves() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 600, "height": 400})).unwrap();
+        let rect = |s: &mut Session, x: f64, y: f64, w: f64, h: f64| {
+            s.execute("shape.rectangle", &json!({"x": x, "y": y, "width": w, "height": h})).unwrap()["id"].as_u64().unwrap()
+        };
+        let a = rect(&mut s, 20.0, 180.0, 80.0, 40.0);
+        let b = rect(&mut s, 500.0, 180.0, 80.0, 40.0);
+        let wall = rect(&mut s, 280.0, 120.0, 40.0, 160.0);
+        let c = s.execute("connector.create", &json!({"from": a, "to": b, "route": "elbow"})).unwrap()["id"].as_u64().unwrap();
+        let ys = |s: &Session| {
+            let st = s.doc().unwrap();
+            let splinx_doc::NodeKind::Path { path, .. } = &st.doc.node(splinx_doc::NodeId(c)).unwrap().kind else { panic!() };
+            path.subpaths[0].anchors.iter().map(|a| a.p.y).collect::<Vec<_>>()
+        };
+        let around = ys(&s);
+        assert!(around.iter().any(|y| *y < 120.0 || *y > 280.0), "over or under the wall: {around:?}");
+        // move the wall out of the way: straight across again
+        s.execute("select.set", &json!({"ids": [wall]})).unwrap();
+        s.execute("object.move", &json!({"dx": 0, "dy": 200})).unwrap();
+        assert!(ys(&s).iter().all(|y| *y == 200.0), "{:?}", ys(&s));
+    }
+
+    #[test]
     fn the_connector_tool_joins_the_object_pressed_on_to_the_one_let_go_on() {
         use splinx_tools::{PointerEvent, PointerKind};
         let mut s = Session::new();
