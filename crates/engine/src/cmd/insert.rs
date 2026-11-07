@@ -20,11 +20,29 @@ pub fn specs() -> Vec<CommandSpec> {
             list
         ),
         cmd!(
+            query "starter.list",
+            "Starting Figures",
+            [],
+            None,
+            "{} → [{id, name, description, preset}] the starting figures file.newStarter opens",
+            always,
+            starters
+        ),
+        cmd!(
+            "file.newStarter",
+            "New from Starting Figure",
+            [],
+            None,
+            "{starter: id (starter.list)} a new document from a paper preset with a figure laid out on it (panels, a plot, a pipeline, a network, a slide, a poster), all editable → {starter, ids}",
+            always,
+            new_starter
+        ),
+        cmd!(
             "insert.item",
             "Insert",
             [],
             None,
-            "{item: id (insert.list), x?, y?: where its centre goes (the first artboard's centre)} a ready-made, editable building block (label, arrow, callout, brace, scale bar, axes, plot, panel grid, legend, colour bar, flowchart, tree, network, …) sized from the document's label size; one undo step; selects it → {ids, item}",
+            "{item: id (insert.list), x?, y?: where its centre goes (the first artboard's centre), width?, height?: the size to fill (panel grids, axes, plots, grids)} a ready-made, editable building block (label, arrow, callout, brace, scale bar, axes, plot, panel grid, legend, colour bar, flowchart, tree, network, …) sized from the document's label size; one undo step; selects it → {ids, item}",
             has_doc,
             item
         ),
@@ -82,6 +100,61 @@ pub static ITEMS: &[Item] = &[
     it("network", "Neural network", "Diagram", "layers neurons perceptron mlp ml", false, network),
 ];
 
+/// A starting figure: a paper preset and the items placed on it, each `(item, centre x, centre y, width, height)` as
+/// fractions of the artboard (no size: the item's own).
+pub struct Starter {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub preset: &'static str,
+    pub items: &'static [(&'static str, f64, f64, Option<(f64, f64)>)],
+}
+
+pub static STARTERS: &[Starter] = &[
+    Starter {
+        id: "two-panel",
+        name: "Two-panel figure",
+        description: "Panels (a) and (b) across the page",
+        preset: "ACM Full Width",
+        items: &[("panels-2", 0.5, 0.5, Some((0.96, 0.92)))],
+    },
+    Starter {
+        id: "results",
+        name: "Results plot",
+        description: "Axes, a curve and a legend in a column",
+        preset: "ACM Column",
+        items: &[("plot", 0.47, 0.53, Some((0.9, 0.86))), ("legend", 0.8, 0.2, None)],
+    },
+    Starter {
+        id: "pipeline",
+        name: "Pipeline",
+        description: "A three-step flow, connectors attached",
+        preset: "NeurIPS / ICLR Text Width",
+        items: &[("flow", 0.5, 0.5, None)],
+    },
+    Starter {
+        id: "network",
+        name: "Network diagram",
+        description: "A small neural network, column width",
+        preset: "ACM Column",
+        items: &[("network", 0.5, 0.52, None)],
+    },
+    Starter {
+        id: "slide",
+        name: "Slide",
+        description: "A Beamer slide with a title and two panels",
+        preset: "Beamer Slide 16:9",
+        items: &[("title", 0.5, 0.13, None), ("panels-2", 0.5, 0.6, Some((0.9, 0.66)))],
+    },
+    Starter {
+        id: "poster",
+        name: "Poster",
+        description: "An A0 poster: a title and four panels",
+        preset: "Poster A0",
+        items: &[("title", 0.5, 0.06, None), ("panels-4", 0.5, 0.55, Some((0.9, 0.82)))],
+    },
+];
+
 pub fn find(id: &str) -> Option<&'static Item> {
     ITEMS.iter().find(|i| i.id == id)
 }
@@ -99,6 +172,8 @@ struct B<'a> {
     s: &'a mut Session,
     u: f64,
     ids: Vec<NodeId>,
+    /// The size to fill (pt), for the items that can (panels, axes, plots, grids); else their own size.
+    area: Option<(f64, f64)>,
 }
 
 impl B<'_> {
@@ -330,12 +405,13 @@ fn axes_at(b: &mut B, w: f64, h: f64, ticks: bool) -> Result<()> {
 
 fn axes(b: &mut B) -> Result<()> {
     let u = b.u;
-    axes_at(b, 12.0 * u, 8.0 * u, true)
+    let (w, h) = b.area.map(|(w, h)| (w - 2.0 * u, h - 2.5 * u)).unwrap_or((12.0 * u, 8.0 * u));
+    axes_at(b, w, h, true)
 }
 
 fn plot(b: &mut B) -> Result<()> {
     let u = b.u;
-    let (w, h) = (14.0 * u, 8.0 * u);
+    let (w, h) = b.area.map(|(w, h)| (w - 2.0 * u, h - 2.5 * u)).unwrap_or((14.0 * u, 8.0 * u));
     axes_at(b, w, h, false)?;
     let mut d = String::new();
     for k in 0..=96 {
@@ -375,7 +451,8 @@ fn angle(b: &mut B) -> Result<()> {
 
 fn grid(b: &mut B) -> Result<()> {
     let u = b.u;
-    let (w, h, step) = (12.0 * u, 8.0 * u, 1.0 * u);
+    let (w, h) = b.area.map(|(w, h)| (w - 3.0 * u, h - 3.5 * u)).unwrap_or((12.0 * u, 8.0 * u));
+    let step = 1.0 * u;
     let mut d = String::new();
     let mut x = 0.0;
     while x <= w + 1e-9 {
@@ -397,7 +474,11 @@ fn grid(b: &mut B) -> Result<()> {
 /// Empty panels in `cols` × `rows`, each with its letter.
 fn panels(b: &mut B, cols: usize, rows: usize) -> Result<()> {
     let u = b.u;
-    let (w, h, gap) = (14.0 * u, 10.0 * u, 1.6 * u);
+    let gap = 1.6 * u;
+    let (w, h) = match b.area {
+        Some((aw, ah)) => ((aw - gap * (cols as f64 - 1.0)) / cols as f64, (ah - gap * (rows as f64 - 1.0)) / rows as f64),
+        None => (14.0 * u, 10.0 * u),
+    };
     for r in 0..rows {
         for c in 0..cols {
             let (x, y) = (c as f64 * (w + gap), r as f64 * (h + gap));
@@ -583,6 +664,30 @@ fn network(b: &mut B) -> Result<()> {
 
 // ---------- the commands ----------
 
+fn starters(_s: &mut Session, _p: &Value) -> Result<Value> {
+    Ok(json!(STARTERS.iter().map(|t| json!({ "id": t.id, "name": t.name, "description": t.description, "preset": t.preset })).collect::<Vec<_>>()))
+}
+
+fn new_starter(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "file.newStarter";
+    let id = p.get("starter").and_then(Value::as_str).ok_or_else(|| bad(C, "pass starter (an id from starter.list)"))?;
+    let t = STARTERS.iter().find(|t| t.id == id).ok_or_else(|| bad(C, format!("no starting figure `{id}`")))?;
+    s.execute("file.new", &json!({ "preset": t.preset, "name": t.name }))?;
+    let board = s.doc()?.doc.artboards.first().map(|a| a.rect).ok_or_else(|| bad(C, "no artboard"))?;
+    let mut ids = vec![];
+    for (item, fx, fy, size) in t.items {
+        let mut q = json!({ "item": item, "x": board.x0 + fx * board.width(), "y": board.y0 + fy * board.height() });
+        if let Some((fw, fh)) = size {
+            q["width"] = json!(fw * board.width());
+            q["height"] = json!(fh * board.height());
+        }
+        let r = s.execute("insert.item", &q)?;
+        ids.extend(r["ids"].as_array().cloned().unwrap_or_default());
+    }
+    s.execute("select.set", &json!({ "ids": [] }))?;
+    Ok(json!({ "starter": t.id, "ids": ids }))
+}
+
 fn list(_s: &mut Session, _p: &Value) -> Result<Value> {
     Ok(json!(ITEMS.iter().map(|i| json!({ "id": i.id, "name": i.name, "category": i.category, "keywords": i.keywords })).collect::<Vec<_>>()))
 }
@@ -595,11 +700,15 @@ fn item(s: &mut Session, p: &Value) -> Result<Value> {
     let centre = st.doc.artboards.first().map(|a| a.rect.center()).unwrap_or_default();
     let at = Point::new(p.get("x").and_then(Value::as_f64).unwrap_or(centre.x), p.get("y").and_then(Value::as_f64).unwrap_or(centre.y));
     let u = st.doc.label_size();
+    let area = match (p.get("width").and_then(Value::as_f64), p.get("height").and_then(Value::as_f64)) {
+        (Some(w), Some(h)) if w > 0.0 && h > 0.0 => Some((w, h)),
+        _ => None,
+    };
     let opened = s.begin_transaction(&format!("Insert {}", it.name));
     // new art goes in front, whatever the drawing mode
     let mode = std::mem::take(&mut s.draw_mode);
     let built = (|| -> Result<Vec<NodeId>> {
-        let mut b = B { s, u, ids: vec![] };
+        let mut b = B { s, u, ids: vec![], area };
         (it.build)(&mut b)?;
         if it.group && b.ids.len() > 1 {
             let all = b.ids.clone();
@@ -662,6 +771,31 @@ mod tests {
         }
         assert!(s.execute("insert.item", &json!({"item": "nope"})).is_err());
         assert_eq!(s.execute("insert.list", &json!({})).unwrap().as_array().unwrap().len(), super::ITEMS.len());
+    }
+
+    #[test]
+    fn starting_figures_open_with_their_figure_inside_the_artboard() {
+        for t in super::STARTERS {
+            let mut s = Session::new();
+            s.execute("file.newStarter", &json!({"starter": t.id})).unwrap_or_else(|e| panic!("{}: {e}", t.id));
+            let st = s.doc().unwrap();
+            let board = st.doc.artboards[0].rect;
+            let mut n = 0;
+            st.doc.walk(|node| {
+                if let Some(b) = node.geometric_bounds() {
+                    n += 1;
+                    assert!(
+                        b.x0 >= board.x0 - 0.5 && b.x1 <= board.x1 + 0.5 && b.y0 >= board.y0 - 0.5 && b.y1 <= board.y1 + 0.5,
+                        "{}: {:?} outside {:?}",
+                        t.id,
+                        b,
+                        board
+                    );
+                }
+            });
+            assert!(n > 2, "{}", t.id);
+        }
+        assert!(Session::new().execute("file.newStarter", &json!({"starter": "nope"})).is_err());
     }
 
     #[test]

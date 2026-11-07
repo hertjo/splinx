@@ -23,3 +23,15 @@ loose and selected, so each box can be moved on its own and its connectors follo
 |---|---|
 | `insert.list {}` | the items: `[{id, name, category, keywords}]` |
 | `insert.item {item, x?, y?}` | puts one with its centre at (x, y) (the first artboard's centre) → `{ids, item}` |
+
+## Starting figures
+
+The Home screen's **Start from a figure** row opens a paper preset with a figure already laid out on it, every part
+editable: a two-panel figure across the page, a results plot (axes, a curve, a legend) in a column, a pipeline, a
+network diagram, a Beamer slide (title and two panels), an A0 poster (title and four panels). Panels, axes, plots and
+grids take a size to fill (`insert.item {width, height}`), so they fit the page they start on.
+
+| Command | Does |
+|---|---|
+| `starter.list {}` | the starting figures: `[{id, name, description, preset}]` |
+| `file.newStarter {starter}` | a new document from one → `{starter, ids}` |
