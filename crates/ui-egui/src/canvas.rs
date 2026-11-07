@@ -2,7 +2,7 @@
 //! selection visuals (bounding box, anchors, handles, smart-guide style labels).
 
 use egui::{Color32, CornerRadius, Pos2, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
-use serde_json::json;
+use serde_json::{Value, json};
 use splinx_doc::{Node, NodeKind, Unit};
 use splinx_geom::{Affine, BezPath, PathEl, Point, Rect};
 use splinx_tools::{Cursor, Mods, Overlay, PointerEvent, PointerKind};
@@ -1728,34 +1728,15 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
         return;
     }
     let Some(b) = st.doc.bounds_of(&st.selection.objects, true) else { return };
-    let n = st.selection.len();
+    let items = task_items(&st.doc, &st.selection);
     let first = st.selection.objects.first().and_then(|id| st.doc.node(*id)).cloned();
-    let is_group = first.as_ref().is_some_and(|f| matches!(f.kind, NodeKind::Group { .. }));
-    let is_text = first.as_ref().is_some_and(|f| matches!(f.kind, NodeKind::Text(_)));
-    let mut items: Vec<(&str, &str, &str)> = vec![]; // (label, icon, command)
-    if !st.selection.anchors.is_empty() {
-        items.push((tl!("Remove Anchor Points"), "sx-pen-delete", "path.removeAnchors"));
-    }
-    if n > 1 {
-        items.push((tl!("Group"), "group", "object.group"));
-        items.push((tl!("Unite"), "squares-unite", "object.pathfinder.unite"));
-    } else if is_group {
-        items.push((tl!("Ungroup"), "ungroup", "object.ungroup"));
-        items.push((tl!("Isolate"), "square-dashed", "object.isolate"));
-    } else if is_text {
-        items.push((tl!("Create Outlines"), "type", "type.createOutlines"));
-    } else {
-        items.push((tl!("Offset Path"), "square-dashed", "object.path.offsetPath"));
-        items.push((tl!("Simplify"), "spline", "object.path.simplify"));
-    }
-    items.push((tl!("Duplicate"), "copy", "edit.duplicate"));
     let fill = first.as_ref().map(|f| f.appearance.fill_paint()).unwrap_or_default();
     let anchor = xf.to_screen(Point::new(b.center().x, b.y1));
-    let est_w = 118.0 + items.iter().map(|(l, _, _)| l.len() as f32 * 7.2 + 44.0).sum::<f32>();
+    let est_w = 118.0 + items.iter().map(|it| it.label.len() as f32 * 7.2 + 44.0).sum::<f32>();
     let x = (anchor.x - est_w / 2.0).clamp(xf.rect.left() + 8.0, (xf.rect.right() - est_w - 8.0).max(xf.rect.left() + 8.0));
     // Under the selection, but above the tool dock when it floats at the canvas's bottom.
     let y = (anchor.y + 28.0).min(xf.rect.bottom() - 56.0 - crate::toolbar::dock_reserve(app));
-    let mut run: Option<String> = None;
+    let mut run: Option<(String, Value)> = None;
     egui::Area::new(egui::Id::new("task-bar")).order(egui::Order::Middle).fixed_pos(pos2(x, y)).show(ui.ctx(), |ui| {
         egui::Frame::NONE
             .fill(t.panel)
@@ -1766,16 +1747,18 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    for (label, icon, cmd) in &items {
-                        let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(12.5), t.text_strong);
+                    for it in &items {
+                        let galley = ui.painter().layout_no_wrap(it.label.to_string(), egui::FontId::proportional(12.5), t.text_strong);
                         let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 40.0, 30.0), Sense::click());
-                        if resp.hovered() {
+                        if it.on {
+                            ui.painter().rect_filled(r, t.cr(), t.tool_active);
+                        } else if resp.hovered() {
                             ui.painter().rect_filled(r, t.cr(), t.hover);
                         }
-                        crate::icons::paint(ui, icon, egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), t.icon);
+                        crate::icons::paint(ui, it.icon, egui::Rect::from_min_size(r.min + vec2(10.0, 7.0), vec2(16.0, 16.0)), t.icon);
                         ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, t.text_strong);
-                        if resp.clicked() {
-                            run = Some(cmd.to_string());
+                        if resp.on_hover_text(it.hint).clicked() {
+                            run = Some((it.command.to_string(), it.params.clone()));
                         }
                     }
                     let (sep, _) = ui.allocate_exact_size(vec2(9.0, 30.0), Sense::hover());
@@ -1793,21 +1776,161 @@ fn task_bar(app: &mut SplinxApp, ui: &mut Ui, xf: &Xf) {
                         app.ui.open_panel = Some("swatches".into());
                     }
                     if widgets::icon_button(ui, "lock", tl!("Lock (⌘2)"), false, 30.0).clicked() {
-                        run = Some("object.lock".into());
+                        run = Some(("object.lock".into(), json!({})));
                     }
                     if widgets::icon_button(ui, "ellipsis", tl!("Hide Contextual Task Bar"), false, 30.0).clicked() {
-                        run = Some("window.taskBar".into());
+                        run = Some(("window.taskBar".into(), json!({})));
                     }
                 });
             });
     });
-    if let Some(c) = run {
-        crate::menus::invoke(app, &c, json!({}));
+    if let Some((c, p)) = run {
+        crate::menus::invoke(app, &c, p);
     }
+}
+
+/// One action of the contextual task bar.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TaskItem {
+    pub label: &'static str,
+    pub icon: &'static str,
+    pub command: &'static str,
+    pub params: Value,
+    /// Shown as on (the connector's current route).
+    pub on: bool,
+    pub hint: &'static str,
+}
+
+fn task(label: &'static str, icon: &'static str, command: &'static str, params: Value, hint: &'static str) -> TaskItem {
+    TaskItem { label, icon, command, params, on: false, hint }
+}
+
+/// The task bar's actions for what is selected: the next steps that kind of object usually takes (an equation's
+/// source, a connector's route and label, an open path's arrow, two objects' connector, several objects' layout),
+/// then Duplicate.
+pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection::Selection) -> Vec<TaskItem> {
+    let n = sel.objects.len();
+    let first = sel.objects.first().and_then(|id| doc.node(*id));
+    let label = doc.label_size();
+    let mut v = vec![];
+    if !sel.anchors.is_empty() {
+        v.push(task(tl!("Remove Anchor Points"), "sx-pen-delete", "path.removeAnchors", json!({}), tl!("Remove the selected anchor points")));
+    }
+    if n == 2 {
+        v.push(task(tl!("Connect"), "dt-connector", "connector.create", json!({}), tl!("Join the two with a connector that stays attached")));
+        v.push(task(tl!("Group"), "group", "object.group", json!({}), tl!("Group them (⌘G)")));
+        v.push(task(tl!("Align"), "sx-al-hcenter", "window.panel", json!({"panel": "align"}), tl!("Align and distribute them")));
+        v.push(task(tl!("Unite"), "squares-unite", "object.pathfinder.unite", json!({}), tl!("Merge them into one shape")));
+    } else if n > 2 {
+        v.push(task(tl!("Auto-layout"), "dt-layout", "diagram.layout", json!({}), tl!("Lay them out by their connectors (layered)")));
+        v.push(task(tl!("Group"), "group", "object.group", json!({}), tl!("Group them (⌘G)")));
+        v.push(task(tl!("Align"), "sx-al-hcenter", "window.panel", json!({"panel": "align"}), tl!("Align and distribute them")));
+        v.push(task(tl!("Unite"), "squares-unite", "object.pathfinder.unite", json!({}), tl!("Merge them into one shape")));
+    } else if let Some(f) = first {
+        if let Some(c) = &f.connector {
+            use splinx_doc::connector::Route;
+            for (name, icon, route) in [
+                (tl!("Straight"), "dt-line", Route::Straight),
+                (tl!("Elbow"), "dt-connector", Route::Elbow),
+                (tl!("Curved"), "dt-curvature", Route::Curved),
+            ] {
+                let id = format!("{route:?}").to_lowercase();
+                let mut it = task(name, icon, "connector.set", json!({"route": id}), tl!("How the connector runs"));
+                it.on = c.route == route;
+                v.push(it);
+            }
+            if c.label.is_none() {
+                v.push(task(tl!("Add Label"), "dt-type", "connector.set", json!({"label": "label"}), tl!("Text that rides along the connector")));
+            }
+        } else if f.equation.is_some() {
+            v.push(task(tl!("Edit Equation"), "dt-equation", "equation.editor", json!({}), tl!("Edit its LaTeX")));
+            v.push(task(tl!("Label Size"), "dt-type", "equation.edit", json!({"size": label}), tl!("The document's label size")));
+        } else if f.graph.is_some() {
+            v.push(task(tl!("Data…"), "dt-chart", "graph.setData", json!({}), tl!("The values the chart shows")));
+            v.push(task(tl!("Type…"), "dt-chart", "graph.setType", json!({}), tl!("Column, bar, line, scatter, pie, …")));
+        } else {
+            match &f.kind {
+                NodeKind::Group { .. } => {
+                    v.push(task(tl!("Ungroup"), "ungroup", "object.ungroup", json!({}), tl!("Ungroup (⇧⌘G)")));
+                    v.push(task(tl!("Isolate"), "square-dashed", "object.isolate", json!({}), tl!("Edit inside the group")));
+                }
+                NodeKind::Text(_) => {
+                    v.push(task(tl!("Label Size"), "dt-type", "text.setStyle", json!({"size": label}), tl!("The document's label size")));
+                    v.push(task(tl!("Create Outlines"), "type", "type.createOutlines", json!({}), tl!("Turn the text into shapes")));
+                }
+                NodeKind::Image(_) => {
+                    v.push(task(tl!("Crop"), "slice", "object.cropImage", json!({}), tl!("Crop the image")));
+                    v.push(task(tl!("Image Trace"), "dt-image", "window.panel", json!({"panel": "imageTrace"}), tl!("Turn it into vector shapes")));
+                }
+                NodeKind::Path { path, .. } if !path.is_closed() => {
+                    let arrowed = f.appearance.stroke().is_some_and(|s| s.end_arrow.is_some());
+                    if arrowed {
+                        v.push(task(tl!("No Arrow"), "dt-line", "stroke.set", json!({"endArrow": null}), tl!("Remove the arrowhead")));
+                    } else {
+                        v.push(task(
+                            tl!("Add Arrow"),
+                            "sx-arrow-tip",
+                            "stroke.set",
+                            json!({"endArrow": "Triangle", "arrowAlign": "tip"}),
+                            tl!("An arrowhead at its end"),
+                        ));
+                    }
+                    v.push(task(tl!("Simplify"), "spline", "object.path.simplify", json!({}), tl!("Fewer anchor points, same shape")));
+                }
+                _ => {
+                    v.push(task(
+                        tl!("Offset Path"),
+                        "square-dashed",
+                        "object.path.offsetPath",
+                        json!({}),
+                        tl!("A copy grown or shrunk by a distance"),
+                    ));
+                    v.push(task(tl!("Simplify"), "spline", "object.path.simplify", json!({}), tl!("Fewer anchor points, same shape")));
+                }
+            }
+        }
+    }
+    v.push(task(tl!("Duplicate"), "copy", "edit.duplicate", json!({}), tl!("Duplicate (⌘D)")));
+    v
 }
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_task_bar_offers_what_the_selection_needs_next() {
+        use serde_json::json;
+        let mut s = splinx_engine::Session::new();
+        s.execute("file.new", &json!({"preset": "ACM Column"})).unwrap();
+        let labels = |s: &splinx_engine::Session| {
+            let st = s.doc().unwrap();
+            super::task_items(&st.doc, &st.selection).into_iter().map(|i| i.label).collect::<Vec<_>>()
+        };
+        let a = s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 40, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        assert_eq!(labels(&s), ["Offset Path", "Simplify", "Duplicate"]);
+        let b = s.execute("shape.rectangle", &json!({"x": 150, "y": 100, "width": 40, "height": 20})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [a, b]})).unwrap();
+        assert_eq!(labels(&s)[0], "Connect", "two objects: join them");
+        let c = s.execute("connector.create", &json!({})).unwrap()["id"].as_u64().unwrap();
+        let st = s.doc().unwrap();
+        let items = super::task_items(&st.doc, &st.selection);
+        assert_eq!(items.iter().map(|i| i.label).collect::<Vec<_>>(), ["Straight", "Elbow", "Curved", "Add Label", "Duplicate"]);
+        assert!(items[0].on && !items[1].on, "the current route is on");
+        s.execute("select.set", &json!({"ids": [a, b, c]})).unwrap();
+        assert_eq!(labels(&s)[0], "Auto-layout");
+        // an open line: its arrow, one click away
+        let l = s.execute("shape.line", &json!({"x1": 10, "y1": 150, "x2": 90, "y2": 150})).unwrap()["id"].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [l]})).unwrap();
+        let st = s.doc().unwrap();
+        let add = super::task_items(&st.doc, &st.selection).into_iter().find(|i| i.label == "Add Arrow").unwrap();
+        s.execute(add.command, &add.params).unwrap();
+        assert_eq!(labels(&s)[0], "No Arrow");
+        // text: the document's label size
+        s.execute("text.create", &json!({"x": 20, "y": 60, "text": "label", "size": 24})).unwrap();
+        let st = s.doc().unwrap();
+        let size = super::task_items(&st.doc, &st.selection).into_iter().find(|i| i.label == "Label Size").unwrap();
+        assert_eq!(size.params["size"], 8.0);
+    }
 
     #[test]
     fn the_3d_gizmo_stays_inside_the_canvas_for_a_solid_larger_than_the_view() {
