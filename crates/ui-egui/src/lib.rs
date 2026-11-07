@@ -829,6 +829,9 @@ impl SplinxApp {
     }
 
     fn logic_frame(&mut self, ctx: &egui::Context) {
+        // the rest pose back before anything else runs (commands, saving, recovery): an edit made at the playhead
+        // becomes keys or reaches the rest pose ([`timeline::unpose`])
+        timeline::unpose(self);
         i18n::set_current(self.ui_language());
         if !self.styled {
             theme::install_fonts(ctx);
@@ -1037,6 +1040,8 @@ impl SplinxApp {
                 // the Timeline under the canvas
                 timeline::show(self, ui);
             }
+            // paused with the Timeline open: the canvas shows and edits the document at the playhead
+            timeline::pose(self);
             canvas::show(self, ui);
         });
         equations::show_inline(self, &ctx);

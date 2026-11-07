@@ -6,8 +6,15 @@
 //! click to select it (and move the playhead there), drag it to another time, right-click for its ease or to delete
 //! it, Delete removes the selected key. While the Timeline is open, the canvas shows the document at the playhead.
 //!
-//! `timeline.show`, `timeline.seek`, `timeline.play` and `timeline.status` drive it from scripts and agents; the keys
-//! themselves are `anim.*` commands (one undo step each).
+//! **Posed.** While the Timeline is open and paused, the document is shown and edited at the playhead: its animated
+//! objects are swapped for how they are then (no undo step), so handles, hover and clicks match what is drawn. Each
+//! frame starts by putting the rest pose back ([`unpose`]): commands, saving and recovery never see the posed copy. An
+//! edit made while posed is turned back: with **Record** on it becomes keys at the playhead ([`Animation::record`]: a
+//! move, turn or scale, opacity, colours, stroke width, effect numbers) and the rest pose stays; with Record off it
+//! reaches the rest pose through the inverse of the object's transform there. Its undo step restores the rest pose.
+//!
+//! `timeline.show`, `timeline.seek`, `timeline.play`, `timeline.record` and `timeline.status` drive it from scripts and
+//! agents; the keys themselves are `anim.*` commands (one undo step each).
 
 use std::sync::Arc;
 
@@ -34,6 +41,19 @@ pub struct Timeline {
     dragging: Option<(NodeId, Prop, f64, f64)>,
     /// The last frame made: (document uid, revision, time) and it.
     cache: Option<((u64, u64, u64), Arc<Document>)>,
+    /// Record: edits at the playhead set keys.
+    pub record: bool,
+    /// The document while posed at the playhead.
+    posed: Option<Posed>,
+}
+
+/// A document posed at the playhead: the rest pose, the posed copy, the time, and the undo depth then.
+struct Posed {
+    uid: u64,
+    base: Arc<Document>,
+    posed: Arc<Document>,
+    t: f64,
+    undo: usize,
 }
 
 /// Row height, label column width, ruler height.
@@ -52,7 +72,8 @@ impl Timeline {
 /// The document as the canvas should show it: at the playhead while the Timeline is open and it has keys.
 pub fn frame(app: &mut SplinxApp, doc: &Arc<Document>, uid: u64, revision: u64) -> Option<Arc<Document>> {
     let tl = &mut app.timeline;
-    if !tl.open {
+    // posed: the document is already at the playhead
+    if !tl.open || tl.posed.is_some() {
         return None;
     }
     let a = doc.animation.as_deref().filter(|a| !a.tracks.is_empty())?;
@@ -98,7 +119,156 @@ pub fn tick(app: &mut SplinxApp, ctx: &egui::Context) {
     }
 }
 
+/// Show and edit the document at the playhead (when the Timeline is open and paused, and it has keys or Record is
+/// on).
+pub fn pose(app: &mut SplinxApp) {
+    let tl = &app.timeline;
+    if tl.posed.is_some() || !tl.open || tl.playing.is_some() {
+        return;
+    }
+    let (record, t) = (tl.record, tl.t);
+    let Some(st) = app.session.active_mut() else { return };
+    if st.interaction.is_some() {
+        return;
+    }
+    let base = st.doc.clone();
+    let anim = base.animation.as_deref().cloned().unwrap_or_default();
+    if anim.tracks.is_empty() && !record {
+        return;
+    }
+    let t = anim.time(t);
+    let mut posed = anim.frame(&base, t);
+    posed.animation = base.animation.clone();
+    let posed = Arc::new(posed);
+    st.doc = posed.clone();
+    st.revision += 1;
+    app.timeline.posed = Some(Posed { uid: st.uid, base, posed, t, undo: st.history.undo.len() });
+}
+
+/// Put the rest pose back (each frame starts with it): an edit made while posed becomes keys (Record) or reaches the
+/// rest pose, its undo step restoring the rest pose.
+pub fn unpose(app: &mut SplinxApp) {
+    let record = app.timeline.record;
+    let Some(p) = app.timeline.posed.take() else { return };
+    let Some(st) = app.session.active_mut().filter(|st| st.uid == p.uid) else { return };
+    if st.interaction.is_some() {
+        // mid-drag: stays posed until the drag ends
+        app.timeline.posed = Some(p);
+        return;
+    }
+    let edited = st.history.undo.len() > p.undo && !Arc::ptr_eq(&st.doc, &p.posed);
+    if !edited {
+        st.doc = p.base;
+        st.revision += 1;
+        return;
+    }
+    let after = st.doc.clone();
+    let mut out: Document = (*after).clone();
+    let mut anim = p.base.animation.as_deref().cloned().unwrap_or_default();
+    let mut ids: Vec<NodeId> = anim.nodes();
+    // the objects the edit changed (or made): compare with the posed copy
+    after.walk(|n| {
+        if p.posed.node(n.id).is_none_or(|was| was != n) && !ids.contains(&n.id) && p.base.node(n.id).is_some() && !n.is_layer() {
+            ids.push(n.id);
+        }
+    });
+    let mut keys = 0;
+    for id in ids {
+        let (Some(rest), Some(now), Some(was)) = (p.base.node(id), after.node(id), p.posed.node(id)) else { continue };
+        let changed = now != was;
+        let restored = if !changed {
+            rest.clone()
+        } else if record {
+            keys += anim.record(&p.posed, &after, id, p.t);
+            rest.clone()
+        } else {
+            // the edit reaches the rest pose: its move, turn and scale applied to the rest pose (so the object is where
+            // it was left at the playhead), else (a reshape) through the inverse of its transform there; what has keys
+            // keeps its rest value
+            let mut r = rest_edit(&anim, &p.base, &p.posed, &after, id, p.t).unwrap_or_else(|| {
+                let mut r = now.clone();
+                let a = anim.transform_at(&p.base, id, p.t);
+                if a != splinx_geom::Affine::IDENTITY {
+                    r.transform(a.inverse(), true);
+                }
+                r
+            });
+            let has = |prop: Prop| anim.track(id, &prop).is_some();
+            if has(Prop::Opacity) {
+                r.opacity = rest.opacity;
+            }
+            if has(Prop::Fill)
+                && let (Some(f), Some(rf)) = (r.appearance.fill_mut(), rest.appearance.fill())
+            {
+                f.paint = rf.paint.clone();
+            }
+            if (has(Prop::Stroke) || has(Prop::StrokeWidth))
+                && let (Some(sk), Some(rs)) = (r.appearance.stroke_mut(), rest.appearance.stroke())
+            {
+                if has(Prop::Stroke) {
+                    sk.paint = rs.paint.clone();
+                }
+                if has(Prop::StrokeWidth) {
+                    sk.width = rs.width;
+                }
+            }
+            r
+        };
+        if let Some(n) = out.node_mut(id) {
+            *n = restored;
+        }
+    }
+    if record && keys > 0 {
+        anim.duration = anim.duration.max(p.t);
+    }
+    out.animation = (!anim.tracks.is_empty() || record).then(|| Box::new(anim)).filter(|a| !a.tracks.is_empty()).or(p.base.animation.clone());
+    if let Some(last) = st.history.undo.last_mut() {
+        // undoing it goes back to the rest pose, not the posed copy
+        last.doc = p.base.clone();
+        if record && keys > 0 {
+            last.label = "Record Keyframes".into();
+        }
+    }
+    st.doc = Arc::new(out);
+    st.revision += 1;
+}
+
+/// `id`'s rest pose with the move, turn and scale the posed edit (`before` → `after`) made, if that reproduces the
+/// edit at `t` (a move, turn or scale, not a reshape).
+fn rest_edit(anim: &Animation, rest: &Document, before: &Document, after: &Document, id: NodeId, t: f64) -> Option<splinx_doc::Node> {
+    use splinx_geom::Affine;
+    let (ob, oa) = (before.oriented_bounds(&[id], false)?, after.oriented_bounds(&[id], false)?);
+    let (r0, b, a) = (rest.node(id)?, before.node(id)?, after.node(id)?);
+    let turn = splinx_geom::normalize_deg(a.bbox_angle - b.bbox_angle);
+    let ratio = |n: f64, o: f64| if o.abs() > 1e-9 { n / o } else { 1.0 };
+    let (rx, ry) = (ratio(oa.rect.width(), ob.rect.width()), ratio(oa.rect.height(), ob.rect.height()));
+    let moved = (oa.to_doc() * oa.rect.center()) - (ob.to_doc() * ob.rect.center());
+    let c = r0.geometric_bounds()?.center().to_vec2();
+    let axes = Affine::rotate(-r0.bbox_angle.to_radians());
+    let edit = Affine::translate(moved)
+        * Affine::translate(c)
+        * Affine::rotate(-turn.to_radians())
+        * axes
+        * Affine::scale_non_uniform(rx, ry)
+        * axes.inverse()
+        * Affine::translate(-c);
+    let mut r = r0.clone();
+    r.transform(edit, true);
+    // check: posed at t, it is where the edit left it
+    let mut probe = rest.clone();
+    *probe.node_mut(id)? = r.clone();
+    let mut shown = r.clone();
+    let at = anim.transform_at(&probe, id, t);
+    if at != Affine::IDENTITY {
+        shown.transform(at, true);
+    }
+    let (got, want) = (shown.geometric_bounds()?, a.geometric_bounds()?);
+    let close = |p: f64, q: f64| (p - q).abs() < 1e-3 * (1.0 + q.abs());
+    (close(got.x0, want.x0) && close(got.y0, want.y0) && close(got.x1, want.x1) && close(got.y1, want.y1)).then_some(r)
+}
+
 fn play(app: &mut SplinxApp, on: bool) {
+    unpose(app);
     let duration = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| a.duration)).unwrap_or(5.0);
     if on {
         // from the start again when at the end
@@ -113,6 +283,7 @@ fn play(app: &mut SplinxApp, on: bool) {
 }
 
 fn seek(app: &mut SplinxApp, t: f64) {
+    unpose(app);
     app.timeline.t = t.max(0.0);
     if app.timeline.playing.is_some() {
         app.timeline.playing = Some((crate::now_ms(), app.timeline.t));
@@ -126,6 +297,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
         "timeline.show" => {
             app.timeline.open = flag(app.timeline.open);
             if !app.timeline.open {
+                unpose(app);
                 app.timeline.playing = None;
             }
             Ok(json!(app.timeline.open))
@@ -143,7 +315,14 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             play(app, on);
             Ok(json!(on))
         }
-        "timeline.status" => Ok(json!({"open": app.timeline.open, "t": app.timeline.t, "playing": app.timeline.playing.is_some()})),
+        "timeline.record" => {
+            app.timeline.record = flag(app.timeline.record);
+            if app.timeline.record {
+                app.timeline.open = true;
+            }
+            Ok(json!(app.timeline.record))
+        }
+        "timeline.status" => Ok(json!({"open": app.timeline.open, "t": app.timeline.t, "playing": app.timeline.playing.is_some(), "record": app.timeline.record})),
         _ => return None,
     })
 }
@@ -252,6 +431,12 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         if ui.button(if playing { "⏸" } else { "▶" }).on_hover_text(if playing { tl!("Pause") } else { tl!("Play") }).clicked() {
             play(app, !playing);
         }
+        // Record: edits on the canvas at the playhead set keys
+        let rec = app.timeline.record;
+        let label = egui::RichText::new(if rec { "● Record" } else { "○ Record" }).color(if rec { Color32::from_rgb(232, 70, 60) } else { t.text_dim });
+        if ui.add(egui::Button::new(label).selected(rec)).on_hover_text(tl!("Record: moving, turning, scaling, fading or recolouring an object sets keys at the playhead")).clicked() {
+            app.timeline.record = !rec;
+        }
         let now = anim.time(app.timeline.t);
         ui.label(egui::RichText::new(format!("{:>5.2} / {:.2} s", now, anim.duration)).monospace().size(12.0).color(t.text_strong));
         ui.separator();
@@ -296,6 +481,7 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
             if ui.small_button("✕").on_hover_text(tl!("Close the Timeline")).clicked() {
+                unpose(app);
                 app.timeline.open = false;
                 app.timeline.playing = None;
             }
@@ -483,6 +669,39 @@ mod tests {
         assert!(app.timeline.playing());
         app.run("timeline.show", json!({"on": false})).unwrap();
         assert!(!app.timeline.playing(), "closing stops it");
+    }
+
+    #[test]
+    fn record_turns_an_edit_at_the_playhead_into_keys_and_keeps_the_rest_pose() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+        let id = app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap();
+        let center = |app: &SplinxApp| app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
+        app.run("timeline.record", json!({"on": true})).unwrap();
+        app.run("timeline.seek", json!({"t": 1})).unwrap();
+        // posed (nothing animated yet: as drawn), then moved 50 right and turned 30° there
+        super::pose(&mut app);
+        app.run("object.move", json!({"dx": 50, "dy": 0})).unwrap();
+        app.run("object.rotate", json!({"angle": 30})).unwrap();
+        super::unpose(&mut app);
+        let l = app.run("anim.list", json!({})).unwrap();
+        let props: Vec<&str> = l["tracks"].as_array().unwrap().iter().filter_map(|t| t["prop"].as_str()).collect();
+        assert!(props.contains(&"x") && props.contains(&"rotation"), "{props:?}");
+        assert_eq!(app.run("anim.valueAt", json!({"id": id, "prop": "x", "t": 1})).unwrap(), json!(50.0));
+        assert!((app.run("anim.valueAt", json!({"id": id, "prop": "rotation", "t": 1})).unwrap().as_f64().unwrap() - 30.0).abs() < 1e-6);
+        // the drawing at rest didn't move
+        assert!((center(&app).x - 60.0).abs() < 1e-6, "{:?}", center(&app));
+        // Record off: an edit at the playhead reaches the rest pose through the object's transform there
+        app.run("timeline.record", json!({"on": false})).unwrap();
+        super::pose(&mut app);
+        app.run("object.move", json!({"dx": 0, "dy": 20})).unwrap();
+        super::unpose(&mut app);
+        let c = center(&app);
+        assert!((c.x - 60.0).abs() < 1e-6 && (c.y - 80.0).abs() < 1e-6, "moved 20 down at rest: {c:?}");
+        // undo goes back to the rest pose before it
+        app.run("edit.undo", json!({})).unwrap();
+        let c = center(&app);
+        assert!((c.y - 60.0).abs() < 1e-6, "{c:?}");
     }
 
     #[test]
