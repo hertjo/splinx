@@ -509,7 +509,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "threeD.renderVideo",
         "Render Video…",
         "",
-        "{seconds?: 6, fps?: 24, motion?: \"turn\"|\"drift\"|\"both\" (drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, path?} the page with its 3D solids and scenes (the selected ones, else all) moving: turned round and/or their smoke drifting, every frame ray traced (on the GPU where there is one) into the Script panel's Timeline and an MP4 (default on the Desktop; needs ffmpeg); the status bar shows the time left",
+        "{seconds?: 6 (the keyframes' length), fps?: 24 (theirs), motion?: \"keys\"|\"turn\"|\"drift\"|\"both\" (keys when the document has keyframes; else drift when a scene has smoke, else turn), degrees?: 360, resolution?: \"720p\"|\"1080p\"|\"1440p\"|\"4k\" (1080p; or ppi), samples?, gpu?: true, format?: \"mp4\"|\"gif\"|\"webp\" (from the path's extension, else mp4), path?} the page as it moves: its keyframes (the Timeline's animation) and its 3D solids and scenes (the selected ones, else all) turned round and/or their smoke drifting, every frame rendered (ray tracing on the GPU where there is one) into the Script panel's Timeline and a file (default on the Desktop; needs ffmpeg); the status bar shows the time left",
     ),
     ("threeD.cancelVideo", "Stop Video Render", "", "{} stop the video rendering after the frame it is on"),
     ("ui.renderVideoDialog", "Render 3D Video…", "", "{} the Render 3D Video dialog: length, frame rate, motion, resolution, quality, GPU"),
