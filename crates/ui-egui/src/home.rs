@@ -422,7 +422,7 @@ fn nav_item(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, on: bool) -> egui:
     resp
 }
 
-fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, scroll_to: &mut Option<&'static str>) {
+fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_to: &mut Option<&'static str>) {
     ui.add_space(20.0);
     ui.horizontal(|ui| {
         ui.add_space(8.0);
@@ -457,10 +457,10 @@ fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, scroll_to: &mut Option<
         app.run("file.open", json!({})).ok();
     }
     ui.add_space(14.0);
-    if nav_item(ui, t, "dt-select", tl!("Home"), true).clicked() {
+    if nav_item(ui, t, "dt-select", tl!("Home"), !gallery).clicked() {
         *scroll_to = Some("top");
     }
-    if nav_item(ui, t, "sx-graphic-styles", tl!("Templates"), false).clicked() {
+    if nav_item(ui, t, "sx-graphic-styles", tl!("Templates"), gallery).clicked() {
         *scroll_to = Some("templates");
     }
     if nav_item(ui, t, "history", tl!("Recent"), false).clicked() {
@@ -677,7 +677,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     ui.painter().line_segment([side.right_top(), side.right_bottom()], Stroke::new(1.0, t.divider));
     let mut nav: Option<&'static str> = None;
     let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(side.shrink2(vec2(12.0, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
-    sidebar(app, &mut sui, &t, &mut nav);
+    sidebar(app, &mut sui, &t, st.gallery, &mut nav);
     if nav == Some("templates") {
         st.gallery = true;
     } else if nav.is_some() {
