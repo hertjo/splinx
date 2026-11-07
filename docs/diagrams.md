@@ -18,6 +18,13 @@ connectors along.
   (horizontal–vertical–horizontal or vertical–horizontal–vertical), or one bend when one side is horizontal and the
   other vertical. `curved`: a cubic leaving and arriving square to its sides, its handles half the distance long.
 - **Gap.** It stops `gap` points (4) short of each object.
+- **Around obstacles.** An elbow steers round the other top-level objects near its ends (not connectors, not its
+  ends, nothing that encloses an end such as a background or a frame they sit in), each padded by 12 pt. It leaves
+  each side square to it for 12 pt, then takes the shortest run of horizontal and vertical segments that enters
+  none of them, a bend costing $0.15\,(d + 40)$ pt of length for the distance $d$ between the stubs, so it prefers
+  going round in one sweep to a staircase: A* (Manhattan-distance heuristic) over the grid that the obstacles' edges
+  and the two stubs make, its states a grid point and the direction it was reached in. With $n$ obstacles the grid
+  has $(2n + 2)^2$ points. When nothing is in the way, or no route exists, it is the plain elbow above.
 
 | Command | Does |
 |---|---|
@@ -30,7 +37,7 @@ connectors along.
 1. **Connectors** (this): the model, refreshed after every edit, `connector.*`.
 2. **Connector tool** (done): drag from one object to another on the canvas, sides shown as you hover; the Inspector's route
    and arrow options.
-3. **Routing around obstacles**: elbow connectors find a path around the objects between their ends.
+3. **Routing around obstacles** (done): elbow connectors find a path around the objects between their ends.
 4. **Labels**: text on a connector that stays at its middle (or a chosen place) as it moves.
 5. **Auto-layout**: layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
    selection, connectors following.
