@@ -1185,7 +1185,7 @@ fn normalize_panel(input: &str) -> Option<&'static str> {
     if name.eq_ignore_ascii_case("layers") {
         return Some("layers");
     }
-    if name.eq_ignore_ascii_case("libraries") {
+    if name.eq_ignore_ascii_case("libraries") || name.eq_ignore_ascii_case("insert") {
         return Some("libraries");
     }
     if name.eq_ignore_ascii_case("script") {
@@ -2841,7 +2841,7 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
                 panel("Image Trace", "imageTrace"),
                 panel("Info", "info"),
                 panel("Layers", "layers"),
-                panel("Libraries", "libraries"),
+                panel("Insert", "libraries"),
                 panel("Links", crate::panels::links::ID),
                 panel("Magic Wand", "magicWand"),
                 panel("Navigator", "navigator"),

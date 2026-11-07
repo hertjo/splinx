@@ -9,6 +9,8 @@ use crate::{SplinxApp, menus};
 
 /// The prefix of a panel's palette id (`panel:<id>` runs `window.panel {panel: id}`).
 const PANEL: &str = "panel:";
+/// The prefix of an Insert gallery item (`insert:<id>` puts it at the centre of the view).
+const INSERT: &str = "insert:";
 
 /// Every panel the palette opens: the Inspector's tabs, then the other panels (id, English label).
 fn panels() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -30,6 +32,9 @@ pub fn items() -> Vec<(String, String, String)> {
     for tool in splinx_tools::catalog::all_tools() {
         items.push((tool.label.to_string(), format!("tool:{}", tool.id), crate::shortcut_editor::tool_shortcut(tool.id).unwrap_or("").to_string()));
     }
+    for it in splinx_engine::cmd::insert::ITEMS {
+        items.push((format!("Insert: {} ({})", it.name, it.keywords), format!("{INSERT}{}", it.id), String::new()));
+    }
     for (id, label) in panels() {
         let shortcut = crate::shortcut_editor::panel_shortcut(id).unwrap_or("").to_string();
         items.push((format!("Panel: {label}"), format!("{PANEL}{id}"), shortcut));
@@ -40,6 +45,10 @@ pub fn items() -> Vec<(String, String, String)> {
 /// A palette label in `lang`: each `›`-separated menu segment and the command label translate on
 /// their own; "Panel: Name" as "Panel" and the panel's name.
 fn shown_label(lang: crate::i18n::Lang, label: &str) -> String {
+    if label.starts_with("Insert: ") {
+        // the item's name, its search words in brackets: shown as they are
+        return label.to_string();
+    }
     if let Some(name) = label.strip_prefix("Panel: ") {
         // Entries are built for the UI language (`tl!`); tests build them for others too.
         let template = if lang == crate::i18n::current() { tl!("Panel: {name}") } else { crate::i18n::tr(lang, "Panel: {name}") };
@@ -155,6 +164,8 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
         app.ui.palette_open = false;
         if let Some(tool) = id.strip_prefix("tool:") {
             app.select_tool(tool);
+        } else if let Some(item) = id.strip_prefix(INSERT) {
+            crate::panels::insert::insert(app, item);
         } else if let Some(panel) = id.strip_prefix(PANEL) {
             menus::invoke(app, "window.panel", json!({ "panel": panel }));
         } else {

@@ -23,6 +23,7 @@ pub mod graphic_styles;
 pub mod history;
 pub mod image_trace;
 pub mod info;
+pub mod insert;
 pub mod layers;
 pub mod library_panel;
 pub mod links;
@@ -170,18 +171,9 @@ pub fn panel_menu(app: &mut SplinxApp, ui: &mut Ui, id: &str, rect: Rect) {
     });
 }
 
-pub fn libraries(_app: &mut SplinxApp, ui: &mut Ui) {
-    let t = Tokens::get(ui.ctx());
-    ui.add_space(20.0);
-    ui.vertical_centered(|ui| {
-        icons::icon(ui, "library", 40.0, t.text_dim);
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(tl!("Local Libraries")).size(14.0).color(t.text));
-        dim_label(
-            ui,
-            "Drag art, colors and text styles here to reuse them across documents. Libraries are stored on this machine — no account required.",
-        );
-    });
+/// The dock's Insert tab: the gallery of ready-made building blocks ([`insert`]).
+pub fn libraries(app: &mut SplinxApp, ui: &mut Ui) {
+    insert::show(app, ui);
 }
 
 // ---------- shared helpers ----------
