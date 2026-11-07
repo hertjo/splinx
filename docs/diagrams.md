@@ -26,10 +26,16 @@ connectors along.
   and the two stubs make, its states a grid point and the direction it was reached in. With $n$ obstacles the grid
   has $(2n + 2)^2$ points. When nothing is in the way, or no route exists, it is the plain elbow above.
 
+- **Labels.** `label` on `connector.create` or `connector.set` gives a connector a text object (12 pt, its colour;
+  `labelSize`) that it keeps centred on itself at `labelAt` (0 at its start, 1 at its end, by length; ½), the line
+  broken 4 pt round the text's bounds (each segment cut where it enters and leaves them, so a curve stays a curve).
+  An empty `label` removes it. Labels aren't obstacles for routing. Moving a label by hand puts it back; set
+  `labelAt` to slide it.
+
 | Command | Does |
 |---|---|
-| `connector.create {from, to, route?, fromSide?, toSide?, arrow?, color?, width?, dash?, gap?}` | a connector (or between the two selected objects) |
-| `connector.set {ids?, route?, fromSide?, toSide?, gap?, from?, to?}` | change connectors |
+| `connector.create {from, to, route?, fromSide?, toSide?, arrow?, color?, width?, dash?, gap?, label?, labelAt?, labelSize?}` | a connector (or between the two selected objects) |
+| `connector.set {ids?, route?, fromSide?, toSide?, gap?, from?, to?, label?, labelAt?}` | change connectors |
 | `connector.list {}` | every connector |
 
 ## Plan
@@ -38,7 +44,7 @@ connectors along.
 2. **Connector tool** (done): drag from one object to another on the canvas, sides shown as you hover; the Inspector's route
    and arrow options.
 3. **Routing around obstacles** (done): elbow connectors find a path around the objects between their ends.
-4. **Labels**: text on a connector that stays at its middle (or a chosen place) as it moves.
+4. **Labels** (done): text on a connector that stays at its middle (or a chosen place) as it moves.
 5. **Auto-layout**: layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
    selection, connectors following.
 6. **Python and agent**: `sx.connect`, `sx.layout`, the help sheet and the agent's skill.
