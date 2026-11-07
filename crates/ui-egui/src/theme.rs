@@ -289,12 +289,18 @@ const fn hex(s: u32) -> Color32 {
 pub const FONT_UI: &str = "ui";
 pub const FONT_UI_SEMIBOLD: &str = "ui-semibold";
 pub const FONT_MONO: &str = "mono";
+pub const FONT_SERIF: &str = "serif";
 
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(FONT_UI_SEMIBOLD.into()))
 }
 pub fn mono(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(FONT_MONO.into()))
+}
+
+/// The serif (Source Serif 4), for the Home screen's section titles.
+pub fn serif(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(FONT_SERIF.into()))
 }
 
 pub fn install_fonts(ctx: &egui::Context) {
@@ -305,6 +311,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     add(&mut fonts, "SourceSans3", include_bytes!("../../../assets/fonts/SourceSans3-Regular.ttf"));
     add(&mut fonts, "SourceSans3-Semibold", include_bytes!("../../../assets/fonts/SourceSans3-Semibold.ttf"));
     add(&mut fonts, "JetBrainsMono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));
+    add(&mut fonts, "SourceSerif4", include_bytes!("../../../assets/fonts/SourceSerif4-Regular.ttf"));
     let fallback: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let mut prop = vec!["SourceSans3".to_string()];
     prop.extend(fallback.clone());
@@ -315,6 +322,9 @@ pub fn install_fonts(ctx: &egui::Context) {
     let mut ui = vec!["SourceSans3".to_string()];
     ui.extend(fallback.clone());
     fonts.families.insert(FontFamily::Name(FONT_UI.into()), ui);
+    let mut serif = vec!["SourceSerif4".to_string()];
+    serif.extend(fallback.clone());
+    fonts.families.insert(FontFamily::Name(FONT_SERIF.into()), serif);
     let mut mono = vec!["JetBrainsMono".to_string()];
     mono.extend(fallback);
     fonts.families.insert(FontFamily::Name(FONT_MONO.into()), mono);

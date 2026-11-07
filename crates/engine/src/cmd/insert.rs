@@ -20,24 +20,6 @@ pub fn specs() -> Vec<CommandSpec> {
             list
         ),
         cmd!(
-            query "starter.list",
-            "Starting Figures",
-            [],
-            None,
-            "{} → [{id, name, description, preset}] the starting figures file.newStarter opens",
-            always,
-            starters
-        ),
-        cmd!(
-            "file.newStarter",
-            "New from Starting Figure",
-            [],
-            None,
-            "{starter: id (starter.list)} a new document from a paper preset with a figure laid out on it (panels, a plot, a pipeline, a network, a slide, a poster), all editable → {starter, ids}",
-            always,
-            new_starter
-        ),
-        cmd!(
             "insert.item",
             "Insert",
             [],
@@ -98,64 +80,6 @@ pub static ITEMS: &[Item] = &[
     it("cycle", "Cycle", "Diagram", "loop circular process feedback", false, cycle),
     it("tree", "Tree", "Diagram", "hierarchy org chart children", false, tree),
     it("network", "Neural network", "Diagram", "layers neurons perceptron mlp ml", false, network),
-];
-
-/// A starting figure: a paper preset and the items placed on it, each `(item, centre x, centre y, width, height)` as
-/// fractions of the artboard (no size: the item's own).
-pub struct Starter {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub preset: &'static str,
-    pub items: &'static [Placed],
-}
-
-/// An item on a starting figure: `(item, centre x, centre y, width and height)`, fractions of the artboard.
-pub type Placed = (&'static str, f64, f64, Option<(f64, f64)>);
-
-pub static STARTERS: &[Starter] = &[
-    Starter {
-        id: "two-panel",
-        name: "Two-panel figure",
-        description: "Panels (a) and (b) across the page",
-        preset: "ACM Full Width",
-        items: &[("panels-2", 0.5, 0.5, Some((0.96, 0.92)))],
-    },
-    Starter {
-        id: "results",
-        name: "Results plot",
-        description: "Axes, a curve and a legend in a column",
-        preset: "ACM Column",
-        items: &[("plot", 0.47, 0.53, Some((0.9, 0.86))), ("legend", 0.8, 0.2, None)],
-    },
-    Starter {
-        id: "pipeline",
-        name: "Pipeline",
-        description: "A three-step flow, connectors attached",
-        preset: "NeurIPS / ICLR Text Width",
-        items: &[("flow", 0.5, 0.5, None)],
-    },
-    Starter {
-        id: "network",
-        name: "Network diagram",
-        description: "A small neural network, column width",
-        preset: "ACM Column",
-        items: &[("network", 0.5, 0.52, None)],
-    },
-    Starter {
-        id: "slide",
-        name: "Slide",
-        description: "A Beamer slide with a title and two panels",
-        preset: "Beamer Slide 16:9",
-        items: &[("title", 0.5, 0.13, None), ("panels-2", 0.5, 0.6, Some((0.9, 0.66)))],
-    },
-    Starter {
-        id: "poster",
-        name: "Poster",
-        description: "An A0 poster: a title and four panels",
-        preset: "Poster A0",
-        items: &[("title", 0.5, 0.06, None), ("panels-4", 0.5, 0.55, Some((0.9, 0.82)))],
-    },
 ];
 
 pub fn find(id: &str) -> Option<&'static Item> {
@@ -670,30 +594,6 @@ fn network(b: &mut B) -> Result<()> {
 
 // ---------- the commands ----------
 
-fn starters(_s: &mut Session, _p: &Value) -> Result<Value> {
-    Ok(json!(STARTERS.iter().map(|t| json!({ "id": t.id, "name": t.name, "description": t.description, "preset": t.preset })).collect::<Vec<_>>()))
-}
-
-fn new_starter(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "file.newStarter";
-    let id = p.get("starter").and_then(Value::as_str).ok_or_else(|| bad(C, "pass starter (an id from starter.list)"))?;
-    let t = STARTERS.iter().find(|t| t.id == id).ok_or_else(|| bad(C, format!("no starting figure `{id}`")))?;
-    s.execute("file.new", &json!({ "preset": t.preset, "name": t.name }))?;
-    let board = s.doc()?.doc.artboards.first().map(|a| a.rect).ok_or_else(|| bad(C, "no artboard"))?;
-    let mut ids = vec![];
-    for (item, fx, fy, size) in t.items {
-        let mut q = json!({ "item": item, "x": board.x0 + fx * board.width(), "y": board.y0 + fy * board.height() });
-        if let Some((fw, fh)) = size {
-            q["width"] = json!(fw * board.width());
-            q["height"] = json!(fh * board.height());
-        }
-        let r = s.execute("insert.item", &q)?;
-        ids.extend(r["ids"].as_array().cloned().unwrap_or_default());
-    }
-    s.execute("select.set", &json!({ "ids": [] }))?;
-    Ok(json!({ "starter": t.id, "ids": ids }))
-}
-
 fn list(_s: &mut Session, _p: &Value) -> Result<Value> {
     Ok(json!(ITEMS.iter().map(|i| json!({ "id": i.id, "name": i.name, "category": i.category, "keywords": i.keywords })).collect::<Vec<_>>()))
 }
@@ -777,31 +677,6 @@ mod tests {
         }
         assert!(s.execute("insert.item", &json!({"item": "nope"})).is_err());
         assert_eq!(s.execute("insert.list", &json!({})).unwrap().as_array().unwrap().len(), super::ITEMS.len());
-    }
-
-    #[test]
-    fn starting_figures_open_with_their_figure_inside_the_artboard() {
-        for t in super::STARTERS {
-            let mut s = Session::new();
-            s.execute("file.newStarter", &json!({"starter": t.id})).unwrap_or_else(|e| panic!("{}: {e}", t.id));
-            let st = s.doc().unwrap();
-            let board = st.doc.artboards[0].rect;
-            let mut n = 0;
-            st.doc.walk(|node| {
-                if let Some(b) = node.geometric_bounds() {
-                    n += 1;
-                    assert!(
-                        b.x0 >= board.x0 - 0.5 && b.x1 <= board.x1 + 0.5 && b.y0 >= board.y0 - 0.5 && b.y1 <= board.y1 + 0.5,
-                        "{}: {:?} outside {:?}",
-                        t.id,
-                        b,
-                        board
-                    );
-                }
-            });
-            assert!(n > 2, "{}", t.id);
-        }
-        assert!(Session::new().execute("file.newStarter", &json!({"starter": "nope"})).is_err());
     }
 
     #[test]

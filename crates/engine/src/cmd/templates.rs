@@ -56,15 +56,15 @@ pub static LOOKS: &[Look] = &[
     Look {
         id: "splinx",
         name: "Splinx",
-        ink: "#16143C",
+        ink: "#1B1E3C",
         accent: "#3B5BDB",
-        second: "#1EAAF3",
-        third: "#9A93F5",
-        soft: "#E3F2FB",
-        soft2: "#ECEBFF",
-        dark: "#0B0A1F",
-        muted: "#6C6A8E",
-        faint: "#D6D4E6",
+        second: "#7FA4E6",
+        third: "#B3AEEA",
+        soft: "#EEF2FB",
+        soft2: "#F2F1FB",
+        dark: "#0F1129",
+        muted: "#6E7191",
+        faint: "#DCDEEA",
         night: false,
     },
     Look {
@@ -445,12 +445,14 @@ fn network(t: &mut T) -> Result<()> {
             }
         }
     }
-    let lw = t.b.w() * 0.6;
-    t.b.path(d, None, Some(l.third), lw)?;
+    let lw = t.b.w() * 0.5;
+    let weights = t.b.path(d, None, Some(l.muted), lw)?;
+    t.opacity(weights, 0.4)?;
     for (i, col) in pts.iter().enumerate() {
         for p in col {
-            let c = if i == 0 || i == 3 { l.accent } else { l.second };
-            t.b.circle(*p, r, Some(c), Some(l.ink))?;
+            let fill = if l.night { l.dark } else if i == 0 || i == 3 { l.soft } else { "#FFFFFF" };
+            let id = t.b.circle(*p, r, Some(fill), Some(l.accent))?;
+            t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 1.2 }))?;
         }
         let name = ["input", "hidden", "hidden", "output"][i];
         t.text(name, pt(cols[i], 1.2 * u), 0.8, l.muted, None, "c")?;
@@ -709,96 +711,75 @@ fn poster(t: &mut T) -> Result<()> {
 
 // ---------- animated mathematics ----------
 
-/// A closed curve (a heart), sampled.
-fn heart(n: usize) -> Vec<(f64, f64)> {
-    (0..n)
-        .map(|k| {
-            let s = std::f64::consts::TAU * k as f64 / n as f64;
-            (16.0 * s.sin().powi(3), -(13.0 * s.cos() - 5.0 * (2.0 * s).cos() - 2.0 * (3.0 * s).cos() - (4.0 * s).cos()))
-        })
-        .collect()
-}
-
+/// A square wave's Fourier series, drawn the classic way: its odd harmonics as epicycles on the left, each turning
+/// at its own frequency, the pen's height traced out as the wave on the right, the overshoot at each jump (Gibbs)
+/// plain to see.
 fn fourier(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
     let dur = 10.0;
-    t.ground(l.dark)?;
-    // on its dark ground, a light ink
-    let light = if l.night { l.ink } else { "#E8E7FF" };
-    // the curve's discrete Fourier transform, terms by size
-    let pts = heart(256);
-    let n = pts.len() as f64;
-    let mut terms: Vec<(i64, f64, f64)> = (-40..=40)
-        .map(|k: i64| {
-            let (mut re, mut im) = (0.0, 0.0);
-            for (j, (x, y)) in pts.iter().enumerate() {
-                let a = -std::f64::consts::TAU * k as f64 * j as f64 / n;
-                re += x * a.cos() - y * a.sin();
-                im += x * a.sin() + y * a.cos();
-            }
-            (k, re / n, im / n)
-        })
-        .collect();
-    terms.sort_by(|a, b| (b.1.hypot(b.2)).total_cmp(&a.1.hypot(a.2)));
-    terms.truncate(18);
-    let sc = h / 44.0;
-    let origin = pt(w * 0.36, h * 0.53);
-    // the pen's position (and each arm's pivot) at a time s in 0..1
-    let pivots = |s: f64| -> Vec<Point> {
-        let mut p = origin;
+    if l.night {
+        t.ground(l.dark)?;
+    }
+    let terms = 8usize;
+    let amp = h * 0.2;
+    let c0 = pt(w * 0.22, h * 0.52);
+    let (x0, x1) = (w * 0.43, w * 0.94);
+    let cycles = 2.0;
+    // each arm's pivot and the pen at time s (0..1 of the animation)
+    let chain = |s: f64| -> Vec<Point> {
+        let mut p = c0;
         let mut out = vec![p];
-        for (k, re, im) in &terms {
-            let a = std::f64::consts::TAU * *k as f64 * s;
-            p = pt(p.x + sc * (re * a.cos() - im * a.sin()), p.y + sc * (re * a.sin() + im * a.cos()));
+        for k in 0..terms {
+            let n = (2 * k + 1) as f64;
+            let r = amp * 4.0 / (std::f64::consts::PI * n);
+            let a = std::f64::consts::TAU * n * cycles * s;
+            p = pt(p.x + r * a.cos(), p.y - r * a.sin());
             out.push(p);
         }
         out
     };
-    let samples = 160;
-    let frames: Vec<Vec<Point>> = (0..=samples).map(|i| pivots(i as f64 / samples as f64)).collect();
-    // faint grid
-    let mut d = String::new();
-    let step = 2.4 * u;
-    let mut x = 0.0;
-    while x <= w {
-        d += &format!("M{x:.1} 0 L{x:.1} {h} ");
-        x += step;
+    let samples = 240;
+    let frames: Vec<Vec<Point>> = (0..=samples).map(|i| chain(i as f64 / samples as f64)).collect();
+    let lw = t.b.w();
+    // the axis of the wave, the ideal square wave faint behind it
+    t.b.line(pt(x0, c0.y), pt(x1, c0.y), l.faint, lw)?;
+    let mut sq = vec![];
+    for k in 0..=(cycles as usize * 2) {
+        let x = |f: f64| lerp(x0, x1, f / (cycles * 2.0));
+        let y = if k % 2 == 0 { c0.y - amp } else { c0.y + amp };
+        sq.push(pt(x(k as f64), y));
+        sq.push(pt(x((k + 1) as f64).min(x1), y));
     }
-    let mut y = 0.0;
-    while y <= h {
-        d += &format!("M0 {y:.1} L{w} {y:.1} ");
-        y += step;
-    }
-    let g = t.b.path(d, None, Some(l.faint), t.b.w() * 0.3)?;
-    t.opacity(g, 0.35)?;
-    // the trail, drawn as the pen goes
-    let tip: Vec<Point> = frames.iter().map(|f| *f.last().unwrap_or(&origin)).collect();
-    let tw = t.b.w() * 2.2;
-    t.trail(&tip, 96, l.second, tw, 0.0, dur)?;
-    // the epicycles: each a circle round its pivot and its arm, turning about the pivot as the pivot moves
-    let arm_w = t.b.w() * 0.9;
-    for (i, (k, re, im)) in terms.iter().enumerate() {
-        let p0 = frames[0][i];
-        let r = sc * re.hypot(*im);
-        if r < 0.6 {
-            continue;
-        }
-        let c = t.b.circle(p0, r, None, Some(l.third))?;
-        t.b.run("stroke.set", json!({ "ids": [c.0], "weight": arm_w * 0.7 })).ok();
+    let ideal = t.poly(&sq, l.muted, lw * 0.8)?;
+    t.b.run("stroke.set", json!({ "ids": [ideal.0], "dash": [u * 0.35, u * 0.35] }))?;
+    t.opacity(ideal, 0.55)?;
+    // the wave, drawn as the pen moves
+    let wave: Vec<Point> = frames.iter().enumerate().map(|(i, f)| pt(lerp(x0, x1, i as f64 / samples as f64), f.last().map(|p| p.y).unwrap_or(c0.y))).collect();
+    let ww = t.b.w() * 1.9;
+    t.trail(&wave, 120, l.accent, ww, 0.0, dur)?;
+    // the epicycles: a circle round each pivot and its arm, turning about the pivot as the pivot moves
+    for k in 0..terms {
+        let n = (2 * k + 1) as f64;
+        let r = amp * 4.0 / (std::f64::consts::PI * n);
+        let p0 = frames[0][k];
+        let c = t.b.circle(p0, r, None, Some(l.muted))?;
+        t.b.run("stroke.set", json!({ "ids": [c.0], "weight": lw * 0.7 }))?;
         t.opacity(c, 0.45)?;
-        let a0 = im.atan2(*re);
-        let tipp = pt(p0.x + r * a0.cos(), p0.y + r * a0.sin());
-        let arm = t.b.line(p0, tipp, light, arm_w)?;
+        let arm = t.b.line(p0, pt(p0.x + r, p0.y), l.ink, lw * 1.1)?;
         let grp = t.b.group(&[c, arm], "Epicycle")?;
-        let track: Vec<Point> = frames.iter().map(|f| f[i]).collect();
+        let track: Vec<Point> = frames.iter().map(|f| f[k]).collect();
         t.follow(grp, &track, 0.0, dur);
-        // turning k times round in the time: clockwise on the page for positive k (y is down), so negative rotation
         t.key(grp, Prop::Rotation, 0.0, 0.0, Ease::Linear);
-        t.key(grp, Prop::Rotation, dur, -360.0 * *k as f64, Ease::Linear);
+        t.key(grp, Prop::Rotation, dur, 360.0 * n * cycles, Ease::Linear);
     }
-    let pen = t.b.circle(tip[0], 0.45 * u, Some("#FFFFFF"), Some(l.second))?;
+    // the pen, and its partner at the head of the wave
+    let tip: Vec<Point> = frames.iter().map(|f| *f.last().unwrap_or(&c0)).collect();
+    let pen = t.b.circle(tip[0], 0.32 * u, Some(l.accent), None)?;
     t.follow(pen, &tip, 0.0, dur);
-    t.text("f(t) = Σ cₖ exp(2πi k t)", pt(w * 0.64, h * 0.16), 1.5, light, None, "l")?;
+    let head = t.b.circle(wave[0], 0.32 * u, Some(l.accent), None)?;
+    t.follow(head, &wave, 0.0, dur);
+    t.serif("f(t) = (4/π) Σ sin((2k−1)t) / (2k−1)", pt(w * 0.06, h * 0.12), 1.3, l.ink)?;
+    t.text("8 terms", pt(w * 0.06, h * 0.12 + 2.4 * u), 0.9, l.muted, None, "l")?;
     Ok(())
 }
 

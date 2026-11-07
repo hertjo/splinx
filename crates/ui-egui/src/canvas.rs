@@ -8,7 +8,7 @@ use splinx_geom::{Affine, BezPath, PathEl, Point, Rect};
 use splinx_tools::{Cursor, Mods, Overlay, PointerEvent, PointerKind};
 
 use crate::state::View;
-use crate::theme::{self, Tokens};
+use crate::theme::Tokens;
 use crate::{CacheKey, SplinxApp, now_ms, widgets};
 
 const RULER: f32 = 16.0;
@@ -164,7 +164,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         return;
     }
     if app.session.active().is_none() || app.ui.home.is_some() {
-        home(app, ui, full);
+        crate::home::show(app, ui, full);
         return;
     }
     let rect = if app.ui.view.rulers && app.ui.screen_mode < 3 { egui::Rect::from_min_max(full.min + vec2(RULER, RULER), full.max) } else { full };
@@ -1437,163 +1437,6 @@ fn draw_overlays(p: &egui::Painter, xf: &Xf, overlays: &[Overlay], t: &Tokens) {
     }
 }
 
-/// The Home screen shown when no document is open.
-fn home(app: &mut SplinxApp, ui: &mut Ui, rect: egui::Rect) {
-    let t = Tokens::get(ui.ctx());
-    ui.painter().rect_filled(rect, 0.0, t.panel_darker);
-    let inner = rect.shrink2(vec2((rect.width() - 860.0).max(40.0) / 2.0, 0.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
-    let ui = &mut child;
-    egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| {
-        ui.add_space(56.0);
-        // Brand header: the mark, the name, what it is for.
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(60.0, 60.0), egui::Sense::hover());
-            crate::brand::paint_mark(ui, r);
-            ui.add_space(10.0);
-            ui.vertical(|ui| {
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new("Splinx").font(theme::semibold(30.0)).color(t.text_strong));
-                ui.label(egui::RichText::new(tl!("Vector figures for papers, posters and slides.")).size(14.0).color(t.text_dim));
-            });
-        });
-        ui.add_space(24.0);
-        ui.horizontal(|ui| {
-            if widgets::primary_button(ui, tl!("New file")).clicked() {
-                app.run("file.newDialog", json!({})).ok();
-            }
-            ui.add_space(8.0);
-            if widgets::secondary_button(ui, tl!("Open")).clicked() {
-                app.run("file.open", json!({})).ok();
-            }
-        });
-        ui.add_space(36.0);
-        home_section(ui, &t, tl!("Start from a figure"), tl!("Laid out at a paper's exact size, every part editable"));
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
-            for st in splinx_engine::cmd::insert::STARTERS {
-                if starter_card(ui, &t, st).clicked() {
-                    app.run("file.newStarter", json!({ "starter": st.id })).ok();
-                }
-            }
-        });
-        ui.add_space(28.0);
-        home_section(ui, &t, tl!("Start an empty paper figure"), tl!("Artboards at the exact column and text widths of the LaTeX templates"));
-        // New Document's Paper Figures presets (`file.newPresets`), as its cards.
-        let presets = ["ACM Column", "ACM Full Width", "IEEE Column", "NeurIPS / ICLR Text Width", "ICML Full Width", "Beamer Slide 16:9"];
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
-            let cards: Vec<_> = presets.iter().filter_map(|name| splinx_engine::cmd::newdoc::find(&app.session, name)).collect();
-            for s in cards {
-                if crate::dialogs::preset_card(ui, &s, false).clicked() {
-                    app.run("file.new", json!({ "preset": s.name })).ok();
-                }
-            }
-        });
-        let recent: Vec<String> = crate::io::recent_files(app).iter().take(8).cloned().collect();
-        if !recent.is_empty() {
-            ui.add_space(32.0);
-            home_section(ui, &t, tl!("Recent"), "");
-            for (i, path) in recent.iter().enumerate() {
-                if recent_row(ui, &t, path).clicked() {
-                    app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
-                }
-            }
-        }
-        ui.add_space(48.0);
-    });
-}
-
-/// A starting figure's card on the Home screen: its rendered artboard, name and what it holds.
-fn starter_card(ui: &mut Ui, t: &Tokens, st: &splinx_engine::cmd::insert::Starter) -> egui::Response {
-    let size = vec2(184.0, 168.0);
-    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    let hovered = resp.hovered();
-    ui.painter().rect_filled(rect, t.cr(), if hovered { t.hover } else { t.panel });
-    ui.painter().rect_stroke(rect, t.cr(), Stroke::new(1.0, if hovered { t.accent } else { t.border }), StrokeKind::Inside);
-    let well = egui::Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(size.x - 20.0, 104.0));
-    let px = (well.width().max(well.height()) * ui.ctx().pixels_per_point()).round() as u32;
-    if let Some(tex) = starter_thumb(ui, st.id, px) {
-        let s = tex.size_vec2();
-        let k = (well.width() / s.x).min(well.height() / s.y);
-        let r = egui::Rect::from_center_size(well.center(), s * k);
-        ui.painter().rect_filled(r.expand(1.0), 2.0, t.border);
-        ui.painter().image(tex.id(), r, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-    }
-    ui.painter().text(pos2(rect.left() + 12.0, rect.top() + 126.0), egui::Align2::LEFT_CENTER, st.name, theme::semibold(13.0), t.text_strong);
-    ui.painter().text(
-        pos2(rect.left() + 12.0, rect.top() + 146.0),
-        egui::Align2::LEFT_CENTER,
-        st.description,
-        egui::FontId::proportional(11.0),
-        t.text_dim,
-    );
-    resp.on_hover_text(format!("{} ({})", st.description, st.preset))
-}
-
-/// A starting figure's artboard, rendered once per size in a scratch session.
-fn starter_thumb(ui: &Ui, id: &'static str, px: u32) -> Option<egui::TextureHandle> {
-    thread_local! {
-        static RENDERER: std::cell::RefCell<splinx_render::Renderer> = std::cell::RefCell::new(splinx_render::Renderer::new());
-        static CACHE: std::cell::RefCell<std::collections::HashMap<(&'static str, u32), Option<egui::TextureHandle>>> = Default::default();
-    }
-    if let Some(t) = CACHE.with(|c| c.borrow().get(&(id, px)).cloned()) {
-        return t;
-    }
-    let made = (|| {
-        let mut s = splinx_engine::Session::new();
-        s.execute("file.newStarter", &json!({ "starter": id })).ok()?;
-        let doc = s.doc().ok()?.doc.clone();
-        let board = doc.artboards.first()?.rect;
-        let scale = px as f64 / board.width().max(board.height());
-        let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, board, scale, true));
-        let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
-        Some(ui.ctx().load_texture(format!("starter-{id}-{px}"), color, egui::TextureOptions::LINEAR))
-    })();
-    CACHE.with(|c| c.borrow_mut().insert((id, px), made.clone()));
-    made
-}
-
-/// A Home screen section title with an optional dim caption.
-fn home_section(ui: &mut Ui, t: &Tokens, title: &str, caption: &str) {
-    ui.label(egui::RichText::new(title).font(theme::semibold(15.0)).color(t.text_strong));
-    if !caption.is_empty() {
-        ui.label(egui::RichText::new(caption).size(12.0).color(t.text_dim));
-    }
-    ui.add_space(12.0);
-}
-
-/// One recent file on the Home screen: its name, then its folder (home shortened to ~).
-fn recent_row(ui: &mut Ui, t: &Tokens, path: &str) -> egui::Response {
-    let p = std::path::Path::new(path);
-    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
-    let mut folder = p.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
-    if let Some(home) = std::env::var_os("HOME").map(|h| h.to_string_lossy().to_string())
-        && !home.is_empty()
-        && let Some(rest) = folder.strip_prefix(&home)
-    {
-        folder = format!("~{rest}");
-    }
-    let w = ui.available_width().min(640.0);
-    let (r, resp) = ui.allocate_exact_size(vec2(w, 34.0), egui::Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(r, egui::CornerRadius::same(6), t.hover);
-    }
-    crate::icons::paint(ui, "history", egui::Rect::from_center_size(r.left_center() + vec2(16.0, 0.0), vec2(14.0, 14.0)), t.text_dim);
-    let name_g = ui.painter().layout_no_wrap(name, theme::semibold(13.0), t.text_strong);
-    let name_w = name_g.size().x;
-    ui.painter().galley(r.left_center() + vec2(34.0, -name_g.size().y / 2.0), name_g, t.text_strong);
-    let clip = egui::Rect::from_min_max(r.min, r.max - vec2(8.0, 0.0));
-    ui.painter().with_clip_rect(clip).text(
-        r.left_center() + vec2(34.0 + name_w + 12.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        folder,
-        egui::FontId::proportional(12.0),
-        t.text_dim,
-    );
-    resp.on_hover_text(path)
-}
-
 fn kurbo_flatten(p: &BezPath, tol: f64, f: &mut impl FnMut(PathEl)) {
     splinx_geom::kurbo::flatten(p.elements().iter().copied(), tol, f);
 }
@@ -1956,17 +1799,6 @@ pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection
 
 #[cfg(test)]
 mod tests {
-
-    #[test]
-    fn every_starting_figure_has_a_thumbnail() {
-        let ctx = egui::Context::default();
-        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for st in splinx_engine::cmd::insert::STARTERS {
-                assert!(super::starter_thumb(ui, st.id, 96).is_some(), "{}", st.id);
-            }
-        });
-        out.textures_delta.clear();
-    }
 
     #[test]
     fn the_task_bar_offers_what_the_selection_needs_next() {

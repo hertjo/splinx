@@ -1,0 +1,912 @@
+//! The Home screen (no document open): a side panel; a banner with the assistant's composer, its shortcut strip
+//! and a line drawing that morphs into what the hovered shortcut makes; the templates in a chosen Look (the animated
+//! ones playing while hovered); recent files as thumbnails; blank paper sizes.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use serde_json::json;
+use splinx_engine::cmd::templates::{LOOKS, TEMPLATES, Template};
+
+use crate::SplinxApp;
+use crate::theme::{self, Tokens};
+
+/// The shortcuts in the composer: their name, icon, and what the prompt then asks for.
+const CHIPS: [(&str, &str, &str); 7] = [
+    ("Plot", "dt-chart", "Describe a plot"),
+    ("Diagram", "dt-layout", "Describe a diagram"),
+    ("Equation", "dt-equation", "Describe an equation"),
+    ("Slide", "monitor", "Describe a slide"),
+    ("Poster", "dt-artboard", "Describe a poster"),
+    ("Animation", "dt-timeline", "Describe an animation"),
+    ("3D", "dt-cube", "Describe a 3D scene"),
+];
+
+/// The blank paper sizes listed (New Document presets).
+const BLANK: [(&str, &str, &str); 6] = [
+    ("ACM Column", "ACM column", "241 × 180 pt"),
+    ("ACM Full Width", "ACM full width", "506 × 200 pt"),
+    ("NeurIPS / ICLR Text Width", "NeurIPS", "397 × 200 pt"),
+    ("IEEE Column", "IEEE column", "252 × 180 pt"),
+    ("Beamer Slide 16:9", "Beamer", "160 × 90 mm"),
+    ("Poster A0", "A0 poster", "841 × 1189 mm"),
+];
+
+/// Points along the line drawing.
+const N: usize = 360;
+
+/// What the Home screen remembers between frames.
+#[derive(Clone, Default)]
+struct State {
+    prompt: String,
+    look: usize,
+    /// The drawing: where it started morphing from, where to, since when, and which shortcut it shows.
+    from: Vec<[f32; 2]>,
+    to: Vec<[f32; 2]>,
+    since: f64,
+    shown: Option<usize>,
+    /// The template card hovered, and since when (its animation's clock).
+    hovered: Option<(&'static str, f64)>,
+    /// Showing every template rather than the featured ones.
+    gallery: bool,
+}
+
+fn state(ui: &Ui) -> State {
+    ui.data(|d| d.get_temp::<State>(egui::Id::new("home-state"))).unwrap_or_default()
+}
+
+fn set_state(ui: &Ui, s: State) {
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("home-state"), s));
+}
+
+// ---------- the line drawing ----------
+
+fn arc(cx: f32, cy: f32, r: f32, a0: f32, a1: f32, n: usize) -> Vec<[f32; 2]> {
+    (0..=n).map(|k| a0 + (a1 - a0) * k as f32 / n as f32).map(|a| [cx + r * a.cos(), cy + r * a.sin()]).collect()
+}
+
+fn bez(p0: [f32; 2], p1: [f32; 2], p2: [f32; 2], p3: [f32; 2], n: usize) -> Vec<[f32; 2]> {
+    (0..=n)
+        .map(|k| {
+            let t = k as f32 / n as f32;
+            let u = 1.0 - t;
+            let f = |i: usize| u * u * u * p0[i] + 3.0 * u * u * t * p1[i] + 3.0 * u * t * t * p2[i] + t * t * t * p3[i];
+            [f(0), f(1)]
+        })
+        .collect()
+}
+
+/// An arrowhead at `p` pointing along `dir`, drawn out and back so the line goes on from its tip.
+fn head(p: [f32; 2], dir: f32, s: f32) -> Vec<[f32; 2]> {
+    let w = |d: f32| [p[0] - s * (dir + d).cos(), p[1] - s * (dir + d).sin()];
+    vec![p, w(-0.45), p, w(0.45), p]
+}
+
+/// A rounded box walked from the middle of its left side once round and on to the middle of its right side
+/// (retracing its top), so a line can enter and leave it without crossing it.
+fn rbox(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<[f32; 2]> {
+    use std::f32::consts::PI;
+    let mut v = vec![[x, y + h / 2.0]];
+    v.extend(arc(x + r, y + r, r, PI, 1.5 * PI, 10));
+    v.extend(arc(x + w - r, y + r, r, 1.5 * PI, 2.0 * PI, 10));
+    v.extend(arc(x + w - r, y + h - r, r, 0.0, 0.5 * PI, 10));
+    v.extend(arc(x + r, y + h - r, r, 0.5 * PI, PI, 10));
+    v.push([x, y + h / 2.0]);
+    v.extend(arc(x + r, y + r, r, PI, 1.5 * PI, 10));
+    v.extend(arc(x + w - r, y + r, r, 1.5 * PI, 2.0 * PI, 10));
+    v.push([x + w, y + h / 2.0]);
+    v
+}
+
+/// The drawing for shortcut `which` (None: the resting wave), in a 560 × 190 box, one continuous line that only
+/// ever retraces itself to get from one part to the next.
+pub(crate) fn shape(which: Option<usize>) -> Vec<[f32; 2]> {
+    use std::f32::consts::PI;
+    let (cx, cy) = (280.0f32, 95.0f32);
+    let lin = |a: f32, b: f32, n: usize, f: &dyn Fn(f32) -> [f32; 2]| (0..=n).map(|k| f(a + (b - a) * k as f32 / n as f32)).collect::<Vec<_>>();
+    match which {
+        None => lin(40.0, 520.0, 200, &|x| [x, cy + 22.0 * ((x - 60.0) / 46.0).sin() * (-((x - cx) / 230.0).powi(2)).exp()]),
+        Some(0) => {
+            let (x0, y0, w, h) = (150.0, 168.0, 270.0, 148.0);
+            let mut v = vec![[x0, y0 - h]];
+            for k in (1..=4).rev() {
+                let y = y0 - k as f32 * h / 5.0;
+                v.extend([[x0, y], [x0 - 5.0, y], [x0, y]]);
+            }
+            v.push([x0, y0]);
+            for k in 1..=5 {
+                let x = x0 + k as f32 * w / 5.0;
+                v.extend([[x, y0], [x, y0 + 5.0], [x, y0]]);
+            }
+            v.push([x0, y0]);
+            let f = |t: f32| [x0 + t * w, y0 - h * (0.06 + 0.86 / (1.0 + (-9.0 * (t - 0.42)).exp()))];
+            let mut t = 0.0;
+            for m in [0.18, 0.38, 0.6, 0.82] {
+                v.extend(lin(t, m, 30, &f));
+                let c = f(m);
+                v.extend(arc(c[0], c[1] + 4.5, 4.5, -PI / 2.0, 1.5 * PI, 16));
+                t = m;
+            }
+            v.extend(lin(t, 1.0, 20, &f));
+            v
+        }
+        Some(1) => {
+            let mut v = rbox(70.0, 112.0, 110.0, 50.0, 12.0);
+            v.extend(bez([180.0, 137.0], [205.0, 137.0], [200.0, 55.0], [225.0, 55.0], 40));
+            v.extend(head([225.0, 55.0], 0.0, 7.0));
+            v.extend(rbox(225.0, 30.0, 110.0, 50.0, 12.0));
+            v.extend(bez([335.0, 55.0], [360.0, 55.0], [355.0, 137.0], [380.0, 137.0], 40));
+            v.extend(head([380.0, 137.0], 0.0, 7.0));
+            v.extend(rbox(380.0, 112.0, 110.0, 50.0, 12.0));
+            v
+        }
+        Some(2) => {
+            // Euler's formula as geometry: axes, the unit circle, the radius at θ with its angle, its projections
+            let (r, th, a) = (66.0f32, 0.92f32, 20.0f32);
+            let p = [cx + r * th.cos(), cy - r * th.sin()];
+            let mut v = vec![[cx - 96.0, cy], [cx + 96.0, cy]];
+            v.extend(head([cx + 96.0, cy], 0.0, 6.0));
+            v.extend([[cx, cy], [cx, cy + 82.0], [cx, cy - 84.0]]);
+            v.extend(head([cx, cy - 84.0], -PI / 2.0, 6.0));
+            v.extend([[cx, cy], [cx + r, cy]]);
+            v.extend(lin(0.0, 2.0 * PI + th, 160, &|t| [cx + r * t.cos(), cy - r * t.sin()]));
+            v.extend([[cx, cy], [cx + a, cy]]);
+            v.extend(lin(0.0, th, 16, &|t| [cx + a * t.cos(), cy - a * t.sin()]));
+            v.extend([[cx, cy], p, [p[0], cy], p, [cx, p[1]]]);
+            v
+        }
+        Some(3) => {
+            let (x, y, w, h, r) = (115.0f32, 18.0f32, 330.0f32, 156.0f32, 12.0f32);
+            let mut v = vec![[x, y + h - r]];
+            v.extend(arc(x + r, y + r, r, PI, 1.5 * PI, 10));
+            v.extend(arc(x + w - r, y + r, r, 1.5 * PI, 2.0 * PI, 10));
+            v.extend(arc(x + w - r, y + h - r, r, 0.0, 0.5 * PI, 10));
+            v.extend(arc(x + r, y + h - r, r, 0.5 * PI, PI, 10));
+            let base = y + h - 22.0;
+            v.extend([[x, y + h - r], [x, y + 46.0], [x + 24.0, y + 46.0], [x + 150.0, y + 46.0], [x + 24.0, y + 46.0], [x + 24.0, base]]);
+            for (i, b) in [44.0, 70.0, 58.0, 92.0, 76.0].into_iter().enumerate() {
+                let bx = x + 40.0 + i as f32 * 52.0;
+                v.extend([[bx, base], [bx, base - b], [bx + 26.0, base - b], [bx + 26.0, base]]);
+            }
+            v.extend([[x + w - 24.0, base], [x + 24.0, base]]);
+            v
+        }
+        Some(4) => {
+            let (x, y, w, h, r) = (212.0f32, 6.0f32, 136.0f32, 178.0f32, 8.0f32);
+            let mut v = vec![[x, y + 34.0]];
+            v.extend(arc(x + r, y + r, r, PI, 1.5 * PI, 10));
+            v.extend(arc(x + w - r, y + r, r, 1.5 * PI, 2.0 * PI, 10));
+            v.extend(arc(x + w - r, y + h - r, r, 0.0, 0.5 * PI, 10));
+            v.extend(arc(x + r, y + h - r, r, 0.5 * PI, PI, 10));
+            v.extend([[x, y + 34.0], [x + w, y + 34.0], [x, y + 34.0]]);
+            let col = |cx: f32, lines: &[f32]| -> Vec<[f32; 2]> {
+                let mut o = vec![];
+                for (i, l) in lines.iter().enumerate() {
+                    let ly = y + 54.0 + i as f32 * 20.0;
+                    o.extend([[cx, ly], [cx + l, ly], [cx, ly]]);
+                }
+                o
+            };
+            v.extend([[x + 16.0, y + 34.0], [x + 16.0, y + 54.0]]);
+            v.extend(col(x + 16.0, &[44.0, 36.0, 46.0, 28.0, 40.0, 34.0]));
+            v.extend([[x + 16.0, y + 54.0], [x + 16.0, y + 34.0], [x + 76.0, y + 34.0], [x + 76.0, y + 54.0]]);
+            v.extend(col(x + 76.0, &[44.0, 30.0, 44.0, 38.0, 22.0, 40.0]));
+            v
+        }
+        Some(5) => lin(0.0, 2.0 * PI, 300, &|t| [cx + 150.0 * (3.0 * t + PI / 2.0).sin(), cy + 72.0 * (2.0 * t).sin()]),
+        _ => {
+            // a sphere: its outline, then a loxodrome from pole to pole, tilted towards the viewer
+            let (r, tilt) = (80.0f32, 0.5f32);
+            let mut v = arc(cx, cy, r, PI / 2.0, 2.5 * PI, 90);
+            let sp = lin(-2.8, 2.8, 420, &|s| {
+                let lat = s.sinh().atan();
+                let lon = 9.0 * s;
+                let (x, y, z) = (r * lat.cos() * lon.cos(), r * lat.sin(), r * lat.cos() * lon.sin());
+                [cx + x, cy - (y * tilt.cos() - z * tilt.sin())]
+            });
+            v.push(sp[0]);
+            v.extend(sp);
+            v
+        }
+    }
+}
+
+/// `pts` resampled to [`N`] points evenly along its length.
+pub(crate) fn resample(pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let seg: Vec<f32> = pts.windows(2).map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt()).collect();
+    let total: f32 = seg.iter().sum();
+    let (mut i, mut acc) = (0usize, 0.0f32);
+    (0..N)
+        .map(|k| {
+            let target = total * k as f32 / (N - 1) as f32;
+            while i < seg.len() - 1 && acc + seg[i] < target {
+                acc += seg[i];
+                i += 1;
+            }
+            let t = if seg[i] > 0.0 { (target - acc) / seg[i] } else { 0.0 };
+            [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t]
+        })
+        .collect()
+}
+
+/// The morph's easing (cubic in and out).
+fn ease(t: f32) -> f32 {
+    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+}
+
+fn morph_to(st: &mut State, which: Option<usize>, now: f64) {
+    let cur = current(st, now);
+    let mut to = resample(&shape(which));
+    // start from whichever end is nearer, so the line glides rather than turns inside out
+    let d = |a: &[[f32; 2]], b: &[[f32; 2]]| a.iter().zip(b).map(|(p, q)| (p[0] - q[0]).abs() + (p[1] - q[1]).abs()).sum::<f32>();
+    let rev: Vec<[f32; 2]> = to.iter().rev().copied().collect();
+    if d(&cur, &rev) < d(&cur, &to) {
+        to = rev;
+    }
+    st.from = cur;
+    st.to = to;
+    st.since = now;
+    st.shown = which;
+}
+
+fn current(st: &State, now: f64) -> Vec<[f32; 2]> {
+    if st.to.is_empty() {
+        return resample(&shape(None));
+    }
+    let e = ease(((now - st.since) / 0.76).clamp(0.0, 1.0) as f32);
+    st.from.iter().zip(&st.to).map(|(a, b)| [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]).collect()
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
+}
+
+/// The line in `stage`: a sky-to-violet gradient over a soft glow, a point of light travelling along it.
+fn paint_line(ui: &Ui, stage: Rect, pts: &[[f32; 2]], now: f64, resting: bool) {
+    let k = (stage.width() / 560.0).min(stage.height() / 190.0);
+    let off = stage.center() - vec2(280.0 * k, 95.0 * k);
+    let breathe = |p: [f32; 2]| -> Pos2 {
+        let (x, mut y) = (p[0], p[1]);
+        if resting {
+            y = 95.0 + (y - 95.0) * (0.8 + 0.2 * (now / 1.1).sin() as f32) + 3.0 * (x / 34.0 + now as f32 / 0.8).sin();
+        }
+        off + vec2(x * k, y * k)
+    };
+    let p: Vec<Pos2> = pts.iter().map(|q| breathe(*q)).collect();
+    let (a, b, c) = (Color32::from_rgb(0x4F, 0xC3, 0xF7), Color32::from_rgb(0x3B, 0x5B, 0xDB), Color32::from_rgb(0x7B, 0x61, 0xFF));
+    let color_at = |i: usize| {
+        let x = (p[i].x - stage.left()) / stage.width().max(1.0);
+        if x < 0.5 { lerp_color(a, b, x * 2.0) } else { lerp_color(b, c, (x - 0.5) * 2.0) }
+    };
+    let painter = ui.painter();
+    for (w, alpha) in [(9.0, 18u8), (5.0, 30u8)] {
+        for i in 0..p.len() - 1 {
+            let col = color_at(i);
+            painter.line_segment([p[i], p[i + 1]], Stroke::new(w, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha)));
+        }
+    }
+    for i in 0..p.len() - 1 {
+        painter.line_segment([p[i], p[i + 1]], Stroke::new(1.8, color_at(i)));
+    }
+    let s = p[((now / 4.2).fract() * (p.len() - 1) as f64) as usize];
+    painter.circle_filled(s, 8.0, Color32::from_rgba_unmultiplied(0x4F, 0xC3, 0xF7, 40));
+    painter.circle_filled(s, 3.0, Color32::WHITE);
+}
+
+// ---------- thumbnails ----------
+
+/// A rendered template frame: the template, the look, the frame (−1: its poster frame), the width in pixels.
+type FrameKey = (&'static str, usize, i64, u32);
+
+/// A template's thumbnail in a look, at time `t` (seconds; None: its poster frame), `px` wide.
+fn template_thumb(ui: &Ui, tp: &Template, look: usize, t: Option<f64>, px: u32) -> Option<egui::TextureHandle> {
+    thread_local! {
+        static DOCS: RefCell<HashMap<(&'static str, usize), Option<splinx_doc::Document>>> = RefCell::new(HashMap::new());
+        static RENDERER: RefCell<splinx_render::Renderer> = RefCell::new(splinx_render::Renderer::new());
+        static CACHE: RefCell<HashMap<FrameKey, Option<egui::TextureHandle>>> = RefCell::new(HashMap::new());
+    }
+    // frames at 15 per second, so a hovered card's loop is made once
+    let frame = t.map(|t| (t * 15.0).floor() as i64).unwrap_or(-1);
+    let key = (tp.id, look, frame, px);
+    if let Some(tex) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return tex;
+    }
+    let doc = DOCS.with(|d| {
+        d.borrow_mut()
+            .entry((tp.id, look))
+            .or_insert_with(|| {
+                let mut s = splinx_engine::Session::new();
+                s.execute("template.new", &json!({ "template": tp.id, "look": LOOKS[look].id })).ok()?;
+                Some((*s.doc().ok()?.doc).clone())
+            })
+            .clone()
+    })?;
+    let at = match (t, tp.duration) {
+        (Some(t), Some(_)) => Some(frame as f64 / 15.0 + t.fract() * 0.0),
+        (None, Some(d)) => Some(d * 0.7),
+        _ => None,
+    };
+    let shown = match (at, &doc.animation) {
+        (Some(t), Some(a)) => a.frame(&doc, t),
+        _ => doc.clone(),
+    };
+    let board = shown.artboards.first()?.rect;
+    let scale = px as f64 / board.width().max(1.0);
+    let img = RENDERER.with(|r| r.borrow_mut().render_region(&shown, board, scale, true));
+    let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
+    let tex = Some(ui.ctx().load_texture(format!("tpl-{}-{look}-{frame}-{px}", tp.id), color, egui::TextureOptions::LINEAR));
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 1500 {
+            c.clear();
+        }
+        c.insert(key, tex.clone());
+    });
+    tex
+}
+
+/// A recent file's first artboard, rendered once per modification.
+fn file_thumb(ui: &Ui, path: &str, px: u32) -> Option<egui::TextureHandle> {
+    thread_local! {
+        static RENDERER: RefCell<splinx_render::Renderer> = RefCell::new(splinx_render::Renderer::new());
+        static CACHE: RefCell<HashMap<(String, u64, u32), Option<egui::TextureHandle>>> = RefCell::new(HashMap::new());
+    }
+    let modified = std::fs::metadata(path).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let key = (path.to_string(), modified, px);
+    if let Some(t) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return t;
+    }
+    let made = (|| {
+        let bytes = std::fs::read(path).ok()?;
+        let doc = splinx_engine::cmd::fileio::load(path, &bytes).ok()?.doc;
+        let board = doc.artboards.first()?.rect;
+        let scale = px as f64 / board.width().max(board.height()).max(1.0);
+        let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, board, scale, true));
+        let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
+        Some(ui.ctx().load_texture(format!("recent-{path}-{modified}"), color, egui::TextureOptions::LINEAR))
+    })();
+    CACHE.with(|c| c.borrow_mut().insert(key, made.clone()));
+    made
+}
+
+/// When `path` was last changed, in words ("2 h", "Yesterday", "Oct 30").
+fn when(path: &str) -> String {
+    let Some(m) = std::fs::metadata(path).ok().and_then(|m| m.modified().ok()) else { return String::new() };
+    let secs = std::time::SystemTime::now().duration_since(m).map(|d| d.as_secs()).unwrap_or(0);
+    match secs {
+        0..3_600 => format!("{} min", (secs / 60).max(1)),
+        3_600..86_400 => format!("{} h", secs / 3_600),
+        86_400..172_800 => "Yesterday".into(),
+        _ => format!("{} days", secs / 86_400),
+    }
+}
+
+// ---------- drawing ----------
+
+/// A section's title at `at` (serif), with room on its right for `right`.
+fn heading(ui: &Ui, t: &Tokens, at: Pos2, title: &str) {
+    ui.painter().text(at, egui::Align2::LEFT_BOTTOM, title, theme::serif(19.0), t.text_strong);
+}
+
+fn nav_item(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, on: bool) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+    if on {
+        ui.painter().rect_filled(r, CornerRadius::same(8), t.tool_active);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(r, CornerRadius::same(8), t.hover);
+    }
+    crate::icons::paint(ui, icon, Rect::from_min_size(r.min + vec2(10.0, 8.0), vec2(18.0, 18.0)), if on { t.accent_strong } else { t.icon });
+    ui.painter().text(
+        pos2(r.left() + 38.0, r.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        egui::FontId::proportional(14.0),
+        if on { t.accent_strong } else { t.text },
+    );
+    resp
+}
+
+fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, scroll_to: &mut Option<&'static str>) {
+    ui.add_space(20.0);
+    ui.horizontal(|ui| {
+        ui.add_space(8.0);
+        let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
+        crate::brand::paint_mark(ui, r);
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Splinx").font(theme::semibold(16.0)).color(t.text_strong));
+    });
+    ui.add_space(20.0);
+    // New, a gradient-blue button
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+    let top = if resp.hovered() { Color32::from_rgb(0x55, 0x74, 0xEE) } else { Color32::from_rgb(0x4B, 0x6B, 0xEA) };
+    let mut mesh = egui::Mesh::default();
+    let bottom = Color32::from_rgb(0x33, 0x54, 0xD1);
+    mesh.colored_vertex(r.left_top(), top);
+    mesh.colored_vertex(r.right_top(), top);
+    mesh.colored_vertex(r.right_bottom(), bottom);
+    mesh.colored_vertex(r.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    let clip = ui.painter().with_clip_rect(r);
+    clip.rect_filled(r, CornerRadius::same(10), bottom);
+    ui.painter().add(Shape::mesh(mesh));
+    ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, t.panel), StrokeKind::Outside);
+    crate::icons::paint(ui, "plus", Rect::from_min_size(r.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), Color32::WHITE);
+    ui.painter().text(pos2(r.left() + 40.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("New"), theme::semibold(14.0), Color32::WHITE);
+    if resp.clicked() {
+        app.run("file.newDialog", json!({})).ok();
+    }
+    ui.add_space(8.0);
+    if nav_item(ui, t, "folder-open", tl!("Open…"), false).clicked() {
+        app.run("file.open", json!({})).ok();
+    }
+    ui.add_space(14.0);
+    if nav_item(ui, t, "dt-select", tl!("Home"), true).clicked() {
+        *scroll_to = Some("top");
+    }
+    if nav_item(ui, t, "sx-graphic-styles", tl!("Templates"), false).clicked() {
+        *scroll_to = Some("templates");
+    }
+    if nav_item(ui, t, "history", tl!("Recent"), false).clicked() {
+        *scroll_to = Some("recent");
+    }
+    ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        ui.add_space(14.0);
+        if nav_item(ui, t, "settings", tl!("Settings"), false).clicked() {
+            app.run("edit.preferences", json!({})).ok();
+        }
+    });
+}
+
+/// The featured templates on Home (the rest are under All templates).
+const FEATURED: [&str; 6] = ["fourier", "results", "two-panel", "pipeline", "network", "slide"];
+
+/// The composer in `rect`: the prompt, the shortcut strip with its gliding pill, send; the morphing drawing at the
+/// right on a soft wash with a fading dot grid.
+fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut State, now: f64) {
+    let painter = ui.painter_at(rect.expand(30.0));
+    let cr = CornerRadius::same(18);
+    let card_fill = if t.dark { t.input } else { Color32::WHITE };
+    painter.add(
+        egui::epaint::Shadow { offset: [0, 6], blur: 22, spread: 0, color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 60 } else { 18 }) }
+            .as_shape(rect, cr),
+    );
+    painter.rect_filled(rect, cr, card_fill);
+    // the drawing's corner: a faint blue wash and a dot grid fading out from it
+    let stage_w = (rect.width() * 0.26).clamp(200.0, 300.0);
+    let stage = Rect::from_center_size(pos2(rect.right() - 24.0 - stage_w / 2.0, rect.center().y), vec2(stage_w, rect.height() - 22.0));
+    let wash = rect.with_min_x(stage.left() - 60.0).shrink(1.0);
+    let (left, right) = if t.dark { (card_fill, Color32::from_rgb(0x1E, 0x24, 0x52)) } else { (card_fill, Color32::from_rgb(0xF0, 0xF3, 0xFF)) };
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(wash.left_top(), left);
+    mesh.colored_vertex(wash.right_top(), right);
+    mesh.colored_vertex(wash.right_bottom(), right);
+    mesh.colored_vertex(wash.left_bottom(), left);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.with_clip_rect(wash.shrink2(vec2(0.0, 1.0))).add(Shape::mesh(mesh));
+    let mut y = rect.top() + 9.0;
+    while y < rect.bottom() - 4.0 {
+        let mut x = wash.left() + 8.0;
+        while x < rect.right() - 6.0 {
+            let d = ((x - stage.center().x) / (stage_w * 0.75)).powi(2) + ((y - stage.center().y) / (rect.height() * 0.6)).powi(2);
+            let a = (1.0 - d).clamp(0.0, 1.0) * 60.0;
+            if a > 2.0 {
+                painter.circle_filled(pos2(x, y), 0.8, Color32::from_rgba_unmultiplied(0x3B, 0x5B, 0xDB, a as u8));
+            }
+            x += 14.0;
+        }
+        y += 14.0;
+    }
+    painter.rect_stroke(rect, cr, Stroke::new(1.0, if t.dark { t.input_border } else { Color32::from_rgb(0xDC, 0xE2, 0xFB) }), StrokeKind::Inside);
+    // the prompt
+    let hint = st.shown.map(|i| CHIPS[i].2).unwrap_or("Describe a figure");
+    let input = Rect::from_min_size(rect.min + vec2(22.0, 16.0), vec2(stage.left() - rect.left() - 60.0, 26.0));
+    let mut field = ui.new_child(egui::UiBuilder::new().max_rect(input).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let edit = field.add_sized(
+        input.size(),
+        egui::TextEdit::singleline(&mut st.prompt)
+            .frame(egui::Frame::NONE)
+            .hint_text(egui::RichText::new(hint).color(t.text_dim).size(15.5))
+            .font(egui::FontId::proportional(15.5))
+            .text_color(t.text_strong),
+    );
+    let send_now = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    // the shortcut strip
+    let row_y = rect.bottom() - 24.0;
+    let mut x = rect.left() + 12.0;
+    let mut hovered = None;
+    let mut chip_rects = vec![];
+    for (i, (name, _, _)) in CHIPS.iter().enumerate() {
+        let w = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(12.5), t.text).size().x + 34.0;
+        let r = Rect::from_min_size(pos2(x, row_y - 14.0), vec2(w, 28.0));
+        let resp = ui.interact(r, ui.id().with(("home-chip", i)), Sense::click());
+        if resp.hovered() {
+            hovered = Some(i);
+        }
+        if resp.clicked() {
+            edit.request_focus();
+        }
+        chip_rects.push(r);
+        x += w + 2.0;
+    }
+    let pill_id = ui.id().with("home-pill");
+    let target = hovered.or(st.shown).map(|i| chip_rects[i]);
+    let px = ui.ctx().animate_value_with_time(pill_id.with("x"), target.map(|r| r.left()).unwrap_or(chip_rects[0].left()), 0.38);
+    let pw = ui.ctx().animate_value_with_time(pill_id.with("w"), target.map(|r| r.width()).unwrap_or(chip_rects[0].width()), 0.38);
+    let pa = ui.ctx().animate_bool_with_time(pill_id.with("a"), hovered.is_some(), 0.2);
+    if pa > 0.01 {
+        let pill = Rect::from_min_size(pos2(px, row_y - 14.0), vec2(pw, 28.0));
+        let fill = if t.dark { t.hover } else { Color32::from_rgb(0xEE, 0xF1, 0xFE) };
+        ui.painter().rect_filled(pill, CornerRadius::same(9), fill.gamma_multiply(pa));
+        ui.painter().rect_stroke(
+            pill,
+            CornerRadius::same(9),
+            Stroke::new(1.0, Color32::from_rgb(0xDC, 0xE2, 0xFB).gamma_multiply(pa)),
+            StrokeKind::Inside,
+        );
+    }
+    for (i, (name, icon, _)) in CHIPS.iter().enumerate() {
+        let r = chip_rects[i];
+        let on = hovered == Some(i);
+        crate::icons::paint(
+            ui,
+            icon,
+            Rect::from_min_size(pos2(r.left() + 9.0, r.center().y - 8.0), vec2(16.0, 16.0)),
+            if on { t.accent_strong } else { t.icon },
+        );
+        ui.painter().text(
+            pos2(r.left() + 28.0, r.center().y),
+            egui::Align2::LEFT_CENTER,
+            *name,
+            egui::FontId::proportional(12.5),
+            if on { t.accent_strong } else { t.text },
+        );
+    }
+    // send, at the end of the strip
+    let send = Rect::from_center_size(pos2(stage.left() - 34.0, row_y), vec2(32.0, 32.0));
+    let sresp = ui.interact(send, ui.id().with("home-send"), Sense::click());
+    ui.painter().circle_filled(send.center(), 16.0, if sresp.hovered() { t.accent } else { t.accent_strong });
+    crate::icons::paint(ui, "arrow-up", Rect::from_center_size(send.center(), vec2(15.0, 15.0)), Color32::WHITE);
+    if (sresp.clicked() || send_now) && !st.prompt.trim().is_empty() {
+        let text = std::mem::take(&mut st.prompt);
+        app.run("agent.panel", json!({"on": true})).ok();
+        app.run("agent.send", json!({"text": text})).ok();
+    }
+    if hovered != st.shown {
+        morph_to(st, hovered, now);
+    }
+    let pts = current(st, now);
+    let resting = st.shown.is_none() && now - st.since > 0.76;
+    paint_line(ui, stage, &pts, now, resting);
+}
+
+/// A template's thumbnail fitted into `r` (a dark page fills it; a light figure sits inside with a margin).
+fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64>) {
+    let px = (r.width() * ui.ctx().pixels_per_point()).round() as u32;
+    let Some(tex) = template_thumb(ui, tp, look, time, px.max(64)) else { return };
+    let s = tex.size_vec2();
+    let dark = tp.id == "slide" || LOOKS[look].night;
+    if dark {
+        // the page whole, on its own dark ground
+        let ground = Color32::from_hex(LOOKS[look].dark).unwrap_or(Color32::BLACK);
+        ui.painter().rect_filled(r.shrink(0.5), CornerRadius::same(10), ground);
+        let k = (r.width() / s.x).min(r.height() / s.y);
+        let full = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        ui.painter().image(tex.id(), Rect::from_center_size(r.center(), s * k), full, Color32::WHITE);
+    } else {
+        let inner = r.shrink(r.width() * 0.05);
+        let k = (inner.width() / s.x).min(inner.height() / s.y);
+        ui.painter().image(tex.id(), Rect::from_center_size(r.center(), s * k), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    }
+    if let Some(d) = tp.duration {
+        let playing = time.is_some();
+        let badge = Rect::from_min_size(pos2(r.left() + 8.0, r.bottom() - 26.0), vec2(if playing { 58.0 } else { 40.0 }, 18.0));
+        ui.painter().rect_filled(badge, CornerRadius::same(5), Color32::from_rgba_unmultiplied(19, 17, 58, 190));
+        let label = if playing { format!("{:.0} / {d:.0} s", time.unwrap_or(0.0)) } else { format!("{d:.0} s") };
+        crate::icons::paint(ui, "dt-play", Rect::from_min_size(badge.min + vec2(5.0, 3.5), vec2(11.0, 11.0)), Color32::WHITE);
+        ui.painter().text(
+            pos2(badge.left() + 20.0, badge.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            egui::FontId::proportional(10.5),
+            Color32::WHITE,
+        );
+    }
+}
+
+/// The Look chips, right-aligned so they end at `right`; returns the look picked.
+fn looks(ui: &mut Ui, t: &Tokens, right: Pos2, look: usize, bg: Color32) -> usize {
+    let mut picked = look;
+    let mut x = right.x;
+    for (i, l) in LOOKS.iter().enumerate().rev() {
+        let galley = ui.painter().layout_no_wrap(l.name.to_string(), egui::FontId::proportional(12.0), t.text);
+        let w = galley.size().x + 40.0;
+        let r = Rect::from_min_size(pos2(x - w, right.y - 13.0), vec2(w, 26.0));
+        x -= w + 2.0;
+        let resp = ui.interact(r, ui.id().with(("look", i)), Sense::click());
+        if i == look {
+            ui.painter().rect_filled(r, CornerRadius::same(13), if t.dark { t.input } else { Color32::WHITE });
+            ui.painter().rect_stroke(r, CornerRadius::same(13), Stroke::new(1.0, Color32::from_rgb(0xD9, 0xDF, 0xFB)), StrokeKind::Inside);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(r, CornerRadius::same(13), t.hover);
+        }
+        for (k, c) in [l.accent, l.second, l.third].iter().enumerate() {
+            let cc = pos2(r.left() + 11.0 + k as f32 * 6.5, r.center().y);
+            ui.painter().circle_filled(cc, 4.5, Color32::from_hex(c).unwrap_or(t.accent));
+            ui.painter().circle_stroke(cc, 4.5, Stroke::new(1.1, bg));
+        }
+        ui.painter().galley(pos2(r.left() + 32.0, r.center().y - galley.size().y / 2.0), galley, if i == look { t.accent_strong } else { t.text });
+        if resp.clicked() {
+            picked = i;
+        }
+    }
+    picked
+}
+
+pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
+    let t = Tokens::get(ui.ctx());
+    let bg = if t.dark { t.panel_darker } else { Color32::from_rgb(0xF6, 0xF7, 0xFD) };
+    ui.painter().rect_filled(rect, 0.0, bg);
+    let now = ui.input(|i| i.time);
+    let mut st = state(ui);
+    if st.to.is_empty() {
+        st.to = resample(&shape(None));
+        st.from = st.to.clone();
+    }
+    // the side panel
+    let side = Rect::from_min_size(rect.min, vec2(208.0, rect.height()));
+    ui.painter().rect_filled(side, 0.0, t.panel);
+    ui.painter().line_segment([side.right_top(), side.right_bottom()], Stroke::new(1.0, t.divider));
+    let mut nav: Option<&'static str> = None;
+    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(side.shrink2(vec2(12.0, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+    sidebar(app, &mut sui, &t, &mut nav);
+    if nav == Some("templates") {
+        st.gallery = true;
+    } else if nav.is_some() {
+        st.gallery = false;
+    }
+    // one page, laid out to the window: composer, featured templates, recent and blank
+    let main = rect.with_min_x(side.right());
+    let w = (main.width() - 72.0).min(1240.0);
+    let x0 = main.center().x - w / 2.0;
+    let top = main.top() + 28.0;
+    let avail = main.height() - 56.0;
+    let comp_h = 98.0;
+    let gap = 18.0;
+    let head = 34.0;
+    let cols = 6.0;
+    let cw = (w - gap * (cols - 1.0)) / cols;
+    // thumbnails as large as the height allows (two rows of cards and the lists under them)
+    // as many rows of templates as fit over the recent files and blank sizes (one or two), each card as large as
+    // its share of the height and its width allow
+    let for_rows = avail - comp_h - 30.0 - head - 30.0 - head - BLANK.len() as f32 * 30.0;
+    let rows = if (for_rows - gap) / 2.0 - 26.0 >= 96.0 { 2 } else { 1 };
+    let th = ((for_rows - gap * (rows as f32 - 1.0)) / rows as f32 - 26.0).min(cw * 0.72).max(40.0);
+    let mut clicked: Option<&'static str> = None;
+    let comp = Rect::from_min_size(pos2(x0, top), vec2(w, comp_h));
+    banner(app, ui, comp, &t, &mut st, now);
+    // templates
+    let ty = comp.bottom() + 30.0;
+    heading(ui, &t, pos2(x0, ty + 22.0), if st.gallery { tl!("All templates") } else { tl!("Templates") });
+    let all = Rect::from_min_size(pos2(x0 + w - 108.0, ty + 4.0), vec2(108.0, 24.0));
+    let all_resp = ui.interact(all, ui.id().with("all-templates"), Sense::click());
+    ui.painter().text(
+        all.right_center(),
+        egui::Align2::RIGHT_CENTER,
+        if st.gallery { tl!("Back") } else { tl!("All templates") },
+        egui::FontId::proportional(12.5),
+        if all_resp.hovered() { t.accent } else { t.accent_strong },
+    );
+    if all_resp.clicked() {
+        st.gallery = !st.gallery;
+    }
+    st.look = looks(ui, &t, pos2(all.left() - 18.0, all.center().y), st.look, bg);
+    let look = st.look;
+    let mut hover_now = None;
+    let card_at = |ui: &mut Ui, r: Rect, tp: &'static Template, st: &State| {
+        let clock = st.hovered.filter(|(id, _)| *id == tp.id).map(|(_, since)| now - since);
+        let resp = ui.interact(r, ui.id().with(("tpl", tp.id)), Sense::click());
+        let hov = resp.hovered();
+        let lift = ui.ctx().animate_bool_with_time(resp.id, hov, 0.16);
+        let thumb = Rect::from_min_size(r.min - vec2(0.0, 2.0 * lift), vec2(r.width(), r.height() - 26.0));
+        ui.painter().add(
+            egui::epaint::Shadow {
+                offset: [0, (1.0 + 6.0 * lift) as i8],
+                blur: (4.0 + 14.0 * lift) as u8,
+                spread: 0,
+                color: Color32::from_rgba_unmultiplied(5, 0, 181, (8.0 + 18.0 * lift) as u8),
+            }
+            .as_shape(thumb, CornerRadius::same(10)),
+        );
+        ui.painter().rect_filled(thumb, CornerRadius::same(10), Color32::WHITE);
+        let time = if hov { tp.duration.map(|d| clock.unwrap_or(0.0) % d) } else { None };
+        paint_template(ui, thumb, tp, look, time);
+        ui.painter().rect_stroke(
+            thumb,
+            CornerRadius::same(10),
+            if hov { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) },
+            StrokeKind::Inside,
+        );
+        ui.painter().text(
+            pos2(r.left() + 1.0, r.bottom() - 9.0),
+            egui::Align2::LEFT_CENTER,
+            tp.name,
+            egui::FontId::proportional(13.0),
+            t.text_strong,
+        );
+        ui.painter().text(pos2(r.right() - 1.0, r.bottom() - 9.0), egui::Align2::RIGHT_CENTER, tp.size, egui::FontId::proportional(11.5), t.text_dim);
+        (resp, hov)
+    };
+    let grid_top = ty + head;
+    if st.gallery {
+        // every template, as many rows as it takes, smaller
+        let gc = 6usize;
+        let gw = (w - gap * (gc as f32 - 1.0)) / gc as f32;
+        let gh = ((main.bottom() - 28.0 - grid_top - gap * 2.0) / 3.0).min(gw * 0.72 + 26.0);
+        for (i, tp) in TEMPLATES.iter().enumerate() {
+            let (row, col) = (i / gc, i % gc);
+            let r = Rect::from_min_size(pos2(x0 + col as f32 * (gw + gap), grid_top + row as f32 * (gh + gap)), vec2(gw, gh));
+            let (resp, hov) = card_at(ui, r, tp, &st);
+            if hov {
+                hover_now = Some(tp.id);
+            }
+            if resp.clicked() {
+                clicked = Some(tp.id);
+            }
+        }
+    } else {
+        // the featured ones first, then the rest in order
+        let order: Vec<&'static Template> = FEATURED
+            .iter()
+            .filter_map(|id| TEMPLATES.iter().find(|tp| tp.id == *id))
+            .chain(TEMPLATES.iter().filter(|tp| !FEATURED.contains(&tp.id)))
+            .take(6 * rows)
+            .collect();
+        for (i, tp) in order.into_iter().enumerate() {
+            let (row, col) = (i / 6, i % 6);
+            let r = Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + 26.0 + gap)), vec2(cw, th + 26.0));
+            let (resp, hov) = card_at(ui, r, tp, &st);
+            if hov {
+                hover_now = Some(tp.id);
+            }
+            if resp.clicked() {
+                clicked = Some(tp.id);
+            }
+        }
+        // recent files and blank sizes, side by side
+        let by = grid_top + rows as f32 * (th + 26.0) + (rows as f32 - 1.0) * gap + 30.0;
+        let right_w = 300.0;
+        let left_w = w - right_w - 40.0;
+        heading(ui, &t, pos2(x0, by + 22.0), tl!("Recent"));
+        heading(ui, &t, pos2(x0 + left_w + 40.0, by + 22.0), tl!("Blank"));
+        let ly = by + head;
+        let recent: Vec<String> = crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(4).cloned().collect();
+        if recent.is_empty() {
+            ui.painter().text(
+                pos2(x0, ly + 14.0),
+                egui::Align2::LEFT_CENTER,
+                tl!("Files you open or save show here."),
+                egui::FontId::proportional(13.0),
+                t.text_dim,
+            );
+        }
+        let rw = (left_w - gap * 3.0) / 4.0;
+        let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + 26.0).max(60.0);
+        for (i, path) in recent.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(x0 + i as f32 * (rw + gap), ly), vec2(rw, rh));
+            let resp = ui.interact(r, ui.id().with(("recent", i)), Sense::click());
+            let thumb = Rect::from_min_size(r.min, vec2(rw, rh - 26.0));
+            ui.painter().rect_filled(thumb, CornerRadius::same(10), Color32::WHITE);
+            let px = (thumb.width() * ui.ctx().pixels_per_point()).round() as u32;
+            if let Some(tex) = file_thumb(ui, path, px.max(64)) {
+                let s = tex.size_vec2();
+                let k = (thumb.width() / s.x).min(thumb.height() / s.y) * 0.9;
+                ui.painter().image(
+                    tex.id(),
+                    Rect::from_center_size(thumb.center(), s * k),
+                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            ui.painter().rect_stroke(
+                thumb,
+                CornerRadius::same(10),
+                if resp.hovered() { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) },
+                StrokeKind::Inside,
+            );
+            let name = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            ui.painter().text(
+                pos2(r.left() + 1.0, r.bottom() - 9.0),
+                egui::Align2::LEFT_CENTER,
+                name,
+                egui::FontId::proportional(13.0),
+                t.text_strong,
+            );
+            ui.painter().text(
+                pos2(r.right() - 1.0, r.bottom() - 9.0),
+                egui::Align2::RIGHT_CENTER,
+                when(path),
+                egui::FontId::proportional(11.5),
+                t.text_dim,
+            );
+            if resp.on_hover_text(path).clicked() {
+                app.run(&format!("file.openRecent{}", i + 1), json!({})).ok();
+            }
+        }
+        let bx = x0 + left_w + 40.0;
+        let row_h = ((main.bottom() - 28.0 - ly) / BLANK.len() as f32).clamp(24.0, 34.0);
+        for (k, (preset, label, size)) in BLANK.iter().enumerate() {
+            let Some(s) = splinx_engine::cmd::newdoc::find(&app.session, preset) else { continue };
+            let r = Rect::from_min_size(pos2(bx, ly + k as f32 * row_h), vec2(right_w, row_h));
+            let resp = ui.interact(r, ui.id().with(("blank", k)), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(r, CornerRadius::same(7), t.hover);
+            }
+            if k + 1 < BLANK.len() {
+                ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, t.divider));
+            }
+            let g = 15.0 / s.width.max(s.height) as f32;
+            let glyph = Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(s.width as f32 * g, s.height as f32 * g));
+            ui.painter().rect_stroke(glyph, CornerRadius::same(1), Stroke::new(1.2, t.text), StrokeKind::Inside);
+            ui.painter().text(
+                pos2(r.left() + 32.0, r.center().y),
+                egui::Align2::LEFT_CENTER,
+                *label,
+                egui::FontId::proportional(13.0),
+                t.text_strong,
+            );
+            ui.painter().text(pos2(r.right() - 6.0, r.center().y), egui::Align2::RIGHT_CENTER, *size, egui::FontId::proportional(11.5), t.text_dim);
+            if resp.clicked() {
+                app.run("file.new", json!({ "preset": s.name })).ok();
+            }
+        }
+    }
+    match (hover_now, st.hovered) {
+        (Some(id), Some((cur, _))) if id == cur => {}
+        (Some(id), _) => st.hovered = Some((id, now)),
+        (None, _) => st.hovered = None,
+    }
+    set_state(ui, st);
+    if let Some(id) = clicked
+        && app.run("template.new", json!({ "template": id, "look": LOOKS[look].id })).is_ok()
+        && TEMPLATES.iter().any(|tp| tp.id == id && tp.duration.is_some())
+    {
+        app.run("timeline.show", json!({ "on": true })).ok();
+    }
+    // the drawing breathes and hovered templates play: keep drawing while Home shows
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_drawing_is_one_line_of_n_points() {
+        for which in std::iter::once(None).chain((0..CHIPS.len()).map(Some)) {
+            let r = resample(&shape(which));
+            assert_eq!(r.len(), N);
+            assert!(
+                r.iter().all(|p| p[0].is_finite() && p[1].is_finite() && (0.0..=560.0).contains(&p[0]) && (-10.0..=200.0).contains(&p[1])),
+                "{which:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hovering_morphs_the_drawing_and_leaving_lets_it_rest() {
+        let mut st = State::default();
+        morph_to(&mut st, Some(0), 0.0);
+        assert_eq!(st.shown, Some(0));
+        let end = current(&st, 5.0);
+        let want = resample(&shape(Some(0)));
+        let rev: Vec<_> = want.iter().rev().copied().collect();
+        let near = |a: &[[f32; 2]], b: &[[f32; 2]]| a.iter().zip(b).all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
+        assert!(near(&end, &want) || near(&end, &rev));
+        morph_to(&mut st, None, 5.0);
+        assert_eq!(st.shown, None);
+    }
+}
