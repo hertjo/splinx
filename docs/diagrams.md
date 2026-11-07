@@ -48,7 +48,8 @@ their labels follow. One undo step.
   round each edge that closes one (depth first); each node's layer the longest path into it; an edge across several
   layers given a sizeless point in each; the order in each layer by barycentres, sixteen sweeps down and up, the
   order with the fewest crossings kept; then each node as near the mean of its neighbours' positions as the gaps
-  allow, sweeping down and up (both neighbours on the last sweeps). That last step is an isotonic regression: with
+  allow (links to a long edge's points weighing 8, so a long edge runs nearly straight, as its connector is drawn,
+  and the nodes it passes make way), sweeping down and up (both neighbours on the last sweeps). That last step is an isotonic regression: with
   $o_i$ the least distance of node $i$ from the first in its layer, $x_i - o_i$ must not decrease, and the least
   squares fit to the wanted $x_i - o_i$ is found by pooling adjacent violators. Each layer is as tall as its tallest
   node, `layerGap` apart; `direction` turns it (`down`, `right`, `up`, `left`).
