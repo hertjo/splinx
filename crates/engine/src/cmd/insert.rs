@@ -171,31 +171,31 @@ const LILAC: &str = "#ECEBFF";
 const FAINT: &str = "#D6D4E6";
 
 /// Builds an item: draws in units of the label size `u` from an origin, collecting the ids it makes.
-struct B<'a> {
-    s: &'a mut Session,
-    u: f64,
-    ids: Vec<NodeId>,
+pub(crate) struct B<'a> {
+    pub(crate) s: &'a mut Session,
+    pub(crate) u: f64,
+    pub(crate) ids: Vec<NodeId>,
     /// The size to fill (pt), for the items that can (panels, axes, plots, grids); else their own size.
-    area: Option<(f64, f64)>,
+    pub(crate) area: Option<(f64, f64)>,
 }
 
 impl B<'_> {
-    fn run(&mut self, c: &str, p: Value) -> Result<Value> {
+    pub(crate) fn run(&mut self, c: &str, p: Value) -> Result<Value> {
         self.s.execute(c, &p)
     }
 
-    fn keep(&mut self, r: &Value) -> Result<NodeId> {
+    pub(crate) fn keep(&mut self, r: &Value) -> Result<NodeId> {
         let id = NodeId(r["id"].as_u64().ok_or_else(|| bad("insert.item", "a part made no object"))?);
         self.ids.push(id);
         Ok(id)
     }
 
     /// A line width that suits the label size.
-    fn w(&self) -> f64 {
+    pub(crate) fn w(&self) -> f64 {
         (self.u * 0.11).max(0.5)
     }
 
-    fn path(&mut self, d: String, fill: Option<&str>, stroke: Option<&str>, width: f64) -> Result<NodeId> {
+    pub(crate) fn path(&mut self, d: String, fill: Option<&str>, stroke: Option<&str>, width: f64) -> Result<NodeId> {
         let mut ap = json!({ "fill": fill.unwrap_or("none"), "stroke": stroke.unwrap_or("none"), "width": width });
         if fill.is_none() {
             ap["fill"] = Value::Null;
@@ -207,11 +207,11 @@ impl B<'_> {
         self.keep(&r)
     }
 
-    fn line(&mut self, a: Point, b: Point, color: &str, width: f64) -> Result<NodeId> {
+    pub(crate) fn line(&mut self, a: Point, b: Point, color: &str, width: f64) -> Result<NodeId> {
         self.path(format!("M{} {} L{} {}", a.x, a.y, b.x, b.y), None, Some(color), width)
     }
 
-    fn arrowhead(&mut self, id: NodeId, end: bool, start: bool) -> Result<()> {
+    pub(crate) fn arrowhead(&mut self, id: NodeId, end: bool, start: bool) -> Result<()> {
         let mut p = json!({ "ids": [id.0], "arrowAlign": "tip" });
         if end {
             p["endArrow"] = json!("Triangle");
@@ -224,20 +224,20 @@ impl B<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, radius: f64, fill: Option<&str>, stroke: Option<&str>) -> Result<NodeId> {
+    pub(crate) fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, radius: f64, fill: Option<&str>, stroke: Option<&str>) -> Result<NodeId> {
         let ap = json!({ "fill": fill.map(Value::from).unwrap_or(Value::Null), "stroke": stroke.map(Value::from).unwrap_or(Value::Null), "width": self.w() });
         let r = self.run("shape.rectangle", json!({ "x": x, "y": y, "width": w, "height": h, "radius": radius, "appearance": ap }))?;
         self.keep(&r)
     }
 
-    fn circle(&mut self, c: Point, r: f64, fill: Option<&str>, stroke: Option<&str>) -> Result<NodeId> {
+    pub(crate) fn circle(&mut self, c: Point, r: f64, fill: Option<&str>, stroke: Option<&str>) -> Result<NodeId> {
         let ap = json!({ "fill": fill.map(Value::from).unwrap_or(Value::Null), "stroke": stroke.map(Value::from).unwrap_or(Value::Null), "width": self.w() });
         let res = self.run("shape.ellipse", json!({ "x": c.x - r, "y": c.y - r, "width": 2.0 * r, "height": 2.0 * r, "appearance": ap }))?;
         self.keep(&res)
     }
 
     /// Text of `size` (× the label size) placed by `anchor` ("c" centre, "l" left-middle, "r" right-middle, "tl" top-left).
-    fn text(&mut self, s: &str, at: Point, size: f64, color: &str, style: Option<&str>, anchor: &str) -> Result<NodeId> {
+    pub(crate) fn text(&mut self, s: &str, at: Point, size: f64, color: &str, style: Option<&str>, anchor: &str) -> Result<NodeId> {
         let mut p = json!({ "x": at.x, "y": at.y, "text": s, "size": self.u * size, "color": color });
         if let Some(st) = style {
             p["style"] = json!(st);
@@ -255,7 +255,7 @@ impl B<'_> {
         Ok(id)
     }
 
-    fn shift(&mut self, ids: &[NodeId], dx: f64, dy: f64) -> Result<()> {
+    pub(crate) fn shift(&mut self, ids: &[NodeId], dx: f64, dy: f64) -> Result<()> {
         if dx.abs() + dy.abs() < 1e-9 {
             return Ok(());
         }
@@ -264,7 +264,7 @@ impl B<'_> {
         Ok(())
     }
 
-    fn group(&mut self, ids: &[NodeId], name: &str) -> Result<NodeId> {
+    pub(crate) fn group(&mut self, ids: &[NodeId], name: &str) -> Result<NodeId> {
         self.run("select.set", json!({ "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }))?;
         let g = NodeId(self.run("object.group", json!({}))?["id"].as_u64().ok_or_else(|| bad("insert.item", "no group"))?);
         self.s.edit("Name", |d, _| {
@@ -279,7 +279,7 @@ impl B<'_> {
     }
 
     /// A rounded box with centred text, grouped: a diagram node.
-    fn node(&mut self, label: &str, c: Point, fill: &str) -> Result<NodeId> {
+    pub(crate) fn node(&mut self, label: &str, c: Point, fill: &str) -> Result<NodeId> {
         let u = self.u;
         let (w, h) = ((label.chars().count() as f64 * 0.55 + 2.4) * u, 2.6 * u);
         let r = self.rect(c.x - w / 2.0, c.y - h / 2.0, w, h, 0.5 * u, Some(fill), Some(INK))?;
@@ -287,7 +287,7 @@ impl B<'_> {
         self.group(&[r, t], label)
     }
 
-    fn connect(&mut self, a: NodeId, b: NodeId, route: &str, label: Option<&str>) -> Result<NodeId> {
+    pub(crate) fn connect(&mut self, a: NodeId, b: NodeId, route: &str, label: Option<&str>) -> Result<NodeId> {
         let mut p = json!({ "from": a.0, "to": b.0, "route": route, "width": self.w(), "color": INK });
         if let Some(l) = label {
             p["label"] = json!(l);
@@ -302,7 +302,7 @@ impl B<'_> {
     }
 }
 
-fn pt(x: f64, y: f64) -> Point {
+pub(crate) fn pt(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 
