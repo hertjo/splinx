@@ -130,6 +130,11 @@ pub fn tool_icon(name: &str) -> &'static str {
     }
 }
 
+/// The image address of a duotone icon's fill layer (it must end in `.svg` for the SVG loader to take it).
+fn fill_uri(name: &str) -> String {
+    format!("bytes://icon/{name}.fill.svg")
+}
+
 pub fn source(name: &str) -> ImageSource<'static> {
     let bytes = table().get(name).or_else(|| table().get("square-dashed")).copied().unwrap_or(&[]);
     ImageSource::Bytes { uri: format!("bytes://icon/{name}.svg").into(), bytes: egui::load::Bytes::Static(bytes) }
@@ -142,7 +147,7 @@ pub fn paint(ui: &Ui, name: &str, rect: Rect, tint: Color32) {
     if let Some(bytes) = table().get(fill_name.as_str()).copied() {
         let t = crate::theme::Tokens::get(ui.ctx());
         let fill = if tint == t.text_disabled { tint } else { t.icon_fill.gamma_multiply(tint.a() as f32 / 255.0) };
-        let src = ImageSource::Bytes { uri: format!("bytes://icon/{fill_name}.svg").into(), bytes: egui::load::Bytes::Static(bytes) };
+        let src = ImageSource::Bytes { uri: fill_uri(name).into(), bytes: egui::load::Bytes::Static(bytes) };
         egui::Image::new(src).tint(fill).fit_to_exact_size(rect.size()).paint_at(ui, rect);
     }
     egui::Image::new(source(name)).tint(tint).fit_to_exact_size(rect.size()).paint_at(ui, rect);
@@ -164,6 +169,8 @@ mod tests {
         assert!(line.contains("data-layer=\"line\"") && !line.contains("data-layer=\"fill\""));
         assert!(fill.contains("data-layer=\"fill\"") && !fill.contains("data-layer=\"line\""));
         assert!(!line.contains("currentColor") && fill.contains("white"));
+        // the fill's image address ends in .svg: a `#` would read as a URL fragment and no loader would take it
+        assert!(super::fill_uri("dt-select").ends_with(".fill.svg") && !super::fill_uri("dt-select").contains('#'));
         // every tool the dock shows has an icon
         assert!(super::exists(super::tool_icon("tool-connector")) && super::tool_icon("tool-connector") == "dt-connector");
     }
