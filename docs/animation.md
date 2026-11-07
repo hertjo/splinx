@@ -52,7 +52,7 @@ Each change is one undo step; a key past the end lengthens the timeline.
    the selected objects' tracks with their keys as diamonds to click, drag and delete; a key button per property.
 3. **Auto-key** (done): with Record on, moving, turning, scaling, fading or recolouring an object on the canvas at the
    playhead sets keys instead of changing the rest pose.
-4. **Ease editor**: a curve to drag for the selected key's cubic Bézier, and presets.
+4. **Ease editor** (done): a curve to drag for the selected key's cubic Bézier, and presets.
 5. **Motion paths**: an object's path through time drawn on the canvas, its key points draggable; follow a drawn path
    (with orientation).
 6. **Export**: the animation as MP4, WebM, GIF or WebP, and in slides.

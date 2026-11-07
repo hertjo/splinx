@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
-use splinx_doc::animation::{Animation, Prop};
+use splinx_doc::animation::{Animation, Ease, Prop};
 use splinx_doc::{Document, NodeId};
 
 use crate::SplinxApp;
@@ -45,6 +45,8 @@ pub struct Timeline {
     pub record: bool,
     /// The document while posed at the playhead.
     posed: Option<Posed>,
+    /// The ease curve's handles while one is dragged (x1, y1, x2, y2).
+    ease_drag: Option<[f64; 4]>,
 }
 
 /// A document posed at the playhead: the rest pose, the posed copy, the time, and the undo depth then.
@@ -478,6 +480,14 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         if !enabled {
             ui.label(egui::RichText::new(tl!("Select an object to key it")).size(11.0).color(t.text_dim));
         }
+        // the selected key's ease: a curve to shape
+        if let Some((node, prop, kt)) = app.timeline.selected.clone()
+            && let Some(key) = anim.track(node, &prop).and_then(|tr| tr.keys.iter().find(|k| (k.t - kt).abs() < 1e-4))
+        {
+            let ease = key.ease;
+            let resp = ui.button(tl!("Ease ▾")).on_hover_text(tl!("How the value moves on from the selected keyframe"));
+            egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| ease_editor(app, ui, node, &prop, kt, ease));
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
             if ui.small_button("✕").on_hover_text(tl!("Close the Timeline")).clicked() {
@@ -630,6 +640,93 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
 /// What a click or drag in the rows does, run once the rows are drawn.
 type Action = Box<dyn FnOnce(&mut SplinxApp)>;
 
+/// The ease presets: (name, label, the curve's handles).
+const EASES: &[(&str, &str, [f64; 4])] = &[
+    ("linear", "Linear", [1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0]),
+    ("smooth", "Smooth", [1.0 / 3.0, 0.0, 2.0 / 3.0, 1.0]),
+    ("in", "Ease in", [1.0 / 3.0, 0.0, 2.0 / 3.0, 0.0]),
+    ("out", "Ease out", [1.0 / 3.0, 1.0, 2.0 / 3.0, 1.0]),
+    ("cubic-bezier(0.34, 1.56, 0.64, 1)", "Overshoot", [0.34, 1.56, 0.64, 1.0]),
+    ("cubic-bezier(0.36, 0, 0.66, -0.56)", "Anticipate", [0.36, 0.0, 0.66, -0.56]),
+    ("hold", "Hold", [1.0 / 3.0, 0.0, 2.0 / 3.0, 0.0]),
+];
+
+/// An ease's curve handles: the built-in eases are exactly these cubic Béziers (with x linear in the curve's
+/// parameter), so a preset can be shaped further.
+fn handles(e: Ease) -> [f64; 4] {
+    match e {
+        Ease::Bezier(h) => h,
+        Ease::Linear => EASES[0].2,
+        Ease::Smooth => EASES[1].2,
+        Ease::In | Ease::Hold => EASES[2].2,
+        Ease::Out => EASES[3].2,
+    }
+}
+
+fn round3(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
+}
+
+/// The selected key's ease: its curve (time across, value up), two handles to drag (a custom cubic Bézier), and the
+/// presets.
+fn ease_editor(app: &mut SplinxApp, ui: &mut Ui, node: NodeId, prop: &Prop, kt: f64, ease: Ease) {
+    let t = Tokens::get(ui.ctx());
+    let set = |app: &mut SplinxApp, name: &str| {
+        crate::menus::invoke(app, "anim.setEase", json!({"ids": [node.0], "prop": prop.name(), "t": kt, "ease": name}));
+    };
+    let h = app.timeline.ease_drag.unwrap_or_else(|| handles(ease));
+    let shown = if app.timeline.ease_drag.is_some() { Ease::Bezier(h) } else { ease };
+    // the graph: the unit square (with room above and below for overshoot)
+    let (rect, _) = ui.allocate_exact_size(vec2(200.0, 170.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, CornerRadius::same(6), t.panel_darker);
+    let box_ = Rect::from_min_max(pos2(rect.left() + 16.0, rect.top() + 34.0), pos2(rect.right() - 16.0, rect.bottom() - 34.0));
+    let to = |x: f64, y: f64| pos2(box_.left() + x as f32 * box_.width(), box_.bottom() - y as f32 * box_.height());
+    let from = |p: Pos2| (((p.x - box_.left()) / box_.width()) as f64, ((box_.bottom() - p.y) / box_.height()) as f64);
+    painter.rect_stroke(box_, CornerRadius::ZERO, Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    painter.line_segment([to(0.0, 0.0), to(1.0, 1.0)], Stroke::new(1.0, t.divider));
+    let pts: Vec<Pos2> = (0..=64).map(|k| k as f64 / 64.0).map(|x| to(x, shown.at(x))).collect();
+    painter.add(egui::Shape::line(pts, Stroke::new(2.0, t.accent)));
+    // the handles (draggable): from the ends to (x1, y1) and (x2, y2)
+    let mut drag = app.timeline.ease_drag;
+    for (k, (ax, ay, hx, hy)) in [(0.0, 0.0, h[0], h[1]), (1.0, 1.0, h[2], h[3])].into_iter().enumerate() {
+        let hp = to(hx, hy);
+        painter.line_segment([to(ax, ay), hp], Stroke::new(1.0, t.text_dim));
+        let resp = ui.interact(Rect::from_center_size(hp, vec2(16.0, 16.0)), ui.id().with(("ease-handle", k)), Sense::drag());
+        painter.circle_filled(hp, if resp.hovered() || resp.dragged() { 6.0 } else { 5.0 }, t.text_strong);
+        if resp.dragged()
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            let (x, y) = from(p);
+            let mut nh = drag.unwrap_or(h);
+            nh[k * 2] = round3(x.clamp(0.0, 1.0));
+            nh[k * 2 + 1] = round3(y.clamp(-1.0, 2.0));
+            drag = Some(nh);
+        }
+        if resp.drag_stopped()
+            && let Some(nh) = drag.take()
+        {
+            set(app, &format!("cubic-bezier({}, {}, {}, {})", nh[0], nh[1], nh[2], nh[3]));
+        }
+    }
+    app.timeline.ease_drag = drag;
+    painter.text(pos2(rect.left() + 8.0, rect.top() + 6.0), Align2::LEFT_TOP, tl!("value"), FontId::proportional(10.0), t.text_dim);
+    painter.text(pos2(rect.right() - 8.0, rect.bottom() - 6.0), Align2::RIGHT_BOTTOM, tl!("time"), FontId::proportional(10.0), t.text_dim);
+    ui.horizontal_wrapped(|ui| {
+        ui.set_max_width(200.0);
+        for (name, lab, _) in EASES {
+            let current = match ease {
+                Ease::Bezier(b) => *name == format!("cubic-bezier({}, {}, {}, {})", b[0], b[1], b[2], b[3]).replace(".0,", ",").replace(".0)", ")"),
+                e => e == Ease::parse(name).unwrap_or(Ease::Linear) && !name.starts_with("cubic"),
+            };
+            if ui.add(egui::Button::new(tl!(lab)).selected(current)).clicked() {
+                app.timeline.ease_drag = None;
+                set(app, name);
+            }
+        }
+    });
+}
+
 /// `t` on the nearest frame.
 fn snap(t: f64, fps: f64) -> f64 {
     let fps = fps.max(1.0);
@@ -702,6 +799,18 @@ mod tests {
         app.run("edit.undo", json!({})).unwrap();
         let c = center(&app);
         assert!((c.y - 60.0).abs() < 1e-6, "{c:?}");
+    }
+
+    #[test]
+    fn the_built_in_eases_are_the_bezier_curves_the_editor_starts_from() {
+        use splinx_doc::animation::Ease;
+        for e in [Ease::Linear, Ease::Smooth, Ease::In, Ease::Out] {
+            let b = Ease::Bezier(super::handles(e));
+            for k in 0..=20 {
+                let x = f64::from(k) / 20.0;
+                assert!((b.at(x) - e.at(x)).abs() < 1e-5, "{e:?} at {x}: {} vs {}", b.at(x), e.at(x));
+            }
+        }
     }
 
     #[test]
