@@ -169,6 +169,13 @@ mod tests {
         assert!(line.contains("data-layer=\"line\"") && !line.contains("data-layer=\"fill\""));
         assert!(fill.contains("data-layer=\"fill\"") && !fill.contains("data-layer=\"line\""));
         assert!(!line.contains("currentColor") && fill.contains("white"));
+        // layers hold no nested groups (the split ends each at its first `</g>`), in every icon
+        for (n, b) in crate::icon_data::ICONS {
+            let s = String::from_utf8_lossy(b);
+            if s.contains("data-layer") {
+                assert_eq!(s.matches("<g").count(), 2, "{n}: a group inside a layer");
+            }
+        }
         // the fill's image address ends in .svg: a `#` would read as a URL fragment and no loader would take it
         assert!(super::fill_uri("dt-select").ends_with(".fill.svg") && !super::fill_uri("dt-select").contains('#'));
         // every tool the dock shows has an icon
