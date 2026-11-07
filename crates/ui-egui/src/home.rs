@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
+use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::json;
 use splinx_engine::cmd::templates::{LOOKS, TEMPLATES, Template};
 
@@ -432,21 +432,9 @@ fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_t
         ui.label(egui::RichText::new("Splinx").font(theme::semibold(16.0)).color(t.text_strong));
     });
     ui.add_space(20.0);
-    // New, a gradient-blue button
+    // New: a solid blue button
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
-    let top = if resp.hovered() { Color32::from_rgb(0x55, 0x74, 0xEE) } else { Color32::from_rgb(0x4B, 0x6B, 0xEA) };
-    let mut mesh = egui::Mesh::default();
-    let bottom = Color32::from_rgb(0x33, 0x54, 0xD1);
-    mesh.colored_vertex(r.left_top(), top);
-    mesh.colored_vertex(r.right_top(), top);
-    mesh.colored_vertex(r.right_bottom(), bottom);
-    mesh.colored_vertex(r.left_bottom(), bottom);
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    let clip = ui.painter().with_clip_rect(r);
-    clip.rect_filled(r, CornerRadius::same(10), bottom);
-    ui.painter().add(Shape::mesh(mesh));
-    ui.painter().rect_stroke(r, CornerRadius::same(10), Stroke::new(1.0, t.panel), StrokeKind::Outside);
+    ui.painter().rect_filled(r, CornerRadius::same(10), if resp.hovered() { t.accent } else { t.accent_strong });
     crate::icons::paint(ui, "plus", Rect::from_min_size(r.min + vec2(14.0, 10.0), vec2(18.0, 18.0)), Color32::WHITE);
     ui.painter().text(pos2(r.left() + 40.0, r.center().y), egui::Align2::LEFT_CENTER, tl!("New"), theme::semibold(14.0), Color32::WHITE);
     if resp.clicked() {
@@ -477,65 +465,45 @@ fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_t
 /// The featured templates on Home (the rest are under All templates).
 const FEATURED: [&str; 6] = ["fourier", "results", "two-panel", "pipeline", "network", "slide"];
 
-/// The composer in `rect`: the prompt, the shortcut strip with its gliding pill, send; the morphing drawing at the
-/// right on a soft wash with a fading dot grid.
+/// The composer in `rect`, a chat box: the prompt on top, a small drawing in the top-right corner that morphs into
+/// what the hovered shortcut makes, the shortcuts along the bottom left, dictation and send at the bottom right.
 fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut State, now: f64) {
-    let painter = ui.painter_at(rect.expand(30.0));
-    let cr = CornerRadius::same(18);
-    let card_fill = if t.dark { t.input } else { Color32::WHITE };
-    painter.add(
-        egui::epaint::Shadow { offset: [0, 6], blur: 22, spread: 0, color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 60 } else { 18 }) }
+    let cr = CornerRadius::same(16);
+    let fill = if t.dark { t.input } else { Color32::WHITE };
+    let edge = if t.dark { t.input_border } else { Color32::from_rgb(0xDD, 0xE1, 0xF0) };
+    ui.painter().add(
+        egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_rgba_unmultiplied(5, 0, 181, if t.dark { 50 } else { 14 }) }
             .as_shape(rect, cr),
     );
-    painter.rect_filled(rect, cr, card_fill);
-    // the drawing's corner: a faint blue wash and a dot grid fading out from it
-    let stage_w = (rect.width() * 0.26).clamp(200.0, 300.0);
-    let stage = Rect::from_center_size(pos2(rect.right() - 24.0 - stage_w / 2.0, rect.center().y), vec2(stage_w, rect.height() - 22.0));
-    let wash = rect.with_min_x(stage.left() - 60.0).shrink(1.0);
-    let (left, right) = if t.dark { (card_fill, Color32::from_rgb(0x1E, 0x24, 0x52)) } else { (card_fill, Color32::from_rgb(0xF0, 0xF3, 0xFF)) };
-    let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(wash.left_top(), left);
-    mesh.colored_vertex(wash.right_top(), right);
-    mesh.colored_vertex(wash.right_bottom(), right);
-    mesh.colored_vertex(wash.left_bottom(), left);
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    painter.with_clip_rect(wash.shrink2(vec2(0.0, 1.0))).add(Shape::mesh(mesh));
-    let mut y = rect.top() + 9.0;
-    while y < rect.bottom() - 4.0 {
-        let mut x = wash.left() + 8.0;
-        while x < rect.right() - 6.0 {
-            let d = ((x - stage.center().x) / (stage_w * 0.75)).powi(2) + ((y - stage.center().y) / (rect.height() * 0.6)).powi(2);
-            let a = (1.0 - d).clamp(0.0, 1.0) * 60.0;
-            if a > 2.0 {
-                painter.circle_filled(pos2(x, y), 0.8, Color32::from_rgba_unmultiplied(0x3B, 0x5B, 0xDB, a as u8));
-            }
-            x += 14.0;
-        }
-        y += 14.0;
-    }
-    painter.rect_stroke(rect, cr, Stroke::new(1.0, if t.dark { t.input_border } else { Color32::from_rgb(0xDC, 0xE2, 0xFB) }), StrokeKind::Inside);
+    ui.painter().rect_filled(rect, cr, fill);
+    ui.painter().rect_stroke(rect, cr, Stroke::new(1.0, edge), StrokeKind::Inside);
+    // the drawing, small, in the top-right corner
+    let stage = Rect::from_min_size(pos2(rect.right() - 14.0 - 132.0, rect.top() + 10.0), vec2(132.0, 44.0));
     // the prompt
     let hint = st.shown.map(|i| CHIPS[i].2).unwrap_or("Describe a figure");
-    let input = Rect::from_min_size(rect.min + vec2(22.0, 16.0), vec2(stage.left() - rect.left() - 60.0, 26.0));
+    let input = Rect::from_min_size(rect.min + vec2(18.0, 14.0), vec2(stage.left() - rect.left() - 36.0, 26.0));
     let mut field = ui.new_child(egui::UiBuilder::new().max_rect(input).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let edit = field.add_sized(
         input.size(),
         egui::TextEdit::singleline(&mut st.prompt)
             .frame(egui::Frame::NONE)
-            .hint_text(egui::RichText::new(hint).color(t.text_dim).size(15.5))
-            .font(egui::FontId::proportional(15.5))
+            .hint_text(egui::RichText::new(hint).color(t.text_dim).size(15.0))
+            .font(egui::FontId::proportional(15.0))
             .text_color(t.text_strong),
     );
     let send_now = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    // the shortcut strip
-    let row_y = rect.bottom() - 24.0;
-    let mut x = rect.left() + 12.0;
+    // the bottom row: shortcuts on the left, attach, voice and send on the right
+    let row_y = rect.bottom() - 22.0;
+    let send = Rect::from_center_size(pos2(rect.right() - 24.0, row_y), vec2(30.0, 30.0));
+    let mut x = rect.left() + 10.0;
     let mut hovered = None;
     let mut chip_rects = vec![];
     for (i, (name, _, _)) in CHIPS.iter().enumerate() {
-        let w = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(12.5), t.text).size().x + 34.0;
-        let r = Rect::from_min_size(pos2(x, row_y - 14.0), vec2(w, 28.0));
+        let w = ui.painter().layout_no_wrap(name.to_string(), egui::FontId::proportional(12.5), t.text).size().x + 32.0;
+        let r = Rect::from_min_size(pos2(x, row_y - 13.0), vec2(w, 26.0));
+        if r.right() > send.left() - 80.0 {
+            break;
+        }
         let resp = ui.interact(r, ui.id().with(("home-chip", i)), Sense::click());
         if resp.hovered() {
             hovered = Some(i);
@@ -544,47 +512,61 @@ fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut Sta
             edit.request_focus();
         }
         chip_rects.push(r);
-        x += w + 2.0;
+        x += w + 4.0;
     }
-    let pill_id = ui.id().with("home-pill");
-    let target = hovered.or(st.shown).map(|i| chip_rects[i]);
-    let px = ui.ctx().animate_value_with_time(pill_id.with("x"), target.map(|r| r.left()).unwrap_or(chip_rects[0].left()), 0.38);
-    let pw = ui.ctx().animate_value_with_time(pill_id.with("w"), target.map(|r| r.width()).unwrap_or(chip_rects[0].width()), 0.38);
-    let pa = ui.ctx().animate_bool_with_time(pill_id.with("a"), hovered.is_some(), 0.2);
-    if pa > 0.01 {
-        let pill = Rect::from_min_size(pos2(px, row_y - 14.0), vec2(pw, 28.0));
-        let fill = if t.dark { t.hover } else { Color32::from_rgb(0xEE, 0xF1, 0xFE) };
-        ui.painter().rect_filled(pill, CornerRadius::same(9), fill.gamma_multiply(pa));
-        ui.painter().rect_stroke(
-            pill,
-            CornerRadius::same(9),
-            Stroke::new(1.0, Color32::from_rgb(0xDC, 0xE2, 0xFB).gamma_multiply(pa)),
-            StrokeKind::Inside,
-        );
-    }
-    for (i, (name, icon, _)) in CHIPS.iter().enumerate() {
-        let r = chip_rects[i];
+    for (i, r) in chip_rects.iter().enumerate() {
         let on = hovered == Some(i);
+        let chip = if t.dark { t.hover } else { Color32::from_rgb(0xF3, 0xF5, 0xFC) };
+        ui.painter().rect_filled(
+            *r,
+            CornerRadius::same(13),
+            if on { Color32::from_rgb(0xE6, 0xEB, 0xFD).gamma_multiply(if t.dark { 0.3 } else { 1.0 }) } else { chip },
+        );
+        if on {
+            ui.painter().rect_stroke(*r, CornerRadius::same(13), Stroke::new(1.0, Color32::from_rgb(0xC9, 0xD3, 0xFA)), StrokeKind::Inside);
+        }
         crate::icons::paint(
             ui,
-            icon,
-            Rect::from_min_size(pos2(r.left() + 9.0, r.center().y - 8.0), vec2(16.0, 16.0)),
+            CHIPS[i].1,
+            Rect::from_min_size(pos2(r.left() + 9.0, r.center().y - 7.5), vec2(15.0, 15.0)),
             if on { t.accent_strong } else { t.icon },
         );
         ui.painter().text(
-            pos2(r.left() + 28.0, r.center().y),
+            pos2(r.left() + 27.0, r.center().y),
             egui::Align2::LEFT_CENTER,
-            *name,
+            CHIPS[i].0,
             egui::FontId::proportional(12.5),
             if on { t.accent_strong } else { t.text },
         );
     }
-    // send, at the end of the strip
-    let send = Rect::from_center_size(pos2(stage.left() - 34.0, row_y), vec2(32.0, 32.0));
+    // dictation, quiet, then send
+    for (k, (icon, tip, cmd)) in [("mic", "Dictate", "agent.voice.listen")].into_iter().enumerate() {
+        let b = Rect::from_center_size(pos2(send.left() - 20.0 - k as f32 * 32.0, row_y), vec2(28.0, 28.0));
+        let resp = ui.interact(b, ui.id().with(("home-tool", k)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(b, CornerRadius::same(8), t.hover);
+        }
+        crate::icons::paint(ui, icon, Rect::from_center_size(b.center(), vec2(16.0, 16.0)), t.text_dim);
+        if resp.on_hover_text(tip).clicked() {
+            app.run("agent.panel", json!({"on": true})).ok();
+            app.run(cmd, json!({})).ok();
+        }
+    }
     let sresp = ui.interact(send, ui.id().with("home-send"), Sense::click());
-    ui.painter().circle_filled(send.center(), 16.0, if sresp.hovered() { t.accent } else { t.accent_strong });
+    let ready = !st.prompt.trim().is_empty();
+    ui.painter().circle_filled(
+        send.center(),
+        15.0,
+        if !ready {
+            t.text_disabled
+        } else if sresp.hovered() {
+            t.accent
+        } else {
+            t.accent_strong
+        },
+    );
     crate::icons::paint(ui, "arrow-up", Rect::from_center_size(send.center(), vec2(15.0, 15.0)), Color32::WHITE);
-    if (sresp.clicked() || send_now) && !st.prompt.trim().is_empty() {
+    if (sresp.clicked() || send_now) && ready {
         let text = std::mem::take(&mut st.prompt);
         app.run("agent.panel", json!({"on": true})).ok();
         app.run("agent.send", json!({"text": text})).ok();
@@ -607,7 +589,9 @@ fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64
         // the page whole, on its own dark ground
         let ground = Color32::from_hex(LOOKS[look].dark).unwrap_or(Color32::BLACK);
         ui.painter().rect_filled(r.shrink(0.5), CornerRadius::same(10), ground);
-        let k = (r.width() / s.x).min(r.height() / s.y);
+        // inset, so the page's square corners stay inside the card's rounded ones
+        let inner = r.shrink(6.0);
+        let k = (inner.width() / s.x).min(inner.height() / s.y);
         let full = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         ui.painter().image(tex.id(), Rect::from_center_size(r.center(), s * k), full, Color32::WHITE);
     } else {
@@ -689,7 +673,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let x0 = main.center().x - w / 2.0;
     let top = main.top() + 28.0;
     let avail = main.height() - 56.0;
-    let comp_h = 98.0;
+    let comp_h = 104.0;
     let gap = 18.0;
     let head = 34.0;
     let cols = 6.0;
