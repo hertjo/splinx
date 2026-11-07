@@ -1468,7 +1468,17 @@ fn home(app: &mut SplinxApp, ui: &mut Ui, rect: egui::Rect) {
             }
         });
         ui.add_space(36.0);
-        home_section(ui, &t, tl!("Start a paper figure"), tl!("Artboards at the exact column and text widths of the LaTeX templates"));
+        home_section(ui, &t, tl!("Start from a figure"), tl!("Laid out at a paper's exact size, every part editable"));
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
+            for st in splinx_engine::cmd::insert::STARTERS {
+                if starter_card(ui, &t, st).clicked() {
+                    app.run("file.newStarter", json!({ "starter": st.id })).ok();
+                }
+            }
+        });
+        ui.add_space(28.0);
+        home_section(ui, &t, tl!("Start an empty paper figure"), tl!("Artboards at the exact column and text widths of the LaTeX templates"));
         // New Document's Paper Figures presets (`file.newPresets`), as its cards.
         let presets = ["ACM Column", "ACM Full Width", "IEEE Column", "NeurIPS / ICLR Text Width", "ICML Full Width", "Beamer Slide 16:9"];
         ui.horizontal_wrapped(|ui| {
@@ -1492,6 +1502,56 @@ fn home(app: &mut SplinxApp, ui: &mut Ui, rect: egui::Rect) {
         }
         ui.add_space(48.0);
     });
+}
+
+/// A starting figure's card on the Home screen: its rendered artboard, name and what it holds.
+fn starter_card(ui: &mut Ui, t: &Tokens, st: &splinx_engine::cmd::insert::Starter) -> egui::Response {
+    let size = vec2(184.0, 168.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hovered = resp.hovered();
+    ui.painter().rect_filled(rect, t.cr(), if hovered { t.hover } else { t.panel });
+    ui.painter().rect_stroke(rect, t.cr(), Stroke::new(1.0, if hovered { t.accent } else { t.border }), StrokeKind::Inside);
+    let well = egui::Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(size.x - 20.0, 104.0));
+    let px = (well.width().max(well.height()) * ui.ctx().pixels_per_point()).round() as u32;
+    if let Some(tex) = starter_thumb(ui, st.id, px) {
+        let s = tex.size_vec2();
+        let k = (well.width() / s.x).min(well.height() / s.y);
+        let r = egui::Rect::from_center_size(well.center(), s * k);
+        ui.painter().rect_filled(r.expand(1.0), 2.0, t.border);
+        ui.painter().image(tex.id(), r, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    }
+    ui.painter().text(pos2(rect.left() + 12.0, rect.top() + 126.0), egui::Align2::LEFT_CENTER, st.name, theme::semibold(13.0), t.text_strong);
+    ui.painter().text(
+        pos2(rect.left() + 12.0, rect.top() + 146.0),
+        egui::Align2::LEFT_CENTER,
+        st.description,
+        egui::FontId::proportional(11.0),
+        t.text_dim,
+    );
+    resp.on_hover_text(format!("{} ({})", st.description, st.preset))
+}
+
+/// A starting figure's artboard, rendered once per size in a scratch session.
+fn starter_thumb(ui: &Ui, id: &'static str, px: u32) -> Option<egui::TextureHandle> {
+    thread_local! {
+        static RENDERER: std::cell::RefCell<splinx_render::Renderer> = std::cell::RefCell::new(splinx_render::Renderer::new());
+        static CACHE: std::cell::RefCell<std::collections::HashMap<(&'static str, u32), Option<egui::TextureHandle>>> = Default::default();
+    }
+    if let Some(t) = CACHE.with(|c| c.borrow().get(&(id, px)).cloned()) {
+        return t;
+    }
+    let made = (|| {
+        let mut s = splinx_engine::Session::new();
+        s.execute("file.newStarter", &json!({ "starter": id })).ok()?;
+        let doc = s.doc().ok()?.doc.clone();
+        let board = doc.artboards.first()?.rect;
+        let scale = px as f64 / board.width().max(board.height());
+        let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, board, scale, true));
+        let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.pixels);
+        Some(ui.ctx().load_texture(format!("starter-{id}-{px}"), color, egui::TextureOptions::LINEAR))
+    })();
+    CACHE.with(|c| c.borrow_mut().insert((id, px), made.clone()));
+    made
 }
 
 /// A Home screen section title with an optional dim caption.
@@ -1896,6 +1956,17 @@ pub(crate) fn task_items(doc: &splinx_doc::Document, sel: &splinx_doc::selection
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn every_starting_figure_has_a_thumbnail() {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for st in splinx_engine::cmd::insert::STARTERS {
+                assert!(super::starter_thumb(ui, st.id, 96).is_some(), "{}", st.id);
+            }
+        });
+        out.textures_delta.clear();
+    }
 
     #[test]
     fn the_task_bar_offers_what_the_selection_needs_next() {
