@@ -13,7 +13,7 @@ fn app() -> SplinxApp {
 
 #[test]
 fn the_cut_tools_have_their_own_icons_and_toolbar_slot() {
-    for (tool, icon) in [("mirrorCut", "sx-mirror-cut"), ("lineCut", "sx-line-cut"), ("rectCut", "sx-rect-cut")] {
+    for (tool, icon) in [("mirrorCut", "dt-mirror-cut"), ("lineCut", "dt-line-cut"), ("rectCut", "dt-rect-cut")] {
         let info = splinx_tools::tool_info(tool).unwrap();
         assert_eq!(icons::tool_icon(info.icon), icon);
         assert!(icons::exists(icon), "{icon}");
