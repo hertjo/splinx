@@ -7,6 +7,7 @@
 
 pub mod animation;
 pub mod appearance;
+pub mod connector;
 pub mod assets;
 pub mod blend;
 pub mod clipnest;

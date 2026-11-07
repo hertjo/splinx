@@ -378,6 +378,9 @@ pub struct Node {
     /// Live equation: the path's outlines are this LaTeX source typeset ([`crate::equation`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equation: Option<Box<crate::equation::Equation>>,
+    /// Connector: the path joins two objects and is drawn again when they move ([`crate::connector`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector: Option<Box<crate::connector::Connector>>,
     pub kind: NodeKind,
     /// The [`crate::GraphicStyle::id`] last applied to this object. It stays linked while it keeps
     /// that style's look: editing its appearance or transparency breaks the link.
@@ -482,6 +485,7 @@ impl Node {
             wrap: None,
             graph: None,
             equation: None,
+            connector: None,
             kind,
             graphic_style: None,
             attrs: None,
