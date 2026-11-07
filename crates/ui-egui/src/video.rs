@@ -52,8 +52,10 @@ struct Job {
     path: PathBuf,
     /// The page: its rectangle (x, y, w, h) in document points.
     page: [f64; 4],
-    /// Where the frames are kept until they are in the Timeline and the MP4.
+    /// Where the frames are kept until they are in the Timeline and the file.
     dir: PathBuf,
+    /// mp4, gif or webp.
+    format: String,
 }
 
 enum Msg {
@@ -147,10 +149,12 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         return Err("a video is rendering already".into());
     }
     let ids = targets(app);
-    if ids.is_empty() {
-        return Err("there is no 3D solid or scene to render a video of".into());
-    }
     let state = app.session.active().ok_or("no document")?;
+    // keyframes ([`splinx_doc::animation`]): every frame is the document at its time
+    let keys: Option<splinx_doc::animation::Animation> = state.doc.animation.as_deref().filter(|a| !a.tracks.is_empty()).cloned();
+    if ids.is_empty() && keys.is_none() {
+        return Err("there is nothing that moves: add keyframes (Window › Timeline) or a 3D solid or scene".into());
+    }
     let mut doc: Document = (*state.doc).clone();
     let bases: Vec<(NodeId, usize, Value)> = ids
         .iter()
@@ -160,8 +164,8 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
             Some((*id, k, n.appearance.effects[k].params.clone()))
         })
         .collect();
-    let seconds = num(p, "seconds", 6.0).clamp(0.1, 600.0);
-    let fps = num(p, "fps", 24.0).clamp(1.0, 120.0);
+    let seconds = num(p, "seconds", keys.as_ref().map_or(6.0, |a| a.duration)).clamp(0.1, 600.0);
+    let fps = num(p, "fps", keys.as_ref().map_or(24.0, |a| a.fps)).clamp(1.0, 120.0);
     let degrees = num(p, "degrees", 360.0);
     let motion = p.get("motion").and_then(Value::as_str).map(str::to_ascii_lowercase);
     let has_smoke = bases.iter().any(|(_, _, b)| smoky(b));
@@ -169,14 +173,30 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         Some("turn") => (true, false),
         Some("drift") => (false, true),
         Some("both") => (true, true),
-        Some(m) => return Err(format!("motion `{m}`: turn, drift or both")),
+        Some("keys" | "none") => (false, false),
+        Some(m) => return Err(format!("motion `{m}`: keys, turn, drift or both")),
+        // keyframes alone when there are some; else the 3D objects turn, or their smoke drifts
+        None if keys.is_some() => (false, false),
         None => (!has_smoke, has_smoke),
+    };
+    let format = match p.get("format").and_then(Value::as_str).map(str::to_ascii_lowercase) {
+        Some(f) if ["mp4", "gif", "webp"].contains(&f.as_str()) => f,
+        Some(f) => return Err(format!("format `{f}`: mp4, gif or webp")),
+        None => p
+            .get("path")
+            .and_then(Value::as_str)
+            .and_then(|path| std::path::Path::new(path).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase))
+            .filter(|e| ["gif", "webp"].contains(&e.as_str()))
+            .unwrap_or_else(|| "mp4".into()),
     };
     let n = ((seconds * fps).round() as usize).clamp(1, MAX_FRAMES);
     let samples = p.get("samples").and_then(Value::as_u64).map(|s| s.clamp(1, 4096));
     let gpu = p.get("gpu").and_then(Value::as_bool).unwrap_or(true);
-    // a turn that comes back round loops; drifting smoke doesn't
-    let looping = turn && !drift && (degrees % 360.0).abs() < 1e-9;
+    // a turn that comes back round loops; drifting smoke doesn't; keyframes loop as the Timeline does
+    let looping = match &keys {
+        Some(a) => a.looping && !turn && !drift,
+        None => turn && !drift && (degrees % 360.0).abs() < 1e-9,
+    };
     let page_rect = doc.artboards.first().map(|a| a.rect).ok_or("the document has no artboard")?;
     let page = [page_rect.x0, page_rect.y0, page_rect.width(), page_rect.height()];
     let scale = match p.get("resolution").and_then(Value::as_str) {
@@ -185,7 +205,9 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         None => 1920.0 / page[2].max(1.0),
     };
     let white = doc.setup.background == splinx_doc::Background::White;
-    let name = if ids.len() == 1 {
+    let name = if keys.is_some() {
+        format!("{} animation", state.doc.title.clone())
+    } else if ids.len() == 1 {
         format!("{} video", doc.node(ids[0]).and_then(|n| n.name.clone()).unwrap_or_else(|| "3D".into()))
     } else {
         format!("{} video", state.doc.title.clone())
@@ -194,7 +216,7 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let desktop = home.join("Desktop");
         let dir = if desktop.is_dir() { desktop } else { home };
-        dir.join(format!("{}.mp4", name.replace(' ', "-")))
+        dir.join(format!("{}.{format}", name.replace(' ', "-")))
     });
     // (a folder of its own: two renders in one process never share one)
     static RENDERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -224,7 +246,11 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
                     e.params = at_time(base, t, (turn, drift), degrees, seconds, samples);
                 }
             }
-            let img = renderer.render_region_with(&doc, page_rect, scale, &opts);
+            let shown = match &keys {
+                Some(a) => std::borrow::Cow::Owned(a.frame(&doc, t * seconds)),
+                None => std::borrow::Cow::Borrowed(&doc),
+            };
+            let img = renderer.render_region_with(&shown, page_rect, scale, &opts);
             let png = match img.to_png() {
                 Ok(b) => b,
                 Err(e) => {
@@ -242,11 +268,11 @@ fn start(app: &mut SplinxApp, p: &Value) -> Result<Value, String> {
         }
         let _ = tx.send(Msg::Done(n));
     });
-    app.video = Render { rx: Some(rx), job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir }), cancel };
+    app.video = Render { rx: Some(rx), job: Some(Job { name: name.clone(), fps, seconds, looping, path: path.clone(), page, dir, format: format.clone() }), cancel };
     let w = (page[2] * scale).round();
     let h = (page[3] * scale).round();
     app.status(format!("Rendering {name}: {n} frames at {w} × {h} px…"));
-    Ok(json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else { "turn" }, "path": path.to_string_lossy()}))
+    Ok(json!({"frames": n, "fps": fps, "width": w, "height": h, "gpu": gpu, "motion": if turn && drift { "both" } else if drift { "drift" } else if turn { "turn" } else { "keys" }, "path": path.to_string_lossy()}))
 }
 
 /// "about 3 min" for `s` seconds.
@@ -316,30 +342,29 @@ fn finish(app: &mut SplinxApp, n: usize, job: &Job) -> Result<String, String> {
     app.run("script.timeline.end", json!({}))?;
     app.run("select.none", json!({})).ok();
     app.run("window.panel", json!({"panel": "script"})).ok();
-    // the MP4: H.264 at the frames' full size (made even), over white where a frame is see-through
+    // the file, over white where a frame is see-through: an H.264 MP4 (its size made even), a GIF with a palette of
+    // its own, or an animated WebP; looping where the animation loops
+    let white = "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto";
+    let (filter, codec): (String, Vec<&str>) = match job.format.as_str() {
+        "gif" => (format!("{white},split[p][q];[p]palettegen=stats_mode=diff[pal];[q][pal]paletteuse=dither=sierra2_4a"), vec!["-loop", if job.looping { "0" } else { "-1" }]),
+        "webp" => (white.to_string(), vec!["-c:v", "libwebp", "-quality", "90", "-loop", if job.looping { "0" } else { "1" }]),
+        _ => (format!("{white},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"), vec!["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-movflags", "+faststart"]),
+    };
     let made = std::process::Command::new("ffmpeg")
         .args(["-y", "-loglevel", "error", "-framerate"])
         .arg(format!("{}", job.fps))
         .arg("-i")
         .arg(job.dir.join("f-%05d.png"))
-        .args([
-            "-filter_complex",
-            "[0:v]split[a][b];[b]drawbox=c=white:t=fill[w];[w][a]overlay=format=auto,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
-            "-c:v",
-            "libx264",
-            "-crf",
-            "16",
-            "-preset",
-            "slow",
-            "-movflags",
-            "+faststart",
-        ])
+        .arg("-filter_complex")
+        .arg(&filter)
+        .args(&codec)
         .arg(&job.path)
         .status();
+    let kind = job.format.to_uppercase();
     Ok(match made {
         Ok(s) if s.success() => format!("{}: {n} frames in the Timeline, saved as {}", job.name, job.path.display()),
-        Ok(_) => format!("{}: {n} frames in the Timeline (ffmpeg couldn't write the MP4)", job.name),
-        Err(_) => format!("{}: {n} frames in the Timeline (install ffmpeg to save it as an MP4)", job.name),
+        Ok(_) => format!("{}: {n} frames in the Timeline (ffmpeg couldn't write the {kind})", job.name),
+        Err(_) => format!("{}: {n} frames in the Timeline (install ffmpeg to save it as {kind})", job.name),
     })
 }
 
@@ -417,6 +442,31 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert_eq!(crate::script_timeline::status(&app)["recorded"], 2);
+        let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn keyframes_render_into_a_gif_without_any_3d() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.session.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        app.session.execute("shape.rectangle", &json!({"x": 10, "y": 30, "width": 40, "height": 40})).unwrap();
+        app.session.execute("anim.setKey", &json!({"prop": "x", "t": 0, "value": 0})).unwrap();
+        app.session.execute("anim.setKey", &json!({"prop": "x", "t": 0.5, "value": 140})).unwrap();
+        app.session.execute("anim.settings", &json!({"duration": 0.5})).unwrap();
+        let out = std::env::temp_dir().join(format!("splinx-keys-{}.gif", std::process::id()));
+        let r = app.run("threeD.renderVideo", json!({"fps": 8, "ppi": 36, "gpu": false, "path": out})).unwrap();
+        assert_eq!((r["motion"].as_str(), r["frames"].as_u64()), (Some("keys"), Some(4)), "{r}");
+        let ctx = egui::Context::default();
+        let t0 = std::time::Instant::now();
+        while app.video.rx.is_some() && t0.elapsed().as_secs() < 120 {
+            super::poll(&mut app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(crate::script_timeline::status(&app)["recorded"], 4);
+        if which_ffmpeg() {
+            let bytes = std::fs::read(&out).unwrap();
+            assert!(bytes.starts_with(b"GIF89a"), "a GIF");
+        }
         let _ = std::fs::remove_file(&out);
     }
 

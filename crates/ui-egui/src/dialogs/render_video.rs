@@ -29,9 +29,20 @@ fn has_smoke(app: &SplinxApp) -> bool {
 }
 
 pub fn open(app: &mut SplinxApp) {
-    let motion = if has_smoke(app) { "drift" } else { "turn" };
-    app.ui.dialog =
-        Some(Dialog::new(KIND, json!({"seconds": 6, "fps": 24, "motion": motion, "resolution": "1080p", "quality": "scene", "gpu": true})));
+    // keyframes: their length and frame rate, nothing else moving
+    let keys = app.session.active().and_then(|d| d.doc.animation.as_deref().filter(|a| !a.tracks.is_empty()).map(|a| (a.duration, a.fps)));
+    let motion = if keys.is_some() {
+        "keys"
+    } else if has_smoke(app) {
+        "drift"
+    } else {
+        "turn"
+    };
+    let (seconds, fps) = keys.unwrap_or((6.0, 24.0));
+    app.ui.dialog = Some(Dialog::new(
+        KIND,
+        json!({"seconds": seconds, "fps": fps, "motion": motion, "resolution": "1080p", "quality": "scene", "gpu": true, "format": "mp4"}),
+    ));
 }
 
 /// The frame's size in pixels for the first artboard at `resolution`.
@@ -52,6 +63,7 @@ fn params(d: &Dialog) -> Value {
         "fps": d.f64("fps", 24.0).clamp(1.0, 120.0),
         "motion": d.str("motion"),
         "resolution": d.str("resolution"),
+        "format": d.str("format"),
         "gpu": d.bool("gpu"),
     });
     match d.str("quality").as_str() {
@@ -70,10 +82,12 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     });
     ui.add_space(4.0);
     form::choice(ui, d, "motion", tl!("Motion:"), (124.0, 200.0), &[
+        ("keys", tl!("Keyframes (the Timeline)")),
         ("turn", tl!("Turn round")),
         ("drift", tl!("Smoke drifts")),
         ("both", tl!("Turn and drift")),
     ]);
+    form::choice(ui, d, "format", tl!("Format:"), (124.0, 200.0), &[("mp4", "MP4 (H.264)"), ("gif", "GIF"), ("webp", "Animated WebP")]);
     form::choice(ui, d, "resolution", tl!("Resolution:"), (124.0, 200.0), &[
         ("720p", "720p (1280 px wide)"),
         ("1080p", "1080p (1920 px wide)"),
@@ -90,7 +104,7 @@ fn body(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     let frames = (d.f64("seconds", 6.0) * d.f64("fps", 24.0)).round().clamp(1.0, 1000.0);
     let (w, h) = size(app, &d.str("resolution"));
     ui.add_space(6.0);
-    ui.label(egui::RichText::new(format!("{frames} frames of {w} × {h} px, the whole page; the selected 3D objects move (all of them when none is selected). The status bar shows the time left.")).color(t.text_dim));
+    ui.label(egui::RichText::new(format!("{frames} frames of {w} × {h} px, the whole page, with its keyframes and the selected 3D objects' motion. The status bar shows the time left.")).color(t.text_dim));
     false
 }
 

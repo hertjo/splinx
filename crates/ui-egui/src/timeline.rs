@@ -140,7 +140,8 @@ pub fn pose(app: &mut SplinxApp) {
     if anim.tracks.is_empty() && !record {
         return;
     }
-    let t = anim.time(t);
+    // paused: the playhead's own time (the end of a looping timeline is its end, not its start again)
+    let t = t.clamp(0.0, anim.duration);
     let mut posed = anim.frame(&base, t);
     posed.animation = base.animation.clone();
     let posed = Arc::new(posed);
@@ -513,7 +514,11 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
-            if ui.small_button("✕").on_hover_text(tl!("Close the Timeline")).clicked() {
+            let close = ui.small_button("✕").on_hover_text(tl!("Close the Timeline"));
+            if !anim.tracks.is_empty() && ui.button(tl!("Export…")).on_hover_text(tl!("The animation as an MP4, GIF or WebP (and in the Timeline of Script playback)")).clicked() {
+                crate::menus::invoke(app, "ui.renderVideoDialog", json!({}));
+            }
+            if close.clicked() {
                 unpose(app);
                 app.timeline.open = false;
                 app.timeline.playing = None;

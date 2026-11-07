@@ -56,4 +56,4 @@ Each change is one undo step; a key past the end lengthens the timeline.
 4. **Ease editor** (done): a curve to drag for the selected key's cubic Bézier, and presets.
 5. **Motion paths** (done): an object's path through time drawn on the canvas, its key points draggable; follow a drawn path
    (with orientation).
-6. **Export**: the animation as MP4, WebM, GIF or WebP, and in slides.
+6. **Export** (done): the animation as MP4, WebM, GIF or WebP, and in slides.
