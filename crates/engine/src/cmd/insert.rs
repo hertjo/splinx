@@ -107,8 +107,11 @@ pub struct Starter {
     pub name: &'static str,
     pub description: &'static str,
     pub preset: &'static str,
-    pub items: &'static [(&'static str, f64, f64, Option<(f64, f64)>)],
+    pub items: &'static [Placed],
 }
+
+/// An item on a starting figure: `(item, centre x, centre y, width and height)`, fractions of the artboard.
+pub type Placed = (&'static str, f64, f64, Option<(f64, f64)>);
 
 pub static STARTERS: &[Starter] = &[
     Starter {
