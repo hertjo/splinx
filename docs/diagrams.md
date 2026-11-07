@@ -38,6 +38,26 @@ connectors along.
 | `connector.set {ids?, route?, fromSide?, toSide?, gap?, from?, to?, label?, labelAt?}` | change connectors |
 | `connector.list {}` | every connector |
 
+## Auto-layout (`splinx_doc::autolayout`, `diagram.layout`)
+
+`diagram.layout {ids?, kind?, direction?, gap?, layerGap?}` places the selected objects (else every object a
+connector joins) by the connectors between them, keeping the top-left corner of their bounds; the connectors and
+their labels follow. One undo step.
+
+- **Layered** (the default; pipelines, flowcharts, dependency graphs), Sugiyama's method: cycles broken by turning
+  round each edge that closes one (depth first); each node's layer the longest path into it; an edge across several
+  layers given a sizeless point in each; the order in each layer by barycentres, sixteen sweeps down and up, the
+  order with the fewest crossings kept; then each node as near the mean of its neighbours' positions as the gaps
+  allow, sweeping down and up (both neighbours on the last sweeps). That last step is an isotonic regression: with
+  $o_i$ the least distance of node $i$ from the first in its layer, $x_i - o_i$ must not decrease, and the least
+  squares fit to the wanted $x_i - o_i$ is found by pooling adjacent violators. Each layer is as tall as its tallest
+  node, `layerGap` apart; `direction` turns it (`down`, `right`, `up`, `left`).
+- **Tree**: roots (no edge in) and children found breadth first, other edges left out; each subtree as wide as its
+  children side by side (`gap` apart) or itself, each node over the middle of its children.
+- **Force** (networks), Fruchterman and Reingold: edges pull as $d^2/k$, every pair pushes as $k^2/d$, $k$ the
+  boxes' mean size plus the gap; 300 steps from where the objects are now, capped by a cooling temperature; then
+  overlapping boxes pushed apart the shallower way. The same input gives the same layout.
+
 ## Plan
 
 1. **Connectors** (this): the model, refreshed after every edit, `connector.*`.
@@ -45,6 +65,6 @@ connectors along.
    and arrow options.
 3. **Routing around obstacles** (done): elbow connectors find a path around the objects between their ends.
 4. **Labels** (done): text on a connector that stays at its middle (or a chosen place) as it moves.
-5. **Auto-layout**: layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
+5. **Auto-layout** (done): layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
    selection, connectors following.
 6. **Python and agent**: `sx.connect`, `sx.layout`, the help sheet and the agent's skill.
