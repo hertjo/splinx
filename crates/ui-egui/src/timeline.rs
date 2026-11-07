@@ -269,6 +269,15 @@ fn rest_edit(anim: &Animation, rest: &Document, before: &Document, after: &Docum
     (close(got.x0, want.x0) && close(got.y0, want.y0) && close(got.x1, want.x1) && close(got.y1, want.y1)).then_some(r)
 }
 
+/// The commands Record turns into keys: those that move, turn, scale, fade or recolour objects or change their effects.
+const RECORDED: &[&str] = &["object.", "paint.", "transparency.", "stroke.", "effect.setParams", "appearance.", "align."];
+
+/// Does command `id`, run now, set keys (Record on, the Timeline open and paused, not already posed)?
+pub fn records(app: &SplinxApp, id: &str) -> bool {
+    let tl = &app.timeline;
+    tl.record && tl.open && tl.playing.is_none() && tl.posed.is_none() && RECORDED.iter().any(|p| id.starts_with(p))
+}
+
 fn play(app: &mut SplinxApp, on: bool) {
     unpose(app);
     let duration = app.session.active().and_then(|s| s.doc.animation.as_deref().map(|a| a.duration)).unwrap_or(5.0);
@@ -776,11 +785,9 @@ mod tests {
         let center = |app: &SplinxApp| app.session.active().unwrap().doc.node(splinx_doc::NodeId(id)).unwrap().geometric_bounds().unwrap().center();
         app.run("timeline.record", json!({"on": true})).unwrap();
         app.run("timeline.seek", json!({"t": 1})).unwrap();
-        // posed (nothing animated yet: as drawn), then moved 50 right and turned 30° there
-        super::pose(&mut app);
+        // moved 50 right and turned 30° there, by command: Record poses around each
         app.run("object.move", json!({"dx": 50, "dy": 0})).unwrap();
         app.run("object.rotate", json!({"angle": 30})).unwrap();
-        super::unpose(&mut app);
         let l = app.run("anim.list", json!({})).unwrap();
         let props: Vec<&str> = l["tracks"].as_array().unwrap().iter().filter_map(|t| t["prop"].as_str()).collect();
         assert!(props.contains(&"x") && props.contains(&"rotation"), "{props:?}");
