@@ -148,6 +148,8 @@ pub struct Tokens {
     pub diff_added: Color32,
     pub diff_changed: Color32,
     pub diff_removed: Color32,
+    /// The second colour of duotone icons: the flat shape set off register behind the outline.
+    pub icon_fill: Color32,
 }
 
 impl Tokens {
@@ -210,40 +212,41 @@ impl Tokens {
             diff_added: hex(0x27b385),
             diff_changed: hex(0x6b7cff),
             diff_removed: hex(0xde6576),
+            icon_fill: hex(0x2fb4f5),
         }
     }
 
-    /// Light: warm paper chrome, ink text, a calm blue accent.
+    /// Light: cool paper chrome, ink-navy text, a calm blue accent.
     pub fn paper() -> Self {
         Tokens {
             dark: false,
-            app_bar: hex(0xf3f2ee),
-            panel: hex(0xfbfaf8),
-            panel_darker: hex(0xf3f2ee),
-            input: hex(0xffffff),
-            input_border: hex(0xdddbd5),
-            border: hex(0xe3e1db),
-            divider: hex(0xe8e6e1),
-            text: hex(0x1b2033),
-            text_dim: hex(0x646979),
-            text_disabled: hex(0xa6a9b4),
-            icon: hex(0x353a52),
+            app_bar: hex(0xf5f5fa),
+            panel: hex(0xffffff),
+            panel_darker: hex(0xf5f5fa),
+            input: hex(0xf6f6fa),
+            input_border: hex(0xe1e0ec),
+            border: hex(0xe5e4ef),
+            divider: hex(0xebeaf3),
+            text: hex(0x16143c),
+            text_dim: hex(0x6c6a8e),
+            text_disabled: hex(0xa7a5c0),
+            icon: hex(0x23206a),
             hover: hex(0xeceffb),
             tool_active: hex(0xdfe5fb),
             accent: hex(0x3b5bdb),
             accent_strong: hex(0x2b3fc4),
             row_selected: hex(0xe2e7fb),
-            pasteboard: hex(0xebeae6),
-            ruler: hex(0xf3f2ee),
+            pasteboard: hex(0xececf4),
+            ruler: hex(0xf5f5fa),
             ruler_tick: hex(0x8a8e9c),
             smart_guide: hex(0xe0389e),
             guide: hex(0x0fa3c2),
             measure_bg: Color32::from_rgba_unmultiplied(17, 22, 58, 230),
             button: hex(0xffffff),
             radius: 7,
-            text_strong: hex(0x11163a),
-            tab_strip: hex(0xf3f2ee),
-            button_border: hex(0xdcdad3),
+            text_strong: hex(0x13113a),
+            tab_strip: hex(0xf5f5fa),
+            button_border: hex(0xdcdbe8),
             selection: hex(0x3b5bdb),
             anchor_selected: hex(0x3b5bdb),
             flyout_active: hex(0x2b3fc4),
@@ -267,6 +270,7 @@ impl Tokens {
             diff_added: hex(0x1fa67a),
             diff_changed: hex(0x3b5bdb),
             diff_removed: hex(0xd0566b),
+            icon_fill: hex(0x1eaaf3),
         }
     }
 
