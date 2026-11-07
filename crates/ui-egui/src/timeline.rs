@@ -47,6 +47,8 @@ pub struct Timeline {
     posed: Option<Posed>,
     /// The ease curve's handles while one is dragged (x1, y1, x2, y2).
     ease_drag: Option<[f64; 4]>,
+    /// A motion path's key dot being dragged: (object, its time, where it is dragged to on the page).
+    path_drag: Option<(NodeId, f64, splinx_geom::Point)>,
 }
 
 /// A document posed at the playhead: the rest pose, the posed copy, the time, and the undo depth then.
@@ -475,6 +477,18 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
                     ui.close();
                 }
             }
+            // a path among the selection: the others travel along it
+            let path = selected.iter().rev().copied().find(|id| doc.node(*id).is_some_and(|n| matches!(n.kind, splinx_doc::NodeKind::Path { .. })));
+            if let Some(path) = path.filter(|_| selected.len() > 1) {
+                ui.separator();
+                for (lab, orient) in [("Follow the selected path", false), ("Follow it, turning with it", true)] {
+                    if ui.button(tl!(lab)).on_hover_text(tl!("The other selected objects travel along the path from the playhead to the end")).clicked() {
+                        let others: Vec<u64> = selected.iter().filter(|i| **i != path).map(|i| i.0).collect();
+                        crate::menus::invoke(app, "anim.followPath", json!({"ids": others, "path": path.0, "from": now, "orient": orient}));
+                        ui.close();
+                    }
+                }
+            }
             let fx = effect_props(doc, selected);
             if !fx.is_empty() {
                 ui.separator();
@@ -648,6 +662,68 @@ fn body(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, rows
 
 /// What a click or drag in the rows does, run once the rows are drawn.
 type Action = Box<dyn FnOnce(&mut SplinxApp)>;
+
+/// The document as drawn (the rest pose), also while posed.
+fn rest_doc(app: &SplinxApp) -> Option<Arc<Document>> {
+    match &app.timeline.posed {
+        Some(p) => Some(p.base.clone()),
+        None => app.session.active().map(|s| s.doc.clone()),
+    }
+}
+
+/// On the canvas: each selected moving object's path through time (dashed), a dot at each of its move keys (drag one
+/// to move the object there at that time) and one where it is at the playhead.
+pub fn motion_overlay(app: &mut SplinxApp, ui: &mut Ui, painter: &egui::Painter, xf: &crate::canvas::Xf) {
+    if !app.timeline.open || app.timeline.playing() {
+        return;
+    }
+    let Some(rest) = rest_doc(app) else { return };
+    let Some(anim) = rest.animation.as_deref() else { return };
+    let Some(st) = app.session.active() else { return };
+    let selected: Vec<NodeId> = st.selection.objects.iter().copied().take(4).collect();
+    let t = Tokens::get(ui.ctx());
+    let mut commit: Option<(NodeId, f64, splinx_geom::Point)> = None;
+    for id in selected {
+        let (tx, ty) = (anim.track(id, &Prop::X), anim.track(id, &Prop::Y));
+        if tx.is_none() && ty.is_none() {
+            continue;
+        }
+        let Some(c) = rest.node(id).and_then(|n| n.geometric_bounds()).map(|b| b.center()) else { continue };
+        let at = |time: f64| splinx_geom::Point::new(c.x + anim.number_at(id, &Prop::X, time), c.y + anim.number_at(id, &Prop::Y, time));
+        let n = 160;
+        let pts: Vec<Pos2> = (0..=n).map(|k| xf.to_screen(at(anim.duration * f64::from(k) / f64::from(n)))).collect();
+        painter.add(egui::Shape::dashed_line(&pts, Stroke::new(1.5, t.accent.gamma_multiply(0.85)), 6.0, 4.0));
+        // the keys' times (of x or y)
+        let mut times: Vec<f64> = tx.into_iter().chain(ty).flat_map(|tr| tr.keys.iter().map(|k| k.t)).collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
+        for kt in times {
+            let dragged = app.timeline.path_drag.filter(|(n2, t2, _)| *n2 == id && (*t2 - kt).abs() < 1e-4).map(|d| d.2);
+            let p = xf.to_screen(dragged.unwrap_or_else(|| at(kt)));
+            let resp = ui.interact(Rect::from_center_size(p, vec2(14.0, 14.0)), ui.id().with(("motion-key", id.0, (kt * 1e4) as i64)), Sense::drag());
+            painter.circle(p, if resp.hovered() || resp.dragged() { 6.0 } else { 4.5 }, t.panel, Stroke::new(2.0, t.accent));
+            if resp.hovered() {
+                painter.text(p + vec2(9.0, -9.0), Align2::LEFT_BOTTOM, format!("{kt:.2} s"), FontId::proportional(10.5), t.text_strong);
+            }
+            if resp.dragged()
+                && let Some(pp) = resp.interact_pointer_pos()
+            {
+                app.timeline.path_drag = Some((id, kt, xf.to_doc(pp)));
+            }
+            if resp.drag_stopped()
+                && let Some(d) = app.timeline.path_drag.take()
+            {
+                commit = Some((d.0, d.1, splinx_geom::Point::new(d.2.x - c.x, d.2.y - c.y)));
+            }
+        }
+        // where it is now
+        painter.circle_filled(xf.to_screen(at(anim.time(app.timeline.t))), 3.5, t.accent);
+    }
+    if let Some((id, kt, off)) = commit {
+        let step = |prop: &str, v: f64| json!({"command": "anim.setKey", "params": {"ids": [id.0], "prop": prop, "t": kt, "value": v}});
+        crate::menus::invoke(app, "command.batch", json!({"commands": [step("x", off.x), step("y", off.y)]}));
+    }
+}
 
 /// The ease presets: (name, label, the curve's handles).
 const EASES: &[(&str, &str, [f64; 4])] = &[

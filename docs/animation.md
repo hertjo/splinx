@@ -41,6 +41,7 @@ dark one.
 | `anim.setEase {ids?, prop?, t, ease}` | how the value moves on from the keys at `t` |
 | `anim.settings {duration?, fps?, loop?}` | the timeline |
 | `anim.clear {ids?, prop?}` | removes tracks (all: the animation) |
+| `anim.followPath {ids?, path, from?, to?, orient?, keys?}` | the objects travel along a path (evenly fast; turning with it with `orient`) |
 | `anim.list {ids?}`, `anim.valueAt {id, prop, t}` | read it |
 
 Each change is one undo step; a key past the end lengthens the timeline.
@@ -53,6 +54,6 @@ Each change is one undo step; a key past the end lengthens the timeline.
 3. **Auto-key** (done): with Record on, moving, turning, scaling, fading or recolouring an object on the canvas at the
    playhead sets keys instead of changing the rest pose.
 4. **Ease editor** (done): a curve to drag for the selected key's cubic Bézier, and presets.
-5. **Motion paths**: an object's path through time drawn on the canvas, its key points draggable; follow a drawn path
+5. **Motion paths** (done): an object's path through time drawn on the canvas, its key points draggable; follow a drawn path
    (with orientation).
 6. **Export**: the animation as MP4, WebM, GIF or WebP, and in slides.
