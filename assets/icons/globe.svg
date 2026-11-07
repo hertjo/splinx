@@ -1,17 +1,1 @@
-<!-- @license lucide-static v1.49.0 - ISC -->
-<svg
-  class="lucide lucide-globe"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="12" cy="12" r="10" />
-  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-  <path d="M2 12h20" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g data-layer="fill" fill="currentColor"><path d="M12 3.5a8.5 8.5 0 010 17c-2-2.5-3-5.3-3-8.5s1-6 3-8.5z" transform="translate(.8 .8)"/></g><g data-layer="line" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.2 2.5 3.3 5.3 3.3 8.5s-1.1 6-3.3 8.5c-2.2-2.5-3.3-5.3-3.3-8.5s1.1-6 3.3-8.5z"/></g></svg>
