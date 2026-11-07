@@ -26,6 +26,8 @@ SHAPES  (return a Pending handle; handle.id sends the queue and gives the object
   sx.line(x1, y1, x2, y2) | sx.line(a, b)   sx.polyline(P) (open)   sx.dot(x, y, r)   color= is the stroke
   sx.dots(P, r=1.6, col)     sx.image(rgb_uint8, x, y, w, h, smooth=False, opacity=None)   sx.svg("art.svg" | "<svg…>", x, y, w=None, h=None) → drawing fn
   sx.arrow(a, b, col, w=0.9, head=4.5, both=False, bend=0 (°, arc), tip="triangle"|"stealth"|"dot"|"bar")
+  sx.connect(a, b, route="straight"|"elbow"|"curved", label=None, at=0.5, arrow="end"|"both"|"none") stays joined
+  sx.layout(objects=None, kind="layered"|"tree"|"force", direction="down"|"right"|…) places shapes by connectors
   sx.brace(target, "bottom"|"top"|"left"|"right", label, size) → tip   sx.surround(target, pad=3, color)
   sx.link(eq, "part", target, amount=1, color) a term (colors={part: …}) and what it means lit together, a connector between
   B = sx.Brace(target, side, label, text=None, style="taper"|"line")  sx.BraceBetweenPoints(a, b, label, direction)

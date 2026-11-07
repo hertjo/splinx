@@ -68,4 +68,4 @@ their labels follow. One undo step.
 4. **Labels** (done): text on a connector that stays at its middle (or a chosen place) as it moves.
 5. **Auto-layout** (done): layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
    selection, connectors following.
-6. **Python and agent**: `sx.connect`, `sx.layout`, the help sheet and the agent's skill.
+6. **Python and agent** (done): `sx.connect`, `sx.layout`, the help sheet and the agent's skill.

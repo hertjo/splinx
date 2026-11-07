@@ -35,7 +35,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Auto Layout",
             [],
             None,
-            "{ids?: [object id] (the selection; else every object a connector joins), kind?: \"layered\"|\"tree\"|\"force\" (layered: pipelines, flowcharts, dependency graphs; tree: each node over its children; force: networks), direction?: \"down\"|\"right\"|\"up\"|\"left\" (down), gap?: pt between neighbours (40), layerGap?: pt between layers (60)} lay out the objects by the connectors between them, keeping the top-left corner where it was; the connectors follow (one undo step) → {moved, width, height}",
+            "{ids?: [object id] (two or more selected objects, a selected connector standing for its ends; else every object a connector joins), kind?: \"layered\"|\"tree\"|\"force\" (layered: pipelines, flowcharts, dependency graphs; tree: each node over its children; force: networks), direction?: \"down\"|\"right\"|\"up\"|\"left\" (down), gap?: pt between neighbours (40), layerGap?: pt between layers (60)} lay out the objects by the connectors between them, keeping the top-left corner where it was; the connectors follow (one undo step) → {moved, width, height}",
             has_doc,
             layout
         ),
@@ -285,26 +285,32 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
             labels.extend(c.label.map(|l| l.node));
         }
     });
-    let picked: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(Value::as_u64).map(NodeId).collect(),
-        None if !st.selection.objects.is_empty() => st.selection.objects.to_vec(),
-        None => {
-            let mut v = vec![];
-            for &(a, b) in &joins {
-                for id in [a, b] {
-                    if !v.contains(&id) {
-                        v.push(id);
-                    }
+    // the objects: those passed or selected (a connector standing for its two ends), else every joined one
+    let placeable = |ids: Vec<NodeId>| -> Vec<NodeId> {
+        let mut out: Vec<NodeId> = vec![];
+        for id in ids {
+            let ends = match doc.node(id).and_then(|n| n.connector.as_ref()) {
+                Some(c) => vec![c.from.node, c.to.node],
+                None => vec![id],
+            };
+            for e in ends {
+                if !out.contains(&e) && !labels.contains(&e) && doc.node(e).is_some_and(|n| n.connector.is_none() && n.geometric_bounds().is_some()) {
+                    out.push(e);
                 }
             }
-            v
+        }
+        out
+    };
+    let every = || placeable(joins.iter().flat_map(|&(a, b)| [a, b]).collect());
+    let ids: Vec<NodeId> = match p.get("ids").and_then(Value::as_array) {
+        Some(a) => placeable(a.iter().filter_map(Value::as_u64).map(NodeId).collect()),
+        None => {
+            // a selection of two or more objects (not just connectors, as one is after drawing it)
+            let objects: Vec<NodeId> =
+                st.selection.objects.iter().copied().filter(|id| doc.node(*id).is_some_and(|n| n.connector.is_none())).collect();
+            if objects.len() >= 2 { placeable(st.selection.objects.to_vec()) } else { every() }
         }
     };
-    let ids: Vec<NodeId> = picked
-        .into_iter()
-        .filter(|id| !labels.contains(id))
-        .filter(|id| doc.node(*id).is_some_and(|n| n.connector.is_none() && n.geometric_bounds().is_some()))
-        .collect();
     if ids.len() < 2 {
         return Err(bad(C, "lay out at least two objects (select them, or join them with connectors)"));
     }
