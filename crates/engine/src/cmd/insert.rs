@@ -516,6 +516,8 @@ fn title(b: &mut B) -> Result<()> {
 
 fn legend(b: &mut B) -> Result<()> {
     let u = b.u;
+    // a white card under it, so it reads over a plot
+    b.rect(-0.8 * u, -1.1 * u, 9.6 * u, 5.4 * u, 0.4 * u, Some("#FFFFFF"), Some(FAINT))?;
     for (i, (name, c)) in [("Series A", ACCENT), ("Series B", SKY), ("Series C", MUTED)].into_iter().enumerate() {
         let y = i as f64 * 1.6 * u;
         let lw = b.w() * 2.2;
@@ -577,8 +579,9 @@ fn node_item(b: &mut B) -> Result<()> {
 fn flow(b: &mut B) -> Result<()> {
     let u = b.u;
     let a = b.node("Input", pt(0.0, 0.0), SOFT)?;
-    let p = b.node("Process", pt(10.0 * u, 0.0), LILAC)?;
-    let o = b.node("Output", pt(20.0 * u, 0.0), SOFT)?;
+    // room between the boxes for a label on each connector
+    let p = b.node("Process", pt(13.0 * u, 0.0), LILAC)?;
+    let o = b.node("Output", pt(26.0 * u, 0.0), SOFT)?;
     b.connect(a, p, "straight", None)?;
     b.connect(p, o, "straight", None)?;
     Ok(())
