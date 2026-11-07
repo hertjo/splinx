@@ -19,6 +19,7 @@ pub use docmenu::MAX_SAVED_SELECTIONS;
 pub(crate) mod animation;
 pub(crate) mod connectors;
 pub mod insert;
+pub mod templates;
 pub(crate) mod docsetup;
 mod draw2;
 mod edit;
@@ -253,6 +254,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(animation::specs());
         v.extend(connectors::specs());
         v.extend(insert::specs());
+        v.extend(templates::specs());
         v.extend(newdoc::specs());
         v.extend(place::specs());
         v.extend(links::specs());

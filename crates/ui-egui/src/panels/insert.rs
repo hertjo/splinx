@@ -162,3 +162,30 @@ mod tests {
         out.textures_delta.clear();
     }
 }
+
+#[cfg(test)]
+mod render_templates {
+    /// Writes every template, in every look, to $SX_TPL_OUT as PNGs (animated ones at 70 % of their time).
+    #[test]
+    #[ignore]
+    fn render_all_templates() {
+        let out = std::env::var("SX_TPL_OUT").unwrap_or_else(|_| "/tmp/tpl".into());
+        let mut r = splinx_render::Renderer::new();
+        for t in splinx_engine::cmd::templates::TEMPLATES {
+            for l in splinx_engine::cmd::templates::LOOKS {
+                let mut s = splinx_engine::Session::new();
+                s.execute("template.new", &serde_json::json!({"template": t.id, "look": l.id})).unwrap();
+                let doc = s.doc().unwrap().doc.clone();
+                let doc = match (&doc.animation, t.duration) {
+                    (Some(a), Some(d)) => a.frame(&doc, d * 0.7),
+                    _ => (*doc).clone(),
+                };
+                let board = doc.artboards[0].rect;
+                let scale = 900.0 / board.width().max(board.height());
+                let img = r.render_region(&doc, board, scale, true);
+                let im = image::RgbaImage::from_raw(img.width, img.height, img.pixels.clone()).unwrap();
+                im.save(format!("{out}/{}-{}.png", t.id, l.id)).unwrap();
+            }
+        }
+    }
+}
