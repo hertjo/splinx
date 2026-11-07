@@ -1,0 +1,37 @@
+# Smart diagrams
+
+Boxes and arrows that stay tidy as you edit: connectors that stay attached to the objects they join, route around
+what's in the way, carry labels, and diagrams that lay themselves out (pipelines, trees, networks).
+
+## Connectors (`splinx_doc::connector`)
+
+A connector is an ordinary path (its stroke, dashes and arrowheads are its look) with a `connector` spec: two ends,
+each an object and a side of its bounds, and how it runs. Every edit draws connectors again (`Session::edit`, in and
+out of transactions, and so during drags too), so moving, resizing or nudging an object, or undoing, brings its
+connectors along.
+
+- **Sides.** `auto` picks the sides facing each other: left/right when the objects sit more side by side than one
+  above the other, measured against their sizes ($|\Delta x| / (w_a + w_b)$ against $|\Delta y| / (h_a + h_b)$),
+  else top/bottom. Or `top`, `right`, `bottom`, `left`, `center`.
+- **Routes.** `straight`: with both sides automatic, aimed centre to centre and cut where that line leaves each
+  object's bounds (padded by the gap); else side to side. `elbow`: out of each side and across at half way
+  (horizontal–vertical–horizontal or vertical–horizontal–vertical), or one bend when one side is horizontal and the
+  other vertical. `curved`: a cubic leaving and arriving square to its sides, its handles half the distance long.
+- **Gap.** It stops `gap` points (4) short of each object.
+
+| Command | Does |
+|---|---|
+| `connector.create {from, to, route?, fromSide?, toSide?, arrow?, color?, width?, dash?, gap?}` | a connector (or between the two selected objects) |
+| `connector.set {ids?, route?, fromSide?, toSide?, gap?, from?, to?}` | change connectors |
+| `connector.list {}` | every connector |
+
+## Plan
+
+1. **Connectors** (this): the model, refreshed after every edit, `connector.*`.
+2. **Connector tool**: drag from one object to another on the canvas, sides shown as you hover; the Inspector's route
+   and arrow options.
+3. **Routing around obstacles**: elbow connectors find a path around the objects between their ends.
+4. **Labels**: text on a connector that stays at its middle (or a chosen place) as it moves.
+5. **Auto-layout**: layered (pipelines, dependency graphs), tree and force-directed (networks) layouts of the
+   selection, connectors following.
+6. **Python and agent**: `sx.connect`, `sx.layout`, the help sheet and the agent's skill.

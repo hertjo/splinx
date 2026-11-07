@@ -369,6 +369,10 @@ impl DocState {
             if !doc.text_threads.is_empty() {
                 cmd::threads::reflow(&t.doc, doc);
             }
+            // Connectors follow the objects they join.
+            if splinx_doc::connector::any(doc) {
+                splinx_doc::connector::refresh(doc);
+            }
             if !doc.assets.is_empty() {
                 doc.prune_assets();
             }
@@ -1498,6 +1502,10 @@ impl Session {
                 // Threaded text re-flows when any of its frames changed.
                 if !st.doc.text_threads.is_empty() {
                     cmd::threads::reflow(&before, Arc::make_mut(&mut st.doc));
+                }
+                // Connectors follow the objects they join.
+                if splinx_doc::connector::any(&st.doc) {
+                    splinx_doc::connector::refresh(Arc::make_mut(&mut st.doc));
                 }
                 // Asset Export: assets let go of deleted art.
                 if !st.doc.assets.is_empty() {

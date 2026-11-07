@@ -199,6 +199,7 @@ fn piece(d: &mut Document, n: &Node, path: PathData, rule: FillRule, item: Appea
         wrap: None,
         graph: None,
         equation: None,
+        connector: None,
         // The group keeps the URL (one link around the pieces).
         attrs: None,
         kind,
