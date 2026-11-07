@@ -344,6 +344,8 @@ pub struct SplinxApp {
     pub video: video::Render,
     /// The Timeline: keyframe animation at a playhead ([`timeline`]).
     pub timeline: timeline::Timeline,
+    /// How deep [`SplinxApp::run`] is (commands run commands): Record poses around the outermost.
+    run_depth: usize,
     /// (token, path, reply, deadline ms): a window that isn't presented never delivers its frame.
     pending_screenshots: Vec<(u64, Option<String>, Sender<ControlResponse>, f64)>,
     queued_screenshots: Vec<(u64, f64, u32)>,
@@ -459,6 +461,7 @@ impl SplinxApp {
             script: Default::default(),
             video: Default::default(),
             timeline: Default::default(),
+            run_depth: 0,
             pending_screenshots: vec![],
             queued_screenshots: vec![],
             screenshot_token: 0,
@@ -546,6 +549,22 @@ impl SplinxApp {
 
     /// Run a UI or engine command by id. The single entry point for every frontend path.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        // Record: an edit by command (a script's, the agent's, a panel's) at the playhead sets keys, as one on the
+        // canvas does ([`timeline::records`])
+        let record = self.run_depth == 0 && timeline::records(self, id);
+        if record {
+            timeline::pose(self);
+        }
+        self.run_depth += 1;
+        let r = self.run_inner(id, params);
+        self.run_depth -= 1;
+        if record {
+            timeline::unpose(self);
+        }
+        r
+    }
+
+    fn run_inner(&mut self, id: &str, params: Value) -> Result<Value, String> {
         if let Some(r) = menus::run_ui_command(self, id, &params) {
             return r;
         }
