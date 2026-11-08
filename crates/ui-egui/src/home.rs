@@ -940,10 +940,9 @@ mod tests {
         for which in std::iter::once(None).chain((0..CHIPS.len()).map(Some)) {
             let r = resample(&shape(which));
             assert_eq!(r.len(), N);
-            assert!(
-                r.iter().all(|p| p[0].is_finite() && p[1].is_finite() && (0.0..=560.0).contains(&p[0]) && (-10.0..=200.0).contains(&p[1])),
-                "{which:?}"
-            );
+            // the logo at rest may stand twice the box's height
+            let ys = if which.is_none() { -95.0..=285.0 } else { -10.0..=200.0 };
+            assert!(r.iter().all(|p| p[0].is_finite() && p[1].is_finite() && (0.0..=560.0).contains(&p[0]) && ys.contains(&p[1])), "{which:?}");
         }
     }
 
