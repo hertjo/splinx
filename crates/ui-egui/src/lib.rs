@@ -27,6 +27,7 @@ pub mod dock;
 pub mod equations;
 pub mod find_font;
 pub mod font_menu;
+pub mod home;
 pub mod i18n;
 pub mod icon_data;
 pub mod icons;
@@ -58,13 +59,13 @@ pub mod storage_prefs;
 pub mod sysclip;
 pub mod tab_strip;
 pub mod theme;
+mod three_export;
+pub mod timeline;
 pub mod titlebar;
 pub mod toolbar;
 mod ui_fonts;
 pub mod unsaved;
-pub mod timeline;
 pub mod video;
-mod three_export;
 pub mod widgets;
 pub mod workspaces;
 
@@ -1029,32 +1030,34 @@ impl SplinxApp {
         }
         let t0 = now_ms();
         let t = theme::Tokens::get(&ctx);
+        // no document open: Home has the window (no tools, panels or tabs to show for nothing)
+        let home = self.session.active().is_none() && !deck::shown(self);
         if self.ui.screen_mode < 2 {
             chrome::app_bar(self, ui);
-            if self.ui.control_bar {
+            if self.ui.control_bar && !home {
                 chrome::control_bar(self, ui);
             }
         }
         if self.ui.status_bar && self.ui.screen_mode < 3 {
             chrome::status_bar(self, ui);
             // The tool hints don't apply to the Deck view (no tool acts on it).
-            if !self.ui.quiet_chrome && !deck::shown(self) {
+            if !self.ui.quiet_chrome && !deck::shown(self) && !home {
                 chrome::hint_bar(self, ui);
             }
         }
         // The tool column; the tool dock floats over the canvas instead (below).
-        if self.ui.toolbar && !self.ui.tool_dock && self.ui.screen_mode < 3 {
+        if self.ui.toolbar && !self.ui.tool_dock && self.ui.screen_mode < 3 && !home {
             toolbar::show(self, ui);
         }
         // The Agent panel docks at the window's right edge, outside the dock.
         #[cfg(not(target_arch = "wasm32"))]
         agent::panel::show_docked(self, ui);
-        if self.ui.dock && self.ui.screen_mode < 3 {
+        if self.ui.dock && self.ui.screen_mode < 3 && !home {
             dock::show(self, ui);
         }
         timeline::tick(self, &ctx);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
-            if self.ui.screen_mode < 3 {
+            if self.ui.screen_mode < 3 && !home {
                 chrome::doc_tabs(self, ui);
                 // the Timeline under the canvas
                 timeline::show(self, ui);
@@ -1065,8 +1068,10 @@ impl SplinxApp {
         });
         equations::show_inline(self, &ctx);
         equations::show_window(self, &ctx);
-        toolbar::show_dock(self, &ctx);
-        dock::floating_panel(self, &ctx);
+        if !home {
+            toolbar::show_dock(self, &ctx);
+            dock::floating_panel(self, &ctx);
+        }
         #[cfg(not(target_arch = "wasm32"))]
         agent::panel::show_window(self, &ctx);
         panels::library_panel::show_window(self, &ctx);
