@@ -250,30 +250,11 @@ impl T<'_> {
         self.b.group(&[r, t], label)
     }
 
-    fn connect(&mut self, a: NodeId, b: NodeId, route: &str, label: Option<&str>) -> Result<NodeId> {
-        let mut p = json!({ "from": a.0, "to": b.0, "route": route, "width": self.b.w(), "color": self.l.ink });
-        if let Some(l) = label {
-            p["label"] = json!(l);
-            p["labelSize"] = json!(self.u() * 0.85);
-        }
+    /// A connector from `a`'s right side to `b`'s left (a flow read left to right).
+    fn flow(&mut self, a: NodeId, b: NodeId, route: &str) -> Result<NodeId> {
+        let p = json!({ "from": a.0, "to": b.0, "route": route, "fromSide": "right", "toSide": "left", "width": self.b.w(), "color": self.l.ink });
         let r = self.b.run("connector.create", p)?;
         self.b.keep(&r)
-    }
-
-    /// Axes: the y axis and the x axis from the origin, with ticks.
-    fn axes(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, xt: usize, yt: usize) -> Result<()> {
-        let (u, ink, lw) = (self.u(), self.l.ink, self.b.w() * 0.9);
-        let mut d = format!("M{x0} {y1} L{x0} {y0} L{x1} {y0}");
-        for k in 1..=xt {
-            let x = x0 + (x1 - x0) * k as f64 / xt as f64;
-            d += &format!(" M{x:.2} {y0} L{x:.2} {:.2}", y0 + 0.35 * u);
-        }
-        for k in 1..=yt {
-            let y = y0 + (y1 - y0) * k as f64 / yt as f64;
-            d += &format!(" M{x0} {y:.2} L{:.2} {y:.2}", x0 - 0.35 * u);
-        }
-        self.b.path(d, None, Some(ink), lw)?;
-        Ok(())
     }
 
     /// Set `id`'s opacity (0–1).
@@ -338,6 +319,88 @@ fn noise(k: usize) -> f64 {
     2.0 * (x - x.floor()) - 1.0
 }
 
+// ---------- helpers for publication figures ----------
+
+/// Rotate `id` by `deg` about its centre (a vertical axis label).
+fn rotate(t: &mut T, id: NodeId, deg: f64) -> Result<()> {
+    t.b.run("select.set", json!({ "ids": [id.0] }))?;
+    t.b.run("object.rotate", json!({ "angle": deg }))?;
+    Ok(())
+}
+
+/// Axes with numbered ticks and faint gridlines: the plot area (x0, y0 bottom-left, x1, y1 top-right), tick values
+/// on x and y (in 0..1 of the area) with their labels, and the axis titles.
+#[allow(clippy::too_many_arguments)]
+fn plot_axes(t: &mut T, x0: f64, y0: f64, x1: f64, y1: f64, xt: &[(f64, &str)], yt: &[(f64, &str)], xlabel: &str, ylabel: &str) -> Result<()> {
+    let (u, l) = (t.u(), t.l);
+    let lw = t.b.w() * 0.8;
+    // gridlines, faint
+    let mut g = String::new();
+    for (v, _) in yt {
+        let y = lerp(y0, y1, *v);
+        g += &format!("M{x0:.2} {y:.2} L{x1:.2} {y:.2} ");
+    }
+    for (v, _) in xt {
+        let x = lerp(x0, x1, *v);
+        g += &format!("M{x:.2} {y0:.2} L{x:.2} {y1:.2} ");
+    }
+    if !g.is_empty() {
+        let id = t.b.path(g, None, Some(l.faint), lw * 0.7)?;
+        t.opacity(id, 0.8)?;
+    }
+    let mut d = format!("M{x0} {y1} L{x0} {y0} L{x1} {y0}");
+    for (v, _) in xt {
+        let x = lerp(x0, x1, *v);
+        d += &format!(" M{x:.2} {y0} L{x:.2} {:.2}", y0 + 0.3 * u);
+    }
+    for (v, _) in yt {
+        let y = lerp(y0, y1, *v);
+        d += &format!(" M{x0} {y:.2} L{:.2} {y:.2}", x0 - 0.3 * u);
+    }
+    t.b.path(d, None, Some(l.ink), lw)?;
+    for (v, s) in xt {
+        t.text(s, pt(lerp(x0, x1, *v), y0 + 1.0 * u), 0.75, l.muted, None, "c")?;
+    }
+    for (v, s) in yt {
+        t.text(s, pt(x0 - 0.55 * u, lerp(y0, y1, *v)), 0.75, l.muted, None, "r")?;
+    }
+    if !xlabel.is_empty() {
+        t.text(xlabel, pt((x0 + x1) / 2.0, y0 + 2.2 * u), 0.85, l.ink, None, "c")?;
+    }
+    if !ylabel.is_empty() {
+        let id = t.text(ylabel, pt(x0 - 3.0 * u, (y0 + y1) / 2.0), 0.85, l.ink, None, "c")?;
+        rotate(t, id, 90.0)?;
+    }
+    Ok(())
+}
+
+/// A vertical colour bar: `n` steps of `color` from faint to full, its end labels.
+#[allow(clippy::too_many_arguments)]
+fn colorbar(t: &mut T, x: f64, y: f64, w: f64, h: f64, color: &str, lo: &str, hi: &str) -> Result<()> {
+    let (u, l) = (t.u(), t.l);
+    let n = 24;
+    let step = h / n as f64;
+    for k in 0..n {
+        let v = 0.06 + 0.94 * (k as f64 + 0.5) / n as f64;
+        t.rect_o(x, y + h - (k + 1) as f64 * step, w, step + 0.02, 0.0, color, v)?;
+    }
+    let lw = t.b.w() * 0.6;
+    let frame = t.b.rect(x, y, w, h, 0.0, None, Some(l.ink))?;
+    t.b.run("stroke.set", json!({ "ids": [frame.0], "weight": lw }))?;
+    t.text(hi, pt(x + w + 0.45 * u, y + 0.3 * u), 0.72, l.muted, None, "l")?;
+    t.text(lo, pt(x + w + 0.45 * u, y + h - 0.3 * u), 0.72, l.muted, None, "l")?;
+    Ok(())
+}
+
+/// A significance bracket from x1 to x2 at height y, its stars above.
+fn bracket(t: &mut T, x1: f64, x2: f64, y: f64, stars: &str) -> Result<()> {
+    let (u, l) = (t.u(), t.l);
+    let lw = t.b.w() * 0.8;
+    t.b.path(format!("M{x1:.2} {:.2} L{x1:.2} {y:.2} L{x2:.2} {y:.2} L{x2:.2} {:.2}", y + 0.45 * u, y + 0.45 * u), None, Some(l.ink), lw)?;
+    t.text(stars, pt((x1 + x2) / 2.0, y - 0.55 * u), 0.85, l.ink, None, "c")?;
+    Ok(())
+}
+
 // ---------- figures ----------
 
 fn results(t: &mut T) -> Result<()> {
@@ -345,34 +408,57 @@ fn results(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let (x0, y0, x1, y1) = (3.6 * u, h - 3.2 * u, w - 1.2 * u, 1.6 * u);
-    t.axes(x0, y0, x1, y1, 5, 4)?;
-    let at = |f: &dyn Fn(f64) -> f64, s: f64| pt(lerp(x0 + 0.3 * u, x1, s), lerp(y0, y1, f(s)));
-    let f1 = |s: f64| 0.08 + 0.8 * (1.0 - (-4.2 * s).exp());
-    let n = 80;
-    let hi: Vec<Point> = (0..=n).map(|k| at(&|s| f1(s) + 0.055 * (1.0 - s * 0.4), k as f64 / n as f64)).collect();
-    let lo: Vec<Point> = (0..=n).rev().map(|k| at(&|s| f1(s) - 0.055 * (1.0 - s * 0.4), k as f64 / n as f64)).collect();
-    t.area(&[hi, lo].concat(), l.accent, 0.16)?;
-    let lw = t.b.w() * 1.7;
-    let curves: [(&dyn Fn(f64) -> f64, &str); 3] =
-        [(&f1, l.accent), (&|s: f64| 0.07 + 0.6 * (1.0 - (-2.5 * s).exp()), l.second), (&|s: f64| 0.06 + 0.36 * s, l.third)];
-    for (i, (f, c)) in curves.iter().enumerate() {
-        let pts: Vec<Point> = (0..=n).map(|k| at(*f, k as f64 / n as f64)).collect();
+    let (x0, y0, x1, y1) = (4.6 * u, h - 3.6 * u, w - 1.2 * u, 1.2 * u);
+    let xt: Vec<(f64, String)> = (0..=5).map(|k| (k as f64 / 5.0, format!("{}k", k * 20))).collect();
+    let yt: Vec<(f64, String)> = (0..=4).map(|k| (k as f64 / 4.0, format!("{:.2}", 0.5 + k as f64 * 0.125))).collect();
+    let xr: Vec<(f64, &str)> = xt.iter().map(|(a, b)| (*a, b.as_str())).collect();
+    let yr: Vec<(f64, &str)> = yt.iter().map(|(a, b)| (*a, b.as_str())).collect();
+    plot_axes(t, x0, y0, x1, y1, &xr, &yr, "Training steps", "Accuracy")?;
+    let at = |v: f64, s: f64| pt(lerp(x0, x1, s), lerp(y0, y1, v));
+    let methods: [(&str, &str, f64, f64, f64); 3] =
+        [("Ours", l.accent, 0.9, 4.6, 0.045), ("Baseline", l.second, 0.72, 3.0, 0.05), ("Linear probe", l.third, 0.55, 1.6, 0.04)];
+    let n = 60;
+    let lw = t.b.w() * 1.5;
+    let mut ends = vec![];
+    for (i, (name, c, top, rate, band)) in methods.iter().enumerate() {
+        let f = |s: f64| 0.04 + (top - 0.04) * (1.0 - (-rate * s).exp());
+        let hi: Vec<Point> = (0..=n)
+            .map(|k| {
+                let s = k as f64 / n as f64;
+                at(f(s) + band * (1.0 - 0.5 * s), s)
+            })
+            .collect();
+        let lo: Vec<Point> = (0..=n)
+            .rev()
+            .map(|k| {
+                let s = k as f64 / n as f64;
+                at(f(s) - band * (1.0 - 0.5 * s), s)
+            })
+            .collect();
+        t.area(&[hi, lo].concat(), c, 0.14)?;
+        let pts: Vec<Point> = (0..=n).map(|k| at(f(k as f64 / n as f64), k as f64 / n as f64)).collect();
         let id = t.poly(&pts, c, lw)?;
         if i == 2 {
-            t.b.run("stroke.set", json!({ "ids": [id.0], "dash": [u * 0.45, u * 0.3] }))?;
+            t.b.run("stroke.set", json!({ "ids": [id.0], "dash": [u * 0.4, u * 0.28] }))?;
         }
+        for k in (0..=n).step_by(10) {
+            let s = k as f64 / n as f64;
+            t.b.circle(at(f(s), s), 0.28 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(c))?;
+        }
+        ends.push((name, c, f(1.0)));
     }
-    // a legend card in the empty lower right
-    let (lx, ly) = (x1 - 9.4 * u, y0 - 5.2 * u);
-    t.b.rect(lx, ly, 8.6 * u, 4.4 * u, 0.4 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(l.faint))?;
-    for (i, (name, c)) in [("Ours", l.accent), ("Baseline", l.second), ("Linear", l.third)].into_iter().enumerate() {
-        let y = ly + 1.0 * u + i as f64 * 1.2 * u;
-        t.b.line(pt(lx + 0.7 * u, y), pt(lx + 2.2 * u, y), c, lw)?;
-        t.text(name, pt(lx + 2.7 * u, y), 0.85, l.ink, None, "l")?;
+    // the legend, top left inside the plot
+    let (lx, ly) = (x0 + 1.0 * u, y1 + 0.6 * u);
+    for (i, (name, c, _)) in ends.iter().enumerate() {
+        let y = ly + 0.5 * u + i as f64 * 1.15 * u;
+        t.b.line(pt(lx, y), pt(lx + 1.5 * u, y), c, lw)?;
+        t.text(name, pt(lx + 2.0 * u, y), 0.78, l.ink, None, "l")?;
     }
-    t.text("Steps", pt((x0 + x1) / 2.0, h - 0.9 * u), 0.9, l.muted, None, "c")?;
-    t.text("Accuracy", pt(x0 - 0.2 * u, 0.7 * u), 0.9, l.muted, None, "c")?;
+    // the gain at the end, called out
+    let (a, b) = (at(ends[0].2, 1.0), at(ends[1].2, 1.0));
+    let lw2 = t.b.w() * 0.8;
+    t.b.path(format!("M{:.2} {:.2} L{:.2} {:.2}", a.x - 0.8 * u, a.y, a.x - 0.8 * u, b.y), None, Some(l.ink), lw2)?;
+    t.text(&format!("+{:.1}", (ends[0].2 - ends[1].2) * 50.0), pt(a.x - 1.2 * u, (a.y + b.y) / 2.0), 0.8, l.accent, Some("Semibold"), "r")?;
     Ok(())
 }
 
@@ -381,31 +467,71 @@ fn two_panel(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    t.text("(a)", pt(1.0 * u, 1.0 * u), 1.0, l.ink, Some("Semibold"), "tl")?;
-    t.text("(b)", pt(w / 2.0 + 1.0 * u, 1.0 * u), 1.0, l.ink, Some("Semibold"), "tl")?;
-    // (a): a heatmap
-    let n = 12;
-    let side = (h - 4.0 * u).min(w / 2.0 - 4.0 * u);
-    let (hx, hy, c) = (w / 4.0 - side / 2.0, 2.8 * u, side / n as f64);
+    t.text("a", pt(0.8 * u, 0.9 * u), 1.05, l.ink, Some("Semibold"), "tl")?;
+    t.text("b", pt(w * 0.5 + 0.8 * u, 0.9 * u), 1.05, l.ink, Some("Semibold"), "tl")?;
+    // (a): a heatmap with its axes and colour bar
+    let n = 14;
+    let side = (h - 5.0 * u).min(w * 0.5 - 9.0 * u);
+    let (hx, hy) = (3.4 * u, 2.2 * u);
+    let c = side / n as f64;
     for i in 0..n {
         for j in 0..n {
-            let v = ((i as f64 * 0.55 + j as f64 * 0.32).sin() * (j as f64 * 0.27 - i as f64 * 0.21).cos()).abs();
-            let v = 0.08 + 0.9 * (v * 0.7 + 0.3 * (-(((i as f64 - j as f64) / 2.5).powi(2))).exp());
-            t.rect_o(hx + i as f64 * c, hy + j as f64 * c, c + 0.05, c + 0.05, 0.0, l.accent, v.min(1.0))?;
+            let (fi, fj) = (i as f64 / n as f64, j as f64 / n as f64);
+            let v = 0.5 * (-((fi - 0.3).powi(2) + (fj - 0.35).powi(2)) / 0.03).exp()
+                + 0.75 * (-((fi - 0.68).powi(2) + (fj - 0.7).powi(2)) / 0.05).exp()
+                + 0.08 * noise(i * 31 + j).abs();
+            t.rect_o(hx + i as f64 * c, hy + j as f64 * c, c + 0.04, c + 0.04, 0.0, l.accent, (0.05 + 0.9 * v).min(1.0))?;
         }
     }
-    // (b): a scatter with its fit
-    let (x0, y0, x1, y1) = (w / 2.0 + 3.0 * u, h - 2.4 * u, w - 1.2 * u, 2.8 * u);
-    t.axes(x0, y0, x1, y1, 4, 4)?;
-    for k in 0..60 {
-        let s = (noise(k) + 1.0) / 2.0;
-        let v = (0.18 + 0.62 * s + 0.09 * noise(k + 101)).clamp(0.03, 0.97);
-        let c = if k % 3 == 0 { l.second } else { l.accent };
-        t.b.circle(pt(lerp(x0, x1, s), lerp(y0, y1, v)), 0.28 * u, Some(c), None)?;
+    let lw = t.b.w() * 0.6;
+    let frame = t.b.rect(hx, hy, side, side, 0.0, None, Some(l.ink))?;
+    t.b.run("stroke.set", json!({ "ids": [frame.0], "weight": lw }))?;
+    for (k, s) in ["0", "π/2", "π"].iter().enumerate() {
+        t.text(s, pt(hx + side * k as f64 / 2.0, hy + side + 0.9 * u), 0.72, l.muted, None, "c")?;
+        t.text(s, pt(hx - 0.5 * u, hy + side - side * k as f64 / 2.0), 0.72, l.muted, None, "r")?;
     }
-    let lw = t.b.w() * 1.2;
-    let fit = t.b.line(pt(x0, lerp(y0, y1, 0.18)), pt(x1, lerp(y0, y1, 0.8)), l.ink, lw)?;
-    t.b.run("stroke.set", json!({ "ids": [fit.0], "dash": [u * 0.4, u * 0.3] }))?;
+    t.text("φ₁", pt(hx + side / 2.0, hy + side + 2.0 * u), 0.8, l.ink, None, "c")?;
+    colorbar(t, hx + side + 0.8 * u, hy, 0.7 * u, side, l.accent, "0", "1")?;
+    // (b): a scatter with its fit, the band and r², a histogram along the top
+    let (x0, y0, x1, y1) = (w * 0.5 + 3.8 * u, h - 3.2 * u, w - 1.0 * u, 4.6 * u);
+    let ticks = [(0.0, "0"), (0.5, "0.5"), (1.0, "1")];
+    plot_axes(t, x0, y0, x1, y1, &ticks, &ticks, "Predicted", "Measured")?;
+    let mut xs = vec![];
+    for k in 0..70 {
+        let s = (noise(k) + 1.0) / 2.0;
+        let v = (0.12 + 0.76 * s + 0.08 * noise(k + 101)).clamp(0.02, 0.98);
+        xs.push(s);
+        t.b.circle(pt(lerp(x0, x1, s), lerp(y0, y1, v)), 0.26 * u, Some(l.accent), None)?;
+    }
+    let fit = |s: f64| 0.12 + 0.76 * s;
+    let hi: Vec<Point> = (0..=20)
+        .map(|k| {
+            let s = k as f64 / 20.0;
+            pt(lerp(x0, x1, s), lerp(y0, y1, fit(s) + 0.05 + 0.04 * (s - 0.5).abs()))
+        })
+        .collect();
+    let lo: Vec<Point> = (0..=20)
+        .rev()
+        .map(|k| {
+            let s = k as f64 / 20.0;
+            pt(lerp(x0, x1, s), lerp(y0, y1, fit(s) - 0.05 - 0.04 * (s - 0.5).abs()))
+        })
+        .collect();
+    t.area(&[hi, lo].concat(), l.ink, 0.08)?;
+    let lw2 = t.b.w() * 1.2;
+    t.b.line(pt(x0, lerp(y0, y1, fit(0.0))), pt(x1, lerp(y0, y1, fit(1.0))), l.ink, lw2)?;
+    t.serif("r² = 0.91", pt(x0 + 0.8 * u, y1 + 1.0 * u), 0.85, l.ink)?;
+    let bins = 12;
+    let mut counts = vec![0usize; bins];
+    for s in &xs {
+        counts[((s * bins as f64) as usize).min(bins - 1)] += 1;
+    }
+    let maxc = *counts.iter().max().unwrap_or(&1) as f64;
+    let bw = (x1 - x0) / bins as f64;
+    for (k, cnt) in counts.iter().enumerate() {
+        let bh = (*cnt as f64 / maxc) * 2.6 * u;
+        t.rect_o(x0 + k as f64 * bw + 0.05 * u, y1 - 0.6 * u - bh, bw - 0.1 * u, bh, 0.0, l.second, 0.7)?;
+    }
     Ok(())
 }
 
@@ -414,15 +540,33 @@ fn pipeline(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let cy = h / 2.0;
-    let data = t.node("Data", pt(0.12 * w, cy), 6.0 * u, l.soft, l.ink)?;
-    let enc = t.node("Encoder", pt(0.42 * w, cy - 5.0 * u), 8.0 * u, l.soft2, l.ink)?;
-    let aug = t.node("Augment", pt(0.42 * w, cy + 5.0 * u), 8.0 * u, l.soft2, l.ink)?;
-    let model = t.node("Model", pt(0.8 * w, cy), 8.0 * u, l.accent, "#FFFFFF")?;
-    t.connect(data, enc, "curved", Some("tokens"))?;
-    t.connect(data, aug, "curved", None)?;
-    t.connect(enc, model, "curved", None)?;
-    t.connect(aug, model, "curved", None)?;
+    let cy = h * 0.52;
+    // the model region, dashed, with its name
+    let (mx0, mx1) = (w * 0.34, w * 0.8);
+    let region = t.b.rect(mx0, cy - 7.6 * u, mx1 - mx0, 15.2 * u, 0.8 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(l.muted))?;
+    t.b.run("stroke.set", json!({ "ids": [region.0], "dash": [u * 0.4, u * 0.3], "weight": t.b.w() * 0.8 }))?;
+    t.text("Model", pt(mx0 + 0.8 * u, cy - 6.6 * u), 0.8, l.muted, Some("Semibold"), "l")?;
+    let input = t.node("Text", pt(w * 0.06, cy), 4.2 * u, l.soft, l.ink)?;
+    let tok = t.node("Tokenizer", pt(w * 0.215, cy), 7.0 * u, l.soft, l.ink)?;
+    // the encoder: a stack of layers, × N
+    let (ex, ew) = (w * 0.46, 8.4 * u);
+    for k in (0..3).rev() {
+        let off = k as f64 * 0.45 * u;
+        let id = t.b.rect(ex - ew / 2.0 + off, cy - 1.4 * u - off, ew, 2.8 * u, 0.55 * u, Some(l.soft2), Some(l.ink))?;
+        t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 0.8 }))?;
+    }
+    let enc = t.node("Encoder", pt(ex, cy), ew, l.soft2, l.ink)?;
+    t.text("× N", pt(ex + ew / 2.0 + 0.9 * u, cy - 3.0 * u), 0.85, l.muted, None, "l")?;
+    let attn = t.node("Attention", pt(w * 0.665, cy - 3.6 * u), 8.0 * u, "#FFFFFF", l.ink)?;
+    let ffn = t.node("Feed-forward", pt(w * 0.665, cy + 3.6 * u), 8.6 * u, "#FFFFFF", l.ink)?;
+    let head = t.node("Head", pt(w * 0.88, cy), 5.6 * u, l.accent, "#FFFFFF")?;
+    t.flow(input, tok, "straight")?;
+    t.flow(tok, enc, "straight")?;
+    t.flow(enc, attn, "curved")?;
+    t.flow(enc, ffn, "curved")?;
+    t.flow(attn, head, "curved")?;
+    t.flow(ffn, head, "curved")?;
+    t.text("logits", pt(w * 0.88, cy + 2.6 * u), 0.75, l.muted, None, "c")?;
     Ok(())
 }
 
@@ -432,30 +576,58 @@ fn network(t: &mut T) -> Result<()> {
         t.ground(l.dark)?;
     }
     let layers = [3usize, 5, 5, 2];
-    let (r, dy) = (0.85 * u, 2.5 * u);
-    let cols: Vec<f64> = (0..4).map(|i| lerp(0.14 * w, 0.86 * w, i as f64 / 3.0)).collect();
-    let cy = h / 2.0 + 0.6 * u;
+    let (r, dy) = (0.8 * u, 2.3 * u);
+    let cols: Vec<f64> = (0..4).map(|i| lerp(0.16 * w, 0.82 * w, i as f64 / 3.0)).collect();
+    let cy = h * 0.53;
     let pts: Vec<Vec<Point>> =
         layers.iter().enumerate().map(|(i, n)| (0..*n).map(|k| pt(cols[i], cy + (k as f64 - (*n as f64 - 1.0) / 2.0) * dy)).collect()).collect();
-    let mut d = String::new();
+    // weights, their strength as opacity and width
+    let mut k = 0;
     for i in 0..3 {
         for a in &pts[i] {
             for b in &pts[i + 1] {
-                d += &format!("M{:.2} {:.2} L{:.2} {:.2} ", a.x + r, a.y, b.x - r, b.y);
+                let s = (noise(k * 7 + 3).abs()).powf(1.6);
+                k += 1;
+                let wd = t.b.w() * (0.3 + 1.2 * s);
+                let id = t.b.line(pt(a.x + r, a.y), pt(b.x - r, b.y), if s > 0.5 { l.accent } else { l.muted }, wd)?;
+                t.opacity(id, 0.15 + 0.7 * s)?;
             }
         }
     }
-    let lw = t.b.w() * 0.5;
-    let weights = t.b.path(d, None, Some(l.muted), lw)?;
-    t.opacity(weights, 0.4)?;
     for (i, col) in pts.iter().enumerate() {
-        for p in col {
-            let fill = if l.night { l.dark } else if i == 0 || i == 3 { l.soft } else { "#FFFFFF" };
-            let id = t.b.circle(*p, r, Some(fill), Some(l.accent))?;
-            t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 1.2 }))?;
+        for (j, p) in col.iter().enumerate() {
+            let act = (0.25 + 0.7 * noise(i * 13 + j * 5).abs()).min(1.0);
+            let id = t.b.circle(*p, r, Some(l.accent), Some(l.ink))?;
+            t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 0.8 }))?;
+            // brightness of the fill: its activation
+            t.opacity(id, if i == 0 || i == 3 { 1.0 } else { act })?;
         }
-        let name = ["input", "hidden", "hidden", "output"][i];
-        t.text(name, pt(cols[i], 1.2 * u), 0.8, l.muted, None, "c")?;
+    }
+    for (j, p) in pts[0].iter().enumerate() {
+        t.serif(&format!("x{}", ["₁", "₂", "₃"][j]), pt(p.x - 2.6 * u, p.y), 0.9, l.ink)?;
+    }
+    for (j, p) in pts[3].iter().enumerate() {
+        t.serif(&format!("ŷ{}", ["₁", "₂"][j]), pt(p.x + 1.4 * u, p.y), 0.9, l.ink)?;
+    }
+    // layer brackets
+    let lw = t.b.w() * 0.7;
+    for (i, name) in ["input", "hidden · ReLU", "hidden · ReLU", "softmax"].iter().enumerate() {
+        let top = pts[i].first().map(|p| p.y).unwrap_or(cy) - r - 1.0 * u;
+        t.b.path(
+            format!(
+                "M{:.2} {:.2} L{:.2} {top:.2} L{:.2} {top:.2} L{:.2} {:.2}",
+                cols[i] - 1.6 * u,
+                top + 0.4 * u,
+                cols[i] - 1.6 * u,
+                cols[i] + 1.6 * u,
+                cols[i] + 1.6 * u,
+                top + 0.4 * u
+            ),
+            None,
+            Some(l.muted),
+            lw,
+        )?;
+        t.text(name, pt(cols[i], top - 0.8 * u), 0.72, l.muted, None, "c")?;
     }
     Ok(())
 }
@@ -464,20 +636,39 @@ fn slide(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
     t.ground(l.dark)?;
     let light = if l.night { l.ink } else { "#FFFFFF" };
-    t.rect_o(0.0, 0.0, w, 0.25 * u, 0.0, l.accent, 1.0)?;
-    t.text("Title", pt(2.0 * u, 2.6 * u), 2.0, light, Some("Semibold"), "l")?;
-    t.text("Subtitle", pt(2.0 * u, 4.6 * u), 1.0, l.third, None, "l")?;
-    for i in 0..4 {
-        t.rect_o(2.0 * u, 7.2 * u + i as f64 * 1.8 * u, (9.0 - i as f64 * 1.4) * u, 0.45 * u, 0.22 * u, "#FFFFFF", 0.2)?;
+    let m = 2.0 * u;
+    t.text("Scaling laws", pt(m, 2.4 * u), 1.9, light, Some("Semibold"), "l")?;
+    t.text("Loss falls as a power law in compute", pt(m, 4.3 * u), 0.95, l.third, None, "l")?;
+    for (i, s) in ["Larger models learn faster", "Data and parameters trade off", "Returns diminish, but steadily"].iter().enumerate() {
+        let y = 7.6 * u + i as f64 * 2.4 * u;
+        t.b.circle(pt(m + 0.3 * u, y), 0.22 * u, Some(l.second), None)?;
+        t.text(s, pt(m + 1.1 * u, y), 0.85, light, None, "l")?;
     }
-    let base = h - 2.4 * u;
-    for (i, v) in [0.32, 0.5, 0.42, 0.74, 0.58].into_iter().enumerate() {
-        let x = 0.52 * w + i as f64 * 3.4 * u;
-        let bh = v * (h - 7.0 * u);
-        t.rect_o(x, base - bh, 2.2 * u, bh, 0.25 * u, if i == 3 { l.third } else { l.second }, 1.0)?;
+    // a chart, one bar highlighted, with its axis and caption
+    let (x0, y0, x1) = (w * 0.56, h - 4.4 * u, w - m);
+    let vals = [0.82, 0.66, 0.52, 0.41, 0.33];
+    let bw = (x1 - x0) / vals.len() as f64;
+    for (i, v) in vals.iter().enumerate() {
+        let bh = v * (h - 10.0 * u);
+        let c = if i == 3 { l.second } else { l.accent };
+        let id = t.rect_o(x0 + i as f64 * bw + 0.3 * u, y0 - bh, bw - 0.6 * u, bh, 0.2 * u, c, if i == 3 { 1.0 } else { 0.55 })?;
+        let _ = id;
+        t.text(
+            &format!("10{}", ["⁶", "⁷", "⁸", "⁹", "¹⁰"][i]).replace("10¹⁰", "10¹⁰"),
+            pt(x0 + (i as f64 + 0.5) * bw, y0 + 0.9 * u),
+            0.7,
+            l.third,
+            None,
+            "c",
+        )?;
     }
-    let lw = t.b.w();
-    t.b.line(pt(0.5 * w, base), pt(w - 2.0 * u, base), l.muted, lw)?;
+    let lw = t.b.w() * 0.8;
+    t.b.line(pt(x0, y0), pt(x1, y0), l.third, lw)?;
+    t.text("Validation loss by model size", pt(x0, y0 + 2.2 * u), 0.72, l.third, None, "l")?;
+    // the footer
+    t.b.line(pt(m, h - 1.6 * u), pt(w - m, h - 1.6 * u), l.faint, lw * 0.6)?;
+    t.text("Section 2 · Results", pt(m, h - 0.8 * u), 0.65, l.third, None, "l")?;
+    t.text("7", pt(w - m, h - 0.8 * u), 0.65, l.third, None, "r")?;
     Ok(())
 }
 
@@ -486,39 +677,55 @@ fn bars(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let (x0, y0, x1, y1) = (3.2 * u, h - 3.0 * u, w - 1.0 * u, 2.2 * u);
-    t.axes(x0, y0, x1, y1, 0, 4)?;
-    let groups = [(0.52, 0.71), (0.6, 0.8), (0.45, 0.66), (0.68, 0.88)];
+    let (x0, y0, x1, y1) = (4.2 * u, h - 3.0 * u, w - 1.0 * u, 3.4 * u);
+    let yt = [(0.0, "0"), (0.25, "25"), (0.5, "50"), (0.75, "75"), (1.0, "100")];
+    plot_axes(t, x0, y0, x1, y1, &[], &yt, "", "Accuracy (%)")?;
+    let groups = [(0.52, 0.71), (0.6, 0.8), (0.45, 0.66), (0.68, 0.86)];
+    let names = ["CIFAR", "SVHN", "STL", "Food"];
     let gw = (x1 - x0) / groups.len() as f64;
-    let lw = t.b.w() * 0.9;
+    let lw = t.b.w() * 0.8;
+    let mut tops = vec![];
     for (g, (a, b)) in groups.iter().enumerate() {
+        let mut pair = vec![];
         for (k, (v, c)) in [(a, l.second), (b, l.accent)].into_iter().enumerate() {
-            let bw = gw * 0.28;
-            let x = x0 + g as f64 * gw + gw * 0.18 + k as f64 * (bw + 0.15 * u);
+            let bw = gw * 0.3;
+            let x = x0 + g as f64 * gw + gw * 0.18 + k as f64 * (bw + 0.12 * u);
             let top = lerp(y0, y1, *v);
             t.rect_o(x, top, bw, y0 - top, 0.0, c, 1.0)?;
-            let e = (0.04 + 0.02 * noise(g * 7 + k)) * (y0 - y1);
+            let e = (0.035 + 0.015 * noise(g * 7 + k).abs()) * (y0 - y1);
             let cx = x + bw / 2.0;
             t.b.path(
                 format!(
                     "M{cx:.2} {:.2} L{cx:.2} {:.2} M{:.2} {:.2} L{:.2} {:.2} M{:.2} {:.2} L{:.2} {:.2}",
                     top - e,
                     top + e,
-                    cx - bw * 0.25,
+                    cx - bw * 0.22,
                     top - e,
-                    cx + bw * 0.25,
+                    cx + bw * 0.22,
                     top - e,
-                    cx - bw * 0.25,
+                    cx - bw * 0.22,
                     top + e,
-                    cx + bw * 0.25,
+                    cx + bw * 0.22,
                     top + e
                 ),
                 None,
                 Some(l.ink),
                 lw,
             )?;
+            pair.push((cx, top - e));
         }
-        t.text(["A", "B", "C", "D"][g], pt(x0 + (g as f64 + 0.5) * gw, y0 + 1.1 * u), 0.85, l.muted, None, "c")?;
+        tops.push(pair);
+        t.text(names[g], pt(x0 + (g as f64 + 0.5) * gw, y0 + 1.0 * u), 0.75, l.muted, None, "c")?;
+    }
+    for (g, pair) in tops.iter().enumerate() {
+        let y = pair[0].1.min(pair[1].1) - 0.9 * u;
+        bracket(t, pair[0].0, pair[1].0, y, if g % 2 == 0 { "**" } else { "*" })?;
+    }
+    // the legend
+    for (i, (name, c)) in [("Baseline", l.second), ("Ours", l.accent)].into_iter().enumerate() {
+        let x = x0 + 0.6 * u + i as f64 * 6.0 * u;
+        t.rect_o(x, 0.8 * u, 0.9 * u, 0.9 * u, 0.0, c, 1.0)?;
+        t.text(name, pt(x + 1.3 * u, 1.25 * u), 0.78, l.ink, None, "l")?;
     }
     Ok(())
 }
@@ -528,27 +735,38 @@ fn attention(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let toks = ["the", "cat", "sat", "on", "the", "mat"];
+    let toks = ["The", "cat", "sat", "on", "the", "warm", "mat", "."];
     let n = toks.len();
-    let side = (h - 4.0 * u).min(w - 7.0 * u);
+    let side = (h - 4.4 * u).min(w - 9.0 * u);
     let c = side / n as f64;
-    let (x0, y0) = ((w - side) / 2.0 + 1.6 * u, 1.0 * u);
+    let (x0, y0) = (4.0 * u, 1.0 * u);
+    let mut best = (0, 0, 0.0);
     for i in 0..n {
         for j in 0..n {
-            let v = if i == j {
-                0.92
-            } else if i < j {
-                0.12 + 0.6 * ((i * 3 + j * 5) as f64 * 0.7).sin().abs()
+            // causal: a token attends to itself and before it, most to its neighbours and to the subject
+            let v = if i > j {
+                0.0
+            } else if i == j {
+                0.55
             } else {
-                0.05 + 0.12 * noise(i * 11 + j).abs()
+                0.08 + 0.75 * (-((j - i) as f64 - 1.0).powi(2) / 2.0).exp() * (0.6 + 0.4 * noise(i * 5 + j).abs()) + if i == 1 { 0.35 } else { 0.0 }
             };
-            t.rect_o(x0 + i as f64 * c, y0 + j as f64 * c, c - 0.12 * u, c - 0.12 * u, 0.12 * u, l.accent, v)?;
+            let v = v.min(1.0);
+            if i < j && v > best.2 {
+                best = (i, j, v);
+            }
+            t.rect_o(x0 + i as f64 * c, y0 + j as f64 * c, c - 0.1 * u, c - 0.1 * u, 0.1 * u, l.accent, 0.04 + 0.94 * v)?;
         }
     }
+    // the strongest link outlined
+    let id = t.b.rect(x0 + best.0 as f64 * c - 0.1 * u, y0 + best.1 as f64 * c - 0.1 * u, c + 0.1 * u, c + 0.1 * u, 0.15 * u, None, Some(l.ink))?;
+    t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 1.2 }))?;
     for (k, w_) in toks.iter().enumerate() {
-        t.text(w_, pt(x0 - 0.5 * u, y0 + (k as f64 + 0.5) * c), 0.85, l.ink, None, "r")?;
-        t.text(w_, pt(x0 + (k as f64 + 0.5) * c, y0 + side + 0.9 * u), 0.85, l.ink, None, "c")?;
+        t.text(w_, pt(x0 - 0.5 * u, y0 + (k as f64 + 0.5) * c), 0.75, l.ink, None, "r")?;
+        let id = t.text(w_, pt(x0 + (k as f64 + 0.5) * c, y0 + side + 1.2 * u), 0.75, l.ink, None, "c")?;
+        rotate(t, id, 45.0)?;
     }
+    colorbar(t, x0 + side + 1.0 * u, y0, 0.7 * u, side, l.accent, "0", "1")?;
     Ok(())
 }
 
@@ -557,17 +775,53 @@ fn surface(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let s = (w / 31.0).min(h / 19.0);
-    let p = |x: f64, y: f64, z: f64| pt(w / 2.0 + (x - y) * s * 1.0, h * 0.62 + (x + y) * s * 0.48 - z * s * 3.4);
-    let f = |x: f64, y: f64| (-(x * x + y * y) / 22.0).exp() * ((x * x + y * y).sqrt() * 0.75).cos();
-    let lw = t.b.w() * 0.7;
-    for i in -7..=7 {
-        let a: Vec<Point> = (-28..=28).map(|k| k as f64 / 4.0).map(|j| p(i as f64, j, f(i as f64, j))).collect();
-        let b: Vec<Point> = (-28..=28).map(|k| k as f64 / 4.0).map(|j| p(j, i as f64, f(j, i as f64))).collect();
-        t.poly(&a, l.accent, lw)?;
-        t.poly(&b, l.second, lw)?;
+    let s = (w / 30.0).min(h / 17.0);
+    let f = |x: f64, y: f64| (-(x * x + y * y) / 20.0).exp() * ((x * x + y * y).sqrt() * 0.8).cos() * 1.1;
+    let p = |x: f64, y: f64, z: f64| pt(w * 0.5 + (x - y) * s, h * 0.6 + (x + y) * s * 0.46 - z * s * 3.2);
+    let n = 7.0;
+    let step = 0.5;
+    // the contours projected on the floor first
+    let floor = h * 0.6 + 2.0 * n * s * 0.46 + 0.6 * u;
+    let _ = floor;
+    let lw = t.b.w() * 0.5;
+    for lv in [-0.4, -0.1, 0.2, 0.5, 0.8] {
+        let ring: Vec<Point> = (0..=72)
+            .map(|k| {
+                let th = std::f64::consts::TAU * k as f64 / 72.0;
+                let (mut lo, mut hi) = (0.0, n);
+                for _ in 0..28 {
+                    let m = (lo + hi) / 2.0;
+                    if f(m * th.cos(), m * th.sin()) > lv { lo = m } else { hi = m }
+                }
+                let (x, y) = (lo * th.cos(), lo * th.sin());
+                pt(w * 0.5 + (x - y) * s, h * 0.6 + (x + y) * s * 0.46 + 1.4 * s * 3.2 * 0.0 + n * s * 0.08)
+            })
+            .collect();
+        let id = t.poly(&ring, l.muted, lw)?;
+        t.opacity(id, 0.35)?;
     }
-    let _ = u;
+    // the surface: faces from the back to the front, each shaded by its height
+    let mut faces = vec![];
+    let mut x = -n;
+    while x < n - 1e-9 {
+        let mut y = -n;
+        while y < n - 1e-9 {
+            let z = (f(x, y) + f(x + step, y) + f(x, y + step) + f(x + step, y + step)) / 4.0;
+            faces.push((x + y, x, y, z));
+            y += step;
+        }
+        x += step;
+    }
+    faces.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, x, y, z) in faces {
+        let q = [p(x, y, f(x, y)), p(x + step, y, f(x + step, y)), p(x + step, y + step, f(x + step, y + step)), p(x, y + step, f(x, y + step))];
+        let d = format!("M{:.2} {:.2} L{:.2} {:.2} L{:.2} {:.2} L{:.2} {:.2} Z", q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y);
+        let v = ((z + 0.5) / 1.6).clamp(0.0, 1.0);
+        let r = t.b.run("path.create", json!({ "d": d, "appearance": { "fill": l.accent, "stroke": l.ink, "width": t.b.w() * 0.25 } }))?;
+        let id = t.b.keep(&r)?;
+        t.opacity(id, 0.25 + 0.7 * v)?;
+    }
+    t.serif("z = e^(−r²/20) cos(0.8 r)", pt(1.6 * u, 1.6 * u), 0.9, l.ink)?;
     Ok(())
 }
 
@@ -576,12 +830,29 @@ fn derivation(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let x = 2.4 * u;
-    t.serif("L(θ) = − (1/N) Σ log p(y | x, θ)", pt(x, 0.22 * h), 1.5, l.ink)?;
-    t.serif("∂L/∂θ = − (1/N) Σ ∂ log p(y | x, θ) / ∂θ", pt(x, 0.42 * h), 1.5, l.ink)?;
-    t.rect_o(x - 0.8 * u, 0.56 * h, w - 2.0 * x + 1.6 * u, 3.4 * u, 0.5 * u, l.soft2, 1.0)?;
-    t.serif("θ ← θ − η ∂L/∂θ", pt(x, 0.56 * h + 1.7 * u), 1.7, l.accent)?;
-    t.serif("η = 3·10⁻⁴,  N = 512", pt(x, 0.86 * h), 1.1, l.muted)?;
+    let (x, eq) = (2.2 * u, 12.6 * u);
+    let lines = [
+        ("L(θ)", "= −(1/N) Σ log p(yᵢ | xᵢ, θ)", "the negative log-likelihood"),
+        ("∂L/∂θ", "= −(1/N) Σ ∂ log p(yᵢ | xᵢ, θ) / ∂θ", "linear in the samples"),
+        ("", "≈ −(1/B) Σ ∂ log p(yᵢ | xᵢ, θ) / ∂θ", "a minibatch of B"),
+    ];
+    for (i, (lhs, rhs, note)) in lines.iter().enumerate() {
+        let y = 0.18 * h + i as f64 * 0.17 * h;
+        if !lhs.is_empty() {
+            let id = t.serif(lhs, pt(x, y), 1.25, l.ink)?;
+            let bb = t.b.s.doc()?.doc.node(id).and_then(|n| n.geometric_bounds()).unwrap_or_default();
+            t.b.shift(&[id], eq - 0.6 * u - bb.x1, 0.0)?;
+        }
+        t.serif(rhs, pt(eq, y), 1.25, l.ink)?;
+        t.text(note, pt(w - 2.0 * u, y), 0.75, l.muted, None, "r")?;
+    }
+    // the boxed result
+    let by = 0.72 * h;
+    let id = t.b.rect(x - 0.6 * u, by - 1.8 * u, w - 2.0 * x + 1.2 * u, 3.6 * u, 0.4 * u, Some(l.soft2), Some(l.accent))?;
+    t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 0.9 }))?;
+    t.serif("θ ← θ − η ∂L/∂θ", pt(x + 0.6 * u, by), 1.45, l.accent)?;
+    t.text("stochastic gradient descent", pt(w - 2.6 * u, by), 0.75, l.accent, None, "r")?;
+    t.serif("η = 3 · 10⁻⁴,   B = 512", pt(x, 0.9 * h), 0.85, l.muted)?;
     Ok(())
 }
 
@@ -590,19 +861,41 @@ fn timeline(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    let cy = h / 2.0;
-    let lw = t.b.w() * 1.2;
-    t.b.line(pt(1.5 * u, cy), pt(w - 1.5 * u, cy), l.ink, lw)?;
-    let colors = [l.accent, l.second, l.third, l.accent, l.second];
-    for (i, color) in colors.into_iter().enumerate() {
-        let x = lerp(4.0 * u, w - 4.0 * u, i as f64 / 4.0);
-        let up = i % 2 == 1;
-        let ly = if up { cy - 4.6 * u } else { cy + 2.0 * u };
-        t.b.line(pt(x, cy), pt(x, if up { ly + 2.6 * u } else { ly }), l.muted, lw * 0.6)?;
-        t.b.circle(pt(x, cy), 0.55 * u, Some(color), Some(if l.night { l.dark } else { "#FFFFFF" }))?;
-        t.rect_o(x - 3.6 * u, ly, 7.2 * u, 2.6 * u, 0.4 * u, if up { l.soft2 } else { l.soft }, 1.0)?;
-        t.text(&format!("{}", 2019 + i), pt(x, ly + 1.3 * u), 0.95, l.ink, Some("Semibold"), "c")?;
+    let (x0, x1, cy) = (2.0 * u, w - 2.0 * u, h * 0.55);
+    let year = |y: f64| lerp(x0, x1, (y - 2018.0) / 7.0);
+    // phases as soft bands with their names
+    for (a, b, name, c) in [(2018.0, 2020.5, "Exploration", l.soft), (2020.5, 2023.0, "Scaling", l.soft2), (2023.0, 2025.0, "Deployment", l.soft)] {
+        t.rect_o(year(a), cy - 1.1 * u, year(b) - year(a), 2.2 * u, 0.0, c, 1.0)?;
+        t.text(name, pt((year(a) + year(b)) / 2.0, cy), 0.72, l.muted, Some("Semibold"), "c")?;
     }
+    let lw = t.b.w() * 0.9;
+    t.b.line(pt(x0, cy + 1.1 * u), pt(x1, cy + 1.1 * u), l.ink, lw)?;
+    for y in 2018..=2025 {
+        let x = year(y as f64);
+        t.b.line(pt(x, cy + 1.1 * u), pt(x, cy + 1.5 * u), l.ink, lw)?;
+        t.text(&y.to_string(), pt(x, cy + 2.4 * u), 0.72, l.muted, None, "c")?;
+    }
+    // milestones above, alternating heights
+    let ms = [
+        (2018.6, "Baseline", "first results"),
+        (2019.8, "Dataset v2", "10× the data"),
+        (2021.3, "Model A", "state of the art"),
+        (2022.6, "Paper", "accepted"),
+        (2024.1, "Release", "open weights"),
+    ];
+    for (i, (y, name, sub)) in ms.iter().enumerate() {
+        let x = year(*y);
+        let top = cy - 1.1 * u - if i % 2 == 0 { 3.0 * u } else { 6.0 * u };
+        t.b.line(pt(x, cy - 1.1 * u), pt(x, top + 1.3 * u), l.muted, lw * 0.6)?;
+        t.b.circle(pt(x, cy - 1.1 * u), 0.35 * u, Some(l.accent), None)?;
+        t.text(name, pt(x, top - 0.5 * u), 0.82, l.ink, Some("Semibold"), "c")?;
+        t.text(sub, pt(x, top + 0.5 * u), 0.68, l.muted, None, "c")?;
+    }
+    // today
+    let x = year(2024.9);
+    let today = t.b.line(pt(x, cy - 8.0 * u), pt(x, cy + 1.1 * u), l.accent, lw)?;
+    t.b.run("stroke.set", json!({ "ids": [today.0], "dash": [u * 0.3, u * 0.25] }))?;
+    t.text("today", pt(x, cy - 8.6 * u), 0.68, l.accent, None, "c")?;
     Ok(())
 }
 
@@ -611,42 +904,61 @@ fn molecule(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    // a purine skeleton (caffeine): a six-ring fused to a five-ring, with its N and O atoms
-    let r = 2.6 * u;
-    let (cx, cy) = (w * 0.43, h * 0.5);
-    let six: Vec<Point> = (0..6)
+    // caffeine: a pyrimidinedione fused to an imidazole, skeletal, with its double bonds, N-methyls and carbonyls
+    let b = 2.3 * u;
+    let (cx, cy) = (w * 0.42, h * 0.52);
+    let hex: Vec<Point> = (0..6)
         .map(|k| {
             let a = std::f64::consts::PI / 6.0 + k as f64 * std::f64::consts::PI / 3.0;
-            pt(cx + r * a.cos(), cy + r * a.sin())
+            pt(cx + b * a.cos(), cy + b * a.sin())
         })
         .collect();
-    let (a, b) = (six[0], six[5]);
-    let m = pt((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-    let five_c = pt(m.x + r * 0.95, m.y);
-    let r5 = r * 0.85;
-    let five: Vec<Point> = (0..5)
-        .map(|k| {
-            let ang = std::f64::consts::PI + k as f64 * 2.0 * std::f64::consts::PI / 5.0 + std::f64::consts::PI / 5.0;
-            pt(five_c.x + r5 * ang.cos(), five_c.y + r5 * ang.sin())
-        })
-        .collect();
-    let lw = t.b.w() * 1.4;
-    let mut ring = six.clone();
-    ring.push(six[0]);
+    // the five-ring shares hex[5]–hex[0] (the right edge)
+    let (pa, pb) = (hex[0], hex[5]);
+    let mid = pt((pa.x + pb.x) / 2.0, (pa.y + pb.y) / 2.0);
+    let out = pt(mid.x + b * 1.15, mid.y);
+    let five = [pb, pt(pb.x + b * 0.95, pb.y - b * 0.35), out, pt(pa.x + b * 0.95, pa.y + b * 0.35), pa];
+    let lw = t.b.w() * 1.3;
+    let mut ring = hex.clone();
+    ring.push(hex[0]);
     t.poly(&ring, l.ink, lw)?;
-    t.poly(&[a, five[3], five[2], five[1], b], l.ink, lw)?;
-    // substituents
-    let sub = |p: Point, c: Point, k: f64| pt(p.x + (p.x - c.x) * k, p.y + (p.y - c.y) * k);
-    let (o1, o2, me) = (sub(six[1], pt(cx, cy), 0.75), sub(six[3], pt(cx, cy), 0.75), sub(six[2], pt(cx, cy), 0.75));
-    t.b.line(six[1], o1, l.ink, lw)?;
-    t.b.line(six[3], o2, l.ink, lw)?;
-    t.b.line(six[2], me, l.ink, lw)?;
-    let atoms =
-        [(six[2], "N", l.accent), (six[4], "N", l.accent), (five[2], "N", l.accent), (b, "N", l.accent), (o1, "O", l.second), (o2, "O", l.second)];
-    for (p, s, c) in atoms {
-        t.b.circle(p, 0.85 * u, Some(c), None)?;
-        t.text(s, p, 0.9, "#FFFFFF", Some("Semibold"), "c")?;
+    t.poly(&five, l.ink, lw)?;
+    // a double bond: a second, shorter line inside the ring
+    let dbl = |t: &mut T, a: Point, c: Point, toward: Point| -> Result<()> {
+        let (mx, my) = ((a.x + c.x) / 2.0, (a.y + c.y) / 2.0);
+        let (dx, dy) = (toward.x - mx, toward.y - my);
+        let k = 0.38 * u / (dx * dx + dy * dy).sqrt().max(1e-9);
+        let shrink = |p: Point, q: Point| pt(p.x + (q.x - p.x) * 0.16, p.y + (q.y - p.y) * 0.16);
+        let (a2, c2) = (shrink(a, c), shrink(c, a));
+        let lw = t.b.w() * 1.3;
+        t.b.line(pt(a2.x + dx * k, a2.y + dy * k), pt(c2.x + dx * k, c2.y + dy * k), l.ink, lw)?;
+        Ok(())
+    };
+    dbl(t, hex[5], hex[0], pt(cx, cy))?;
+    let fc = pt((five[0].x + five[2].x + five[4].x) / 3.0, cy);
+    dbl(t, five[1], five[2], fc)?;
+    // substituents: carbonyls on hex[1] and hex[3], methyls on N at hex[2], hex[4] and the five-ring N
+    let away = |p: Point, from: Point, k: f64| pt(p.x + (p.x - from.x) * k, p.y + (p.y - from.y) * k);
+    let c = pt(cx, cy);
+    for o in [hex[1], hex[3]] {
+        let e = away(o, c, 0.62);
+        t.b.line(o, e, l.ink, lw)?;
+        let (dx, dy) = (e.y - o.y, o.x - e.x);
+        let n = 0.35 * u / (dx * dx + dy * dy).sqrt().max(1e-9);
+        t.b.line(pt(o.x + dx * n, o.y + dy * n), pt(e.x + dx * n, e.y + dy * n), l.ink, lw)?;
+        t.text("O", away(o, c, 0.9), 1.0, l.second, Some("Semibold"), "c")?;
     }
+    for nn in [hex[2], hex[4], five[3]] {
+        let from = if nn == five[3] { fc } else { c };
+        let e = away(nn, from, 0.62);
+        t.b.line(nn, e, l.ink, lw)?;
+        t.text("CH₃", away(nn, from, 1.05), 0.8, l.ink, None, "c")?;
+    }
+    for nn in [hex[2], hex[4], five[3], five[1]] {
+        t.b.circle(nn, 0.75 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), None)?;
+        t.text("N", nn, 1.0, l.accent, Some("Semibold"), "c")?;
+    }
+    t.text("Caffeine · C₈H₁₀N₄O₂", pt(w * 0.5, h - 1.2 * u), 0.8, l.muted, None, "c")?;
     Ok(())
 }
 
@@ -655,57 +967,94 @@ fn poster(t: &mut T) -> Result<()> {
     if l.night {
         t.ground(l.dark)?;
     }
-    // an A0 sheet is laid out in units of its width, its title large
+    // laid out in units of the sheet's width
     let k = w / 1100.0;
-    let m = 50.0 * k;
-    t.rect_o(0.0, 0.0, w, 150.0 * k, 0.0, l.accent, 1.0)?;
-    t.text("Title", pt(m, 75.0 * k), 64.0 * k / u, "#FFFFFF", Some("Semibold"), "l")?;
-    t.rect_o(m, 112.0 * k, 360.0 * k, 10.0 * k, 5.0 * k, "#FFFFFF", 0.45)?;
-    let (cw, top) = ((w - 3.0 * m) / 2.0, 190.0 * k);
-    let ph = (h - top - 4.0 * m) / 3.0;
-    for r in 0..3 {
-        for c in 0..2 {
-            let (x, y) = (m + c as f64 * (cw + m), top + r as f64 * (ph + m));
-            let fill = if (r + c) % 2 == 0 { l.soft } else { l.soft2 };
-            t.rect_o(x, y, cw, ph, 0.6 * u, fill, 1.0)?;
-            match (r, c) {
-                (0, 0) => {
-                    let pts: Vec<Point> = (0..=60)
-                        .map(|k| {
-                            let s = k as f64 / 60.0;
-                            pt(x + 1.5 * u + s * (cw - 3.0 * u), y + ph - 1.5 * u - (1.0 - (-3.5 * s).exp()) * (ph - 3.0 * u))
-                        })
-                        .collect();
-                    let lw = t.b.w() * 2.0;
-                    t.poly(&pts, l.accent, lw)?;
-                }
-                (0, 1) => {
-                    for k in 0..28 {
-                        let s = (noise(k) + 1.0) / 2.0;
-                        t.b.circle(
-                            pt(x + 1.5 * u + s * (cw - 3.0 * u), y + ph - 1.5 * u - (0.2 + 0.6 * s + 0.1 * noise(k + 40)) * (ph - 3.0 * u)),
-                            0.35 * u,
-                            Some(l.second),
-                            None,
-                        )?;
-                    }
-                }
-                _ => {
-                    for k in 0..5 {
-                        t.rect_o(
-                            x + 1.2 * u,
-                            y + 1.5 * u + k as f64 * 1.6 * u,
-                            cw - (2.4 + (k % 3) as f64 * 3.0) * u,
-                            0.5 * u,
-                            0.25 * u,
-                            l.muted,
-                            0.35,
-                        )?;
-                    }
-                }
-            }
+    let m = 44.0 * k;
+    let s = |pts: f64| pts * k / u; // a text size for `pts` at this sheet
+    t.rect_o(0.0, 0.0, w, 170.0 * k, 0.0, l.accent, 1.0)?;
+    t.text("Learning Representations at Scale", pt(m, 70.0 * k), s(46.0), "#FFFFFF", Some("Semibold"), "l")?;
+    t.text("A. Author · B. Author · C. Author  —  Institute of Science", pt(m, 120.0 * k), s(20.0), "#FFFFFF", None, "l")?;
+    let (top, cols, gap) = (210.0 * k, 3usize, 30.0 * k);
+    let cw = (w - 2.0 * m - gap * (cols as f64 - 1.0)) / cols as f64;
+    let colx = |c: usize| m + c as f64 * (cw + gap);
+    // a section: its heading with a rule, then content height `hh`; returns its content top
+    let section = |t: &mut T, c: usize, y: f64, title: &str| -> Result<f64> {
+        t.text(title, pt(colx(c), y + 18.0 * k), s(26.0), l.accent, Some("Semibold"), "l")?;
+        let lw = t.b.w() * 2.0;
+        t.b.line(pt(colx(c), y + 40.0 * k), pt(colx(c) + cw, y + 40.0 * k), l.accent, lw)?;
+        Ok(y + 60.0 * k)
+    };
+    let lines = |t: &mut T, x: f64, y: f64, n: usize, width: f64| -> Result<f64> {
+        for i in 0..n {
+            let len = if i == n - 1 { width * 0.6 } else { width * (0.86 + 0.14 * noise(i * 3).abs()) };
+            t.rect_o(x, y + i as f64 * 24.0 * k, len, 9.0 * k, 4.5 * k, l.muted, 0.35)?;
         }
+        Ok(y + n as f64 * 24.0 * k)
+    };
+    // column 1: introduction and method
+    let y = section(t, 0, top, "Introduction")?;
+    let y = lines(t, colx(0), y, 9, cw)?;
+    let y = section(t, 0, y + 30.0 * k, "Method")?;
+    let fh = 300.0 * k;
+    t.rect_o(colx(0), y, cw, fh, 12.0 * k, l.soft, 1.0)?;
+    for (i, name) in ["Encode", "Align", "Decode"].iter().enumerate() {
+        let bx = colx(0) + 30.0 * k + i as f64 * (cw - 60.0 * k) / 3.0;
+        let id = t.b.rect(bx, y + fh / 2.0 - 40.0 * k, (cw - 60.0 * k) / 3.0 - 30.0 * k, 80.0 * k, 10.0 * k, Some("#FFFFFF"), Some(l.ink))?;
+        t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 1.5 }))?;
+        t.text(name, pt(bx + ((cw - 60.0 * k) / 3.0 - 30.0 * k) / 2.0, y + fh / 2.0), s(18.0), l.ink, Some("Semibold"), "c")?;
     }
+    let _ = lines(t, colx(0), y + fh + 30.0 * k, 6, cw)?;
+    // column 2: results, a plot and a scatter
+    let y = section(t, 1, top, "Results")?;
+    let ph = 420.0 * k;
+    t.rect_o(colx(1), y, cw, ph, 12.0 * k, l.soft2, 1.0)?;
+    let (px0, py0, px1, py1) = (colx(1) + 50.0 * k, y + ph - 50.0 * k, colx(1) + cw - 30.0 * k, y + 40.0 * k);
+    let lw = t.b.w() * 2.2;
+    t.b.path(format!("M{px0:.1} {py1:.1} L{px0:.1} {py0:.1} L{px1:.1} {py0:.1}"), None, Some(l.ink), lw)?;
+    for (c, top_, rate) in [(l.accent, 0.9, 4.0), (l.second, 0.7, 2.6)] {
+        let pts: Vec<Point> = (0..=60)
+            .map(|i| {
+                let s = i as f64 / 60.0;
+                pt(lerp(px0, px1, s), lerp(py0, py1, 0.05 + (top_ - 0.05) * (1.0 - (-rate * s).exp())))
+            })
+            .collect();
+        let lw = t.b.w() * 4.0;
+        t.poly(&pts, c, lw)?;
+    }
+    let y2 = y + ph + 30.0 * k;
+    let y2 = lines(t, colx(1), y2, 5, cw)?;
+    let sh = 360.0 * k;
+    t.rect_o(colx(1), y2 + 30.0 * k, cw, sh, 12.0 * k, l.soft, 1.0)?;
+    for i in 0..60 {
+        let a = (noise(i) + 1.0) / 2.0;
+        let b = (0.15 + 0.7 * a + 0.1 * noise(i + 60)).clamp(0.03, 0.97);
+        t.b.circle(pt(colx(1) + 40.0 * k + a * (cw - 80.0 * k), y2 + 30.0 * k + sh - 40.0 * k - b * (sh - 80.0 * k)), 7.0 * k, Some(l.accent), None)?;
+    }
+    // column 3: a table, the conclusion, references
+    let y = section(t, 2, top, "Comparison")?;
+    let rows = [("Method", "Acc.", "Params"), ("Baseline", "71.2", "86M"), ("Prior work", "78.4", "307M"), ("Ours", "84.9", "86M")];
+    let rh = 52.0 * k;
+    for (i, (a, b, c)) in rows.iter().enumerate() {
+        let ry = y + i as f64 * rh;
+        if i == 0 || i == 3 {
+            t.rect_o(colx(2), ry, cw, rh, 0.0, if i == 0 { l.soft2 } else { l.soft }, 1.0)?;
+        }
+        let style = if i == 0 || i == 3 { Some("Semibold") } else { None };
+        t.text(a, pt(colx(2) + 16.0 * k, ry + rh / 2.0), s(18.0), l.ink, style, "l")?;
+        t.text(b, pt(colx(2) + cw * 0.62, ry + rh / 2.0), s(18.0), l.ink, style, "r")?;
+        t.text(c, pt(colx(2) + cw - 16.0 * k, ry + rh / 2.0), s(18.0), l.ink, style, "r")?;
+    }
+    let lw = t.b.w() * 1.5;
+    t.b.line(pt(colx(2), y + rh), pt(colx(2) + cw, y + rh), l.ink, lw)?;
+    t.b.line(pt(colx(2), y + 4.0 * rh), pt(colx(2) + cw, y + 4.0 * rh), l.ink, lw)?;
+    let y = section(t, 2, y + 4.0 * rh + 40.0 * k, "Conclusion")?;
+    t.rect_o(colx(2), y, cw, 260.0 * k, 12.0 * k, l.accent, 0.1)?;
+    let _ = lines(t, colx(2) + 24.0 * k, y + 34.0 * k, 7, cw - 48.0 * k)?;
+    let y = section(t, 2, y + 300.0 * k, "References")?;
+    let _ = lines(t, colx(2), y, 6, cw)?;
+    // the footer
+    t.rect_o(0.0, h - 70.0 * k, w, 70.0 * k, 0.0, l.soft2, 1.0)?;
+    t.text("Poster session · Hall B · #142", pt(m, h - 35.0 * k), s(16.0), l.muted, None, "l")?;
     Ok(())
 }
 
@@ -754,7 +1103,8 @@ fn fourier(t: &mut T) -> Result<()> {
     t.b.run("stroke.set", json!({ "ids": [ideal.0], "dash": [u * 0.35, u * 0.35] }))?;
     t.opacity(ideal, 0.55)?;
     // the wave, drawn as the pen moves
-    let wave: Vec<Point> = frames.iter().enumerate().map(|(i, f)| pt(lerp(x0, x1, i as f64 / samples as f64), f.last().map(|p| p.y).unwrap_or(c0.y))).collect();
+    let wave: Vec<Point> =
+        frames.iter().enumerate().map(|(i, f)| pt(lerp(x0, x1, i as f64 / samples as f64), f.last().map(|p| p.y).unwrap_or(c0.y))).collect();
     let ww = t.b.w() * 1.9;
     t.trail(&wave, 120, l.accent, ww, 0.0, dur)?;
     // the epicycles: a circle round each pivot and its arm, turning about the pivot as the pivot moves
