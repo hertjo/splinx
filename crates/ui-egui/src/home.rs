@@ -776,17 +776,41 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         heading(ui, &t, pos2(x0 + left_w + 40.0, by + 22.0), tl!("Blank"));
         let ly = by + head;
         let recent: Vec<String> = crate::io::recent_files(app).iter().filter(|p| std::path::Path::new(p).exists()).take(4).cloned().collect();
-        if recent.is_empty() {
-            ui.painter().text(
-                pos2(x0, ly + 14.0),
-                egui::Align2::LEFT_CENTER,
-                tl!("Files you open or save show here."),
-                egui::FontId::proportional(13.0),
-                t.text_dim,
-            );
-        }
         let rw = (left_w - gap * 3.0) / 4.0;
         let rh = (main.bottom() - 28.0 - ly).min(rw * 0.72 + META).max(60.0);
+        if recent.is_empty() {
+            // nothing yet: a quiet place to drop a file (or click to open one), lit while files are dragged in
+            let zone = Rect::from_min_size(pos2(x0, ly), vec2(left_w, (rh - 6.0).min(BLANK.len() as f32 * 30.0)));
+            let resp = ui.interact(zone, ui.id().with("recent-drop"), Sense::click());
+            let dragging = ui.input(|i| !i.raw.hovered_files.is_empty());
+            let lit = dragging || resp.hovered();
+            ui.painter().rect_filled(zone, CornerRadius::same(12), if lit { t.hover } else { t.panel });
+            ui.painter().rect_stroke(zone, CornerRadius::same(12), Stroke::new(1.0, if dragging { t.accent } else { t.border }), StrokeKind::Inside);
+            let c = zone.center();
+            crate::icons::paint(
+                ui,
+                "file-plus",
+                Rect::from_center_size(c - vec2(0.0, 22.0), vec2(26.0, 26.0)),
+                if lit { t.accent_strong } else { t.icon },
+            );
+            ui.painter().text(
+                c + vec2(0.0, 10.0),
+                egui::Align2::CENTER_CENTER,
+                tl!("Drop a file here, or open one"),
+                egui::FontId::proportional(13.5),
+                t.text_strong,
+            );
+            ui.painter().text(
+                c + vec2(0.0, 30.0),
+                egui::Align2::CENTER_CENTER,
+                tl!("SVG, PDF, AI, EPS, PNG and Splinx files"),
+                egui::FontId::proportional(11.5),
+                t.text_dim,
+            );
+            if resp.clicked() {
+                app.run("file.open", json!({})).ok();
+            }
+        }
         for (i, path) in recent.iter().enumerate() {
             let r = Rect::from_min_size(pos2(x0 + i as f32 * (rw + gap), ly), vec2(rw, rh));
             let resp = ui.interact(r, ui.id().with(("recent", i)), Sense::click());
