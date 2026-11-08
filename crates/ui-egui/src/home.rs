@@ -315,25 +315,24 @@ fn paint_line(ui: &Ui, stage: Rect, pts: &[[f32; 2]], now: f64, resting: bool) {
     let p: Vec<Pos2> = pts.iter().map(|q| off + vec2(q[0] * k, q[1] * k)).collect();
     // at rest the logo holds still and only its glow breathes
     let glow = if resting { 0.75 + 0.25 * (now / 1.6).sin() as f32 } else { 1.0 };
-    let (a, b, c) = (Color32::from_rgb(0x4F, 0xC3, 0xF7), Color32::from_rgb(0x3B, 0x5B, 0xDB), Color32::from_rgb(0x7B, 0x61, 0xFF));
-    let color_at = |i: usize| {
-        let x = (p[i].x - stage.left()) / stage.width().max(1.0);
-        if x < 0.5 { lerp_color(a, b, x * 2.0) } else { lerp_color(b, c, (x - 0.5) * 2.0) }
+    // one path per pass (a sky-to-violet gradient across the stage), so the glow has no seams where segments overlap
+    let (l, w) = (stage.left(), stage.width().max(1.0));
+    let gradient = move |alpha: f32| {
+        move |_: Rect, q: Pos2| {
+            let (a, b, c) = (Color32::from_rgb(0x4F, 0xC3, 0xF7), Color32::from_rgb(0x3B, 0x5B, 0xDB), Color32::from_rgb(0x7B, 0x61, 0xFF));
+            let x = ((q.x - l) / w).clamp(0.0, 1.0);
+            let col = if x < 0.5 { lerp_color(a, b, x * 2.0) } else { lerp_color(b, c, (x - 0.5) * 2.0) };
+            Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), (alpha * 255.0) as u8)
+        }
     };
     let painter = ui.painter();
-    for (w, alpha) in [(9.0, 18.0), (5.0, 30.0)] {
-        let alpha = (alpha * glow) as u8;
-        for i in 0..p.len() - 1 {
-            let col = color_at(i);
-            painter.line_segment([p[i], p[i + 1]], Stroke::new(w, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha)));
-        }
-    }
-    for i in 0..p.len() - 1 {
-        painter.line_segment([p[i], p[i + 1]], Stroke::new(1.8, color_at(i)));
+    for (width, alpha) in [(7.0, 0.07 * glow), (4.0, 0.12 * glow), (1.8, 1.0)] {
+        painter.add(egui::epaint::PathShape::line(p.clone(), egui::epaint::PathStroke::new_uv(width, gradient(alpha))));
     }
     let s = p[((now / if resting { 6.0 } else { 4.2 }).fract() * (p.len() - 1) as f64) as usize];
-    painter.circle_filled(s, 8.0, Color32::from_rgba_unmultiplied(0x4F, 0xC3, 0xF7, 40));
-    painter.circle_filled(s, 3.0, Color32::WHITE);
+    let (halo, core) = if resting { (5.0, 2.0) } else { (8.0, 3.0) };
+    painter.circle_filled(s, halo, Color32::from_rgba_unmultiplied(0x4F, 0xC3, 0xF7, 48));
+    painter.circle_filled(s, core, Color32::WHITE);
 }
 
 // ---------- thumbnails ----------
