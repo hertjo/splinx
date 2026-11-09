@@ -261,7 +261,7 @@ fn mesh(polys: Vec<Poly>) -> Mesh {
         groups.entry(p.src).or_default().push(p);
     }
     let faces = groups.into_values().flat_map(merge).collect();
-    Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors: vec![] }
+    Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors: vec![], concave: true }
 }
 
 fn face(p: Poly) -> Face {
@@ -384,7 +384,36 @@ fn merge(group: Vec<Poly>) -> Vec<Face> {
     if contours.is_empty() {
         return fallback(group);
     }
-    vec![Face { contours, normal: n, part, uv: uvs, island }]
+    // each outline (turning with the face) a face of its own, with the holes (turning against it) inside it: the
+    // pieces of a wall left on either side of a cut stay two faces, so each is drawn at its own depth
+    let (ax, ay) = crate::trace::basis(n);
+    let flat = |c: &Vec<V3>| c.iter().map(|q| [dot(*q, ax), dot(*q, ay)]).collect::<Vec<P2>>();
+    let area = |c: &Vec<V3>| dot(newell(c), n);
+    let mut faces: Vec<Face> = vec![];
+    let mut holes = vec![];
+    for (c, u) in contours.into_iter().zip(uvs) {
+        if area(&c) > 0.0 {
+            faces.push(Face { contours: vec![c], normal: n, part, uv: vec![u], island });
+        } else {
+            holes.push((c, u));
+        }
+    }
+    for (c, u) in holes {
+        let q = flat(&c)[0];
+        // into the smallest outline around it
+        let host = faces
+            .iter_mut()
+            .filter(|f| crate::mesh::inside(q, &flat(&f.contours[0])))
+            .min_by(|a, b| area(&a.contours[0]).total_cmp(&area(&b.contours[0])));
+        match host {
+            Some(f) => {
+                f.contours.push(c);
+                f.uv.push(u);
+            }
+            None => return fallback(group),
+        }
+    }
+    faces
 }
 
 /// What a boolean does with two solids.
@@ -551,6 +580,22 @@ mod tests {
         // 4 walls + 4 hole walls + front + back
         assert_eq!(r.faces.len(), 10);
         assert!((vol(&r) - 8000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_union_paints_what_sticks_out_over_the_face_it_sticks_out_of() {
+        // a small box poking out of a big one's front: its walls in front are painted after the big front face
+        // extrusions run from z = 0 back: the big box fills z −30…0, the small one −5…5
+        let a = cube(0.0, 0.0, 0.0, 30.0);
+        let b = cube(10.0, 10.0, 5.0, 10.0);
+        let u = union(&a, &b).unwrap();
+        assert!(u.concave);
+        let drawn = crate::draw(&u, &crate::Camera::default(), &crate::Lighting::default(), [0.4, 0.5, 0.9]);
+        let front = drawn.iter().position(|f| f.part == Part::Front && f.contours.len() == 2).expect("the big front, with a hole");
+        assert!(drawn[front + 1..].iter().any(|f| f.part == Part::Side), "the poking walls come after the front");
+        // and the small box's front after the big one's
+        let small = drawn.iter().position(|f| f.part == Part::Front && f.contours.len() == 1).expect("the small front");
+        assert!(small > front);
     }
 
     #[test]

@@ -109,7 +109,7 @@ impl Model {
             }
         }
         // a model's own UVs may run either way round: they are the file's
-        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors }
+        Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors, concave: false }
     }
 }
 
