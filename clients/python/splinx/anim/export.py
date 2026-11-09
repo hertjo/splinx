@@ -1,0 +1,1704 @@
+"""Animations as a function of time, exported three ways from one scene.
+
+    a = sx.Anim("wave", 300, 160, scene=lambda t: sx.poly(curve(t), stroke="#0500b5", fill=None), duration=4, fps=30)
+    a.frames()        # wave-1.pdf … wave-120.pdf (slides)
+    a.mp4()           # wave.mp4, rendered by the engine (scale=2 by default)
+    a.web()           # wave.html (+ wave.json): a canvas player, smooth at the display's frame rate
+    a.preview()       # in the app's Script panel: every frame kept for its timeline (scrub, play, loop)
+
+Export mode: when ``$SPLINX_EXPORT`` holds a JSON spec (the app's Export… button and the ``timeline_export`` MCP
+tool run the Script panel's script that way), :meth:`Anim.preview` renders the export instead — ``{"format":
+"mp4"|"gif"|"webp"|"frames"|"mov"|"webm", "width" or "scale", "fps", "bg": "document"|"transparent"|"#rrggbb",
+"path", "name", "workers", "keep_background"}`` — and the script's own ``mp4()``/``gif()``/``webp()``/``frames()``/``web()`` calls write
+nothing, so exporting never means editing the script. Progress goes to stdout as ``@@splinx-export {json}`` lines.
+
+Transparent video: ``mov`` is ProRes 4444 with an alpha channel (yuva444p10le, for editors: Final Cut, Premiere,
+Resolve, After Effects), ``webm`` is VP9 with alpha (yuva420p, for browsers); ``frames`` (or :meth:`Anim.pngs`) are
+RGBA PNGs. With ``bg="transparent"`` (their default) only the art is opaque: a backdrop from ``sx.background`` is
+left out too (``keep_background``: keep it), so the video lays over other footage.
+
+Headless stills: ``{"format": "stills", "frames": [1, 120, 240] (or "count": 12, spread evenly), "path": folder,
+"sheet": "sheet.png", "cols", "scale" (default 1)}`` renders only the chosen frames as PNGs (into ``path``) and/or
+one contact sheet of them (``sheet``), without the app; ``python -m splinx render script.py …`` runs a script that
+way, and ``$SPLINX_HEADLESS=1`` alone means a 12-frame sheet ``<OUT>/<name>-sheet.png``. ``{"format": "profile",
+"frames" or "count", "scale"}`` times the frames instead (:mod:`splinx.anim.profiler`, ``python -m splinx profile``).
+
+``scene(t)`` draws one moment with the ordinary :mod:`splinx.draw` primitives; ``t`` runs over [0, 1) for a loop
+(``loop=True``, the default, so the last frame leads back into the first) or [0, 1] otherwise.
+
+The web export records the drawing calls instead of rendering pixels. Each *slot* (the n-th shape of a frame) is
+either static (the same in every frame: stored once), interpolable (the same path structure in every frame, only
+numbers change: stored as numbers per key frame, and the player interpolates between key frames, so playback is as
+smooth as the display) or stepped (stored per frame). Fills, strokes, widths, dashes and opacity are kept.
+"""
+from __future__ import annotations
+
+import json
+import math
+import multiprocessing as mp
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+
+import numpy as np
+
+from .. import scratch
+from ..client import Pending, Session, SplinxError
+
+__all__ = ["Anim", "MAX_PREVIEW_FRAMES"]
+
+# The app's export of the Script panel's animation (see the module docs).
+EXPORT_ENV = "SPLINX_EXPORT"
+# Without $SPLINX_EXPORT: render a contact sheet of the animation instead of previewing it (no app needed).
+HEADLESS_ENV = "SPLINX_HEADLESS"
+FORMATS = ("mp4", "gif", "webp", "frames", "mov", "webm", "stills", "profile", "slides")
+# Formats that keep an alpha channel (transparent unless a background colour is asked for).
+ALPHA_FORMATS = ("webp", "frames", "mov", "webm")
+# Progress lines the app reads.
+PROGRESS_PREFIX = "@@splinx-export "
+# An export is being rendered (workers report each frame).
+_EXPORTING = False
+
+
+def export_spec() -> dict | None:
+    """The export the app asks for in ``$SPLINX_EXPORT`` (None: not export mode)."""
+    raw = os.environ.get(EXPORT_ENV, "").strip()
+    if not raw:
+        if os.environ.get(HEADLESS_ENV, "").strip() not in ("", "0"):
+            return {"format": "stills", "count": 12, "sheet": True}
+        return None
+    try:
+        spec = json.loads(raw)
+    except ValueError:
+        raise SplinxError(f"{EXPORT_ENV} must be a JSON object, not {raw[:80]!r}") from None
+    if not isinstance(spec, dict):
+        raise SplinxError(f"{EXPORT_ENV} must be a JSON object, not {raw[:80]!r}")
+    return spec
+
+
+def _progress(**kv):
+    print(PROGRESS_PREFIX + json.dumps(kv), flush=True)
+
+# Frames the app's timeline holds at most (the Script panel's limit: three minutes at 30 fps); an older app with a
+# lower limit says so, and the preview takes that many.
+MAX_PREVIEW_FRAMES = 5400
+
+def _audio_clips(audio) -> list[dict]:
+    """``Anim(audio=…)`` as clips ``{"path", "start", "volume", "offset", "text"}``."""
+    if audio is None:
+        return []
+    items = [audio] if isinstance(audio, (str, os.PathLike, dict)) else list(audio)
+    clips = []
+    for a in items:
+        c = {"path": a} if not isinstance(a, dict) else dict(a)
+        unknown = set(c) - {"path", "start", "volume", "offset", "text"}
+        if unknown:
+            raise ValueError(f"audio: unknown keys {sorted(unknown)} (path, start, volume, offset, text)")
+        clip = {"path": transitions._audio_file(c.get("path")), "start": float(c.get("start", 0.0)),
+                "volume": float(c.get("volume", 1.0)), "offset": float(c.get("offset", 0.0)), "text": c.get("text")}
+        if min(clip["start"], clip["volume"], clip["offset"]) < 0:
+            raise ValueError(f"audio: start, volume and offset must be ≥ 0: {c}")
+        clips.append(clip)
+    return clips
+
+
+# a caption line's length (characters) and lines per cue, as subtitles are usually set
+CAPTION_LINE = 42
+
+
+def _cues(text: str, start: float, end: float) -> list[dict]:
+    """``text`` spoken from ``start`` to ``end`` as cues of at most two lines of :data:`CAPTION_LINE` characters,
+    each timed by its share of the characters."""
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > CAPTION_LINE:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = f"{cur} {w}" if cur else w
+    if cur:
+        lines.append(cur)
+    chunks = ["\n".join(lines[i:i + 2]) for i in range(0, len(lines), 2)]
+    total = sum(len(c) for c in chunks) or 1
+    out, t = [], start
+    for c in chunks:
+        d = (end - start) * len(c) / total
+        out.append({"start": t, "end": t + d, "text": c})
+        t += d
+    return out
+
+
+def _captions_text(cues: list[dict], fmt: str) -> str:
+    """Cues as SubRip (``srt``) or WebVTT (``vtt``)."""
+    def stamp(sec):
+        ms = max(0, round(sec * 1000))
+        h, ms = divmod(ms, 3_600_000)
+        m, ms = divmod(ms, 60_000)
+        s_, ms = divmod(ms, 1000)
+        return f"{h:02d}:{m:02d}:{s_:02d}{',' if fmt == 'srt' else '.'}{ms:03d}"
+    blocks = [f"{i}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" if fmt == "srt"
+              else f"{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text']}\n" for i, c in enumerate(cues, 1)]
+    return ("WEBVTT\n\n" if fmt == "vtt" else "") + "\n".join(blocks)
+
+
+def _caption_style(captions):
+    """``Anim(captions=…)`` as the burned-in style, or None (not drawn on the frames)."""
+    if not captions:
+        return None
+    style = {"size": None, "color": "#FFFFFF", "plate": "#000000", "margin": None}
+    if isinstance(captions, dict):
+        unknown = set(captions) - set(style)
+        if unknown:
+            raise ValueError(f"captions: unknown keys {sorted(unknown)} (size, color, plate, margin)")
+        style.update(captions)
+    return style
+
+
+def _draw_caption(text: str, W: float, H: float, style: dict):
+    """A caption burned into the frame: centred near the bottom on a translucent plate."""
+    from .. import plaintext
+    size = style["size"] or max(10.0, 0.042 * H)
+    margin = style["margin"] if style["margin"] is not None else 0.06 * H
+    lines = text.split("\n")
+    lead = 1.25 * size
+    pad = 0.35 * size
+    w = max(plaintext.textw(line, size) for line in lines) + 2 * pad
+    h = lead * (len(lines) - 1) + 1.2 * size + 2 * pad * 0.8
+    x, y = (W - w) / 2, H - margin - h
+    draw.rect(x, y, w, h, radius=0.25 * size, fill=style["plate"], stroke=None, opacity=55)
+    for i, line in enumerate(lines):  # each line centred
+        plaintext.text(line, W / 2, y + pad * 0.8 + 0.95 * size + i * lead, size, style["color"], anchor="center")
+
+
+_NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+
+
+def _ellipse_d(x, y, w, h):
+    rx, ry = w / 2, h / 2
+    cx, cy = x + rx, y + ry
+    kx, ky = 0.5523 * rx, 0.5523 * ry
+    return (f"M{cx + rx:.2f},{cy:.2f} C{cx + rx:.2f},{cy + ky:.2f} {cx + kx:.2f},{cy + ry:.2f} {cx:.2f},{cy + ry:.2f} "
+            f"C{cx - kx:.2f},{cy + ry:.2f} {cx - rx:.2f},{cy + ky:.2f} {cx - rx:.2f},{cy:.2f} "
+            f"C{cx - rx:.2f},{cy - ky:.2f} {cx - kx:.2f},{cy - ry:.2f} {cx:.2f},{cy - ry:.2f} "
+            f"C{cx + kx:.2f},{cy - ry:.2f} {cx + rx:.2f},{cy - ky:.2f} {cx + rx:.2f},{cy:.2f} Z")
+
+
+def _rect_d(x, y, w, h, r=0):
+    r = max(0.0, min(r or 0, w / 2, h / 2))
+    if r <= 0:
+        return f"M{x:.2f},{y:.2f} L{x + w:.2f},{y:.2f} L{x + w:.2f},{y + h:.2f} L{x:.2f},{y + h:.2f} Z"
+    k = 0.5523 * r
+    return (f"M{x + r:.2f},{y:.2f} L{x + w - r:.2f},{y:.2f} C{x + w - r + k:.2f},{y:.2f} {x + w:.2f},{y + r - k:.2f} {x + w:.2f},{y + r:.2f} "
+            f"L{x + w:.2f},{y + h - r:.2f} C{x + w:.2f},{y + h - r + k:.2f} {x + w - r + k:.2f},{y + h:.2f} {x + w - r:.2f},{y + h:.2f} "
+            f"L{x + r:.2f},{y + h:.2f} C{x + r - k:.2f},{y + h:.2f} {x:.2f},{y + h - r + k:.2f} {x:.2f},{y + h - r:.2f} "
+            f"L{x:.2f},{y + r:.2f} C{x:.2f},{y + r - k:.2f} {x + r - k:.2f},{y:.2f} {x + r:.2f},{y:.2f} Z")
+
+
+class _Recorder:
+    """Stands in for a Session while a scene runs: keeps each shape as a path and its look, and each raster image
+    (``sx.image``) by reference into :attr:`images` (each distinct image once, as a PNG)."""
+
+    kind = "recorder"
+
+    def __init__(self):
+        self.ops: list[dict] = []
+        self._queue: list = []
+        self.prelude = None
+        self.requests = 0
+        self.images: list[bytes] = []  # PNG bytes, by index
+        self.smooth: list[bool] = []
+        self._image_keys: dict = {}
+
+    def _done(self):
+        h = Pending(self, "engine.execute", {}, "?")
+        h.done = True
+        h._result = {"id": len(self.ops)}
+        return h
+
+    def _image(self, key, png: bytes, smooth: bool) -> int:
+        i = self._image_keys.get(key)
+        if i is None:
+            i = self._image_keys[key] = len(self.images)
+            self.images.append(png)
+            self.smooth.append(smooth)
+        return i
+
+    def place_array(self, arr, x, y, w, h, smooth=False, opacity=None, digest=None, name=None):
+        """``sx.image`` while recording: the array at its own size (the player scales it, crisp or smooth)."""
+        import hashlib
+        hb = hashlib.blake2b(f"{arr.shape}{arr.dtype.str}".encode(), digest_size=16)
+        hb.update(memoryview(arr).cast("B"))
+        key = hb.digest()
+        png = None if key in self._image_keys else _png_bytes(arr)
+        i = self._image(key, png, bool(smooth))
+        op = {"img": i, "r": [round(float(v), 2) for v in (x, y, w, h)]}
+        if opacity is not None and opacity < 100:
+            op["op"] = round(float(opacity), 2)
+        self.ops.append(op)
+        return self._done()
+
+    def queue(self, command, **p):
+        ap = p.get("appearance") or {}
+        if command == "path.create":
+            d = p.get("d")
+        elif command == "shape.ellipse":
+            d = _ellipse_d(p["x"], p["y"], p["width"], p["height"])
+        elif command == "shape.rectangle":
+            d = _rect_d(p["x"], p["y"], p["width"], p["height"], p.get("radius", 0))
+        elif command in ("transparency.set", "artboard.finish"):   # the web player draws no finish pass
+            d = None
+        elif command == "file.place" and p.get("dataBase64") and p.get("rect"):
+            import base64
+            import hashlib
+            png = base64.b64decode(p["dataBase64"])
+            i = self._image(hashlib.blake2b(png, digest_size=16).digest(), png, True)
+            self.ops.append({"img": i, "r": [round(float(v), 2) for v in p["rect"]]})
+            return self._done()
+        else:
+            raise NotImplementedError(f"Anim.web() can't record `{command}` (such commands need frames()/mp4())")
+        if d:
+            self.ops.append({"d": d, "fill": ap.get("fill"), "stroke": ap.get("stroke"), "w": ap.get("width", 1.0) if ap.get("stroke") else 0,
+                             "dash": ap.get("dash"), "cap": ap.get("cap", "butt"), "op": ap.get("opacity", 100)})
+        return self._done()
+
+    def ex(self, command, **p):
+        raise NotImplementedError(f"Anim.web() can't record `{command}` (it needs frames()/mp4())")
+
+    def call(self, method, params=None):
+        raise NotImplementedError(f"Anim.web() can't record `{method}`")
+
+    def flush(self):
+        pass
+
+    def _run_prelude(self):
+        pass
+
+
+def _quick_segments(segments, duration: float, quick: dict, full: int, n: int) -> list:
+    """The timeline's spans for a quick preview: each labelled as quick (the whole animation one span when the
+    scene has none), so the timeline shows it isn't the real recording."""
+    tag = f"quick preview: {n}/{full} frames, rasters {quick['scale']:g}x"
+    if not segments:
+        return [{"label": tag, "start": 0.0, "end": duration}]
+    return [{**sg, "label": ("quick · " + str(sg.get("label") or ""))[:80]} for sg in segments]
+
+
+def _png_bytes(arr) -> bytes:
+    """An RGB(A) uint8 array as PNG bytes, at its own size."""
+    import io
+
+    from PIL import Image
+    a = np.asarray(arr)
+    if a.dtype != np.uint8:
+        a = np.clip(a, 0, 255).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(a).save(buf, format="PNG", compress_level=6)
+    return buf.getvalue()
+
+
+def _fit_images(images: list, cap: float) -> tuple[list, int]:
+    """The PNGs halved in size, largest first, until they add up to at most ``cap`` bytes (or are all tiny);
+    returns them and how many were shrunk."""
+    import io
+
+    from PIL import Image
+    images = list(images)
+    shrunk = set()
+    while sum(len(b) for b in images) > cap:
+        order = sorted(range(len(images)), key=lambda i: -len(images[i]))
+        changed = False
+        for i in order:
+            im = Image.open(io.BytesIO(images[i]))
+            if max(im.size) <= 24:
+                continue
+            im = im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="PNG", compress_level=9)
+            images[i] = buf.getvalue()
+            shrunk.add(i)
+            changed = True
+            if sum(len(b) for b in images) <= cap:
+                break
+        if not changed:
+            break
+    return images, len(shrunk)
+
+
+def _slide_marks(slides) -> list | None:
+    """``Anim(slides=…)`` as (seconds, label, loop) marks, in time order (None: not given)."""
+    if slides is None:
+        return None
+    marks = []
+    for s in slides:
+        if isinstance(s, dict):
+            at, label, loop = s.get("at", s.get("start")), s.get("label"), bool(s.get("loop", False))
+        else:
+            at, label, loop = s, None, False
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at) or at < 0:
+            raise ValueError(f"a slide starts at a number of seconds ≥ 0, not {at!r}")
+        marks.append((float(at), label, loop))
+    return sorted(marks, key=lambda m: m[0])
+
+
+def _split(d: str):
+    """Path data → (template with {} for numbers, numbers)."""
+    nums = [float(x) for x in _NUM.findall(d)]
+    return _NUM.sub("{}", d), nums
+
+
+class Anim:
+    """An animation of ``scene(t)``. ``scene`` may be a :class:`~splinx.transitions.Sequence` (default: the
+    sequence ``sx.play`` / ``sx.wait`` build); then ``duration`` defaults to the sequence's and ``loop`` to False.
+    Otherwise ``duration`` defaults to 4 s and ``loop`` to True.
+
+    ``slides``: where slides begin, for a scene that isn't a sequence (a sequence marks them with ``sx.slide``):
+    seconds, or ``{"at": seconds, "label", "loop"}`` each.
+
+    ``audio``: a soundtrack under the whole animation (a file's path, or ``{"path", "start", "volume", "offset"}``
+    each of several), mixed with the sequence's ``sx.sound`` and ``sx.voiceover`` clips into the audio track of
+    MP4, MOV and WebM exports (see :attr:`sounds`).
+
+    ``captions``: the voiceovers' text (see :attr:`captions`) drawn on the frames, at the bottom, while each is
+    spoken (``True``; or a dict of ``size``, ``color``, ``plate``, ``margin``). Either way MP4, MOV and WebM exports
+    carry them as a subtitle track a player can turn on, and :meth:`srt` / :meth:`vtt` write them.
+
+    ``motion_blur``: the shutter, as a share of the time between frames (0.5 is a film camera's 180° shutter):
+    exported frames (video, GIF, PNG frames) average ``blur_samples`` moments over it, so fast moves smear as on
+    film. The app's timeline shows the frames sharp (it keeps one moment per frame)."""
+
+    def __init__(self, name: str, W: float, H: float, scene=None, duration: float | None = None, fps: int = 30,
+                 out: str | None = None, loop: bool | None = None, slides: list | None = None, audio=None,
+                 captions=False, motion_blur: float = 0.0, blur_samples: int = 8):
+        if scene is None:
+            scene = transitions.sequence()
+        seq = isinstance(scene, transitions.Sequence)
+        self.name, self.W, self.H, self.scene = name, W, H, scene
+        self._duration, self.fps, self.out = duration, fps, out
+        self.loop = (not seq) if loop is None else loop
+        self._marks = _slide_marks(slides)
+        self._audio = _audio_clips(audio)
+        self._burn = _caption_style(captions)
+        self._previewed = False
+        if not (0.0 <= float(motion_blur) <= 1.0):
+            raise ValueError(f"motion_blur: the shutter as a share of a frame's time, 0 to 1 (not {motion_blur})")
+        self.motion_blur, self.blur_samples = float(motion_blur), max(2, min(int(blur_samples), 64))
+
+    @property
+    def duration(self) -> float:
+        if self._duration is not None:
+            return self._duration
+        return self.scene.duration if isinstance(self.scene, transitions.Sequence) else 4.0
+
+    @duration.setter
+    def duration(self, value):
+        self._duration = value
+
+    @property
+    def sounds(self) -> list[dict]:
+        """Every sound the exports mix: the ``audio`` soundtrack and the sequence's ``sx.sound`` / ``sx.voiceover``
+        clips, as ``{"path", "start", "end", "volume", "offset", "text"}`` (seconds)."""
+        own = self.scene.sounds if isinstance(self.scene, transitions.Sequence) else []
+        clips = [{**c, "end": c["start"] + max(0.0, transitions.audio_duration(c["path"]) - c["offset"])}
+                 for c in self._audio]
+        return sorted(clips + own, key=lambda c: c["start"])
+
+    def _with_audio(self, video: str, seconds: float, codec: list[str]):
+        """Mix :attr:`sounds` into ``video`` (its picture copied as is) as an audio track ``seconds`` long."""
+        clips = [c for c in self.sounds if c["start"] < seconds]
+        late = len(self.sounds) - len(clips)
+        if late and not draw.QUIET:
+            print(f"{late} sound(s) start after the animation's end ({seconds:g} s) and are left out", flush=True)
+        if not clips:
+            return
+        root, ext = os.path.splitext(video)
+        mixed = f"{root}.mixing{ext}"
+        cmd, parts, labels = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], [], ""
+        for i, c in enumerate(clips, 1):
+            if c["offset"] > 0:
+                cmd += ["-ss", f"{c['offset']:.6f}"]
+            cmd += ["-i", c["path"]]
+            parts.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,"
+                         f"adelay={round(c['start'] * 1000)}:all=1,volume={c['volume']:g}[a{i}]")
+            labels += f"[a{i}]"
+        mix = f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0" if len(clips) > 1 else "anull"
+        parts.append(f"{labels}{mix},apad,atrim=0:{seconds:.6f}[out]")
+        cmd += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[out]", "-c:v", "copy", *codec,
+                "-t", f"{seconds:.6f}", mixed]
+        try:
+            subprocess.run(cmd, check=True)
+            os.replace(mixed, video)
+        finally:
+            if os.path.exists(mixed):
+                os.remove(mixed)
+
+    @property
+    def captions(self) -> list[dict]:
+        """``[{"start", "end", "text"}]`` (seconds): what the voiceovers say (their ``text``), each long line cut
+        into cues of at most two lines of about 42 characters, timed by their share of the line's length."""
+        cues = []
+        for c in self.sounds:
+            if c.get("text"):
+                cues += _cues(c["text"], c["start"], c["end"])
+        return cues
+
+    def srt(self, path: str | None = None) -> str:
+        """Write :attr:`captions` as SubRip (``<out>/<name>.srt`` by default); returns the path."""
+        return self._write_captions(path, "srt")
+
+    def vtt(self, path: str | None = None) -> str:
+        """Write :attr:`captions` as WebVTT (``<out>/<name>.vtt`` by default); returns the path."""
+        return self._write_captions(path, "vtt")
+
+    def _write_captions(self, path, fmt):
+        path = path or os.path.join(self._folder(), f"{self.name}.{fmt}")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(_captions_text(self.captions, fmt))
+        return path
+
+    def draw_frame(self, t: float):
+        """Draw the moment ``t`` (in [0, 1]) of the animation: its scene, and the caption spoken then when
+        ``captions`` burns them in."""
+        self.scene(t)
+        if self._burn is not None:
+            sec = t * self.duration
+            for c in self.captions:
+                if c["start"] <= sec < c["end"]:
+                    _draw_caption(c["text"], self.W, self.H, self._burn)
+                    break
+
+    def _with_captions(self, video: str, seconds: float, codec: str):
+        """Add :attr:`captions` to ``video`` as a subtitle track (unless they are drawn on the frames)."""
+        cues = [c for c in self.captions if c["start"] < seconds]
+        if not cues or self._burn is not None:
+            return
+        root, ext = os.path.splitext(video)
+        subs, captioned = f"{root}.captions.srt", f"{root}.captioning{ext}"
+        try:
+            with open(subs, "w", encoding="utf-8") as f:
+                f.write(_captions_text(cues, "srt"))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", subs, "-map", "0", "-map", "1",
+                            "-c", "copy", "-c:s", codec, "-metadata:s:s:0", "language=eng", captioned], check=True)
+            os.replace(captioned, video)
+        finally:
+            for f in (subs, captioned):
+                if os.path.exists(f):
+                    os.remove(f)
+
+    def _silent_note(self, fmt: str):
+        if self.sounds and not draw.QUIET:
+            print(f"{fmt} has no sound: the animation's sounds go into MP4, MOV and WebM exports", flush=True)
+
+    def _prepare(self):
+        prep = getattr(self.scene, "prepare", None)
+        if prep is not None:
+            prep(self.W, self.H)
+
+    def slides_at(self, n: int | None = None) -> list[dict]:
+        """The slides (see :attr:`slides`) with frames counted for ``n`` frames (default duration × fps)."""
+        n = n or self.n_frames()
+        dur = self.duration
+        if self._marks is not None:
+            return transitions._slides_from_marks(self._marks, dur, n, self.loop)
+        if isinstance(self.scene, transitions.Sequence):
+            return self.scene.slide_list(n, self.loop)
+        return []
+
+    @property
+    def slides(self) -> list[dict]:
+        """``[{"label", "start", "end", "start_frame", "hold_frame", "loop"}]``: the slides of the animation
+        (seconds, and frames 1-based of duration × fps); empty when none are marked."""
+        return self.slides_at()
+
+    def _deck(self, n: int | None = None) -> list[dict]:
+        """The slides, or the whole animation as one slide when none are marked."""
+        n = n or self.n_frames()
+        return self.slides_at(n) or transitions._slide_frames(
+            [{"label": self.name, "start": 0.0, "end": round(self.duration, 6), "loop": self.loop}], n,
+            self.duration, self.loop)
+
+    def n_frames(self, fps=None) -> int:
+        return max(2, int(round(self.duration * (fps or self.fps))))
+
+    def t(self, k: int, n: int) -> float:
+        """Time of frame k (1-based) of n."""
+        return (k - 1) / n if self.loop else (k - 1) / (n - 1)
+
+    def _folder(self):
+        return self.out or draw.OUT
+
+    # ---------------------------------------------------------------- the app's timeline
+    def preview(self, n: int | None = None) -> int | None:
+        """In :func:`splinx.draw.live` mode (the app's Script panel), draw every frame into the app's document
+        ``name`` so the panel's timeline can scrub through them instantly (play, pause, loop) without running the
+        script again; returns the number of frames (default ``duration × fps``, at most :data:`MAX_PREVIEW_FRAMES`).
+        Outside live mode, or with an app that has no timeline, it does nothing and returns None.
+
+        :meth:`frames`, :meth:`mp4` and :meth:`web` call it first in live mode, so an animation script shows its
+        timeline whichever export it makes.
+        """
+        spec = export_spec()
+        if spec is not None:
+            # Export mode: the animation shown in the app's timeline (by name) is exported; others do nothing.
+            if not self._previewed and spec.get("name") in (None, "", self.name):
+                self._previewed = True
+                self.export(spec)
+            self._previewed = True
+            return None
+        if not draw.live():
+            return None
+        n = int(n or min(self.n_frames(), MAX_PREVIEW_FRAMES))
+        if not 1 <= n <= MAX_PREVIEW_FRAMES:
+            raise ValueError(f"preview: 1 to {MAX_PREVIEW_FRAMES} frames, not {n}")
+        quick = draw.quick_settings()
+        self._prepare()
+        s = draw.session()
+        s.flush()
+        # The recording is bound to this document: every request of it names the document (``doc``), so the user
+        # switching tabs, or another script opening a document, doesn't send frames elsewhere.
+        doc = draw._live_target(s, self.name, self.W, self.H)
+        with s.target(doc if doc is not None else s.doc):
+            return self._record(s, n, doc, quick)
+
+    def _record(self, s, n: int, doc, quick: dict | None = None) -> int | None:
+        def ex(command, **params):
+            return s._send("engine.execute", s._targeted({"command": command, "params": params}))
+
+        full = n
+        if quick:
+            # every stride-th moment over the same duration: the timeline plays in real time, choppier
+            n = min(n, max(2, math.ceil(n / quick["stride"])))
+        fps = n / self.duration if self.duration > 0 else self.fps
+        params = {"name": self.name, "frames": n, "fps": fps, "duration": self.duration, "loop": self.loop}
+        if isinstance(self.scene, transitions.Sequence):
+            # the sequence's plays and waits, for the timeline to show as labelled spans
+            params["segments"] = self.scene.segments
+        if quick:
+            params["quick"] = {**quick, "full_frames": full}
+            params["segments"] = _quick_segments(params.get("segments"), self.duration, quick, full, n)
+        slides = self.slides_at(n)
+        if slides:
+            # where the presentation stops (an app without Present mode ignores them)
+            params["slides"] = slides
+        r = ex("script.timeline.begin", **params)
+        limit = re.search(r"frames must be 1 to (\d+)", str(r.get("error") or "")) if not r.get("ok") else None
+        if limit and int(limit.group(1)) < n:
+            # an older app holds fewer frames: the same duration in as many as it takes
+            n = int(limit.group(1))
+            params.update(frames=n, fps=n / self.duration if self.duration > 0 else self.fps)
+            if slides:
+                params["slides"] = self.slides_at(n)
+            r = ex("script.timeline.begin", **params)
+        self._previewed = True
+        if not (r.get("ok") and (r.get("result") or {}).get("rerecording")):
+            # A first recording (or an app that doesn't keep showing the last one while recording again): the
+            # document is emptied to draw into.
+            if ex("select.all").get("ok"):
+                ex("edit.clear")
+        if not r.get("ok"):
+            # An app without the timeline (or a headless engine): the script runs on all the same.
+            return None
+        # Each frame is one batch. The app empties the page at the start of the next frame's batch, so the canvas
+        # goes straight from one frame to the next (an older app empties it after each frame instead, showing an
+        # empty page in between).
+        clears = bool((r.get("result") or {}).get("clears"))
+        # The frames go into one document: an image drawn again is placed by its key, not sent again.
+        draw._IMAGES = {}
+        fast = draw._FAST_PNG
+        draw._FAST_PNG = True
+        draw._RASTER_SCALE = quick["scale"] if quick else 1.0
+        k = 0
+        issues: dict = {}
+        report = None
+        try:
+            for k in range(1, n + 1):
+                draw._check.begin(self.W, self.H)
+                if clears and k > 1:
+                    s.queue("script.timeline.clear")
+                self.draw_frame(self.t(k, n))
+                issues[k] = _frame_check()
+                if clears:
+                    s.queue("script.timeline.frame", frame=k)
+                else:
+                    s.queue("script.timeline.frame", frame=k, clear=k < n)
+                s.flush()
+            report = _check_report(issues)
+        except SplinxError as e:
+            if doc is not None and not draw._document_open(s, doc):
+                raise SplinxError(f"preview of {self.name!r} stopped at frame {k} of {n}: its document was closed "
+                                  "during recording") from e
+            raise
+        finally:
+            draw._IMAGES = None
+            draw._FAST_PNG = fast
+            draw._RASTER_SCALE = 1.0
+            s._queue.clear()
+            if report is None:
+                ex("script.timeline.end")
+            else:
+                ex("script.timeline.end", check=report)
+            ex("select.none")
+            ex("document.markSaved")
+        if quick:
+            print(f"quick preview of {self.name!r}: {n} of {full} frames (every {quick['stride']}), rasters at "
+                  f"{quick['scale']:g}x; the script's own exports skipped. Run without quick for the full timeline.",
+                  flush=True)
+        return n
+
+    def _auto_preview(self):
+        if (draw.live() or export_spec() is not None) and not self._previewed:
+            self.preview()
+
+    def _skip(self) -> bool:
+        """Export mode, outside the export itself, or a quick preview in the app: the script's own exports write
+        nothing."""
+        if _EXPORTING:
+            return False
+        if export_spec() is None and not (draw.live() and draw.quick_settings()):
+            return False
+        self._auto_preview()
+        return True
+
+    # ---------------------------------------------------------------- the app's export
+    def export(self, spec: dict) -> str:
+        """Render the export ``spec`` asks for (export mode; see the module docs) and report it on stdout."""
+        global _EXPORTING
+        fmt = str(spec.get("format") or "mp4").lower()
+        if fmt not in FORMATS:
+            raise SplinxError(f"export format must be {', '.join(FORMATS[:-1])} or {FORMATS[-1]}, not {fmt!r}")
+        fps = spec.get("fps")
+        fps = self.fps if fps is None else fps
+        if isinstance(fps, bool) or not isinstance(fps, (int, float)) or not 0 < fps <= 240:
+            raise SplinxError(f"export fps must be a number from 1 to 240, not {fps!r}")
+        fps = int(round(fps)) if abs(fps - round(fps)) < 1e-9 else fps
+        if spec.get("width"):
+            scale = float(spec["width"]) / self.W
+        else:
+            scale = spec.get("scale")
+            scale = float((1.0 if fmt in ("gif", "stills", "profile") else 2.0) if scale is None else scale)
+        if not 0 < scale <= 64:
+            raise SplinxError(f"export scale must be above 0 and at most 64, not {scale}")
+        if fmt == "slides":
+            return self._export_slides(spec)
+        if fmt == "profile":
+            prof = self.profile(spec.get("frames"), spec.get("count"), scale, fps, spec.get("raster", True))
+            _progress(done={"format": fmt, "profile": prof.data})
+            return ""
+        bg = spec.get("bg")
+        if bg in (None, "") and fmt in ("mov", "webm"):
+            bg = "transparent"  # what these formats are for
+        transparent = bg == "transparent"
+        if bg in (None, "", "document") or (transparent and fmt in ("mp4", "gif")):
+            bg = "#ffffff"  # the artboard's white (MP4 and GIF have no transparency)
+        elif transparent:
+            bg = None
+        keep_bg = bool(spec.get("keep_background", bg is not None))
+        workers = int(spec.get("workers") or min(4, os.cpu_count() or 1))
+        ext = {"mp4": ".mp4", "gif": ".gif", "webp": ".webp", "frames": "-frames", "mov": ".mov", "webm": ".webm",
+               "stills": "-stills"}[fmt]
+        path = spec.get("path")
+        if fmt != "stills" or path or not spec.get("sheet"):
+            path = os.path.expanduser(str(path or os.path.join(self._folder(), self.name + ext)))
+        n = self.n_frames(fps)
+        ks = _pick_frames(spec, n) if fmt == "stills" else None
+        w, h = int(math.ceil(self.W * scale)), int(math.ceil(self.H * scale))
+        if fmt in ("mp4", "mov", "webm"):
+            w, h = w // 2 * 2, h // 2 * 2
+        _progress(total=len(ks) if ks else n, name=self.name, format=fmt, width=w, height=h, fps=fps, path=path)
+        _EXPORTING = True
+        try:
+            if fmt == "stills":
+                with _backdrops(keep_bg):
+                    files, sheet = self._stills(ks, n, path, spec.get("sheet"), scale, workers, bg, spec.get("cols"))
+                _progress(done={"path": path, "format": fmt, "frames": ks, "of": n, "fps": fps, "width": w,
+                                "height": h, "duration": self.duration, "files": files, "sheet": sheet})
+                return sheet or path
+            if fmt == "mp4":
+                out = self.mp4(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            elif fmt == "mov":
+                out = self.mov(path, fps=fps, scale=scale, bg=bg, workers=workers, keep_background=keep_bg)
+            elif fmt == "webm":
+                out = self.webm(path, fps=fps, scale=scale, bg=bg, workers=workers, keep_background=keep_bg)
+            elif fmt == "gif":
+                out = self.gif(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            elif fmt == "webp":
+                with _backdrops(keep_bg):
+                    out = self.webp(path, fps=fps, scale=scale, bg=bg, workers=workers)
+            else:
+                with _backdrops(keep_bg):
+                    out = self._png_frames(path, fps, scale, workers, bg)
+        finally:
+            _EXPORTING = False
+        size = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) if os.path.isdir(out) else os.path.getsize(out)
+        _progress(done={"path": out, "format": fmt, "frames": n, "fps": fps, "width": w, "height": h,
+                        "duration": self.duration, "size": size})
+        return out
+
+    def _export_slides(self, spec: dict) -> str:
+        """Export mode ``{"format": "slides", "html": path | true, "pdf": path | true, "beamer": dir, "dir": folder
+        for the defaults, "base", "overlays", "height", "width", "fps", "stops", "workers"}``: the presentation
+        outputs asked for (``python -m splinx slides``)."""
+        global _EXPORTING
+        folder = os.path.expanduser(str(spec.get("dir") or self._folder()))
+        done: dict = {"format": "slides", "name": self.name, "duration": self.duration,
+                      "slides": [{k: sl[k] for k in ("label", "start", "end", "hold_frame", "loop")} for sl in self._deck()]}
+        _progress(total=1, name=self.name, format="slides")
+        _EXPORTING = True
+        try:
+            def where(v, default):
+                return os.path.expanduser(str(v)) if isinstance(v, str) and v else os.path.join(folder, default)
+            if spec.get("html"):
+                done["html"] = self.web(where(spec["html"], f"{self.name}.html"), slides=True, deck=spec.get("deck"))
+            if spec.get("pdf"):
+                done["pdf"] = self.keyframes(where(spec["pdf"], f"{self.name}-keyframes.pdf"))
+            if spec.get("beamer"):
+                fps = spec.get("fps")
+                m = self.beamer(os.path.expanduser(str(spec["beamer"])), spec.get("base"),
+                                width=spec.get("width") or r"\linewidth", fps=fps, height=spec.get("height") or False,
+                                overlays=spec.get("overlays") or "boundaries", stops=spec.get("stops", True),
+                                tex_dir=spec.get("tex_dir"), workers=int(spec.get("workers") or 1))
+                done["beamer"] = {"dir": os.path.expanduser(str(spec["beamer"])), "janim": m["janim"],
+                                  "frames": m["frames"], "tex": os.path.join(os.path.expanduser(str(spec["beamer"])),
+                                                                             f"{spec.get('base') or self.name}-slides.tex")}
+        finally:
+            _EXPORTING = False
+        _progress(done=done)
+        return done.get("html") or done.get("pdf") or ""
+
+    def _stills(self, ks: list, n: int, folder: str | None, sheet, scale: float, workers: int, bg, cols=None):
+        """Frames ``ks`` of n as ``<folder>/<name>-00120.png`` … (when ``folder``) and/or one contact sheet of
+        them (``sheet``: a path, or True for ``<OUT>/<name>-sheet.png``). Returns (files, sheet path or None)."""
+        from PIL import Image
+        self._prepare()
+        files, ims = [], []
+        with scratch.tempdir() as tmp:
+            self._render(n, scale, tmp, workers, ks)
+            for k in ks:
+                im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
+                if bg is not None:
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    im = back
+                ims.append(im)
+                if folder:
+                    os.makedirs(folder, exist_ok=True)
+                    files.append(os.path.join(folder, f"{self.name}-{k:05d}.png"))
+                    im.save(files[-1])
+        if sheet:
+            sheet = os.path.join(self._folder(), f"{self.name}-sheet.png") if sheet is True else os.path.expanduser(str(sheet))
+            labels = [f"{k}  {self.duration * self.t(k, n):.2f} s" for k in ks]
+            contact_sheet(ims, labels, cols).save(sheet)
+        return files, (sheet or None)
+
+    def _png_frames(self, folder: str, fps, scale: float, workers: int, bg) -> str:
+        """Every frame as ``<folder>/<name>-00001.png`` … (transparent unless ``bg``)."""
+        from PIL import Image
+        self._prepare()
+        os.makedirs(folder, exist_ok=True)
+        n = self.n_frames(fps)
+        with scratch.tempdir() as tmp:
+            self._render(n, scale, tmp, workers)
+            for k in range(1, n + 1):
+                src, dst = os.path.join(tmp, f"f-{k:05d}.png"), os.path.join(folder, f"{self.name}-{k:05d}.png")
+                if bg is None:
+                    shutil.move(src, dst)
+                else:
+                    im = Image.open(src).convert("RGBA")
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    back.save(dst)
+        return folder
+
+    # ---------------------------------------------------------------- timing
+    def profile(self, frames=None, count: int | None = None, scale: float = 1.0, fps=None, raster: bool = True):
+        """Time frames (``frames`` or ``count`` spread evenly; default every frame), split into python / engine /
+        raster, with each frame's shape count; returns a :class:`~splinx.anim.profiler.Profile` (``print(p)``)."""
+        from .profiler import profile_anim
+        return profile_anim(self, frames, count, scale, fps, raster)
+
+    # ---------------------------------------------------------------- PDFs
+    def frames(self, n: int | None = None, workers: int = 1, check=False):
+        """``<name>-1.pdf … <name>-n.pdf`` (default n = duration × fps), via :func:`splinx.draw.frames`."""
+        if self._skip():
+            return []
+        self._auto_preview()
+        self._prepare()
+        n = n or self.n_frames()
+        return draw.frames(self.name, n, self.W, self.H, lambda k: self.draw_frame(self.t(k, n)), self.out, workers, check)
+
+    # ---------------------------------------------------------------- slides
+    def _slide_times(self, which) -> list[tuple[str, float]]:
+        """(label, seconds) of each moment ``keyframes`` shows: every slide's end (a looping slide: the middle
+        of its loop, as it ends where it began) or start, or the given seconds."""
+        if isinstance(which, str):
+            if which not in ("ends", "starts"):
+                raise ValueError(f'which must be "ends", "starts" or a list of seconds, not {which!r}')
+            if which == "starts":
+                return [(sl["label"], float(sl["start"])) for sl in self._deck()]
+            return [(sl["label"], (sl["start"] + sl["end"]) / 2 if sl["loop"] else float(sl["end"])) for sl in self._deck()]
+        out = []
+        for x in which:
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= self.duration + 1e-9:
+                raise ValueError(f"keyframes: moments are seconds from 0 to {self.duration:g}, not {x!r}")
+            out.append((f"{x:g} s", float(x)))
+        if not out:
+            raise ValueError("keyframes: no moments given")
+        return out
+
+    def _at(self, sec: float) -> float:
+        """The scene's t for ``sec`` seconds in."""
+        return min(1.0, max(0.0, sec / self.duration)) if self.duration > 0 else 0.0
+
+    def keyframes(self, path: str | None = None, which="ends", per_slide: bool = False):
+        """The slides as one PDF, a page (an artboard) per slide showing the moment it holds: ``which="ends"``
+        (default: each slide's last frame, as a talk shows it), ``"starts"``, or a list of seconds. Without
+        marked slides, the end of the animation. Written to ``path`` (default ``<OUT>/<name>-keyframes.pdf``);
+        returns it. ``per_slide=True`` (also the fallback if the multi-page document can't be made) writes
+        ``<name>-slide-1.pdf …`` instead and returns their paths."""
+        if self._skip():
+            return ""
+        self._auto_preview()
+        self._prepare()
+        times = self._slide_times(which)
+        folder = self._folder()
+        if not per_slide:
+            path = os.path.expanduser(path or os.path.join(folder, f"{self.name}-keyframes.pdf"))
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            try:
+                data = self._pages([t for _, t in times])
+            except SplinxError as e:
+                if not draw.QUIET:
+                    print(f"keyframes: one PDF failed ({e}); writing a PDF per slide", flush=True)
+            else:
+                with open(path, "wb") as fh:
+                    fh.write(data)
+                if not draw.QUIET:
+                    print(f"wrote {path} ({len(times)} pages)", flush=True)
+                return path
+        paths = []
+        for i, (_, sec) in enumerate(times, 1):
+            draw.single(f"{self.name}-slide-{i}", self.W, self.H, lambda sec=sec: self.draw_frame(self._at(sec)), folder)
+            paths.append(os.path.join(folder, f"{self.name}-slide-{i}.pdf"))
+        return paths
+
+    def beamer(self, dir: str, base: str | None = None, width: str = r"\linewidth", fps: float | None = None,
+               height=False, overlays: str = "boundaries", stops: bool = True, tex_dir: str | None = None,
+               workers: int = 1) -> dict:
+        r"""Frames for a Beamer deck's ``\janim`` macro: ``<dir>/<base>-1.pdf … <base>-n.pdf`` (every frame at
+        ``fps``, default the animation's), ``<dir>/<base>.slides.json`` (the slides and frame numbers) and
+        ``<dir>/<base>-slides.tex``, the call to put in a frame (``\input{figs/<base>-slides}``)::
+
+            \janim[\linewidth]{figs/base}{n}{30 stops=…}{1,…,n}
+
+        The key frames are the slide boundaries (``overlays="boundaries"``: overlay 1 is frame 1, overlay
+        k + 1 the end of slide k) or the slides' ends (``"slides"``: overlay k is slide k); the .tex has the
+        other as a comment. A looping slide's overlay shows the middle of its loop (it ends where it began). ``stops`` adds ``stops=`` (the ends of all but the last slide) to the fps argument,
+        which a deck's web build reads to pause there. ``height``: fit by height (``\janimh``; True for
+        ``\textheight`` or a TeX length). ``tex_dir``: the folder as the deck names it (default the last part of
+        ``dir``, e.g. ``figs``). Returns the manifest."""
+        if self._skip():
+            return {}
+        self._auto_preview()
+        base = base or self.name
+        if not base or any(c in base for c in "/\\ {}%#"):
+            raise ValueError(f"beamer: base must be a plain file name (no spaces, slashes or braces), not {base!r}")
+        if overlays not in ("boundaries", "slides"):
+            raise ValueError(f'beamer: overlays must be "boundaries" or "slides", not {overlays!r}')
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        deck = self._deck(n)
+        dir = os.path.expanduser(dir)
+        os.makedirs(dir, exist_ok=True)
+        self._prepare()
+        draw.frames(base, n, self.W, self.H, lambda k: self.draw_frame(self.t(k, n)), dir, workers)
+        holds = [sl["hold_frame"] for sl in deck]
+        holds[-1] = n
+        ends = sorted(set(holds))
+        # what each slide's overlay shows: its last frame; a looping slide's, the middle of its loop (it ends where
+        # it began); the list ends with frame n all the same (the handout's)
+        shows = sorted(set((sl["start_frame"] + sl["hold_frame"] + 1) // 2 if sl["loop"] else h
+                           for sl, h in zip(deck, holds)) | {n})
+        keys = {"boundaries": sorted(set([1] + shows)), "slides": shows}
+        prefix = f"{tex_dir if tex_dir is not None else os.path.basename(os.path.normpath(dir))}/{base}".lstrip("/")
+        rate = f"{fps:g}"
+        if stops and len(ends) > 1:
+            rate += " stops=" + ",".join(map(str, ends[:-1]))
+        if height:
+            macro, size = r"\janimh", (r"\textheight" if height is True else str(height))
+        else:
+            macro, size = r"\janim", width
+
+        def call(ks):
+            return f"{macro}[{size}]{{{prefix}}}{{{n}}}{{{rate}}}{{{','.join(map(str, ks))}}}"
+
+        other = "slides" if overlays == "boundaries" else "boundaries"
+        lines = [f"% {prefix}: {n} frames at {fps:g} fps, {len(deck)} slide{'s' if len(deck) != 1 else ''} (Splinx: "
+                 f"{self.name}); \\input this file inside a frame.",
+                 *[f"%   {i}. {' '.join(str(sl['label']).split())}: frames {sl['start_frame']}-{sl['hold_frame']}"
+                   + (" (loops)" if sl["loop"] else "") for i, sl in enumerate(deck, 1)],
+                 "% " + ("overlay 1 = frame 1, overlay k + 1 = the end of slide k" if overlays == "boundaries"
+                         else "overlay k = the end of slide k"),
+                 call(keys[overlays]) + "%",
+                 "% " + ("overlay k = slide k:" if other == "slides" else "with frame 1 first:"),
+                 "% " + call(keys[other]) + "%"]
+        tex = os.path.join(dir, f"{base}-slides.tex")
+        with open(tex, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        manifest = {"base": prefix, "frames": n, "fps": fps, "width": self.W, "height": self.H,
+                    "duration": self.duration, "keyframes": keys[overlays], "overlays": overlays,
+                    "stops": ends[:-1], "janim": call(keys[overlays]), "variant": call(keys[other]), "slides": deck}
+        with open(os.path.join(dir, f"{base}.slides.json"), "w") as fh:
+            json.dump(manifest, fh, indent=1)
+        if not draw.QUIET:
+            print(f"wrote {tex}: {manifest['janim']}", flush=True)
+        return manifest
+
+    def _pages(self, secs: list) -> bytes:
+        """A PDF with a page per moment: one document with an artboard each, in a headless engine of its own (the
+        app's documents are never touched). Each moment is drawn on the first artboard and everything drawn so
+        far moved one artboard down, last moment first, so the drawing code needs no offsets."""
+        import base64
+        saved = draw._S
+        s = draw._S = Session()
+        try:
+            n = len(secs)
+            s.ex("file.new", name=f"{self.name}-keyframes", width=self.W, height=self.H, units="Points",
+                 backgroundContents="transparent", artboards=n,
+                 artboardLayout={"layout": "column", "spacing": max(40.0, 0.25 * self.H)})
+            boards = s.ex("document.inspect")["artboards"]
+            step = boards[1]["y"] - boards[0]["y"] if n > 1 else 0.0
+            for i in range(n - 1, -1, -1):
+                draw._check.begin(self.W, self.H)
+                self.draw_frame(self._at(secs[i]))
+                s.flush()
+                if i > 0:
+                    s.ex("select.all")
+                    try:
+                        s.ex("object.move", dx=0, dy=step)
+                    except SplinxError:
+                        pass  # nothing drawn yet (an empty last moment): nothing to move
+            s.ex("select.none")
+            return base64.b64decode(s.ex("document.export", format="pdf")["dataBase64"])
+        finally:
+            try:
+                s.close()
+            finally:
+                draw._S = saved
+
+    # ---------------------------------------------------------------- video
+    def _render(self, n: int, scale: float, tmp: str, workers: int, ks: list | None = None):
+        """Render frames ``ks`` (default 1..n) of n with the engine into ``tmp/f-00001.png`` … (transparent)."""
+        global _MP4_JOB
+        _MP4_JOB = (self, n, scale, tmp)
+        ks = list(range(1, n + 1)) if ks is None else list(ks)
+        workers = max(1, min(workers, len(ks)))
+        try:
+            if workers <= 1:
+                _mp4_worker(ks)
+            else:
+                chunks = [ks[i::workers] for i in range(workers)]
+                with mp.get_context("fork").Pool(workers, initializer=_watch_parent, initargs=(os.getpid(),)) as pool:
+                    pool.map(_mp4_worker, chunks)
+        finally:
+            _MP4_JOB = None
+
+    def mp4(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
+            workers: int = 1, crf: int = 18) -> str:
+        """Render every frame with the engine (``scale`` × the size in pt, in pixels) and encode an H.264 MP4."""
+        if self._skip():
+            return ""
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError("mp4() needs ffmpeg")
+        bg = bg or "#ffffff"
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        path = path or os.path.join(self._folder(), f"{self.name}.mp4")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with scratch.tempdir() as tmp:
+            self._render(n, scale, tmp, workers)
+            w = int(math.ceil(self.W * scale)) // 2 * 2
+            h = int(math.ceil(self.H * scale)) // 2 * 2
+            cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}",
+                   "-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png"),
+                   "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=yuv420p",
+                   "-c:v", "libx264", "-crf", str(crf), "-preset", "slow", "-movflags", "+faststart", path]
+            subprocess.run(cmd, check=True)
+        self._with_audio(path, n / fps, ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
+        self._with_captions(path, n / fps, "mov_text")
+        if not draw.QUIET:
+            print(f"wrote {path} ({n} frames, {fps} fps)", flush=True)
+        return path
+
+    def _frames_rgba(self, fps, scale, workers, bg):
+        """Render the frames and yield them as Pillow images over ``bg``."""
+        from PIL import Image
+        n = self.n_frames(fps)
+        with scratch.tempdir() as tmp:
+            self._render(n, scale, tmp, workers)
+            for k in range(1, n + 1):
+                im = Image.open(os.path.join(tmp, f"f-{k:05d}.png")).convert("RGBA")
+                if bg is not None:
+                    back = Image.new("RGBA", im.size, bg)
+                    back.alpha_composite(im)
+                    im = back
+                yield im
+
+    def gif(self, path: str | None = None, fps: int | None = None, scale: float = 1.0, bg: str = "#ffffff",
+            workers: int = 1, colors: int = 128) -> str:
+        """Render every frame with the engine and write an animated GIF (Pillow; one palette of ``colors`` for
+        all frames, so colours don't flicker); loops when the animation does."""
+        if self._skip():
+            return ""
+        self._silent_note("GIF")
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        path = path or os.path.join(self._folder(), f"{self.name}.gif")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        frames = [im.convert("RGB") for im in self._frames_rgba(fps, scale, workers, bg)]
+        # one palette from frames spread over the animation
+        from PIL import Image
+        picks = frames[:: max(1, len(frames) // 8)]
+        strip = Image.new("RGB", (picks[0].width, picks[0].height * len(picks)))
+        for i, im in enumerate(picks):
+            strip.paste(im, (0, i * im.height))
+        pal = strip.quantize(colors=max(2, min(256, colors)), method=Image.Quantize.MEDIANCUT)
+        q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in frames]
+        extra = {"loop": 0} if self.loop else {}  # no loop key: played once
+        q[0].save(path, save_all=True, append_images=q[1:], duration=round(1000 / fps), optimize=True, disposal=1, **extra)
+        if not draw.QUIET:
+            print(f"wrote {path} ({len(q)} frames, {fps} fps)", flush=True)
+        return path
+
+    def webp(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str = "#ffffff",
+             workers: int = 1, quality: int = 80, lossless: bool = False) -> str:
+        """Render every frame with the engine and write an animated WebP (Pillow): ``quality`` 0–100 (lossy) or
+        ``lossless``. Loops when the animation does."""
+        if self._skip():
+            return ""
+        self._silent_note("WebP")
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        path = path or os.path.join(self._folder(), f"{self.name}.webp")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        frames = list(self._frames_rgba(fps, scale, workers, bg))
+        frames[0].save(path, save_all=True, append_images=frames[1:], duration=round(1000 / fps),
+                       loop=0 if self.loop else 1, quality=quality, lossless=lossless, method=4)
+        if not draw.QUIET:
+            print(f"wrote {path} ({len(frames)} frames, {fps} fps)", flush=True)
+        return path
+
+    # ---------------------------------------------------------------- with an alpha channel
+    def pngs(self, folder: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+             workers: int = 1, keep_background: bool | None = None) -> str:
+        """Every frame as an RGBA PNG ``<folder>/<name>-00001.png`` … (default folder ``<OUT>/<name>-frames``),
+        transparent unless ``bg``; without ``bg``, ``sx.background`` backdrops are left out (``keep_background``)."""
+        if self._skip():
+            return ""
+        self._auto_preview()
+        folder = folder or os.path.join(self._folder(), f"{self.name}-frames")
+        with _backdrops(bg is not None if keep_background is None else keep_background):
+            out = self._png_frames(folder, fps or self.fps, scale, workers, bg)
+        if not draw.QUIET:
+            print(f"wrote {out}/ ({self.n_frames(fps or self.fps)} PNGs)", flush=True)
+        return out
+
+    def mov(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+            workers: int = 1, keep_background: bool | None = None, profile: str = "4444") -> str:
+        """A ProRes 4444 QuickTime movie with an alpha channel (``yuva444p10le``; ``profile="4444xq"`` for the
+        higher rate), transparent unless ``bg``: for laying the animation over footage in a video editor. Without
+        ``bg``, ``sx.background`` backdrops are left out (``keep_background=True`` keeps them)."""
+        if profile not in ("4444", "4444xq"):
+            raise ValueError(f'mov profile must be "4444" or "4444xq", not {profile!r}')
+        args = ["-c:v", "prores_ks", "-profile:v", profile, "-pix_fmt", "yuva444p10le", "-alpha_bits", "16",
+                "-vendor", "apl0"]
+        return self._alpha_video("mov", args, path, fps, scale, bg, workers, keep_background)
+
+    def webm(self, path: str | None = None, fps: int | None = None, scale: float = 2.0, bg: str | None = None,
+             workers: int = 1, keep_background: bool | None = None, crf: int = 30) -> str:
+        """A VP9 WebM with an alpha channel (``yuva420p``; plays transparent in browsers), transparent unless
+        ``bg``; ``crf`` 0–63 (lower: better). Backdrops as :meth:`mov`."""
+        args = ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", str(int(crf)), "-auto-alt-ref",
+                "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4"]
+        return self._alpha_video("webm", args, path, fps, scale, bg, workers, keep_background)
+
+    def _alpha_video(self, ext, codec_args, path, fps, scale, bg, workers, keep_background) -> str:
+        if self._skip():
+            return ""
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError(f"{ext}() needs ffmpeg")
+        self._auto_preview()
+        self._prepare()
+        fps = fps or self.fps
+        n = self.n_frames(fps)
+        path = path or os.path.join(self._folder(), f"{self.name}.{ext}")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        w = int(math.ceil(self.W * scale)) // 2 * 2
+        h = int(math.ceil(self.H * scale)) // 2 * 2
+        keep = bg is not None if keep_background is None else keep_background
+        with scratch.tempdir() as tmp:
+            with _backdrops(keep):
+                self._render(n, scale, tmp, workers)
+            src = ["-framerate", str(fps), "-i", os.path.join(tmp, "f-%05d.png")]
+            if bg is None:
+                cmd = ["ffmpeg", "-y", "-loglevel", "error", *src, "-vf", f"scale={w}:{h},format=rgba"]
+            else:
+                cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={bg}:s={w}x{h}:r={fps}", *src,
+                       "-filter_complex", f"[1:v]scale={w}:{h}[fg];[0:v][fg]overlay=shortest=1,format=rgba"]
+            subprocess.run([*cmd, *codec_args, "-r", str(fps), path], check=True)
+        self._with_audio(path, n / fps, ["-c:a", "libopus", "-b:a", "160k"] if ext == "webm" else ["-c:a", "aac", "-b:a", "192k"])
+        self._with_captions(path, n / fps, "webvtt" if ext == "webm" else "mov_text")
+        if not draw.QUIET:
+            print(f"wrote {path} ({n} frames, {fps} fps{'' if bg or keep else ', transparent'})", flush=True)
+        return path
+
+    # ---------------------------------------------------------------- web
+    def record(self, n: int) -> list[list[dict]]:
+        """The drawing calls of n key frames, as path ops (and image ops, ``{"img": index, "r": [x, y, w, h]}``)."""
+        return self._record_web(n)[0]
+
+    def _record_web(self, n: int):
+        """(frames of ops, the recorder holding their images)."""
+        self._prepare()
+        rec = _Recorder()
+        saved = draw._S
+        draw._S = rec
+        frames = []
+        try:
+            for k in range(1, n + 1):
+                rec.ops = []
+                draw._check.begin(self.W, self.H)
+                self.draw_frame(self.t(k, n))
+                frames.append(rec.ops)
+        finally:
+            draw._S = saved
+        return frames, rec
+
+    def web(self, path: str | None = None, keyframes: int | None = None, lerp: bool = True, bg: str | None = None,
+            title: str | None = None, slides: bool = False, max_images_mb: float = 40.0, deck=None) -> str:
+        """A standalone HTML canvas player (and its JSON) for the animation, working offline.
+
+        ``keyframes`` (default duration × fps) is how many moments are recorded; with ``lerp`` the player
+        interpolates the numbers of slots whose path structure stays the same, so even few key frames play
+        smoothly. Static shapes are stored once. Raster images (``sx.image``: a domain colouring, a density) are
+        embedded as PNG data, each distinct image once; when they add up to more than ``max_images_mb`` the
+        largest are halved in size until they fit.
+
+        ``slides=True``: a presentation of the slides (``sx.slide``; none marked: the whole animation is one).
+        Each slide plays on → / Space / PageDown / a click and holds its last frame (a ``loop`` slide repeats);
+        ← / PageUp jump back to the slide before's end, Home to the start, End to the last slide, a number then
+        Enter to that slide; F full screen, B blanks the screen. Progress dots below; ``name.html?slide=3`` opens
+        on slide 3 (held).
+
+        ``deck`` (with ``slides=True``) styles the presentation like its Beamer deck (:mod:`splinx.deck.webstyle`):
+        ``True`` (the palette in use), a deck folder from ``sx.deck.new``, a palette, or a dict with ``palette``,
+        ``title``, ``subtitle``, ``presenter``, ``affiliation``, ``event``, ``date``, ``logo``, ``numbers``,
+        ``header``, ``footer``: a title slide first, a header bar in the palette's band colour with each slide's
+        label and the logo, the footer and "k / N", on the palette's background. This is a quick stand-alone
+        player for one animation, drawn by the player itself; it is not the deck. For a talk, make the deck with
+        ``sx.deck.new`` (or add the animation with ``sx.deck.add_animation``) and build it with ``python -m splinx
+        deck build DIR``: its HTML shows the template's real pages (title slide, header, logos, fonts, footer).
+        """
+        if self._skip():
+            return ""
+        self._auto_preview()
+        n = keyframes or self.n_frames()
+        frames, rec = self._record_web(n)
+        data = {"W": self.W, "H": self.H, "fps": self.fps, "n": n, "duration": self.duration, "loop": self.loop,
+                "bg": bg}
+        runs = _runs(frames, lerp)
+        if len(runs) == 1:
+            data["slots"] = runs[0]["slots"]
+        elif len(runs) <= max(1, n // 2):
+            data["runs"] = runs  # the shapes change between runs of key frames: each run its own slots
+        else:
+            data["frames"] = frames  # they change nearly every frame: whole frames (stepped)
+        images, shrunk = _fit_images(rec.images, max_images_mb * 1e6)
+        if images:
+            import base64
+            data["images"] = ["data:image/png;base64," + base64.b64encode(b).decode() for b in images]
+            data["smooth"] = rec.smooth
+        if slides:
+            data["slides"] = [{k: sl[k] for k in ("label", "start", "end", "loop")} for sl in self._deck(n)]
+            if deck is not None and deck is not False:
+                from ..deck.webstyle import deck_style
+                data["deck"] = deck_style(deck)
+                if bg is None:
+                    data["bg"] = data["deck"]["palette"]["bg"]
+                title = title or data["deck"]["title"] or None
+        path = path or os.path.join(self._folder(), f"{self.name}.html")
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        js = json.dumps(data, separators=(",", ":"))
+        with open(os.path.splitext(path)[0] + ".json", "w") as fh:
+            fh.write(js)
+        with open(path, "w") as fh:
+            fh.write(_PLAYER.replace("__TITLE__", _html_text(title or self.name)).replace("__DATA__", js.replace("</", "<\\/")))
+        if not draw.QUIET:
+            slots = [sl for r in runs for sl in r["slots"]] if "frames" not in data else []
+            kinds = {"static": sum("d" in s or "img" in s for s in slots),
+                     "interpolated": sum("tmpl" in s or "rs" in s for s in slots),
+                     "stepped": sum("ds" in s or "imgs" in s for s in slots)} if slots else {"stepped frames": n}
+            extra = f"; {len(images)} image{'s' if len(images) != 1 else ''}" if images else ""
+            extra += f" ({shrunk} shrunk to fit {max_images_mb:g} MB)" if shrunk else ""
+            extra += f"; {len(data['slides'])} slides" if slides else ""
+            print(f"wrote {path} ({n} key frames; " + ", ".join(f"{v} {k}" for k, v in kinds.items()) + extra + ")",
+                  flush=True)
+        return path
+
+
+def _html_text(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+_LOOK = ("fill", "stroke", "w", "dash", "cap", "op")
+
+
+def _slot(seq: list, lerp: bool) -> dict:
+    """One slot (the i-th op of each frame of a run, all paths or all images) stored as compactly as it plays."""
+    slot: dict = {}
+    if "img" in seq[0]:
+        ims = [o["img"] for o in seq]
+        if all(i == ims[0] for i in ims):
+            slot["img"] = ims[0]
+        else:
+            slot["imgs"] = ims
+        rs = [o["r"] for o in seq]
+        if all(r == rs[0] for r in rs):
+            slot["r"] = rs[0]
+        else:
+            slot["rs"] = rs  # interpolated
+        ops = [o.get("op", 100) for o in seq]
+        if any(v != 100 for v in ops):
+            if all(v == ops[0] for v in ops):
+                slot["op"] = ops[0]
+            else:
+                slot["alpha"] = ops  # interpolated
+        return slot
+    looks = [{k: o[k] for k in _LOOK} for o in seq]
+    if all(lk == looks[0] for lk in looks):
+        slot["look"] = looks[0]
+    elif all({k: v for k, v in lk.items() if k != "op"} == {k: v for k, v in looks[0].items() if k != "op"} for lk in looks):
+        slot["look"] = looks[0]
+        slot["alpha"] = [lk["op"] for lk in looks]  # only the opacity changes: interpolated
+    else:
+        slot["looks"] = looks
+    if all(o["d"] == seq[0]["d"] for o in seq):
+        slot["d"] = seq[0]["d"]
+    else:
+        parts = [_split(o["d"]) for o in seq]
+        if lerp and all(p[0] == parts[0][0] for p in parts):
+            slot["tmpl"] = parts[0][0].split("{}")
+            slot["nums"] = [[round(x, 2) for x in p[1]] for p in parts]
+        else:
+            slot["ds"] = [o["d"] for o in seq]
+    return slot
+
+
+def _runs(frames: list, lerp: bool) -> list[dict]:
+    """Key frames grouped into runs that draw the same kinds of ops in the same order: ``[{"a", "b", "slots"}]``
+    (first and last key frame, 0-based; each slot's per-frame lists count from ``a``)."""
+    sig = [tuple("img" in o for o in f) for f in frames]
+    runs, a = [], 0
+    for k in range(1, len(frames) + 1):
+        if k == len(frames) or sig[k] != sig[a]:
+            part = frames[a:k]
+            runs.append({"a": a, "b": k - 1, "slots": [_slot([f[i] for f in part], lerp) for i in range(len(sig[a]))]})
+            a = k
+    return runs
+
+
+_MP4_JOB = None
+
+
+class _backdrops:
+    """``with _backdrops(keep):`` — while rendering a transparent export, ``sx.background`` backdrops draw nothing
+    (``keep=False``). Forked render workers inherit the setting."""
+
+    def __init__(self, keep: bool):
+        self.keep = keep
+
+    def __enter__(self):
+        self.saved = transitions.SKIP_BACKGROUND
+        transitions.SKIP_BACKGROUND = not self.keep
+
+    def __exit__(self, *exc):
+        transitions.SKIP_BACKGROUND = self.saved
+
+
+def _pick_frames(spec: dict, n: int) -> list:
+    """The frames (1-based, of n) a stills spec asks for: ``frames`` (a list, or text such as "1,60-90:10,last"),
+    else ``count`` frames spread evenly from the first to the last (default 12)."""
+    raw = spec.get("frames")
+    if raw is None:
+        count = spec.get("count") or 12
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise SplinxError(f"stills count must be a positive whole number, not {count!r}")
+        count = min(count, n)
+        return sorted({1 + round(i * (n - 1) / max(1, count - 1)) for i in range(count)})
+    ks = parse_frames(raw, n) if isinstance(raw, str) else list(raw)
+    bad = [k for k in ks if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= n]
+    if bad or not ks:
+        raise SplinxError(f"stills frames must be whole numbers from 1 to {n} (the animation's frames), not {bad or raw!r}")
+    return list(dict.fromkeys(ks))
+
+
+def parse_frames(text: str, n: int) -> list:
+    """"1,120,240", "1-240:30" (every 30th), "last", "-1" (the last) → frame numbers (1-based, of n)."""
+    out = []
+    for part in str(text).replace(" ", "").split(","):
+        if not part:
+            continue
+        try:
+            if part == "last":
+                out.append(n)
+            elif part.lstrip("-").isdigit() and part.startswith("-"):
+                out.append(n + 1 + int(part))
+            elif "-" in part:
+                rng, _, step = part.partition(":")
+                a, _, b = rng.partition("-")
+                a, b = int(a), (n if b == "last" else int(b))
+                out.extend(range(a, b + 1, int(step or 1)))
+            else:
+                out.append(int(part))
+        except ValueError:
+            raise SplinxError(f"frames: {part!r} isn't a frame number, a range a-b[:step] or 'last'") from None
+    return out
+
+
+def contact_sheet(images: list, labels: list | None = None, cols: int | None = None, pad: int = 12,
+                  bg: str = "#F7F5F2", ink: str = "#6B6878"):
+    """Images in a grid (``cols``, default about square), each with its label under it, as one Pillow image."""
+    from PIL import Image, ImageDraw, ImageFont
+    if not images:
+        raise ValueError("contact_sheet: no images")
+    cols = int(cols or math.ceil(math.sqrt(len(images) * images[0].height / images[0].width)))
+    cols = max(1, min(cols, len(images)))
+    rows = math.ceil(len(images) / cols)
+    cw, ch = max(im.width for im in images), max(im.height for im in images)
+    try:
+        font = ImageFont.load_default(size=max(11, min(28, ch // 18)))
+    except TypeError:  # Pillow < 10.1
+        font = ImageFont.load_default()
+    lh = (font.getbbox("0123456789 s")[3] + 8) if labels else 0
+    sheet = Image.new("RGB", (pad + cols * (cw + pad), pad + rows * (ch + lh + pad)), bg)
+    pen = ImageDraw.Draw(sheet)
+    for i, im in enumerate(images):
+        x, y = pad + (i % cols) * (cw + pad), pad + (i // cols) * (ch + lh + pad)
+        sheet.paste(im, (x, y), im if im.mode == "RGBA" else None)
+        if labels:
+            pen.text((x, y + ch + 4), str(labels[i]), fill=ink, font=font)
+    return sheet
+
+
+def _frame_check() -> list:
+    """The layout check's messages for the frame just drawn (none when the check can't run)."""
+    try:
+        return draw._check.report()
+    except Exception:  # the check is advice: it never stops a recording
+        return []
+
+
+def _check_report(issues: dict) -> dict:
+    """``{frame: [messages]}`` → ``{"issues": [{"message", "frames": "3-5,9"}], "clean"}`` for the app's timeline
+    (``check_animation`` reads it): each distinct message once, with the frames it occurs in."""
+    msgs: dict = {}
+    for k, ms in sorted(issues.items()):
+        for m in ms:
+            msgs.setdefault(m, []).append(k)
+    out = [{"message": m, "frames": draw._ranges(ks)} for m, ks in msgs.items()]
+    return {"issues": out[:200], "more": max(0, len(out) - 200), "clean": not out}
+
+
+def _watch_parent(parent: int):
+    """A render worker ends when the script that started it does. A script killed outright (the Script panel's
+    Stop, a terminal's kill) gets no chance to end its pool, whose workers would render on, orphaned; each one
+    watches its parent and, once it is gone, closes its engine and exits."""
+    def watch():
+        while os.getppid() == parent:
+            time.sleep(0.5)
+        proc = getattr(draw._S, "_proc", None)
+        if proc is not None:
+            proc.kill()
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True, name="splinx-watch-parent").start()
+
+
+def _blurred_frame(anim, s, k: int, n: int, scale: float, path: str):
+    """Frame ``k`` with motion blur: ``anim.blur_samples`` moments over the shutter (ending at the frame's own time)
+    drawn and rendered, averaged in premultiplied colour, written to ``path``."""
+    import base64
+    import io
+
+    from PIL import Image
+    t = anim.t(k, n)
+    dt = 1.0 / n if anim.loop else 1.0 / max(n - 1, 1)
+    m = anim.blur_samples
+    acc = None
+    for j in range(m):
+        tj = t - anim.motion_blur * dt * (1.0 - (j + 0.5) / m)
+        tj = tj % 1.0 if anim.loop else max(0.0, tj)
+        r = s.ex("file.new", name=f"{anim.name}-{k}-{j}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
+        draw._check.begin(anim.W, anim.H)
+        anim.draw_frame(tj)
+        s.flush()
+        png = base64.b64decode(s.call("ui.render", {"scale": scale, "transparent": True})["pngBase64"])
+        s.ex("file.close", index=r["index"])
+        a = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"), np.float32)
+        pre = np.concatenate([a[..., :3] * a[..., 3:4] / 255.0, a[..., 3:4]], -1)
+        acc = pre if acc is None else acc + pre
+    acc /= m
+    alpha = acc[..., 3:4]
+    rgb = np.where(alpha > 0, acc[..., :3] * 255.0 / np.maximum(alpha, 1e-6), 0)
+    out = np.concatenate([np.clip(rgb, 0, 255), np.clip(alpha, 0, 255)], -1).round().astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(path, compress_level=1)
+
+
+def _mp4_worker(ks):
+    anim, n, scale, tmp = _MP4_JOB
+    # Frames are rendered by a headless engine of their own, also when the script draws in the app: the app's
+    # documents are never used (or flooded) for them, and parallel workers can't close each other's.
+    saved, fast = draw._S, draw._FAST_PNG
+    s = draw._S = Session()
+    draw._FAST_PNG = True
+    try:
+        for k in ks:
+            path = os.path.join(tmp, f"f-{k:05d}.png")
+            if anim.motion_blur > 0:
+                _blurred_frame(anim, s, k, n, scale, path)
+            else:
+                r = s.ex("file.new", name=f"{anim.name}-{k}", width=anim.W, height=anim.H, units="Points", backgroundContents="transparent")
+                draw._check.begin(anim.W, anim.H)
+                anim.draw_frame(anim.t(k, n))
+                s.flush()
+                s.call("ui.render", {"path": path, "scale": scale, "transparent": True})
+                s.ex("file.close", index=r["index"])
+            if _EXPORTING:
+                _progress(frame=k)
+    finally:
+        try:
+            s.close()
+        finally:
+            draw._S, draw._FAST_PNG = saved, fast
+
+
+# A dependency-free canvas player: crisp at any size (redraws at devicePixelRatio), smooth (interpolates between
+# key frames where the path structure allows), pauses when off screen; with slides, a presentation (keys, dots).
+_PLAYER = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>html,body{margin:0;height:100%}body{display:grid;place-items:center}canvas{width:min(100vw,100%);max-height:100vh}
+body.deck{background:#111;overflow:hidden;cursor:pointer;user-select:none}body.deck canvas{max-width:none;max-height:none}
+#blank{position:fixed;inset:0;background:#000;display:none;z-index:3}
+#bar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:9px;align-items:center;
+padding:6px 12px;border-radius:14px;background:#0009;font:13px system-ui,sans-serif;color:#ddd;z-index:2;transition:opacity .5s}
+#bar.idle{opacity:0}
+#bar button{width:10px;height:10px;border-radius:50%;border:0;padding:0;background:#4a4a4a;cursor:pointer}
+#bar button.seen{background:#8a8a8a}#bar button.on{background:#f2f2f2;transform:scale(1.25)}
+#bar span{margin-left:6px}
+#num{position:fixed;top:12px;right:16px;font:600 22px system-ui,sans-serif;color:#eee;background:#000a;padding:4px 10px;
+border-radius:6px;display:none;z-index:4}
+body.styled{background:var(--page)}
+#sl{position:relative;background:var(--bg);overflow:hidden;box-shadow:0 20px 50px -20px #0008}
+#sl canvas{position:absolute}
+#sl .hd{position:absolute;left:0;right:0;top:0;height:14.2%;background:var(--band)}
+#sl .hd span{position:absolute;left:5.9%;right:16%;top:50%;transform:translateY(-50%);color:var(--header);
+font:italic 400 calc(var(--u)*5.6)/1.1 Palatino,"Palatino Linotype","Book Antiqua","TeX Gyre Pagella",Georgia,serif;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sl .hd img,#tt img{position:absolute}
+#sl .hd img{right:4.7%;height:48%;top:26%}
+#sl .ft{position:absolute;left:7.8%;right:7.8%;bottom:4.2%;display:flex;justify-content:space-between;color:var(--muted);
+font:calc(var(--u)*2.1) Palatino,"Palatino Linotype",Georgia,serif}
+#sl .ft i{color:var(--main);font-style:normal}
+#tt{position:absolute;inset:0;background:var(--bg);color:var(--ink);font-family:Palatino,"Palatino Linotype","Book Antiqua",
+"TeX Gyre Pagella",Georgia,serif;display:none;z-index:1}
+#tt img{left:7.8%;top:10%;height:12.8%}
+#tt .rule{position:absolute;left:7.8%;top:27.2%;width:7.5%;height:.8%;background:var(--main)}
+#tt .tx{position:absolute;left:7.8%;right:7.8%;top:35%}
+#tt h1{margin:0;color:var(--title);font-size:calc(var(--u)*8.6);line-height:1.12;font-weight:700}
+#tt h2{margin:calc(var(--u)*2.4) 0 0;color:var(--main);font-size:calc(var(--u)*4.6);font-style:italic;font-weight:400}
+#tt p{margin:calc(var(--u)*4) 0 0;font-size:calc(var(--u)*3.9);font-weight:700}
+#tt small{display:block;margin-top:calc(var(--u)*.8);color:var(--muted);font-size:calc(var(--u)*3.4)}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+const A = __DATA__;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const Q = new URLSearchParams(location.search);
+// ?t=0.25 shows that moment (0..1) and stops: a poster, or a deterministic check
+const fixed = Q.get("t");
+const S = fixed === null && A.slides && A.slides.length ? A.slides : null;
+let dirty = true;
+const IM = (A.images || []).map(src => { const im = new Image();
+  im.onload = () => { dirty = true; if (fixed !== null) requestAnimationFrame(frame); }; im.src = src; return im; });
+cv.style.aspectRatio = A.W + " / " + A.H;
+const D = A.deck && A.slides && A.slides.length && fixed === null ? A.deck : null;
+let box = null;
+function layout() { if (!S) return;
+  if (D && box) {   // the deck's 16:9 slide, the animation fitted between its header bar and footer
+    const k = Math.min(innerWidth / 16, innerHeight / 9) * 0.96, bw = 16 * k, bh = 9 * k;
+    box.style.width = bw + "px"; box.style.height = bh + "px"; box.style.setProperty("--u", bh / 100 + "px");
+    const top = D.header ? 0.17 * bh : 0.05 * bh, bot = 0.12 * bh, aw = bw * 0.9, ah = bh - top - bot;
+    const s = Math.min(aw / A.W, ah / A.H), w = Math.floor(A.W * s), h = Math.floor(A.H * s);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    cv.style.left = (bw - w) / 2 + "px"; cv.style.top = top + (ah - h) / 2 + "px"; return; }
+  const k = Math.min(innerWidth / A.W, innerHeight / A.H);
+  cv.style.width = Math.floor(A.W * k) + "px"; cv.style.height = Math.floor(A.H * k) + "px"; }
+function fit() { layout(); const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3);
+  cv.width = Math.max(2, Math.round(r.width * d)); cv.height = Math.max(2, Math.round(r.width * d * A.H / A.W)); dirty = true; }
+new ResizeObserver(() => { fit(); if (fixed !== null) requestAnimationFrame(frame); }).observe(cv); fit();
+addEventListener("resize", fit);
+function paint(o, d, alpha) {
+  const p = new Path2D(d);
+  ctx.globalAlpha = (alpha == null ? (o.op == null ? 100 : o.op) : alpha) / 100;
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(p); }
+  if (o.stroke && o.w > 0) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.w; ctx.lineCap = o.cap || "butt";
+    ctx.lineJoin = "round"; ctx.setLineDash(o.dash || []); ctx.stroke(p); }
+}
+function picture(i, r, a) { const im = IM[i]; if (!im || !im.complete || !im.naturalWidth) return;
+  ctx.globalAlpha = (a == null ? 100 : a) / 100; ctx.imageSmoothingEnabled = !!(A.smooth && A.smooth[i]); ctx.drawImage(im, r[0], r[1], r[2], r[3]); }
+function lerpD(t, a, b, u) { let s = t[0]; for (let i = 0; i < a.length; i++) s += (a[i] + (b[i] - a[i]) * u).toFixed(2) + t[i + 1]; return s; }
+const lerpA = (a, b, u) => a.map((x, k) => x + (b[k] - x) * u);
+function slots(L, i, j, u) {
+  for (const s of L) {
+    if (s.img != null || s.imgs) { picture(s.img != null ? s.img : s.imgs[i], s.r || lerpA(s.rs[i], s.rs[j], u),
+      s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : s.op); continue; }
+    const look = s.look || s.looks[i];
+    const alpha = s.alpha ? s.alpha[i] + (s.alpha[j] - s.alpha[i]) * u : null;
+    const d = s.d || (s.tmpl ? lerpD(s.tmpl, s.nums[i], s.nums[j], u) : s.ds[i]);
+    paint(look, d, alpha);
+  }
+}
+let run = 0;
+// pos: a key frame position, 0 .. n - 1 (fractional)
+function draw(pos) {
+  const n = A.n, i = Math.max(0, Math.min(n - 1, Math.floor(pos))), u = pos - i;
+  const j = A.loop ? (i + 1) % n : Math.min(i + 1, n - 1);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (A.bg) { ctx.fillStyle = A.bg; ctx.fillRect(0, 0, cv.width, cv.height); }
+  else if (S) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(cv.width / A.W, 0, 0, cv.height / A.H, 0, 0);
+  if (A.frames) { for (const o of A.frames[i]) { if (o.img != null) picture(o.img, o.r, o.op); else paint(o, o.d); } return; }
+  if (A.slots) return slots(A.slots, i, j, u);
+  const R = A.runs;
+  if (!(R[run].a <= i && i <= R[run].b)) run = Math.max(0, R.findIndex(r => r.a <= i && i <= r.b));
+  const r = R[run], jj = j >= r.a && j <= r.b ? j : i;
+  slots(r.slots, i - r.a, jj - r.a, jj === i ? 0 : u);
+}
+const posOf = sec => A.loop ? ((sec / A.duration * A.n) % A.n + A.n) % A.n : Math.max(0, Math.min(A.n - 1, sec / A.duration * (A.n - 1)));
+let visible = true;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(cv);
+// ---- slides: each plays on a click and holds its end (a loop slide repeats its span)
+let k = 0, phase = "held", t0 = 0, p0 = 0, typed = "";
+const seen = new Set();
+function sec(now) {
+  if (phase !== "playing") return p0;
+  const s = S[k]; let t = p0 + (now - t0) / 1000;
+  if (t >= s.end) {
+    if (s.loop && s.end > s.start) t = s.start + (t - s.start) % (s.end - s.start);
+    else { t = s.end; phase = "held"; p0 = t; }
+  }
+  return t;
+}
+// how: "play" from its start, "hold" at its end (a loop slide plays on), "ready" at its start, waiting for a click
+function go(i, how) {
+  k = Math.max(0, Math.min(S.length - 1, i)); const s = S[k];
+  if (how === "ready") { phase = "ready"; p0 = s.start; }
+  else if (how === "hold" && !s.loop) { phase = "held"; p0 = s.end; }
+  else { phase = "playing"; p0 = s.start; t0 = performance.now(); }
+  seen.add(k); dirty = true; bar();
+  try { history.replaceState(null, "", "?slide=" + (k + 1)); } catch (e) { /* file:// in some browsers */ }
+}
+let titled = false;
+const tt = document.createElement("div"), hdText = document.createElement("span"), ftL = document.createElement("span"),
+  ftR = document.createElement("span");
+function showTitle(on) { titled = on; tt.style.display = on ? "block" : "none"; if (on) { phase = "ready"; p0 = S[0].start; k = 0; dirty = true; bar(); } }
+function next() {
+  if (titled) { showTitle(false); go(0, "play"); return; }
+  if (phase === "ready") go(k, "play");
+  else if (phase === "playing" && !S[k].loop) { phase = "held"; p0 = S[k].end; dirty = true; }
+  else if (k < S.length - 1) go(k + 1, "play");
+}
+function back() { if (k > 0) go(k - 1, "hold"); else if (D && D.title_slide && phase === "ready" && !titled) showTitle(true); else go(0, "ready"); }
+const blank = document.createElement("div"), num = document.createElement("div"), dots = document.createElement("div");
+let idle = 0;
+function bar() {
+  dots.querySelectorAll("button").forEach((b, i) => { b.className = i === k ? "on" : seen.has(i) ? "seen" : ""; });
+  dots.lastChild.textContent = (k + 1) + " / " + S.length;
+  if (D) { hdText.textContent = S[k].label; ftR.textContent = D.numbers ? (titled ? "" : (k + 1) + " / " + S.length) : ""; }
+  wake();
+}
+function wake() { dots.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => dots.classList.add("idle"), 2500); }
+function full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+if (S && D) {   // styled like the Beamer deck: palette, header bar with the slide's label and logo, footer, title slide
+  const P = D.palette, root = document.documentElement.style;
+  for (const r in P) root.setProperty("--" + r, P[r]);
+  root.setProperty("--page", D.theme === "dark" ? "#000" : "#e9e8ee");
+  box = document.createElement("div"); box.id = "sl"; cv.replaceWith(box); box.appendChild(cv);
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  if (D.header) { const hd = document.createElement("div"); hd.className = "hd"; hd.appendChild(hdText);
+    if (D.logo) { const im = document.createElement("img"); im.src = D.logo; im.alt = ""; hd.appendChild(im); }
+    box.appendChild(hd); }
+  const ft = document.createElement("div"); ft.className = "ft";
+  ftL.innerHTML = esc(D.footer).split(" • ").join(" <i>&bull;</i> "); ft.append(ftL, ftR); box.appendChild(ft);
+  tt.id = "tt";
+  tt.innerHTML = (D.title_logo ? '<img alt="" src="' + D.title_logo + '">' : "") + '<div class="rule"></div><div class="tx"><h1>' + esc(D.title) +
+    "</h1>" + (D.subtitle ? "<h2>" + esc(D.subtitle) + "</h2>" : "") + (D.presenter ? "<p>" + esc(D.presenter) + "</p>" : "") +
+    (D.meta ? "<small>" + esc(D.meta) + "</small>" : "") + "</div>";
+  box.appendChild(tt);
+  tt.addEventListener("click", next);
+  addEventListener("resize", layout);
+}
+if (S) {
+  document.body.className = D ? "deck styled" : "deck"; layout();
+  blank.id = "blank"; num.id = "num"; dots.id = "bar";
+  S.forEach((s, i) => { const b = document.createElement("button"); b.title = (i + 1) + ". " + s.label; b.setAttribute("aria-label", b.title);
+    b.onclick = e => { e.stopPropagation(); go(i, "hold"); }; dots.appendChild(b); });
+  dots.appendChild(document.createElement("span"));
+  document.body.append(blank, num, dots);
+  cv.addEventListener("click", next);
+  cv.addEventListener("contextmenu", e => { e.preventDefault(); back(); });
+  addEventListener("mousemove", wake);
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key;
+    if (/^[0-9]$/.test(key)) { typed = (typed + key).slice(-4); num.textContent = typed; num.style.display = "block"; return; }
+    if (typed && (key === "Enter" || key === "Escape" || key === "Backspace")) {
+      if (key === "Enter" && +typed > 0) go(+typed - 1, "hold");
+      typed = key === "Backspace" ? typed.slice(0, -1) : ""; num.textContent = typed; num.style.display = typed ? "block" : "none";
+      e.preventDefault(); return; }
+    if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter", "n", "N"].includes(key)) next();
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"].includes(key)) back();
+    else if (key === "Home") go(0, "ready");
+    else if (key === "End") go(S.length - 1, "hold");
+    else if (key === "f" || key === "F") full();
+    else if (key === "b" || key === "B" || key === ".") blank.style.display = blank.style.display === "block" ? "none" : "block";
+    else return;
+    e.preventDefault();
+  });
+  const want = parseInt(Q.get("slide"), 10);
+  if (want > 0) go(want - 1, "hold"); else if (D && D.title_slide) showTitle(true); else go(0, "play");
+  window.deck = { next, back, go, get slide() { return k + 1; }, get phase() { return phase; }, get count() { return S.length; },
+    get title() { return titled; } };
+}
+function frame(now) {
+  if (fixed === null) requestAnimationFrame(frame);
+  if (fixed !== null) { const tt = Math.max(0, Math.min(1, +fixed)); draw(A.loop ? tt * A.n % A.n : tt * (A.n - 1)); return; }
+  if (S) { if (phase !== "playing" && !dirty) return; dirty = false; draw(posOf(sec(now))); return; }
+  if (!visible) return;
+  const n = A.n;
+  draw(A.loop ? ((now / 1000) / A.duration * n) % n : Math.min(n - 1, ((now / 1000) % (A.duration + 1)) / A.duration * (n - 1)));
+}
+requestAnimationFrame(frame);
+</script></body></html>
+"""
+
+
+# Last: draw imports this module at its end, so either can be imported first.
+from .. import draw  # noqa: E402
+from . import timeline as transitions  # noqa: E402

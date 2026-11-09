@@ -1,0 +1,396 @@
+//! `splinx-cli`: Splinx from the command line.
+//!
+//! ```text
+//! splinx-cli mcp [--connect 127.0.0.1:7979 | --headless]
+//! splinx-cli serve [--stdio | --port N] [--max-connections N]
+//! splinx-cli run [--in FILE] [--cmd id [--params '{json}']]... [--export out.svg]... [--scale 2]
+//! splinx-cli commands
+//! splinx-cli convert IN OUT [--scale 2] [--artboard 0 | --range 1-3,5] [--outline-text]
+//! splinx-cli info FILE
+//! splinx-cli bench FILE [--size 2880x1800] [--iters 5]
+//! splinx-cli perf [--paths 50000]
+//! splinx-cli agent-log report|import|path|on|off
+//! splinx-cli cache info [--json] | clear tex|chem|compute|python|workspace|agent-log|all [--yes]
+//! ```
+#![forbid(unsafe_code)]
+
+use std::io::Write;
+use std::process::ExitCode;
+
+/// `println!` / `print!` that end the program quietly when stdout is closed
+/// (`splinx-cli commands | head`) instead of panicking with "failed printing to stdout:
+/// Broken pipe (os error 32)".
+macro_rules! outln {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        if let Err(e) = writeln!(std::io::stdout(), $($arg)*) {
+            $crate::stdout_failed(e);
+        }
+    }};
+}
+macro_rules! out {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        if let Err(e) = write!(std::io::stdout(), $($arg)*) {
+            $crate::stdout_failed(e);
+        }
+    }};
+}
+
+mod agent_log;
+mod perf;
+mod raster;
+mod sparse;
+mod serve;
+
+use serde_json::{Value, json};
+use splinx_mcp::{Backend, DEFAULT_ADDR, Headless, Remote, Server};
+
+/// stdout went away. A reader that stopped early (a closed pipe) ends the program quietly, as
+/// ripgrep does; any other write error is reported.
+fn stdout_failed(e: std::io::Error) -> ! {
+    if e.kind() == std::io::ErrorKind::BrokenPipe {
+        std::process::exit(0);
+    }
+    eprintln!("splinx-cli: can't write to stdout: {e}");
+    std::process::exit(1);
+}
+
+const USAGE: &str = "\
+splinx-cli — Splinx automation
+
+USAGE:
+  splinx-cli mcp [--connect ADDR | --headless]
+      Run the MCP server on stdio. Default: connect to a running app at 127.0.0.1:7979
+      (splinx --control 7979), falling back to a headless in-process session.
+
+  splinx-cli serve [--stdio | --port N] [--max-connections N]
+      Serve the control protocol (docs/control-protocol.md) on a headless engine: engine commands,
+      inspection, open/save/export, ui.render and batch, without a window or frame waits. --stdio
+      (the default) serves one session on stdin/stdout; --port serves 127.0.0.1:N (0 picks a free
+      port, printed on stderr) with a separate session per connection, so scripts can draw in
+      parallel.
+
+  splinx-cli run [--in FILE] [--cmd ID [--params JSON]]... [--export FILE]... [--scale N]
+      Headless batch: open FILE (any readable format) or start a new document, run commands in
+      order, export each FILE in the format its extension picks (see Writable formats). Prints one
+      JSON result per step.
+
+  splinx-cli commands
+      Print the command catalogue as JSON.
+
+  splinx-cli convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text]
+      Open IN (any readable format) and export OUT in the format its extension picks (see Writable
+      formats). --artboard is 0-based, --range 1-based (\"1-3,5\"); a PDF gets every artboard
+      unless one of them is given, EPS the bounds of the art, the other formats the first artboard.
+      Live effects are kept; --outline-text writes SVG text as paths.
+
+  splinx-cli info FILE
+      Print a JSON summary: title, colour mode, units, artboards, object counts by kind, fonts.
+
+  splinx-cli bench FILE [--size WxH] [--iters N]
+      Render FILE (any readable format) fitted to WxH (default 2880x1800) and print ms per frame
+      (warm), multithreaded and single-threaded.
+
+  splinx-cli perf [--paths N]
+      Check the performance budgets (render, pan, hit test, save/load, SVG, Pathfinder) on a
+      synthetic N-path document (default 50000). Exits non-zero if a budget is exceeded.
+
+  splinx-cli cache info [--json]
+      What Splinx keeps on disk (docs/storage.md): the LaTeX, molecule and computation caches, the
+      Python environment, the agent workspace and the agent log, with their folders and sizes.
+
+  splinx-cli cache clear tex|chem|compute|python|workspace|agent-log|all [--yes]
+      Empty a cache (\"all\": the LaTeX, molecule and computation caches). The Python environment,
+      the agent workspace and the agent log aren't only caches: they go with --yes only.
+";
+
+/// `cache info` / `cache clear`: what Splinx keeps on disk (`splinx_engine::storage`).
+fn cache(args: &[String]) -> Result<(), String> {
+    use splinx_engine::storage;
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    match args.first().map(String::as_str) {
+        Some("info") => {
+            let items: Vec<Value> = storage::items()
+                .iter()
+                .map(|i| {
+                    let bytes = storage::folder_size(&i.path);
+                    json!({"id": i.id, "label": i.label, "path": i.path.display().to_string(), "bytes": bytes,
+                           "size": storage::human_size(bytes), "cap": cap_of(i.id)})
+                })
+                .collect();
+            if flag("--json") {
+                outln!("{}", Value::Array(items));
+            } else {
+                for i in &items {
+                    let cap = i["cap"].as_u64().map(|c| format!(" (cap {})", storage::human_size(c))).unwrap_or_default();
+                    outln!(
+                        "{:<10} {:>9}{cap}  {}",
+                        i["id"].as_str().unwrap_or(""),
+                        i["size"].as_str().unwrap_or(""),
+                        i["path"].as_str().unwrap_or("")
+                    );
+                }
+            }
+            Ok(())
+        }
+        Some("clear") => {
+            let what = args.get(1).map(String::as_str).ok_or("cache clear needs tex, chem, compute, python, workspace, agent-log or all")?;
+            let ids: Vec<&str> = if what == "all" { vec![storage::TEX, storage::CHEM, storage::COMPUTE] } else { vec![what] };
+            let items = storage::items();
+            for id in ids {
+                let item = items
+                    .iter()
+                    .find(|i| i.id == id)
+                    .ok_or_else(|| format!("unknown item {id:?}: tex, chem, compute, python, workspace, agent-log or all"))?;
+                if item.confirm && !flag("--yes") {
+                    return Err(format!("{} ({}) isn't only a cache: add --yes to delete it", item.label, item.path.display()));
+                }
+                let freed = storage::clear(item)?;
+                outln!("cleared {id}: {} freed ({})", storage::human_size(freed), item.path.display());
+            }
+            Ok(())
+        }
+        _ => Err("usage: splinx-cli cache info [--json] | clear tex|chem|compute|python|workspace|agent-log|all [--yes]".into()),
+    }
+}
+
+/// A cache's size cap, none for the others.
+fn cap_of(id: &str) -> Option<u64> {
+    use splinx_engine::storage;
+    (id == storage::TEX || id == storage::CHEM || id == storage::COMPUTE).then(|| storage::cap(id))
+}
+
+/// The usage text plus the formats `document.open` reads and `document.export` writes.
+fn usage() -> String {
+    use splinx_engine::cmd::fileio::{OPEN_EXTS, export_extensions};
+    format!("{USAGE}\n{}\nReadable formats: .{}\nWritable formats: .{}\n", agent_log::USAGE, OPEN_EXTS.join(", ."), export_extensions().join(", ."))
+}
+
+fn main() -> ExitCode {
+    // ray-traced exports and video frames on the GPU, when asked (`SPLINX_GPU_EXPORT=1`); else the CPU's pixels
+    if std::env::var("SPLINX_GPU_EXPORT").is_ok_and(|v| v == "1") {
+        splinx_gpu::register();
+        splinx_three::trace::set_gpu_exports(true);
+    }
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let r = match args.first().map(String::as_str) {
+        Some("mcp") => mcp(&args[1..]),
+        Some("run") => run(&args[1..]),
+        Some("serve") => serve::run(&args[1..]),
+        Some("commands") => commands(),
+        Some("convert") => convert(&args[1..]),
+        Some("info") => info(&args[1..]),
+        Some("bench") => bench(&args[1..]),
+        Some("perf") => perf::run(&args[1..]),
+        Some("raster-serve") => raster::run(&args[1..]),
+        Some("agent-log") => agent_log::run(&args[1..]),
+        Some("cache") => cache(&args[1..]),
+        Some("-h" | "--help" | "help") | None => {
+            out!("{}", usage());
+            Ok(())
+        }
+        Some("-V" | "--version") => {
+            outln!("splinx-cli {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        Some(other) => Err(format!("unknown subcommand `{other}`\n\n{}", usage())),
+    };
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("splinx-cli: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn mcp(args: &[String]) -> Result<(), String> {
+    let mut connect: Option<String> = None;
+    let mut headless = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--connect" => connect = Some(it.next().cloned().ok_or("--connect needs an address")?),
+            "--headless" => headless = true,
+            other => return Err(format!("unknown mcp option `{other}`")),
+        }
+    }
+    if headless && connect.is_some() {
+        return Err("use either --connect or --headless".into());
+    }
+    let backend: Box<dyn Backend> = if headless {
+        Box::new(Headless::with_document())
+    } else if let Some(addr) = connect {
+        // Explicit address: fail loudly if the app isn't there.
+        Box::new(Remote::connect(&addr).map_err(|e| format!("cannot connect to {addr}: {e}"))?)
+    } else {
+        match Remote::connect(DEFAULT_ADDR) {
+            Ok(r) => Box::new(r),
+            Err(_) => Box::new(Headless::with_document()),
+        }
+    };
+    eprintln!("splinx-cli: MCP server on stdio ({})", backend.describe());
+    // The binary owns the logger, not the library: installing one here keeps an embedder that
+    // uses `splinx_mcp` free to bring its own. Silent until a client sends logging/setLevel.
+    splinx_mcp::logging::install();
+    // The agent log (tool calls and their failures, on this machine only); off with SPLINX_AGENT_LOG=0.
+    splinx_mcp::agent_log::install();
+    // Not the locks: the server reads requests on one thread and writes replies from others.
+    let stdin = std::io::BufReader::new(std::io::stdin());
+    Server::new(backend).serve(stdin, std::io::stdout()).map_err(|e| e.to_string())
+}
+
+fn commands() -> Result<(), String> {
+    let mut h = Headless::new();
+    let v = h.call("engine.commands", json!({}))?;
+    outln!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+    Ok(())
+}
+
+fn convert(args: &[String]) -> Result<(), String> {
+    let mut files = vec![];
+    let (mut scale, mut artboard, mut range, mut outline_text) = (1.0f64, None::<u64>, None::<String>, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--scale" | "-s" => scale = it.next().and_then(|v| v.parse().ok()).ok_or("--scale needs a number")?,
+            "--artboard" | "-a" => artboard = Some(it.next().and_then(|v| v.parse().ok()).ok_or("--artboard needs an index")?),
+            "--range" | "-r" => range = Some(it.next().cloned().ok_or("--range needs artboards such as 1-3,5")?),
+            "--outline-text" => outline_text = true,
+            f => files.push(f.to_string()),
+        }
+    }
+    let [input, output] = <[String; 2]>::try_from(files).map_err(|_| "convert needs IN and OUT")?;
+    let mut h = Headless::new();
+    h.call("app.open", json!({"path": input})).map_err(|e| format!("open {input}: {e}"))?;
+    let r = h
+        .call(
+            "engine.execute",
+            json!({"command": "document.export", "params": {"path": output, "scale": scale, "artboard": artboard, "range": range, "outlineText": outline_text}}),
+        )
+        .map_err(|e| format!("export {output}: {e}"))?;
+    outln!("{r}");
+    Ok(())
+}
+
+fn info(args: &[String]) -> Result<(), String> {
+    let file = args.first().ok_or("info needs a FILE")?;
+    let mut h = Headless::new();
+    h.call("app.open", json!({"path": file})).map_err(|e| format!("open {file}: {e}"))?;
+    let base = h.call("engine.execute", json!({"command": "file.info", "params": {}}))?;
+    let doc = h.session.doc().map_err(|e| e.to_string())?.doc.clone();
+    let mut kinds: std::collections::BTreeMap<&'static str, usize> = Default::default();
+    doc.walk(|n| *kinds.entry(n.kind_label()).or_default() += 1);
+    let fonts = h.call("engine.execute", json!({"command": "text.fonts", "params": {}})).unwrap_or(Value::Null);
+    let artboards: Vec<Value> =
+        doc.artboards.iter().map(|a| json!({"name": a.name, "rect": [a.rect.x0, a.rect.y0, a.rect.width(), a.rect.height()]})).collect();
+    let v = json!({"file": file, "info": base, "artboards": artboards, "kinds": kinds, "fonts": fonts});
+    outln!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+    Ok(())
+}
+
+enum Step {
+    Cmd(String, Value),
+    Export(String),
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let mut input: Option<String> = None;
+    let mut steps: Vec<Step> = vec![];
+    let mut scale = 1.0;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = |what: &str| it.next().cloned().ok_or_else(|| format!("{a} needs {what}"));
+        match a.as_str() {
+            "--in" | "-i" => input = Some(val("a file")?),
+            "--cmd" | "-c" => steps.push(Step::Cmd(val("a command id")?, json!({}))),
+            "--params" | "-p" => {
+                let raw = val("JSON")?;
+                let p: Value = serde_json::from_str(&raw).map_err(|e| format!("--params {raw}: {e}"))?;
+                if !p.is_object() {
+                    return Err(format!("--params must be a JSON object, got {raw}"));
+                }
+                match steps.last_mut() {
+                    Some(Step::Cmd(_, params)) => *params = p,
+                    _ => return Err("--params must follow a --cmd".into()),
+                }
+            }
+            "--export" | "-o" => steps.push(Step::Export(val("a file")?)),
+            "--scale" | "-s" => {
+                let raw = val("a number")?;
+                scale = raw.parse::<f64>().map_err(|_| format!("--scale {raw}: not a number"))?;
+            }
+            other => return Err(format!("unknown run option `{other}`")),
+        }
+    }
+
+    let mut h = Headless::new();
+    let mut out = std::io::stdout().lock();
+    let mut emit = |v: Value| writeln!(out, "{v}").map_err(|e| e.to_string());
+    if let Some(path) = &input {
+        let r = h.call("app.open", json!({"path": path})).map_err(|e| format!("open {path}: {e}"))?;
+        emit(json!({"step": "open", "path": path, "result": r}))?;
+    } else if !matches!(steps.first(), Some(Step::Cmd(id, _)) if id == "file.new") {
+        h.ensure_document();
+    }
+    for step in steps {
+        match step {
+            Step::Cmd(id, params) => {
+                let r = h.call("engine.execute", json!({"command": id, "params": params})).map_err(|e| format!("{id}: {e}"))?;
+                emit(json!({"step": "cmd", "command": id, "result": r}))?;
+            }
+            Step::Export(path) => {
+                let r = h.call("app.export", json!({"path": path, "scale": scale})).map_err(|e| format!("export {path}: {e}"))?;
+                emit(json!({"step": "export", "result": r}))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn bench(args: &[String]) -> Result<(), String> {
+    let mut file = None;
+    let (mut w, mut h, mut iters) = (2880u32, 1800u32, 5u32);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--size" => {
+                let v = it.next().ok_or("--size needs WxH")?;
+                let (a, b) = v.split_once('x').ok_or("--size needs WxH")?;
+                w = a.parse().map_err(|_| "bad width")?;
+                h = b.parse().map_err(|_| "bad height")?;
+            }
+            "--iters" => iters = it.next().and_then(|v| v.parse().ok()).ok_or("--iters needs a number")?,
+            f if file.is_none() => file = Some(f.to_string()),
+            other => return Err(format!("unknown bench option `{other}`")),
+        }
+    }
+    let file = file.ok_or("bench needs a FILE")?;
+    let mut hl = Headless::new();
+    hl.call("app.open", json!({ "path": file })).map_err(|e| format!("open {file}: {e}"))?;
+    let doc = hl.session.doc().map_err(|e| e.to_string())?.doc.clone();
+    let b = doc.artboards.first().map(|a| a.rect).ok_or("document has no artboard")?;
+    let z = (w as f64 / b.width()).min(h as f64 / b.height()) * 0.95;
+    let view = splinx_geom::Affine::translate((w as f64 / 2.0, h as f64 / 2.0))
+        * splinx_geom::Affine::scale(z)
+        * splinx_geom::Affine::translate(-b.center().to_vec2());
+    let opts = splinx_render::RenderOptions::default();
+    outln!("{file}: {} nodes, {w}x{h}", doc.layers.iter().map(|l| l.count()).sum::<usize>());
+    for threads in [splinx_render::default_threads(), 0] {
+        let mut r = splinx_render::Renderer::new();
+        r.threads = threads;
+        r.render(&doc, w, h, view, &opts);
+        let t = std::time::Instant::now();
+        for _ in 0..iters {
+            r.render(&doc, w, h, view, &opts);
+        }
+        outln!(
+            "  threads {threads}: {:.1} ms/frame (drawn {}, culled {})",
+            t.elapsed().as_secs_f64() * 1000.0 / iters as f64,
+            r.stats.drawn,
+            r.stats.culled
+        );
+    }
+    Ok(())
+}
