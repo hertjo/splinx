@@ -702,7 +702,7 @@ fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64
     let px = (r.width() * ui.ctx().pixels_per_point()).round() as u32;
     let Some(tex) = template_thumb(ui, tp, look, time, px.max(64)) else { return };
     let s = tex.size_vec2();
-    let dark = tp.id == "slide" || LOOKS[look].night;
+    let dark = matches!(tp.id, "slide" | "cover" | "molecule-3d" | "keynote") || LOOKS[look].night;
     if dark {
         // the page whole, on its own dark ground
         let ground = Color32::from_hex(LOOKS[look].dark).unwrap_or(Color32::BLACK);
