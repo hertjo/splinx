@@ -310,6 +310,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
     ("agent.rewind", "Edit Agent Message", "", "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}"),
+    ("agent.point", "Point at the Canvas", "", "{on?: bool} or {x0, y0, x1, y1: document points} point the agent at part of the canvas: with a box, its picture (the box marked) and what is in it go with the next message; else the canvas waits for a box to be dragged (Esc cancels) → on, or {pointed}"),
     ("agent.changes", "Agent Changes", "", "{} what the agent's turns changed → {changes: [{id, documents: [titles], undone}]}"),
     ("agent.undoTurn", "Undo Agent Changes", "", "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)"),
     ("agent.redoTurn", "Redo Agent Changes", "", "{id: agent.changes} put back the agent's version of the documents a turn changed"),

@@ -69,6 +69,7 @@ pub const OURS: &[Slash] = &[
         arg: "",
         prompt: Some("Explain what is on the canvas (the selection, if there is one): what it shows and how it is built, in a few sentences. {}"),
     },
+    Slash { name: "point", icon: "dt-point", blurb: "Point at part of the canvas", arg: "", prompt: None },
     Slash { name: "snapshot", icon: "dt-image", blurb: "Attach a picture of the canvas", arg: "", prompt: None },
     Slash { name: "new", icon: "message-square-plus", blurb: "Start a new chat", arg: "", prompt: None },
 ];
@@ -126,6 +127,7 @@ pub fn act(app: &mut SplinxApp, text: &str) -> bool {
         "new" => {
             crate::menus::invoke(app, "agent.new", serde_json::json!({}));
         }
+        "point" => super::point::toggle(app, Some(true)),
         "snapshot" => {
             if let Err(e) = super::attach::snapshot(app) {
                 app.status(e);

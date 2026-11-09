@@ -72,6 +72,7 @@ fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     super::attach::drop_hint(ui, whole);
     super::attach::preview(app, &ui.ctx().clone());
     super::changes::finish(app);
+    super::point::overlay(app, &ui.ctx().clone());
     super::changes::overlay(app, &ui.ctx().clone());
     // voice: the hold-to-talk key, a finished transcription, the voice reading replies
     super::voice::keys(app, ui);
@@ -992,6 +993,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
             ui.spacing_mut().item_spacing.x = 6.0;
             working_dir_chip(app, ui);
             context_button(app, ui);
+            super::point::button(app, ui);
             let held = app.agent.chips.clone();
             for c in held {
                 if held_chip(ui, c).clicked() {
