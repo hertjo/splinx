@@ -50,6 +50,9 @@ struct State {
     hovered: Option<(&'static str, f64)>,
     /// Showing every template rather than the featured ones.
     gallery: bool,
+    /// Your saved templates (name, path), newest first, and when the folder was last read.
+    mine: Vec<(String, String)>,
+    mine_read: Option<f64>,
 }
 
 fn state(ui: &Ui) -> State {
@@ -657,6 +660,43 @@ fn banner(app: &mut SplinxApp, ui: &mut Ui, rect: Rect, t: &Tokens, st: &mut Sta
     paint_line(ui, stage, &pts, now, resting);
 }
 
+/// One of your saved templates as a card like the built-in ones: its first artboard, its name, "Yours".
+fn mine_card(ui: &mut Ui, t: &Tokens, r: Rect, name: &str, path: &str) -> egui::Response {
+    let resp = ui.interact(r, ui.id().with(("mine", path)), Sense::click());
+    let hov = resp.hovered();
+    let lift = ui.ctx().animate_bool_with_time(resp.id, hov, 0.16);
+    let thumb = Rect::from_min_size(r.min - vec2(0.0, 2.0 * lift), vec2(r.width(), r.height() - META));
+    ui.painter().add(
+        egui::epaint::Shadow {
+            offset: [0, (1.0 + 6.0 * lift) as i8],
+            blur: (4.0 + 14.0 * lift) as u8,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(5, 0, 181, (8.0 + 18.0 * lift) as u8),
+        }
+        .as_shape(thumb, CornerRadius::same(10)),
+    );
+    ui.painter().rect_filled(thumb, CornerRadius::same(10), Color32::WHITE);
+    let px = (thumb.width() * ui.ctx().pixels_per_point()).round() as u32;
+    if let Some(tex) = file_thumb(ui, path, px.max(64)) {
+        let s = tex.size_vec2();
+        let k = (thumb.width() / s.x).min(thumb.height() / s.y) * 0.9;
+        ui.painter().image(
+            tex.id(),
+            Rect::from_center_size(thumb.center(), s * k),
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+    ui.painter().rect_stroke(
+        thumb,
+        CornerRadius::same(10),
+        if hov { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) },
+        StrokeKind::Inside,
+    );
+    meta(ui, t, r, name, tl!("Yours"));
+    resp
+}
+
 /// A template's thumbnail fitted into `r` (a dark page fills it; a light figure sits inside with a margin).
 fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64>) {
     let px = (r.width() * ui.ctx().pixels_per_point()).round() as u32;
@@ -763,6 +803,13 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
     let rows = if (for_rows - gap) / 2.0 - META >= 96.0 { 2 } else { 1 };
     let th = ((for_rows - gap * (rows as f32 - 1.0)) / rows as f32 - META).min(cw * 0.72).max(40.0);
     let mut clicked: Option<&'static str> = None;
+    let mut open_mine: Option<String> = None;
+    // your templates: the folder read again every few seconds (a template saved meanwhile shows up)
+    if st.mine_read.is_none_or(|at| now - at > 2.0) {
+        st.mine = splinx_engine::cmd::templates::mine().into_iter().map(|(n, p, _)| (n, p)).collect();
+        st.mine_read = Some(now);
+    }
+    let mine = st.mine.clone();
     let comp = Rect::from_min_size(pos2(x0, top), vec2(w, comp_h));
     banner(app, ui, comp, &t, &mut st, now);
     // templates
@@ -816,9 +863,17 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         let gc = 6usize;
         let gw = (w - gap * (gc as f32 - 1.0)) / gc as f32;
         let gh = ((main.bottom() - 28.0 - grid_top - gap * 2.0) / 3.0).min(gw * 0.72 + META);
-        for (i, tp) in TEMPLATES.iter().enumerate() {
+        let at = |i: usize| {
             let (row, col) = (i / gc, i % gc);
-            let r = Rect::from_min_size(pos2(x0 + col as f32 * (gw + gap), grid_top + row as f32 * (gh + gap)), vec2(gw, gh));
+            Rect::from_min_size(pos2(x0 + col as f32 * (gw + gap), grid_top + row as f32 * (gh + gap)), vec2(gw, gh))
+        };
+        for (i, (name, path)) in mine.iter().enumerate() {
+            if mine_card(ui, &t, at(i), name, path).clicked() {
+                open_mine = Some(path.clone());
+            }
+        }
+        for (i, tp) in TEMPLATES.iter().enumerate() {
+            let r = at(i + mine.len());
             let (resp, hov) = card_at(ui, r, tp, &st);
             if hov {
                 hover_now = Some(tp.id);
@@ -833,9 +888,19 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
             .iter()
             .filter_map(|id| TEMPLATES.iter().find(|tp| tp.id == *id))
             .chain(TEMPLATES.iter().filter(|tp| !FEATURED.contains(&tp.id)))
-            .take(6 * rows)
+            .take((6usize * rows as usize).saturating_sub(mine.len().min(6)))
             .collect();
+        let slot = |i: usize| {
+            let (row, col) = (i / 6, i % 6);
+            Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + META + gap)), vec2(cw, th + META))
+        };
+        for (i, (name, path)) in mine.iter().take(6).enumerate() {
+            if mine_card(ui, &t, slot(i), name, path).clicked() {
+                open_mine = Some(path.clone());
+            }
+        }
         for (i, tp) in order.into_iter().enumerate() {
+            let i = i + mine.len().min(6);
             let (row, col) = (i / 6, i % 6);
             let r = Rect::from_min_size(pos2(x0 + col as f32 * (cw + gap), grid_top + row as f32 * (th + META + gap)), vec2(cw, th + META));
             let (resp, hov) = card_at(ui, r, tp, &st);
@@ -951,6 +1016,9 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui, rect: Rect) {
         (None, _) => st.hovered = None,
     }
     set_state(ui, st);
+    if let Some(path) = open_mine {
+        app.run("template.new", json!({ "path": path })).ok();
+    }
     if let Some(id) = clicked
         && app.run("template.new", json!({ "template": id, "look": LOOKS[look].id })).is_ok()
         && TEMPLATES.iter().any(|tp| tp.id == id && tp.duration.is_some())

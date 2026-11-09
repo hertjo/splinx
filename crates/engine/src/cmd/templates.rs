@@ -18,7 +18,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Templates",
             [],
             None,
-            "{} → {templates: [{id, name, size, animated, duration?}], looks: [{id, name, colors}]} the starting figures template.new opens",
+            "{} → {templates: [{id, name, size, animated, duration?}], looks: [{id, name, colors}], mine: [{name, path, modified (unix s)}] (the ones saved with template.save, newest first)} the starting figures template.new opens",
             always,
             list
         ),
@@ -27,9 +27,27 @@ pub fn specs() -> Vec<CommandSpec> {
             "New from Template",
             [],
             None,
-            "{template: id (template.list), look?: id (splinx)} a new document with a figure laid out on it in that Look (results plot, two panels, pipeline, network, slide, poster, bar chart, attention map, surface, derivation, timeline, molecule; animated: fourier, descent, circle-sine), every part editable, the animations keyframed → {template, look}",
+            "{template: id (template.list), look?: id (splinx)} or {path: one of template.list's mine} a new document with a figure laid out on it in that Look (results plot, two panels, pipeline, network, slide, poster, bar chart, attention map, surface, derivation, timeline, molecule; animated: fourier, descent, circle-sine), every part editable, the animations keyframed; a saved template opens as a new untitled copy → {template, look} or {path, index}",
             always,
             new_template
+        ),
+        cmd!(
+            "template.save",
+            "Save to My Templates",
+            ["File"],
+            None,
+            "{name: text} the active document saved as one of your templates (in the Splinx support folder's Templates; a template of the same name is replaced): it shows on the Home screen with the built-in ones and opens as a new untitled copy (template.new {path}) → {name, path}",
+            has_doc,
+            save_template
+        ),
+        cmd!(
+            "template.delete",
+            "Delete My Template",
+            [],
+            None,
+            "{path: one of template.list's mine} remove one of your saved templates → {path}",
+            always,
+            delete_template
         ),
     ]
 }
@@ -1235,12 +1253,94 @@ fn list(_s: &mut Session, _p: &Value) -> Result<Value> {
     Ok(json!({
         "templates": TEMPLATES.iter().map(|t| json!({ "id": t.id, "name": t.name, "size": t.size, "animated": t.duration.is_some(), "duration": t.duration })).collect::<Vec<_>>(),
         "looks": LOOKS.iter().map(|l| json!({ "id": l.id, "name": l.name, "colors": [l.accent, l.second, l.third] })).collect::<Vec<_>>(),
+        "mine": mine().into_iter().map(|(name, path, modified)| json!({ "name": name, "path": path, "modified": modified })).collect::<Vec<_>>(),
     }))
+}
+
+/// Where your templates are kept: `Templates` in the Splinx support folder.
+pub fn my_templates_dir() -> Option<std::path::PathBuf> {
+    #[cfg(test)]
+    if let Some(d) = TEST_DIR.with(|d| d.borrow().clone()) {
+        return Some(d);
+    }
+    crate::agent_workspace::support_dir().map(|d| d.join("Templates"))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own templates folder (commands run on the test's thread).
+    static TEST_DIR: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Your saved templates: (name, path, modified in unix seconds), newest first.
+pub fn mine() -> Vec<(String, String, u64)> {
+    let Some(dir) = my_templates_dir() else { return vec![] };
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut out: Vec<(String, String, u64)> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "sxtemplate"))
+        .map(|p| {
+            let modified = std::fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            (p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), p.to_string_lossy().to_string(), modified)
+        })
+        .collect();
+    out.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+    out
+}
+
+/// A name made safe for a file name on every system (no separators or reserved characters).
+fn file_name(name: &str) -> String {
+    let s: String = name
+        .trim()
+        .chars()
+        .map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { '-' } else { c })
+        .collect();
+    s.trim_matches(|c: char| c == '.' || c.is_whitespace()).chars().take(80).collect()
+}
+
+fn save_template(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "template.save";
+    let name = p.get("name").and_then(Value::as_str).map(file_name).filter(|n| !n.is_empty()).ok_or_else(|| bad(C, "pass a name"))?;
+    let dir = my_templates_dir().ok_or_else(|| bad(C, "no support folder to keep templates in"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| bad(C, format!("can't make {}: {e}", dir.display())))?;
+    let path = dir.join(format!("{name}.sxtemplate"));
+    let path_s = path.to_string_lossy().to_string();
+    s.execute("document.export", &json!({ "path": path_s, "format": "template" }))?;
+    Ok(json!({ "name": name, "path": path_s }))
+}
+
+/// `path` when it is one of your templates (a file in the templates folder), else an error.
+fn my_template(c: &str, path: &str) -> Result<std::path::PathBuf> {
+    let dir = my_templates_dir().ok_or_else(|| bad(c, "no templates folder"))?;
+    let p = std::path::PathBuf::from(path);
+    match (p.canonicalize(), dir.canonicalize()) {
+        (Ok(p), Ok(d)) if p.starts_with(&d) && p.extension().is_some_and(|x| x == "sxtemplate") => Ok(p),
+        _ => Err(bad(c, format!("`{path}` is not one of your templates (template.list's mine)"))),
+    }
+}
+
+fn delete_template(_s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "template.delete";
+    let path = p.get("path").and_then(Value::as_str).ok_or_else(|| bad(C, "pass path"))?;
+    let file = my_template(C, path)?;
+    std::fs::remove_file(&file).map_err(|e| bad(C, format!("can't delete: {e}")))?;
+    Ok(json!({ "path": path }))
 }
 
 fn new_template(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "template.new";
-    let id = p.get("template").and_then(Value::as_str).ok_or_else(|| bad(C, "pass template (an id from template.list)"))?;
+    if let Some(path) = p.get("path").and_then(Value::as_str) {
+        // one of yours: opened as a new untitled copy (a template file opens that way)
+        let file = my_template(C, path)?;
+        let r = s.execute("document.open", &json!({ "path": file.to_string_lossy() }))?;
+        return Ok(json!({ "path": path, "index": r.get("index") }));
+    }
+    let id = p.get("template").and_then(Value::as_str).ok_or_else(|| bad(C, "pass template (an id from template.list) or path (one of its mine)"))?;
     let tp = find(id).ok_or_else(|| bad(C, format!("no template `{id}`")))?;
     let lk = match p.get("look").and_then(Value::as_str) {
         Some(l) => *look(l).ok_or_else(|| bad(C, format!("no look `{l}`")))?,
@@ -1340,5 +1440,29 @@ mod tests {
             n
         };
         assert!(shown(5.0) > shown(1.0) && shown(9.9) > shown(5.0));
+    }
+
+    #[test]
+    fn a_document_saved_as_your_template_lists_and_opens_as_an_untitled_copy() {
+        let dir = std::env::temp_dir().join(format!("sx-my-templates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        super::TEST_DIR.with(|d| *d.borrow_mut() = Some(dir.clone()));
+        let mut s = Session::new();
+        s.execute("template.new", &json!({"template": "results"})).unwrap();
+        let saved = s.execute("template.save", &json!({"name": "Lab: results / v2"})).unwrap();
+        assert_eq!(saved["name"], "Lab- results - v2", "a safe file name");
+        let mine = s.execute("template.list", &json!({})).unwrap()["mine"].clone();
+        assert_eq!(mine.as_array().unwrap().len(), 1);
+        let path = mine[0]["path"].as_str().unwrap().to_string();
+        let objects = |s: &Session| s.doc().unwrap().doc.layers.iter().map(|l| l.children().map_or(0, |c| c.len())).sum::<usize>();
+        let before = objects(&s);
+        s.execute("template.new", &json!({"path": path})).unwrap();
+        assert!(s.doc().unwrap().path.is_none(), "an untitled copy, not the template file");
+        assert_eq!(objects(&s), before);
+        // only your templates can be opened or deleted by path
+        assert!(s.execute("template.delete", &json!({"path": "/etc/hosts"})).is_err());
+        s.execute("template.delete", &json!({"path": path})).unwrap();
+        assert!(s.execute("template.list", &json!({})).unwrap()["mine"].as_array().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
