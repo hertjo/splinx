@@ -238,7 +238,7 @@ fn solid(id: &str, p: &Value, polys: &[(Vec<P2>, bool)]) -> Mesh {
         let axis = if right { hi + num(p, "offset", 0.0) } else { lo - num(p, "offset", 0.0) };
         let angle = num(p, "angle", 360.0);
         let segments = num(p, "segments", 64.0).clamp(3.0, 360.0) as usize;
-        let mut mesh = Mesh { faces: vec![], closed: true, vertex_normals: vec![], vertex_colors: vec![] };
+        let mut mesh = Mesh { faces: vec![], closed: true, vertex_normals: vec![], vertex_colors: vec![], concave: false };
         for (c, closed) in polys {
             let m = splinx_three::revolve(c, *closed, axis, angle, segments);
             mesh.closed &= m.closed;

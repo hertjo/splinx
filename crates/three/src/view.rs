@@ -348,6 +348,9 @@ pub fn draw_mapped_with(
     let (c, m, eye) = (pr.center, pr.m, pr.eye);
     let project = |p: V3| pr.project(p);
     let mut out: Vec<(u8, DrawnFace)> = Vec::with_capacity(mesh.faces.len());
+    // the face each drawn piece belongs to
+    let mut owner: Vec<usize> = Vec::with_capacity(mesh.faces.len());
+    let ordered = mesh.concave && mesh.closed && !see_through;
     for (fi, f) in mesh.faces.iter().enumerate() {
         let Some(first) = f.contours.first().and_then(|c| c.first()) else { continue };
         let n = apply(&m, f.normal);
@@ -379,7 +382,7 @@ pub fn draw_mapped_with(
             })
             .collect();
         let depth = sum / count.max(1) as f64;
-        let rank = u8::from(mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
+        let rank = u8::from(!ordered && mesh.closed && !see_through && matches!(f.part, Part::Front | Part::Back));
         // a model with vertex colours: each face its own colour (its corners' mean), each vertex its own when smooth
         let colors = mesh.vertex_colors.get(fi);
         let face_base = colors.map_or(base, |rings| {
@@ -424,6 +427,7 @@ pub fn draw_mapped_with(
         let hidden = !see_through && pieces.first().is_some_and(|p| p.covers && p.alpha >= 1.0);
         if !hidden {
             out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: false, clip: None }));
+            owner.push(fi);
         }
         // art is lit like a printed (plastic) surface, opaque whatever the solid's material
         let ink = Material::default();
@@ -448,10 +452,125 @@ pub fn draw_mapped_with(
             let vertex_alpha = vertex_rgb.as_ref().map(|v: &Vec<Vec<[f64; 3]>>| v.iter().map(|r| vec![alpha; r.len()]).collect());
             let clip = if piece.clipped { host.clone() } else { None };
             out.push((rank, DrawnFace { contours, rgb, alpha, part: f.part, depth, vertex_rgb, vertex_alpha, mapped: true, clip }));
+            owner.push(fi);
         }
+    }
+    if ordered {
+        let place = behind_first(mesh, &out, &owner);
+        let mut keyed: Vec<(usize, usize, DrawnFace)> = out.into_iter().zip(owner).enumerate().map(|(i, ((_, f), o))| (place[&o], i, f)).collect();
+        keyed.sort_by_key(|k| (k.0, k.1));
+        return keyed.into_iter().map(|(_, _, f)| f).collect();
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.depth.total_cmp(&b.1.depth)));
     out.into_iter().map(|(_, f)| f).collect()
+}
+
+/// The order to paint a concave solid's visible faces in (their place by face index), farthest first: a face lying
+/// wholly behind another's plane, where their pictures overlap, is painted before it (Newell, Newell and Sancha's
+/// test); the rest by depth, which also breaks any cycle.
+fn behind_first(mesh: &Mesh, drawn: &[(u8, DrawnFace)], owner: &[usize]) -> std::collections::HashMap<usize, usize> {
+    use std::collections::{BinaryHeap, HashMap};
+    // each visible face once: its depth and the box round its picture
+    let mut faces: Vec<usize> = vec![];
+    let mut info: HashMap<usize, (f64, [f64; 4])> = HashMap::new();
+    for ((_, d), &fi) in drawn.iter().zip(owner) {
+        let b = d
+            .contours
+            .iter()
+            .flatten()
+            .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| [b[0].min(q[0]), b[1].min(q[1]), b[2].max(q[0]), b[3].max(q[1])]);
+        match info.get_mut(&fi) {
+            Some(e) => e.1 = [e.1[0].min(b[0]), e.1[1].min(b[1]), e.1[2].max(b[2]), e.1[3].max(b[3])],
+            None => {
+                faces.push(fi);
+                info.insert(fi, (d.depth, b));
+            }
+        }
+    }
+    let n = faces.len();
+    // all of `a`'s points on the far side of `b`'s plane (the viewer is on its normal's side)
+    let behind = |a: usize, b: usize| {
+        let (fa, fb) = (&mesh.faces[faces[a]], &mesh.faces[faces[b]]);
+        let Some(p) = fb.contours.first().and_then(|c| c.first()) else { return false };
+        let w = dot(fb.normal, *p);
+        fa.contours.iter().flatten().all(|q| dot(fb.normal, *q) - w <= 1e-6)
+    };
+    let in_front = |a: usize, b: usize| {
+        let (fa, fb) = (&mesh.faces[faces[a]], &mesh.faces[faces[b]]);
+        let Some(p) = fb.contours.first().and_then(|c| c.first()) else { return false };
+        let w = dot(fb.normal, *p);
+        fa.contours.iter().flatten().all(|q| dot(fb.normal, *q) - w >= -1e-6)
+    };
+    // pairs whose pictures overlap, found by sweeping across x
+    let mut by_x: Vec<usize> = (0..n).collect();
+    by_x.sort_by(|a, b| info[&faces[*a]].1[0].total_cmp(&info[&faces[*b]].1[0]));
+    let mut after: Vec<Vec<usize>> = vec![vec![]; n];
+    let mut pending = vec![0usize; n];
+    for (k, &a) in by_x.iter().enumerate() {
+        let ba = info[&faces[a]].1;
+        for &b in &by_x[k + 1..] {
+            let bb = info[&faces[b]].1;
+            if bb[0] > ba[2] {
+                break;
+            }
+            if bb[1] > ba[3] || bb[3] < ba[1] {
+                continue;
+            }
+            // a before b, b before a, or neither (coplanar, or straddling: depth decides)
+            let a_first = behind(a, b) || in_front(b, a);
+            let b_first = behind(b, a) || in_front(a, b);
+            match (a_first, b_first) {
+                (true, false) => {
+                    after[a].push(b);
+                    pending[b] += 1;
+                }
+                (false, true) => {
+                    after[b].push(a);
+                    pending[a] += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    // farthest first among those with nothing left to wait for; when every one waits (a cycle), the farthest
+    #[derive(PartialEq)]
+    struct Far(f64, usize);
+    impl Eq for Far {}
+    impl PartialOrd for Far {
+        fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(o))
+        }
+    }
+    impl Ord for Far {
+        fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+            o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
+        }
+    }
+    let depth = |i: usize| info[&faces[i]].0;
+    let mut ready: BinaryHeap<Far> = (0..n).filter(|i| pending[*i] == 0).map(|i| Far(depth(i), i)).collect();
+    let mut done = vec![false; n];
+    let mut place = HashMap::new();
+    let mut next = 0usize;
+    while next < n {
+        let i = match ready.pop() {
+            Some(Far(_, i)) if !done[i] => i,
+            Some(_) => continue,
+            None => match (0..n).filter(|i| !done[*i]).min_by(|a, b| depth(*a).total_cmp(&depth(*b))) {
+                Some(i) => i,
+                None => break,
+            },
+        };
+        done[i] = true;
+        place.insert(faces[i], next);
+        next += 1;
+        for &j in &after[i] {
+            pending[j] = pending[j].saturating_sub(1);
+            if pending[j] == 0 && !done[j] {
+                ready.push(Far(depth(j), j));
+            }
+        }
+    }
+    place
 }
 
 #[cfg(test)]
