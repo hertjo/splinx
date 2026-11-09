@@ -7,16 +7,78 @@ use splinx_doc::{Document, Node, NodeKind};
 use splinx_geom::Point;
 use splinx_geom::hit::fill_contains;
 
+/// What the 3D effect of a node draws, for hit testing: its bounds and its faces.
+type Faces = Option<(splinx_geom::Rect, Vec<(kurbo::BezPath, splinx_geom::FillRule)>)>;
+
+/// A fingerprint of everything that shapes `n`'s 3D art: the ids, effect settings, geometry and bounds of it and
+/// all it holds (cheap: no drawing).
+fn fingerprint(n: &Node) -> u64 {
+    use std::hash::{Hash, Hasher};
+    fn walk(n: &Node, h: &mut std::collections::hash_map::DefaultHasher) {
+        n.id.0.hash(h);
+        n.visible.hash(h);
+        for e in &n.appearance.effects {
+            e.id.hash(h);
+            e.visible.hash(h);
+            e.params.to_string().hash(h);
+        }
+        if let Some(b) = n.geometric_bounds() {
+            [b.x0, b.y0, b.x1, b.y1].map(f64::to_bits).hash(h);
+        }
+        if let NodeKind::Path { path, .. } = &n.kind {
+            path.subpaths.len().hash(h);
+        }
+        for c in n.children().into_iter().flatten() {
+            walk(c, h);
+        }
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    walk(n, &mut h);
+    h.finish()
+}
+
+/// The faces `n`'s 3D effect draws, worked out once per shape: hovering asks for them on every pointer move, and
+/// building a scene of many solids takes tens of milliseconds.
+fn faces(n: &Node) -> std::sync::Arc<Faces> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<u64, Arc<Faces>>>> = OnceLock::new();
+    let key = fingerprint(n);
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return hit;
+    }
+    let made: Faces = splinx_effects::three_d_art(n).and_then(|art| {
+        let bounds = art.visual_bounds()?;
+        let paths = art
+            .children()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| match &f.kind {
+                NodeKind::Path { path, rule, .. } => Some((path.to_bezpath(), *rule)),
+                _ => None,
+            })
+            .collect();
+        Some((bounds, paths))
+    });
+    let made = Arc::new(made);
+    if let Ok(mut c) = cache.lock() {
+        if c.len() > 64 {
+            c.clear();
+        }
+        c.insert(key, made.clone());
+    }
+    made
+}
+
 /// Is `p` on the faces `n`'s 3D effect draws (within `tol`)?
 fn on_solid(n: &Node, p: Point, tol: f64) -> bool {
-    let Some(art) = splinx_effects::three_d_art(n) else { return false };
-    if !art.visual_bounds().is_some_and(|b| b.inflate(tol, tol).contains(p)) {
+    let f = faces(n);
+    let Some((bounds, paths)) = f.as_ref() else { return false };
+    if !bounds.inflate(tol, tol).contains(p) {
         return false;
     }
-    art.children().into_iter().flatten().any(|f| match &f.kind {
-        NodeKind::Path { path, rule, .. } => fill_contains(&path.to_bezpath(), *rule, p),
-        _ => false,
-    })
+    paths.iter().any(|(path, rule)| fill_contains(path, *rule, p))
 }
 
 fn any_three_d(n: &Node) -> bool {
