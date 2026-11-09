@@ -20,11 +20,13 @@ struct Poly {
     w: f64,
     part: Part,
     island: Island,
+    /// The input face it was cut from: pieces of one face are merged back into one face at the end.
+    src: usize,
 }
 
 impl Poly {
     /// A polygon of `v` (convex, in order round its plane) facing like `towards`, or None when degenerate.
-    fn new(mut v: Vec<V3>, mut uv: Vec<P2>, towards: V3, part: Part, island: Island) -> Option<Self> {
+    fn new(mut v: Vec<V3>, mut uv: Vec<P2>, towards: V3, part: Part, island: Island, src: usize) -> Option<Self> {
         if v.len() < 3 || v.iter().flatten().any(|c| !c.is_finite()) {
             return None;
         }
@@ -35,7 +37,7 @@ impl Poly {
             n = [-n[0], -n[1], -n[2]];
         }
         let w = dot(n, v[0]);
-        Some(Self { v, uv, n, w, part, island })
+        Some(Self { v, uv, n, w, part, island, src })
     }
 
     fn flip(&mut self) {
@@ -223,18 +225,19 @@ impl Bsp {
 }
 
 /// The polygons of a closed mesh (None for an open surface: it has no inside to combine).
-fn polys(m: &Mesh) -> Option<Vec<Poly>> {
+fn polys(m: &Mesh, first: usize) -> Option<Vec<Poly>> {
     if !m.closed {
         return None;
     }
     let mut out = vec![];
-    for f in &m.faces {
+    for (k, f) in m.faces.iter().enumerate() {
+        let src = first + k;
         let one = f.contours.len() == 1 && f.contours[0].len() >= 3;
         if one && convex(&f.contours[0], f.normal) {
-            out.extend(Poly::new(f.contours[0].clone(), f.uv.first().cloned().unwrap_or_default(), f.normal, f.part, f.island));
+            out.extend(Poly::new(f.contours[0].clone(), f.uv.first().cloned().unwrap_or_default(), f.normal, f.part, f.island, src));
         } else {
             for (v, (_, uv)) in crate::trace::face_triangles(f, None) {
-                out.extend(Poly::new(v.to_vec(), uv.to_vec(), f.normal, f.part, f.island));
+                out.extend(Poly::new(v.to_vec(), uv.to_vec(), f.normal, f.part, f.island, src));
             }
         }
     }
@@ -253,8 +256,135 @@ fn convex(c: &[V3], n: V3) -> bool {
 }
 
 fn mesh(polys: Vec<Poly>) -> Mesh {
-    let faces = polys.into_iter().map(|p| Face { contours: vec![p.v], normal: p.n, part: p.part, uv: vec![p.uv], island: p.island }).collect();
+    let mut groups: std::collections::BTreeMap<usize, Vec<Poly>> = std::collections::BTreeMap::new();
+    for p in polys {
+        groups.entry(p.src).or_default().push(p);
+    }
+    let faces = groups.into_values().flat_map(merge).collect();
     Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors: vec![] }
+}
+
+fn face(p: Poly) -> Face {
+    Face { contours: vec![p.v], normal: p.n, part: p.part, uv: vec![p.uv], island: p.island }
+}
+
+/// The pieces cut from one face, merged back into one face (its outline and any holes): drawn as vector art, a
+/// face in many pieces would show their seams. Where one piece's corner lies on another's edge (a T-junction),
+/// the edge is split there; then the edges two pieces share cancel and the rest chain into the outlines. If they
+/// don't chain cleanly the pieces are kept as they are.
+fn merge(group: Vec<Poly>) -> Vec<Face> {
+    use std::collections::HashMap;
+    if group.len() < 2 {
+        return group.into_iter().map(face).collect();
+    }
+    type K = (i64, i64, i64);
+    const Q: f64 = 1e-4;
+    let key = |q: V3| -> K { ((q[0] / Q).round() as i64, (q[1] / Q).round() as i64, (q[2] / Q).round() as i64) };
+    let mut at: HashMap<K, (V3, P2)> = HashMap::new();
+    for p in &group {
+        for (i, q) in p.v.iter().enumerate() {
+            at.entry(key(*q)).or_insert((*q, p.uv.get(i).copied().unwrap_or([0.0; 2])));
+        }
+    }
+    let points: Vec<(K, V3)> = at.iter().map(|(k, (q, _))| (*k, *q)).collect();
+    // every piece's edges, split where another piece's corner lies on them
+    let mut count: HashMap<(K, K), i32> = HashMap::new();
+    let mut push = |a: K, b: K| {
+        if a == b {
+            return;
+        }
+        match count.get_mut(&(b, a)) {
+            Some(c) if *c > 0 => *c -= 1,
+            _ => *count.entry((a, b)).or_default() += 1,
+        }
+    };
+    for p in &group {
+        let m = p.v.len();
+        for i in 0..m {
+            let (a, b) = (p.v[i], p.v[(i + 1) % m]);
+            let d = sub(b, a);
+            let len2 = dot(d, d);
+            if len2 < 1e-18 {
+                continue;
+            }
+            let (ka, kb) = (key(a), key(b));
+            let mut on: Vec<(f64, K)> = points
+                .iter()
+                .filter(|(k, _)| *k != ka && *k != kb)
+                .filter_map(|(k, q)| {
+                    let t = dot(sub(*q, a), d) / len2;
+                    if t <= 1e-9 || t >= 1.0 - 1e-9 {
+                        return None;
+                    }
+                    let f = [a[0] + d[0] * t - q[0], a[1] + d[1] * t - q[1], a[2] + d[2] * t - q[2]];
+                    (dot(f, f) < Q * Q).then_some((t, *k))
+                })
+                .collect();
+            on.sort_by(|x, y| x.0.total_cmp(&y.0));
+            let mut prev = ka;
+            for (_, k) in on {
+                push(prev, k);
+                prev = k;
+            }
+            push(prev, kb);
+        }
+    }
+    let mut next: HashMap<K, Vec<K>> = HashMap::new();
+    let mut left = 0usize;
+    for ((a, b), c) in &count {
+        for _ in 0..*c {
+            next.entry(*a).or_default().push(*b);
+            left += 1;
+        }
+    }
+    let fallback = |group: Vec<Poly>| group.into_iter().map(face).collect::<Vec<_>>();
+    let mut loops: Vec<Vec<K>> = vec![];
+    while left > 0 {
+        let Some(start) = next.iter().find(|(_, v)| !v.is_empty()).map(|(k, _)| *k) else { break };
+        let mut ring = vec![start];
+        let mut cur = start;
+        loop {
+            let Some(n) = next.get_mut(&cur).and_then(Vec::pop) else { return fallback(group) };
+            left -= 1;
+            if n == start {
+                break;
+            }
+            ring.push(n);
+            cur = n;
+            if ring.len() > 4 * at.len() + 8 {
+                return fallback(group);
+            }
+        }
+        loops.push(ring);
+    }
+    let n = group[0].n;
+    let (part, island) = (group[0].part, group[0].island);
+    let mut contours = vec![];
+    let mut uvs = vec![];
+    for ring in loops {
+        let pts: Vec<(V3, P2)> = ring.iter().filter_map(|k| at.get(k).copied()).collect();
+        // straight runs as one edge
+        let m = pts.len();
+        let kept: Vec<(V3, P2)> = (0..m)
+            .filter(|&i| {
+                let (a, b, c) = (pts[(i + m - 1) % m].0, pts[i].0, pts[(i + 1) % m].0);
+                let (e, g) = (sub(b, a), sub(c, b));
+                let x = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]];
+                dot(x, x).sqrt() > 1e-9 * (dot(e, e).sqrt() * dot(g, g).sqrt()).max(1e-12) || dot(e, g) < 0.0
+            })
+            .map(|i| pts[i])
+            .collect();
+        // a sliver left by points that didn't weld: no area, dropped
+        if kept.len() < 3 || dot(newell(&kept.iter().map(|p| p.0).collect::<Vec<_>>()), n).abs() < 1e-9 {
+            continue;
+        }
+        contours.push(kept.iter().map(|p| p.0).collect());
+        uvs.push(kept.iter().map(|p| p.1).collect());
+    }
+    if contours.is_empty() {
+        return fallback(group);
+    }
+    vec![Face { contours, normal: n, part, uv: uvs, island }]
 }
 
 /// What a boolean does with two solids.
@@ -280,7 +410,7 @@ impl Op {
 }
 
 fn combine(a: &Mesh, b: &Mesh, op: Op) -> Option<Mesh> {
-    let (mut a, mut b) = (Bsp::new(polys(a)?), Bsp::new(polys(b)?));
+    let (mut a, mut b) = (Bsp::new(polys(a, 0)?), Bsp::new(polys(b, a.faces.len())?));
     match op {
         Op::Union => {
             a.clip_to(&b);
@@ -405,6 +535,22 @@ mod tests {
         // the faces carry their parts: the hole's walls are the bar's sides, turned inward
         assert!(r.faces.iter().any(|f| f.part == Part::Side));
         assert!(r.faces.iter().all(|f| f.uv.len() == f.contours.len() && f.uv[0].len() == f.contours[0].len()));
+    }
+
+    #[test]
+    fn the_pieces_of_a_cut_face_are_merged_back_into_one_face_with_a_hole() {
+        // a bar drilled through a block: the block's front is one face with a square hole, not a fan of pieces
+        let block = extrude(&[vec![[0.0, 0.0], [30.0, 0.0], [30.0, 30.0], [0.0, 30.0]]], 10.0, true);
+        let mut bar = extrude(&[square(10.0, 10.0, 10.0)], 30.0, true);
+        bar.translate([0.0, 0.0, 10.0]);
+        let r = subtract(&block, &bar).unwrap();
+        let fronts: Vec<&Face> = r.faces.iter().filter(|f| f.part == Part::Front && f.normal[2] > 0.5).collect();
+        assert_eq!(fronts.len(), 1, "{}", fronts.len());
+        assert_eq!(fronts[0].contours.len(), 2);
+        assert!(fronts[0].contours.iter().all(|c| c.len() == 4), "{:?}", fronts[0].contours.iter().map(Vec::len).collect::<Vec<_>>());
+        // 4 walls + 4 hole walls + front + back
+        assert_eq!(r.faces.len(), 10);
+        assert!((vol(&r) - 8000.0).abs() < 1e-6);
     }
 
     #[test]
