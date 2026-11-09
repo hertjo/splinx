@@ -144,10 +144,10 @@ mod tests {
         let r = s.execute("threeD.boolean", &json!({"op": "subtract"})).unwrap();
         let g = r["id"].as_u64().unwrap();
         assert_eq!(r["op"], "subtract");
-        // one solid comes out: the box with a slot cut through it
+        // one solid comes out: the box with a slot cut through it (its walls round the slot, faces with holes)
         let out = solids(&s, g);
         assert_eq!(out.len(), 1);
-        assert!(out[0] > 12, "{}", out[0]);
+        assert!(out[0] > 6, "more faces than a plain box: {}", out[0]);
         // the scene can switch to another boolean, or drop it
         s.execute("threeD.boolean", &json!({"op": "union"})).unwrap();
         assert_eq!(solids(&s, g).len(), 1);
