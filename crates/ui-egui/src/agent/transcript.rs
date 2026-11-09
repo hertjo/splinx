@@ -133,6 +133,12 @@ pub enum Entry {
     },
     /// A `!command` the user ran, with its output.
     Shell(Box<super::shell::ShellBlock>),
+    /// What a turn changed in the documents: Compare, Undo / Redo ([`super::changes`]); `id` keys its checkpoint.
+    Changes {
+        id: u64,
+        docs: Vec<String>,
+        undone: bool,
+    },
     /// A line from the panel itself (connection state, errors).
     Notice {
         text: String,
@@ -145,6 +151,7 @@ impl Entry {
     pub fn to_json(&self) -> Value {
         match self {
             Entry::User { text, chips } => json!({"kind": "user", "text": text, "chips": chips}),
+            Entry::Changes { id, docs, undone } => json!({"kind": "changes", "id": id, "documents": docs, "undone": undone}),
             Entry::Agent { text } => json!({"kind": "agent", "text": text}),
             Entry::Thought { text, .. } => json!({"kind": "thought", "text": text}),
             Entry::Tool(t) => json!({"kind": "tool", "id": t.id, "title": t.title, "tool": t.kind, "status": t.status, "diffs": t.diffs.len()}),
@@ -222,6 +229,8 @@ pub struct Runtime {
     pub heights: Vec<(u64, f32)>,
     /// Context chips the next message takes along ([`super::canvas`]).
     pub chips: Vec<super::canvas::Chip>,
+    /// What turns changed, and their checkpoints ([`super::changes`]).
+    pub changes: super::changes::Changes,
     /// Files and pictures the next message takes along ([`super::attach`]).
     pub files: Vec<String>,
     /// The attached picture opened large over the window.
