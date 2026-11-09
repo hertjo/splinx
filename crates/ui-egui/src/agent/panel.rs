@@ -67,6 +67,10 @@ pub fn show_window(app: &mut SplinxApp, ctx: &egui::Context) {
 /// Header, chat and input, filling `ui`.
 fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    let whole = ui.max_rect();
+    app.agent.panel_rect = Some((whole, ui.ctx().cumulative_frame_nr()));
+    super::attach::drop_hint(ui, whole);
+    super::attach::preview(app, &ui.ctx().clone());
     // voice: the hold-to-talk key, a finished transcription, the voice reading replies
     super::voice::keys(app, ui);
     super::voice::poll(app, &ui.ctx().clone());
@@ -712,6 +716,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 crate::menus::invoke(app, "agent.permission", json!({"request": request, "option": option, "name": name}));
             }
             view::Action::OpenUrl(url) => app.open_url(&url),
+            view::Action::Preview(path) => app.agent.preview = Some(path),
             view::Action::ShellStop(id) => {
                 crate::menus::invoke(app, "agent.shell.stop", json!({"id": id}));
             }
@@ -919,8 +924,13 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         top: 8,
         bottom: 6,
     });
+    // a picture on the clipboard pasted into the input is attached (text pastes as text)
+    if had_focus && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)) || matches!(e, egui::Event::Key { key: Key::V, pressed: true, modifiers, .. } if modifiers.command))) {
+        super::attach::paste(app);
+    }
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
+        super::attach::tray(app, ui);
         egui::ScrollArea::vertical().id_salt("agent-input-scroll").max_height(INPUT_MAX).auto_shrink([false, true]).show(ui, |ui| {
             let edit = egui::TextEdit::multiline(&mut app.agent.input)
                 .id(input_id)
@@ -957,7 +967,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let can_send = !app.agent.input.trim().is_empty();
+                let can_send = !app.agent.input.trim().is_empty() || !app.agent.files.is_empty();
                 if app.agent.busy.is_some() {
                     if stop_button(ui).clicked() {
                         crate::menus::invoke(app, "agent.stop", json!({}));
@@ -971,7 +981,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         });
     });
     app.agent.focused = ui.memory(|m| m.has_focus(input_id));
-    if send && !app.agent.input.trim().is_empty() {
+    if send && (!app.agent.input.trim().is_empty() || !app.agent.files.is_empty()) {
         crate::menus::invoke(app, "agent.send", json!({}));
         app.agent.focus_input = true;
     } else if send && let Some(card) = super::question::open_card(&mut app.agent.entries).filter(|c| c.can_submit()) {
@@ -1014,8 +1024,30 @@ fn context_button(app: &mut SplinxApp, ui: &mut Ui) {
         ui.painter().rect_filled(rect, CornerRadius::same(6), t.hover);
     }
     icons::paint(ui, "at-sign", rect.shrink(4.0), t.icon);
-    let resp = resp.on_hover_text(tl!("Attach context: the document, the selection or the script"));
+    let resp = resp.on_hover_text(tl!("Attach files, images, a snapshot, or the document, selection or script"));
     egui::Popup::menu(&resp).width(260.0).show(|ui| {
+        // files and pictures, and what the canvas shows
+        for (icon, title, blurb, which) in [
+            ("dt-attach", tl!("Files and images…"), tl!("Screenshots, photos, PDFs, data, code"), 0),
+            ("dt-image", tl!("Snapshot of the canvas"), tl!("What you see, as a picture the agent sees"), 1),
+        ] {
+            let (row, r) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+            if r.hovered() {
+                ui.painter().rect_filled(row, CornerRadius::same(6), t.hover);
+            }
+            icons::paint(ui, icon, Rect::from_center_size(row.left_center() + vec2(16.0, 0.0), vec2(15.0, 15.0)), t.icon);
+            ui.painter().text(egui::pos2(row.left() + 32.0, row.center().y - 8.0), egui::Align2::LEFT_CENTER, title, theme::semibold(12.5), t.text_strong);
+            ui.painter().text(egui::pos2(row.left() + 32.0, row.center().y + 8.0), egui::Align2::LEFT_CENTER, blurb, egui::FontId::proportional(11.0), t.text_dim);
+            if r.clicked() {
+                if which == 0 {
+                    super::attach::pick(app);
+                } else if let Err(e) = super::attach::snapshot(app) {
+                    app.status(e);
+                }
+                ui.close();
+            }
+        }
+        ui.separator();
         for c in super::canvas::Chip::ALL {
             let held = app.agent.chips.contains(&c);
             let (row, r) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
@@ -1275,7 +1307,18 @@ mod tests {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
         let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
-        let states: [(&str, Setup); 9] = [
+        let states: [(&str, Setup); 10] = [
+            ("attachments", |app| {
+                let asset = |p: &str| format!("{}/../../{p}", env!("CARGO_MANIFEST_DIR"));
+                app.agent.push(Entry::User {
+                    text: "Make the chart look like this screenshot, and use the colours of the second one".into(),
+                    chips: vec![format!("file:{}", asset("docs/images/deck-view.png")), format!("file:{}", asset("docs/images/trace-landscape.png")), format!("file:{}", asset("ROADMAP.md"))],
+                });
+                app.agent.push(Entry::Agent {
+                    text: "The screenshot uses a **two-panel layout** with a muted grid and one accent. I'll take the landscape's blues for the series and keep the labels in ink.".into(),
+                });
+                app.agent.files = vec![asset("docs/images/app-tube.png"), asset("docs/images/app-curl3d.png"), asset("README.md")];
+            }),
             ("palette", |app| {
                 use crate::agent::palette::{PaletteCard, STANFORD};
                 app.agent.push(Entry::User { text: "Use Stanford's colours for the deck".into(), chips: vec![] });

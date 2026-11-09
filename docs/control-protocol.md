@@ -47,6 +47,7 @@ committed).
 | `ui.menu.list` / `ui.menu.invoke` | `{command, params}` | the full menu tree / invoke an item |
 | `ui.contextMenu.list` | | the canvas context menu for the current selection, flattened like `ui.menu.list` (`path` holds its submenus). `ui.click {x, y, button: "right"}` on the canvas opens it, after selecting the object there unless it is already selected |
 | `ui.tool.select` / `ui.tool.list` | `{tool}` | |
+| `ui.drop` | `{paths: [..], x?, y?, hover?, shift?}` | files dragged in from another app: with `hover: true` they show hovering at (x, y) (the agent panel shows *Drop to attach*), else they drop there as a real drop does: attached to the agent's next message over the agent panel, placed on the canvas (Shift embeds), opened over the tab bar → `{target}` |
 | `ui.press` / `ui.release` | `{x, y, button?, shift?, alt?, cmd?}` | hold and let go of a mouse button in screen space; `ui.move` between them drags, one frame per move (so a client can capture every frame of a drag) |
 | `ui.pointer` | `{events:[{kind: down|drag|up|move|doubleclick, x, y, space?: "doc"|"screen", mods?}]}` | drive the active tool exactly like the mouse |
 | `ui.key` / `ui.text` | `{key, shift?, alt?, cmd?}` / `{text}` | synthetic keyboard input |

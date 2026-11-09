@@ -68,7 +68,7 @@ pub fn open_document(app: &mut SplinxApp, name: &str, bytes: &[u8], path: Option
 }
 
 /// A path from the open dialog, or "cancelled".
-fn pick_open(app: &mut SplinxApp, pick: &FilePick) -> Result<String, String> {
+pub(crate) fn pick_open(app: &mut SplinxApp, pick: &FilePick) -> Result<String, String> {
     app.services.pick_open.as_mut().and_then(|f| f(pick)).ok_or_else(|| "cancelled".into())
 }
 

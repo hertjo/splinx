@@ -229,6 +229,35 @@ fn handle_active(app: &mut SplinxApp, ctx: &egui::Context, req: &ControlRequest)
             ctx.request_repaint();
             ok(Value::Null)
         }
+        "ui.drop" => {
+            // files dragged in from another app: shown hovering at (x, y) with `hover`, else dropped there (on the
+            // canvas, the agent panel or the tab bar, as a real drop)
+            let paths: Vec<String> = p.get("paths").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            if paths.is_empty() {
+                return err("pass `paths`: the files to drop");
+            }
+            let pos = p.get("x").and_then(Value::as_f64).zip(p.get("y").and_then(Value::as_f64)).map(|(x, y)| egui::pos2(x as f32, y as f32));
+            if let Some(pos) = pos {
+                app.synthetic.push(egui::Event::PointerMoved(pos));
+            }
+            ctx.request_repaint();
+            if p.get("hover").and_then(Value::as_bool).unwrap_or(false) {
+                app.synthetic_hover = paths.iter().map(std::path::PathBuf::from).collect();
+                return ok(Value::Null);
+            }
+            app.synthetic_hover.clear();
+            let target = app.drop_target(pos, p.get("shift").and_then(Value::as_bool).unwrap_or(false));
+            let files = paths
+                .into_iter()
+                .map(|path| {
+                    let name = splinx_engine::cmd::fileio::file_name(&path);
+                    let bytes = if target == crate::place::DropTarget::Open { std::fs::read(&path).unwrap_or_default() } else { vec![] };
+                    (name, Some(path), bytes)
+                })
+                .collect();
+            crate::place::drop_files(app, files, target);
+            ok(json!({"target": format!("{target:?}")}))
+        }
         "ui.move" => {
             let pos = egui::pos2(p.get("x").and_then(Value::as_f64).unwrap_or(0.0) as f32, p.get("y").and_then(Value::as_f64).unwrap_or(0.0) as f32);
             app.synthetic.push(egui::Event::PointerMoved(pos));

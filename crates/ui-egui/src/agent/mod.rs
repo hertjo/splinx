@@ -17,6 +17,7 @@ use crate::SplinxApp;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod activity;
+pub mod attach;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
 #[cfg(not(target_arch = "wasm32"))]
@@ -609,7 +610,7 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     // a new message: the voice stops reading the last answer
     app.agent.voice.hush();
     let text = text.trim().to_string();
-    if text.is_empty() {
+    if text.is_empty() && app.agent.files.is_empty() {
         return Err("Nothing to send".into());
     }
     app.agent.history_pos = None;
@@ -643,7 +644,10 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     }
     let chips = canvas::chips_for(&text, &app.agent.chips);
     app.agent.chips.clear();
-    app.agent.push(Entry::User { text: text.clone(), chips: chips.iter().map(|c| c.id().to_string()).collect() });
+    let files = std::mem::take(&mut app.agent.files);
+    let mut held: Vec<String> = chips.iter().map(|c| c.id().to_string()).collect();
+    held.extend(files.iter().map(|f| format!("{}{f}", attach::CHIP)));
+    app.agent.push(Entry::User { text: text.clone(), chips: held });
     let mut parts = shell::take_context(app);
     if std::mem::take(&mut app.agent.history.replay_pending) && app.agent.connection.is_none() {
         // A chat opened from the history: the new session gets the earlier conversation.
@@ -658,7 +662,10 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
         }
     }
     parts.extend(canvas::context_parts(app, &chips));
-    parts.push(splinx_agent::PromptPart::Text(text));
+    parts.extend(attach::parts(&files));
+    if !text.is_empty() {
+        parts.push(splinx_agent::PromptPart::Text(text));
+    }
     if let Err(e) = session::prompt(app, parts) {
         app.agent.push(Entry::Notice { text: e.clone(), error: true });
         return Err(e);

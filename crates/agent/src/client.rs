@@ -10,7 +10,7 @@ use agent_client_protocol::schema::v1::{
     ElicitationCapabilities, ElicitationFormCapabilities, EmbeddedResource, EmbeddedResourceResource, EnvVariable, Implementation, InitializeRequest,
     InitializeResponse, McpServer as AcpMcpServer, McpServerStdio, NewSessionRequest, PromptRequest, RequestPermissionOutcome,
     RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOptionValue, SessionId, SessionNotification,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, TextResourceContents,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, TextResourceContents, ImageContent, ResourceLink,
 };
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectTo, ConnectionTo, Responder, UntypedMessage};
 use futures::StreamExt;
@@ -130,7 +130,7 @@ pub(crate) async fn run_with(
             while let Some(command) = commands.next().await {
                 match command {
                     Command::Prompt(parts) => {
-                        let request = PromptRequest::new(sid.clone(), parts.into_iter().map(prompt_block).collect());
+                        let request = PromptRequest::new(sid.clone(), parts.into_iter().map(|p| prompt_block(p, info.images)).collect());
                         let (cx2, emit2) = (cx.clone(), emit.clone());
                         cx.spawn(async move {
                             match cx2.send_request(request).block_task().await {
@@ -233,6 +233,8 @@ pub(crate) struct Info {
     pub logout: bool,
     /// It pushes `_auth/status_update` (`agentCapabilities._meta.authStatus`).
     pub reports_status: bool,
+    /// It takes images in a prompt (`promptCapabilities.image`); else a picture goes as a link to its file.
+    pub images: bool,
 }
 
 impl Info {
@@ -246,6 +248,7 @@ impl Info {
             methods: init.auth_methods.iter().take(convert::MAX_ITEMS).map(convert::auth_method).collect(),
             logout: caps.auth.logout.is_some(),
             reports_status: caps.meta.as_ref().is_some_and(|m| m.contains_key("authStatus")),
+            images: caps.prompt_capabilities.image,
         }
     }
 }
@@ -271,18 +274,39 @@ fn mcp_server(s: &crate::McpServer) -> AcpMcpServer {
     )
 }
 
-fn prompt_block(part: PromptPart) -> ContentBlock {
+/// A prompt part as ACP content; `images`: the agent takes image blocks (else a picture goes as a link to its file).
+fn prompt_block(part: PromptPart, images: bool) -> ContentBlock {
     match part {
         PromptPart::Text(text) => ContentBlock::Text(TextContent::new(text)),
         PromptPart::Resource { uri, mime, text } => ContentBlock::Resource(EmbeddedResource::new(EmbeddedResourceResource::TextResourceContents(
             TextResourceContents::new(text, uri).mime_type(mime),
         ))),
+        PromptPart::Image { mime, data_base64, uri } => match uri {
+            Some(uri) if !images => {
+                let name = uri.rsplit('/').next().unwrap_or("image").to_string();
+                ContentBlock::ResourceLink(ResourceLink::new(name, uri).mime_type(mime))
+            }
+            uri => ContentBlock::Image(ImageContent::new(data_base64, mime).uri(uri)),
+        },
+        PromptPart::Link { name, uri, mime } => ContentBlock::ResourceLink(ResourceLink::new(name, uri).mime_type(mime)),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pictures_go_as_images_where_the_agent_takes_them_and_as_links_elsewhere() {
+        let pic = || PromptPart::Image { mime: "image/png".into(), data_base64: "iVBO".into(), uri: Some("file:///tmp/shot.png".into()) };
+        let json = |b: ContentBlock| serde_json::to_value(b).unwrap();
+        let image = json(prompt_block(pic(), true));
+        assert_eq!((image["type"].as_str(), image["mimeType"].as_str(), image["data"].as_str()), (Some("image"), Some("image/png"), Some("iVBO")));
+        let link = json(prompt_block(pic(), false));
+        assert_eq!((link["type"].as_str(), link["uri"].as_str(), link["name"].as_str()), (Some("resource_link"), Some("file:///tmp/shot.png"), Some("shot.png")));
+        let file = json(prompt_block(PromptPart::Link { name: "data.csv".into(), uri: "file:///tmp/data.csv".into(), mime: Some("text/csv".into()) }, true));
+        assert_eq!((file["type"].as_str(), file["name"].as_str()), (Some("resource_link"), Some("data.csv")));
+    }
 
     #[test]
     fn the_system_prompt_goes_in_session_new_meta() {
