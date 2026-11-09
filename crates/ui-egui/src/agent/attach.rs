@@ -298,7 +298,8 @@ pub fn in_message(ui: &mut Ui, paths: &[&str], width: f32) -> Option<String> {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true), |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             ui.set_max_width(cols as f32 * (side + 6.0));
-            for (i, p) in pictures.iter().enumerate() {
+            // laid out right to left: the last first, so they read in the order they were attached
+            for (i, p) in pictures.iter().enumerate().rev() {
                 // a single picture keeps its shape (up to 4 : 3 tall)
                 let size = if one {
                     let a = image_aspect(ui, p).unwrap_or(4.0 / 3.0).clamp(0.75, 3.0);

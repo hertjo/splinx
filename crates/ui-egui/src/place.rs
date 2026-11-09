@@ -356,7 +356,7 @@ pub fn drain(app: &mut SplinxApp) {
 /// Files dragged over the window: the canvas is outlined where they would be placed.
 pub fn paint_drop_highlight(app: &SplinxApp, ctx: &egui::Context, painter: &egui::Painter, rect: egui::Rect) {
     let hovering = ctx.input(|i| !i.raw.hovered_files.is_empty());
-    if !hovering || matches!(app.drop_target(ctx.input(|i| i.pointer.latest_pos()), false), DropTarget::Open) {
+    if !hovering || matches!(app.drop_target(ctx.input(|i| i.pointer.latest_pos()), false), DropTarget::Open | DropTarget::Agent) {
         return;
     }
     let t = Tokens::get(ctx);
