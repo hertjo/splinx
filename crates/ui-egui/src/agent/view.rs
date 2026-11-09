@@ -32,28 +32,59 @@ pub enum Action {
     Question(usize, super::question::CardAction),
     /// Open an attached picture large.
     Preview(String),
+    /// Take the chat back to before message `index` (or the message answer `index` answers): ask it again
+    /// (`resend`), or put it back in the input to edit.
+    Rewind { index: usize, resend: bool },
+    /// A new chat with the conversation up to entry `index`.
+    Branch(usize),
 }
 
-/// While the pointer is over a message (`r`, its bubble), a small Copy button in its top-right corner; a click
-/// copies the whole message (its Markdown as written). Text can also be selected by dragging, and ⌘C copies that.
-fn copy_corner(ui: &mut Ui, r: Rect, text: &str, id: (usize, &str), env: &mut md_view::Env) {
-    let near = ui.rect_contains_pointer(r.expand2(vec2(36.0, 4.0)));
+/// While the pointer is over a message (`r`, its bubble), its tools float on its top edge: Copy (the whole message as
+/// written), and for a conversation Edit (yours only), Retry and Branch. Text can also be selected by dragging, and
+/// ⌘C copies that.
+fn message_tools(ui: &mut Ui, r: Rect, i: usize, text: &str, mine: bool, env: &mut md_view::Env) {
+    let id = (i, mine);
     let copied_at = ui.ctx().data(|d| d.get_temp::<f64>(egui::Id::new(("agent-copied", id))));
     let now = ui.input(|i| i.time);
     let fresh = copied_at.is_some_and(|at| now - at < 1.4);
+    let tools: &[(&str, &str)] = if mine {
+        &[("copy", "Copy"), ("pencil", "Edit"), ("rotate-ccw", "Retry"), ("git-branch", "Branch from here")]
+    } else {
+        &[("copy", "Copy"), ("rotate-ccw", "Retry"), ("git-branch", "Branch from here")]
+    };
+    let (bw, gap) = (26.0, 2.0);
+    let w = tools.len() as f32 * bw + (tools.len() - 1) as f32 * gap + 8.0;
+    // on the top edge, at the end the message is aligned to
+    let x = r.right() - w - 10.0;
+    let bar = Rect::from_min_size(egui::pos2(x.max(r.left()), r.top() - 24.0), vec2(w, 30.0));
+    let near = ui.rect_contains_pointer(r.union(bar).expand(4.0));
     if !near && !fresh {
         return;
     }
     let t = Tokens::get(ui.ctx());
-    let b = Rect::from_min_size(egui::pos2(r.right() - 28.0, r.top() + 5.0), vec2(22.0, 22.0));
-    let resp = ui.interact(b, ui.id().with(("copy-msg", id)), Sense::click());
-    ui.painter().rect_filled(b, CornerRadius::same(6), if resp.hovered() { t.hover } else { t.panel });
-    ui.painter().rect_stroke(b, CornerRadius::same(6), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
-    let icon = if fresh { "check" } else { "copy" };
-    crate::icons::paint(ui, icon, b.shrink(5.0), if fresh { t.accent } else { t.icon });
-    if resp.on_hover_text(tl!("Copy message")).clicked() {
-        env.actions.push(Action::Copy(text.to_string()));
-        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("agent-copied", id)), now));
+    let p = ui.painter();
+    p.add(egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(if t.dark { 90 } else { 28 }) }.as_shape(bar, CornerRadius::same(9)));
+    p.rect_filled(bar, CornerRadius::same(9), t.panel);
+    p.rect_stroke(bar, CornerRadius::same(9), Stroke::new(1.0, t.divider), StrokeKind::Inside);
+    for (k, (icon, tip)) in tools.iter().enumerate() {
+        let b = Rect::from_min_size(egui::pos2(bar.left() + 4.0 + k as f32 * (bw + gap), bar.top() + 2.0), vec2(bw, bw));
+        let resp = ui.interact(b, ui.id().with(("msg-tool", id, k)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(b, CornerRadius::same(7), t.hover);
+        }
+        let (icon, tint) = if *icon == "copy" && fresh { ("check", t.accent) } else { (*icon, if resp.hovered() { t.text_strong } else { t.icon }) };
+        crate::icons::paint(ui, icon, Rect::from_center_size(b.center(), vec2(14.0, 14.0)), tint);
+        if resp.on_hover_text(tl!(tip)).clicked() {
+            match tools[k].0 {
+                "copy" => {
+                    env.actions.push(Action::Copy(text.to_string()));
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("agent-copied", id)), now));
+                }
+                "pencil" => env.actions.push(Action::Rewind { index: i, resend: false }),
+                "rotate-ccw" => env.actions.push(Action::Rewind { index: i, resend: true }),
+                _ => env.actions.push(Action::Branch(i)),
+            }
+        }
     }
     if fresh {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
@@ -123,8 +154,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                         });
                     })
                     .response;
-                // the copy button sits just left of your message
-                copy_corner(ui, bubble.rect.translate(vec2(-34.0, 0.0)).with_max_x(bubble.rect.left() - 4.0), text, (i, "user"), env);
+                message_tools(ui, bubble.rect, i, text, true, env);
             });
         }
         Entry::Agent { text } => {
@@ -141,7 +171,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                     message(ui, i, text, md, env);
                 })
                 .response;
-            copy_corner(ui, bubble.rect, text, (i, "agent"), env);
+            message_tools(ui, bubble.rect, i, text, false, env);
         }
         Entry::Thought { text, open } => {
             if !prev_agentish {

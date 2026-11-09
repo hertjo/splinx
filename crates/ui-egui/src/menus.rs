@@ -309,6 +309,8 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.float", "Float Agent Panel", "", "{on?: bool} float the Agent panel over the window, or dock it at the right edge; toggles when omitted"),
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
+    ("agent.rewind", "Edit Agent Message", "", "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}"),
+    ("agent.branch", "Branch Agent Chat", "", "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}"),
     ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
     (
         "agent.status",

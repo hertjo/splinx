@@ -719,6 +719,16 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             }
             view::Action::OpenUrl(url) => app.open_url(&url),
             view::Action::Preview(path) => app.agent.preview = Some(path),
+            view::Action::Rewind { index, resend } => {
+                if let Err(e) = app.run("agent.rewind", json!({"index": index, "resend": resend})) {
+                    app.status(e);
+                }
+            }
+            view::Action::Branch(index) => {
+                if let Err(e) = app.run("agent.branch", json!({"index": index})) {
+                    app.status(e);
+                }
+            }
             view::Action::ShellStop(id) => {
                 crate::menus::invoke(app, "agent.shell.stop", json!({"id": id}));
             }

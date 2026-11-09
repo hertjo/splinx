@@ -280,6 +280,17 @@ impl Runtime {
         id
     }
 
+    /// After the entries were cut back (Edit, Retry, Branch): measured heights and caches start again, the chat
+    /// scrolls to its end.
+    pub fn reset_view(&mut self) {
+        self.md.clear();
+        self.heights.clear();
+        self.group_heights.clear();
+        self.history_pos = None;
+        self.scroll_to_end = true;
+        self.chat_gen += 1;
+    }
+
     /// Start over with an empty chat.
     pub fn new_chat(&mut self) {
         self.entries.clear();
