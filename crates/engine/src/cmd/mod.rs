@@ -65,6 +65,7 @@ mod recolor;
 pub mod recovery;
 mod select;
 mod three_export;
+mod three_boolean;
 mod three_material;
 pub(crate) mod slices;
 pub mod source;
@@ -194,6 +195,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(recolor::specs());
         v.extend(fileio::specs());
         v.extend(three_export::specs());
+        v.extend(three_boolean::specs());
         v.extend(three_material::specs());
         v.extend(create::specs());
         v.extend(object::specs());

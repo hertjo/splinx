@@ -814,7 +814,95 @@ fn scene_members(n: &Node, traced: bool) -> Vec<Member<'_>> {
     }
     let mut members = vec![];
     collect(n, traced, &mut members);
+    if let Some(op) = scene_boolean(n) {
+        combine_members(&mut members, op);
+    }
     members
+}
+
+/// The boolean a scene's `boolean` option asks for: its solids combined into one.
+fn scene_boolean(n: &Node) -> Option<splinx_three::csg::Op> {
+    let fx = n.appearance.effects.iter().rev().find(|e| e.visible && e.id == SCENE)?;
+    fx.params.get("boolean").and_then(Value::as_str).and_then(splinx_three::csg::Op::parse)
+}
+
+/// A scene's closed solids (not melting into water) combined by `op` into one, in place of the first of them
+/// (the base: the backmost in the stacking order, as Pathfinder's Minus Front keeps the back object). The result
+/// keeps the base's material, colour and settings; the scene still turns about all of them, so changing the
+/// boolean doesn't move the camera. Combined meshes are kept, so turning the scene doesn't combine them again.
+fn combine_members<'a>(members: &mut Vec<Member<'a>>, op: splinx_three::csg::Op) {
+    use std::hash::{Hash, Hasher};
+    use std::sync::{Mutex, OnceLock};
+    let at: Vec<usize> = members
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| matches!(m, Member::Solid(_, b) if !b.water && b.mesh.closed && !b.mesh.faces.is_empty()))
+        .map(|(i, _)| i)
+        .collect();
+    if at.len() < 2 {
+        return;
+    }
+    let built = |i: usize| match &members[i] {
+        Member::Solid(_, b) => Some(&**b),
+        Member::Flat(_) => None,
+    };
+    let meshes: Vec<&Mesh> = at.iter().filter_map(|i| built(*i)).map(|b| &b.mesh).collect();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (op as u8).hash(&mut h);
+    for m in &meshes {
+        m.faces.len().hash(&mut h);
+        for f in &m.faces {
+            for q in f.contours.iter().flatten() {
+                q.map(f64::to_bits).hash(&mut h);
+            }
+            for u in f.uv.iter().flatten() {
+                u.map(f64::to_bits).hash(&mut h);
+            }
+        }
+    }
+    let key = h.finish();
+    type Done = Mutex<Vec<(u64, Arc<Mesh>)>>;
+    static DONE: OnceLock<Done> = OnceLock::new();
+    let done = DONE.get_or_init(|| Mutex::new(vec![]));
+    let cached = done.lock().ok().and_then(|d| d.iter().find(|(k, _)| *k == key).map(|(_, m)| m.clone()));
+    let result = match cached {
+        Some(m) => m,
+        None => {
+            let Some(m) = splinx_three::csg::boolean(&meshes, op) else { return };
+            let m = Arc::new(m);
+            if let Ok(mut d) = done.lock() {
+                d.retain(|(k, _)| *k != key);
+                d.push((key, m.clone()));
+                // a handful of scenes being edited at once
+                if d.len() > 8 {
+                    d.remove(0);
+                }
+            }
+            m
+        }
+    };
+    let rest = at.iter().filter_map(|i| built(*i)).fold(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]), |(lo, hi), b| {
+        (std::array::from_fn(|k| lo[k].min(b.rest.0[k])), std::array::from_fn(|k| hi[k].max(b.rest.1[k])))
+    });
+    let first = at[0];
+    let (node, combined): (&'a Node, Built) = match &members[first] {
+        Member::Solid(node, base) => {
+            let mut mesh = (*result).clone();
+            if smoothed(&base.p) {
+                mesh.smooth(SMOOTH_CREASE);
+            }
+            (node, Built { mesh, rest, material: base.material, base: base.base, water: false, time: base.time, p: base.p.clone() })
+        }
+        Member::Flat(_) => return,
+    };
+    let mut k = 0;
+    members.retain(|_| {
+        let keep = k == first || !at.contains(&k);
+        k += 1;
+        keep
+    });
+    // the members before the base are unchanged, so it is still at `first`
+    members[first] = Member::Solid(node, Box::new(combined));
 }
 
 /// What a scene turns about: the centre and size of everything in it (solids at rest).
