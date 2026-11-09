@@ -329,7 +329,7 @@ mod card_tests {
             let mut clicked = None;
             let mut texts = vec![];
             let mut out = ctx.run_ui(input, |ui| {
-                egui::CentralPanel::default().show_inside(ui, |ui| clicked = super::card(ui, 7, &["Results plot".to_string()], false));
+                egui::CentralPanel::default().show(ui, |ui| clicked = super::card(ui, 7, &["Results plot".to_string()], false));
             });
             out.textures_delta.clear();
             fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
