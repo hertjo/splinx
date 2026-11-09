@@ -103,7 +103,10 @@ pub fn show(app: &mut SplinxApp, ui: &mut egui::Ui) {
             }
         }
         let (r, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
-        ui.painter().circle_filled(r.center(), 6.0, if recording { t.error } else { t.icon });
+        // a ring with a dot, drawn like the outline icons beside it; the dot turns red while recording
+        let ink = if resp.hovered() { t.text_strong } else { t.icon };
+        ui.painter().circle_stroke(r.center(), 6.5, egui::Stroke::new(1.4, ink));
+        ui.painter().circle_filled(r.center(), 3.2, if recording { t.error } else { ink });
         if resp.on_hover_text(tl!("Begin Recording")).clicked() && !recording {
             let n = app.ui.action_sets.first().map(|s| s.actions.len()).unwrap_or(0) + 1;
             if app.ui.action_sets.is_empty() {

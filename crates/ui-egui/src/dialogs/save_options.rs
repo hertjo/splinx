@@ -146,7 +146,8 @@ fn option_row(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog, o: &FormatOpti
     if o.ty == "boolean" {
         ui.label("");
         let mut on = value.as_bool().unwrap_or(false);
-        if ui.checkbox(&mut on, label.trim_end_matches(':')).on_hover_text(o.description).changed() {
+        if crate::widgets::check(ui, label.trim_end_matches(':'), on, true) {
+            on = !on;
             d.fields.insert(o.name.into(), json!(on));
         }
         ui.end_row();

@@ -103,7 +103,8 @@ pub(super) fn text_area(ui: &mut egui::Ui, d: &mut Dialog, key: &str, width: f32
 /// A checkbox bound to `d.fields[key]`.
 pub(super) fn check(ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: &str) {
     let mut b = d.bool(key);
-    if ui.checkbox(&mut b, tl!(label)).changed() {
+    if crate::widgets::check(ui, tl!(label), b, true) {
+        b = !b;
         d.fields.insert(key.into(), Value::Bool(b));
     }
 }
@@ -121,20 +122,132 @@ pub(super) fn choice(ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: &str, 
     });
 }
 
+/// The documentation of what dialog `d` edits: its command's (`__command`, or the command whose menu item opens a
+/// dialog of its kind) or its effect's (`__effect`).
+fn spec_doc(d: &Dialog) -> Option<&'static str> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    let specs = splinx_engine::cmd::command_specs();
+    let cmd = d.fields.get("__command").and_then(Value::as_str);
+    if let Some(c) = cmd {
+        return specs.iter().find(|s| s.id == c).map(|s| s.params);
+    }
+    if let Some(e) = d.fields.get("__effect").and_then(Value::as_str) {
+        return splinx_effects::effect_info(e).map(|i| i.params);
+    }
+    // a menu dialog's kind → the command it was opened for
+    static BY_KIND: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    let by_kind = BY_KIND.get_or_init(|| {
+        let mut m = HashMap::new();
+        for s in specs {
+            if let Some((kind, _)) = crate::menus::menu_dialog(s.id) {
+                m.entry(kind).or_insert(s.params);
+            }
+        }
+        m
+    });
+    by_kind.get(d.kind.as_str()).copied()
+}
+
+/// The choices a spec's documentation lists for `key` (`key: "a"|"b"|"c"`, or `key?: …`), when it lists two or more.
+pub(super) fn spec_choices(doc: &str, key: &str) -> Option<Vec<String>> {
+    let bytes = doc.as_bytes();
+    let mut from = 0;
+    while let Some(i) = doc[from..].find(key).map(|i| i + from) {
+        from = i + key.len();
+        // the key itself, not the end of a longer name
+        if i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_') {
+            continue;
+        }
+        let mut rest = doc[from..].trim_start_matches('?');
+        let Some(r) = rest.strip_prefix(':') else { continue };
+        rest = r.trim_start();
+        let mut out = vec![];
+        // unquoted: `flat|center|edge`
+        if !rest.starts_with('"') {
+            let word = |r: &str| r.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-')).unwrap_or(r.len());
+            let mut r = rest;
+            loop {
+                let n = word(r);
+                if n == 0 {
+                    break;
+                }
+                out.push(r[..n].to_string());
+                match r[n..].strip_prefix('|') {
+                    Some(next) => r = next,
+                    None => break,
+                }
+            }
+            if out.len() >= 2 {
+                return Some(out);
+            }
+            continue;
+        }
+        while let Some(r) = rest.strip_prefix('"') {
+            let Some(end) = r.find('"') else { break };
+            out.push(r[..end].to_string());
+            rest = &r[end + 1..];
+            match rest.strip_prefix('|') {
+                Some(r) => rest = r.trim_start(),
+                None => break,
+            }
+        }
+        if out.len() >= 2 {
+            return Some(out);
+        }
+    }
+    None
+}
+
+/// Keys whose numbers are counts: edited as whole numbers.
+fn counts(k: &str) -> bool {
+    matches!(k, "rows" | "columns" | "cols" | "count" | "steps" | "sides" | "points" | "copies" | "levels" | "segments" | "colors" | "number")
+}
+
+/// A choice from `options` for the string field `k` (its label `Choice`), shown humanized.
+fn choice_field(ui: &mut egui::Ui, d: &mut Dialog, k: &str, options: &[String]) -> bool {
+    let cur = d.str(k);
+    let labels: Vec<String> = options.iter().map(|o| humanize_value(o)).collect();
+    let shown = options.iter().position(|o| o.eq_ignore_ascii_case(&cur)).map_or(cur.clone(), |i| labels[i].clone());
+    let names: Vec<&str> = labels.iter().map(String::as_str).collect();
+    match crate::widgets::dropdown(ui, k, &shown, &names, 160.0).and_then(|i| options.get(i)) {
+        Some(v) => {
+            d.fields.insert(k.into(), json!(v));
+            true
+        }
+        None => false,
+    }
+}
+
+/// A choice's value as words (`minusFront` → "Minus Front", `both` → "Both").
+fn humanize_value(v: &str) -> String {
+    humanize(v).trim_end_matches(':').to_string()
+}
+
 /// The generic dialog body: a field per non-boolean value (positions and indices hidden), the
 /// distances in `unit`.
 pub(super) fn grid(ui: &mut egui::Ui, d: &mut Dialog, unit: Unit) {
     let lengths = lengths(&d.kind);
+    let doc = spec_doc(d);
+    let keys: Vec<(String, Value)> = d.fields.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     egui::Grid::new("dlg").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-        let keys: Vec<(String, Value)> = d.fields.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        for (k, v) in keys {
-            if k == "x" || k == "y" || k == "origin" || k == "index" || v.is_boolean() {
+        for (k, v) in &keys {
+            if k == "x" || k == "y" || k == "origin" || k == "index" || k.starts_with("__") || v.is_boolean() {
                 continue;
             }
-            if lengths.contains(&k.as_str()) {
-                length_field(ui, d, &k, &humanized(&k), unit);
+            let options = v.as_str().and_then(|_| doc.and_then(|doc| spec_choices(doc, k)));
+            if let Some(options) = options {
+                ui.label(humanized(k));
+                choice_field(ui, d, k, &options);
+                ui.end_row();
+            } else if lengths.contains(&k.as_str()) {
+                length_field(ui, d, k, &humanized(k), unit);
             } else {
-                field(ui, d, &k, &humanized(&k));
+                // a count typed as a whole number ("4", not "4.0"), still a field to type over
+                if let Some(n) = v.as_f64().filter(|n| n.fract() == 0.0 && counts(k) && !v.is_i64()) {
+                    d.fields.insert(k.clone(), json!(n as i64));
+                }
+                field(ui, d, k, &humanized(k));
             }
         }
     });
@@ -151,6 +264,7 @@ pub(super) fn params(d: &Dialog) -> Value {
 pub(super) fn param_fields(ui: &mut egui::Ui, d: &mut Dialog, is_length: &dyn Fn(&str) -> bool, unit: Unit) -> bool {
     let t = Tokens::get(ui.ctx());
     let mut changed = false;
+    let doc = spec_doc(d);
     egui::Grid::new("fxgrid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         let keys: Vec<(String, Value)> =
             d.fields.iter().filter(|(k, _)| !k.starts_with("__") && k.as_str() != "preview").map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -169,7 +283,19 @@ pub(super) fn param_fields(ui: &mut egui::Ui, d: &mut Dialog, is_length: &dyn Fn
                 ui.end_row();
                 continue;
             }
+            if let Some(options) = v.as_str().and_then(|_| spec_choices(doc.unwrap_or(""), &k)) {
+                changed |= choice_field(ui, d, &k, &options);
+                ui.end_row();
+                continue;
+            }
             match v {
+                Value::Number(n) if n.as_f64().is_some_and(|x| x.fract() == 0.0) && counts(&k) => {
+                    let mut x = n.as_f64().unwrap_or(0.0) as i64;
+                    if ui.add(egui::DragValue::new(&mut x).speed(0.2)).changed() {
+                        d.fields.insert(k, json!(x));
+                        changed = true;
+                    }
+                }
                 Value::Number(n) => {
                     let mut x = n.as_f64().unwrap_or(0.0);
                     let speed = if x.abs() > 20.0 { 1.0 } else { 0.1 };
@@ -179,7 +305,8 @@ pub(super) fn param_fields(ui: &mut egui::Ui, d: &mut Dialog, is_length: &dyn Fn
                     }
                 }
                 Value::Bool(mut b) => {
-                    if ui.checkbox(&mut b, "").changed() {
+                    if crate::widgets::check(ui, "", b, true) {
+                        b = !b;
                         d.fields.insert(k, json!(b));
                         changed = true;
                     }
@@ -230,8 +357,8 @@ pub(super) fn schema_fields(ui: &mut egui::Ui, d: &mut Dialog, specs: &[(String,
                     ui.add(egui::DragValue::new(&mut x).range(*min..=*max).speed(0.2)).changed().then(|| json!(x))
                 }
                 ParamSpec::Bool { .. } => {
-                    let mut b = cur.as_bool().unwrap_or(false);
-                    ui.checkbox(&mut b, "").changed().then(|| json!(b))
+                    let b = cur.as_bool().unwrap_or(false);
+                    crate::widgets::check(ui, "", b, true).then(|| json!(!b))
                 }
                 ParamSpec::Choice { options, .. } => {
                     let labels: Vec<&str> = options.iter().map(String::as_str).collect();
@@ -431,4 +558,29 @@ pub(super) fn bleed(ui: &mut egui::Ui, d: &mut Dialog, unit: splinx_doc::Unit, w
 pub(super) fn caption(ui: &mut egui::Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
     ui.label(egui::RichText::new(tl!(text)).size(11.0).color(t.text_dim));
+}
+
+#[cfg(test)]
+mod choice_tests {
+    use super::spec_choices;
+
+    #[test]
+    fn choices_come_from_the_spec_documentation() {
+        let doc = r#"{axis: "horizontal"|"vertical"|"both", scope?: "selection"|"document", maxis: "a"|"b", name: "x"}"#;
+        assert_eq!(spec_choices(doc, "axis"), Some(vec!["horizontal".into(), "vertical".into(), "both".into()]));
+        assert_eq!(spec_choices(doc, "scope"), Some(vec!["selection".into(), "document".into()]));
+        // one value is not a choice, and a key inside a longer one doesn't count
+        assert_eq!(spec_choices(doc, "name"), None);
+        assert_eq!(spec_choices(r#"{maxis: "a"|"b"}"#, "axis"), None);
+        // unquoted, and a plain value isn't a choice
+        assert_eq!(spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "appearance"), Some(vec!["flat".into(), "center".into(), "edge".into()]));
+        assert_eq!(spec_choices("{appearance?: flat|center|edge, rows?: n (4)}", "rows"), None);
+    }
+
+    #[test]
+    fn the_engine_documents_the_choices_the_dialogs_offer() {
+        let specs = splinx_engine::cmd::command_specs();
+        let doc = |id: &str| specs.iter().find(|s| s.id == id).map(|s| s.params).unwrap_or_default();
+        assert!(spec_choices(doc("object.reflect"), "axis").is_some_and(|o| o.len() >= 2), "{}", doc("object.reflect"));
+    }
 }

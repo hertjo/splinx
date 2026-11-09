@@ -455,7 +455,8 @@ fn header(app: &mut SplinxApp, ui: &mut Ui, anim: &Animation, doc: &Document, se
         ui.label(egui::RichText::new(format!("{:>5.2} / {:.2} s", now, anim.duration)).monospace().size(12.0).color(t.text_strong));
         ui.separator();
         let mut looping = anim.looping;
-        if ui.checkbox(&mut looping, tl!("Loop")).changed() {
+        if crate::widgets::check(ui, tl!("Loop"), looping, true) {
+            looping = !looping;
             crate::menus::invoke(app, "anim.settings", json!({"loop": looping}));
         }
         ui.label(egui::RichText::new(tl!("Length")).color(t.text_dim));

@@ -54,17 +54,22 @@ pub fn primary_button(ui: &mut Ui, text: &str) -> Response {
     resp
 }
 
-/// Outlined secondary pill (dialog Cancel).
+/// Quiet secondary pill beside a [`primary_button`] (dialog Cancel): the same shape, a soft fill and a hairline.
 pub fn secondary_button(ui: &mut Ui, text: &str) -> Response {
     let t = Tokens::get(ui.ctx());
-    let galley = ui.painter().layout_no_wrap(tl!(text).to_string(), theme::semibold(12.5), t.text);
+    let galley = ui.painter().layout_no_wrap(tl!(text).to_string(), theme::semibold(12.5), t.text_strong);
     let w = galley.size().x + 32.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(w.max(72.0), 28.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, CornerRadius::same(14), t.hover);
-    }
-    ui.painter().rect_stroke(rect, CornerRadius::same(14), Stroke::new(1.5, t.text_dim), StrokeKind::Inside);
-    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, t.text);
+    let fill = if resp.is_pointer_button_down_on() {
+        t.tool_active
+    } else if resp.hovered() {
+        t.hover
+    } else {
+        t.panel_darker
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(14), fill);
+    ui.painter().rect_stroke(rect, CornerRadius::same(14), Stroke::new(1.0, t.divider), StrokeKind::Inside);
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, t.text_strong);
     resp
 }
 

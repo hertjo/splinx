@@ -403,7 +403,8 @@ fn category_fields(ui: &mut egui::Ui, d: &mut Dialog, cat: &str, notes: &Notes) 
 
 fn bool_row(ui: &mut egui::Ui, d: &mut Dialog, key: &str, label: &str) {
     let mut b = d.bool(key);
-    if ui.checkbox(&mut b, tl!(label)).changed() {
+    if crate::widgets::check(ui, tl!(label), b, true) {
+        b = !b;
         d.fields.insert(key.into(), json!(b));
     }
 }
