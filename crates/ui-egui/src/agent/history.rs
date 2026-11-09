@@ -150,6 +150,9 @@ pub fn save_entries(entries: &[Entry]) -> Vec<Saved> {
                 },
             },
             Entry::Notice { text, error } => Saved::Notice { text: text.clone(), error: *error },
+            Entry::Changes { docs, undone, .. } => {
+                Saved::Notice { text: format!("{} {}", if *undone { "Undid the changes to" } else { "Changed" }, docs.join(", ")), error: false }
+            }
             Entry::Palette(p) => Saved::Palette {
                 name: p.name.clone(),
                 mode: p.mode.clone(),

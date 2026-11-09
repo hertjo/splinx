@@ -18,6 +18,7 @@ use crate::SplinxApp;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod activity;
 pub mod attach;
+pub mod changes;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
 #[cfg(not(target_arch = "wasm32"))]
@@ -509,6 +510,7 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             None => Err("mode must be a string".into()),
         },
         "agent.history" | "agent.history.open" | "agent.history.delete" | "agent.history.clear" => return history::command(app, id, p),
+        "agent.changes" | "agent.undoTurn" | "agent.redoTurn" | "agent.compare" => return changes::command(app, id, p),
         "agent.account" => {
             let kind = app.ui.agent.agent;
             if kind.key_vars().is_empty() {
@@ -705,6 +707,8 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     if !text.is_empty() {
         parts.push(splinx_agent::PromptPart::Text(text));
     }
+    // the documents as the turn finds them: what it changes can be compared and taken back
+    changes::begin(app);
     if let Err(e) = session::prompt(app, parts) {
         app.agent.push(Entry::Notice { text: e.clone(), error: true });
         return Err(e);

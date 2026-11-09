@@ -71,6 +71,8 @@ fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     app.agent.panel_rect = Some((whole, ui.ctx().cumulative_frame_nr()));
     super::attach::drop_hint(ui, whole);
     super::attach::preview(app, &ui.ctx().clone());
+    super::changes::finish(app);
+    super::changes::overlay(app, &ui.ctx().clone());
     // voice: the hold-to-talk key, a finished transcription, the voice reading replies
     super::voice::keys(app, ui);
     super::voice::poll(app, &ui.ctx().clone());
@@ -721,6 +723,11 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             view::Action::Preview(path) => app.agent.preview = Some(path),
             view::Action::Rewind { index, resend } => {
                 if let Err(e) = app.run("agent.rewind", json!({"index": index, "resend": resend})) {
+                    app.status(e);
+                }
+            }
+            view::Action::Command(cmd, params) => {
+                if let Err(e) = app.run(cmd, params) {
                     app.status(e);
                 }
             }

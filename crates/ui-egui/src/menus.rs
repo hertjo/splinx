@@ -310,6 +310,10 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("agent.new", "New Agent Chat", "", "{} start a new, empty chat in the Agent panel"),
     ("agent.setInput", "Set Agent Input", "", "{text} put text in the Agent panel's input box"),
     ("agent.rewind", "Edit Agent Message", "", "{index: an entry of agent.status (a message of yours, or an answer: back to the message it answers), resend?: bool} take the chat back to just before that message: with resend it is asked again (Retry), else its text and attachments go back in the input to edit and send (Edit); the agent starts a new session that gets the conversation before it → {entries}"),
+    ("agent.changes", "Agent Changes", "", "{} what the agent's turns changed → {changes: [{id, documents: [titles], undone}]}"),
+    ("agent.undoTurn", "Undo Agent Changes", "", "{id: agent.changes} put the documents a turn changed back as they were before it (one undo step each)"),
+    ("agent.redoTurn", "Redo Agent Changes", "", "{id: agent.changes} put back the agent's version of the documents a turn changed"),
+    ("agent.compare", "Compare Agent Changes", "", "{id: agent.changes, document?: n, on?: bool} show the documents a turn changed before and after, a slider between (Esc closes)"),
     ("agent.branch", "Branch Agent Chat", "", "{index: an entry of agent.status} a new chat with the conversation up to and including that entry (the chat you were in stays in the history as it was); its next message continues from there → {entries}"),
     ("agent.send", "Send to Agent", "", "{text?} send text (default: what the input box holds) to the agent → {entries}"),
     (

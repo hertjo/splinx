@@ -37,6 +37,8 @@ pub enum Action {
     Rewind { index: usize, resend: bool },
     /// A new chat with the conversation up to entry `index`.
     Branch(usize),
+    /// Run a panel command (the changes card's Compare, Undo, Redo).
+    Command(&'static str, serde_json::Value),
 }
 
 /// While the pointer is over a message (`r`, its bubble), its tools float on its top edge: Copy (the whole message as
@@ -296,6 +298,11 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
         }
         Entry::SignIn { agent, resolved } => super::signin::draw(ui, *agent, env.account, *resolved, env.signing, env.actions),
         Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
+        Entry::Changes { id, docs, undone } => {
+            if let Some((cmd, params)) = super::changes::card(ui, *id, docs, *undone) {
+                env.actions.push(Action::Command(cmd, params));
+            }
+        }
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {
                 ui.add(egui::Label::new(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim })).wrap().selectable(true));
@@ -333,6 +340,7 @@ pub fn signature(e: &Entry, prev_agentish: bool, width: f32) -> u64 {
         Entry::Permission { answer, title, .. } => (5u8, answer, title.len()).hash(&mut h),
         Entry::Shell(b) => (6u8, b.term.len(), b.running, b.open, b.attach, b.exit.is_some()).hash(&mut h),
         Entry::Notice { text, .. } => (7u8, text.len()).hash(&mut h),
+        Entry::Changes { id, undone, docs } => (11u8, id, undone, docs.len()).hash(&mut h),
         Entry::SignIn { resolved, .. } => (9u8, resolved).hash(&mut h),
         Entry::Palette(c) => (10u8, &c.card, c.markdown.len(), c.open).hash(&mut h),
         Entry::Question(c) => {
