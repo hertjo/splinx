@@ -91,6 +91,18 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
             }
             app.run("effect.apply", json!({"effect": THREE_D_SCENE, "item": null})).ok();
         }
+        // several solids: one solid made of them, live
+        if several {
+            widgets::divider(ui);
+            widgets::section_header(ui, tl!("Combine"));
+            ui.horizontal_wrapped(|ui| {
+                for (label, op, tip) in BOOLEANS.iter().skip(1) {
+                    if widgets::flat_button(ui, tl!(label), 72.0).on_hover_text(tl!(tip)).clicked() {
+                        app.run("threeD.boolean", json!({"op": op})).ok();
+                    }
+                }
+            });
+        }
         return;
     };
     if id == THREE_D_SCENE {
@@ -104,6 +116,11 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
                 if solids == 1 { tl!("solid, turned and lit together") } else { tl!("solids, turned and lit together") }
             ),
         );
+        if solids > 1 {
+            widgets::divider(ui);
+            widgets::section_header(ui, tl!("Combine"));
+            combine(app, ui, &p);
+        }
         widgets::divider(ui);
         widgets::section_header(ui, tl!("Rotation"));
         rotation(app, ui, index, &p);
@@ -165,6 +182,27 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         {
             app.run("window.panel", json!({"panel": "UV Map"})).ok();
         }
+    }
+}
+
+/// What a scene's solids can be combined into: label, `threeD.boolean` op, what it does.
+const BOOLEANS: [(&str, &str, &str); 4] = [
+    ("Separate", "none", "Each solid on its own"),
+    ("Union", "union", "The solids merged into one"),
+    ("Subtract", "subtract", "The front solids cut out of the backmost"),
+    ("Intersect", "intersect", "Only what the solids all fill"),
+];
+
+/// A scene's boolean: its solids kept apart or combined into one (live: they stay editable).
+fn combine(app: &mut SplinxApp, ui: &mut Ui, p: &Value) {
+    let op = p.get("boolean").and_then(Value::as_str).unwrap_or("none");
+    let current = BOOLEANS.iter().position(|b| b.1 == op).unwrap_or(0);
+    let labels: Vec<&str> = BOOLEANS.iter().map(|b| tl!(b.0)).collect();
+    if let Some(i) = widgets::tab_bar(ui, &labels, current).filter(|i| *i != current) {
+        app.run("threeD.boolean", json!({"op": BOOLEANS[i].1})).ok();
+    }
+    if current > 0 {
+        dim_label(ui, tl!(BOOLEANS[current].2));
     }
 }
 

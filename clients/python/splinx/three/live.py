@@ -52,10 +52,11 @@ _PARAMS = {
     "threeD.rotate": _COMMON,
     "threeD.scene": ("rotateX", "rotateY", "rotateZ", "spin", "spinAxis", "perspective", "ambient", "lightAngle", "lightHeight", "lights",
                      "lightColor", "shadow", "shadowDistance", "shadowDarkness", "lightIntensity", "highlight",
-                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time"),
+                     "highlightSize", "shadows", "render", "quality", "samples", "denoise", "caustics", "environment", "aperture", "focus", "blades", "fog", "pour", "time", "boolean"),
 }
 _CHOICES = {"material": MATERIALS, "lights": LIGHTS, "bevel": BEVELS, "unwrap": UNWRAPS, "from": ("left", "right"),
-            "render": ("vector", "raytraced"), "quality": ("draft", "good", "best")}
+            "render": ("vector", "raytraced"), "quality": ("draft", "good", "best"),
+            "boolean": ("none", "union", "subtract", "intersect")}
 
 
 def _camel(name: str) -> str:
@@ -379,6 +380,25 @@ def solids(*items, turn=None, preset: str | None = None, **opts) -> Solid:
     if preset:
         s.queue("threeD.applyMaterial", preset=preset)
     return Solid("threeD.scene", p, applied)
+
+
+def union(*items, **opts) -> Solid:
+    """One solid made of the solids ``items`` merged (a scene with ``boolean="union"``). Live: move or reshape a
+    solid and the union follows. It takes the backmost solid's material and colour. Options as for :func:`solids`."""
+    return solids(*items, boolean="union", **opts)
+
+
+def subtract(base, *cutters, **opts) -> Solid:
+    """The solid ``base`` with ``cutters`` cut out of it: holes, slots, notches (a scene with ``boolean="subtract"``).
+    ``base`` must be the backmost in the stacking order (drawn first), as with Pathfinder's Minus Front. Live; options
+    as for :func:`solids`."""
+    return solids(base, *cutters, boolean="subtract", **opts)
+
+
+def intersect(*items, **opts) -> Solid:
+    """Only what the solids ``items`` all fill (a scene with ``boolean="intersect"``). Live; options as for
+    :func:`solids`."""
+    return solids(*items, boolean="intersect", **opts)
 
 
 def checker(size: float = 20, colors=None, island: str = "all", shade: bool = True) -> dict:

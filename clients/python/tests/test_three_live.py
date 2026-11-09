@@ -234,3 +234,18 @@ def test_a_splat_scene_is_a_live_object_that_turns_and_cleans_up(s, tmp_path):
         g.set(depth=3)
     with pytest.raises(ValueError, match=r"\.spz or \.sog"):
         sx.splat_scene("photo.png", 0, 0, 10, 10)
+
+
+def test_solids_combine_into_one_live(s):
+    import splinx.three as three
+    block = sx.extrude(sx.rect(100, 100, 200, 120, fill="#3b5bdb"), depth=60)
+    drill = sx.extrude(sx.circle(200, 160, 30, fill="#e8590c"), depth=120, offset_z=30)
+    holed = three.subtract(block, drill)
+    s.flush()
+    (fx,) = effects_of(s, holed.id)
+    assert (fx["id"], fx["params"]["boolean"]) == ("threeD.scene", "subtract")
+    holed.set(boolean="union")
+    s.flush()
+    assert effects_of(s, holed.id)[0]["params"]["boolean"] == "union"
+    with pytest.raises(ValueError, match="union, subtract"):
+        so._params("threeD.scene", None, {"boolean": "glue"})

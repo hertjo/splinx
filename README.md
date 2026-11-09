@@ -413,6 +413,7 @@ presets.
 <p><img src="docs/images/material-presets.webp" alt="The 21 material presets as ray-traced spheres: chrome, polished gold, brushed steel, hammered copper, aged bronze, clear glass, frosted glass, crystal, water, glossy and satin plastic, rubber, glazed ceramic, oak, walnut, marble, jade, wax, stone, neon and a warm lamp" width="100%"></p>
 
 - Material presets: chrome, gold, brushed steel, hammered copper, clear and frosted glass, crystal, water, plastics, rubber, ceramic, oak, walnut, marble, jade, wax, stone, neon (3D panel › Preset, `threeD.applyMaterial`, `preset="hammered-copper"` in Python).
+- Booleans on solids, live: union, subtract (holes, slots, notches) and intersect. Select two or more solids and pick Union, Subtract or Intersect in the 3D panel, or switch a scene's Combine tabs (`threeD.boolean`, `sx.three.union`, `sx.three.subtract`, `sx.three.intersect`). The solids stay editable and the result follows them, drawn as vector art, ray traced and exported.
 - File › Export › Export 3D… (or the panel's Export 3D…, `threeD.export`, `sx.export_3d`): solids and scenes as glTF (`.glb`, `.gltf`) or OBJ with materials, for Blender, game engines and the web.
 
 </details>

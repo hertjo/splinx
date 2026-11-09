@@ -216,3 +216,30 @@ fn a_preset_picked_in_the_panel_gives_the_solid_its_material() {
     assert!(texts.iter().any(|(t, _)| t == "Oak"), "the panel names the preset: {texts:?}");
     assert_eq!(params(&app).1["detail"]["pattern"], "wood");
 }
+
+#[test]
+fn several_solids_combine_into_one_and_the_scene_switches_its_boolean() {
+    let click = |ctx: &egui::Context, app: &mut SplinxApp, label: &str| {
+        let texts = frame(ctx, app, vec![]);
+        let p = at(&texts, label);
+        let b = |pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(ctx, app, vec![Event::PointerMoved(p), b(true)]);
+        frame(ctx, app, vec![b(false)]);
+        frame(ctx, app, vec![]);
+    };
+    let mut app = app();
+    run(&mut app, "shape.rectangle", json!({"x": 130, "y": 90, "width": 30, "height": 100}));
+    run(&mut app, "effect.apply", json!({"effect": "threeD.extrude", "params": {"depth": 120, "offsetZ": 40}}));
+    run(&mut app, "select.all", json!({}));
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    click(&ctx, &mut app, "Subtract");
+    let (id, p) = params(&app);
+    assert_eq!(id, "threeD.scene");
+    assert_eq!(p["boolean"], "subtract");
+    // the scene's Combine tabs switch it
+    click(&ctx, &mut app, "Union");
+    assert_eq!(params(&app).1["boolean"], "union");
+    click(&ctx, &mut app, "Separate");
+    assert!(params(&app).1.get("boolean").is_none());
+}
