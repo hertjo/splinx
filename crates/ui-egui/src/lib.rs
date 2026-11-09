@@ -132,6 +132,8 @@ mod tests_slices;
 #[cfg(test)]
 mod tests_studio;
 #[cfg(test)]
+mod tests_gallery;
+#[cfg(test)]
 mod tests_svg;
 #[cfg(test)]
 mod tests_svgsave;

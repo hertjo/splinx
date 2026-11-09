@@ -101,7 +101,7 @@ pub fn show(app: &mut SplinxApp, ui: &mut Ui) {
         let a = doc_to_thumb(region, thumb, Point::new(v.center.x - hw, v.center.y - hh));
         let b = doc_to_thumb(region, thumb, Point::new(v.center.x + hw, v.center.y + hh));
         let vr = Rect::from_min_max(a, b).intersect(thumb.expand(1.0));
-        ui.painter().with_clip_rect(thumb).rect_stroke(vr, 0.0, Stroke::new(1.5, Color32::from_rgb(0xff, 0x30, 0x30)), StrokeKind::Middle);
+        ui.painter().with_clip_rect(thumb).rect_stroke(vr, 0.0, Stroke::new(1.5, t.accent), StrokeKind::Middle);
         if (resp.dragged() || resp.clicked())
             && let Some(p) = resp.interact_pointer_pos()
         {

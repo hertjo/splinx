@@ -353,8 +353,10 @@ fn artboards(app: &mut SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
                             ui.painter().rect_filled(r, 2.0, egui::Color32::WHITE);
                         }
                     }
-                    if let Some(b) = boards.get_mut(i) {
-                        ui.checkbox(b, name);
+                    if let Some(b) = boards.get_mut(i)
+                        && crate::widgets::check(ui, name, *b, true)
+                    {
+                        *b = !*b;
                     }
                 });
             }
@@ -400,7 +402,8 @@ fn assets(app: &SplinxApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(46.0, 46.0), egui::Sense::hover());
                 crate::panels::asset_export::paint_thumb(ui, st, a, r);
                 let mut checked = on.contains(&a.id);
-                if ui.checkbox(&mut checked, a.name.as_str()).changed() {
+                if crate::widgets::check(ui, a.name.as_str(), checked, true) {
+                    checked = !checked;
                     on.retain(|id| *id != a.id);
                     if checked {
                         on.push(a.id);

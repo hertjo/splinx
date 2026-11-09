@@ -1521,6 +1521,15 @@ pub fn run_ui_command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result
             None => Err("missing `tool`".into()),
         },
         "tool.setOption" => app.session.set_tool_option_cmd(p),
+        // a 3D effect from the menu: applied, and edited where its controls are (the 3D and Materials panel, with
+        // its trackball, light ball, materials and render), not as a list of numbers
+        "effect.dialog"
+            if p.get("item").is_none()
+                && p.get("effect").and_then(Value::as_str).is_some_and(|e| splinx_effects::is_three_d(e) && e != splinx_effects::THREE_D_SPLATS) =>
+        {
+            let fx = p.get("effect").cloned().unwrap_or(Value::Null);
+            app.run("effect.apply", json!({"effect": fx})).and_then(|_| app.run("window.panel", json!({"panel": crate::panels::three_d::ID})))
+        }
         "effect.dialog" => crate::dialogs::open_effect_dialog(app, p),
         "ui.recolorDialog" => crate::dialogs::recolor::open(app, p),
         "ui.paramDialog" => {
@@ -3208,7 +3217,7 @@ pub fn click_target(label: &str, id: &str, p: &Value) -> (String, Value) {
 }
 
 /// The dialog (kind, fields) the menu item of command `id` opens, as the reference app's does.
-fn menu_dialog(id: &str) -> Option<(&'static str, Value)> {
+pub(crate) fn menu_dialog(id: &str) -> Option<(&'static str, Value)> {
     Some(match id {
         "object.move" => ("move", json!({"dx": "0 pt", "dy": "0 pt"})),
         "object.rotate" => ("rotate", json!({"angle": 0})),
