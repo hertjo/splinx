@@ -34,6 +34,32 @@ pub enum Action {
     Preview(String),
 }
 
+/// While the pointer is over a message (`r`, its bubble), a small Copy button in its top-right corner; a click
+/// copies the whole message (its Markdown as written). Text can also be selected by dragging, and ⌘C copies that.
+fn copy_corner(ui: &mut Ui, r: Rect, text: &str, id: (usize, &str), env: &mut md_view::Env) {
+    let near = ui.rect_contains_pointer(r.expand2(vec2(36.0, 4.0)));
+    let copied_at = ui.ctx().data(|d| d.get_temp::<f64>(egui::Id::new(("agent-copied", id))));
+    let now = ui.input(|i| i.time);
+    let fresh = copied_at.is_some_and(|at| now - at < 1.4);
+    if !near && !fresh {
+        return;
+    }
+    let t = Tokens::get(ui.ctx());
+    let b = Rect::from_min_size(egui::pos2(r.right() - 28.0, r.top() + 5.0), vec2(22.0, 22.0));
+    let resp = ui.interact(b, ui.id().with(("copy-msg", id)), Sense::click());
+    ui.painter().rect_filled(b, CornerRadius::same(6), if resp.hovered() { t.hover } else { t.panel });
+    ui.painter().rect_stroke(b, CornerRadius::same(6), Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    let icon = if fresh { "check" } else { "copy" };
+    crate::icons::paint(ui, icon, b.shrink(5.0), if fresh { t.accent } else { t.icon });
+    if resp.on_hover_text(tl!("Copy message")).clicked() {
+        env.actions.push(Action::Copy(text.to_string()));
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("agent-copied", id)), now));
+    }
+    if fresh {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+    }
+}
+
 /// A spinning arc (work under way); asks for a frame soon, not every frame.
 pub fn spinner(ui: &Ui, center: egui::Pos2, radius: f32, color: Color32) {
     let time = ui.input(|i| i.time);
@@ -86,23 +112,26 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 if text.trim().is_empty() {
                     return;
                 }
-                egui::Frame::NONE
+                let bubble = egui::Frame::NONE
                     .fill(t.tool_active)
                     .corner_radius(CornerRadius { nw: 14, ne: 14, sw: 14, se: 4 })
                     .inner_margin(Margin::symmetric(12, 8))
                     .show(ui, |ui| {
                         ui.set_max_width((width * 0.85).max(120.0));
                         ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                            ui.add(egui::Label::new(RichText::new(text).size(TEXT).color(t.text_strong)).wrap());
+                            ui.add(egui::Label::new(RichText::new(text).size(TEXT).color(t.text_strong)).wrap().selectable(true));
                         });
-                    });
+                    })
+                    .response;
+                // the copy button sits just left of your message
+                copy_corner(ui, bubble.rect.translate(vec2(-34.0, 0.0)).with_max_x(bubble.rect.left() - 4.0), text, (i, "user"), env);
             });
         }
         Entry::Agent { text } => {
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
-            egui::Frame::NONE
+            let bubble = egui::Frame::NONE
                 .fill(t.panel_darker)
                 .stroke(Stroke::new(1.0, t.divider))
                 .corner_radius(CornerRadius { nw: 4, ne: 14, sw: 14, se: 14 })
@@ -110,7 +139,9 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     message(ui, i, text, md, env);
-                });
+                })
+                .response;
+            copy_corner(ui, bubble.rect, text, (i, "agent"), env);
         }
         Entry::Thought { text, open } => {
             if !prev_agentish {
@@ -122,7 +153,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             }
             if *open {
                 egui::Frame::NONE.inner_margin(Margin { left: 20, right: 4, top: 0, bottom: 2 }).show(ui, |ui| {
-                    ui.add(egui::Label::new(RichText::new(text).size(12.0).italics().color(t.text_dim)).wrap());
+                    ui.add(egui::Label::new(RichText::new(text).size(12.0).italics().color(t.text_dim)).wrap().selectable(true));
                 });
             }
         }
@@ -164,7 +195,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                             "in_progress" => rt.color(t.text_strong),
                             _ => rt.color(t.text),
                         };
-                        ui.add(egui::Label::new(rt).wrap());
+                        ui.add(egui::Label::new(rt).wrap().selectable(true));
                     });
                 }
             });
@@ -237,7 +268,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
         Entry::Shell(b) => super::shell::draw(ui, i, b, env.actions),
         Entry::Notice { text, error } => {
             ui.vertical_centered(|ui| {
-                ui.add(egui::Label::new(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim })).wrap());
+                ui.add(egui::Label::new(RichText::new(text).size(11.5).color(if *error { t.error } else { t.text_dim })).wrap().selectable(true));
             });
         }
     }
@@ -474,7 +505,7 @@ pub fn code_box(ui: &mut Ui, lang: Option<&str>, code: &str, header: bool, entry
                 } else {
                     egui::text::LayoutJob::simple(code.to_string(), theme::mono(12.0), t.text, f32::INFINITY)
                 };
-                ui.add(egui::Label::new(job).extend());
+                ui.add(egui::Label::new(job).extend().selectable(true));
             });
         });
     });

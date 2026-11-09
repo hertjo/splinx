@@ -347,6 +347,8 @@ pub fn handle(app: &mut SplinxApp, ctx: &egui::Context) {
         let held = i.modifiers;
         i.events.retain(|e| {
             let (id, text) = match e {
+                // selected text (the agent's chat) is copied by its label
+                egui::Event::Copy if app.text_selected => return true,
                 egui::Event::Copy => ("edit.copy", None),
                 egui::Event::Cut => ("edit.cut", None),
                 egui::Event::Paste(t) => (paste_command(held), Some(t.clone())),

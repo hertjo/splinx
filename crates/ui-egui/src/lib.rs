@@ -357,6 +357,8 @@ pub struct SplinxApp {
     pub synthetic: Vec<egui::Event>,
     /// Files a control client shows dragged over the window (`ui.drop {hover: true}`), until it drops them.
     pub synthetic_hover: Vec<std::path::PathBuf>,
+    /// Text in a label (the agent's chat, a panel's text) is selected: Copy copies it, not the selected objects.
+    pub text_selected: bool,
     /// The synthetic events the latest frame carried: queued again if that frame drew nothing
     /// (the very first, while the fonts install), so an agent's first click isn't lost.
     injected: Vec<egui::Event>,
@@ -472,6 +474,7 @@ impl SplinxApp {
             screenshot_token: 0,
             synthetic: vec![],
             synthetic_hover: Vec::new(),
+            text_selected: false,
             injected: vec![],
             pointer_synthetic: false,
             styled: false,
@@ -595,6 +598,11 @@ impl SplinxApp {
         // Native files carry the view they reopen at.
         if fileio::SaveMode::of(id).is_some() {
             io::remember_view(self);
+        }
+        // text selected in a label (the agent's chat): Copy (from the menu too) copies that text
+        if id == "edit.copy" && self.text_selected {
+            self.synthetic.push(egui::Event::Copy);
+            return Ok(Value::Null);
         }
         let r = self.session.execute(id, &params).map_err(|e| e.to_string());
         if r.is_ok() && matches!(id, "edit.copy" | "edit.cut") {
@@ -854,6 +862,7 @@ impl SplinxApp {
     }
 
     fn logic_frame(&mut self, ctx: &egui::Context) {
+        self.text_selected = ctx.plugin::<egui::text_selection::LabelSelectionState>().lock().has_selection();
         // the rest pose back before anything else runs (commands, saving, recovery): an edit made at the playhead
         // becomes keys or reaches the rest pose ([`timeline::unpose`])
         timeline::unpose(self);
