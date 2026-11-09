@@ -231,6 +231,15 @@ pub struct Runtime {
     pub chips: Vec<super::canvas::Chip>,
     /// What turns changed, and their checkpoints ([`super::changes`]).
     pub changes: super::changes::Changes,
+    /// The agent's own slash commands (name, description), as it announced them.
+    pub agent_commands: Vec<(String, String)>,
+    /// The slash picker: the row picked, the input it was closed for (Esc), and what to do next frame.
+    pub slash_pick: usize,
+    pub slash_closed: Option<String>,
+    pub slash_end_cursor: bool,
+    pub slash_send: bool,
+    /// The input box where it was last drawn (the slash picker sits above it).
+    pub input_rect: Option<egui::Rect>,
     /// Files and pictures the next message takes along ([`super::attach`]).
     pub files: Vec<String>,
     /// The attached picture opened large over the window.

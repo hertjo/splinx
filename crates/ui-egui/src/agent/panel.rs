@@ -913,6 +913,16 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         }
     }
     let focused = had_focus || app.agent.focus_input;
+    // the slash picker (above the input as it was last drawn) takes ↑ ↓ ↵ Tab Esc before the input does
+    if let Some(r) = app.agent.input_rect {
+        super::slash::picker(app, ui, r, had_focus);
+    }
+    if std::mem::take(&mut app.agent.slash_end_cursor) {
+        move_cursor_to_end(ui, input_id, &app.agent.input);
+    }
+    if std::mem::take(&mut app.agent.slash_send) {
+        send = true;
+    }
     sign_in_banner(app, ui);
     super::voice::strip(app, ui);
     let code_mode = super::signin::login_input(app).is_some() && !app.agent.input.trim_start().starts_with('!');
@@ -950,7 +960,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
     if had_focus && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)) || matches!(e, egui::Event::Key { key: Key::V, pressed: true, modifiers, .. } if modifiers.command))) {
         super::attach::paste(app);
     }
-    frame.show(ui, |ui| {
+    let shown = frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         super::attach::tray(app, ui);
         egui::ScrollArea::vertical().id_salt("agent-input-scroll").max_height(INPUT_MAX).auto_shrink([false, true]).show(ui, |ui| {
@@ -965,7 +975,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                     RichText::new(if code_mode {
                         tl!("Paste the code from the sign-in page, then ⌘ Enter")
                     } else {
-                        tl!("Ask the agent…  @ context · ! shell")
+                        tl!("Ask the agent…  / commands · @ context · ! shell")
                     })
                     .color(t.text_disabled),
                 );
@@ -1002,6 +1012,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
             });
         });
     });
+    app.agent.input_rect = Some(shown.response.rect);
     app.agent.focused = ui.memory(|m| m.has_focus(input_id));
     if send && (!app.agent.input.trim().is_empty() || !app.agent.files.is_empty()) {
         crate::menus::invoke(app, "agent.send", json!({}));

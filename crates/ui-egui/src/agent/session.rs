@@ -445,7 +445,8 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
                     m.values.iter().map(|(id, name, d)| ModelChoice { id: id.clone(), name: name.clone(), description: d.clone() }).collect();
             }
         }
-        Event::Commands(_) | Event::Usage { .. } => {}
+        Event::Commands(c) => rt.agent_commands = c,
+        Event::Usage { .. } => {}
         Event::Permission { request, tool, options } => {
             let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
             let key = super::canvas::session_key(tool.name.as_deref(), &title);
