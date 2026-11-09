@@ -176,6 +176,9 @@ const fn tpl(
 }
 
 pub static TEMPLATES: &[Template] = &[
+    tpl("cover", "Paper cover", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), cover, None),
+    tpl("molecule-3d", "Molecule in 3D", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), molecule_3d, None),
+    tpl("keynote", "Keynote result", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), keynote, None),
     tpl("fourier", "Fourier series", "16 : 9 · 10 s", Page::Px(1920.0, 1080.0, 28.0), fourier, Some(10.0)),
     tpl("results", "Results plot", "241 × 180", Page::Preset("ACM Column"), results, None),
     tpl("two-panel", "Two panels", "506 × 200", Page::Preset("ACM Full Width"), two_panel, None),
@@ -300,7 +303,13 @@ impl T<'_> {
         let id = self.rect_o(0.0, 0.0, w, h, 0.0, color, 1.0)?;
         let lit = mix(color, self.l.accent, 0.22);
         let r = w.max(h) * 1.05;
-        self.grad_at(id, &[(0.0, &lit, 1.0), (0.55, &mix(color, self.l.accent, 0.06), 1.0), (1.0, color, 1.0)], pt(w * 0.18, h * 0.12), pt(w * 0.18 + r, h * 0.12), true)
+        self.grad_at(
+            id,
+            &[(0.0, &lit, 1.0), (0.55, &mix(color, self.l.accent, 0.06), 1.0), (1.0, color, 1.0)],
+            pt(w * 0.18, h * 0.12),
+            pt(w * 0.18 + r, h * 0.12),
+            true,
+        )
     }
 
     /// A light page's wash: white into a breath of the look's soft tint toward the bottom right.
@@ -351,11 +360,61 @@ impl T<'_> {
         self.fx(id, "stylize.outerGlow", json!({ "mode": mode, "opacity": opacity, "blur": blur, "color": color }))
     }
 
+    /// A deep ground with an aurora of the look's three colours, blurred into each other; `blobs` are (x, y, radius)
+    /// as fractions of the width, each in the next colour.
+    fn aurora(&mut self, blobs: &[(f64, f64, f64)]) -> Result<()> {
+        let (w, h) = (self.w, self.h);
+        let deep = mix(self.l.dark, "#000000", 0.45);
+        let ground = self.rect_o(0.0, 0.0, w, h, 0.0, &deep, 1.0)?;
+        // the look's colours, deepened so white type stays readable over them
+        let colors = [mix(self.l.accent, &deep, 0.15), mix(self.l.third, &deep, 0.45), mix(self.l.second, &deep, 0.25)];
+        let mut parts = vec![ground];
+        for (k, (x, y, r)) in blobs.iter().enumerate() {
+            let id = self.b.circle(pt(x * w, y * h), r * w, Some(&colors[k % 3]), None)?;
+            self.fx(id, "blur.gaussian", json!({ "radius": 0.12 * w }))?;
+            parts.push(id);
+        }
+        // held to the page: a clipping mask the size of the page, on top
+        let mask = self.rect_o(0.0, 0.0, w, h, 0.0, &deep, 1.0)?;
+        parts.push(mask);
+        self.b.run("select.set", json!({ "ids": parts.iter().map(|i| i.0).collect::<Vec<_>>() }))?;
+        let r = self.b.run("object.clippingMask.make", json!({}))?;
+        if let Some(g) = r.get("id").and_then(Value::as_u64) {
+            self.b.ids.retain(|i| !parts.contains(i));
+            self.b.ids.push(NodeId(g));
+        }
+        Ok(())
+    }
+
+    /// A frosted glass card: white fading from 22 % to 5 % across it, a hairline edge, a soft shadow.
+    fn glass(&mut self, x: f64, y: f64, w: f64, h: f64, r: f64) -> Result<NodeId> {
+        let id = self.b.rect(x, y, w, h, r, Some("#FFFFFF"), Some("#FFFFFF"))?;
+        self.b.run("stroke.set", json!({ "ids": [id.0], "weight": (w / 600.0).max(0.6) }))?;
+        self.grad(id, &[(0.0, "#FFFFFF", 0.22), (1.0, "#FFFFFF", 0.05)], -60.0, false)?;
+        self.fx(
+            id,
+            "stylize.dropShadow",
+            json!({ "mode": "multiply", "opacity": 35.0, "x": 0.0, "y": h * 0.04, "blur": h * 0.09, "color": "#000000" }),
+        )?;
+        Ok(id)
+    }
+
+    /// A text size (in label units) for `pts` points on a 1600-wide page.
+    fn pts(&self, pts: f64) -> f64 {
+        pts * (self.w / 1600.0) / self.u()
+    }
+
     /// A lit sphere: a disc of `color` with a highlight up and to the left and a darker rim.
     fn sphere(&mut self, c: Point, r: f64, color: &str) -> Result<NodeId> {
         let id = self.b.circle(c, r, Some(color), None)?;
         let hi = pt(c.x - 0.35 * r, c.y - 0.4 * r);
-        self.grad_at(id, &[(0.0, &mix(color, "#FFFFFF", 0.7), 1.0), (0.45, color, 1.0), (1.0, &mix(color, "#000000", 0.35), 1.0)], hi, pt(hi.x + 1.75 * r, hi.y), true)?;
+        self.grad_at(
+            id,
+            &[(0.0, &mix(color, "#FFFFFF", 0.7), 1.0), (0.45, color, 1.0), (1.0, &mix(color, "#000000", 0.35), 1.0)],
+            hi,
+            pt(hi.x + 1.75 * r, hi.y),
+            true,
+        )?;
         Ok(id)
     }
 
@@ -419,6 +478,138 @@ fn noise(k: usize) -> f64 {
 // ---------- helpers for publication figures ----------
 
 /// Rotate `id` by `deg` about its centre (a vertical axis label).
+/// A glowing learning curve from `x0` across `len` (rising `rise`), in `color`.
+#[allow(clippy::too_many_arguments)]
+fn glow_curve(t: &mut T, x0: f64, y0: f64, len: f64, rise: f64, color: &str, width: f64, glow: bool) -> Result<NodeId> {
+    let pts: Vec<Point> = (0..=60).map(|i| pt(x0 + len * i as f64 / 60.0, y0 - rise * (1.0 - (-(i as f64) / 14.0).exp()))).collect();
+    let id = t.poly(&pts, color, width)?;
+    t.b.run("stroke.set", json!({ "ids": [id.0], "cap": "round", "join": "round" }))?;
+    if glow {
+        let c = t.l.second;
+        t.fx(id, "stylize.outerGlow", json!({ "mode": "screen", "opacity": 90.0, "blur": width * 3.5, "color": c }))?;
+    }
+    Ok(id)
+}
+
+/// A journal-cover hero: an aurora, a frosted card with the title and a glowing result, a glass torus in 3D.
+fn cover(t: &mut T) -> Result<()> {
+    let (w, l) = (t.w, t.l);
+    let k = w / 1600.0;
+    t.aurora(&[(0.19, 0.22, 0.27), (0.78, 0.83, 0.3), (0.56, 0.17, 0.19)])?;
+    // the torus: a circle revolved about an axis beside it, in glass
+    let ring = t.b.circle(pt(1230.0 * k, 450.0 * k), 92.0 * k, Some(&mix(l.accent, "#FFFFFF", 0.45)), None)?;
+    t.fx(
+        ring,
+        "threeD.revolve",
+        json!({ "offset": 120.0 * k, "segments": 96, "rotateX": -30.0, "rotateY": 20.0, "rotateZ": 10.0, "material": "glass", "lights": "studio", "smooth": true }),
+    )?;
+    t.glass(110.0 * k, 230.0 * k, 660.0 * k, 440.0 * k, 32.0 * k)?;
+    let soft = mix(l.third, "#FFFFFF", 0.6);
+    t.text("NEURIPS 2026  ·  ORAL", pt(160.0 * k, 296.0 * k), t.pts(17.0), &soft, Some("Semibold"), "l")?;
+    t.serif("Learning at Scale", pt(156.0 * k, 352.0 * k), t.pts(66.0), "#FFFFFF")?;
+    t.text("Representations that transfer across 40 tasks", pt(160.0 * k, 414.0 * k), t.pts(24.0), &mix(l.third, "#FFFFFF", 0.75), None, "l")?;
+    let bright = mix(l.second, "#FFFFFF", 0.35);
+    let dim = glow_curve(t, 170.0 * k, 612.0 * k, 530.0 * k, 80.0 * k, &mix(l.third, "#FFFFFF", 0.3), 3.0 * k, false)?;
+    t.opacity(dim, 0.6)?;
+    glow_curve(t, 170.0 * k, 612.0 * k, 530.0 * k, 122.0 * k, &bright, 4.0 * k, true)?;
+    t.text("+10.3", pt(700.0 * k, 452.0 * k), t.pts(30.0), &bright, Some("Semibold"), "r")?;
+    t.text("Ours", pt(706.0 * k, 494.0 * k), t.pts(15.0), &bright, None, "l")?;
+    t.text("Baseline", pt(706.0 * k, 534.0 * k), t.pts(15.0), &soft, None, "l")?;
+    Ok(())
+}
+
+/// A molecule in 3D: caffeine as balls and sticks, lit in one scene, on an aurora, with its name and a key.
+fn molecule_3d(t: &mut T) -> Result<()> {
+    let (w, l) = (t.w, t.l);
+    let k = w / 1600.0;
+    t.aurora(&[(0.75, 0.28, 0.26), (0.22, 0.88, 0.29), (0.56, 0.55, 0.16)])?;
+    let b = 140.0 * k;
+    let (cx, cy) = (1000.0 * k, 450.0 * k);
+    let hexa: Vec<Point> = (0..6)
+        .map(|i| {
+            let a = std::f64::consts::PI / 6.0 + i as f64 * std::f64::consts::PI / 3.0;
+            pt(cx + b * a.cos(), cy + b * a.sin())
+        })
+        .collect();
+    let (pa, pb) = (hexa[0], hexa[5]);
+    let mid = pt((pa.x + pb.x) / 2.0, (pa.y + pb.y) / 2.0);
+    let five = [pb, pt(pb.x + b * 0.95, pb.y - b * 0.35), pt(mid.x + b * 1.15, mid.y), pt(pa.x + b * 0.95, pa.y + b * 0.35), pa];
+    let away = |p: Point, f: Point, s: f64| pt(p.x + (p.x - f.x) * s, p.y + (p.y - f.y) * s);
+    // the usual colours of chemistry (CPK): grey carbon, blue nitrogen, red oxygen, whatever the look
+    let (c_col, n_col, o_col) = ("#8E9BB8", "#4263EB", "#F03E3E");
+    let mut atoms: Vec<(Point, &str)> = hexa.iter().enumerate().map(|(i, p)| (*p, if i == 2 || i == 4 { n_col } else { c_col })).collect();
+    atoms.push((five[1], n_col));
+    atoms.push((five[2], c_col));
+    atoms.push((five[3], n_col));
+    let mut bonds: Vec<(Point, Point)> = (0..6).map(|i| (hexa[i], hexa[(i + 1) % 6])).collect();
+    bonds.extend((0..4).map(|i| (five[i], five[i + 1])));
+    let c0 = pt(cx, cy);
+    for o in [hexa[1], hexa[3]] {
+        let e = away(o, c0, 0.62);
+        atoms.push((e, o_col));
+        bonds.push((o, e));
+    }
+    for (nn, f) in [(hexa[2], c0), (hexa[4], c0), (five[3], pt(five[0].x + 40.0 * k, cy))] {
+        let e = away(nn, f, 0.66);
+        atoms.push((e, c_col));
+        bonds.push((nn, e));
+    }
+    let mut ids = vec![];
+    for (a, e) in bonds {
+        let len = ((e.x - a.x).powi(2) + (e.y - a.y).powi(2)).sqrt();
+        let ang = (e.y - a.y).atan2(e.x - a.x).to_degrees();
+        let r = t.rect_o((a.x + e.x) / 2.0 - len / 2.0, (a.y + e.y) / 2.0 - 8.0 * k, len, 16.0 * k, 8.0 * k, "#C9D1E6", 1.0)?;
+        t.b.run("object.rotate", json!({ "ids": [r.0], "angle": -ang }))?;
+        t.fx(r, "threeD.inflate", json!({ "depth": 16.0 * k, "material": "plastic" }))?;
+        ids.push(r);
+    }
+    for (p, c) in atoms {
+        let rr = if c == o_col { 50.0 * k } else { 46.0 * k };
+        let a = t.b.circle(p, rr, Some(c), None)?;
+        t.fx(a, "threeD.inflate", json!({ "depth": rr, "material": "plastic", "offsetZ": 12.0 * k }))?;
+        ids.push(a);
+    }
+    let g = t.b.group(&ids, "Caffeine")?;
+    t.fx(g, "threeD.scene", json!({ "rotateX": -12.0, "rotateY": -18.0, "rotateZ": 0.0, "lights": "studio", "perspective": 25.0 }))?;
+    t.serif("Caffeine", pt(108.0 * k, 690.0 * k), t.pts(84.0), "#FFFFFF")?;
+    t.text("C₈H₁₀N₄O₂  ·  1,3,7-trimethylxanthine", pt(112.0 * k, 760.0 * k), t.pts(24.0), &mix(l.third, "#FFFFFF", 0.7), None, "l")?;
+    for (i, (name, c)) in [("Carbon", c_col), ("Nitrogen", n_col), ("Oxygen", o_col)].into_iter().enumerate() {
+        let x = 112.0 * k + i as f64 * 170.0 * k;
+        t.sphere(pt(x + 12.0 * k, 820.0 * k), 12.0 * k, c)?;
+        t.text(name, pt(x + 34.0 * k, 820.0 * k), t.pts(18.0), "#FFFFFF", None, "l")?;
+    }
+    Ok(())
+}
+
+/// A keynote result: one huge glowing number, what it means, three glass stat tiles and the curves behind it.
+fn keynote(t: &mut T) -> Result<()> {
+    let (w, l) = (t.w, t.l);
+    let k = w / 1600.0;
+    t.aurora(&[(0.85, 0.15, 0.25), (0.12, 0.8, 0.26), (0.5, 0.95, 0.2)])?;
+    let bright = mix(l.second, "#FFFFFF", 0.35);
+    let soft = mix(l.third, "#FFFFFF", 0.65);
+    t.text("RESULTS", pt(110.0 * k, 130.0 * k), t.pts(18.0), &soft, Some("Semibold"), "l")?;
+    let big = t.text("+10.3%", pt(100.0 * k, 260.0 * k), t.pts(150.0), "#FFFFFF", Some("Semibold"), "l")?;
+    t.glow(big, l.second, 26.0 * k, 70.0)?;
+    t.text("accuracy over the strongest baseline, averaged across 40 tasks", pt(112.0 * k, 372.0 * k), t.pts(26.0), &soft, None, "l")?;
+    // the curves, in a glass card on the right
+    t.glass(900.0 * k, 110.0 * k, 600.0 * k, 330.0 * k, 28.0 * k)?;
+    let dim = glow_curve(t, 950.0 * k, 400.0 * k, 500.0 * k, 160.0 * k, &soft, 3.0 * k, false)?;
+    t.opacity(dim, 0.55)?;
+    glow_curve(t, 950.0 * k, 400.0 * k, 500.0 * k, 250.0 * k, &bright, 5.0 * k, true)?;
+    t.text("Ours", pt(1450.0 * k, 160.0 * k), t.pts(16.0), &bright, Some("Semibold"), "r")?;
+    t.text("Baseline", pt(1450.0 * k, 262.0 * k), t.pts(16.0), &soft, None, "r")?;
+    // three stat tiles
+    for (i, (num, what)) in [("40", "tasks"), ("3.1×", "faster to train"), ("0.91", "r² with human ratings")].into_iter().enumerate() {
+        let x = 110.0 * k + i as f64 * 470.0 * k;
+        t.glass(x, 560.0 * k, 430.0 * k, 220.0 * k, 26.0 * k)?;
+        t.text(num, pt(x + 40.0 * k, 645.0 * k), t.pts(70.0), "#FFFFFF", Some("Semibold"), "l")?;
+        t.text(what, pt(x + 42.0 * k, 725.0 * k), t.pts(26.0), "#FFFFFF", None, "l")?;
+    }
+    t.text("Section 4  ·  Main results", pt(110.0 * k, 840.0 * k), t.pts(16.0), &soft, None, "l")?;
+    Ok(())
+}
+
 fn rotate(t: &mut T, id: NodeId, deg: f64) -> Result<()> {
     t.b.run("select.set", json!({ "ids": [id.0] }))?;
     t.b.run("object.rotate", json!({ "angle": deg }))?;
@@ -1098,7 +1289,13 @@ fn poster(t: &mut T) -> Result<()> {
     let m = 44.0 * k;
     let s = |pts: f64| pts * k / u; // a text size for `pts` at this sheet
     let head = t.rect_o(0.0, 0.0, w, 170.0 * k, 0.0, l.accent, 1.0)?;
-    t.grad_at(head, &[(0.0, &mix(l.accent, "#000000", 0.25), 1.0), (0.55, l.accent, 1.0), (1.0, &mix(l.accent, l.third, 0.7), 1.0)], pt(0.0, 0.0), pt(w, 170.0 * k), false)?;
+    t.grad_at(
+        head,
+        &[(0.0, &mix(l.accent, "#000000", 0.25), 1.0), (0.55, l.accent, 1.0), (1.0, &mix(l.accent, l.third, 0.7), 1.0)],
+        pt(0.0, 0.0),
+        pt(w, 170.0 * k),
+        false,
+    )?;
     t.shadow(head, 18.0 * k, 6.0 * k, 25.0)?;
     t.text("Learning Representations at Scale", pt(m, 70.0 * k), s(46.0), "#FFFFFF", Some("Semibold"), "l")?;
     t.text("A. Author · B. Author · C. Author  —  Institute of Science", pt(m, 120.0 * k), s(20.0), "#FFFFFF", None, "l")?;

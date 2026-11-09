@@ -544,7 +544,7 @@ fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_t
 }
 
 /// The featured templates on Home (the rest are under All templates).
-const FEATURED: [&str; 6] = ["fourier", "results", "two-panel", "pipeline", "network", "slide"];
+const FEATURED: [&str; 6] = ["cover", "molecule-3d", "keynote", "fourier", "results", "network"];
 
 /// The composer in `rect`, a chat box: the prompt on top, a small drawing in the top-right corner that morphs into
 /// what the hovered shortcut makes, the shortcuts along the bottom left, dictation and send at the bottom right.
