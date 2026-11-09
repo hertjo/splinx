@@ -371,6 +371,45 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.agent.focus_input = true;
             Ok(Value::Null)
         }
+        "agent.rewind" | "agent.branch" => {
+            let Some(index) = p.get("index").and_then(Value::as_u64).map(|i| i as usize) else { return Some(Err("index must be an entry index (agent.status)".into())) };
+            if index >= app.agent.entries.len() {
+                return Some(Err(format!("no entry {index}")));
+            }
+            // a turn under way stops first
+            if app.agent.busy.is_some() {
+                let _ = app.run("agent.stop", json!({}));
+                app.agent.busy = None;
+            }
+            if id == "agent.branch" {
+                history::save(app);
+                history::detach(app);
+                session::disconnect(app);
+                app.agent.entries.truncate(index + 1);
+                app.agent.history.replay_pending = true;
+                history::save(app);
+                app.agent.reset_view();
+                return Some(Ok(json!({"entries": app.agent.entries.len()})));
+            }
+            // the message to edit: this one, or the one an answer answers
+            let Some(user) = app.agent.entries[..=index].iter().rposition(|e| matches!(e, Entry::User { .. })) else {
+                return Some(Err("no message of yours before it".into()));
+            };
+            let Some(Entry::User { text, chips }) = app.agent.entries.get(user).cloned() else { return Some(Err("not a message".into())) };
+            session::disconnect(app);
+            app.agent.entries.truncate(user);
+            app.agent.history.replay_pending = !app.agent.entries.is_empty();
+            app.agent.reset_view();
+            app.agent.files = chips.iter().filter_map(|c| c.strip_prefix(attach::CHIP)).map(str::to_string).collect();
+            app.agent.chips = chips.iter().filter_map(|c| canvas::Chip::ALL.into_iter().find(|k| k.id() == c)).collect();
+            if p.get("resend").and_then(Value::as_bool).unwrap_or(false) {
+                return Some(send(app, text));
+            }
+            app.agent.input = text;
+            app.agent.focus_input = true;
+            history::save(app);
+            Ok(json!({"entries": app.agent.entries.len()}))
+        }
         "agent.setInput" => match p.get("text").and_then(Value::as_str) {
             Some(text) => {
                 app.agent.input = text.to_string();
@@ -1249,4 +1288,25 @@ mod tests {
         let old: AgentPrefs = serde_json::from_value(json!({})).unwrap();
         assert_eq!(old, AgentPrefs::default());
     }
+
+    #[test]
+    fn edit_takes_the_chat_back_to_a_message_and_branch_keeps_it_in_a_new_chat() {
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.agent.push(Entry::User { text: "draw a star".into(), chips: vec!["selection".into(), "file:/tmp/a.png".into()] });
+        app.agent.push(Entry::Agent { text: "Drawn.".into() });
+        app.agent.push(Entry::User { text: "make it blue".into(), chips: vec![] });
+        app.agent.push(Entry::Agent { text: "Blue now.".into() });
+        // Branch from the first answer: a new chat holding the first exchange
+        app.run("agent.branch", json!({"index": 1})).unwrap();
+        assert_eq!(app.agent.entries.len(), 2);
+        assert!(app.agent.history.replay_pending, "its next message continues from there");
+        // Edit an answer: back to the message it answers, which goes back in the input with its attachments
+        app.run("agent.rewind", json!({"index": 1})).unwrap();
+        assert!(app.agent.entries.is_empty());
+        assert_eq!(app.agent.input, "draw a star");
+        assert_eq!(app.agent.files, vec!["/tmp/a.png".to_string()]);
+        assert_eq!(app.agent.chips, vec![canvas::Chip::Selection]);
+        assert!(app.run("agent.rewind", json!({"index": 9})).is_err());
+    }
+
 }
