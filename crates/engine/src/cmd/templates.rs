@@ -264,6 +264,15 @@ impl T<'_> {
         let h = 2.8 * u;
         let r = self.b.rect(c.x - w / 2.0, c.y - h / 2.0, w, h, 0.55 * u, Some(fill), Some(ink))?;
         self.b.run("stroke.set", json!({ "ids": [r.0], "weight": self.b.w() * 0.8 }))?;
+        if fill == self.l.accent {
+            // the one that matters: a gradient and a glow, no outline
+            self.b.run("stroke.set", json!({ "ids": [r.0], "weight": 0.0 }))?;
+            let to = mix(self.l.accent, self.l.third, 0.65);
+            self.grad(r, &[(0.0, self.l.accent, 1.0), (1.0, &to, 1.0)], 0.0, false)?;
+            self.glow(r, self.l.accent, 0.9 * u, 60.0)?;
+        } else {
+            self.shadow(r, 0.7 * u, 0.25 * u, 22.0)?;
+        }
         let t = self.text(label, c, 1.0, text, Some("Semibold"), "c")?;
         self.b.group(&[r, t], label)
     }
@@ -285,11 +294,69 @@ impl T<'_> {
         })
     }
 
-    /// The page's ground for a night look.
+    /// The page's ground for a night look: a radial glow of the accent in the upper left fading into the dark.
     fn ground(&mut self, color: &str) -> Result<()> {
         let (w, h) = (self.w, self.h);
-        self.rect_o(0.0, 0.0, w, h, 0.0, color, 1.0)?;
+        let id = self.rect_o(0.0, 0.0, w, h, 0.0, color, 1.0)?;
+        let lit = mix(color, self.l.accent, 0.22);
+        let r = w.max(h) * 1.05;
+        self.grad_at(id, &[(0.0, &lit, 1.0), (0.55, &mix(color, self.l.accent, 0.06), 1.0), (1.0, color, 1.0)], pt(w * 0.18, h * 0.12), pt(w * 0.18 + r, h * 0.12), true)
+    }
+
+    /// A light page's wash: white into a breath of the look's soft tint toward the bottom right.
+    fn wash(&mut self) -> Result<()> {
+        if self.l.night {
+            return self.ground(self.l.dark);
+        }
+        let (w, h) = (self.w, self.h);
+        let id = self.rect_o(0.0, 0.0, w, h, 0.0, "#FFFFFF", 1.0)?;
+        self.grad_at(id, &[(0.0, "#FFFFFF", 1.0), (0.6, "#FFFFFF", 1.0), (1.0, self.l.soft, 1.0)], pt(0.0, 0.0), pt(w, h), false)
+    }
+
+    /// Fill `id` with a gradient, its stops (offset 0–1, colour, opacity 0–1), linear at `angle` degrees or radial,
+    /// fitted to the object.
+    fn grad(&mut self, id: NodeId, stops: &[(f64, &str, f64)], angle: f64, radial: bool) -> Result<()> {
+        let stops: Vec<Value> = stops.iter().map(|(o, c, a)| json!({ "offset": o, "color": c, "opacity": a })).collect();
+        let mut g = json!({ "kind": if radial { "radial" } else { "linear" }, "stops": stops });
+        if !radial {
+            g["angle"] = json!(angle);
+        }
+        self.b.run("paint.setFill", json!({ "ids": [id.0], "gradient": g, "focus": false }))?;
         Ok(())
+    }
+
+    /// Fill `id` with a gradient along the vector `start`–`end` (document points).
+    fn grad_at(&mut self, id: NodeId, stops: &[(f64, &str, f64)], start: Point, end: Point, radial: bool) -> Result<()> {
+        let stops: Vec<Value> = stops.iter().map(|(o, c, a)| json!({ "offset": o, "color": c, "opacity": a })).collect();
+        let g = json!({ "kind": if radial { "radial" } else { "linear" }, "stops": stops, "start": [start.x, start.y], "end": [end.x, end.y] });
+        self.b.run("paint.setFill", json!({ "ids": [id.0], "gradient": g, "focus": false }))?;
+        Ok(())
+    }
+
+    /// A live effect on `id`.
+    fn fx(&mut self, id: NodeId, effect: &str, params: Value) -> Result<()> {
+        self.b.run("effect.apply", json!({ "effect": effect, "params": params, "ids": [id.0] }))?;
+        Ok(())
+    }
+
+    /// A soft shadow under `id`: `blur` and `dy` in points, `opacity` in %.
+    fn shadow(&mut self, id: NodeId, blur: f64, dy: f64, opacity: f64) -> Result<()> {
+        let color = if self.l.night { "#000000" } else { self.l.ink };
+        self.fx(id, "stylize.dropShadow", json!({ "mode": "multiply", "opacity": opacity, "x": 0.0, "y": dy, "blur": blur, "color": color }))
+    }
+
+    /// A glow around `id` in `color`.
+    fn glow(&mut self, id: NodeId, color: &str, blur: f64, opacity: f64) -> Result<()> {
+        let mode = if self.l.night { "screen" } else { "normal" };
+        self.fx(id, "stylize.outerGlow", json!({ "mode": mode, "opacity": opacity, "blur": blur, "color": color }))
+    }
+
+    /// A lit sphere: a disc of `color` with a highlight up and to the left and a darker rim.
+    fn sphere(&mut self, c: Point, r: f64, color: &str) -> Result<NodeId> {
+        let id = self.b.circle(c, r, Some(color), None)?;
+        let hi = pt(c.x - 0.35 * r, c.y - 0.4 * r);
+        self.grad_at(id, &[(0.0, &mix(color, "#FFFFFF", 0.7), 1.0), (0.45, color, 1.0), (1.0, &mix(color, "#000000", 0.35), 1.0)], hi, pt(hi.x + 1.75 * r, hi.y), true)?;
+        Ok(id)
     }
 
     /// A key: `prop` of `id` is `v` at `t`, easing on by `e`.
@@ -325,6 +392,18 @@ impl T<'_> {
             self.key(id, Prop::Y, t, p.y - track[0].y, Ease::Linear);
         }
     }
+}
+
+/// `a` mixed toward `b` by `t` (hex colours).
+fn mix(a: &str, b: &str, t: f64) -> String {
+    let p = |s: &str| {
+        let s = s.trim_start_matches('#');
+        let v = u32::from_str_radix(s.get(..6).unwrap_or("000000"), 16).unwrap_or(0);
+        [(v >> 16) as f64, ((v >> 8) & 255) as f64, (v & 255) as f64]
+    };
+    let (x, y) = (p(a), p(b));
+    let c: Vec<u8> = (0..3).map(|k| (x[k] + (y[k] - x[k]) * t).round().clamp(0.0, 255.0) as u8).collect();
+    format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2])
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -453,15 +532,24 @@ fn results(t: &mut T) -> Result<()> {
                 at(f(s) - band * (1.0 - 0.5 * s), s)
             })
             .collect();
-        t.area(&[hi, lo].concat(), c, 0.14)?;
+        let band = t.area(&[hi, lo].concat(), c, 1.0)?;
+        t.grad(band, &[(0.0, c, 0.30), (1.0, c, 0.06)], -90.0, false)?;
         let pts: Vec<Point> = (0..=n).map(|k| at(f(k as f64 / n as f64), k as f64 / n as f64)).collect();
         let id = t.poly(&pts, c, lw)?;
+        t.b.run("stroke.set", json!({ "ids": [id.0], "cap": "round", "join": "round" }))?;
+        if i == 0 {
+            t.glow(id, c, 0.7 * u, 55.0)?;
+        }
         if i == 2 {
             t.b.run("stroke.set", json!({ "ids": [id.0], "dash": [u * 0.4, u * 0.28] }))?;
         }
         for k in (0..=n).step_by(10) {
             let s = k as f64 / n as f64;
-            t.b.circle(at(f(s), s), 0.28 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(c))?;
+            let m = t.b.circle(at(f(s), s), 0.28 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(c))?;
+            if i == 0 && k == n {
+                t.b.run("paint.setFill", json!({ "ids": [m.0], "color": c, "focus": false }))?;
+                t.glow(m, c, 0.6 * u, 80.0)?;
+            }
         }
         ends.push((name, c, f(1.0)));
     }
@@ -476,7 +564,12 @@ fn results(t: &mut T) -> Result<()> {
     let (a, b) = (at(ends[0].2, 1.0), at(ends[1].2, 1.0));
     let lw2 = t.b.w() * 0.8;
     t.b.path(format!("M{:.2} {:.2} L{:.2} {:.2}", a.x - 0.8 * u, a.y, a.x - 0.8 * u, b.y), None, Some(l.ink), lw2)?;
-    t.text(&format!("+{:.1}", (ends[0].2 - ends[1].2) * 50.0), pt(a.x - 1.2 * u, (a.y + b.y) / 2.0), 0.8, l.accent, Some("Semibold"), "r")?;
+    // the gain, in a pill
+    let my = (a.y + b.y) / 2.0;
+    let pill = t.rect_o(a.x - 1.3 * u - 3.6 * u, my - 0.8 * u, 3.6 * u, 1.6 * u, 0.8 * u, l.accent, 1.0)?;
+    t.grad(pill, &[(0.0, l.accent, 1.0), (1.0, &mix(l.accent, l.third, 0.6), 1.0)], 0.0, false)?;
+    t.shadow(pill, 0.6 * u, 0.2 * u, 30.0)?;
+    t.text(&format!("+{:.1}", (ends[0].2 - ends[1].2) * 50.0), pt(a.x - 1.3 * u - 1.8 * u, my), 0.8, "#FFFFFF", Some("Semibold"), "c")?;
     Ok(())
 }
 
@@ -519,7 +612,7 @@ fn two_panel(t: &mut T) -> Result<()> {
         let s = (noise(k) + 1.0) / 2.0;
         let v = (0.12 + 0.76 * s + 0.08 * noise(k + 101)).clamp(0.02, 0.98);
         xs.push(s);
-        t.b.circle(pt(lerp(x0, x1, s), lerp(y0, y1, v)), 0.26 * u, Some(l.accent), None)?;
+        t.sphere(pt(lerp(x0, x1, s), lerp(y0, y1, v)), 0.3 * u, l.accent)?;
     }
     let fit = |s: f64| 0.12 + 0.76 * s;
     let hi: Vec<Point> = (0..=20)
@@ -548,21 +641,23 @@ fn two_panel(t: &mut T) -> Result<()> {
     let bw = (x1 - x0) / bins as f64;
     for (k, cnt) in counts.iter().enumerate() {
         let bh = (*cnt as f64 / maxc) * 2.6 * u;
-        t.rect_o(x0 + k as f64 * bw + 0.05 * u, y1 - 0.6 * u - bh, bw - 0.1 * u, bh, 0.0, l.second, 0.7)?;
+        let id = t.rect_o(x0 + k as f64 * bw + 0.05 * u, y1 - 0.6 * u - bh, bw - 0.1 * u, bh, 0.12 * u, l.second, 1.0)?;
+        t.grad(id, &[(0.0, l.second, 0.95), (1.0, l.second, 0.25)], -90.0, false)?;
     }
     Ok(())
 }
 
 fn pipeline(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
-    if l.night {
-        t.ground(l.dark)?;
-    }
+    t.wash()?;
     let cy = h * 0.52;
     // the model region, dashed, with its name
     let (mx0, mx1) = (w * 0.34, w * 0.8);
     let region = t.b.rect(mx0, cy - 7.6 * u, mx1 - mx0, 15.2 * u, 0.8 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), Some(l.muted))?;
     t.b.run("stroke.set", json!({ "ids": [region.0], "dash": [u * 0.4, u * 0.3], "weight": t.b.w() * 0.8 }))?;
+    let tint = if l.night { mix(l.dark, l.accent, 0.12) } else { l.soft2.to_string() };
+    let base = if l.night { l.dark } else { "#FFFFFF" };
+    t.grad(region, &[(0.0, base, 1.0), (1.0, &tint, 1.0)], -90.0, false)?;
     t.text("Model", pt(mx0 + 0.8 * u, cy - 6.6 * u), 0.8, l.muted, Some("Semibold"), "l")?;
     let input = t.node("Text", pt(w * 0.06, cy), 4.2 * u, l.soft, l.ink)?;
     let tok = t.node("Tokenizer", pt(w * 0.215, cy), 7.0 * u, l.soft, l.ink)?;
@@ -575,8 +670,9 @@ fn pipeline(t: &mut T) -> Result<()> {
     }
     let enc = t.node("Encoder", pt(ex, cy), ew, l.soft2, l.ink)?;
     t.text("× N", pt(ex + ew / 2.0 + 0.9 * u, cy - 3.0 * u), 0.85, l.muted, None, "l")?;
-    let attn = t.node("Attention", pt(w * 0.665, cy - 3.6 * u), 8.0 * u, "#FFFFFF", l.ink)?;
-    let ffn = t.node("Feed-forward", pt(w * 0.665, cy + 3.6 * u), 8.6 * u, "#FFFFFF", l.ink)?;
+    let card = if l.night { mix(l.dark, l.accent, 0.18) } else { "#FFFFFF".to_string() };
+    let attn = t.node("Attention", pt(w * 0.665, cy - 3.6 * u), 8.0 * u, &card, l.ink)?;
+    let ffn = t.node("Feed-forward", pt(w * 0.665, cy + 3.6 * u), 8.6 * u, &card, l.ink)?;
     let head = t.node("Head", pt(w * 0.88, cy), 5.6 * u, l.accent, "#FFFFFF")?;
     t.flow(input, tok, "straight")?;
     t.flow(tok, enc, "straight")?;
@@ -590,9 +686,7 @@ fn pipeline(t: &mut T) -> Result<()> {
 
 fn network(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
-    if l.night {
-        t.ground(l.dark)?;
-    }
+    t.wash()?;
     let layers = [3usize, 5, 5, 2];
     let (r, dy) = (0.8 * u, 2.3 * u);
     let cols: Vec<f64> = (0..4).map(|i| lerp(0.16 * w, 0.82 * w, i as f64 / 3.0)).collect();
@@ -609,16 +703,19 @@ fn network(t: &mut T) -> Result<()> {
                 let wd = t.b.w() * (0.3 + 1.2 * s);
                 let id = t.b.line(pt(a.x + r, a.y), pt(b.x - r, b.y), if s > 0.5 { l.accent } else { l.muted }, wd)?;
                 t.opacity(id, 0.15 + 0.7 * s)?;
+                if s > 0.75 {
+                    t.glow(id, l.accent, 0.45 * u, 45.0)?;
+                }
             }
         }
     }
     for (i, col) in pts.iter().enumerate() {
         for (j, p) in col.iter().enumerate() {
             let act = (0.25 + 0.7 * noise(i * 13 + j * 5).abs()).min(1.0);
-            let id = t.b.circle(*p, r, Some(l.accent), Some(l.ink))?;
-            t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 0.8 }))?;
-            // brightness of the fill: its activation
-            t.opacity(id, if i == 0 || i == 3 { 1.0 } else { act })?;
+            // a lit sphere, its brightness the activation
+            let c = if i == 0 || i == 3 { l.accent.to_string() } else { mix(l.third, l.accent, act) };
+            let id = t.sphere(*p, r, &c)?;
+            t.shadow(id, 0.5 * u, 0.2 * u, 25.0)?;
         }
     }
     for (j, p) in pts[0].iter().enumerate() {
@@ -669,8 +766,13 @@ fn slide(t: &mut T) -> Result<()> {
     for (i, v) in vals.iter().enumerate() {
         let bh = v * (h - 10.0 * u);
         let c = if i == 3 { l.second } else { l.accent };
-        let id = t.rect_o(x0 + i as f64 * bw + 0.3 * u, y0 - bh, bw - 0.6 * u, bh, 0.2 * u, c, if i == 3 { 1.0 } else { 0.55 })?;
-        let _ = id;
+        let id = t.rect_o(x0 + i as f64 * bw + 0.3 * u, y0 - bh, bw - 0.6 * u, bh, 0.2 * u, c, 1.0)?;
+        if i == 3 {
+            t.grad(id, &[(0.0, &mix(l.second, "#FFFFFF", 0.35), 1.0), (1.0, l.second, 1.0)], -90.0, false)?;
+            t.glow(id, l.second, 1.2 * u, 70.0)?;
+        } else {
+            t.grad(id, &[(0.0, l.accent, 0.85), (1.0, l.accent, 0.25)], -90.0, false)?;
+        }
         t.text(
             &format!("10{}", ["⁶", "⁷", "⁸", "⁹", "¹⁰"][i]).replace("10¹⁰", "10¹⁰"),
             pt(x0 + (i as f64 + 0.5) * bw, y0 + 0.9 * u),
@@ -709,7 +811,9 @@ fn bars(t: &mut T) -> Result<()> {
             let bw = gw * 0.3;
             let x = x0 + g as f64 * gw + gw * 0.18 + k as f64 * (bw + 0.12 * u);
             let top = lerp(y0, y1, *v);
-            t.rect_o(x, top, bw, y0 - top, 0.0, c, 1.0)?;
+            let id = t.rect_o(x, top, bw, y0 - top, 0.15 * u, c, 1.0)?;
+            t.grad(id, &[(0.0, &mix(c, "#FFFFFF", 0.3), 1.0), (1.0, c, 1.0)], -90.0, false)?;
+            t.shadow(id, 0.5 * u, 0.15 * u, 22.0)?;
             let e = (0.035 + 0.015 * noise(g * 7 + k).abs()) * (y0 - y1);
             let cx = x + bw / 2.0;
             t.b.path(
@@ -742,7 +846,7 @@ fn bars(t: &mut T) -> Result<()> {
     // the legend
     for (i, (name, c)) in [("Baseline", l.second), ("Ours", l.accent)].into_iter().enumerate() {
         let x = x0 + 0.6 * u + i as f64 * 6.0 * u;
-        t.rect_o(x, 0.8 * u, 0.9 * u, 0.9 * u, 0.0, c, 1.0)?;
+        t.rect_o(x, 0.8 * u, 0.9 * u, 0.9 * u, 0.2 * u, c, 1.0)?;
         t.text(name, pt(x + 1.3 * u, 1.25 * u), 0.78, l.ink, None, "l")?;
     }
     Ok(())
@@ -779,6 +883,7 @@ fn attention(t: &mut T) -> Result<()> {
     // the strongest link outlined
     let id = t.b.rect(x0 + best.0 as f64 * c - 0.1 * u, y0 + best.1 as f64 * c - 0.1 * u, c + 0.1 * u, c + 0.1 * u, 0.15 * u, None, Some(l.ink))?;
     t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 1.2 }))?;
+    t.glow(id, l.accent, 0.8 * u, 75.0)?;
     for (k, w_) in toks.iter().enumerate() {
         t.text(w_, pt(x0 - 0.5 * u, y0 + (k as f64 + 0.5) * c), 0.75, l.ink, None, "r")?;
         let id = t.text(w_, pt(x0 + (k as f64 + 0.5) * c, y0 + side + 1.2 * u), 0.75, l.ink, None, "c")?;
@@ -845,9 +950,7 @@ fn surface(t: &mut T) -> Result<()> {
 
 fn derivation(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
-    if l.night {
-        t.ground(l.dark)?;
-    }
+    t.wash()?;
     let (x, eq) = (2.2 * u, 12.6 * u);
     let lines = [
         ("L(θ)", "= −(1/N) Σ log p(yᵢ | xᵢ, θ)", "the negative log-likelihood"),
@@ -868,6 +971,9 @@ fn derivation(t: &mut T) -> Result<()> {
     let by = 0.72 * h;
     let id = t.b.rect(x - 0.6 * u, by - 1.8 * u, w - 2.0 * x + 1.2 * u, 3.6 * u, 0.4 * u, Some(l.soft2), Some(l.accent))?;
     t.b.run("stroke.set", json!({ "ids": [id.0], "weight": t.b.w() * 0.9 }))?;
+    let (from, to) = if l.night { (mix(l.dark, l.accent, 0.25), mix(l.dark, l.accent, 0.1)) } else { ("#FFFFFF".to_string(), l.soft2.to_string()) };
+    t.grad(id, &[(0.0, &from, 1.0), (1.0, &to, 1.0)], 0.0, false)?;
+    t.glow(id, l.accent, 1.0 * u, 45.0)?;
     t.serif("θ ← θ − η ∂L/∂θ", pt(x + 0.6 * u, by), 1.45, l.accent)?;
     t.text("stochastic gradient descent", pt(w - 2.6 * u, by), 0.75, l.accent, None, "r")?;
     t.serif("η = 3 · 10⁻⁴,   B = 512", pt(x, 0.9 * h), 0.85, l.muted)?;
@@ -876,14 +982,13 @@ fn derivation(t: &mut T) -> Result<()> {
 
 fn timeline(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
-    if l.night {
-        t.ground(l.dark)?;
-    }
+    t.wash()?;
     let (x0, x1, cy) = (2.0 * u, w - 2.0 * u, h * 0.55);
     let year = |y: f64| lerp(x0, x1, (y - 2018.0) / 7.0);
     // phases as soft bands with their names
     for (a, b, name, c) in [(2018.0, 2020.5, "Exploration", l.soft), (2020.5, 2023.0, "Scaling", l.soft2), (2023.0, 2025.0, "Deployment", l.soft)] {
-        t.rect_o(year(a), cy - 1.1 * u, year(b) - year(a), 2.2 * u, 0.0, c, 1.0)?;
+        let band = t.rect_o(year(a), cy - 1.1 * u, year(b) - year(a), 2.2 * u, 0.0, c, 1.0)?;
+        t.grad(band, &[(0.0, c, 1.0), (1.0, &mix(c, l.accent, 0.18), 1.0)], 0.0, false)?;
         t.text(name, pt((year(a) + year(b)) / 2.0, cy), 0.72, l.muted, Some("Semibold"), "c")?;
     }
     let lw = t.b.w() * 0.9;
@@ -905,7 +1010,8 @@ fn timeline(t: &mut T) -> Result<()> {
         let x = year(*y);
         let top = cy - 1.1 * u - if i % 2 == 0 { 3.0 * u } else { 6.0 * u };
         t.b.line(pt(x, cy - 1.1 * u), pt(x, top + 1.3 * u), l.muted, lw * 0.6)?;
-        t.b.circle(pt(x, cy - 1.1 * u), 0.35 * u, Some(l.accent), None)?;
+        let dot = t.sphere(pt(x, cy - 1.1 * u), 0.5 * u, l.accent)?;
+        t.glow(dot, l.accent, 0.6 * u, 65.0)?;
         t.text(name, pt(x, top - 0.5 * u), 0.82, l.ink, Some("Semibold"), "c")?;
         t.text(sub, pt(x, top + 0.5 * u), 0.68, l.muted, None, "c")?;
     }
@@ -919,9 +1025,7 @@ fn timeline(t: &mut T) -> Result<()> {
 
 fn molecule(t: &mut T) -> Result<()> {
     let (w, h, u, l) = (t.w, t.h, t.u(), t.l);
-    if l.night {
-        t.ground(l.dark)?;
-    }
+    t.wash()?;
     // caffeine: a pyrimidinedione fused to an imidazole, skeletal, with its double bonds, N-methyls and carbonyls
     let b = 2.3 * u;
     let (cx, cy) = (w * 0.42, h * 0.52);
@@ -964,7 +1068,10 @@ fn molecule(t: &mut T) -> Result<()> {
         let (dx, dy) = (e.y - o.y, o.x - e.x);
         let n = 0.35 * u / (dx * dx + dy * dy).sqrt().max(1e-9);
         t.b.line(pt(o.x + dx * n, o.y + dy * n), pt(e.x + dx * n, e.y + dy * n), l.ink, lw)?;
-        t.text("O", away(o, c, 0.9), 1.0, l.second, Some("Semibold"), "c")?;
+        let at = away(o, c, 0.9);
+        let atom = t.sphere(at, 0.85 * u, "#E5484D")?;
+        t.shadow(atom, 0.5 * u, 0.2 * u, 30.0)?;
+        t.text("O", at, 0.95, "#FFFFFF", Some("Semibold"), "c")?;
     }
     for nn in [hex[2], hex[4], five[3]] {
         let from = if nn == five[3] { fc } else { c };
@@ -973,8 +1080,9 @@ fn molecule(t: &mut T) -> Result<()> {
         t.text("CH₃", away(nn, from, 1.05), 0.8, l.ink, None, "c")?;
     }
     for nn in [hex[2], hex[4], five[3], five[1]] {
-        t.b.circle(nn, 0.75 * u, Some(if l.night { l.dark } else { "#FFFFFF" }), None)?;
-        t.text("N", nn, 1.0, l.accent, Some("Semibold"), "c")?;
+        let atom = t.sphere(nn, 0.85 * u, l.accent)?;
+        t.shadow(atom, 0.5 * u, 0.2 * u, 30.0)?;
+        t.text("N", nn, 0.95, "#FFFFFF", Some("Semibold"), "c")?;
     }
     t.text("Caffeine · C₈H₁₀N₄O₂", pt(w * 0.5, h - 1.2 * u), 0.8, l.muted, None, "c")?;
     Ok(())
@@ -989,7 +1097,9 @@ fn poster(t: &mut T) -> Result<()> {
     let k = w / 1100.0;
     let m = 44.0 * k;
     let s = |pts: f64| pts * k / u; // a text size for `pts` at this sheet
-    t.rect_o(0.0, 0.0, w, 170.0 * k, 0.0, l.accent, 1.0)?;
+    let head = t.rect_o(0.0, 0.0, w, 170.0 * k, 0.0, l.accent, 1.0)?;
+    t.grad_at(head, &[(0.0, &mix(l.accent, "#000000", 0.25), 1.0), (0.55, l.accent, 1.0), (1.0, &mix(l.accent, l.third, 0.7), 1.0)], pt(0.0, 0.0), pt(w, 170.0 * k), false)?;
+    t.shadow(head, 18.0 * k, 6.0 * k, 25.0)?;
     t.text("Learning Representations at Scale", pt(m, 70.0 * k), s(46.0), "#FFFFFF", Some("Semibold"), "l")?;
     t.text("A. Author · B. Author · C. Author  —  Institute of Science", pt(m, 120.0 * k), s(20.0), "#FFFFFF", None, "l")?;
     let (top, cols, gap) = (210.0 * k, 3usize, 30.0 * k);
