@@ -92,6 +92,19 @@ pub enum PromptPart {
         mime: Option<String>,
         text: String,
     },
+    /// A picture the user attached (a screenshot, a photo, a snapshot of the canvas): sent as an image block, its
+    /// bytes base64-encoded, with the file it was saved to as its URI.
+    Image {
+        mime: String,
+        data_base64: String,
+        uri: Option<String>,
+    },
+    /// A file the user attached (a PDF, a data table, code…): a link the agent reads itself.
+    Link {
+        name: String,
+        uri: String,
+        mime: Option<String>,
+    },
 }
 
 /// What the UI asks of the agent.

@@ -34,6 +34,8 @@ pub enum DropTarget {
     Place { at: Point, embed: bool },
     /// Opened as documents: no document is open, or the drop missed the canvas (the tab bar).
     Open,
+    /// Attached to the agent's next message: dropped on the agent panel.
+    Agent,
 }
 
 /// The app's Place state (not saved with the preferences).
@@ -275,6 +277,13 @@ impl SplinxApp {
     /// doesn't tell) go: onto the canvas of the open document (Shift embeds them), else opened. An
     /// unknown position counts as the middle of the view.
     pub fn drop_target(&self, pos: Option<egui::Pos2>, shift: bool) -> DropTarget {
+        // the agent panel drawn this frame or the last, under the pointer
+        if let (Some(p), Some((r, _))) = (pos, self.agent.panel_rect)
+            && r.contains(p)
+            && crate::agent::panel_shown(self)
+        {
+            return DropTarget::Agent;
+        }
         let (Some(rect), Some(v)) = (self.canvas_rect.filter(|_| self.session.active().is_some()), self.view()) else { return DropTarget::Open };
         match pos {
             Some(p) if !rect.contains(p) => DropTarget::Open,
@@ -298,6 +307,14 @@ pub fn drop_files(app: &mut SplinxApp, files: Vec<(String, Option<String>, Vec<u
                 p["link"] = json!(!embed);
                 run(app, &p).map(|_| ())
             }
+            DropTarget::Agent => match &path {
+                Some(path) => crate::agent::attach::add(app, path),
+                None => {
+                    let ext = std::path::Path::new(&name).extension().map_or("png".into(), |e| e.to_string_lossy().to_string());
+                    let stem = std::path::Path::new(&name).file_stem().map_or("Dropped".into(), |s| s.to_string_lossy().to_string());
+                    crate::agent::attach::add_bytes(app, &stem, &ext, &bytes).map(|_| ())
+                }
+            },
             DropTarget::Open => io::open_bytes(app, &name, &bytes, path.clone()).map(|_| {
                 if let Some(path) = &path {
                     io::note_recent(app, path);
@@ -305,7 +322,12 @@ pub fn drop_files(app: &mut SplinxApp, files: Vec<(String, Option<String>, Vec<u
             }),
         };
         if let Err(e) = r {
-            app.status(format!("Couldn't {} {name}: {e}", if target == DropTarget::Open { "open" } else { "place" }));
+            let verb = match target {
+                DropTarget::Open => "open",
+                DropTarget::Agent => "attach",
+                DropTarget::Place { .. } => "place",
+            };
+            app.status(format!("Couldn't {verb} {name}: {e}"));
         }
     }
 }

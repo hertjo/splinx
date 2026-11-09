@@ -355,6 +355,8 @@ pub struct SplinxApp {
     screenshot_token: u64,
     /// Synthetic input events (from the control channel) injected one step per frame.
     pub synthetic: Vec<egui::Event>,
+    /// Files a control client shows dragged over the window (`ui.drop {hover: true}`), until it drops them.
+    pub synthetic_hover: Vec<std::path::PathBuf>,
     /// The synthetic events the latest frame carried: queued again if that frame drew nothing
     /// (the very first, while the fonts install), so an agent's first click isn't lost.
     injected: Vec<egui::Event>,
@@ -469,6 +471,7 @@ impl SplinxApp {
             queued_screenshots: vec![],
             screenshot_token: 0,
             synthetic: vec![],
+            synthetic_hover: Vec::new(),
             injected: vec![],
             pointer_synthetic: false,
             styled: false,
@@ -972,6 +975,9 @@ impl SplinxApp {
         // the mouse moved: the pointer is the user's again
         if raw.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. })) {
             self.pointer_synthetic = false;
+        }
+        if !self.synthetic_hover.is_empty() {
+            raw.hovered_files = self.synthetic_hover.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), mime: String::new() }).collect();
         }
         self.injected.clear();
         let Some(first) = self.synthetic.first() else {

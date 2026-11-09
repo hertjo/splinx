@@ -93,7 +93,7 @@ pub enum Entry {
     /// A message the user sent.
     User {
         text: String,
-        /// The context chips attached to it (`document`, `selection`, `script`).
+        /// The context chips attached to it (`document`, `selection`, `script`), and its files (`file:{path}`).
         chips: Vec<String>,
     },
     /// What the agent answered (Markdown, streamed in).
@@ -222,6 +222,12 @@ pub struct Runtime {
     pub heights: Vec<(u64, f32)>,
     /// Context chips the next message takes along ([`super::canvas`]).
     pub chips: Vec<super::canvas::Chip>,
+    /// Files and pictures the next message takes along ([`super::attach`]).
+    pub files: Vec<String>,
+    /// The attached picture opened large over the window.
+    pub preview: Option<String>,
+    /// Where the panel was drawn and in which frame (files dropped there are attached).
+    pub panel_rect: Option<(egui::Rect, u64)>,
     /// `!commands` running: (block id, process).
     pub shells: Vec<(u64, splinx_agent::shell::ShellRun)>,
     /// The id the next `!command` gets.

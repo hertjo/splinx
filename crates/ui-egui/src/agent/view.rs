@@ -30,6 +30,8 @@ pub enum Action {
     SignIn(super::signin::CardAction),
     /// A click in question card entry `i`.
     Question(usize, super::question::CardAction),
+    /// Open an attached picture large.
+    Preview(String),
 }
 
 /// A spinning arc (work under way); asks for a frame soon, not every frame.
@@ -65,14 +67,24 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
         Entry::User { text, chips } => {
             ui.add_space(4.0);
             ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                if !chips.is_empty() {
+                let files: Vec<&str> = chips.iter().filter_map(|c| c.strip_prefix(super::attach::CHIP)).collect();
+                let context: Vec<&String> = chips.iter().filter(|c| !c.starts_with(super::attach::CHIP)).collect();
+                if !files.is_empty()
+                    && let Some(p) = super::attach::in_message(ui, &files, width)
+                {
+                    env.actions.push(Action::Preview(p));
+                }
+                if !context.is_empty() {
                     ui.horizontal(|ui| {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            for c in chips.iter().rev() {
+                            for c in context.iter().rev() {
                                 chip_label(ui, c);
                             }
                         });
                     });
+                }
+                if text.trim().is_empty() {
+                    return;
                 }
                 egui::Frame::NONE
                     .fill(t.tool_active)
