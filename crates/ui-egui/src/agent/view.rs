@@ -208,37 +208,7 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
-            card(ui, t.divider, |ui| {
-                ui.label(RichText::new(tl!("Plan")).font(theme::semibold(12.0)).color(t.text_strong));
-                ui.add_space(4.0);
-                for (step, status) in steps {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let (r, _) = ui.allocate_exact_size(vec2(14.0, 16.0), Sense::hover());
-                        let c = r.center();
-                        match status.as_str() {
-                            "completed" => {
-                                ui.painter().circle_filled(c, 6.0, t.diff_added);
-                                icons::paint(ui, "check", Rect::from_center_size(c, vec2(9.0, 9.0)), Color32::WHITE);
-                            }
-                            "in_progress" => {
-                                ui.painter().circle_stroke(c, 5.5, Stroke::new(1.5, t.accent));
-                                ui.painter().circle_filled(c, 2.5, t.accent);
-                            }
-                            _ => {
-                                ui.painter().circle_stroke(c, 5.5, Stroke::new(1.2, t.text_disabled));
-                            }
-                        }
-                        let mut rt = RichText::new(step).size(12.5);
-                        rt = match status.as_str() {
-                            "completed" => rt.color(t.text_dim).strikethrough(),
-                            "in_progress" => rt.color(t.text_strong),
-                            _ => rt.color(t.text),
-                        };
-                        ui.add(egui::Label::new(rt).wrap().selectable(true));
-                    });
-                }
-            });
+            super::plan::card(ui, steps, env.live);
         }
         Entry::Permission { request, title, kind: tool_kind, detail, choices, answer, .. } => {
             if !prev_agentish {
