@@ -1,7 +1,0 @@
-Set A, B, C, D, E
-Subset(B, A)
-Subset(C, A)
-Subset(D, B)
-Disjoint(C, B)
-Disjoint(E, A)
-AutoLabel All
