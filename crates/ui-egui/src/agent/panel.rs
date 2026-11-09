@@ -636,7 +636,9 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                             ui.add_space(h);
                         } else {
                             let y0 = ui.cursor().top();
-                            view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env);
+                            // each entry in its own id scope: its widgets keep their ids (a text selection holds) whatever
+                            // appears or goes above it
+                            ui.push_id(("agent-entry", i), |ui| view::entry(ui, i, e, kind, name, prev_agentish, &mut rt.md, &mut env));
                             if let Some(slot) = rt.heights.get_mut(i) {
                                 *slot = (sig, ui.cursor().top() - y0);
                             }
@@ -1181,6 +1183,71 @@ mod tests {
             }
         }
         assert!(app.ui.status.is_empty(), "{}", app.ui.status);
+    }
+
+    /// An answer's text is selected by dragging across it, and Copy (⌘C, or Edit › Copy) copies that text rather
+    /// than the selected objects.
+    #[test]
+    fn dragging_across_an_answer_selects_it_and_copy_copies_the_text() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = SplinxApp::new(Session::new(), Default::default());
+        app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("agent.panel", json!({"on": true})).unwrap();
+        app.agent.push(Entry::User { text: "What is a learning curve?".into(), chips: vec![] });
+        app.agent.push(Entry::Agent { text: "A learning curve shows how performance improves with practice.".into() });
+        let frame = |app: &mut SplinxApp, events: Vec<egui::Event>| {
+            let mut input =
+                egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 900.0))), events, ..Default::default() };
+            // as the app's runner does: injected events join the frame
+            app.raw_input_hook(&mut input);
+            let mut out = ctx.run_ui(input, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
+            out.textures_delta.clear();
+            let mut texts = vec![];
+            fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
+                match s {
+                    egui::Shape::Text(t) => out.push((t.galley.text().to_string(), Rect::from_min_size(t.pos, t.galley.size()))),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+            let copied: Vec<String> = out
+                .platform_output
+                .commands
+                .iter()
+                .filter_map(|c| match c {
+                    egui::OutputCommand::CopyText(t) => Some(t.clone()),
+                    _ => None,
+                })
+                .collect();
+            (texts, copied)
+        };
+        for _ in 0..4 {
+            frame(&mut app, vec![]);
+        }
+        let (texts, _) = frame(&mut app, vec![]);
+        let r = texts.iter().find(|(t, _)| t.starts_with("A learning curve")).map(|(_, r)| *r).expect("the answer is drawn");
+        let (from, to) = (r.left_center() + vec2(1.0, 0.0), r.right_center() - vec2(1.0, 0.0));
+        let b = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(&mut app, vec![egui::Event::PointerMoved(from)]);
+        frame(&mut app, vec![b(from, true)]);
+        for k in 1..=6 {
+            frame(&mut app, vec![egui::Event::PointerMoved(from + (to - from) * (k as f32 / 6.0))]);
+        }
+        frame(&mut app, vec![b(to, false)]);
+        frame(&mut app, vec![]);
+        assert!(app.text_selected, "the drag selected text");
+        // ⌘C: the text, not the objects
+        let (_, copied) = frame(&mut app, vec![egui::Event::Copy]);
+        assert!(copied.iter().any(|t| t.contains("learning curve shows")), "{copied:?}");
+        // Edit › Copy from the menu does the same
+        crate::menus::invoke(&mut app, "edit.copy", json!({}));
+        let (_, copied) = frame(&mut app, vec![]);
+        assert!(copied.iter().any(|t| t.contains("learning curve shows")), "{copied:?}");
     }
 
     /// The card in a real frame: its keys move, pick and submit (the canvas never sees them).

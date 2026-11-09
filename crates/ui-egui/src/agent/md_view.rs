@@ -196,7 +196,9 @@ fn show_job(
 ) {
     let t = Tokens::get(ui.ctx());
     let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let (rect, resp) = ui.allocate_exact_size(galley.size(), if links.is_empty() { Sense::hover() } else { Sense::click() });
+    // a selectable label: drag across it (and on into the next ones) and ⌘C copies the text
+    let resp = ui.add(egui::Label::new(egui::WidgetText::Galley(galley.clone())).selectable(true).sense(if links.is_empty() { Sense::hover() } else { Sense::click() }));
+    let rect = resp.rect;
     let hit = |pos: egui::Pos2| -> Option<String> {
         let c = galley.cursor_from_pos(pos - rect.min);
         let byte = galley.text().char_indices().nth(c.index.0).map_or(galley.text().len(), |(b, _)| b);
@@ -212,7 +214,7 @@ fn show_job(
         }
         resp.clone().on_hover_text(url);
     }
-    ui.painter().galley(rect.min, galley.clone(), color);
+    let _ = color;
     if !chips.is_empty() {
         paint_chips(ui, &galley, rect.min, chips, chip, &t);
     }
@@ -237,7 +239,7 @@ fn inline_with_math(ui: &mut Ui, inlines: &Inlines, size: f32, color: Color32, b
             let plain = markdown::Span { style: markdown::Style { swatch: None, ..span.style }, ..span.clone() };
             let (job, _) = inline_job(std::slice::from_ref(&plain), size, color, bold, Vec2::ZERO, &t);
             let sense = if span.link.is_some() { Sense::click() } else { Sense::hover() };
-            let resp = ui.add(egui::Label::new(job).wrap().sense(sense));
+            let resp = ui.add(egui::Label::new(job).wrap().selectable(true).sense(sense));
             if let Some(url) = &span.link {
                 if resp.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
