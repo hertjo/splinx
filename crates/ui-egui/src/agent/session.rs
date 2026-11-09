@@ -66,7 +66,7 @@ fn connect(app: &mut SplinxApp, ctx: Option<&egui::Context>) -> Result<(), Strin
         match super::canvas::mcp_server(app) {
             Ok(server) => {
                 launch.mcp_servers.push(server);
-                launch.system_prompt = Some(splinx_engine::AGENT_GUIDE.to_string());
+                launch.system_prompt = Some(format!("{}\n\n{}", splinx_engine::AGENT_GUIDE, super::suggest::PROMPT));
                 canvas = true;
             }
             Err(e) => app.agent.push(Entry::Notice { text: format!("The agent can't reach the canvas: {e}"), error: true }),

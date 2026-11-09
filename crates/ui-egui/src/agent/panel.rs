@@ -614,7 +614,10 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
                 })
                 .collect();
             let account = app.ui.agent.account();
+            // the latest entry, an answer, with the agent idle: its suggestions show
+            let suggest_at = rt.entries.len().checked_sub(1).filter(|&i| rt.busy.is_none() && matches!(rt.entries.get(i), Some(Entry::Agent { .. })));
             let mut env = md_view::Env {
+                suggest_at,
                 actions: &mut actions,
                 math: &mut rt.math,
                 typesetter: &typesetter,
