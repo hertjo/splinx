@@ -1,0 +1,447 @@
+//! Booleans on solids: [`union`], [`subtract`] and [`intersect`] of closed meshes, by binary space partitioning
+//! (Laidlaw, Trumbore and Hughes's constructive solid geometry, in the form of Evan Wallace's csg.js).
+//!
+//! Each solid's faces are cut by the other's planes; the pieces inside (or outside) the other are kept. Faces
+//! keep their part, UV island and texture coordinates (interpolated where they are cut), so materials and
+//! mapped art carry over; a convex face stays one polygon, and a cap with holes or a concave outline is
+//! triangulated in its plane first. The trees are walked with explicit stacks: a convex solid's tree is a
+//! chain as deep as it has faces, which recursion would not survive.
+
+use crate::{Face, Island, Mesh, P2, Part, V3, dot, newell, sub, unit};
+
+/// Points closer to a plane than this (in points) lie on it.
+const EPS: f64 = 1e-5;
+
+#[derive(Clone, Debug)]
+struct Poly {
+    v: Vec<V3>,
+    uv: Vec<P2>,
+    n: V3,
+    w: f64,
+    part: Part,
+    island: Island,
+}
+
+impl Poly {
+    /// A polygon of `v` (convex, in order round its plane) facing like `towards`, or None when degenerate.
+    fn new(mut v: Vec<V3>, mut uv: Vec<P2>, towards: V3, part: Part, island: Island) -> Option<Self> {
+        if v.len() < 3 || v.iter().flatten().any(|c| !c.is_finite()) {
+            return None;
+        }
+        let mut n = unit(newell(&v))?;
+        if dot(n, towards) < 0.0 {
+            v.reverse();
+            uv.reverse();
+            n = [-n[0], -n[1], -n[2]];
+        }
+        let w = dot(n, v[0]);
+        Some(Self { v, uv, n, w, part, island })
+    }
+
+    fn flip(&mut self) {
+        self.v.reverse();
+        self.uv.reverse();
+        self.n = [-self.n[0], -self.n[1], -self.n[2]];
+        self.w = -self.w;
+    }
+}
+
+const COPLANAR: u8 = 0;
+const FRONT: u8 = 1;
+const BACK: u8 = 2;
+
+/// `p` split by the plane (`n`, `w`): into the coplanar ones facing with it or against it, and the pieces
+/// in front of it and behind it.
+fn split(n: V3, w: f64, p: Poly, co_front: &mut Vec<Poly>, co_back: &mut Vec<Poly>, front: &mut Vec<Poly>, back: &mut Vec<Poly>) {
+    let mut kind = 0u8;
+    let types: Vec<u8> =
+        p.v.iter()
+            .map(|q| {
+                let t = dot(n, *q) - w;
+                let k = if t < -EPS {
+                    BACK
+                } else if t > EPS {
+                    FRONT
+                } else {
+                    COPLANAR
+                };
+                kind |= k;
+                k
+            })
+            .collect();
+    match kind {
+        COPLANAR => {
+            if dot(n, p.n) > 0.0 {
+                co_front.push(p)
+            } else {
+                co_back.push(p)
+            }
+        }
+        FRONT => front.push(p),
+        BACK => back.push(p),
+        _ => {
+            let (mut fv, mut fu, mut bv, mut bu) = (vec![], vec![], vec![], vec![]);
+            let m = p.v.len();
+            for i in 0..m {
+                let j = (i + 1) % m;
+                let (ti, tj) = (types[i], types[j]);
+                let (vi, vj) = (p.v[i], p.v[j]);
+                let (ui, uj) = (p.uv.get(i).copied().unwrap_or([0.0; 2]), p.uv.get(j).copied().unwrap_or([0.0; 2]));
+                if ti != BACK {
+                    fv.push(vi);
+                    fu.push(ui);
+                }
+                if ti != FRONT {
+                    bv.push(vi);
+                    bu.push(ui);
+                }
+                if (ti | tj) == (FRONT | BACK) {
+                    let d = sub(vj, vi);
+                    let t = (w - dot(n, vi)) / dot(n, d);
+                    let q = [vi[0] + d[0] * t, vi[1] + d[1] * t, vi[2] + d[2] * t];
+                    let u = [ui[0] + (uj[0] - ui[0]) * t, ui[1] + (uj[1] - ui[1]) * t];
+                    fv.push(q);
+                    fu.push(u);
+                    bv.push(q);
+                    bu.push(u);
+                }
+            }
+            let piece = |v: Vec<V3>, uv: Vec<P2>| (v.len() >= 3).then(|| Poly { v, uv, ..p.clone() });
+            front.extend(piece(fv, fu));
+            back.extend(piece(bv, bu));
+        }
+    }
+}
+
+#[derive(Default)]
+struct Node {
+    plane: Option<(V3, f64)>,
+    front: Option<usize>,
+    back: Option<usize>,
+    polys: Vec<Poly>,
+}
+
+/// A BSP tree, its nodes in an arena (the root first).
+struct Bsp {
+    nodes: Vec<Node>,
+}
+
+impl Bsp {
+    fn new(polys: Vec<Poly>) -> Self {
+        let mut b = Self { nodes: vec![Node::default()] };
+        b.build(polys);
+        b
+    }
+
+    /// Add `polys` to the tree, splitting them down it.
+    fn build(&mut self, polys: Vec<Poly>) {
+        let mut stack = vec![(0usize, polys)];
+        while let Some((at, polys)) = stack.pop() {
+            if polys.is_empty() {
+                continue;
+            }
+            let (n, w) = *self.nodes[at].plane.get_or_insert((polys[0].n, polys[0].w));
+            let (mut cf, mut cb, mut f, mut b) = (vec![], vec![], vec![], vec![]);
+            for p in polys {
+                split(n, w, p, &mut cf, &mut cb, &mut f, &mut b);
+            }
+            self.nodes[at].polys.extend(cf);
+            self.nodes[at].polys.extend(cb);
+            for (side, list) in [(true, f), (false, b)] {
+                if list.is_empty() {
+                    continue;
+                }
+                let child = if side { self.nodes[at].front } else { self.nodes[at].back };
+                let child = child.unwrap_or_else(|| {
+                    self.nodes.push(Node::default());
+                    let k = self.nodes.len() - 1;
+                    if side {
+                        self.nodes[at].front = Some(k)
+                    } else {
+                        self.nodes[at].back = Some(k)
+                    }
+                    k
+                });
+                stack.push((child, list));
+            }
+        }
+    }
+
+    /// `polys` with the parts inside this tree's solid removed.
+    fn clip(&self, polys: Vec<Poly>) -> Vec<Poly> {
+        let mut out = vec![];
+        let mut stack = vec![(0usize, polys)];
+        while let Some((at, polys)) = stack.pop() {
+            let node = &self.nodes[at];
+            let Some((n, w)) = node.plane else {
+                out.extend(polys);
+                continue;
+            };
+            let (mut cf, mut cb, mut f, mut b) = (vec![], vec![], vec![], vec![]);
+            for p in polys {
+                split(n, w, p, &mut cf, &mut cb, &mut f, &mut b);
+            }
+            f.extend(cf);
+            b.extend(cb);
+            match node.front {
+                Some(k) => stack.push((k, f)),
+                None => out.extend(f),
+            }
+            // behind a leaf is inside the solid: dropped
+            if let Some(k) = node.back {
+                stack.push((k, b));
+            }
+        }
+        out
+    }
+
+    /// Remove the parts of this tree's polygons inside `other`'s solid.
+    fn clip_to(&mut self, other: &Bsp) {
+        for node in &mut self.nodes {
+            let polys = std::mem::take(&mut node.polys);
+            node.polys = other.clip(polys);
+        }
+    }
+
+    /// Turn the solid inside out.
+    fn invert(&mut self) {
+        for node in &mut self.nodes {
+            for p in &mut node.polys {
+                p.flip();
+            }
+            if let Some((n, w)) = &mut node.plane {
+                *n = [-n[0], -n[1], -n[2]];
+                *w = -*w;
+            }
+            std::mem::swap(&mut node.front, &mut node.back);
+        }
+    }
+
+    fn polygons(&self) -> Vec<Poly> {
+        self.nodes.iter().flat_map(|n| n.polys.iter().cloned()).collect()
+    }
+}
+
+/// The polygons of a closed mesh (None for an open surface: it has no inside to combine).
+fn polys(m: &Mesh) -> Option<Vec<Poly>> {
+    if !m.closed {
+        return None;
+    }
+    let mut out = vec![];
+    for f in &m.faces {
+        let one = f.contours.len() == 1 && f.contours[0].len() >= 3;
+        if one && convex(&f.contours[0], f.normal) {
+            out.extend(Poly::new(f.contours[0].clone(), f.uv.first().cloned().unwrap_or_default(), f.normal, f.part, f.island));
+        } else {
+            for (v, (_, uv)) in crate::trace::face_triangles(f, None) {
+                out.extend(Poly::new(v.to_vec(), uv.to_vec(), f.normal, f.part, f.island));
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Is the planar ring `c` (facing `n`) convex?
+fn convex(c: &[V3], n: V3) -> bool {
+    let m = c.len();
+    (0..m).all(|i| {
+        let (a, b, d) = (c[i], c[(i + 1) % m], c[(i + 2) % m]);
+        let (e, g) = (sub(b, a), sub(d, b));
+        let x = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]];
+        dot(x, n) >= -1e-9
+    })
+}
+
+fn mesh(polys: Vec<Poly>) -> Mesh {
+    let faces = polys.into_iter().map(|p| Face { contours: vec![p.v], normal: p.n, part: p.part, uv: vec![p.uv], island: p.island }).collect();
+    Mesh { faces, closed: true, vertex_normals: vec![], vertex_colors: vec![] }
+}
+
+/// What a boolean does with two solids.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op {
+    /// Both, merged into one solid.
+    Union,
+    /// The first with the second cut away.
+    Subtract,
+    /// Only what both fill.
+    Intersect,
+}
+
+impl Op {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "union" | "unite" | "add" => Some(Self::Union),
+            "subtract" | "difference" | "minus" | "minusfront" => Some(Self::Subtract),
+            "intersect" | "intersection" => Some(Self::Intersect),
+            _ => None,
+        }
+    }
+}
+
+fn combine(a: &Mesh, b: &Mesh, op: Op) -> Option<Mesh> {
+    let (mut a, mut b) = (Bsp::new(polys(a)?), Bsp::new(polys(b)?));
+    match op {
+        Op::Union => {
+            a.clip_to(&b);
+            b.clip_to(&a);
+            b.invert();
+            b.clip_to(&a);
+            b.invert();
+            a.build(b.polygons());
+        }
+        Op::Subtract => {
+            a.invert();
+            a.clip_to(&b);
+            b.clip_to(&a);
+            b.invert();
+            b.clip_to(&a);
+            b.invert();
+            a.build(b.polygons());
+            a.invert();
+        }
+        Op::Intersect => {
+            a.invert();
+            b.clip_to(&a);
+            b.invert();
+            a.clip_to(&b);
+            b.clip_to(&a);
+            a.build(b.polygons());
+            a.invert();
+        }
+    }
+    Some(mesh(a.polygons()))
+}
+
+/// `a` and `b` merged into one solid (None if either is an open surface).
+pub fn union(a: &Mesh, b: &Mesh) -> Option<Mesh> {
+    combine(a, b, Op::Union)
+}
+
+/// `a` with `b` cut away (None if either is an open surface).
+pub fn subtract(a: &Mesh, b: &Mesh) -> Option<Mesh> {
+    combine(a, b, Op::Subtract)
+}
+
+/// What `a` and `b` both fill (None if either is an open surface).
+pub fn intersect(a: &Mesh, b: &Mesh) -> Option<Mesh> {
+    combine(a, b, Op::Intersect)
+}
+
+/// `op` applied through `solids` in order: the first is the base, each next one is united with it, cut from it
+/// or intersected with it. Open surfaces are left out; None when no closed solid is left.
+pub fn boolean(solids: &[&Mesh], op: Op) -> Option<Mesh> {
+    let mut closed = solids.iter().filter(|m| m.closed && !m.faces.is_empty());
+    let mut acc = (*closed.next()?).clone();
+    for m in closed {
+        if let Some(r) = combine(&acc, m, op) {
+            acc = r;
+        }
+    }
+    Some(acc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::extrude;
+
+    fn square(x: f64, y: f64, s: f64) -> Vec<P2> {
+        vec![[x, y], [x + s, y], [x + s, y + s], [x, y + s]]
+    }
+
+    /// A box: the square (x, y, s) extruded `s` deep, moved along z by `z`.
+    fn cube(x: f64, y: f64, z: f64, s: f64) -> Mesh {
+        let mut m = extrude(&[square(x, y, s)], s, true);
+        m.translate([0.0, 0.0, z]);
+        m
+    }
+
+    /// Volume by the signed-tetrahedra sum with each triangle oriented outward.
+    fn vol(m: &Mesh) -> f64 {
+        let mut v = 0.0;
+        for f in &m.faces {
+            for (t, _) in crate::trace::face_triangles(f, None) {
+                let (a, mut b, mut c) = (t[0], t[1], t[2]);
+                if dot(newell(&[a, b, c]), f.normal) < 0.0 {
+                    std::mem::swap(&mut b, &mut c);
+                }
+                let cr = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]];
+                v += dot(a, cr) / 6.0;
+            }
+        }
+        v.abs()
+    }
+
+    #[test]
+    fn a_cube_keeps_its_volume() {
+        let c = cube(0.0, 0.0, 0.0, 10.0);
+        assert!((vol(&c) - 1000.0).abs() < 1e-6, "{}", vol(&c));
+    }
+
+    #[test]
+    fn booleans_of_two_overlapping_cubes_have_the_right_volumes() {
+        // two 10-point cubes overlapping by a 5 × 5 × 5 corner
+        let a = cube(0.0, 0.0, 0.0, 10.0);
+        let b = cube(5.0, 5.0, -5.0, 10.0);
+        let u = union(&a, &b).unwrap();
+        let s = subtract(&a, &b).unwrap();
+        let i = intersect(&a, &b).unwrap();
+        assert!((vol(&u) - 1875.0).abs() < 1e-6, "union {}", vol(&u));
+        assert!((vol(&s) - 875.0).abs() < 1e-6, "subtract {}", vol(&s));
+        assert!((vol(&i) - 125.0).abs() < 1e-6, "intersect {}", vol(&i));
+        assert!(u.closed && s.closed && i.closed);
+    }
+
+    #[test]
+    fn a_hole_drilled_through_a_block_removes_the_drill() {
+        // a 30 × 30 × 10 block, a 10 × 10 bar through it
+        let mut block = extrude(&[vec![[0.0, 0.0], [30.0, 0.0], [30.0, 30.0], [0.0, 30.0]]], 10.0, true);
+        block.translate([0.0, 0.0, 0.0]);
+        let mut bar = extrude(&[square(10.0, 10.0, 10.0)], 30.0, true);
+        bar.translate([0.0, 0.0, 10.0]);
+        let r = subtract(&block, &bar).unwrap();
+        assert!((vol(&r) - (9000.0 - 1000.0)).abs() < 1e-6, "{}", vol(&r));
+        // the faces carry their parts: the hole's walls are the bar's sides, turned inward
+        assert!(r.faces.iter().any(|f| f.part == Part::Side));
+        assert!(r.faces.iter().all(|f| f.uv.len() == f.contours.len() && f.uv[0].len() == f.contours[0].len()));
+    }
+
+    #[test]
+    fn disjoint_solids_unite_whole_and_intersect_to_nothing() {
+        let a = cube(0.0, 0.0, 0.0, 10.0);
+        let b = cube(50.0, 0.0, 0.0, 10.0);
+        assert!((vol(&union(&a, &b).unwrap()) - 2000.0).abs() < 1e-6);
+        assert!(intersect(&a, &b).unwrap().faces.is_empty());
+        assert!((vol(&subtract(&a, &b).unwrap()) - 1000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn open_surfaces_are_left_out() {
+        let flat = crate::flat(&[square(0.0, 0.0, 10.0)]);
+        let c = cube(0.0, 0.0, 0.0, 10.0);
+        assert!(union(&c, &flat).is_none());
+        let r = boolean(&[&flat, &c], Op::Union).unwrap();
+        assert!((vol(&r) - 1000.0).abs() < 1e-6);
+        assert!(boolean(&[&flat], Op::Union).is_none());
+    }
+
+    #[test]
+    fn a_fine_revolved_solid_does_not_overflow_the_stack() {
+        // a sphere of many faces: its tree is a long chain
+        let profile: Vec<P2> = (0..=48)
+            .map(|k| {
+                let a = std::f64::consts::PI * k as f64 / 48.0 - std::f64::consts::FRAC_PI_2;
+                [40.0 * a.cos(), 40.0 * a.sin()]
+            })
+            .collect();
+        let sphere = crate::revolve(&profile, true, 0.0, 360.0, 96);
+        assert!(sphere.closed);
+        let c = cube(-10.0, -10.0, -10.0, 60.0);
+        let t = std::time::Instant::now();
+        let r =
+            std::thread::Builder::new().stack_size(256 * 1024).spawn(move || subtract(&sphere, &c).map(|m| m.faces.len())).unwrap().join().unwrap();
+        assert!(r.is_some_and(|n| n > 0));
+        assert!(t.elapsed().as_secs_f64() < 20.0);
+    }
+}

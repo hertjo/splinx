@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ao;
+pub mod csg;
 mod detail;
 pub mod dof;
 mod export;
