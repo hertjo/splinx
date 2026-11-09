@@ -1010,6 +1010,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
                     send = true;
                 }
                 super::voice::mic_button(app, ui);
+                super::meter::ring(app, ui);
                 super::voice::speak_button(app, ui);
             });
         });

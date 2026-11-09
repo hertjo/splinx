@@ -446,7 +446,7 @@ fn apply_event(app: &mut SplinxApp, e: Event, save: &mut bool) {
             }
         }
         Event::Commands(c) => rt.agent_commands = c,
-        Event::Usage { .. } => {}
+        Event::Usage { used, size } => rt.usage = Some((used, size)),
         Event::Permission { request, tool, options } => {
             let title = tool.title.clone().unwrap_or_else(|| "Run a tool".to_string());
             let key = super::canvas::session_key(tool.name.as_deref(), &title);

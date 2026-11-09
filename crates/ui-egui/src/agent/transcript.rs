@@ -231,6 +231,8 @@ pub struct Runtime {
     pub chips: Vec<super::canvas::Chip>,
     /// What turns changed, and their checkpoints ([`super::changes`]).
     pub changes: super::changes::Changes,
+    /// How full the agent's context window is: (tokens used, its size), as the agent last reported.
+    pub usage: Option<(u64, u64)>,
     /// The agent's own slash commands (name, description), as it announced them.
     pub agent_commands: Vec<(String, String)>,
     /// The slash picker: the row picked, the input it was closed for (Esc), and what to do next frame.
