@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod slash;
 pub mod suggest;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
@@ -663,6 +664,10 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
         return signin::forward(app, id, &text);
     }
     app.ui.agent.remember(&text);
+    // /new, /snapshot act in the panel
+    if slash::act(app, &text) {
+        return Ok(json!({"entries": app.agent.entries.len()}));
+    }
     if let Some(command) = text.strip_prefix('!') {
         return shell::run(app, command);
     }
@@ -706,7 +711,8 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     parts.extend(canvas::context_parts(app, &chips));
     parts.extend(attach::parts(&files));
     if !text.is_empty() {
-        parts.push(splinx_agent::PromptPart::Text(text));
+        // a Splinx command goes as the prompt it stands for (the message shows what was typed)
+        parts.push(splinx_agent::PromptPart::Text(slash::expand(&text)));
     }
     // the documents as the turn finds them: what it changes can be compared and taken back
     changes::begin(app);
