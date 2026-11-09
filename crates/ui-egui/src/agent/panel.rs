@@ -605,6 +605,7 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             ui.spacing_mut().item_spacing.y = 8.0;
             let mut prev_agentish = false;
             let typesetter = app.session.typesetter.clone();
+            let cwd = super::working_dir(app);
             let rt = &mut app.agent;
             let waiting: std::collections::HashSet<String> = rt
                 .entries
@@ -618,9 +619,23 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             // the latest entry, an answer, with the agent idle: its suggestions show
             let suggest_at = rt.entries.len().checked_sub(1).filter(|&i| rt.busy.is_none() && matches!(rt.entries.get(i), Some(Entry::Agent { .. })));
             let live = rt.busy.is_some();
+            // the pictures turns made: found again only when the chat changes
+            let sig = {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                (rt.entries.len(), live, rt.chat_gen).hash(&mut h);
+                if let Some(Entry::Agent { text }) = rt.entries.last() {
+                    text.len().hash(&mut h);
+                }
+                h.finish()
+            };
+            if rt.media.0 != sig {
+                rt.media = (sig, super::media::of_turns(&rt.entries, &cwd));
+            }
             let mut env = md_view::Env {
                 suggest_at,
                 live,
+                media: &rt.media.1,
                 actions: &mut actions,
                 math: &mut rt.math,
                 typesetter: &typesetter,

@@ -176,6 +176,15 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 })
                 .response;
             message_tools(ui, bubble.rect, i, body, false, env);
+            if let Some(pics) = env.media.get(&i) {
+                let (open, place) = super::media::gallery(ui, pics);
+                if let Some(p) = open {
+                    env.actions.push(Action::Preview(p));
+                }
+                if let Some(p) = place {
+                    env.actions.push(Action::Command("agent.placeMedia", serde_json::json!({"path": p})));
+                }
+            }
             if env.suggest_at == Some(i)
                 && !steps.is_empty()
                 && let Some(s) = super::suggest::chips(ui, &steps)

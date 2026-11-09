@@ -57,6 +57,8 @@ pub struct Env<'a> {
     pub suggest_at: Option<usize>,
     /// The agent is working (the plan's step under way spins).
     pub live: bool,
+    /// The pictures each turn made, by its last answer ([`super::media`]).
+    pub media: &'a std::collections::HashMap<usize, Vec<String>>,
 }
 
 /// Body text size.
@@ -507,7 +509,7 @@ mod tests {
         let mut out = ctx.run_ui(Default::default(), |ui| {
             let mut actions = vec![];
             let mut env =
-                Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None, suggest_at: None, live: false };
+                Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None, suggest_at: None, live: false, media: &Default::default() };
             show(ui, &blocks, 0, &mut env, 0);
         });
         out.textures_delta.clear();

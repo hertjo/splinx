@@ -200,7 +200,7 @@ fn texture(ctx: &egui::Context, path: &str, px: u32) -> Option<(egui::TextureHan
 }
 
 /// A picture covering `r` (cropped to its shape, centred), its corners rounded.
-fn picture(ui: &Ui, path: &str, r: Rect, rounding: u8) {
+pub(crate) fn picture(ui: &Ui, path: &str, r: Rect, rounding: u8) {
     let Some((tex, a)) = texture(ui.ctx(), path, 512) else {
         icons::paint(ui, "dt-image", Rect::from_center_size(r.center(), vec2(20.0, 20.0)), Tokens::get(ui.ctx()).text_disabled);
         return;
@@ -354,7 +354,7 @@ pub fn in_message(ui: &mut Ui, paths: &[&str], width: f32) -> Option<String> {
 }
 
 /// A picture's width over its height, once it has loaded.
-fn image_aspect(ui: &Ui, path: &str) -> Option<f32> {
+pub(crate) fn image_aspect(ui: &Ui, path: &str) -> Option<f32> {
     texture(ui.ctx(), path, 512).map(|(_, a)| a)
 }
 

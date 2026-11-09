@@ -231,6 +231,8 @@ pub struct Runtime {
     pub chips: Vec<super::canvas::Chip>,
     /// What turns changed, and their checkpoints ([`super::changes`]).
     pub changes: super::changes::Changes,
+    /// The pictures each turn made (by its last answer), and what the chat looked like when they were found.
+    pub media: (u64, std::collections::HashMap<usize, Vec<String>>),
     /// How full the agent's context window is: (tokens used, its size), as the agent last reported.
     pub usage: Option<(u64, u64)>,
     /// The agent's own slash commands (name, description), as it announced them.

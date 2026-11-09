@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod media;
 pub mod plan;
 pub mod meter;
 pub mod point;
@@ -415,6 +416,10 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             app.agent.focus_input = true;
             history::save(app);
             Ok(json!({"entries": app.agent.entries.len()}))
+        }
+        "agent.placeMedia" => {
+            let Some(path) = p.get("path").and_then(Value::as_str) else { return Some(Err("path must be a picture's path".into())) };
+            Some(media::place(app, path))?
         }
         "agent.point" => {
             if let (Some(x0), Some(y0), Some(x1), Some(y1)) =
