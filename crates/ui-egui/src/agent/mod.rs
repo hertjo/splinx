@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod plan;
 pub mod meter;
 pub mod point;
 pub mod slash;

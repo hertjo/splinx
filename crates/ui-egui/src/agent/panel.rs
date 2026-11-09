@@ -617,8 +617,10 @@ fn chat(app: &mut SplinxApp, ui: &mut Ui) {
             let account = app.ui.agent.account();
             // the latest entry, an answer, with the agent idle: its suggestions show
             let suggest_at = rt.entries.len().checked_sub(1).filter(|&i| rt.busy.is_none() && matches!(rt.entries.get(i), Some(Entry::Agent { .. })));
+            let live = rt.busy.is_some();
             let mut env = md_view::Env {
                 suggest_at,
+                live,
                 actions: &mut actions,
                 math: &mut rt.math,
                 typesetter: &typesetter,
@@ -925,6 +927,7 @@ fn composer(app: &mut SplinxApp, ui: &mut Ui) {
         send = true;
     }
     sign_in_banner(app, ui);
+    super::plan::strip(app, ui);
     super::voice::strip(app, ui);
     let code_mode = super::signin::login_input(app).is_some() && !app.agent.input.trim_start().starts_with('!');
     let shell_mode = app.agent.input.trim_start().starts_with('!');
@@ -1142,9 +1145,13 @@ fn working_dir_chip(app: &mut SplinxApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let dir = super::working_dir(app);
     let short = super::short_dir(&dir);
-    let label = elide_start(&short, 28);
+    // the room the row leaves it (the buttons on both sides take about 200 points): a shorter name, or the icon alone
+    let room = ui.available_width() - 200.0 - 26.0;
+    let chars = (room / 6.3).floor().clamp(0.0, 28.0) as usize;
+    let label = if chars < 6 { String::new() } else { elide_start(&short, chars) };
     let galley = ui.painter().layout_no_wrap(label, egui::FontId::proportional(11.5), t.text_dim);
-    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 26.0, 22.0), Sense::click());
+    let w = if galley.size().x > 0.0 { galley.size().x + 26.0 } else { 24.0 };
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, CornerRadius::same(6), t.hover);
     }
@@ -1408,7 +1415,19 @@ mod tests {
         let Ok(dir) = std::env::var("SPLINX_PREVIEW_DIR") else { return };
         type Setup = fn(&mut SplinxApp);
         let only = std::env::var("SPLINX_PREVIEW_ONLY").ok();
-        let states: [(&str, Setup); 10] = [
+        let states: [(&str, Setup); 11] = [
+            ("plan", |app| {
+                app.agent.push(Entry::User { text: "Turn the results into a poster for the lab meeting".into(), chips: vec![] });
+                app.agent.push(Entry::Plan(vec![
+                    ("Read the results plot and the bar chart".into(), "completed".into()),
+                    ("Lay out an A0 poster with three columns".into(), "completed".into()),
+                    ("Place the two figures with captions".into(), "in_progress".into()),
+                    ("Write the title block and the take-home message".into(), "pending".into()),
+                    ("Check spacing and export a PDF".into(), "pending".into()),
+                ]));
+                app.agent.busy = Some(crate::now_ms());
+                app.agent.usage = Some((61_000, 200_000));
+            }),
             ("attachments", |app| {
                 let asset = |p: &str| format!("{}/../../{p}", env!("CARGO_MANIFEST_DIR"));
                 app.agent.push(Entry::User {
