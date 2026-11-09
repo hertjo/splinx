@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod point;
 pub mod slash;
 pub mod suggest;
 #[cfg(not(target_arch = "wasm32"))]
@@ -413,6 +414,17 @@ pub fn command(app: &mut SplinxApp, id: &str, p: &Value) -> Option<Result<Value,
             history::save(app);
             Ok(json!({"entries": app.agent.entries.len()}))
         }
+        "agent.point" => {
+            if let (Some(x0), Some(y0), Some(x1), Some(y1)) =
+                (p.get("x0").and_then(Value::as_f64), p.get("y0").and_then(Value::as_f64), p.get("x1").and_then(Value::as_f64), p.get("y1").and_then(Value::as_f64))
+            {
+                let r = splinx_geom::Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1));
+                let accent = crate::theme::Tokens::get(&egui::Context::default()).accent;
+                return Some(point::attach(app, r, accent).map(|_| json!({"pointed": app.agent.pointed.len()})));
+            }
+            point::toggle(app, p.get("on").and_then(Value::as_bool));
+            Ok(json!(app.agent.pointing.on))
+        }
         "agent.setInput" => match p.get("text").and_then(Value::as_str) {
             Some(text) => {
                 app.agent.input = text.to_string();
@@ -710,6 +722,10 @@ pub fn send(app: &mut SplinxApp, text: String) -> Result<Value, String> {
     }
     parts.extend(canvas::context_parts(app, &chips));
     parts.extend(attach::parts(&files));
+    // where the user pointed on the canvas
+    for (k, note) in std::mem::take(&mut app.agent.pointed).into_iter().enumerate() {
+        parts.push(splinx_agent::PromptPart::Resource { uri: format!("splinx://context/pointed/{k}"), mime: Some("text/plain".into()), text: note });
+    }
     if !text.is_empty() {
         // a Splinx command goes as the prompt it stands for (the message shows what was typed)
         parts.push(splinx_agent::PromptPart::Text(slash::expand(&text)));

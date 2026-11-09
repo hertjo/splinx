@@ -240,6 +240,9 @@ pub struct Runtime {
     pub slash_send: bool,
     /// The input box where it was last drawn (the slash picker sits above it).
     pub input_rect: Option<egui::Rect>,
+    /// Pointing at the canvas, and where the user pointed: notes the next message takes along ([`super::point`]).
+    pub pointing: super::point::Pointing,
+    pub pointed: Vec<String>,
     /// Files and pictures the next message takes along ([`super::attach`]).
     pub files: Vec<String>,
     /// The attached picture opened large over the window.

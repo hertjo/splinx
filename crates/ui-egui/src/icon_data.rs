@@ -86,6 +86,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("dt-perspective", include_bytes!("../../../assets/icons/dt-perspective.svg")),
     ("dt-physics", include_bytes!("../../../assets/icons/dt-physics.svg")),
     ("dt-play", include_bytes!("../../../assets/icons/dt-play.svg")),
+    ("dt-point", include_bytes!("../../../assets/icons/dt-point.svg")),
     ("dt-polar-grid", include_bytes!("../../../assets/icons/dt-polar-grid.svg")),
     ("dt-polygon", include_bytes!("../../../assets/icons/dt-polygon.svg")),
     ("dt-print-tiling", include_bytes!("../../../assets/icons/dt-print-tiling.svg")),
