@@ -53,6 +53,8 @@ pub struct Env<'a> {
     pub account: super::Account,
     /// A sign-in under way: what the sign-in card says instead of its buttons.
     pub signing: Option<&'a str>,
+    /// The latest answer, when the agent is idle: its suggested next steps show as chips ([`super::suggest`]).
+    pub suggest_at: Option<usize>,
 }
 
 /// Body text size.
@@ -503,7 +505,7 @@ mod tests {
         let mut out = ctx.run_ui(Default::default(), |ui| {
             let mut actions = vec![];
             let mut env =
-                Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None };
+                Env { actions: &mut actions, math: &mut math, typesetter: &ts, waiting: &waiting, account: Default::default(), signing: None, suggest_at: None };
             show(ui, &blocks, 0, &mut env, 0);
         });
         out.textures_delta.clear();

@@ -160,6 +160,8 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
             });
         }
         Entry::Agent { text } => {
+            // the suggestions comment never shows ([`super::suggest`])
+            let (body, steps) = super::suggest::split(text);
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
@@ -170,10 +172,16 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
                 .inner_margin(Margin::symmetric(12, 10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    message(ui, i, text, md, env);
+                    message(ui, i, body, md, env);
                 })
                 .response;
-            message_tools(ui, bubble.rect, i, text, false, env);
+            message_tools(ui, bubble.rect, i, body, false, env);
+            if env.suggest_at == Some(i)
+                && !steps.is_empty()
+                && let Some(s) = super::suggest::chips(ui, &steps)
+            {
+                env.actions.push(Action::Command("agent.send", serde_json::json!({"text": s})));
+            }
         }
         Entry::Thought { text, open } => {
             if !prev_agentish {

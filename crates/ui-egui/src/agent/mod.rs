@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod suggest;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ansi;
 #[cfg(not(target_arch = "wasm32"))]
