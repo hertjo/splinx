@@ -19,6 +19,7 @@ use crate::SplinxApp;
 pub mod activity;
 pub mod attach;
 pub mod changes;
+pub mod meter;
 pub mod point;
 pub mod slash;
 pub mod suggest;
@@ -755,6 +756,7 @@ fn status_json(app: &SplinxApp) -> Value {
         "model": app.ui.agent.models.get(app.ui.agent.agent.id()),
         "workingDir": working_dir(app),
         "input": app.agent.input,
+        "usage": app.agent.usage.map(|(used, size)| json!({"used": used, "size": size})),
         "entries": app.agent.entries.iter().map(Entry::to_json).collect::<Vec<_>>(),
         "auth": signin::status_json(app),
         "activity": activity::to_json(&app.agent.entries, app.agent.busy.is_some(), &app.agent.activity),
