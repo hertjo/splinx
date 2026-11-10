@@ -8,6 +8,82 @@ use crate::SplinxApp;
 use crate::icons;
 use crate::theme::{self, Tokens};
 
+/// What the panel asks of the agent: keep its plan in a hidden line, so the panel can show it while the agent works
+/// (an agent without a plan or todo tool of its own, the usual case, still gets the plan card and progress strip).
+pub const PROMPT: &str = "## Your plan (required for multi-step requests, Splinx panel)\n\nThe panel shows the user a live checklist of your work, read from one HTML comment: `<!-- plan: [x] done step | [>] step under way | [ ] next step -->`. For any request that takes three or more steps, your very first output, before any tool call, must be this comment with all steps `[ ]` except the first `[>]`. After each step finishes, write the comment again with that step `[x]` and the next `[>]`, before the next tool call, and keep the same steps in the same order (3 to 7 steps, each 2 to 8 words, in the user's language). Your last message repeats it with every step `[x]`. Skip it only for one- or two-step requests. Never mention the comment or describe it in prose.";
+
+const OPEN: &str = "<!-- plan:";
+
+/// The plan in `text` (its last plan comment; a half-written one while it streams in counts as none), and `text`
+/// without any plan comments.
+pub fn split(text: &str) -> (String, Option<Vec<(String, String)>>) {
+    let mut body = String::new();
+    let mut plan = None;
+    let mut rest = text;
+    while let Some(at) = rest.find(OPEN) {
+        body.push_str(&rest[..at]);
+        let after = &rest[at + OPEN.len()..];
+        let Some(end) = after.find("-->") else {
+            rest = "";
+            break;
+        };
+        let steps: Vec<(String, String)> = after[..end]
+            .split('|')
+            .filter_map(|s| {
+                let s = s.trim();
+                let (status, step) = if let Some(r) = s.strip_prefix("[x]").or_else(|| s.strip_prefix("[X]")) {
+                    ("completed", r)
+                } else if let Some(r) = s.strip_prefix("[>]") {
+                    ("in_progress", r)
+                } else if let Some(r) = s.strip_prefix("[ ]") {
+                    ("pending", r)
+                } else {
+                    ("pending", s)
+                };
+                let step = step.trim();
+                (!step.is_empty() && step.chars().count() <= 80).then(|| (step.to_string(), status.to_string()))
+            })
+            .take(10)
+            .collect();
+        if !steps.is_empty() {
+            plan = Some(steps);
+        }
+        rest = &after[end + 3..];
+    }
+    body.push_str(rest);
+    (body.trim_end().to_string(), plan)
+}
+
+/// The turn under way's plan, from the plan comments in its answers, kept in one plan entry right after the user's
+/// message (a plan the agent sends itself, through its own tool, takes precedence).
+pub fn sync(rt: &mut super::transcript::Runtime) {
+    let Some(user) = rt.entries.iter().rposition(|e| matches!(e, Entry::User { .. })) else { return };
+    let latest = rt.entries[user..].iter().rev().find_map(|e| match e {
+        Entry::Agent { text } if text.contains(OPEN) => split(text).1,
+        _ => None,
+    });
+    let Some(mut steps) = latest else { return };
+    // the turn is over: the step that was under way finished with it (the agent rarely writes a last, all-done plan)
+    if rt.busy.is_none() {
+        for (_, status) in steps.iter_mut() {
+            if status == "in_progress" {
+                *status = "completed".into();
+            }
+        }
+    }
+    match rt.entries[user..].iter_mut().find_map(|e| match e {
+        Entry::Plan(p) => Some(p),
+        _ => None,
+    }) {
+        Some(p) => {
+            if *p != steps {
+                *p = steps;
+            }
+        }
+        None => rt.entries.insert(user + 1, Entry::Plan(steps)),
+    }
+}
+
 /// (done, total, the step under way)
 pub fn progress(steps: &[(String, String)]) -> (usize, usize, Option<(usize, &str)>) {
     let done = steps.iter().filter(|s| s.1 == "completed").count();
@@ -150,7 +226,18 @@ pub fn strip(app: &SplinxApp, ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
-    use super::progress;
+    use super::{progress, split};
+
+    #[test]
+    fn a_plan_comment_becomes_steps_and_never_shows() {
+        let (body, plan) = split("On it.\n<!-- plan: [x] Read the chart | [>] Recolour the bars | [ ] Export -->\nDone with step one.");
+        assert_eq!(body, "On it.\n\nDone with step one.");
+        let plan = plan.unwrap();
+        assert_eq!(plan.len(), 3);
+        assert_eq!(plan[1], ("Recolour the bars".to_string(), "in_progress".to_string()));
+        // streaming in: hidden already, no plan yet
+        assert_eq!(split("Sure. <!-- plan: [ ] Rea"), ("Sure.".to_string(), None));
+    }
 
     #[test]
     fn progress_counts_the_done_steps_and_finds_the_one_under_way() {

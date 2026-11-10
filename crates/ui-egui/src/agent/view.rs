@@ -161,7 +161,12 @@ pub fn entry(ui: &mut Ui, i: usize, e: &Entry, kind: AgentKind, name: &str, prev
         }
         Entry::Agent { text } => {
             // the suggestions comment never shows ([`super::suggest`])
-            let (body, steps) = super::suggest::split(text);
+            // the plan and suggestions comments never show ([`super::plan`], [`super::suggest`])
+            let (unplanned, _) = super::plan::split(text);
+            let (body, steps) = super::suggest::split(&unplanned);
+            if body.trim().is_empty() {
+                return;
+            }
             if !prev_agentish {
                 agent_label(ui, kind, name);
             }
