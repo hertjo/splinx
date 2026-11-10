@@ -179,6 +179,8 @@ pub static TEMPLATES: &[Template] = &[
     tpl("cover", "Paper cover", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), cover, None),
     tpl("molecule-3d", "Molecule in 3D", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), molecule_3d, None),
     tpl("keynote", "Keynote result", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), keynote, None),
+    tpl("gaussian", "Gaussian integral", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), gaussian, None),
+    tpl("network-3d", "Network in 3D", "16 : 9", Page::Px(1920.0, 1080.0, 28.0), network_3d, None),
     tpl("fourier", "Fourier series", "16 : 9 · 10 s", Page::Px(1920.0, 1080.0, 28.0), fourier, Some(10.0)),
     tpl("results", "Results plot", "241 × 180", Page::Preset("ACM Column"), results, None),
     tpl("two-panel", "Two panels", "506 × 200", Page::Preset("ACM Full Width"), two_panel, None),
@@ -442,6 +444,33 @@ impl T<'_> {
         Ok(())
     }
 
+    /// A typeset LaTeX equation (math mode), centred on `at` when `center`, else from its left middle; `pts` its size.
+    fn latex(&mut self, tex: &str, at: Point, pts: f64, color: &str, center: bool) -> Result<NodeId> {
+        let r = self.b.run(
+            "equation.create",
+            json!({ "latex": format!("$\\displaystyle {tex}$"), "x": at.x, "y": at.y, "size": pts, "color": color,
+                    "anchor": if center { "center" } else { "left" }, "valign": "middle" }),
+        )?;
+        self.b.keep(&r)
+    }
+
+    /// A trail that glows: a wide, faint halo under the line, both growing as time `t0..t1` reaches them.
+    fn glow_trail(&mut self, pts: &[Point], segments: usize, color: &str, width: f64, t0: f64, t1: f64) -> Result<()> {
+        let n = pts.len() - 1;
+        // faint on a light page (a heavy halo reads as a thick line), brighter on a dark one
+        let k = if self.l.night { 1.0 } else { 0.45 };
+        for (w, alpha) in [(width * 3.2, 0.07 * k), (width * 1.9, 0.14 * k)] {
+            for k in 0..segments {
+                let (a, b) = (k * n / segments, ((k + 1) * n / segments).min(n));
+                let id = self.poly(&pts[a..=b], color, w)?;
+                self.b.run("stroke.set", json!({ "ids": [id.0], "cap": "round", "join": "round" }))?;
+                self.opacity(id, alpha)?;
+                self.reveal(id, t0 + (t1 - t0) * (k as f64 + 1.0) / segments as f64);
+            }
+        }
+        self.trail(pts, segments, color, width, t0, t1)
+    }
+
     /// `id` follows `track` (its rest position is `track[0]`), linearly between samples spread over `t0..t1`.
     fn follow(&mut self, id: NodeId, track: &[Point], t0: f64, t1: f64) {
         let n = track.len().max(2) - 1;
@@ -607,6 +636,86 @@ fn keynote(t: &mut T) -> Result<()> {
         t.text(what, pt(x + 42.0 * k, 725.0 * k), t.pts(26.0), "#FFFFFF", None, "l")?;
     }
     t.text("Section 4  ·  Main results", pt(110.0 * k, 840.0 * k), t.pts(16.0), &soft, None, "l")?;
+    Ok(())
+}
+
+/// The Gaussian integral: the typeset identity over a glowing bell curve whose area it is.
+fn gaussian(t: &mut T) -> Result<()> {
+    let (w, l) = (t.w, t.l);
+    let k = w / 1600.0;
+    t.aurora(&[(0.2, 0.15, 0.24), (0.85, 0.9, 0.28), (0.6, 0.1, 0.18)])?;
+    let soft = mix(l.third, "#FFFFFF", 0.65);
+    t.text("THE GAUSSIAN INTEGRAL", pt(800.0 * k, 120.0 * k), t.pts(18.0), &soft, Some("Semibold"), "c")?;
+    let eq = t.latex(r"\int_{-\infty}^{\infty} e^{-x^{2}}\,dx \;=\; \sqrt{\pi}", pt(800.0 * k, 285.0 * k), 92.0 * k, "#FFFFFF", true)?;
+    t.glow(eq, l.second, 22.0 * k, 55.0)?;
+    // the bell curve and the area under it
+    let (x0, x1, base, hgt) = (260.0 * k, 1340.0 * k, 780.0 * k, 300.0 * k);
+    let n = 160;
+    let curve: Vec<Point> = (0..=n)
+        .map(|i| {
+            let s = i as f64 / n as f64;
+            let x = -3.2 + 6.4 * s;
+            pt(lerp(x0, x1, s), base - hgt * (-x * x).exp())
+        })
+        .collect();
+    let mut area = curve.clone();
+    area.push(pt(x1, base));
+    area.push(pt(x0, base));
+    let fill = t.area(&area, l.accent, 1.0)?;
+    let bright = mix(l.second, "#FFFFFF", 0.35);
+    t.grad(fill, &[(0.0, &bright, 0.55), (1.0, l.accent, 0.05)], -90.0, false)?;
+    t.b.line(pt(200.0 * k, base), pt(1400.0 * k, base), &soft, 1.6 * k)?;
+    let line = t.poly(&curve, &bright, 5.0 * k)?;
+    t.b.run("stroke.set", json!({ "ids": [line.0], "cap": "round", "join": "round" }))?;
+    t.glow(line, l.second, 16.0 * k, 85.0)?;
+    t.text("Square it, and the double integral in polar coordinates gives π.", pt(800.0 * k, 840.0 * k), t.pts(22.0), &soft, None, "c")?;
+    Ok(())
+}
+
+/// A neural network in 3D: lit spheres for the neurons in one perspective scene, their weights between them.
+fn network_3d(t: &mut T) -> Result<()> {
+    let (w, l) = (t.w, t.l);
+    let k = w / 1600.0;
+    t.aurora(&[(0.8, 0.2, 0.26), (0.15, 0.85, 0.27), (0.5, 0.55, 0.18)])?;
+    let layers = [4usize, 6, 6, 3];
+    let (cx0, cx1, cy, dy) = (560.0 * k, 1400.0 * k, 430.0 * k, 92.0 * k);
+    let pos: Vec<Vec<Point>> = layers
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let x = lerp(cx0, cx1, i as f64 / 3.0);
+            (0..*n).map(|j| pt(x, cy + (j as f64 - (*n as f64 - 1.0) / 2.0) * dy)).collect()
+        })
+        .collect();
+    let mut ids = vec![];
+    let bright = mix(l.second, "#FFFFFF", 0.3);
+    let mut q = 0;
+    for i in 0..3 {
+        for a in &pos[i] {
+            for b in &pos[i + 1] {
+                let s = noise(q * 7 + 3).abs().powf(1.4);
+                q += 1;
+                let id = t.b.line(*a, *b, if s > 0.55 { &bright } else { l.third }, (1.0 + 3.0 * s) * k)?;
+                t.opacity(id, 0.18 + 0.72 * s)?;
+                ids.push(id);
+            }
+        }
+    }
+    for (i, col) in pos.iter().enumerate() {
+        for (j, p) in col.iter().enumerate() {
+            let act = (0.3 + 0.7 * noise(i * 13 + j * 5).abs()).min(1.0);
+            let c = if i == 0 || i == 3 { l.accent.to_string() } else { mix(l.third, l.second, act) };
+            let n = t.b.circle(*p, 30.0 * k, Some(&c), None)?;
+            t.fx(n, "threeD.inflate", json!({ "depth": 30.0 * k, "material": "plastic", "offsetZ": 4.0 * k }))?;
+            ids.push(n);
+        }
+    }
+    let g = t.b.group(&ids, "Network")?;
+    t.fx(g, "threeD.scene", json!({ "rotateX": -8.0, "rotateY": -32.0, "rotateZ": 0.0, "lights": "studio", "perspective": 32.0 }))?;
+    let soft = mix(l.third, "#FFFFFF", 0.65);
+    t.text("DEEP LEARNING", pt(110.0 * k, 610.0 * k), t.pts(18.0), &soft, Some("Semibold"), "l")?;
+    t.serif("A network, in depth", pt(106.0 * k, 680.0 * k), t.pts(64.0), "#FFFFFF")?;
+    t.latex(r"h^{(\ell+1)} = \sigma\!\left(W^{(\ell)} h^{(\ell)} + b^{(\ell)}\right)", pt(112.0 * k, 770.0 * k), 34.0 * k, &soft, false)?;
     Ok(())
 }
 
@@ -1431,7 +1540,7 @@ fn fourier(t: &mut T) -> Result<()> {
     let wave: Vec<Point> =
         frames.iter().enumerate().map(|(i, f)| pt(lerp(x0, x1, i as f64 / samples as f64), f.last().map(|p| p.y).unwrap_or(c0.y))).collect();
     let ww = t.b.w() * 1.9;
-    t.trail(&wave, 120, l.accent, ww, 0.0, dur)?;
+    t.glow_trail(&wave, 120, l.accent, ww, 0.0, dur)?;
     // the epicycles: a circle round each pivot and its arm, turning about the pivot as the pivot moves
     for k in 0..terms {
         let n = (2 * k + 1) as f64;
@@ -1449,12 +1558,13 @@ fn fourier(t: &mut T) -> Result<()> {
     }
     // the pen, and its partner at the head of the wave
     let tip: Vec<Point> = frames.iter().map(|f| *f.last().unwrap_or(&c0)).collect();
-    let pen = t.b.circle(tip[0], 0.32 * u, Some(l.accent), None)?;
+    let pen = t.b.circle(tip[0], 0.36 * u, Some(l.accent), None)?;
+    t.glow(pen, l.accent, 0.9 * u, 90.0)?;
     t.follow(pen, &tip, 0.0, dur);
-    let head = t.b.circle(wave[0], 0.32 * u, Some(l.accent), None)?;
+    let head = t.b.circle(wave[0], 0.36 * u, Some(l.accent), None)?;
+    t.glow(head, l.accent, 0.9 * u, 90.0)?;
     t.follow(head, &wave, 0.0, dur);
-    t.serif("f(t) = (4/π) Σ sin((2k−1)t) / (2k−1)", pt(w * 0.06, h * 0.12), 1.3, l.ink)?;
-    t.text("8 terms", pt(w * 0.06, h * 0.12 + 2.4 * u), 0.9, l.muted, None, "l")?;
+    t.latex(r"f(t) = \frac{4}{\pi}\sum_{k=1}^{8} \frac{\sin\big((2k-1)\,t\big)}{2k-1}", pt(w * 0.06, h * 0.105), 2.1 * u, l.ink, false)?;
     Ok(())
 }
 
@@ -1499,14 +1609,15 @@ fn descent(t: &mut T) -> Result<()> {
         y -= lr * gy;
     }
     let pw = t.b.w() * 1.8;
-    t.trail(&path, 39, l.ink, pw, 0.3, dur * 0.85)?;
+    t.glow_trail(&path, 39, l.accent, pw, 0.3, dur * 0.85)?;
     for (k, p) in path.iter().enumerate().step_by(3) {
         let dot = t.b.circle(*p, 0.3 * u, Some(l.ink), None)?;
         t.reveal(dot, 0.3 + (dur * 0.85 - 0.3) * k as f64 / 39.0);
     }
-    let ball = t.b.circle(path[0], 0.75 * u, Some(l.second), Some("#FFFFFF"))?;
+    let ball = t.sphere(path[0], 0.85 * u, l.second)?;
+    t.glow(ball, l.second, 1.1 * u, 85.0)?;
     t.follow(ball, &path, 0.3, dur * 0.85);
-    t.serif("θ ← θ − η ∂L/∂θ", pt(2.0 * u, 2.4 * u), 1.6, l.ink)?;
+    t.latex(r"\theta \leftarrow \theta - \eta\,\nabla_{\theta} L", pt(2.0 * u, 3.2 * u), 2.6 * u, l.ink, false)?;
     Ok(())
 }
 
@@ -1545,12 +1656,14 @@ fn circle_sine(t: &mut T) -> Result<()> {
     let ghost_wave = t.poly(&wave, l.accent, lw * 1.6)?;
     t.opacity(ghost_wave, 0.15)?;
     let ww = t.b.w() * 2.2;
-    t.trail(&wave, 90, l.accent, ww, 0.0, dur)?;
-    let p = t.b.circle(on[0], 0.55 * u, Some(l.accent), None)?;
+    t.glow_trail(&wave, 90, l.accent, ww, 0.0, dur)?;
+    let p = t.b.circle(on[0], 0.6 * u, Some(l.accent), None)?;
+    t.glow(p, l.accent, 1.0 * u, 90.0)?;
     t.follow(p, &on, 0.0, dur);
-    let q = t.b.circle(wave[0], 0.55 * u, Some(l.second), None)?;
+    let q = t.b.circle(wave[0], 0.6 * u, Some(l.second), None)?;
+    t.glow(q, l.second, 1.0 * u, 90.0)?;
     t.follow(q, &wave, 0.0, dur);
-    t.serif("sin θ", pt(2.0 * u, 2.4 * u), 1.6, l.ink)?;
+    t.latex(r"y = \sin\theta", pt(2.0 * u, 3.2 * u), 2.6 * u, l.ink, false)?;
     Ok(())
 }
 
