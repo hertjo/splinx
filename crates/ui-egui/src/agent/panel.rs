@@ -72,6 +72,7 @@ fn contents(app: &mut SplinxApp, ui: &mut Ui) {
     super::attach::drop_hint(ui, whole);
     super::attach::preview(app, &ui.ctx().clone());
     super::changes::finish(app);
+    super::plan::sync(&mut app.agent);
     super::point::overlay(app, &ui.ctx().clone());
     super::changes::overlay(app, &ui.ctx().clone());
     // voice: the hold-to-talk key, a finished transcription, the voice reading replies
