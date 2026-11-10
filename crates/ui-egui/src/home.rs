@@ -544,7 +544,7 @@ fn sidebar(app: &mut SplinxApp, ui: &mut Ui, t: &Tokens, gallery: bool, scroll_t
 }
 
 /// The featured templates on Home (the rest are under All templates).
-const FEATURED: [&str; 6] = ["cover", "molecule-3d", "keynote", "fourier", "results", "network"];
+const FEATURED: [&str; 6] = ["cover", "molecule-3d", "gaussian", "network-3d", "keynote", "fourier"];
 
 /// The composer in `rect`, a chat box: the prompt on top, a small drawing in the top-right corner that morphs into
 /// what the hovered shortcut makes, the shortcuts along the bottom left, dictation and send at the bottom right.
@@ -702,7 +702,7 @@ fn paint_template(ui: &Ui, r: Rect, tp: &Template, look: usize, time: Option<f64
     let px = (r.width() * ui.ctx().pixels_per_point()).round() as u32;
     let Some(tex) = template_thumb(ui, tp, look, time, px.max(64)) else { return };
     let s = tex.size_vec2();
-    let dark = matches!(tp.id, "slide" | "cover" | "molecule-3d" | "keynote") || LOOKS[look].night;
+    let dark = matches!(tp.id, "slide" | "cover" | "molecule-3d" | "keynote" | "gaussian" | "network-3d") || LOOKS[look].night;
     if dark {
         // the page whole, on its own dark ground
         let ground = Color32::from_hex(LOOKS[look].dark).unwrap_or(Color32::BLACK);
