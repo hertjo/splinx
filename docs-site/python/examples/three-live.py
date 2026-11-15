@@ -92,3 +92,51 @@ obj = sx.obj_text(V, F, colors=[(59, 91, 219), (232, 134, 42), (107, 103, 238), 
 with sx.doc("three-live-obj-text", 420, 190):
     sx.code(obj, 10, 10, 9, language="plain")                   # the Wavefront OBJ text
     sx.model(obj.encode(), 270, 30, 140, 130, turn=(-60, 0, 30))  # and the same mesh placed from it
+
+# %% plane
+from splinx import draw as sx
+
+# flat art turned in space: a label card leaning back, and the same card turned the other way
+with sx.doc("three-live-plane", 340, 170):
+    card = sx.rect(30, 40, 120, 80, radius=10, fill="#3B5BDB", stroke=None)
+    sx.plane(card, turn=(-35, 25, 0))
+    sx.plane(sx.star(250, 85, 50, 5, inner=0.45, fill="#E8862A", stroke=None), turn=(0, -55, 0))
+
+# %% material_presets
+import math
+from splinx import draw as sx
+
+# the preset list, then a few of them on one shape each, named under it
+presets = sx.material_presets()
+names = [p["id"] for p in presets][:4]
+with sx.doc("three-live-material_presets", 460, 110):
+    for k, name in enumerate(names):
+        ball = [(34 * math.sin(math.pi * i / 24), 34 - 34 * math.cos(math.pi * i / 24)) for i in range(25)]
+        sx.revolve(ball, x=60 + 110 * k, y=14, preset=name, segments=48)
+        sx.text(name, 60 + 110 * k, 100, 11, "#16143C", anchor="center")
+
+# %% splat_scene
+import numpy as np
+from splinx import draw as sx
+
+# a small capture written here (a ring of 1,200 soft splats as a .splat file), then seen from two cameras
+rng = np.random.default_rng(3)
+a = rng.uniform(0, 2 * np.pi, 1200)
+rec = np.zeros(a.size, dtype=[("p", "<f4", 3), ("s", "<f4", 3), ("c", "u1", 4), ("q", "u1", 4)])
+rec["p"] = np.c_[np.cos(a), rng.normal(0, 0.05, a.size), np.sin(a)]
+rec["s"], rec["q"] = 0.05, [255, 128, 128, 128]
+rec["c"] = np.where((a < np.pi)[:, None], [59, 91, 219, 230], [232, 134, 42, 230])
+rec.tofile("ring.splat")
+with sx.doc("three-live-splat_scene", 340, 170):
+    sx.splat_scene("ring.splat", 10, 10, 150, 150, camera={"azimuth": 0, "elevation": 20}, crop="none")
+    sx.splat_scene("ring.splat", 180, 10, 150, 150, camera={"azimuth": 60, "elevation": 70}, crop="none")
+
+# %% export_3d
+from splinx import draw as sx
+
+# a solid written to a glTF file for other 3D applications, in millimetres; the result says what was written
+with sx.doc("three-live-export_3d", 300, 170):
+    vase = sx.revolve([(0, 0), (20, 0), (16, 14), (34, 60), (30, 110), (0, 110)], x=40, y=20, fill="#E8590C",
+                      segments=48, turn=(-15, 0, 0))
+    info = sx.export_3d("vase.glb", vase, units="mm")
+    sx.text(f"vase.glb: {info['triangles']} triangles", 180, 90, 12, "#16143C", anchor="center")

@@ -116,6 +116,38 @@ with sx.doc("three-live-decal", 220, 200):
 
 </Example>
 
+### export_3d [#export_3d]
+
+Write 3D solids and scenes to one glTF or OBJ file for use in other 3D applications.
+
+```python
+sx.export_3d(path: str, *items, units: str = 'm', turned: bool = True, format: str | None = None) -> dict
+```
+
+The formats are glTF (`.glb`, `.gltf`) or OBJ (with its
+`.mtl` beside it), the format from the path's extension unless `format` names it. `items`: the
+`Solid` objects to write (from `extrude`, `model`, `solids` …); none, the selection.
+Models keep the ray tracer's detail, materials carry over (metal, roughness, glass and water with their index of
+refraction, glow), `turned` keeps the turn the page shows, `units`: "m" (default), "cm", "mm", "in" or "pt".
+Returns `{path, format, files, solids, triangles}`.
+
+<Example title="export_3d">
+
+```python
+from splinx import draw as sx
+
+# a solid written to a glTF file for other 3D applications, in millimetres; the result says what was written
+with sx.doc("three-live-export_3d", 300, 170):
+    vase = sx.revolve([(0, 0), (20, 0), (16, 14), (34, 60), (30, 110), (0, 110)], x=40, y=20, fill="#E8590C",
+                      segments=48, turn=(-15, 0, 0))
+    info = sx.export_3d("vase.glb", vase, units="mm")
+    sx.text(f"vase.glb: {info['triangles']} triangles", 180, 90, 12, "#16143C", anchor="center")
+```
+
+<Shot name="py/three-live-export_3d" small alt="The figure the example draws with export_3d" />
+
+</Example>
+
 ### extrude [#extrude]
 
 Extrude a flat shape into a live solid with caps and an optional bevel on their edges.
@@ -165,6 +197,39 @@ with sx.doc("three-live-inflate", 320, 170):
 ```
 
 <Shot name="py/three-live-inflate" small alt="The figure the example draws with inflate" />
+
+</Example>
+
+### material_presets [#material_presets]
+
+List the 3D material presets, such as chrome, gold, glass, oak and marble, with their parameters.
+
+```python
+sx.material_presets() -> list
+```
+
+The presets serve `preset=` on `extrude`, `revolve`, `inflate`, `plane`,
+`model` and `solids`; `Solid.preset`): `[{id, name, group, color, params}]`, e.g. "chrome",
+"gold", "brushed-steel", "hammered-copper", "clear-glass", "frosted-glass", "crystal", "oak", "marble", "jade",
+"neon". A preset sets the material options (the others back to defaults) and its colour where it has one.
+
+<Example title="material_presets">
+
+```python
+import math
+from splinx import draw as sx
+
+# the preset list, then a few of them on one shape each, named under it
+presets = sx.material_presets()
+names = [p["id"] for p in presets][:4]
+with sx.doc("three-live-material_presets", 460, 110):
+    for k, name in enumerate(names):
+        ball = [(34 * math.sin(math.pi * i / 24), 34 - 34 * math.cos(math.pi * i / 24)) for i in range(25)]
+        sx.revolve(ball, x=60 + 110 * k, y=14, preset=name, segments=48)
+        sx.text(name, 60 + 110 * k, 100, 11, "#16143C", anchor="center")
+```
+
+<Shot name="py/three-live-material_presets" small alt="The figure the example draws with material_presets" />
 
 </Example>
 
@@ -236,6 +301,35 @@ with sx.doc("three-live-obj-text", 420, 190):
 
 </Example>
 
+### plane [#plane]
+
+Turn a flat shape in space without giving it depth.
+
+```python
+sx.plane(shape, x: float = 0, y: float = 0, fill=None, turn=None, **opts) -> Solid
+```
+
+Plane: `shape` turned in space without depth. Vector (default): the art itself, keeping its fills and
+strokes. `render="raytraced"`: a flat surface of its outline in its fill colour, lit, with `material`,
+`roughness`, `emission`, `maps` and the other ray-tracing options; in a ray-traced `solids` scene it
+keeps its material.
+
+<Example title="plane">
+
+```python
+from splinx import draw as sx
+
+# flat art turned in space: a label card leaning back, and the same card turned the other way
+with sx.doc("three-live-plane", 340, 170):
+    card = sx.rect(30, 40, 120, 80, radius=10, fill="#3B5BDB", stroke=None)
+    sx.plane(card, turn=(-35, 25, 0))
+    sx.plane(sx.star(250, 85, 50, 5, inner=0.45, fill="#E8862A", stroke=None), turn=(0, -55, 0))
+```
+
+<Shot name="py/three-live-plane" small alt="The figure the example draws with plane" />
+
+</Example>
+
 ### revolve [#revolve]
 
 Turn a profile about a vertical axis into a live solid of revolution, as on a lathe.
@@ -293,5 +387,47 @@ with sx.doc("three-live-solids", 260, 180):
 ```
 
 <Shot name="py/three-live-solids" small alt="The figure the example draws with solids" />
+
+</Example>
+
+### splat_scene [#splat_scene]
+
+Place a live 3D Gaussian splatting capture in a frame, seen through an orbit camera that scripts can turn.
+
+```python
+sx.splat_scene(source, x: float, y: float, w: float, h: float, camera: dict | None = None, crop='robust', turn=None, name: str | None = None, **opts) -> Solid
+```
+
+The capture (a .ply, compressed .ply, .splat, .spz or .sog file) is drawn in the frame `x`, `y`, `w`,
+`h` through an orbit camera, re-rendered as it changes (on the GPU on the canvas): turn it with the canvas's orbit
+puck, the 3D panel or from a script (`.set(turn=(elevation, azimuth), distance=…)` every frame animates it).
+
+`camera`: `{azimuth, elevation, distance, target: [x, y, z], fov, up}` (scene units and degrees; missing ones
+fitted: the middle of the cropped scene, all of it in view). `turn=(elevation, azimuth)` sets the orbit too.
+`crop`: "robust" (default: the scene's core box, floaters round its edges dropped), "none" or
+`{"min": [x, y, z], "max": [x, y, z]}`. Clean-up: `min_opacity` (%: drop fainter splats), `drop_largest`
+(%: drop this share of the splats, the biggest: soft blobs in the sky and at the edges; 2–5 is a good start).
+The file goes into the document once; placing it again (an animation's every frame) reuses it.
+
+<Example title="splat_scene">
+
+```python
+import numpy as np
+from splinx import draw as sx
+
+# a small capture written here (a ring of 1,200 soft splats as a .splat file), then seen from two cameras
+rng = np.random.default_rng(3)
+a = rng.uniform(0, 2 * np.pi, 1200)
+rec = np.zeros(a.size, dtype=[("p", "<f4", 3), ("s", "<f4", 3), ("c", "u1", 4), ("q", "u1", 4)])
+rec["p"] = np.c_[np.cos(a), rng.normal(0, 0.05, a.size), np.sin(a)]
+rec["s"], rec["q"] = 0.05, [255, 128, 128, 128]
+rec["c"] = np.where((a < np.pi)[:, None], [59, 91, 219, 230], [232, 134, 42, 230])
+rec.tofile("ring.splat")
+with sx.doc("three-live-splat_scene", 340, 170):
+    sx.splat_scene("ring.splat", 10, 10, 150, 150, camera={"azimuth": 0, "elevation": 20}, crop="none")
+    sx.splat_scene("ring.splat", 180, 10, 150, 150, camera={"azimuth": 60, "elevation": 70}, crop="none")
+```
+
+<Shot name="py/three-live-splat_scene" small alt="The figure the example draws with splat_scene" />
 
 </Example>

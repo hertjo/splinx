@@ -518,6 +518,8 @@ def main():
             print("  FAIL", k, results[k]["error"])
         for k in clashing:
             print("  CLASH", k, "; ".join(results[k]["issues"]))
+        for k in missing:
+            print("  MISSING", k)
         sys.exit(1)
 
 
