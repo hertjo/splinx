@@ -416,6 +416,11 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
                     ui.label(egui::RichText::new(tl!("Name:")).color(t.text_dim));
                     let mut name = d.str("name");
                     let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(240.0));
+                    // typing goes to the name at once (not to the canvas as tool shortcuts)
+                    if !d.bool("__focused") {
+                        r.request_focus();
+                        d.fields.insert("__focused".into(), json!(true));
+                    }
                     if r.changed() {
                         d.fields.insert("name".into(), json!(name));
                     }

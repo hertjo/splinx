@@ -95,6 +95,36 @@ fn entries(ctx: &egui::Context, lang: crate::i18n::Lang) -> Arc<Vec<Entry>> {
     built
 }
 
+/// How well `q` names an entry (lower is better): its own name (the label's last segment, without "Panel: " or
+/// " Tool") equal to the query, starting with it, a word of it starting with it, containing it; else a match only
+/// in the menu path or id.
+fn rank(e: &Entry, q: &str) -> u8 {
+    let last = e.shown.rsplit(" › ").next().unwrap_or(&e.shown).to_lowercase();
+    let name = last.trim_start_matches("panel: ").trim_end_matches(" tool").trim_end_matches('…');
+    let q = q.trim();
+    if name == q {
+        0
+    } else if name.starts_with(q) {
+        1
+    } else if name.split(|c: char| !c.is_alphanumeric()).any(|w| !w.is_empty() && w.starts_with(q)) {
+        2
+    } else if name.contains(q) {
+        3
+    } else {
+        4
+    }
+}
+
+/// The entries matching every word of `q`, best first (then shorter labels, then catalogue order), at most 14.
+fn ranked<'a>(entries: &'a [Entry], q: &str) -> Vec<&'a Entry> {
+    let mut m: Vec<&Entry> = entries.iter().filter(|e| q.split_whitespace().all(|w| e.haystack.contains(w))).collect();
+    if !q.trim().is_empty() {
+        m.sort_by_key(|e| (rank(e, q), e.shown.chars().count()));
+    }
+    m.truncate(14);
+    m
+}
+
 pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     if !app.ui.palette_open {
         return;
@@ -102,7 +132,7 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
     let t = Tokens::get(ctx);
     let q = app.ui.palette_query.to_lowercase();
     let entries = entries(ctx, crate::i18n::current());
-    let matches: Vec<&Entry> = entries.iter().filter(|e| q.split_whitespace().all(|w| e.haystack.contains(w))).take(14).collect();
+    let matches = ranked(&entries, &q);
     let mut run: Option<String> = None;
     egui::Area::new(egui::Id::new("palette")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 70.0]).show(ctx, |ui| {
         egui::Frame::popup(ui.style())
@@ -178,6 +208,18 @@ pub fn show(app: &mut SplinxApp, ctx: &egui::Context) {
 mod tests {
     use super::*;
     use crate::i18n::Lang;
+
+    #[test]
+    fn the_best_named_entry_comes_first() {
+        let ctx = egui::Context::default();
+        let entries = entries(&ctx, crate::i18n::Lang::EN);
+        let first = |q: &str| ranked(&entries, q).first().map(|e| e.id.clone()).unwrap_or_default();
+        assert_eq!(first("layers"), format!("{PANEL}layers"), "the panel, not a command that mentions layers");
+        assert_eq!(first("group"), "object.group");
+        assert!(first("rectangle").contains("rectangle"), "{}", first("rectangle"));
+        // with no query, the catalogue order
+        assert_eq!(ranked(&entries, "").first().map(|e| e.id.clone()), entries.first().map(|e| e.id.clone()));
+    }
 
     #[test]
     fn entries_are_built_once_per_language_and_match_english_shown_text_and_ids() {
