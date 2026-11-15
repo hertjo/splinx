@@ -1,18 +1,82 @@
 ---
 title: "Files and export"
-description: "Opening, saving, exporting and printing."
+description: "Opening and saving documents, exporting figures for papers, slides and the web, printing, and recovering work after a crash."
 icon: dt-export
 ---
 
-Each page covers one feature: how to use it in the app and from code, with an example and its result. The **Background** section at the end explains the methods and maths the module uses.
+A figure starts as a `.splinx` document and leaves the app as whatever the destination needs: a vector PDF for a
+journal, an SVG for a web page, a PNG at a given resolution for slides or an upload form, a print-ready PDF with
+trim marks for a poster. This module covers the formats Splinx reads and writes, the export and print dialogs,
+and Data Recovery, which keeps copies of unsaved work in case the app stops unexpectedly.
 
-<Clip name="files-and-export-overview" />
+In the Studio workspace the menus named on these pages open from the ≡ button at the top left.
+
+<Shot name="guide-files-and-export-export" alt="The Save PDF dialog on its Advanced page: Subset fonts below, Convert text to outlines, Overprint and the flattener preset" caption="File › Save as PDF…, Advanced." />
 
 ## In this section
 
 <Cards>
-  <Card title="Formats" href="/docs/guide/files-and-export/formats">The .splinx format</Card>
-  <Card title="Export" href="/docs/guide/files-and-export/export">PDF for papers, SVG for the web, PNG and JPEG</Card>
-  <Card title="Print" href="/docs/guide/files-and-export/print">Print setup, tiling, marks and bleeds</Card>
-  <Card title="Data recovery" href="/docs/guide/files-and-export/data-recovery">Recovery copies and how often they are written</Card>
+  <Card title="Formats" href="/docs/guide/files-and-export/formats">The .splinx format, the files Splinx opens, copies and templates</Card>
+  <Card title="Export" href="/docs/guide/files-and-export/export">PDF for papers, SVG for the web, PNG and JPEG, artboards, selections and assets</Card>
+  <Card title="Print" href="/docs/guide/files-and-export/print">Print setup, tiling, marks and bleeds, separations and the flattener</Card>
+  <Card title="Data recovery" href="/docs/guide/files-and-export/data-recovery">Recovery copies, how often they are written, and restoring after a crash</Card>
 </Cards>
+
+<Background>
+
+## Background
+
+### Vectors stay vectors
+
+Every path in Splinx is a chain of cubic Bézier segments. A segment from $P_0$ to $P_3$ with handles $P_1$,
+$P_2$ is the curve
+
+$$
+B(t) = (1-t)^3 P_0 + 3(1-t)^2 t\, P_1 + 3(1-t) t^2 P_2 + t^3 P_3, \qquad 0 \le t \le 1 ,
+$$
+
+and PDF, SVG and EPS describe curves with exactly these segments. A vector export therefore writes the four
+points of each segment, not a sampled polyline: the curve in the file is the curve on the canvas, sharp at any
+zoom and small on disk. The only change is the frame of reference. Splinx measures from an artboard's top-left
+corner downwards; a PDF page measures from its bottom-left corner upwards, so a point $(x, y)$ on an artboard of
+height $h$ is written at $(x,\; h - y)$.
+
+Each artboard becomes one PDF page with three nested boxes. The **trim box** is the artboard; the **bleed box**
+grows it by the bleed $b$ on each side; the **media box**, the page itself, grows it by the band the printer's
+marks need. Roman trim marks start at the offset $o$ from the trim box, but never inside the bleed, and are
+$\ell = 18$ pt long, so for a $w \times h$ artboard
+
+$$
+\text{bleed box} = (w + 2b) \times (h + 2b), \qquad
+\text{media box} = (w + 2d) \times (h + 2d), \quad d = \max(o, b) + \ell + s ,
+$$
+
+where $s$ is the marks' stroke weight; page information adds a line of 7 pt type below the bottom band. Art that
+reaches into the bleed is kept, and everything is clipped to the bleed box.
+
+### Text: outlines or real fonts
+
+By default text is written as the outlines of its glyphs: each letter becomes filled Bézier paths, so the file
+looks the same on every computer, with no fonts needed. With **Convert text to outlines** turned off (Save PDF,
+Advanced) text stays text. The font is embedded as a **subset**, only the glyphs the document uses, and a
+*ToUnicode* map is written that takes each glyph back to its character, so the PDF can be searched and copied
+from. Fonts whose licence forbids embedding stay outlines, with a warning.
+
+### Pixels from points
+
+A point is $1/72$ inch. A raster export of an artboard $w$ points wide at a resolution of $r$ pixels per inch is
+
+$$
+N_x = \operatorname{round}\!\Big(w \cdot \frac{r}{72}\Big) \text{ pixels wide}, \qquad \text{scale} = \frac{r}{72}\ \text{pixels per point}.
+$$
+
+A single journal column of 85 mm is $85 \cdot 72 / 25.4 \approx 241$ pt, so at 300 ppi it is 1004 pixels
+wide; the resolution is also written into the file, so the image prints at 85 mm.
+
+### Saving without damaging the old file
+
+A save first writes the whole file to a temporary file in the same folder and then renames it over the old one. A
+rename within one folder is atomic: at every moment the folder holds either the complete old file or the complete
+new one. A crash or a full disk during the save therefore leaves the previous version intact.
+
+</Background>

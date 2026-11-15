@@ -1,0 +1,77 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 120,
+    "y": 70,
+    "width": 150,
+    "height": 150,
+    "appearance": {
+     "fill": "#9fb4f0",
+     "stroke": "#1f2a5c",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "shape.ellipse",
+   {
+    "x": 210,
+    "y": 70,
+    "width": 150,
+    "height": 150,
+    "appearance": {
+     "fill": "#9fb4f0",
+     "stroke": "#1f2a5c",
+     "width": 1.5
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": [
+    561,
+    539
+   ]
+  },
+  {
+   "click": "Shape Builder Tool"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "drag": [
+    [
+     230,
+     290
+    ],
+    [
+     420,
+     290
+    ]
+   ]
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

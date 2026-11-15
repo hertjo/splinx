@@ -1,0 +1,15 @@
+{"size": [1000, 640], "fps": 30,
+ "setup": [["file.new", {"width": 480, "height": 270}],
+           ["shape.ellipse", {"x": 60, "y": 110, "width": 50, "height": 50, "appearance": {"fill": "#3B5BDB", "stroke": null}}],
+           ["anim.settings", {"duration": 2}],
+           ["anim.setKey", {"prop": "x", "t": 0, "value": 0}],
+           ["anim.setKey", {"prop": "x", "t": 2, "value": 300}],
+           ["timeline.show", {"on": true}]],
+ "steps": [
+  {"wait": 0.4},
+  {"click": "Export…"}, {"wait": 0.8},
+  {"click": "MP4 (H.264)"}, {"wait": 0.4},
+  {"click": "GIF"}, {"wait": 0.5},
+  {"click": "1080p (1920 px wide)"}, {"wait": 0.4},
+  {"click": "720p (1280 px wide)"}, {"wait": 1.2}
+ ]}

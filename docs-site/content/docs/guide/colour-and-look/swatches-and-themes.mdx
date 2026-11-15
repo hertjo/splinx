@@ -1,12 +1,96 @@
 ---
 title: "Swatches and colour themes"
-description: "Swatch libraries, global and spot colours"
+description: "Keep a figure's colours as swatches, make them global or spot colours, build colour themes from harmony rules, and recolour finished artwork."
 ---
 
-<Clip name="colour-and-look-swatches-and-themes" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Swatch libraries, global and spot colours
-- Colour themes and the colour guide
-- Recolouring artwork
-</Planned>
+A **swatch** is a named colour, gradient or pattern kept with the document. Using swatches rather than loose colour
+values keeps a figure, or a set of figures for one paper, consistent: every trace of condition A in the same blue,
+and one edit to change it everywhere. Colour themes and the Color Guide suggest palettes from a base colour, and
+Recolor Artwork changes the colours of finished art in one step.
+
+<Clip name="guide-colour-and-look-swatches-and-themes" caption="Clicking the fill chip in the Inspector opens the swatches; a click applies one." />
+
+## Applying and saving swatches
+
+<Steps>
+<Step>
+Select the object and click the colour chip next to <Ui>Fill</Ui> in the Inspector, or open
+<Click><Ui kind="menu">Window</Ui><Ui icon="swatch-book">Swatches</Ui></Click>.
+</Step>
+<Step>
+Click a swatch. Its tooltip shows its name and colour model.
+</Step>
+<Step>
+Save the current colour as a swatch with <Ui>New Swatch…</Ui> in the Swatches panel's menu. <Ui>Add Used Colors</Ui>
+collects every colour already in the artwork; <Ui>New Color Group…</Ui> keeps several swatches together as a palette.
+</Step>
+</Steps>
+
+## Global and spot colours
+
+A **global** swatch stays linked to the objects painted with it: edit the swatch (double-click it) and they all
+change, including tints of it. Use global swatches for every colour that carries meaning in a figure (a species, a
+condition, a model). A **spot colour** is a global swatch that prints on a plate of its own, for printing with a
+named ink; it is usually defined in Lab. Both are set in the New Swatch and Swatch Options dialogs, with the colour
+type and the Global option.
+
+## Swatch libraries
+
+<Click><Ui kind="menu">Window</Ui><Ui>Swatch Libraries</Ui></Click> opens ready-made sets: **Perceptual Scales** (colour
+scales for data, evenly spaced in lightness), **Harmony Sets**, **Grays and Neutrals**, **Earth Tones**,
+**Skin Tone Ramps**, **Pastels**, **Brights**, **Metallic Gradients**, **Web Safe 216** and gradient libraries
+(Spectrum, Sky, Neutral, Duotone, Radial Glows). Clicking a library swatch uses it and adds it to the document's
+swatches. <Ui>Save Swatch Library…</Ui> exports your own set to share between documents.
+
+## Colour themes and the colour guide
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-color-guide">Color Guide</Ui></Click> (<Kbd>⇧F3</Kbd>). Its base is the
+current fill colour (<Ui>Set base color to the current color</Ui>).
+</Step>
+<Step>
+Choose a harmony rule (complementary, analogous, triad, split complementary, shades and others). The panel shows the
+rule's colours with tints and shades (or warm/cool, vivid/muted variations) of each.
+</Step>
+<Step>
+<Ui>Save color group to Swatch panel</Ui> keeps the colours as a colour group.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Window</Ui><Ui>Color Themes</Ui></Click> keeps palettes of up to five colours across documents:
+<Ui>Create</Ui> makes one from a colour and a rule, <Ui>Save Theme</Ui> stores it under <Ui>My Themes</Ui>, and
+<Ui>Add to Swatches</Ui> brings it into the current document.
+
+<PyExample file="colour-and-look-swatches-and-themes" title="Harmony rules from one base colour" />
+
+`color.harmony` returns a rule's colours for a base colour (the base first) and a grid of variations;
+`limitTo` snaps every colour to its nearest one in a swatch library. `swatch.newGroup` keeps colours as a group.
+
+## Recolouring artwork
+
+<Steps>
+<Step>
+Select the art and choose <Click><Ui kind="menu">Edit</Ui><Ui>Edit Colors</Ui><Ui>Recolor Artwork…</Ui></Click>, or
+<Ui>Recolor</Ui> in the Inspector's Quick Actions.
+</Step>
+<Step>
+The dialog lists the art's <Ui>Current Colors</Ui>, one row each. Give a row a new colour, merge rows, or pick a
+<Ui kind="option">Color Group:</Ui> or <Ui kind="option">Harmony Rules:</Ui> to assign a whole palette;
+<Ui kind="option">Preserve:</Ui> keeps white, black or greys unchanged.
+</Step>
+</Steps>
+
+**Recolor with Preset** (1, 2 or 3 Color Job, Color Library) reduces art to a few colours, for a one- or two-colour
+print. **Edit Colors** also converts the selection to CMYK, RGB or greyscale, inverts it, adjusts the colour balance
+or saturation, and blends colours front to back, horizontally or vertically.
+
+## See also
+
+- [Swatch commands](/docs/reference/commands/swatch)
+- [Color commands](/docs/reference/commands/color) (`color.harmony`, `color.convert`)
+- [Colour theme commands](/docs/reference/commands/colorTheme)
+- [Recolor commands](/docs/reference/commands/recolor)
+- [`splinx.palette`](/docs/python/core/palette)

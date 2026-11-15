@@ -1,12 +1,100 @@
 ---
 title: "Timeline and keyframes"
-description: "Keyframing any property"
+description: "Keyframe position, rotation, scale, opacity, colours, stroke width and live-effect numbers on the Timeline, record edits as keys, shape the easing, and set length, frame rate and looping."
 ---
 
-<Clip name="animation-timeline" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Keyframing any property
-- Easing curves
-- Looping and timing
-</Planned>
+The **Timeline** is a strip under the canvas that animates the objects of a document directly, without a script.
+Each object can have a track per property, each track a set of **keyframes** (a time and a value), and the value
+moves from one key to the next along an **ease**. It is the quickest way to make a figure move for a talk: a
+highlight that fades in, an arrow that slides to the next panel, a colour that changes as a parameter does.
+
+<Clip name="guide-animation-timeline" caption="A key at 0 s, the playhead moved to 2.5 s, the ball dragged with Record on, then played." />
+
+## Set keyframes
+
+<Steps>
+<Step>
+Open the strip: <Click><Ui kind="menu">Window</Ui><Ui>Timeline</Ui></Click> or <Kbd>⌥⌘T</Kbd>. While it is open the
+canvas shows the document at the playhead.
+</Step>
+<Step>
+Select an object and key its current value at the playhead: <Click><Ui kind="button">+ Key ▾</Ui><Ui kind="option">Position X</Ui></Click>.
+The menu lists Position X, Position Y, Rotation, Scale, Opacity, Fill colour, Stroke colour and Stroke width, and
+the numbers of the object's live effects (a 3D solid's rotation, its smoke's drift).
+</Step>
+<Step>
+Move the playhead: click or drag on the ruler.
+</Step>
+<Step>
+Turn on <Click><Ui kind="button">○ Record</Ui></Click> and change the object on the canvas: move, turn, scale,
+fade or recolour it. Each change becomes keys at the playhead, and the drawing itself (the rest pose) stays as it
+was. Without Record, an edit changes the rest pose.
+</Step>
+<Step>
+Play it: <Click><Ui kind="button">⏮</Ui></Click> back to the start, then <Click><Ui kind="button">▶</Ui></Click>.
+</Step>
+</Steps>
+
+Each animated object gets a row, with a row per property beneath it and every key a diamond. Click a key to select
+it (the playhead jumps there), drag it to another time, press <Kbd>⌫</Kbd> to delete it, or right-click it for its
+ease and **Delete Keyframe**. A selected object that moves shows its path on the canvas as a dashed line with a dot
+per key; drag a dot to move the object there at that time.
+
+<Example title="Keys from Python">
+
+```python
+from splinx import Session
+
+s = Session()
+s.ex("file.new", width=400, height=200)
+dot = s.ex("shape.ellipse", x=40, y=80, width=40, height=40)["id"]
+s.ex("anim.settings", duration=2, fps=30, loop=True)
+s.ex("anim.setKey", ids=[dot], prop="x", t=0, value=0, ease="smooth")
+s.ex("anim.setKey", ids=[dot], prop="x", t=2, value=300)
+s.ex("anim.setKey", ids=[dot], prop="fill", t=0, value="#3B5BDB")
+s.ex("anim.setKey", ids=[dot], prop="fill", t=2, value="#E8862A")
+print(s.ex("anim.valueAt", id=dot, prop="x", t=1))     # 150.0: half way at half the time
+print(s.ex("anim.valueAt", id=dot, prop="fill", t=1))  # the colour half way, mixed in OKLab
+```
+
+</Example>
+
+Transform properties (`x`, `y`, `rotation`, `scale`) are offsets from the rest pose in points, degrees and factors;
+`opacity` is 0 to 1; `fill` and `stroke` take colours; `effect:<id>:<pointer>` animates a number inside a live
+effect.
+
+## Shape the easing
+
+<Steps>
+<Step>
+Select a key: <Click><Ui kind="canvas">click its diamond</Ui></Click>.
+</Step>
+<Step>
+Open its ease: <Click><Ui kind="button">Ease ▾</Ui></Click>. The graph shows time across and value up.
+</Step>
+<Step>
+Pick a preset (<Click><Ui kind="option">Overshoot</Ui></Click>; Linear, Smooth, Ease in, Ease out, Overshoot,
+Anticipate, Hold), or drag the two handles to make your own curve.
+</Step>
+</Steps>
+
+<Clip name="guide-animation-timeline-ease" caption="The first key's ease set to Overshoot and its handle dragged, then played." />
+
+An ease shapes the stretch that **follows** its key. Hold keeps the value until the next key and then jumps, which
+suits labels and slide-like changes. Custom curves are stored as `cubic-bezier(x1, y1, x2, y2)`.
+
+<PyExample file="animation-timeline-eases" title="The same move with five eases" />
+
+## Length, frame rate and looping
+
+The strip's header sets the animation's **Length** (0.1 to 600 s), its frame rate in **fps** (1 to 120) and
+**Loop** (play again from the start at the end). Before a track's first key the property holds the first value;
+after its last, the last. The same settings come from `anim.settings {duration, fps, loop}`.
+
+## See also
+
+- [Animation commands](/docs/reference/commands/anim): `anim.setKey`, `anim.setEase`, `anim.moveKey`, `anim.followPath`, `anim.settings`, `anim.list`, `anim.valueAt`
+- [Motion and morphing](/docs/guide/animation/motion), [Exporting video](/docs/guide/animation/export-video)
+- [Animation overview](/docs/guide/animation) for how eases and colour interpolation are computed

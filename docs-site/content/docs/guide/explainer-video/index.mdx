@@ -1,12 +1,15 @@
 ---
 title: "Explainer video"
-description: "Narration, captions and voice for teaching videos."
+description: "Teaching videos from Python scripts: narration line by line, a draft voice for timing, captions from the spoken text, and scenes on a timeline of thousands of frames."
 icon: dt-mic
 ---
 
-Each page covers one feature: how to use it in the app and from code, with an example and its result. The **Background** section at the end explains the methods and maths the module uses.
+An **explainer video** pairs an animation with a spoken explanation: a derivation written out as it is said, a
+mechanism built up step by step, a result revealed at the right word. In Splinx the script is the storyboard.
+Each line of narration wraps the animation it accompanies, a draft voice reads it until you record your own,
+the spoken text becomes captions, and the whole video plays, scrubs and exports from the Script panel.
 
-<Clip name="explainer-video-overview" />
+<Clip name="guide/explainer-video-captions" caption="Two lines of draft narration, each animating its own beat, with burnt-in captions." />
 
 ## In this section
 
@@ -20,8 +23,66 @@ Each page covers one feature: how to use it in the app and from code, with an ex
 
 ## Background
 
-<Planned>
-- Lining up narration and animation: timing a scene to its words
-</Planned>
+### Time is decided by the words
+
+A sequence is a list of steps on one clock. Each `sx.play` occupies its duration, each `sx.wait` its pause, and
+the clock $t$ advances by both. A narration block,
+
+```python
+with sx.voiceover(text="Its area is pi r squared.") as d:
+    sx.play(sx.Write(area), duration=1.2)
+```
+
+starts its audio clip at the clock's current time $t_0$ and measures the clip's length $d$ from the audio file.
+The animations inside the block run from $t_0$ as usual and end at some $t_a$. When the block closes, the clock
+moves on to
+
+$$
+t_1 = \max\big(t_a,\; t_0 + d\big),
+$$
+
+so the next beat never starts while the line is still being spoken: if the animation is shorter than the
+sentence, the picture holds (a step labelled `voiceover` is inserted); if it is longer, the narration simply ends
+first. Using $d$ as the duration of the block's animation, as in `sx.play(..., duration=d)`, makes the motion
+last exactly as long as the sentence.
+
+### Draft voice and speaking rate
+
+Until a line is recorded, the computer's own voice speaks it, at a rate $r$ in words per minute (about 180 by
+default; set it with `sx.narrator(rate=…)`). A line of $w$ words then lasts roughly
+
+$$
+d \approx \frac{60\, w}{r}\ \text{s},
+$$
+
+so a 12-word sentence takes about 4 s at 180 words a minute and 3.3 s at 220. The draft is only for timing:
+replace it with a recording (`sx.voiceover("vo/03.m4a", "…")`) and every later beat moves with the new length,
+because the clock is computed from the audio, not written by hand.
+
+### Captions from the narration
+
+Each narration clip carries its text, which is cut into caption cues. The words are filled greedily into lines of
+at most $L = 42$ characters, and the lines are paired into cues of at most two lines. A clip from $t_0$ to $t_1$
+whose cues have $n_1, \dots, n_m$ characters gives cue $k$ the time
+
+$$
+\Delta t_k = (t_1 - t_0)\, \frac{n_k}{\sum_j n_j},
+$$
+
+proportional to its length, back to back from $t_0$, since speech takes about the same time per character. The
+same cues are burnt into the frames, written as SubRip or WebVTT files, and muxed into the video as a subtitle
+track.
+
+### Mixing the soundtrack
+
+Every clip (narration, sound effects, a music bed) has a start time $t_s$, a volume $g$ and an offset into its file.
+On export each clip is resampled to 48 kHz stereo, delayed by $t_s$, scaled by $g$ and summed sample by sample:
+
+$$
+y[n] = \sum_{c} g_c\, x_c\big[n - \lfloor 48000\, t_{s,c} \rfloor\big],
+$$
+
+then padded or trimmed to the animation's length and muxed with the picture, which is copied without
+re-encoding.
 
 </Background>

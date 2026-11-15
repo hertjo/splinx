@@ -1,11 +1,59 @@
 ---
 title: "Captions"
-description: "Captions from the narration"
+description: "Captions made from the narration's text: burnt into the frames, carried as a subtitle track in MP4, MOV and WebM, and written as SubRip or WebVTT files."
 ---
 
-<Clip name="explainer-video-captions" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Captions from the narration
-- Styling and timing captions
-</Planned>
+Captions make a video usable without sound, in a lecture hall, on a muted autoplay, and for viewers who are deaf or
+hard of hearing; many journals and course platforms require them. In Splinx they come from the narration itself:
+every `sx.voiceover` carries the text it speaks, so the captions are always the words actually said, timed to the
+audio.
+
+<PyExample file="explainer-video-captions" title="Burnt-in captions and a SubRip file from two lines of narration" />
+
+## Captions from the narration
+
+Nothing extra needs writing: give each voiceover its `text` (a draft line has it already; a recorded line takes it
+as the second argument) and the animation knows its captions.
+
+<Steps>
+<Step>
+To show them in the picture, pass `captions=True` to `sx.Anim`. Each line appears at the bottom while it is
+spoken.
+</Step>
+<Step>
+Export an MP4, MOV or WebM as usual. Whether or not they are burnt in, the captions travel in the file as a
+subtitle track that players can switch on.
+</Step>
+<Step>
+For a platform that takes caption files, write them next to the video: `anim.srt()` for SubRip, `anim.vtt()` for
+WebVTT. Both return the file's path; `anim.captions` gives the cues as a list.
+</Step>
+</Steps>
+
+Each sentence is cut into cues of at most two lines of about 42 characters, the usual limit for comfortable
+reading, and each cue is shown for its share of the sentence's time.
+
+## Style and timing
+
+`captions=` also takes a dict of the burnt-in style:
+
+| Key | Sets | Default |
+|---|---|---|
+| `size` | text size in points | 4.2 % of the frame's height, at least 10 pt |
+| `color` | text colour | `#FFFFFF` |
+| `plate` | colour of the translucent plate behind the text | `#000000` |
+| `margin` | distance from the bottom edge, in points | 6 % of the frame's height |
+
+The timing comes from the audio: a line's cues fill exactly the time the line is spoken, back to back, so changing
+a recording retimes its captions too. To change what a caption says without re-recording, change the `text` given
+with the recording; to split a long caption differently, split the sentence into two voiceovers.
+
+Leave room at the bottom of the frame for the plate: keep labels and the subject of each beat above the lowest
+sixth of the picture, or move the caption up with `margin`.
+
+## See also
+
+- Python: [Export](/docs/python/animation/anim-export) (`Anim(captions=…)`, `captions`, `srt`, `vtt`) and [Timeline](/docs/python/animation/anim-timeline) (`voiceover`)
+- [Narration](/docs/guide/explainer-video/narration), [Exporting video](/docs/guide/animation/export-video)

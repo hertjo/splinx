@@ -1,12 +1,88 @@
 ---
 title: "Transforming"
-description: "Move, rotate, scale, reflect, shear, exact values"
+description: "Move, rotate, scale, reflect and shear by dragging or by exact values; transform each object on its own; free transform, puppet warp, envelopes and the perspective grid."
 ---
 
-<Clip name="arranging-transforming" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Move, rotate, scale, reflect, shear, exact values
-- Transform each, free transform, puppet warp
-- Envelope and perspective distortion
-</Planned>
+Transforming changes where an object is and how it is oriented without redrawing it. Exact values matter in figures:
+a rotation of exactly 30°, a copy moved by one panel width, a reflection to make a mirror-image molecule. Splinx does
+every transform by dragging, by typed values, and as repeatable steps, so a radial pattern is one transform and a few
+repeats.
+
+<Clip name="guide-arranging-transforming" caption="Rotate by 30° with a copy, then Transform Again four times." />
+
+## Exact values
+
+<Steps>
+<Step>
+Select the object and open the dialog: <Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Rotate…</Ui></Click>, or
+from the command palette <Click><Ui kind="field">Search commands, tools and panels…</Ui><Ui kind="field">Rotate</Ui><Ui kind="option">Object › Transform › Rotate…</Ui></Click>.
+</Step>
+<Step>
+Type the <Ui kind="field">Angle:</Ui> (counter-clockwise, in degrees). Tick
+<Ui kind="option">Copy (make a transformed copy)</Ui> to keep the original, then <Ui>OK</Ui>.
+</Step>
+<Step>
+Repeat the same transform on the result: <Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Transform Again</Ui></Click> (<Kbd>⌘D</Kbd>).
+</Step>
+</Steps>
+
+The other dialogs are in the same submenu: <Ui>Move…</Ui> (<Kbd>⇧⌘M</Kbd>), <Ui>Reflect…</Ui>, <Ui>Scale…</Ui>
+(with <Ui kind="option">Uniform</Ui> for one factor in both directions) and <Ui>Shear…</Ui>. The Inspector's
+Transform section takes exact values directly: <Ui kind="field">X:</Ui>, <Ui kind="field">Y:</Ui>,
+<Ui kind="field">W:</Ui>, <Ui kind="field">H:</Ui>, the rotation angle, and the buttons
+<Ui>Flip Along Horizontal Axis</Ui> and <Ui>Flip Along Vertical Axis</Ui>. The small grid of nine squares beside them
+chooses the reference point the values refer to. Fields accept units and arithmetic, so `120 pt + 3 mm` or `2 * 15` are fine.
+
+## By dragging
+
+Drag a selected object to move it; drag the bounding box's handles to scale (with <Kbd>⇧</Kbd>: in proportion);
+just outside a corner handle the pointer rotates. The dedicated tools work around an origin:
+
+| Tool | Does |
+|---|---|
+| <Ui kind="tool" icon="dt-rotate">Rotate Tool</Ui> (<Kbd>R</Kbd>) | rotates about the reference point (a click sets it, a drag rotates; <Kbd>⌥</Kbd>-click sets it and opens the dialog) |
+| <Ui kind="tool" icon="dt-reflect">Reflect Tool</Ui> (<Kbd>O</Kbd>) | reflects across an axis through the origin |
+| <Ui kind="tool" icon="dt-scale">Scale Tool</Ui> (<Kbd>S</Kbd>) | scales towards or away from the origin |
+| <Ui kind="tool" icon="dt-shear">Shear Tool</Ui> | slants along an axis |
+| <Ui kind="tool" icon="dt-free-transform">Free Transform Tool</Ui> (<Kbd>E</Kbd>) | moves, scales, rotates, shears and distorts with one set of handles |
+| <Ui kind="tool" icon="dt-puppet">Puppet Warp Tool</Ui> | bends art by pins placed on it, as a flexible sheet |
+
+Double-click a transform tool's button, or press <Kbd>↩</Kbd> while it is active, to open its dialog with exact
+values. Holding <Kbd>⌥</Kbd> as you release a drag makes a copy.
+
+<PyExample file="arranging-transforming" title="Rotated copies and a shear by matrix" />
+
+`object.rotate`, `object.scale`, `object.reflect` and `object.shear` take an `origin` (default: the centre of the
+bounding box) and `copy`. `object.transform` applies any affine map, given as the six numbers explained in the
+[Background](/docs/guide/arranging#background).
+
+## Transform each
+
+When several objects are selected, the transforms above treat them as one. <Click><Ui kind="menu">Object</Ui><Ui>Transform</Ui><Ui>Transform Each…</Ui></Click>
+(<Kbd>⌥⇧⌘D</Kbd>) transforms each about its own reference point: rotate every marker of a plot by 45°, or scale every
+label box to 90 %. Its dialog has <Ui kind="option">Scale</Ui>, <Ui kind="option">Move</Ui> and
+<Ui kind="option">Rotate</Ui> sections, <Ui kind="option">Reflect X</Ui>, <Ui kind="option">Reflect Y</Ui>,
+<Ui kind="option">Random</Ui> (each object gets a random amount up to the values, for natural-looking scatter) and
+<Ui kind="option">Copy</Ui>.
+
+## Envelopes and perspective
+
+An **envelope** distorts its content to a shape: <Click><Ui kind="menu">Object</Ui><Ui>Envelope Distort</Ui><Ui>Make with Warp…</Ui></Click>
+(<Kbd>⌥⇧⌘W</Kbd>) uses a preset such as Arc, Flag or Fisheye, <Ui>Make with Mesh…</Ui> (<Kbd>⌥⌘M</Kbd>) a grid of
+points you drag, and <Ui>Make with Top Object</Ui> (<Kbd>⌥⌘C</Kbd>) the topmost selected path. The content stays
+editable (<Ui>Edit Contents</Ui>) until you <Ui>Expand</Ui> it.
+
+The **perspective grid** draws flat art onto planes in one-, two- or three-point perspective, for a lab bench, a
+box-shaped apparatus or a slab of material: <Click><Ui kind="menu">View</Ui><Ui>Perspective Grid</Ui><Ui>Show Grid</Ui></Click>
+(<Kbd>⇧⌘I</Kbd>), then draw with any tool while a plane is active, or drag art onto a plane with
+<Ui kind="tool" icon="dt-perspective">Perspective Selection Tool</Ui> (<Kbd>⇧V</Kbd>).
+<Click><Ui kind="menu">Object</Ui><Ui>Perspective</Ui><Ui>Attach to Active Plane</Ui></Click> attaches a selection
+without moving it.
+
+## See also
+
+- [Object commands](/docs/reference/commands/object) (`object.move`, `object.rotate`, `object.scale`, `object.reflect`, `object.shear`, `object.transform`, `object.transformEach`, `object.envelope.*`)
+- [Perspective commands](/docs/reference/commands/perspective)
+- [`splinx.draw`](/docs/python/core/draw)

@@ -1,12 +1,76 @@
 ---
 title: "Plots and graphs"
-description: "Function plots and data plots"
+description: "Column, bar, line, area, scatter, pie and radar graphs that keep their data, function plots and axes from the Insert gallery, and publication plots from Python."
 ---
 
-<Clip name="science-figures-plots" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Function plots and data plots
-- Bar, line, scatter, pie charts
-- Axes, ticks and gridlines
-</Planned>
+Splinx makes plots in two ways. **Graph objects**, drawn with the graph tools, keep their data: you can change the
+numbers or the chart type later and the bars, points, axes and legend are drawn again. **Plots from Python** are
+drawn by a script from your data or a function, with round tick values and LaTeX labels, and are redrawn whenever
+the script runs. For axes or a function plot to annotate by hand, the Insert gallery has ready-made pieces.
+
+<Clip name="guide-science-figures-plots" caption="Drawing a column graph, then renaming its two series in the Graph Data box." />
+
+## Draw a graph
+
+<Steps>
+<Step>
+Choose a graph tool from the command palette: <Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui><Ui kind="option" icon="dt-chart">Column Graph Tool</Ui></Click>, or press <Kbd>J</Kbd> for the Column Graph tool.
+</Step>
+<Step>
+Drag a rectangle on the canvas for the plot area: <Click><Ui kind="canvas">drag</Ui></Click>. The graph is drawn with
+example data and the **Graph Data** box opens.
+</Step>
+<Step>
+Replace the data in the **Csv:** box: the first row holds the series names (its first cell empty), then one row per
+category with its label and values. Click **OK**.
+</Step>
+</Steps>
+
+The other graph tools work the same way: **Stacked Column**, **Bar**, **Stacked Bar**, **Line**, **Area**,
+**Scatter**, **Pie** and **Radar Graph Tool**. Data copied from a spreadsheet or a CSV file can be pasted straight
+into the **Csv:** box. The graph updates as you edit.
+
+<PyExample file="science-figures-plots" title="Graph objects from Python" alt="The same growth data as a column graph with a legend and as a line graph" />
+
+## Change the data or the chart type
+
+Select the graph. The task bar offers **Data…** and **Type…**; the same commands are in the menu.
+
+- **Data**: <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Data…</Ui></Click> opens the Graph Data box with the current values.
+- **Type and options**: <Click><Ui kind="menu">Object</Ui><Ui>Graph</Ui><Ui icon="dt-chart">Type…</Ui></Click> switches between column, stacked
+  column, bar, stacked bar, line, area, scatter, pie and radar, and sets the column and cluster widths (in per
+  cent), whether there is a legend, whether line graphs mark and connect their points, the number of ticks, and
+  fixed axis minimum and maximum.
+
+A graph is a group, so its parts can be recoloured: double-click into it, or use the
+<Click><Ui kind="tool" icon="dt-group-select">Group Selection Tool</Ui></Click>, to select one series' bars and give them a fill.
+New graphs start in black and greys, which print well; set your colours after the data is final.
+
+## Axes, ticks and gridlines
+
+The value axis of a graph runs between round numbers that enclose the values, in steps of 1, 2, 2.5 or 5 times a power of ten (see the Background of this module). **Type…** sets how many ticks
+it aims for and can fix the ends of the axis, for example to start at zero or to give two graphs the same range.
+
+For an empty set of axes to draw on, a function plot to annotate, or a coordinate grid, use the Math pieces of the
+[Insert gallery](/docs/guide/science-figures/insert-gallery): <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="option">Axes</Ui></Click>.
+They arrive sized to the document's label size and are ordinary, editable paths and text.
+
+## Function and data plots from Python
+
+Figure scripts use `sx.Plot`: a data window placed in a box of the page, with $y$ pointing up. `frame` draws the
+axes, ticks and gridlines (`"auto"` picks round tick values), and `line`, `dots`, `bars`, `area`, `heat` and
+`quiver` draw into it. Tick labels and axis names are LaTeX, so they match the equations of the figure.
+
+<PyExample file="science-figures-plots-2" title="A damped oscillation with its envelope" alt="A blue damped cosine between two dashed grey envelope curves, with axes labelled t and x(t)" />
+
+The plots modules add number lines, polar grids, implicit curves, colour bars, broken axes and fields drawn as
+bands and arrows.
+
+## See also
+
+- Command reference: [graph](/docs/reference/commands/graph) and [insert](/docs/reference/commands/insert).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.Plot`), [`splinx.plot.charts`](/docs/python/plots/plot-charts)
+  (tick values, colour bars, broken axes), [`splinx.plot.axes`](/docs/python/plots/plot-axes) and
+  [`splinx.plot.fields`](/docs/python/plots/plot-fields).

@@ -1,12 +1,98 @@
 ---
 title: "Fill and stroke"
-description: "Colours, gradients and patterns as fills"
+description: "Paint shapes with colours, gradients and patterns; set a stroke's weight, caps, joins, dashes and arrowheads; stack several fills and strokes on one object."
 ---
 
-<Clip name="colour-and-look-fill-and-stroke" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Colours, gradients and patterns as fills
-- Stroke width, caps, joins, dashes, arrowheads
-- Multiple fills and strokes (Appearance)
-</Planned>
+Every path has a **fill**, which paints its inside, and a **stroke**, which paints along its outline. Either can be a
+flat colour, a gradient, a pattern or none. The stroke has a geometry of its own (weight, caps, joins, dashes,
+arrowheads), which is where most of a scientific figure's visual grammar lives: dashed lines for fits, dotted lines
+for guides, arrows for flows and forces.
+
+<Clip name="guide-colour-and-look-fill-and-stroke" caption="Stroke options from the Inspector: a 4 pt weight, round caps, a dashed line, then Add Arrow from the task bar." />
+
+## Choosing a fill or stroke colour
+
+<Steps>
+<Step>
+Select the object. The Inspector's Appearance section shows its <Ui>Fill</Ui> and <Ui>Stroke</Ui>.
+</Step>
+<Step>
+Click the colour chip next to <Ui>Fill</Ui> (or <Ui>Stroke</Ui>): the swatches open, with <Ui>Recent Colors</Ui>
+above the <Ui>Swatch Tiles</Ui>. Click a swatch to apply it.
+</Step>
+<Step>
+For an exact value, use the Color panel: <Click><Ui kind="menu">Window</Ui><Ui icon="palette">Color</Ui></Click> (<Kbd>F6</Kbd>),
+which mixes in Grayscale, RGB, HSB, CMYK, Lab or Web Safe RGB.
+</Step>
+</Steps>
+
+The fill/stroke proxy at the right end of the tool dock shows the current pair: <Kbd>X</Kbd> brings the other one
+forward, <Kbd>⇧X</Kbd> swaps them, <Kbd>D</Kbd> resets to a white fill and a black 1 pt stroke.
+<Click><Ui kind="tool" icon="dt-eyedropper">Eyedropper Tool</Ui></Click> (<Kbd>I</Kbd>) copies the fill, stroke and
+other attributes of the object you click onto the selection.
+
+A gradient or a pattern is applied the same way: gradient and pattern swatches sit among the colours (see
+[Gradients](/docs/guide/colour-and-look/gradients)); <Click><Ui kind="menu">Object</Ui><Ui>Pattern</Ui><Ui>Make</Ui></Click>
+turns selected art into a pattern swatch, edited in the Pattern Options panel.
+
+## Stroke weight, caps, joins and dashes
+
+<Steps>
+<Step>
+Type the weight into the field beside <Ui>Stroke</Ui> in the Inspector, or open all the options:
+<Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Stroke options</Ui></Click> (the panel is also
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-stroke">Stroke</Ui></Click>, <Kbd>⌘F10</Kbd>).
+</Step>
+<Step>
+Set <Click><Ui kind="field">Weight:</Ui><Ui kind="option">Cap:</Ui><Ui kind="option">Corner:</Ui></Click>. Caps are
+<Ui icon="sx-cap-butt">Butt Cap</Ui>, <Ui icon="sx-cap-round">Round Cap</Ui> and <Ui icon="sx-cap-square">Projecting Cap</Ui>;
+corners <Ui icon="sx-join-miter">Miter Join</Ui> (with its <Ui kind="field">Limit:</Ui>), <Ui icon="sx-join-round">Round Join</Ui>
+and <Ui icon="sx-join-bevel">Bevel Join</Ui>. <Ui kind="option">Align Stroke:</Ui> puts a closed path's stroke on,
+inside or outside its outline.
+</Step>
+<Step>
+Tick <Ui kind="option">Dashed Line</Ui> and type up to three dash and gap lengths. A dash of 0 with round caps draws
+dots. The two buttons beside it choose between <Ui icon="sx-dash-exact">Exact dash lengths</Ui> and
+<Ui icon="sx-dash-align">Fit dashes to corners and ends</Ui>, which adjusts them so every corner gets a dash.
+</Step>
+<Step>
+Add arrowheads with the two <Ui kind="option">Arrowheads:</Ui> menus (start and end), size them with
+<Ui kind="field">Scale:</Ui>, and choose under <Ui kind="option">Align:</Ui> whether the tip extends past the end or
+sits on it. For an open path, <Ui>Add Arrow</Ui> in the task bar puts an arrowhead at the end in one click.
+</Step>
+</Steps>
+
+<PyExample file="colour-and-look-fill-and-stroke" title="Caps, dots, dashes, arrowheads and joins" />
+
+`stroke.set` takes all the stroke options at once: `weight`, `cap`, `join`, `miterLimit`, `align`, `dash` (a list
+of dash and gap lengths), `startArrow` and `endArrow` (by name, such as `Triangle`, `Bar`, `Circle`), `arrowAlign`
+and a width `profile`.
+
+## Several fills and strokes
+
+One object can carry more than one fill and stroke, stacked: a thick white stroke under a thin dark one makes a line
+that stays readable over any background; a pattern fill over a colour fill shades a region of a diagram.
+
+<Steps>
+<Step>
+Open the Appearance panel: <Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Appearance panel</Ui></Click>
+(the "…" beside <Ui>fx</Ui>), or <Click><Ui kind="menu">Window</Ui><Ui icon="sx-appearance">Appearance</Ui></Click> (<Kbd>⇧F6</Kbd>).
+</Step>
+<Step>
+Add items with <Ui icon="sx-new-stroke">Add New Stroke</Ui> and <Ui icon="sx-new-fill">Add New Fill</Ui>. Each row has
+its own paint, weight, opacity and effects; drag the rows to change their order (the top row is painted last).
+</Step>
+</Steps>
+
+<Ui>Reduce to Basic Appearance</Ui> keeps only the top fill and stroke; <Ui>Clear Appearance</Ui> removes them all.
+<Click><Ui kind="menu">Object</Ui><Ui>Expand Appearance</Ui></Click> turns each item into an object of its own.
+
+## See also
+
+- [Paint commands](/docs/reference/commands/paint) (`paint.setFill`, `paint.setStroke`, `paint.swap`, `paint.default`)
+- [Stroke commands](/docs/reference/commands/stroke)
+- [Appearance commands](/docs/reference/commands/appearance)
+- [Pattern commands](/docs/reference/commands/pattern)
+- [`splinx.draw`](/docs/python/core/draw) (`fill`, `stroke`, `width`, `dash` on every shape)

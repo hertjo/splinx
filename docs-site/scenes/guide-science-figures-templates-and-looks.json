@@ -1,0 +1,25 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [],
+  "steps": [
+    {
+      "wait": 0.5
+    },
+    {
+      "click": "Nature"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "click": "Results plot"
+    },
+    {
+      "wait": 1.5
+    }
+  ]
+}

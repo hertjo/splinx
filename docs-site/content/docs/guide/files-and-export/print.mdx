@@ -1,11 +1,109 @@
 ---
 title: "Print"
-description: "Print setup, tiling, marks and bleeds"
+description: "Printing a figure or poster: print setup, scaling and tiling, printer's marks and bleed, separations, and checking transparency before it is flattened."
 ---
 
-<Clip name="files-and-export-print" />
+The Print dialog lays the document out on paper and sends it to a printer, or writes the job as a print-ready
+PDF or a PostScript file for a print shop. It is where a conference poster gets its trim marks and bleed, where a
+large figure is tiled across several sheets of A4, and where the colours are checked ink by ink before a
+commercial print run.
 
-<Planned>
-- Print setup, tiling, marks and bleeds
-- Separations preview and flattener
-</Planned>
+<Clip name="guide-files-and-export-print" caption="File › Print… (⌘P), then the Marks and Bleed page." />
+
+## Print setup
+
+<Steps>
+<Step>
+Open the dialog: <Click><Ui kind="menu">File</Ui><Ui>Print…</Ui></Click> (<Kbd>⌘P</Kbd>).
+</Step>
+<Step>
+Choose the <Click><Ui kind="field">Printer</Ui></Click>: a printer the system knows, or **PDF File** to write a
+print-ready PDF. A <Click><Ui kind="field">Print Preset</Ui></Click> fills in every setting at once.
+</Step>
+<Step>
+On <Click><Ui kind="option">General</Ui></Click>: the copies, which artboards (all, a range such as `1-3, 5`, or
+<Click><Ui kind="option">Ignore Artboards</Ui></Click> to print all the art as one page), the paper
+<Click><Ui kind="field">Size</Ui></Click> and orientation. <Click><Ui kind="option">Auto-Rotate</Ui></Click> turns
+the paper to each artboard.
+</Step>
+<Step>
+The preview at the left shows each page as it prints, with ‹ › to step through them. Click
+<Click><Ui>Print</Ui></Click>, or <Click><Ui>Done</Ui></Click> to keep the settings with the document without
+printing.
+</Step>
+</Steps>
+
+<Click><Ui>Save Preset…</Ui></Click> keeps the settings under a name; <Click><Ui kind="menu">Edit</Ui><Ui>Print Presets…</Ui></Click>
+manages, imports and exports them.
+
+## Scaling and tiling
+
+On the <Click><Ui kind="option">General</Ui></Click> page, <Click><Ui kind="field">Scaling</Ui></Click> sets how the art is sized on the paper:
+
+| Scaling | Prints |
+|---|---|
+| Do Not Scale | at 100 % |
+| Fit to Page | as large as fits the paper with its marks, proportions kept |
+| Custom Scale | at the width and height percentages you enter |
+| Tile Full Pages | across as many sheets as it needs, each the size of the paper, overlapping by **Overlap** |
+| Tile Imageable Areas | across sheets the size of the area the printer can reach |
+
+Tiles are numbered across, then down; **Tile Range** prints only some of them. To see where the sheets fall, turn on
+<Click><Ui kind="menu">View</Ui><Ui>Show Print Tiling</Ui></Click>; to move them, drag on the canvas with the
+<Click><Ui kind="tool" icon="dt-print-tiling">Print Tiling Tool</Ui></Click>.
+
+## Marks and bleed
+
+A print shop trims the paper after printing. **Trim marks** show where; **bleed** is art that runs past the edge so
+that a slightly imprecise cut leaves no white line.
+
+<Steps>
+<Step>
+Set the document's bleed once: <Click><Ui kind="menu">File</Ui><Ui>Document Setup…</Ui></Click>
+(<Kbd>⌥⌘P</Kbd>). 3 mm (about 9 pt) is common. Let backgrounds and bands run into it.
+</Step>
+<Step>
+In the Print dialog, open <Click><Ui kind="option">Marks and Bleed</Ui></Click> and turn on
+<Click><Ui kind="option">All printer's marks</Ui></Click>, or only <Click><Ui kind="option">Trim marks</Ui></Click>,
+<Click><Ui kind="option">Registration marks</Ui></Click>, <Click><Ui kind="option">Color bars</Ui></Click> and
+<Click><Ui kind="option">Page information</Ui></Click>.
+</Step>
+<Step>
+Keep <Click><Ui kind="option">Use document bleed settings</Ui></Click> on, or enter the bleed for each side.
+</Step>
+</Steps>
+
+<PyExample file="files-and-export-print" title="A poster panel with bleed, printed to PDF with all printer's marks" alt="A blue band running into the bleed, trim marks at the corners, registration targets, colour bars and the page information line" />
+
+The marks sit outside the bleed, drawn in Registration so they appear on every printing plate. Save PDF has the
+same page (**Marks and Bleeds**) for a PDF that goes to the printer directly.
+
+## Separations and the flattener
+
+Commercial printing uses one plate per ink. Before sending a file, check what each plate will carry:
+
+<Steps>
+<Step>
+<Click><Ui kind="menu">Window</Ui><Ui icon="printer">Separations Preview</Ui></Click>: turn on
+<Click><Ui kind="option">Overprint Preview</Ui></Click>, then click an ink's visibility button to hide its plate
+(⌥-click to see that plate alone).
+</Step>
+<Step>
+To print the plates, choose <Click><Ui kind="option">Output</Ui><Ui kind="field">Mode</Ui><Ui kind="option">Separations</Ui></Click>
+in the Print dialog: one page per ink, with its screen frequency and angle.
+</Step>
+</Steps>
+
+Transparency (opacity, blend modes, soft shadows) has to be **flattened** for PDF 1.3, PDF/X-1a, PDF/X-3 and
+PostScript: overlapping see-through art is cut into opaque pieces, and some areas may be rasterised.
+<Click><Ui kind="menu">Window</Ui><Ui icon="eye">Flattener Preview</Ui></Click> highlights what a preset would
+rasterise or outline before you print; <Click><Ui kind="menu">Edit</Ui><Ui>Transparency Flattener Presets…</Ui></Click>
+manages the presets (High, Medium and Low Resolution, and your own). The print dialog's
+<Click><Ui kind="option">Advanced</Ui></Click> page chooses the preset and how overprints print.
+
+## See also
+
+- Commands: [print](/docs/reference/commands/print), [flattener](/docs/reference/commands/flattener),
+  [file](/docs/reference/commands/file), [document](/docs/reference/commands/document)
+- Python: [the client](/docs/python/core/client)
+- [Export](/docs/guide/files-and-export/export)

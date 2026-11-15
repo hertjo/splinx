@@ -1,12 +1,92 @@
 ---
 title: "Image trace"
-description: "Tracing a picture into vector paths"
+description: "Turn a raster image into vector shapes: a sketch, a scanned diagram, a logo or a micrograph, with presets and controls for colours, detail and corners."
 ---
 
-<Clip name="images-image-trace" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Tracing a picture into vector paths
-- Presets: line art, logo, photo
-- Expanding and editing the result
-</Planned>
+Image Trace turns the pixels of a picture into filled vector shapes. Use it to redraw a hand sketch or a
+whiteboard photograph as clean artwork, to recover a logo or an old figure that only exists as a bitmap, or to
+turn a micrograph into flat, recolourable regions for a schematic. The result scales without pixelation and can
+be edited path by path.
+
+<Clip name="guide-images-image-trace" caption="Tracing a fluorescence micrograph with the 6 Colors preset, then expanding the result into paths." />
+
+## Trace an image
+
+<Steps>
+<Step>
+Select the image: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click the image</Ui></Click>
+</Step>
+<Step>
+Open the panel: <Click><Ui icon="dt-image">Image Trace</Ui></Click> in the task bar or in the Inspector, or
+<Click><Ui kind="menu">Window</Ui><Ui icon="image">Image Trace</Ui></Click>.
+</Step>
+<Step>
+Choose a preset: <Click><Ui kind="field">Preset:</Ui><Ui kind="option">6 Colors</Ui></Click>
+</Step>
+<Step>
+Click **Trace**. The image is replaced by an **Image Trace** group, and the panel reports the number of paths,
+anchors and colours.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Object</Ui><Ui>Image Trace</Ui><Ui>Make…</Ui></Click> traces with the Black and White Logo preset in one step.
+Until it is expanded, the traced group keeps its source image: change a setting and click **Trace** again to redo
+it, or **Release** to get the image back.
+
+## Choose a preset
+
+| Preset | For |
+|---|---|
+| **Default**, **Black and White Logo**, **Silhouettes** | one colour on white: logos, silhouettes, stamps |
+| **Line Art**, **Technical Drawing**, **Sketched Art** | drawings, schematics and sketches in pen or pencil |
+| **Whiteboard and Scan** | photographs of a whiteboard or of paper, unevenly lit (five colours, background flattened) |
+| **3 Colors**, **6 Colors**, **16 Colors** | flat colour regions: micrographs, maps, simple illustrations |
+| **Shades of Gray** | greyscale images, as bands of grey |
+| **Low Fidelity Photo**, **High Fidelity Photo** | photographs, with 20 or 64 colours |
+| **Logo** | colour logos |
+
+A preset sets the controls below it, which you can then adjust:
+
+- **Mode:** **Black and White** (with a **Threshold**: pixels darker than it become black), **Grayscale** or
+  **Color** (with **Colors**, the size of the palette).
+- **Paths**: how closely the curves follow the pixel boundaries; higher keeps more detail and more anchors.
+- **Corners**: how readily a bend becomes a sharp corner instead of a smooth curve.
+- **Noise**: regions smaller than this many pixels are merged into their neighbours; raise it to drop speckle.
+- **Method:** **Abutting** shapes share their edges like a jigsaw; **Overlapping** shapes stack, larger ones
+  extending underneath the details on top, so no gaps can open between them.
+- **Snap Curves To Lines**, **Ignore White** (leave white areas empty) and **Remove Background** (flatten an
+  unevenly lit photograph of paper or a whiteboard to white before tracing).
+
+**Reset to Default** in the panel's menu restores the preset's values.
+
+<PyExample file="images-image-trace" title="Tracing from Python" alt="A green micrograph and its trace in three flat colours, with the number of paths and colours below" />
+
+`imageTrace.make` traces and keeps the source image; `imageTrace.makeAndExpand` traces and expands in one step
+and returns the numbers of paths, anchors and colours. `params` sets the controls directly (`mode`, `threshold`,
+`colors`, `paths`, `corners`, `noise`, `method`, …), and `imageTrace.presets` lists the presets with their values.
+
+## Expand and edit the result
+
+<Steps>
+<Step>
+With the traced group selected, click **Expand** in the panel (or <Click><Ui kind="menu">Object</Ui><Ui>Image Trace</Ui><Ui>Expand</Ui></Click>).
+</Step>
+<Step>
+The source image is dropped and a group of ordinary filled paths remains. Ungroup it, or select shapes inside it
+with the <Click><Ui kind="tool" icon="dt-group-select">Group Selection Tool</Ui></Click>.
+</Step>
+<Step>
+Recolour regions (all shapes of one colour: <Click><Ui kind="menu">Select</Ui><Ui>Same</Ui></Click>), delete the
+background, or reduce anchors with <Click><Ui kind="menu">Object</Ui><Ui>Path</Ui><Ui>Simplify…</Ui></Click>.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Object</Ui><Ui>Image Trace</Ui><Ui>Make and Expand…</Ui></Click> traces with the 6 Colors
+preset and expands at once. Very large images are traced at a reduced resolution, so a trace stays quick.
+
+## See also
+
+- Command reference: [imageTrace](/docs/reference/commands/imageTrace) and [image](/docs/reference/commands/image).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.image`).

@@ -1,12 +1,98 @@
 ---
 title: "Character and paragraph styles"
-description: "Defining and applying styles"
+description: "Named text styles that keep every label, panel title and caption in a figure consistent, plus tabs, indents, hyphenation and font replacement."
 ---
 
-<Clip name="text-styles" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Defining and applying styles
-- Tabs, indents, hyphenation
-- Find font and replace
-</Planned>
+A style is a named set of text attributes. A **character style** holds the font, size, colour, tracking and
+similar settings of the characters; a **paragraph style** holds alignment, indents, spacing and hyphenation of
+whole paragraphs. Applying styles instead of formatting by hand keeps panel titles, axis labels and captions
+identical across a figure or a poster, and changing a style changes every text that uses it.
+
+<Clip name="guide-text-styles" caption="Keeping the look of a panel title as a character style, then applying it to a second label." />
+
+## Define a style from text
+
+<Steps>
+<Step>
+Format one piece of text the way you want it, then select it: <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">click the text</Ui></Click>
+</Step>
+<Step>
+Open the panel: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="type">Character Styles</Ui></Click>
+(or <Ui icon="pilcrow">Paragraph Styles</Ui> for a paragraph style).
+</Step>
+<Step>
+Click <Ui icon="sx-new-item">Create New Character Style</Ui> at the foot of the panel. The new style takes the selected
+text's attributes and is named **Character Style 1**, **Character Style 2** and so on.
+</Step>
+<Step>
+To rename it: <Click><Ui kind="panel">Character Styles</Ui><Ui icon="menu">panel menu</Ui><Ui>Character Style Options…</Ui></Click>
+</Step>
+</Steps>
+
+The panel menu also has **New Character Style…** (asks for a name first), **Duplicate Character Style** and
+**Delete Character Style**. Deleting a style leaves the text that used it looking as it did.
+
+## Apply a style
+
+<Steps>
+<Step>
+Select one or more text objects, or characters inside one with the <Click><Ui kind="tool" icon="dt-type">Type Tool</Ui></Click>.
+</Step>
+<Step>
+Click the style's name in the panel: <Click><Ui kind="panel">Character Styles</Ui><Ui kind="option">Character Style 1</Ui></Click>.
+</Step>
+</Steps>
+
+The style of the selection is highlighted in the panel. When the text differs from its style in some attribute
+(an **override**, for example one word set in italics), a **+** follows the name. <Kbd>⌥</Kbd>-click a style to
+apply it and clear the overrides at once, or use **Clear Overrides** in the panel menu.
+
+## Change a style everywhere
+
+Restyle one text that uses the style, keep it selected, then choose
+<Click><Ui kind="panel">Character Styles</Ui><Ui icon="menu">panel menu</Ui><Ui>Redefine Character Style</Ui></Click>.
+The style takes the selected text's attributes and every text using it follows; overrides stay where they were.
+
+<PyExample file="text-styles" title="Defining, applying and redefining styles from Python" alt="Two panel titles in the same orange style above their notes, and a centred footnote" />
+
+`charStyle.new` without `attrs` takes the selected text's attributes, as the panel's button does. `apply` takes
+`ids` (whole objects) or an `id` with `start` and `end` byte offsets for a range of characters.
+
+## Tabs, indents and hyphenation
+
+These are paragraph settings: set them on the text, then keep them in a paragraph style if you reuse them.
+
+- **Indents and spacing**: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="pilcrow">Paragraph</Ui></Click>
+  has **Left Indent**, **Right Indent**, **First-line Left Indent**, **Space Before Paragraph** and
+  **Space After Paragraph**, the alignment buttons including the justified ones, and **Hyphenate**.
+- **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points; **Hyphenation…** sets
+  its details. Justified area type is composed with the **Every-line Composer** by default (in the Paragraph panel's menu), which spaces lines
+  evenly over the whole paragraph (see the Background of this module); the **Single-line Composer** breaks one line
+  at a time.
+- **Tabs**: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="align-horizontal-justify-start">Tabs</Ui></Click>
+  sets tab stops for the selected text: **Left-Justified Tab**, **Center-Justified Tab**, **Right-Justified Tab**
+  and **Decimal-Justified Tab** (numbers line up on the decimal point, or on the character in **Align On:**), the
+  position in **X:**, and a **Leader:** such as `. ` for dotted leaders. **Clear All Tabs** removes them. A tab
+  character is inserted with <Click><Ui kind="menu">Type</Ui><Ui>Insert Break Character</Ui><Ui>Tab</Ui></Click>.
+
+Decimal tabs are the quickest way to align a column of measured values in a table set as text.
+
+## Find and replace fonts and text
+
+- <Click><Ui kind="menu">Type</Ui><Ui>Find Font…</Ui></Click> lists the fonts the document uses (**Fonts in
+  Document**), marks those that are missing or substituted, and replaces one with another font: **Change** for one
+  occurrence, **Change All** for all, optionally only **In the selected objects**. Use it
+  when a figure arrives from a colleague whose fonts you do not have.
+- <Click><Ui kind="menu">Edit</Ui><Ui>Find and Replace…</Ui></Click> replaces words in every text object, optionally
+  matching case and whole words only; each run keeps its style.
+- <Click><Ui kind="menu">Type</Ui><Ui>Change Case</Ui></Click> (UPPERCASE, lowercase, Title Case, Sentence case) and
+  <Click><Ui kind="menu">Type</Ui><Ui>Smart Punctuation…</Ui></Click> (typographic quotes, en and em dashes from
+  `--` and `---`, the ellipsis) tidy text pasted from elsewhere.
+
+## See also
+
+- Command reference: [charStyle](/docs/reference/commands/charStyle), [paraStyle](/docs/reference/commands/paraStyle),
+  [text](/docs/reference/commands/text) (tabs, formatting, fonts, find and replace) and [type](/docs/reference/commands/type).
+- Python: [`splinx.plaintext`](/docs/python/core/plaintext).

@@ -1,0 +1,64 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "file.place",
+      {
+        "path": "scenes/assets/cells.png",
+        "link": false,
+        "rect": [
+          40,
+          30,
+          320,
+          200
+        ]
+      }
+    ],
+    [
+      "shape.ellipse",
+      {
+        "x": 120,
+        "y": 45,
+        "width": 160,
+        "height": 160,
+        "appearance": {
+          "fill": "#FFFFFF",
+          "stroke": "#E8590C",
+          "width": 2
+        }
+      }
+    ],
+    [
+      "select.all",
+      {}
+    ]
+  ],
+  "steps": [
+    {
+      "move": [
+        350,
+        300
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "key": "Cmd+7"
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

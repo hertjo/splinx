@@ -1,12 +1,105 @@
 ---
 title: "Diagrams and connectors"
-description: "Boxes, flows, decisions, trees, networks"
+description: "Boxes, flows, decisions, trees and networks with connectors that stay attached, route around obstacles and carry labels, and diagrams that lay themselves out."
 ---
 
-<Clip name="science-figures-diagrams" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Boxes, flows, decisions, trees, networks
-- Connectors that follow their boxes
-- Smart diagrams
-</Planned>
+Pipelines, experimental workflows, model architectures, decision trees and signalling networks are boxes joined by
+arrows. In Splinx the arrows are **connectors**: they stay attached to the objects they join, so moving, resizing
+or undoing brings them along; elbow connectors route around boxes in the way; and a whole diagram can be laid out
+automatically from its connectors, as a layered flow, a tree or a network.
+
+<Clip name="guide-science-figures-diagrams" caption="Joining two boxes with the Connector tool, then moving one box: the connector follows." />
+
+## Start from ready-made diagrams
+
+The Diagram pieces of the [Insert gallery](/docs/guide/science-figures/insert-gallery) are complete, editable
+diagrams: **box**, **three-step flow**, **decision**, **cycle**, **tree** and **neural network**.
+
+<Steps>
+<Step>
+Open the gallery and filter it: <Click><Ui kind="tab" icon="sx-new-item">Insert</Ui><Ui kind="field">flow</Ui></Click>
+</Step>
+<Step>
+Click a piece. It lands at the centre of the view with its boxes loose and selected, already joined by connectors.
+</Step>
+<Step>
+Edit the text in each box with the <Click><Ui kind="tool" icon="dt-type">Type Tool</Ui></Click>, and move boxes freely: the connectors follow.
+</Step>
+</Steps>
+
+## Join objects with connectors
+
+<Steps>
+<Step>
+Choose the tool: <Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui><Ui kind="option" icon="dt-connector">Connector Tool</Ui></Click>
+</Step>
+<Step>
+Drag from one object to another: <Click><Ui kind="canvas">drag from the first box to the second</Ui></Click>. The
+connector leaves and enters on the sides that face each other, stops a few points short of each object, and
+ends in an arrowhead.
+</Step>
+<Step>
+Switch back to the <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui></Click> (<Kbd>V</Kbd>) and move either
+object: the connector is drawn again on every change, also while you drag.
+</Step>
+</Steps>
+
+Two selected objects can also be joined without the tool: the task bar shows **Connect**. A connector is an
+ordinary path, so its colour, width, dashes and arrowheads are set like any stroke, in the Inspector or the Stroke
+panel.
+
+## Route, label and reconnect
+
+Select a connector. The task bar offers the three routes and a label:
+
+- **Straight**: centre to centre, cut where the line leaves each object.
+- **Elbow**: horizontal and vertical segments, steering around other objects between its ends.
+- **Curved**: a cubic curve that leaves and arrives square to the sides.
+- **Add Label**: text that rides along the connector, at its middle by default; the line is broken around it.
+  Edit the text with the Type tool.
+
+The sides a connector uses, its gap and where its label sits are in
+<Click><Ui kind="field" icon="search">Search commands, tools and panels…</Ui><Ui kind="option">Connector Options</Ui></Click>.
+
+<PyExample file="science-figures-diagrams" title="A sequencing pipeline, laid out from its connectors" alt="Five boxes from raw reads to variant calls and a coverage map, joined by arrows, two branches with elbow connectors" />
+
+`sx.connect(a, b)` joins two objects (`route`, `label`, `arrow`, `dash`, `from_side`, `to_side`), and
+`sx.layout(...)` places them by their connectors. Grouping each box with its label first makes them move as one.
+
+## Lay a diagram out automatically
+
+<Steps>
+<Step>
+Select the boxes (three or more): <Click><Ui kind="tool" icon="dt-select">Selection Tool</Ui><Ui kind="canvas">drag a marquee around them</Ui></Click>
+</Step>
+<Step>
+Click <Click><Ui icon="dt-layout">Auto-layout</Ui></Click> in the task bar. The boxes are placed in layers along their
+connectors, top to bottom, and the connectors and labels follow. One undo step reverses it.
+</Step>
+</Steps>
+
+From the task bar the layout is **layered**, which suits pipelines, flowcharts and dependency graphs. From Python
+or the agent, `diagram.layout` also offers a **tree** (each node centred over its children) and a **force** layout
+for networks, and the direction (`down`, `right`, `up`, `left`) and spacing. The top-left corner of the selection
+stays where it was, so a laid-out diagram does not jump across the page.
+
+## Smart diagrams
+
+Connectors and auto-layout together are Splinx's smart diagrams. A practical way to build one:
+
+1. Draw or insert the boxes roughly where they belong, with their labels grouped to them (<Kbd>⌘G</Kbd>).
+2. Join them with the Connector tool in any order; use **Elbow** where an arrow would cross another box.
+3. Select everything and click **Auto-layout**; then nudge boxes by hand where you want a different emphasis.
+
+Every later edit (renaming a step, adding a branch, resizing a box) redraws the connectors, so the diagram stays
+consistent without redrawing arrows. The same commands are available to scripts and to the agent.
+
+## See also
+
+- Command reference: [connector](/docs/reference/commands/connector), [diagram](/docs/reference/commands/diagram) and
+  [insert](/docs/reference/commands/insert).
+- Python: [`splinx.draw`](/docs/python/core/draw) (`sx.connect`, `sx.layout`), the
+  [diagrams](/docs/python/diagrams) package for diagrams laid out by constraints, and
+  [`splinx.cs.graphs`](/docs/python/cs/cs-graphs) for graphs and networks in computer-science figures.

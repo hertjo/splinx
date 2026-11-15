@@ -1,12 +1,120 @@
 ---
 title: "Transparency and effects"
-description: "Opacity, blend modes, opacity masks"
+description: "Opacity, blend modes and opacity masks; shadows, glows, blurs, distortions and other live effects; graphic styles that keep a look reusable."
 ---
 
-<Clip name="colour-and-look-transparency-and-effects" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Opacity, blend modes, opacity masks
-- Shadows, glows, blurs and other effects
-- Graphic styles
-</Planned>
+Transparency lets objects show what lies beneath them: overlapping confidence bands, a highlight laid over a
+micrograph, a label box that does not hide the data. **Effects** change how an object looks without changing its
+path: a shadow to lift a panel off a slide, a glow to mark a region, a blur for depth of field. Effects stay live
+and editable, and a **graphic style** keeps a whole look (fills, strokes, transparency, effects) to reuse.
+
+<Clip name="guide-colour-and-look-transparency-and-effects" caption="fx in the Inspector: Stylize › Drop Shadow…, then OK." />
+
+## Opacity and blend modes
+
+<Steps>
+<Step>
+Select the object and type into <Ui kind="field">Opacity</Ui> in the Inspector's Appearance section.
+</Step>
+<Step>
+For the blend mode and masks, open the Transparency panel: <Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Transparency</Ui></Click>
+(the "…" beside <Ui kind="field">Opacity</Ui>), or <Click><Ui kind="menu">Window</Ui><Ui icon="sx-transparency">Transparency</Ui></Click> (<Kbd>⇧⌘F10</Kbd>).
+</Step>
+<Step>
+Choose the blend mode in its menu: Normal; Darken, Multiply, Color Burn; Lighten, Screen, Color Dodge; Overlay, Soft
+Light, Hard Light; Difference, Exclusion; Hue, Saturation, Color, Luminosity.
+</Step>
+</Steps>
+
+Multiply is the mode for overlapping translucent regions that should darken where they overlap (Venn diagrams,
+stacked confidence bands); Screen lightens instead, for light-on-dark slides. A group's opacity applies to the group
+as a whole; <Ui kind="option">Isolate Blending</Ui> keeps its members' blend modes from reaching what lies below,
+and <Ui kind="option">Knockout Group</Ui> stops members showing through one another.
+
+<PyExample file="colour-and-look-transparency-and-effects" title="An orange disc over a blue box, in five blend modes" />
+
+## Opacity masks
+
+An opacity mask makes an object transparent where the mask is dark and opaque where it is light: a gradient mask
+fades a photograph into the page, a text mask shows an image through letters.
+
+<Steps>
+<Step>
+Put the mask object (often a shape filled with a black-to-white gradient) on top of the art and select both.
+</Step>
+<Step>
+In the Transparency panel, click <Ui>Make Mask</Ui>. <Ui kind="option">Clip</Ui> hides everything outside the mask;
+<Ui kind="option">Invert Mask</Ui> swaps light and dark.
+</Step>
+<Step>
+Click the mask's thumbnail to edit the mask itself; <Ui>Release</Ui> turns it back into an ordinary object.
+</Step>
+</Steps>
+
+## Effects
+
+<Steps>
+<Step>
+Select the object and click <Click><Ui kind="panel">Inspector</Ui><Ui>fx</Ui></Click> (<Ui>Add New Effect</Ui>), or use
+the **Effect** menu.
+</Step>
+<Step>
+Choose an effect, for instance <Click><Ui>Stylize</Ui><Ui>Drop Shadow…</Ui></Click>, set its options
+(<Ui kind="option">Mode:</Ui>, <Ui kind="field">Opacity:</Ui>, <Ui kind="field">X:</Ui>, <Ui kind="field">Y:</Ui>,
+<Ui kind="field">Blur:</Ui>, <Ui kind="field">Color:</Ui>) with <Ui kind="option">Preview</Ui> on, and click <Ui>OK</Ui>.
+</Step>
+<Step>
+The effect is listed in the Appearance panel; double-click it there to change its options, or hide or delete it.
+</Step>
+</Steps>
+
+| Menu | Effects |
+|---|---|
+| Stylize | Round Corners, Scribble, Drop Shadow, Inner Glow, Outer Glow, Feather |
+| Blur | Gaussian Blur |
+| Distort & Transform | Free Distort, Pucker & Bloat, Roughen, Transform, Tweak, Twist, Zig Zag |
+| Warp | Arc, Arch, Bulge, Flag, Wave, Fish, Rise, Fisheye, Inflate, Squeeze, Twist and others |
+| Path | Offset Path, Outline Stroke |
+| Pathfinder | Add, Intersect, Exclude, Subtract and the other Pathfinder operations, live |
+| Color Adjustments | Brightness/Contrast, Curves, Hue/Saturation, Levels, Shift to Color, Temperature/Tint |
+| Convert to Shape | Rectangle, Rounded Rectangle, Ellipse |
+| 3D and Materials | Extrude & Bevel, Revolve, Inflate, Rotate and others (see the 3D guide) |
+
+<Click><Ui kind="menu">Effect</Ui><Ui>Apply Last Effect</Ui></Click> (<Kbd>⇧⌘E</Kbd>) repeats the last effect on a new
+selection. Effects that produce pixels (shadows, glows, blurs) are computed at the document's raster resolution,
+set in <Click><Ui kind="menu">Effect</Ui><Ui>Document Raster Effects Settings…</Ui></Click>; everything else stays
+vector. <Click><Ui kind="menu">Object</Ui><Ui>Expand Appearance</Ui></Click> makes an effect's result permanent.
+
+<PyExample file="colour-and-look-effects" title="Four live effects on the same rectangle" />
+
+`effect.apply` appends an effect by its id (`effect.list` lists them with their parameters and defaults);
+`effect.setParams` changes it later by its position in the list.
+
+## Graphic styles
+
+<Steps>
+<Step>
+Style one object the way you want (fills, strokes, opacity, effects) and open
+<Click><Ui kind="menu">Window</Ui><Ui icon="sx-graphic-styles">Graphic Styles</Ui></Click> (<Kbd>⇧F5</Kbd>).
+</Step>
+<Step>
+Click <Ui>New Graphic Style</Ui>. Clicking the style applies the whole look to the selection.
+</Step>
+<Step>
+Objects stay linked to their style: change one, then <Ui>Redefine Graphic Style</Ui> in the Appearance panel's menu,
+and every linked object updates. <Ui>Break Link to Graphic Style</Ui> unlinks an object.
+</Step>
+</Steps>
+
+<Click><Ui kind="menu">Window</Ui><Ui>Graphic Style Libraries</Ui></Click> has ready-made sets: Shadows and Glows,
+Outlines and Rules, Hand-Drawn, Gradient Finishes, Shape Effects, and Blends and Transparency.
+
+## See also
+
+- [Transparency commands](/docs/reference/commands/transparency)
+- [Effect commands](/docs/reference/commands/effect)
+- [Appearance commands](/docs/reference/commands/appearance)
+- [Graphic style commands](/docs/reference/commands/graphicStyle)
+- [`splinx.draw`](/docs/python/core/draw) (`opacity`, `glow`, `shadow`, `blur` on shapes) and [`splinx.look`](/docs/python/core/look)

@@ -1,0 +1,109 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "path.create",
+   {
+    "anchors": [
+     {
+      "x": 70,
+      "y": 220,
+      "out": [
+       150,
+       60
+      ]
+     },
+     {
+      "x": 300,
+      "y": 170,
+      "in": [
+       230,
+       250
+      ],
+      "out": [
+       350,
+       120
+      ]
+     },
+     {
+      "x": 410,
+      "y": 80
+     }
+    ],
+    "appearance": {
+     "fill": null,
+     "stroke": "#1f2a5c",
+     "width": 2
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": [
+    877,
+    351
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    721,
+    168
+   ]
+  },
+  {
+   "key": "Cmd+A"
+  },
+  {
+   "type": "4 pt"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": [
+    704,
+    199
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "Dashed Line"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Add Arrow"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "wait": 0.8
+  }
+ ]
+}

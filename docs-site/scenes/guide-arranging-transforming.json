@@ -1,0 +1,85 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 480,
+    "height": 300
+   }
+  ],
+  [
+   "shape.rectangle",
+   {
+    "x": 225,
+    "y": 60,
+    "width": 30,
+    "height": 180,
+    "radius": 15,
+    "appearance": {
+     "fill": "#3B5BDB",
+     "stroke": null,
+     "opacity": 45
+    }
+   }
+  ],
+  [
+   "select.all",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "click": "Search commands, tools and panels"
+  },
+  {
+   "type": "Rotate"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "click": "Object \u203a Transform \u203a Rotate\u2026"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "type": "30"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "Copy (make a transformed copy)"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "key": "Cmd+D"
+  },
+  {
+   "key": "Cmd+D"
+  },
+  {
+   "key": "Cmd+D"
+  },
+  {
+   "key": "Cmd+D"
+  },
+  {
+   "wait": 0.6
+  }
+ ]
+}

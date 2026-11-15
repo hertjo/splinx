@@ -1,0 +1,66 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "click": [
+        641,
+        538
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "Type Tool"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": [
+        110,
+        220
+      ]
+    },
+    {
+      "type": "Figure 2. Growth of E. coli at 37 \u00b0C"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "key": "Escape"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "12 pt"
+    },
+    {
+      "key": "Cmd+A"
+    },
+    {
+      "type": "16"
+    },
+    {
+      "key": "Enter"
+    },
+    {
+      "wait": 1.0
+    }
+  ]
+}

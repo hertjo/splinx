@@ -1,0 +1,18 @@
+{
+  "size": [1000, 640],
+  "fps": 30,
+  "setup": [
+    ["deck.open", {"path": "/tmp/gd-decks/talk"}]
+  ],
+  "steps": [
+    {"wait": 0.8},
+    {"click": [551, 57]},
+    {"wait": 1.2},
+    {"key": "ArrowRight"},
+    {"wait": 2.5},
+    {"key": "ArrowRight"},
+    {"wait": 1.5},
+    {"key": "Escape"},
+    {"wait": 0.8}
+  ]
+}

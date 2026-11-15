@@ -1,0 +1,62 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "file.place",
+      {
+        "path": "scenes/assets/cells.png",
+        "link": false,
+        "rect": [
+          40,
+          30,
+          320,
+          200
+        ]
+      }
+    ],
+    [
+      "links.unembed",
+      {
+        "path": "/tmp/cells.png"
+      }
+    ],
+    [
+      "select.none",
+      {}
+    ]
+  ],
+  "steps": [
+    {
+      "click": "Search commands, tools and panels\u2026"
+    },
+    {
+      "type": "Links"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Panel: Links"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "click": "cells.png"
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

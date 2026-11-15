@@ -1,11 +1,74 @@
 ---
 title: "Keyboard shortcuts"
-description: "The defaults"
+description: "The default keys for tools and commands, changing a shortcut, resolving conflicts, and sharing a set of shortcuts."
 ---
 
-<Clip name="workspace-shortcuts" />
+Every tool and most menu commands have a key. Single letters choose tools (<Kbd>V</Kbd> selection,
+<Kbd>P</Kbd> pen, <Kbd>T</Kbd> type) and chords with <Kbd>⌘</Kbd> run commands. The keys can be changed in one
+dialog, which detects conflicts and saves the result as a set you can export and give to a colleague. Menus,
+tooltips and the command palette always show the keys in effect.
 
-<Planned>
-- The defaults
-- Changing shortcuts
-</Planned>
+<Clip name="guide-workspace-shortcuts" caption="Keyboard Shortcuts: the menu commands filtered by group, then a new shortcut for New Color Group; the set becomes Custom." />
+
+## The defaults
+
+| Tool | Key | Tool | Key |
+|---|---|---|---|
+| <Ui kind="tool" icon="dt-select">Selection</Ui> | <Kbd>V</Kbd> | <Ui kind="tool" icon="dt-direct">Direct Selection</Ui> | <Kbd>A</Kbd> |
+| <Ui kind="tool" icon="dt-pen">Pen</Ui> | <Kbd>P</Kbd> | <Ui kind="tool" icon="dt-curvature">Curvature</Ui> | <Kbd>⇧~</Kbd> |
+| <Ui kind="tool" icon="dt-type">Type</Ui> | <Kbd>T</Kbd> | <Ui kind="tool" icon="dt-line">Line Segment</Ui> | <Kbd>\\</Kbd> |
+| <Ui kind="tool" icon="dt-rect">Rectangle</Ui> | <Kbd>M</Kbd> | <Ui kind="tool" icon="dt-ellipse">Ellipse</Ui> | <Kbd>L</Kbd> |
+| <Ui kind="tool" icon="dt-pencil">Pencil</Ui> | <Kbd>N</Kbd> | <Ui kind="tool" icon="dt-brush">Paintbrush</Ui> | <Kbd>B</Kbd> |
+| <Ui kind="tool" icon="dt-rotate">Rotate</Ui> | <Kbd>R</Kbd> | <Ui kind="tool" icon="dt-scale">Scale</Ui> | <Kbd>S</Kbd> |
+| <Ui kind="tool" icon="dt-shape-builder">Shape Builder</Ui> | <Kbd>⇧M</Kbd> | <Ui kind="tool" icon="dt-gradient">Gradient</Ui> | <Kbd>G</Kbd> |
+| <Ui kind="tool" icon="dt-eyedropper">Eyedropper</Ui> | <Kbd>I</Kbd> | <Ui kind="tool" icon="dt-artboard">Artboard</Ui> | <Kbd>⇧O</Kbd> |
+| <Ui kind="tool" icon="dt-hand">Hand</Ui> | <Kbd>H</Kbd> | <Ui kind="tool" icon="dt-chart">Column Graph</Ui> | <Kbd>J</Kbd> |
+
+| Command | Key | Command | Key |
+|---|---|---|---|
+| File › New… | <Kbd>⌘N</Kbd> | File › Open… | <Kbd>⌘O</Kbd> |
+| File › Save | <Kbd>⌘S</Kbd> | File › Save As… | <Kbd>⇧⌘S</Kbd> |
+| File › Print… | <Kbd>⌘P</Kbd> | Edit › Undo / Redo | <Kbd>⌘Z</Kbd> / <Kbd>⇧⌘Z</Kbd> |
+| Object › Group / Ungroup | <Kbd>⌘G</Kbd> / <Kbd>⇧⌘G</Kbd> | Object › Path › Join | <Kbd>⌘J</Kbd> |
+| Object › Clipping Mask › Make | <Kbd>⌘7</Kbd> | Type › Create Outlines | <Kbd>⇧⌘O</Kbd> |
+| View › Fit Artboard in Window | <Kbd>⌘0</Kbd> | View › Actual Size | <Kbd>⌘1</Kbd> |
+| View › Outline | <Kbd>⌘Y</Kbd> | View › Smart Guides | <Kbd>⌘U</Kbd> |
+| View › Present | <Kbd>F5</Kbd> | Window › Agent | <Kbd>⌘E</Kbd> |
+| Help › Search Commands… | <Kbd>⇧⌘/</Kbd> | Edit › Preferences… | <Kbd>⌘K</Kbd> |
+
+The dialog lists every one; the command palette shows each command's key beside it.
+
+## Change a shortcut
+
+<Steps>
+<Step>
+Open <Click><Ui kind="menu">Edit</Ui><Ui>Keyboard Shortcuts…</Ui></Click> (<Kbd>⌥⇧⌘K</Kbd>).
+</Step>
+<Step>
+Choose <Click><Ui kind="tab">Tools</Ui></Click> or <Click><Ui kind="tab">Menu Commands</Ui></Click>, and type in
+<Click><Ui kind="field">Search</Ui></Click> to find the entry.
+</Step>
+<Step>
+Click its shortcut (the field reads "Press keys…"), then press the new keys. <Kbd>Esc</Kbd> cancels.
+</Step>
+<Step>
+Click <Click><Ui>OK</Ui></Click> to keep the changes, or <Click><Ui>Cancel</Ui></Click> to drop them.
+</Step>
+</Steps>
+
+<Click><Ui>Clear</Ui></Click> removes the selected entry's shortcut and <Click><Ui>Use Default</Ui></Click> puts its
+default back. If the keys were already in use, the dialog says so ("⌘… was already used by …"), removes them
+from the other entry, and <Click><Ui>Go to Conflict</Ui></Click> shows that entry so you can give it new keys.
+
+## Sets
+
+The <Click><Ui kind="field">Set</Ui></Click> menu holds the built-in sets, **Splinx Defaults** and **Classic
+Defaults**; as soon as you change a key, the set becomes **Custom**. <Click><Ui>Export…</Ui></Click> writes your
+set to a file and <Click><Ui>Import…</Ui></Click> reads one (press OK to keep it);
+<Click><Ui>Reset to Defaults</Ui></Click> returns every key to the defaults. Shortcuts are part of the app's
+settings, not of a document or a workspace.
+
+## See also
+
+- [The command palette](/docs/guide/workspace/command-palette)
+- [Studio and Classic](/docs/guide/workspace/studio-and-classic)

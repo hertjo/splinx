@@ -1,12 +1,106 @@
 ---
 title: "Presenting"
-description: "Presenter view and notes"
+description: "Presenting a deck or an animation full screen, playing animations live, and the PDF, handout, web deck and video of a talk."
 ---
 
-<Clip name="decks-presenting" />
+A talk can be given from the app in two ways: a built deck from the Deck view, or an animation script whose
+`sx.slide` marks divide it into slides. Both go full screen with every panel hidden, advance on a key, a click or
+a presenter remote, and play their animations live instead of as still pages. The same sources also build the
+files you hand out or upload: the presentation PDF, a handout, a web deck and a video.
 
-<Planned>
-- Presenter view and notes
-- Playing animations live
-- Exporting a PDF or video of the talk
-</Planned>
+<Clip name="guide-decks-presenting" caption="Present from the Deck view, two presses through the animation slide, Esc to leave." />
+
+## Present a deck
+
+<Steps>
+<Step>
+Open the deck (<Click><Ui kind="menu">File</Ui><Ui>Open Deck…</Ui></Click>) and go to the slide to start from.
+</Step>
+<Step>
+Start: <Kbd>F5</Kbd>, or <Click><Ui icon="monitor">Present (F5)</Ui></Click> in the Deck view's bar. The window
+goes full screen and shows the slide alone on black.
+</Step>
+<Step>
+Go on with <Kbd>→</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd> or a click; back with <Kbd>←</Kbd>
+or <Kbd>PageUp</Kbd>; <Kbd>Home</Kbd> and <Kbd>End</Kbd> jump to the first and last slide.
+</Step>
+<Step>
+<Kbd>B</Kbd> (or <Kbd>.</Kbd>) blanks the screen and shows it again. <Kbd>Esc</Kbd> or <Kbd>F5</Kbd> leaves, back
+to the view and the screen mode you had.
+</Step>
+</Steps>
+
+Presenter remotes send <Kbd>PageUp</Kbd> and <Kbd>PageDown</Kbd>, so they work without setting up. Presenting
+shows the slide alone: there is no separate presenter screen with notes and a timer.
+
+## Animations live
+
+An animation slide plays from the previous stop to its own and holds there, exactly as in the Deck view: one press
+per `sx.slide` of the animation's script. A press while it plays finishes it at once, which is useful when a
+question has taken the time.
+
+An animation script can also be presented by itself, without a deck. Draw it in the Script panel with `sx.slide`
+marks, run it, then:
+
+<Steps>
+<Step>
+Start: <Click><Ui kind="menu">View</Ui><Ui>Present</Ui></Click>, or <Kbd>F5</Kbd>. The canvas fits the artboard
+on black, with the panels, rulers and tool bars hidden.
+</Step>
+<Step>
+Each slide plays on <Kbd>→</Kbd>, <Kbd>Space</Kbd>, <Kbd>PageDown</Kbd>, <Kbd>↩</Kbd> or a click, then holds its
+last frame; a slide marked `loop` plays over and over while it is shown. <Kbd>←</Kbd>, <Kbd>PageUp</Kbd> or
+<Kbd>⌫</Kbd> go back to the previous slide's last frame.
+</Step>
+<Step>
+Type a slide's number, then <Kbd>↩</Kbd>, to go to it. <Kbd>B</Kbd> blanks the screen, <Kbd>Esc</Kbd> or
+<Kbd>F5</Kbd> leaves.
+</Step>
+</Steps>
+
+<PyExample file="decks-presenting" title="Three slides of the heat kernel, presented live or written as a video" />
+
+`sx.slide` begins a slide; when the script is presented each one waits for a press. `a.mp4()` renders the same
+timeline to a video, and `a.beamer(...)` (or `sx.deck.add_animation`) puts it into a deck with one overlay per
+slide.
+
+## The files of a talk
+
+A deck's build writes every output its `deck.json` asks for into `build/`:
+
+| Output | File | What it is |
+|---|---|---|
+| presentation | `<slug>.pdf` | one page per overlay; each animation step at its stop |
+| handout | `<slug>-handout.pdf` | one page per frame, animations at their last frame |
+| web deck | `web/` | vector SVG slides, every animation an MP4, a manifest, a cover |
+| offline HTML | `<slug>.html` | the whole web deck in one file, for a laptop without network |
+| animated PDF | `<slug>-animated.pdf` | the presentation PDF with each animation playing on a click in full-screen PDF readers |
+
+```python
+sx.deck.build("talk")                      # everything deck.json asks for
+sx.deck.build("talk", only="handout")      # pdf | handout | web | animated
+sx.deck.build("talk", animated_pdf=True)   # also the animated PDF
+```
+
+The animated PDF needs `animated_pdf=True` (`--animated-pdf` on the command line). A tool that is missing (ffmpeg
+for the videos, poppler for the SVG slides) skips its output with a message and the rest is still built.
+
+For a video of an animation, use
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>: MP4 at 1080p or 4K, GIF, WebP or PNG frames,
+with the frame rate, background and file to write. From Python, `Anim.mp4`, `gif`, `webp`, `mov` and `webm` write
+the same.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `deck.present {on?}` | presents the open deck from the slide shown, or stops |
+| `deck.sheet {slides?, cols?, width?}` | the deck's slides side by side in one PNG, for a quick review |
+| `script.present {on?, slide?, step?}` | Present mode for the Script panel's animation; `step`: next, back, first, last, blank |
+| `script.export {format?, preset?, fps?, …}` | exports the animation as MP4, GIF, WebP, PNG frames, MOV or WebM |
+
+## See also
+
+- [The deck view](/docs/guide/decks/deck-view)
+- [Deck build](/docs/python/decks/deck-builder), [frames](/docs/python/decks/deck-frames),
+  [animation export](/docs/python/animation/anim-export) and [timeline](/docs/python/animation/anim-timeline)

@@ -1,12 +1,73 @@
 ---
 title: "Shapes"
-description: "Rectangles, ellipses, polygons, stars, lines, arcs, spirals, grids"
+description: "Rectangles, ellipses, polygons, stars, lines, arcs, spirals and grids, drawn by dragging or to exact sizes, with live corners."
 ---
 
-<Clip name="drawing-shapes" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Rectangles, ellipses, polygons, stars, lines, arcs, spirals, grids
-- Live corners and sizes
-- Drawing by dragging or by typing exact sizes
-</Planned>
+The shape tools draw the geometric primitives most figures are built from: boxes for diagrams and panels, circles
+for nodes and markers, polygons and stars for symbols, lines, arcs and spirals for annotation, and grids for
+tables and plotting backgrounds. Every shape is an ordinary path you can edit afterwards; rectangles, rounded
+rectangles, ellipses and polygons also stay **live**, so their corners and sizes can be changed without redrawing.
+
+<Clip name="guide-drawing-shapes" caption="A rectangle drawn by dragging, then a seven-pointed star placed by a click with an exact size." />
+
+## Drawing by dragging
+
+<Steps>
+<Step>
+Choose a shape tool from the tool dock: <Click><Ui kind="tool" icon="dt-rect">Rectangle Tool</Ui></Click> (<Kbd>M</Kbd>) or
+<Click><Ui kind="tool" icon="dt-ellipse">Ellipse Tool</Ui></Click> (<Kbd>L</Kbd>). The rectangle's button also holds
+<Ui kind="tool" icon="dt-rounded-rect">Rounded Rectangle Tool</Ui>, <Ui kind="tool" icon="dt-star">Star Tool</Ui>,
+<Ui kind="tool" icon="dt-line">Line Segment Tool</Ui> (<Kbd>{"\\"}</Kbd>), <Ui kind="tool" icon="dt-arc">Arc Tool</Ui>,
+<Ui kind="tool" icon="dt-spiral">Spiral Tool</Ui>, <Ui kind="tool" icon="dt-rect-grid">Rectangular Grid Tool</Ui>
+and <Ui kind="tool" icon="dt-polar-grid">Polar Grid Tool</Ui>: press and hold the button to open its flyout.
+</Step>
+<Step>
+Drag on the canvas: <Click><Ui kind="canvas">drag from one corner to the opposite one</Ui></Click>. Hold
+<Kbd>⇧</Kbd> to constrain the proportions (a square, a circle) and <Kbd>⌥</Kbd> to draw from the centre, as the
+status bar reminds you.
+</Step>
+</Steps>
+
+The <Ui kind="tool" icon="dt-polygon">Polygon Tool</Ui> has a button of its own in the dock. The
+<Ui kind="tool" icon="dt-shaper">Shaper Tool</Ui> (<Kbd>⇧N</Kbd>) turns a rough gesture into the shape it resembles:
+a scribbled circle becomes an ellipse, a rough box a rectangle.
+
+## Exact sizes
+
+A click instead of a drag opens the tool's size dialog, with the shape placed at the point you clicked.
+
+<Steps>
+<Step>
+Choose the tool, for instance <Click><Ui kind="tool" icon="dt-star">Star Tool</Ui></Click>, and
+<Click><Ui kind="canvas">click the canvas</Ui></Click>.
+</Step>
+<Step>
+Type the sizes: <Click><Ui kind="field">Radius 1</Ui><Ui kind="field">Radius 2</Ui><Ui kind="field">Points:</Ui><Ui>OK</Ui></Click>.
+The rectangle and ellipse ask for a width and height, the polygon for a radius and its number of sides, the line
+segment for a length and an angle. Fields accept units, so `25 mm` or `0.5 in` work in a document set to points.
+</Step>
+</Steps>
+
+<PyExample file="drawing-shapes" title="Every primitive, from Python" />
+
+Each `shape.*` command returns the new object's `id`. Coordinates are in points, measured from the top left of the
+artboard with y pointing down.
+
+## Live corners and sizes
+
+Select a rectangle and the Inspector shows its <Ui kind="field">Corner Radius:</Ui> next to the
+<Ui kind="field">W:</Ui> and <Ui kind="field">H:</Ui> fields; type a radius to round all four corners. On the canvas,
+the small circles inside each corner are the corner widget: drag one inwards to round the corners by eye. They can be
+switched off with <Click><Ui kind="menu">View</Ui><Ui>Hide Corner Widget</Ui></Click>.
+
+Changing <Ui kind="field">W:</Ui> or <Ui kind="field">H:</Ui> keeps the corners round instead of stretching them.
+<Click><Ui kind="menu">Object</Ui><Ui>Shape</Ui><Ui>Expand Shape</Ui></Click> turns a live shape into a plain path when
+you want to edit its anchors directly.
+
+## See also
+
+- [Shape commands](/docs/reference/commands/shape)
+- [Object commands](/docs/reference/commands/object) (Expand Shape, Convert to Shape)
+- [`splinx.draw`](/docs/python/core/draw) and [`splinx.geo.shapes`](/docs/python/geometry/geo-shapes)

@@ -1,12 +1,100 @@
 ---
 title: "Exporting video"
-description: "MP4, GIF, WebP, image frames"
+description: "Export animations as MP4, GIF, animated WebP or PNG frames, with transparency as ProRes 4444 or WebM, at the resolution and frame rate you need."
 ---
 
-<Clip name="animation-export-video" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- MP4, GIF, WebP, image frames
-- ProRes 4444 and WebM with transparency
-- Resolution, frame rate and quality
-</Planned>
+An animation leaves Splinx as a file for a talk, a lecture recording, a web page or a journal's supplementary
+material. **MP4** (H.264) plays everywhere; **GIF** and **animated WebP** loop silently in slides, chats and web
+pages; **PNG frames** go to other tools frame by frame; and **ProRes 4444** and **WebM** keep transparency, so an
+animated diagram can lie over camera footage in a video editor or over a web page's background.
+
+<Clip name="guide-animation-export-video" caption="The Timeline's Export… opens Render 3D Video; here set to GIF at 720p." />
+
+## Export a Timeline animation
+
+Keyframe animations, and 3D scenes that turn or whose smoke drifts, are rendered frame by frame with
+**Render 3D Video**. Every frame is the whole first artboard, rendered as an export renders it.
+
+<Steps>
+<Step>
+With the Timeline open, click <Click><Ui kind="button">Export…</Ui></Click> in its header, or choose
+<Click><Ui kind="menu">File</Ui><Ui>Render 3D Video…</Ui></Click>.
+</Step>
+<Step>
+Check <Click><Ui kind="field">Length (s)</Ui></Click> and <Click><Ui kind="field">Frames per second</Ui></Click>
+(they start from the Timeline's own), and <Click><Ui kind="field">Motion</Ui><Ui kind="option">Keyframes (the Timeline)</Ui></Click>.
+For 3D without keys, **Turn round** spins the selected solids, **Smoke drifts** lets their smoke move, **Turn and
+drift** does both.
+</Step>
+<Step>
+Choose <Click><Ui kind="field">Format</Ui><Ui kind="option">GIF</Ui></Click> (MP4 (H.264), GIF, Animated WebP) and
+<Click><Ui kind="field">Resolution</Ui><Ui kind="option">720p (1280 px wide)</Ui></Click> (720p, 1080p, 1440p, 4K;
+the height follows the artboard).
+</Step>
+<Step>
+For ray-traced scenes set **Quality** (Draft, 64 samples; Good, 256; or as set in each scene) and keep **Render on
+the GPU** on. Click <Click><Ui kind="button">OK</Ui></Click>.
+</Step>
+</Steps>
+
+The render runs in the background; the status bar counts the frames and the time left, and the 3D panel's
+**Stop Video** ends it after the current frame. The frames arrive in a new document as its Timeline, and, where
+`ffmpeg` is installed, as a video file (by default on the Desktop). One video holds at most 1,000 frames.
+
+## Export a script's animation
+
+Animations from the Script panel are exported by running the script once more in the background, at full frame
+rate and resolution, with nothing in the script to change.
+
+<Steps>
+<Step>
+On the **Script playback** strip click <Click><Ui kind="button">Export…</Ui></Click>, or choose
+<Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>.
+</Step>
+<Step>
+Pick the <Click><Ui kind="field">Format</Ui><Ui kind="option">MP4 · 1080p</Ui></Click>: MP4 · 1080p, MP4 · 4K
+(3840 × 2160), GIF, WebP · 1080p, PNG frames · 1080p, ProRes 4444 with alpha · 1080p, WebM with alpha · 1080p.
+</Step>
+<Step>
+Set the **Frame rate** and the **Background**: <Click><Ui kind="option">Document</Ui></Click> (the artboard's
+white), <Click><Ui kind="option">Transparent</Ui></Click> (WebP, PNG frames, ProRes 4444 and WebM) or
+<Click><Ui kind="option">Colour</Ui></Click>.
+</Step>
+<Step>
+Choose where it goes with <Click><Ui kind="button">Choose…</Ui></Click> next to **Save to**, then
+<Click><Ui kind="button">Export</Ui></Click>. The status bar shows the progress; the app stays usable.
+</Step>
+</Steps>
+
+Narration and sounds in the script are mixed into the audio track of MP4, MOV and WebM files, and captions travel
+with them as a subtitle track (see [Captions](/docs/guide/explainer-video/captions)).
+
+## Export from Python
+
+<PyExample file="animation-export-video-formats" title="One animation, three formats" />
+
+Each method renders every frame with the engine. `scale` sets the pixels per point (2 by default for video, so a
+400 pt wide animation becomes 800 px), `fps` overrides the animation's frame rate, and `workers` renders frames in
+parallel. `frames()` writes one PDF per frame, `mov()` writes ProRes 4444 and `webm()` VP9, both transparent
+unless you give `bg`. GIFs use one palette for all frames (`colors`, 128 by default) so colours do not flicker.
+
+### Choosing settings
+
+| Use | Format | Notes |
+|---|---|---|
+| Talks, lecture recordings, supplementary material | MP4, 1080p | H.264 plays in every presentation tool and browser |
+| Slides and chat, silent loops | GIF or WebP | WebP is smaller and keeps more colours |
+| Over footage in a video editor | ProRes 4444 | transparent, large files |
+| Over a web page | WebM with alpha | transparent, small files |
+| Further processing | PNG frames | one RGBA image per frame |
+
+For smooth motion keep 30 fps (24 for a filmic look); lowering the frame rate of fast motion makes it judder,
+while `motion_blur` on `sx.Anim` smears fast moves across a frame as a camera would.
+
+## See also
+
+- [Exporting from the Timeline](/docs/guide/animation/timeline)
+- Python: [Export](/docs/python/animation/anim-export) (`Anim.mp4`, `gif`, `webp`, `frames`, `mov`, `webm`) and [Video](/docs/python/three/three-video) for ray-traced animation
+- [Long timelines](/docs/guide/explainer-video/long-timeline) for rendering a whole explainer

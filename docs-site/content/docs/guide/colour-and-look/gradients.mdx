@@ -1,12 +1,78 @@
 ---
 title: "Gradients"
-description: "Linear, radial and freeform gradients"
+description: "Linear, radial and freeform gradients on fills and strokes, edited in the Gradient panel or on the canvas with the Gradient tool."
 ---
 
-<Clip name="colour-and-look-gradients" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- Linear, radial and freeform gradients
-- Gradients on strokes
-- Editing stops on the canvas
-</Planned>
+A gradient blends between colours, called **stops**, along a direction. In figures gradients encode quantities (a
+temperature along a rod, a concentration across a membrane), suggest depth on a schematic sphere, or shade a
+background for a slide. Splinx has three kinds: **linear** (along a line), **radial** (outwards from a centre) and
+**freeform** (from colour points placed anywhere on the shape).
+
+<Clip name="guide-colour-and-look-gradients" caption="The Gradient tool: a drag across the selected shape sets the gradient's direction and length." />
+
+## Applying a gradient
+
+<Steps>
+<Step>
+Select the shape and open <Click><Ui kind="menu">Window</Ui><Ui icon="sx-gradient">Gradient</Ui></Click> (<Kbd>⌘F9</Kbd>).
+</Step>
+<Step>
+Choose the <Ui kind="option">Type:</Ui>: <Ui icon="sx-grad-linear">Linear Gradient</Ui>,
+<Ui icon="sx-grad-radial">Radial Gradient</Ui> or <Ui icon="sx-grad-freeform">Freeform Gradient</Ui>. The fill
+becomes a gradient; for the stroke, bring the stroke forward first (<Kbd>X</Kbd>).
+</Step>
+<Step>
+Edit the stops under the ramp: click below it to add a stop, drag a stop to move it (or type its
+<Ui kind="field">Location:</Ui>), double-click it to change its colour, set its <Ui kind="field">Opacity:</Ui>, and
+drag it off the ramp to delete it. The diamonds above the ramp move the midpoint between two stops.
+<Ui kind="field">Angle</Ui> turns a linear gradient; <Ui kind="field">Aspect Ratio</Ui> squashes a radial one into an
+ellipse.
+</Step>
+</Steps>
+
+<Ui>Reverse Gradient</Ui> swaps the ends, and <Ui>Save to Swatches</Ui> keeps it as a gradient swatch.
+
+## On the canvas
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="tool" icon="dt-gradient">Gradient Tool</Ui></Click> (<Kbd>G</Kbd>).
+</Step>
+<Step>
+<Click><Ui kind="canvas">drag across the selected shape</Ui></Click>: the drag's start and end set where the gradient
+begins and ends, so its direction and length. A click inside the shape moves the gradient's start to that point.
+</Step>
+<Step>
+Fine-tune on the gradient annotator, the bar drawn over the shape: drag the round start handle or the bar to move the
+gradient, the square end handle to change its length and angle; click the bar to add a stop, drag a stop off it to
+delete it, double-click a stop to edit its colour. <Click><Ui kind="menu">View</Ui><Ui>Hide Gradient Annotator</Ui></Click>
+(<Kbd>⌥⌘G</Kbd>) hides it.
+</Step>
+</Steps>
+
+For a freeform gradient, the Gradient tool places colour points instead: with <Ui kind="option">Draw:</Ui> set to
+points, each click adds a point; set to lines, clicks add points joined by a line, and the colour then follows the
+line. <Ui kind="field">Spread:</Ui> sets how far a point's colour reaches.
+
+## Gradients on strokes
+
+A stroke's gradient can run three ways, chosen with the buttons beside <Ui kind="option">Stroke:</Ui> in the Gradient
+panel: <Ui icon="sx-grad-stroke-within">Gradient within stroke</Ui> (the gradient lies on the page and the stroke
+reveals it), <Ui icon="sx-grad-stroke-along">Gradient along stroke</Ui> (from the start of the path to its end: a
+trajectory coloured by time) and <Ui icon="sx-grad-stroke-across">Gradient across stroke</Ui> (from one edge of the
+stroke to the other: a tube with shading).
+
+<PyExample file="colour-and-look-gradients" title="Linear, radial, and along a stroke" />
+
+A gradient is given as `kind`, `stops` (each an `offset` from 0 to 1 and a `color`, optionally `opacity` and
+`midpoint`) and an `angle`, or `start` and `end` points in document coordinates. `paint.editGradient` changes a
+gradient in place; its `strokeMode` is `within`, `along` or `across`.
+
+## See also
+
+- [Paint commands](/docs/reference/commands/paint) (`paint.setFill`, `paint.editGradient`, `paint.setGradientGeom`, `paint.freeform.*`)
+- [Gradient commands](/docs/reference/commands/gradient)
+- [Swatch commands](/docs/reference/commands/swatch) (gradient swatches)
+- [`splinx.draw`](/docs/python/core/draw)

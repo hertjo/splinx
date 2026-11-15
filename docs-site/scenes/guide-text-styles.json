@@ -1,0 +1,84 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "file.new",
+      {
+        "width": 400,
+        "height": 260
+      }
+    ],
+    [
+      "text.create",
+      {
+        "x": 40,
+        "y": 70,
+        "text": "Results",
+        "size": 20,
+        "color": "#1F3A93"
+      }
+    ],
+    [
+      "text.create",
+      {
+        "x": 40,
+        "y": 150,
+        "text": "Methods",
+        "size": 11
+      }
+    ],
+    [
+      "select.set",
+      {
+        "ids": [
+          2
+        ]
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "click": "Search commands, tools and panels\u2026"
+    },
+    {
+      "type": "Character Styles"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Panel: Character Styles"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": [
+        628,
+        217
+      ]
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "click": [
+        131,
+        321
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Character Style 1"
+    },
+    {
+      "wait": 1.2
+    }
+  ]
+}

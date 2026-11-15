@@ -1,11 +1,89 @@
 ---
 title: "Perspective drawing"
-description: "One-, two- and three-point perspective grids"
+description: "Show a one-, two- or three-point perspective grid, draw and attach art to its planes, move it in perspective, and define or save your own grids."
 ---
 
-<Clip name="3d-perspective" />
+{/* hand-written: the docs generator leaves this page alone */}
 
-<Planned>
-- One-, two- and three-point perspective grids
-- Drawing and moving art on the grid
-</Planned>
+A **perspective grid** is a set of planes (left, right and ground) that recede to vanishing points. Art drawn on
+or attached to a plane is projected onto it, so a rectangle becomes the side of a building, a label lies on the
+floor of an apparatus sketch, and a row of identical shapes shrinks correctly into the distance. It is the
+hand-drawn counterpart to the [solids](/docs/guide/3d/solids): flat art in a convincing space, editable as flat art.
+
+<Clip name="guide-3d-perspective" caption="The two-point grid shown, a rectangle drawn on the left plane, then one on the right plane." />
+
+## Show a grid
+
+<Steps>
+<Step>
+Show the document's grid: <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Show Grid</Ui></Click>
+or <Kbd>⇧⌘I</Kbd>.
+</Step>
+<Step>
+Choose a view: <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui kind="menu">Two Point Perspective</Ui><Ui>[2P-Normal View]</Ui></Click>.
+One-point grids (a corridor, a box seen face on) have a normal, low and high view, two-point grids (a corner) the
+same, three-point grids (looking up at a tower) a normal and a low view.
+</Step>
+<Step>
+Adjust it by hand with the <Click><Ui kind="tool" icon="dt-perspective">Perspective Grid Tool</Ui></Click>
+(<Kbd>⇧P</Kbd>): drag the vanishing points, the horizon and the planes' extent. Lock it when it is right with
+<Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Lock Grid</Ui></Click>.
+</Step>
+</Steps>
+
+For exact values (viewing angle and distance, horizon height, the scale between the page and the real world,
+gridline spacing and plane colours) use <Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Define Grid…</Ui></Click>,
+and keep a grid for later with **Save Grid as Preset…** (managed in <Click><Ui kind="menu">Edit</Ui><Ui>Perspective Grid Presets…</Ui></Click>).
+
+## Draw on a plane
+
+The cube in the window's top-left corner is the **Plane Switching Widget**: click its left, right or top face to
+make that plane active, or the dot below it for no plane. Shape tools then draw straight onto the active plane.
+
+<Steps>
+<Step>
+Pick the plane: click the left face of the widget.
+</Step>
+<Step>
+Pick a shape tool from the tool dock: <Click><Ui kind="tool" icon="dt-rect">Rectangle Tool</Ui></Click>
+(<Kbd>M</Kbd>), and drag on the grid. The rectangle is drawn in perspective; with
+<Click><Ui kind="menu">View</Ui><Ui kind="menu">Perspective Grid</Ui><Ui>Snap to Grid</Ui></Click> on (the default)
+its corners land on gridlines.
+</Step>
+<Step>
+Click the right face of the widget and draw again: the next shape lies on the right plane.
+</Step>
+</Steps>
+
+Art already on the page goes onto a plane with <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Perspective</Ui><Ui>Attach to Active Plane</Ui></Click>,
+and comes off it, unchanged, with **Release with Perspective**.
+
+<PyExample file="3d-perspective-two-point" title="A building corner on a two-point grid" />
+
+`perspective.attach` keeps the top-left and bottom-right corners of the flat object's bounds where they are and
+projects the rest onto the plane, so the example computes those corners on lines through the vanishing points.
+`perspective.draw {command, params, plane}` draws a shape straight onto a plane instead.
+
+## Move art in perspective
+
+<Steps>
+<Step>
+Select the <Click><Ui kind="tool" icon="dt-perspective">Perspective Selection Tool</Ui></Click> (<Kbd>⇧V</Kbd>).
+</Step>
+<Step>
+Drag a shape on its plane: it slides along the plane and is re-projected as it goes, getting smaller as it
+recedes. <Kbd>⌥</Kbd>-drag moves a copy; the arrow keys nudge it in perspective.
+</Step>
+<Step>
+To edit type that lies on a plane, use <Click><Ui kind="menu">Object</Ui><Ui kind="menu">Perspective</Ui><Ui>Edit Text</Ui></Click>:
+the text is shown flat to edit, and projected again when you leave.
+</Step>
+</Steps>
+
+**Move Plane to Match Object** (in the same menu) moves the active plane onto a selected object, which is how a
+second wall or a shelf at a different depth gets its own plane.
+
+## See also
+
+- [Perspective commands](/docs/reference/commands/perspective): the grid, its presets, attaching, moving and drawing
+- [Solids and booleans](/docs/guide/3d/solids) for true 3D shapes with shading
