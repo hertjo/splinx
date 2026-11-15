@@ -1,0 +1,15 @@
+{
+  "title": "Automate",
+  "pages": [
+    "python",
+    "python-packs",
+    "script-panel",
+    "control-protocol",
+    "mcp",
+    "plugins",
+    "recipes"
+  ],
+  "icon": "Code",
+  "root": true,
+  "description": "Python, scripts, MCP and plugins."
+}

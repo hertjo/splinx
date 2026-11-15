@@ -1,0 +1,10 @@
+{
+  "title": "Workspace",
+  "pages": [
+    "studio-and-classic",
+    "command-palette",
+    "shortcuts",
+    "preferences"
+  ],
+  "icon": "PanelsTopLeft"
+}

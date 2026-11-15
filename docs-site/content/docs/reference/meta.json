@@ -1,0 +1,14 @@
+{
+  "title": "Reference",
+  "pages": [
+    "commands",
+    "python-api",
+    "mcp-tools",
+    "shortcuts",
+    "preferences",
+    "file-format"
+  ],
+  "icon": "Library",
+  "root": true,
+  "description": "Every command, function and setting."
+}

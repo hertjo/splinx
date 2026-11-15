@@ -1,0 +1,12 @@
+{
+  "title": "Get started",
+  "pages": [
+    "install",
+    "first-figure",
+    "tour",
+    "home-and-templates"
+  ],
+  "icon": "Rocket",
+  "root": true,
+  "description": "Install Splinx and make your first figure."
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Drawing",
+  "pages": [
+    "shapes",
+    "pen-and-curves",
+    "pencil-and-brushes",
+    "paths",
+    "combining-shapes"
+  ],
+  "icon": "PenTool"
+}

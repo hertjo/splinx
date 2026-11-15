@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* Splinx's own faces, bundled with the app (SIL OFL). */
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Source Serif 4'; src: url('/fonts/SourceSerif4-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+
+/* The app's tokens: cool paper, ink navy, a calm blue; night with a lighter blue. */
+:root {
+  --sx-ink: #16143c;
+  --sx-dim: #6c6a8e;
+  --sx-accent: #3b5bdb;
+  --sx-accent-strong: #2b3fc4;
+  --sx-sky: #1eaaf3;
+  --sx-paper: #f5f5fa;
+  --sx-line: #e5e4ef;
+  --sx-soft: #eceffb;
+  --sx-card: #ffffff;
+  --sx-serif: 'Source Serif 4', Georgia, serif;
+  --sx-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #16143c;
+  --color-fd-muted: #f5f5fa;
+  --color-fd-muted-foreground: #6c6a8e;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #16143c;
+  --color-fd-border: #e5e4ef;
+  --color-fd-primary: #3b5bdb;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-accent: #eceffb;
+  --color-fd-accent-foreground: #13113a;
+  --color-fd-secondary: #f5f5fa;
+  --color-fd-popover: #ffffff;
+  --color-fd-ring: #3b5bdb;
+}
+.dark {
+  --sx-ink: #e8eaf6;
+  --sx-dim: #a3a6c8;
+  --sx-accent: #7c8cff;
+  --sx-accent-strong: #9aa6ff;
+  --sx-paper: #0b0a1f;
+  --sx-line: #262b52;
+  --sx-soft: #1b2050;
+  --sx-card: #141938;
+  --color-fd-background: #0b0a1f;
+  --color-fd-foreground: #e8eaf6;
+  --color-fd-muted: #141938;
+  --color-fd-muted-foreground: #a3a6c8;
+  --color-fd-card: #141938;
+  --color-fd-card-foreground: #e8eaf6;
+  --color-fd-border: #262b52;
+  --color-fd-primary: #7c8cff;
+  --color-fd-primary-foreground: #0b0a1f;
+  --color-fd-accent: #1b2050;
+  --color-fd-accent-foreground: #ffffff;
+  --color-fd-secondary: #141938;
+  --color-fd-popover: #141938;
+  --color-fd-ring: #7c8cff;
+}
+
+html { scroll-behavior: smooth; }
+body { font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
+code, pre, kbd { font-family: var(--sx-mono); }
+
+/* Editorial titles: the serif for page titles and h2s, the sans for the rest. */
+.sx-title { font-family: var(--sx-serif); font-weight: 400; letter-spacing: -0.02em; font-size: clamp(2.1rem, 3.2vw, 2.75rem); line-height: 1.1; }
+.sx-description { font-size: 1.08rem; line-height: 1.6; max-width: 44rem; }
+.sx-actions { display: flex; gap: 0.5rem; align-items: center; margin: -0.25rem 0 0.5rem; }
+.prose h2 { font-family: var(--sx-serif); font-weight: 400; letter-spacing: -0.01em; font-size: 1.65rem; }
+.prose h3 { font-weight: 600; letter-spacing: -0.01em; }
+.prose a { text-decoration-color: color-mix(in srgb, var(--sx-accent) 40%, transparent); }
+.katex { font-size: 1.06em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
+
+/* Media: framed like a window on the page, the dark theme's own capture in dark mode. */
+.sx-media { margin: 1.75rem 0; }
+.sx-media img, .sx-media video, .sx-pending { width: 100%; border-radius: 12px; border: 1px solid var(--sx-line); background: var(--sx-paper); box-shadow: 0 1px 2px rgb(22 20 60 / 0.04), 0 12px 32px -12px rgb(22 20 60 / 0.18); }
+.sx-media figcaption { margin-top: 0.6rem; font-size: 0.84rem; color: var(--sx-dim); text-align: center; }
+.sx-dark { display: none; }
+.dark .sx-light { display: none; }
+.dark .sx-dark { display: block; }
+.sx-pending { aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; color: var(--sx-dim);
+  background-image: radial-gradient(color-mix(in srgb, var(--sx-dim) 28%, transparent) 0.7px, transparent 0.7px); background-size: 14px 14px; }
+.sx-pending-name { font-family: var(--sx-mono); font-size: 0.85rem; color: var(--sx-ink); }
+.sx-pending-note { font-size: 0.75rem; }
+
+.sx-eyebrow { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--sx-accent); }
+
+/* Examples: a quiet card. */
+.sx-example { margin: 1.75rem 0; padding: 1rem 1.15rem 0.35rem; border: 1px solid var(--sx-line); border-radius: 12px; background: var(--sx-paper); }
+.sx-example-title { margin-left: 0.35rem; padding-left: 0.55rem; border-left: 1px solid var(--sx-line); color: var(--sx-ink); text-transform: none; letter-spacing: 0; font-size: 0.82rem; font-weight: 500; }
+.sx-example-body > :first-child { margin-top: 0.75rem; }
+
+/* How it works: the deeper part, set apart in the serif, at the bottom of a module. */
+.sx-how { margin: 3.5rem 0 1rem; padding: 1.6rem 1.6rem 0.75rem; border-radius: 16px; border: 1px solid var(--sx-line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-soft) 70%, transparent), transparent 70%); }
+.sx-how > h2:first-of-type { margin-top: 0.6rem; }
+.sx-how p, .sx-how li { font-family: var(--sx-serif); font-size: 1.06rem; line-height: 1.72; }
+
+.sx-planned { margin: 1.5rem 0; padding: 1rem 1.15rem; border: 1px dashed color-mix(in srgb, var(--sx-accent) 45%, var(--sx-line)); border-radius: 12px; }
+.sx-planned-body { margin-top: 0.6rem; font-size: 0.92rem; color: var(--sx-dim); }
+.sx-planned-body ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
+.sx-planned-body li { margin: 0.2rem 0; }
+
+.sx-kbd { display: inline-block; min-width: 1.5em; padding: 0.05em 0.42em; border: 1px solid var(--sx-line); border-bottom-width: 2px; border-radius: 6px; background: var(--sx-card); font-size: 0.8em; line-height: 1.5; text-align: center; color: var(--sx-ink); }
