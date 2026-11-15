@@ -1,12 +1,100 @@
 ---
 title: "Changes: compare, undo, redo"
-description: "The changes card under each answer"
+description: "The card under each answer that changed a document: comparing before and after with a slider, and undoing or redoing the whole turn as one step."
 ---
 
-<Clip name="agent-changes" />
+Whatever an answer did to your documents, it can be checked and taken back as a whole. When a turn changes a
+document, a **changes card** appears under the answer, naming the documents it changed, with **Compare** and
+**Undo**. A turn that ran forty commands is still one step to undo, and your own edits before and after it are
+left alone.
 
-<Planned>
-- The changes card under each answer
-- The before/after slider
-- Undoing and redoing a whole turn
-</Planned>
+## The changes card under each answer
+
+When the agent finishes a turn that changed something, the card reads **Changed Untitled-1** (or *Changed 2
+documents*). Answers that only read or explained get no card.
+
+<Clip name="agent-changes" caption="The circle recoloured by the agent, compared before and after with the slider, then undone from the card." />
+
+## Comparing before and after
+
+<Steps>
+<Step>
+Click <Click><Ui>Compare</Ui></Click> on the card. The document, as the turn found it and as it left it, fills the
+window: **Before** on the left, **After the agent** on the right.
+</Step>
+<Step>
+Drag the slider (the handle on the line between them) to wipe from one to the other:
+<Click><Ui kind="canvas">drag the handle left and right</Ui></Click>.
+</Step>
+<Step>
+Press <Kbd>Esc</Kbd> to close the comparison.
+</Step>
+</Steps>
+
+For a turn that changed several documents, the comparison shows one at a time; its title names the document.
+
+## Undoing and redoing a whole turn
+
+<Steps>
+<Step>
+Click <Click><Ui>Undo</Ui></Click> on the card. Every document the turn changed goes back to how it was before the
+turn, and the card reads **Undid the changes to Untitled-1**.
+</Step>
+<Step>
+To bring the agent's version back, click <Click><Ui>Redo</Ui></Click> on the same card, or press <Kbd>⌘Z</Kbd>:
+the card's Undo was an ordinary edit (*Undo Agent Changes*) in each document's history, so undoing it restores the
+agent's version.
+</Step>
+</Steps>
+
+Undo on the card puts the documents back to their state before the turn, including anything you edited while the
+agent was working. For a finer correction, ask the agent ("keep the colours, undo the resizing"), or use
+<Kbd>⌘Z</Kbd> on the individual edits. The card's versions are kept for as long as the chat is open; after that it
+says *those changes are no longer kept*.
+
+## From a script or the agent
+
+| Command | Does |
+|---|---|
+| `agent.changes {}` | the turns that changed something: `{changes: [{id, documents, undone}]}` |
+| `agent.compare {id, document?, on?}` | opens (or with `on: false` closes) the comparison for a turn |
+| `agent.undoTurn {id}`, `agent.redoTurn {id}` | Undo and Redo on the card |
+
+How a turn becomes one step is explained under [Turn checkpoints](/docs/agent#turn-checkpoints-one-answer-one-undo-step).
+
+## Background
+
+<Background>
+
+The changes card treats an answer as one unit, however many commands it ran. This section shows how the panel
+finds the documents a turn changed and how a single undo step reverses them.
+
+### Turn checkpoints: one answer, one undo step
+
+A single answer may run many commands $c_1, \dots, c_k$, so the document after the turn is
+
+$$
+D' = c_k \circ \dots \circ c_1 (D).
+$$
+
+Taking that back command by command would take $k$ undo steps, and would be interleaved with anything you did
+meanwhile. Instead, before the turn starts the panel keeps a **checkpoint**: every open document $D_i$ with its id.
+Documents share their unchanged parts between versions, so keeping one costs a pointer, independent of its size.
+When the turn ends the panel compares each document with its checkpoint (first by pointer, then by value) and
+collects the changed ones,
+
+$$
+\Delta = \{\, i : D_i' \neq D_i \,\}.
+$$
+
+If $\Delta$ is not empty, a changes card appears under the answer. **Undo** replaces each $D_i'$ with $i \in \Delta$
+by $D_i$ as one edit per document, named *Undo Agent Changes*; because it is an ordinary edit, <Kbd>⌘Z</Kbd> after
+it brings the agent's version back, and **Redo** on the card does the same. **Compare** renders $D_i$ and $D_i'$
+side by side.
+
+</Background>
+
+## See also
+
+- [The plan card](/docs/agent/plan-card), [Asking and attachments](/docs/agent/asking) (Edit, Retry, Branch)
+- Commands: [edit](/docs/reference/commands/edit) (undo and redo)

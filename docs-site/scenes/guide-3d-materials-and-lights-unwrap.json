@@ -1,0 +1,128 @@
+{
+ "size": [
+  1280,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 320,
+    "height": 320
+   }
+  ],
+  [
+   "file.place",
+   {
+    "path": "scenes/assets/stanford-bunny.obj",
+    "rect": [
+     20,
+     30,
+     280,
+     260
+    ]
+   }
+  ],
+  [
+   "paint.setFill",
+   {
+    "color": "#C9CCDA"
+   }
+  ],
+  [
+   "effect.setParams",
+   {
+    "index": 0,
+    "params": {
+     "rotateX": -10.0,
+     "rotateY": 25.0,
+     "rotateZ": 0.0,
+     "unwrap": "smart",
+     "maps": [
+      {
+       "checker": {
+        "size": 7.0,
+        "colors": [
+         "#16143C",
+         "#F5F5FA"
+        ]
+       },
+       "island": "all",
+       "shade": true
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "window.panel",
+   {
+    "panel": "uvMap"
+   }
+  ],
+  [
+   "view.fitArtboard",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.7
+  },
+  {
+   "click": "Smart (conformal)"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "click": "Box"
+  },
+  {
+   "move": [
+    600,
+    610
+   ]
+  },
+  {
+   "wait": 1.3
+  },
+  {
+   "click": "Box"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "click": "Spherical"
+  },
+  {
+   "move": [
+    600,
+    610
+   ]
+  },
+  {
+   "wait": 1.3
+  },
+  {
+   "click": "Spherical"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "click": "Cylindrical"
+  },
+  {
+   "move": [
+    600,
+    610
+   ]
+  },
+  {
+   "wait": 1.3
+  }
+ ]
+}

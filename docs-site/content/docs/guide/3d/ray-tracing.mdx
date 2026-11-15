@@ -1,6 +1,6 @@
 ---
 title: Ray tracing
-description: Render any 3D solid or scene with real shadows, reflections, glass and water, as close to a photograph as Splinx gets.
+description: Render any 3D solid or scene with real shadows, reflections, glass and water, lit by a surrounding, with fog, smoke and depth of field.
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -39,22 +39,126 @@ Turning the solid restarts the refinement from a quick preview, so the canvas ne
 is left while keeping edges.
 
 
+## Light from a surrounding
+
+By default a ray-traced solid is lit by the lights of its Lighting section. An **environment** lights it instead
+from every direction at once, as a room or a sky would: matte surfaces take on its overall colour, metal and glass
+reflect it, and a bright sun in it casts sharp shadows. Metal benefits most, since a mirror is only as interesting
+as what it reflects.
+
+<Steps>
+<Step>
+With the renderer set to ray traced, pick a surrounding in the **Render** section:
+<Click><Ui kind="field">Environment</Ui><Ui kind="option">Sunset</Ui></Click> (Lights only, Studio, Sunset, Day,
+Overcast, Night).
+</Step>
+<Step>
+Turn it about the vertical axis with **Turn** (where the sun or the softboxes sit) and set its brightness with
+**Strength**.
+</Step>
+<Step>
+The environment replaces the lights, so the Lighting section is shown inactive. To add the lights on top of it, tick
+<Click><Ui kind="option">Keep lights</Ui></Click>.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-environments" title="Chrome and gold under four surroundings" />
+
+`environment={"preset": "sunset", "rotate": 30, "strength": 120}` sets the same from Python or the
+[effect commands](/docs/reference/commands/effect). `{"file": "courtyard.hdr"}` lights the scene with a 360° photograph
+in the Radiance `.hdr` format instead of a preset.
+
+## Fog and smoke
+
+Fog fills the air of a scene with a medium that scatters light. Distant objects soften, lights glow, and where
+light passes through gaps it shows as beams. Smoke is fog whose density varies through space, in wisps, a rising
+plume or low mist, and it can be held inside the solids that stand on the floor, such as a glass case.
+
+<Steps>
+<Step>
+In the **Render** section tick <Click><Ui kind="option">Fog</Ui></Click>. **Fog density** is how much light the
+fog stops across the scene; **Light rays** is how strongly it scatters light onward, which makes beams bright when
+seen towards the light.
+</Step>
+<Step>
+Shape it with <Click><Ui kind="field">Smoke</Ui><Ui kind="option">Plume</Ui></Click> (Even haze, Wisps, Plume, Low
+mist). Smoke adds **Smoke cover** (how much of the air it fills), **Smoke size** (the size of its swirls),
+**Smoke detail** (finer wisps) and **Smoke drift**.
+</Step>
+<Step>
+Tick <Click><Ui kind="option">Inside the solids</Ui></Click> to keep the fog inside the solids standing on the
+floor instead of round them.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-fog-and-smoke" title="A plume and wisps of smoke in two glass cases" />
+
+**Smoke drift** (`smokeTime`) is how far the smoke has moved, in seconds: animating it from a script, or rendering a
+[3D video](/docs/guide/animation/export-video) with the smoke drifting, makes it rise and swirl. The `fog` option
+takes the same keys as the panel: `density`, `forward`, `color`, `smoke`, `smokeCover`, `smokeScale`,
+`smokeDetail`, `smokeTime` and `inside`.
+
+## Depth of field
+
+A real lens keeps only one depth sharp and blurs what lies in front of it and behind it. Depth of field draws the
+eye to one object in a crowded scene and makes a small model read as a photograph.
+
+<Steps>
+<Step>
+In the **Render** section set <Click><Ui kind="field">Aperture</Ui></Click> above 0. The larger it is, the
+stronger the blur away from the focal plane.
+</Step>
+<Step>
+Set <Click><Ui kind="field">Focus</Ui></Click>: the depth that stays sharp, in points from the centre of the scene
+(positive values are nearer the viewer).
+</Step>
+<Step>
+Optionally set **Blades** (5 to 9, as on real lenses): out-of-focus highlights then take the shape of the iris
+instead of a disc.
+</Step>
+</Steps>
+
+<PyExample file="ray-tracing-depth-of-field" title="Five balls, only the middle one in focus" />
+
+## Glass and water together
+
+Glass and water are traced as what they are: light bends where it enters and leaves, and what lies behind them is
+tinted and distorted. Where water fills a glass, the boundary between the two is treated as one surface between two
+media, so the water meets the glass as it does in a real glass instead of showing a thin layer of air. Light focused
+through glass, water or polished metal lands as bright **caustics** on the table.
+
+Water can also move. A solid that melts into water, and water poured into a scene with the `pour` option, are
+simulated in 3D with the other solids as obstacles and then traced with the rest; see
+[Water in motion](/docs/guide/3d/materials-and-lights#water-in-motion).
+
+## On the canvas and in exports
+
+A ray-traced render takes time, so the canvas and an export handle it differently.
+
+- **On the canvas** a turn or an edit is answered at once with a coarse image, which refines while the view is
+  still. An edge-aware denoiser removes the remaining grain without blurring edges.
+- **Quality** (<Click><Ui kind="field">Quality</Ui><Ui kind="option">Best</Ui></Click>: Draft, Good, Best) sets
+  how many samples the render refines to (16, 96 or 512 per pixel); **Samples** sets an exact count. Frosted glass,
+  translucent materials and dispersion need more.
+- **Exports** render to the end and carry the result as an image at the document's raster effects resolution, so a
+  PDF stays vector everywhere except in the ray-traced solids.
+- **Video**: <Click><Ui kind="button">Render Video…</Ui></Click> in the Render section, or
+  <Click><Ui kind="menu">File</Ui><Ui>Render 3D Video…</Ui></Click>, traces every frame of the page with its
+  scenes turning or its smoke drifting; see [Export video](/docs/guide/animation/export-video). From Python,
+  `splinx.three.turntable` and `render_video` do the same ([Video](/docs/python/three/three-video)).
+
+Exports render on the CPU by default, which gives the same pixels on every machine. Setting the environment variable
+`SPLINX_GPU_EXPORT=1` renders headless exports and videos on the graphics processor instead, many times faster.
+
 ## Determinism
 
 The same document gives the **same pixels** on every machine and every run: the random numbers come from a fixed,
 seeded sequence, never from the clock or the order threads finish in. An export made today matches one made next
 year.
 
-## See also
-
-- [Effect commands](/docs/reference/commands/effect): `effect.setParams` with `render`, `samples`, `denoise`, `environment`
-- [3D commands](/docs/reference/commands/threeD): material presets and 3D export
-- Python: [Live solids](/docs/python/three/three-live) (`render="raytraced"`) and [Video](/docs/python/three/three-video) for ray-traced animation
-- [Materials and lights](/docs/guide/3d/materials-and-lights), [Exporting video](/docs/guide/animation/export-video) (Render 3D Video)
+## Background
 
 <Background>
-
-## Background
 
 ### What a pixel shows
 
@@ -131,4 +235,61 @@ $\eta_1 \sin\theta_1 = \eta_2 \sin\theta_2$. Light focused through the glass bal
 **caustic** next to its shadow. Caustics are hard to find by tracing from the eye, so Splinx also traces light
 from the lights into a photon map and gathers it where it lands.
 
+### Light from an environment
+
+An environment is stored as a latitude–longitude image: the direction at polar angle $\theta$ from straight up and
+azimuth $\varphi$ is the pixel at $u = \varphi / 2\pi$, $v = \theta / \pi$. Sampling directions uniformly would
+mostly miss a small bright sun, so shadow rays are drawn in proportion to the light each pixel sends, weighted by the
+area the pixel covers on the sphere:
+
+$$
+p(\theta, \varphi) \propto L_{\text{env}}(\theta, \varphi)\, \sin\theta .
+$$
+
+The factor $\sin\theta$ corrects for the image's rows near the poles covering less of the sphere than rows at the
+horizon. Paths that leave the scene after a bounce also pick up the environment, and the two estimates are combined
+with the power heuristic, so neither a small sun nor a wide sky makes the image noisy.
+
+### Fog
+
+Light crossing fog fades exponentially with the distance $s$ it travels (the Beer–Lambert law):
+
+$$
+T(s) = e^{-\sigma_t s} ,
+$$
+
+where $\sigma_t$ is the extinction coefficient. **Fog density** $d$ is the share of light stopped over the size $\ell$
+of the scene, $T(\ell) = 1 - d$, so $\sigma_t = -\ln(1 - d) / \ell$. Of the light it stops, the fog scatters most
+rather than absorbing it; the direction it scatters into follows the Henyey–Greenstein phase function
+
+$$
+p(\cos\vartheta) = \frac{1}{4\pi}\, \frac{1 - g^2}{\left(1 + g^2 - 2g\cos\vartheta\right)^{3/2}} ,
+$$
+
+where $\vartheta$ is the angle between the old and the new direction and $g$ is **Light rays**: $g = 0$ scatters
+evenly in all directions, and $g$ near 1 keeps light going forward, which makes beams bright when looking towards
+the light. For smoke, $\sigma_t$ varies through space as fractal noise that drifts upwards as **Smoke drift**
+increases.
+
+### A thin lens
+
+Without an aperture every ray starts at the eye, so everything is sharp. With an aperture of radius $R$, each ray
+starts at a random point of the lens and is aimed at the point where the pinhole ray meets the focal plane. Points on
+that plane are hit by all of these rays and stay sharp; a point at distance $\Delta$ from it, seen from a focal plane
+at distance $D$, is spread over a disc of diameter about
+
+$$
+c = \frac{2R\,\Delta}{D} ,
+$$
+
+which grows with its distance from the focal plane. With **Blades**, the lens point is drawn from a regular polygon
+instead of a disc, which gives out-of-focus highlights the polygon's shape.
+
 </Background>
+
+## See also
+
+- [Effect commands](/docs/reference/commands/effect): `effect.setParams` with `render`, `samples`, `denoise`, `environment`
+- [3D commands](/docs/reference/commands/threeD): material presets and 3D export
+- Python: [Live solids](/docs/python/three/three-live) (`render="raytraced"`) and [Video](/docs/python/three/three-video) for ray-traced animation
+- [Materials and lights](/docs/guide/3d/materials-and-lights), [Exporting video](/docs/guide/animation/export-video) (Render 3D Video)

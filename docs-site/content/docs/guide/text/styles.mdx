@@ -69,7 +69,7 @@ These are paragraph settings: set them on the text, then keep them in a paragrap
   **Space After Paragraph**, the alignment buttons including the justified ones, and **Hyphenate**.
 - **Hyphenation**: the **Hyphenate** box hyphenates area type at the language's break points; **Hyphenation…** sets
   its details. Justified area type is composed with the **Every-line Composer** by default (in the Paragraph panel's menu), which spaces lines
-  evenly over the whole paragraph (see the Background of this module); the **Single-line Composer** breaks one line
+  evenly over the whole paragraph (see the Background below); the **Single-line Composer** breaks one line
   at a time.
 - **Tabs**: <Click><Ui kind="menu">Window</Ui><Ui>Type</Ui><Ui icon="align-horizontal-justify-start">Tabs</Ui></Click>
   sets tab stops for the selected text: **Left-Justified Tab**, **Center-Justified Tab**, **Right-Justified Tab**
@@ -90,6 +90,37 @@ Decimal tabs are the quickest way to align a column of measured values in a tabl
 - <Click><Ui kind="menu">Type</Ui><Ui>Change Case</Ui></Click> (UPPERCASE, lowercase, Title Case, Sentence case) and
   <Click><Ui kind="menu">Type</Ui><Ui>Smart Punctuation…</Ui></Click> (typographic quotes, en and em dashes from
   `--` and `---`, the ellipsis) tidy text pasted from elsewhere.
+
+## Background
+
+<Background>
+
+The Every-line Composer chooses the line breaks of a justified paragraph together rather than one line at a time.
+This section gives the measure it minimises and how the best breaks are found.
+
+### Breaking a paragraph into lines
+
+Area type has to decide where lines end. Breaking each line as soon as it is full (a greedy breaker) is fast but
+can leave one line very loose because the next word did not fit. Justified paragraphs are therefore composed as a
+whole, after Knuth and Plass. Each candidate line $j$ has a natural width $w_j$ and a target width $W$; the spaces
+in it may stretch by up to half their width or shrink by a fifth, and its **adjustment ratio** is
+
+$$
+r_j = \frac{W - w_j}{\text{total stretch (or shrink) of its spaces}} .
+$$
+
+A line's **badness** grows with the cube of how far its spaces are stretched, $b_j = 100\,|r_j|^3$, and its
+**demerits** add a fixed penalty $\ell$ per line and a penalty $p_j$ for ending at a hyphen:
+
+$$
+d_j = (\ell + b_j)^2 + p_j^2 .
+$$
+
+The breaks chosen are those that minimise $\sum_j d_j$ over the whole paragraph, found by dynamic programming over
+the break opportunities (spaces, hyphens, dashes and hyphenation points). Squaring makes one very bad line cost far
+more than several slightly loose ones, so the paragraph comes out evenly grey.
+
+</Background>
 
 ## See also
 

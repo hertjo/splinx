@@ -8,13 +8,25 @@
  "3d-materials-and-lights-materials": {
   "media": "shot"
  },
+ "3d-materials-and-lights-simulation": {
+  "media": "shot"
+ },
+ "3d-materials-and-lights-unwraps": {
+  "media": "shot"
+ },
  "3d-perspective-two-point": {
   "media": "shot"
  },
  "3d-solids-boolean": {
   "media": "shot"
  },
+ "3d-solids-export": {
+  "media": "shot"
+ },
  "3d-solids-extrude-revolve-inflate": {
+  "media": "shot"
+ },
+ "3d-splats-fly": {
   "media": "shot"
  },
  "3d-splats-helix": {
@@ -51,6 +63,27 @@
   "media": "shot"
  },
  "arranging-transforming": {
+  "media": "shot"
+ },
+ "automate-control-protocol": {
+  "media": "shot"
+ },
+ "automate-mcp": {
+  "media": "shot"
+ },
+ "automate-plugins": {
+  "media": "shot"
+ },
+ "automate-recipes-animation": {
+  "media": "clip"
+ },
+ "automate-recipes-folder": {
+  "media": "shot"
+ },
+ "automate-recipes-panels": {
+  "media": "shot"
+ },
+ "automate-script-panel": {
   "media": "shot"
  },
  "colour-and-look-effects": {
@@ -104,7 +137,19 @@
  "files-and-export-formats": {
   "media": "shot"
  },
+ "files-and-export-package": {
+  "media": "shot"
+ },
  "files-and-export-print": {
+  "media": "shot"
+ },
+ "get-started-first-figure": {
+  "media": "shot"
+ },
+ "get-started-home-and-templates": {
+  "media": "shot"
+ },
+ "get-started-install": {
   "media": "shot"
  },
  "images-image-trace": {
@@ -114,6 +159,15 @@
   "media": "shot"
  },
  "images-placing-and-links": {
+  "media": "shot"
+ },
+ "ray-tracing-depth-of-field": {
+  "media": "shot"
+ },
+ "ray-tracing-environments": {
+  "media": "shot"
+ },
+ "ray-tracing-fog-and-smoke": {
   "media": "shot"
  },
  "ray-tracing-glass-and-steel": {

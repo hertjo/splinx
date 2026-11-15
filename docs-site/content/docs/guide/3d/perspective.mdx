@@ -83,6 +83,43 @@ the text is shown flat to edit, and projected again when you leave.
 **Move Plane to Match Object** (in the same menu) moves the active plane onto a selected object, which is how a
 second wall or a shelf at a different depth gets its own plane.
 
+## Background
+
+<Background>
+
+A perspective grid maps each flat plane onto the page by a projective map. This section derives that map, shows
+where the vanishing points come from, and explains why art shrinks as it moves along a plane.
+
+### Perspective grids: the projective map
+
+Unlike the affine transforms of [Transforming](/docs/guide/arranging/transforming), perspective does not keep
+parallel lines parallel: the edges of a box recede towards **vanishing points**. The map
+from a flat plane (the side of the box, in its own coordinates) to the page is a **homography**, a $3 \times 3$
+matrix $H$ whose bottom row is no longer $(0, 0, 1)$, followed by a division:
+
+$$
+\begin{pmatrix} u \\ v \\ w \end{pmatrix} = H \begin{pmatrix} x \\ y \\ 1 \end{pmatrix}, \qquad
+(x', y') = \left( \frac{u}{w}, \frac{v}{w} \right) .
+$$
+
+The division by $w$ is what makes distant things smaller. A family of parallel lines in the plane has a direction
+$(d_x, d_y)$; written as $(d_x, d_y, 0)$, a point "at infinity", it maps to $H (d_x, d_y, 0)^\top$, which is an
+ordinary point of the page whenever its third coordinate is not zero. That point is the family's vanishing point,
+and every line of the family passes through it. One-, two- and three-point perspective differ in how many of the
+grid's principal directions have a finite vanishing point.
+
+$H$ is fixed up to a common factor, so it has eight degrees of freedom and is determined by where four points of the
+plane land on the page: the corners of the grid's plane you see on screen. Moving or scaling art **on** a plane is an
+affine map $A$ in the plane's own coordinates; on the page it becomes
+
+$$
+H\, A\, H^{-1} ,
+$$
+
+which is why an object dragged along a plane shrinks as it moves towards the vanishing point.
+
+</Background>
+
 ## See also
 
 - [Perspective commands](/docs/reference/commands/perspective): the grid, its presets, attaching, moving and drawing

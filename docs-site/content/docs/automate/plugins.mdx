@@ -1,9 +1,137 @@
 ---
 title: "Plugins"
-description: "Extend Splinx with your own commands and panels."
+description: "Extend Splinx with WebAssembly plug-ins: object filters that rework the selected paths and live effects that reshape an object each time it is drawn; installing, writing and the sandbox they run in."
 ---
 
-<Planned>
-- Writing a plugin
-- Packaging and installing
-</Planned>
+A plug-in adds an operation of your own to Splinx: a recolouring rule for figures, a clean-up for traced paths, a
+halftone, a generative pattern. Plug-ins are WebAssembly modules, so one `.wasm` file runs unchanged on macOS,
+Windows, Linux and the web build, inside a sandbox that cannot read your files or the network. There are two kinds:
+
+- **Object filters** read the selected paths and compound paths (geometry, fills, strokes, gradients, opacity) and
+  return what to keep, change or add. A run is one undo step. They appear under **Object › Plug-ins**.
+- **Live effects** reshape one object's geometry each time it is drawn, like the built-in Distort & Transform
+  effects; the object stays editable and the effect follows its changes. They appear under **Effect › Plug-ins**.
+
+<Clip name="automate-plugins" caption="The Desaturate filter's dialog, generated from its manifest: Amount at 60 with Preview on, then OK." />
+
+## Installing a plug-in
+
+<Steps>
+<Step>
+Choose <Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Install Plug-in…</Ui></Click> and pick the `.wasm`
+file. <Click><Ui kind="menu">File</Ui><Ui>Open…</Ui></Click> on a `.wasm` file installs it too.
+</Step>
+<Step>
+It is checked (no imports, a valid manifest, within the size limits) and listed: a filter in
+**Object › Plug-ins**, a live effect in **Effect › Plug-ins** and in the Appearance panel's effect menu.
+</Step>
+</Steps>
+
+To install a folder of plug-ins at every start, set
+<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Additional Plug-ins Folder</Ui></Click>;
+every `*.wasm` in it is installed at start-up and when the preference changes, and
+<Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Reload Plug-ins</Ui></Click> reads it again. Installing a
+plug-in with the id of an installed one replaces it.
+
+## Running a filter or applying an effect
+
+<Steps>
+<Step>
+Select the paths: <Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">drag over the objects</Ui></Click>.
+</Step>
+<Step>
+Choose the filter: <Click><Ui kind="menu">Object</Ui><Ui>Plug-ins</Ui><Ui>Desaturate…</Ui></Click>. A plug-in with
+parameters opens a dialog built from its manifest (numbers, whole numbers, checkboxes, dropdowns) with
+<Click><Ui kind="option">Preview</Ui></Click>; one without parameters runs at once.
+</Step>
+<Step>
+Set the values, for example <Click><Ui kind="field">Amount</Ui></Click> `60`, and click
+<Click><Ui>OK</Ui></Click>. <Kbd>⌘Z</Kbd> undoes the whole run.
+</Step>
+</Steps>
+
+A live effect is applied like any effect, from **Effect › Plug-ins**, and edited or removed in the Appearance
+panel; **Object › Expand Appearance** bakes it into the paths. A document keeps a live effect as an ordinary effect
+record: without the plug-in installed the object is drawn without the effect, and the record waits for the plug-in
+to come back.
+
+<PyExample file="automate-plugins" title="Install and run a plug-in from Python" alt="Two rows of five circles: red, orange, green, blue and purple at the top, and the same colours greyed by 80 % below" />
+
+`plugin.install` takes a `path` or the module's bytes (`dataBase64`); `plugin.list` and `plugin.info` describe the
+installed plug-ins with their parameters; `plugin.run` runs a filter on the selection or on `ids`;
+`effect.apply {effect: "plugin.<id>"}` applies a live effect.
+
+## Writing a plug-in
+
+A plug-in is a core WebAssembly module with **no imports** and five exports:
+
+| Export | Signature | Meaning |
+|---|---|---|
+| `memory` | memory | the module's linear memory |
+| `sx_abi_version` | `() -> i32` | returns `1` |
+| `sx_manifest` | `() -> i64` | `(len << 32) \| ptr` of the manifest, UTF-8 JSON |
+| `sx_alloc` | `(size) -> ptr` | a block the host writes the input into |
+| `sx_run` | `(input, input_len, params, params_len) -> i64` | runs the plug-in; returns `(len << 32) \| ptr` of the output JSON, or a negative error code |
+
+The **manifest** names the plug-in and declares its parameters, which become the dialog:
+
+```json
+{
+  "id": "org.example.tidy", "name": "Tidy Paths", "version": "1.0.0", "kind": "filter",
+  "author": "Example", "description": "What it does.",
+  "params": {
+    "amount": {"type": "number", "min": 0, "max": 100, "default": 50},
+    "steps":  {"type": "int", "min": 1, "max": 16, "default": 4},
+    "closed": {"type": "bool", "default": false},
+    "mode":   {"type": "choice", "options": ["soft", "hard"], "default": "soft"}
+  }
+}
+```
+
+`kind` is `"filter"` or `"effect"`; a live effect's id in documents is `plugin.<id>`. The host checks the user's
+values before the call: missing ones take the default, numbers are clamped to their range.
+
+The **input** is `{"objects": [...]}`: for a filter, the selected paths and compound paths in paint order, each with
+its `id`, `path` (subpaths of anchors `p` with handles `in` and `out`, in points with $y$ down), `fills`,
+`strokes`, `opacity` and `bounds`; for a live effect, one object's geometry. The parameters arrive with a
+`_context` (`mode`, the selection's `bounds`, the `artboard`).
+
+The **output** has the same shape. For a filter, an object with an input's `id` updates it (keys left out keep their
+value), an object without an `id` is new, and an input missing from the output is deleted; `{"error": "Select two
+paths."}` declines with a message. For a live effect, the returned paths replace the object's geometry. Everything
+is validated before the document changes, so a faulty plug-in cannot damage a figure.
+
+The repository's `crates/plugins/example` is a complete filter in Rust, **Desaturate**, the one in the clip above:
+
+```sh
+rustup target add wasm32-unknown-unknown
+crates/plugins/example/build.sh              # cargo build --release --target wasm32-unknown-unknown
+```
+
+Any language that compiles to core WebAssembly without imports works (C, Zig, AssemblyScript, WebAssembly text).
+
+## The sandbox
+
+Each run gets a fresh instance of the module, so nothing survives between calls, and the module has no access to
+files, the network, the clock or randomness. The limits:
+
+| Limit | Default |
+|---|---|
+| module size | 32 MiB |
+| memory | 512 MiB per instance |
+| output | 64 MiB of JSON |
+| instructions | 50 million per call, plus 4,000 per byte of input |
+| time | 60 s per filter run, 5 s per live-effect run |
+
+A run that breaks a limit, traps or returns invalid output becomes an error and the document is left as it was; a
+failing live effect draws the object unchanged and `plugin.info` reports why. Results of live effects are cached by
+plug-in, parameters and input geometry, so an effect runs again only when one of them changes.
+
+Not in this version: tool and panel plug-ins, live effects that change paint, and filters on type, images or
+symbols.
+
+## See also
+
+- Command reference: [plugin](/docs/reference/commands/plugin), [effect](/docs/reference/commands/effect).
+- Python: [the client](/docs/python/core/client) (`Session.ex`).
+- [Transparency and effects](/docs/guide/colour-and-look/transparency-and-effects) for the Appearance panel.

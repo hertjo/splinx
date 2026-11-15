@@ -1,0 +1,66 @@
+{
+ "size": [
+  1000,
+  800
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "template.new",
+   {
+    "template": "results",
+    "look": "nature"
+   }
+  ],
+  [
+   "text.setText",
+   {
+    "id": 47,
+    "text": "Fine-tuned"
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.4
+  },
+  {
+   "click": [
+    52,
+    22
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "File"
+  },
+  {
+   "move": [
+    300,
+    83
+   ]
+  },
+  {
+   "click": "Save as PDF…"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "Advanced"
+  },
+  {
+   "wait": 1.5
+  }
+ ],
+ "start": [
+  560,
+  740
+ ]
+}

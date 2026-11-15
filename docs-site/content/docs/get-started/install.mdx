@@ -1,12 +1,197 @@
 ---
 title: "Install"
-description: "Download Splinx for macOS, Windows or Linux, and the Python package."
+description: "The desktop app on macOS, Windows and Linux, building it from source, the splinx Python package and splinx-cli, the optional tools, and where Splinx keeps its files."
 ---
 
-<Clip name="get-started-install" />
+Splinx comes in two programs built from the same engine: **`splinx`**, the desktop app, and **`splinx-cli`**, the
+same engine without a window, which the Python package, the MCP server and batch jobs use. Drawing by hand needs
+only the app. Scripted figures, LaTeX labels and video export each need one or two free tools besides, listed
+below with what each is for.
 
-<Planned>
-- The desktop app on macOS, Windows and Linux
-- The `splinx` Python package and `splinx-cli`
-- Updating, and where Splinx keeps its files
-</Planned>
+<Clip name="get-started-install" caption="Preferences › Performance & Storage: the Python Interpreter field, which picks the Python the Script panel runs (empty means Auto)." />
+
+## The desktop app
+
+Release builds are packaged for every platform by the project's release workflow (`docs/releasing.md` in the
+repository). Each release carries the app and `splinx-cli` together, named
+`splinx-<version>-<platform>-<arch>.<ext>`, with a `SHA256SUMS.txt` to check them against. Until a build for your
+platform is published, [build from source](#building-from-source).
+
+<Tabs items={["macOS", "Windows", "Linux", "FreeBSD"]}>
+<Tab value="macOS">
+
+A disk image, `splinx-<version>-macos-universal.dmg` (Apple silicon and Intel, macOS 11 or later); builds made
+locally are `…-macos-aarch64.dmg`.
+
+<Steps>
+<Step>
+Open the `.dmg` and drag **Splinx** onto **Applications**.
+</Step>
+<Step>
+Open it from Applications. A build that is not notarised is stopped the first time: open
+<Click><Ui kind="menu">System Settings</Ui><Ui>Privacy & Security</Ui><Ui>Open Anyway</Ui></Click>, then confirm.
+This is needed once.
+</Step>
+</Steps>
+
+The disk image also holds `Start Here.html` with the same steps. `splinx-cli` is inside the app, at
+`Splinx.app/Contents/MacOS/splinx-cli`, and ships on its own as `splinx-cli-<version>-macos-universal.zip`.
+
+</Tab>
+<Tab value="Windows">
+
+An installer and a portable zip for each architecture: `splinx-<version>-windows-x64.msi`, `…-x86.msi` (32-bit)
+and `…-arm64.msi`, and `…-portable.zip` for each.
+
+- The **MSI** installs for all users into Program Files, with a Start Menu shortcut; <Kbd>Win R</Kbd> `splinx`
+  starts it. Installing a newer MSI replaces the old version.
+- The **portable zip** holds `splinx.exe`, `splinx-cli.exe` and the Python package in a `python` folder: unpack
+  it anywhere.
+
+Neither needs the Visual C++ redistributable.
+
+</Tab>
+<Tab value="Linux">
+
+For x86_64 and aarch64: an **AppImage**, a **.deb**, an **.rpm** and a plain **.tar.gz**
+(`splinx-<version>-linux-<arch>.<ext>`). They need glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36,
+RHEL 10 or later.
+
+```sh
+sudo apt install ./splinx-<version>-linux-x86_64.deb     # Debian, Ubuntu
+sudo dnf install ./splinx-<version>-linux-x86_64.rpm     # Fedora, RHEL
+chmod +x splinx-<version>-linux-x86_64.AppImage && ./splinx-<version>-linux-x86_64.AppImage
+```
+
+The packages install `splinx` and `splinx-cli` into `/usr/bin`, the Python package into
+`/usr/share/splinx/python`, a desktop entry, the icons and the file type for `.splinx` documents.
+
+</Tab>
+<Tab value="FreeBSD">
+
+`splinx-<version>-freebsd-x86_64.tar.gz` (FreeBSD 14) is a `/usr/local` tree:
+
+```sh
+tar -xzf splinx-*-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local
+```
+
+</Tab>
+</Tabs>
+
+`splinx --version` and `splinx-cli --version` print the version installed.
+
+## Building from source
+
+Building needs stable Rust (from [rustup](https://rustup.rs)) and a C toolchain.
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| C toolchain | `xcode-select --install` | `build-essential` and the window libraries below | Visual Studio Build Tools, "Desktop development with C++" |
+
+On Debian and Ubuntu, the window and graphics libraries are:
+
+```sh
+sudo apt-get install build-essential libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+```
+
+From the repository's root:
+
+```sh
+cargo run --release -p splinx                   # build and start the app
+cargo build --release -p splinx-cli             # the headless engine: target/release/splinx-cli
+packaging/macos/package.sh --arch aarch64       # optional: a .dmg in dist/release (signed ad hoc)
+```
+
+A build from the repository finds the Python package in `clients/python` and `splinx-cli` in `target/release` by
+itself. `target/` grows large, `target/debug` most of all; `cargo clean` empties it.
+
+## The tools Splinx uses
+
+Splinx finds these on the `PATH`, also when it is started from the Dock or a launcher. Restart it after installing
+one.
+
+| Tool | Needed for |
+|---|---|
+| `uv` | Python scripts: the Script panel, the Agent panel, the examples. It brings numpy and Pillow itself. |
+| `tectonic` and `poppler` | LaTeX equations and labels, and slide decks (optional) |
+| `ffmpeg` | video export (MP4, MOV, WebM), narration and sound (optional) |
+| `node` | the Agent panel, which starts its agent through `npx` (optional) |
+
+On macOS, with Homebrew: `brew install uv tectonic poppler ffmpeg node`. On Linux and Windows, install them from
+the system's package manager or from each project's own installer.
+
+The Script panel runs the first Python that has numpy and Pillow: an active virtual environment,
+`~/.cache/splinx-venv`, `uv`, then `python3`. If it asks, click **Use uv**; any other Python works too
+(**Choose Python…**).
+
+<Steps>
+<Step>
+Open the preferences: <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui></Click> (<Kbd>⌘K</Kbd>).
+</Step>
+<Step>
+Choose <Click><Ui kind="option">Performance & Storage</Ui></Click>. Under **Script Panel**, the
+<Click><Ui kind="field">Python Interpreter</Ui></Click> field is empty for Auto (the search above) and says which
+Python it found; a path or a command picks one, and `uv` runs scripts through uv.
+<Click><Ui kind="field">Python Package Folder</Ui></Click> points the panel at a copy of the `splinx` package of your
+own.
+</Step>
+</Steps>
+
+## The Python package and splinx-cli
+
+The `splinx` package (`clients/python` in the repository) is the drawing library: `from splinx import draw as sx`.
+It needs Python 3.10 or later with numpy and Pillow, and it draws by starting `splinx-cli serve --stdio`, an
+engine of its own with no window. It finds `splinx-cli` through `$SPLINX_CLI`, then the `PATH`, then the
+repository's `target/release`.
+
+```sh
+# from a checkout of the repository
+pip install -e clients/python                   # into the active environment
+pip install -e "clients/python[deck]"           # with pikepdf, for web decks and animated PDFs
+
+# or without installing: uv brings numpy and Pillow for one run
+cd clients/python && uv run --no-project --with numpy --with pillow python examples/readme_figures.py
+```
+
+With the app installed rather than built, point the package at the `splinx-cli` it ships:
+`export SPLINX_CLI=/Applications/Splinx.app/Contents/MacOS/splinx-cli` on macOS; on Linux the packages put it on
+the `PATH`. The script below checks the whole chain: it writes `figs/get-started-install.pdf`.
+
+<PyExample file="get-started-install" title="Check the installation" alt="A blue circle, an orange rounded square and a green triangle in a row" />
+
+LaTeX labels (`sx.tex`) also need `tectonic` and `pdftocairo` (from poppler), and `.mp4()` needs `ffmpeg`.
+
+## Updating
+
+Install the new release over the old one: drag the new app onto Applications, run the new MSI, or install the new
+package. A build from source updates with `git pull` and the same `cargo` commands. Preferences, your templates and
+the caches stay where they are.
+
+## Where Splinx keeps its files
+
+| Folder | macOS | Windows | Linux |
+|---|---|---|---|
+| Support: preferences, Data Recovery, your templates and inserts, agent chats | `~/Library/Application Support/Splinx` | `%APPDATA%\Splinx` | `$XDG_CONFIG_HOME/splinx`, else `~/.config/splinx` |
+| Cache: LaTeX labels, molecules and proteins, slow computations (safe to delete) | `~/Library/Caches/Splinx` | `%LOCALAPPDATA%\Splinx\cache` | `$XDG_CACHE_HOME/splinx`, else `~/.cache/splinx` |
+| Temporary: script runs, print jobs, export frames | `$TMPDIR` | `%TEMP%` | `$TMPDIR`, else `/tmp` |
+
+`$SPLINX_SUPPORT_DIR` and `$SPLINX_CACHE_DIR` move the first two. In the support folder, `ui.json` holds the
+preferences and recent files, `Templates/` your templates (`.sxtemplate`) and `Templates/Inserts` your
+[Insert pieces](/docs/guide/science-figures/insert-gallery). Figures written by Python go to `figs/` in the working
+folder (`sx.OUT`).
+
+<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Storage</Ui></Click> shows how large each
+cache, the Python environment and the agent workspace are, with a **Clear** button for each. Without the app:
+
+```sh
+splinx-cli cache info                                # folders, sizes, caps
+splinx-cli cache clear tex                           # or chem, compute, all
+```
+
+## See also
+
+- [Your first figure](/docs/get-started/first-figure), the next step.
+- Python: [the client](/docs/python/core/client) (`Session`, finding `splinx-cli`),
+  [storage](/docs/python/core/storage) (the folders, from Python).
+- Command reference: [prefs](/docs/reference/commands/prefs).
+- [Preferences](/docs/guide/workspace/preferences) for the other settings.

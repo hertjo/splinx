@@ -124,6 +124,41 @@ Thread them: <Click><Ui kind="menu">Type</Ui><Ui>Threaded Text</Ui><Ui>Create</U
 **Remove Threading** breaks the thread and leaves each frame with the text it shows. The lines between threaded
 frames can be hidden with <Click><Ui kind="menu">View</Ui><Ui>Hide Text Threads</Ui></Click> (<Kbd>⇧⌘Y</Kbd>).
 
+## Background
+
+<Background>
+
+Point, area and path type all start from the same step: turning characters into positioned glyphs. This section
+describes that step, from runs and OpenType shaping to the placement on a line or along a path.
+
+### From characters to positioned glyphs
+
+A font does not contain "letters" so much as **glyphs**, numbered outlines, plus rules for choosing and placing
+them. Turning a string into glyphs is called **shaping**, and Splinx does it in four steps.
+
+1. **Runs.** The text is cut into runs that share one font, size and set of features. A character the font lacks
+   (a Greek letter in a Latin-only font, say) starts a run in a fallback font that has it.
+2. **Shaping.** Each run goes through an OpenType shaper. It maps characters to glyphs and applies the font's
+   substitution rules (ligatures, fractions, small capitals, the contextual forms of Arabic or Devanagari) and its
+   positioning rules (kerning, mark placement). The result is a list of glyphs, each with an advance $a_i$ and an
+   offset, in font units.
+3. **Scaling and adjustments.** Font units become points by the factor $s/\mathrm{upm}$, where $s$ is the type
+   size and $\mathrm{upm}$ the font's units per em (often 1000 or 2048). Tracking $t$, in thousandths of an em,
+   is added to every advance, and horizontal scale $h$ stretches it:
+
+$$
+a_i' = h\left(a_i\,\frac{s}{\mathrm{upm}} + \frac{t}{1000}\,s\right).
+$$
+
+4. **Placement.** The pen starts at the origin and moves by $a_i'$ after each glyph; point type places the glyphs
+   on one baseline, area type breaks them into lines first, and type on a path places each glyph at its
+   arc-length position along the curve, rotated to the tangent there.
+
+The outlines themselves are quadratic or cubic Bézier curves in the font, transformed into place, so text on the
+canvas is as sharp as any other path and exports to PDF as real text.
+
+</Background>
+
 ## See also
 
 - Command reference: [text](/docs/reference/commands/text) (creating, editing, styling and threading text) and

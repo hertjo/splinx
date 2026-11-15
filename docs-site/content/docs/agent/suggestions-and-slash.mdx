@@ -1,11 +1,68 @@
 ---
 title: "Suggestions and slash commands"
-description: "Suggested next steps"
+description: "The suggested next steps under an answer, sent with one click, and slash commands: short names for well-made requests such as /plot, /diagram, /poster and /fix."
 ---
 
-<Clip name="agent-suggestions-and-slash" />
+Two shortcuts save typing the same requests again and again. Under the latest answer the agent offers up to three
+**suggested next steps** as chips ("Add error bars", "Export as PDF"); a click sends one. And a message that starts
+with `/` is a **slash command**: `/plot accuracy over training steps` stands for a full request for a
+publication-quality plot, in the house style, with labelled axes and units.
 
-<Planned>
-- Suggested next steps
-- Slash commands
-</Planned>
+## Suggested next steps
+
+The panel asks the agent to end each answer with up to three short follow-ups that would most likely help next with
+what is on the canvas, phrased as you would ask them. They appear as chips under the latest answer once the agent
+has finished.
+
+<Steps>
+<Step>
+Click a chip: <Click><Ui icon="arrow-up">Add error bars</Ui></Click>. It is sent as your next message, exactly as
+if you had typed it.
+</Step>
+</Steps>
+
+<Clip name="agent-suggestions-and-slash" caption="/explain picked from the slash commands and sent at once, then a suggested next step, Add error bars, sent with a click." />
+
+Chips only show under the latest answer, and not while the agent is asking you a question. When a turn changed a
+document, its [changes card](/docs/agent/changes) comes last in the chat and the chips are not shown.
+
+## Slash commands
+
+<Steps>
+<Step>
+Type `/` at the start of the input. A list of commands opens above it.
+</Step>
+<Step>
+Type more letters to narrow the list, or move with <Kbd>↑</Kbd> <Kbd>↓</Kbd>; pick one with <Kbd>↩</Kbd>,
+<Kbd>⇥</Kbd> or a click. <Kbd>Esc</Kbd> closes the list.
+</Step>
+<Step>
+A command that takes something (shown in grey after its name) puts `/plot ` in the input: type what to plot and send
+with <Kbd>⌘↩</Kbd>. A command that takes nothing, such as `/fix`, is sent at once.
+</Step>
+</Steps>
+
+<Shot name="agent-slash-picker" alt="The slash command list above the Agent panel's input, /diagram highlighted" caption="The list of slash commands, opened by typing / in the input." />
+
+Your message shows what you typed (`/plot accuracy over steps`); the agent receives the request it stands for.
+
+| Command | Takes | Sends a request to |
+|---|---|---|
+| `/plot` | what to plot | make a publication-quality plot on the canvas in the house style, axes labelled with units, a legend only when needed, editable |
+| `/diagram` | what it shows | draw a clean, aligned diagram (pipeline, network, flow) with live connectors and auto-layout |
+| `/poster` | title or content | lay out an academic poster: a column grid, a title block, sections with figures |
+| `/animate` | what should move | animate it with keyframes on the timeline and smooth easing, keeping the drawing editable |
+| `/fix` | | find and fix layout problems: overlaps, misalignment, uneven spacing, inconsistent fonts, sizes and colours, text too small to read |
+| `/style` | | apply the house style to the selection, or to the whole document when nothing is selected |
+| `/explain` | | explain what is on the canvas (the selection, if there is one) and how it is built |
+
+Three commands act in the panel instead of sending anything: `/point` starts [pointing at the canvas](/docs/agent/point-and-ask),
+`/snapshot` attaches a picture of the canvas, and `/new` starts a new chat.
+
+Below Splinx's commands the list shows the agent's own (marked *agent*, for example one that compacts the
+conversation). They are sent as typed, and the agent handles them.
+
+## See also
+
+- [Good requests](/docs/agent/prompts)
+- [Setup and sign-in](/docs/agent/setup) (the house style that `/style` applies)

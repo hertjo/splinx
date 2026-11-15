@@ -10,14 +10,6 @@ export function Example({ title, children }: { title?: string; children: ReactNo
   );
 }
 
-/**
- * The end of a module: the methods and maths underneath, explained step by step. Put the `## Background` heading
- * inside, so it shows in the page's table of contents.
- */
-export function Background({ children }: { children: ReactNode }) {
-  return <section className="sx-how">{children}</section>;
-}
-
 /** A page not yet written: what it will cover. */
 export function Planned({ children }: { children: ReactNode }) {
   return (

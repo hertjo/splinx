@@ -1,0 +1,51 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "agent.demo",
+      {
+        "questions": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.8
+    },
+    {
+      "click": "About 30 s"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "click": "A rearrangement proof"
+    },
+    {
+      "wait": 1.0
+    }
+  ]
+}

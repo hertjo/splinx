@@ -1,6 +1,6 @@
 ---
 title: "Solids and booleans"
-description: "Turn a closed shape into a live 3D solid by extruding, revolving or inflating it, combine solids with union, subtract and intersect, and turn them in space."
+description: "Turn a closed shape into a live 3D solid by extruding, revolving or inflating it, combine solids with union, subtract and intersect, turn them in space and export them as glTF or OBJ."
 ---
 
 {/* hand-written: the docs generator leaves this page alone */}
@@ -97,6 +97,82 @@ solid's material and colour. The solids inside the scene stay editable: move one
 
 `sx.solids(..., boolean="subtract")` groups the solids into a scene with that boolean; the engine command is
 `threeD.boolean {op}` on the selection.
+
+## Export solids as a 3D model
+
+Solids and 3D scenes can be saved as 3D models for other 3D software, game engines and the web: as glTF (binary
+`.glb` or text `.gltf`) or as OBJ with its `.mtl` material file beside it. Each solid is written at the detail the
+ray tracer uses, centred on the origin with $+y$ up, and its material carries over: colour, metal and roughness,
+glass and water with their index of refraction, and glow. A scene's flat art becomes thin sheets; water from a
+melting solid is left out.
+
+<Steps>
+<Step>
+Select the solids or scenes to export:
+<Click><Ui kind="tool" icon="dt-select">Selection</Ui><Ui kind="canvas">click the solid</Ui></Click>
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui>Export 3D…</Ui></Click>, or click
+<Click><Ui kind="button">Export 3D…</Ui></Click> under the **Render** section of the 3D and Materials panel.
+</Step>
+<Step>
+Pick the format in the save dialog (glTF binary, glTF or Wavefront OBJ) and save. The status bar reports how many
+solids were written.
+</Step>
+</Steps>
+
+<PyExample file="3d-solids-export" title="Two solids written to one glTF file" />
+
+`sx.export_3d(path, *solids)` writes the given solids (or the selection), the format following the file's
+extension. `units` sets what one point becomes in the file (`"m"`, the default, `"cm"`, `"mm"`, `"in"` or `"pt"`),
+and `turned=False` writes the solids unturned instead of as the page shows them. It returns the file's path, its
+format and the number of solids and triangles. The engine command is `threeD.export`.
+
+## Background
+
+<Background>
+
+Each kind of solid turns flat art into a mesh of flat faces, and booleans combine those meshes. This section
+shows how extrude, revolve and inflate build their faces and how a union, difference or intersection is
+computed.
+
+### From a flat shape to triangles
+
+A solid starts as the outline of your art: closed polygons $c_k$ in the page's plane, $z = 0$, with $x$ to the
+right, $y$ down and $z$ towards the viewer. Each kind of solid turns them into flat faces in its own way.
+
+- **Extrude** copies every outline to $z = -d$, where $d$ is the depth. The front cap ($z = 0$) and the back cap
+  ($z = -d$) are the outlines themselves, holes included; each edge $(p_i, p_{i+1})$ of an outline becomes one
+  rectangular wall with corners $(p_i, 0)$, $(p_{i+1}, 0)$, $(p_{i+1}, -d)$, $(p_i, -d)$. A bevel insets each cap by
+  its width and joins it to the walls with the facets of the bevel's profile.
+- **Revolve** sweeps a profile, a polyline of points $(r_j, y_j)$ measured from the axis, round the vertical axis
+  in $n$ steps. The point $j$ at step $k$ is
+  $$
+  \mathbf{P}_{jk} = \big(r_j \cos\varphi_k,\; y_j,\; r_j \sin\varphi_k\big), \qquad \varphi_k = \frac{2\pi k}{n},
+  $$
+  and neighbouring points make the quads $\mathbf{P}_{jk}\,\mathbf{P}_{j+1,k}\,\mathbf{P}_{j+1,k+1}\,\mathbf{P}_{j,k+1}$.
+  A profile that starts and ends on the axis ($r = 0$) closes the body, like a ball or a bottle.
+- **Inflate** meshes the inside of the outline as triangles (a constrained Delaunay triangulation of the outline
+  plus a grid of interior points) and lifts each point by its distance $s$ from the outline. With $R$ the
+  largest such distance (where the art is widest), the height is a quarter circle:
+  $$
+  h(s) = d\,\sqrt{1 - \big(1 - \min(s/R,\,1)\big)^2}.
+  $$
+  It is vertical at the outline and flat in the middle, which gives the cushion its rounded rim.
+
+Every face keeps the normal $\mathbf{n}$ that points out of the solid; turning the solid (rotations about $x$, $y$
+and $z$) and the perspective camera act on these points before they are projected back onto the page.
+
+### Booleans
+
+A union, difference or intersection of solids is computed on their meshes by binary space partitioning. The
+faces of one solid define planes that split space; every face of the other solid is cut by those planes into
+pieces that lie either inside or outside the first. A union keeps the pieces of each that lie outside the other,
+an intersection the pieces inside both, and a difference the outside of the base together with the inside of the
+cutter, turned inside out to line the cavity. Because the result is recomputed from the source solids, the
+boolean stays live: move the ball and the hole follows it.
+
+</Background>
 
 ## See also
 

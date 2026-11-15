@@ -1,12 +1,97 @@
 ---
 title: "Your first figure"
-description: "A results figure from a template to a PDF."
+description: "A results figure from the Home screen to a PDF for a paper: pick a template and a Look, edit a label, export; then the same figure written in Python."
 ---
 
-<Clip name="get-started-first-figure" />
+This page makes one figure the way most figures start: a results plot for one column of a paper, from a template,
+in a colour scheme suited to a journal, with its legend corrected and exported as a vector PDF. Every part of a
+template is ordinary artwork, so what you learn here applies to anything you draw. At the end, the same figure is
+written as a Python script, the route to take when the numbers come from an experiment.
 
-<Planned>
-- Start from a template and pick a Look
-- Edit the plot, the labels and the legend
-- Export a PDF ready for a paper
-</Planned>
+<Clip name="get-started-first-figure" caption="The Nature look, the Results plot template, and a legend entry retyped with the Type tool." />
+
+## Start from a template
+
+<Steps>
+<Step>
+Open the Home screen. With no document open it is already showing; otherwise click the Splinx mark at the left end
+of the top bar (its tooltip reads **Home**).
+</Step>
+<Step>
+Choose a Look from the chips above the templates: <Click><Ui kind="option">Nature</Ui></Click>. The previews
+redraw in its muted red, blue and ochre.
+</Step>
+<Step>
+Click <Click><Ui kind="option">Results plot</Ui></Click>. It opens as a new, untitled document of 241 × 180 pt,
+the width of one column in a two-column paper, with three curves, their bands, a legend and a labelled gain.
+</Step>
+</Steps>
+
+[Home and templates](/docs/get-started/home-and-templates) lists the other templates and Looks.
+
+## Edit the labels
+
+Every label is live text. To retype one:
+
+<Steps>
+<Step>
+Choose the Type tool: <Click><Ui kind="tool" icon="dt-type">Type</Ui></Click> in the tool dock, or press
+<Kbd>T</Kbd>.
+</Step>
+<Step>
+Click into the label, <Click><Ui kind="canvas">Baseline</Ui></Click>, select its text with <Kbd>⌘A</Kbd> and type
+the new name: `Fine-tuned`.
+</Step>
+<Step>
+Press <Kbd>Esc</Kbd> to stop typing, then <Kbd>V</Kbd> for the Selection tool. The label stays selected, and the
+Inspector shows its font, size and colour.
+</Step>
+</Steps>
+
+To move a piece, drag it with the <Click><Ui kind="tool" icon="dt-select">Selection</Ui></Click> tool; to recolour
+a curve, select it and change its **Stroke** in the Inspector. <Kbd>⌘Z</Kbd> undoes any step.
+
+## Export a PDF for the paper
+
+<Steps>
+<Step>
+Open the menu behind the ≡ button at the top left and choose
+<Click><Ui kind="menu">File</Ui><Ui>Save as PDF…</Ui></Click>.
+</Step>
+<Step>
+Keep the preset **Splinx Default**: the PDF holds vector art, and it also embeds the editable document, so it
+reopens in Splinx as it was.
+</Step>
+<Step>
+On <Click><Ui kind="option">Advanced</Ui></Click>, <Click><Ui kind="option">Convert text to outlines</Ui></Click>
+is on, so the figure looks the same on every computer. Turn it off if the journal asks for searchable text in
+embedded fonts.
+</Step>
+<Step>
+Click <Click><Ui>Save PDF</Ui></Click> and choose a name and a folder.
+</Step>
+</Steps>
+
+<Clip name="get-started-first-figure-2" caption="File › Save as PDF…, then the Advanced page with Convert text to outlines." />
+
+Save the document itself with <Kbd>⌘S</Kbd> (a `.splinx` file) to keep working on it later.
+[Export](/docs/guide/files-and-export/export) covers SVG, PNG at a chosen resolution and the other formats.
+
+## The same figure in Python
+
+When the curves come from data, write the figure as a script: change the numbers, run it again, and the PDF is
+redrawn identically. `sx.doc` opens a document of the given size in points and writes `figs/<name>.pdf` when the
+block ends.
+
+<PyExample file="get-started-first-figure" title="A results plot for one column" alt="Three saturating accuracy curves with shaded bands and markers: Ours in red, Fine-tuned in blue, Linear probe dashed in ochre, with a legend at the lower right" />
+
+Run it from a terminal (`python figure.py`) or paste it into the
+[Script panel](/docs/automate/script-panel) and press <Kbd>⌘↩</Kbd>: the figure then appears in the app, where
+it can be edited by hand like the template above.
+
+## See also
+
+- Command reference: [template](/docs/reference/commands/template), [text](/docs/reference/commands/text),
+  [document](/docs/reference/commands/document) (`document.export`, `document.exportPdf`).
+- Python: [drawing](/docs/python/core/draw), [plot axes](/docs/python/plots/plot-axes).
+- [Plots](/docs/guide/science-figures/plots) and [Type](/docs/guide/text/type) in the Guide.

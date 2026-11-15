@@ -1,0 +1,86 @@
+{
+ "size": [
+  1280,
+  800
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "template.new",
+   {
+    "template": "two-panel",
+    "look": "ink"
+   }
+  ],
+  [
+   "select.none",
+   {}
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.6
+  },
+  {
+   "click": [
+    52,
+    22
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "File"
+  },
+  {
+   "move": [
+    300,
+    83
+   ]
+  },
+  {
+   "click": "Save to My Templates…"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    596,
+    352
+   ]
+  },
+  {
+   "key": "Cmd+A"
+  },
+  {
+   "type": "Lab two-panel"
+  },
+  {
+   "click": "OK"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "click": [
+    24,
+    22
+   ]
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "move": "Lab two-panel"
+  },
+  {
+   "wait": 1.0
+  }
+ ],
+ "start": [
+  260,
+  200
+ ]
+}

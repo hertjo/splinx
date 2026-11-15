@@ -316,8 +316,11 @@ _sx.doc = _checked
 """
 
 
-def run_cell(code: str, timeout: int = 600) -> dict:
+def run_cell(code: str, timeout: int = 600, files: tuple = ()) -> dict:
+    """Run one example cell in a fresh folder; `files` are linked into it so the cell can open them by name."""
     out = Path(tempfile.mkdtemp(prefix="sx-pyex-"))
+    for f in files:
+        (out / Path(f).name).symlink_to(Path(f).resolve())
     env = dict(os.environ, SX_EXAMPLE_OUT=str(out), PYTHONPATH=str(PKG), MPLBACKEND="Agg")
     env.setdefault("SPLINX_SUPPORT_DIR", tempfile.mkdtemp(prefix="sx-docs-support-"))
     try:

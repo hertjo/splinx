@@ -1,0 +1,39 @@
+{
+ "size": [
+  1000,
+  640
+ ],
+ "fps": 30,
+ "setup": [
+  [
+   "file.new",
+   {
+    "width": 400,
+    "height": 260
+   }
+  ]
+ ],
+ "steps": [
+  {
+   "wait": 0.6
+  },
+  {
+   "key": "Cmd+K"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "click": "Performance & Storage"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "move": "Python Interpreter:"
+  },
+  {
+   "wait": 2.0
+  }
+ ]
+}

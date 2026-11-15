@@ -79,6 +79,45 @@ Open the Timeline (<Kbd>⌥⌘T</Kbd>) to play it, change its keys and eases, or
 
 From a script: `template.list` marks the animated ones, and `template.new {template: "circle-sine"}` opens one.
 
+## Background
+
+<Background>
+
+Moving along a path and morphing both need a correspondence: a point of the path for each moment, and a point of
+one outline for each point of the other. This section explains how both are found.
+
+### Moving at even speed along a path
+
+A path is a chain of cubic Bézier segments, and its own parameter does not run at constant speed: points crowd
+where the handles are short. To move an object evenly, the path is measured. Its arc length up to a point,
+
+$$
+s(u) = \int_0^u \lVert \mathbf{B}'(w) \rVert \, dw ,
+$$
+
+is accumulated over a fine sampling, and the position at time $t$ is the point whose arc length is the share
+$(t - t_0)/(t_1 - t_0)$ of the total. **Follow Path** writes these positions as $x$ and $y$ keys (one every four
+frames, linear in between) and, when the object turns with the path, a rotation key from the tangent's angle
+$\theta = \operatorname{atan2}(B_y', B_x')$.
+
+### Morphing one shape into another
+
+A morph needs to know which part of one outline becomes which part of the other. Both shapes are captured as
+cubic Bézier subpaths and paired, closed with closed and open with open, by position. Each pair is brought to the
+same number of segments by splitting the longer segments (the curves stay exactly as they were, they only gain
+points), spread by arc length. For closed outlines the starting point of one is rotated round the other (and the
+direction reversed if their windings differ) to the alignment that moves the points least:
+
+$$
+k^{*} = \arg\min_k \sum_i \big\lVert \mathbf{p}_i - \mathbf{q}_{(i + k) \bmod n} \big\rVert^2 .
+$$
+
+The in-between shape blends the points about each shape's centre while the centre itself travels on a straight
+line (or an arc), so a shape that also moves does not shrink on the way. A subpath without a partner grows out of,
+or shrinks into, a point.
+
+</Background>
+
 ## See also
 
 - [Animation commands](/docs/reference/commands/anim): `anim.followPath`, `anim.setKey`; [Template commands](/docs/reference/commands/template): `template.new`

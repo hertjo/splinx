@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""A scripted agent for filming the documentation's Agent panel clips (no network, no login, no model).
+
+The panel starts an agent's adapter through npx; a scene points `agent.nodePath` at this folder, so this script
+answers instead. It speaks the Agent Client Protocol on stdin/stdout (JSON-RPC, one message per line) and plays
+a fixed turn chosen by words in the user's message:
+
+- "blue":   reads the selection, recolours it (the scene changes the document meanwhile), suggests next steps
+- "plot":   plans the work, writes growth-curve.png into its working folder and names it (the picture gallery)
+- "poster": a five-step plan worked through slowly (the plan card and the progress strip)
+- anything else: a short answer with suggested next steps
+
+It reports a context usage figure, a model option and two commands of its own, like a real adapter.
+"""
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SID = "sample-1"
+SLOW = 1.0  # seconds of real time per pause (the film renders slower than real time)
+
+
+def send(msg):
+    msg["jsonrpc"] = "2.0"
+    sys.stdout.write(json.dumps(msg) + "\n")
+    sys.stdout.flush()
+
+
+def update(u):
+    send({"method": "session/update", "params": {"sessionId": SID, "update": u}})
+
+
+def text(s, pause=0.0):
+    update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": s}})
+    if pause:
+        time.sleep(pause)
+
+
+def stream(s, words=3, pause=0.06):
+    parts = s.split(" ")
+    for i in range(0, len(parts), words):
+        chunk = " ".join(parts[i:i + words]) + (" " if i + words < len(parts) else "")
+        text(chunk, pause)
+
+
+def thought(s):
+    update({"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text": s}})
+
+
+def tool(tid, title, kind, status="in_progress", content=None, raw=None):
+    u = {"sessionUpdate": "tool_call", "toolCallId": tid, "title": title, "kind": kind, "status": status}
+    if content:
+        u["content"] = content
+    if raw is not None:
+        u["rawInput"] = raw
+    update(u)
+
+
+def done(tid, status="completed", content=None):
+    u = {"sessionUpdate": "tool_call_update", "toolCallId": tid, "status": status}
+    if content:
+        u["content"] = content
+    update(u)
+
+
+def plan(steps, at):
+    """steps: names; at: the index under way (len: all done)."""
+    update({"sessionUpdate": "plan", "entries": [
+        {"content": s, "priority": "medium", "status": "completed" if k < at else "in_progress" if k == at else "pending"}
+        for k, s in enumerate(steps)]})
+
+
+def usage(used):
+    update({"sessionUpdate": "usage_update", "used": used, "size": 200000})
+
+
+def turn_blue():
+    steps = ["Read the selection", "Recolour the fill", "Check the result"]
+    plan(steps, 0)
+    thought("The selection is one ellipse, white with a thin black stroke. Recolouring the fill keeps it editable.")
+    tool("r1", "Read the selection", "read")
+    time.sleep(0.6 * SLOW)
+    done("r1", content=[{"type": "content", "content": {"type": "text", "text": "1 ellipse · fill #FFFFFF · stroke 1.5 pt #000000"}}])
+    plan(steps, 1)
+    tool("e1", "Recolour the circle", "edit")
+    time.sleep(1.5 * SLOW)
+    done("e1")
+    plan(steps, 2)
+    time.sleep(0.4 * SLOW)
+    plan(steps, 3)
+    usage(18400)
+    stream("Done: the circle is filled with `#3B5BDB` and keeps its 1.5 pt stroke.\n\n"
+           "<!-- next: Add a soft shadow | Label the radius | Export as PDF -->")
+
+
+def turn_pointed():
+    tool("q1", "Look at where you pointed", "read")
+    time.sleep(0.6 * SLOW)
+    done("q1", content=[{"type": "content", "content": {"type": "text", "text": "Rectangle (#3) inside the box"}}])
+    tool("q2", "Recolour the rectangle", "edit")
+    time.sleep(1.5 * SLOW)
+    done("q2")
+    usage(12100)
+    stream("The rectangle you pointed at is filled with `#3B5BDB` now; the circle and the hexagon are unchanged.")
+
+
+def turn_plot(cwd):
+    steps = ["Read the data", "Plot both conditions", "Save the figure"]
+    plan(steps, 0)
+    time.sleep(0.6 * SLOW)
+    tool("p1", "Read growth.csv", "read")
+    time.sleep(0.5 * SLOW)
+    done("p1")
+    plan(steps, 1)
+    tool("p2", "python3 plot_growth.py", "execute", raw={"command": "python3 plot_growth.py"})
+    time.sleep(1.2 * SLOW)
+    shutil.copy(HERE / "growth-curve.png", Path(cwd) / "growth-curve.png")
+    done("p2")
+    plan(steps, 2)
+    time.sleep(0.4 * SLOW)
+    plan(steps, 3)
+    usage(41200)
+    stream("The growth curves are in `growth-curve.png`: control and treated cells over 72 hours, "
+           "the axes in hours and fold change. Place it on the canvas, or ask me to draw it as an editable graph.\n\n"
+           "<!-- next: Make it an editable graph | Add error bars | Use the house colours -->")
+
+
+def turn_poster():
+    steps = ["Read the abstract", "Set up a three-column grid", "Title block and authors",
+             "Place the figures", "Check spacing and type sizes"]
+    for k in range(len(steps)):
+        plan(steps, k)
+        if k == 0:
+            stream("I'll lay the poster out in five steps.", pause=0.05)
+        tid = f"s{k}"
+        tool(tid, steps[k], "edit" if k else "read")
+        time.sleep(0.8 * SLOW)
+        done(tid)
+    plan(steps, len(steps))
+    usage(63800)
+    stream(" The poster has a three-column grid, a title block and both figures.\n\n"
+           "<!-- next: Tighten the margins | Add a QR code | Export as PDF -->")
+
+
+def turn_default(said):
+    usage(9600)
+    if "error bars" in said:
+        stream("The graph holds one value per time point, so there is no spread to draw error bars from. "
+               "Attach the replicate measurements (a CSV with one column per replicate) and I'll add mean ± SD bars.\n\n"
+               "<!-- next: Use the house colours | Export as PDF -->")
+        return
+    stream("Control grows faster: 4.6-fold after 72 hours against 2.4-fold for the treated cells, so the treatment "
+           "roughly halves the growth. The two curves separate after 12 hours.\n\n"
+           "<!-- next: Add error bars | Use the house colours | Export as PDF -->")
+
+
+def main():
+    cwd = "."
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        method, mid, p = msg.get("method"), msg.get("id"), msg.get("params") or {}
+        if method is None:
+            continue
+        if method == "initialize":
+            send({"id": mid, "result": {
+                "protocolVersion": p.get("protocolVersion", 1),
+                "agentCapabilities": {"promptCapabilities": {"image": True, "embeddedContext": True}},
+                "authMethods": [],
+                "agentInfo": {"name": "sample-agent", "version": "1.0"}}})
+            send({"method": "_auth/status_update",
+                  "params": {"authStatus": {"kind": "account", "label": "Account", "account": {"email": "you@example.org"}}}})
+        elif method == "session/new":
+            cwd = p.get("cwd") or cwd
+            send({"id": mid, "result": {"sessionId": SID, "configOptions": [{
+                "id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": "default",
+                "options": [{"value": "default", "name": "Default (recommended)"}, {"value": "fast", "name": "Faster"}]}]}})
+            update({"sessionUpdate": "available_commands_update", "availableCommands": [
+                {"name": "compact", "description": "Summarise the conversation to free context"},
+                {"name": "review", "description": "Review the changes made so far"}]})
+        elif method == "session/prompt":
+            said = " ".join(b.get("text", "") for b in p.get("prompt", []) if b.get("type") == "text").lower()
+            if "this one" in said:
+                turn_pointed()
+            elif "blue" in said:
+                turn_blue()
+            elif "plot" in said or "growth" in said:
+                turn_plot(cwd)
+            elif "poster" in said:
+                turn_poster()
+            else:
+                turn_default(said)
+            send({"id": mid, "result": {"stopReason": "end_turn"}})
+        elif mid is not None:
+            send({"id": mid, "result": {}})
+
+
+if __name__ == "__main__":
+    main()

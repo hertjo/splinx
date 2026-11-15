@@ -1,9 +1,174 @@
 ---
 title: "Rendering and the GPU"
-description: "How the canvas is drawn, fast."
+description: "How the canvas is drawn: a CPU rasteriser with caches and a background thread, GPU compositing, and the path tracer on the GPU with a software fallback."
 ---
 
-<Planned>
-- The vector renderer
-- GPU ray queries with a software fallback
-</Planned>
+The canvas is drawn on the CPU and shown on the GPU. `splinx-render` turns the document into premultiplied RGBA
+pixels with `vello_cpu`, a SIMD rasteriser that runs on every platform including the browser; the window's GPU
+(through eframe and wgpu) only composites that image with the interface. The GPU does heavy work in one place:
+ray-traced 3D, where `splinx-gpu` runs the path tracer in a compute shader, with hardware ray queries where the GPU
+has them and the CPU as the reference everywhere.
+
+## From a document to the canvas
+
+Each frame, the canvas builds a key from what decides the picture: the document's revision, the zoom, centre and
+rotation, the canvas size and pixel density, outline mode, the timeline frame and a few view options. Only when
+the key changes is the document drawn again.
+
+<Steps>
+<Step>
+**Light documents render at once.** If the last frame took at most 8 ms, the next one is drawn on the UI thread,
+so the art never lags behind the selection handles and guides drawn over it.
+</Step>
+<Step>
+**Heavy documents render in the background.** Above that, the frame is handed to a render worker thread
+(`render_worker.rs`) and the canvas keeps showing the last image, moved and scaled to the new view, until the new
+one arrives. Panning and zooming therefore stay smooth however large the document is. A switch to another
+document always renders at once, so one document's picture is never shown for another.
+</Step>
+<Step>
+**The image goes to the GPU** as a texture, and eframe draws it with the interface. On the web build the same
+code runs with WebGPU or WebGL2, single-threaded.
+</Step>
+</Steps>
+
+Setting `SPLINX_SYNC_RENDER` keeps every frame on the UI thread, which helps when debugging the renderer.
+
+## Inside the renderer
+
+`Renderer::render(doc, width, height, view, options)` takes a view transform from document points to output
+pixels and draws the visible part of the document:
+
+- **Culling.** Each object's painted bounds (with strokes, brush art, shadows and glows) are compared with the
+  visible rectangle; what lies outside is skipped. Zoomed in on a large document, few objects are drawn at all.
+- **Appearance stacks.** An object can have several fills and strokes, each with its own opacity, blend mode,
+  alignment, dashes and effects. Geometry effects rewrite the path first (`splinx-effects`); raster effects such
+  as blurs and shadows are drawn offscreen and composited.
+- **Groups and transparency.** Clip groups, isolated groups, knockout groups and opacity masks are drawn as
+  layers that are composited back with their blend mode. Documents that blend in CMYK are drawn once per ink
+  plane and converted for the screen.
+- **Text** comes from `splinx-text` as glyph outlines and is drawn like any other path.
+
+The renderer keeps work between frames. Geometry, expanded stroke outlines, text layout, clip regions and decoded
+images are cached per object, keyed by the address of the object's `Arc`. Because an edit copies only the nodes it
+changes, an unchanged object keeps its address, and a match is an exact cache hit with no invalidation logic: the
+cache holds a reference to the node, so its address cannot be reused. Entries not used for a few frames are
+dropped.
+
+The rasteriser runs on worker threads: by default one fewer than the processor's cores, at most four. The
+**Render Threads** preference (`renderThreads`) or the `SPLINX_RENDER_THREADS` environment variable changes the
+number; 0 renders on one thread.
+
+## Exports
+
+Raster exports (PNG, JPEG, TIFF and the others) use the same renderer at the export's resolution, so they match
+the canvas; a raster is limited to 32,768 pixels a side and $2^{28}$ pixels in all. Vector exports do not rasterise:
+`splinx-pdf`, `splinx-svg`, `splinx-eps`, `splinx-cad` and `splinx-metafile` write paths, gradients and text in
+their own formats, drawing as filled outlines only what a format cannot express.
+
+## The graphics processor
+
+The canvas only needs the GPU to show an image, so the desktop app asks wgpu for the **power-saving** adapter,
+the integrated GPU on laptops with two. Presenting frames rendered on a discrete GPU through the integrated one
+made some laptops flicker. **Preferences › Performance › Graphics Processor** (`gpuPreference`) picks the other
+one after a restart, the `WGPU_POWER_PREF` environment variable (`low`, `high` or `none`) overrides both, and
+Help › About shows the adapter in use.
+
+## Ray tracing on the GPU
+
+A ray-traced solid is drawn progressively: the canvas shows a first, noisy picture at once and adds samples on
+the following frames while the view is still (the [ray tracing guide](/docs/guide/3d/ray-tracing) shows it from
+the user's side). `crates/render/src/trace.rs` draws only the solid's visible pixels and asks the GPU first.
+
+`splinx-gpu` runs the same path tracer as the CPU code in `splinx-three`, step for step, in a compute shader
+(`trace.wgsl`, on Metal, Vulkan or DirectX 12) in single precision. The scene, its lights and the view are laid out
+as flat arrays (`trace::flat`), so `splinx-three` itself contains no GPU code and the web build is unchanged. The
+shader writes per-pixel sums into the same film as the CPU, so tone mapping and the denoiser are shared.
+
+- **Hardware ray queries.** Where the GPU has ray tracing hardware and wgpu offers its ray queries (Apple
+  silicon's Metal, recent Vulkan and DirectX 12 GPUs), the rays are traced by the hardware (`walk_rq.wgsl`). This
+  is the only `unsafe` code in Splinx, confined to `crates/gpu`.
+- **Software fallback.** Otherwise, or if any step of setting up the hardware path fails, the shader walks its own
+  bounding volume hierarchy (`walk_bvh.wgsl`). `SPLINX_GPU_SOFTWARE=1` forces this path.
+- **CPU fallback and reference.** Scenes with features the GPU kernel does not cover (caustics, dispersion,
+  translucency, surface detail, texture maps, a shadow catcher) and machines without a usable GPU render on the CPU.
+  Exports render on the CPU by default, so they are the same bit for bit on every machine; with
+  `SPLINX_GPU_EXPORT=1` the headless engine renders them on the GPU too. `SPLINX_NO_GPU=1` turns the GPU off.
+
+Measured on an Apple M5 (880 × 560 pixels, 45,000 triangles; `cargo run --release -p splinx-gpu --example bench`),
+one full path sample takes 5.6 ms with the ray tracing hardware, 71 times the speed of all CPU cores together, and
+88 ms with the software walk. Gaussian splat scenes are composited on the same GPU (`splat.wgsl`), sorted by depth
+and drawn front to back.
+
+## Background
+
+<Background>
+
+### Coverage: how a curve becomes pixels
+
+A filled path is a closed curve in the plane. For a pixel, the question is how much of its square the shape
+covers. Let $A$ be the region inside the path and $P$ the unit square of a pixel; the pixel's **coverage** is the
+area of their intersection,
+
+$$
+\alpha = \operatorname{area}(A \cap P), \qquad 0 \le \alpha \le 1 .
+$$
+
+Painting the pixel with opacity $\alpha$ instead of all or nothing is what makes edges smooth (anti-aliasing).
+Whether a point is inside is decided by the **winding number**: the number of times the path turns around the
+point, counting anticlockwise turns as $+1$ and clockwise ones as $-1$. Under the non-zero rule a point is inside
+when its winding number is not zero; under the even-odd rule, when it is odd. The two rules differ for paths that
+overlap themselves and for holes drawn in the same direction as their outline.
+
+A rasteriser computes the coverage without testing points one by one. The curves are first flattened into
+straight segments, finely enough that the error is a fraction of a pixel. Each segment changes the winding number
+of the pixels to its right, so accumulating the signed area each segment sweeps across a row of pixels gives every
+pixel's coverage in one pass. A sparse-strip rasteriser such as `vello_cpu` does this work only for the narrow
+strips of pixels that segments actually cross; between two crossings the winding number is constant, so the
+pixels there are either entirely inside, filled as one run, or entirely outside and skipped. The cost then grows
+with the length of the outline, not with the area it encloses.
+
+### Compositing: one layer over another
+
+Colours are stored **premultiplied**: a pixel with colour $\mathbf{c}$ and opacity $\alpha$ keeps
+$(\alpha\mathbf{c}, \alpha)$. Painting a source $(\mathbf{C}_s, \alpha_s)$ over a destination
+$(\mathbf{C}_d, \alpha_d)$, both premultiplied, is then the **over** operator,
+
+$$
+\mathbf{C} = \mathbf{C}_s + (1 - \alpha_s)\,\mathbf{C}_d, \qquad \alpha = \alpha_s + (1 - \alpha_s)\,\alpha_d ,
+$$
+
+where the coverage of the edge and the object's opacity both multiply into $\alpha_s$. Premultiplied colours make
+the operator linear, so a group can be drawn into a layer of its own and composited once as a whole, which is
+exactly what group opacity and isolated blending need. A blend mode replaces the source colour by a function
+$B(\mathbf{c}_s, \mathbf{c}_d)$ of both colours (for Multiply, $B = \mathbf{c}_s\,\mathbf{c}_d$ per channel) before
+the same operator is applied.
+
+### Refining a ray-traced picture
+
+A ray-traced pixel is an average of $N$ random light paths, a Monte Carlo estimate of the light arriving through
+it. Its noise, the standard deviation of the estimate, falls as
+
+$$
+\sigma_N = \frac{\sigma_1}{\sqrt{N}} ,
+$$
+
+so four times the samples halve the noise. That is why the canvas shows a picture after one sample per pixel and
+keeps refining it while the view is still: the first frames improve quickly, the later ones slowly. While the view
+moves, the canvas renders a coarser picture so that one pass stays near 120 ms. With $c$ the recent cost of one
+sample of one pixel and a $w \times h$ view, each rendered pixel stands for an $\ell \times \ell$ block with
+
+$$
+\ell = \operatorname{clamp}\!\left(\sqrt{\frac{w\,h\,c}{120\ \text{ms}}},\; 1,\; 6\right),
+$$
+
+and the sharp picture takes over once the view is still and has enough samples. The GPU's lower cost per sample
+gives a smaller $\ell$, so a turning solid stays sharper there.
+
+</Background>
+
+## See also
+
+- [Performance](/docs/internals/performance): the budgets the renderer is held to.
+- [Ray tracing](/docs/guide/3d/ray-tracing): rendering a solid ray traced, and the maths of the path tracer.
+- [Preferences](/docs/reference/preferences#performance): Graphics Processor and Render Threads.

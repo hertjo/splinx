@@ -19,14 +19,17 @@
         "link": false,
         "rect": [
           15,
-          50,
-          225,
-          150
+          60,
+          195,
+          130
         ]
       }
     ]
   ],
   "steps": [
+    {
+      "wait": 0.6
+    },
     {
       "click": "Image Trace"
     },

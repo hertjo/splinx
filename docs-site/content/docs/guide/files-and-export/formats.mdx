@@ -73,6 +73,21 @@ the Splinx support folder, where it shows with the built-in ones.
 
 `document.formats` lists every format with its extensions and options, and which can be read and written.
 
+## Background
+
+<Background>
+
+A save replaces a file that may hold hours of work. This section explains how Splinx makes sure the previous
+version survives a crash or a full disk during the save.
+
+### Saving without damaging the old file
+
+A save first writes the whole file to a temporary file in the same folder and then renames it over the old one. A
+rename within one folder is atomic: at every moment the folder holds either the complete old file or the complete
+new one. A crash or a full disk during the save therefore leaves the previous version intact.
+
+</Background>
+
 ## See also
 
 - Commands: [file](/docs/reference/commands/file), [document](/docs/reference/commands/document),

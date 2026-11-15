@@ -89,6 +89,37 @@ to fill it with the current fill colour. <Ui kind="tool" icon="dt-live-select">L
 </Step>
 </Steps>
 
+## Background
+
+<Background>
+
+The Shape Builder and the Pathfinder operations share one computation: the outlines divide the plane into
+regions, and each region is kept or discarded. This section describes how those regions are found and decided.
+
+### Boolean operations on curves
+
+Unite, Minus Front, Intersect, Exclude and the Shape Builder all start by computing the **arrangement** of the
+shapes' outlines: the pieces of the plane they divide it into. Each curve is first split where its $y$ coordinate
+turns (the roots of the quadratic $B_y'(t) = 0$), so every piece runs monotonically downwards. A horizontal line
+then sweeps from top to bottom, keeping the pieces it crosses in left-to-right order; two pieces can only intersect
+where they swap order, so only neighbours need testing, and every crossing found splits both pieces there.
+
+Each region of the arrangement then gets the **winding number** of every input shape: how many times that shape's
+outline goes round a point of the region, counted with direction. Under the non-zero rule a point is inside shape
+$A$ when $w_A \neq 0$, under the even-odd rule when $w_A$ is odd. The operation is a truth table on these flags:
+
+$$
+\text{unite: } a \lor b, \qquad \text{intersect: } a \land b, \qquad \text{minus front: } a \land \lnot b, \qquad
+\text{exclude: } a \oplus b .
+$$
+
+The boundary of the result is made of the edges with a kept region on one side and a discarded region on the
+other; walking them gives closed contours, outer boundaries and holes. Finally, the pieces that came from one
+original curve and were split only by the sweep are joined back into a single curve by refitting, so a union of two
+discs has a handful of anchors rather than dozens.
+
+</Background>
+
 ## See also
 
 - [Shape Builder commands](/docs/reference/commands/shapeBuilder)

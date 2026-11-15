@@ -10,7 +10,7 @@ up, removing surplus anchors, growing or shrinking a shape by a fixed distance, 
 outline. The cutting tools split paths and shapes into pieces, and the Width tool gives a stroke a varying thickness,
 for tapered arrows and flow lines.
 
-<Clip name="guide-drawing-paths" caption="Offset Path with round joins: a copy of the star, 12 pt larger all round." />
+<Clip name="guide-drawing-paths" caption="Offset Path with round joins: a second star outline, 12 pt larger all round, around the original." />
 
 ## Offset, outline, simplify
 
@@ -70,6 +70,52 @@ A stroke need not have one width. <Click><Ui kind="tool" icon="dt-width">Width T
 outwards from any point of a stroke to widen it there; the width varies smoothly between the points you set, and
 double-clicking a point edits its widths exactly. Ready-made profiles (lens, taper, pinch, teardrop, wave) are in the
 stroke options: <Click><Ui kind="panel">Inspector</Ui><Ui icon="ellipsis">Stroke options</Ui><Ui kind="option">Profile:</Ui></Click>.
+
+## Background
+
+<Background>
+
+Offset Path and the joins of an outlined stroke rest on the geometry of parallel curves. This section shows why
+an offset is approximated by cubics, how joins fill the corners, and how Offset Path uses a Boolean operation to
+remove the loops an inner offset can form.
+
+### Offsetting a path
+
+The curve parallel to a Bézier segment $\mathbf{B}(t)$ at distance $d$ moves every point along the unit normal:
+
+$$
+\mathbf{O}(t) = \mathbf{B}(t) + d\,\mathbf{n}(t), \qquad \mathbf{n}(t) = \frac{1}{\lVert \mathbf{B}'(t) \rVert}
+\begin{pmatrix} -B_y'(t) \\ \phantom{-}B_x'(t) \end{pmatrix} .
+$$
+
+Because of the division by the speed $\lVert \mathbf{B}'(t) \rVert$, a square root of a polynomial, the offset of a
+Bézier curve is in general not a Bézier curve. It is approximated by a few cubics, subdividing until the error is
+below a thousandth of a point.
+
+At a corner the normals of the two segments differ by the turning angle $\theta$, and the offsets leave a wedge-shaped
+gap that a **join** fills: a **round** join with an arc of radius $d$, a **bevel** join with a straight line, a
+**miter** join by extending both offset edges until they meet. The miter's tip lies
+
+$$
+\frac{d}{\cos(\theta/2)}
+$$
+
+from the corner, which grows without bound as the corner gets sharper. The **miter limit** caps the ratio
+$1/\cos(\theta/2)$; above it (4 by default, reached at a turn of about $151^\circ$, a corner of $29^\circ$) the join
+falls back to a bevel.
+
+Offset Path does not offset the outline curve by curve. It strokes the outline with width $2d$, which gives the band
+of all points within $d$ of it, and combines that band $S$ with the shape $A$ by a Boolean operation:
+
+$$
+\operatorname{offset}_{+d}(A) = A \cup S, \qquad \operatorname{offset}_{-d}(A) = A \setminus S .
+$$
+
+Where $d$ exceeds the local radius of curvature, the inner offset of a curve folds over itself into small loops;
+the Boolean step, and a final check that every remaining region really lies at distance $d$ or more from the
+original, removes them.
+
+</Background>
 
 ## See also
 

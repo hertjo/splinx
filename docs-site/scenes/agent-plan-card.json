@@ -1,0 +1,193 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "Ask the agent"
+    },
+    {
+      "type": "/pos"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "key": "Enter"
+    },
+    {
+      "type": "protein folding, two figures"
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 1.2
+    },
+    {
+      "run": [
+        "shape.rectangle",
+        {
+          "x": 14,
+          "y": 62,
+          "width": 84,
+          "height": 140,
+          "appearance": {
+            "fill": "#F1F3FA",
+            "stroke": null
+          }
+        }
+      ]
+    },
+    {
+      "run": [
+        "shape.rectangle",
+        {
+          "x": 108,
+          "y": 62,
+          "width": 84,
+          "height": 140,
+          "appearance": {
+            "fill": "#F1F3FA",
+            "stroke": null
+          }
+        }
+      ]
+    },
+    {
+      "run": [
+        "shape.rectangle",
+        {
+          "x": 202,
+          "y": 62,
+          "width": 84,
+          "height": 140,
+          "appearance": {
+            "fill": "#F1F3FA",
+            "stroke": null
+          }
+        }
+      ]
+    },
+    {
+      "run": [
+        "select.none",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "text.create",
+        {
+          "x": 14,
+          "y": 34,
+          "text": "Folding kinetics of a small protein",
+          "size": 15
+        }
+      ]
+    },
+    {
+      "run": [
+        "text.create",
+        {
+          "x": 14,
+          "y": 50,
+          "text": "A. Author, B. Author",
+          "size": 8
+        }
+      ]
+    },
+    {
+      "run": [
+        "select.none",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "shape.rectangle",
+        {
+          "x": 114,
+          "y": 70,
+          "width": 72,
+          "height": 56,
+          "appearance": {
+            "fill": "#3B5BDB",
+            "stroke": null
+          }
+        }
+      ]
+    },
+    {
+      "run": [
+        "shape.rectangle",
+        {
+          "x": 208,
+          "y": 70,
+          "width": 72,
+          "height": 56,
+          "appearance": {
+            "fill": "#9C9AE8",
+            "stroke": null
+          }
+        }
+      ]
+    },
+    {
+      "run": [
+        "select.none",
+        {}
+      ]
+    },
+    {
+      "wait": 1.5
+    }
+  ]
+}

@@ -1,11 +1,105 @@
 ---
 title: "Context meter and voice"
-description: "What goes with each message"
+description: "The context meter, which shows how full the agent's context is and what the next message adds, and talking to the agent and hearing its replies."
 ---
 
-<Clip name="agent-context-and-voice" />
+Everything that goes with a message (your text, the document, pictures, command output) takes up room in the
+agent's context, which has a fixed size. The **context meter** shows how full it is and estimates what the next
+message adds. **Voice** lets you dictate a request instead of typing it, and have the replies read aloud, which helps
+when your hands are on a tablet pen or you are rehearsing a talk.
 
-<Planned>
-- What goes with each message
-- Talking to the agent
-</Planned>
+## What goes with each message
+
+The meter is the small ring in the input's bottom row, left of the microphone. It fills as the agent reports its
+context use, and turns amber above 80 % and red above 95 %.
+
+<Steps>
+<Step>
+Hover the ring: <Click><Ui kind="canvas">hover the context ring</Ui></Click>.
+</Step>
+<Step>
+The tooltip shows **Context** with the tokens in use and the window's size (*9.6k / 200k tokens · 5%*), and under
+*The next message adds about* each part of the next message: your message, `@document`, `@selection` or
+`@script`, pictures, files (read when needed), where you pointed, command output, and the earlier conversation when
+a chat from the history goes to a new session.
+</Step>
+</Steps>
+
+<Clip name="agent-context-and-voice" caption="Hovering the context ring with a typed message and a snapshot attached: the context in use and what the next message adds." />
+
+Before the first message of a chat the agent has not reported anything yet, and the tooltip says so. Pictures cost
+the most: a snapshot of the canvas is a few hundred tokens, a document of many objects can be thousands. When the
+ring nears full, start a [new chat](/docs/agent) or ask the agent to compact the conversation if it offers a command
+for it.
+
+## Talking to the agent
+
+<Steps>
+<Step>
+Click the <Ui icon="mic">microphone</Ui> in the input's bottom row and speak; click it again to stop. The words go
+into the input to check and send.
+</Step>
+<Step>
+Or hold <Kbd>⌥Space</Kbd> while you speak and let go: with **Send when I let go** on (the default), the message is
+sent at once. <Kbd>Esc</Kbd> while recording throws the recording away.
+</Step>
+<Step>
+To hear the answers, turn on <Click><Ui icon="ellipsis">More</Ui><Ui icon="volume-2">Speak Replies</Ui></Click>, or
+click the speaker next to the ring. Replies are read sentence by sentence as they arrive, without code, tables or
+maths; speaking or sending a message stops the reading.
+</Step>
+</Steps>
+
+<Clip name="agent-voice" caption="More › Voice Settings…: the dictation engine, the voice that reads replies, its speed and the API keys." />
+
+<Click><Ui icon="ellipsis">More</Ui><Ui icon="settings">Voice Settings…</Ui></Click> chooses how speech is turned
+into text and how replies sound:
+
+| Setting | Choices |
+|---|---|
+| **Dictation** | **This computer (Whisper, private)**, which works offline after its model is downloaded once (**Model**: three sizes, from fast to most accurate; **Download**), or one of the speech services listed, with its API key |
+| **Send when I let go** | send a held recording at once, or leave it in the input |
+| **Words it should know** | names and terms to spell correctly, comma separated (Splinx's own terms are known already) |
+| **Speak replies**, **Voice**, **Speed** | read replies aloud, in this computer's voice or a service's, at 0.5× to 2× |
+| **API keys** | for the speech services; an environment variable of the same service takes precedence |
+
+Keys stay on this computer, in a file only your user can read. With dictation on this computer, recordings never
+leave it.
+
+## From a script or the agent
+
+`agent.voice.listen {on?, send?}`, `agent.voice.cancel {}`, `agent.voice.speak {on?}`, `agent.voice.say {text}`,
+`agent.voice.settings {…}` and `agent.voice.status {}` drive the same features.
+
+## Background
+
+<Background>
+
+The context meter shows how full the agent's context is and what the next message will add. This section gives
+the estimates behind it.
+
+### Estimating what a message costs
+
+An agent's context window holds a fixed number of tokens. The panel shows how full it is, as the agent reports it
+($u$ tokens used of $s$), as a ring that fills to the fraction $f = u / s$ and changes colour above $f = 0.8$ and
+$f = 0.95$. For the next message it estimates the cost itself: text at about four characters per token,
+
+$$
+T_{\text{text}} = \left\lceil \frac{n_{\text{chars}}}{4} \right\rceil ,
+$$
+
+and a picture of $W \times H$ pixels, first scaled down by $k = \min(1,\ 2000 / \max(W, H))$ to fit 2000 pixels,
+at
+
+$$
+T_{\text{picture}} = \min\!\Big(\max\!\big(k^2\, W H / 750,\ 85\big),\ 1600\Big).
+$$
+
+These are estimates for planning; the figure the agent reports after the turn is the one that counts.
+
+</Background>
+
+## See also
+
+- [Asking and attachments](/docs/agent/asking), [Point and ask](/docs/agent/point-and-ask)
+- [Narration](/docs/guide/explainer-video/narration) for recorded voice in explainer videos

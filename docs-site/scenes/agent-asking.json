@@ -1,0 +1,111 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "graph.create",
+      {
+        "type": "line",
+        "x": 30,
+        "y": 25,
+        "width": 190,
+        "height": 160,
+        "csv": ",Control,Treated\n0 h,1.0,1.0\n12 h,1.3,1.1\n24 h,1.8,1.3\n36 h,2.4,1.6\n48 h,3.1,1.9\n60 h,3.8,2.1\n72 h,4.6,2.4"
+      }
+    ],
+    [
+      "select.none",
+      {}
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": [
+        781,
+        578
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "click": "@document"
+    },
+    {
+      "key": "Escape"
+    },
+    {
+      "click": [
+        781,
+        578
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "Snapshot of the canvas"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "Ask the agent"
+    },
+    {
+      "type": "Which grows faster?"
+    },
+    {
+      "key": "Cmd+Enter"
+    },
+    {
+      "wait": 1.6
+    },
+    {
+      "move": "Which grows faster?"
+    },
+    {
+      "wait": 0.9
+    }
+  ]
+}

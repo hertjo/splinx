@@ -44,6 +44,21 @@ the result's `path`). The page shows the same calls as Python, the picture they 
 `--check` fails on a failing example, an example for an unknown command, or a command with no example that is not
 in `reference/pending.txt`. That list only shrinks.
 
+## Shortcuts, preferences and MCP tools
+
+`content/docs/reference/shortcuts.mdx`, `preferences.mdx` and `mcp-tools.mdx` are generated too; do not edit them.
+
+```sh
+SPLINX_CLI=target/release/splinx-cli python docs-site/scripts/reference_more.py --check
+```
+
+The shortcuts come from `data/app.json` and `data/commands.json` (update those first, as above) plus the keys that
+are not commands (`FIXED_KEYS` in the script, read from `crates/ui-egui/src/shortcuts.rs`, `canvas.rs`, `present.rs`
+and `deck/mod.rs`). The preferences come from `prefs.list` of a headless engine, with one sentence each in
+`MEANINGS`; a preference no shipped code reads yet is marked "Not yet in effect". The MCP page lists what
+`splinx-cli mcp --headless` answers to `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list`.
+`--check` fails on a stale page, a preference without a sentence, or a sentence for a preference that is gone.
+
 ## The Python reference
 
 `content/docs/python/<block>/` is generated from the `splinx` package (module pages and block overviews; a block

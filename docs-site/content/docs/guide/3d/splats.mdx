@@ -11,14 +11,38 @@ orbit camera you can turn from the panel, the canvas or a script, so a scanned s
 radiance field can sit in a figure next to labels and plots. It reads 3DGS `.ply` files (binary or ASCII, and the
 compressed `.ply`), `.splat`, `.spz` and `.sog`.
 
-<Clip name="guide-3d-splats" caption="A live splat scene: orbiting on the camera pad, moving farther, back to the captured view." />
+<Clip name="guide-3d-splats" caption="A cluster fly placed as a live splat scene: orbited on the camera pad, then moved farther with the Distance + button." />
 
 ## Place a capture
 
-A capture comes in through the `splats.import` command, from a script, the agent or the command line; as a live
-object it keeps the file in the document and redraws it whenever the camera changes.
+A capture is placed like any other file. Splinx recognises a splat file by its contents, so a `.ply` written by a
+Gaussian splatting trainer becomes a splat scene, while an ordinary mesh `.ply` is still placed as a 3D model.
 
-<PyExample file="3d-splats-helix" title="A small capture, seen from three azimuths" />
+<Steps>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui>Place…</Ui></Click> (<Kbd>⇧⌘P</Kbd>) and pick the capture.
+</Step>
+<Step>
+Confirm the **Place** dialog. The pointer then carries the capture: <Click><Ui kind="canvas">click</Ui></Click> to place
+it at its own size, or <Click><Ui kind="canvas">drag</Ui></Click> a rectangle for its frame. Splinx fits the scene into
+the frame, seen from the capture's own camera.
+</Step>
+</Steps>
+
+From a script, the agent or the command line, the same is the `splats.import` command; as a live object the scene
+keeps the file in the document and redraws it whenever the camera changes.
+
+<PyExample file="3d-splats-fly" title="A cluster fly, captured as 25,627 splats, seen from three cameras" />
+
+The fly is a capture by Dany Bittel ([danybittel.ch](https://www.danybittel.ch)), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each view is the same file with a different orbit
+camera; the hairs on the legs and the veins of the wings are individual splats, small and elongated where the
+photographs saw fine detail.
+
+<PyExample file="3d-splats-helix" title="A capture written from data: a double helix of 2,400 splats" />
+
+A capture need not come from photographs. The helix above is written from NumPy as a `.splat` file, 32 bytes per
+splat, which is a quick way to show simulation output or a point cloud with soft, sized points.
 
 `sx.splat_scene(path, x, y, w, h, camera={…})` places the capture in the frame `x, y, w, h`. The camera is an
 orbit: `azimuth` and `elevation` in degrees, `distance` and `target` in the scene's own units, `fov` the vertical
@@ -71,8 +95,62 @@ capture leaves in the sky and at its edges. 2 to 5 % is a good start. From a scr
 A splat scene has no lights of its own: its colours are what the capture recorded. Light the rest of the figure
 to match, and put labels, arrows and scale bars over it as ordinary objects.
 
+## Background
+
+<Background>
+
+A splat capture describes a scene by its appearance alone: there are no surfaces, only many small, soft, coloured
+blobs that together look like the scene from the cameras it was photographed with. Drawing it is a matter of
+projecting each blob onto the screen and blending the blobs in depth order, which this section follows step by step.
+
+### One splat
+
+A splat capture represents a scene as many soft ellipsoids rather than as surfaces. Splat $i$ has a centre
+$\boldsymbol\mu_i$, a colour $\mathbf{c}_i$, a peak opacity $o_i$ and a covariance built from its three axis lengths
+$S = \operatorname{diag}(s_1, s_2, s_3)$ and a rotation $R$ (stored as a quaternion):
+
+$$
+\Sigma_i = R\,S\,S^{\top} R^{\top}.
+$$
+
+### Projecting it to the screen
+
+To draw it, the camera's rotation $W$ and the Jacobian $J$ of the perspective projection at $\boldsymbol\mu_i$ map
+the ellipsoid to an ellipse on the screen with $2 \times 2$ covariance
+
+$$
+\Sigma_i' = J\,W\,\Sigma_i\,W^{\top} J^{\top},
+$$
+
+and the splat's opacity at a pixel $\mathbf{x}$ falls off as a Gaussian of the distance from its projected centre
+$\mathbf{m}_i$:
+
+$$
+\alpha_i(\mathbf{x}) = o_i \exp\!\Big(-\tfrac12 (\mathbf{x} - \mathbf{m}_i)^{\top} \Sigma_i'^{-1} (\mathbf{x} - \mathbf{m}_i)\Big).
+$$
+
+### Blending in depth order
+
+Sorted from front to back, the splats are composited with the over operator:
+
+$$
+C(\mathbf{x}) = \sum_i \mathbf{c}_i\, \alpha_i(\mathbf{x}) \prod_{j < i} \big(1 - \alpha_j(\mathbf{x})\big).
+$$
+
+The product is the transmittance $T_i$: how much light still passes the splats in front of splat $i$. The weight
+$\alpha_i T_i$ summed over a splat's pixels measures how much it contributes to the picture, which is how Splinx
+chooses the splats worth keeping when it turns a capture into a limited number of vector ellipses.
+
+### Why far views break up
+
+Training only constrains a capture where photographs saw it. Seen from close to those cameras, the splats overlap
+into continuous surfaces; from a direction no camera covered, the same splats appear as the long, thin ellipsoids
+they really are, and the picture breaks into streaks. **Reset to Captured View** returns to the camera the capture
+was made for.
+
+</Background>
+
 ## See also
 
 - [Gaussian splat commands](/docs/reference/commands/splats): `splats.import`, `splats.info`
 - Python: [Live solids](/docs/python/three/three-live) (`splat_scene`) and [Gaussians](/docs/python/three/three-gaussians) for 2D splats drawn from data
-- [3D overview](/docs/guide/3d) for how splats are projected and composited

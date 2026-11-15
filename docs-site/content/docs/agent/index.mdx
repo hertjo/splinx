@@ -1,11 +1,33 @@
 ---
 title: "AI agent"
-description: "Ask for a figure, a diagram or a whole talk, and refine it together."
+description: "A chat panel in which a coding agent reads and changes your open documents with the app's own commands: figures, diagrams, posters, decks and animations, refined in plain language."
 ---
 
-The agent panel works on your open documents with the same commands you use. Every change it makes can be compared and undone.
+The **Agent** panel is a chat with a coding agent that runs on your computer and works on your open documents. It
+uses the same commands as the menus and the Python package, so what it draws is ordinary, editable artwork: a
+graph you can restyle, a diagram with live connectors, a deck you can present. Ask for a figure, point at the part
+you mean, and refine it in a few sentences; every answer that changed a document can be compared and undone as one
+step.
 
-<Clip name="agent-overview" />
+## Opening the panel
+
+<Steps>
+<Step>
+Open it: <Click><Ui kind="menu">Window</Ui><Ui icon="dt-assistant">Agent</Ui></Click>, or press <Kbd>⌘E</Kbd>. The
+same command closes it again.
+</Step>
+<Step>
+Type a request in the input at the bottom and press <Kbd>⌘↩</Kbd> to send it.
+</Step>
+</Steps>
+
+<Clip name="agent-overview" caption="Asking for a change to the selected circle: the plan, the agent's tool calls, the answer and the changes card." />
+
+The buttons at the top right of the panel are, from the left: <Ui icon="ellipsis">More</Ui> (how tool activity is
+shown, and the voice), <Ui icon="history">Past Chats</Ui>, <Ui icon="message-square-plus">New Chat</Ui>,
+<Ui icon="picture-in-picture-2">Float</Ui> (the panel floats over the window; the same button then reads **Dock to
+the Right**) and <Ui icon="x">Close</Ui>. Past chats are kept on this computer; opening one shows it again, and the
+next message starts a new session that is given the earlier conversation.
 
 ## In this section
 
@@ -20,14 +42,3 @@ The agent panel works on your open documents with the same commands you use. Eve
   <Card title="Context meter and voice" href="/docs/agent/context-and-voice">What goes with each message</Card>
   <Card title="Good requests" href="/docs/agent/prompts">Requests that work well for figures, decks and videos</Card>
 </Cards>
-
-<Background>
-
-## Background
-
-<Planned>
-- How the agent sees the canvas: commands, queries and snapshots
-- Turn checkpoints: why undoing a whole answer is one step
-</Planned>
-
-</Background>

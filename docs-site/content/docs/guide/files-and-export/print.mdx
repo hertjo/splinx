@@ -1,6 +1,6 @@
 ---
 title: "Print"
-description: "Printing a figure or poster: print setup, scaling and tiling, printer's marks and bleed, separations, and checking transparency before it is flattened."
+description: "Printing a figure or poster: print setup, scaling and tiling, printer's marks and bleed, separations, checking transparency before it is flattened, and packaging a document with its linked files and fonts."
 ---
 
 The Print dialog lays the document out on paper and sends it to a printer, or writes the job as a print-ready
@@ -100,6 +100,62 @@ PostScript: overlapping see-through art is cut into opaque pieces, and some area
 rasterise or outline before you print; <Click><Ui kind="menu">Edit</Ui><Ui>Transparency Flattener Presets…</Ui></Click>
 manages the presets (High, Medium and Low Resolution, and your own). The print dialog's
 <Click><Ui kind="option">Advanced</Ui></Click> page chooses the preset and how overprints print.
+
+## Package a document with its files
+
+A document that links images, or uses fonts the recipient may not have, is incomplete on its own. **Package** copies
+the saved document into a new folder together with its linked files and the fonts its type uses, and writes a
+report listing them, so a print shop or a co-author receives everything the document needs in one place.
+
+<Steps>
+<Step>
+Save the document; Package asks to save it first if needed.
+</Step>
+<Step>
+Choose <Click><Ui kind="menu">File</Ui><Ui>Package…</Ui></Click> (<Kbd>⌥⇧⌘P</Kbd>).
+</Step>
+<Step>
+Set the <Click><Ui kind="field">Location</Ui></Click> (<Click><Ui kind="button">Choose…</Ui></Click>) and the
+<Click><Ui kind="field">Folder Name</Ui></Click>.
+</Step>
+<Step>
+Under **Options** choose what to collect: **Copy Links**, **Collect Links in a Separate Folder** (a `Links`
+folder), **Relink Linked Files to the Document** (the packaged copy points to the copied files), **Copy Fonts Used
+in the Document** (a `Fonts` folder) and **Create Report**. Click <Click><Ui kind="button">Package</Ui></Click>.
+</Step>
+</Steps>
+
+The open document is not changed. Fonts whose licence does not allow embedding are not copied, and the report and the
+final message name any linked file that could not be found.
+
+<PyExample file="files-and-export-package" title="A figure with a linked scan, packaged" />
+
+`file.package {folder, name, copyLinks, linksFolder, relink, copyFonts, report}` does the same from a script and
+returns the files it wrote, the number of links and fonts copied, and the missing links and skipped fonts.
+
+## Background
+
+<Background>
+
+A printed page is larger than the artboard: it carries the bleed and the printer's marks around it. This section
+gives the sizes of the boxes that make up such a page.
+
+### Page boxes, marks and bleed
+
+Each artboard of a printed or exported PDF becomes one page with three nested boxes. The **trim box** is the artboard; the **bleed box**
+grows it by the bleed $b$ on each side; the **media box**, the page itself, grows it by the band the printer's
+marks need. Roman trim marks start at the offset $o$ from the trim box, but never inside the bleed, and are
+$\ell = 18$ pt long, so for a $w \times h$ artboard
+
+$$
+\text{bleed box} = (w + 2b) \times (h + 2b), \qquad
+\text{media box} = (w + 2d) \times (h + 2d), \quad d = \max(o, b) + \ell + s ,
+$$
+
+where $s$ is the marks' stroke weight; page information adds a line of 7 pt type below the bottom band. Art that
+reaches into the bleed is kept, and everything is clipped to the bleed box.
+
+</Background>
 
 ## See also
 

@@ -1,8 +1,65 @@
 ---
 title: "Python API"
-description: "Every function of the Python package."
+description: "Where the reference of the splinx Python package lives, how it is organised and how to find a function."
 ---
 
-<Planned>
-- Generated from the package's docstrings
-</Planned>
+The `splinx` Python package draws figures, animations and 3D scenes with the same engine as the app. Its full
+reference is the [Python](/docs/python) tab: one page per module, with every function and class, its signature and
+documentation, and an example that runs. This page explains how that reference is organised and how the package
+relates to the commands documented here.
+
+## Two levels: the drawing API and the engine
+
+Most scripts use the drawing API, `from splinx import draw as sx`: documents, shapes, LaTeX labels, plots, layout
+and export, plus the packs for animation, mathematics, 3D, chemistry and the other fields. Underneath, every call
+becomes engine commands, the same ones the menus run. A script can send any of them itself through its session:
+`sx.session().ex("shape.star", cx=…, …)`, or `Session().ex(…)` without a drawing document.
+
+<PyExample file="reference-python-api" title="The drawing API and an engine command in one figure" alt="A light blue circle labelled with the equation of a circle, and an orange star labelled shape.star" />
+
+The commands, their parameters and their results are in [Commands](/docs/reference/commands); `s.ex(id, **params)`
+takes exactly those parameters as keywords.
+
+## How the Python reference is organised
+
+The package is a core and a set of packs, one per field. The reference follows that structure:
+
+<Steps>
+<Step>
+**Blocks.** The [Python](/docs/python) tab lists the blocks in its sidebar: Core, Animation, Plots, Geometry, Math,
+Probability and transport, 3D and Materials, Computer science, Physics, Chemistry, Protein structures, Diagrams and
+Decks. Each block's overview says what it is for and links its modules.
+</Step>
+<Step>
+**Modules.** A module page opens with what the module does, then documents every public function and class:
+signature, parameters, what it returns, and an example with the figure, image or clip it makes.
+</Step>
+<Step>
+**Names on `sx`.** Every public name of a pack is also reachable as `sx.<name>`; the pack is imported the first
+time one of its names is used. The module page says where a name comes from, so `sx.molecule` is documented under
+[Chemistry](/docs/python/chemistry).
+</Step>
+</Steps>
+
+## Finding a function
+
+- **By name:** the documentation's search finds functions and classes by name and by the words of their
+  documentation.
+- **By task:** the [Guide](/docs/guide) shows each feature in the app and, where it can be scripted, the Python
+  that does the same, with a link to the module.
+- **In a script:** `sx.help()` prints the drawing API on one screen with the list of packs, `sx.help("anim")` a
+  pack's sheet, and `sx.help("molecule")` one function's signature and documentation, whichever pack has it. Agents
+  read the same sheets through the MCP tool [`python_help`](/docs/reference/mcp-tools#python-help).
+
+## Where the reference comes from
+
+The Python pages are generated from the package's docstrings by `docs-site/scripts/python_reference.py`, and every
+example on them is run against a headless engine when the documentation is built, so the reference matches the
+package it describes. A block overview can be written by hand; the generator leaves such a page alone.
+
+## See also
+
+- [Python](/docs/python): the package, block by block.
+- [Client](/docs/python/core/client): `Session`, `s.ex` and connecting to a running app.
+- [Drawing](/docs/python/core/draw): documents, shapes, LaTeX labels and plots.
+- [Commands](/docs/reference/commands): every engine command a script can send.

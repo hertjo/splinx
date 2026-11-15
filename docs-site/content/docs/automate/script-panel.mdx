@@ -1,10 +1,126 @@
 ---
 title: "The Script panel"
-description: "Write and run Python inside the app, with live parameters."
+description: "Write and run a Python figure script inside the app: it draws into the open document, its parameters become sliders, animations get a timeline, and every shape links back to the line that drew it."
 ---
 
-<Planned>
-- Running a script against the app
-- Live parameters and the timeline
-- Reviewing a script's changes
-</Planned>
+The Script panel is a Python editor in the panel dock. Its script uses the same `splinx` package as a script run
+from a terminal, but draws into a document of the app instead of a file, so each run updates the figure in place.
+Use it to develop a scripted figure while looking at it: tune a parameter with a slider, see what a change moved,
+click a shape to find the line that drew it, and edit the result by hand when the script is done.
+
+<Clip name="automate-script-panel" caption="The Script tab: the script, Changes and Live in its toolbar, and the Parameters strip with a control for each parameter the script declares (Reset puts them back)." />
+
+## Running a script
+
+<Steps>
+<Step>
+Open the panel: <Click><Ui kind="tab">Script</Ui></Click> in the panel dock, or
+<Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Script Panel</Ui></Click>. A first panel holds a short
+example; <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Open Script…</Ui></Click> opens a `.py` file and
+**New Script** starts an empty one (both are also the icons left of **Changes**).
+</Step>
+<Step>
+Write or paste a script that draws with `sx.doc(name, W, H)`, such as the one below.
+</Step>
+<Step>
+Run it: <Click><Ui icon="play">Run</Ui></Click> (<Kbd>⌘↩</Kbd>). The figure appears in a document named after it
+(`automate-script-panel`), whose contents each later run replaces; its view and zoom stay. The PDF is written to
+`figs/` as from a terminal.
+</Step>
+</Steps>
+
+<Click><Ui>Live</Ui></Click> runs the script on every save and whenever typing pauses for a moment.
+<Click><Ui icon="stop">Stop</Ui></Click> ends a run that takes too long. The file name in the toolbar has a dot
+while the script has unsaved changes; <Kbd>⌘S</Kbd> with the editor focused, or the save icon, saves it.
+
+**Output**, under the editor, shows what the script prints. Errors name the script's lines (`failed at fig.py:12`,
+a traceback, a layout report from `sx.check`), and each name is a link that puts the editor on that line; the gutter
+marks the line too. A missing module (`No module named 'scipy'`) comes with the command that installs it and
+**Copy command**. On macOS, a script in Desktop, Documents or Downloads may be refused by the system's privacy
+settings; the panel then says which permission to give.
+
+Scripts run with the first Python that has numpy and Pillow: an active virtual environment,
+`~/.cache/splinx-venv`, `uv`, then `python3`
+(<Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="option">Performance & Storage</Ui><Ui kind="field">Python Interpreter</Ui></Click>
+picks another).
+
+<PyExample file="automate-script-panel" title="A figure with four parameters" alt="A 3:2 Lissajous curve in blue with the caption a = 3, b = 2, phase = 0.10π" />
+
+## Parameters
+
+`sx.slider`, `sx.checkbox`, `sx.param` (a dropdown when given a list) and `sx.color` declare a parameter and
+return its value. In the Script panel each becomes a control in the **Parameters** strip: a slider with its value,
+a switch, a dropdown or a colour well.
+
+<Steps>
+<Step>
+Run the script once: the strip lists its parameters (**Parameters 4** above).
+</Step>
+<Step>
+Drag a slider or change a value. The script runs again with the new value, at most about ten times a second while
+you drag, and the figure follows.
+</Step>
+<Step>
+<Click><Ui>Reset</Ui></Click> goes back to the script's defaults.
+</Step>
+</Steps>
+
+Values are kept per script, so reopening it restores them. Outside the app a parameter is its default, or the value
+`$SPLINX_PARAMS` gives it (`SPLINX_PARAMS='{"a": 5}' python fig.py`), so the same script renders any variant from
+the command line.
+
+## Animations and the timeline
+
+A script that plays an animation (`sx.play`, `sx.Anim(...).preview()`) records every frame into the panel. A
+**Timeline** strip appears above the output: <Click><Ui icon="play">Play</Ui></Click>, **Loop**, the playback speed,
+a scrubber over the frames and the frame counter. Scrubbing shows the recorded frames without running the script
+again. <Click><Ui>Export…</Ui></Click> on the strip, or <Click><Ui kind="menu">File</Ui><Ui>Export Animation…</Ui></Click>,
+renders it as MP4, GIF, WebP, PNG frames, ProRes 4444 or WebM. [Scripted animation](/docs/guide/animation/scripted-animation)
+and [Export video](/docs/guide/animation/export-video) cover both.
+
+## From a shape to its line
+
+Every object a script draws remembers the line that drew it, and the lines that called that code.
+
+- Select an object on the canvas: the editor bands its line and scrolls to it; the lines that called it are banded
+  more faintly.
+- <Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Show Source Line</Ui></Click> (<Kbd>⌥⌘L</Kbd>, also in the
+  canvas's context menu) does the same for the selection and shows the panel.
+- Hold <Kbd>⌥</Kbd> over an object with a Selection tool to see `line N` beside the pointer.
+- The other way round: put the editor's cursor on a line, or the pointer over it, and every object it drew is
+  outlined on the canvas.
+
+## What a run changed
+
+After each run the canvas outlines what changed since the previous run: added objects, changed objects (with their
+old outline dashed beside them) and removed ones (a dashed ghost). The outlines fade after a couple of seconds; the
+document itself is not touched and gets no undo step.
+
+<Steps>
+<Step>
+To keep the outlines until the next run, click <Click><Ui>Changes</Ui></Click> in the toolbar
+(<Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Show Changes</Ui></Click>).
+</Step>
+<Step>
+To see the figure as it was before the run, press and hold the history button to the left of **Changes**
+(<Click><Ui kind="menu">Window</Ui><Ui>Script</Ui><Ui>Compare with Previous Run</Ui></Click> switches it on and off).
+</Step>
+</Steps>
+
+## The same script outside the panel
+
+The panel starts the app's control port for its run and sets `SPLINX_PORT` and `SPLINX_LIVE=1`. Any terminal can do
+the same with a running app: start it with `splinx --control 7980`, then `SPLINX_PORT=7980 python fig.py` draws
+into it. Without `SPLINX_PORT` the script starts a headless engine of its own and only writes files.
+
+## See also
+
+- Command reference: [document](/docs/reference/commands/document) (`document.sourceOf`, `document.objectsOf`,
+  `document.sourceLines`: where objects came from).
+- The panel's commands (`script.run`, `script.param.set`, `script.timeline.*`, `script.sourceOf`, …) are app
+  commands: `engine.commands` on the [control protocol](/docs/automate/control-protocol) lists them with their
+  parameters, and the [MCP tools](/docs/reference/mcp-tools) `script_run`, `script_status` and `timeline_control`
+  use them.
+- Python: [parameters](/docs/python/core/params), [the layout check](/docs/python/core/check),
+  [the client](/docs/python/core/client), [timeline](/docs/python/animation/anim-timeline).
+- [Control protocol](/docs/automate/control-protocol), which the panel's runs speak.

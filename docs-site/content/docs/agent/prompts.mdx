@@ -1,11 +1,78 @@
 ---
 title: "Good requests"
-description: "Requests that work well for figures, decks and videos"
+description: "How to phrase requests for figures, decks and explainer videos so the first answer is close, with concrete examples to adapt."
 ---
 
-<Clip name="agent-prompts" />
+The agent does best with what a colleague would need to make the figure for you: the data, what the figure has to
+show, where it will be used and what must not change. This page lists the habits that make a request work and
+example requests for figures, decks and videos, written to be copied and adapted.
 
-<Planned>
-- Requests that work well for figures, decks and videos
-- Recipes
-</Planned>
+## What makes a request work
+
+- **Say what it is for.** "A single-column figure for a journal, 85 mm wide" or "a slide for a 20-minute talk"
+  sets the size, type sizes and density.
+- **Give the data, not a description of it.** Attach the CSV, or run `!head growth.csv` first so its columns are in
+  the chat. Name the columns to use.
+- **Name the parts.** Attach `@selection`, or [point at](/docs/agent/point-and-ask) what you mean, rather than
+  "the left one".
+- **Say what must stay.** "Keep the stroke", "do not move the labels", "keep it editable".
+- **Ask for one thing at a time** when you are refining. "Thicker lines" and then "move the legend inside" is easier
+  to check, and to [undo](/docs/agent/changes), than both at once.
+- **Use the house style.** Set your colours and fonts once in
+  <Click><Ui kind="menu">Edit</Ui><Ui>Preferences…</Ui><Ui kind="tab">Agent Style</Ui></Click>; then "in the house
+  style" is enough.
+
+When a request leaves real choices open, the agent asks before it starts: a card with a few questions and options
+(**Other…** for your own answer). Pick the options and press **Submit** (<Kbd>⌘↩</Kbd>), or **Skip** to let it
+choose.
+
+<Clip name="agent-prompts" caption="The agent asks about style, length and extras before animating the Pythagorean theorem; picking the answers on the card." />
+
+## Figures
+
+> Plot `growth.csv` as a line graph: time in hours on x, fold change on y, one line per condition (Control,
+> Treated). Single-column journal figure, 85 mm wide, 7 pt labels, house colours, no title. Keep it an editable
+> graph.
+
+> Recreate the attached screenshot as a vector figure with the same layout, but with our data from `@selection`
+> and axis labels with units.
+
+> Draw a pipeline diagram: raw reads → quality control → alignment → variant calling → annotation, left to right,
+> boxes with live connectors, the third step highlighted.
+
+> `/fix` (after it: "the y labels still overlap the tick labels: move them 4 pt left")
+
+## Decks
+
+> Make a five-slide deck from the attached abstract for a 10-minute group meeting: title, question, method (one
+> diagram), two result slides with the figures in this folder, one slide of conclusions. One idea per slide, no
+> paragraphs.
+
+> Turn the selected figure into a build of three slides: axes first, then the control line, then the treated line.
+
+> Check every slide for text under 18 pt and for content outside the safe margins, and fix it.
+
+## Explainer videos
+
+> A 20-second animation of the Pythagorean theorem: a right triangle, squares on its sides appearing one after the
+> other, then the areas moving to show $a^2 + b^2 = c^2$. Clean geometric style, house colours, smooth easing.
+
+> Animate the selected diagram: each box fades in left to right, 0.4 s apart, then the arrows draw on. Keep the
+> final frame as it is now.
+
+> Add narration to the timeline from the attached script, one caption per sentence, timed to the animation.
+
+## Refining
+
+> Make this one thicker (with a pointed box).
+
+> Same figure, but as a two-panel layout: (a) the line graph, (b) a bar chart of the 72 h values with SD error bars
+> from the replicates in `replicates.csv`.
+
+> Compare with the version before your last change: keep the new colours but go back to the old legend position.
+
+## See also
+
+- [Suggestions and slash commands](/docs/agent/suggestions-and-slash): `/plot`, `/diagram`, `/poster`, `/animate`
+- [Plots](/docs/guide/science-figures/plots), [Diagrams](/docs/guide/science-figures/diagrams),
+  [The Deck view](/docs/guide/decks/deck-view), [Narration](/docs/guide/explainer-video/narration)

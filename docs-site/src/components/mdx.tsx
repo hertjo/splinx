@@ -6,7 +6,8 @@ import { Click, Ui } from './click';
 import { PyExample } from './py-example';
 import { AppIcon } from './app-icon';
 import { Clip, Shot } from './media';
-import { Background, Example, Kbd, Planned } from './blocks';
+import { Example, Kbd, Planned } from './blocks';
+import { Background } from './background';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {

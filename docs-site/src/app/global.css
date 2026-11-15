@@ -96,10 +96,26 @@ code, pre, kbd { font-family: var(--sx-mono); }
 .sx-example-body > :first-child { margin-top: 0.75rem; }
 
 /* Background: the methods and maths at the end of a module, set in the serif. */
-.sx-how { margin: 3.5rem 0 1rem; padding: 1.6rem 1.6rem 0.75rem; border-radius: 16px; border: 1px solid var(--sx-line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-soft) 70%, transparent), transparent 70%); }
-.sx-how > h2:first-of-type { margin-top: 0; }
-.sx-how p, .sx-how li { font-family: var(--sx-serif); font-size: 1.06rem; line-height: 1.72; }
+.sx-bg { margin: 1rem 0 2rem; border: 1px solid var(--sx-line); border-left: 3px solid var(--sx-accent); border-radius: 12px;
+  background: color-mix(in srgb, var(--sx-soft) 45%, var(--sx-paper)); }
+.sx-bg-summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1.15rem;
+  cursor: pointer; list-style: none; user-select: none; }
+.sx-bg-summary::-webkit-details-marker { display: none; }
+.sx-bg-head { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.sx-bg-topics { font-size: 0.9rem; color: var(--sx-dim); line-height: 1.45; }
+.sx-bg[open] .sx-bg-topics { display: none; }
+.sx-bg-label { font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sx-accent-strong); }
+.sx-bg-toggle { flex: none; }
+.sx-bg-toggle::after { content: "Show"; font-size: 0.82rem; color: var(--sx-dim); }
+.sx-bg-toggle::before { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.5rem;
+  border-right: 1.5px solid var(--sx-dim); border-bottom: 1.5px solid var(--sx-dim); transform: translateY(-0.15rem) rotate(45deg);
+  transition: transform 0.15s ease; }
+.sx-bg[open] .sx-bg-toggle::after { content: "Hide"; }
+.sx-bg[open] .sx-bg-toggle::before { transform: translateY(0.05rem) rotate(225deg); }
+.sx-bg-summary:hover .sx-bg-label { text-decoration: underline; text-underline-offset: 3px; }
+.sx-bg-body { padding: 0.25rem 1.4rem 0.9rem; border-top: 1px solid var(--sx-line); }
+.sx-bg-body > h3:first-child { margin-top: 1.1rem; }
+.sx-bg-body p, .sx-bg-body li { font-family: var(--sx-serif); font-size: 1.04rem; line-height: 1.72; }
 
 .sx-planned { margin: 1.5rem 0; padding: 1rem 1.15rem; border: 1px dashed color-mix(in srgb, var(--sx-accent) 45%, var(--sx-line)); border-radius: 12px; }
 .sx-planned-body { margin-top: 0.6rem; font-size: 0.92rem; color: var(--sx-dim); }

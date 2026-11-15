@@ -1,0 +1,104 @@
+{
+  "size": [
+    1000,
+    640
+  ],
+  "fps": 30,
+  "setup": [
+    [
+      "agent.nodePath",
+      {
+        "path": "scenes/assets/acp-sample"
+      }
+    ],
+    [
+      "agent.canvas",
+      {
+        "on": false
+      }
+    ],
+    [
+      "file.new",
+      {
+        "width": 300,
+        "height": 220
+      }
+    ],
+    [
+      "shape.ellipse",
+      {
+        "x": 95,
+        "y": 55,
+        "width": 110,
+        "height": 110,
+        "appearance": {
+          "fill": "#FFFFFF",
+          "stroke": "#000000",
+          "width": 1.5
+        }
+      }
+    ],
+    [
+      "select.all",
+      {}
+    ],
+    [
+      "agent.panel",
+      {
+        "on": true
+      }
+    ]
+  ],
+  "steps": [
+    {
+      "wait": 0.1
+    },
+    {
+      "run": [
+        "view.fitArtboard",
+        {}
+      ]
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "run": [
+        "agent.nodePath",
+        {
+          "path": ""
+        }
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": [
+        662,
+        64
+      ]
+    },
+    {
+      "wait": 1.2
+    },
+    {
+      "move": "Codex"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "move": "Custom Agent"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "move": "API key"
+    },
+    {
+      "wait": 1.0
+    }
+  ]
+}

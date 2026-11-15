@@ -69,6 +69,40 @@ breaks the pair, so the two sides can point in different directions.
 segment of the selected paths, and <Ui>Remove Anchor Points</Ui> in the same menu removes the selected ones without
 opening the path.
 
+## Background
+
+<Background>
+
+The anchors and handles the Pen places are the control points of cubic Bézier curves. This section gives the
+formula for one segment and shows why a handle sets the direction in which the curve leaves its anchor.
+
+### Bézier curves
+
+A curved segment in Splinx is a **cubic Bézier curve**. It is fixed by four points: the two anchors
+$\mathbf{P}_0$ and $\mathbf{P}_3$ it connects, and the ends of their handles, $\mathbf{P}_1$ and $\mathbf{P}_2$. As
+the parameter $t$ runs from 0 to 1, the curve traces
+
+$$
+\mathbf{B}(t) = (1-t)^3\,\mathbf{P}_0 + 3(1-t)^2 t\,\mathbf{P}_1 + 3(1-t)\,t^2\,\mathbf{P}_2 + t^3\,\mathbf{P}_3 .
+$$
+
+The four weights are non-negative and add up to 1, so every point of the curve is a weighted average of the four
+control points and the curve never leaves their convex hull. At $t = 0$ only $\mathbf{P}_0$ has weight, at $t = 1$
+only $\mathbf{P}_3$: the curve starts and ends on the anchors, and passes near, but not through, the handle ends.
+
+Differentiating gives the direction the curve leaves its anchors:
+
+$$
+\mathbf{B}'(0) = 3\,(\mathbf{P}_1 - \mathbf{P}_0), \qquad \mathbf{B}'(1) = 3\,(\mathbf{P}_3 - \mathbf{P}_2) .
+$$
+
+So a handle is the curve's tangent at the anchor: its direction is where the curve heads, its length how far the
+curve keeps that heading before turning. A **smooth** anchor keeps its two handles on one line through it, so the
+tangents of the segments on either side point the same way and the path has no kink there; a **corner** anchor lets
+them differ.
+
+</Background>
+
 ## See also
 
 - [Path commands](/docs/reference/commands/path) (`path.create`, `path.curvature`, `path.convertAnchor`, `path.insertAnchor`)

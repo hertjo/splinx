@@ -53,6 +53,28 @@ with the recording; to split a long caption differently, split the sentence into
 Leave room at the bottom of the frame for the plate: keep labels and the subject of each beat above the lowest
 sixth of the picture, or move the caption up with `margin`.
 
+## Background
+
+<Background>
+
+Captions are cut from the narration's text and timed from its audio. This section gives the rule for both.
+
+### Cutting the text into timed cues
+
+Each narration clip carries its text, which is cut into caption cues. The words are filled greedily into lines of
+at most $L = 42$ characters, and the lines are paired into cues of at most two lines. A clip from $t_0$ to $t_1$
+whose cues have $n_1, \dots, n_m$ characters gives cue $k$ the time
+
+$$
+\Delta t_k = (t_1 - t_0)\, \frac{n_k}{\sum_j n_j},
+$$
+
+proportional to its length, back to back from $t_0$, since speech takes about the same time per character. The
+same cues are burnt into the frames, written as SubRip or WebVTT files, and muxed into the video as a subtitle
+track.
+
+</Background>
+
 ## See also
 
 - Python: [Export](/docs/python/animation/anim-export) (`Anim(captions=…)`, `captions`, `srt`, `vtt`) and [Timeline](/docs/python/animation/anim-timeline) (`voiceover`)

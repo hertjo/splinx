@@ -1,10 +1,76 @@
 ---
 title: "MCP server"
-description: "Use Splinx from any MCP client."
+description: "Use Splinx from any Model Context Protocol client: start splinx-cli mcp against a running app or a headless engine, and give an agent tools to draw, inspect, run scripts and export."
 ---
 
-<Planned>
-- Starting the server
-- Tools, resources and prompts
-- Every app feature is reachable
-</Planned>
+`splinx-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: it offers Splinx to an AI
+agent as a set of tools, resources and prompts. Connected to a running app, the agent works in the document you
+are looking at and you watch every change happen; headless, it gets an engine of its own for batch work. The
+built-in [Agent panel](/docs/agent) uses this same server, so whatever an agent can do there, any MCP client can do.
+
+## Starting the server
+
+The server speaks JSON-RPC 2.0 over standard input and output (protocol revision `2025-06-18`; `2025-03-26` and
+`2024-11-05` are accepted). It has two modes:
+
+| Mode | Command | What works |
+|---|---|---|
+| connected to the app | `splinx-cli mcp --connect 127.0.0.1:7979` (the app started with `splinx --control 7979`) | everything; tool calls go over the [control protocol](/docs/automate/control-protocol), so the window shows each change |
+| headless | `splinx-cli mcp --headless` | everything except the tools that need a window (`inspect_ui`, `type_text`, `open_panel`, a window `screenshot`) |
+
+With neither flag it tries `127.0.0.1:7979` and falls back to headless. Register it in your client's configuration
+as a stdio server, with the absolute path of `splinx-cli`:
+
+```json
+{"mcpServers": {"splinx": {"command": "/path/to/splinx-cli", "args": ["mcp"]}}}
+```
+
+With the installed macOS app the path is `/Applications/Splinx.app/Contents/MacOS/splinx-cli`; from the repository,
+`target/release/splinx-cli` (`cargo build --release -p splinx-cli`).
+
+## Tools
+
+| Group | Tools |
+|---|---|
+| any command | `list_commands {filter?}` (the catalogue: ids, labels, menus, parameters), `run_command {command, params}`, `invoke_menu` |
+| drawing | `draw_shape`, `draw_path`, `add_text`, `create_graph`, `set_paint`, `apply_effect`, `pathfinder`, `transform`, `text_wrap` |
+| looking | `inspect_document`, `screenshot` (an image the model can see), `inspect_ui` |
+| files | `open_file`, `save_file`, `export` |
+| editing by hand | `select_tool`, `pointer_gesture`, `press_key`, `type_text`, `open_panel`, `undo`, `redo` |
+| scripts and animation | `script_run`, `script_status`, `script_get`, `script_profile`, `timeline_control`, `timeline_contact_sheet`, `check_animation`, `timeline_export`, `python_help`, `find_examples`, `get_example` |
+| conversation | `ask_user` (a card of questions in the Agent panel), `propose_palette` |
+| decks | `deck_open`, `deck_goto`, `deck_status`, `deck_sheet`, `deck_rebuild` |
+
+Every menu item, tool and engine command is reachable through `run_command`, so the dedicated tools are shortcuts
+for common steps, not a limit. Tools that act on a document take an optional `doc` (its id or name). A failing call
+returns a normal result with `isError: true` and a message the model can read and act on. The
+[MCP tools reference](/docs/reference/mcp-tools) lists every tool with its arguments.
+
+<PyExample file="automate-mcp" title="An MCP session from Python: initialize, draw, export" alt="A pale blue cell outline with a dark blue nucleus labelled nucleus, and an orange wavy filament" />
+
+## Resources and prompts
+
+- **Resources:** `splinx://document` (a summary of the document) and `splinx://document/json` (the whole model),
+  and four templates that read one thing at a time: `splinx://object/{id}`, `splinx://command/{id}`,
+  `splinx://effect/{id}` and `splinx://swatch/{name}`. On a large document, reading one object is far cheaper for
+  the model than reading everything.
+- **Prompts:** five ready-made tasks with arguments: `poster`, `icon-set`, `recolor`, `trace-and-style` and
+  `export-set`.
+- **Completions** suggest values for prompt arguments and template variables from the live document (object ids,
+  swatch names, effect ids, export formats); **logging** sends the engine's log records once the client asks for a
+  level.
+
+## Long calls
+
+The server keeps reading while a call runs. Calls that change a document run one at a time, in order; lookups and
+reads (`list_commands`, `inspect_document`, `screenshot`, `script_status`, …) run beside them, so a status check
+answers while `script_run` records an animation. A client can cancel a call (`notifications/cancelled` stops a
+script run or an export wait) and ask for progress (`script_run` reports seconds and frames recorded,
+`timeline_export` frames rendered).
+
+## See also
+
+- [MCP tools reference](/docs/reference/mcp-tools): every tool, resource and prompt.
+- Command reference: [all commands](/docs/reference/commands), reached through `run_command`.
+- Python: [the client](/docs/python/core/client), for scripts rather than agents.
+- [The agent](/docs/agent): the Agent panel, which uses this server inside the app.

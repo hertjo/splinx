@@ -111,6 +111,76 @@ and every linked object updates. <Ui>Break Link to Graphic Style</Ui> unlinks an
 <Click><Ui kind="menu">Window</Ui><Ui>Graphic Style Libraries</Ui></Click> has ready-made sets: Shadows and Glows,
 Outlines and Rules, Hand-Drawn, Gradient Finishes, Shape Effects, and Blends and Transparency.
 
+## Background
+
+<Background>
+
+Blend modes, opacity and the blur-based effects are arithmetic on pixel colours. This section gives the formulas
+for the blend modes and for compositing with opacity, and shows why Gaussian blurs, shadows and glows stay fast at
+any radius.
+
+### Blend modes as formulas
+
+A blend mode is a function $B(b, s)$ of the colour below (the backdrop $b$) and the colour on top (the source $s$),
+applied to each channel separately for most modes, with all values in $[0, 1]$:
+
+$$
+\begin{aligned}
+\text{Multiply: } & B = b\,s, &
+\text{Screen: } & B = 1 - (1 - b)(1 - s), \\
+\text{Darken: } & B = \min(b, s), &
+\text{Lighten: } & B = \max(b, s), \\
+\text{Difference: } & B = |b - s|, &
+\text{Exclusion: } & B = b + s - 2\,b\,s .
+\end{aligned}
+$$
+
+Multiply can only darken (both factors are at most 1), which is why overlapping translucent regions in Multiply look
+like overlapping filters; Screen is Multiply applied to the complements and can only lighten. **Hard Light** is
+Multiply with $2s$ where $s \le \tfrac12$ and Screen with $2s - 1$ above; **Overlay** is Hard Light with $b$ and $s$
+swapped, so the backdrop decides. Hue, Saturation, Color and Luminosity are not per channel: they mix the source's
+hue, saturation or lightness with the backdrop's, with the lightness measured as
+$\operatorname{Lum}(c) = 0.3\,r + 0.59\,g + 0.11\,b$.
+
+Opacity then mixes. With source opacity $\alpha_s$ and backdrop opacity $\alpha_b$, the result has opacity
+$\alpha_o = \alpha_s + \alpha_b (1 - \alpha_s)$ and colour
+
+$$
+c_o = \frac{\alpha_s \big[ (1 - \alpha_b)\, s + \alpha_b\, B(b, s) \big] + (1 - \alpha_s)\, \alpha_b\, b}{\alpha_o} .
+$$
+
+Where the backdrop is opaque ($\alpha_b = 1$) this is a plain mix of $B(b, s)$ and $b$ by the source's opacity;
+where there is no backdrop the source shows unchanged.
+
+### Gaussian blur: a separable convolution
+
+A blur replaces every pixel by a weighted average of its neighbours. The Gaussian blur weights a neighbour at offset
+$(x, y)$ by
+
+$$
+G(x, y) = \frac{1}{2\pi\sigma^2} \exp\!\left( -\frac{x^2 + y^2}{2\sigma^2} \right)
+= g(x)\, g(y), \qquad g(x) = \frac{1}{\sqrt{2\pi}\,\sigma} e^{-x^2 / 2\sigma^2} .
+$$
+
+In Splinx the **radius** of a Gaussian Blur, glow or shadow is $2\sigma$. Because $G$ factors into $g(x)\,g(y)$, the
+two-dimensional blur equals a horizontal blur of every row followed by a vertical blur of every column: for a kernel
+$k$ pixels wide that is $2k$ multiplications per pixel instead of $k^2$.
+
+Shadows and glows go one step further and replace each one-dimensional Gaussian by three **box blurs** (plain
+averages over a window). A box of width $w$ has variance $(w^2 - 1)/12$, and variances add when blurs are applied one
+after another, so three boxes of width
+
+$$
+w = \sqrt{\frac{12\,\sigma^2}{3} + 1}
+$$
+
+(rounded to odd widths, some one size up, to hit $\sigma^2$ exactly) have the variance of the Gaussian, and by the
+central limit theorem their repeated average is already very close to its bell shape. A box average is a running
+sum, one addition and one subtraction per pixel whatever the radius, so a large soft shadow costs no more than a
+small one.
+
+</Background>
+
 ## See also
 
 - [Transparency commands](/docs/reference/commands/transparency)

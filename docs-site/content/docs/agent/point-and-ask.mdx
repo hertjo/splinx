@@ -1,11 +1,79 @@
 ---
 title: "Point and ask"
-description: "Pointing at part of the canvas"
+description: "Dragging a box around part of the canvas, so that \"make this thicker\" means exactly what you pointed at."
 ---
 
-<Clip name="agent-point-and-ask" />
+In a figure with many similar parts, words are an imprecise way to say which one you mean. **Point and ask** lets you
+drag a box around it instead: the agent gets a picture of that area with the box marked, the box's position in
+document coordinates and the objects inside it. "Make this one blue", "align these labels" and "what is this
+marker?" then refer to exactly what you pointed at.
 
-<Planned>
-- Pointing at part of the canvas
-- Asking about what you pointed at
-</Planned>
+## Pointing at part of the canvas
+
+<Steps>
+<Step>
+Click the <Ui icon="dt-point">Point at the canvas</Ui> button in the input's bottom row, or type `/point` and press
+<Kbd>↩</Kbd>. The canvas dims and a bar along its top reads *Drag a box around what you mean · esc cancels*.
+</Step>
+<Step>
+Drag a box on the canvas: <Click><Ui kind="canvas">drag around the object</Ui></Click>. When you let go, a picture
+of the area joins the attachments above the input. <Kbd>Esc</Kbd> cancels.
+</Step>
+<Step>
+Type the request, referring to what you pointed at ("make this one blue"), and send it with <Kbd>⌘↩</Kbd>.
+</Step>
+</Steps>
+
+<Clip name="agent-point-and-ask" caption="Pointing at the middle shape and asking for it to be blue: only the rectangle changes." />
+
+You can point more than once before sending; each box adds a picture and a note.
+
+## What the agent receives
+
+For each box the message carries:
+
+- **A picture** of the area with some of its surroundings, the box outlined in the accent colour and the rest
+  dimmed, so the agent sees the context and what you singled out.
+- **A note** with the box's position in document points (for example *x 120–190 pt, y 40–110 pt*) and the objects
+  whose bounds meet it, by name and id (*Rectangle (#3)*), or that nothing is drawn there.
+
+The id lets the agent address the object directly with a command; the picture lets it check that it understood.
+Hover the [context meter](/docs/agent/context-and-voice) to see what the boxes add to the message.
+
+## From a script or the agent
+
+| Command | Does |
+|---|---|
+| `agent.point {on?}` | starts (or stops) pointing; the canvas waits for a box |
+| `agent.point {x0, y0, x1, y1}` | points at that box in document points directly, returning what is in it |
+
+## Background
+
+<Background>
+
+Point and ask joins the two ways an agent reads a document, its structure and a picture. This section shows how a
+box on screen becomes a region of the document and how the picture the agent receives is framed.
+
+### What the agent sees
+
+An agent reads the document in two forms. A query returns its **structure**: every object with its kind, name,
+id and bounds in points, so the agent can address "the second line" exactly. A **snapshot** renders the canvas to
+a picture, so it can judge alignment, spacing and legibility the way a reader would. Point and ask joins the two:
+the box you drag is converted from screen to document coordinates through the view's zoom $z$ and origin
+$(o_x, o_y)$,
+
+$$
+x_{\text{doc}} = \frac{x_{\text{screen}} - o_x}{z}, \qquad y_{\text{doc}} = \frac{y_{\text{screen}} - o_y}{z},
+$$
+
+and the agent receives both the objects whose bounds meet the box and a picture of it. For a box of width $w$ and
+height $h$ the picture shows a margin of $m = \max(0.35\,\max(w, h),\ 12\ \text{pt})$ around it, rendered at a
+scale of $s = \min\!\big(\max(1400 / L,\ 0.5),\ 8\big)$ pixels per point, where $L$ is the longer side of the padded
+region; the box is outlined and the margin dimmed.
+
+</Background>
+
+## See also
+
+- [Asking and attachments](/docs/agent/asking), [Selecting](/docs/guide/arranging/selecting)
+- [Changes: compare, undo, redo](/docs/agent/changes)

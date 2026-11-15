@@ -21,8 +21,9 @@
     "radius2": 40,
     "points": 5,
     "appearance": {
-     "fill": "#3B5BDB",
-     "stroke": null
+     "fill": null,
+     "stroke": "#3B5BDB",
+     "width": 3
     }
    }
   ],
@@ -32,6 +33,9 @@
   ]
  ],
  "steps": [
+  {
+   "wait": 0.2
+  },
   {
    "click": "Offset Path#2"
   },
@@ -63,7 +67,16 @@
    "click": "OK"
   },
   {
-   "wait": 0.8
+   "wait": 0.3
+  },
+  {
+   "move": [
+    640,
+    140
+   ]
+  },
+  {
+   "wait": 1.0
   }
  ]
 }

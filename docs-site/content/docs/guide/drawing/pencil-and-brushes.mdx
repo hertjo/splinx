@@ -10,7 +10,7 @@ smooth Bézier curves through them. Use them for sketches, hand-drawn annotation
 outlines that should look drawn rather than constructed. Brushes then give a path a character (a tapered stroke, a
 chain of dots) while it stays an editable path.
 
-<Clip name="guide-drawing-pencil-and-brushes" caption="The Smooth tool, dragged along a rough freehand path, evens out the part under the drag." />
+<Clip name="guide-drawing-pencil-and-brushes" caption="The Pencil draws a jagged freehand stroke; the Smooth tool, dragged along its middle, refits that stretch as one clean curve while the ends stay jagged." />
 
 ## Pencil, Smooth, Path Eraser and Join
 
@@ -75,6 +75,30 @@ than strokes, and merges each new mark with touching marks of the same colour in
 a highlight or a region. <Click><Ui kind="tool" icon="dt-eraser">Eraser Tool</Ui></Click> (<Kbd>⇧E</Kbd>) does the
 opposite: it removes a round-brush swathe from the shapes under the drag (the selected ones, or all when nothing is
 selected), leaving real geometry.
+
+## Background
+
+<Background>
+
+A freehand stroke arrives as many sampled points and is kept as a few cubic Bézier curves. This section
+describes the least-squares fit that chooses those curves.
+
+### Fitting curves to the samples
+
+The Pencil and the Smooth tool go from many sampled points to a few cubic Bézier curves $\mathbf{B}(t)$, the
+curve explained in the Background of [The pen and curves](/docs/guide/drawing/pen-and-curves). For a run of samples
+$\mathbf{q}_1, \dots, \mathbf{q}_m$, Splinx keeps the end points and the end tangents fixed, assigns each sample a
+parameter $t_i$ by its distance along the run, and chooses the two handle lengths that minimise the squared error
+
+$$
+E = \sum_{i=1}^{m} \big\lVert \mathbf{B}(t_i) - \mathbf{q}_i \big\rVert^2 ,
+$$
+
+a linear least-squares problem in two unknowns. A few Newton steps then move each $t_i$ to the curve's closest
+point to $\mathbf{q}_i$ and the fit is repeated. If the largest error still exceeds the fidelity, the run is split
+at its worst sample and each half is fitted on its own.
+
+</Background>
 
 ## See also
 
